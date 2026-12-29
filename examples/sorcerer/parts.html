@@ -3,13 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SorcererSimulator · Component example</title>
 <style>
-body{margin:0 auto;max-width:1060px;padding:22px;color:#f1e5cc;background:#0c1220;font:15px/1.4 system-ui,sans-serif}
+body{margin:0 auto;max-width:1060px;padding:22px;color:#f1e5cc;background:radial-gradient(at 50% 0,#3d2a1c,#100e0b 74%);font:15px/1.4 system-ui,sans-serif}
 h1,h2{font:normal 26px Georgia,serif;color:#ffda99;margin:8px 0 15px}
 h1{font-size:34px}
 main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
-section{background:#172335;padding:16px;border:1px solid #485368;min-width:0}
-sorcerer-view{height:300px}
-button{background:#283951;border:1px solid #947651;color:inherit;font:inherit;padding:9px 13px;cursor:pointer}
+section{background:linear-gradient(135deg,#413123,#1b1714);padding:18px;border:3px double #b88b50;box-shadow:0 6px 12px #070604;--enamel:#335f5c;--jewel:#c3ffe5;min-width:0}
+sorcerer-view{height:300px} .lab{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;margin-top:14px}guild-plate{margin-bottom:12px}
+button{background:linear-gradient(#6e5136,#281b11);border:1px solid #bc9657;color:inherit;font:inherit;padding:9px 13px;cursor:pointer}
 nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}
 #icons a{background:#0b1220;border:1px solid #4d5a70;padding:10px;display:grid;gap:5px;justify-items:center;color:inherit;--icon-size:42px;text-decoration:none}
@@ -21,8 +21,10 @@ output{color:#ffd498;display:block;margin:10px 0}
 <h1>SorcererSimulator · Lit components</h1>
 <p>These elements share one Project. Change the creature’s aura to see it in the hall. Pick a hero to change who receives the next item.</p>
 <main>
-<section><h2>Dungeon view</h2><sorcerer-view></sorcerer-view>
+<section><h2>Dungeon view</h2>
+<guild-plate device="light" left="Stone" reading="Basalt" right="Level" result="1"></guild-plate><sorcerer-view></sorcerer-view>
 <nav><button type="button" data-action="left">Turn left</button><button type="button" data-action="right">Turn right</button><button type="button" id="undo">Undo</button><button type="button" id="redo">Redo</button></nav>
+<div class="lab"><brass-dial label="Light %" min="30" max="160"></brass-dial><brass-meter label="Light" max="160" unit="%"></brass-meter></div>
 <party-roster></party-roster>
 </section>
 <section><h2>Creature editor</h2><creature-editor></creature-editor></section>
@@ -52,14 +54,18 @@ painter.addEventListener('pixels-change',({detail})=>p.edit(({world})=>{
   if(detail.pixels===undefined)delete world.items[0].pixels
   else world.items[0].pixels=detail.pixels
 }))
+const light=find('brass-dial')
+light.addEventListener('dial-input',e=>p.edit(b=>{b.world.floors[0].light=e.detail},light.gesture))
 function present() {
+  light.value=find('brass-meter').value=p.state.world.floors[0].light
+  find('guild-plate').reading=p.state.world.floors[0].palette
   painter.pixels = p.state.world.items[0].pixels
   for (const el of document.querySelectorAll('sorcerer-view,party-roster,dungeon-grid,inventory-panel')) el.book = p.state
   editor.creature = p.state.world.enemies[0]
   find('output').textContent = p.state.run.log[0]
 }
 p.addEventListener('change',present)
-editor.addEventListener('creature-change',e=>p.edit(b=>{b.world.enemies[0]=e.detail}))
+editor.addEventListener('creature-change',e=>p.edit(b=>{b.world.enemies[0]=e.detail},e.group))
 find('party-roster').addEventListener('hero-pick',e=>p.choose(e.detail))
 find('inventory-panel').addEventListener('transfer',e=>{
   try { p.edit(b=>transfer(b.world,b.run,e.detail.op,e.detail.i)) }

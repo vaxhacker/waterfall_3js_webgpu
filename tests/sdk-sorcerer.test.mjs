@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "esbuild";
 
 const entries = [
 	"project",
 	"pixels",
+	"metal",
 	"generate",
 	"world",
 	"rules",
@@ -14,8 +16,18 @@ const entries = [
 	"exchange",
 	"expedition",
 ];
+const studio = JSON.parse(await readFile("src/package.json", "utf8"));
+const hardware = Object.fromEntries(
+	["lathe", "light"].map((name) => {
+		const key = "/ui/hardware/" + name;
+		return [studio.name + key, resolve("src", studio.exports["." + key])];
+	}),
+);
 const result = await build({
-	alias: { "@mapsimulator/sdk/model": resolve("examples/map/model.ts") },
+	alias: {
+		...hardware,
+		"@mapsimulator/sdk/model": resolve("examples/map/model.ts"),
+	},
 	stdin: {
 		resolveDir: resolve("examples/sorcerer"),
 		contents: entries
@@ -393,4 +405,36 @@ test("original sprites and authored icons round trip, validate and export", () =
 	);
 	p.undo();
 	assert.equal(p.state.world.items[0].pixels, undefined);
+});
+
+test("brass dial ranges map to the correct integer at both limits and all stat values", () => {
+	for (const [lo, hi] of [
+		[30, 160],
+		[1, 9999],
+		[0, 999],
+		[0, 100],
+		[1, 12],
+		[9, 31],
+		[0, 0],
+	]) {
+		let previous = -1;
+		for (let i = lo; i <= hi; i++) {
+			const p = sdk.position(i, lo, hi);
+			assert.ok(p >= 0 && p <= 1 && p > previous);
+			assert.equal(sdk.setting(p, lo, hi), i);
+			previous = p;
+		}
+		assert.equal(sdk.setting(-1, lo, hi), lo);
+		assert.equal(sdk.setting(9, lo, hi), hi);
+	}
+});
+test("the Studio lathe generates an isolated transparent face for every consumer", () => {
+	const one = sdk.brassFace();
+	assert.equal(one.size, 200);
+	const center = (100 * 200 + 100) * 4;
+	assert.equal(one.data[3], 0);
+	assert.equal(one.data[center + 3], 255);
+	assert.ok(one.data[center] > one.data[center + 2]);
+	one.data.fill(0);
+	assert.equal(sdk.brassFace().data[center + 3], 255);
 });

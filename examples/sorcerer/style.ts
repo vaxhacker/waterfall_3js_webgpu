@@ -1,12 +1,14 @@
 import { css } from 'lit'
+import { fittings, bankStyle, cabinet } from '@sorcerersimulator/sdk/finish'
 export const sorcererStyles = css`
+${fittings}
 :host{display:block;position:relative;isolation:isolate;height:100dvh;width:100%;overflow:hidden;--gold:#f3ce8f;--aqua:#ffda8a;--tint:218 36%;--blur:15px;--rim:.3;--sheen:.15;--opacity:.97;--radius:9px;--ui-radius:5px;--dial-size:60px;color:#f6edd8;font:14px/1.4 system-ui,sans-serif}
 sorcerer-view,.veil{position:absolute;inset:0}
 .veil{background:linear-gradient(#040816cb 0,transparent 23%,transparent 68%,#060917ea 100%),radial-gradient(ellipse at center,transparent 40%,#01041099);pointer-events:none}
 nav,.hud,.compass,.actionbar,.partybar,.aim,.story,.notice{position:absolute}
 nav{z-index:8;top:10px;left:12px;right:12px;display:flex;align-items:center;gap:4px;pointer-events:none}
 nav>*{pointer-events:auto}
-nav button,.actionbar button,.partybar button,.notice button{background:linear-gradient(#273446ec,#0b121eeb);border:1px solid #9380659c;color:#ffe6b7;box-shadow:inset 0 0 0 2px #0a0d1855,0 3px 7px #0005;padding:8px 12px;min-height:41px;gap:7px}
+nav button,.actionbar button,.partybar button,.notice button{color:#ffe6b7;padding:8px 12px;min-height:41px;gap:7px}
 nav button:hover,.actionbar button:hover,.partybar button:hover,nav button[aria-pressed=true],.notice button:hover{border-color:#ffda8a;background:#3a3330}
 nav button:disabled,.sheet button:disabled{opacity:.48;cursor:default}
 nav strong{font:600 clamp(18px,2vw,25px) Georgia,serif;padding:0 14px 0 5px;color:#ffe1ab;text-shadow:0 2px 7px #000}
@@ -21,7 +23,7 @@ nav button{font-size:13px;padding:5px 10px;--icon-size:23px}
 .compass span:after{transform:rotate(180deg)}
 .aim{top:23%;left:50%;transform:translateX(-50%);display:grid;justify-items:center;text-align:center;color:#ffebbe;text-shadow:0 2px 5px #000;font:20px Georgia,serif;pointer-events:none}
 .aim progress,.sheet progress{width:150px;height:8px;accent-color:#e07658}
-.story{left:50%;transform:translateX(-50%);bottom:111px;width:min(575px,75vw);font:17px/1.32 Georgia,serif;text-align:center;color:#fff3ce;text-shadow:0 1px 5px #000,0 1px 6px #000;pointer-events:none}
+.story{left:50%;transform:translateX(-50%);bottom:117px;width:min(575px,75vw);font:17px/1.32 Georgia,serif;text-align:center;color:#fff3ce;text-shadow:0 1px 5px #000,0 1px 6px #000;pointer-events:none}
 .story b{display:block;font-size:25px;color:#ffe298}
 .actionbar{bottom:28px;left:50%;transform:translateX(-50%);display:flex;gap:5px;align-items:center;--icon-size:24px}
 .actionbar button{min-width:47px;font-size:14px;padding:8px}
@@ -38,40 +40,35 @@ nav button{font-size:13px;padding:5px 10px;--icon-size:23px}
 .notice button{margin-left:6px}
 desktop-window:not([floating]){top:70px;left:clamp(8px,17px + var(--desktop-slot)*19px,100vw - var(--window-width) - 10px);--window-height:calc(100dvh - 82px)}
 desktop-window#desktop-discussion:not([floating]){left:calc(50% - min(205px,50vw - 8px));top:15%;--window-height:80dvh}
-.sheet{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr);container-type:inline-size;padding:15px;color:#e1e3de;background:linear-gradient(130deg,#213346,#0d1622 80%);line-height:1.4;overflow-wrap:anywhere}
-.sheet[data-app=magic],.sheet[data-app=spellbook]{background:linear-gradient(145deg,#372946,#10182b)}
-.sheet[data-app=realm],.sheet[data-app=world]{background:linear-gradient(145deg,#203e37,#0e1c28)}
-.sheet[data-app=discussion],.sheet[data-app=inventory]{background:linear-gradient(145deg,#342c2c,#101727)}
-.sheet b,.sheet strong{color:#ffdc99}
-.sheet b{font:600 19px Georgia,serif}
-.sheet p,.sheet small{color:#c3d1dc;margin:0;display:block;font-size:13px}
-.sheet button{border:1px solid #bdc6da40;background:#ecf5ff0c;min-height:39px;padding:7px 9px}
-.sheet button:enabled:hover,.sheet button[aria-pressed=true]{color:#ffdc99;border-color:#cca673;background:#fbeac319}
-.sheet .entry,.sheet .row,.sheet .dial-field{display:flex;gap:8px;align-items:center}
-.sheet .row{flex-wrap:wrap}
-.sheet .row>*{flex:1}
-.sheet .entry>span{flex:1;text-align:left}
-.sheet label{min-width:0;display:grid;gap:5px;font-size:13px;color:#d5dfeb}
-.sheet label::first-letter{text-transform:uppercase}
-.sheet .pair,.plan,.tools{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.sheet select,.sheet input{width:100%;min-width:0;min-height:37px;color:#faf1d8;font-size:15px;background:#0e1723;border:1px solid #98846591;border-radius:4px;padding:6px 8px}
-.sheet .warning{background:#62272e;color:#ffe5ac;padding:9px}
-.sheet .plan{grid-template-columns:minmax(0,1fr) 184px;align-items:start}
-.sheet .tools{gap:4px}
-.sheet .tools button{font-size:13px;padding:5px;min-height:34px;text-transform:capitalize}
-creature-portrait{width:52px;max-width:100%}
-@container(max-width:495px){.sheet .plan{grid-template-columns:1fr}.sheet .tools{grid-template-columns:repeat(4,minmax(0,1fr))}.sheet .tools button{font-size:12px}}
-@container(max-width:325px){.sheet .tools{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet .pair{grid-template-columns:1fr}}
+${cabinet}
+${bankStyle}
+nav{padding:5px 8px;border-block:1px solid #a57536;box-shadow:0 3px 9px #0009,inset 0 0 0 2px #130b07,inset 0 0 0 3px #c08c3e42;background:var(--grain),repeating-linear-gradient(2deg,#27180e2b 0 2px,#87542f17 3px 4px),linear-gradient(90deg,#261309f7,#57341df2,#24150df7);border-radius:6px}
+nav button:not(.swatch){font-size:14px;padding:6px 9px;gap:6px;flex:none}
+nav strong{font-variant:small-caps;letter-spacing:.025em;font-size:23px}
+nav .lantern{color:#ffd889}
+.actionbar,.partybar{--enamel:#265b54;--jewel:#c1ffcd}
+.actionbar button:not(.swatch){font-size:15px}.actionbar{padding:6px;border-radius:7px;border:1px solid #a57c4c;background:var(--grain),linear-gradient(#4f3321,#201008);box-shadow:0 3px 14px #000b,inset 0 0 0 2px #100700}
+.actionbar .primary:not(.swatch){background:linear-gradient(#f6d592,#d89c4a 55%,#b78037);color:#2b1707;text-shadow:0 1px #ffe2a78c}
+.partybar button:not(.swatch){background:linear-gradient(95deg,#3c2619ed,#1e1915f5);font:16px Georgia,serif}
+.partybar button[aria-pressed=true]:not(.swatch){background:linear-gradient(95deg,#173b39,#17211e);border-color:#f3ce86;color:#ffecb3}
+.partybar progress,.aim progress{appearance:none;background:#130d09;border-radius:3px;box-shadow:0 0 0 1px #9d754a60;overflow:hidden}
+.partybar progress::-webkit-progress-bar,.aim progress::-webkit-progress-bar{background:#130d09}
+.partybar progress::-webkit-progress-value{background:linear-gradient(#96efa4,#32866c)}
+.aim progress::-webkit-progress-value{background:linear-gradient(#ffae87,#be4130)}
+@media(max-width:1310px){nav strong{font-size:19px}nav button:not(.swatch){padding-inline:6px}}
+@media(max-width:1260px){nav button span{display:none}}
+@media(max-width:670px){nav{padding:3px 4px}nav button:not(.swatch){padding-inline:4px;min-width:32px}nav .lantern{display:none}.actionbar button:not(.swatch){font-size:13px}.actionbar .primary:only-child{grid-column:1/-1}.actionbar{padding:4px}}
+@media(max-width:355px){nav button:not(.swatch){min-width:28px;padding-inline:3px}}
 @media(max-width:1220px){nav button span{display:none}.partybar button{width:160px}.actionbar kbd{display:none}.story{max-width:52vw}}
 @media(max-width:930px){.partybar button:not([aria-pressed=true]){display:none}.partybar{bottom:96px;left:14px}.story{bottom:149px;max-width:90vw}.notice{bottom:104px}.actionbar{bottom:23px}nav .optional{display:none}nav strong{padding-right:6px}.aim{top:25%}}
 @media(max-width:670px){
  nav{top:6px;left:7px;right:7px;gap:3px}nav .wide,nav strong{display:none}nav button{padding:5px 7px;min-width:35px;min-height:39px}
- .hud{left:12px;top:61px;max-width:65vw}.hud strong{font-size:20px}.hud small{font-size:10px}
- .compass{top:62px;right:12px;left:auto;transform:none}.compass span:before,.compass span:after{display:none}
+ .hud{left:12px;top:64px;max-width:65vw}.hud strong{font-size:20px}.hud small{font-size:10px}
+ .compass{top:65px;right:12px;left:auto;transform:none}.compass span:before,.compass span:after{display:none}
  .aim{top:27%;font-size:17px}.notice{font-size:12px;bottom:125px}.notice small{font-size:10px}
  .actionbar{display:grid;grid-template-columns:repeat(4,1fr);bottom:12px;width:min(95vw,440px)}
  .actionbar button{min-width:0;min-height:43px;padding:6px;font-size:12px}.actionbar button span{display:none}
- .partybar{bottom:117px}.story{bottom:175px;font-size:15px;width:91vw}.partybar button{width:150px}
+ .partybar{bottom:117px}.story{bottom:178px;font-size:15px;width:91vw}.partybar button{width:150px}
  desktop-window:not([floating]){top:58px;--window-height:calc(100dvh - 66px)}
 }
 @media(max-height:570px){

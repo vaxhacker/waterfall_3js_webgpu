@@ -44,12 +44,12 @@ export class IconPainter extends LitElement {
   }
   static override styles = css`
     :host{display:grid;gap:10px;color:inherit;--icon-size:42px;font:inherit;min-width:0}
-    button,a{cursor:pointer;font:inherit;font-size:13px;background:#263348;border:1px solid #647089;color:#ffe3b3;padding:7px 8px;text-decoration:none;text-align:center}
+    button,a{cursor:pointer;font:inherit;font-size:13px;background:linear-gradient(#5e4028,#201309);box-shadow:inset 0 0 0 2px #0004,0 2px 3px #070202;border:1px solid #ae834c;color:#ffe3b3;padding:7px 8px;text-decoration:none;text-align:center}
     button:hover,a:hover,button:focus-visible,button[aria-pressed=true]{outline:2px solid #ffdf8b;z-index:1}
-    .paper{display:grid;grid-template-columns:repeat(14,1fr);width:min(100%,294px);aspect-ratio:1;justify-self:center;touch-action:none;user-select:none;background:repeating-conic-gradient(#242e40 0 25%,#364460 0 50%) 0 0/14.285714% 14.285714%}
+    .paper{box-shadow:0 0 0 1px #e9c282,0 0 0 4px #382410,0 1px 6px 3px #020103;margin-block:5px;display:grid;grid-template-columns:repeat(14,1fr);width:min(100%,294px);aspect-ratio:1;justify-self:center;touch-action:none;user-select:none;background:repeating-conic-gradient(#242e40 0 25%,#364460 0 50%) 0 0/14.285714% 14.285714%}
     .paper button{padding:0;border:0;box-shadow:inset 0 0 0 .5px #050c1e66;cursor:crosshair}
     .palette{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
-    .palette button{min-height:30px;padding:1px}
+    .palette button{border-radius:4px;min-height:34px;padding:1px}
     .palette button:last-child{grid-column:span 2}
     footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
   `

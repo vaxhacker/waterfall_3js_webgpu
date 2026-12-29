@@ -76,9 +76,55 @@ try {
 			apps: await page.evaluate(() => window.sorcerer.desktop.apps.length),
 		});
 		await shot("hall");
+		await page.evaluate(() => {
+			window.location.hash = "app=light";
+		});
+		await page.locator("#desktop-light").waitFor();
+		await shot("lantern");
+		const light = () =>
+			page.evaluate(() => window.sorcerer.project.state.world.floors[0].light);
+		const start = await light();
+		const dial = page.locator("#desktop-light brass-dial").first();
+		const knob = dial.locator("input[type=range]");
+		await knob.press("ArrowRight");
+		assert.equal(await light(), start + 1);
+		await page.evaluate(() => window.sorcerer.project.undo());
+		const box = await knob.boundingBox();
+		assert.ok(box && box.width >= 55);
+		const x = box.x + box.width / 2,
+			y = box.y + box.height / 2;
+		if (mobile) {
+			const cdp = await page.context().newCDPSession(page);
+			for (const [type, dx] of [
+				["touchStart", 0],
+				["touchMove", 16],
+				["touchMove", 41],
+				["touchEnd", 0],
+			]) {
+				await cdp.send("Input.dispatchTouchEvent", {
+					type,
+					touchPoints: type === "touchEnd" ? [] : [{ x: x + dx, y }],
+				});
+			}
+			await cdp.detach();
+		} else {
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			await page.mouse.move(x + 40, y, { steps: 8 });
+			await page.mouse.up();
+		}
+		assert.ok((await light()) > start);
+		await page.evaluate(() => window.sorcerer.project.undo());
+		assert.equal(await light(), start);
+		const exact = dial.locator("input[type=number]");
+		await exact.fill("77");
+		await exact.press("Enter");
+		assert.equal(await light(), 77);
+		await close("light");
 		await click("Inventory");
 		await page.locator("inventory-panel").waitFor();
 		await shot("inventory");
+		assert.equal(await page.locator("inventory-panel brass-meter").count(), 2);
 		await click("Equip");
 		assert.equal((await state()).party[0].weapon, 0);
 		await close("inventory");
@@ -142,6 +188,11 @@ try {
 		);
 		for (const id of apps) {
 			await open(id);
+			assert.equal(
+				await page.locator("#desktop-" + id + " guild-plate").count(),
+				1,
+				id,
+			);
 			const dims = await page
 				.locator("#desktop-" + id + " .sheet")
 				.evaluate((node) => [

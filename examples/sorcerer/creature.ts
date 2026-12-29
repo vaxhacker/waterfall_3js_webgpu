@@ -1,7 +1,8 @@
 import { LitElement, html, css } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
-import { dialField } from '@waterfallsim/studio/ui/panel-dial'
-import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { dial, defineInstruments } from '@sorcerersimulator/sdk/instruments'
+import { plate, defineHeraldry } from '@sorcerersimulator/sdk/heraldry'
+import { bankStyle, fittings } from '@sorcerersimulator/sdk/finish'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { shapes, type Enemy } from '@sorcerersimulator/sdk/world'
@@ -13,58 +14,63 @@ export class CreatureEditor extends LitElement {
   declare creature: Enemy | undefined
   static override styles = [
     ...foundation,
+    fittings,
+    bankStyle,
     css`
-    :host{display:grid;gap:14px;color:#ffe8bc;--dial-size:70px}
-    header,.pair,.dial-field{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
-    header{grid-template-columns:38% 1fr}
-    .dial-field{grid-template-columns:auto minmax(0,1fr);gap:4px}
-    label{display:grid;gap:4px;min-width:0}
-    input,select{box-sizing:border-box;width:100%;min-width:0;padding:7px;color:#f4ede0;background:#0c1725;border:1px solid #997d58;border-radius:5px;font-size:15px;min-height:38px}
-    div{min-width:0}p{color:#b7c7d8;margin:0;line-height:1.5}
+    :host{display:grid;gap:14px;color:#ffe8bc;container-type:inline-size}
+    header{display:grid;grid-template-columns:minmax(0,39%) minmax(0,1fr);gap:14px;align-items:center}
+    p{color:#e7d8bf;margin:0;line-height:1.5}
     .stack{display:grid;gap:10px}
-    :host{container-type:inline-size}
-    @container(max-width:350px){.dial-field{grid-template-columns:1fr}.pair .dial-field panel-dial{justify-self:center}}
+    input[type=color]{padding:3px}
+    creature-portrait{border:3px double #c19256;border-radius:50% 50% 5px 5px;overflow:hidden;background:radial-gradient(circle,var(--aura) -55%,#100e1c 76%);box-shadow:0 0 0 2px #180d08,0 4px 10px #0008}
+    @container(max-width:348px){header{gap:8px}.bank{--knob:85px}}
   `,
   ]
-  private updateCreature(patch: Partial<Enemy>) {
+  private updateCreature(patch: Partial<Enemy>, group?: string) {
     this.dispatchEvent(
-      new CustomEvent('creature-change', {
-        detail: { ...this.creature, ...patch },
-        bubbles: true,
-        composed: true,
-      }),
+      Object.assign(
+        new CustomEvent('creature-change', {
+          detail: { ...this.creature, ...patch },
+          bubbles: true,
+          composed: true,
+        }),
+        { group },
+      ),
     )
   }
   protected override render() {
     const e = this.creature
     if (!e) return html``
-    return html`<header><creature-portrait .creature=${e}></creature-portrait><div class="stack">
+    return html`<header><creature-portrait style=${'--aura:' + e.color} .creature=${e}></creature-portrait><div class="stack">
       <label>Creature name<input maxlength="48" .value=${e.name} @change=${(v: Event) => this.updateCreature({ name: (v.target as HTMLInputElement).value.trim() || e.name })}></label>
       <label>Silhouette${indexedSelect({ label: 'Silhouette' }, shapes, shapes.indexOf(e.shape), i => this.updateCreature({ shape: shapes[i]! }))}</label>
       <label>Aura<input type="color" .value=${e.color} @change=${(v: Event) => this.updateCreature({ color: (v.target as HTMLInputElement).value })}></label>
       </div></header>
-      <div class="pair">${dialField('Health', e.hp, 1, 9999, 'Total hit points', hp => this.updateCreature({ hp }))}
-      ${dialField('Attack', e.attack, 0, 999, 'Damage per hit', attack => this.updateCreature({ attack }))}</div>
-      <div class="pair">${numberField('Armor', e.armor, 0, 999, 'Physical damage blocked', armor => this.updateCreature({ armor }), true)}
-      ${numberField('Bounty', e.bounty, 0, 999, 'Gold and XP', bounty => this.updateCreature({ bounty }), true)}</div>
+      <div class="bank">${(['hp', 'attack', 'armor', 'bounty'] as const).map(k => dial(k === 'hp' ? 'Health' : k, e[k], (n, g) => this.updateCreature({ [k]: n }, g), k === 'hp' ? 1 : 0, k === 'hp' ? 9999 : 999))}</div>
       <label>Combat behavior${indexedSelect({ label: 'Combat behavior' }, behaviors, behaviors.indexOf(e.behavior), i => this.updateCreature({ behavior: behaviors[i]! }))}</label>
       <p>${{ guard: 'Strikes back at close range.', berserk: 'Attacks deal 50% more damage below half health.', leech: 'Heals for one third of the damage it inflicts.' }[e.behavior]}</p>`
   }
 }
 export function defineCreatureEditor() {
   defineElements()
+  defineHeraldry()
+  defineInstruments()
   if (!customElements.get('creature-editor')) customElements.define('creature-editor', CreatureEditor)
 }
 /** Install one independent editor per species. State and instance limits belong to the caller. */
-export function creatureApp(id: string, read: () => Enemy, write: (creature: Enemy) => void): DesktopApp {
+export function creatureApp(
+  id: string,
+  read: () => Enemy,
+  write: (creature: Enemy, group?: string) => void,
+): DesktopApp {
   defineCreatureEditor()
   return {
     id,
     title: read().name,
     icon: 'eye',
     description: 'Creature · appearance, stats and behavior',
-    width: 410,
+    width: 478,
     view: () =>
-      html`<section class="sheet"><creature-editor .creature=${read()} @creature-change=${(e: CustomEvent<Enemy>) => write(e.detail)}></creature-editor></section>`,
+      html`<section class="sheet" data-app="creature">${plate('creature', 'Form', read().shape, 'Manner', read().behavior)}<creature-editor .creature=${read()} @creature-change=${(e: CustomEvent<Enemy> & { group?: string }) => write(e.detail, e.group)}></creature-editor></section>`,
   }
 }

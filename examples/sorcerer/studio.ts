@@ -19,6 +19,7 @@ const shortcuts: Record<string, string> = {
   m: 'map',
   j: 'journal',
   g: 'guide',
+  l: 'light',
 }
 const keys: Record<string, Move> = {
   w: 'forward',
@@ -212,6 +213,7 @@ export class SorcererDesktop extends LitElement {
       class=${i === 6 ? 'optional' : i === 4 ? 'tiny' : ''} @click=${() => this.open(a.id)}>
       ${i < 5 ? html`<relic-icon kind=${['party', 'pack', 'book', 'blade', 'map'][i]}></relic-icon>` : icon(a.icon, 19)}<span>${a.title}</span></button>`,
     )}
+    <button class="lantern" aria-label="Lantern" title="Lantern · L" aria-pressed=${this.desktop.active === 'light' && !this.hiddenWindows} @click=${() => this.open('light')}>${icon('flame', 19)}<span>Lantern</span></button>
     <div class="spacer"></div>
     <button title="Undo" aria-label="Undo" ?disabled=${!this.project.canUndo} @click=${() => this.project.undo()}>${icon('undo', 18)}</button>
     <button class="wide" title="Redo" aria-label="Redo" ?disabled=${!this.project.canRedo} @click=${() => this.project.redo()}>${icon('redo', 18)}</button>

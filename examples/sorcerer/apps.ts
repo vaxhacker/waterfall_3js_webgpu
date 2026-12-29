@@ -1,10 +1,11 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { indexedSelect, rangeField } from '@waterfallsim/sdk/controls'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { scriptPanel, type AppAutomation } from '@waterfallsim/sdk/automation'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
-import { dialField } from '@waterfallsim/studio/ui/panel-dial'
+import { defineInstruments, dial, meter, selector } from '@sorcerersimulator/sdk/instruments'
+import { defineHeraldry, plate } from '@sorcerersimulator/sdk/heraldry'
 import { creatureApp } from '@sorcerersimulator/sdk/creature'
 import { defineInventory } from '@sorcerersimulator/sdk/inventory'
 import { appendFloor, paint, type Project, type Book } from '@sorcerersimulator/sdk/project'
@@ -13,6 +14,7 @@ import { toMap, fromMap } from '@sorcerersimulator/sdk/exchange'
 import {
   alive,
   answer,
+  choose,
   deploy,
   govern,
   holdings,
@@ -38,9 +40,6 @@ import {
 
 type View = () => TemplateResult
 type Change = (b: Book) => void
-function num(label: string, value: number, fn: (n: number) => void, min = 0, max = 999) {
-  return numberField(label, value, min, max, label, fn, true)
-}
 function text(label: string, value: string, fn: (s: string) => void, max = 48) {
   return html`<label>${label}<input .value=${live(value)} maxlength=${max} @change=${(e: Event) => fn((e.target as HTMLInputElement).value.trim())}></label>`
 }
@@ -75,6 +74,8 @@ export class Workshop {
     readonly refresh: () => void,
     automation: AppAutomation,
   ) {
+    defineInstruments()
+    defineHeraldry()
     defineInventory()
     this.console = scriptPanel(automation, 'status()')
   }
@@ -87,14 +88,117 @@ export class Workshop {
     }
     this.refresh()
   }
-  edit(fn: Change) {
-    this.run(() => this.project.edit(fn))
+  edit(fn: Change, group?: string) {
+    this.run(() => this.project.edit(fn, group))
   }
   get w() {
     return this.project.state.world
   }
   get r() {
     return this.project.state.run
+  }
+  private header(id: string) {
+    const { r, w } = this,
+      area = w.floors[r.z]!,
+      hero = r.party[r.active]!
+    const face = (left: string, reading: string | number, right: string, result: string | number) =>
+      plate(id, left, reading, right, result)
+    switch (id) {
+      case 'party':
+        return face(
+          'Standing',
+          r.party.filter(m => m.hp).length + ' / ' + r.party.length,
+          'Front rank',
+          r.party.filter(m => !m.rear && m.hp).length,
+        )
+      case 'inventory':
+        return face(
+          'Purse',
+          r.gold + ' g',
+          'In pack',
+          r.bag.reduce((a, b) => a + b, 0),
+        )
+      case 'spellbook':
+        return face(
+          'Mana',
+          hero.mana + ' / ' + w.heroes[r.active]!.mana,
+          'Prepared',
+          w.spells[hero.spell]!.name,
+        )
+      case 'tactics':
+        return face(
+          'Formation',
+          r.battle ? 'Deployed' : 'Marching',
+          'Standing',
+          r.party.filter(m => m.hp).length + ' / ' + r.party.length,
+        )
+      case 'map':
+        return face(
+          'Bearing',
+          directions[r.d]!,
+          'Mapped',
+          Math.round((r.seen[r.z]!.filter(Boolean).length / area.cells.length) * 100) + '%',
+        )
+      case 'plan':
+        return face(
+          'Grid',
+          w.floors[Math.min(this.z, w.floors.length - 1)]!.width +
+            ' × ' +
+            w.floors[Math.min(this.z, w.floors.length - 1)]!.height,
+          'Brush',
+          this.brush,
+        )
+      case 'archive':
+        return face('Floors', w.floors.length, 'Turn', r.turn)
+      case 'realm':
+        return face('Season', 1 + Math.floor(r.turn / 8), 'Income', '+' + holdings(r) * w.income + ' g')
+      case 'discussion':
+        return face('Purse', r.gold + ' g', 'Lore', r.lore)
+      case 'journal':
+        return face('Depth', r.z + 1, 'Turn', r.turn)
+      case 'world':
+        return face('Realm', w.name, 'Relic', w.relic)
+      case 'light':
+        return face('Depth', r.z + 1, 'Step', w.stride * 3 + ' ms')
+      case 'heroes':
+        return face('Company', w.heroes.length + ' / 6', 'Classes', new Set(w.heroes.map(v => v.role)).size)
+      case 'forge':
+        return face(
+          'Stock',
+          w.items.length,
+          'Equipped',
+          r.party.reduce((a, v) => a + Number(v.weapon >= 0) + Number(v.suit >= 0) + Number(v.belt >= 0), 0),
+        )
+      case 'magic':
+        return face('Spells', w.spells.length, 'Schools', new Set(w.spells.map(v => v.effect)).size)
+      case 'icons':
+        return face('Canvas', '14 × 14', 'Custom', [...w.items, ...w.spells].filter(a => a.pixels).length)
+      case 'events':
+        return face(
+          'Speakers',
+          w.events.length,
+          'Replies',
+          w.events.reduce((n, e) => n + e.choices.length, 0),
+        )
+      case 'signs':
+        return face(
+          'Tablets',
+          w.inscriptions.length,
+          'Placed',
+          w.floors.reduce((n, f) => n + f.cells.filter(c => c.kind === 'inscription').length, 0),
+        )
+      case 'bestiary':
+        return face(
+          'Species',
+          w.enemies.length,
+          'Lairs',
+          w.floors.reduce((n, f) => n + f.cells.filter(c => c.kind === 'enemy').length, 0),
+        )
+      case 'script':
+        return face('Turn', r.turn, 'Cell', r.p)
+      default:
+        return face('Location', area.name, 'Facing', directions[r.d]!)
+    }
   }
   private app(
     id: string,
@@ -110,7 +214,7 @@ export class Workshop {
       icon,
       width,
       description,
-      view: () => html`<section class="sheet" data-app=${id}>
+      view: () => html`<section class="sheet" data-app=${id}>${this.header(id)}
       ${this.message ? html`<div class="warning" role="status">${this.message}</div>` : nothing}${view()}</section>`,
     }
   }
@@ -118,11 +222,12 @@ export class Workshop {
     return html`<button ?disabled=${disabled} @click=${() => this.run(fn)}>${label}</button>`
   }
   private active() {
-    return pick(
+    const living = this.w.heroes.flatMap((h, index) => (this.r.party[index]!.hp ? [{ h, index }] : []))
+    return selector(
       'Active hero',
-      this.w.heroes.map((v, i) => v.name + (this.r.party[i]!.hp ? '' : ' · down')),
-      this.r.active,
-      i => this.run(() => this.project.choose(i)),
+      living.map(({ h }) => h.name + ' · ' + h.role),
+      living.findIndex(v => v.index === this.r.active),
+      (n, group) => this.edit(b => choose(b.run, living[n]!.index), group),
     )
   }
   private dungeon() {
@@ -230,7 +335,9 @@ export class Workshop {
     const order = (action: Parameters<typeof tactics>[2], cell = 0) =>
       this.edit(v => tactics(v.world, v.run, action, cell))
     const s = w.spells[r.party[r.active]!.spell]!
-    return html`<strong>Round ${b.round} · ${foe.enemy.name} · ${foe.enemy.hp - r.wounds[r.z]![b.enemy]!} HP</strong>
+    return html`<div class="duel"><creature-portrait .creature=${foe.enemy}></creature-portrait>
+      <div><strong>Round ${b.round} · ${foe.enemy.name}</strong>
+      <progress max=${foe.enemy.hp} value=${foe.enemy.hp - r.wounds[r.z]![b.enemy]!}></progress> ${foe.enemy.hp - r.wounds[r.z]![b.enemy]!} HP</div></div>
       <battle-grid .book=${this.project.state}
        @hero-pick=${(e: CustomEvent<number>) => this.run(() => this.project.choose(e.detail))}
        @battle-step=${(e: CustomEvent<number>) => order('move', e.detail)}></battle-grid><b>${w.heroes[r.active]!.name} · ${r.party[r.active]!.mana} MP</b>
@@ -259,15 +366,15 @@ export class Workshop {
         b.world.heroes[i]!.role = v
       }),
     )}
-    ${(['hp', 'mana', 'might', 'focus'] as const).map(k =>
-      num(
+    </div><div class="bank">${(['hp', 'mana', 'might', 'focus'] as const).map(k =>
+      dial(
         k,
         h[k],
-        v =>
+        (v, group) =>
           this.edit(b => {
             b.world.heroes[i]![k] = v
             if (k === 'hp' || k === 'mana') b.run.party[i]![k] = v
-          }),
+          }, group),
         k === 'hp' || k === 'might' ? 1 : 0,
       ),
     )}</div>
@@ -325,14 +432,14 @@ export class Workshop {
   private spells() {
     const { w, r } = this,
       m = r.party[r.active]!
-    return html`${this.active()}${w.spells.map(
+    return html`${this.active()}<div class="spell-list">${w.spells.map(
       (s, i) => html`<button class="entry" aria-pressed=${i === m.spell} @click=${() =>
         this.edit(b => {
           b.run.party[r.active]!.spell = i
         })}>
       <relic-icon kind=${s.effect} .pixels=${s.pixels}></relic-icon><span>${s.name}<small>${s.effect} · power ${s.power} · ${s.cost} MP</small></span>${m.spell === i ? 'Ready' : 'Prepare'}</button>`,
     )}
-      <p>Blast and drain reach four spaces down the hall. Mend restores the whole company. Drain heals the caster for half the damage dealt.</p>
+      </div><p>Blast and drain reach four spaces down the hall. Mend restores the whole company. Drain heals the caster for half the damage dealt.</p>
       ${this.button('Cast prepared spell', () => this.project.move('cast'), !!r.battle || r.discussion >= 0)}`
   }
   private forge(magic: boolean) {
@@ -366,40 +473,49 @@ export class Workshop {
           else b.world.items[i]!.effect = goods[n]!
         }),
       )}
-      ${dialField('Power', t.power, 1, 999, 'Effect magnitude', v =>
-        this.edit(b => {
-          b.world[key][i]!.power = v
-          if (!magic)
-            for (const m of b.run.party) {
-              if (m.weapon === i) m.blade = v
-              if (m.suit === i) m.armor = v
-            }
-        }),
+      <div class="bank">${dial(
+        'Power',
+        t.power,
+        (v, group) =>
+          this.edit(b => {
+            b.world[key][i]!.power = v
+            if (!magic)
+              for (const m of b.run.party) {
+                if (m.weapon === i) m.blade = v
+                if (m.suit === i) m.armor = v
+              }
+          }, group),
+        1,
+        999,
       )}
-      <div class="pair">${
+      ${
         'cost' in t
-          ? html`${num('Mana cost', t.cost, v =>
+          ? html`${dial('Mana cost', t.cost, (v, group) =>
               this.edit(b => {
                 b.world.spells[i]!.cost = v
-              }),
-            )}
-      <label>Crystal<input type="color" .value=${t.color} @change=${(e: Event) =>
-        this.edit(b => {
-          b.world.spells[i]!.color = (e.target as HTMLInputElement).value
-        })}></label>`
+              }, group),
+            )}`
           : (['price', 'weight', 'bulk'] as const).map(k =>
-              num(
+              dial(
                 k,
                 t[k],
-                v =>
+                (v, group) =>
                   this.edit(b => {
                     b.world.items[i]![k] = v
-                  }),
+                  }, group),
                 0,
                 k === 'price' ? 999 : 99,
               ),
             )
       }</div>
+      ${
+        'color' in t
+          ? html`<label>Crystal<input type="color" .value=${t.color} @change=${(e: Event) =>
+              this.edit(b => {
+                b.world.spells[i]!.color = (e.target as HTMLInputElement).value
+              })}></label>`
+          : nothing
+      }
       ${this.button(
         magic ? 'Create spell' : 'Create item',
         () => {
@@ -478,10 +594,16 @@ export class Workshop {
       }),
     )}
     ${(['cost', 'amount'] as const).map(k =>
-      num(k, c[k], n =>
-        this.edit(b => {
-          b.world.events[i]!.choices[j]![k] = n
-        }),
+      dial(
+        k,
+        c[k],
+        (n, group) =>
+          this.edit(b => {
+            b.world.events[i]!.choices[j]![k] = n
+          }, group),
+        0,
+        999,
+        true,
       ),
     )}
     ${pick('Then', ['End discussion', ...w.events.map(v => v.speaker)], c.next + 1, n =>
@@ -516,9 +638,9 @@ export class Workshop {
     const { r, w } = this,
       total = holdings(r)
     return html`<b>${w.faction} · ${r.gold} gold</b><p>${total} outpost ranks · +${total * w.income} gold and +${total} lore in ${8 - (r.turn % 8)} turns</p>
-    <strong>${w.rival} · ${r.threat}% threat</strong><progress max="100" value=${r.threat}></progress>
+    <strong>${w.rival}</strong><div class="meters">${meter('Raid risk', r.threat, 100, '%')}${meter('Research', r.tech, 10)}</div>
     <p>At 100% a raid costs one outpost rank or 10 gold. Research adds one damage and slows the rival by one point per season.</p>
-    <b>${r.lore} lore · Research ${r.tech} / 10</b>
+    <b>${r.lore} lore</b>
     ${policies.map((action, i) => this.button(['Found or upgrade outpost · 10 gold', 'Research arms · 5 lore', 'Buy truce · 5 gold', 'Recall to entrance · 4 gold'][i]!, () => this.project.edit(b => govern(b.world, b.run, action))))}
     <p>Settle clear ground to survey five by five tiles. Outposts have three ranks.</p>`
   }
@@ -540,14 +662,14 @@ export class Workshop {
           b.world.facing = n
         }),
       )}
-      <div class="pair">${(['income', 'pressure', 'startingGold', 'hazard', 'danger'] as const).map(k =>
-        num(
-          k === 'danger' ? 'Damage %' : k,
+      <div class="bank">${(['income', 'pressure', 'startingGold', 'hazard', 'danger'] as const).map(k =>
+        dial(
+          k === 'danger' ? 'Damage %' : k === 'startingGold' ? 'Gold' : k,
           w[k],
-          n =>
+          (n, group) =>
             this.edit(b => {
               b.world[k] = n
-            }),
+            }, group),
           0,
           k === 'income' || k === 'pressure' ? 50 : k === 'danger' ? 300 : 999,
         ),
@@ -579,28 +701,33 @@ export class Workshop {
       ${importFile(true)}<p>A chart carries walls, foes, outposts, entry and goal. Import starts a single-floor expedition. Save the expedition to preserve every detail.</p>
       ${this.button('Restart expedition', () => this.project.restart())}
       ${this.button('Restore The Drowned Crown', () => this.project.replace(campaign()))}
-      <b>Generate a dungeon</b><div class="pair">${num(
+      <b>Generate a dungeon</b>${numberField(
         'Seed',
         this.seed,
+        0,
+        4294967295,
+        'World seed',
         v => {
           this.seed = v
         },
-        0,
-        4294967295,
+        true,
       )}
-      ${num(
+      <div class="bank">${dial(
         'Size',
         this.size,
         v => {
           this.size = v
+          this.refresh()
         },
         9,
         31,
-      )}${num(
+      )}
+      ${dial(
         'Depth',
         this.depth,
         v => {
           this.depth = v
+          this.refresh()
         },
         1,
         12,
@@ -620,7 +747,7 @@ export class Workshop {
         'inventory',
         'Inventory',
         'folder',
-        570,
+        604,
         'Equipment, pack, floor and shop',
         () => html`${this.active()}<inventory-panel .book=${this.project.state}
         @transfer=${(e: CustomEvent<{ op: Transfer; i: number }>) => this.edit(b => transfer(b.world, b.run, e.detail.op, e.detail.i))}></inventory-panel>`,
@@ -657,8 +784,8 @@ export class Workshop {
         () =>
           html`<b>${this.w.name}</b><p>${this.w.quest}</p><turn-ledger .lines=${this.r.log}></turn-ledger>`,
       ),
-      app('world', 'World', 'scene', 420, 'Story, economy and damage', () => this.world()),
-      app('light', 'Lantern', 'flame', 345, 'Materials, light, color and movement', () => {
+      app('world', 'World', 'scene', 535, 'Story, economy and damage', () => this.world()),
+      app('light', 'Lantern', 'flame', 400, 'Materials, light, color and movement', () => {
         const i = this.r.z,
           f = this.w.floors[i]!
         return html`<b>${f.name}</b>${pick('Stone', palettes, palettes.indexOf(f.palette), n =>
@@ -666,33 +793,47 @@ export class Workshop {
             b.world.floors[i]!.palette = palettes[n]!
           }),
         )}
-        ${dialField('Light %', f.light, 30, 160, 'Floor light', v =>
-          this.edit(b => {
-            b.world.floors[i]!.light = v
-          }),
+        <div class="bank lamp">${dial(
+          'Light %',
+          f.light,
+          (v, group) =>
+            this.edit(b => {
+              b.world.floors[i]!.light = v
+            }, group),
+          30,
+          160,
         )}
-        <label>Fire<input type="color" .value=${this.w.torch} @change=${(e: Event) =>
+        ${dial(
+          'Step time',
+          this.w.stride,
+          (v, group) =>
+            this.edit(b => {
+              b.world.stride = v
+            }, group),
+          0,
+          100,
+        )}</div>
+        <label>Flame color<input type="color" .value=${this.w.torch} @change=${(e: Event) =>
           this.edit(b => {
             b.world.torch = (e.target as HTMLInputElement).value
           })}></label>
-        ${rangeField({
-          label: 'Step duration',
-          value: this.w.stride,
-          min: 0,
-          max: 100,
-          step: 1,
-          unit: '× 3 ms',
-          tip: 'Set to zero for immediate movement',
-          change: n =>
-            this.run(() =>
-              this.project.edit(b => {
-                b.world.stride = n
-              }, 'stride'),
-            ),
-        })}`
+        <div class="swatches">${Object.entries({
+          Ember: '#f38936',
+          Moon: '#84cdff',
+          Wisp: '#7afbc1',
+          Rose: '#ff7393',
+          Void: '#b18cff',
+        }).map(
+          ([name, hue]) =>
+            html`<button aria-pressed=${this.w.torch === hue} @click=${() =>
+              this.edit(b => {
+                b.world.torch = hue
+              })}><i style=${'--flame:' + hue}></i>${name}</button>`,
+        )}</div>
+        <p>Drag a dial sideways, or enter a value below it. Each step unit adds 3 ms. Zero makes movement instant.</p>`
       }),
-      app('heroes', 'Guild', 'plus', 398, 'Design classes and recruit heroes', () => this.heroes()),
-      app('forge', 'Armory', 'probe', 390, 'Design gear and prices', () => this.forge(false)),
+      app('heroes', 'Guild', 'plus', 482, 'Design classes and recruit heroes', () => this.heroes()),
+      app('forge', 'Armory', 'probe', 486, 'Design gear and prices', () => this.forge(false)),
       app('magic', 'Spellcraft', 'atom', 390, 'Design spells', () => this.forge(true)),
       app('icons', 'Icon Studio', 'gallery', 386, 'Paint equipment and spell icons, export SVG', () => {
         const names = [
@@ -756,10 +897,10 @@ export class Workshop {
         creatureApp(
           'creature-' + i,
           () => this.w.enemies[i]!,
-          e =>
+          (e, group) =>
             this.edit(b => {
               b.world.enemies[i] = e
-            }),
+            }, group),
         ),
       ),
       app('script', 'WaterfallScript', 'json', 460, 'Script the dungeon', () => html`${this.console}`),
@@ -771,7 +912,7 @@ export class Workshop {
         'Controls and rules',
         () => html`<b>Walk the cloister</b><p>W / S step. A / D turn. Q / E strafe. Arrows work too. Space uses a stair, opens a door or strikes. F attacks. C casts. Tab through the toolbar or press P, I, B, T and M for Party, Inventory, Spellbook, Tactics and Map.</p>
       <p>Find the western key, follow the east passage and descend. Stand on stairs and use Space. A spring revives fallen heroes. Walk over caches to collect gear. A market lets you buy and sell.</p>
-      <p>H hides or restores windows. Escape closes the front window. Undo reverses a turn or edit. Chronicle saves progress. Dungeon paints the plan. Use Apps to browse creature editors, Guild, Armory, Spellcraft, Icon Studio, Encounters, World and Dominion.</p>`,
+      <p>H hides or restores windows. Escape closes the front window. Undo reverses a turn or edit. Chronicle saves progress. Dungeon paints the plan. L opens Lantern. Drag knobs up or right to increase, hold Shift for fine control or type the exact value. Use Apps to browse creature editors, Guild, Armory, Spellcraft, Icon Studio, Encounters, World and Dominion.</p>`,
       ),
     ]
   }

@@ -21,6 +21,12 @@ Play a party of adventurers in a world you can edit while walking through it. Th
 
 The orb opens the searchable list of apps. Focus the hall for movement keys. On touchscreens use the bottom controls. Use the undo and redo arrows to retrace turns or reverse edits. Motion follows the system reduced-motion preference. Lantern adjusts the step duration.
 
+## Instrument panels
+
+Press L to open Lantern. Append `#app=light`, `#app=inventory`, `#app=magic` or `#app=creature-0` to the standalone page address to launch directly into that window. The ID must already exist in the current campaign. Drag either brass knob up or right to increase its setting. On a phone, drag sideways so you can still scroll vertically. Hold Shift for finer pointer motion. Arrow keys change by one, Shift with an arrow steps by ten, and Home and End select the limits. Click a readout to enter a whole number. Undo reverses a drag. A step unit is three milliseconds. The five flame gems change the torch color immediately.
+
+In Inventory and Spellbook, turn the hero selector to switch among living party members. You can also pick a name from the selector’s list. The two needles in Inventory show the party’s pack weight and bulk. Equipping gear unloads it from the pack. Dominion shows raid risk and research. The carved shield in each app sits between two live readings. In each creature editor the four dials control health, attack, armor and bounty. Larger ranges give more travel to low values.
+
 ## Build and play
 
 - In Dungeon, tap one tile or drag a brush. Undo reverses a stroke. Select an enemy, inscription, cache or event brush and choose its catalog entry. Visit moves the party to a clear test position. Entrance changes the starting tile on the first floor. Pair Down with Up on the next floor. A stair selects the first opposite stair in row order. The survey checks structural reachability with a permanent key. It ignores combat, traps and keys from dialogue.
@@ -46,6 +52,8 @@ The TypeScript package `@sorcerersimulator/sdk` exposes the following paths to a
 | Imports beneath @sorcerersimulator/sdk | Purpose                                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | world, generate, rules                 | Data validation, connected plans, navigation, combat, trade and seasons. Independent of the DOM. |
+| instruments, metal                     | Interactive brass dials, needle meters and the WaterfallSim Studio lathe profile                 |
+| heraldry, finish                       | Engraved shields and shared cabinet, button and dial bank styles                                 |
 | pixels                                 | Palette, iconKinds, iconPixels, validPixels and iconSvg. Independent of the DOM.                 |
 | project                                | Immutable document history, transactional edits, saves and restores. Needs WaterfallSim Core.    |
 | projection, art, gpu, renderer         | Camera and depth tests, original artwork, WebGPU pipeline and compositing                        |
@@ -77,6 +85,24 @@ Serve the module and this example from the same origin. Call the registration he
 </script>
 ```
 
+### Reuse a control
+
+The dial uses WaterfallSim Studio’s RotaryDrag and a custom spindle rendered by its hardware lathe. The event bubbles through shadow roots. Pass the dial’s gesture identifier as the second argument to Project.edit to group drag samples into one undo step. For a creature editor, the same identifier is available on the creature-change event as event.group.
+
+```html
+<brass-dial label="Light %" min="30" max="160" value="100"></brass-dial>
+<brass-meter label="Light" max="160" value="100" unit="%"></brass-meter>
+<script type="module">
+  import { defineInstruments } from './Sorcerer.js'
+  defineInstruments()
+  const light = document.querySelector('brass-dial')
+  const needle = document.querySelector('brass-meter')
+  light.addEventListener('dial-input', e => { needle.value = e.detail })
+</script>
+```
+
+Give the dial a containing block and set `--knob` for the diameter, `--jewel` for its stone and `--enamel` for the shield. Load the component playground to see the hall react to the light control. Call `defineHeraldry()` before using `guild-plate` on its own.
+
 ### Use the engine
 
 ```ts
@@ -92,19 +118,22 @@ console.log(survey(world), run.p);
 
 Rules mutate the supplied run. For immutable snapshots create a Project and call `project.move('forward')` or `project.edit(draft => { ... })`. Invalid edits throw before commit. Public helpers use zero-based indices. The display uses one-based coordinates.
 
-| Registration         | Element           | Inputs                     | Event detail                             |
-| -------------------- | ----------------- | -------------------------- | ---------------------------------------- |
-| defineElements       | sorcerer-view     | book, paused               | renderer-ready with mode and diagnostic  |
-| defineElements       | dungeon-grid      | book, floor, fog, editable | cell-pick index or cell-stroke indices   |
-| defineElements       | battle-grid       | book                       | hero-pick index, battle-step destination |
-| defineElements       | party-roster      | book                       | hero-pick index                          |
-| defineElements       | creature-portrait | creature                   | display only                             |
-| defineElements       | discussion-card   | card, gold                 | choose-answer index                      |
-| defineElements       | turn-ledger       | lines                      | newest string first                      |
-| defineIcons          | relic-icon        | kind, pixels               | display only                             |
-| defineIcons          | icon-painter      | kind, pixels               | pixels-change with pixels or undefined   |
-| defineInventory      | inventory-panel   | book                       | transfer with op and i                   |
-| defineCreatureEditor | creature-editor   | creature                   | creature-change with revised record      |
+| Registration         | Element           | Inputs                                       | Event detail                             |
+| -------------------- | ----------------- | -------------------------------------------- | ---------------------------------------- |
+| defineElements       | sorcerer-view     | book, paused                                 | renderer-ready with mode and diagnostic  |
+| defineElements       | dungeon-grid      | book, floor, fog, editable                   | cell-pick index or cell-stroke indices   |
+| defineElements       | battle-grid       | book                                         | hero-pick index, battle-step destination |
+| defineElements       | party-roster      | book                                         | hero-pick index                          |
+| defineElements       | creature-portrait | creature                                     | display only                             |
+| defineElements       | discussion-card   | card, gold                                   | choose-answer index                      |
+| defineElements       | turn-ledger       | lines                                        | newest string first                      |
+| defineInstruments    | brass-dial        | label, min, max, value, unit, compact, stops | dial-input with integer value            |
+| defineInstruments    | brass-meter       | label, value, max, unit                      | display only                             |
+| defineHeraldry       | guild-plate       | device, left, reading, right, result         | display only                             |
+| defineIcons          | relic-icon        | kind, pixels                                 | display only                             |
+| defineIcons          | icon-painter      | kind, pixels                                 | pixels-change with pixels or undefined   |
+| defineInventory      | inventory-panel   | book                                         | transfer with op and i                   |
+| defineCreatureEditor | creature-editor   | creature                                     | creature-change with revised record      |
 
 A custom icon is a 196-character row-major string. A dot is transparent. Each other character is a key of `inks`. Assign the `pixels` property to override a default `kind`. Handle `pixels-change` by saving `event.detail.pixels`, deleting the field when undefined. `iconSvg(kind, pixels)` returns a standalone SVG string. See parts.html for the shared editor and inventory example.
 
