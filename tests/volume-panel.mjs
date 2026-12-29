@@ -262,15 +262,20 @@ export async function checkInstrumentMaster(fixture) {
         panel.settings = { ...panel.settings, ...patch }
       }
       press()
-      const state = { tag, level: panel.settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] }
+      const state = { tag, level: panel.settings.audioLevel, voice: panel.settings[key],
+        mute: panel.settings[mute], dry: panel.settings[dry] }
       press()
-      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel })
+      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel,
+        mixerEdits: Object.keys(patch).filter(k => /^audio(Mix|Tape[AB]Solo|Level)/.test(k)) })
     }
     return results
   })
   for (const state of results) {
     const detail = JSON.stringify(results)
-    assert.ok(state.voice > 0 && state.mute === 0 && state.dry === 0, detail)
+    assert.ok(state.voice > 0, detail)
+    assert.equal(state.mute, 1, detail)
+    assert.equal(state.dry, -60, detail)
+    assert.deepEqual(state.mixerEdits, [], detail)
     assert.equal(state.level, 0, detail)
     assert.equal(state.off, 0, detail)
     assert.equal(state.after, 0, detail)
@@ -287,7 +292,7 @@ export async function checkStreamInstruments(fixture) {
       ['wind-drone', 'Didgeridoo', 'audioDidgeridoo', '.accent'],
       ['sankyoku-studio', 'Sankyoku', 'audioSankyoku', '[data-string="0"]'],
       ['scripture-studio', 'Scripture', 'audioScripture', '.play'],
-      ['pan-ford-studio', 'PanFord', 'audioPanFord', '.trigger'],
+      ['pan-ford-studio', 'PanFord', 'audioPanFord'],
       ['rhythm-studio', 'Rings', 'audioEuclid'],
     ]) {
       const panel = document.createElement(tag)
@@ -304,6 +309,11 @@ export async function checkStreamInstruments(fixture) {
       const play = async patch => {
         Object.assign(air, patch).dispatchEvent(new Event('change'))
         await panel.updateComplete
+        if (bus === 'PanFord') {
+          // A broadcast must never bring back the old preview or fire a note.
+          if (panel.shadowRoot.querySelector('.trigger, .strike') || notes) throw Error('PAN•FORD preview returned')
+          return
+        }
         if (!button) return panel.shadowRoot.querySelector('.status').textContent
         const before = notes
         panel.shadowRoot.querySelector(button).click()
@@ -331,6 +341,7 @@ export async function checkStreamInstruments(fixture) {
         air.streamLevel = 0
         document.body.append(panel)
         const reopened = await play({})
+        if (bus === 'PanFord') continue
         reports.push({ bus, preview, live, label, videoOnly, linked, silent, localOff, remote, blocked,
           paused, resumed, reopened })
       } finally {
