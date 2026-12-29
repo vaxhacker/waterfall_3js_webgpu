@@ -3,12 +3,35 @@
   flex: none;
 }
 .trigger {
+  position: relative;
   --orb-size: 56px;
   width: var(--orb-size);
   height: var(--orb-size);
   margin: -11px -1px;
   border-radius: 50%;
   background: transparent;
+}
+/* Leave the button, focus outline and achievement animation independent. */
+.trigger::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid #abfff2a6;
+  box-shadow: 0 0 5px #5cefd94d, inset 0 0 3px #73ead538;
+  opacity: 0;
+}
+:host([rendering]) .trigger::after { opacity: .78; }
+@media (prefers-reduced-motion: no-preference) {
+  .trigger::after { transition: opacity .2s ease-out; }
+  :host([rendering]) .trigger::after {
+    animation: preparing-scene 2.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes preparing-scene {
+  from { opacity: .52; }
+  to { opacity: .93; }
 }
 .trigger:not([data-finish='glass']) {
   border-radius: 0;

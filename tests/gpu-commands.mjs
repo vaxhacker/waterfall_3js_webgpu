@@ -50,6 +50,8 @@ const { outputFiles } = await build({
       'ui/relics',
       'gpu/solid-instances',
       'gpu/cache',
+      'gpu/loading-view',
+      'gpu/loading-pipeline',
       'gpu/bank-visibility',
       'gpu/bank-lightmap',
       'gpu/field',
