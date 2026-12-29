@@ -35,7 +35,8 @@ const styles = [
  .dial-field{display:grid;justify-items:center;gap:4px;--dial-size:62px;min-width:72px}
  .dial-field label{display:grid;text-align:center;font-weight:bold}
  .dial-field input{background:#242326;color:#ffbf87;border:1px solid black;border-radius:4px;font:13px monospace;max-width:70px;text-align:center;padding:3px 0}
- footer{font-size:11px;color:#34363d}
+ footer{font-size:12px;color:#e4e3ea}
+ footer [role=status]{background:#10151ee6;border-radius:4px;padding:6px 9px;line-height:1.35}
  .add{background:#263433;color:#9bf3cf;box-shadow:inset 0 -2px #0007;min-height:35px}
  .add:hover{background:#172b2c}
  @container(max-width:700px){
