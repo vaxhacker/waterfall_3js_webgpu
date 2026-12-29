@@ -141,7 +141,7 @@ export async function checkStudioInserts(page, capture) {
         assert.equal(await get('MistMix'), 36)
         assert.equal(await get('MistValve'), 1)
         // The synced clock uses a beat strip and the three feels have their own pulse pictures.
-        assert.equal(await face.locator('beat-strip svg').count(), 1)
+        assert.equal(await face.locator('beat-strip svg[viewBox="0 0 180 24"]').count(), 1)
         assert.equal(await feel.getByRole('radio').locator('svg').count(), 3)
         await clock.press('End')
         await feel.getByRole('radio', { name: 'Triplet' }).click()
