@@ -2,8 +2,12 @@ import { defineDials } from './dials'
 import extra from './field-recordings.json'
 
 // Stored indexes are stable. The original WAV remains the Grains source.
+// railTrim is starting channel trim in dB for Bank, Pool and Crest, in
+// track order. Measured on the complete recordings at centre, targeting
+// −1.5 LU relative to Original with at least 2 dB sample peak headroom.
+// Only an explicit quick setup writes it. Playback uses the saved controls.
 export const fieldRecordings = [
-  { file: 'water', name: 'Flowing water', channels: 2, format: 'wav', credit: 'Fg2 · Aug 2008',
+  { file: 'water', name: 'Flowing water', channels: 2, format: 'wav', railTrim: [6, 5, 1], credit: 'Fg2 · Aug 2008',
     note: 'The original water recording, shared with Grains.',
     source: 'https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg' },
   ...extra,

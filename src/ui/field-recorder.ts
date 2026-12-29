@@ -83,7 +83,7 @@ export class FieldRecorder extends InstrumentPanel {
           ${appTitles.field}
         </h2>
         <small>FR-08</small>
-        ${channelIndicator(s, 'Field', block)}
+        ${channelIndicator(s, 'Field', block, s.audioMixFieldSolo >= .5 ? 'Recording solo' : 'Audio running')}
       </header>
       <nav aria-label="${appTitles.field} panels">
         <button type="button" aria-pressed=${!this.desk} @click=${() => { this.desk = false }}>Tape</button>
