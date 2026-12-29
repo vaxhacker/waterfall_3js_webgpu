@@ -4,7 +4,7 @@ import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { copyParkedLevels, sourcePower } from '../sim/arrival'
+import { copyParkedLevels, sourceOn, sourcePower } from '../sim/arrival'
 import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls } from '../sim/settings'
 import { fallsStrip } from '../sim/strip-catalog'
@@ -113,7 +113,7 @@ export class FallsStudio extends InstrumentPanel {
 
   private get block() {
     const s = this.settings
-    const source = layers.some(key => s[key] || s.routes[key]) ? '' : 'Raise a Falls fader'
+    const source = sourceOn(this.own, fallsStrip) ? '' : 'Raise a Falls fader'
     return channelStatus(s, this.running, 'Falls', source, undefined, this.outputs)
   }
 
@@ -146,7 +146,7 @@ export class FallsStudio extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${this.own}
           hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
         <div class="power">
-          <device-power label="Falls" .enabled=${layers.some(key => this.own[key] > 0)}
+          <device-power label="Falls" .enabled=${sourceOn(this.own, fallsStrip)}
             hint="Turn off roar, spray and bubbles together. Turn back on to restore their levels. Recording and the shared tide stay unchanged."
             @power-change=${this.power}></device-power>
           ${channelIndicator(s, 'Falls', block)}

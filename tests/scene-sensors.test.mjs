@@ -7,7 +7,7 @@ import { deferred } from './deferred.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
+      'settings', 'arrival', 'strip-catalog', 'recipe', 'px24', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
       'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design', 'audio-water',
       'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', 'picture-signals', '../gpu/picture-reader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { Vector3 } from 'three'",
@@ -72,6 +72,85 @@ test('the opening falls respond to flow, gusts and a falling cork without connec
   assert.deepEqual([quiet.audioRoar, quiet.audioSpray], [s.audioRoar, s.audioSpray])
   assert.equal(chain.mode, undefined)
   assert.deepEqual(s, m.preset(0))
+})
+
+test('Falls power overrides mapped water sounds without changing recording, tide, mixer or links', async () => {
+  const owner = {}, strip = m.fallsStrip
+  const base = { ...m.preset(0), audioSwell: 37, audioField: 51, audioMixFallsDry: -7 }
+  const levels = s => strip.sources.map(key => s[key])
+  const off = m.applyPatch(base, m.sourcePower(base, strip, false, owner))
+  m.copyParkedLevels(base, off, owner)
+  const sim = new m.Simulation()
+  const chain = new m.Sidechain(() => assert.fail('No input needed'), () => off)
+  chain.syncWater(sim, off)
+  const notes = []
+  const play = m.impactBubbles(id => chain.scene.trigger(id), (...args) => notes.push(args))
+  play(off, true)
+  for (let i = 0; i < 180; ++i) sim.tick(off)
+  const muted = m.renderSettings(off, sim, chain)
+  assert.deepEqual(levels(muted), [0, 0, 0])
+  assert.equal(m.sourceOn(off, strip), false)
+  assert.deepEqual([muted.audioSwell, muted.audioField, muted.audioMixFallsDry, muted.audioMixFallsMute], [37, 51, -7, 0])
+  sim.float(new m.Vector3(0, 0, 2), off)
+  for (let i = 0; i < 84; ++i) {
+    sim.tick(off)
+    const live = m.renderSettings(off, sim, chain)
+    play(live, false)
+    assert.deepEqual(levels(live), [0, 0, 0])
+  }
+  assert.ok(chain.scene.trigger(12).count > 0)
+  assert.equal(notes.length, 0)
+  const on = m.applyPatch(off, m.sourcePower(off, strip, true, owner))
+  assert.deepEqual(on, base)
+  play(on, false)
+  assert.equal(notes.length, 0, 'restoring power does not replay a parked impact')
+  assert.ok(m.modulate(on, sim.time, chain).audioRoar > base.audioRoar)
+  assert.deepEqual(levels(m.modulate(m.preset(0), sim.time, chain)), levels(m.modulate(on, sim.time, chain)))
+  const file = m.sceneJSON(off, new m.CameraRig(), new m.Simulation(), 0)
+  const link = await m.shareURL(file, 'https://example.test/')
+  for (const text of [file, await m.readShare(new URL(link).hash)]) {
+    const restored = m.restoreScene(text, new m.CameraRig(), new m.Simulation()).settings
+    assert.deepEqual(levels(m.modulate(restored, sim.time, chain)), [0, 0, 0])
+    for (const key of ['routes', 'chainLanes', 'routeAmounts']) assert.deepEqual(restored[key], base[key])
+    const started = m.applyPatch(restored, m.sourcePower(restored, strip, true, {}))
+    assert.ok(m.modulate(started, sim.time, chain).audioRoar > 0)
+  }
+})
+
+test('zero-based automated Falls remain playable until explicitly powered off', () => {
+  const strip = m.fallsStrip, owner = {}
+  const s = m.preset(0)
+  const zero = { ...s, audioRoar: 0, audioSpray: 0, audioDrops: 0, audioMixFallsMute: 1 }
+  assert.ok(m.modulate(zero, 1, 1).audioRoar > 0)
+  assert.ok(m.sourceOn(zero, strip))
+  const off = m.applyPatch(zero, m.sourcePower(zero, strip, false, owner))
+  m.copyParkedLevels(zero, off, owner)
+  assert.equal(m.modulate(off, 1, 1).audioRoar, 0)
+  assert.equal(m.sourceOn(off, strip), false)
+  const on = m.applyPatch(off, m.sourcePower(off, strip, true, owner))
+  assert.deepEqual(on, zero)
+  const disconnected = { ...off, routes: {} }
+  m.copyParkedLevels(off, disconnected, owner)
+  const started = m.applyPatch(disconnected, m.sourcePower(disconnected, strip, true, owner))
+  assert.ok(started.audioRoar > 0)
+  const raised = m.applyPatch(off, { audioSpray: 28 })
+  assert.ok(m.sourceOn(raised, strip))
+  assert.ok(m.modulate(raised, 1, 1).audioRoar > 0)
+  assert.equal(raised.audioMixFallsMute, 1)
+})
+
+test('Falls power also gates a user PX-24 lane and preserves the pattern', () => {
+  const px24 = m.initialPattern(), strip = m.fallsStrip, owner = {}
+  px24.on = true
+  Object.assign(px24.lanes[0], { key: 'audioDrops', low: 40, high: 90 })
+  const base = m.validateSettings({ ...m.defaults, routes: {}, px24 })
+  const off = m.applyPatch(base, m.sourcePower(base, strip, false, owner))
+  m.copyParkedLevels(base, off, owner)
+  assert.equal(m.modulate(off, 0).audioDrops, 0)
+  const on = m.applyPatch(off, m.sourcePower(off, strip, true, owner))
+  assert.ok(m.modulate(on, 0).audioDrops >= 40)
+  assert.deepEqual(on, base)
+  assert.throws(() => m.validateSettings({ ...base, fallsOff: 'true' }), /Falls power/)
 })
 
 test('a plunk follows only fresh contacts on the playing deck and respects Matrix edits and mute', () => {

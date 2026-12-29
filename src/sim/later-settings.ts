@@ -84,4 +84,5 @@ export const laterDefaults = {
   audioReturnEchoLoopTone: 0,
   vintageEQ: null,
   vintageFX: null,
+  fallsOff: null,
 }

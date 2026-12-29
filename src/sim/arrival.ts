@@ -128,6 +128,16 @@ export function setSavedSwitch(owner: object, key: Parameter, state: Switch | un
 }
 export const savedSwitch = (owner: object, key: Parameter) => visits.get(owner)?.memory.switches.get(key)
 
+// Zero is a valid starting point for automation. A switch must distinguish
+// an armed source at zero from one the listener explicitly stopped.
+function mappedFalls(base: Settings, strip: Strip) {
+  return strip.id === 'Falls' && strip.sources.some(key => automated(base, key))
+}
+
+export function sourceOn(base: Settings, strip: Strip) {
+  return strip.sources.some(key => base[key] > 0) || (!base.fallsOff && mappedFalls(base, strip))
+}
+
 /** Mixer, standalone channels and inline strips share explicit power
  * changes for this visit only. Two visits can reuse the exact same frame.
  * A normal level edit that happens to reach zero never parks a source. */
@@ -136,8 +146,11 @@ export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owne
   const bank = history.managed ? history.memory.parked : history.previews?.get(base)
   const { sources } = strip
   const saved = bank?.get(strip)
-  if (enabled && !saved) return arrive(base, sources[0], '', {}, true, owner)
-  if (!enabled && sources.some(key => base[key] > 0)) {
+  const resume = strip.id === 'Falls' && base.fallsOff
+  // Removing the last route while parked can leave no level to restart.
+  if (enabled && (!saved || (resume && !sources.some(key => saved[key]) && !mappedFalls(base, strip))))
+    return arrive(base, sources[0], '', resume ? { fallsOff: null } : {}, true, owner)
+  if (!enabled && sourceOn(base, strip)) {
     const parked = new Map(bank)
     parked.set(strip, Object.fromEntries(sources.map(key => [key, base[key]])))
     history.memory = { ...history.memory, parked }
@@ -146,7 +159,9 @@ export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owne
       history.previews.set(base, parked)
     }
   }
-  const patch = enabled ? { ...saved } : Object.fromEntries(sources.map(key => [key, 0]))
+  const patch: Partial<Settings> = enabled ? { ...saved } : Object.fromEntries(sources.map(key => [key, 0]))
+  if (enabled && resume) patch.fallsOff = null
+  if (!enabled && mappedFalls(base, strip)) patch.fallsOff = true
   // Power restores a balance. It does not turn a fitted level into a manual one.
   powerEdits.add(patch)
   return patch

@@ -1,3 +1,4 @@
+import { sourceOn } from '../sim/arrival'
 import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
 import type { Parameter, Settings } from '../sim/settings'
@@ -50,7 +51,9 @@ export function sourceStatus(s: Settings | undefined, id: MeterId, solo = s && a
   if (s[mixKey(id, 'Mute')] >= .5) return 'Muted'
   if (!busAudible(s, id, solo)) return 'Solo excluded'
   if (s[mixKey(id, 'Dry')] <= -60) return 'Dry off'
-  if (strips.get(id)?.sources.every(key => !s[key] || (owner && instrumentFor(key) !== owner))) return 'Source off'
+  const strip = strips.get(id)
+  if (strip && (id === 'Falls' ? !sourceOn(s, strip) :
+    strip.sources.every(key => !s[key] || (owner && instrumentFor(key) !== owner)))) return 'Source off'
   return ''
 }
 
