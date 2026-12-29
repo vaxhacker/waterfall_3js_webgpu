@@ -98,6 +98,7 @@ export async function checkReturnRender(page) {
     const reverbMuted = await render({ ...b, audioMixFallsMute: 1 })
     const closed = await render({ ...b, audioReturnReverbBypass: 1 })
     const off = await render(bypass)
+    const neutral = await render({ ...bypass, audioFxTapeAEqEngine: 4, effectChains: { TapeA: ['EQ'] } })
     const normal = await render({ ...bypass, audioMixFallsDry: 0 })
     const glue = await render(parallel)
     const eq = await render({ ...bypass, audioTapeAMid: -6, audioTapeAMidHz: 1000 }, 1000)
@@ -186,12 +187,12 @@ export async function checkReturnRender(page) {
       after: peak(signal.subarray(rate * 0.58, rate * 0.73)), muted: peak(signal.subarray(rate * 0.96)),
     }
     engine.close()
-    return { hot, bright, dull, echoes, echoDeck, echoChanged, reverb, reverbDeck, reverbMuted, closed, off, normal,
+    return { hot, neutral, bright, dull, echoes, echoDeck, echoChanged, reverb, reverbDeck, reverbMuted, closed, off, normal,
       glue, eq, muted, isolated, switched, reopened, limited: await limit(false), released: await limit(true), passage }
   })
   const { echoes, echoDeck, echoChanged, reverb, reverbDeck, normal, glue, eq, switched, limited, released, passage } = report
   const detail = JSON.stringify(report)
-  for (const item of [report.off, report.closed, report.muted, report.isolated, report.reverbMuted]) {
+  for (const item of [report.off, report.neutral, report.closed, report.muted, report.isolated, report.reverbMuted]) {
     assert.deepEqual(item.peak, [0, 0, 0, 0], detail)
   }
   assert.ok(report.hot.peak.every(v => Number.isFinite(v) && v < 1) && report.hot.tail[0] > 0.3, detail)

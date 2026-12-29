@@ -2,7 +2,7 @@
 // Isolate CPU work while the rock changes. No GPU or built site needed.
 import assert from 'node:assert/strict'
 import { comparisonBuilds } from './comparison-builds.mjs'
-import { sampleTimes, slideEdits } from './slider-path.mjs'
+import { sampleTimes, slideEdits, slideSliders } from './slider-path.mjs'
 
 const [base] = process.argv.slice(2)
 if (!base) throw Error('Pass a baseline checkout or . for a self-comparison')
@@ -65,6 +65,18 @@ function bytes(array) {
 
 const players = builds.map(player)
 const initial = builds[0].preset(0)
+// The course dials arrived together in 1.22. Earlier scenes used the
+// original drop, straight bends, natural step heights and no lip stone.
+// Compare the eight shared sliders there. A current baseline sweeps all 12.
+const course = ['slideDrop', 'slideBend', 'slideFinish', 'slideSplit']
+const missing = slideSliders.filter(key => !Object.hasOwn(builds[0].controls, key))
+if (missing.length) assert.deepEqual(missing, course)
+const fixed = Object.fromEntries(missing.map(key => [key, builds[1].defaults[key]]))
+if (missing.length) assert.deepEqual(fixed, { slideDrop: 6.43, slideBend: 0, slideFinish: 0, slideSplit: 0 })
+for (const key of slideSliders.filter(key => !missing.includes(key))) {
+  assert.deepEqual(builds[0].controls[key].slice(1, 4), builds[1].controls[key].slice(1, 4), key)
+}
+const sliders = slideSliders.length - missing.length
 let comparedBytes = 0
 let edits = 0
 let warmup = 0
@@ -72,8 +84,8 @@ const seeds = 6
 for (let i = 0; i < seeds; i++) {
   const terrainSeed = initial.terrainSeed + i * 75
   const settings = { ...initial, terrainSeed }
-  for (const { patch, phase } of slideEdits(builds[0].controls)) {
-    Object.assign(settings, patch)
+  for (const { patch, phase } of slideEdits(builds[1].controls)) {
+    Object.assign(settings, patch, fixed)
     if (phase !== 'slide' || !settings.slideRun) continue
     const outputs = []
     // Change which version goes first. Verify the warmup seed but omit it from the timings.
@@ -97,4 +109,4 @@ for (let i = 0; i < seeds; i++) {
 }
 assert.ok(edits > warmup && warmup > 0, 'Expected both warmup and measured edits')
 const [beforeMs, afterMs] = players.map(player => player.summary())
-console.log(JSON.stringify({ seeds, edits, warmup, comparedBytes, beforeMs, afterMs }))
+console.log(JSON.stringify({ sliders, seeds, edits, warmup, comparedBytes, beforeMs, afterMs }))

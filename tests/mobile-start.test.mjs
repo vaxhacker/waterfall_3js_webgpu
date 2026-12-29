@@ -346,3 +346,85 @@ test('a computer asks twice for its graphics before it gives up, and a phone onc
   await assert.rejects(m.requestGraphics(true), /did not provide a graphics device/)
   assert.equal(asked, 1)
 })
+
+test('a stale desktop adapter gets one fresh request with its own limits', async t => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'navigator', before)
+    else delete globalThis.navigator
+  })
+  const lost = new DOMException('A valid external Instance reference no longer exists.', 'OperationError')
+  const stale = {
+    features: new Set(), limits: { maxTextureDimension2D: 8192 },
+    requestDevice: async () => { throw lost },
+  }
+  const fresh = {
+    features: new Set(['timestamp-query']), limits: { maxTextureDimension2D: 32768 },
+    requestDevice: async options => {
+      assert.deepEqual(options, { requiredFeatures: ['timestamp-query'], requiredLimits: { maxTextureDimension2D: 16384 } })
+      return 'fresh device'
+    },
+  }
+  let cards = [stale, fresh]
+  const gpu = { requestAdapter: async () => cards.shift() }
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu } })
+  assert.deepEqual(await m.requestGraphics(false), { adapter: fresh, device: 'fresh device' })
+  cards = [stale, { ...stale }, fresh]
+  await assert.rejects(m.requestGraphics(false), lost)
+  assert.deepEqual(cards, [fresh])
+  cards = [{ ...stale, requestDevice: async () => { throw Error('invalid descriptor') } }, fresh]
+  await assert.rejects(m.requestGraphics(false), /invalid descriptor/)
+  assert.deepEqual(cards, [fresh])
+})
+
+test('eager and late desktop openings request the selected sheet and pool together before scenery', async () => {
+  for (const eager of [true, false]) {
+    const device = deviceForAudit(), first = m.preset(0)
+    const maps = m.atlas(device, 512), format = 'bgra8unorm'
+    const compile = device.createRenderPipelineAsync, requests = []
+    device.createRenderPipelineAsync = spec => {
+      requests.push(spec)
+      return compile(spec)
+    }
+    const plan = eager ? m.startPlan(device, format, m.openingEffects) : undefined
+    const create = m.Renderer.overlap(device, format, plan, first)
+    // Both are already in flight before the renderer can consume its atlas.
+    assert.deepEqual(requests.slice(0, 2).map(pass => pass.label), ['fallsFS', 'poolFS'])
+    assert.equal(requests[0].depthStencil.depthWriteEnabled, true)
+    const renderer = await create(maps, first)
+    try {
+      const sheets = requests.filter(pass => pass.label === 'fallsFS' && pass.depthStencil.depthWriteEnabled)
+      assert.equal(sheets.length, 1, 'the later hint reuses the pending sheet')
+      assert.equal(requests.filter(pass => pass.label === 'poolFS').length, 1)
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+    }
+  }
+})
+
+test('a cold cut starts water materials before new stone and fire, and a repeat needs no work', async () => {
+  const device = deviceForAudit(), first = m.preset(0), format = 'bgra8unorm'
+  const maps = m.atlas(device, 512)
+  const plan = m.startPlan(device, format, m.openingEffects)
+  const renderer = await m.Renderer.overlap(device, format, plan)(maps, first)
+  const compile = device.createRenderPipelineAsync, labels = []
+  device.createRenderPipelineAsync = spec => {
+    labels.push(spec.label)
+    return compile(spec)
+  }
+  try {
+    const next = { ...first, sunBPower: 1, fire: true }
+    const waiting = renderer.prefetch(next, 'cut')
+    const pool = labels.indexOf('poolFS complete'), rock = labels.indexOf('rockFS complete')
+    assert.equal(labels[0], 'fallsFS complete')
+    assert.ok(pool > 0 && rock > pool && labels.indexOf('flameFS') > rock, labels.join(', '))
+    const count = labels.length
+    await Promise.all([waiting, renderer.prefetch(next, 'cut')])
+    assert.equal(renderer.prefetch(next, 'cut'), undefined)
+    assert.equal(labels.length, count)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+  }
+})

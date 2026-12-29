@@ -17,6 +17,7 @@ export const imageApps = [
     keys: lensKeys,
     needs: ['scene', 'live', 'running', 'readTime', 'readTargetDistance', 'watchVideo'],
     active: (s) =>
+      s.lensMotion || s.lensDrag || s.lensRush || s.lensTwirl ||
       activeProfile(s) !== 'Original' ||
       activeFilter(s) !== 'None' ||
       s.lensMm ||
@@ -31,7 +32,7 @@ export const imageApps = [
     element: 'grip-hand',
     keys: gripKeys,
     needs: ['windowLive', 'windowRig'],
-    active: (s) => (s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''),
+    active: (s) => (s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.rigShake || s.rigBuzz || s.rigKick ? 'Shake' : s.breath ? 'Sway' : ''),
   }),
   defineApp({
     id: 'textures',

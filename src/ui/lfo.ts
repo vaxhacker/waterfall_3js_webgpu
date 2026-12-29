@@ -134,7 +134,8 @@ export class LfoRack extends SettingsPanel {
       <div class="rate">
         ${guard([], () => this.print(id))}
         ${this.switch(`sync${id}`, 'Sync to tempo', 'Sync')}
-        ${this.knob(sync ? `division${id}` : `rate${id}`, sync ? 'Beats per cycle' : 'Rate')}
+        ${sync ? this.beatStrip(`division${id}`, 'Beats per cycle', this.live ?? this.settings)
+          : this.knob(`rate${id}`, 'Rate')}
         ${this.switch(`envelope${id}`, 'ADSR envelope', 'ADSR')}
       </div>
       <div class="pair">${this.knob(`depth${id}`)}${this.knob(`phase${id}`)}</div>

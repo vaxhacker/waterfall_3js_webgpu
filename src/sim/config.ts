@@ -1,3 +1,5 @@
+import { memoryKeys } from './video-router'
+import { readBank } from './router-bank'
 import { rackSwitches } from './video-rack'
 /**
  * Scene files: settings, camera and the running simulation as JSON, and back.
@@ -235,6 +237,20 @@ function vec(x: unknown) {
   if (!Array.isArray(x) || x.length !== 3) throw Error('Expected xyz coordinates')
   return new Vector3(number(x[0]), number(x[1]), number(x[2]))
 }
+function readManualLens(value: unknown, pitch: number): CameraRig['manualLens'] {
+  // Older handoffs saved no lens. Only a pitch outside the orbit range
+  // identifies one, in which case use the scene's lens controls.
+  if (value === undefined) return pitch < -.55 || pitch > 1.54 ? {} : undefined
+  const lens = record(value)
+  const manual: CameraRig['manualLens'] = {}
+  if (lens.roll !== undefined) manual.roll = number(lens.roll)
+  if (lens.fov !== undefined) {
+    const fov = number(lens.fov)
+    if (fov <= 0 || fov >= 180) throw Error('Invalid camera field of view')
+    manual.fov = fov
+  }
+  return manual
+}
 function readStone(value: unknown, settings: Settings): Stone {
   if (value === undefined) return stoneAtRelease(settings)
   const rock = record(value)
@@ -441,6 +457,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const read = groupReaders.get(key)
     if (read) {
       read(value)
+      if (key === 'routerBank') {
+        for (const patch of readBank(value)) if (patch) readAppPatch(patch, memoryKeys)
+      }
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)
@@ -626,11 +645,15 @@ export function sceneJSON(
       target: camera.target.toArray(),
       yaw: camera.yaw % (2 * Math.PI),
       pitch: camera.pitch,
+      ...(camera.lookPitch && { lookPitch: camera.lookPitch }),
+      ...(camera.lookYaw && { lookYaw: camera.lookYaw }),
+      ...(camera.lookRoll && { lookRoll: camera.lookRoll }),
       radius: camera.radius,
       auto: camera.auto,
       clock: camera.clock,
       arrival: camera.arrival,
       descent: camera.descent || undefined,
+      manualLens: camera.manualLens,
       dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
     physics: {
@@ -735,9 +758,14 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     age: number(dive.age, 0),
     touched: flag(dive.touched),
   }
+  const pitch = number(c.pitch, -Math.PI / 2, Math.PI / 2)
   const view = {
     yaw: number(c.yaw),
-    pitch: number(c.pitch, -0.55, 1.54),
+    pitch,
+    manualLens: readManualLens(c.manualLens, pitch),
+    lookPitch: number(c.lookPitch ?? 0, -Math.PI / 2, Math.PI / 2),
+    lookYaw: number(c.lookYaw ?? 0, -2 * Math.PI, 2 * Math.PI),
+    lookRoll: number(c.lookRoll ?? 0, -2 * Math.PI, 2 * Math.PI),
     radius: number(c.radius, 0.45, 37),
     target: vec(c.target),
     descent: number(c.descent ?? 0, 0),
@@ -867,6 +895,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     sim.swell.follow(live, sim.time)
     sim.motes.follow(live, sim.time)
     sim.paces.follow(live, sim.time)
+    sim.videoPaces.follow(live, sim.time)
     sim.boils.follow(live, sim.time)
   }
   sim.restoreBodies(bodies)

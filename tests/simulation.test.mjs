@@ -13,9 +13,13 @@ const { outputFiles } = await build({
     export * from './src/sim/recipe'
     export {legacyColorKey} from './src/sim/material-edits'
     export { macroKeys } from './src/sim/macro-dials'
-    export { macros, makeTarget, readMacros } from './src/sim/macros'
+    export { automated, macros, makeTarget, readMacros } from './src/sim/macros'
     export * from './src/sim/liquid-mix'
     export * from './src/sim/cascade'
+    export { ImpactSchedule } from './src/gpu/impact-schedule'
+    export { jetImpacts } from './src/sim/drains'
+    export { seeded } from './src/sim/random'
+    export { debrisLimit } from './src/sim/debris-design'
     export {liquids} from './src/sim/liquids'
     export {angleOfView,lensExposure,primeKit,irisKit} from './src/sim/lens'
     export {choices as menuChoices,switches,searchSettings} from './src/ui/catalog'
@@ -72,6 +76,14 @@ const { outputFiles } = await build({
 })
 const {
   Simulation,
+  automated,
+  ImpactSchedule,
+  jetImpacts,
+  MAX_WAVE_STEPS,
+  debrisLimit,
+  seeded,
+  advanceLive,
+  renderSettings,
   reels,
   saverUniforms,
   liquids,
@@ -281,7 +293,7 @@ test('the largest grid stays within the stability bound at max gravity and trave
     const max = { ...s, gravity: 25, travel: 2, basin: 24 }
     const sub = solverSteps(max, n)
     assert.ok((((waveSpeed(max) * STEP) / sub) * n) / POOL <= 0.6)
-    assert.ok(sub * 24 <= 128)
+    assert.ok(sub * 24 <= MAX_WAVE_STEPS)
   }
 })
 
@@ -335,13 +347,232 @@ test('the mirrored Klein seam flips position and tangential velocity', () => {
   assert.deepEqual(v.toArray(), [-4, 1, 2])
 })
 
+// Read back the CPU buffer as waves.wgsl does. A hit from before the first
+// tick (including a paused tap) belongs to that tick. Pipes get their own
+// space even when the entire allowance for hand and weather impacts is used.
+function checkImpacts(schedule, sim, settings, ticks) {
+  const first = sim.time - (ticks - 1) * STEP
+  const buckets = Array.from({ length: ticks }, () => [])
+  for (const hit of sim.impacts) {
+    const tick = Math.max(0, Math.round(((hit.time ?? sim.time) - first) / STEP))
+    buckets[tick].push(hit)
+  }
+  const written = schedule.pack(sim, settings, ticks)
+  assert.equal(sim.impacts.length, 0)
+  let offset = 0
+  for (const [tick, hits] of buckets.entries()) {
+    hits.push(...jetImpacts(settings, STEP, sim.time - (ticks - 1 - tick) * STEP))
+    const span = schedule.span(tick)
+    assert.equal(span & 63, hits.length, `impact count at tick ${tick}`)
+    if (!hits.length) continue
+    assert.equal(span >> 6, offset, `impact offset at tick ${tick}`)
+    const expected = new Float32Array(hits.flatMap(h => [h.x, h.z, h.strength, h.radius]))
+    assert.ok(expected.every(Number.isFinite))
+    assert.deepEqual(schedule.data.subarray(4 * offset, 4 * (offset + hits.length)), expected)
+    offset += hits.length
+  }
+  assert.equal(written, 4 * offset)
+  return offset
+}
+
+// Reopen in a fresh simulation. Restoring over the same objects can hide a
+// missing field when the old value happens to be the one we wanted.
+function reopenPaused(file, index) {
+  const sim = new Simulation(), camera = new CameraRig()
+  const restored = restoreScene(file, camera, sim)
+  assert.equal(restored.index, index)
+  assert.ok(sim.paused)
+  assert.equal(advanceLive(sim, 30, restored.settings), 0)
+  const before = JSON.parse(file), after = JSON.parse(sceneJSON(restored.settings, camera, sim, index))
+  assert.deepEqual(after.physics, before.physics)
+  assert.deepEqual(after.camera, before.camera)
+  assert.deepEqual(after.settings, before.settings)
+  sim.paused = false
+  return { sim, camera, base: restored.settings }
+}
+
 test('spray and disturbance buffers remain bounded under load', () => {
   const sim = new Simulation()
   for (let i = 0; i < 60; i++) sim.splash(new Vector3(), s)
   assert.equal(sim.bodies.length, MAX_BODIES)
   assert.equal(sim.impacts.length, MAX_IMPACTS)
-  for (let i = 0; i < 480; i++) sim.tick(s)
+
+  // Run a private exposure while the live scene is paused at capacity.
+  const camera = new CameraRig()
+  sim.paused = true
+  const saved = sceneJSON(s, camera, sim, 0)
+  const photo = sim.forkForPhoto()
+  const fast = { ...s, gravity: 25, basin: 24, travel: 2, timeScale: 2, outfallCount: 8, outfallFlow: 2.5 }
+  const schedule = new ImpactSchedule(MAX_WAVE_STEPS)
+  const ticks = advanceLive(photo, 30, fast)
+  assert.equal(ticks, 24)
+  assert.equal(checkImpacts(schedule, photo, fast, ticks), MAX_IMPACTS + ticks * fast.outfallCount)
+  assert.equal(advanceLive(sim, 30, s), 0)
+  assert.equal(sim.impacts.length, MAX_IMPACTS)
+  assert.ok(sceneJSON(s, camera, sim, 0) === saved, 'photo or stall moved the paused scene')
+  const resumed = reopenPaused(saved, 0)
+  assert.equal(resumed.sim.bodies.length, MAX_BODIES)
+  assert.equal(advanceLive(resumed.sim, STEP, resumed.base), 1)
+
+  // Fail on the very last drop. Earlier camera and body edits must not leak.
+  const bad = JSON.parse(saved)
+  bad.camera.yaw = 2
+  bad.physics.bodies[0].p[0] = 7
+  bad.physics.bodies.at(-1).radius = 0
+  assert.throws(() => restoreScene(JSON.stringify(bad), camera, sim), /invalid number/)
+  assert.ok(sceneJSON(s, camera, sim, 0) === saved, 'partial restore')
+  assert.equal(sim.impacts.length, MAX_IMPACTS)
+
+  // The first live tick consumes the backlog. The next must not replay it.
+  sim.paused = false
+  assert.equal(advanceLive(sim, STEP, s), 1)
+  assert.equal(checkImpacts(schedule, sim, s, 1), MAX_IMPACTS)
+  assert.equal(advanceLive(sim, STEP, s), 1)
+  assert.equal(checkImpacts(schedule, sim, s, 1), 0)
+  for (let i = 2; i < 480; i++) sim.tick(s)
   assert.equal(sim.bodies.length, 0)
+  checkImpacts(schedule, sim, s, 1)
+  assert.ok(sim.touchPool(0, 0, s))
+  assert.equal(advanceLive(sim, STEP, s), 1)
+  assert.equal(checkImpacts(schedule, sim, s, 1), 1)
+  sim.beginPour(new Vector3(), s)
+  assert.ok(sim.bodies.length > 0, 'no room for a fresh pour after the spray cleared')
+})
+
+function checkWater(sim) {
+  assert.ok(sim.bodies.length <= MAX_BODIES && sim.impacts.length <= MAX_IMPACTS)
+  let debris = 0, checkers = 0
+  for (const b of sim.bodies) {
+    if (b.debris) debris++
+    if (b.drive) checkers++
+    assert.ok(b.radius > 0 && Number.isFinite(b.p.lengthSq() + b.v.lengthSq() + b.radius + b.age + b.angle), b.kind)
+  }
+  assert.ok(debris <= debrisLimit && checkers <= 1)
+  assert.ok(sim.transit.profile.every(q => q >= 0 && q <= 24), 'discharge outside 0–24 m³/s')
+  if (sim.works.active) close(sim.works.residual, 0)
+  // Floor cells store elevation, depth and two components of momentum.
+  if (sim.floor) assert.ok(sim.floor.cells.every((x, j) => Number.isFinite(x) && (j % 4 !== 1 || x >= 0)))
+}
+
+// Repeat the gestures over the pool and the hard floor. Leave the pour
+// running while other tools compete for space in the same buffers.
+function useWaterTools(sim, live, phase, random) {
+  const p = new Vector3(random() * 6 - 3, 0, random() * 6)
+  const aim = new Vector3(random() - 0.5, 0, -1).normalize()
+  switch (phase % 6) {
+    case 0:
+      sim.beginPour(p, live)
+      sim.sendSurge(random() * 2 - 1, 2, live)
+      break
+    case 1:
+      sim.float(p, live, aim)
+      sim.dropDebris(live)
+      break
+    case 2:
+      sim.skip(p, aim, live)
+      break
+    case 3:
+      sim.pourAt = null
+      sim.splash(p, live, 1, aim)
+      break
+    case 4:
+      sim.touchPool(p.x, p.z, live)
+      break
+    case 5:
+      sim.splash(p, live, 0.25)
+      break
+  }
+}
+
+// As in drivers-random.test.mjs, each seed can run on its own. Visit every
+// preset once before wrapping to the first with a new set of edits.
+test('seeded edits, stalls and save recovery keep the water running under load', t => {
+  const start = Number(process.env.SEED ?? 0)
+  const sequences = Number(process.env.SEQUENCES ?? 2)
+  const steps = Number(process.env.STEPS ?? 24)
+  assert.ok(Number.isSafeInteger(start) && start >= 0, 'SEED must be a nonnegative integer')
+  assert.ok(Number.isSafeInteger(sequences) && sequences > 0 && Number.isSafeInteger(start + sequences),
+    'SEQUENCES must give a positive, safe range of seeds')
+  assert.ok(Number.isSafeInteger(steps) && steps > 0, 'STEPS must be a positive integer')
+  let ticks = 0, impacts = 0, saves = 0, peak = 0
+  for (let seed = start; seed < start + sequences; seed++) {
+    const random = seeded(seed)
+    const pick = values => values[Math.floor(random() * values.length)]
+    const edge = key => controls[key][pick([1, 2])]
+    const index = seed % presets.length
+    const schedule = new ImpactSchedule(MAX_WAVE_STEPS)
+    let sim = new Simulation(), camera = new CameraRig(), base = preset(index)
+    let i = 0
+    try {
+      camera.frame(base)
+      for (; i < steps; i++) {
+        // Keep the same water and objects through gate reversals, freezing,
+        // changes of basin size and switches between the pool and solid bed.
+        const phase = i % 12
+        if (phase % 3 === 0) {
+          const patch = {
+            ...editMapping(base, { key: 'flow', bit: 1, amount: pick([-1, 1]) }),
+            flow: edge('flow'), gravity: edge('gravity'), wind: edge('wind'), travel: edge('travel'),
+            worksEnabled: true, worksArea: edge('worksArea'), worksGate: edge('worksGate'),
+            worksOutlet: edge('worksOutlet'), worksSpill: edge('worksSpill'),
+            fallDirection: phase === 3 ? -2 : 2, freeze: phase === 3 ? 100 : 0,
+            hardFloor: phase >= 6, basin: edge('basin'), floorErosion: edge('floorErosion'),
+            weather: pick(['Hail', 'Sideways rain', 'Blizzard']), rain: 100,
+            outfallCount: edge('outfallCount'), outfallFlow: 2.5, timeScale: phase === 3 ? 0.05 : 2,
+            ball: pick(balls), checkerBall: edge('checkerBall'), force: edge('force'),
+            debrisOutlet: 'A + B', debrisKind: 'Mixed', pourJets: edge('pourJets'),
+          }
+          base = retune(base, applyPatch(base, patch), sim.signalTime)
+        }
+        const live = renderSettings(base, sim)
+        useWaterTools(sim, live, phase, random)
+        peak = Math.max(peak, sim.bodies.length)
+        // Two slow frames guarantee a tick even at 0.05×. Alternate long
+        // stalls with frames too short to spend the remaining tick budget.
+        const dt = phase % 6 === 0 ? 30
+          : phase === 3 || phase === 4 ? 0.1
+          : pick([0, 1 / 240, STEP, 1 / 60, 1 / 30, 0.1])
+        const elapsed = Math.min(dt, 0.1)
+        const { time, signalTime, remainder } = sim
+        const count = advanceLive(sim, dt, base, live)
+        close(sim.signalTime, signalTime + elapsed)
+        close(sim.time, time + count * STEP)
+        assert.ok(sim.remainder >= 0 && sim.remainder < STEP)
+        const spent = count * STEP + sim.remainder - remainder
+        // An automated speed can change within a frame. Otherwise every
+        // fraction of the scaled interval must be accounted for exactly.
+        if (automated(base, 'timeScale') || base.px24?.on || base.octopus?.targets.length)
+          assert.ok(spent >= elapsed * 0.05 - 1e-9 && spent <= elapsed * 2 + 1e-9, 'time scale outside limits')
+        else close(spent, elapsed * base.timeScale, 1e-9)
+        checkWater(sim)
+        const drawn = renderSettings(base, sim)
+        if (count) {
+          assert.ok(count * solverSteps(drawn, 512) <= MAX_WAVE_STEPS)
+          impacts += checkImpacts(schedule, sim, drawn, count)
+        }
+        ticks += count
+        peak = Math.max(peak, sim.bodies.length)
+        camera.orbitBy(random() * 800 - 400, random() * 400 - 200)
+        camera.zoomBy(pick([-800, 800]))
+        camera.advance(elapsed, drawn, new Set())
+        camera.update(pick([16 / 9, 9 / 16]), drawn.fov, 0, drawn, undefined, sim)
+        assert.ok(camera.vp.elements.every(Number.isFinite) && camera.inverse.elements.every(Number.isFinite))
+
+        if (phase % 6 === 5 || i === steps - 1) {
+          sim.paused = true
+          const next = reopenPaused(sceneJSON(base, camera, sim, index), index)
+          sim = next.sim
+          camera = next.camera
+          base = next.base
+          saves++
+        }
+      }
+    } catch (error) {
+      t.diagnostic(`${presets[index].name}, frame ${i + 1}. Replay with SEED=${seed} SEQUENCES=1 STEPS=${steps} node --test-name-pattern='seeded edits' tests/simulation.test.mjs`)
+      throw error
+    }
+  }
+  t.diagnostic(`Starting at seed ${start}, ${sequences} × ${steps} frames, ${ticks} ticks, ${impacts} wave impacts, ${peak} bodies at peak, ${saves} restores`)
 })
 
 test('pouring spawns a stream and leaves impacts after release', () => {

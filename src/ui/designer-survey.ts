@@ -357,7 +357,10 @@ export function measurements(
     reading(true, 2, 'CORE', rock ? '—' : `${Math.round(section.depth * 1000)} mm`, true)
   }
   if (!compact) {
-    reading(false, 3, 'DROP', `${(sample?.y ?? LIP).toFixed(2)} m`, true)
+    // The projection measures down from the original lip, even on a low slide.
+    const height = rock ? s.slideDrop : LIP
+    const drop = sample ? Math.max(0, height - (LIP - sample.y)) : height
+    reading(false, 3, 'DROP', `${drop.toFixed(2)} m`, true)
     reading(true, 3, 'AIR', rock ? '—' : `${(section.voidFraction * 100).toFixed(1)}%`, true)
   }
   const y = line * 4 + 30

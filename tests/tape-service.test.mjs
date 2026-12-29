@@ -1,0 +1,283 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { m, flat, reference, run, db, weightedNoise } from './tape-bench.mjs'
+
+const near = (value, target, tolerance) =>
+  assert.ok(Math.abs(value - target) <= tolerance, `${value} expected ${target} ± ${tolerance}`)
+const peak = x => x.reduce((a,b) => Math.max(a,Math.abs(b)), 0)
+const energy = x => x.reduce((a,b) => a + b * b, 0)
+const correlation = (x,y) => x.reduce((a,b,i) => a + b * y[i], 0) / Math.sqrt(energy(x) * energy(y))
+
+test('4× and 8× reject the folded third harmonic at both common sample rates', () => {
+  for (const rate of [44100,48000]) {
+    const spur = Quality => run({ Quality, Stock: 1, Saturation: 46 }, 15500, -18, rate).dbc(46500 - rate)
+    const old = spur(0)
+    for (const quality of [1,2]) assert.ok(spur(quality) < old - 40)
+  }
+})
+
+test('high-rate paths place the impulse at the documented delay and keep the dry blend in phase', () => {
+  for (const [Quality, delay] of [[0,8],[1,33],[2,65]]) for (const Profile of [0,1]) {
+    const deck = m.tapeKernel(48000, true, 42)
+    const x = new Float32Array(2048), y = x.slice(), z = x.slice()
+    x[1800] = 1
+    deck.process({ ...flat, Quality, Profile, Mix: 20 },x,x,y,z)
+    y[1800] += 1
+    assert.equal(y.indexOf(peak(y)), 1800 + delay + (Profile ? 16 : 0))
+    assert.ok(peak(y) > .75)
+  }
+})
+
+test('911 reference tracks published 15 IPS third harmonic, MOL, treble saturation and overbias', () => {
+  near(run(reference).dbc(3000), -60, 1)
+  near(run(reference,1000,-14).dbc(3000), -52, 1)
+  // MOL is the playback level at the distortion threshold. Measuring
+  // the input instead would systematically overstate headroom.
+  for (const [level, threshold, target] of [[9.2,1,9],[13.5,3,12.5]]) {
+    const a = run(reference,1000,-18 + level)
+    near(100 * 10 ** (a.dbc(3000) / 20), threshold, .08)
+    near(level + a.gain, target, .2)
+  }
+  near(40 + run(reference,10000,22).gain, 10.5, .2)
+  for (const [Speed, drop] of [[7.5,6.5],[15,3],[30,1.5]]) {
+    const gain = Bias => run({ ...reference, Speed, Bias },10000,-38).gain
+    near(gain(-50) - gain(0), drop, .35)
+    assert.ok(gain(-100) < gain(-50) && gain(50) < gain(0))
+  }
+  const higher = run({ ...reference, Flux: 640 }).dbc(3000)
+  near(higher, run(reference,1000,-18 + db(2)).dbc(3000), .01)
+  near(run({ ...reference, Reference: -24 },1000,-24).dbc(3000), -60, 1)
+})
+
+test('continuous 911 hiss measures near the sheet floor and idle gating is optional', () => {
+  const preset = { ...reference, Hiss: m.tapePresets.find(x => x.name === '911 · 15').patch.Hiss }
+  const noise = run({ ...preset, Noise: 2 },0,-18,48000,10493,.5)
+  near(db(weightedNoise(noise.l.subarray(4800),48000)) - preset.Reference, -60.5, .5)
+  assert.equal(peak(run(preset,0).l), 0)
+})
+
+test('strip seeds recall exactly, decorrelate hiss and surface grain, and leave the old seed available', () => {
+  const a = m.stripTapeSeed('Falls'), b = m.stripTapeSeed('Master')
+  const hiss = (seed, Noise = 2) => run({ Hiss: 100, Noise },0,-18,48000,seed)
+  const { l,r } = hiss(a)
+  assert.deepEqual(l, hiss(m.stripTapeSeed('Falls')).l)
+  near(correlation(l,r), 0, .06)
+  near(correlation(l,hiss(b).l), 0, .06)
+  const original = seed => run({ Hiss: 100 },1000,-18,48000,seed).l
+  assert.deepEqual(original(a), original(b))
+  const quiet = run({ Asperity: 100 },0)
+  assert.equal(peak(quiet.l), 0)
+  const grain = run({ Asperity: 100 })
+  assert.ok(peak(grain.l.map((v,i) => v - grain.r[i])) > .001)
+})
+
+test('crosstalk passes low frequencies between tracks only when requested', () => {
+  function bleed(Leak, MediumOff = 0) {
+    const deck = m.tapeKernel(48000,false,18)
+    const x = Float32Array.from({ length: 4800 }, (_,i) => .1 * Math.sin(i * Math.PI / 48))
+    const y = new Float32Array(4800), z = y.slice()
+    deck.process({ ...flat, Leak, MediumOff },x,y,x.slice(),z)
+    return peak(z)
+  }
+  assert.equal(bleed(0), 0)
+  near(bleed(70), .007, .0005)
+  assert.equal(bleed(70,1), 0)
+})
+
+test('physical pickup responds to every dimension and azimuth changes sign across the two ears', () => {
+  const head = { Profile: 1, Speed: 7.5, Azimuth: 3 }
+  const top = s => run(s,10000,-38).gain
+  const initial = top(head)
+  for (const field of ['ReadGap','WriteGap','Spacing','Thickness','Width','Azimuth']) {
+    assert.ok(top({ ...head,[field]: m.headDials.controls[field][2] }) < initial - .5,field)
+  }
+  assert.ok(top({ ...head,Speed: 30 }) > initial + 5)
+  const plus = run(head), minus = run({ ...head, Azimuth: -3 })
+  assert.deepEqual(plus.l,minus.r)
+  assert.notDeepEqual(plus.l,plus.r)
+})
+
+test('lift isolates clean record gain, makeup and matched EQ, while independent playback changes color', () => {
+  const settings = { MediumOff: 1, Record: 8, Makeup: 1, Quality: 1, Emphasis: 4 }
+  const clean = run({ MediumOff: 1, Quality: 1 },8000,-38).gain
+  for (let RecEQ = 1; RecEQ <= 5; RecEQ++) {
+    near(run({ ...settings, RecEQ },8000,-38).gain, clean, .01)
+  }
+  const nab = { ...settings, RecEQ: 4, ReproEQ: 1 }
+  assert.ok(run(nab,8000,-38).gain > clean + 6)
+  near(run({ ...settings, Makeup: 0 }).gain, 8, .05)
+  assert.ok(run({ ...settings, Headroom: 3 }).gain < -2)
+  assert.ok(peak(run({ ...settings, Makeup: 0, Clip: 1 },1000,0).l) <= 1)
+})
+
+test('all five companders allow separate encode, decode and matched playback', () => {
+  const gain = (Encode,Decode) => run({ MediumOff: 1, Encode, Decode },8000,-48).gain
+  for (let i = 1; i <= 5; i++) {
+    assert.ok(gain(i,0) > 3)
+    assert.ok(gain(0,i) < -2)
+    near(gain(i,6), gain(i,i), .001)
+    near(gain(i,6), 0, 2.5)
+  }
+})
+
+test('inverse flange nulls at zero and each throw crosses in the opposite direction', () => {
+  const settings = { Flange: 1, Invert: 1 }
+  assert.equal(peak(run(settings).l), 0)
+  assert.ok(peak(run({ ...settings, Pressure: 35 }).l) > .01)
+  const f = m.tapeFlange(48000), line = new Float64Array(3)
+  for (const edge of [0,1,0]) {
+    f.set(2,0,5,.1,1,edge)
+    for (let i = 0; i < 4800; i++) {
+      f.advance(line,0)
+      if (i === 2399 && line[2]) near(line[1],line[0],.001)
+    }
+    near(line[1], edge ? 480 : 0, .001)
+    near(line[2],0,.001)
+  }
+})
+
+test('SPACEDUB reproduces three arbitrary distances at two speeds independent of clock', () => {
+  for (const speed of [7.5,15]) {
+    const frame = { ...m.spaceDefaults, audioTempo: 128, audioEchoDistance: 1, audioEchoSpeed: speed,
+      audioEchoInch1: 1.5, audioEchoInch2: 2.25, audioEchoInch3: 3, audioEchoMode: 10, audioEchoAge: 0,
+      audioEchoSpring: 0, audioEchoFeedback: 0, audioEchoDuck: 0 }
+    const unit = m.echoKernel(48000,frame,m.echoTime,m.transport)
+    const x = new Float32Array(21000), y = x.slice(), z = x.slice()
+    x[0] = .1
+    unit.process(0,x,x,y,z)
+    for (const inches of [1.5,2.25,3]) {
+      const n = 48000 * inches / speed
+      assert.ok(Math.abs(y[n-1]) < .0001 && Math.abs(y[n]) > .01, String(n))
+    }
+  }
+})
+
+test('independent millisecond times can reverse head order and ignore tape speed', () => {
+  const frame = { ...m.spaceDefaults, audioTempo: 81, audioEchoDistance: 2, audioEchoSpeed: 30,
+    audioEchoTime: 220, audioEchoTime2: 173, audioEchoTime3: 52, audioEchoMode: 10, audioEchoAge: 0,
+    audioEchoSpring: 0, audioEchoFeedback: 0, audioEchoDuck: 0 }
+  const unit = m.echoKernel(48000,frame,m.echoTime,m.transport)
+  const x = new Float32Array(12000), y = x.slice(), z = x.slice()
+  x[0] = .1
+  unit.process(0,x,x,y,z)
+  for (const ms of [52,173,220]) {
+    const n = 48 * ms
+    assert.ok(Math.abs(y[n-1]) < .0001 && Math.abs(y[n]) > .01)
+  }
+})
+
+test('minified worklet matches offline samples while automating quality and physical alignment', () => {
+  let Processor
+  runInNewContext(m.tapeSource(), {
+    sampleRate: 48000, AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_,value) { Processor = value },
+  })
+  const p = new Processor({ processorOptions: { insert: true, seed: 9, stripSeed: 77, live: false } })
+  const deck = m.createTapeDeck(48000, { mode: 'insert', seed: 9, stripSeed: 77 })
+  const x = Float32Array.from({ length: 128 }, (_,i) => .2 * Math.sin(i * Math.PI / 32))
+  const l = x.slice(), r = x.slice(), a = x.slice(), b = x.slice()
+  for (const Quality of [1,2,0,1]) {
+    const s = { ...reference, Quality, Profile: Quality, Encode: 3, Decode: 6, Hiss: 12, Leak: 3 }
+    const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name }) => [name,Float32Array.of(s[name])]))
+    const rounded = Object.fromEntries(Object.entries(params).map(([name,v]) => [name,v[0]]))
+    for (let n = 0; n < 10; n++) {
+      assert.equal(p.process([[x]],[[l,r]],params), true)
+      deck.process(rounded,x,x,a,b)
+      assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+      assert.deepEqual(l,a)
+      assert.deepEqual(r,b)
+    }
+  }
+})
+
+test('minified meter worker measures a private silent sweep and field trace', () => {
+  let result
+  const worker = { postMessage(x) { result = x } }
+  runInNewContext(m.tapeProbeSource(),worker)
+  worker.onmessage({ data: reference })
+  near(result.third,-60,1)
+  near(result.thd,.1,.01)
+  assert.equal(result.quiet.length,12)
+  assert.ok(result.quiet[8] > result.nominal[8])
+  assert.equal(result.loop.length,98)
+  assert.ok(result.loop.every(Number.isFinite) && peak(result.loop) > 0)
+})
+
+test('blind comparison alignment recovers a known offset and gain change with side-only stereo', async () => {
+  const { align } = await import('./tape-listen.mjs')
+  const reference = new Float32Array(192000), delayed = reference.slice()
+  // A short low-pass response makes the coarse correlation peak unique.
+  let state = 1138, sample = 0
+  for (let i = 0; i < reference.length; i += 2) {
+    state = Math.imul(1664525,state) + 1013904223 | 0
+    sample += .08 * (state / 2147483648 - sample)
+    reference[i] = sample
+    reference[i+1] = -sample
+  }
+  delayed.set(reference.subarray(0,-494).map(x => x*.45),494)
+  const result = align(reference,delayed)
+  assert.equal(result.lag,247)
+  near(result.correlation,1,.0001)
+  assert.throws(() => align(reference,new Float32Array(reference.length)), /Poor correlation/)
+})
+
+test('rapid changes of speed, azimuth and quality remain finite at extreme host rates', () => {
+  // Odd block sizes expose wrap errors that 128-frame quanta can hide.
+  // The highest azimuth and longest flange delay exercise the far edge
+  // of each channel's history. One ear deliberately starts in silence.
+  for (const rate of [8000,44100,56000,96000,192000]) {
+    const deck = m.tapeKernel(rate,true,179)
+    const x = Float32Array.from({ length: 157 },(_,i) => .75 * Math.sin(i * .31))
+    const y = new Float32Array(x.length), a = y.slice(), b = y.slice()
+    for (let n = 0; n < 56; n++) {
+      const low = n % 8 < 4
+      const settings = { ...flat, Profile: 1, Stock: 1, Saturation: 87, Quality: Math.floor(n / 16) % 3,
+        Speed: low ? 1.875 : 30, Azimuth: low ? 30 : -30, Width: 6.3, WriteGap: 30, ReadGap: 12,
+        Spacing: 8, Thickness: 24, Flange: 1, Pressure: low ? 100 : -100, Range: 10, Wow: 100,
+        Flutter: 100, Warble: 100, Wear: 100, Hiss: 65, Noise: 2, Asperity: 100, Leak: 100,
+        Encode: 1, Decode: 6, RecEQ: 4, ReproEQ: 5, Headroom: 12, Clip: 1 }
+      deck.process(settings,x,y,a,b)
+      assert.ok(a.every(Number.isFinite) && b.every(Number.isFinite))
+      assert.ok(peak(a) < 2 && peak(b) < 2)
+    }
+    assert.equal(deck.faults,0)
+  }
+})
+
+test('saved group membership stays out of audio parameters and independent hosts use the same signal schema', () => {
+  const { Group, ...head } = m.headDials.defaults
+  assert.equal(Group,0)
+  assert.deepEqual(Object.keys(m.neutralTape).sort(), [...Object.keys(head),'Mix'].sort())
+  assert.deepEqual(m.tapeSignalKeys,Object.keys(head))
+  const stationary = { ...head, TubePre: 0, TubePost: 0, Saturation: 0, Bump: 0, Wow: 0, Flutter: 0, Mix: 100 }
+  assert.deepEqual(stationary,m.neutralTape)
+  let descriptors
+  runInNewContext(m.tapeSource(), {
+    AudioWorkletProcessor: class {},
+    registerProcessor(_,ctor) { descriptors = ctor.parameterDescriptors },
+  })
+  assert.deepEqual(Array.from(descriptors,d => d.name),[...m.tapeSignalKeys,'Mix'])
+})
+
+test('fixed-quality hosts allocate one stereo bank and render the same samples as switchable decks', () => {
+  // Count the actual valve factories rather than using a noisy wall-clock
+  // assertion. Each bank needs one record and one replay stage per ear.
+  for (const Quality of [0,1,2]) {
+    let stages = 0
+    const core = { ...m.tapeCore, valve: rate => { stages++; return m.tapeCore.valve(rate) } }
+    const fixed = m.createTapeDeck(48000,{ fixedQuality: Quality },core)
+    assert.equal(stages,4)
+    const live = m.createTapeDeck(48000,{},core)
+    assert.equal(stages,16)
+    const frame = { ...reference, Quality, TubePre: 8, RecordValve: 1 }
+    const signal = Float32Array.from({ length: 128 },(_,i) => .16 * Math.sin(2*Math.PI*i/32))
+    const a = signal.slice(), b = signal.slice(), other = signal.slice()
+    for (let block = 0; block < 8; block++) {
+      fixed.process(frame,signal,signal,a,other)
+      live.process(frame,signal,signal,b,other)
+      assert.deepEqual(a,b)
+    }
+    assert.equal(stages,16)
+  }
+})

@@ -1,3 +1,4 @@
+import { shakeAngles } from './picture-devices'
 import { photoProjection, type FilmOffset, type PhotoPlan } from './photo'
 import { activeProfile, angleOfView, focalLength, lensCharacter, lensFrame, lensSource, magnifierSource } from './lens'
 import { airSource } from './optics'
@@ -113,6 +114,8 @@ export class CameraRig {
   readonly reflected = new Matrix4()
   /** Metres lowered by hand from the bank-cleared orbit. */
   descent = 0
+  /** A PATHFINDER handoff remains manual even when both lens overrides are cleared. */
+  manualLens: Partial<Pick<CameraFrame, 'fov' | 'roll'>> | undefined
   private basin = 24
   private picture: Settings | undefined
   inspectingMask = false
@@ -122,6 +125,10 @@ export class CameraRig {
   private readonly picker = new Raycaster()
   yaw = 0
   pitch = 0
+  /** Lens rotations relative to the composed shot. The orbit and eye stay put. */
+  lookPitch = 0
+  lookYaw = 0
+  lookRoll = 0
   radius = 15
   auto = false
   clock = 0
@@ -129,7 +136,6 @@ export class CameraRig {
   reducedMotion = false
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
-  private manualLens: Partial<Pick<CameraFrame, 'fov' | 'roll'>> | undefined
   /** In a grove, the way around its trunks. */
   private beside: BesideTrunks | undefined
 
@@ -138,6 +144,9 @@ export class CameraRig {
     const next = new CameraRig(), { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime } = this
     Object.assign(next, { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime })
     next.descent = this.descent
+    next.lookPitch = this.lookPitch
+    next.lookYaw = this.lookYaw
+    next.lookRoll = this.lookRoll
     next.basin = this.basin
     next.picture = this.picture
     next.framedDistance = this.framedDistance
@@ -255,6 +264,16 @@ export class CameraRig {
     this.pending.x += x
     this.pending.y += y
   }
+  lookBy(pitch: number, yaw = 0, roll = 0) {
+    this.lookPitch = clamp(this.lookPitch + pitch, -Math.PI / 2, Math.PI / 2)
+    this.lookYaw = (this.lookYaw + yaw) % (2 * Math.PI)
+    this.lookRoll = (this.lookRoll + roll) % (2 * Math.PI)
+  }
+  private aim() {
+    if (this.lookYaw) this.camera.rotateY(this.lookYaw)
+    if (this.lookPitch) this.camera.rotateX(this.lookPitch)
+    if (this.lookRoll) this.camera.rotateZ(this.lookRoll)
+  }
   zoomBy(amount: number) {
     this.pending.z += amount
   }
@@ -303,7 +322,7 @@ export class CameraRig {
       this.target.add(new Vector3(x * speed, lift, z * speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
     }
     if (held || this.manualLens) return moving || passing || !!flight || this.auto
-    const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
+    const sway = !this.reducedMotion && (s.rigShake > 0 || s.rigBuzz > 0 || (s.rigKick > 0 && this.arrival < 1.5) || s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
     const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
     return diving || sway || moving || passing || !!flight || this.auto || s.path !== 'Manual'
   }
@@ -314,6 +333,7 @@ export class CameraRig {
   }
 
   reset() {
+    this.lookPitch = this.lookYaw = this.lookRoll = 0
     this.manualLens = undefined
     this.descent = 0
     this.dive.reset()
@@ -333,6 +353,7 @@ export class CameraRig {
    * is four metres down the optical axis, even for a steep or banked shot. */
   takeOver(eye: CameraFrame) {
     this.descent = 0
+    this.lookPitch = this.lookYaw = this.lookRoll = 0
     this.beside = undefined
     this.clock = 0
     this.pending.setScalar(0)
@@ -352,6 +373,7 @@ export class CameraRig {
     if (!manual) return
     if (cameraMoves.some(key => key in patch) || 'macroRatio' in patch || 'zoomRise' in patch) {
       this.manualLens = undefined
+      this.pitch = clamp(this.pitch, -.55, 1.54)
       return
     }
     if ('fov' in patch || 'lensMm' in patch || 'lensZoom' in patch || 'lensProfile' in patch ||
@@ -425,9 +447,12 @@ export class CameraRig {
       }
       const roll = lens.roll ?? ((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI / 180
       camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, roll, 'YXZ')
+      if (!eye) this.aim()
       camera.fov = lens.fov ?? (s ? angleOfView(s) : fov)
-      if (eye || s?.diveEnabled) this.descent = 0
-      if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
+      // The pilot supplies an absolute eye. Keep any Q descent for the
+      // underlying orbit without lowering the pilot a second time.
+      if (s?.diveEnabled) this.descent = 0
+      if (s && (eye || !this.descent)) this.dive.observe(camera.position, s, elapsed, terrain, sim)
       else this.fly(s, elapsed, terrain, sim)
       this.project(offset)
       return
@@ -479,6 +504,7 @@ export class CameraRig {
         Math.PI) /
         180,
     )
+    this.aim()
     this.project(offset)
   }
 
@@ -490,6 +516,13 @@ export class CameraRig {
 
   private project(offset: number) {
     const { camera } = this
+    const s = this.picture
+    if (s && !this.reducedMotion && (s.rigShake || s.rigBuzz || s.rigKick)) {
+      const [pitch, yaw, roll] = shakeAngles(s, this.arrival)
+      camera.rotateX(pitch)
+      camera.rotateY(yaw)
+      camera.rotateZ(roll)
+    }
     camera.updateMatrixWorld()
     camera.updateProjectionMatrix()
     camera.projectionMatrix.elements[8] = offset

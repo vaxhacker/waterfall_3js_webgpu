@@ -188,7 +188,9 @@ test('cutting to a smaller landscape reuses storage and switching foliage preser
 function gated(device) {
   const compile = device.createRenderPipeline
   const drawn = [], jobs = []
-  const name = (d) => `${d.fragment?.entryPoint ?? d.vertex.entryPoint} ${d.label ?? ''}`.trim()
+  // The curtain, its glints and variants for rocks share the fallsFS label.
+  const name = d => [d.fragment?.entryPoint ?? d.vertex.entryPoint, d.label, d.vertex.module.label,
+    d.depthStencil?.depthWriteEnabled, JSON.stringify(d.fragment?.constants)].join(' ')
   device.createRenderPipeline = (d) => {
     drawn.push(name(d))
     return compile(d)
@@ -249,12 +251,18 @@ test('an effect that fails to compile ends the wait and is built as it is drawn'
   const rock = m.preset(4)
   try {
     const effects = renderer.prefetch(rock)
-    jobs[0].fail()
-    for (const job of jobs.slice(1)) job.finish()
+    // Reject a pass this frame necessarily uses. An early sheet can be a
+    // fallback for rock contact that the finished landscape rules out.
+    const weather = jobs.find(job => job.name.startsWith('weatherFS '))
+    assert.ok(weather)
+    for (const job of jobs) {
+      if (job === weather) job.fail()
+      else job.finish()
+    }
     assert.equal(await settled(effects), true)
     rig.frame(rock)
     renderer.render(output, rig, sim, rock, 0)
-    assert.deepEqual(drawn, [jobs[0].name])
+    assert.deepEqual(drawn, [weather.name])
     // After a device loss every compile fails.
     const lost = renderer.prefetch(m.preset(2))
     for (const job of jobs) job.fail()
@@ -495,6 +503,37 @@ test('a cut prepares only the splash passes the incoming scene can start on its 
   }
 })
 
+test('a pick starts the rock contact passes alongside the terrain and reuses them on arrival', async () => {
+  for (const name of ['Zebra, Very Close', 'Through the Spokes']) {
+    const s = m.preset(m.presets.findIndex(item => item.name === name))
+    const { renderer, device, rig, sim, maps, output } = setup(m.preset(0))
+    const { jobs, drawn } = gated(device)
+    try {
+      assert.equal(m.landscapes.terrain(s), undefined, name)
+      const cut = renderer.prefetch(s, 'cut')
+      const count = jobs.length
+      const spray = jobs.find(job => job.name.startsWith('particleFS'))
+      assert.ok(spray, name)
+      for (const job of jobs) if (job !== spray) job.finish()
+      assert.equal(await settled(cut), true, 'a possible strike must not hold an unobstructed cut')
+      m.landscapes.read(s)
+      const landing = renderer.prepareLand(s)
+      assert.equal(await settled(landing), false, 'the confirmed strike joins its earlier job')
+      spray.finish()
+      await landing
+      assert.equal(jobs.length, count, name)
+      renderer.clear()
+      rig.frame(s)
+      renderer.render(output, rig, sim, s, 0)
+      assert.deepEqual(drawn, [], name)
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
+    }
+  }
+})
+
 test('a direct cut prepares only the incoming water, including when its rocks arrive later', async () => {
   for (const name of ['The Red Comes Back', 'Miners Falls']) {
     const index = m.presets.findIndex(item => item.name === name)
@@ -581,4 +620,168 @@ test('gallery cards prepare only the miniature and draw its incoming water witho
     maps.destroy()
     output.destroy()
   }
+})
+
+test('the loading mesh follows the selected watercourse without altering the scene', () => {
+  const s = m.preset(0)
+  const copy = m.copySettings(s)
+  const first = m.loadingWater(s)
+  assert.ok(first.length > 9 * 8 && first.every(Number.isFinite))
+  assert.deepEqual(first, m.loadingWater(copy))
+  assert.notDeepEqual(first, m.loadingWater({ ...copy, lip: s.lip * 0.68 }))
+  assert.deepEqual(s, copy)
+})
+
+test('loading uses a separate pipeline once per device even across rapid switches', async () => {
+  const jobs = []
+  const device = {
+    createShaderModule: ({ code }) => ({ code }),
+    createRenderPipelineAsync: async spec => {
+      jobs.push(spec)
+      return { label: spec.label }
+    },
+  }
+  const first = m.loadingPipeline(device, 'bgra8unorm')
+  assert.equal(first, m.loadingPipeline(device, 'bgra8unorm'))
+  assert.equal((await first).label, 'Loading landscape')
+  assert.equal(jobs.length, 1)
+  const other = { ...device, createRenderPipelineAsync: () => Promise.reject(Error('preview unavailable')) }
+  assert.equal(await m.loadingPipeline(other, 'bgra8unorm'), undefined)
+  assert.equal(await m.loadingPipeline(device, 'bgra8unorm'), await first)
+})
+
+test('a pending loading view never creates land, claims a shader or changes cache order', () => {
+  const s = m.preset(0)
+  const cache = new m.LandscapeCache()
+  cache.shaders = () => assert.fail('the preview asked for a full shader')
+  const pending = cache.lookup(s)
+  assert.equal(pending(), undefined)
+  const land = cache.read(s)
+  assert.equal(pending(), land)
+  assert.equal(cache.lookup(m.copySettings(s))(), land)
+  cache.dispose()
+  assert.equal(pending(), undefined)
+})
+
+test('an older GPU completion cannot dismiss a newer scene preview', async () => {
+  const closed = []
+  const older = { close: () => assert.fail('the old view is no longer owned') }
+  const current = { close: finished => { closed.push(finished) } }
+  const fences = []
+  const device = { queue: { onSubmittedWorkDone: () => new Promise(resolve => fences.push(resolve)) } }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    device, ready: true, loadingView: older,
+    pacer: { submit: () => 0, complete() {} },
+    graphics: { completed() {} },
+  })
+  lab.submitted(device, 0, undefined, older)
+  lab.loadingView = current
+  lab.submitted(device, 1, undefined, current)
+  lab.submitted(device, 2, undefined, current)
+  fences[0]()
+  await Promise.resolve()
+  assert.equal(lab.loadingView, current)
+  assert.deepEqual(closed, [])
+  fences[1]()
+  fences[2]()
+  await Promise.resolve()
+  assert.equal(lab.loadingView, undefined)
+  assert.deepEqual(closed, [true])
+})
+
+test('choosing a different material before the first full frame waits for its own pipelines', async () => {
+  const scene = m.preset(0)
+  const calls = []
+  let finish
+  const compiling = new Promise(resolve => { finish = resolve })
+  const renderer = {
+    matches: () => true,
+    prefetch: (s, mode) => {
+      calls.push([s, mode])
+      return compiling
+    },
+  }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    ready: false, stage: { renderer, single: true },
+    budget: { render: s => s }, audio: { prepareField() {} }, resetProbe() {},
+    loadingView: { close: () => { calls.push('retired') } },
+    showLoadingView: (s, opening) => calls.push([s, opening]),
+  })
+  lab.prepareSwitch(scene, true)
+  assert.deepEqual(calls, ['retired', [scene, 'cut'], [scene, true]])
+  assert.equal(lab.waitingForScene(), true)
+  finish()
+  await compiling
+  assert.equal(lab.waitingForScene(), false)
+})
+
+test('a cut with Full only still waits for the newest material during startup', async () => {
+  const calls = [], finish = []
+  const renderer = {
+    matches: () => true,
+    prefetch: (scene, mode) => {
+      calls.push([scene, mode])
+      return new Promise(resolve => finish.push(resolve))
+    },
+  }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    ready: false, stage: { renderer, single: true }, pacer: { software: false },
+    budget: { render: s => s }, audio: { prepareField() {} }, resetProbe() {},
+    // Full only never installs a loading view.
+    showLoadingView() {},
+  })
+  const first = m.preset(0), next = m.preset(1)
+  // A renderer handle alone does not mean that startup has attached it.
+  lab.prepareSwitch(first, true)
+  assert.deepEqual(calls, [])
+  lab.awaitingFirstFrame = true
+  lab.prepareSwitch(first, true)
+  lab.prepareSwitch(next, true)
+  assert.deepEqual(calls, [[first, 'cut'], [next, 'cut']])
+  finish[0]()
+  await Promise.resolve()
+  assert.equal(lab.waitingForScene(), true)
+  finish[1]()
+  await Promise.resolve()
+  assert.equal(lab.waitingForScene(), false)
+})
+
+test('Program blackout blocks a cold cut and cancels a visible or fading loading view', t => {
+  const stage = { renderer: {}, single: true, blackout: 0, liveBlackout: 0 }
+  const programFade = { black: false, toggle() { this.black = !this.black } }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    ready: true, stage, programFade, pacer: { software: false }, canvas: {}, device: {},
+    budget: { limits: { edge: 0 } }, audio: { prepareField() {} }, resetProbe() {},
+    sceneWait: () => () => true,
+  })
+  const started = t.mock.method(m.LoadingView.prototype, 'start', () => false)
+  const cut = () => lab.prepareSwitch(m.preset(0), true)
+  cut()
+  assert.equal(started.mock.callCount(), 1)
+  const closed = []
+  lab.loadingView = { close: done => { closed.push(done) } }
+  lab.toggleProgramFade(0)
+  assert.deepEqual(closed, [false])
+  cut()
+  stage.liveBlackout = 1
+  cut()
+  lab.toggleProgramFade(1000)
+  stage.liveBlackout = .5
+  cut()
+  stage.liveBlackout = 0
+  stage.blackout = .5
+  cut()
+  assert.equal(started.mock.callCount(), 1)
+  stage.blackout = 0
+  cut()
+  assert.equal(started.mock.callCount(), 2)
+
+  let cancelled = 0
+  const fade = { cancel() { cancelled++ } }
+  lab.loadingView = { close: done => done && fade }
+  lab.stopLoadingView(true)
+  assert.equal(cancelled, 0)
+  lab.toggleProgramFade(2000)
+  assert.equal(cancelled, 1)
+  assert.equal(lab.loadingFade, undefined)
 })

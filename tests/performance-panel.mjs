@@ -106,6 +106,7 @@ export async function checkPerformancePanel(fixture, page, proof = false) {
     const paused = lab.sim.paused
     lab.sim.paused = true
     const saved = localStorage.getItem('cascade.device.v1')
+    const loading = localStorage.getItem('cascade.loading.v1')
     lab.recheck()
     return () => {
       lab.sim.paused = paused
@@ -113,6 +114,8 @@ export async function checkPerformancePanel(fixture, page, proof = false) {
       Object.assign(lab, { fit, limitsSaved, liteStart })
       if (saved == null) localStorage.removeItem('cascade.device.v1')
       else localStorage.setItem('cascade.device.v1', saved)
+      if (loading == null) localStorage.removeItem('cascade.loading.v1')
+      else localStorage.setItem('cascade.loading.v1', loading)
     }
   })
   const snapshot = () =>
@@ -157,7 +160,17 @@ export async function checkPerformancePanel(fixture, page, proof = false) {
     assert.equal(await start.count(), 0)
     if (proof) await dialog.screenshot({ path: folder + '/graphics/' + id + '.png' })
     const selects = await dialog.locator('device-limits select').all()
-    assert.equal(selects.length, 8)
+    assert.equal(selects.length, 9)
+    const loading = field('While loading')
+    assert.deepEqual(await loading.locator('option').allTextContents(), ['Auto', 'Light', 'Full only'])
+    if (index === 0) {
+      const before = await profile.inputValue()
+      for (const mode of ['Light', 'Full only', 'Auto']) {
+        await loading.selectOption(mode)
+        assert.equal(await loading.evaluate(() => localStorage.getItem('cascade.loading.v1')), mode)
+        assert.equal(await profile.inputValue(), before)
+      }
+    }
     assert.deepEqual(await field('Water ray tracing').locator('option').allTextContents(), ['Off', 'Auto', 'High', 'Ultra'])
     assert.equal(await dialog.getByRole('checkbox', { name: 'Virtualized Geometry' }).count(), 1)
     for (const [i, select] of selects.entries()) {

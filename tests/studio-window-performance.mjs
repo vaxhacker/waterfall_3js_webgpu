@@ -8,6 +8,7 @@ import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { checkStudioGlass } from './studio-window-glass.mjs'
+import { checkWindowDrag } from './window-drag.mjs'
 import { checkMixerRefresh } from './mixer-refresh.mjs'
 import { launcher } from './app-launcher.mjs'
 import { checkSourceWindows } from './source-windows.mjs'
@@ -21,6 +22,7 @@ const bundle = await build({
     contents: `
     import { LitElement } from 'lit'
     import { CascadeLab } from './src/main'
+    import { watchMeter } from './src/ui/window-stack'
     import { defaults } from './src/sim/settings'
     import { Crossfader } from './src/sim/crossfader'
     import { mixerBuses } from './src/sim/mixer'
@@ -30,6 +32,7 @@ const bundle = await build({
     import { fallTime } from './src/sim/nappe'
     class WindowFixture extends CascadeLab {
       static element = LitElement
+      static watchMeter = watchMeter
       testMix() {
         const zero = Object.fromEntries(mixerBuses.flatMap(({sources})=>sources.map(k=>[k,0])))
         const a = { ...defaults, ...zero, audioWf33: 35 }
@@ -145,6 +148,7 @@ async function run() {
     return
   }
   const menu = launcher(app)
+  if (!process.argv.includes('--baseline') && !process.argv.includes('--tool-windows')) await checkWindowDrag(page, app)
   const session = await page.context().newCDPSession(page)
   await session.send('Performance.enable')
   const counters = async () =>

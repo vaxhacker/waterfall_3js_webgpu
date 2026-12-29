@@ -25,6 +25,8 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   // Keep each model and its material on its own side of a dissolve.
   'vrTempleForm', 'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
   'vrTempleFinish', 'vrMillFinish', 'vrTowerFinish', 'vrShipFinish', 'vrStudyFinish',
+  // Folding, petal layout, source selection and video memory have no intermediate states.
+  'dubFolds', 'emitShape', 'routerSource', 'routerEffects', 'routerProgram', 'routerPreview', 'routerRecord', 'routerRecall',
   // Patterns of light and in the picture
   'tunnelDepth', 'tunnelSides', 'ribbonBands', 'whirlArms', 'codeRows', 'codeLayers', 'saverPetals',
   'demoFolds', 'pulseSpin', 'interfereSteps', 'folds', 'detailLayers', 'diagramMarks',

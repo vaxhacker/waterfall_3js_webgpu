@@ -100,6 +100,14 @@ export async function checkMultitapDevice(page, bundle) {
     await role('switch', 'Echo').click()
     assert.equal(await preset.inputValue(), 'Skipping stones')
     assert.equal(await panel.locator('.pad').count(), 16)
+    const grid = role('radiogroup', 'Echo grid')
+    await grid.getByRole('radio', { name: '8 per beat' }).click()
+    assert.equal(await read('audioReturnEchoGrid'), 0)
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await read('audioReturnEchoGrid'), 1)
+    await page.keyboard.press('End')
+    assert.equal(await read('audioReturnEchoGrid'), 2)
+    assert.equal(await preset.inputValue(), 'Skipping stones')
     const beforePing = await writes()
     for (const measured of [false, true]) {
       await panel.evaluate((el, active) => {
@@ -186,6 +194,9 @@ export async function checkMultitapDevice(page, bundle) {
     await panel.screenshot({ path: '.cache/ripple.png' })
     await button('Edit taps').click()
     await panel.locator('tap-ruler .ping-line[x="80"]').waitFor({ state: 'attached' })
+    const gridTarget = panel.locator('[data-setting="audioReturnEchoGrid"]')
+    assert.equal(await gridTarget.count(), 1)
+    assert.ok(await gridTarget.isVisible())
     await panel.evaluate(el => { el.pingAge = 3 })
     await panel.locator('tap-ruler .ping-line[x="-8"]').waitFor({ state: 'attached' })
     await panel.evaluate(el => { el.peak = 1.4 })
@@ -199,7 +210,7 @@ export async function checkMultitapDevice(page, bundle) {
     assert.equal(await gridTime.inputValue(), '2')
     await gridTime.press('ArrowLeft')
     assert.equal(await read('audioReturnEchoGrid'), 1)
-    assert.match(await gridTime.getAttribute('aria-valuetext'), /1\/16 triplet · 83 ms/)
+    assert.match(await gridTime.getAttribute('aria-valuetext'), /6 per beat · 83 ms/)
     await gridTime.press('End')
     assert.match(await panel.locator('.readout').innerText(), /375 ms/)
     assert.match(await panel.locator('.readout').innerText(), /500 ms.*50.0%/)
@@ -227,13 +238,13 @@ export async function checkMultitapDevice(page, bundle) {
         for (const width of [1080, 930, 820, 752, 740, 716, 650, 623, 605, 600, 520, 500, 499, 410, 390,
           354, 320, 303, 270, 247, 242]) {
           el.style.width = `${width}px`
-          const faces = root.querySelectorAll('.chassis, .screen, .bank, .signal, .transport, .device-choice, beat-dial, flow-slider, device-strip, parameter-routes')
+          const faces = root.querySelectorAll('.chassis, .screen, .bank, .signal, .transport, .device-choice, beat-strip, flow-slider, device-strip, parameter-routes')
           const check = () => {
             for (const node of [device, ...faces, ...ruler.shadowRoot.querySelectorAll('.readout, .heading, .cells, .footer, .stem')]) {
               if (node.scrollWidth > node.clientWidth + 1)
                 issues.push([theme, width, node.param ?? node.className, node.clientWidth, node.scrollWidth])
             }
-            const grid = root.querySelector('.transport beat-dial').getBoundingClientRect()
+            const grid = root.querySelector('.transport beat-strip').getBoundingClientRect()
             const ping = root.querySelector('.transport select').getBoundingClientRect()
             if (grid.right > ping.left && grid.bottom > ping.top)
               issues.push([theme, width, 'Clock overlap'])

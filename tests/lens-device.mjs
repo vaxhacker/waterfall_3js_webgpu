@@ -45,7 +45,16 @@ export async function checkLens(page) {
     assert.equal(await writes(), 0)
     assert.equal(await host.locator('input[type=range][data-setting]').count(), 31)
     assert.equal(await host.locator('button[data-bit]').count(), 155)
-    assert.equal(await host.locator('button[aria-label^="Pin "]').count(), 37)
+    const pins = 'button[aria-label^="Pin "]'
+    assert.equal(await host.locator(pins).count(), 42)
+    const motion = host.locator('.motion-optics')
+    assert.deepEqual(await motion.locator('[data-param]').evaluateAll(rows => rows.map(row => row.dataset.param)),
+      ['lensMotion', 'lensDrag', 'lensBearing', 'lensRush', 'lensTwirl'])
+    assert.equal(await motion.locator(pins).count(), 5)
+    for (const row of await motion.locator('[data-param]').all()) {
+      assert.ok(await row.locator(pins).isVisible())
+      assert.ok(await row.getByRole('slider').isVisible())
+    }
     assert.equal(await host.locator('.leaf').count(), 8)
     assert.equal(await host.locator('.element').count(), 7)
     assert.equal(await focal.inputValue(), 'Auto')

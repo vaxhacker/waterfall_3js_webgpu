@@ -28,8 +28,24 @@ export const rockSlide = defineDials({
   slideBeds: [.15, 'Thin beds', 0, 1, .01, '×',
     'Roughen smooth stone with thin layers. The water turns white where it trips over them.'],
 })
-export const slideKeys = Object.keys(rockSlide.defaults) as (keyof typeof rockSlide.defaults)[]
-export const slideSettings = settingGroup({ lock: 'Falls & river', dials: rockSlide, ground: slideKeys })
+const rockKeys = Object.keys(rockSlide.defaults) as (keyof typeof rockSlide.defaults)[]
+export const slideSettings = settingGroup({ lock: 'Falls & river', dials: rockSlide, ground: rockKeys })
+
+// Keep the original eight dials in their old positions in shared scenes.
+export const slideTop = 6.43
+export const courseDials = defineDials({
+  slideDrop: [slideTop, 'Rock drop', 1.5, slideTop, .01, 'm',
+    'Set the height of the lip above the pool. Use a low drop and a long Rock slope for a gentle slide.'],
+  slideBend: [0, 'Bend', -1.5, 1.5, .01, 'm',
+    'Move the middle ledges left or right. The channel turns back toward the pool. Needs three steps or more.'],
+  slideFinish: [0, 'Last drop', 0, 1, .01, '×',
+    'Reshape uneven steps toward a staircase with three quarters of the drop at the end. Needs two steps or more.'],
+  slideSplit: [0, 'Lip stone', 0, 1, .01, '×',
+    'Split the water at the first brink with a central stone. At zero the land chooses where a stone can stand.'],
+})
+const courseKeys = Object.keys(courseDials.defaults) as (keyof typeof courseDials.defaults)[]
+export const courseSettings = settingGroup({ lock: 'Falls & river', dials: courseDials, ground: courseKeys })
+export const slideKeys = [...rockKeys, ...courseKeys]
 
 export type SlideWorld = Pick<Settings, 'slideRun' | 'space' | 'pattern' | 'region' | 'riverEnabled' | 'hardFloor' | 'waterfallShape'>
 /** Why the main falls can't run down rock here, or nothing when they can. */
@@ -68,8 +84,11 @@ export const slideRests = 'Modulation rests here. The water runs down rock that 
 export const slideDrops = (s: Settings, quality: number) =>
   s.spray > 0 && s.freeze < 100 ? Math.round([900, 2800, 6500][quality]! * shareOf(s, 'Water')) : 0
 
-/** The stone reaches this high under the water at the lip, 6.4 m in nappe.ts. */
-export const slideTop = 6.43
+/** Keep framing of older scenes unless a course dial shapes the water. */
+export const customCourse = (s: Settings) => slides(s) && (
+  s.slideDrop !== slideTop || s.slideSplit > 0 || s.slideSteps > 1 && s.slideFinish > 0 ||
+  s.slideSteps > 2 && s.slideBend !== 0
+)
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 
 /** The rock these settings describe. The land's own seed varies the ledges. */
@@ -81,15 +100,17 @@ export function slideFront(s: Settings): RockProfile {
     return parts.map((v) => v / sum)
   }
   // No two ledges are alike.
-  const drops = share(1, .3, 2.2), depths = share(2, .4, 1.4)
+  const top = s.slideDrop, bend = count > 2 ? s.slideBend : 0, depths = share(2, .4, 1.4)
+  const drops = share(1, .3, 2.2).map((drop, i) =>
+    count === 1 ? drop : mix(drop, i === count - 1 ? .75 : .25 / (count - 1), s.slideFinish))
   const level = count > 1 ? s.slideRun * s.slideLedge : 0, lip = 1.95 * s.lip, gather = s.slideGather
   // The first ledge is the bed above the lip, so the others take its share.
   const rest = 1 - depths[0]!
-  let y = slideTop, middle = 0
+  let y = top, middle = 0
   // Two cap stones stand beside the natural lip. A wide fall runs out over them.
   const over = .6 * Math.min(1, Math.max(0, lip - 1))
   const steps = drops.map((drop, i): RockStep => {
-    const height = drop * slideTop, back = y, along = count > 1 ? i / (count - 1) : 0
+    const height = drop * top, back = y, along = count > 1 ? i / (count - 1) : 0
     y -= height
     // A wide fall has less room to wander.
     if (i) middle += (.35 + .3 * Math.max(0, gather)) * Math.min(1, 1.2 / lip) * (2 * vary(i, 3) - 1)
@@ -98,7 +119,7 @@ export function slideFront(s: Settings): RockProfile {
     const narrow = gather > 0 ? mix(1, 1 - .78 * gather, along ** 1.3) : mix(1, 1 - 1.5 * gather, along)
     const half = (gather < 0 && count === 1 ? lip : lip * narrow * (i ? .68 + .62 * vary(i, 4) : 1)) + .06
     return {
-      y: back, middle, half,
+      y: back, middle: i && i < count - 1 ? middle + bend * Math.sin(Math.PI * along) : middle, half,
       nose: Math.min(.72 * height, .07 + s.slideRound * (i ? .5 : .32)),
       depth: i ? level * depths[i]! / rest : 2.55 + over,
       curve: i ? 4 : 5,
@@ -108,17 +129,21 @@ export function slideFront(s: Settings): RockProfile {
   })
   const widest = Math.max(...steps.map((v) => Math.abs(v.middle) + v.half * Math.max(1, v.flare)))
   const plain: RockProfile = {
-    x: -.72, top: slideTop, z: over - 3.24, foot: -s.depth,
+    x: -.72, top, z: over - 3.24, foot: -s.depth * (top / slideTop),
     half: Math.max(2.6, widest + .9), fade: 1.7, back: 1.7,
     run: s.slideRun - level, bulge: s.slideBulge, notch: .16 + .5 * Math.max(0, gather),
     beds: .02 + .22 * s.slideBeds, bed: .17 + .16 * vary(0, 5), lumps: .1 + .08 * s.slideBeds,
-    // As uneven as they can be without one ledge meeting the next.
-    wander: count > 1 ? Math.min(.42, .45 * Math.min(...steps.map((v, i) => drops[i]! * slideTop - v.nose))) : 0,
+    // Flatten ledges at a turn so lanes crossing them do not have to climb.
+    wander: count > 1 ? Math.min(.42 / (1 + 16 * Math.abs(bend)), .45 * Math.min(...steps.map((v, i) => drops[i]! * top - v.nose))) : 0,
     bow: .22, seed, steps,
   }
   const front = count > 2 ? unlike(plain) : plain
+  if (s.slideSplit) {
+    const size = Math.min(.72, .64 * steps[0]!.half, .7 * drops[0]! * top) * s.slideSplit
+    return { ...front, boss: { across: 0, y: rockLedges(front, front.x)[0]!.nose - .3 * size, size } }
+  }
   // A stone stands in the tallest step that has room for one and splits the water.
-  const tallest = steps.map((v, i) => ({ v, i, height: drops[i]! * slideTop })).filter(({ v, height }, i) => i && height > 1 && v.half > .8)
+  const tallest = steps.map((v, i) => ({ v, i, height: drops[i]! * top })).filter(({ v, height }, i) => i && height > 1 && v.half > .8)
     .sort((a, b) => b.height - a.height)[0]
   if (!tallest) return front
   const { v, i } = tallest, size = Math.min(.38, .14 + .1 * v.half)

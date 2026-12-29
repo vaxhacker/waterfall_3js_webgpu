@@ -95,11 +95,12 @@ export async function checkReverbDevice(page) {
       assert.deepEqual(await read('routes'), { audioTail: 4 })
     }
 
-    const beats = dial('32nd notes')
+    const beats = dial('Beat delay')
     await beats.press('End')
     assert.equal(await read('audioDelayBeats'), 8)
-    assert.equal(await beats.getAttribute('aria-valuetext'), '1/4 · 500 ms')
-    await host.getByRole('button', { name: '32nd notes · 3/16', exact: true }).click()
+    assert.equal(await beats.getAttribute('aria-valuetext'), '1 beat · 500 ms')
+    await beats.press('ArrowLeft')
+    await host.getByRole('button', { name: 'Shorter · Beat delay', exact: true }).click()
     assert.equal(await read('audioDelayBeats'), 6)
     await load('Spring runoff')
     assert.equal(await read('audioTankModel'), 3)

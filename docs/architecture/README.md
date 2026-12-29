@@ -63,6 +63,10 @@ A frame counts at most 0.1 s, so after a stall the first two fall behind the sou
 
 ## Changing scenes
 
+[Render priority](../../src/sim/render-priority.ts) orders shader requests for startup, incoming scenes and paced background work. Submit the falling sheet first, then water and spray, terrain and light, scenery, and final effects. Independent desktop jobs can compile together. The driver controls completion order. A phone keeps one compilation at a time. Draw order and the list of required materials stay the same.
+
+During a blend or a prediction the renderer spaces out requests so the browser can keep presenting frames. A direct selection can start a queued material immediately. The pipeline cache keeps the original promise for everyone waiting on it. Jobs already submitted continue. A cache hit creates no new work.
+
 Presets are data. The catalog resolves authored layers and supplies the category for a default theme. Only a gallery card uses its optional `previewAt` time. When an edited scene opens, its settings and clocks own the picture. The engine can use a title or index to identify a selection in a diagnostic. It must never use that identity to choose physics, rendering, sound, controller behavior, shader variants or cache policy.
 
 With the same resolved settings, state, input and device, a renamed copy and a custom scene must behave like the original. Different cache contents and preparation opportunities can still change the wait. [The neutrality tests](../../tests/preset-neutrality.test.mjs) compare catalog copies and check the commands and uniforms sent to the renderer.
@@ -78,11 +82,21 @@ The ground takes long enough to build that it must be ready before it is drawn. 
 
 Expensive looks compile when first needed. [`Looks`](../../src/gpu/looks.ts) keeps the old look on screen until the new one is ready.
 
+Neighboring scenes can already have a mesh when you press Next. A distant picker result may need a fresh one. On eligible desktops, hovering a card or leaving one search match for 120 ms starts preparing that cut. While the mesh builds, the renderer can prepare the extra passes for water striking rock. The picture sensor also starts its sampler asynchronously.
+
+When a manual switch waits a second, look for **Scene load pending** in the console. **Scene load** reports switches taking at least 250 ms. Compare the source and the terrain state first. Resident means the renderer can reuse the current mesh, cached means the worker has already built it, and requested means it needs to be fetched from the worker. All times start at selection. Terrain and primary effects can overlap. A gap from those milestones to `preparedMs` includes terrain-dependent effects and camera preparation. The gap to `submittedMs` covers first-frame preparation. `firstFrameMs` ends when queued GPU work finishes. The display can present that frame later.
+
 ## Controls and tours
 
 ![A slider edit and a timed tour can each update Lab.settings. Scene saves use these base values. LFOs and the detector shape Lab.live for playback.](settings.svg)
 
+[`Devices`](../../src/controls/devices.ts) reads ordinary buttons and sticks. The optional [DualSense connection](../CONTROLLERS.md#dualsense) retains only the latest full sensor report. Once per frame, [`SenseController`](../../src/controls/sense-controller.ts) adds motion to the current camera or pilot input, sends touch and pressure to the water tools and combines effect gestures with the existing Hold routes in `ControlFrame`. Playback stores those temporary offsets for the session. Camera angles belong to the shot, while device preferences belong to the browser.
+
+In the other direction, [`SenseFeedback`](../../src/controls/sense-feedback.ts) reads stone contacts from the sidechain, the existing picture sensor for color, and the current and camera for resistance. With only the light bar listening, color sampling runs at most once per 300 ms. [`DualSenseTriggers`](../../src/controls/dualsense.ts) owns the USB and Bluetooth packets and keeps at most one pending output. The simulation and renderer have no device handles.
+
 Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
+
+The optional [USB haptic output](../../src/controls/dualsense-haptics.ts) shares the normal feedback events and the existing audio device chooser. It opens a dedicated Web Audio destination only on request. That lets the listener keep a different device for the mix and excludes actuator signals from capture. A missing, changed or incompatible output falls back to HID vibration. The app never saves the device ID.
 
 - **Listener controls** enter through [`applyListener`](../../src/main.ts). [Master volume and display settings](../../src/sim/listener-controls.ts) can change during a wait, a tour or a manual transition. They do not take over the scene, advance a clock or stop a fader. A command that also edits an instrument follows the scene edit path.
 - **Playback** uses `liveSettings` to sample routes before applying [ice and liquid mixing](../../src/sim/environment.ts). Keep edits on the base settings so a moving slider retains its starting value.
@@ -155,9 +169,15 @@ Browser storage uses two prefixes, `cascade.` and `waterfallsim.`. Both stay. Tw
 
 The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool from opening a [tool face](../../src/ui/tool-face.ts). Apps and the bottom bar address the same window. [Campfire](../../src/ui/campfire.ts) edits existing scene parameters. Its drawing uses [the simulation’s heat, draft and spark calculations](../../src/ui/campfire-scene.ts). Both fire editors send douse and relight to the same [quench state](../../src/sim/steam.ts).
 
-[WindowController](../../src/ui/window-controller.ts) keeps the open editors in order and returns the keyboard on close. Its `show` method gives a caller the panel and a `current()` check for that visit. Check again after waiting for the editor. A new visit can reuse the same element. Pointer and focus events go through `raise`. The shell supplies the tool buttons, probe behavior and launch effects. [JumpLine](../../src/ui/jump-line.ts) orders setting requests while each editor owns its own controls.
+[WindowController](../../src/ui/window-controller.ts) tracks the active editor and returns the keyboard on close. Its `show` method gives the caller a panel and a `current()` check for that visit. Check again after waiting for the editor. A new visit can reuse the same element. The shell routes editor presses and focus changes through `raise` and supplies tool buttons, probe behavior and launch effects. [JumpLine](../../src/ui/jump-line.ts) orders setting requests while each editor owns its own controls.
 
-[Window motion](../../src/ui/window-motion.ts) registers desktop panels with [the stack](../../src/ui/window-stack.ts). A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer. Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
+[FolderWindows](../../src/ui/folder-windows.ts) owns folder layout and shares keyboard focus with the editors. Opening a folder or tabbing into it calls `claimFocus()` on the same controller. The returned function tells the folder whether it can still take focus after rendering. For example, if someone tabs into a folder while Mixer loads, the old Mixer visit must yield even if they tab back to Mixer. The [activation tests](../../tests/setting-jumps.mjs) exercise both directions on wide and narrow screens.
+
+[Window motion](../../src/ui/window-motion.ts) registers each desktop panel with [the stack](../../src/ui/window-stack.ts). The first drag movement measures the floating panel. The panel and viewport resize handlers invalidate those limits. The stack reads the panel bounds in paint order and uses [window regions](../../src/ui/window-regions.ts) to find the exposed rectangles. A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer.
+
+Use `watchMeter` for a display that can rest behind another window. Call its release function when the display disconnects. [MeterRegions](../../src/ui/meter-regions.ts) shares one observer across a panel's displays while multiple edges move. After two quiet frames it restores per-edge observers so scrolling the panel can reveal a display. Releasing the last display cancels that pending work. The [region tests](../../tests/window-regions.test.mjs) exercise the switch and the [drag check](../../tests/window-drag.mjs) covers scrolling and resizing in Chrome.
+
+Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
 
 ## Sound and sidechain
 

@@ -53,32 +53,47 @@ async function checkSpace(app, page) {
   await settle(app)
 }
 
-/** While the last picture waits for the next scene, the hourglass shows over
- * the water and over the button just pressed. It follows the interface. */
+/** A scene filling in leaves both pointers usable. Only a blocked wait
+ * takes over the button and the canvas, in the current interface style. */
 async function checkHourglass(app) {
-  const pointers = (waiting, theme) => app.evaluate(async (el, [waiting, theme]) => {
-    const before = el.lab.settings
-    if (theme) el.lab.settings = { ...before, theme }
+  const pointers = (state, theme) => app.evaluate(async (el, [state, theme]) => {
+    const { settings, ready } = el.lab
+    const { waiting, loadingView } = el
     try {
-      el.waiting = waiting
+      if (theme) el.lab.settings = { ...settings, theme }
+      el.lab.ready = state !== 'blocked'
+      el.waiting = state === 'waiting' || state === 'blocked'
+      el.loadingView = state === 'rendering'
       el.requestUpdate()
       await el.updateComplete
       const button = el.shadowRoot.querySelector('button[aria-label="Next preset"]')
-      return [button, el.shadowRoot.querySelector('canvas')].map((at) => getComputedStyle(at).cursor)
+      const orb = el.shadowRoot.querySelector('instrument-menu')
+      return {
+        ring: orb.hasAttribute('rendering'),
+        cursors: [button, el.shadowRoot.querySelector('canvas')].map(at => getComputedStyle(at).cursor),
+      }
     } finally {
-      el.lab.settings = before
+      Object.assign(el.lab, { settings, ready })
+      Object.assign(el, { waiting, loadingView })
+      el.requestUpdate()
+      await el.updateComplete
     }
-  }, [waiting, theme])
-  const rest = await pointers(false)
-  assert.match(rest[0], /^url\(.*, pointer$/)
-  const glass = await pointers(true)
-  const desktop = await pointers(true, 'Windows 95')
-  for (const [button, water] of [glass, desktop]) {
+  }, [state, theme])
+  const rest = await pointers('idle')
+  assert.equal(rest.ring, false)
+  assert.match(rest.cursors[0], /^url\(.*, pointer$/)
+  for (const state of ['waiting', 'rendering']) {
+    assert.deepEqual(await pointers(state), { ring: true, cursors: rest.cursors })
+  }
+  const glass = await pointers('blocked')
+  const desktop = await pointers('blocked', 'Windows 95')
+  for (const { ring, cursors: [button, water] } of [glass, desktop]) {
+    assert.equal(ring, false)
     assert.match(button, /^url\("data:image\/svg.*, wait$/)
     assert.equal(water, button)
   }
-  assert.notEqual(desktop[0], glass[0], 'each interface has its own hourglass')
-  assert.deepEqual(await pointers(false), rest)
+  assert.notEqual(desktop.cursors[0], glass.cursors[0], 'each interface has its own hourglass')
+  assert.deepEqual(await pointers('idle'), rest)
 }
 
 /** The Probe takes the canvas away from a pour in progress. */

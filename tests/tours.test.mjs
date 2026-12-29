@@ -14,6 +14,8 @@ const { outputFiles } = await build({
       export { videoTransitions } from './src/sim/switcher'
       export { tourURL, readTour } from './src/sim/share'
       export { reels } from './src/sim/reels'
+      export { bowSource, bowAngle } from './src/sim/water-light'
+      export { slideFront, slides } from './src/sim/rock-slide'
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
@@ -40,7 +42,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  shots, ShotPath, waterMark, CameraRig, inOneBreath,
+  shots, ShotPath, waterMark, CameraRig, inOneBreath, bowSource, bowAngle, slideFront, slides,
   positionShot, TourCursor, reels, videoTransitions, tourURL, readTour,
   sessionPresets,
   dubNotes,
@@ -213,6 +215,25 @@ test('The Low Ceiling of Morning keeps its rings visible across downbeats on eac
     }
     assert.ok(modulate(settings, bar).rings > modulate(settings, bar / 2).rings)
   }
+})
+
+test('a valley keeps its original cliffs and a tour can edit a single face', () => {
+  const name = 'Sliding Rock', settings = preset(sceneIndex(name))
+  const cliff = { cliffShore: 65, cliffBelly: -52, cliffTrees: 92, cliffLedges: 24, cliffCap: .38,
+    cliffSeeps: 28, cliffCaves: 0, cliffShallows: 0 }
+  const tour = { name: 'Look closer', loop: false, cues: [
+    { ...cue(name), settings: { ...settings, ...cliff, cliffShore: 42 } },
+    { ...cue(name), settings: { ...settings, ...cliff, cliffBelly: 0 } },
+  ] }
+  const text = saveTour(null, tour)
+  const [a, b] = JSON.parse(text)[0].shots
+  for (const key of Object.keys(cliff)) {
+    assert.equal(Object.hasOwn(a.patch, key), key === 'cliffShore')
+    assert.equal(Object.hasOwn(b.patch, key), key === 'cliffBelly')
+  }
+  const [first, second] = tourShelf(text).tours[0].cues
+  assert.deepEqual(first.settings, tour.cues[0].settings)
+  assert.deepEqual(second.settings, tour.cues[1].settings)
 })
 
 test('all directed tours fit in a single shelf and reopen with every camera and sound control intact', () => {
@@ -1080,4 +1101,48 @@ test('surface tours pair each wide view with a sharp material study', () => {
       assert.equal(stones[i][key], stones[i + 1][key], key)
   }
   studies('Where the Tide Turns', ['Rippled sand'])
+})
+
+test('North Carolina keeps the same water and land across three camera positions at each of 27 falls', async () => {
+  const tour = tours.find(t => t.name === 'North Carolina Waterfalls')
+  assert.equal(tour.cues.length, 81)
+  assert.equal(new Set(tour.cues.map(c => c.scene)).size, 27)
+  assert.deepEqual(tour.cues.filter((_, i) => i % 3 === 0).slice(0, 3).map(c => c.scene),
+    ['Sliding Rock', 'Linville Falls', 'Rainbow Falls'])
+  const cameras = new Set(['frameYaw', 'framePitch', 'frameRadius', 'frameX', 'frameY', 'frameZ', 'fov'])
+  for (let i = 0; i < tour.cues.length; i += 3) {
+    const group = tour.cues.slice(i, i + 3), name = group[0].scene
+    const base = preset(sceneIndex(name))
+    assert.equal(category(name), tour.name)
+    assert.equal(new Set(group.map(c => (c.settings ?? base).frameYaw)).size, 3, name)
+    for (const c of group) {
+      assert.equal(c.scene, name)
+      const s = c.settings ?? base
+      for (const key of Object.keys(base)) if (!cameras.has(key)) assert.deepEqual(s[key], base[key], name + ' ' + key)
+      assert.ok(s.frameRadius > 0 && s.path === 'Manual')
+      assert.equal(slides(s), s.slideRun > 0)
+    }
+  }
+  const slide = slideFront(preset(sceneIndex('Sliding Rock')))
+  assert.ok(Math.abs(Math.atan2(slide.top, slide.run) * 180 / Math.PI - 17.5) < .1)
+  const linville = slideFront(preset(sceneIndex('Linville Falls')))
+  assert.ok(linville.boss && linville.steps[1].middle < -0.8 && linville.steps[2].y > 3)
+  assert.ok(sameTour(tour, await readTour(new URL(await tourURL(tour)).hash)))
+  assert.ok(sameTour(tour, tourShelf(saveTour(null, tour)).tours[0]))
+})
+
+test('Rainbow Falls crosses the primary cone at the spray with the rain off and sun fixed', () => {
+  const tour = tours.find(t => t.name === 'North Carolina Waterfalls')
+  const misses = tour.cues.filter(c => c.scene === 'Rainbow Falls').map(c => {
+    const s = c.settings ?? preset(sceneIndex(c.scene))
+    assert.ok(s.bowGain > 0 && s.mist > 0 && s.spray > 0 && s.rain === 0)
+    const yaw = s.frameYaw * Math.PI / 180, pitch = s.framePitch * Math.PI / 180
+    const x = s.frameX + s.frameRadius * Math.sin(yaw) * Math.cos(pitch) - s.bowX
+    const y = s.frameY + s.frameRadius * Math.sin(pitch) - s.bowLift
+    const z = s.frameZ + s.frameRadius * Math.cos(yaw) * Math.cos(pitch) - s.bowZ
+    const [u, v, w] = bowSource(s)
+    const angle = Math.acos((u * x + v * y + w * z) / Math.hypot(x, y, z))
+    return Math.abs(angle - bowAngle(1.333, 1)) * 180 / Math.PI
+  })
+  assert.ok(misses[0] < 4 && misses[1] > 35 && misses[2] < 2, misses.join(', '))
 })

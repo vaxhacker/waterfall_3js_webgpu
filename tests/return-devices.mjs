@@ -102,10 +102,14 @@ export async function checkReturnDevices(page) {
     assert.match(await role('status', 'Total echo time').innerText(), /86/)
     await dial('Offset').press('ArrowRight')
     assert.equal(await read('audioReturnEchoMs'), 87)
-    await dial('32nd notes').press('ArrowRight')
-    assert.equal(await read('audioReturnEchoBeats'), 1)
-    assert.match(await dial('32nd notes').getAttribute('aria-valuetext'), /^1\/32 · \d+ ms$/)
-    await dial('32nd notes').press('Home')
+    const beats = dial('Beat delay')
+    for (let i = 1; i <= 16; i++) {
+      await beats.press('ArrowRight')
+      assert.equal(await read('audioReturnEchoBeats'), i)
+      assert.doesNotMatch(await beats.getAttribute('aria-valuetext'), /\//)
+    }
+    assert.match(await beats.getAttribute('aria-valuetext'), /^2 beats · \d+ ms$/)
+    await beats.press('Home')
     assert.equal(await read('audioReturnEchoBeats'), 0)
     assert.equal(await read('audioReturnEchoMs'), 87)
     assert.equal(await role('combobox', 'Return A Echo preset').inputValue(), '')

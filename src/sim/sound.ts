@@ -5,7 +5,7 @@ import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
-import { outputFailed, startOutput } from './audio-output'
+import { choosePlayback, outputFailed, startOutput } from './audio-output'
 import { playbackContext, playbackStats, watchBlends } from './audio-playback'
 import { prepareRooms } from './reverb-tail'
 import { watchPlayback } from './audio-lifecycle'
@@ -27,7 +27,7 @@ export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
   'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
-  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
+  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'rotor' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
   }
@@ -46,6 +46,9 @@ export class FallsAudio {
   private stopWatching: (() => void) | undefined
   private cancelRetire: (() => void) | undefined
   enabled = false
+  chooseSpeaker(useDefault: boolean) {
+    return choosePlayback(this.enabled ? this.studio?.ctx : undefined, useDefault)
+  }
   /** The loudest master volume a scene or tour opened from a link, file or gist
    * may reach: the listener's own slider. Everything else has no limit. */
   ceiling: number | undefined
@@ -79,6 +82,7 @@ export class FallsAudio {
       hole: id => id === 'Master' ? this.hole(id) : deck()?.insert(id)?.hole,
       vent: id => id === 'Master' ? this.vent(id) : deck()?.insert(id)?.vent,
       studioEffect: (id, name) => id === 'Master' ? this.studioEffect(id, name) : deck()?.insert(id)?.studioEffect(name),
+      rotor: id => id === 'Master' ? this.rotor(id) : deck()?.insert(id)?.rotor,
       flight: id => id === 'Master' ? this.flight(id) : deck()?.insert(id)?.flight,
       warmth: id => id === 'Master' ? this.warmth(id) : deck()?.insert(id)?.warmth,
       gate: id => id === 'Master' ? this.gate(id) : deck()?.insert(id)?.gate,
@@ -146,6 +150,11 @@ export class FallsAudio {
   studioEffect(id: TrackId, name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.studioEffect(name) : this.studio?.insert(id)?.studioEffect(name)
+  }
+
+  rotor(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.rotor : this.studio?.insert(id)?.rotor
   }
   flight(id: TrackId) {
     if (this.state !== 'running') return

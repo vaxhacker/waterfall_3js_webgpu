@@ -3,6 +3,7 @@ import { eqKey, inputEQDefaults, outputEQDefaults, type EQBus, type EQField, typ
 type Recipe = readonly [name: string, description: string, patch: Partial<Record<EQField, number>>]
 const flat: Recipe = ['Flat', 'Restore stereo, unity gain and open filters on both curves.', {}]
 const notch = 3, pass = 4, lowCut = 5, highCut = 6, steepLowCut = 7, steepHighCut = 8
+const lowCut24 = 9, highCut24 = 10
 
 const output = [
   flat,
@@ -55,6 +56,26 @@ const output = [
   ['Two shores', 'Split left and right. The left carries body and the right carries bright detail.', {
     Mode: 2, BGain: 2, FHz: 3600, FGain: -3.5, SideAHz: 240, SideAGain: -3.5,
     SideEHz: 4400, SideEGain: 2, Trim: -2,
+  }],
+  ['Tideglass · Live keys', 'Use minimum phase for live playing. Clear the low wash and bring out the attack.', {
+    Engine: 1, AType: lowCut24, AHz: 42, AQ: 0.92, BHz: 290, BGain: -1.6, BQ: 0.86,
+    DHz: 2600, DGain: 1.2, DQ: 0.8, Trim: -1.4,
+  }],
+  ['Tideglass · Air veil', 'Lift the top octave at 2× while softening the sharper edge of the spray.', {
+    Engine: 1, Oversample: 1, EHz: 5800, EGain: -1.4, EQ: 1.75,
+    FHz: 12500, FGain: 1.8, FQ: 0.68, Trim: -2,
+  }],
+  ['Tideglass · River mist', 'Use standard linear phase to soften hiss and make space for voices above the water.', {
+    Engine: 2, BHz: 340, BGain: -1.8, BQ: 0.7, DHz: 2350, DGain: -1.2, DQ: 1.2,
+    FType: highCut24, FHz: 14800, FQ: 0.85, Trim: -0.3,
+  }],
+  ['Tideglass · Open shore', 'Keep the deep current in the center. Lift only the side reflections with High resolution and 2×.', {
+    Engine: 3, Oversample: 1, Mode: 1, BHz: 220, BGain: -1.2,
+    SideAType: lowCut24, SideAHz: 132, SideAQ: 0.96, SideFHz: 7200, SideFGain: 1.6, SideFQ: 0.71,
+    Trim: -1.8,
+  }],
+  ['Tideglass · Hollow rock', 'Use Max resolution to tame a narrow bass resonance. Move band B to the ringing frequency.', {
+    Engine: 4, BHz: 84, BGain: -5.6, BQ: 8.5, CHz: 168, CGain: -2.4, CQ: 5, Trim: -0.3,
   }],
 ] satisfies Recipe[]
 

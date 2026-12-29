@@ -3,12 +3,35 @@
   flex: none;
 }
 .trigger {
+  position: relative;
   --orb-size: 56px;
   width: var(--orb-size);
   height: var(--orb-size);
   margin: -11px -1px;
   border-radius: 50%;
   background: transparent;
+}
+/* Leave the button, focus outline and achievement animation independent. */
+.trigger::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid #abfff2a6;
+  box-shadow: 0 0 5px #5cefd94d, inset 0 0 3px #73ead538;
+  opacity: 0;
+}
+:host([rendering]) .trigger::after { opacity: .78; }
+@media (prefers-reduced-motion: no-preference) {
+  .trigger::after { transition: opacity .2s ease-out; }
+  :host([rendering]) .trigger::after {
+    animation: preparing-scene 2.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes preparing-scene {
+  from { opacity: .52; }
+  to { opacity: .93; }
 }
 .trigger:not([data-finish='glass']) {
   border-radius: 0;
@@ -212,10 +235,6 @@ h3 {
   color: var(--desk-text, var(--family));
 }
 :is(.favorite, .saved)[aria-pressed='true'] svg { fill: currentColor; }
-.name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 [role='option'][data-on] {
   --peak: var(--desk-text, #72f8cc);
   font-weight: 670;
@@ -380,10 +399,6 @@ app-caption {
     .browser:has(.preview) { grid-template-columns: minmax(0, 1fr) 43%; }
     .preview { grid-template-rows: 106px minmax(0, 1fr); }
     .browser:has(.preview) .groups { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-    /* The last column has six headings. Give its names room before a wrap pushes System below the fold. */
-    .browser:not([data-folders])[data-view=grid]:has(.preview) .groups:not([data-flat], [data-rated]) {
-      grid-template-columns: repeat(3, minmax(0, 1fr)) fit-content(30%);
-    }
   }
 
   @container (max-width: 1299px) {
@@ -420,7 +435,7 @@ app-caption {
   @container (max-width: 520px) {
     .browser:has(.preview) {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) min(40%, 260px);
+      grid-template-rows: auto minmax(0, 1fr) min(50%, 260px);
       gap: 0;
     }
     .browser:has(.preview) .directory { grid-area: 2 / 1; }
@@ -435,12 +450,22 @@ app-caption {
   /* One list in order flows on through as many columns as fit. */
   .groups[data-flat] { display: block; columns: 3; column-gap: 10px; }
   .groups[data-flat] .column { display: contents; }
-  @container (max-width: 650px) {
+  /* No preview caption here. Leave room for the full title even beside
+     an active meter, the open indicator and a finger-sized favorite. */
+  @container (max-width: 850px) {
+    .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .groups[data-flat] { columns: 2; }
   }
-  @container (max-width: 430px) {
+  @container (max-width: 565px) {
+    .groups { grid-template-columns: minmax(0, 1fr); }
     .groups[data-flat] { columns: 1; }
+    .column:not(:first-child) { --first: var(--apart, 10px); }
+    [role='option'] { gap: 4px; }
   }
+}
+
+@container (max-width: 300px) {
+  [role=option] { font-size: 13px; }
 }
 
 /* RiPPLEZ needs a second line up to here, and the wide DOS letters need one at every width. */
@@ -457,6 +482,8 @@ app-caption {
 
 /* Keep the complete directory within reach on a wide desktop. */
 @media (hover: hover) and (min-height: 700px) {
+  /* Leave room for all 32 entries in the Video column without shrinking their targets. */
+  #launcher[data-wide] { padding-block: 6px; }
   @container (min-width: 1141px) {
     .groups { --apart: 3px; }
     .groups h3 { margin-block-end: 0; line-height: 23px; }
@@ -654,14 +681,15 @@ h3 .stars {
     .browser:has(.preview) .preview { grid-row: 3; }
   }
 }
-@media (hover: hover) and (min-width: 1141px) and (min-height: 556px) {
+:where(#launcher[data-wide]) {
   .browser[data-folders]:has(.preview) {
     grid-template-columns: clamp(258px, 20cqi, 300px) minmax(0, 1fr) 38%;
     column-gap: 14px;
   }
   app-folders { grid-area: 1 / 1 / span 2; }
   .browser[data-folders]:has(.preview) .directory { grid-area: 1 / 2 / span 2; }
-  .browser[data-folders]:has(.preview) .preview { grid-column: 3; }
+  /* The tree narrows the caption too. Allow two lines of both text fields. */
+  .browser[data-folders]:has(.preview) .preview { grid-column: 3; grid-template-rows: 144px minmax(0, 1fr); }
   .browser[data-folders][data-view=grid]:has(.preview) .groups {
     --first: 8px;
     display: block;
@@ -675,7 +703,7 @@ h3 .stars {
     .browser[data-folders][data-view=grid]:has(.preview) .groups { columns: 3; }
   }
 }
-@media (hover: none), (max-width: 1140px), (max-height: 555px) {
+:where(#launcher:not([data-wide])) {
   .browser[data-folders] .directory { display: none; }
   app-folders { grid-area: 1 / 1 / span 2; }
   @media (hover: none), (max-height: 410px) {
@@ -688,9 +716,13 @@ h3 .stars {
   .start { flex-wrap: wrap; gap: 5px; }
   .tip { width: 100%; padding-inline: 4px; }
 }
-@media (max-height: 500px) {
+:where(#launcher[data-short]) {
   .tip { display: none; }
   .start { margin-block-start: 4px; padding-block-end: 0; border: none; }
+  /* Leave room for the results even when zoom fills most of the screen. */
+  @media (hover: hover) {
+    .sift { flex-wrap: nowrap; overflow: auto; scrollbar-width: thin; }
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes settle {
@@ -746,5 +778,6 @@ h3 .stars {
   .entry i { left: 9px; bottom: 8px; }
   .entry [role=option] { flex-direction: column; justify-content: center; padding: 16px 8px 8px; gap: 10px; min-height: 102px; font-size: 14px; text-align: center; }
   .entry .app-icon { stroke-width: 1.4; }
+  .entry .name { flex: none; width: 100%; }
   .entry .reveal { border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 }

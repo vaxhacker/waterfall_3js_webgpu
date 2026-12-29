@@ -1,8 +1,9 @@
 /**
  * What every setting is called, where it is listed and which words find it.
  */
-import { numberEditor } from './number-editors'
+import { eqEngines, eqOversampling, numberEditor } from './number-editors'
 import { once } from '../sim/once'
+import { masteringKeys } from '../sim/insert-design'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'
 import { worldKeys } from './wrlds-settings'
@@ -223,7 +224,7 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { mushroomPatches: ['Mushroom patches', 'SHROOMZ'], lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { routerBank: ['Routing memories', 'Video Router'], mushroomPatches: ['Mushroom patches', 'SHROOMZ'], lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -463,6 +464,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   zoneSheetCrayon: ['k0lors', 'kolors', 'wax', 'crayons', 'crayon', 'waterfall color', 'waterfall colour'],
   paletteAmount: ['palette', 'color palette', 'colour palette'],
   audioLevel: ['mixer', 'channel mixer', 'master volume'],
+  audioEqEngine: ['tideglass', 'mastering eq', 'linear phase', 'minimum phase', 'linear phase eq', 'minimum phase eq'],
+  audioEqOversample: ['tideglass oversampling', 'eq oversampling'],
   chainGain: ['mic', 'microphone', 'microphone input'],
   audioFieldRigEnable: ['mics', 'field mics', 'microphones', 'parabolic dish', 'dynamic mic', 'ribbon mic', 'shotgun mic', 'hydrophone', 'glass rain', '4d', 'quad recording', 'microphonezz', 'm1crophonezz'],
   audioFieldRigSpace: ['field reverb', 'field recorder reverb', 'scene ir', 'impulse response'],
@@ -506,10 +509,20 @@ const startingControls: Partial<Record<Field, string[]>> = {
   wind: ['wind gusts', 'wind'],
   shapeA: ['lfo', 'low frequency oscillator'],
 }
+// Keep the numerical mixer addresses for automation. Reuse the picker
+// names in search and in settings that show a saved or live value.
+export { eqEngines, eqOversampling }
+export function masteringLabels(key: Field) {
+  if (masteringKeys.has(key)) return key.endsWith('Engine') ? eqEngines : eqOversampling
+}
 const searchable = once(() => fields.filter(key => !legacyColorKey(key)))
 function describe(key: Field) {
   const label = normalize(settingLabel(key))
-  const options = isChoice(key) ? choices[key][1].join(' ') : ''
+  const names = masteringLabels(key)
+  const options = isChoice(key) ? choices[key][1].join(' ') : names
+    ? 'Tideglass mastering equalizer ' + names.join(' ') +
+      (names === eqEngines ? ' linear phase FIR IIR resolution' : ' 2x double rate')
+    : ''
   const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
   const section = growroomKeys.some(field => field === key) ? 'world vegetation hemp' :
     key.startsWith('dye') && key !== 'dyeMask' ? 'fluid dye flow prints' :

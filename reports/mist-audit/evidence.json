@@ -1,0 +1,923 @@
+{
+  "revision": "a24b9edfb13f629b3a6b7f4b76c507e8cccd8a16",
+  "method": "Static catalog, CPU simulation, Low recording renderer. ordinaryBankFactor is calculated from the packed plume via the assembled shader formula. No GPU pixels measured.",
+  "controlled": [
+    {
+      "note": "off",
+      "look": "Ultra photorealistic",
+      "request": 0,
+      "cloudPass": false,
+      "packedVeil": 0,
+      "packedPlume": 0,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 1
+    },
+    {
+      "note": "half",
+      "look": "Ultra photorealistic",
+      "request": 0.15,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.15000000596046448,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0.4999999701976776
+    },
+    {
+      "note": "full",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.30000001192092896,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "zero Forecast mist",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": false,
+      "packedVeil": 0,
+      "packedPlume": 0,
+      "packedMist": 0,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 1
+    },
+    {
+      "note": "zero WHITEWATER opacity",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.30000001192092896,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "zero DRYFT opacity",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.30000001192092896,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0,
+      "lift": 1.5,
+      "impactDraw": 0,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 0,
+        "state": "blocked",
+        "cause": "opacity zero",
+        "hint": "Mist opacity is zero, so the plume is invisible.",
+        "field": "mistOpacity"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "zero lift",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.30000001192092896,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 0,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "shed only",
+      "look": "Ultra photorealistic",
+      "request": 0,
+      "cloudPass": true,
+      "packedVeil": 0.5,
+      "packedPlume": 0,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 1
+    },
+    {
+      "note": "no spray",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.30000001192092896,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "ice",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": false,
+      "packedVeil": 0,
+      "packedPlume": 0,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 0,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 0,
+        "state": "blocked",
+        "cause": "falls frozen",
+        "hint": "The falls are frozen solid. Nothing strikes the pool.",
+        "field": "freeze"
+      },
+      "ordinaryBankFactor": 1
+    },
+    {
+      "note": "stylized",
+      "look": "Comic ink",
+      "request": 0.3,
+      "cloudPass": false,
+      "packedVeil": 0,
+      "packedPlume": 0,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 64,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 1
+    },
+    {
+      "note": "zero count",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.30000001192092896,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 1.5,
+      "impactDraw": 0,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 0,
+        "live": 0,
+        "state": "closed"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "zero count and lift",
+      "look": "Ultra photorealistic",
+      "request": 0.3,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.30000001192092896,
+      "packedMist": 0.699999988079071,
+      "packedDensity": 0.75,
+      "packedImpactOpacity": 0.6000000238418579,
+      "lift": 0,
+      "impactDraw": 0,
+      "fogDraw": 35,
+      "dryft": {
+        "id": "mist",
+        "configured": 0,
+        "live": 0,
+        "state": "closed"
+      },
+      "ordinaryBankFactor": 0
+    }
+  ],
+  "presets": [
+    {
+      "note": "Niagara · Horseshoe Falls",
+      "look": "Ultra photorealistic",
+      "request": 0.45,
+      "cloudPass": true,
+      "packedVeil": 0.25,
+      "packedPlume": 0.44999998807907104,
+      "packedMist": 1.0399999618530273,
+      "packedDensity": 0.7599999904632568,
+      "packedImpactOpacity": 0.38999998569488525,
+      "lift": 2.200000047683716,
+      "impactDraw": 116,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 116,
+        "live": 116,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "Victoria Falls",
+      "look": "Ultra photorealistic",
+      "request": 0.6,
+      "cloudPass": true,
+      "packedVeil": 0.5,
+      "packedPlume": 0.6000000238418579,
+      "packedMist": 1.1200000047683716,
+      "packedDensity": 0.7599999904632568,
+      "packedImpactOpacity": 0.28999999165534973,
+      "lift": 3.299999952316284,
+      "impactDraw": 136,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 136,
+        "live": 127,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "Skógafoss",
+      "look": "Ultra photorealistic",
+      "request": 0.8,
+      "cloudPass": true,
+      "packedVeil": 0.699999988079071,
+      "packedPlume": 0.800000011920929,
+      "packedMist": 0.550000011920929,
+      "packedDensity": 0.25,
+      "packedImpactOpacity": 0.28999999165534973,
+      "lift": 2.3499999046325684,
+      "impactDraw": 45,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 45,
+        "live": 45,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "Dettifoss",
+      "look": "Ultra photorealistic",
+      "request": 0.9,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.8999999761581421,
+      "packedMist": 1.1699999570846558,
+      "packedDensity": 1.2899999618530273,
+      "packedImpactOpacity": 0.28999999165534973,
+      "lift": 2.200000047683716,
+      "impactDraw": 126,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 126,
+        "live": 125,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "Tahquamenon Falls",
+      "look": "Ultra photorealistic",
+      "request": 0.5,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.5,
+      "packedMist": 0.5,
+      "packedDensity": 0.7599999904632568,
+      "packedImpactOpacity": 0.44999998807907104,
+      "lift": 1.5,
+      "impactDraw": 45,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 45,
+        "live": 45,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "Straight Down the Green Wall",
+      "look": "Ultra photorealistic",
+      "request": 0.5,
+      "cloudPass": true,
+      "packedVeil": 0.4000000059604645,
+      "packedPlume": 0.5,
+      "packedMist": 0.25999999046325684,
+      "packedDensity": 0.30000001192092896,
+      "packedImpactOpacity": 0.44999998807907104,
+      "lift": 1.5,
+      "impactDraw": 26,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 26,
+        "live": 26,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "The Sun Stays on the Rim",
+      "look": "Ultra photorealistic",
+      "request": 0.46,
+      "cloudPass": true,
+      "packedVeil": 0,
+      "packedPlume": 0.46000000834465027,
+      "packedMist": 0.30000001192092896,
+      "packedDensity": 0.7599999904632568,
+      "packedImpactOpacity": 0.44999998807907104,
+      "lift": 1.5,
+      "impactDraw": 30,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 30,
+        "live": 30,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    },
+    {
+      "note": "The Swifts Sleep Behind It",
+      "look": "Ultra photorealistic",
+      "request": 0.9,
+      "cloudPass": true,
+      "packedVeil": 0.699999988079071,
+      "packedPlume": 0.8999999761581421,
+      "packedMist": 0.6000000238418579,
+      "packedDensity": 0.20000000298023224,
+      "packedImpactOpacity": 0.44999998807907104,
+      "lift": 1.5,
+      "impactDraw": 50,
+      "fogDraw": 0,
+      "dryft": {
+        "id": "mist",
+        "configured": 50,
+        "live": 50,
+        "state": "live"
+      },
+      "ordinaryBankFactor": 0
+    }
+  ],
+  "air": {
+    "originAt3": -1,
+    "wind": 2,
+    "deltas": {
+      "bearing": {
+        "fog": 0,
+        "mist": 0
+      },
+      "gust": {
+        "fog": 0,
+        "mist": 0
+      },
+      "mistDrift": {
+        "fog": 0,
+        "mist": 0
+      },
+      "wind": {
+        "fog": 3.8421769056210873,
+        "mist": 6.099694381750229
+      },
+      "fanPower": {
+        "fog": 0,
+        "mist": 0
+      },
+      "moteWind": {
+        "fog": 1.9783012145185503,
+        "mist": 3.0507777667841394
+      },
+      "mistRise": {
+        "fog": 0,
+        "mist": 2.382300805512334
+      },
+      "realPlume": {
+        "fog": 0,
+        "mist": 0
+      },
+      "plumeDensity": {
+        "fog": 0,
+        "mist": 0
+      },
+      "mist": {
+        "fog": 0,
+        "mist": 0
+      },
+      "mistOpacity": {
+        "fog": 0,
+        "mist": "off"
+      }
+    }
+  },
+  "forecast": [
+    {
+      "time": 5,
+      "phase": "Building",
+      "wind": 1.625,
+      "gust": 0.7949999999999999,
+      "mist": 80.96194077712559,
+      "mistDrift": 0.8325,
+      "haze": 0.87698484809835,
+      "rain": 40
+    },
+    {
+      "time": 15,
+      "phase": "Peak",
+      "wind": 2,
+      "gust": 1,
+      "mist": 100,
+      "mistDrift": 1,
+      "haze": 1,
+      "rain": 80
+    },
+    {
+      "time": 25,
+      "phase": "Clearing",
+      "wind": 1.25,
+      "gust": 0.59,
+      "mist": 80.96194077712559,
+      "mistDrift": 0.665,
+      "haze": 0.87698484809835,
+      "rain": 40
+    },
+    {
+      "time": 35,
+      "phase": "Break",
+      "wind": 0.5,
+      "gust": 0.18,
+      "mist": 35,
+      "mistDrift": 0.33,
+      "haze": 0.58,
+      "rain": 0
+    }
+  ],
+  "sources": [
+    {
+      "name": "steady",
+      "flow": 10.5,
+      "sources": {
+        "hot": false,
+        "chutes": false,
+        "impact": true,
+        "frozen": false
+      },
+      "falls": true,
+      "fog": 35,
+      "impact": 64,
+      "meter": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      }
+    },
+    {
+      "name": "river off",
+      "flow": 0,
+      "sources": {
+        "hot": false,
+        "chutes": false,
+        "impact": false,
+        "frozen": false
+      },
+      "falls": false,
+      "fog": 35,
+      "impact": 0,
+      "meter": {
+        "id": "mist",
+        "configured": 64,
+        "live": 0,
+        "state": "blocked",
+        "cause": "falls stopped",
+        "hint": "Flow rate is zero, so nothing strikes the pool.",
+        "field": "flow"
+      }
+    },
+    {
+      "name": "chutes only",
+      "flow": 0,
+      "sources": {
+        "hot": false,
+        "chutes": true,
+        "impact": false,
+        "frozen": false
+      },
+      "falls": true,
+      "fog": 35,
+      "impact": 64,
+      "meter": {
+        "id": "mist",
+        "configured": 64,
+        "live": 64,
+        "state": "live"
+      }
+    },
+    {
+      "name": "complete boil-away",
+      "flow": 10.5,
+      "sources": {
+        "hot": false,
+        "chutes": false,
+        "impact": false,
+        "frozen": false
+      },
+      "falls": false,
+      "fog": 35,
+      "impact": 0,
+      "meter": {
+        "id": "mist",
+        "configured": 64,
+        "live": 0,
+        "state": "blocked",
+        "cause": "falls stopped",
+        "hint": "Flow rate is zero, so nothing strikes the pool.",
+        "field": "flow"
+      }
+    },
+    {
+      "name": "fully frozen",
+      "flow": 10.5,
+      "sources": {
+        "hot": false,
+        "chutes": false,
+        "impact": true,
+        "frozen": true
+      },
+      "falls": false,
+      "fog": 35,
+      "impact": 0,
+      "meter": {
+        "id": "mist",
+        "configured": 64,
+        "live": 0,
+        "state": "blocked",
+        "cause": "falls frozen",
+        "hint": "The falls are frozen solid. Nothing strikes the pool.",
+        "field": "freeze"
+      }
+    },
+    {
+      "name": "zero opacity",
+      "flow": 10.5,
+      "sources": {
+        "hot": false,
+        "chutes": false,
+        "impact": true,
+        "frozen": false
+      },
+      "falls": true,
+      "fog": 35,
+      "impact": 0,
+      "meter": {
+        "id": "mist",
+        "configured": 64,
+        "live": 0,
+        "state": "blocked",
+        "cause": "opacity zero",
+        "hint": "Mist opacity is zero, so the plume is invisible.",
+        "field": "mistOpacity"
+      }
+    }
+  ],
+  "search": {
+    "mist drift": [
+      "bowTravel",
+      "mistDrift"
+    ],
+    "mist": [
+      "mistAspect",
+      "frontMist",
+      "mistTwist",
+      "mist",
+      "bowTravel",
+      "mistDrift",
+      "bowDiameter",
+      "mistFan",
+      "bowPatch",
+      "mistLife",
+      "mistRise",
+      "mistOpacity",
+      "plumeDensity",
+      "brushHue",
+      "realPuffs",
+      "mistSize",
+      "bowScatter",
+      "mistSoftness",
+      "lampMist",
+      "moonBeamMist",
+      "bowVeil",
+      "realVeil",
+      "brushFog",
+      "impactMist",
+      "lampReach",
+      "surgeBreak",
+      "bowX",
+      "bowDepth",
+      "bowLift",
+      "bowZ",
+      "bowHeight",
+      "bowSpan",
+      "guildMist",
+      "realGlow",
+      "lampScatter",
+      "hallMist",
+      "surgeKind",
+      "lampFlare",
+      "lampTexture",
+      "bowRain",
+      "surgePattern",
+      "realPlume",
+      "surgeRound",
+      "skipMist",
+      "surgeEdge",
+      "surgeTail",
+      "surgeWidth",
+      "surgeSway",
+      "surgeBetween"
+    ],
+    "fog": [
+      "boilBank",
+      "fogLift",
+      "fogX",
+      "fogZ",
+      "fogHz",
+      "fogYaw",
+      "fogDuty",
+      "fogSpeed",
+      "fogJetLife",
+      "fogHeight",
+      "fogJetSpeed",
+      "fogClouds",
+      "fogOpacity",
+      "fogJetOpacity",
+      "fogRadius",
+      "fogDepth",
+      "fogTilt",
+      "fogSize",
+      "n64Fog",
+      "guildMist",
+      "redwoodFog",
+      "groundFog",
+      "vrFog",
+      "fanSpread",
+      "fogExpansion",
+      "cityFog",
+      "cityFogHue",
+      "fanYaw",
+      "fanY",
+      "fanPulse",
+      "fanRadius",
+      "fanTilt",
+      "fanX",
+      "fanZ",
+      "fanHz",
+      "beamFog",
+      "mist",
+      "fogJetY",
+      "fogJetX",
+      "fogJetZ",
+      "fogSpread",
+      "fanLength",
+      "brushFog",
+      "fogColor",
+      "fogLamp",
+      "fogTint",
+      "redwoodPlace",
+      "fanPower"
+    ],
+    "mist opacity": [
+      "mistOpacity",
+      "plumeDensity"
+    ],
+    "wind": [
+      "wind",
+      "bearing",
+      "steamDrift",
+      "fanPower",
+      "sway",
+      "dyeCurlStart",
+      "veilSpeed",
+      "palmWind",
+      "moteWind",
+      "fanSpread",
+      "fogExpansion",
+      "fanYaw",
+      "fanY",
+      "fanPulse",
+      "fanRadius",
+      "fanTilt",
+      "fanX",
+      "fanZ",
+      "fogLift",
+      "fogHz",
+      "fogYaw",
+      "fogDuty",
+      "fogJetLife",
+      "fogJetSpeed",
+      "fogClouds",
+      "fogJetOpacity",
+      "fogTilt",
+      "fanHz",
+      "gustPeriod",
+      "gust",
+      "windScale",
+      "vineWind",
+      "mistDrift",
+      "fogJetY",
+      "fogJetX",
+      "fogJetZ",
+      "fogSpread",
+      "breeze",
+      "fanLength",
+      "fogColor",
+      "fogLamp",
+      "fogTint",
+      "dyeCurlTurns",
+      "vrMill",
+      "vrMachLamp",
+      "cityWindowPower",
+      "palaceLight",
+      "saverCity",
+      "glassOpacity",
+      "desktopOpen",
+      "windowReflection",
+      "windowSpill",
+      "windowKelvin",
+      "theme",
+      "cloudSpeed",
+      "windowCoverage",
+      "chainWindow",
+      "windowHaze",
+      "windowVariation",
+      "neonAccent",
+      "neonHue",
+      "neonPower",
+      "citySpill",
+      "cityWindows",
+      "neonDrift",
+      "cityBeacon",
+      "windows"
+    ],
+    "weather": [
+      "weather",
+      "haze",
+      "wind",
+      "stormPhase",
+      "fallSpeed",
+      "fluff",
+      "gustPeriod",
+      "gust",
+      "rain",
+      "lightning",
+      "mist",
+      "mistDrift",
+      "flakes",
+      "weatherCycle",
+      "slant",
+      "breeze",
+      "wetness",
+      "gilding",
+      "lilyAge",
+      "vrMillAge",
+      "stationWear",
+      "millGrain",
+      "cityCloudSize",
+      "cityCloudHeight",
+      "cityCloudSpeed",
+      "cityWeathering",
+      "cityFog",
+      "cityFogHue",
+      "millWear",
+      "cityStop",
+      "cityMotion",
+      "millGloss",
+      "cityOpenSpan",
+      "millOxide",
+      "millVariation",
+      "cityPuddles",
+      "millStains",
+      "cityRust",
+      "cityGrime",
+      "bed",
+      "cityBasin",
+      "millWet"
+    ],
+    "updraft": [
+      "leafLift"
+    ],
+    "humidity": [],
+    "dew point": [],
+    "crest mist": [],
+    "impact mist": [
+      "impactMist"
+    ],
+    "ground fog": [
+      "groundFog"
+    ],
+    "waterfall mist": [
+      "impactMist",
+      "surgeBreak",
+      "surgeKind",
+      "surgePattern",
+      "surgeRound",
+      "surgeEdge",
+      "surgeTail",
+      "surgeWidth",
+      "surgeSway",
+      "surgeBetween"
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
@@ -13,7 +14,13 @@ const { outputFiles } = await build({
     export { route } from './src/controls/bindings'
   ` },
   banner: { js: `
-    export const window = new EventTarget(), document = new EventTarget()
+    // Node's EventTarget needs an options object to remove capture listeners.
+    class TestWindow extends EventTarget {
+      removeEventListener(type, listener, options) {
+        super.removeEventListener(type, listener, options === true ? { capture: true } : options)
+      }
+    }
+    export const window = new TestWindow(), document = new EventTarget()
     document.getSelection = () => ({ isCollapsed: true })
     export class HTMLElement extends EventTarget { matches() { return false } }
     export class HTMLButtonElement extends HTMLElement {}
@@ -47,6 +54,15 @@ function fixture(t) {
   return { dispatcher, actions, host, devices, event, press, up, canvas }
 }
 
+test('disconnecting the last host removes both keyboard phases and pointer capture', t => {
+  const counts = () => ['keydown', 'keyup', 'pointerdown'].map(type => getEventListeners(window, type).length)
+  const [down, up, pointer] = counts()
+  const { dispatcher, host } = fixture(t)
+  assert.deepEqual(counts(), [down + 2, up + 1, pointer + 1])
+  dispatcher.disconnect(host)
+  assert.deepEqual(counts(), [down, up, pointer])
+})
+
 test('one dispatch per press, priority across modes and newest first within a mode, with immediate teardown', t => {
   const { dispatcher, actions, host, press } = fixture(t)
   dispatcher.connect(host)
@@ -69,6 +85,29 @@ test('one dispatch per press, priority across modes and newest first within a mo
   dispatcher.disconnect(host)
   press('Escape')
   assert.deepEqual(actions, ['recent', 'old', 'mapping', 'popover', 'escape'])
+})
+
+test('a drag can outlive the host and release its listeners before the view aborts', t => {
+  const view = new AbortController()
+  const listeners = () => [
+    ...['pointerdown', 'keydown', 'keyup', 'blur'].map(type => getEventListeners(window, type)),
+    getEventListeners(document, 'visibilitychange'),
+    getEventListeners(view.signal, 'abort'),
+  ]
+  const before = listeners()
+  const { dispatcher, host, actions, press } = fixture(t)
+  const leave = dispatcher.register('drag', e => actions.push(e.key), view.signal)
+  dispatcher.disconnect(host)
+  press('Escape')
+  assert.deepEqual(actions, ['Escape'])
+  leave()
+  assert.deepEqual(listeners(), before)
+  dispatcher.connect(host)
+  view.abort()
+  press('Escape')
+  assert.deepEqual(actions, ['Escape', 'escape'])
+  dispatcher.disconnect(host)
+  assert.deepEqual(listeners(), before)
 })
 
 test('a focused child claims once, keeps its receiver and leaves composition and keyup alone', t => {
@@ -183,6 +222,35 @@ test('blur and visibility loss clear holds, cancel Learn and require a new pad e
   value = 1
   dispatcher.frame(host, .016)
   assert.deepEqual(actions.filter(name => name !== 'advance'), ['pause'])
+})
+
+test('app dialogs block scene input through close, removal and a fresh pad edge', t => {
+  const { dispatcher, devices, actions, host, press } = fixture(t)
+  const dialog = () => ({ open: false, isConnected: true, showModal() { this.open = true } })
+  const presets = dialog(), vintage = dialog()
+  const button = { value: 0 }
+  devices.gamepads = () => [{ index: 0, id: 'tester', mapping: 'standard', connected: true,
+    axes: [], buttons: [button] }]
+  const frame = () => dispatcher.frame(host, .016)
+  frame()
+  actions.length = 0
+  dispatcher.showModal(presets)
+  frame()
+  button.value = 1
+  frame()
+  press('ArrowRight')
+  dispatcher.showModal(vintage)
+  presets.open = false
+  frame()
+  assert.deepEqual(actions, [])
+  vintage.isConnected = false
+  frame()
+  assert.deepEqual(actions, ['advance'])
+  button.value = 0
+  frame()
+  button.value = 1
+  frame()
+  assert.deepEqual(actions.filter(action => action !== 'advance'), ['pause'])
 })
 
 test('Test, Probe, cue keys, custom arrow routes and scene browsing resolve in order', t => {

@@ -51,6 +51,7 @@ import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
+import { pictureGroups } from './picture-devices'
 import { emptyOctopus, octopusSettings, type Octopus } from './octopus-design'
 import type { MacroLook } from './macro-look'
 import { growth } from './growth'
@@ -104,7 +105,7 @@ import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from './studio-additions'
-import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
+import { insertDefaults, insertControls, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
 import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
@@ -170,14 +171,15 @@ function splitAudio<T extends object>(table: T) {
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
   const original = {}, pipe = {}, space = {}
   for (const [key, value] of Object.entries(table)) {
-    if (studioAdditions.has(key)) continue
+    if (studioAdditions.has(key) || masteringKeys.has(key)) continue
     const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table)] as const
+  const mastering = Object.fromEntries(Array.from(masteringKeys, key => [key, Reflect.get(table, key)]))
+  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table), mastering as object] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults, masteringDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls, masteringControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
@@ -187,11 +189,15 @@ const storedVintage = {
   controls: { audioReturnEchoLoopTone: loopToneControl },
   defaults: { audioReturnEchoLoopTone, vintageEQ: null, vintageFX: null },
 }
+// Pin these EQ controls to the final picture group of 1.22. New groups append after them.
+const afterPicture = settingGroups.indexOf(pictureGroups[6]) + 1
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
   storedVintage,
-  ...settingGroups.slice(afterOctopus),
+  ...settingGroups.slice(afterOctopus, afterPicture),
+  { controls: masteringControls, defaults: masteringDefaults },
+  ...settingGroups.slice(afterPicture),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,

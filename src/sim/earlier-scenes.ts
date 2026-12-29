@@ -1,10 +1,45 @@
 import type { Settings } from './settings'
 
+// The original North Carolina cliff settings were already in 1.22 when these
+// scenes first shipped. Keep that baseline fixed when their scenery changes.
+// Shared edits and tour stops then need only the differences at each site.
+const blueRidge = {
+  cliffShore: 65, cliffBelly: -52, cliffTrees: 92, cliffLedges: 24, cliffCap: .38,
+  cliffSeeps: 28, cliffCaves: 0, cliffShallows: 0,
+} as const
+
 /** What a scene was before it was done over, where an old link would no longer
  * make a picture. Links, tours and A/B slots leave a value out when it equals the
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
+  'Sliding Rock': blueRidge,
+  'Linville Falls': blueRidge,
+  'Rainbow Falls': blueRidge,
+  'Looking Glass Falls': blueRidge,
+  'Moore Cove Falls': blueRidge,
+  'Courthouse Falls': blueRidge,
+  'Second Falls': blueRidge,
+  'Bridal Veil Falls': blueRidge,
+  'High Falls': blueRidge,
+  'Triple Falls': blueRidge,
+  'Hooker Falls': blueRidge,
+  'Turtleback Falls': blueRidge,
+  'Upper Whitewater Falls': blueRidge,
+  'Dry Falls': blueRidge,
+  'Cullasaja Falls': blueRidge,
+  'Soco Falls': blueRidge,
+  'Mingo Falls': blueRidge,
+  'Juney Whank Falls': blueRidge,
+  'Elk River Falls': blueRidge,
+  'Crabtree Falls': blueRidge,
+  'Roaring Fork Falls': blueRidge,
+  'Catawba Falls': blueRidge,
+  'Pearson’s Falls': blueRidge,
+  'Hickory Nut Falls': blueRidge,
+  'High Shoals Falls': blueRidge,
+  'Stone Mountain Falls': blueRidge,
+  'Window Falls': blueRidge,
   // Older edits omitted the wider gaps between these streams.
   'The Sunken Forum': { fallGap: -26 },
   'Temple of Tides': { fallGap: 0 },

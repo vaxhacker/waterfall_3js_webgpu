@@ -1,3 +1,4 @@
+import { loadingChoice, loadingChoices, saveLoadingChoice } from '../sim/loading-policy'
 import { checkField, percentInput } from './preference-fields'
 import { selectField } from './select-field'
 import { html, LitElement, nothing } from 'lit'
@@ -321,6 +322,23 @@ export class DeviceLimitsPanel extends LitElement {
       <small id="ray-status">${status}${this.raysSaved ? '' : ' This tab only.'}</small>
     </section>`
   }
+  private loading() {
+    const selected = loadingChoice()
+    return html`<section class="reflections" aria-label="Scene loading">
+      <label>While loading
+        ${selectField({ label: 'While loading', hint: 'Choose what to show while a new scene is being prepared.' },
+          loadingChoices.map(name => html`<option .selected=${selected === name}>${name}</option>`),
+          (_, i) => {
+            const choice = loadingChoices[i]
+            if (!this.locked && choice) {
+              saveLoadingChoice(choice)
+              this.requestUpdate()
+            }
+          })}
+      </label>
+      <small>Auto shows a moving preview during longer waits. Light uses fewer pixels. Full only waits for the finished scene.</small>
+    </section>`
+  }
   private reflections() {
     const hint = 'Choose how sharply Ultra draws the pool reflection. Photos, screenshots and scored tests always use full size.'
     return html`<section class="reflections" aria-label="Pool reflections">
@@ -342,6 +360,7 @@ export class DeviceLimitsPanel extends LitElement {
     const limits = this.limits
     return html`<fieldset ?disabled=${this.locked} aria-label="Device limits">
       ${this.profile()}
+      ${this.loading()}
       <section class="limits" aria-label="Quality and frame rate">
         ${this.choice(
           'edge',

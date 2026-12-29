@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { controls, defaults, preset, settingNames } from './src/sim/settings'
+      export { laterDefaults } from './src/sim/later-settings'
+      export { combineRoutes, detectorValue } from './src/sim/route-value'
+      export { shifted } from './src/controls/control-frame'
+      export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
+      export { writeEQCurve, readEQCurve } from './src/sim/eq-exchange'
+      export { channelIds, deviceKeys, eqFields, insertOwners, insertPatch, localPatch } from './src/sim/insert-design'
+      export { equalizerAddress } from './src/ui/eq-address'
+      export { presetPatch, restorePatch, sceneJSON, restoreScene, validateSettings } from './src/sim/config'
+      export { CameraRig } from './src/sim/camera'
+      export { Simulation } from './src/sim/dynamics'
+      export { shareURL, readShare } from './src/sim/share'
+    `,
+  },
+  bundle: true, write: false, format: 'esm', platform: 'node', minify: true, target: 'es2022',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const tracks = ['Master', ...m.channelIds]
+const mastering = tracks.flatMap(id => {
+  const keys = m.deviceKeys(id)
+  return [keys.audioEqEngine, keys.audioEqOversample]
+})
+
+test('Tideglass preserves every 1.19 setting and control index, including legacy strip aliases', () => {
+  // Ordered names at a24b9edfb. Lock just the released prefix so future
+  // groups can append fields and labels and ranges can still evolve.
+  function prefix(keys, count, digest) {
+    assert.equal(createHash('sha256').update(keys.slice(0, count).join('\n')).digest('hex'), digest)
+    const later = new Set(keys.slice(count))
+    for (const key of mastering) assert.ok(later.has(key), key)
+  }
+  prefix(m.settingNames, 13203, '370db693a7827ab71903e561af39f4c46106788f84bcf82c02a6c9703f5c90a3')
+  prefix(Object.keys(m.controls), 13026, '00b7773c32aaf7d89952126ecc2ef5c20e4d678c5a631c18b780ad8d2e93abae')
+  assert.equal(new Set(mastering).size, 2 * tracks.length)
+  for (const key of mastering) {
+    assert.equal(m.defaults[key], 0, key)
+    assert.equal(m.laterDefaults[key], 0, key)
+    assert.deepEqual(m.controls[key].slice(1, 4), [0, key.endsWith('Engine') ? 4 : 1, 1], key)
+  }
+  for (const id of m.channelIds) {
+    const book = m.equalizerAddress('audio', id)
+    const stem = id === 'TapeA' || id === 'TapeB' ? 'audio' + id : 'audioMix' + id
+    const legacy = {
+      AGain: 'Bass', AHz: 'BassHz', CGain: 'Mid', CHz: 'MidHz', CQ: 'MidQ',
+      FGain: 'Air', FHz: 'AirHz', Bypass: 'Bypass',
+    }
+    for (const [field, suffix] of Object.entries(legacy)) assert.equal(book.at(field), stem + suffix)
+    for (const field of ['Engine', 'Oversample']) {
+      const key = 'audioFx' + id + 'Eq' + field
+      assert.equal(book.at(field), key)
+      assert.deepEqual(m.insertOwners.get(key), { id, device: 'EQ', key: 'audioEq' + field })
+    }
+  }
+})
+
+test('relative EQ routes keep their old travel, including both returns and the input', () => {
+  const seen = new Set()
+  function verify(key, lo, hi) {
+    assert.ok(!seen.has(key), key)
+    seen.add(key)
+    const [, low, high, step] = m.controls[key]
+    assert.ok(low <= lo && high >= hi && (low < lo || high > hi), key)
+    for (const base of [lo, (lo + hi) / 2, hi]) {
+      for (const delta of [-1, -.2, 0, .2, 1]) {
+        const raw = base + delta * (hi - lo)
+        const expected = Math.max(lo, Math.min(hi, step === 1 ? Math.round(raw) : raw))
+        assert.equal(m.combineRoutes(key, base, 0, 0, delta, false), expected, key)
+        assert.equal(m.shifted(key, base, delta), expected, key)
+      }
+    }
+    const range = { min: low, max: high, scale: 1, curve: 1 }
+    assert.equal(m.detectorValue(key, lo, 0, 1, 1, range), low, key)
+    assert.equal(m.detectorValue(key, hi, 1, 1, 1, range), high, key)
+    assert.equal(m.shifted(key, high, 1), high, key)
+    assert.equal(m.shifted(key, low, -1), low, key)
+  }
+  for (const id of [...tracks, 'Input']) {
+    const { at } = id === 'Input' ? m.equalizerAddress('chain', 'Master') : m.equalizerAddress('audio', id)
+    if (id !== 'Input') verify(at('Trim'), -24, 6)
+    for (const side of ['', 'Side']) for (const band of 'ABCDEFGH') {
+      const stem = side + band
+      verify(at(stem + 'Gain'), -18, 18)
+      verify(at(stem + 'Type'), 0, 8)
+      const legacy = stem === 'C' && id !== 'Master' && id !== 'Input'
+      verify(at(stem + 'Q'), legacy ? .2 : .15, legacy ? 12 : 16)
+    }
+  }
+  assert.equal(seen.size, (tracks.length + 1) * 48 + tracks.length)
+})
+
+test('a mapped EQ can reach the new stops without rounding a resting morph', () => {
+  const key = 'audioMixFallsBass'
+  assert.equal(m.combineRoutes(key, 0, 12, .5, .1, true), 15.6)
+  assert.equal(m.combineRoutes(key, 0, 22, 1, .1, true), 24)
+  assert.equal(m.combineRoutes(key, 0, -22, 1, -.1, true), -24)
+  assert.equal(m.combineRoutes('audioEqBType', 7.5, 0, 0, 0, false), 7.5)
+  assert.equal(m.combineRoutes('audioEqBType', 7.5, 10, 1, 0, true), 10)
+  assert.equal(m.combineRoutes('chainEqTrim', 0, 0, 0, .1, false), 3)
+})
+
+test('output recipes cover every engine, and the detector stays independent', () => {
+  const output = m.eqRecipes('audio')
+  assert.deepEqual(output.Flat, m.outputEQDefaults)
+  assert.equal(output['Wide banks'].audioEqEngine, 0)
+  assert.deepEqual(new Set(Object.values(output).map(p => p.audioEqEngine)), new Set([0, 1, 2, 3, 4]))
+  for (const patch of Object.values(m.eqRecipes('chain'))) {
+    assert.ok(!Object.keys(patch).some(key => /Eq(Engine|Oversample)$/.test(key)))
+  }
+  const shore = output['Tideglass · Open shore']
+  assert.equal(shore.audioEqOversample, 1)
+  assert.equal(shore.audioEqMode, 1)
+  const [midBass, midAir] = m.eqCurve('audio', shore, [40, 14000], 48000, 0)
+  const [sideBass, sideAir] = m.eqCurve('audio', shore, [40, 14000], 48000, 1)
+  assert.ok(sideBass < midBass - 30 && sideAir > midAir + 1)
+  const [low, ring, high] = m.eqCurve('audio', output['Tideglass · Hollow rock'], [60, 84, 110])
+  assert.ok(ring < Math.min(low, high) - 3)
+})
+
+test('files, patches and share links preserve independent engines, both lanes and old strip edits', async () => {
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const legacy = { ...m.preset(0), audioMixFallsBass: 2.3, audioEqSideCGain: -1.7 }
+  const saved = m.sceneJSON(legacy, camera, sim, 0)
+  const fields = JSON.parse(saved).settings
+  const before = m.restoreScene(saved, camera, sim).settings
+  for (const key of mastering) {
+    assert.ok(!Object.hasOwn(fields, key), key)
+    assert.equal(before[key], 0, key)
+  }
+  assert.equal(before.audioMixFallsBass, 2.3)
+  assert.equal(before.audioEqSideCGain, -1.7)
+
+  const recipes = m.eqRecipes('audio')
+  const edits = {
+    ...m.localPatch('Falls', recipes['Tideglass · Live keys']),
+    ...m.localPatch('TapeA', recipes['Tideglass · River mist']),
+    ...m.localPatch('TapeB', recipes['Tideglass · Hollow rock']),
+    ...recipes['Tideglass · Open shore'],
+    audioMixFallsBass: 23.96, audioMixFallsMidQ: 20, audioTapeAAir: -24,
+    audioEqSideCGain: -2.04, audioEqSideCQ: 0.05,
+  }
+  const current = { ...legacy, ...edits }
+  const text = m.sceneJSON(current, camera, sim, 0)
+  const hash = new URL(await m.shareURL(text, 'https://example.org/')).hash
+  const patch = JSON.parse(JSON.stringify(m.presetPatch(0, current)))
+  for (const restored of [
+    m.restoreScene(text, camera, sim).settings,
+    m.restoreScene(await m.readShare(hash), camera, sim).settings,
+    m.validateSettings(m.restorePatch(0, patch, assert.fail)),
+  ]) {
+    for (const [key, value] of Object.entries(edits)) assert.equal(restored[key], value, key)
+    const book = m.equalizerAddress('audio', 'TapeB')
+    assert.deepEqual(book.snapshot(restored).data, recipes['Tideglass · Hollow rock'])
+  }
+  for (const [key, bad] of [['audioEqEngine', 5], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
+    assert.throws(() => m.validateSettings({ ...current, [key]: bad }), key)
+  }
+})
+
+test('Filter solo applies a subset of the authored curve independently of region audition and Hunt', () => {
+  const patch = { ...m.outputEQDefaults, audioEqEngine: 1, audioEqLowCut: 80, audioEqCGain: -5,
+    audioEqAGain: 3, audioEqDGain: 6, audioEqMode: 1 }
+  const plan = m.eqPlan('audio', patch, { lane: 0, filters: [3, 2] })
+  assert.deepEqual(plan.common, [])
+  assert.deepEqual(plan.lanes[0].filters.map(f => f.gain), [-5, 6])
+  assert.equal(plan.lanes[1].level, 0)
+  assert.equal(m.eqPlan('audio', patch, { lane: 0, band: 3 }).lanes[0].filters[0].type, 'bandpass')
+  assert.equal(m.eqPlan('audio', patch).common.length, 1)
+})
+
+// Routing a complete table through every strip must also work when
+// controls are absent from the factory patch or hidden on the editor.
+test('each strip keeps all 91 authored EQ settings through CSV, without copying routing or other effects', () => {
+  const curve = { ...m.outputEQDefaults, audioEqEngine: 3, audioEqMode: 0, audioEqOversample: 1,
+    audioEqTrim: -2.05, audioEqWidth: 148, audioEqScale: -83, audioEqAdaptive: 1,
+    audioEqLowCut: 31, audioEqHighCut: 17100, audioEqMix: 72, audioEqBypass: 1 }
+  for (const [i, id] of [...'ABCDEFGH', ...[...'ABCDEFGH'].map(c => 'Side' + c)].entries()) {
+    const band = 'audioEq' + id
+    curve[band + 'On'] = i % 2
+    curve[band + 'Type'] = i % 11
+    curve[band + 'Hz'] = 31 + i * 1200
+    curve[band + 'Gain'] = (i - 8) * 1.37
+    curve[band + 'Q'] = .05 + i * 1.29
+  }
+  assert.equal(Object.keys(curve).length, 91)
+  const used = new Set()
+  const csv = m.writeEQCurve(curve)
+  for (const id of tracks) {
+    const local = m.insertPatch(m.eqFields, 'Master', id, m.readEQCurve(csv))
+    assert.deepEqual(local, m.localPatch(id, curve), id)
+    const settings = { ...m.defaults, ...local, audioLevel: 22, audioGlueMix: 51 }
+    const snapshot = m.equalizerAddress('audio', id).snapshot(settings)
+    assert.deepEqual(snapshot.data, curve, id)
+    assert.equal(m.writeEQCurve(m.insertPatch(m.eqFields, id, 'Master', settings)), csv, id)
+    for (const key of Object.keys(local)) {
+      assert.ok(!used.has(key), id + ' shares ' + key)
+      used.add(key)
+    }
+    // Meter updates reuse the same frame. A dormant-lane edit must
+    // invalidate its plot while unrelated fader movement must not.
+    settings.audioLevel = 18
+    assert.ok(snapshot.matches(settings))
+    settings[m.deviceKeys(id).audioEqSideGGain]++
+    assert.ok(!snapshot.matches(settings))
+  }
+  assert.equal(used.size, tracks.length * 91)
+})
+
+test('adaptive Q follows scaled gain and stays local to active bells', () => {
+  const scene = Object.freeze({ ...m.outputEQDefaults, audioEqEngine: 1, audioEqMode: 2,
+    audioEqAdaptive: 1, audioEqScale: -75, audioEqAGain: 24, audioEqAQ: 19,
+    audioEqCGain: -24, audioEqCQ: 3, audioEqSideCGain: 12, audioEqSideCQ: 2,
+    audioEqSideHGain: 18, audioEqSideHOn: 0 })
+  const [left, right] = m.eqPlan('audio', scene).lanes
+  assert.deepEqual(left.filters.map(f => [f.type, f.gain, f.q]), [
+    ['lowshelf', -18, 1.41], ['peaking', 18, 6],
+  ])
+  assert.equal(right.filters.length, 1)
+  assert.equal(right.filters[0].gain, -9)
+  assert.ok(Math.abs(right.filters[0].q - 2 * Math.SQRT2) < 1e-10)
+  assert.ok(m.eqPlan('audio', { ...scene, audioEqScale: 0 }).lanes.every(lane => !lane.filters.length))
+  assert.equal(m.eqPlan('audio', { ...scene, audioEqAdaptive: 0 }).lanes[0].filters[1].q, 3)
+})
+
+test('every cut slope reaches its designed corner and respects stored Q across shape changes', () => {
+  const expected = -10 * Math.log10(2)
+  for (const type of [5, 6, 7, 8, 9, 10]) {
+    const cutoff = 1000
+    const order = type <= 6 ? 2 : type <= 8 ? 8 : 4
+    const q = order === 4 ? 1 : order === 2 ? 20 : Math.SQRT1_2
+    const scene = { ...m.outputEQDefaults, audioEqEngine: 1, audioEqCType: type, audioEqCHz: cutoff, audioEqCQ: q }
+    const out = m.eqPlan('audio', scene).lanes[0].filters
+    assert.equal(out.length, order / 2)
+    const highpass = type % 2 === 1
+    // Check the entire cascade at the knee and one octave beyond it.
+    // Correct for bilinear warping with tan, independent of the biquads.
+    const stop = highpass ? cutoff / 2 : cutoff * 2
+    const [knee, measured] = m.eqCurve('audio', scene, [cutoff, stop], 48000)
+    const ratio = Math.tan(Math.PI * stop / 48000) / Math.tan(Math.PI * cutoff / 48000)
+    const target = -10 * Math.log10(1 + ratio ** (highpass ? -2 * order : 2 * order))
+    assert.ok(Math.abs(knee - expected) < 1e-6, type + ' knee ' + knee)
+    assert.ok(Math.abs(measured - target) < 1e-6, type + ' stop ' + measured)
+    assert.equal(scene.audioEqCQ, q)
+  }
+})

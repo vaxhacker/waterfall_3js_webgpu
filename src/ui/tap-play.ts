@@ -5,6 +5,8 @@ import {
   tapNumbers,
   tapTiming,
   tapGrids,
+  gridBeats,
+  gridSeconds,
   echoRoll,
   type TapFrame,
   type MultitapDesign,
@@ -13,7 +15,17 @@ import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
 import { pingLine, showPing, tapWarning } from './tap-meter'
+import { choicePath } from './picture-choice'
 import styles from './styles/tap-play.css'
+
+// Like Tail and Bounce, this is a shortcut. Explorer opens Edit taps,
+// where the grid control owns the setting even while the pads stay mounted.
+const grids = gridBeats.map((beat, i) => ({
+  id: String(i),
+  label: tapGrids[i] ?? '',
+  picture: choicePath(Array.from({ length: 1 / beat }, (_, n) =>
+    `M${(n + 0.5) * beat * 64} 16V${n ? 6 : 2}`).join(''), '0 0 64 18'),
+}))
 
 /** A pad is a level switch. Never overwrite a hand-drawn pan, spacing
  * or feedback pattern on mute. Snapshots exclude sends and scene tempo. */
@@ -96,7 +108,7 @@ class TapPlay extends LitElement {
       base = this.settings
     const rows = echoRoll(s, 4)
     const first = rows[0]
-    const grid = Math.round(s.audioReturnEchoGrid)
+    const grid = Math.round(s.audioReturnEchoGrid), written = Math.round(base.audioReturnEchoGrid)
     const single = first && !rows.some((row) => s[tapKey(row.n, 'Feedback')] > 0)
     const loop = () => {
       if (first)
@@ -129,9 +141,15 @@ class TapPlay extends LitElement {
           }}>${n}</button>`
       })}</div>
       <div class="tools">
-        <label>Grid <select aria-label="Echo grid" @change=${(e: Event) => this.change({ audioReturnEchoGrid: (e.target as HTMLSelectElement).selectedIndex })}>
-          ${tapGrids.map((g, i) => html`<option .selected=${grid === i}>${g}</option>`)}
-        </select></label>
+        <div class="grid">
+          Grid · ${Math.round(1000 * gridSeconds(s))} ms${grid === written ? '' : ` · Live ${tapGrids[grid]}`}
+          <picture-choice label="Echo grid" .options=${grids} .value=${String(written)}
+            hint="Choose the number of equal spaces in each beat. Each pad can span several spaces."
+            @choose=${(e: CustomEvent<string>) => {
+              e.stopPropagation()
+              this.change({ audioReturnEchoGrid: Number(e.detail) })
+            }}></picture-choice>
+        </div>
         ${
           single
             ? html`<button @click=${loop}>Repeat first hit</button>`

@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
-**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 520 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 547 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-## Try WaterfallSim 1.21.0
+## Try WaterfallSim 1.22.0
 
 Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
 
@@ -40,6 +40,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 | Try next | Where to start |
 | --- | --- |
+| Follow a drop | Open **Tours → North Carolina Waterfalls**. Watch where the water divides at Linville Falls. Open **Scenes → Linville Falls** to change the channel in Waterfall Designer. |
 | Play the weather | Press **M** for Mixer. Choose **Sound preset → Landscape effects → Falls · Wind coast** and switch on the Falls channel. Change the wind to hear the step pattern open up. |
 | Cross Benson Bridge | Play **Crossing Multnomah Creek** in Tours for eight views of [Multnomah Falls](docs/MULTNOMAH.md). In **Explorer → World → Basalt gorge**, set **Footbridge** to **None** to see the upper pool. |
 | Collect your controls | In [Explorer](docs/PARAMETERS.md), choose **My folders → New folder**. Use **Add settings** to put Flow rate and Mist density side by side. |
@@ -57,7 +58,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Mix two scenes | Press **/** to open A/B mix. Press **M** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
 | Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |
 
-[What changed in 1.21.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
+[What changed in 1.22.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 

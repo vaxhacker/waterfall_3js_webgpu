@@ -3923,7 +3923,10 @@ test('a reopened monitor and resized glass refresh independently of other live s
   glass.resize(120, 80)
   lab.watchGlass(glass)
   const panel = Object.assign(new EventTarget(), { hasAttribute: () => false })
-  const canvas = { isConnected: true, getRootNode: () => null, closest: () => panel }
+  const canvas = { isConnected: true, getRootNode: () => null, closest: () => panel, hasAttribute: name => {
+    assert.equal(name, 'data-preview-bus')
+    return false
+  } }
   const disconnect = lab.watchVideo(canvas)
   canvas.intersect(true)
   const [screen] = lab.videoMonitors

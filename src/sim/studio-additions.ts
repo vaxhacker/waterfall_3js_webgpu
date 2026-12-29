@@ -1,6 +1,8 @@
 import { mistbankFields } from './mistbank-design'
 import { undertowFields } from './undertow-design'
 import { riptideFields } from './riptide-design'
+import { physicalHeads, serviceKeys } from './tape-service-design'
+import { rotorFields } from './rotor-design'
 import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
@@ -38,6 +40,11 @@ register(undertowFields)
 // Glue already has a place in each rack. Append only its two new controls
 // after all earlier insert banks, never beside the original Glue settings.
 register(Object.keys(glueStation))
+
+// A separate pass preserves every existing per-strip address.
+register(tapeIds.flatMap(id => serviceKeys.map(key => tapeKey(id, key))))
+register(Object.keys(physicalHeads.defaults))
+register(rotorFields)
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

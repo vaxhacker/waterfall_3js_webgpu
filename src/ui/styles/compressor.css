@@ -157,3 +157,14 @@
   .circuit { grid-template-columns: minmax(0, 1fr); }
   .voice { grid-row: auto; }
 }
+
+button.response { width: 100%; }
+.response b { font: 600 11px/1.3 system-ui, sans-serif; color: #d9fff3; }
+button.response:hover, button.response[aria-expanded="true"] { background: #163638; border-color: #8ee5c5; }
+button.response:focus-visible { background: #236660; color: white; }
+@media (forced-colors: active) {
+  button.response:focus-visible { outline: 2px solid Highlight; }
+}
+@container (width >= 984px) {
+  glue-bench { margin-bottom: -11px; }
+}

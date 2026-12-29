@@ -1,5 +1,6 @@
 import type { LandPart } from '../sim/land-parts'
 import type { FallsLook } from '../sim/real-falls'
+import { orderedPasses } from '../sim/render-priority'
 import { firPasses, xmasPasses } from './christmas/passes'
 import { CoveragePipelines, ordinary, type Variant } from './coverage'
 import type { CoatPlant, CoatSupport } from './moss-coat'
@@ -28,8 +29,7 @@ export type { Rock } from './shader-library'
 type Effect =
   | 'shadow'
   | 'scanShadow'
-  | 'realCurtain'
-  | 'realGlisten'
+  | ReturnType<typeof fallsPass>
   | 'leafEdges'
   | 'poolLeaves'
   | 'weather'
@@ -50,21 +50,26 @@ export const openingEffects: readonly Effect[] = [
   'horizontalGlow',
 ]
 
-/** Begin the shared passes, then whatever the opening scene is known to add. */
+/** Submit the shared passes and whatever the opening scene is known to add. */
 export function startPlan(
   device: GPUDevice,
   format: GPUTextureFormat,
   effects = commonEffects,
   plain = effects === openingEffects,
+  sheet: FallsLook | null = null,
 ) {
-  // The early hints and the renderer choose the sheet as the scene becomes known.
   const plan = pipelinePlan(device, format, plain, null)
-  const shared = plan.prepare(false, effects)
+  // A late start knows the actual sheet. Use the hint cache so overlapping
+  // scene preparation joins that same job even while it is still running.
+  const hints: typeof effects = sheet === null ? effects : [fallsPass('Curtain', 'clear', sheet), ...effects]
+  const shared = plan.prepare(false, hints)
   // Device loss can retire this plan while the terrain still loads. A
   // renderer that takes it will receive the original error when it awaits it.
   void shared.catch(() => {})
   return { library: plan.library, shared }
 }
+
+const detailOrder = orderedPasses(firstPasses)
 
 export type ScenePipelines = ReturnType<typeof pipelinePlan>['library']
 
@@ -125,7 +130,7 @@ export function pipelinePlan(
     format,
     plain,
     warmDetails(needs: OpeningDetails, shaped?: boolean) {
-      for (const key of firstPasses)
+      for (const key of detailOrder)
         if (needs[key]) warm(`complete ${key}`, detailed(key), key === 'captureSky' ? undefined : shaped)
     },
     /** Resolve the material before choosing the matching mask attachments.
@@ -142,7 +147,7 @@ export function pipelinePlan(
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
-    gather: (hints: () => void, paced?: boolean) => variants.gather(hints, paced),
+    gather: (hints: () => void, mode?: boolean | 'cut') => variants.gather(hints, mode),
     get compiling() {
       return variants.busy
     },
@@ -358,14 +363,16 @@ export function pipelinePlan(
       shaped?: boolean,
     ) {
       const passes = new Set<StainedPass>(slide ? ['slideSheet', 'slideOver'] : [])
-      if (lake) library.warmLand('stained pool', ['lake'], shaped)
-      else passes.add('pool')
+      passes.add('pool')
       for (const look of looks)
         for (const kind of ['clear', rock] as const) {
           passes.add(fallsPass('Curtain', kind, look))
           if (glisten) passes.add(fallsPass('Glisten', kind, look))
         }
-      for (const pass of passes) warm(`stained ${pass}`, stainedSpec(pass), shaped)
+      for (const pass of orderedPasses([...passes])) {
+        if (pass === 'pool' && lake) library.warmLand('stained pool', ['lake'], shaped)
+        else warm(`stained ${pass}`, stainedSpec(pass), shaped)
+      }
     },
     /** Falls that boil, in each of these looks. */
     warmBoiling(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, stain: boolean, shaped?: boolean) {
@@ -407,8 +414,8 @@ export function pipelinePlan(
       if (firstCurtain) effect(firstCurtain)
       return Object.assign(exposed, built)
     },
-    /** Queue the early hints after the pool, which takes longest. Phones
-     * prepare one pass at a time, including the selected sheet. */
+    /** Ask for the sheet and pool before scenery, without serializing a desktop
+     * launch. Optional hints stay outside the shared readiness promise. */
     async prepare(serial = false, hints: readonly Effect[] = []) {
       if (!device.createRenderPipelineAsync) return this.now()
       const compile = async (spec: GPURenderPipelineDescriptor) => {
@@ -422,25 +429,31 @@ export function pipelinePlan(
           return variants.create(spec)
         }
       }
-      const build = async (pass: Pass) => {
-        built[pass] = track(pass, await compile(core[pass]))
-      }
-      const buildCurtain = async () => {
-        if (firstCurtain) cache.install(firstCurtain, await compile(effects[firstCurtain]()))
-      }
-      if (serial) {
-        variants.takeTurns()
-        for (const pass of passes) await build(pass)
-        await buildCurtain()
-      } else {
-        const shared = passes.map(pass => {
-          const job = build(pass)
-          if (pass === 'pool') for (const key of hints) warm(key, effects[key])
-          return job
+      const starts = new Map<string, () => Promise<void> | void>()
+      for (const pass of passes)
+        starts.set(pass, async () => {
+          built[pass] = track(pass, await compile(core[pass]))
         })
-        if (firstCurtain) shared.push(buildCurtain())
-        await Promise.all(shared)
+      if (firstCurtain)
+        starts.set(firstCurtain, async () => {
+          cache.install(firstCurtain, await compile(effects[firstCurtain]()))
+        })
+      if (serial) variants.takeTurns()
+      else {
+        for (const key of hints) {
+          if (starts.has(key)) continue
+          starts.set(key, () => {
+            warm(key, effects[key])
+          })
+        }
       }
+      const shared: Promise<void>[] = []
+      for (const key of orderedPasses([...starts.keys()])) {
+        const job = starts.get(key)!()
+        if (serial) await job
+        else if (job) shared.push(job)
+      }
+      await Promise.all(shared)
       return Object.assign(exposed, built)
     },
   }

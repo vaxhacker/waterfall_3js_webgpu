@@ -1,5 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
+import { keysOf, emitter } from '../sim/picture-devices'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { DesignTransit } from '../sim/designer-flow'
@@ -81,6 +82,13 @@ export class DryftStudio extends SettingsPanel {
   }
 
   async reveal(field: Field) {
+    if (keysOf(emitter).some(k => k === field)) {
+      this.full = false
+      await this.updateComplete
+      const panel = this.renderRoot.querySelector('details')
+      if (panel) panel.open = true
+      return revealSetting(this, field)
+    }
     const view = findView(field, this.view)
     if (!view) return false
     await this.open(view, view.at === 'layer' && deskLayer(view.layer).amount === field ? undefined : field as Parameter)
@@ -246,7 +254,15 @@ export class DryftStudio extends SettingsPanel {
         ${view.at === 'mix' ? nothing : html`${this.identity(readings, set, total)}
           <dryft-station .editVisit=${this.editVisit} .settings=${s} .pins=${this.pins} .view=${view} .active=${this.active} .air=${air} .readings=${readings} .phone=${phone}></dryft-station>`}
       </section>
-    </article>`
+    </article>
+    <details class="nozzle" ?hidden=${this.full} ?inert=${this.preview}>
+      <summary>Particle emitter · ${s.emitCount ? s.emitCount + ' in flight' : 'Off'}</summary>
+      <div><button type="button" @click=${() => this.tune({ emitCount: s.emitCount ? 0 : 320 })}>${s.emitCount ? 'Stop jet' : 'Start jet'}</button>
+        <button type="button" @click=${() => this.tune({ ...emitter.defaults, emitCount: 170, emitShape: 5, emitSize: 0.13, emitHue: 45 })}>Star fountain</button>
+        <button type="button" @click=${() => this.tune({ ...emitter.defaults, emitCount: 480, emitPull: 0.27, emitShape: 3, emitHue: 178, emitGravity: 0, emitCurl: 0.7 })}>Orbit</button>
+      </div>
+      <div class="jet">${this.sliders(...keysOf(emitter))}</div>
+    </details>`
   }
 }
 customElements.define('dryft-studio', DryftStudio)

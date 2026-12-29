@@ -1,5 +1,6 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { focusedKey } from '../controls/focused-key'
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
 import type { VintageFX } from '../sim/vintage-effects'
 import type { RackEffect } from '../sim/effect-chains'
@@ -9,6 +10,8 @@ import { boards } from '../sim/vintage-circuit'
 import { vintageResponse } from '../sim/vintage-filter'
 import { emit } from './events'
 import { RotaryDrag } from './rotary'
+import { valveBank } from './valve-bank'
+import valveStyles from './styles/valve-bank.css'
 import styles from './styles/vintage-panel.css'
 
 const format = (d: Dial, x: number) => {
@@ -19,7 +22,7 @@ const format = (d: Dial, x: number) => {
 }
 // The plot shows the nominal filter and output trim. Electronics change
 // the audio, but do not change this trace. Circuit still changes its rate.
-const colorOnly = new Set(['pre', 'drive', 'bias', 'core', 'wear', 'spread'])
+const colorOnly = new Set(['pre', 'drive', 'bias', 'core', 'wear', 'spread', 'tube', 'cathode', 'sag'])
 const freqLabel = (x: number) => (x < 1000 ? String(x) : x / 1000 + 'k')
 const unitFor = (v?: Vintage) => vintageUnits.find((u) => u.id === v?.id) ?? vintageUnits[0]!
 const initial = (u: Unit): Vintage => ({ id: u.id, on: false, values: starting(u) })
@@ -43,7 +46,13 @@ function handles(u: Unit, v: Vintage) {
       name: group[0] + ' · ' + freq.label + (amount ? ' / ' + amount.label : ''),
     })
   }
-  if (u.id === 'program') {
+  if (p.eq === 0) return list
+  if (u.id === 'programEx') {
+    if (p.bassIn) add('bass', 'lift')
+    if (p.midMode) add('midHz', 'mid', 1, p.midMode === 2 ? -1 : 1)
+    if (p.peakMode) add('air', 'peak', 1, p.peakMode === 2 ? -1 : 1)
+    if (p.shelfMode) add('roll', 'shelf', 1, p.shelfMode === 2 ? -1 : 1)
+  } else if (u.id === 'program') {
     add('bass', 'lift')
     add('air', 'peak')
     add('roll', 'shelf')
@@ -87,7 +96,7 @@ export class VintagePanel extends LitElement {
     opened: { state: true },
     memory: { state: true },
   }
-  static override styles = styles
+  static override styles = [styles, valveStyles]
   declare scene?: object | undefined
   private adjust: ((event: PointerEvent) => void) | undefined
   declare track: TrackId
@@ -147,6 +156,7 @@ export class VintagePanel extends LitElement {
     this.slots.set(prev.id, prev)
     const next = this.slots.get(id) ?? initial(vintageUnits.find((u) => u.id === id)!)
     this.write({ ...next, on: this.fitted?.on ?? true })
+    this.dialog.scrollTop = 0
   }
   private startHandle(e: PointerEvent, h: Handle, v: Vintage) {
     if (e.button || !e.isPrimary) return
@@ -305,6 +315,8 @@ export class VintagePanel extends LitElement {
   }
   private panel(v: Vintage) {
     const u = unitFor(v)
+    const electronics = v.values.color === 5 || v.values.sat
+    const [group, ...controls] = u.groups.at(-1)!
     return html`<article class=${u.id} style=${'--paint:' + u.paint + ';--cap:' + u.cap}>
       <header><div><small>WATERFALL   /   ${trackName(this.track)} ${this.effect ?? ''}</small>
         <h2>${u.name}</h2></div>
@@ -318,25 +330,32 @@ export class VintagePanel extends LitElement {
         <button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>
       </header>
       ${guard([u, this.rate, v.on, ...u.dials.map((d) => (colorOnly.has(d.key) ? undefined : v.values[d.key]))], () => this.plot(v))}
-      <section>${u.groups.slice(0, -1).map(
-        ([group, ...dials]) => html`<fieldset><legend>${group}</legend>
-        ${dials.map((d) => this.dial(v, group, d))}</fieldset>`,
-      )}</section>
-      ${
-        v.values.color === 5
-          ? html`<details><summary>${boards[v.id]!.name} · Electronics</summary>
-        <section><fieldset><legend>Operating point</legend>${u.groups
-          .at(-1)!
-          .slice(1)
-          .map((d) =>
-            typeof d === 'string' || (d.key === 'core' && !boards[v.id]!.iron)
+      <section>
+        ${u.groups.slice(0, -1).map(
+          ([name, ...dials]) => html`<fieldset><legend>${name}</legend>
+          ${dials.map((d) => this.dial(v, name, d))}</fieldset>`,
+        )}
+        ${electronics ? html`<fieldset class="electronics">
+          <legend>${v.values.color ? boards[v.id]!.name : 'Saturation'}</legend>
+          ${controls.map((d) =>
+            (d.key === 'core' && !boards[v.id]!.iron) || (!v.values.color && d.key !== 'oversample')
               ? nothing
-              : this.dial(v, 'Electronics', d),
-          )}</fieldset></section>
-        <small>Drive sets the input level. Age shifts components and supply recovery. L/R drift sets the stereo tolerance. Try 4× on bright, overdriven sounds. It takes about twice the CPU. The plot shows the nominal linear response.</small>
-      </details>`
-          : nothing
-      }
+              : this.dial(v, group, d),
+          )}
+          ${v.id === 'programEx' ? valveBank(
+            [{ label: 'OUT', model: v.values.tube!, drive: v.values.drive! }],
+            v.values.cathode!,
+            v.values.sag!,
+            undefined, // EQ sockets show idle values without a live meter feed.
+          ) : nothing}
+        </fieldset>` : nothing}
+      </section>
+      ${electronics ? html`<small class="notes">${!v.values.color
+          ? 'Saturate follows Output. Class A and the transformer are off.'
+          : v.id === 'programEx'
+            ? 'Cathode sets the valve bias. Sag controls supply droop. The socket shows idle voltage and current.'
+            : 'Drive sets the input level. Age shifts components and supply recovery. L/R drift sets the stereo tolerance.'}
+        Try 4× on bright, overdriven sounds. It takes about twice the CPU. The plot shows the nominal linear response.</small>` : nothing}
       <footer><p>${u.guide}</p>
         <div><button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>
         <button @click=${() => this.write({ ...v, values: starting(u) })}>Reset</button>
@@ -362,7 +381,10 @@ export class VintagePanel extends LitElement {
       data-active=${String(!!v?.on)} @click=${async () => {
         this.opened = true
         await this.updateComplete
-        this.dialog.showModal()
+        if (this.isConnected) {
+          inputDispatcher.showModal(this.dialog)
+          this.dialog.scrollTop = 0
+        }
       }}>${this.effect ? (v?.on ? 'Vintage · ' + unitFor(v).name : 'Vintage') : 'EQ+'}</button>
       <dialog aria-label="Vintage equalizers" @close=${() => {
         this.opened = false

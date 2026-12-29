@@ -8,6 +8,10 @@ Open **Mixer** with **L**. Choose a strip by name. If the rack has no Tape, choo
 * **Sun faded** adds uneven pitch and worn spots. **Pocket tape** has the least treble and most noise.
 * **Valve reel** records through a 12AX7 onto ferric tape and plays through a 12AU7. **Headroom** uses two 12AU7 stages at 30 IPS. See [Valve circuits](VALVES.md) for setup, operating voltages and model limits.
 
+* **911 · 15** sets up a 15 IPS, 320 nWb/m reference. **Skewed cassette** makes high notes change when summed to mono. Select **Reel crossing** and press **Service → Flange → Throw reel** to sweep through a null.
+
+Open [Tape service](TAPE-SERVICE.md) below the two rows of knobs for alignment, physical heads, noise reduction, linked decks and flanging. The plots use a silent test signal. They also work with audio stopped.
+
 ## Routing
 
 Each source strip has **Dry**, **A** and **B** paths. The sends follow the channel’s inserts and pan. Lower **Dry** to hear just the returns. **Mute** silences all three paths.
@@ -29,8 +33,8 @@ Drag a knob up or right, hold Shift for small moves, double-click to reset or cl
 | Head bump / Trim | Set the bass resonance and final wet gain. |
 | Wow / Flutter / Warble | Slow pitch bends, faster tremors and irregular slips. Both ears follow the same timing. |
 | Wear / Hiss | Intermittent losses in level and treble, and filtered stereo noise that fades as the source goes quiet. |
-| VU | Switch between input and output. Zero corresponds to −18 dBFS RMS. Output is measured before the return fader. Use the mixer meters for final peaks. |
+| VU | Switch between input and output. Zero defaults to −18 dBFS RMS and follows the reference under Alignment. Output is measured before the return fader. Use the mixer meters for final peaks. |
 
-The model is an original digital approximation. It uses two-times oversampling, a magnetic memory curve, speed-dependent filters and a continuously interpolated delay. Blended master signals share the same nominal delay. Parallel returns can add audible doubling. A browser without AudioWorklet support keeps the direct mix and marks tape unavailable.
+The model is an original digital approximation. Its original settings use 2× oversampling, a magnetic memory curve, speed-dependent filters and a continuously interpolated delay. Blended master signals share the same nominal delay. Studio and Mastering add 4× and 8× processing. Parallel returns can add audible doubling. A browser without AudioWorklet support keeps the direct mix and marks tape unavailable.
 
 Run `npm run play -- --test --background --audio` for signal and routing measurements, or replace `--audio` with `--interface` for the control and layout checks.

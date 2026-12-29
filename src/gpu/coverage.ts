@@ -1,3 +1,4 @@
+import { RenderQueue } from '../sim/render-priority'
 import { allocateTogether } from './resources'
 
 // Use two scene-sized RGB masks. The seventh category is whatever remains
@@ -134,35 +135,41 @@ export class CoveragePipelines {
     return job
   }
   private pacing = false
-  private pace: Promise<unknown> = Promise.resolve()
-  /** For a scene that comes beside another: begin when the browser has read the
-   * shader of the one before, as in `spread`. */
-  paced<T>(start: () => Promise<T>) {
-    if (!this.pacing) return start()
-    const begun = this.pace.then(() => ({ job: start() }))
-    this.pace = begun.then(() => this.device.queue.onSubmittedWorkDone()).catch(() => {})
-    return begun.then(({ job }) => job)
+  private cutting = false
+  private readonly starts = new RenderQueue(() => this.device.queue.onSubmittedWorkDone())
+  /** Pace guesses and blends. A manual selection can claim a queued material
+   * without waiting for unrelated work or duplicating a driver request. */
+  paced<T>(start: () => Promise<T>, key = '') {
+    return this.pacing ? this.starts.enqueue(key, start) : start()
+  }
+  promote(key: string) {
+    if (this.cutting && !this.pacing && !this.ahead) this.starts.promote(key)
   }
   /** Give the hints of one scene. Resolves when all it needs has compiled,
    * including what another scene's hints began, with `true` if one failed. A
    * pipeline that failed is built when it is drawn. Phones compile one at a
    * time and would first finish every scene passed by, so nothing waits for them. */
-  gather(hints: () => void, paced = false) {
+  gather(hints: () => void, mode: boolean | 'cut' = false) {
     if (this.turn) return void hints()
     const outer = this.needed,
       before = this.pacing,
+      cutting = this.cutting,
       others = this.named
     const needed = new Set<Promise<unknown>>(),
       named = new Set<string>()
     this.needed = needed
     this.named = named
-    this.pacing ||= paced
+    // The incoming stage can repeat a warm hint outside a paced gather.
+    // Only an explicit cut can take work out of the paced queue.
+    this.pacing ||= mode === true
+    this.cutting ||= mode === 'cut'
     try {
       hints()
     } finally {
       this.needed = outer
       this.named = others
       this.pacing = before
+      this.cutting = cutting
     }
     if (outer) for (const job of needed) outer.add(job)
     if (others) for (const key of named) others.add(key)

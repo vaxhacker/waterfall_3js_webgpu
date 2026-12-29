@@ -304,7 +304,7 @@ h4::after {
 }
 .lists {
   display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
   gap:8px var(--gap);
   padding-right:var(--gap);
 }
@@ -318,8 +318,8 @@ flow-slider::part(label) { color:#ffefcd; font-size:12px }
 [data-right] .delay flow-slider:nth-child(4)::part(knob),
 [data-free] .rhythm flow-slider::part(knob),
 [data-single] .rhythm flow-slider:last-child::part(knob) { opacity:.52 }
-[data-free] .lists .device-choice:not(:first-child) select,
-[data-free] .lists face-picker::part(trigger) { opacity:.52 }
+.lists .rhythm-choice[data-choices='5'] { grid-column:1/-1 }
+[data-free] .lists .rhythm-choice:not(:first-child) picture-choice { opacity:.62 }
 .note-times {
   grid-column: 1 / -1;
   display: grid;
@@ -327,7 +327,7 @@ flow-slider::part(label) { color:#ffefcd; font-size:12px }
   gap: var(--gap);
 }
 @container (width < 288px) {
-  .note-times { grid-template-columns: minmax(0,1fr) }
+  .lists,.note-times { grid-template-columns: minmax(0,1fr) }
 }
 .voice flow-slider:last-child::part(knob)::after {
   content:'';
@@ -362,7 +362,7 @@ flow-slider:first-child::part(wheel)::after { background:linear-gradient(#2b1b07
   .lists { grid-column:1 / -1; padding:0 }
 }
 @container (width < 448px) {
-  .lists { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .lists { gap:8px }
 }
 @container (width < 410px) or (730px <= width < 860px) {
   .knobs .pin { width:20px; justify-self:end }

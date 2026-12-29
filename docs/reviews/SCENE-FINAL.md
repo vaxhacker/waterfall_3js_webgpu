@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 520** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 547** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -820,3 +820,33 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 ### Crossing Multnomah Creek
 
 - [ ] 520 · [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) · 1 tour — Pending
+
+### North Carolina Waterfalls
+
+- [ ] 521 · [Sliding Rock](https://thewaterfall.co/#p=1tlqaoa) · 1 tour — Pending
+- [ ] 522 · [Linville Falls](https://thewaterfall.co/#p=144nbre) · 1 tour — Pending
+- [ ] 523 · [Rainbow Falls](https://thewaterfall.co/#p=1suvucz) · 1 tour — Pending
+- [ ] 524 · [Looking Glass Falls](https://thewaterfall.co/#p=1dghb3s) · 1 tour — Pending
+- [ ] 525 · [Moore Cove Falls](https://thewaterfall.co/#p=1djjm04) · 1 tour — Pending
+- [ ] 526 · [Courthouse Falls](https://thewaterfall.co/#p=1qsn5le) · 1 tour — Pending
+- [ ] 527 · [Second Falls](https://thewaterfall.co/#p=1gmd8z3) · 1 tour — Pending
+- [ ] 528 · [Bridal Veil Falls](https://thewaterfall.co/#p=10j19w9) · 1 tour — Pending
+- [ ] 529 · [High Falls](https://thewaterfall.co/#p=1l47fyn) · 1 tour — Pending
+- [ ] 530 · [Triple Falls](https://thewaterfall.co/#p=1dtcjaf) · 1 tour — Pending
+- [ ] 531 · [Hooker Falls](https://thewaterfall.co/#p=mcagnj) · 1 tour — Pending
+- [ ] 532 · [Turtleback Falls](https://thewaterfall.co/#p=10cql8m) · 1 tour — Pending
+- [ ] 533 · [Upper Whitewater Falls](https://thewaterfall.co/#p=14cshuz) · 1 tour — Pending
+- [ ] 534 · [Dry Falls](https://thewaterfall.co/#p=1b1v5p0) · 1 tour — Pending
+- [ ] 535 · [Cullasaja Falls](https://thewaterfall.co/#p=1uv9yzf) · 1 tour — Pending
+- [ ] 536 · [Soco Falls](https://thewaterfall.co/#p=6eqlub) · 1 tour — Pending
+- [ ] 537 · [Mingo Falls](https://thewaterfall.co/#p=kkpvdr) · 1 tour — Pending
+- [ ] 538 · [Juney Whank Falls](https://thewaterfall.co/#p=jp8sfv) · 1 tour — Pending
+- [ ] 539 · [Elk River Falls](https://thewaterfall.co/#p=ghjst1) · 1 tour — Pending
+- [ ] 540 · [Crabtree Falls](https://thewaterfall.co/#p=h309nl) · 1 tour — Pending
+- [ ] 541 · [Roaring Fork Falls](https://thewaterfall.co/#p=1803urr) · 1 tour — Pending
+- [ ] 542 · [Catawba Falls](https://thewaterfall.co/#p=ahoto0) · 1 tour — Pending
+- [ ] 543 · [Pearson’s Falls](https://thewaterfall.co/#p=1kwsim1) · 1 tour — Pending
+- [ ] 544 · [Hickory Nut Falls](https://thewaterfall.co/#p=1dq36oh) · 1 tour — Pending
+- [ ] 545 · [High Shoals Falls](https://thewaterfall.co/#p=tgppkf) · 1 tour — Pending
+- [ ] 546 · [Stone Mountain Falls](https://thewaterfall.co/#p=1mbprvr) · 1 tour — Pending
+- [ ] 547 · [Window Falls](https://thewaterfall.co/#p=6w8tdb) · 1 tour — Pending

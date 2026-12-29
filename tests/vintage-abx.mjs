@@ -21,6 +21,7 @@ export function matchedPair(rate, board, channels) {
   if (!frames || channels.length !== 2 || channels[1].length !== frames) throw Error('Choose a stereo loop.')
   const pair = [0, 5].map((color) => {
     const eq = { ...board, on: true, values: { ...board.values, color } }
+    if (board.id === 'classicEx' && !color) eq.values.sat = 0
     const dsp = makeVintage(rate, vintagePlan(eq, rate))
     const pcm = [new Float32Array(frames), new Float32Array(frames)]
     dsp.process(0, channels[0], channels[1], pcm[0], pcm[1])

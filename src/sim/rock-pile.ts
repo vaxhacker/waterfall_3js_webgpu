@@ -132,6 +132,12 @@ export function wedge(stones: readonly Stone[]) {
     }
   }
   join(stones)
+  // The last push can put a short stone in front of the stream. Slide the
+  // pile back as a unit, keeping its joints and the tallest tops in view.
+  const excess = Math.max(...stones.map(s => s.z - .9 * s.deep))
+  const room = Math.min(...stones.map(s => s.z + backward(s) * s.deep))
+  const shift = Math.max(0, Math.min(excess, room))
+  for (const s of stones) s.z -= shift
 }
 
 /** Whatever still stands apart slides together, the nearest first. */

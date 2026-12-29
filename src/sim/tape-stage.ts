@@ -1,7 +1,7 @@
 import { audioModule, sceneFailure } from './audio-module'
 import { glideLead } from './audio-nodes'
 import { logger } from './event-log'
-import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
+import {tapeSignalKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
 import type { TapeFrame, TapeMeter } from './tape-kernel'
 import { tapeProcessor, tapeSource } from './tape-processor'
 import { watchMeter } from './worklet-meter'
@@ -10,9 +10,17 @@ export type TapeReading = TapeMeter & { state: 'loading' | 'active' | 'unavailab
 
 const install = audioModule(tapeSource)
 
-// The master sends a correction to an already connected bus. A return
+export function stripTapeSeed(track: string) {
+  // Names survive insert reordering and newly added strips. Keep the old
+  // generator untouched until the user explicitly chooses Per strip.
+  let x = 10493
+  for (let i = 0; i < track.length; i++) x = Math.imul(x ^ track.charCodeAt(i), 16777619)
+  return x | 1
+}
+
+// Inserts send a correction to an already connected bus. A return
 // contributes only the processed signal. Failure leaves the original path.
-export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
+export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, track: string = id === 'Tape' ? 'Master' : id) {
   const ctx = source.context
   const lead = glideLead(ctx)
   let opening: Promise<void> | undefined
@@ -21,7 +29,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
   let mix = 0
   let release = 0
   let closed = false
-  const params = headKeys.map((name) => ({ name, key: tapeKey(id, name) }))
+  const params = tapeSignalKeys.map((name) => ({ name, key: tapeKey(id, name) }))
   const previous: Partial<TapeFrame> = {}
   const failure = sceneFailure(ctx)
   const meter: TapeReading = {
@@ -83,6 +91,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
         processorOptions: {
           live: !('startRendering' in ctx),
           insert: id === 'Tape',
+          stripSeed: stripTapeSeed(track),
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,
         },
       })

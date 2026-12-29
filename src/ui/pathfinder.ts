@@ -10,7 +10,7 @@ import { emit } from './events'
 import type { FlightTrials } from '../achievements/flight'
 import type { Terrain } from '../sim/terrain'
 import { FlightChart } from './flight-chart'
-import { scenePath } from '../path-store'
+import { openScenePath, scenePath } from '../path-store'
 import type { StudioWindow } from './studio-window'
 import panel from './samples/pilot.webp'
 import style from './styles/pathfinder.css'
@@ -18,6 +18,7 @@ import style from './styles/pathfinder.css'
 const timecode = (t: number) => [Math.floor(t / 60), Math.floor(t % 60), Math.floor(t * 100 % 100)]
   .map(n => String(n).padStart(2, '0')).join(':')
 export type PilotSession = Omit<InputOwner, 'app' | 'active'> & {
+  acceptsMotion?: () => boolean
   scene: string
   blocked?: string
   flight: Flight
@@ -72,7 +73,7 @@ class PathfinderStudio extends LitElement {
       this.status = ''
       const revision = ++this.revision
       if (!this.scene) return
-      scenePath(this.scene).then(track => {
+      openScenePath(this.scene).then(track => {
         if (revision !== this.revision) return
         this.track = track
         if (this.flight) this.flight.track = track
@@ -115,6 +116,7 @@ class PathfinderStudio extends LitElement {
     const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
     flight.sticks = centered
     const gate: PilotSession = { scene: this.scene, flight, controls: this.pad,
+      acceptsMotion: () => !this.pad.testing && !this.pad.learning && !flight.playing && this.pad.level('Brake') < .55,
       update: this.updatePilot, suspend: this.suspend,
       exit: () => this.exit(), key: e => this.pad.key(e, this.command, () => {
         if (flight.take || flight.playing) this.command('Brake')

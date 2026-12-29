@@ -1,14 +1,14 @@
-import { logarithmicDial } from '../sim/dials'
 import { draftFrame } from '../sim/frames'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros, writeMaster } from '../sim/macros'
 import { carryFeedback } from '../sim/modulation'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { playOctopus } from '../sim/octopus'
+import { slideHolds } from '../sim/rock-slide'
+import { relativeValue } from '../sim/route-value'
+import type { Parameter, Settings } from '../sim/settings'
 
 export function shifted(key: Parameter, value: number, amount: number) {
-  const [, min, max, step] = controls[key]
-  const next = logarithmicDial(key) ? value * (max / min) ** amount : value + (max - min) * amount
-  return Math.min(max, Math.max(min, step === 1 ? Math.round(next) : next))
+  return relativeValue(key, value, amount)
 }
 
 /** Hold routes are sampled before normal scene modulation. Only Adjust writes
@@ -37,8 +37,16 @@ export class ControlFrame {
       frame[key] = shifted(key, base[key], amount)
       writeMaster(base, frame, key, macros(base)[macroKeys.indexOf(key)]?.targets ?? [])
     }
-    for (const [key, amount] of this.offsets) if (!isMacro(key))
+    // A macro may also move the input. Fan out the combined motion
+    // before adding each child's own offset. No sensor has run yet.
+    const { source, targets } = base.octopus
+    const amount = this.offsets.get(source)
+    if (amount !== undefined) frame[source] = shifted(source, frame[source], amount)
+    if (targets.length && frame[source] !== base[source] && !slideHolds(source, base))
+      playOctopus(base, frame, targets, frame[source])
+    for (const [key, amount] of this.offsets) if (key !== source && !isMacro(key))
       frame[key] = shifted(key, frame[key], amount)
+    if (slideHolds('lip', base)) frame.lip = base.lip
     return frame
   }
 }

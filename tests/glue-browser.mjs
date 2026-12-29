@@ -5,6 +5,67 @@ import { build } from 'esbuild'
 import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
+// Exercise the exact rack and native range. In particular, changing the
+// amber reference or the test signal must never look like a mixer edit.
+export async function checkGlueBench(panel) {
+  const trigger = panel.getByRole('button', { name: 'Compare circuits', exact: true })
+  const bench = panel.locator('glue-bench')
+  const button = name => bench.getByRole('button', { name, exact: true })
+  const cursor = bench.getByRole('slider', { name: 'Measurement cursor' })
+  const value = () => cursor.getAttribute('aria-valuetext')
+  const changes = () => panel.evaluate(() => window.glue.benchPatches)
+  await panel.evaluate(el => {
+    const state = window.glue
+    state.benchPatches = []
+    state.observeBench = event => state.benchPatches.push(event.detail)
+    el.addEventListener('tune', state.observeBench)
+    el.track = 'TapeB'
+  })
+  assert.equal(await bench.count(), 0)
+  await trigger.press('Enter')
+  await cursor.waitFor()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+  assert.match(await value(), /^1 ms, Clean .*FET/)
+  await cursor.press('Home')
+  assert.match(await value(), /^0 ms, Clean 0.00 dB, FET 0.00 dB$/)
+  await cursor.press('End')
+  assert.match(await value(), /^20 ms,/)
+  await button('Release').click()
+  assert.match(await value(), /^300 ms,/)
+  const held = await value()
+  await button('10 ms hold').click()
+  assert.notEqual(await value(), held)
+  assert.equal(await button('80 Hz').count(), 0)
+  await button('Waveform').click()
+  await button('80 Hz').click()
+  assert.match(await value(), /^3.125 ms, Clean 50 % FS/)
+  await button('Harmonics').click()
+  await button('Diode bridge').click()
+  await cursor.press('ArrowRight')
+  assert.match(await value(), /^H3, Clean < −100 dBc, Diode bridge/)
+  assert.deepEqual(await changes(), [])
+  await button('Use Diode bridge').click()
+  assert.deepEqual(await changes(), [{ audioFxTapeBGlueModel: 6 }])
+  assert.match(await value(), /^H3, Diode bridge .*Clean/)
+  await button('Use Clean').click()
+  assert.deepEqual(await changes(), [{ audioFxTapeBGlueModel: 6 }, { audioFxTapeBGlueModel: 0 }])
+  assert.ok(await panel.evaluate(el => el.settings.audioGlueModel === 0 && el.settings.audioFxTapeBGlueMix === 0))
+  await button('Close comparison').click()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+  assert.ok(await trigger.evaluate(el => el.getRootNode().activeElement === el))
+  await trigger.click()
+  // A panel can be recycled when another strip takes focus. Comparisons
+  // are local to that strip, and must close even for identical dial values.
+  await panel.evaluate(el => {
+    el.track = 'Master'
+    el.removeEventListener('tune', window.glue.observeBench)
+    delete window.glue.observeBench
+    delete window.glue.benchPatches
+  })
+  assert.equal(await bench.count(), 0)
+}
+
+
 // Build the real module with production minification. Use a local secure
 // document so AudioWorklet is available without a hardware audio device.
 export async function checkGlue() {
@@ -62,6 +123,7 @@ export async function checkGlue() {
     await page.goto('https://cascade.test/')
     await page.addScriptTag({ content: outputFiles[0].text })
     const panel = page.locator('master-compressor')
+    await checkGlueBench(panel)
     const choose = (name) => panel.getByRole('button', { name, exact: true }).click()
     const preset = async name => {
       const before = await panel.evaluate(el=>el.settings)
