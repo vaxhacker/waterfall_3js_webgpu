@@ -25,6 +25,7 @@ The orb opens the searchable list of apps. Focus the hall for movement keys. On 
 
 - In Dungeon, tap one tile or drag a brush. Undo reverses a stroke. Select an enemy, inscription, cache or event brush and choose its catalog entry. Visit moves the party to a clear test position. Entrance changes the starting tile on the first floor. Pair Down with Up on the next floor. A stair selects the first opposite stair in row order. The survey checks structural reachability with a permanent key. It ignores combat, traps and keys from dialogue.
 - World edits the objective, ending, damage, treasury, guild and rival. Lantern changes each floor’s material and light. Guild edits the starting heroes, attributes and classes. Party chooses ranks. Use Spellcraft and Armory to make spells and items. Spellbook prepares a different spell per hero.
+- Open Icon Studio to paint a 14×14 sprite for any item or spell. Every stroke updates open apps. Undo reverses one stroke, Restore resets the icon, and Save SVG downloads a transparent vector copy. Your icons travel with the world. Components.html also offers the original 12 icons for individual download.
 - Every creature type has an app. Clone a type in Bestiary to add an independent app to the launcher. Change its name, portrait, health, behavior, attack, armor or rewards. All placements of a type share the design. Each placement keeps its own wounds.
 - Encounters authors the speaker, response, cost, consequence, reply and next speaker. Each event needs a free ending. An event fires once per expedition. Discussion opens when you reach it. Inscriptions are repeatable clues.
 - Dominion turns gold into outposts and exploration. Each rank pays income and one lore every eight turns. Spend lore on better arms and slower rival progress. A raid removes one rank or costs ten gold. Market tiles turn the floor panel in Inventory into a shop.
@@ -45,6 +46,7 @@ The TypeScript package `@sorcerersimulator/sdk` exposes the following paths to a
 | Imports beneath @sorcerersimulator/sdk | Purpose                                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | world, generate, rules                 | Data validation, connected plans, navigation, combat, trade and seasons. Independent of the DOM. |
+| pixels                                 | Palette, iconKinds, iconPixels, validPixels and iconSvg. Independent of the DOM.                 |
 | project                                | Immutable document history, transactional edits, saves and restores. Needs WaterfallSim Core.    |
 | projection, art, gpu, renderer         | Camera and depth tests, original artwork, WebGPU pipeline and compositing                        |
 | elements, inventory, icons, creature   | Reusable Lit elements and a creature app factory                                                 |
@@ -99,9 +101,12 @@ Rules mutate the supplied run. For immutable snapshots create a Project and call
 | defineElements       | creature-portrait | creature                   | display only                             |
 | defineElements       | discussion-card   | card, gold                 | choose-answer index                      |
 | defineElements       | turn-ledger       | lines                      | newest string first                      |
-| defineIcons          | relic-icon        | kind                       | display only                             |
+| defineIcons          | relic-icon        | kind, pixels               | display only                             |
+| defineIcons          | icon-painter      | kind, pixels               | pixels-change with pixels or undefined   |
 | defineInventory      | inventory-panel   | book                       | transfer with op and i                   |
 | defineCreatureEditor | creature-editor   | creature                   | creature-change with revised record      |
+
+A custom icon is a 196-character row-major string. A dot is transparent. Each other character is a key of `inks`. Assign the `pixels` property to override a default `kind`. Handle `pixels-change` by saving `event.detail.pixels`, deleting the field when undefined. `iconSvg(kind, pixels)` returns a standalone SVG string. See parts.html for the shared editor and inventory example.
 
 Use `mountSorcerer(parent, {project})` for the complete desktop. The returned host has `open(id)`, `desktop`, `project`, `automation`, `enableWebMCP()` and `dispose()`. Omit saveKey for an in-memory game. Only the standalone host opts in to browser tool registration. Example app IDs include party, inventory, spellbook, tactics, plan, events, archive and creature-0.
 

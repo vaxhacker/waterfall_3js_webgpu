@@ -92,7 +92,7 @@ export class InventoryPanel extends LitElement {
         this.index = j
         this.outside = outside
       }}>
-      <relic-icon kind=${w.items[j]!.effect}></relic-icon>${w.items[j]!.name} ${shop && outside ? w.items[j]!.price + 'g' : n > 1 ? '×' + n : ''}</button>`,
+      <relic-icon kind=${w.items[j]!.effect} .pixels=${w.items[j]!.pixels}></relic-icon>${w.items[j]!.name} ${shop && outside ? w.items[j]!.price + 'g' : n > 1 ? '×' + n : ''}</button>`,
             )
           : html`<span>${outside ? 'Drop gear here.' : 'Empty pack'}</span>`
       }</div>`
@@ -112,10 +112,10 @@ export class InventoryPanel extends LitElement {
             )
               this.send(slot === 'belt' ? 'belt' : 'use', i)
           }}>
-          ${gear ? html`<relic-icon kind=${gear.effect}></relic-icon>` : nothing}<span><small>${['Hand', 'Body', 'Belt'][j]}</small>${gear?.name ?? 'Empty'}</span></button>`
+          ${gear ? html`<relic-icon kind=${gear.effect} .pixels=${gear.pixels}></relic-icon>` : nothing}<span><small>${['Hand', 'Body', 'Belt'][j]}</small>${gear?.name ?? 'Empty'}</span></button>`
       })}${m.belt >= 0 ? html`<button @click=${() => this.send('quaff')}>Drink from belt</button>` : nothing}</aside>
       <section><h3>Company pack</h3>${grid(r.bag, false)}<h3>${shop ? 'Merchant stock' : 'On the ground'}</h3>${grid(floor, true)}</section></main>
-      <div class="bar"><relic-icon kind=${t.effect}></relic-icon><div><b>${t.name}</b><small>${t.effect} +${t.power} · ${t.weight} kg · ${t.bulk} bulk · ${t.price} gold</small></div></div>
+      <div class="bar"><relic-icon kind=${t.effect} .pixels=${t.pixels}></relic-icon><div><b>${t.name}</b><small>${t.effect} +${t.power} · ${t.weight} kg · ${t.bulk} bulk · ${t.price} gold</small></div></div>
       <footer>${
         this.outside
           ? html`<button ?disabled=${!stock} @click=${() => this.send('take', i)}>${shop ? 'Buy · ' + t.price + 'g' : 'Pick up'}</button>`

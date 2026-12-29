@@ -62,6 +62,7 @@ export class Workshop {
   event = 0
   spell = 0
   item = 0
+  artwork = 0
   hero = 0
   sign = 0
   choice = 0
@@ -330,7 +331,7 @@ export class Workshop {
         this.edit(b => {
           b.run.party[r.active]!.spell = i
         })}>
-      <relic-icon kind=${s.effect}></relic-icon><span>${s.name}<small>${s.effect} · power ${s.power} · ${s.cost} MP</small></span>${m.spell === i ? 'Ready' : 'Prepare'}</button>`,
+      <relic-icon kind=${s.effect} .pixels=${s.pixels}></relic-icon><span>${s.name}<small>${s.effect} · power ${s.power} · ${s.cost} MP</small></span>${m.spell === i ? 'Ready' : 'Prepare'}</button>`,
     )}
       <p>Blast and drain reach four spaces down the hall. Mend restores the whole company. Drain heals the caster for half the damage dealt.</p>
       ${this.button('Cast prepared spell', () => this.project.move('cast'), !!r.battle || r.discussion >= 0)}`
@@ -352,10 +353,13 @@ export class Workshop {
       i,
       select,
     )}
-      <div class="row"><relic-icon kind=${t.effect}></relic-icon>${text('Name', t.name, v =>
-        this.edit(b => {
-          b.world[key][i]!.name = v
-        }),
+      <div class="row"><relic-icon kind=${t.effect} .pixels=${t.pixels}></relic-icon>${text(
+        'Name',
+        t.name,
+        v =>
+          this.edit(b => {
+            b.world[key][i]!.name = v
+          }),
       )}</div>
       ${pick('Effect', options, options.indexOf(t.effect), n =>
         this.edit(b => {
@@ -691,6 +695,28 @@ export class Workshop {
       app('heroes', 'Guild', 'plus', 398, 'Design classes and recruit heroes', () => this.heroes()),
       app('forge', 'Armory', 'probe', 390, 'Design gear and prices', () => this.forge(false)),
       app('magic', 'Spellcraft', 'atom', 390, 'Design spells', () => this.forge(true)),
+      app('icons', 'Icon Studio', 'gallery', 386, 'Paint equipment and spell icons, export SVG', () => {
+        const names = [
+          ...this.w.items.map(t => 'Item · ' + t.name),
+          ...this.w.spells.map(s => 'Spell · ' + s.name),
+        ]
+        const i = Math.min(this.artwork, names.length - 1)
+        const choose = (world: Book['world']) => [...world.items, ...world.spells][i]!
+        const t = choose(this.w)
+        return html`${pick('Design', names, i, n => {
+          this.artwork = n
+          this.refresh()
+        })}
+          <icon-painter kind=${t.effect} .pixels=${t.pixels} @pixels-change=${(
+            event: CustomEvent<{ pixels: string | undefined }>,
+          ) =>
+            this.edit(b => {
+              const entry = choose(b.world)
+              if (event.detail.pixels === undefined) delete entry.pixels
+              else entry.pixels = event.detail.pixels
+            })}></icon-painter>
+          <small>Choose a color and paint. Undo reverses one stroke. Restore brings back the original design.</small>`
+      }),
       app('events', 'Encounters', 'similar', 424, 'Write branching events', () => this.events()),
       app('signs', 'Inscriptions', 'tag', 415, 'Write lore and clues', () => {
         const n = Math.min(this.sign, this.w.inscriptions.length - 1)
@@ -746,7 +772,7 @@ export class Workshop {
         'Controls and rules',
         () => html`<b>Walk the cloister</b><p>W / S step. A / D turn. Q / E strafe. Arrows work too. Space uses a stair, opens a door or strikes. F attacks. C casts. Tab through the toolbar or press P, I, B, T and M for Party, Inventory, Spellbook, Tactics and Map.</p>
       <p>Find the western key, follow the east passage and descend. Stand on stairs and use Space. A spring revives fallen heroes. Walk over caches to collect gear. A market lets you buy and sell.</p>
-      <p>H hides or restores windows. Escape closes the front window. Undo reverses a turn or edit. Chronicle saves progress. Dungeon paints the plan. Use Apps to browse creature editors, Guild, Armory, Spellcraft, Encounters, World and Dominion.</p>`,
+      <p>H hides or restores windows. Escape closes the front window. Undo reverses a turn or edit. Chronicle saves progress. Dungeon paints the plan. Use Apps to browse creature editors, Guild, Armory, Spellcraft, Icon Studio, Encounters, World and Dominion.</p>`,
       ),
     ]
   }

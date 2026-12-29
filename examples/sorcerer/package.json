@@ -1,6 +1,6 @@
 {
 	"name": "@sorcerersimulator/sdk",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"type": "module",
 	"license": "AGPL-3.0-only",
 	"description": "First-person dungeon construction kit for WaterfallSim",
@@ -22,7 +22,8 @@
 		"./gpu": "./gpu.ts",
 		"./elements": "./elements.ts",
 		"./projection": "./projection.ts",
-		"./creature": "./creature.ts"
+		"./creature": "./creature.ts",
+		"./pixels": "./pixels.ts"
 	},
 	"files": [
 		"exchange.ts",
@@ -42,7 +43,8 @@
 		"gpu.ts",
 		"elements.ts",
 		"projection.ts",
-		"creature.ts"
+		"creature.ts",
+		"pixels.ts"
 	],
 	"peerDependencies": {
 		"@mapsimulator/sdk": "0.1.0-dev.0",

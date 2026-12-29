@@ -11,6 +11,9 @@ section{background:#172335;padding:16px;border:1px solid #485368;min-width:0}
 sorcerer-view{height:300px}
 button{background:#283951;border:1px solid #947651;color:inherit;font:inherit;padding:9px 13px;cursor:pointer}
 nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}
+#icons a{background:#0b1220;border:1px solid #4d5a70;padding:10px;display:grid;gap:5px;justify-items:center;color:inherit;--icon-size:42px;text-decoration:none}
+#icons a:hover{border-color:#f7bb63}
 output{color:#ffd498;display:block;margin:10px 0}
 @media(max-width:810px){main{grid-template-columns:1fr}}
 </style>
@@ -25,15 +28,32 @@ output{color:#ffd498;display:block;margin:10px 0}
 <section><h2>Creature editor</h2><creature-editor></creature-editor></section>
 <section><h2>Inventory</h2><output></output><inventory-panel></inventory-panel></section>
 <section><h2>Plan</h2><dungeon-grid></dungeon-grid></section>
+<section><h2>Saltsteel icon</h2><icon-painter kind="blade"></icon-painter></section>
+<section><h2>Pixel icons</h2><p>Select an icon to download its SVG.</p><div id="icons"></div></section>
 </main>
 <script type="module">
-import { Project, defineCreatureEditor, defineInventory, transfer } from './Sorcerer.js'
+import { iconKinds, iconSvg, Project, defineCreatureEditor, defineInventory, transfer } from './Sorcerer.js'
 defineCreatureEditor()
 defineInventory()
 const p = new Project()
 const find = selector => document.querySelector(selector)
 const editor = find('creature-editor')
+const painter = find('icon-painter')
+for (const kind of iconKinds) {
+  const a = document.createElement('a')
+  a.download = kind + '.svg'
+  a.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg(kind))
+  const icon = document.createElement('relic-icon')
+  icon.kind = kind
+  a.append(icon, kind)
+  find('#icons').append(a)
+}
+painter.addEventListener('pixels-change',({detail})=>p.edit(({world})=>{
+  if(detail.pixels===undefined)delete world.items[0].pixels
+  else world.items[0].pixels=detail.pixels
+}))
 function present() {
+  painter.pixels = p.state.world.items[0].pixels
   for (const el of document.querySelectorAll('sorcerer-view,party-roster,dungeon-grid,inventory-panel')) el.book = p.state
   editor.creature = p.state.world.enemies[0]
   find('output').textContent = p.state.run.log[0]

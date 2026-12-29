@@ -82,6 +82,17 @@ try {
 		await click("Equip");
 		assert.equal((await state()).party[0].weapon, 0);
 		await close("inventory");
+		await open("icons");
+		await shot("icons");
+		const pixel = page.locator("icon-painter .paper button").first();
+		if (mobile) await pixel.tap();
+		else await pixel.click();
+		const design = () =>
+			page.evaluate(() => window.sorcerer.project.state.world.items[0].pixels);
+		assert.equal((await design())[0], "g");
+		await click("Restore");
+		assert.equal(await design(), undefined);
+		await close("icons");
 		await click("Forward");
 		await click("Forward");
 		assert.equal((await state()).discussion, 0);

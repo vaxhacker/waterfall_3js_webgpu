@@ -1,51 +1,121 @@
 import { LitElement, css, html, svg } from 'lit'
-const colors: Record<string, string> = {
-  k: '#100f1e',
-  b: '#414369',
-  s: '#828bad',
-  w: '#faf9da',
-  g: '#f5bf52',
-  a: '#af5830',
-  d: '#77313a',
-  r: '#ef444b',
-  t: '#54e5cf',
-  l: '#82c7ff',
-  p: '#a66ce4',
-  c: '#4167c2',
-}
-const sprites: Record<string, string> = {
-  blade:
-    '...........ww/. ..........wls/.........wls/........wls/.......wls/..g...wls/...ggwls/....ggs/....aggg/...da..g/..da/.gg/.aw'.replace(
-      ' ',
-      '',
-    ),
-  armor:
-    '...gg...gg/.ssabw.wasbs/swslbggblswsb/slbwwllwwlbbs/bbblwwwwllbbb/...lwggwlb/...slgglsb/...slwwlsb/...bsllsbb/...aggggga/...wsbbbsb/..wsbbdbbsb/..bbb...bbb',
-  tonic:
-    '....aaaaa/....aggga/...wwssslb/....wlblb/....wl.bl/...wl...sl/..wlrrrrrdb/.wlrrwwrrrdb/.wlrrwrrrrdb/.wrrrrrrrddb/.srrrrrdddb/..sddddddb/...bbbbbb',
-  gold: '.....aggg/..gggwwwwgga/.gwggggggggga/aggggaaagggga/awwgggwggggga/agwgggwggggga/agggggwggggga/aaggggwggggga/.agggwwwggga/.aaggggggga/..aaaggggaa/....aaaaaa',
-  pack: '....aaaaa/...aggggga/..ga.....ag/.gggggggggga/.gagggggggaa/.gaaaaaaaaga/agdgggwgggdaa/agaaddgddaaga/agadgagagdaga/agadgggggdaga/agdagaaagdaaa/.gggggggggga/..aaaaaaaaa',
-  book: '..wwww.wwww/.wggggwggggw/apppppgpppppb/apwwppgpwwwpb/apppppgpppppb/apwwwpgppwwpb/apppppgpppppb/apwwppgpwwwpb/apppppgpppppb/abbbbbgbbbbbb/awwwwwgwwwwwb/.aaaaagaaaaa',
-  map: '....ag....ag/.gggaaggggag/.gwgagwwwgag/.grgagwwrgag/.gwgagwrwgag/.gwgarwwwgag/.gwgrgwwlgag/.grgagwllgag/.gwgagllwgag/.gwgagwwwgag/.gggaaggggag/.a...agaaaag',
-  party:
-    '.....ggg/....gwggb/.ss.agwwb.ss/swlbdwwwa.swlb/blsb.daa..blsb/.bb..aaa...bb/..b.ggggg..b/.sslwwgllbsss/swllwwgllblws/bllbwwgllbbbs/bsbbslgssbbbb/..b.bbbbb..b',
-  blast:
-    '.......w/......wg/.....wgg/....wggr..g/...wgggr.wa/..gwgggawa/.rgwwggggar/.rggwwggaar/.arwwwwgarr/.arwwwggard/..arrggrrd/...ardddd',
-  mend: '.....twt/.....twt/.....twt/.....twt/.ttttwwwtttt/.wwwwwwwwwww/.ttttwwwtttt/.....twt/.....twt/.....twt/.....ttt',
-  drain:
-    '....ppppp/..ppwwppppp/.ppwpppppppb/.ppppppppppb/.pwwppppwwpb/.pbbbpwbbbpb/.pbbbpwbbbpb/..pppwbpppb/...pppbppb/....pwpwp/...bpwpwpb/....b.b.b',
-}
-sprites.ether = sprites.tonic!.replaceAll('r', 'l').replaceAll('d', 'c')
+import { inks, iconPixels, iconSvg } from '@sorcerersimulator/sdk/pixels'
+
 export class RelicIcon extends LitElement {
-  static override properties = { kind: {} }
+  static override properties = { kind: {}, pixels: {} }
   declare kind: string
+  declare pixels: string | undefined
   static override styles =
     css`:host{display:inline-block;width:var(--icon-size,30px);height:var(--icon-size,30px);flex:none}svg{width:100%;height:100%;filter:drop-shadow(1px 2px 0 #0009)}`
   protected override render() {
-    const rows = (sprites[this.kind] ?? sprites.pack!).split('/')
-    return html`<svg viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">${rows.map((row, y) => [...row].map((k, x) => (k === '.' ? null : svg`<rect x=${x} y=${y} width="1" height="1" fill=${colors[k]}/>`)))}</svg>`
+    const image = iconPixels(this.kind, this.pixels)
+    return html`<svg viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">${[...image].map((k, i) => (k === '.' ? null : svg`<rect x=${i % 14} y=${Math.floor(i / 14)} width="1" height="1" fill=${inks[k]}/>`))}</svg>`
   }
 }
+
+const colorNames: Record<string, string> = {
+  k: 'Ink',
+  b: 'Slate',
+  s: 'Steel',
+  w: 'Ivory',
+  g: 'Gold',
+  a: 'Copper',
+  d: 'Burgundy',
+  r: 'Scarlet',
+  t: 'Mint',
+  l: 'Ice',
+  p: 'Violet',
+  c: 'Cobalt',
+  '.': 'Erase',
+}
+
+/** A controlled editor. Each stroke commits one event. Undefined restores the default icon. */
+export class IconPainter extends LitElement {
+  static override properties = { kind: {}, pixels: {}, ink: { state: true }, draft: { state: true } }
+  declare kind: string
+  declare pixels: string | undefined
+  declare ink: string
+  declare draft: string | undefined
+  private pointer: number | undefined
+  private last = -1
+  constructor() {
+    super()
+    this.ink = 'g'
+  }
+  static override styles = css`
+    :host{display:grid;gap:10px;color:inherit;--icon-size:42px;font:inherit;min-width:0}
+    button,a{cursor:pointer;font:inherit;font-size:13px;background:#263348;border:1px solid #647089;color:#ffe3b3;padding:7px 8px;text-decoration:none;text-align:center}
+    button:hover,a:hover,button:focus-visible,button[aria-pressed=true]{outline:2px solid #ffdf8b;z-index:1}
+    .paper{display:grid;grid-template-columns:repeat(14,1fr);width:min(100%,294px);aspect-ratio:1;justify-self:center;touch-action:none;user-select:none;background:repeating-conic-gradient(#242e40 0 25%,#364460 0 50%) 0 0/14.285714% 14.285714%}
+    .paper button{padding:0;border:0;box-shadow:inset 0 0 0 .5px #050c1e66;cursor:crosshair}
+    .palette{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+    .palette button{min-height:30px;padding:1px}
+    .palette button:last-child{grid-column:span 2}
+    footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+  `
+  private commit(pixels?: string) {
+    this.dispatchEvent(
+      new CustomEvent('pixels-change', { detail: { pixels }, bubbles: true, composed: true }),
+    )
+  }
+  private stroke(e: PointerEvent) {
+    if (this.pointer !== e.pointerId) return
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const x = Math.floor((14 * (e.clientX - rect.left)) / rect.width),
+      y = Math.floor((14 * (e.clientY - rect.top)) / rect.height)
+    if (x < 0 || x >= 14 || y < 0 || y >= 14) {
+      this.last = -1
+      return
+    }
+    const next = y * 14 + x
+    if (next === this.last) return
+    const image = [...(this.draft ?? iconPixels(this.kind, this.pixels))]
+    const start = this.last < 0 ? next : this.last,
+      dx = (start % 14) - x,
+      dy = Math.floor(start / 14) - y
+    const steps = Math.max(1, Math.abs(dx), Math.abs(dy))
+    for (let t = 0; t <= steps; t++)
+      image[Math.round(y + (t * dy) / steps) * 14 + Math.round(x + (t * dx) / steps)] = this.ink
+    this.draft = image.join('')
+    this.last = next
+  }
+  private finish(e: PointerEvent) {
+    if (this.pointer !== e.pointerId) return
+    if (e.type === 'pointerup' && this.draft) this.commit(this.draft)
+    this.pointer = undefined
+    this.draft = undefined
+    this.last = -1
+  }
+  protected override render() {
+    const image = this.draft ?? iconPixels(this.kind, this.pixels)
+    return html`<div class="palette">${Object.entries(colorNames).map(
+      ([k, name]) =>
+        html`<button aria-label=${name} title=${name} aria-pressed=${this.ink === k} style=${'background:' + (inks[k] ?? '#0f1623')} @click=${() => {
+          this.ink = k
+        }}>${k === '.' ? 'Erase' : ''}</button>`,
+    )}</div>
+      <div class="paper" @pointerdown=${(e: PointerEvent) => {
+        if (e.button !== 0 || this.pointer !== undefined) return
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        this.pointer = e.pointerId
+        this.stroke(e)
+      }} @pointermove=${this.stroke} @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}>
+      ${[...image].map(
+        (k, i) =>
+          html`<button aria-label=${'Column ' + ((i % 14) + 1) + ', row ' + (Math.floor(i / 14) + 1) + ', ' + (colorNames[k] ?? '')} style=${'background:' + (inks[k] ?? 'transparent')} @click=${(
+            e: MouseEvent,
+          ) => {
+            if (e.detail === 0) this.commit(image.slice(0, i) + this.ink + image.slice(i + 1))
+          }}></button>`,
+      )}</div>
+      <footer><relic-icon .pixels=${image}></relic-icon>
+      <button @click=${() => this.commit('.'.repeat(196))}>Clear</button>
+      <button @click=${() => this.commit()}>Restore</button>
+      <a download="relic.svg" href=${'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg(this.kind, image))}>Save SVG</a></footer>`
+  }
+}
+
 export function defineIcons() {
   if (!customElements.get('relic-icon')) customElements.define('relic-icon', RelicIcon)
+  if (!customElements.get('icon-painter')) customElements.define('icon-painter', IconPainter)
 }

@@ -5,6 +5,7 @@ import { build } from "esbuild";
 
 const entries = [
 	"project",
+	"pixels",
 	"generate",
 	"world",
 	"rules",
@@ -360,4 +361,36 @@ test("spending a scarce potion and picking up gold respect the same undo record"
 	assert.equal(p.state.run.gold, 32);
 	p.undo();
 	assert.equal(p.state.run.gold, 12);
+});
+
+test("original sprites and authored icons round trip, validate and export", () => {
+	const { iconKinds, iconSvg, validPixels, iconPixels } = sdk;
+	assert.equal(iconKinds.length, 12);
+	assert.equal(new Set(iconKinds.map((k) => iconPixels(k))).size, 12);
+	for (const k of iconKinds) {
+		assert.ok(validPixels(iconPixels(k)), k);
+		assert.match(iconSvg(k), /<rect/);
+	}
+	assert.equal(iconSvg("constructor"), iconSvg("pack"));
+	const p = new Project();
+	const pixels = "t" + ".".repeat(195);
+	p.edit((b) => {
+		b.world.items[0].pixels = pixels;
+		b.world.spells[0].pixels = pixels;
+	});
+	assert.equal(decode(p.save()).world.items[0].pixels, pixels);
+	assert.equal(decode(p.save(true)).world.spells[0].pixels, pixels);
+	assert.equal(iconSvg("blade", pixels).match(/<rect/g).length, 1);
+	assert.throws(() =>
+		p.edit((b) => {
+			b.world.items[0].pixels = "x".repeat(196);
+		}),
+	);
+	assert.throws(() =>
+		p.edit((b) => {
+			b.world.spells[0].pixels = "red";
+		}),
+	);
+	p.undo();
+	assert.equal(p.state.world.items[0].pixels, undefined);
 });

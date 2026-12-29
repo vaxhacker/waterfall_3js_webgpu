@@ -240,7 +240,7 @@ export class SorcererDesktop extends LitElement {
       ${this.step('back', 'down', 'Back', 'S')}
       ${this.step('west', 'left', 'Strafe left', 'Q')}
       <button class="primary" title="Use or strike · Space" @click=${() => this.move('use')}>${foe?.distance === 1 ? 'Strike' : ['up', 'down'].includes(at(w, r).kind) ? 'Stairs' : 'Use'}<kbd>Space</kbd></button>
-      <button title=${spell.name + ' · C'} aria-label="Cast" @click=${() => this.move('cast')}><relic-icon kind=${spell.effect}></relic-icon><span>${spell.name}</span><kbd>C</kbd></button>
+      <button title=${spell.name + ' · C'} aria-label="Cast" @click=${() => this.move('cast')}><relic-icon kind=${spell.effect} .pixels=${spell.pixels}></relic-icon><span>${spell.name}</span><kbd>C</kbd></button>
       ${this.step('east', 'right', 'Strafe right', 'E')}`
     }
     </div>

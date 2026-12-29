@@ -1,3 +1,4 @@
+import { validPixels } from '@sorcerersimulator/sdk/pixels'
 /** Row-major plans. Catalog references are zero-based and local to the world. */
 export const tiles = [
   'floor',
@@ -71,6 +72,7 @@ export interface Enemy {
   behavior: 'guard' | 'leech' | 'berserk'
 }
 export interface Item {
+  pixels?: string
   name: string
   effect: (typeof goods)[number]
   power: number
@@ -79,6 +81,7 @@ export interface Item {
   bulk: number
 }
 export interface Spell {
+  pixels?: string
   name: string
   effect: (typeof effects)[number]
   power: number
@@ -223,6 +226,7 @@ export function validateWorld(w: World) {
     check(shapes.includes(m.shape), 'Unknown creature shape')
   }
   for (const s of w.spells) {
+    if (s.pixels !== undefined) check(validPixels(s.pixels), 'Invalid icon pixels')
     words(s.name)
     color(s.color)
     number(s.cost)
@@ -230,6 +234,7 @@ export function validateWorld(w: World) {
     check(effects.includes(s.effect), 'Unknown spell')
   }
   for (const t of w.items) {
+    if (t.pixels !== undefined) check(validPixels(t.pixels), 'Invalid icon pixels')
     words(t.name)
     number(t.price)
     number(t.weight, 99)
