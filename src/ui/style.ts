@@ -7,8 +7,9 @@ import layout from './styles/layout.css'
 import order from './styles/icon-order.css'
 import grips from './styles/dock-bar.css'
 import docks from './styles/docks.css'
+import arrangement from './styles/control-layout.css'
 import presentation from './styles/presentation.css'
 
 // The application shell is the only consumer of these layout breakpoints.
 // Each nested Lit component owns its own responsive rules.
-export const shellStyles = [...foundation, stage, toolbar, transport, overlays, layout, presentation, grips, docks, order]
+export const shellStyles = [...foundation, stage, toolbar, transport, overlays, layout, presentation, grips, docks, order, arrangement]

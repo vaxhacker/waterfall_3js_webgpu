@@ -48,7 +48,7 @@
 @media (max-height: 530px) {
   .dock[data-vertical] .tool { font-size: 0; gap: 0; }
   .dock[data-vertical] :is(.transport, .history) { flex-direction: row; }
-  .dock[data-vertical] .tool { height: clamp(22px, calc((100dvh - 152px) / 6), 36px); }
+  .dock[data-vertical] .tool { height: clamp(22px, calc((100dvh - 204px) / 6), 36px); }
 }
 @media (max-width: 810px), (max-height: 550px) {
   .readouts:not([data-moved]) > .dock-grip { top: calc(100% - 4px); bottom: auto; }
@@ -79,4 +79,9 @@ scene-crossfader ~ .app-dock:not([data-moved]) { bottom: var(--mix-space); }
 scene-probe:is([sampling], [compact]) ~ .app-dock { visibility: hidden; }
 @media (max-width: 1000px) {
   studio-window#color:has(color-console[watching]) ~ .app-dock { visibility: hidden; }
+}
+
+/* Leave space beside a left-hand rail for the compact Readouts row. */
+@media (max-height: 550px) and (min-width: 600px) {
+  .info:has(~ :is(.dock, .app-dock)[data-edge=left]) .readouts:not([data-moved]) { margin-left: 116px; }
 }

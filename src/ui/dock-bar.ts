@@ -5,7 +5,7 @@ import { arrowStep, PressDrag } from '@waterfallsim/studio/ui/press-drag'
 import { clearDock, magneticPosition, neighbors } from '@waterfallsim/studio/ui/dock-layout'
 import { icon } from '@waterfallsim/studio/ui/icons'
 
-type Edge = 'left' | 'right' | 'top' | 'bottom'
+export type Edge = 'left' | 'right' | 'top' | 'bottom'
 interface Place { x: number; y: number; edge?: Edge | undefined }
 const edges: Edge[] = ['left', 'top', 'bottom', 'right']
 const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
@@ -27,18 +27,18 @@ export class DockBar {
   private place: Place | undefined
   private bar: HTMLElement | undefined
   private readonly drag = new PressDrag()
-  private readonly size = new ResizeObserver(() => this.fit())
+  private size?: ResizeObserver
   private moved = false
   private release: (() => void) | undefined
 
-  constructor(private readonly name: string, private readonly restore?: () => void) {
+  constructor(readonly name: string, private readonly restore?: () => void) {
     this.key = 'waterfallsim.dock.' + name
     this.place = readPlace(this.key)
   }
 
   private readonly bind = (grip?: Element) => {
     this.release?.()
-    this.size.disconnect()
+    this.size?.disconnect()
     // The shell can enter presentation mode without replacing the header.
     this.drag.drop()
     if (this.bar) this.automatic(this.bar)
@@ -50,12 +50,16 @@ export class DockBar {
       const bar = grip.parentElement
       if (!grip.isConnected || !bar) return
       this.bar = bar
+      this.size ??= new ResizeObserver(this.fit)
       this.size.observe(bar)
       window.addEventListener('resize', this.fit)
       this.fit()
     })
   }
 
+  get visible() { return !!this.bar?.offsetWidth }
+  get edge() { return this.place?.edge }
+  dock(edge: Edge, x = .5) { this.save({ x, y: .5, edge }) }
   reset() { this.save() }
 
   private save(place?: Place) {
@@ -195,7 +199,8 @@ export class DockBar {
   private choose(e: MouseEvent, edge?: Edge) {
     const menu = (e.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')!
     menu.hidePopover()
-    this.save(edge ? { x: .5, y: .5, edge } : undefined)
+    if (edge) this.dock(edge)
+    else this.reset()
     ;(menu.previousElementSibling as HTMLElement).focus({ preventScroll: true })
   }
 

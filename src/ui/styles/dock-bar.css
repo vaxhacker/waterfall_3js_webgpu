@@ -4,6 +4,7 @@ button.dock-grip {
   position: absolute;
   z-index: 1;
   width: 48px;
+  opacity: .64;
   height: 20px;
   bottom: calc(100% - 4px);
   left: calc(50% - 24px);
@@ -23,9 +24,9 @@ button.dock-grip {
   background-color: var(--desk-panel-color, #102126ec);
   box-shadow: 0 1px 5px #0004;
 }
-.dock-grip:is(:hover, :focus-visible, :active) { color: var(--aqua); }
+.dock-grip:is(:hover, :focus-visible, :active) { opacity: 1; color: var(--aqua); }
 .dock-grip:active { cursor: grabbing; }
-.dock-grip:is(:hover, :focus-visible, :active)::before {
+.dock-grip:is(:hover, :active)::before {
   border-color: currentColor;
   box-shadow: 0 0 8px color-mix(in srgb, currentColor 42%, transparent);
 }

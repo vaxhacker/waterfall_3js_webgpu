@@ -1342,6 +1342,7 @@
     "./ui/console-control": "./ui/console-control.ts",
     "./ui/console-glyphs": "./ui/console-glyphs.ts",
     "./ui/control-face": "./ui/control-face.ts",
+    "./ui/control-layout": "./ui/control-layout.ts",
     "./ui/control-marks": "./ui/control-marks.ts",
     "./ui/control-path": "./ui/control-path.ts",
     "./ui/control-scene": "./ui/control-scene.ts",

@@ -30,6 +30,7 @@ export async function checkDocks(root, page) {
     assert.ok(box && box.x >= -.1 && box.y >= -.1 && box.x + box.width <= width + .1 && box.y + box.height <= height + .1,
       label + ' ' + JSON.stringify(box))
   }
+  await checkArrangement(root, page, drag, settle)
   await menu.trigger.click()
   await menu.dialog.locator('.pin-dock').click()
   await menu.dialog.waitFor({ state: 'hidden' })
@@ -194,4 +195,83 @@ export async function checkDocks(root, page) {
     issues.push(...failures)
   }
   assert.equal(issues.length, 0, JSON.stringify(issues.slice(0, 12)))
+}
+
+// Keep the launcher mounted while taking it out of Utilities. In particular,
+// a corner must leave enough room for the other controls on a narrow phone.
+async function checkArrangement(root, page, drag, settle) {
+  const { host, trigger, dialog, search } = launcher(root)
+  const panel = root.getByRole('dialog', { name: 'Arrange controls' })
+  const utilities = root.locator('.utilities')
+  const layout = async () => {
+    await trigger.click()
+    await dialog.getByRole('button', { name: 'Arrange controls' }).click()
+    await panel.waitFor()
+    assert.ok(!await dialog.isVisible())
+  }
+  const position = () => host.getAttribute('data-orb')
+  const corners = ['top-left', 'top-right', 'bottom-right', 'bottom-left']
+  const original = await trigger.boundingBox()
+  const menu = await host.elementHandle()
+  const place = async (corner, width, height) => {
+    const left = corner.endsWith('left'), top = corner.startsWith('top')
+    await drag(trigger, { x: left ? 15 : width - 15, y: top ? 15 : height - 15 })
+    await settle()
+    assert.equal(await position(), corner)
+    assert.ok(!await dialog.isVisible(), 'moving Apps does not open it')
+    assert.ok(await menu.evaluate(el => el.isConnected))
+    const box = await trigger.boundingBox()
+    assert.ok(Math.abs((left ? box.x : width - box.x - box.width) - 10) <= 3)
+    assert.ok(Math.abs((top ? box.y : height - box.y - box.height) - 10) <= 3)
+    assert.deepEqual(await root.evaluate(el => {
+      const root = el.shadowRoot
+      const menu = root.querySelector('instrument-menu')
+      const orb = menu.shadowRoot.querySelector('.trigger').getBoundingClientRect()
+      const collisions = []
+      if (root.elementFromPoint(orb.x + orb.width / 2, orb.y + orb.height / 2) !== menu) collisions.push('obscured')
+      for (const part of root.querySelectorAll('.utilities,.brand,.mobile-help,.preset,.readouts,.dock,.corner,.stats,.app-dock,.dock-grip')) {
+        const r = part.getBoundingClientRect()
+        if (r.width && r.left < orb.right && orb.left < r.right && r.top < orb.bottom && orb.top < r.bottom)
+          collisions.push(part.className)
+      }
+      return collisions
+    }), [], corner + ' at ' + width + ' × ' + height)
+  }
+  await layout()
+  await panel.getByRole('button', { name: 'Bottom left' }).click()
+  assert.equal(await position(), 'bottom-left')
+  for (const [width, height] of [[1420, 810], [390, 844], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await settle()
+    for (const corner of corners) await place(corner, width, height)
+    await trigger.click()
+    await dialog.waitFor()
+    assert.ok((await dialog.boundingBox()).y + (await dialog.boundingBox()).height <= (await trigger.boundingBox()).y)
+    await search.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  await drag(trigger, { x: 20, y: 20 }, false)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await position(), 'bottom-left')
+  assert.ok(!await root.locator('.orb-targets').isVisible())
+  await page.setViewportSize({ width: 1420, height: 810 })
+  await settle()
+  await drag(trigger, await middle(utilities))
+  assert.equal(await position(), null)
+  assert.deepEqual(await trigger.boundingBox(), original)
+
+  await trigger.click({ button: 'right' })
+  await panel.locator('select').selectOption({ label: 'Interaction tools' })
+  await panel.getByRole('button', { name: 'Dock right' }).click()
+  assert.equal(await root.locator('.dock').getAttribute('data-edge'), 'right')
+  await trigger.press('Shift+F10')
+  await panel.getByRole('button', { name: 'Top left' }).click()
+  assert.equal(await position(), 'top-left')
+  await trigger.press('Home')
+  assert.equal(await position(), null)
+  await layout()
+  await panel.getByRole('button', { name: 'Reset all toolbars' }).click()
+  assert.equal(await root.locator('.dock').getAttribute('data-edge'), null)
+  assert.deepEqual(await trigger.boundingBox(), original)
 }

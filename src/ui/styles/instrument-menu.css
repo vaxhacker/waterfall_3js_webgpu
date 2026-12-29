@@ -743,7 +743,7 @@ h3 .stars {
   .entry .reveal { border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 }
 
-.pin-dock {
+.pin-dock, .arrange-key {
   gap: 5px;
   border: var(--ui-stroke);
   padding-inline: 9px;
@@ -751,9 +751,12 @@ h3 .stars {
   font-size: var(--ui-label);
 }
 @container (max-width: 720px) {
-  .pin-dock span { display: none; }
-  .pin-dock { padding-inline: 6px; }
+  .pin-dock span, .arrange-key span { display: none; }
+  .pin-dock, .arrange-key { padding-inline: 6px; }
 }
+:host([data-orb]) .trigger { margin: 0; }
+.trigger { touch-action: none; -webkit-touch-callout: none; }
+:host([data-lifting]) .trigger { cursor: grabbing; }
 #launcher > .dock-grip {
   top: -4px;
   bottom: auto;

@@ -1,0 +1,108 @@
+/* Reserve the orb's own space. A filter on Utilities would make that bar
+   the containing block for its fixed-position child. */
+.top {
+  --orb-space: 64px;
+  --orb-inset: 12px;
+}
+.utilities:has(> instrument-menu[data-orb]) {
+  backdrop-filter: none;
+  z-index: 5;
+}
+.utilities > instrument-menu[data-orb] {
+  position: fixed;
+  z-index: 5;
+  margin: 0;
+}
+instrument-menu[data-orb^=top] { top: var(--orb-inset); }
+instrument-menu[data-orb^=bottom] { bottom: var(--orb-inset); }
+instrument-menu[data-orb$=left] { left: var(--orb-inset); }
+instrument-menu[data-orb$=right] { right: var(--orb-inset); }
+.top:has([data-orb=top-left]) { left: calc(var(--orb-space) + var(--orb-inset)); }
+.top:has([data-orb=top-right]) { right: calc(var(--orb-space) + var(--orb-inset)); }
+.top:has([data-orb=bottom-right]) ~ .corner:not([data-moved]) { right: 82px; }
+.top:has([data-orb=bottom-left]) ~ .info .stats { margin-left: 60px; }
+@media (max-width: 870px) {
+  .top:has([data-orb^=bottom]) ~ .dock:not([data-moved]) {
+    max-width: 100vw;
+    bottom: 78px;
+  }
+  .top:has([data-orb^=bottom]) ~ .app-dock:not([data-moved]) { bottom: 176px; }
+}
+@media (max-width: 810px), (max-height: 550px) {
+  .top { --orb-space: 50px; --orb-inset: 8px; }
+  .top:has([data-orb^=bottom]) ~ .dock:not([data-moved]) { bottom: 68px; }
+  .top:has([data-orb^=bottom]) ~ .app-dock:not([data-moved]) { bottom: 158px; }
+}
+@media (max-width: 359px) { .top { --orb-space: 40px; } }
+.utilities:has([data-lifting]) { z-index: 9; }
+.utilities[data-return] { box-shadow: 0 0 0 2px var(--aqua); }
+
+/* Four temporary landing marks. They cannot take the pointer from Apps. */
+.top > .orb-targets {
+  position: fixed;
+  inset: var(--orb-inset);
+  z-index: 8;
+  pointer-events: none;
+}
+.orb-targets span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  min-width: 104px;
+  padding: 0 12px;
+  border-radius: var(--desk-round, 15px);
+  background: #0b2026e8;
+  box-shadow: inset 0 0 0 1px #d8ffff63, 0 2px 15px #00131345;
+  color: #f3fffa;
+  font-size: var(--ui-label);
+  font-weight: 600;
+}
+.orb-targets .top-left { top: 0; left: 0; }
+.orb-targets .top-right { top: 0; right: 0; }
+.orb-targets .bottom-left { bottom: 0; left: 0; }
+.orb-targets .bottom-right { bottom: 0; right: 0; }
+[data-target=top-left] .top-left, [data-target=top-right] .top-right,
+[data-target=bottom-left] .bottom-left, [data-target=bottom-right] .bottom-right {
+  color: var(--ui-on-accent);
+  background: var(--aqua);
+}
+.arrange-panel {
+  width: min(304px, calc(100vw - 24px));
+  max-height: calc(100dvh - 16px);
+  padding: 12px;
+  font-size: var(--ui-label);
+  color: var(--desk-face, #eef8f7);
+  background: var(--desk-panel-color, #102126fa);
+  border-radius: var(--desk-round, 18px);
+}
+.arrange-panel:popover-open { display: grid; gap: 10px; }
+.arrange-head, .edge-options { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.arrange-head strong { font-size: 15px; padding-inline-start: 4px; }
+.arrange-head button { width: 32px; height: 32px; }
+.arrange-panel select {
+  width: 100%;
+  font-weight: 600;
+  min-height: 42px;
+  border-radius: var(--ui-radius);
+  padding: 0 10px;
+  border: var(--ui-stroke);
+}
+.corner-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.corner-options button, .edge-options button, .return-control {
+  flex: 1;
+  min-height: 44px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.corner-options button { min-height: 52px; }
+.corner-options :is(.top-right, .bottom-right) { flex-direction: row-reverse; }
+.corner-options .top-left svg { rotate: -90deg; }
+.corner-options .bottom-left svg { rotate: 180deg; }
+.corner-options .bottom-right svg { rotate: 90deg; }
+.arrange-panel .reset-layout { min-height: 36px; font-size: var(--ui-detail); }
+.arrange-panel button:is(:hover, :focus-visible, [aria-pressed=true]) {
+  color: var(--ui-on-accent);
+  background: var(--aqua);
+}
+.arrange-panel select:focus-visible { background: var(--ui-hover); }

@@ -404,7 +404,8 @@ export class InstrumentMenu extends LitElement {
     const style = this.drawer.style
     // The mobile launcher may be low in the controls sheet. Fill the
     // visual viewport when a keyboard or landscape orientation leaves no room.
-    const y = height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
+    const above = button.top - top > 300 && button.top - top > top + height - button.bottom
+    const y = !above && height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
     // Pinch zoom changes the visual viewport without changing media queries.
     // Use the same space for the tree, the preview and the popover itself.
     const wide = this.hover.matches && width >= 1141 && height >= 556
@@ -421,7 +422,7 @@ export class InstrumentMenu extends LitElement {
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
-    style.setProperty('--room', `${Math.max(95, top + height - y - 9)}px`)
+    style.setProperty('--room', `${Math.max(95, (above ? button.top : top + height) - y - 9)}px`)
     this.motion.fit()
   }
   private prepared = false
@@ -784,6 +785,11 @@ export class InstrumentMenu extends LitElement {
             emit(this, 'toggle-app-dock', !this.docked)
             this.dismiss()
           }}>${icon('pin', 17)}<span>Dock</span></button>
+        <button class="arrange-key" type="button" aria-label="Arrange controls" aria-haspopup="dialog"
+          title="Move the Apps orb and toolbars" @click=${() => {
+            this.dismiss()
+            emit(this, 'arrange-controls', true)
+          }}>${icon('sliders', 16)}<span>Arrange</span></button>
         <app-shortcuts data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
         <div class="tip"><b>Psst!</b> ${this.tip}</div>
       </div>

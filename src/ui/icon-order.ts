@@ -1,6 +1,11 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { ref } from 'lit/directives/ref.js'
 
+interface IconDrag {
+  hover(event: PointerEvent, overIcon: boolean): boolean
+  finish(drop: boolean): void
+}
+
 /** Leave commands and custom elements mounted during a swap. In particular,
  * disconnecting the launcher would discard a live search or a folder draft. */
 export class IconOrder {
@@ -11,7 +16,9 @@ export class IconOrder {
   private cancel: (() => void) | undefined
   private dragged = false
 
-  constructor(name: string, private readonly selector: string, private readonly exchange?: (a: number, b: number) => void) {
+  constructor(name: string, private readonly selector: string,
+    private readonly exchange?: (a: number, b: number) => void,
+    private readonly lift?: (item: HTMLElement) => IconDrag | undefined) {
     this.key = 'waterfallsim.icons.' + name
     if (exchange) return
     try {
@@ -68,10 +75,10 @@ export class IconOrder {
     if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return
     const items = this.items(e.currentTarget as Element)
     const source = this.source(e, items)
-    if (!source) return
+    if (!source || source.hasAttribute('data-orb')) return
     e.preventDefault()
     e.stopPropagation()
-    const shown = items.filter(item => item.offsetWidth).sort((a, b) => Number(a.style.order) - Number(b.style.order))
+    const shown = items.filter(item => item.offsetWidth && !item.hasAttribute('data-orb')).sort((a, b) => Number(a.style.order) - Number(b.style.order))
     const target = shown[shown.indexOf(source) + (e.key === 'ArrowRight' ? 1 : -1)]
     if (target) this.swap(items, source, target)
   }
@@ -92,16 +99,20 @@ export class IconOrder {
     const session = new AbortController()
     const options = { signal: session.signal, capture: true }
     let target: HTMLElement | undefined
-    const clear = () => {
+    let floating: IconDrag | undefined
+    const clear = (drop = false) => {
+      const end = floating
+      floating = undefined
       session.abort()
       this.cancel = undefined
       from.removeAttribute('data-lifting')
       target?.removeAttribute('data-landing')
       from.style.removeProperty('translate')
+      end?.finish(drop)
     }
     this.cancel = clear
     button.setPointerCapture(down.pointerId)
-    window.addEventListener('blur', clear, options)
+    window.addEventListener('blur', () => clear(), options)
     inputDispatcher.register('drag', e => {
       if (e.key !== 'Escape') return
       if (this.dragged) {
@@ -113,7 +124,7 @@ export class IconOrder {
     for (const name of ['pointercancel', 'lostpointercapture', 'pointerup'] as const) {
       button.addEventListener(name, e => {
         if (e.pointerId !== down.pointerId) return
-        clear()
+        clear(e.type === 'pointerup')
         if (target && e.type === 'pointerup') this.swap(items, from, target)
       }, options)
     }
@@ -125,13 +136,15 @@ export class IconOrder {
         // A completed hold owns any subsequent slide (notably Volume).
         if (button.matches('.tool, .volume, .undo') && !button.hasAttribute('data-holding')) return clear()
         this.dragged = true
+        floating = this.lift?.(from)
         from.setAttribute('data-lifting', '')
       }
-      const next = items.find(item => {
-        if (item === from) return false
+      let next = items.find(item => {
+        if (item === from || item.hasAttribute('data-orb')) return false
         const box = item.getBoundingClientRect()
         return box.width && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
       })
+      if (floating?.hover(e, !!next)) next = undefined
       if (next !== target) {
         target?.removeAttribute('data-landing')
         target = next

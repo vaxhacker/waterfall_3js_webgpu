@@ -146,6 +146,7 @@ import { cameraMoves } from '@waterfallsim/studio/scene/camera'
 import { controls, copySettings, defaults, type Parameter, preset, presets, settingNames, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
 import { helpOverlay, type HelpSection } from '@waterfallsim/studio/ui/help-overlay'
 import { IconOrder } from '@waterfallsim/studio/ui/icon-order'
+import { ControlLayout } from '@waterfallsim/studio/ui/control-layout'
 import { DockBar } from '@waterfallsim/studio/ui/dock-bar'
 import { hints, toolDock } from '@waterfallsim/studio/ui/tool-dock'
 import { sceneChooser, toolbarBrand } from '@waterfallsim/studio/ui/scene-chooser'
@@ -206,9 +207,10 @@ const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key]
 
 export class CascadeLab extends LitElement implements HistoryShell, DesktopHost {
   static override styles = shellStyles
+  private readonly arrangement = new ControlLayout(() => this.requestUpdate(), () => this.resetToolbars())
   private readonly icons = {
     tools: new IconOrder('tools', '.tool-pair'),
-    utilities: new IconOrder('utilities', ':is(.square, studio-launch, instrument-menu, .copy-image, .save-image)'),
+    utilities: new IconOrder('utilities', ':is(.square, studio-launch, instrument-menu, .copy-image, .save-image)', undefined, this.arrangement.lift),
     actions: new IconOrder('actions', 'button'),
     readouts: new IconOrder('readouts', ':is(.math-button, .square, flow-action)'),
     corner: new IconOrder('corner', '.square'),
@@ -2652,7 +2654,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   }
 
   private appMenu(live: Settings) {
-    return html`<instrument-menu ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
+    return html`<instrument-menu ${this.arrangement.bind} @arrange-controls=${this.arrangement.open}
+      @contextmenu=${this.arrangement.context} @keydown=${inputDispatcher.focused(this.arrangement.key)}
+      ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
       .docked=${this.showAppDock} @toggle-app-dock=${(e: CustomEvent<boolean>) => this.toggleAppDock(e.detail)}
       .extensions=${this.desktop.apps} @open-extension=${(event: CustomEvent<string>) => this.desktop.open(event.detail)}
       .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
@@ -3683,6 +3687,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
         }
         ${this.presenting ? nothing : this.bars.utilities.grip()}
       </div>
+      ${this.presenting ? nothing : this.arrangement.panel(Object.values(this.bars))}
     </header>`
   }
   private dock(live: Settings) {
@@ -3724,6 +3729,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     })
   }
   private resetToolbars() {
+    this.arrangement.reset()
     for (const bar of Object.values(this.bars)) bar.reset()
     for (const icons of Object.values(this.icons)) icons.reset()
     this.renderRoot.querySelector<InstrumentMenu>('instrument-menu')?.resetPosition()
@@ -3736,8 +3742,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       id.startsWith('key:') && JSON.stringify(routes[id]) !== JSON.stringify(factoryRoutes[id]))
     return helpOverlay({
       bullet: freeze, custom: html`
-        <p>Drag a dotted grip to move a bar or tap it to pick an edge. Drag icons onto each other to swap them.
-          In Apps, pin Start here with the Dock button.</p>
+        <p>Drag the Apps orb to a corner or back to Utilities. In Apps, choose Arrange to position controls or Dock to pin shortcuts.
+          Drag a bar by the dots. Drag icons onto each other to swap them.</p>
         <button class="credits-link" @click=${this.resetToolbars}>Reset toolbar positions and icon order</button><br>
         <button class="credits-link" @click=${() => { this.menu(null); void this.openInstrument('bindings') }}>Edit keyboard and gamepad bindings</button>
         ${changed.length ? html`<p>Custom keys</p>

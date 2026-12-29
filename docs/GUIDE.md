@@ -20,6 +20,10 @@ Tap the **waterfall** near the top right for Apps. The icon changes from an orb 
 
 **Start here** keeps eight shortcuts in this browser. Drag an app onto a slot to replace it, or drag one shortcut onto another to swap them. Hover over a shortcut and select **×** to remove it. Hold a shortcut on a phone or focus it and press **F2** to show the same control. Select another app to replace it. Use **Add app** to refill an empty slot. **Psst!** gives a short, randomly chosen achievement hint each time you open Apps.
 
+Drag the **Apps orb** out of Utilities to put it in a corner. The highlighted corner shows where it will land. Drop it back on Utilities to put it in the row again. A tap still opens Apps. On the keyboard, focus the orb and press **Home** to return it to Utilities.
+
+For placement without dragging, open **Apps → Arrange** or right-click the orb. Choose the orb or a visible toolbar in the list, then pick a corner. Toolbars also have four edge buttons. **Reset position** restores one bar. **Reset all toolbars** restores the original layout and icon order without erasing your eight shortcuts.
+
 Choose **Dock** in Apps to keep those shortcuts over the scene. Tap an icon to open the app or bring it forward. Drag one icon onto another to swap the pair, or use **Shift + ← / →**. Right-click or press **F2** to pick a replacement. **Delete** clears a slot and **+** fills it. The **×** on the dock hides the strip and keeps your shortcuts.
 
 Drag an app by its title bar. Move the Apps window or a toolbar by its dotted grip. Nearby edges snap together. Hold **Alt** while dragging to place them freely. Tap a toolbar grip to pick a screen edge, or focus the grip and use the arrow keys. **Home** restores the original position. Drag tool icons onto each other to swap their places. The browser remembers toolbar positions and icon order separately from your scenes. To start over, press **?** and choose **Reset toolbar positions and icon order**. Your eight app shortcuts stay intact.
