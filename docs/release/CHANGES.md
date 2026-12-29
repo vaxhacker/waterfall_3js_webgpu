@@ -2,6 +2,15 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.24.0 · Rewind the sound in your speakers
+
+- Hold the speaker button or focus it and press ↓. Drag the wheel left to replay up to two minutes of sound. Tap the time to return live. Recording and broadcasting continue at live speed.
+- Open Apps → Sound design → SCRUBZ to adjust Torque, Inertia and Brake. Its wheel and the one in Volume share the same tape.
+- When a new scene takes a moment to load, an hourglass appears and the edge of the Apps orb pulses. With reduced motion, the ring stays steady.
+- Look for the new brimstone symbol on the BEAT DEVIL dial and its Apps button.
+- Saved mappings keep their units when a control adds a space before the unit label.
+- The Studio SDK example now opens Duet, Signal desk, Pad Check and Daybook in their own windows. These four examples stay out of the regular simulator’s Apps menu.
+
 ## 1.23.0 · Shape the mix on the Pacific coast
 
 - Open Tours → Where the Falls Meet the Pacific. Follow four imagined waterfalls from the bluffs at Torrey Pines to the shallows at La Jolla Shores. Try changing the swell as the water meets the beach.
