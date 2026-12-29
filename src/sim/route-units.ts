@@ -7,7 +7,7 @@ export type RouteUnits = { source: 'bipolar' | 'envelope'; unit: string }
 
 export function routeDestination(key: Parameter) {
   const [, min, max, step, unit = ''] = controls[key]
-  return { min, max, step, unit }
+  return { min, max, step, unit: unit.trim() }
 }
 
 export function routeUnits(key: Parameter, bit: number): RouteUnits {
@@ -21,6 +21,8 @@ export function routeUnits(key: Parameter, bit: number): RouteUnits {
 export function checkRouteUnits(key: Parameter, bit: number, units: RouteUnits | undefined) {
   if (units === undefined) return
   const expected = routeUnits(key, bit)
-  if (!units || units.source !== expected.source || units.unit !== expected.unit)
+  // Earlier clients received the exact display suffix, including its leading space.
+  const legacy = controls[key][4] ?? ''
+  if (!units || units.source !== expected.source || (units.unit !== expected.unit && units.unit !== legacy))
     throw Error(`Incompatible route units for ${key}. Expected ${expected.source} input and ${expected.unit || 'unitless'} endpoints.`)
 }

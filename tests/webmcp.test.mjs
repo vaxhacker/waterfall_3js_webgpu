@@ -271,11 +271,31 @@ test('settings follow the water and the music', async () => {
   assert.match((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'rain' })).notes[0], /sceneDepth is 0/)
 })
 
+test('automation publishes units without display spacing and accepts preexisting clients', async () => {
+  const { calls, host, use } = shell()
+  const key = 'tideDrive'
+  const [description] = await use('get_settings', { keys: [key] })
+  assert.equal(description.unit, 'rpm')
+  const args = { key, source: 'A', from: 1, to: 3 }
+  const before = host.settings
+  for (const unit of ['Hz', 'RPM', 'rpm ']) {
+    const invalid = await use('automate_setting', { ...args, unit })
+    assert.match(invalid.error, /Incompatible route units.*rpm endpoints/)
+  }
+  assert.equal(calls.length, 0)
+  assert.equal(host.settings, before)
+  for (const [unit, to] of [[description.unit, 3], [' rpm', 4]]) {
+    const result = await use('automate_setting', { ...args, unit, to })
+    assert.ok(!result.error, result.error)
+    assert.deepEqual(host.settings.routeRanges[key][1], { min: 1, max: to, curve: 1, scale: 1 })
+  }
+})
+
 test('automation can require the advertised endpoint unit without changing an incompatible mix', async () => {
   const { calls, host, use } = shell()
   const args = { key: 'audioEqAGain', source: 'A', from: -12, to: -3 }
   const before = host.settings
-  for (const unit of ['dBFS', 'LUFS', 'dBTP', 'Hz']) {
+  for (const unit of ['dBFS', 'LUFS', 'dBTP', 'Hz', ' dB', 'dB ']) {
     const mismatch = await use('automate_setting', { ...args, unit })
     assert.match(mismatch.error, /Incompatible route units.*dB endpoints/)
   }
