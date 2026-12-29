@@ -438,6 +438,9 @@ export async function checkSpeakerTape(fixture, page) {
   const wheel = panel.getByRole('slider', { name: 'Tape position' })
   const app = fixture.locator('studio-window#scrubz')
   const deck = app.getByRole('slider', { name: 'Tape position' })
+  const capture = async name => {
+    if (process.env.PICTURES) await app.screenshot({ path: process.env.PICTURES + '/scrubz-' + name + '.png' })
+  }
   const touch = await page.context().newCDPSession(page)
   const finger = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
   try {
@@ -492,12 +495,12 @@ export async function checkSpeakerTape(fixture, page) {
     const reel = app.getByRole('button', { name: 'Reel', exact: true })
     assert.equal(await vinyl.getAttribute('aria-pressed'), 'true')
     assert.equal(await deck.getAttribute('aria-valuenow'), replay)
-    await app.screenshot({ path: '.cache/scrubz-replay.png' })
+    await capture('replay')
     await reel.click()
     assert.equal(await deck.getAttribute('aria-valuenow'), replay)
     await app.getByRole('button', { name: 'Return to live sound' }).click()
     await app.getByRole('button', { name: 'Back to previous tape position' }).waitFor()
-    await app.screenshot({ path: '.cache/scrubz-live.png' })
+    await capture('live')
     await page.keyboard.press('ArrowLeft')
     await page.waitForFunction(el => Math.abs(el.position.behind - 1) < .001,
       await app.locator('tape-jog').elementHandle())
@@ -516,9 +519,11 @@ export async function checkSpeakerTape(fixture, page) {
       assert.ok(box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box))
     }
     await reel.tap()
-    await app.screenshot({ path: '.cache/scrubz-reel-320.png' })
+    await app.getByRole('button', { name: 'Reel', pressed: true }).waitFor()
+    await capture('reel-320')
     await vinyl.tap()
-    await app.screenshot({ path: '.cache/scrubz-vinyl-320.png' })
+    await app.getByRole('button', { name: 'Vinyl', pressed: true }).waitFor()
+    await capture('vinyl-320')
     const rim = await deck.boundingBox()
     assert.ok(Math.abs(rim.width - rim.height) < 1)
     const radial = angle => ({
