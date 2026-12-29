@@ -2,7 +2,7 @@ import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { appTitles } from '../app-titles'
 import { copyParkedLevels, sourcePower } from '../sim/arrival'
 import type { MeterReader } from '../sim/mixer'
-import { noiseColors, noiseMachine, noiseTargets } from '../sim/noise-machine-design'
+import { noiseTargets, steadyNoiseColors } from '../sim/noise-machine-design'
 import { noiseStrip } from '../sim/strip-catalog'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
@@ -12,9 +12,8 @@ import './device-power'
 import './stereo-meter'
 import styles from './styles/noise-machine-studio.css'
 
-// The marks show the spectral slope of each color, or the wave envelope.
-const marks = noiseColors.map((_, color) => {
-  if (color === 3) return 'M2 13Q8 5 14 13T26 13T38 13T50 13M2 20Q8 12 14 20T26 20T38 20T50 20'
+// The marks show the spectral slope of each color.
+const marks = steadyNoiseColors.map((_, color) => {
   return Array.from({ length: 13 }, (_, i) => {
     const height = (19 + 2 * Math.sin(i * 2)) * Math.exp(-color * i * .075)
     return `M${2 + 4 * i} 24v-${height}`
@@ -86,8 +85,8 @@ export class NoiseMachineStudio extends InstrumentPanel {
       </header>
       <section class="generator" aria-label="Noise generator">
         <div class="caption">Noise color ${this.routing('audioNoiseMachineColor')}</div>
-        <div class="colors" role="group" aria-label="Noise color" data-tip=${noiseMachine.advice.audioNoiseMachineColor}>
-          ${noiseColors.map((name, i) => html`<button type="button" data-setting="audioNoiseMachineColor"
+        <div class="colors" role="group" aria-label="Noise color" data-tip="Change the noise color without changing level, tone or modulation. For waves, use the preset menu.">
+          ${steadyNoiseColors.map((name, i) => html`<button type="button" data-setting="audioNoiseMachineColor"
             aria-pressed=${Math.round(this.own.audioNoiseMachineColor) === i} ?data-live=${i === color}
             @click=${() => this.editOwn({ audioNoiseMachineColor: i })}>
             <svg viewBox="0 0 52 28" aria-hidden="true"><path d=${marks[i]}/></svg>${name}
@@ -97,7 +96,7 @@ export class NoiseMachineStudio extends InstrumentPanel {
           ${this.dial('audioNoiseMachine', 'Noise level')}
           ${this.dial('audioNoiseMachineTone', 'Tone')}
         </div>
-        ${this.slider('audioNoiseMachinePeriod', 'Wave period', undefined, false, color === 3 ? undefined : 'Choose Ocean to set the time between waves.')}
+        ${this.slider('audioNoiseMachinePeriod', 'Wave period', undefined, false, color === 3 ? undefined : 'Choose Ocean waves or Crosscurrents from the preset menu to set the time between waves.')}
       </section>
       ${this.modulator('A')}
       ${this.modulator('B')}

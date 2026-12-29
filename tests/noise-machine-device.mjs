@@ -114,8 +114,11 @@ export async function checkNoiseMachine(page) {
     assert.equal(await read('audioNoiseMachine'), 0)
     await power.click()
     assert.equal(await read('audioNoiseMachine'), level)
-    for (const [i, name] of ['White', 'Pink', 'Brown', 'Ocean'].entries()) {
-      await host.getByRole('button', { name, exact: true }).click()
+    const colors = host.getByRole('group', { name: 'Noise color' })
+    const names = ['White', 'Pink', 'Brown']
+    assert.equal(await colors.getByRole('button').count(), names.length)
+    for (const [i, name] of names.entries()) {
+      await colors.getByRole('button', { name, exact: true }).click()
       assert.equal(await read('audioNoiseMachineColor'), i)
     }
     const a = host.getByRole('region', { name: 'LFO A' })
@@ -132,6 +135,7 @@ export async function checkNoiseMachine(page) {
     assert.equal(await read('audioNoiseMachineARate'), .12)
     assert.equal(await read('audioNoiseMachineBDepth'), 100)
     await picker.selectOption('Ocean waves')
+    assert.equal(await read('audioNoiseMachineColor'), 3)
     assert.equal(await read('audioNoiseMachineBDepth'), 0)
     assert.equal(await read('audioNoiseMachineADepth'), 0)
     assert.equal(await read('audioField'), 42)

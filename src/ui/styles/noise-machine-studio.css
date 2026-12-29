@@ -69,7 +69,7 @@ section {
   color: var(--ui-muted);
 }
 .colors, .dials, .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.colors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .colors button {
   --ink: #f9fafa;
   display: grid;
@@ -88,7 +88,6 @@ section {
 }
 .colors button:nth-child(2) { --ink: #ffb2cd; }
 .colors button:nth-child(3) { --ink: #f5bc8b; }
-.colors button:nth-child(4) { --ink: #83defe; }
 .colors button:hover, .colors button[data-live] { border-color: var(--ink); }
 .colors button[aria-pressed=true] {
   color: #10212b;
@@ -137,8 +136,6 @@ stereo-meter { flex: 1; }
 }
 @container (width < 330px) {
   .case { --knob: 60px; --value-size: 13px; --gap: 7px; }
-  .colors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .colors button { display: flex; align-items: center; font-size: 12px; }
-  .colors svg { width: 26px; }
+  .colors button { font-size: 12px; }
   .choices { grid-template-columns: minmax(0, 1fr); }
 }

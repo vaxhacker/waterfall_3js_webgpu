@@ -6,7 +6,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
-**Noise Machine** has its own channel in **Soundscape**. Choose **White noise**, **Pink noise**, **Brown noise** or **Ocean waves** from its preset menu. The four color buttons keep the current level, tone and modulation. In Ocean, **Wave period** sets the average time between breakers. For the ocean on its own, choose **Ocean waves** in the Mixer’s sound presets.
+**Noise Machine** has its own channel in **Soundscape**. The **White**, **Pink** and **Brown** buttons change the noise color while keeping the current level, tone and modulation. Choose **Ocean waves** or **Crosscurrents** from the preset menu to use **Wave period**, which sets the average time between breakers. For the ocean on its own, choose **Ocean waves** in the Mixer’s sound presets.
 
 **LFO A** and **LFO B** run independently of tempo and each other. Pick a shape and a target for each, then raise **Depth**. To hear a slow change in level with a longer stereo drift, try **Crosscurrents**. Set either depth to zero to stop its effect while the other keeps running.
 
