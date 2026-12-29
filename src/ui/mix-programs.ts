@@ -1,6 +1,6 @@
 import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPresets, studioPresets, type AudioDesign } from '../sim/audio-design'
 import { analog, resetAnalog } from '../sim/analog-design'
-import { insertDefaults, channelIds } from '../sim/insert-design'
+import { channelIds, insertDefaults, insertKeys, insertOwners } from '../sim/insert-design'
 import { mixerDefaults, mixerKeys, mixerPresets } from '../sim/mixer'
 import { resetTape, tapeKeys } from '../sim/tape-design'
 import { converterKeys } from '../sim/converter-design'
@@ -8,6 +8,7 @@ import { limiter } from '../sim/limiter-design'
 import { resetReturn } from '../sim/return-design'
 import { glueKeys } from '../sim/glue-design'
 import { outputEQDefaults } from '../sim/equalizer'
+import type { Settings } from '../sim/settings'
 import type { Recipe } from './preset-picker'
 import { landscapeEffects } from './landscape-effects'
 import { naturePresets } from '../sim/wildlife'
@@ -33,7 +34,16 @@ const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Reco
     patch:Object.fromEntries(Object.entries(values).filter(([key])=>!keep.has(key))),
     description:(details?.[name]??'')+' Changes sounds, space and tempo ('+values.audioTempo+' BPM). Keeps strips, Master and picture.'
   }))
-const resetChannels = {...mixerDefaults,...insertDefaults,...Object.assign({}, ...channelIds.map(resetAnalog)),...resetTape('TapeA'),...resetTape('TapeB'),...returns}
+// Master shares the insert catalog with strips and returns. Leave its installed
+// effects, bypass switches and parked settings alone on both recall paths.
+const resetChannels: Partial<Settings> = {
+  ...mixerDefaults, ...Object.assign({}, ...channelIds.map(resetAnalog)),
+  ...resetTape('TapeA'), ...resetTape('TapeB'), ...returns,
+}
+for (const key of insertKeys) {
+  if (insertOwners.get(key)?.id !== 'Master') resetChannels[key] = insertDefaults[key]
+}
+
 export const soundPrograms:Recipe[] = [
   ...arrangements('Studio',studioPresets),
   ...arrangements('Sessions',sessionPresets,sessionNotes),

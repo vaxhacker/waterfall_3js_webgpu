@@ -20,7 +20,9 @@ const { outputFiles } = await build({
       'audio-design', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
       'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
       'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'`,
+    ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'
+      export { recallRecipe } from './src/ui/recipes'
+      export { applyPatch } from './src/sim/recipe'`,
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
@@ -205,6 +207,31 @@ test('a 1.3 send or automation target retains tape alone, a new send recalls Ech
     }
   }
   assert.equal(drumSends, 1)
+})
+
+test('Reset strips and returns keeps every Master insert while resetting channel and return processors', () => {
+  const reset = m.soundPrograms.find(program => program.name === 'Reset strips and returns')
+  const scene = m.validateSettings({
+    ...m.preset(0),
+    effectChains: { Master: ['Reverb', 'UNDERTOW'], Falls: ['Reverb'], TapeA: ['Reverb'] },
+    audioFxMasterReverbBypass: 1, audioFxMasterTowMix: 17, audioFxMasterTowBypass: 1,
+    audioFxFallsReverbBypass: 1, audioFxTapeAReverbBypass: 1, audioMixFallsMute: 1,
+  })
+  const recalled = m.recallRecipe(reset, scene)
+  for (const patch of [reset.patch, recalled]) {
+    for (const key of m.insertKeys) {
+      if (m.insertOwners.get(key).id === 'Master') assert.ok(!Object.hasOwn(patch, key), key)
+      else assert.equal(patch[key], m.insertDefaults[key], key)
+    }
+  }
+  const after = m.validateSettings(m.applyPatch(scene, recalled))
+  assert.deepEqual(after.effectChains, scene.effectChains)
+  assert.equal(after.audioFxMasterReverbBypass, 1)
+  assert.equal(after.audioFxMasterTowMix, 17)
+  assert.equal(after.audioFxMasterTowBypass, 1)
+  assert.equal(after.audioFxFallsReverbBypass, 0)
+  assert.equal(after.audioFxTapeAReverbBypass, 0)
+  assert.equal(after.audioMixFallsMute, 0)
 })
 
 test('instant device presets keep routing and volume, sound programs leave processing alone', () => {
