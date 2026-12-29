@@ -1,0 +1,67 @@
+{
+	"name": "@sorcerersimulator/sdk",
+	"version": "0.1.0",
+	"type": "module",
+	"license": "AGPL-3.0-only",
+	"description": "First-person dungeon construction kit for WaterfallSim",
+	"exports": {
+		"./exchange": "./exchange.ts",
+		"./expedition": "./expedition.ts",
+		"./inventory": "./inventory.ts",
+		"./icons": "./icons.ts",
+		"./world": "./world.ts",
+		"./generate": "./generate.ts",
+		"./rules": "./rules.ts",
+		"./project": "./project.ts",
+		"./art": "./art.ts",
+		"./renderer": "./renderer.ts",
+		"./automation": "./automation.ts",
+		"./apps": "./apps.ts",
+		"./style": "./style.ts",
+		"./studio": "./studio.ts",
+		"./gpu": "./gpu.ts",
+		"./elements": "./elements.ts",
+		"./projection": "./projection.ts",
+		"./creature": "./creature.ts"
+	},
+	"files": [
+		"exchange.ts",
+		"expedition.ts",
+		"inventory.ts",
+		"icons.ts",
+		"world.ts",
+		"generate.ts",
+		"rules.ts",
+		"project.ts",
+		"art.ts",
+		"renderer.ts",
+		"automation.ts",
+		"apps.ts",
+		"style.ts",
+		"studio.ts",
+		"gpu.ts",
+		"elements.ts",
+		"projection.ts",
+		"creature.ts"
+	],
+	"peerDependencies": {
+		"@mapsimulator/sdk": "0.1.0-dev.0",
+		"@waterfallsim/sdk": "0.1.0-dev.0",
+		"@waterfallsim/studio": "0.1.0-dev.0",
+		"lit": "^3.3.3"
+	},
+	"peerDependenciesMeta": {
+		"@mapsimulator/sdk": {
+			"optional": true
+		},
+		"@waterfallsim/studio": {
+			"optional": true
+		},
+		"lit": {
+			"optional": true
+		},
+		"@waterfallsim/sdk": {
+			"optional": true
+		}
+	}
+}

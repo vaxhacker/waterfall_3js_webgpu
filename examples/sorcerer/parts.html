@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SorcererSimulator · Component example</title>
+<style>
+body{margin:0 auto;max-width:1060px;padding:22px;color:#f1e5cc;background:#0c1220;font:15px/1.4 system-ui,sans-serif}
+h1,h2{font:normal 26px Georgia,serif;color:#ffda99;margin:8px 0 15px}
+h1{font-size:34px}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+section{background:#172335;padding:16px;border:1px solid #485368;min-width:0}
+sorcerer-view{height:300px}
+button{background:#283951;border:1px solid #947651;color:inherit;font:inherit;padding:9px 13px;cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+output{color:#ffd498;display:block;margin:10px 0}
+@media(max-width:810px){main{grid-template-columns:1fr}}
+</style>
+</head><body>
+<h1>SorcererSimulator · Lit components</h1>
+<p>These elements share one Project. Change the creature’s aura to see it in the hall. Pick a hero to change who receives the next item.</p>
+<main>
+<section><h2>Dungeon view</h2><sorcerer-view></sorcerer-view>
+<nav><button type="button" data-action="left">Turn left</button><button type="button" data-action="right">Turn right</button><button type="button" id="undo">Undo</button><button type="button" id="redo">Redo</button></nav>
+<party-roster></party-roster>
+</section>
+<section><h2>Creature editor</h2><creature-editor></creature-editor></section>
+<section><h2>Inventory</h2><output></output><inventory-panel></inventory-panel></section>
+<section><h2>Plan</h2><dungeon-grid></dungeon-grid></section>
+</main>
+<script type="module">
+import { Project, defineCreatureEditor, defineInventory, transfer } from './Sorcerer.js'
+defineCreatureEditor()
+defineInventory()
+const p = new Project()
+const find = selector => document.querySelector(selector)
+const editor = find('creature-editor')
+function present() {
+  for (const el of document.querySelectorAll('sorcerer-view,party-roster,dungeon-grid,inventory-panel')) el.book = p.state
+  editor.creature = p.state.world.enemies[0]
+  find('output').textContent = p.state.run.log[0]
+}
+p.addEventListener('change',present)
+editor.addEventListener('creature-change',e=>p.edit(b=>{b.world.enemies[0]=e.detail}))
+find('party-roster').addEventListener('hero-pick',e=>p.choose(e.detail))
+find('inventory-panel').addEventListener('transfer',e=>{
+  try { p.edit(b=>transfer(b.world,b.run,e.detail.op,e.detail.i)) }
+  catch(error){find('output').textContent=error.message}
+})
+for(const button of document.querySelectorAll('[data-action]'))button.onclick=()=>p.move(button.dataset.action)
+find('#undo').onclick=()=>p.undo()
+find('#redo').onclick=()=>p.redo()
+present()
+</script>
+</body></html>

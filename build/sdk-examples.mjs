@@ -10,6 +10,7 @@ export const libraries = {
     name: '@waterfallmusic/sdk',
     hosts: ['main.ts', 'duet.ts', 'waterfallmusic/main.ts', 'index.html', 'desktop.css', 'clips.css'],
   },
+  sorcerer: { name: '@sorcerersimulator/sdk', hosts: ['main.ts', 'index.html', 'parts.html'] },
   map: { name: '@mapsimulator/sdk', hosts: ['main.ts', 'index.html'] },
 }
 
