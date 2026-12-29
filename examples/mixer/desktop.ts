@@ -181,7 +181,6 @@ export class DuetDesktop extends LitElement {
       this.style.setProperty('--transport-height', (e as CustomEvent<number>).detail + 'px'),
     )
     this.addEventListener('transport-change', () => this.requestUpdate())
-    this.addEventListener('open-eq', () => this.launch('eq'))
     this.addEventListener('keydown', event => {
       // A surrounding page may own the global controller bindings. Presses
       // inside an embedded editor belong to that editor and its controls.

@@ -3,7 +3,7 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
-import { emit } from '@waterfallsim/studio/ui/events'
+import { appLinks, emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
 import { PinController } from '@waterfallsim/studio/ui/pins'
@@ -30,6 +30,7 @@ const audioTabs = tabs.map(tab => tab.id === 'Response'
 type View = ProcessView | 'Source' | 'Response'
 export type InputDestination = Field | { target: Parameter } | null
 export class SideChain extends RouteEditor {
+  private readonly allowAppLinks = appLinks(this)
   private readonly simulation = simulationSources(this)
   static override properties = { view: { state: true }, preview: { attribute: false } }
   static override styles = [...super.styles, tools, styles]
@@ -202,11 +203,11 @@ export class SideChain extends RouteEditor {
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
       ${this.preview ? nothing : html`<input-targets matrix input-only .version=${this.version}
         .base=${this.base} .settings=${this.settings} .chain=${c} .paused=${this.paused} .playing=${this.playing}></input-targets>`}
-      ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
+      ${water ? nothing : glue.map(g => !this.allowAppLinks() ? html`<span>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'}</span>` : html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
     </section>
     <section class="foot">
       <small>External audio stays out of speakers and recordings. Disconnect keeps saved routes.</small>
-      <button class="link" aria-description="Open the generated audio mixer. External audio stays silent." @click=${() => emit(this, 'open-mixer', null)}>Mixer · ${this.playing ? 'Playback on' : 'Playback off'} ↗</button>
+      ${this.allowAppLinks() ? html`<button class="link" aria-description="Open the generated audio mixer. External audio stays silent." @click=${() => emit(this, 'open-mixer', null)}>Mixer · ${this.playing ? 'Playback on' : 'Playback off'} ↗</button>` : html`<span>Mixer · ${this.playing ? 'Playback on' : 'Playback off'}</span>`}
     </section>`
   }
   private content(c: Sidechain) {

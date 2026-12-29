@@ -7,6 +7,7 @@ import { depthFor, detectorLanes, firstSceneLane, scoreSource, sensorLabel } fro
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
+import { hostCapability } from '@waterfallsim/studio/ui/events'
 import type { ReactiveControllerHost } from 'lit'
 
 /** Call before mounting a desktop that has no water simulation or scene
@@ -19,18 +20,7 @@ export function omitSimulationSources(host: HTMLElement, signal: AbortSignal) {
 /** Recheck when a shared editor moves between hosts, never on meter ticks.
  * A normal WaterfallSim window has all its original sources by default. */
 export function simulationSources(host: ReactiveControllerHost & HTMLElement) {
-  let available = true
-  host.addController({
-    hostConnected() {
-      const supported = host.dispatchEvent(new Event('check-simulation-sources', {
-        bubbles: true, composed: true, cancelable: true,
-      }))
-      if (supported === available) return
-      available = supported
-      host.requestUpdate()
-    },
-  })
-  return () => available
+  return hostCapability(host, 'check-simulation-sources')
 }
 
 // Slot zero follows the whole connected source, never the sum of the

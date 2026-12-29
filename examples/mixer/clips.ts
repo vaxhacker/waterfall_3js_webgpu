@@ -288,19 +288,14 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       ${dial('audioEqLowCut')}
       ${dial('audioEqHighCut')}
     `
-      const openEQ = () => {
-        selectedTrack = track
-        draw()
-        desktop?.dispatchEvent(new CustomEvent('open-eq'))
-      }
       return html`<section data-track=${track} aria-label=${title} @change=${commit} @focusout=${commit}
       @dragover=${drag} @dragleave=${drag} @drop=${drag}>
       ${part === 'eq' ? null : channel}
       ${
         part === 'channel'
-          ? html`<button class="eq-link" aria-label=${'Edit ' + title + ' EQ'} @click=${openEQ}>
+          ? html`<div class="eq-preview">
         ${chart}<span>EQ · ${bypass ? 'Bypassed' : (presets[selected]?.name ?? 'Custom')}</span>
-      </button>`
+      </div>`
           : equalizer
       }
       <footer>

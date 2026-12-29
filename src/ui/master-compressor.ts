@@ -1,3 +1,4 @@
+import { appLinks } from '@waterfallsim/studio/ui/events'
 import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing } from 'lit'
@@ -67,6 +68,7 @@ const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,pat
 /** Master, instruments and returns use the same knobs. The detector only
  * supplies an envelope, never the raw input track. */
 export class MasterCompressor extends SettingsPanel {
+  private readonly allowAppLinks = appLinks(this)
   static override properties={track:{},running:{type:Boolean},base:{attribute:false}}
   static override styles=[...super.styles,styles]
   declare base?: Settings
@@ -217,8 +219,8 @@ export class MasterCompressor extends SettingsPanel {
           <div class="meter">
             <glue-gauge .track=${this.track} .running=${this.running !== false} .enabled=${active}></glue-gauge>
             <div class="legend">${this.describe(source)}
-              <button class="open-input" aria-description="Open ${app} without changing the Glue key."
-                @click=${() => emit(this, 'open-input', field)}>Open ${app} ↗</button>
+              ${this.allowAppLinks() ? html`<button class="open-input" aria-description="Open ${app} without changing the Glue key."
+                @click=${() => emit(this, 'open-input', field)}>Open ${app} ↗</button>` : nothing}
             </div>
           </div>
           <div class="bank time">

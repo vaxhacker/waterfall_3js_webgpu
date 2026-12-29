@@ -15,7 +15,7 @@ import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 import type { SkyFeed } from '@waterfallsim/studio/graphics/sky-monitor'
 import type { PoolFeed } from '@waterfallsim/studio/graphics/pool-monitor'
 import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
-import { emit } from '@waterfallsim/studio/ui/events'
+import { appLinks, emit } from '@waterfallsim/studio/ui/events'
 import { mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
 import { trackName } from '@waterfallsim/studio/scene/insert-design'
@@ -40,6 +40,7 @@ import type { SphereFeed } from '@waterfallsim/studio/ui/spheres-layout'
 /** This is an editor of the selected scene's state. Generators stay on the
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
+  private readonly allowAppLinks = appLinks(this)
   static override properties: PropertyDeclarations = {
     deck: { attribute: false },
     scriptHost: { attribute: false },
@@ -208,7 +209,7 @@ export class InstrumentView extends AudioPanel {
       <span>${trackName(track)}</span>
       <strong>${this.spec.console ? `Open ${appTitles.mixer} ↗` : 'Channel & FX ↓'}</strong>
     </button>`
-    if (this.spec.console) return html`<div class="console-face">${jump}${this.instrument()}</div>`
+    if (this.spec.console) return html`<div class="console-face">${this.allowAppLinks() ? jump : null}${this.instrument()}</div>`
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${jump}
       ${this.instrument()}

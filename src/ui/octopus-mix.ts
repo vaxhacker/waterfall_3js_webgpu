@@ -1,3 +1,4 @@
+import { appLinks } from '@waterfallsim/studio/ui/events'
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -22,6 +23,7 @@ const suggestions: readonly Parameter[] = ['mist', 'spray', 'audioTekherFM', 'au
 /** The scene adapter. Only this layer knows about Octopus assignments,
  * the old input dial, connection priority or the eight-arm limit. */
 export class OctopusMix extends LitElement {
+  private readonly allowAppLinks = appLinks(this)
   static override styles = [shared, styles]
   static override properties = {
     base: { attribute: false }, live: { attribute: false }, device: { attribute: false },
@@ -141,8 +143,8 @@ export class OctopusMix extends LitElement {
           'Choose a source first. Each control can move in its own direction.'}</p>` : nothing}
       </section>
       <footer><small>${count ? 'M mutes · S solos · Click a source to replace it' : 'Up to three sources and eight controls'}</small>
-        <div class="tools"><button @click=${() => this.dispatchEvent(new Event('connect-input'))}>Input ↗</button>
-          <button @click=${() => this.dispatchEvent(new Event('open-sensors'))}>Sens0R ↗</button></div></footer>
+        ${this.allowAppLinks() ? html`<div class="tools"><button @click=${() => this.dispatchEvent(new Event('connect-input'))}>Input ↗</button>
+          <button @click=${() => this.dispatchEvent(new Event('open-sensors'))}>Sens0R ↗</button></div>` : nothing}</footer>
     </div>`
   }
 }

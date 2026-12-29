@@ -1,3 +1,4 @@
+import { launcherOnly } from '@waterfallsim/studio/ui/events'
 import { omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
@@ -131,6 +132,9 @@ export function createWorkstation(
     .open=${new Set([...available].filter(id => desktop.isOpen(id)))}
     .available=${available} .mixerOpen=${desktop.isOpen('mixer')} .inputOpen=${desktop.isOpen('input')}
     .audio=${audio} .extensions=${desktop.apps.filter(a => !available.has(a.id as AppId))}
+    @open-instrument=${(e: CustomEvent<AppId>) => openInstrument(e.detail)}
+    @open-input=${(e: CustomEvent<InputJump>) => openInput(e.detail)}
+    @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
     html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}`
@@ -248,6 +252,9 @@ export function createWorkstation(
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
+  // Navigation belongs to the launcher. An open editor may show a status
+  // from another app, but it cannot pull focus out of the current window.
+  launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
   const listen = <T>(name: string, fn: (value: T) => void) => {
     shell.addEventListener(name, e => fn((e as CustomEvent<T>).detail), { signal: scope.signal })
@@ -328,9 +335,6 @@ export function createWorkstation(
     const current = await opening('mixer')
     if (current() && key) await shell.renderRoot.querySelector<SoundMixer>('sound-mixer')?.reveal(key)
   }
-  listen('open-instrument', openInstrument)
-  listen('open-input', openInput)
-  listen('open-mixer', openMixer)
   const connect = () =>
     attachControllers
       ? controls.connect({

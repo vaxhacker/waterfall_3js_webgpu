@@ -454,7 +454,10 @@ async function duet(page, mobile) {
   assert.ok(await level.isHidden())
   await button('Show desktop').click()
   assert.ok(await level.isVisible())
-  await button('Edit Track 1 EQ').click()
+  const preview = page.locator('[slot=mixer] [data-track="0"] .eq-preview')
+  await preview.click()
+  assert.equal(await page.locator('desktop-window').count(), 1)
+  await button('Equalizer').click()
   assert.equal(await trim.inputValue(), '-4')
   assert.equal(await page.locator('desktop-window').count(), 2)
   if (process.env.SDK_PICTURES) {
@@ -541,6 +544,24 @@ async function musicInstruments(page, mobile) {
   await button('Close PX-24M').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))
   await page.locator('wf33-studio article').waitFor()
+  const instrument = page.locator('#desktop-wf33')
+  assert.equal(await instrument.getByRole('button', { name: /Open Mixer/ }).count(), 0)
+  // Native editors may be embedded in a host with different navigation.
+  // Only a launcher event can switch windows on this desktop.
+  const stayed = await instrument.evaluate(async node => {
+    const desk = window.waterfallMusic
+    const before = JSON.stringify(desk.project.describe())
+    const opened = () => desk.desktop.apps.filter(a => desk.desktop.isOpen(a.id)).map(a => a.id)
+    const ids = opened()
+    for (const [name, detail] of [['open-mixer', null], ['open-instrument', 'lfo'], ['open-input', null]]) {
+      node.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }))
+      await desk.shell.updateComplete
+    }
+    return { ids, final: opened(), active: desk.desktop.active, same: before === JSON.stringify(desk.project.describe()) }
+  })
+  assert.deepEqual(stayed.final, stayed.ids)
+  assert.equal(stayed.active, 'wf33')
+  assert.equal(stayed.same, true)
   await page.locator('wf33-studio summary').click()
   await page.locator('wf33-studio .matrix parameter-routes').first().waitFor()
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
@@ -904,7 +925,7 @@ export async function checkStudioBrowser(folder) {
     console.log('Passed installed simulator orb customization, fallback and reset')
     const tools = [
       ['duet', '#play'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor'],
-      ['waterfallmusic', 'music-toolbar'], ['mapsimulator', 'map-desktop [data-painted]'],
+      ['waterfallmusic', 'music-toolbar'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
     ]
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), tools.map(([id]) => id))
     assert.equal(await page.locator('desktop-window iframe').count(), 0)

@@ -57,8 +57,9 @@ Serve `local/` on localhost, for example with
   in a separate window on demand. The normal site omits this registration.
 - `duet.html` is a single offline file. The [desktop](../../examples/mixer/desktop.ts)
   is also written to `.cache/sdk/duet.html` in the original checkout. It
-  uses the Studio Apps orb, title bars, folding and resize controls. Select
-  a track’s graph to open Equalizer. History lets you compare changes on
+  uses the Studio Apps orb, title bars, folding and resize controls. The
+  track graphs show the current response. Choose Equalizer in Apps and
+  select a track to edit it. History lets you compare changes on
   either track. Show desktop clears the windows and restores them on a
   second press. Closing Mixer pauses playback and keeps the clips in memory.
   The transport schedules slower EQs earlier so both tracks reach the

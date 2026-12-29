@@ -160,3 +160,13 @@ video.html for the video controls. The generated simulator also offers
 WaterfallMusic, MapSimulator, Duet, Daybook, Signal desk and Pad Check from Apps.
 Opening an app loads its page in a separate window on demand. The extra
 launchers are installed by the example host alone.
+
+### Keep navigation in Apps
+
+The WaterfallMusic host calls `launcherOnly(element, signal)` from
+`@waterfallsim/studio/ui/events` before mounting. Shared editors use
+`appLinks(this)` to check whether to show a cross-app action or keep
+its status in place. Connect navigation handlers directly to the
+launcher. A request from an instrument must leave the current window,
+the transport and the mix alone. The public host API remains available
+for a custom launcher or global controller binding.

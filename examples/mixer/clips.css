@@ -453,30 +453,30 @@ duet-desktop .tabs button {
 duet-desktop .tabs {
   margin-bottom: 10px;
 }
-duet-desktop .eq-link {
+duet-desktop .eq-preview {
   display: block;
+  text-align: center;
+  border: 1px solid #536366;
+  border-radius: 6px;
   width: 100%;
   padding: 0;
   margin-top: 8px;
   background: #0e1217;
   color: var(--accent);
 }
-duet-desktop .eq-link:hover {
-  border-color: var(--accent);
-}
-duet-desktop .eq-link figure {
+duet-desktop .eq-preview figure {
   margin: 0;
   padding: 0;
 }
-duet-desktop .eq-link svg {
+duet-desktop .eq-preview svg {
   height: clamp(54px, 10dvh, 96px);
 }
-duet-desktop .eq-link span {
+duet-desktop .eq-preview span {
   display: block;
   padding: 5px;
   font-size: 0.82rem;
 }
-duet-desktop .eq-link :is(figcaption, .scale) {
+duet-desktop .eq-preview :is(figcaption, .scale) {
   display: none;
 }
 duet-desktop [slot="history"] section {

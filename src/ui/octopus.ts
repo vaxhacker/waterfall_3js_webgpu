@@ -15,7 +15,7 @@ import { settingScale } from '@waterfallsim/studio/scene/value-scale'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
-import { emit, sidechainBankReady } from '@waterfallsim/studio/ui/events'
+import { appLinks, emit, sidechainBankReady } from '@waterfallsim/studio/ui/events'
 import { depthFor, newConnection, percent, predict, signalName } from '@waterfallsim/studio/ui/input-routing'
 import type { SidechainValue } from '@waterfallsim/studio/ui/sidechain-fields'
 import '@waterfallsim/studio/ui/sidechain-fields'
@@ -59,6 +59,7 @@ function projection(base: Settings) {
 /** Octopus is a view onto the scene's routing. Nothing in the signal path
  * depends on the window being open, visible or even loaded. */
 export class OctopusStudio extends SettingsPanel {
+  private readonly allowAppLinks = appLinks(this)
   static override styles = [...super.styles, styles]
   static override properties = {
     manual: { state: true }, live: { attribute: false }, scene: { attribute: false }, choosing: { state: true }, mapping: { state: true }, editingArm: { state: true },
@@ -321,8 +322,8 @@ export class OctopusStudio extends SettingsPanel {
           <div class="quick">${shortcuts.map(id => html`<button type="button"
             @click=${(e: Event) => quick(e, newConnection(base, key, id))}>${signalName(id)}</button>`)}</div>`}
       <div class="links">
-        <button type="button" @click=${() => emit(this, 'open-input', null)}>Open ${appTitles.input} ↗</button>
-        <button type="button" @click=${() => emit(this, 'open-input', active ? { target: key } : { matrix: true })}>${appTitles.sensor} ↗</button>
+        ${this.allowAppLinks() ? html`<button type="button" @click=${() => emit(this, 'open-input', null)}>Open ${appTitles.input} ↗</button>
+        <button type="button" @click=${() => emit(this, 'open-input', active ? { target: key } : { matrix: true })}>${appTitles.sensor} ↗</button>` : nothing}
         ${active ? html`<button type="button" class="disconnect" @click=${(e: Event) => {
           if (!current(e)) return
           this.renderRoot.querySelector<HTMLButtonElement>('.mapping')?.focus({ preventScroll: true })
@@ -355,7 +356,7 @@ export class OctopusStudio extends SettingsPanel {
     return html`<div class="arm-editor">
       ${editor.fields()}
       <div class="links">
-        <button type="button" @click=${() => emit(this, 'open-input', null)}>Open ${appTitles.input} ↗</button>
+        ${this.allowAppLinks() ? html`<button type="button" @click=${() => emit(this, 'open-input', null)}>Open ${appTitles.input} ↗</button>` : nothing}
         ${own ? html`<button type="button" class="disconnect" @click=${(e: Event) => {
           if (!editor.current(e)) return
           this.renderRoot.querySelector<HTMLButtonElement>('.arm-signal button[aria-expanded=true]')?.focus({ preventScroll: true })

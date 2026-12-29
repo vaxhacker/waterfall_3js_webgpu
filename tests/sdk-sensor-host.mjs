@@ -13,6 +13,7 @@ async function scopedPickers(page) {
       const buttons = group => [...picker.shadowRoot.querySelectorAll('[aria-label="' + group + '"] button')]
         .map(el=>el.getAttribute('aria-label'))
       return {
+        links: picker.dispatchEvent(new Event('check-app-links', { cancelable: true, bubbles: true, composed: true })),
         banks: buttons('Source'),
         lanes: buttons('Readings'),
         keys: [...glue.shadowRoot.querySelectorAll('select option')].map(option=>option.value),
@@ -34,6 +35,7 @@ async function scopedPickers(page) {
   })
   assert.deepEqual(snapshot.normal.banks,['Scene','Synesthesia','Drums & grains','Input'])
   assert.deepEqual(snapshot.again.banks,snapshot.normal.banks)
+  assert.deepEqual([snapshot.normal.links, snapshot.limited.links, snapshot.again.links], [true, false, true])
   assert.deepEqual(snapshot.again.keys,snapshot.normal.keys)
   assert.ok(snapshot.normal.keys.length>5)
   assert.deepEqual(snapshot.limited.keys,['-1','0','1','2','3'])
@@ -116,6 +118,7 @@ export async function sensorHostChecks(page) {
   })
   const choices = input.getByRole('combobox',{name:'Choose source'})
   await choices.waitFor()
+  assert.equal(await input.getByRole('button', { name: /Mixer.*Playback/ }).count(), 0)
   assert.deepEqual(await choices.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),
     ['File','Tab','Mic','Mix'])
   await input.getByRole('tab',{name:'Response',exact:true}).click()
