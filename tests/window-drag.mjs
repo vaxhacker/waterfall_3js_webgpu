@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
 
-// Give the two real studio windows their own stack. The display behind
-// the moving window can also scroll without moving either window.
+// An installed desktop app and a built-in editor share the same stack.
+// The display behind the moving window can scroll independently.
 export async function checkWindowDrag(page, app) {
   const desk = await app.evaluateHandle(el => {
     const host = document.createElement('div')
     host.style.cssText = 'position:fixed;inset:0;z-index:100;--opacity:1;--blur:0px;--radius:10px'
     const root = host.attachShadow({ mode: 'open' })
     root.innerHTML = `
-      <studio-window heading="Bank" style="left:var(--bank-left,24px);top:40px;width:880px">
+      <desktop-window class="desktop-app" heading="Bank" style="left:var(--bank-left,24px);top:40px;width:880px">
         <div style="overflow:auto;height:420px"><div style="width:1600px;height:100%">
           <div id="meter" style="position:relative;left:350px;top:120px;width:50px;height:50px"></div>
         </div></div>
-      </studio-window>
+      </desktop-window>
       <studio-window heading="Tool" front style="left:90px;top:160px;width:220px">
         <div style="height:130px"></div>
       </studio-window>`
