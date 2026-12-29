@@ -77,12 +77,12 @@ export const styles = css`
   .row input{font-weight:400;padding:8px 0;width:0;flex:1;background:none;border:0;outline:none}
   .row:focus-within{box-shadow:inset 3px 0 #ef6123;background:#fff}
   .problem{color:#b83914;padding:4px 12px;font:13px Arial}
-  .overlay{position:absolute;inset:0;z-index:3;background:#121e1cfb;color:#e3ebe2;display:flex;flex-direction:column}
+  .overlay{position:absolute;inset:0;z-index:3;background:#121e1c;color:#e3ebe2;display:flex;flex-direction:column}
   .overlay .cap{flex:none;padding:6px 12px 6px 17px;border-bottom:1px solid #ffffff25;min-height:44px}
   h2{font:600 15px var(--mono);color:var(--accent);margin:0}
   .overlay button,.overlay select,.overlay input:not([type=range]),textarea{background:#21312f;color:#ecf1eb;border:1px solid #ffffff35;border-radius:6px;padding:7px;min-height:34px;min-width:0;max-width:100%}
   .overlay button{font:600 13px Arial;padding:7px 12px}
-  .overlay button:hover:not(:disabled){background:#3b504a}
+  .overlay button:hover:not(:disabled):where(:not([aria-pressed=true])){background:#3b504a}
   .overlay button.primary{background:var(--accent);color:#121b19}
   .overlay button.chip[aria-pressed=true]{outline:2px solid white}
   .overlay button.primary:hover{background:#e7ffbd}
@@ -153,6 +153,10 @@ export const styles = css`
     nav span,.run input,.tools .mode,.tools .sep:first-of-type{display:none}
     .row{padding:0 4px;gap:2px;font-size:14px}
     .row label{gap:4px}
+    .rows:has(label + label){--row:78px;height:calc(2 * var(--row) + 2px)}
+    .row:has(label + label){display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:1fr 1fr;row-gap:0}
+    .row:has(label + label) button{grid-row:1/3}
+    .row:has(label + label) label{grid-column:2}
     .divider{margin:0 3px}
     .lcd-top,.foot{padding:2px 7px;gap:4px;min-height:38px}
     .foot{font-size:11px}.run{gap:2px}.coords{gap:7px}
