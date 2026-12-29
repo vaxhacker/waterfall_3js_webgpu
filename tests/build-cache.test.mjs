@@ -17,9 +17,15 @@ async function scratch(t) {
 test('a repeat type check finds errors when an imported type changes or disappears', async t => {
   const cwd = await scratch(t)
   const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
+  assert.equal(scripts['check:sdk'], 'node build/sdk-check.mjs')
   const tsc = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc')
   const check = (name, invalid = false) => {
-    const [program, ...args] = scripts[name].split(' ')
+    // Both checks must run the SDK audit first. Only the compiler step
+    // runs in this two-file fixture, which has no SDK packages.
+    const [audit, compile, ...extra] = scripts[name].split(' && ')
+    assert.equal(audit, 'npm run check:sdk')
+    assert.deepEqual(extra, [])
+    const [program, ...args] = compile.split(' ')
     assert.equal(program, 'tsc')
     const result = spawnSync(process.execPath, [tsc, ...args], { cwd, encoding: 'utf8', timeout: 30000 })
     const log = result.stdout + result.stderr
