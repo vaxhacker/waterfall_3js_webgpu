@@ -1,7 +1,8 @@
+import '@waterfallsim/studio/ui/instrument-sides'
 import { voiceEnabled, type SwitchedVoice } from '@waterfallsim/studio/scene/voice-power'
 import { watchTuning } from '@waterfallsim/studio/ui/concert-tuning'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
-import { html, type PropertyDeclarations } from 'lit'
+import { html, type PropertyDeclarations, type TemplateResult } from 'lit'
 import { instrumentPower, setSavedSwitch } from '@waterfallsim/studio/scene/arrival'
 import { routedDial as mapped } from '@waterfallsim/studio/scene/macro-dials'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -35,6 +36,21 @@ export abstract class InstrumentPanel extends SettingsPanel {
   declare beatClock?:()=>number
   // A preview without a loaded scene has only its own local memory.
   private get switchOwner(): object { return this.scene ?? this }
+
+  /** A setting jump must reveal its control even when the other face was visible. */
+  protected showRouting(open: boolean) {
+    const sides = this.renderRoot.querySelector<HTMLElement & { open: boolean }>('instrument-sides')
+    if (sides) sides.open = open
+  }
+
+  protected faces(title: string, face: TemplateResult, rows: readonly (readonly [Parameter, string])[], selected?: Parameter) {
+    const count = rows.filter(([key]) => this.settings.routes[key]).length
+    return html`<instrument-sides .titleText=${title} .count=${count} .hasPins=${!!this.pins}
+      .rows=${() => rows.map(([key, name]) => html`<div class="entry" data-param=${key} data-setting=${key}
+        ?data-selected=${selected === key} ?data-mapped=${!!this.settings.routes[key]}>
+        <span>${name}</span>${this.routing(key, name)}
+      </div>`)}>${face}</instrument-sides>`
+  }
 
   protected modulated(key: Parameter) { return mapped(this.own, key) }
 

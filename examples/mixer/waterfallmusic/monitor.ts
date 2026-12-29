@@ -151,7 +151,7 @@ export class MusicToolbar extends ClockPanel {
   static override styles = [
     ...foundation,
     css`
- :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(1100px,100vw - 24px);z-index:10;container-type:inline-size}
+ :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(1200px,100vw - 24px);z-index:10;container-type:inline-size}
  section{display:grid;align-items:center;gap:8px;padding:8px;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
  .keys,.fields,label,.source{display:flex;align-items:center;gap:5px}
  .keys{grid-area:keys}
@@ -173,12 +173,12 @@ export class MusicToolbar extends ClockPanel {
  .source button{flex:none;background:#ffddbc;color:#392818}
  .source button:hover{background:#fff3de}
  p{background:#10191f;color:#ffd1a9;margin:0;padding:5px}
- @container(max-width:1050px){
+ @container(max-width:1160px){
    section{grid-template-areas:"keys seek read" "fields fields export";grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
    .fields{justify-content:space-between}
  }
- @container(max-width:745px){
-   .fields{gap:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ @container(max-width:850px){
+   .fields{gap:5px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
    label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
    input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
  }
@@ -307,6 +307,7 @@ export class MusicToolbar extends ClockPanel {
    }}>
    <div class="fields">
      ${numberField('BPM', s.tempo, 30, 300, 'Song tempo in beats per minute', n => s.clock(n), true)}
+     ${numberField('Swing', t.project.settings.audioSwing, 0, 50, 'Sixteenth-note swing in percent', n => t.project.tune({ audioSwing: n }), true)}
      ${numberField('Root Hz', t.project.settings.audioRoot, 55, 330, 'Root frequency in hertz', n => t.project.tune({ audioRoot: n }), true)}
      ${numberField(
        'Concert A',

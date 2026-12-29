@@ -89,6 +89,10 @@ export async function toolbarChecks(page) {
   await enter('Concert A',432.5)
   await enter('Root Hz',196)
   await enter('BPM',240)
+  await enter('Swing',35)
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.script.run('clock().swing')),'35')
+  await page.evaluate(()=>window.waterfallMusic.script.run('clock(240,16,0)'))
+  assert.equal(await value('Swing').inputValue(),'0')
   const settings = await page.evaluate(() => {
     const {project,sequence,transport} = window.waterfallMusic
     return [project.receiver.tuning,project.settings.audioRoot,sequence.tempo,transport.duration]

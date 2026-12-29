@@ -58,7 +58,7 @@ export class Wf2080Studio extends InstrumentPanel {
   /** The last dial touched, which the Value wheel turns. Never Sound: a wheel
    * would run through the three in a blink. */
   private declare chosen: Wf2080Key
-  /** The last control touched, Sound included, which the strip maps. */
+  /** Move the last control touched to the start of the routing page. */
   private declare mapped: Wf2080Key
   private declare page: WfPage
   private declare layer: number
@@ -90,6 +90,7 @@ export class Wf2080Studio extends InstrumentPanel {
   /** The sound buttons move between racks on a phone. Choose the rack before
    * a jump takes the keyboard, even on the first visit before the size report. */
   openSetting(key: string) {
+    this.showRouting(false)
     if (key !== 'audioWf2080Sound') return
     const rack = this.renderRoot.querySelector('.rack-width')
     if (rack) this.fitRack(Number.parseFloat(getComputedStyle(rack).width))
@@ -194,11 +195,12 @@ export class Wf2080Studio extends InstrumentPanel {
 
   protected override render() {
     const { settings: s, chosen, mapped, page, layer, phone } = this, screen = wfScreen(phone), rows = layerRows(screen.height, screen.width)
-    const playing = (this.running || this.waking) && this.voiceOn('audioWf2080') ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), strip = sliderLabel(mapped), touched = short[chosen]!
+    const playing = (this.running || this.waking) && this.voiceOn('audioWf2080') ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), touched = short[chosen]!
     const part = (dots: number, of: number) => `${(100 * dots / of).toFixed(2)}%`
     const sounds = html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf2080Sound">${wfSounds.map(({ name, hint }, i) => html`<button type="button" class="sound"
           aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}</div>`
-    return html`<article aria-label=${appTitles.wf2080} ?data-phone=${phone} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
+    const routes = (Object.keys(wf2080.defaults) as Wf2080Key[]).map(key => [key, sliderLabel(key)] as const)
+    return this.faces(appTitles.wf2080, html`<article aria-label=${appTitles.wf2080} ?data-phone=${phone} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
       ${ear('left', html`<maker-mark class="sticker stripes"></maker-mark>`)}
       <section class="unit main">
         <header>
@@ -235,10 +237,9 @@ export class Wf2080Studio extends InstrumentPanel {
         ${phone ? nothing : sounds}
         ${faders.map(({ title, keys }) => html`<fieldset class="bank ${title.toLowerCase()}" style=${`--count:${keys.length}`}>
           <legend>${title}</legend>${keys.map(([key, label]) => this.fader(key, label))}</fieldset>`)}
-        <div class="strip" role="group" aria-label=${`Mapping and pin for ${strip}`}><strong>${strip.replace(/^WF-2080 /, '')}</strong>${this.routing(mapped, strip)}</div>
       </section>
       ${ear('right', html`<maker-mark class="sticker blue"></maker-mark>`)}
-    </article><div class="rack-width" aria-hidden="true"></div>`
+    </article><div class="rack-width" aria-hidden="true"></div>`, routes, mapped)
   }
 }
 customElements.define('wf2080-studio', Wf2080Studio)

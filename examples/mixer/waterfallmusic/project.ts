@@ -1,6 +1,12 @@
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
-import { initialPattern, readPattern, position, type Pattern } from '@waterfallsim/studio/scene/px24'
+import {
+  initialPattern,
+  readPattern,
+  position,
+  stepSwing,
+  type Pattern,
+} from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { applyPatch } from '@waterfallsim/studio/scene/recipe'
@@ -40,6 +46,21 @@ export function musicPatch(patch: Partial<Settings>) {
 /** Each MIDI track has its own pair of original PX-24 automation lanes.
  * Selecting a different track never transfers ownership of its program. */
 export class Px24M extends StepSequence {
+  constructor(private readonly readSwing: () => number = () => 0) {
+    super()
+  }
+  private readonly transportGrid = { ...initialPattern(), sync: true }
+  sixteenth(seconds: number) {
+    const t = seconds % this.seconds
+    return (
+      Math.floor(position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing())) %
+      this.length
+    )
+  }
+  /** Moving swing changes the rendered notes and already scheduled strip gates. */
+  timingChanged() {
+    this.changed()
+  }
   private patterns = channelNumbers.map(() => ({ ...initialPattern(), sync: true }))
   override replaceFrom(source: StepSequence) {
     if (!(source instanceof Px24M)) throw TypeError('Expected a PX-24M score')
@@ -60,13 +81,23 @@ export class Px24M extends StepSequence {
   playhead(track: number, time: number) {
     const seconds = time % this.seconds
     return (
-      Math.floor(position(this.patterns[track - 1]!, this.tempo, seconds, (seconds * this.tempo) / 15)) %
-      this.length
+      Math.floor(
+        position(
+          this.patterns[track - 1]!,
+          this.tempo,
+          seconds,
+          (seconds * this.tempo) / 15,
+          this.readSwing(),
+        ),
+      ) % this.length
     )
   }
   protected override onset(track: number, step: number) {
     const p = this.patterns[track - 1]!
-    return ((step + (step % 2 ? p.swing / 100 : 0)) * 4) / p.division
+    // At eight steps per beat, split each swung sixteenth in half.
+    const tick = (step * 4) / p.division
+    const part = tick % 2
+    return tick + (Math.min(part, 2 - part) * stepSwing(p.division, this.readSwing())) / 100
   }
   get hasAutomation() {
     return this.patterns.some((p, i) => p.on && this.enabled(i + 1))
@@ -84,7 +115,7 @@ export class Px24M extends StepSequence {
 }
 
 export class MusicProject extends EventTarget {
-  readonly sequence = new Px24M()
+  readonly sequence = new Px24M(() => this.settings.audioSwing)
   readonly sampler = new MidiSampler()
   readonly receiver = new Wf33Receiver(this.sequence)
   readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))
@@ -161,6 +192,7 @@ export class MusicProject extends EventTarget {
       if (patch.audioWf33Sound === undefined) next.audioWf33Sound = this.receiver.authoredSound
       this.receiver.setScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
+      else if (next.audioSwing !== s.audioSwing) this.sequence.timingChanged()
       if (updateProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })

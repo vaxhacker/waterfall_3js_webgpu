@@ -138,9 +138,7 @@ export class MusicTransport extends EventTarget {
     return this.repeat ? t % this.activeDuration : Math.min(t, this.activeDuration)
   }
   get step() {
-    return (
-      Math.floor(((this.position % this.project.sequence.seconds) * this.project.sequence.tempo) / 15) + 1
-    )
+    return this.project.sequence.sixteenth(this.position) + 1
   }
   describe() {
     return {

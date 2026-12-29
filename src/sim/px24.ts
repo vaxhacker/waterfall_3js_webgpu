@@ -34,7 +34,6 @@ export interface Pattern {
   on: boolean
   sync: boolean
   division: number
-  swing: number
   start: number
   offset: number
   lanes: readonly [Lane, Lane]
@@ -58,7 +57,7 @@ export function initialPattern(): Pattern {
   const lane = (key: Parameter, low: number, high: number, glide: number, values: number[]): Lane =>
     ({ key, low, high, glide, length: steps, muted: false, values })
   return {
-    on: false, sync: false, division: 4, swing: 0, start: 0, offset: 0,
+    on: false, sync: false, division: 4, start: 0, offset: 0,
     lanes: [
       lane('audioRoar', 22, 82, 12, [96,42,28,18, 72,40,24,55, 90,36,24,14, 76,34,44,68, 96,42,24,18, 68,34,56,78]),
       lane('mist', 18, 130, 100, [14,26,44,60, 75,88,96,100, 96,85,72,58, 43,30,20,14, 10,15,28,40, 48,42,28,18]),
@@ -86,16 +85,23 @@ export function retimePattern(base: Settings, next: Settings, time: number) {
     next.px24 = { ...q, start: time, offset: straight(p, base.audioTempo, time) }
 }
 
+// Only straight sixteenths and their subdivisions follow the transport's
+// alternating long and short spans. Keep even beats and triplets straight.
+export function stepSwing(division: number, swing: number) {
+  return division === 4 || division === 8 ? swing : 0
+}
+
 // Sync uses the same straight sixteenth-note clock as the sound studio.
 // A silent scene still has a timeline, so visual lanes work without sound.
-export function position(p: Pattern, tempo: number, time: number, audioTick?: number) {
+export function position(p: Pattern, tempo: number, time: number, audioTick?: number, swing = 0) {
   const tick = p.sync ? (audioTick ?? time * tempo / 15) * p.division / 4 : straight(p, tempo, time)
   // Catch-up can extrapolate back before the first audible pulse. Hold
   // the downbeat there instead of indexing a lane with a negative step.
   if (!Number.isFinite(tick) || tick <= 0) return 0
-  const pair = Math.floor(tick / 2) * 2
-  const part = tick - pair, split = 1 + p.swing / 100
-  const phase = pair + (part < split ? part / split : 1 + (part - split) / (2 - split))
+  const width = p.division === 8 ? 2 : 1
+  const pair = Math.floor(tick / (2 * width)) * 2 * width
+  const part = (tick - pair) / width, split = 1 + stepSwing(p.division, swing) / 100
+  const phase = pair + width * (part < split ? part / split : 1 + (part - split) / (2 - split))
   const nearest = Math.round(phase)
   return Math.abs(phase - nearest) < 1e-8 ? nearest : phase
 }
@@ -111,8 +117,8 @@ export function valueAt(lane: Lane, phase: number) {
   return Math.max(min, Math.min(max, increment === 1 ? Math.round(value) : value))
 }
 
-export function applyPattern(p: Pattern, tempo: number, time: number, out: Settings, audioTick?: number) {
-  const phase = position(p, tempo, time, audioTick)
+export function applyPattern(p: Pattern, tempo: number, time: number, out: Settings, audioTick?: number, swing = out.audioSwing) {
+  const phase = position(p, tempo, time, audioTick, swing)
   for (const lane of p.lanes) if (!lane.muted) out[lane.key] = valueAt(lane, phase)
 }
 
@@ -123,6 +129,9 @@ export function readPattern(input: unknown): Pattern | null {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw invalid()
     return v
   }
+  // Pre-1.24 patterns carried their own swing. Accept old saves without
+  // importing that clock into the transport or keeping a second timing source.
+  if (input && typeof input === 'object' && 'swing' in input) number(input.swing, 0, 75)
   // Validate every lane in four-track development saves before importing A and B.
   // Never run automation the two-track panel cannot show or mute.
   type SavedLane = Omit<Lane, 'key'> & { key: string }
@@ -160,7 +169,7 @@ export function readPattern(input: unknown): Pattern | null {
     }
   })
   return {
-    on: p.on, sync: p.sync, division: p.division, swing: number(p.swing, 0, 75),
+    on: p.on, sync: p.sync, division: p.division,
     start: number(p.start, 0, Number.MAX_SAFE_INTEGER), offset: number(p.offset, 0, Number.MAX_SAFE_INTEGER),
     lanes: [lanes[0]!, lanes[1]!],
   }

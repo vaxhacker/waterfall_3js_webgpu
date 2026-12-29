@@ -47,6 +47,33 @@ export async function checkWf33(page) {
     const grip = synth.locator('vector-field .cap')
     await grip.click()
     assert.deepEqual(await tuned(), [])
+    const tilt = () => grip.locator('.grip').evaluate(el => {
+      const m = new DOMMatrix(getComputedStyle(el).transform)
+      return { angle: Math.atan2(m.b, m.a), face: Math.hypot(m.c, m.d) }
+    })
+    // A rotated rectangle's center remains halfway between its endpoints.
+    // Check the visible shaft against both the fixed bearing and the grip.
+    const bearing = () => synth.locator('vector-field').evaluate(field => {
+      const root = field.shadowRoot
+      const center = selector => {
+        const box = root.querySelector(selector).getBoundingClientRect()
+        return [box.x + box.width / 2, box.y + box.height / 2]
+      }
+      const base = center('.socket')
+      const middle = center('.shaft')
+      const head = center('.grip')
+      const stem = root.querySelector('.shaft')
+      const style = getComputedStyle(stem)
+      const matrix = new DOMMatrix(style.transform)
+      const half = parseFloat(style.height) / 2
+      for (const [i, shift] of [matrix.c * half, matrix.d * half].entries()) {
+        if (Math.abs(middle[i] + shift - base[i]) > 0.5 || Math.abs(middle[i] - shift - head[i]) > 0.5)
+          throw Error('The shaft must join the fixed socket to the center of the grip')
+      }
+      return base
+    })
+    const fixed = await bearing()
+    const resting = await tilt()
     const start = await grip.boundingBox()
     const well = await synth.locator('vector-field').boundingBox()
     await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
@@ -54,11 +81,15 @@ export async function checkWf33(page) {
     await page.mouse.move(well.x + well.width, well.y, { steps: 5 })
     await page.mouse.up()
     const end = await grip.boundingBox()
+    const leaning = await tilt()
+    assert.deepEqual(await bearing(), fixed, 'the socket stays put at full throw')
+    assert.ok(leaning.angle > resting.angle && leaning.face < resting.face, 'the grip follows the shaft')
     assert.ok(end.x > start.x && end.y < start.y && end.x + end.width < well.x + well.width && end.y > well.y)
     assert.deepEqual(await view.evaluate(el => [el.settings.audioWf33X, el.settings.audioWf33Y]), [100, 100])
     await tuned()
     await grip.dblclick()
     assert.deepEqual(await tuned(), [{ audioWf33X: 0, audioWf33Y: 0 }])
+    assert.deepEqual(await bearing(), fixed, 'the grip returns over the same bearing')
     await grip.dblclick()
     assert.deepEqual(await tuned(), [], 'centering twice makes no extra edit')
     await page.mouse.click(well.x + well.width * .1, well.y + well.height * .9, { clickCount: 2 })
@@ -276,7 +307,8 @@ async function checkFaders(page, view, synth, key) {
   await entry.fill('-27')
   await entry.press('Enter')
   assert.equal(await setting('audioWf33Attack'), -27)
-  await synth.locator('summary').click()
+  await key('Routing').click()
+  await key('LFO B · Attack').waitFor()
   assert.equal(await synth.locator('parameter-routes').count(), 12)
   await key('LFO B · Attack').click()
   assert.deepEqual(await view.evaluate(el => el.mapped), [{ key: 'audioWf33Attack', bit: 2 }])

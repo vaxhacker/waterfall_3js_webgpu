@@ -4688,7 +4688,7 @@ test('SCRIPTURE lets go of the chosen word when another reading is on show', () 
   assert.equal(show({}), -1)
 })
 
-test('a preset of PAN•FORD picked in a gap plays one first note, and a new pitch still plays one', async (t) => {
+test('a PAN•FORD preset starts its phrase once and a pitch edit in a gap stays silent', async (t) => {
   const { setTimeout: never } = labWindow
   labWindow.setTimeout = setTimeout
   t.after(() => { labWindow.setTimeout = never })
@@ -4701,9 +4701,12 @@ test('a preset of PAN•FORD picked in a gap plays one first note, and a new pit
   studio.load({ detail: 'Far bank' })
   await later()
   assert.deepEqual(sent, ['begin-voice'])
+  const edits = []
+  studio.addEventListener('tune', event => edits.push(event.detail))
   studio.choose('audioPanFordRoot', 7)
   await later()
-  assert.deepEqual(sent, ['begin-voice', 'instrument-note'])
+  assert.deepEqual(edits, [{ audioPanFordRoot: 7 }])
+  assert.deepEqual(sent, ['begin-voice'])
 })
 
 test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volume', () => {
@@ -4726,9 +4729,13 @@ test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volu
     show()
     const moves = Object.keys(routes).length > 0, name = `${id} ${JSON.stringify(routes)}`
     press(studio)
-    assert.deepEqual([base[volume], base[mute], loudest()], [0, +moves, 0], `${name} off`)
+    assert.deepEqual([base[volume], base[mute], loudest()], [0, 0, 0], `${name} off without changing mixer mute`)
+    assert.equal(!!base.stoppedVoices?.includes(volume), moves, `${name} suspend routed level`)
+    assert.deepEqual(base.routes, routes)
     press(studio)
     assert.deepEqual([base[volume], base[mute]], [40, 0], `${name} on`)
+    assert.equal(!!base.stoppedVoices?.includes(volume), false)
+    assert.deepEqual(base.routes, routes)
     press(studio)
     studio.tune({ [volume]: 25 })
     assert.deepEqual([base[volume], base[mute]], [25, 0], `${name} raised by hand`)
@@ -4752,7 +4759,7 @@ test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volu
     assert.deepEqual([base[volume], base[mute]], [45, 1], `${name} muted by hand`)
   }
   // The LFO has it at zero when another sound is chosen. The scene keeps its own volume.
-  const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, routes: { audioWf2080: 1 } }, sent = []
+  const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, audioWf2080Sound: 0, routes: { audioWf2080: 1 } }, sent = []
   Object.assign(studio, { running: true, base, settings: { ...base, audioWf2080: 0 } })
   studio.addEventListener('tune', ({ detail }) => sent.push(detail))
   studio.press(1)
@@ -4780,25 +4787,25 @@ test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', 
       }
       studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
       show()
-      return { studio, state: () => [base[volume], base[mute]], go: (time) => { at = time; show() } }
+      return { studio, state: () => [base[volume], base[mute], !!base.stoppedVoices?.includes(volume)], go: (time) => { at = time; show() } }
     }
     const playing = open()
     pick(playing.studio)
-    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound`)
+    assert.deepEqual(playing.state(), [0, 0, false], `${name}: another sound`)
     for (const back of [high, low]) {
       flip(playing.studio)
-      assert.deepEqual(playing.state(), [0, 1], `${name} off`)
+      assert.deepEqual(playing.state(), [0, 0, true], `${name} off`)
       playing.go(back)
       flip(playing.studio)
-      assert.deepEqual(playing.state(), [0, 0], `${name} on again at ${back} s`)
+      assert.deepEqual(playing.state(), [0, 0, false], `${name} on again at ${back} s`)
       playing.go(high)
     }
     flip(playing.studio)
     pick(playing.studio)
-    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound while it is off`)
+    assert.deepEqual(playing.state(), [0, 0, false], `${name}: another sound while it is off`)
     const silent = open(false)
     flip(silent.studio)
-    assert.deepEqual(silent.state(), [0, 0], `${name}: begun with the sound off`)
+    assert.deepEqual(silent.state(), [0, 0, false], `${name}: begun with the sound off`)
   }
 })
 

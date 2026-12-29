@@ -151,6 +151,9 @@ function readSong(text: string) {
     if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
     sequence.setTrack(n, track)
     sequence.setPattern(n, pattern)
+    // readPattern has already validated the retired field. Ignore only that
+    // field when comparing the original v1 save with the canonical score.
+    if ('swing' in pattern) delete pattern.swing
     for (const [index, cell] of cells.entries()) sequence.setStep(n, index + 1, cell)
   }
   const checked = score(sequence)

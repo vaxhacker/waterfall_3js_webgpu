@@ -111,7 +111,9 @@ export async function checkWf2080(page) {
     assert.equal((await tuned())[0].audioWf2080, drone.audioWf2080)
     // A press maps the sound on the strip, but the wheel never holds it.
     await rack.getByRole('slider', { name: 'Value · WF-2080 brightness', exact: true }).waitFor()
-    await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()
+    await rack.getByRole('button', { name: 'Routing', exact: true }).click()
+    await rack.getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()
+    await rack.getByRole('button', { name: 'Back to instrument' }).click()
 
     // With the app's sound off a press asks for playback while preserving the strip mute.
     const woken = () => page.locator('#wf-test').evaluate(el => el.woken.splice(0))
@@ -177,7 +179,9 @@ export async function checkWf2080(page) {
     await page.keyboard.press('Enter')
     assert.deepEqual(await tuned(), [{ audioWf2080Layer3: 41 }])
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
-    await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
+    await rack.getByRole('button', { name: 'Routing', exact: true }).click()
+    await rack.getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
+    await rack.getByRole('button', { name: 'Back to instrument' }).click()
     await checkLayout(page.locator('#wf-test'), rack, false)
     assert.equal(await rack.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
   } finally {

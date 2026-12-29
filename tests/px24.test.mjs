@@ -26,7 +26,7 @@ function scene() {
   const px24 = m.initialPattern()
   px24.on = true
   for (const lane of px24.lanes) Object.assign(lane, { low: 0, high: 100, glide: 0 })
-  return { ...m.defaults, audioTempo: 120, px24 }
+  return { ...m.defaults, audioTempo: 120, audioSwing: 0, px24 }
 }
 
 test('PX-24 is in Rhythm and does nothing before Run', () => {
@@ -78,9 +78,17 @@ test('audio and picture share a downbeat, wrap independently and release to the 
 
 test('swing preserves pairs, glide crosses the seam and tempo edits keep phase', () => {
   const s = scene(), p = s.px24
-  p.swing = 50
-  assert.equal(m.position(p, 120, 1.5 / 8), 1)
-  assert.equal(m.position(p, 120, 2 / 8), 2)
+  s.audioSwing = 50
+  assert.equal(m.position(p, 120, 1.5 / 8, undefined, s.audioSwing), 1)
+  assert.equal(m.position(p, 120, 2 / 8, undefined, s.audioSwing), 2)
+  assert.equal(m.modulate(s, 1 / 8).mist, 14)
+  assert.equal(m.modulate(s, 1.5 / 8).mist, 26)
+  assert.equal(m.position({ ...p, division: 8 }, 120, 1.5 / 8, undefined, 50), 2)
+  assert.equal(m.position({ ...p, division: 3 }, 120, 1 / 6, undefined, 50), 1)
+  const old = m.readPattern({ ...p, swing: 23 })
+  assert.deepEqual(old, p, 'legacy pattern swing cannot override the shared clock')
+  assert.throws(() => m.readPattern({ ...p, swing: 200 }), /PX-24/)
+  for (const preset of m.px24Presets) assert.ok(!('swing' in m.loadProgram(p, preset)))
   const lane = { ...p.lanes[0], length: 2, glide: 100, low: 100, high: 0 }
   assert.equal(m.valueAt(lane, 2.5), 31)
   const t = 901.25

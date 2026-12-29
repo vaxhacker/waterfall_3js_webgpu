@@ -31,7 +31,6 @@ const styles = [
  .steps [data-hit]{background:#9ce3d0;color:#091917}
  .steps [aria-pressed=true]{background:#26272d;color:#ffd087}
  step-values{height:68px;--aqua:#278881}
- step-values[dials]{height:55px}
  .row{justify-content:space-evenly;gap:5px}
  .dial-field{display:grid;justify-items:center;gap:4px;--dial-size:62px;min-width:72px}
  .dial-field label{display:grid;text-align:center;font-weight:bold}
@@ -116,7 +115,6 @@ export class MidiSteps extends MusicPanel {
   private track = 1
   private readonly visits = channelNumbers.map(() => ({}))
   private step = 1
-  private bars = false
   constructor() {
     super()
     bindTransportDisplay(this, () => this.mark())
@@ -147,13 +145,8 @@ export class MidiSteps extends MusicPanel {
     const engine = this.project.sequence
     const active = this.transport.playing || this.transport.starting
     const state = this.transport.describe().state
-    return html`<px24-studio model="PX-24M" subtitle="MIDI · 16 tracks" @step-display=${(
-      e: CustomEvent<string>,
-    ) => {
-      this.bars = e.detail === 'Bars'
-      this.requestUpdate()
-    }} .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
- .externalTempo=${true} .readTime=${this.readTime} .readTick=${this.readTick}
+    return html`<px24-studio model="PX-24M" subtitle="MIDI · 16 tracks" .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
+ .readTime=${this.readTime} .readTick=${this.readTick}
  .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
    e: CustomEvent<Partial<Settings>>,
  ) => {
@@ -182,7 +175,7 @@ export class MidiSteps extends MusicPanel {
  <span role="status" aria-label="Mix transport">${state[0]!.toUpperCase() + state.slice(1)}${song.enabled(t) ? '' : ' · Track silent'}</span>
  </header>
  <section class="velocity" aria-label="Step velocity and selection" style=${'--steps:' + song.length}>
- <step-values ?dials=${!this.bars} label="Velocity" .length=${song.length} .values=${values} .selected=${i - 1}
+ <step-values label="Velocity" .length=${song.length} .values=${values} .selected=${i - 1}
  @step-select=${(e: CustomEvent<number>) => focus(e.detail)}
  @step-edit=${(e: CustomEvent<StepEdit>) => {
    e.detail.values.forEach((v, j) => {

@@ -5,7 +5,7 @@ A local consumer of the public Core and Studio packages. Run `npm run test:sdk:s
 ## First session
 
 1. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
-2. Press Play on the bottom toolbar. Pause, Stop, tempo, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
+2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
 3. In MIDI Mixer choose one of the 16 part keys, then Volume, Pan, Expression or Program. Drag LCD faders or move the wheel vertically. Shift gives finer travel. Arrow keys, Page Up, Page Down, Home and End also work. Double-click the wheel to restore its default.
 4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
 5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.
@@ -13,6 +13,8 @@ A local consumer of the public Core and Studio packages. Run `npm run test:sdk:s
 7. Open Sampler. Load a short recording onto pad 1. PX-24M track 10 sends to channel 10 by default. Use note 36 to trigger the first pad, or choose one pad to play chromatically around its root. The waveform editor trims a recording in frames. Undo and redo preserve the source. The sampler shares the Grains strip and its inserts with the second clip.
 8. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Clips, sampler buffers and pad settings, device choices and controller bindings stay on the local desk. Bring the media along separately when moving between computers.
 9. Use the toolbar export for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
+
+The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight. Older songs can still load their PX-24 patterns. Legacy per-track swing never changes the transport.
 
 The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, per-step note, velocity and gate, track transpose and velocity scaling. Songs are saved explicitly. MIDI input supplies controller bindings. External MIDI output, live note recording and multi-pattern arrangements are outside this build.
 
@@ -108,7 +110,7 @@ Open WaterfallScript in Apps. Enter runs the prompt, Shift + Enter adds a line, 
 ```js
 help();
 find("wf33");
-clock(120, 16);
+clock(120, 16, 25);
 track(1, { channel: 2 });
 receive("Wf33", 2);
 channel(2, { volume: 96 });

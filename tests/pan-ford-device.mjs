@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 
 /** Every setting of the window, group by group, by the name on the page. */
 const groups = {
-  Notes: { knobs: { Pitch: 'audioPanFordRoot', 'Length of loop': 'audioPanFordBars', 'Notes per loop': 'audioPanFordNotes', Tempo: 'audioTempo',
+  Notes: { knobs: { Pitch: 'audioPanFordRoot', 'Length of loop': 'audioPanFordBars', 'Notes per loop': 'audioPanFordNotes',
     'First note': 'audioPanFordEntry', 'Silence at end': 'audioPanFordRest', 'Behind the beat': 'audioPanFordLate' },
-    others: ['audioPanFordInterval', 'audioPanFordStrike'] },
+    others: ['audioPanFordInterval'] },
   Tone: { knobs: { Depth: 'audioPanFordDepth', Overtones: 'audioPanFordHarmonics', 'Note length': 'audioPanFordLength', Attack: 'audioPanFordTouch' } },
   Movement: { knobs: { Pulse: 'audioPanFordPulse', 'Pulse speed': 'audioPanFordRate', Drift: 'audioPanFordDrift', 'Background hum': 'audioPanFordHum' } },
   Echo: { knobs: { 'Fade time': 'audioPanFordTailDecay', Amount: 'audioPanFordSpace', 'Notes with echo': 'audioPanFordEcho', Darkness: 'audioPanFordDamp',
@@ -47,7 +47,7 @@ export async function checkPanFord(page) {
       : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[123.5, Math.floor(el.reads / 40) * 2]], sounding: !el.gap, sent: 0, traces, note: 0 })
     document.body.append(el)
   })
-  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), line = host.locator('.line parameter-routes')
+  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), line = host.locator('[data-param="audioPanFordDepth"] parameter-routes')
   const button = name => host.getByRole('button', { name, exact: true })
   const group = name => host.getByRole('region', { name, exact: true })
   const knob = (where, name) => group(where).getByRole('slider', { name, exact: true })
@@ -86,7 +86,8 @@ export async function checkPanFord(page) {
     // Opening the window writes nothing and explains the silence.
     await glass.getByRole('status').getByText('Audio off or paused').waitFor()
     assert.equal(await host.evaluate(el => el.changes.length), 0)
-    const pluck = host.locator('.trigger')
+    assert.equal(await host.locator('.trigger,.strike,[data-setting="audioTempo"]').count(), 0)
+    assert.equal(await host.getByRole('button', {name: /^Play [A-G]/}).count(), 0)
     // From silence the one switch raises the volume and asks for sound. Every
     // other sound keeps playing.
     await put({ audioPanFord: 0 })
@@ -120,7 +121,6 @@ export async function checkPanFord(page) {
     for (const [key, value] of Object.entries(locked)) assert.equal(await read(key), value, key)
     await put({ ...saved, audioPanFord: 40 })
     await host.evaluate(el => { el.changes.length = el.heard.length = 0 })
-    assert.ok(await pluck.isDisabled())
     assert.equal(await field('bar'), '––')
     await page.waitForTimeout(150)
     const still = await picture()
@@ -132,7 +132,7 @@ export async function checkPanFord(page) {
     // Every setting is on the page at once, and the page fits a 900 pixel screen under its title.
     const keys = Object.values(groups).flatMap(({ knobs, others = [] }) => [...Object.values(knobs), ...others])
     const ford = await host.evaluate(el => Object.keys(el.settings).filter(k => k.startsWith('audioPanFord')))
-    assert.deepEqual(ford.filter(key => !keys.includes(key)), [], 'a setting without a control')
+    assert.deepEqual(ford.filter(key => !keys.includes(key)), ['audioPanFordStrike'], 'a setting without a control')
     const shown = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('[data-cell]')].filter(c => c.checkVisibility()).flatMap(c => c.dataset.cell.split(' ')))
     assert.deepEqual(shown.toSorted(), keys.toSorted())
     assert.ok(await host.evaluate(el => el.scrollHeight) <= 836, 'no scrolling')
@@ -154,17 +154,12 @@ export async function checkPanFord(page) {
     assert.equal(await presets.locator('[aria-pressed=true]').textContent(), 'Standing water')
     await presets.getByRole('button', { name: 'Slow ford' }).click()
 
-    // The orange key plays the pitch it is named for.
-    await page.waitForTimeout(200)
+    // Editing pitch changes the next scheduled note without playing a test tone.
     await host.evaluate(el => { el.heard.length = 0 })
-    await button('Play B').click()
-    assert.deepEqual(await heard('instrument-note'), [{ note: 0, velocity: 1 }])
-
-    // Pitch is heard at once: a sounding note bends, a gap gets a note.
-    for (const [gap, notes] of [[false, 0], [true, 1]]) {
+    for (const gap of [false, true]) {
       await host.evaluate((el, gap) => { el.gap = gap; el.tune({ audioPanFordRoot: gap ? 2 : 3 }) }, gap)
       await page.waitForTimeout(120)
-      assert.equal((await heard('instrument-note')).length, notes)
+      assert.deepEqual(await heard('instrument-note'), [])
     }
 
     // Live readings come from the voice.
@@ -175,7 +170,7 @@ export async function checkPanFord(page) {
     await page.waitForTimeout(250)
     assert.notEqual(await picture(), moving)
 
-    // Every knob answers the keyboard and a drag, and the line below follows.
+    // Every knob answers the keyboard and a drag, and the last one is remembered.
     // Nothing on the page moves while it does.
     const places = () => host.evaluate(el => [...el.shadowRoot.querySelectorAll('.cell')].map(c => { const { x, y } = c.getBoundingClientRect(); return [x, y].map(Math.round).join() }).join(' '))
     const before = await places()
@@ -189,7 +184,7 @@ export async function checkPanFord(page) {
       if (key === 'audioPanFordBeats') await drag(control, low ? 40 : -40, 0)
       else await drag(control, 0, low ? -60 : 60)
       assert.notEqual(await read(key), turned, `${label} by dragging`)
-      assert.equal(await line.evaluate(el => el.param), key)
+      assert.equal(await host.evaluate(el => el.picked), key)
     }
     assert.equal(await places(), before, 'the controls keep their places')
 
@@ -251,12 +246,18 @@ export async function checkPanFord(page) {
     assert.equal(await button('Solo').getAttribute('data-tip'), 'Hear only PAN•FORD.')
     await button('Solo').click()
 
-    // One line connects the setting in hand. Its buttons open the ordinary popup.
+    // Routing lives on the back. Switching faces leaves the sound alone.
     await knob('Tone', 'Depth').click()
+    const unchanged = await host.evaluate(el => el.settings)
+    await button('Routing').click()
+    assert.deepEqual(await host.evaluate(el => el.settings), unchanged)
+    assert.equal(await host.locator('[data-param="audioPanFordStrike"]').count(), 0)
+    assert.equal(await host.locator('[data-selected]').first().getAttribute('data-param'), 'audioPanFordDepth')
+    const onBack = await places()
     await line.locator('[data-bit="1"]').click()
     assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordDepth', bit: 1 }])
     await line.locator('[data-bit="1"]').click({ button: 'right' })
-    assert.equal(await places(), before, 'the popup moves no control')
+    assert.equal(await places(), onBack, 'the popup moves no control')
     await line.locator('#amt').press('Home')
     assert.deepEqual(await heard('route-amount'), [{ key: 'audioPanFordDepth', bit: 1, amount: -1 }])
     await page.keyboard.press('Escape')
@@ -266,9 +267,17 @@ export async function checkPanFord(page) {
     assert.deepEqual(await routingEvents(), [])
     await host.getByRole('button', { name: 'Pin Depth' }).click()
     assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
-    await button('Kick, splash or LFO plays a note').click()
-    await checkSidechain(line.locator('[data-bit="16"]'), 'audioPanFordStrike')
-    assert.deepEqual(await routingEvents(), [])
+    const routes = await read('routes')
+    await put({ routes: { ...routes, audioPanFordStrike: 16 } })
+    const legacy = host.locator('[data-param="audioPanFordStrike"]')
+    await legacy.getByText('Note trigger').waitFor()
+    await put({ routes })
+    await legacy.waitFor({ state: 'detached' })
+    await button('Back to instrument').click()
+    await host.evaluate(el => el.openSetting('audioPanFordStrike'))
+    await legacy.waitFor()
+    await host.evaluate(el => el.openSetting('audioPanFordDepth'))
+    await button('Routing').waitFor()
 
     // The handles on the glass move the first note, its depth and the echo.
     await put({ audioPanFordEntry: 10, audioPanFordDepth: 50, audioPanFordTailDecay: 6, audioPanFordBars: 12, audioTempo: 96, audioPanFordNotes: 8, audioPanFordRest: 0 })
@@ -306,7 +315,7 @@ export async function checkPanFord(page) {
         el.openSetting(key)
         await el.updateComplete
         const cell = el.shadowRoot.querySelector(`[data-cell~="${key}"]`), { top, bottom } = cell.getBoundingClientRect()
-        return el.shadowRoot.querySelector('.line parameter-routes').param === key && top >= 0 && bottom <= innerHeight
+        return el.picked === key && top >= 0 && bottom <= innerHeight
       }, key)
       assert.ok(found, `${key} is on show and in hand`)
     }

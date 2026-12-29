@@ -618,6 +618,50 @@ async function musicInstruments(page, mobile) {
 
 async function checkMusicMapping(page) {
   const face = page.locator('px24-studio')
+  await face.locator('step-values').first().waitFor()
+  assert.equal(await face.locator('step-values:not([dials])').count(), 3)
+  assert.equal(await face.getByRole('button', { name: /^(Bars|Dials)$/ }).count(), 0)
+  assert.equal(await face.getByLabel(/Audio BPM|Swing/).count(), 0)
+  const clock = await page.evaluate(() => {
+    const { sequence } = window.waterfallMusic
+    const test = new sequence.constructor()
+    test.setStep(1, 2, { velocity: 80 })
+    const p = test.pattern(1)
+    test.setPattern(1, { ...p, division: 4, swing: 25 })
+    const events = test.messages()
+    return [events.every(e => Number.isFinite(e.seconds)), 'swing' in test.pattern(1),
+      events.some(e => e.bytes[0] === 144 && e.bytes[2] > 0 && e.seconds === 15 / test.tempo)]
+  })
+  assert.deepEqual(clock, [true, false, true])
+  // Follow the actual MIDI note-on stream across straight, swung and triplet
+  // subdivisions. With eight steps per beat one song loop spans two rows.
+  const counts = await page.evaluate(() => {
+    const { sequence, project, script } = window.waterfallMusic
+    const initial = window.waterfallMusic.documents.save()
+    const verified = []
+    try {
+      script.run('clock(120, 24)')
+      for (let step=1;step<=24;step++) sequence.setStep(1,step,{velocity:72})
+      for (const swing of [0,25,50]) {
+        project.tune({audioSwing:swing})
+        for (const division of [1,2,3,4,6,8]) {
+          sequence.setPattern(1,{...sequence.pattern(1),division})
+          const hits=sequence.messages().filter(event=>event.bytes[0]===144 && event.bytes[2]>0)
+          for (const [index,hit] of hits.entries()) {
+            const tick=4*index/division
+            const offset = division===4 || division===8 ? Math.min(tick%2,2-tick%2)*swing/100 : 0
+            if (Math.abs(hit.seconds-(tick+offset)*15/120)>1e-9 ||
+                sequence.playhead(1,hit.seconds)!==index%24 ||
+                (division===4 && sequence.sixteenth(hit.seconds)!==index))
+              throw Error('MIDI timing mismatch at division '+division+' swing '+swing+' cell '+index)
+          }
+          verified.push(hits.length)
+        }
+      }
+      return verified
+    } finally { window.waterfallMusic.documents.load(initial) }
+  })
+  assert.deepEqual(counts,Array(3).fill([6,12,18,24,36,48]).flat())
   const track = page.getByLabel('Sequencer track', { exact: true })
   const map = face.getByRole('button', { name: 'Map lane A', exact: true })
   const layer = face.getByRole('checkbox', { name: 'Layer LFO and SC on lane A' })

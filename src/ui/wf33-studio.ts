@@ -238,20 +238,10 @@ export class Wf33Studio extends InstrumentPanel {
     </div>`
   }
 
-  private routingPanel() {
-    const used = routable.filter(([key]) => this.settings.routes[key]).length
-    return html`<details>
-      <summary data-tip="Connect an oscillator or the sidechain to any WF-33 control.">
-        Modulation${this.pins ? ' & pins' : ''}${used ? ` · ${used} mapped` : ''}
-      </summary>
-      <div class="matrix">${routable.map(([key, name]) => html`<div>
-        <span>${name}</span>${this.routing(key, name)}
-      </div>`)}</div>
-    </details>`
-  }
+  openSetting() { this.showRouting(false) }
 
   protected override render() {
-    return html`<article aria-label="${appTitles.wf33} vector synthesizer">
+    return this.faces(appTitles.wf33, html`<article aria-label="${appTitles.wf33} vector synthesizer">
       <header>
         <div class="model">
           <h1>${appTitles.wf33}<svg viewBox="0 0 184 35" aria-hidden="true">
@@ -278,8 +268,8 @@ export class Wf33Studio extends InstrumentPanel {
           @click=${() => this.editOwn({ audioWf33X: 0, audioWf33Y: 0 })}>Center</button>
       </div>
       <section class="bank">${groups.map(group => this.group(group))}</section>
-      <footer>${this.routingPanel()}<maker-mark></maker-mark></footer>
-    </article>`
+      <footer><maker-mark></maker-mark></footer>
+    </article>`, routable)
   }
 }
 customElements.define('wf33-studio', Wf33Studio)

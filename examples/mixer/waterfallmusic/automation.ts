@@ -175,6 +175,7 @@ export function musicCommands(
       ...clock,
       playbackError,
       length: sequence.length,
+      swing: project.settings.audioSwing,
       tuning: project.receiver.tuning,
       version: sequence.version,
     }
@@ -222,11 +223,14 @@ export function musicCommands(
     command(
       'set_clock',
       'Set tempo and length',
-      'Set beats per minute and an optional loop length in sixteenth notes.',
-      { tempo: integer(30, 300), length: integer(1, 24) },
+      'Set BPM and optionally the loop length in sixteenths and shared swing percent.',
+      { tempo: integer(30, 300), length: integer(1, 24), swing: integer(0, 50) },
       ['tempo'],
       args => {
-        sequence.clock(Number(args.tempo), Number(args.length ?? sequence.length))
+        project.batch(() => {
+          sequence.clock(Number(args.tempo), Number(args.length ?? sequence.length))
+          if (args.swing !== undefined) project.tune({ audioSwing: Number(args.swing) })
+        })
         return status()
       },
     ),
@@ -312,8 +316,8 @@ export function musicCommands(
     command(
       'set_pattern',
       'Set track clock',
-      'Set automation power, clock division and swing percent on a PX-24M track.',
-      { track, on: flag, division: { type: 'integer', enum: divisions }, swing: number(0, 75) },
+      'Set automation power and clock division on a PX-24M track. Swing belongs to set_clock.',
+      { track, on: flag, division: { type: 'integer', enum: divisions } },
       ['track'],
       ({ track, ...patch }) => {
         const n = Number(track)

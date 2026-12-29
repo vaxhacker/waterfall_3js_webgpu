@@ -23,7 +23,7 @@ export const musicFunctions = {
   find: 'find("filter", 0) lists up to 30 Studio setting keys with an optional offset.',
   get: 'get("audioRoot") reads the current value.',
   set: 'set("audioRoot", 110) changes a Studio setting in its normal range.',
-  clock: 'clock() reads tempo and length. clock(120, 16) sets BPM and sixteenths.',
+  clock: 'clock() reads the song clock. clock(120, 16, 25) sets BPM, sixteenths and optional swing percent.',
   channel: 'channel(1) reads a MIDI part. channel(1, {pan: 64}) edits it.',
   effects: 'effects(1) reads a MIDI rack. effects(1, {gateScale: 75}) sets gate length as a percentage.',
   track: 'track(1) reads a PX-24M track. track(1, {channel: 3}) changes its output.',
@@ -191,10 +191,20 @@ export class MusicScript {
             return n
           }
           case 'clock': {
-            arity(0, 2)
+            arity(0, 3)
             const current = score(args.length > 0)
-            if (args.length) current.clock(numeric(x), args.length === 2 ? numeric(y) : current.length)
-            return asFields({ tempo: current.tempo, length: current.length })
+            if (args.length) current.clock(numeric(x), args.length >= 2 ? numeric(y) : current.length)
+            if (args.length === 3) {
+              const swing = numeric(z)
+              if (!Number.isInteger(swing) || swing < 0 || swing > 50)
+                throw Error('Swing must be 0–50 percent.')
+              edits.audioSwing = swing
+            }
+            return asFields({
+              tempo: current.tempo,
+              length: current.length,
+              swing: edits.audioSwing ?? project.settings.audioSwing,
+            })
           }
           case 'step': {
             arity(2, 3)

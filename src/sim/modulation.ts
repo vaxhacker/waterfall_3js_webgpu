@@ -227,7 +227,7 @@ function apply(
 // the base of the same signed amounts, curves and ranges as a manual dial.
 // The DAW can apply this pass to each enabled MIDI track in turn.
 export function sequenceFrame(pattern: Pattern, base: Settings, out: Settings, t: number, input: ChainSignal, tick?: number, tempo = base.audioTempo) {
-  applyPattern(pattern, tempo, t, out, tick)
+  applyPattern(pattern, tempo, t, out, tick, base.audioSwing)
   for (const lane of pattern.lanes) {
     if (!lane.layered || lane.muted || !base.routes[lane.key]) continue
     apply(base, out, [lane.key], out.lfoClock.signals, input, t, tick, undefined, out, out[lane.key])
@@ -408,7 +408,7 @@ function sample(
     if (arms.input.length) beforePicture = apply(base, out, arms.input, signals, input, t, step, linked, arms.writtenInput ? base : out)
     keepHeld()
     if (arms.inputLane && base.px24 && !held?.has(source)) {
-      sequenced = valueAt(arms.inputLane, position(base.px24, base.audioTempo, t, step))
+      sequenced = valueAt(arms.inputLane, position(base.px24, base.audioTempo, t, step, base.audioSwing))
       if (arms.inputLane.layered && base.routes[source]) {
         // Only eligible arms hear the routed step. Keep the original input
         // for score, pitch and other destinations that PX-24 cannot drive.

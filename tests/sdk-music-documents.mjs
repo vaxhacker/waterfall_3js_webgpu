@@ -24,7 +24,7 @@ async function roundTrip(page) {
       sequence.setStep(n, 24, { note: 59 + n, velocity: 0, gate: n })
       const pattern = sequence.pattern(n)
       pattern.on = true
-      pattern.swing = n
+      pattern.division = n%2?4:8
       pattern.lanes[0].values[23] = n
       pattern.lanes[1].length = n
       pattern.lanes[1].muted = n % 2 === 0
@@ -35,7 +35,7 @@ async function roundTrip(page) {
     project.receive('Drums', 10)
     receiver.tuneA(432.5)
     project.tune({
-      audioRoot: 196, audioWf33X: -37, audioMixWf33Pan: -22, audioMixDrumsMute: 1,
+      audioSwing: 25, audioRoot: 196, audioWf33X: -37, audioMixWf33Pan: -22, audioMixDrumsMute: 1,
       effectChains: { Wf33: ['Gate', 'EQ', 'Tape'], Master: ['Glue', 'EQ+'] },
     })
     for (const bit of [1, 2, 4, 8]) project.connect('audioWf33X', bit, true)
@@ -51,6 +51,9 @@ async function roundTrip(page) {
     project.hold({ audioWf33X: 90 })
     const portable = documents.save()
     const preview = documents.inspect(portable)
+    const old=JSON.parse(portable)
+    for (const row of old.tracks) row.pattern.swing=15
+    documents.inspect(JSON.stringify(old))
     if (authored !== portable || sequence.channel(16).volume !== 0 || project.performance.audioWf33X !== 90)
       throw Error('A temporary hold was captured or released')
     if (documents.canRevert) throw Error('Inspect created history')
@@ -95,6 +98,8 @@ async function roundTrip(page) {
   assert.equal(data.inputs.Drums, 10)
   assert.equal(data.inputs.Wf33, 16)
   assert.equal(data.settings.audioRoot, 196)
+  assert.equal(data.settings.audioSwing, 25)
+  assert.equal(Object.hasOwn(data.tracks[0].pattern,'swing'),false)
   assert.equal(data.settings.audioWf33Sound, 3)
   assert.equal(data.settings.audioMixDrumsMute, 1)
   assert.equal(data.settings.audioMixWf33Pan, -22)
@@ -161,6 +166,7 @@ async function invalidFiles(page, song) {
       short: s => { s.tracks[15].steps.pop() },
       step: s => { s.tracks[15].steps[23].gate = 0 },
       missing: s => { delete s.tracks[15].steps[23].velocity },
+      patternSwing: s => {s.tracks[0].pattern.swing=90},
       lane: s => { s.tracks[15].pattern.lanes[1].values[23] = -1 },
       hidden: s => { s.tracks[15].pattern.lanes[1].unknown = 0 },
       settings: s => { s.settings.fake = true },
