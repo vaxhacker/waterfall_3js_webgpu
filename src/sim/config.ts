@@ -635,6 +635,7 @@ export function sceneJSON(
     },
     physics: {
       time: capped(sim.time),
+      swimAge: settings.divers ? capped(sim.diveAge(settings)) : undefined,
       speed: settings.timeScale,
       signalTime: sim.signalTime,
       remainder: sim.remainder,
@@ -826,6 +827,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const drums = readDrums(physics.drumFires)
   const quench = readQuench(physics.quench)
   const spheres=readOrbImpacts(physics.sphereImpacts)
+  const swimAge = number(physics.swimAge ?? 0, 0, state.time)
   const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
   const wakes = physics.wakes == null ? null : record(physics.wakes)
   const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
@@ -860,6 +862,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.spheres.restore(spheres,dripPhase)
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
+  if (settings.divers) sim.restoreDive(settings, swimAge)
   // The first step tells the waves, the particles and the patterns how fast they
   // go, so that they go on from there when a speed moves. A paused scene waits for that step.
   if (sim.paused) {

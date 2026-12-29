@@ -978,6 +978,7 @@ export const { otherLocations, fallbackApps } = additionalLocations({
   "damping": [{ app: "ripplez" }],
   "debrisRate": [{ app: "debris" }],
   "deer": [{ app: "hush" }],
+  "divers": [{ app: "plunge" }],
   "deerAlert": [{ app: "hush" }],
   "deerAntlers": [{ app: "hush" }],
   "deerColor": [{ app: "hush" }],

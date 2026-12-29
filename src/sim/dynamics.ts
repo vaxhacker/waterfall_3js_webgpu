@@ -51,6 +51,7 @@ import { Quench } from './steam'
 import { SkipSchedule } from './skipping'
 import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles, type Stone } from './stone'
 
+import { disturbance, swimmers } from './diving-party'
 import { MAX_IMPACTS, STEP } from './wave-step'
 export { MAX_IMPACTS, STEP, solverSteps, waveSpeed } from './wave-step'
 
@@ -360,6 +361,32 @@ export class Simulation {
     return this.floor
   }
   time = 0
+  private party = ''
+  private diveStart = 0
+  diveAge(s: Settings) {
+    return this.party === s.divers ? Math.max(0, this.time - this.diveStart) : 0
+  }
+
+  restoreDive(s: Settings, age: number) {
+    this.party = s.divers
+    this.diveStart = this.time - age
+  }
+
+  private swim(s: Settings) {
+    if (this.party !== s.divers) this.restoreDive(s, 0)
+    if (!this.terrain) return
+    swimmers(s, this.terrain, this.time, this.diveAge(s), who => {
+      const contact = disturbance(who, STEP)
+      if (!contact) return
+      const { x, z, entry } = contact
+      const p = new Vector3(x, this.poolLevel(s, x, z), z)
+      if ((this.terrain?.at(x, z) ?? 0) >= p.y) return
+      this.ring(p, entry ? 1.2 : .22)
+      this.hit(p, entry ? 5 : .6, entry ? .39 : .125)
+      if (entry) this.splash(p, s, .55)
+    })
+  }
+
   roofAge = 0
   roofShift = 0
   paused = false
@@ -425,6 +452,8 @@ export class Simulation {
     out.budget = this.remainder
     out.seed = this.seed
     out.time = this.time
+    out.party = this.party
+    out.diveStart = this.diveStart
     out.roofAge = this.roofAge
     out.roofShift = this.roofShift
     out.signalTime = this.signalTime
@@ -474,6 +503,8 @@ export class Simulation {
     this.debrisFeed.fraction = this.debrisFeed.sequence = 0
     this.floor = undefined
     this.checker = undefined
+    this.party = ''
+    this.diveStart = 0
     this.roofShift = this.roofAge = 0
     this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
     this.outlet = 0
@@ -895,6 +926,7 @@ export class Simulation {
     if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
     this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
+    if (s.divers || this.party) this.swim(s)
     this.swell.follow(s, this.time)
     this.motes.follow(s, this.time)
     this.paces.follow(s, this.time)

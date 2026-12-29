@@ -225,6 +225,7 @@ export function identify(
     61: 'Flying toaster',
     62: 'Buttered toast',
     116: 'Roof worker',
+    124: 'Swimmer',
     118: 'Deer',
     119: 'Christmas decoration',
   }

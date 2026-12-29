@@ -63,6 +63,15 @@ export const sceneApps = [
     active: (s) => [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + '),
   }),
   defineApp({
+    id: 'plunge',
+    group: 'World',
+    element: 'plunge-studio',
+    opaque: true,
+    keys: ['divers'],
+    needs: ['running', 'preview', 'readTerrain'],
+    active: s => s.divers ? 'Swimming' : '',
+  }),
+  defineApp({
     id: 'hush',
     group: 'World',
     element: 'hush-studio',

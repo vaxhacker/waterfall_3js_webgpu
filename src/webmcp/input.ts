@@ -51,7 +51,7 @@ export const editable = (key: string): key is keyof Settings =>
 const writers: Record<keyof typeof textSettings, string> = {
   mushroomPatches: 'the app shroomz, by the person. set_app opens it.',
   lipPlan: 'Open Waterfall Designer with set_app and let the person choose a layout or Smart placement on the Rapids tab.',
-  rocks: 'place_boulders', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
+  rocks: 'place_boulders', divers: 'the app plunge, by the person. set_app opens it.', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
 }
 /** Settings that are a choice, so they can’t be blended. */
 export const choiceKeys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) =>

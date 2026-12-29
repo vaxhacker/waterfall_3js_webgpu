@@ -1318,6 +1318,24 @@ fn bankWater(cap: vec2f, damp: f32, away: f32, p: vec3f, blotch: f32, fine: f32)
 
 @fragment
 fn rockFS(v: Varyings) -> ZonePixel {
+  // Use a uniform pass flag so the terrain derivatives remain in uniform control flow.
+  // PLUNGE shares the bank vertex format and stores one sRGB paint per triangle.
+  if (bankDepthOnly == 2u) {
+    let p = v.world;
+    if (g.detail.z > 0. && p.y < poolStage()) {
+      discard;
+    }
+    let code = u32(round(v.kind.y));
+    let base = pow(vec3f(f32(code >> 16u), f32((code >> 8u) & 255u), f32(code & 255u)) / 255., vec3f(2.2));
+    let n = normalize(v.normal);
+    let eye = normalize(scenePoint(g.eye.xyz) - p);
+    let wet = 1. - smoothstep(poolStage(), poolStage() + .42, p.y);
+    let sun = lightColor() * shadow(p + n * .009) * sprayTransmission(p);
+    let fill = g.ambient.x * skyTint() * (.25 + .13 * n.y) + vec3f(.038, .056, .065);
+    let c =
+      base * (fill + sun * .36 * sat(dot(n, g.sun.xyz))) + sun * ggx(n, eye, mix(.52, .24, wet), .036) * .32;
+    return gradeSample(vec4f(atmospheric(p, c), 124.), Z_PROPS, p.y, wet, 0., v.pos.xy);
+  }
   return bankLook(v, i32(v.kind.x + 0.5));
 }
 
