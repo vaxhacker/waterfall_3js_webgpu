@@ -38,7 +38,7 @@ export const instrumentApps = [
     group: 'Sound',
     element: 'bells-studio',
     bus: 'Bells',
-    keys: ['audioBells', 'audioHammer', 'audioBellWidth'],
+    keys: ['audioBells', 'audioHammer', 'audioBellWidth', 'audioHammerStrike'],
     needs: [],
   }),
   defineApp({

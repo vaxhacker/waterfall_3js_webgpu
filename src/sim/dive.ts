@@ -104,8 +104,8 @@ function approach(eye: Vector3, amount: number, s: Settings, terrain?: Terrain) 
   eye.z += amount * (z - eye.z)
 }
 
-/** The camera owns immersion. Audio, optical effects and the live
- * instrument all see the same surface sample and crossing history. */
+/** The lens and the Dive sensor use the same surface sample. Sens0R
+ * can map the reading to Immersion signal for underwater filtering. */
 export class DiveTrack {
   active = false
   surface = 0

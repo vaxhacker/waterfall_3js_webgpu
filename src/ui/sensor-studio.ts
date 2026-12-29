@@ -25,7 +25,7 @@ const tabs = [
   { id: 'Signals', help: 'Choose a scene reading. Follow its strength or get a pulse per event.' },
   { id: 'Matrix', help: 'Choose what to map and edit all connections, including picture readings.' },
   { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
-  { id: 'Water pickup', help: 'Set how flow and distance affect mix volume and water tone. Adjust the six pickup levels.' },
+  { id: 'Water pickup', help: 'Set water volume and tone response to a mapped signal. Adjust the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
 type View = (typeof tabs)[number]['id']
@@ -193,7 +193,7 @@ export class SensorStudio extends RouteEditor {
   private waterRoute(tone: boolean) {
     const amount = tone ? 'audioWaterTone' : 'audioResponse'
     const mute = tone ? 'audioWaterMuteTone' : 'audioWaterMuteLevel'
-    const label = tone ? 'Water tone' : 'Mix volume'
+    const label = tone ? 'Water tone' : 'Water volume'
     const value = tone ? toneAmount(this.base) : this.base.audioResponse
     const bypass = this.base[mute] >= .5
     const linked = this.base.audioWaterTone < 0
@@ -220,11 +220,14 @@ export class SensorStudio extends RouteEditor {
     const saved = this.base.senseFalls
     const s = this.settings
     const water = this.chain?.mode === 'Water'
-    return html`<h3>Water → sound <span>Flow and camera distance</span></h3>
+    return html`<h3>Water → sound</h3>
+    ${this.slider('audioWaterInput')}
     ${this.waterRoute(false)}
-    <small>Weak flow or distance can lower all music. At 100%, stopped water silences the mix.</small>
+    <small>Map Flow level to Water signal to follow discharge. Only Falls and Field respond.</small>
     ${this.waterRoute(true)}
-    <small>Changes the brightness of Falls. Both responses work without Input.</small>
+    ${this.slider('audioDiveInput')}
+    <div class="pairs">${this.sliders('diveMuffle', 'diveCutoff')}</div>
+    <small>Map Dive level to Immersion signal to use the underwater filter.</small>
     <h3>Water pickup</h3>
     <div class="line">
       <preset-picker instant compact subject="Water pickup" .bank=${appBanks.sensor} .settings=${this.base}></preset-picker>

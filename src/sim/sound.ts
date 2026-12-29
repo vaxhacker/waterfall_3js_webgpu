@@ -1,10 +1,8 @@
 import { HapticMix } from '@waterfallsim/studio/scene/haptic-mix'
-import type { DiveAudio } from '@waterfallsim/studio/scene/dive-audio'
 import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { EchoTest } from '@waterfallsim/studio/scene/echo'
 import type {ChannelId, TrackId} from '@waterfallsim/studio/scene/insert-design'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
-import type { HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { choosePlayback, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
 import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
@@ -308,16 +306,16 @@ export class FallsAudio {
     this.studio?.cancelTransition()
   }
 
-  update(
-    flow: number,
-    distance: number,
+  /** The offline render API still accepts the old two positional arguments. */
+  update(_flow: number, _distance: number, ...args: Parameters<FallsAudio['updateScene']>) {
+    this.updateScene(...args)
+  }
+  updateScene(
     paused: boolean,
     design: SoundScene = audioDefaults,
     sceneTime = 0,
     area?: AreaResponse,
     mix?: Crossfader,
-    impact?: HammerBlow,
-    listener?: DiveAudio,
     waiting?: boolean,
   ) {
     if (!this.studio || !this.enabled) return
@@ -325,7 +323,7 @@ export class FallsAudio {
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running') {
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+      this.studio.updateScene(design, sceneTime, area, mix, waiting)
       this.haptics.update(this.studio.ctx, this.studio.hapticSources)
     }
   }

@@ -520,6 +520,7 @@
     "./scene/collections/bank12": "./sim/collections/bank12.ts",
     "./scene/collections/bank13": "./sim/collections/bank13.ts",
     "./scene/collections/bank14": "./sim/collections/bank14.ts",
+    "./scene/collections/sensor-patches": "./sim/collections/sensor-patches.ts",
     "./scene/color": "./sim/color.ts",
     "./scene/color-catalog": "./sim/color-catalog.ts",
     "./scene/color-design": "./sim/color-design.ts",

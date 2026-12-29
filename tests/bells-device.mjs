@@ -7,10 +7,59 @@ async function renderBells(page) {
   const skip = route => route.fulfill({ status: 204 })
   await page.route('**/audio/*.wav', skip)
   try {
+    // A pan change can leave the summed level unchanged. Render the same
+    // audible phrase and compare every sample in each ear independently.
+    const comparison = await page.evaluate(async () => {
+      const { defaults, createStudio, presets, preset } = window.model
+      const forge = preset(presets.findIndex(p => p.name === 'The Drowned Forge'))
+      const lane = forge.chainLanes.audioHammerStrike
+      const moving = { oreForge: 1, tideDrive: 15, tideWheel: 2, birds: 5, flight: 1,
+        frameRadius: 30, flow: 28, diveEnabled: true, diveHeight: -1, forgeStrike: 2 }
+      async function phrase(visuals, connected) {
+        const ctx = new OfflineAudioContext(2, 8000, 32000)
+        const event = { count: 0, age: 0, hit: 1 }
+        const scene = { ...defaults, audioMixBellsSolo: 1, audioBells: 58, audioHammer: 70,
+          audioBellWidth: 72, audioTapeBLevel: -60, audioTapeALevel: -60, audioLevel: 50, ...visuals,
+          routes: connected ? { audioHammerStrike: 16 } : {}, chainLanes: { audioHammerStrike: lane } }
+        const random = Math.random
+        let seed = 911
+        Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+        let deck
+        try {
+          deck = createStudio(ctx, ctx.destination, undefined, id => id === lane ? event : undefined)
+          deck.updateScene(scene, 0)
+          event.count++
+          deck.updateScene(scene, .01)
+          await deck.ready
+          for (let t = .04; t < .25; t += .04) deck.schedule(t)
+          const sound = await ctx.startRendering()
+          return [sound.getChannelData(0), sound.getChannelData(1)]
+        } finally {
+          Math.random = random
+          deck?.close()
+        }
+      }
+      const still = await phrase({}, false)
+      const playing = await phrase(moving, false)
+      const mapped = await phrase(moving, true)
+      const repeat = await phrase(moving, true)
+      const changed = await phrase({ ...moving, tideWheel: .8, frameRadius: 3, forgeStrike: 0 }, true)
+      const delta = (a, b) => a.map((samples, ear) =>
+        samples.reduce((peak, value, i) => Math.max(peak, Math.abs(value - b[ear][i])), 0))
+      return { audible: still.map(samples => samples.some(x => Math.abs(x) > .001)),
+        repeat: delta(mapped, repeat), unlinked: delta(still, playing), linked: delta(mapped, changed), response: delta(playing, mapped) }
+    })
+    assert.deepEqual(comparison.audible, [true, true])
+    // Parallel Web Audio nodes can sum in different orders on a repeat.
+    // Bound both that control and each visual change to eight float32 epsilons.
+    for (const key of ['repeat', 'unlinked', 'linked'])
+      assert.ok(comparison[key].every(value => value <= 8 * 2 ** -23), JSON.stringify(comparison))
+    console.log('Belfry stereo peak differences', JSON.stringify(comparison))
+    assert.ok(comparison.response.some(value => value > .001))
     const takes = await page.evaluate(async () => {
       const { defaults, createStudio } = window.model
-      const strike = { at: 0, pan: 1, size: 1.5 }
-      const render = async (patch, impact, seconds = .25) => {
+      const strike = true
+      const render = async (patch, mapped, seconds = .25) => {
         const hz = 32000
         const ctx = new OfflineAudioContext(2, seconds * hz, hz)
         const deck = createStudio(ctx)
@@ -19,7 +68,9 @@ async function renderBells(page) {
           audioTapeBLevel: -60, audioResponse: 0, audioField: 0, audioDrops: 0, ...patch,
         }
         try {
-          deck.update(17, 0, s, 0, undefined, impact)
+          if (mapped) s.routes = { audioHammerStrike: 1 }
+          deck.update(17, 0, s, 0)
+          if (mapped) deck.update(17, 0, { ...s, audioHammerStrike: 100 }, .01)
           await deck.ready
           for (let t = .04; t < seconds; t += .04) deck.schedule(t)
           deck.meterLevels('Bells')
@@ -244,8 +295,8 @@ export async function checkBells(page) {
       [{ audioMixFallsSolo: 0, audioMixBellsDry: -60 }, /Dry off · via B/],
       [{ audioMixBellsTapeB: -60 }, /Dry and sends off/],
       [{ audioMixBellsDry: -8, audioBells: 0 }, /Raise Glass bells/],
-      [{ audioHammer: 52 }, /Water forge/], [{ oreForge: 1 }, /Tide wheel/],
-      [{ tideWheel: 1, tideDrive: 0 }, /Wheel speed/], [{ tideDrive: -4 }, /Audio running/],
+      [{ audioHammer: 52 }, /Map Strike/], [{ oreForge: 1, tideWheel: 1, tideDrive: -4 }, /Map Strike/],
+      [{ routes: { audioHammerStrike: 1 } }, /Audio running/],
       [{ audioLevel: 0 }, /Master/],
     ]) {
       await patch(data)
@@ -260,7 +311,7 @@ export async function checkBells(page) {
     await layout(host)
     await host.evaluate(el => { el.running = false })
     await host.getByRole('meter', { name: 'Bells dry right peak' }).and(host.locator('[aria-valuetext="Silent"]')).waitFor()
-    console.log('Belfry gestures, forge prerequisites, dry meter and 245–940px layouts passed')
+    console.log('Belfry gestures, strike mapping, dry meter and 245–940px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })

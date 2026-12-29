@@ -28,7 +28,8 @@ async function renderBirds(page) {
       const calls = createSoundscape(nodes, input, nodes.gain(0))
       song.update(state)
       await song.ready
-      calls.update(state, 0)
+      calls.update(state, true)
+      if (state.routes.audioMacawStrike) calls.update({ ...state, audioMacawStrike: 100 })
       for (let t = 0.008; t < 4; t += 0.04) {
         song.schedule(state, t, t + 0.14)
         calls.schedule(state, t, t + 0.14)
@@ -72,10 +73,11 @@ async function renderBirds(page) {
       distant: await render({ ...pair, audioNatureDistance: 100 }),
       calls: await render({ audioCalls: 100, audioCallGap: 2 }),
       sparse: await render({ audioCalls: 100, audioCallGap: 36 }),
-      flyby: await render(flock),
+      flyby: await render({ ...flock, routes: { audioMacawStrike: 1 } }),
+      unmapped: await render(flock),
       stopped: await render({ ...flock, flight: 0 }),
-      none: await render({ ...flock, birds: 0 }),
-      blocked: await render({ ...flock, audioMacawChance: 0 }),
+      none: await render({ ...flock, birds: 0, routes: { audioMacawStrike: 1 } }),
+      blocked: await render({ ...flock, routes: { audioMacawStrike: 1 }, audioMacawChance: 0 }),
       all: await render({ ...pair, ...flock, audioSongGap: 0.6, audioCallGap: 2, audioCalls: 100 }),
     }
   }, [`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`, embedded])
@@ -89,7 +91,7 @@ async function renderBirds(page) {
   assert.ok(levels.mono.side < 1e-6 && levels.edge.left < 1e-6 && levels.edge.right > 1)
   assert.ok(levels.distant.peak < levels.stereo.peak)
   assert.ok(levels.calls.tail > 1 && levels.sparse.tail === 0)
-  assert.ok(levels.flyby.peak > 0.01 && levels.none.peak === 0 && levels.blocked.peak === 0)
+  assert.ok(levels.flyby.peak > 0.01 && levels.none.peak > 0.01 && levels.unmapped.peak === 0 && levels.blocked.peak === 0)
   assert.equal(levels.stopped.peak, 0, 'a stationary bird inside the call window has not crossed it')
   assert.ok(levels.all.peak > 0.01)
 }
@@ -132,8 +134,9 @@ export async function checkAviary(page) {
     assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     const controls = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider, parameter-routes')].map(field =>
       [field.param, field.label, field.shadowRoot.querySelectorAll('[data-bit]').length, !!field.querySelector('.pin')]))
-    assert.equal(new Set(controls.map(([key]) => key)).size, 14)
+    assert.equal(new Set(controls.map(([key]) => key)).size, 15)
     for (const [key, label, mappings, pin] of controls) {
+      if (key === 'audioMacawStrike') { assert.equal(mappings, 5); continue }
       assert.ok(mappings === 5 && pin, key)
       const before = await value(key)
       if (key === 'audioSongType') await phrase.selectOption({ label: 'Canopy trill' })
@@ -230,36 +233,10 @@ export async function checkAviary(page) {
     assert.ok(Math.abs(await value('audioSongPan')) <= 1)
     await slider('Pan').press('End')
     assert.match(await host.locator('.song h3').textContent(), /Pan inward/)
-    const add = button('Add three calling macaws to scene')
-    // Protect mapped zeros, including when the signal is also at zero.
-    for (const [routes, expected] of [
-      [{ audioMacaw: 1 }, { birds: 3, audioMacawChance: 65 }],
-      [{ audioMacawChance: 1 }, { birds: 3, audioMacaw: 44 }],
-      [{ audioMacaw: 1, audioMacawChance: 1 }, { birds: 3 }],
-    ]) {
-      const live = await host.evaluate((el, routes) => {
-        const level = Object.keys(routes).length === 2 ? 0 : 60
-        const routeRanges = Object.fromEntries(Object.keys(routes).map(key =>
-          [key, { 1: { min: level, max: level, scale: 1, curve: 1 } }]))
-        el.base = { ...el.settings, birds: 0, audioMacaw: 0, audioMacawChance: 0, routes, routeRanges }
-        el.settings = window.model.modulate(el.base, 1)
-        return Object.keys(routes).map(key => el.settings[key])
-      }, routes)
-      assert.deepEqual(live, Object.keys(routes).length === 2 ? [0, 0] : [60])
-      await add.click()
-      assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), expected)
-    }
-    await host.evaluate(el => {
-      el.settings = { ...el.base, routes: {}, routeRanges: {} }
-      el.base = undefined
-    })
-    await patch({ audioMacaw: 80, audioMacawChance: 90, flight: 0 })
-    await add.click()
-    assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { birds: 3 })
-    assert.match(await host.locator('.flight h3').textContent(), /Flight stopped/)
-    await patch({ birds: 0, audioMacaw: 0, audioMacawChance: 0, flight: 1 })
-    await add.click()
-    assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { birds: 3, audioMacaw: 44, audioMacawChance: 65 })
+    await patch({ birds: 0, flight: 0, audioMacaw: 80, audioMacawChance: 90, routes: {} })
+    assert.match(await host.locator('.flight h3').textContent(), /Map Strike/)
+    await patch({ routes: { audioMacawStrike: 1 } })
+    assert.match(await host.locator('.flight h3').textContent(), /Strike mapped/)
     await host.evaluate(el => { el.running = true })
     assert.match(await status(), /3 layers/)
     await patch({ audioLevel: 0 })
@@ -303,7 +280,7 @@ export async function checkAviary(page) {
       return bad
     })
     assert.deepEqual(overflow, [])
-    console.log('Aviary stereo, flybys, all 14 controls, recipes, mapping, pins and 244–940 px layouts passed')
+    console.log('Aviary stereo, flybys, all 15 controls, recipes, mapping, pins and 244–940 px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())
   }
