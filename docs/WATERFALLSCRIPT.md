@@ -70,7 +70,7 @@ The `tabs(...)` layout in a script groups controls inside one answer. The termin
 
 Open the palette beside the docking arrow. Choose **Ocean**, **Phosphor**, **Amber** or **Orchid**. Slide **Opacity** from 100% down to 20% to see the waterfall through the transcript. Text and controls stay solid. When the system requests reduced transparency or forced colors, the background stays opaque.
 
-Each terminal starts in Ocean at 100%. **Reset** in the palette restores that look without changing your code. **Done** or **Escape** closes the controls. Reopening a terminal brings its colors back. Reloading the page clears the sessions.
+Each terminal starts in Ocean at 100%. **Reset** in the palette restores that look without changing your code. Click the palette again or press **Escape** to close the controls. Reopening a terminal brings its colors back. Reloading the page clears the sessions.
 
 ## Make a reusable control
 
