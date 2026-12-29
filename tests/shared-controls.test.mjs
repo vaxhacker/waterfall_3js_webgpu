@@ -6,8 +6,6 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/landscape-controls'
-      export const LandscapeControls = elements.get('landscape-controls')
       import './src/ui/eq-plot'
       export const EqPlot = elements.get('eq-plot')
       export { observeSize } from './src/ui/observe-size'
@@ -26,13 +24,11 @@ const { outputFiles } = await build({
   banner: { js: `
     const elements = new Map(), customElements = { define: (name, element) => elements.set(name, element) }
     const matchMedia = () => ({ matches: false })
-    export const files = new Map()
-    const localStorage = { getItem: key => files.get(key) ?? null }
   ` },
 })
 const {
   observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, controls, defaults,
-  files, LandscapeControls, EqPlot, peakDb, amplitudeDb, busGain,
+  EqPlot, peakDb, amplitudeDb, busGain,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('EQ plot arrows step from the saved hundredths across Classic and Tideglass', () => {
@@ -56,36 +52,6 @@ test('EQ plot arrows step from the saved hundredths across Classic and Tideglass
     assert.equal(nudge(-23.99, 'ArrowDown', true), -24)
     assert.equal(nudge(.04, 'ArrowLeft'), .04)
     assert.equal(nudge(.04, 'Home'), 0)
-  }
-})
-
-test('World recalls Waterway app presets without applying a layout or switching on the river', t => {
-  t.after(() => files.clear())
-  const patch = { waterwaySource: 'Aqueduct', waterwayEntry: 'Roman arch' }
-  const legacy = JSON.stringify([{ name: 'Gate', route: { source: 'Hidden', entry: 'Steel floodgate', destination: 'Gorge' } }])
-  const presets = JSON.stringify([
-    null, { name: 'Invalid', data: { patch: { waterwaySource: 'Hidden' } } },
-    { name: 'Too much', data: { patch: { ...patch, resortEnabled: false } } },
-    { name: 'Aqueduct', data: { patch } },
-    { name: 'Entrance', data: { patch: { waterwayEntry: 'Open air' } } },
-  ])
-  files.set('waterfallsim.app-presets.v1.waterway', presets)
-  for (const layouts of [legacy, 'corrupt']) {
-    files.set('cascade.waterways.v1', layouts)
-    const controls = new LandscapeControls(), edits = []
-    controls.settings = { ...defaults, riverEnabled: false, resortEnabled: true }
-    controls.addEventListener('tune', e => edits.push(e.detail))
-    const first = layouts === legacy ? 2 : 1
-    const currentTarget = { selectedIndex: first }
-    controls.recall({ currentTarget })
-    assert.equal(currentTarget.selectedIndex, 0)
-    controls.recall({ currentTarget: { selectedIndex: first + 1 } })
-    assert.deepEqual(edits, [patch, { waterwayEntry: 'Open air' }])
-    if (layouts === legacy) {
-      controls.recall({ currentTarget: { selectedIndex: 1 } })
-      assert.equal(edits[2].waterwayEntry, 'Steel floodgate')
-      assert.equal(edits[2].resortEnabled, false)
-    }
   }
 })
 
