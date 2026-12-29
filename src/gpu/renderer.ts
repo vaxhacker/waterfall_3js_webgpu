@@ -486,23 +486,26 @@ export class Renderer {
   prefetch(s: Settings, compile: boolean | 'cut' = true, blends?: readonly Settings[]) {
     this.materials.prefetch(s)
     if (!compile) return
-    return this.p.gather(() => {
-      if (compile === 'cut') {
-        // A cut only needs the incoming sheet, even if the outgoing water was stained.
-        this.hint(s, { target: 'cut' })
-      } else {
-        this.compileScene(s)
-        if (!blends) return
-        for (const one of blends) this.compileScene(one, true)
-      }
-      // An automatic throw can start on the first tick after an empty opening.
-      // Prepare its landing with the scene so neither draw has to compile a pass.
-      if (s.autoSkip) this.warmSplash(s)
-      else {
-        if (boiling(s).heat) this.warmSplash(s, ['glass'])
-        if (s.checkerBall) this.warmSplash(s, ['bodies'])
-      }
-    }, compile === 'cut' ? 'cut' : !!blends)
+    return this.p.gather(
+      () => {
+        if (compile === 'cut') {
+          // A cut only needs the incoming sheet, even if the outgoing water was stained.
+          this.hint(s, { target: 'cut' })
+        } else {
+          this.compileScene(s)
+          if (!blends) return
+          for (const one of blends) this.compileScene(one, true)
+        }
+        // An automatic throw can start on the first tick after an empty opening.
+        // Prepare its landing with the scene so neither draw has to compile a pass.
+        if (s.autoSkip) this.warmSplash(s)
+        else {
+          if (boiling(s).heat) this.warmSplash(s, ['glass'])
+          if (s.checkerBall) this.warmSplash(s, ['bodies'])
+        }
+      },
+      compile === 'cut' ? 'cut' : !!blends,
+    )
   }
 
   /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
