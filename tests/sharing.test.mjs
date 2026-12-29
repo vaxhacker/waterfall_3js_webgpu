@@ -1046,8 +1046,10 @@ test('earlier Soft Landing edits keep their close-up and metal strands', async (
     frameY: .4, frameZ: -1.4, framePitch: 5, basin: 33, metalCords: 18, timeScale: .17,
     fov: 28, swell: .63, spray: 85, normal: 108, metalRough: .114,
     keyPower: 0, keyY: 6, keyColor: .34, keyRadius: .8, keyCone: 65,
-    zoneSheetBrightness: 0, zoneSheetSaturation: 0,
-  }, { frameY: .5, metalCords: 9 })
+    zoneSheetBrightness: 0, zoneSheetSaturation: 0, sheetLocal: 0, sheetBlur: .15, sheetLuster: 1,
+    metalRise: .14, metalMouth: .92, foam: 85, aperture: 7, skySaturation: 1,
+    tintWaterHue: 182, tintWaterSaturation: 78, tintWaterLightness: 46, tintWaterAmount: 0,
+  }, { frameY: .5, metalCords: 9, zoneSheetBrightness: 1, zoneSheetSaturation: -70, sheetLocal: .6 })
 })
 
 test('the radio presets keep their side streams only in earlier edits', async () => {
