@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three'
-import { jointIndex, joints, type Joint, type Point3, type Rig } from './deer-rig'
+import { jointIndex, joints, type Joint, type Point3, type Rig } from '@waterfallsim/studio/graphics/deer-rig'
 
 /** One hoof: where the middle of its sole is in the world, how far the toe
  * tips down, how far knee and hock fold beyond what the reach asks for, and
@@ -34,8 +34,12 @@ export interface DeerPose {
   neck: readonly [up: number, left: number, stretch?: number]
   /** How much farther up its upper half points, while it is still on its way. */
   crook?: number
+  /** How far the neck is steadied against the sideways lean of the breast. */
+  steady?: number
   /** The skull against the horizon: nose up, turned to the left of the body, tilted. */
   head: readonly [up: number, left: number, tilt: number]
+  /** A sip, from drawing water at the lips to swallowing down the throat. */
+  sip?: { phase: number; strength: number }
   jaw: number
   /** Sideways angle of the lower jaw during a chew. */
   grind?: number
@@ -75,39 +79,102 @@ export const feetOf = once(({ at }) =>
 /** How much of the neck's bend each of its joints has taken. Raised, it bends
  * most in the middle; lowered, at the withers. */
 const raised = [0.4, 0.8, 1] as const,
-  lowered = [0.66, 0.92, 1] as const
+  lowered = [0.65, 0.79, 1] as const
 const bends = (up: number) => (up > 0 ? raised : lowered)
 
-/** How far to lower the neck so that the mouth comes to a height, for a chest
- * that sank and tipped and a nose held at an angle. */
+// The upright model already bends between vertebrae. Spread a bow across
+// that curve so all three lengths point down the neck, even at full reach.
+const segments = once(({ at }) => {
+  const chain = [at.neck1, at.neck2, at.neck3, at.head]
+  return chain.slice(1).map((p, i) => [p[1] - chain[i]![1], p[2] - chain[i]![2]] as const)
+})
+const lift = (dy: number, dz: number, up: number) => dy * Math.cos(up) + dz * Math.sin(up)
+const ahead = (dy: number, dz: number, up: number) => dz * Math.cos(up) - dy * Math.sin(up)
+const turned = (pitch: number, up: number, nose: number, i: number) =>
+  i < 2 ? pitch + up * bends(up)[i]! : 0.7 * (pitch + up) + 0.3 * nose
+
+/** How far to lower the neck so that the mouth reaches a tuft of grass. */
 export function neckTo(
-  { at, skull }: Rig,
+  rig: Rig,
   mouth: number,
   { rise, pitch, nose, stretch }: { rise: number; pitch: number; nose: number; stretch: number },
 ) {
-  const chain = (['neck1', 'neck2', 'neck3', 'head'] as const).map(name => at[name]),
-    [, y, z] = chain[0]!,
-    middle = at.loin[1]
-  // Up is a turn from +Z to +Y, as for the pose.
-  const lift = (dy: number, dz: number, up: number) => dy * Math.cos(up) + dz * Math.sin(up)
+  const { at, skull } = rig,
+    [, y, z] = at.neck1,
+    middle = at.loin[1],
+    chain = segments(rig)
   const base = middle + rise + lift(y - middle, z, pitch) + skull * lift(-0.16, 0.86, nose)
-  // The last joint turns part of the way with the skull, as in solvePose.
-  const turned = (up: number, i: number) =>
-    i < 2 ? pitch + up * bends(up)[i]! : 0.7 * (pitch + up) + 0.3 * nose
-  const height = (up: number) => {
-    let sum = base
-    for (let i = 0; i < 3; i++)
-      sum += stretch * lift(chain[i + 1]![1] - chain[i]![1], chain[i + 1]![2] - chain[i]![2], turned(up, i))
-    return sum
-  }
-  let low = -2.7,
-    high = 0
-  for (let i = 0; i < 18; i++) {
+  return lowerUntil(
+    -2.7,
+    up =>
+      base +
+      stretch * chain.reduce((h, [dy, dz], i) => h + lift(dy, dz, turned(pitch, up, nose, i)), 0) -
+      mouth,
+  )
+}
+
+function lowerUntil(low: number, above: (up: number) => number) {
+  let high = 0
+  for (let i = 0; i < 16; i++) {
     const half = (low + high) / 2
-    if (height(half) > mouth) high = half
+    if (above(half) > 0) high = half
     else low = half
   }
   return (low + high) / 2
+}
+
+export const drinkingNose = -1.01
+
+/** Drinking on a bank or in the shallows. In model metres, relative to the
+ * standing spot. The same chain gives placement the patch the lips can reach
+ * and motion the pose to reach it. The nostrils sit just above the upper lip
+ * (row 0, point 5 of the head net). */
+export function drinkAt(rig: Rig, water: number, slope: number, roll: number, rise: number) {
+  const { at, skull } = rig,
+    chain = segments(rig),
+    tall = at.bladeL[1],
+    middle = at.loin[1]
+  const [, y, z] = at.neck1,
+    dy = (y - middle) * Math.cos(roll),
+    side = -(y - middle) * Math.sin(roll)
+  const nose = drinkingNose,
+    stretch = 1.1,
+    lipY = -0.105 * skull,
+    lipZ = 0.95 * skull
+  // Take the last few centimetres with the shoulders. A fawn's legs are
+  // proportionally longer so it needs more of this even on a level bank.
+  const lean = (up: number) => Math.min(1, Math.max(0, (-up - 1.55) / 0.85))
+  const pitchAt = (up: number) => slope - 0.07 - 0.11 * lean(up)
+  const sink = (up: number) => tall * (0.055 + 0.11 * lean(up))
+  const height = (up: number) => {
+    const pitch = pitchAt(up)
+    return (
+      rise +
+      middle -
+      sink(up) +
+      lift(dy, z, pitch) +
+      lift(lipY, lipZ, nose) +
+      stretch * chain.reduce((h, [v, w], i) => h + lift(v, w, turned(pitch, up, nose, i)), 0)
+    )
+  }
+  const neck = lowerUntil(-2.55, up => height(up) - water + 0.009 * skull),
+    pitch = pitchAt(neck)
+  const forward = 0.04 * tall * lean(neck)
+  const reach =
+    forward +
+    ahead(dy, z, pitch) +
+    ahead(lipY, lipZ, nose) +
+    stretch * chain.reduce((d, [v, w], i) => d + ahead(v, w, turned(pitch, neck, nose, i)), 0)
+  return {
+    neck,
+    stretch,
+    rise: -sink(neck),
+    pitch: pitch - slope,
+    forward,
+    reach,
+    side,
+    height: height(neck),
+  }
 }
 
 /** Which way each bone of a folded leg points, and how far the leg turns out.
@@ -268,8 +335,11 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
   // The neck shares its turn between three joints, most of it low down.
   const [up, left, stretch = 1] = pose.neck,
     [low, middling, top] = bends(up)
+  const collar = pose.steady
+    ? spin.chest.clone().multiply(turn(Z, -pose.steady * (pose.roll + shoulders)))
+    : spin.chest
   const lift = (share: number, turned: number) =>
-    spin.chest
+    collar
       .clone()
       .multiply(turn(Y, left * turned))
       .multiply(turn(X, -up * share - crook * turned * turned))
@@ -381,6 +451,11 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
       }
       set(hoof, joint, flat)
     }
+  // Blend the skin rotation at each hinge after placing the joints.
+  // Each cross-section turns as a whole, preserving depth at the withers.
+  spin.neck3.slerp(spin.neck2, 0.45)
+  spin.neck2.slerp(spin.neck1, 0.22)
+  spin.neck1.slerp(spin.chest, 0.28)
   // From the modelled place of a point to the world.
   for (const name of joints) {
     const e = matrix.makeRotationFromQuaternion(spin[name]).elements,

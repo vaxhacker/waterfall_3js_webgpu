@@ -1,18 +1,23 @@
+import { watchTuning } from '@waterfallsim/studio/ui/concert-tuning'
+import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { html, type PropertyDeclarations } from 'lit'
-import { arrive, setSavedSwitch, savedSwitch, type Source } from '../sim/arrival'
-import { routedDial as mapped } from '../sim/macro-dials'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { VoiceReading } from '../sim/voice'
-import { SceneHands } from './scene-part'
-import { SceneGesture } from './scene-gesture'
-import { SettingsPanel, emit } from './fields'
-import { displayValue } from './parameter-help'
-import { PanelOutput } from './panel-output'
-import './preset-picker'
+import { arrive, setSavedSwitch, savedSwitch, type Source } from '@waterfallsim/studio/scene/arrival'
+import { routedDial as mapped } from '@waterfallsim/studio/scene/macro-dials'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { VoiceReading } from '@waterfallsim/studio/scene/voice'
+import { SceneHands } from '@waterfallsim/studio/ui/scene-part'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import { SettingsPanel, emit } from '@waterfallsim/studio/ui/fields'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
+import '@waterfallsim/studio/ui/preset-picker'
 
 /** The app supplies read-only transport and meter access. An instrument
  * cannot open an AudioContext or override the listener's mute switch. */
 export abstract class InstrumentPanel extends SettingsPanel {
+  private readonly referenceHz = watchTuning(this)
+  /** Keep note spellings and editable dials in the written key. */
+  protected tunedHz(hz: number) { return hz * (this.referenceHz() / standardA) }
   static override properties:PropertyDeclarations={
     scene:{attribute:false},
     base:{attribute:false},

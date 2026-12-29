@@ -1,4 +1,4 @@
-import { validTrack, type Track } from './sim/pathfinder'
+import { validTrack, type Track } from '@waterfallsim/studio/scene/pathfinder'
 
 // One object per scene. A single IndexedDB put replaces the old path atomically,
 // with room for full frame precision without using the desktop settings quota.

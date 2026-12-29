@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 // Four groups per bar. X is an accent, x a full hit, g a ghost,
 // d and r a double and triple. A question mark is a seeded fill.
@@ -86,7 +86,7 @@ function velocity(beat: (typeof beats)[number]) {
 
 export const drumDials = defineDials({
   audioBreakKit: [0, 'Drum sound', 0, 2, 1, '',
-    'Synth follows the Night glass blend. Punch and Mutant play Legowelt drums on the same pattern, with the same velocity, trims, tuning and decay.'],
+    'Synth generates each drum hit. Punch and Mutant play Legowelt drums on the same pattern, with the same velocity, trims, tuning and decay.'],
   audioBreakPattern: [
     0,
     'Drum pattern',

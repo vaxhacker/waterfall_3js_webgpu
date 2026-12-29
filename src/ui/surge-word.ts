@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import { valueScale } from '../sim/value-scale'
-import './drawn-slider'
-import './precise-value'
-import { word, wordWidth } from './stacks-letters'
+import { valueScale } from '@waterfallsim/studio/scene/value-scale'
+import '@waterfallsim/studio/ui/drawn-slider'
+import '@waterfallsim/studio/ui/precise-value'
+import { word, wordWidth } from '@waterfallsim/studio/ui/stacks-letters'
 import styles from './styles/surge-word.css'
 
 const scale = valueScale(0, 1, .01)

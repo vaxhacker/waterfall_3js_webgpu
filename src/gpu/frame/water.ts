@@ -1,34 +1,34 @@
 import type { Vector3 } from 'three'
-import { noBoil } from '../../sim/cascade'
-import { flightUniforms } from '../../sim/decompression'
-import { shapeUniforms } from '../../sim/drop-profile'
-import { riverVelocity } from '../../sim/environment'
-import { floodActive, floodLevel, shoreBand } from '../../sim/flood-memory'
-import type { GeometryScale } from '../../sim/geometry-detail'
-import { lakeCliffUniforms } from '../../sim/lake-cliff'
-import { inBlocks } from '../../sim/long-clock'
-import { neonUniforms } from '../../sim/neon'
-import { orreryUniforms } from '../../sim/orrery'
-import { palaceUniforms } from '../../sim/palace'
-import { deerLimit } from '../../sim/placed-deer'
-import { type FallsLook, realFallsUniforms } from '../../sim/real-falls'
-import { resortUniforms } from '../../sim/resort'
-import { poolStage } from '../../sim/ripples'
-import { authoredSettings } from '../../sim/settings'
-import { shroomUniforms } from '../../sim/shroom-traits'
-import { plainSurges } from '../../sim/surge-kinds'
-import { capillaryUniforms } from '../../sim/tension'
-import type { Terrain } from '../../sim/terrain'
-import { stainUniforms } from '../../sim/water-stain'
-import type { stormSky } from '../../sim/weather-input'
-import type { DeerHerd } from '../deer-herd'
-import { hempUniforms } from '../hemp'
-import { towerLight } from '../lighthouse'
-import { type LipStones, noLipStones } from '../lip-rapids'
-import { phaseUniforms } from '../liquid-phases'
-import { canopyUniforms } from '../redwoods/air'
-import type { FrameScene } from './scene'
-import type { FrameWriter } from './writer'
+import { noBoil } from '@waterfallsim/studio/scene/cascade'
+import { flightUniforms } from '@waterfallsim/studio/scene/decompression'
+import { shapeUniforms } from '@waterfallsim/studio/scene/drop-profile'
+import { riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { floodActive, floodLevel, shoreBand } from '@waterfallsim/studio/scene/flood-memory'
+import type { GeometryScale } from '@waterfallsim/studio/scene/geometry-detail'
+import { lakeCliffUniforms, oceanAmplitude } from '@waterfallsim/studio/scene/lake-cliff'
+import { inBlocks } from '@waterfallsim/studio/scene/long-clock'
+import { neonUniforms } from '@waterfallsim/studio/scene/neon'
+import { orreryUniforms } from '@waterfallsim/studio/scene/orrery'
+import { palaceUniforms } from '@waterfallsim/studio/scene/palace'
+import { deerLimit } from '@waterfallsim/studio/scene/placed-deer'
+import { type FallsLook, realFallsUniforms } from '@waterfallsim/studio/scene/real-falls'
+import { resortUniforms } from '@waterfallsim/studio/scene/resort'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
+import { authoredSettings } from '@waterfallsim/studio/scene/settings'
+import { shroomUniforms } from '@waterfallsim/studio/scene/shroom-traits'
+import { plainSurges } from '@waterfallsim/studio/scene/surge-kinds'
+import { capillaryUniforms } from '@waterfallsim/studio/scene/tension'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { stainUniforms } from '@waterfallsim/studio/scene/water-stain'
+import type { stormSky } from '@waterfallsim/studio/scene/weather-input'
+import type { DeerHerd } from '@waterfallsim/studio/graphics/deer-herd'
+import { hempUniforms } from '@waterfallsim/studio/graphics/hemp'
+import { towerLight } from '@waterfallsim/studio/graphics/lighthouse'
+import { type LipStones, noLipStones } from '@waterfallsim/studio/graphics/lip-rapids'
+import { phaseUniforms } from '@waterfallsim/studio/graphics/liquid-phases'
+import { canopyUniforms } from '@waterfallsim/studio/graphics/redwoods/air'
+import type { FrameScene } from '@waterfallsim/studio/graphics/frame/scene'
+import type { FrameWriter } from '@waterfallsim/studio/graphics/frame/writer'
 
 interface Water {
   runoff: ArrayLike<number>
@@ -64,7 +64,7 @@ export function writeWater(u: FrameWriter, scene: FrameScene, options: Water) {
   u.block('palace', palaceUniforms(s))
   u.block('resort', resortUniforms(s))
   u.row('flood', floodLevel(s, camera.pictureTime), s.floodStain / 100, s.floodMoss / 100, +floodActive(s))
-  u.row('shore', ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0)
+  u.row('shore', ...shoreBand(authoredSettings(s)), s.floodLife / 100, oceanAmplitude(s))
   u.block('highWater', sim.floodMemory.bands)
 }
 
@@ -101,6 +101,27 @@ export function writeFalls(u: FrameWriter, scene: FrameScene, options: Falls) {
   u.block('waders', deer?.legsInWater(poolStage(s, camera.pictureTime)) ?? noLegs)
   u.block('lakeCliff', lakeCliffUniforms(s))
   u.block('stain', stainUniforms(inked))
+}
+
+export function writeSips(u: FrameWriter, deer: DeerHerd | undefined) {
+  u.block('sips', deer?.sips ?? noLegs)
+}
+
+/** The bank and falling fog share the grid but work without water. Keep
+ * their density at zero until that grid is ready for this view. */
+export function writeMistfall(u: FrameWriter, { s }: FrameScene, visible: boolean) {
+  const heading = (s.mistfallHeading * Math.PI) / 180
+  u.row('mistfall', visible ? s.mistfall : 0, s.mistfallSpeed, s.mistfallWidth, s.mistfallSpread)
+  u.row('mistfallRoute', s.mistfallSource, s.mistfallAim, s.mistfallThrow, s.mistfallDirected)
+  u.row(
+    'bankMist',
+    visible ? s.mistfallBankLeft : 0,
+    visible ? s.mistfallBankRight : 0,
+    s.mistfallBankWidth,
+    s.mistfallBankHeight,
+  )
+  u.row('bankPool', s.opening, s.bankStart, 0, 0)
+  u.row('mistfallPool', Math.sin(heading), Math.cos(heading), s.mistfallCurl, 0)
 }
 
 interface Banks {

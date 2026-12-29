@@ -1,5 +1,5 @@
-import { ShaderSource } from './shader-source'
-import { reflectionMargin, type PuddleArt, type PuddleLayout } from '../ui/puddle'
+import { ShaderSource } from '@waterfallsim/studio/graphics/shader-source'
+import { reflectionMargin, type PuddleArt, type PuddleLayout } from '@waterfallsim/studio/ui/puddle'
 
 /** The part of the pool on screen, in metres. */
 export interface PoolArea {

@@ -1,6 +1,6 @@
-import { drawing, drawingRecipes } from './drawing'
-import { controls, defaults, looks, type Parameter, type Settings } from './settings'
-import { printRecipe, prints, textureGroups, type StudioLook } from './textures'
+import { drawing, drawingRecipes } from '@waterfallsim/studio/scene/drawing'
+import { controls, defaults, looks, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { printRecipe, prints, textureGroups, type StudioLook } from '@waterfallsim/studio/scene/textures'
 
 type Look = Settings['look']
 const drawingKeys = Object.keys(drawing.controls) as (keyof typeof drawing.controls)[]

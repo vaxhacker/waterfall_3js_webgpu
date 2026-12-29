@@ -6,54 +6,80 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/landscape-controls'
-      export const LandscapeControls = elements.get('landscape-controls')
+      import './src/ui/eq-plot'
+      export const EqPlot = elements.get('eq-plot')
+      export { toneCurve } from './src/sim/equalizer'
       export { observeSize } from './src/ui/observe-size'
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
       export { channelStatus, outputPath } from './src/ui/channel-status'
+      export { peakDb } from './src/ui/visible-meter'
+      export { amplitudeDb } from './src/audio/meter-session'
+      export { busGain } from './src/sim/mixer'
       export { GestureAxis } from './src/ui/gesture-axis'
-      export { defaults } from './src/sim/settings'
+      export { controls, defaults } from './src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
   loader: { '.bin': 'empty', '.webp': 'empty', '.css': 'empty' },
   banner: { js: `
     const elements = new Map(), customElements = { define: (name, element) => elements.set(name, element) }
-    export const files = new Map()
-    const localStorage = { getItem: key => files.get(key) ?? null }
+    const matchMedia = () => ({ matches: false })
   ` },
 })
-const { observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, defaults, files, LandscapeControls } =
-  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const {
+  observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, controls, defaults,
+  EqPlot, toneCurve, peakDb, amplitudeDb, busGain,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
-test('World recalls Waterway app presets without applying a layout or switching on the river', t => {
-  t.after(() => files.clear())
-  const patch = { waterwaySource: 'Aqueduct', waterwayEntry: 'Roman arch' }
-  const legacy = JSON.stringify([{ name: 'Gate', route: { source: 'Hidden', entry: 'Steel floodgate', destination: 'Gorge' } }])
-  const presets = JSON.stringify([
-    null, { name: 'Invalid', data: { patch: { waterwaySource: 'Hidden' } } },
-    { name: 'Too much', data: { patch: { ...patch, resortEnabled: false } } },
-    { name: 'Aqueduct', data: { patch } },
-    { name: 'Entrance', data: { patch: { waterwayEntry: 'Open air' } } },
-  ])
-  files.set('waterfallsim.app-presets.v1.waterway', presets)
-  for (const layouts of [legacy, 'corrupt']) {
-    files.set('cascade.waterways.v1', layouts)
-    const controls = new LandscapeControls(), edits = []
-    controls.settings = { ...defaults, riverEnabled: false, resortEnabled: true }
-    controls.addEventListener('tune', e => edits.push(e.detail))
-    const first = layouts === legacy ? 2 : 1
-    const currentTarget = { selectedIndex: first }
-    controls.recall({ currentTarget })
-    assert.equal(currentTarget.selectedIndex, 0)
-    controls.recall({ currentTarget: { selectedIndex: first + 1 } })
-    assert.deepEqual(edits, [patch, { waterwayEntry: 'Open air' }])
-    if (layouts === legacy) {
-      controls.recall({ currentTarget: { selectedIndex: 1 } })
-      assert.equal(edits[2].waterwayEntry, 'Steel floodgate')
-      assert.equal(edits[2].resortEnabled, false)
+test('EQ inspection keeps deep finite gain distinct from the curve floor and silence', () => {
+  const hz = 16000
+  const cursor = 4 + 92 * Math.log10(hz / 20) / 3
+  const label = {}
+  const node = { firstElementChild: label, style: { setProperty() {} }, classList: { toggle() {} } }
+  function gain(db) {
+    const plot = {
+      responseAt(at) { assert.equal(at, hz); return db },
+      renderRoot: { querySelector: () => node },
     }
+    EqPlot.prototype.inspect.call(plot, cursor)
+    assert.match(label.textContent, /^16000 Hz · /)
+    return label.textContent.split(' · ').at(-1)
+  }
+  const low = { type: 'lowpass', hz: 80, q: Math.SQRT1_2, gain: 0 }
+  const [cut] = toneCurve([low], [hz], 48000)
+  assert.ok(cut < -90 && cut > -120)
+  assert.equal(gain(cut), cut.toFixed(1) + ' dB')
+  const [floor] = toneCurve([low, low], [hz], 48000)
+  assert.equal(floor, -120)
+  assert.equal(gain(floor), '≤-120.0 dB')
+  assert.equal(gain(-Infinity), '−∞ dB')
+  assert.equal(gain(-.004), '0.0 dB')
+  assert.equal(gain(1.1), '+1.1 dB')
+  assert.equal(gain(NaN), '— dB')
+})
+
+test('EQ plot arrows step from the saved hundredths across Classic and Tideglass', () => {
+  const plot = new EqPlot()
+  let gain
+  plot.addEventListener('edit-point', event => { gain = event.detail.gain })
+  function nudge(start, key, shiftKey = false) {
+    gain = undefined
+    plot.points = [{ type: 'peaking', hz: 1000, q: 1, gain: start }]
+    plot.nudge({ key, shiftKey, preventDefault() {}, stopPropagation() {} }, 0)
+    return gain
+  }
+  for (const mastering of [false, true]) {
+    plot.mastering = mastering
+    assert.equal(nudge(.04, 'ArrowUp', true), mastering ? .08 : .14)
+    assert.equal(plot.span, mastering ? 3 : 18)
+    assert.equal(nudge(-.04, 'ArrowDown', true), mastering ? -.08 : -.14)
+    assert.equal(nudge(23.96, 'ArrowDown'), 22.96)
+    assert.equal(plot.span, 24)
+    assert.equal(nudge(23.99, 'ArrowUp', true), 24)
+    assert.equal(nudge(-23.99, 'ArrowDown', true), -24)
+    assert.equal(nudge(.04, 'ArrowLeft'), .04)
+    assert.equal(nudge(.04, 'Home'), 0)
   }
 })
 
@@ -148,6 +174,23 @@ test('tabs wrap, keep modifier shortcuts free and only move vertically in a row 
   assert.equal(tabIndexFor({ key: 'Home' }, 0, 0), undefined)
   for (const modifier of ['ctrlKey', 'metaKey', 'altKey'])
     assert.equal(tabIndexFor({ key: 'ArrowLeft', [modifier]: true }, 2, 4), undefined)
+})
+
+test('a mixer fader mutes at its bottom while the desk meter clips only the reading', () => {
+  for (const key of ['audioMixChoirDry', 'audioMixChoirTapeA', 'audioMixChoirTapeB', 'audioTapeALevel', 'audioTapeBLevel'])
+    assert.deepEqual(controls[key].slice(1), [-60, 6, .1, 'dB'], key)
+  assert.equal(busGain(-60), 0)
+  assert.equal(busGain(-20), .1)
+  assert.equal(busGain(0), 1)
+  for (const db of [-59.9, -20, 0, 6]) {
+    const signal = busGain(db)
+    assert.ok(Math.abs(peakDb(signal) - db) < 1e-9, db)
+    assert.ok(Math.abs(amplitudeDb(signal) - db) < 1e-9, db)
+  }
+  assert.equal(amplitudeDb(0), -Infinity)
+  assert.equal(amplitudeDb(10), 20)
+  assert.equal(peakDb(10), 6)
+  for (const value of [0, .0001, NaN, Infinity]) assert.equal(peakDb(value), -60)
 })
 
 test('a strip reports the first silent stage but distinguishes dry mute from muted sends', () => {

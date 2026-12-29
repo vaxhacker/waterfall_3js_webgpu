@@ -10,9 +10,9 @@ import {
   xmasLightShows,
   xmasThemes,
   xmasToppers,
-} from './christmas'
-import { readLetters, writeLetters } from './letters'
-import { settingGroup } from './setting-group'
+} from '@waterfallsim/studio/scene/christmas'
+import { readLetters, writeLetters } from '@waterfallsim/studio/scene/letters'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 /** One Christmas tree where somebody put it. Every number is rounded to what a
  * saved scene can hold: a centimeter, 32 heights and 128 directions. */

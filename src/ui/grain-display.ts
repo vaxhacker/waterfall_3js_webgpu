@@ -1,14 +1,15 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { GestureAxis } from './gesture-axis'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { watchTuning } from '@waterfallsim/studio/ui/concert-tuning'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
-import { grainFigure, grainRate } from '../sim/grain-score'
-import type { AudioDesign } from '../sim/audio-design'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
-import { SceneGesture } from './scene-gesture'
-import { HeldSettings } from './held-value'
-import { drawCloud } from './grain-cloud'
-import { peakDb, VisibleMeter } from './visible-meter'
+import { grainFigure, grainRate } from '@waterfallsim/studio/scene/grain-score'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { drawCloud } from '@waterfallsim/studio/ui/grain-cloud'
+import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/grain-display.css'
 
 const states = { rolling: 'Rolling', held: 'Frozen', arming: 'Filling', loading: 'Starting', unavailable: 'Live unavailable' }
@@ -224,6 +225,7 @@ class GrainDisplay extends LitElement {
 customElements.define('grain-display', GrainDisplay)
 
 class GrainFigure extends LitElement {
+  private readonly referenceHz = watchTuning(this)
   static override properties = {
     score: { attribute: false }, clock: { attribute: false }, running: { type: Boolean }, pressed: { attribute: false },
   }
@@ -248,7 +250,7 @@ class GrainFigure extends LitElement {
     return html`<div class="figure" ?data-idle=${idle} data-tip=${`${name} · ${tip}`}>
       <div class="readout">
         <b>${held ? `Pad +${this.pressed}` : s.audioGrainBurst ? `${steps.length} steps` : 'Burst mix off'}</b>
-        <span>${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
+        <span>${s.audioTempo} BPM · ${+(s.audioRoot * this.referenceHz() / 440).toFixed(1)} Hz</span>
       </div>
       <svg viewBox="0 0 360 40" preserveAspectRatio="none" role="img" aria-label=${`${name} · ${steps.length} steps`}>
         ${steps.map((pitch, i) => svg`<g ?data-now=${i === step}>

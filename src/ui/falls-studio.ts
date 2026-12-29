@@ -1,27 +1,27 @@
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
-import { channelIndicator } from './channel-indicator'
-import { channelStatus } from './channel-status'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { copyParkedLevels, sourcePower } from '../sim/arrival'
-import { noSignal, type MeterReader } from '../sim/mixer'
-import { controls } from '../sim/settings'
-import { fallsStrip } from '../sim/strip-catalog'
-import { advice } from './advice'
-import { LayerFaders } from './layer-faders'
-import { InstrumentPanel } from './instrument-panel'
-import { paintBasin, paintCurtain, paintMist, shimmer } from './falls-plate'
-import './device-power'
-import './stereo-meter'
+import { copyParkedLevels, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
+import { noSignal, type MeterReader } from '@waterfallsim/studio/scene/mixer'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { fallsStrip } from '@waterfallsim/studio/scene/strip-catalog'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { LayerFaders } from '@waterfallsim/studio/ui/layer-faders'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { paintBasin, paintCurtain, paintMist, shimmer } from '@waterfallsim/studio/ui/falls-plate'
+import '@waterfallsim/studio/ui/device-power'
+import '@waterfallsim/studio/ui/stereo-meter'
 import styles from './styles/falls-studio.css'
 
 const layers = fallsStrip.sources
 type Layer = typeof layers[number]
 
-// A mix never changes the shared tide or the level of the recording.
+// A mix never changes the tide.
 const dryTip = 'Stereo peaks on Falls after inserts, pan and Dry gain. The meter excludes sends, Recording and Master processing.'
-const tideTip = 'Level preview over 30 seconds. The same tide changes brightness on Falls and Recording. The curve starts at a crest.'
+const tideTip = 'Level preview over 30 seconds. The tide also changes the brightness of Falls. The curve starts at a crest.'
 const logo = html`<svg width="45" height="45" viewBox="0 0 46 46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
   <path d="M9 36A20 20 0 1 1 40 33M5 36h36M10 40h26M17 44h12"/>
   <path d="M2 16H11Q19 16 19 25V31Q19 36 13 36M5 12H11Q23 12 23 24V36M8 8H11Q27 8 27 24V30Q27 36 33 36M43 20H39Q31 20 31 27V31H37"/>
@@ -113,7 +113,7 @@ export class FallsStudio extends InstrumentPanel {
 
   private get block() {
     const s = this.settings
-    const source = layers.some(key => s[key] || s.routes[key]) ? '' : 'Raise a Falls fader'
+    const source = sourceOn(this.own, fallsStrip) ? '' : 'Raise a Falls fader'
     return channelStatus(s, this.running, 'Falls', source, undefined, this.outputs)
   }
 
@@ -137,6 +137,8 @@ export class FallsStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings
     const block = this.block
+    // Low roar controls the brightness of the falls. Keep the water visible in a silent mix.
+    const curtain = .58 + .42 * Math.sqrt(s.audioRoar / 100)
     // Bubble gaps are (0.25 + 1.5 * random) / rate, so this is the
     // long-run mean, not a count of notes the engine has just scheduled.
     const rate = s.audioDrops ? (.5 + .13 * s.audioDrops).toFixed(1) : '0'
@@ -144,10 +146,10 @@ export class FallsStudio extends InstrumentPanel {
       <header>
         <h2>${logo}${appTitles.falls}</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${this.own}
-          hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
+          hint="Sets Low roar, Fine spray and Bubble density. Keeps the tide."></preset-picker>
         <div class="power">
-          <device-power label="Falls" .enabled=${layers.some(key => this.own[key] > 0)}
-            hint="Turn off roar, spray and bubbles together. Turn back on to restore their levels. Recording and the shared tide stay unchanged."
+          <device-power label="Falls" .enabled=${sourceOn(this.own, fallsStrip)}
+            hint="Turn off roar, spray and bubbles together. Turn back on to restore their levels. Recording and the tide stay unchanged."
             @power-change=${this.power}></device-power>
           ${channelIndicator(s, 'Falls', block)}
         </div>
@@ -155,7 +157,7 @@ export class FallsStudio extends InstrumentPanel {
       <section class="mix" aria-label="Falls mix">
         <div class="stage">
           <canvas class="basin" aria-hidden="true"></canvas>
-          <canvas class="curtain" aria-hidden="true" style=${`opacity:${Math.sqrt(s.audioRoar / 100)}`}></canvas>
+          <canvas class="curtain" aria-hidden="true" style=${`opacity:${curtain}`}></canvas>
           <canvas class="mist" aria-hidden="true" style=${`opacity:${s.audioSpray / 100}`}></canvas>
           <canvas class="surface" width="640" height="320" aria-hidden="true"></canvas>
           ${layers.map(key => this.fader(key))}
@@ -170,10 +172,10 @@ export class FallsStudio extends InstrumentPanel {
           </span>
         </div>
       </section>
-      <section class="tide" aria-label="Shared tide">
+      <section class="tide" aria-label="Tide">
         <div class="heading">
-          <h3>Shared tide</h3>
-          <p>Both dials shape level and brightness on <strong>Falls</strong> and <strong>Recording</strong>.</p>
+          <h3>Tide</h3>
+          <p>Shape the level and brightness of the falling water.</p>
         </div>
         ${guard([s.audioSwell, s.audioCycle], () => tide(s.audioSwell, s.audioCycle))}
         <div class="dials">

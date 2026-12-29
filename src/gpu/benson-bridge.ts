@@ -8,11 +8,11 @@
  * so the rail is drawn by a pass of its own that lets the falls through between
  * the balusters. The mesh carries it only for the sun, whose shadow needs it.
  */
-import { dice } from './christmas/shape'
-import { crossing, gorgeLand, seatAt } from '../sim/basalt-gorge'
-import { bridgeFoot, gorgeBridgePlace } from '../sim/gorge-places'
-import type { Settings } from '../sim/settings'
-import type { Finish } from './architecture'
+import { dice } from '@waterfallsim/studio/graphics/christmas/shape'
+import { crossing, gorgeLand, seatAt } from '@waterfallsim/studio/scene/basalt-gorge'
+import { bridgeFoot, gorgeBridgePlace } from '@waterfallsim/studio/scene/gorge-places'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish } from '@waterfallsim/studio/graphics/architecture'
 
 type Point = [x: number, y: number, z: number]
 type Triangle = (

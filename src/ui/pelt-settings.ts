@@ -1,9 +1,9 @@
-import { hasMasonry } from '../sim/growth'
-import { mossChoices, type LichenKind, type MossKind } from '../sim/moss'
-import { automated } from '../sim/moss-growth'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
-import type { Field } from './fields'
-import { sliderGroups } from './slider-groups'
+import { hasMasonry } from '@waterfallsim/studio/scene/growth'
+import { mossChoices, type LichenKind, type MossKind } from '@waterfallsim/studio/scene/moss'
+import { automated } from '@waterfallsim/studio/scene/moss-growth'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { sliderGroups } from '@waterfallsim/studio/ui/slider-groups'
 
 export const peltKeys = [
   'mossPlacement', 'mossKind', 'lichenKind', 'mossCover', 'lichen', 'mossSpread', 'mossDepth',

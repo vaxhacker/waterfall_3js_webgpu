@@ -1,14 +1,14 @@
 /** AUDIOWARMER in the mixer: one big pool to heat, and a few stones around it. */
 import { html, nothing, svg } from 'lit'
-import { warmModel, type WarmModel } from '../sim/audiowarmer-color'
-import { audiowarmer, squeeze, warmPresets, type WarmKey } from '../sim/audiowarmer-catalog'
-import { warmthChoices, warmthFace, warmthKind } from './audiowarmer-face'
-import { MeteredInsert } from './insert-status'
-import './maker-mark'
-import { choicePath, type PictureOption } from './picture-choice'
-import './spring-pool'
-import './reduction-meter'
-import { valveBank } from './valve-bank'
+import { warmModel, type WarmModel } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { audiowarmer, squeeze, warmPresets, type WarmKey } from '@waterfallsim/studio/scene/audiowarmer-catalog'
+import { warmthChoices, warmthFace, warmthKind } from '@waterfallsim/studio/ui/audiowarmer-face'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import '@waterfallsim/studio/ui/maker-mark'
+import { choicePath, type PictureOption } from '@waterfallsim/studio/ui/picture-choice'
+import '@waterfallsim/studio/ui/spring-pool'
+import '@waterfallsim/studio/ui/reduction-meter'
+import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
 import chassis from './styles/valve-bank.css'
 import style from './styles/audiowarmer-device.css'
 
@@ -84,6 +84,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
             .sample=${this.sample} .tell=${this.tell}></spring-pool>
         </div>
         <div class="side">
+          ${this.choice('audioWarmMachine', 'Console')}
           <div class="circuit">
             <div class="caption">
               <span>Vintage model</span>
@@ -95,6 +96,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
           <div class="stones">${this.knobs('audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed')}</div>
           ${this.pictures('audioWarmBands', bands)}
           <div class="way">
+            ${this.slider(k.audioWarmHP, 'Input low cut')}${this.slider(k.audioWarmBleed, 'Crosstalk')}${this.slider(k.audioWarmNoise, 'Desk noise')}
             ${this.slider(k.audioWarmCeiling, 'Ceiling')}${this.slider(k.audioWarmOutput, 'Output')}${this.slider(k.audioWarmMix, 'Mix')}
           </div>
         </div>

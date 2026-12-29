@@ -1,9 +1,9 @@
-import { machineExcavated } from '../sim/machines'
-import { poolAxis, poolHead } from '../sim/resort'
-import type { Settings } from '../sim/settings'
-import type { Footprint } from './bank-space'
-import { poolSite } from './pool-site'
-import { courtPlan } from './court-plan'
+import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import { poolAxis, poolHead } from '@waterfallsim/studio/scene/resort'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Footprint } from '@waterfallsim/studio/graphics/bank-space'
+import { poolSite } from '@waterfallsim/studio/graphics/pool-site'
+import { courtPlan } from '@waterfallsim/studio/graphics/court-plan'
 
 // Tall canes can cross a side stream several metres above dry ground.
 // Allow for the crown and its sway from lip to plunge. Live wind, flow

@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { boilWord } from './mudd-letters'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
+import { boilWord } from '@waterfallsim/studio/ui/mudd-letters'
 import styles from './styles/boil-button.css'
 
 /** One big round button that goes down under the hand. It glows with the heat
@@ -9,7 +9,7 @@ import styles from './styles/boil-button.css'
  * @cssprop --boil-size how wide it is
  * @cssprop --boil-ink the lettering */
 export class BoilButton extends LitElement {
-  static override styles = [...foundation, styles]
+  static override styles = [...controlStyles, styles]
   static override properties = { label: {}, description: {}, heat: { type: Number }, ice: { type: Number } }
   declare label: string
   /** What a press changes, for screen readers. The window says it beside the button. */

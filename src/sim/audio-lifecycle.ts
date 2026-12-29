@@ -1,8 +1,8 @@
-import { openOutput, outputFailed } from './audio-output'
-import { watchDropouts } from './audio-playback'
-import { atAudioTime } from './audio-timing'
-import { logger } from './event-log'
-import type { SoundMixer } from './sound-morph'
+import { openOutput, outputFailed } from '@waterfallsim/studio/scene/audio-output'
+import { watchDropouts } from '@waterfallsim/studio/scene/audio-playback'
+import { atAudioTime } from '@waterfallsim/studio/scene/audio-timing'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import type { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 
 const log = logger('Sound')
 // Chrome never frees an analyser that has had an input, so each start uses the same one.

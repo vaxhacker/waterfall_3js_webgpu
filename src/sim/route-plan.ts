@@ -1,12 +1,13 @@
-import { drumSignalFields } from './break-score'
-import { grainSignalFields, grainSource } from './grain-score'
-import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
-import { macros, routedMacros } from './macros'
-import type { Lane } from './px24'
-import { slideHolds } from './rock-slide'
-import { scoreSource } from './scene-signals'
-import { modulationClocks as internal } from './setting-options'
-import type { Parameter, Settings } from './settings'
+import { drumSignalFields } from '@waterfallsim/studio/scene/break-score'
+import { grainSignalFields, grainSource } from '@waterfallsim/studio/scene/grain-score'
+import { isMacro, macroKeys, type MacroKey, type MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import { macros, routedMacros } from '@waterfallsim/studio/scene/macros'
+import type { Lane } from '@waterfallsim/studio/scene/px24'
+import { slideHolds } from '@waterfallsim/studio/scene/rock-slide'
+import { mixTimed } from '@waterfallsim/studio/scene/signal-mix'
+import { scoreSource } from '@waterfallsim/studio/scene/scene-signals'
+import { modulationClocks as internal } from '@waterfallsim/studio/scene/setting-options'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 // A mapping back into its score reads the written pattern. Ordinary
 // followers hear the played accents and grain windows.
@@ -117,7 +118,7 @@ export function routesFor(base: Settings, keys: readonly Parameter[]) {
   }
   const clocks = routed ? masters() : noMasters, early = routed ? masters() : noMasters
   const driver = routed && arms ? masters() : noMasters, followers = routed ? masters() : noMasters
-  let timed = !!(base.px24?.on && base.px24.sync), timedClock = false, upstream = 0, feedsInput = 0
+  let timed = mixTimed(base.octopus.mix) || !!(base.px24?.on && base.px24.sync), timedClock = false, upstream = 0, feedsInput = 0
   for (const key of keys) {
     const lane = listensTo(base, key)
     const follows = !!lane

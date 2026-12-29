@@ -1,13 +1,13 @@
-import { Buildings, builtSpace } from '../sim/built-space'
-import { logger } from '../sim/event-log'
-import { takeTerrainWorker } from './first-device'
-import { materializeFrame } from '../sim/frames'
-import { landscapeBank } from '../sim/macros'
-import type { Settings } from '../sim/settings'
-import { Terrain } from '../sim/terrain'
-import { fieldKey, fieldScans, hasScans, loadScans } from './field'
-import { landSettings } from './lake-cliff'
-import { buildingsAgain, type LandscapeData } from './preparation'
+import { Buildings, builtSpace } from '@waterfallsim/studio/scene/built-space'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { takeTerrainWorker } from '@waterfallsim/studio/graphics/first-device'
+import { materializeFrame } from '@waterfallsim/studio/scene/frames'
+import { landscapeBank } from '@waterfallsim/studio/scene/macros'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { fieldKey, fieldScans, hasScans, loadScans } from '@waterfallsim/studio/graphics/field'
+import { landSettings } from '@waterfallsim/studio/graphics/lake-cliff'
+import { buildingsAgain, type LandscapeData } from '@waterfallsim/studio/graphics/preparation'
 
 interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array

@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import { searchTags } from '../sim/library-search'
-import { appDirectory, type AppId } from './app-directory'
-import { appNotes } from './app-notes'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { keywordButton } from './library-controls'
+import { searchTags } from '@waterfallsim/studio/scene/library-search'
+import { appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
+import { appNotes } from '@waterfallsim/studio/ui/app-notes'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { keywordButton } from '@waterfallsim/studio/ui/library-controls'
 import styles from './styles/app-caption.css'
 
 /** A caption always describes the displayed face, even while the next

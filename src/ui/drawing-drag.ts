@@ -1,5 +1,5 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { type Gesture, PressDrag } from './press-drag'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { type Gesture, PressDrag } from '@waterfallsim/studio/ui/press-drag'
 
 /** A drag on a drawing that never has the keyboard itself. Escape still puts
  * the start back, wherever the focus is, and does nothing else then. */

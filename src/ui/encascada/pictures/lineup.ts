@@ -1,10 +1,10 @@
-import { hasHeight, high, low, middle, sayFigure, type FallWithHeight } from '../../../encyclopedia/entry'
-import { entryOf } from '../../../encyclopedia/index'
-import { fade, shape, texture, type Ink } from '../../reference/brush'
-import type { PaintBar, PaintGround } from '../../reference/scale-bars'
-import { rock } from '../rocks'
-import { deep, fallingStrip, mist, stream } from '../water'
-import { ragged } from './montage'
+import { hasHeight, high, low, middle, sayFigure, type FallWithHeight } from '@waterfallsim/studio/encyclopedia/entry'
+import { entryOf } from '@waterfallsim/studio/encyclopedia'
+import { fade, shape, texture, type Ink } from '@waterfallsim/studio/ui/reference/brush'
+import type { PaintBar, PaintGround } from '@waterfallsim/studio/ui/reference/scale-bars'
+import { rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { deep, fallingStrip, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
+import { ragged } from '@waterfallsim/studio/ui/encascada/pictures/montage'
 
 /** Sky and the pool that every fall lands in. */
 export const paintGorge: PaintGround = (c, width, height, foot, seconds) => {

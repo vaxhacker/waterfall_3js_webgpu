@@ -2,13 +2,13 @@
  * Color that the water itself carries, from bogs and from clay, and what it
  * does to the look of each liquid.
  */
-import { hasGorge } from './basalt-gorge'
-import { defineDials } from './dials'
-import { hasLakeCliff } from './lake-cliff'
-import { shareOf } from './liquid-mix'
-import { liquids, type Liquid } from './liquids'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { liquids, type Liquid } from '@waterfallsim/studio/scene/liquids'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Color that the water itself carries. Both amounts start at zero, so a scene keeps its present look until one is raised. */
 export const waterStain = defineDials({

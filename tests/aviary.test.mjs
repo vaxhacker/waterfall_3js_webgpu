@@ -37,6 +37,26 @@ test('Birds recipes cover each phrase and preserve all levels, wildlife, flock a
   assert.deepEqual([...phrases].sort(), m.songNames.map((_, i) => i + 1))
 })
 
+test('songbird and cricket distance change only their own gain and filter', () => {
+  const group = () => ({ frequency: {}, gain: {}, connect(to) { to.from = this; return to } })
+  const Birds = group(), Crickets = group()
+  const voice = m.wildlifeVoices({ ctx: { sampleRate: 48000 }, filter: group, gain: group,
+    set: (param, value) => { param.value = value },
+  }, { Birds, Crickets })
+  const read = bus => [bus.from.frequency.value, bus.from.from.gain.value]
+  const play = (audioNatureDistance, audioCricketDistance) => {
+    voice.update({ ...m.defaults, audioBirdsong: 40, audioCrickets: 31, audioNatureDistance, audioCricketDistance })
+    return [read(Birds), read(Crickets)]
+  }
+  const [song, chirp] = play(0, 0)
+  const [farSong, nearChirp] = play(100, 0)
+  const [nearSong, farChirp] = play(0, 100)
+  assert.deepEqual(nearSong, song)
+  assert.deepEqual(nearChirp, chirp)
+  assert.ok(farSong.every((value, i) => value < song[i]))
+  assert.ok(farChirp.every((value, i) => value < chirp[i]))
+})
+
 test('Aviary displays the exact stereo positions used by the answering pair, including hard pan', () => {
   for (const audioSongPan of [-100, -87, -50, -1, 0, 34, 73, 100]) {
     for (const audioSongWidth of [0, 1, 50, 69, 100]) {

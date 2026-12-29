@@ -1,11 +1,11 @@
-import { brin } from '../sim/brin-design'
-import { carrierControls } from '../sim/carrier'
-import { chantControls } from '../sim/chant-score'
-import { city } from '../sim/city-design'
-import { panFord } from '../sim/pan-ford-design'
-import { wf2080 } from '../sim/wf2080-design'
-import { defineApp } from './app-definition'
-import { wf33App } from './wf33-app'
+import { brin } from '@waterfallsim/studio/scene/brin-design'
+import { carrierControls } from '@waterfallsim/studio/scene/carrier'
+import { chantControls } from '@waterfallsim/studio/scene/chant-score'
+import { city } from '@waterfallsim/studio/scene/city-design'
+import { panFord } from '@waterfallsim/studio/scene/pan-ford-design'
+import { wf2080 } from '@waterfallsim/studio/scene/wf2080-design'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { wf33App } from '@waterfallsim/studio/ui/wf33-app'
 
 export const voiceApps = [
   defineApp({
@@ -15,14 +15,14 @@ export const voiceApps = [
     bus: 'Chant',
     monitor: 'Chant',
     keys: Object.keys(chantControls),
-    needs: ['watchVideo', 'camera'],
+    needs: [],
   }),
   defineApp({
     id: 'choir',
     group: 'Sound',
     element: 'choir-studio',
     bus: 'Choir',
-    keys: ['audioChoir', 'audioVowel'],
+    keys: ['audioChoir', 'audioVowel', 'audioChoirDrift', 'audioChoirDetune'],
     needs: [],
   }),
   defineApp({
@@ -62,6 +62,7 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'wf2080',
+    windowLayout: 'flush',
     group: 'Sound',
     element: 'wf2080-studio',
     bus: 'Wf2080',

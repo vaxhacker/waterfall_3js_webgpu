@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  min-width: 0;
+  --accent: var(--aqua, #62eed8);
+  overflow-wrap: anywhere;
+}
+.inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+label { color: var(--ui-muted); font-size: var(--ui-label); }
+select, input { min-width: 0; }
+button, select {
+  min-height: 36px;
+  border: 1px solid #93b5b954;
+  padding: 7px 12px;
+  font-size: var(--ui-label);
+  border-radius: var(--ui-radius);
+  background: var(--desk-field-bg, #0e2127);
+  color: var(--desk-field-ink, #f4ffff);
+}
+button { font-weight: 600; }
+button:disabled { opacity: .52; }
+.formats button[aria-pressed='true'], .prepare {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--ui-on-accent);
+}
+small, .result span, p {
+  display: block;
+  font-size: var(--ui-detail);
+  line-height: 1.45;
+  color: var(--ui-muted);
+  margin: 8px 0;
+}

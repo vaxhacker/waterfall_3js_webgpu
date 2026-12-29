@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import { bedrock, hash, strata, type Point, type Triangle } from './bedrock'
-import { bankScale } from './bank-space'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bedrock, hash, strata, type Point, type Triangle } from '@waterfallsim/studio/graphics/bedrock'
+import { bankScale } from '@waterfallsim/studio/graphics/bank-space'
 
 export interface Boulder {
   x: number

@@ -1,8 +1,8 @@
-import { durationInput } from './duration-input'
+import { durationInput } from '@waterfallsim/sdk/controls'
 import { LitElement, html, nothing } from 'lit'
-import { transitions, type SlideOptions, type Transition } from '../sim/slides'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { transitions, type SlideOptions, type Transition } from '@waterfallsim/studio/scene/slides'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/transition-fields.css'
 
 const halves = { out: 'Out', in: 'In' } as const

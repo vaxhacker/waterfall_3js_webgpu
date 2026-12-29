@@ -1,21 +1,18 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
-import { appIcon, ownerIcon } from './app-activity'
-import { settingLabel } from './catalog'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import type { Field } from './fields'
-import { icon } from './icons'
-import { appPath, pathFor, pathWindow } from './paths'
-import { jumpTo, settingPlace, type SettingPlace } from './setting-place'
+import { ownerIcon } from '@waterfallsim/studio/ui/app-activity'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { appPath, pathFor, pathWindow } from '@waterfallsim/studio/ui/paths'
+import { jumpTo, settingPlace } from '@waterfallsim/studio/ui/setting-place'
 import focus from './styles/focus.css'
 import styles from './styles/setting-jump.css'
 
-const placeIcon = ({ app, window }: Partial<SettingPlace>) =>
-  !window || window === 'explorer' ? icon('explorer', 14) : app ? appIcon(app, 14) : icon(window === 'mix' ? 'swap' : 'sliders', 14)
-
-/** Opens a setting where it lives, with a ring around its control. As a
- * button it names the window, `compact` is an icon for a row, and `trail` is
- * the whole path as a link. The path of a folder leads to that folder. With
+/** Opens a setting where it lives, with a ring around its control.
+ * `compact` is the arrow beside a row and `trail` is the path as a link.
+ * The path of a folder leads to that folder. With
  * `explorer` it opens the setting in its Explorer folder instead.
  *
  * @fires open-apps, open-color, open-explorer, open-input, open-macros,
@@ -41,7 +38,7 @@ export class SettingJump extends LitElement {
   declare scene?: Settings | undefined
   /** The setting's name, if it goes by another one here. */
   declare label?: string | undefined
-  declare look: 'button' | 'compact' | 'trail'
+  declare look: 'compact' | 'trail'
   /** The effect is not in use. Its window only shows what it would do. */
   declare preview: boolean
   /** Leave it out of the Tab order, for a row that has a key for it. */
@@ -50,7 +47,7 @@ export class SettingJump extends LitElement {
 
   constructor() {
     super()
-    this.look = 'button'
+    this.look = 'compact'
     this.preview = this.unreached = this.explorer = false
   }
   override focus(options?: FocusOptions) {
@@ -76,11 +73,10 @@ export class SettingJump extends LitElement {
     if (!field) return
     const label = this.label || settingLabel(field)
     if (look === 'trail') return this.trail(field, label)
-    const place: Pick<SettingPlace, 'name'> & Partial<SettingPlace> = this.explorer ? { name: 'Explorer' } : settingPlace(field, this.scene)
+    const place = this.explorer ? { name: 'Explorer' } : settingPlace(field, this.scene)
     const tip = `Open ${place.name} and highlight this control.`
     return html`<button type="button" aria-label=${`Open ${label} in ${place.name}`} data-tip=${tip} aria-description=${tip}
-      tabindex=${this.unreached ? -1 : 0} @click=${this.go}>${look === 'compact' ? icon(this.explorer ? 'explorer' : 'open', 14)
-        : html`${placeIcon(place)}<span>Open in ${place.name}</span>${icon('open', 14)}`}</button>`
+      tabindex=${this.unreached ? -1 : 0} @click=${this.go}>${icon(this.explorer ? 'explorer' : 'open', 14)}</button>`
   }
 }
 customElements.define('setting-jump', SettingJump)

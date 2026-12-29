@@ -1,0 +1,77 @@
+import { css, html, LitElement } from 'lit'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import { latheKnob } from '@waterfallsim/studio/ui/lathe-knob'
+import { emit } from '@waterfallsim/studio/ui/events'
+
+const mint = latheKnob()
+const amber = latheKnob({ glow:'#ffae52', lit:'#ffdc7e', scale:'#899399' })
+
+/** A native range owns focus, limits and keyboard steps. The face is the
+ * same lathed hardware as the mixer, independent of scene parameters. */
+export class PadDial extends LitElement {
+  static override properties = {
+    caption:{}, label:{}, value:{ type:Number }, min:{ type:Number }, max:{ type:Number }, step:{ type:Number },
+    initial:{ type:Number }, unit:{}, warm:{ type:Boolean }, hint:{},
+  }
+  static override styles = css`
+    :host { display:block; min-width:0; }
+    label { display:grid; justify-items:center; gap:1px; font:600 11px/1.3 system-ui; color:#dce6e3; cursor:ns-resize; }
+    div { width:min(100%,60px); aspect-ratio:1; position:relative; border-radius:50%; }
+    canvas, input { width:100%; height:100%; position:absolute; inset:0; }
+    input { margin:0; opacity:0; touch-action:none; cursor:ns-resize; }
+    div:has(:focus-visible) { outline:2px solid #c4f4ff; }
+    output { color:var(--mint); font:600 11px/1.3 ui-monospace,monospace; }
+    .warm { color:var(--amber); }
+    :host([compact]) label { gap:0; font:bold 10px/10px Arial,sans-serif; color:inherit; }
+    :host([compact]) div { width:26px; }
+    :host([compact]) output { font:10px/10px Arial,sans-serif; }
+    :host([row]) label { grid-template-columns:26px auto 1fr; gap:4px; font:bold 11px Arial,sans-serif; color:inherit; }
+    :host([row]) div { grid-row:1; grid-column:1; }
+    :host([row]) output { font-size:10px; justify-self:end; }
+    :host([compact]) output, :host([row]) output { color:inherit; }
+    @media (pointer:coarse) { input { touch-action:pan-y; } }
+  `
+  declare caption?: string
+  declare label: string
+  declare value: number
+  declare min: number
+  declare max: number
+  declare step: number
+  declare initial: number
+  declare unit: string
+  declare warm: boolean
+  declare hint: string
+  private readonly drag = new RotaryDrag()
+
+  override disconnectedCallback() {
+    this.drag.end()
+    super.disconnectedCallback()
+  }
+  protected override updated() {
+    const ctx = this.renderRoot.querySelector('canvas')?.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(2,0,0,2,0,0)
+    ctx.clearRect(0,0,72,72)
+    const share = (this.value - this.min) / (this.max - this.min)
+    const paint = this.warm ? amber : mint
+    paint(ctx, { width:72, height:72, share, value:this.value })
+  }
+  protected override render() {
+    const db = this.unit === ' dB'
+    const display = db && this.value <= this.min ? 'Off' : String(this.value) + (this.unit ?? '%')
+    const reading = db && this.value > this.min ? this.value.toFixed(1).replace(/\.0$/, '') : display
+    return html`<label title=${`${this.hint} · ${display}`}>${this.caption ?? this.label}
+      <div><canvas width="144" height="144" aria-hidden="true"></canvas>
+        <input aria-label=${this.label} type="range" min=${this.min} max=${this.max} step=${this.step ?? 1}
+          aria-valuetext=${display} .value=${String(this.value)}
+          @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
+          @pointerdown=${(e: PointerEvent) => this.drag.start(e, this.value)}
+          @pointermove=${(e: PointerEvent) => this.drag.move(e)}
+          @pointerup=${(e: PointerEvent) => { this.drag.move(e); this.drag.end(e) }}
+          @pointercancel=${(e: PointerEvent) => this.drag.end(e)} @lostpointercapture=${(e: PointerEvent) => this.drag.end(e)}
+          @dblclick=${() => emit(this, 'dial-value', this.initial)}
+          @input=${(e: Event) => emit(this, 'dial-value', (e.currentTarget as HTMLInputElement).valueAsNumber)}></div>
+      <output class=${this.warm ? 'warm' : ''}>${reading}</output></label>`
+  }
+}
+customElements.define('pad-dial', PadDial)

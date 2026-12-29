@@ -1,5 +1,5 @@
-import { hydraulicRecipes, nappe } from '../sim/nappe'
-import type { ParameterBankSpec } from './parameter-bank'
+import { hydraulicRecipes, nappe } from '@waterfallsim/studio/scene/nappe'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const nappeBank: ParameterBankSpec = {
   title: 'falling water',

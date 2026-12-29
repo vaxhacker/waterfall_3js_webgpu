@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { FLOOR_SIDE } from './hard-floor'
-import type { Body } from './dynamics'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { FLOOR_SIDE } from '@waterfallsim/studio/scene/hard-floor'
+import type { Body } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { Vector3 } from 'three'
 
 export const checker = defineDials({

@@ -1,8 +1,8 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { logger } from '../sim/event-log'
-import type { FallsAudio } from '../sim/sound'
-import { StreamPicture, type PictureLayer } from './stream-picture'
-import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from './whip'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { StreamPicture, type PictureLayer } from '@waterfallsim/studio/ui/stream-picture'
+import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from '@waterfallsim/studio/ui/whip'
 
 const log = logger('ON AIR')
 

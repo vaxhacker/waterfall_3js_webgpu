@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import { isFall, sayFlow, sayLength, subjects, type Entry } from '../../encyclopedia/entry'
-import { emit } from '../events'
-import type { Fact } from '../reference/fact-table'
+import { isFall, sayFlow, sayLength, subjects, type Entry } from '@waterfallsim/studio/encyclopedia/entry'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Fact } from '@waterfallsim/studio/ui/reference/fact-table'
 import focus from '../styles/focus.css'
 import styles from '../styles/entry-card.css'
-import { hotWords } from '../reference/linked-text'
+import { hotWords } from '@waterfallsim/studio/ui/reference/linked-text'
 
 /** What an article is about, in a few lines, with a direct link on its title. */
 export class EntryCard extends LitElement {

@@ -1,7 +1,8 @@
-import { WaterRays } from './water-rays'
-import { copySettings, draftFrame, isFrame } from './frames'
-import { detail, resolution, type Settings } from './settings'
-import { frameTargets, type FrameTarget } from './performance'
+import { lowAutoEdge } from '@waterfallsim/studio/scene/scene-size'
+import { WaterRays } from '@waterfallsim/studio/scene/water-rays'
+import { copySettings, draftFrame, isFrame } from '@waterfallsim/studio/scene/frames'
+import { detail, resolution, type Settings } from '@waterfallsim/studio/scene/settings'
+import { frameTargets, type FrameTarget } from '@waterfallsim/studio/scene/performance'
 
 export const maxEdges = [0, 640, 960, 1280, 1600, 1920, 2560, 3840, 7680] as const
 export const frameCaps = frameTargets
@@ -181,7 +182,7 @@ export function frameSize(
   // Apply adaptive scaling to the capped size. Scaling 3x Retina pixels
   // before clamping would leave every lower step at the same resolution.
   const longest = Math.max(width, height, 1)
-  const scale = Math.min(maxSide / longest, s.quality === 'Low' ? Math.min(1, 1100 / longest) : dpr)
+  const scale = Math.min(maxSide / longest, s.quality === 'Low' ? Math.min(1, lowAutoEdge / longest) : dpr)
   return resolution('Auto', width * scale * adaptive, height * scale * adaptive, maxSide)
 }
 

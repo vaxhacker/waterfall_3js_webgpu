@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { emit, focusWindow, watchScroll } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { emit, focusWindow, watchScroll } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/action-menu.css'
 
 /** Something to do, as a row in a menu. */

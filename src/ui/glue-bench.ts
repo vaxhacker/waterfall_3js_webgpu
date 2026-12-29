@@ -1,12 +1,15 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { glueModels } from '../sim/glue-models'
-import { foundation } from './foundation'
-import { harmonicFloor, probeBank, probeViews, type Probe, type ProbeDials, type ProbeView } from './glue-probes'
+import { glueVoice, glueVoices } from '@waterfallsim/studio/scene/glue-models'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { harmonicFloor, probeBank, probeViews, type Probe, type ProbeDials, type ProbeView } from '@waterfallsim/studio/ui/glue-probes'
 import styles from './styles/glue-bench.css'
 
 const ticks = [0, 1, 2, 3, 4]
 const names = ['Strip', 'Compare']
+// Saved strips keep an independent base selector. The detector, graph,
+// labels and reference swap all need the same resolved voice instead.
+const voice = (s: ProbeDials) => glueVoice(s.audioGlueModel, s.audioGlueMachine)
 const unit = (view: ProbeView) => view === 'Waveform' ? '% FS' : view === 'Harmonics' ? 'dBc' : 'dB'
 const fixed = (x: number, digits: number) => Number(x.toFixed(digits)).toString().replace('-', '−')
 const reading = (view: ProbeView, n: number) => {
@@ -17,8 +20,8 @@ const reading = (view: ProbeView, n: number) => {
 // A signed sample is not a loudness measurement. Likewise two clipped
 // spectrum bins do not tell us the distance between their true levels.
 function difference(view: ProbeView, a: number, b: number, model: number, reference: number) {
-  const stronger = glueModels[a > b ? model : reference]
-  const other = glueModels[a > b ? reference : model]
+  const stronger = glueVoices[a > b ? model : reference]
+  const other = glueVoices[a > b ? reference : model]
   const gap = Math.abs(a - b)
   if (view === 'Harmonics') {
     if (Math.max(a, b) <= harmonicFloor) return 'Both readings are below the display floor.'
@@ -75,11 +78,11 @@ export class GlueBench extends LitElement {
 
   protected override willUpdate(changes: Map<PropertyKey, unknown>) {
     const previous = changes.get('dials') as ProbeDials | undefined
-    const current = this.dials.audioGlueModel
+    const current = voice(this.dials)
     // This also covers a preset, Undo, or a circuit edited in another
     // window. Wait for the parent to confirm the change before swapping.
     if (this.reference === current) {
-      const other = previous?.audioGlueModel
+      const other = previous && voice(previous)
       this.reference = other !== undefined && other !== current ? other : current === 2 ? 1 : 2
     }
   }
@@ -146,7 +149,7 @@ export class GlueBench extends LitElement {
 
   protected override render() {
     if (!this.dials) return nothing
-    const view = this.view, model = this.dials.audioGlueModel, ref = this.reference
+    const view = this.view, model = voice(this.dials), ref = this.reference
     const probe: Probe = view === 'Attack' || view === 'Release'
       ? { kind: view, above: this.above, hold: this.hold }
       : { kind: 'Tone', frequency: this.frequency, peak: this.peak }
@@ -157,7 +160,7 @@ export class GlueBench extends LitElement {
     const time = position(view, index / (a.length - 1), this.frequency)
     const values = [a[index] ?? 0, b[index] ?? 0]
     const labels = [model, ref].map((id, side) =>
-      `${glueModels[id]} ${reading(view, values[side] ?? 0)} ${unit(view)}`)
+      `${glueVoices[id]} ${reading(view, values[side] ?? 0)} ${unit(view)}`)
     const description = [time, ...labels].join(', ')
     const note = probe.kind === 'Tone'
       ? `Color ${fixed(this.dials.audioGlueColor, 1)}%. A sine at unity ratio isolates the color stage. ` +
@@ -178,16 +181,16 @@ export class GlueBench extends LitElement {
           <div class="readings">
             <div class="time">${time}</div>
             ${labels.map((label, i) => html`<div role="group" class=${i ? 'other' : 'own'} aria-label=${label}>
-              <small>${names[i]} · ${glueModels[i ? ref : model]}</small>
+              <small>${names[i]} · ${glueVoices[i ? ref : model]}</small>
               <b>${reading(view, values[i] ?? 0)} <span>${unit(view)}</span></b>
             </div>`)}
             <button class="apply" data-tip="Swap the strip and comparison circuits. Keep all other settings."
-              @click=${() => this.dispatchEvent(new CustomEvent('use-circuit', { detail: ref }))}>Use ${glueModels[ref]}</button>
+              @click=${() => this.dispatchEvent(new CustomEvent('use-circuit', { detail: ref }))}>Use ${glueVoices[ref]}</button>
           </div>
         </div>
         <div class="difference">${difference(view, a[index] ?? 0, b[index] ?? 0, model, ref)}</div>
         <div class="compare" role="group" aria-label="Comparison circuit">
-          ${glueModels.map((name, id) => html`<button ?disabled=${id === model} aria-pressed=${id === ref}
+          ${glueVoices.map((name, id) => html`<button ?disabled=${id === model} aria-pressed=${id === ref}
             @click=${() => { this.reference = id; this.requestUpdate() }}>${name}</button>`)}
         </div>
         <p>${note} Drag the cursor or use the arrow keys. Press Use to switch circuits.</p>

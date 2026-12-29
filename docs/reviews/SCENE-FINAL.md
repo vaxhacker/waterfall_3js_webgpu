@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 547** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 551** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -850,3 +850,10 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 545 · [High Shoals Falls](https://thewaterfall.co/#p=tgppkf) · 1 tour — Pending
 - [ ] 546 · [Stone Mountain Falls](https://thewaterfall.co/#p=1mbprvr) · 1 tour — Pending
 - [ ] 547 · [Window Falls](https://thewaterfall.co/#p=6w8tdb) · 1 tour — Pending
+
+### Where the Falls Meet the Pacific
+
+- [ ] 548 · [Torrey Pines Falls](https://thewaterfall.co/#p=2izfy3) · 1 tour — Pending
+- [ ] 549 · [Del Mar at Low Tide](https://thewaterfall.co/#p=yvkruv) · 1 tour — Pending
+- [ ] 550 · [Moonlight Beach Break](https://thewaterfall.co/#p=1cf92co) · 1 tour — Pending
+- [ ] 551 · [La Jolla Shores](https://thewaterfall.co/#p=1m2ytxa) · 1 tour — Pending

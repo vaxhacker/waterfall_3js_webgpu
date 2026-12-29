@@ -1,14 +1,14 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement } from 'lit'
 import {
   activeMaterial, calderaFireKeys, calderaKeys, galliumKeys,
   materialDials, materialEdit, materialInDose, materials, switchMaterial, type MaterialKind,
-} from '../sim/material-studio'
-import { shareOf } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
-import { appBanks } from './app-banks'
-import './preset-picker'
+} from '@waterfallsim/studio/scene/material-studio'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import '@waterfallsim/studio/ui/preset-picker'
 import styles from './styles/material-channel.css'
 
 const keys = { gallium: new Set<string>([...galliumKeys, 'metalTension']), caldera: new Set<string>([...calderaKeys, ...calderaFireKeys, 'magmaViscosity']) }

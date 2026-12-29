@@ -1,7 +1,7 @@
-import { audioDefaults } from './audio-design'
-import { audioModule } from './audio-module'
-import { guardKnee } from './limiter'
-import type { VoiceNodes } from './voice'
+import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { guardKnee } from '@waterfallsim/studio/scene/limiter'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 /** Keep the bass inside the linear part of the final guard. */
 export const room = guardKnee

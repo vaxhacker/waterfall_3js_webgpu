@@ -1,3 +1,5 @@
+import { wasDryMix } from '@waterfallsim/studio/scene/legacy'
+
 /** A folder owns references and labels only. The scene still owns each
  * setting's one value. Stable, opaque IDs keep a rename out of paths. */
 export interface Shortcut { key: string; alias?: string }
@@ -39,7 +41,7 @@ export function readFolders(data: unknown): Folders {
         seen.add(link.key)
         const alias = folderText(link.alias ?? '')
         return { key: link.key, ...(alias && { alias }) }
-      }) }
+      }).filter(link => !wasDryMix(link.key)) }
   })
   for (const folder of clean) {
     let depth = 1

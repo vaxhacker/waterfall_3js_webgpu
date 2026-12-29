@@ -1,11 +1,11 @@
 import { html } from 'lit'
-import { jetSpeed, pool, restingDepth, stoneMoved } from '../../../encyclopedia/models/pool'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { roundMarks } from '../../reference/graph-plot'
-import { plateHeight } from '../../reference/plate-frame'
-import { paintPool, place, size } from '../pictures/pool'
+import { jetSpeed, pool, restingDepth, stoneMoved } from '@waterfallsim/studio/encyclopedia/models/pool'
+import { BenchModel, type Note } from '@waterfallsim/studio/ui/reference/bench-model'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import type { Callout } from '@waterfallsim/studio/ui/reference/callout-layer'
+import { roundMarks } from '@waterfallsim/studio/ui/reference/graph-plot'
+import { plateHeight } from '@waterfallsim/studio/ui/reference/plate-frame'
+import { paintPool, place, size } from '@waterfallsim/studio/ui/encascada/pictures/pool'
 
 const notes: Record<string, Note> = {
   core: { title: 'The core.', text: 'Water in the pale wedge has not been slowed yet. It lasts about five times as deep as the sheet is thick.' },

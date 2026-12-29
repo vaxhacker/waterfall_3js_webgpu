@@ -14,6 +14,24 @@
 @supports (color: oklch(from red l c h)) {
   :host { --lamp: var(--panel-lamp, oklch(from var(--aqua) max(l, .8) c h)); }
 }
+/* A solid cap under the opaque part of the drawing. The scale and hand
+   still have a face to sit on while a lost canvas comes back. */
+:host([kind])::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--panel-cap, #303134) 16px, #060708 18px, #717478 19px, #171819);
+}
+:host([kind='Slider'])::before { content: none; }
+:host([kind='Machined knob'])::before {
+  inset: 14px;
+  background:
+    radial-gradient(circle, #0000 17px, #faf8f3 18px, #151412 19px, #0000 20px),
+    conic-gradient(from 25deg, #fffdf7, #888580, #f0ede7, #9c9893, #fffdf7);
+  box-shadow: inset 0 0 0 4px #27232099;
+}
 canvas, svg {
   position: absolute;
   inset: 0;
@@ -44,8 +62,10 @@ path { fill: none; }
 
 .pointer { stroke: var(--pointer, var(--panel-pointer, #f4f5f5)); }
 :host([kind='Machined knob']) { --pointer: #191714; }
-:host([kind='Machined knob']) .cut:has(> [style]) { stroke: #fffc; }
+:host([kind='Machined knob']) .inlay { translate: none; stroke: #fffd; }
+:host([kind='Machined knob']) .inlay path { stroke-width: 4px; }
 
 @media (forced-colors: active) {
+  :host([kind])::before { content: none; }
   canvas, svg { display: none; }
 }

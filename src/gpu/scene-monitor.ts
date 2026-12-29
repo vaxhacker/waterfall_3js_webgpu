@@ -1,6 +1,6 @@
-import type { SceneCrop } from '../sim/scene-crop'
-import { logger } from '../sim/event-log'
-import { InstrumentDisplay } from './instrument-display'
+import type { SceneCrop } from '@waterfallsim/studio/scene/scene-crop'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
 import shader from './monitors/scene.wgsl'
 
 /** What a window onto the scene asks for with every picture. */

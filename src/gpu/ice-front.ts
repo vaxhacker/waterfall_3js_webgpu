@@ -3,8 +3,15 @@
  * shape comes from src/sim/ice-front.ts, everything finer is made in the
  * shader. The buffers exist only while a scene has the wall.
  */
-import { frontLead, frontRoom, frontStride, hasIceFront, iceFrontShape, seaLevel } from '../sim/ice-front'
-import type { Settings } from '../sim/settings'
+import {
+  frontLead,
+  frontRoom,
+  frontStride,
+  hasIceFront,
+  iceFrontShape,
+  seaLevel,
+} from '@waterfallsim/studio/scene/ice-front'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Columns along the wall, rows up its face, rows of land on top, rows down a
  * fall and rings of the sea. */

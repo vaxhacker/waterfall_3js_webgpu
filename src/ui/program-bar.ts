@@ -1,12 +1,12 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import type { Action } from './action-menu'
-import './action-menu'
-import { emit, focusWindow } from './events'
-import type { FaceChoice, FacePicker } from './face-picker'
-import './face-picker'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import type { Action } from '@waterfallsim/studio/ui/action-menu'
+import '@waterfallsim/studio/ui/action-menu'
+import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
+import type { FaceChoice, FacePicker } from '@waterfallsim/studio/ui/face-picker'
+import '@waterfallsim/studio/ui/face-picker'
+import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/program-bar.css'
 
 /** Asks for a name in the display. */
@@ -23,7 +23,7 @@ export interface NameRequest {
  * at either end to step through it, and one menu holds everything else.
  * Reports `choose` and `act` with an id. */
 export class ProgramBar extends LitElement {
-  static override styles = [...foundation, styles]
+  static override styles = [...controlStyles, styles]
   static override properties = {
     label: {},
     hint: {},

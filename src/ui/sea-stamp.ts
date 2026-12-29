@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import type { SeaAnimal } from './fathomz-settings'
+import type { SeaAnimal } from '@waterfallsim/studio/ui/fathomz-settings'
 import styles from './styles/sea-stamp.css'
 
 /** Line engravings, 100 wide and 60 high: outline, then the finer lines. */

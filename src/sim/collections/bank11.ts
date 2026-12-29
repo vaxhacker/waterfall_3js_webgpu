@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank11 = {
   'The White Causeway': {
@@ -8,7 +8,7 @@ export const bank11 = {
     audioCalls: 61,
     audioCallGap: 10,
     audioMacaw: 68,
-    audioCutoff: 5920,
+    audioToneBirdsHigh: -3.4,
     shafts: 29,
     haze: 0.28,
     frameRadius: 21.6,
@@ -59,7 +59,7 @@ export const bank11 = {
     audioDrops: 29,
     audioSwell: 24,
     audioCycle: 7.3,
-    audioCutoff: 6820,
+    audioToneFieldHigh: -2.5,
     sky: 'Sunlight',
     backdrop: 'Spruit sunrise',
     skyPower: 0.39,
@@ -80,7 +80,7 @@ export const bank11 = {
     audioMixCricketsPan: -24,
     audioCrickets: 17,
     audioGrains: 28,
-    audioCutoff: 2260,
+    audioEqHighCut: 3090,
   },
   'Splayed Upon the Chac Mool': {
     audioMixGrainsPan: -13,
@@ -92,7 +92,7 @@ export const bank11 = {
     audioPulse: 23,
     audioBeat: 21,
     audioNoise: 0,
-    audioCutoff: 3290,
+    audioEqHighCut: 4240,
     frameRadius: 7.85,
     framePitch: 22.2,
     frameY: 1.68,
@@ -379,7 +379,7 @@ export const bank11 = {
     audioChantBreath: 57,
     audioField: 28,
     audioPad: 27,
-    audioCutoff: 3820,
+    audioToneMasterHigh: -4.8,
     sky: 'Sunset',
     skyPower: 0.59,
     frameY: 2.21,

@@ -1,9 +1,9 @@
 import { type Ray, Vector3 } from 'three'
-import { dripMoment } from './drips'
-import { RibbonProfile } from './liquid-forms'
-import type { Body } from './dynamics'
-import type { Settings } from './settings'
-import { headerLength, sphereLimit, sphereStride, SuspendedField } from './suspended'
+import { dripMoment } from '@waterfallsim/studio/scene/drips'
+import { RibbonProfile } from '@waterfallsim/studio/scene/liquid-forms'
+import type { Body } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { headerLength, sphereLimit, sphereStride, SuspendedField } from '@waterfallsim/studio/scene/suspended'
 
 export interface OrbResponse {
   offset: Vector3

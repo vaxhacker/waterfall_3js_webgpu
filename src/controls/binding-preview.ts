@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import { Router, type Route } from './bindings'
-import { integer, sourceId, type Profile } from './profiles'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { Router, type Route } from '@waterfallsim/studio/controls/bindings'
+import { integer, sourceId, type Profile } from '@waterfallsim/studio/controls/profiles'
 
 /** Run the same attack, threshold latch, curve and release as Test in
  * isolation. A constant input only needs one advance per envelope phase. */

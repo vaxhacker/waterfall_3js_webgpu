@@ -1,12 +1,12 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { accentTitle } from './accent-title'
-import { appTitles } from '../app-titles'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { accentTitle } from '@waterfallsim/studio/ui/accent-title'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { brand } from '../brand'
-import { logo } from './icons'
-import { keepConflict, noteConflict, presetNote, savePresetNote, watchPresetNote } from './preset-notes'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { logo } from '@waterfallsim/studio/ui/icons'
+import { keepConflict, noteConflict, presetNote, savePresetNote, watchPresetNote } from '@waterfallsim/studio/ui/preset-notes'
 import styles from './styles/ditto.css'
 
 const panelTitle = accentTitle(appTitles.ditto, /(\d+)$/, part => html`<span>${part}</span>`)

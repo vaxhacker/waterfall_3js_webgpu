@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import { palmGrove } from './palms'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import { palmGrove } from '@waterfallsim/studio/scene/palms'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const treeRoots = defineDials({
   mangroves: [

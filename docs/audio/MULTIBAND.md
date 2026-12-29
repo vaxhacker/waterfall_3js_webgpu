@@ -46,8 +46,8 @@ In **Sens0R → Signals**, choose a reading and select **Level** to follow its s
 | Impact | Plunge pressure plus drops, skips, objects, splashes and enabled rain contacts | Trigger Synth level |
 | Spray | Strands peeling off the falling sheet and the fan thrown up from the landing zone | Reverb mix |
 | Rain | Current precipitation rate and actual pool strikes, including drizzle and hail | Grain level or a pulse on each strike |
-| Wind | Absolute crosswind shaped by the gust at the scene origin | Negative Tone cutoff |
-| Lightning | The same flash and afterglow as the picture | Echo trigger |
+| Wind | Absolute crosswind shaped by the gust at the scene origin | Turn down Grains high gain |
+| Lightning | The same flash and afterglow as the picture | Raise the Grains send to Return A |
 | Fire | Pit intensity, hot stick and barrel heat, including water quenching | Breath choir and vowel colour |
 | Pattern | Wet rock coverage and fresh growth | Filter peak |
 | Branching | Open forks and new side shoots | Synth level |

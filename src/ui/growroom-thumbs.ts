@@ -1,8 +1,8 @@
 import { html, svg } from 'lit'
-import { defaults, type Settings } from '../sim/settings'
-import { bankSites } from './growroom-bank'
-import { css, mix, plantInk } from './growroom-ink'
-import { plantShape } from './growroom-plant'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { bankSites } from '@waterfallsim/studio/ui/growroom-bank'
+import { css, mix, plantInk } from '@waterfallsim/studio/ui/growroom-ink'
+import { plantShape } from '@waterfallsim/studio/ui/growroom-plant'
 
 type Form = Settings['hempForm']
 

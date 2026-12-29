@@ -1,7 +1,7 @@
-import { deer, deerKinds, type DeerKind } from '../sim/deer'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
-import { sliderGroups } from './slider-groups'
+import { deer, deerKinds, type DeerKind } from '@waterfallsim/studio/scene/deer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { sliderGroups } from '@waterfallsim/studio/ui/slider-groups'
 
 export const hushKeys = [
   'deer', 'deerKind', 'deerAlert', 'deerMovement', 'deerAntlers', 'deerVelvet', 'deerSize', 'deerWinter',

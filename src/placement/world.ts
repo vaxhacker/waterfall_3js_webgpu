@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
 /** Resolve the land an edit would create, without changing the active scene. */
 export type PrepareTerrain = (s: Settings, current: () => boolean) => Promise<Terrain | undefined>

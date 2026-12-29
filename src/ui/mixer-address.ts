@@ -1,15 +1,16 @@
-import { spaceLabels, isSpace } from '../sim/space-design'
-import { colorLabels, isColor } from '../sim/color-design'
-import { analog } from '../sim/analog-design'
-import { type Bus, mixerOwners } from '../sim/mixer'
-import { type TrackId, type Processor, insertOwners, trackName } from '../sim/insert-design'
-import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
-import type { Field } from './fields'
-import { reverbDefaults } from '../sim/reverb-design'
-import { areaReverb } from '../sim/environmental-design'
-import { tapeLane } from '../sim/tape-design'
+import { spaceLabels, isSpace } from '@waterfallsim/studio/scene/space-design'
+import { colorLabels, isColor } from '@waterfallsim/studio/scene/color-design'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
+import { type Bus, mixerOwners } from '@waterfallsim/studio/scene/mixer'
+import { type TrackId, type Processor, insertOwners, trackName } from '@waterfallsim/studio/scene/insert-design'
+import { instruments, instrumentFor, type InstrumentSpec } from '@waterfallsim/studio/ui/instrument-catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { reverbDefaults } from '@waterfallsim/studio/scene/reverb-design'
+import { areaReverb } from '@waterfallsim/studio/scene/environmental-design'
+import { tapeLane } from '@waterfallsim/studio/scene/tape-design'
+import { outputOwners, type OutputStage } from '@waterfallsim/studio/scene/master-output'
 
-export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Dry'
+export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | OutputStage
 export interface MixerAddress {
   track:TrackId
   device?:Editor
@@ -29,18 +30,11 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   if(strip)return {track:strip}
   if(key==='audioLevel')return {track:'Master'}
   if(key.startsWith('audioReturnEcho'))return{track:'TapeA',device:'Echo'}
-  if(key==='audioTapeAHeadBypass'||key==='audioTapeBHeadBypass')
-    return{track:key==='audioTapeAHeadBypass'?'TapeA':'TapeB',device:'Tape'}
-  if(key.startsWith('audioConverter'))return{track:'Master',device:'Converter'}
-  if(key.startsWith('audioLimiter'))return{track:'Master',device:'Limiter'}
-  if(key.startsWith('audioGlue'))return{track:'Master',device:'Glue'}
-  if(key.startsWith('audioEq'))return{track:'Master',device:'EQ'}
+  const output = outputOwners.get(key)
+  if(output)return{track:'Master',device:output}
+  // The head and EQ are registered inserts. Only strip controls remain.
   const tape = tapeLane(key)
-  if(tape){
-    if(tape==='Tape')return {track:'Master',device:'Tape'}
-    if(/(Mute|Level|Solo|Room|Pan)$/.test(key))return{track:tape}
-    return {track:tape,device:'Tape'}
-  }
+  if(tape && tape !== 'Tape')return {track:tape}
   if(key==='audioReturnReverbBypass'||Object.hasOwn(reverbDefaults,key)||Object.hasOwn(areaReverb.defaults,key))
     return{track:'TapeB',device:'ReturnReverb'}
   const app=instrumentFor(key as Field)
@@ -50,14 +44,12 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   }
   const bus=otherSources.find(([pattern])=>pattern.test(key))?.[1]
   if(bus)return{track:bus,device:'Source'}
-  return {track:'Master',device:'Dry'}
 }
 
 export function mixerPath(key:string){
   const item=mixerAddress(key)
   if (!item) return
-  const title = item.device === 'Dry' ? 'Dry DSP'
-    : item.device === 'ReturnReverb' ? 'Reverb'
+  const title = item.device === 'ReturnReverb' ? 'Reverb'
     : item.device === 'Reverb' ? 'Reverb insert'
     : item.device === 'Converter' ? 'Bitcrusher'
     : item.device && isSpace(item.device) ? spaceLabels[item.device]

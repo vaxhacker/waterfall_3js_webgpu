@@ -1,4 +1,4 @@
-import type { Point, Sculpture } from './altar-sculpt'
+import type { Point, Sculpture } from '@waterfallsim/studio/graphics/altar-sculpt'
 
 // A massive crescent, cut right through the stone. Keep a blunt arris
 // around the inside edge so it catches grazing light against the falls.

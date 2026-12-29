@@ -1,5 +1,5 @@
-import type { Wallpaper } from '../../sim/macro-look'
-import { grit } from './lathe'
+import type { Wallpaper } from '@waterfallsim/studio/scene/macro-look'
+import { grit } from '@waterfallsim/studio/ui/hardware/lathe'
 
 /** Something to paint on, measured in CSS pixels. No control ever stands in
  * the foot, so only there may a picture be as light or as dark as it likes.

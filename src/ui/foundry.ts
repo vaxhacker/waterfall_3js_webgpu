@@ -1,5 +1,5 @@
-import { foundry, foundryRecipes } from '../sim/foundry'
-import type { ParameterBankSpec } from './parameter-bank'
+import { foundry, foundryRecipes } from '@waterfallsim/studio/scene/foundry'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const foundryBank: ParameterBankSpec = {
   title: 'foundry',

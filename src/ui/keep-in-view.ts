@@ -18,6 +18,13 @@ export class KeepInView implements ReactiveController {
   private get kept() {
     return this.host.renderRoot.querySelector(this.part)
   }
+  /** Undefined follows the prompt, even after its contents change height. */
+  get position() { return this.inView ? undefined : this.watched?.scrollTop }
+  restore(position: number | undefined) {
+    this.inView = position === undefined
+    if (position === undefined) this.show()
+    else if (this.watched) this.watched.scrollTop = position
+  }
   show() {
     this.kept?.scrollIntoView({ block: 'nearest' })
   }

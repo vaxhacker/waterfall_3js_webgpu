@@ -1,13 +1,14 @@
-import { analogKeys } from './analog-design'
-import { glideLead } from './audio-nodes'
-import { alignmentFade, alignmentFill, atAudioTime, converterSeconds, eqSeconds, rackSeconds } from './audio-timing'
-import type { KeyReader } from './bus-glue'
-import { channelEffects, effectOrder, type RackEffect } from './effect-chains'
-import type { AreaResponse } from './environmental-acoustics'
-import type { EQScope, EQSolo } from './equalizer'
-import { deviceKeys, isReturn, type TrackId } from './insert-design'
-import { eqProbe, insertPath, type InsertFrame, type InsertStage } from './insert-path'
-import type { SpaceLibrary } from './reverb-insert'
+import { eqProbe, hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
+import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
+import { glideLead } from '@waterfallsim/sdk/audio/nodes'
+import { alignmentFade, alignmentFill, atAudioTime, converterSeconds, eqSeconds, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
+import { channelEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { insertPath, type InsertFrame, type InsertStage } from '@waterfallsim/studio/scene/insert-path'
+import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 
 type Order = readonly RackEffect[]
 export const sameOrder = (a: Order, b: Order) =>
@@ -117,11 +118,10 @@ type Fade = {
 // so live automation, detector state and filter tails never reopen it.
 function flatSource(id: TrackId) {
   const tone = analogKeys(id)
-  const keys = deviceKeys(id)
-  const needsEQ = eqProbe(keys)
+  const needsEQ = eqProbe(deviceKeys(id))
+  const glue = hostEnabled(id, 'Glue'), tape = hostEnabled(id, 'Tape')
   return (s: InsertFrame, open: boolean) => {
-    if (open && ((s[keys.audioGlueMix] ?? 0) > 0 && (s[keys.audioGlueBypass] ?? 0) < 0.5 ||
-        (s[keys.audioTapeBypass] ?? 1) < 0.5 && (s[keys.audioTapeMix] ?? 100) > 0)) return false
+    if (open && (glue(s) || tape(s))) return false
     if (s.vintageFX?.[id] || s.vintageEQ?.[id]?.on) return false
     if ((s[tone.Bypass] ?? 0) < 0.5 && (s[tone.Model] || s[tone.Low] || s[tone.Mid] || s[tone.High])) return false
     return !needsEQ(s)

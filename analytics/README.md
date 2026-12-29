@@ -1,5 +1,21 @@
 # WaterfallSim analytics
 
+**The turnstile** · *One visitor threw the same rock 36 times. It would be flattering to count this as a sold-out show.*
+
+[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../docs/postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../docs/postcards/pool.webp)
+
+Follow the event from the browser to the worker and check the opt-in rules below before interpreting the totals.
+
+[protocol.mjs](protocol.mjs) · [worker.mjs](worker.mjs) · [rankings.mjs](rankings.mjs)
+
+## A scene visit and a studio session
+
+| **Autumn in the gorge** | **Mixer** |
+| --- | --- |
+| [![The Multnomah Falls controls above the autumn canopy and stone bridge](../docs/postcards/ui.webp)](../docs/postcards/ui.webp) | [![Mixer with the Falls instrument open over Hidden Sanctuary](../docs/postcards/mixer.webp)](../docs/postcards/mixer.webp) |
+
 The release script adds Cloudflare Web Analytics only to the official HTTPS site. Simulator events require an additional, explicit `WATERFALL_ANALYTICS_ENDPOINT` at staging time. Merging this code does not turn them on. Local, offline and forked copies make no analytics requests.
 
 ## Choose what to share
@@ -112,3 +128,7 @@ Compare ready / launch and fatal / ready within the same release, device class a
 Deploy the collector under a separate name and dataset with no TEST_ORIGIN or RUN variables. Restrict traffic and apply rate limits at the production endpoint before enabling collection. The browser sends small text POSTs without credentials or referrers. Treat all submitted values as untrusted. The Worker validates the origin, body size and fixed fields. The public endpoint and the Web Analytics site ID are visible to visitors.
 
 Set `WATERFALL_ANALYTICS_ENDPOINT` to the full HTTPS URL ending in `/event` in the local Pages staging environment. Use the ordinary Pages release procedure. To roll back custom events, omit that variable and restage. The Web Analytics beacon and its Off and Standard choices continue to work independently.
+
+---
+
+[Postcards](../docs/postcards/README.md) · [WaterfallSim](../README.md)

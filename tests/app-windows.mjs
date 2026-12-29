@@ -1,4 +1,5 @@
 import { launcher, checkLauncher } from './app-launcher.mjs'
+import { checkRanch } from './heydude-window.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
@@ -7,7 +8,7 @@ export const apps = {
   bindings: 'bindings-studio',
   pathfinder: 'pathfinder-studio',
   ditto: 'ditto-editor',
-  lisp: 'lisp-listener',
+  waterfallscript: 'script-listener',
   events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',
@@ -55,6 +56,8 @@ export const apps = {
   pelt: 'pelt-studio',
   toxic: 'toxic-studio',
   hush: 'hush-studio',
+  felis: 'felis-studio',
+  heydude: 'heydude-studio',
   oldgrowth: 'old-growth-studio',
   tinsel: 'tinsel-studio',
   forecast: 'local-forecast',
@@ -84,6 +87,7 @@ export const apps = {
   wf2080: 'wf2080-studio',
   wf33: 'wf33-studio',
   leakypipe: 'leakypipe-studio',
+  noisemachine: 'noise-machine-studio',
   puremoods: 'puremoods-studio',
   beatdevil: 'beat-devil-studio',
   sankyoku: 'sankyoku-studio',
@@ -92,10 +96,12 @@ export const apps = {
   liquid: 'liquid-mixer',
   headworks: 'headworks-studio',
   boulder: 'boulder-studio',
+  entrances: 'entrances-studio',
   cliffz: 'cliffz-studio',
   flood: 'flood-studio',
   ripplez: 'ripplez-studio',
   stacks: 'stacks-studio',
+  farbank: 'farbank-studio',
   whitewater: 'whitewater-studio',
   foam: 'foam-studio',
   wrlds: 'wrlds-studio',
@@ -236,6 +242,12 @@ export async function checkAppMenu(fixture, page) {
   )
   await fixture.locator('#steel').getByRole('button', {name:/^Close /}).first().click()
   await fixture.locator('#steel').waitFor({state:'detached'})
+  await mobile.choose('heydude')
+  const ranch = fixture.locator('studio-window#heydude')
+  await checkRanch(ranch.locator('heydude-studio'))
+  await ranch.getByRole('button', { name: /^Close / }).first().click()
+  await ranch.waitFor({ state: 'detached' })
+  assert.deepEqual(await state(), initial)
 }
 
 // Exercise the real event path through the window and back to the simulator.

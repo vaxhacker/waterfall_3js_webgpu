@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { ScenePart } from './scene-part'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 import { html, svg } from 'lit'
-import { tekher } from '../sim/tekher-design'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { tekher } from '@waterfallsim/studio/scene/tekher-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/tekher-pad.css'
 
 const [, fmMin, fmMax] = tekher.controls.audioTekherFM

@@ -1,5 +1,5 @@
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The same six looks can be recalled on any bank in World. Each of these
 // compositions also has its own editable setting, light and camera path.
@@ -141,7 +141,7 @@ export const hempForest: ReelScene[] = [
       audioDrift: 19,
       audioVowel: 54,
       audioChoir: 53,
-      audioOrbit: 51,
+      audioReturnEchoCross: 88,
     },
     dissolve(16),
     ['tall stand', 'stalk fibers', 'low angle'],
@@ -226,7 +226,9 @@ export const hempForest: ReelScene[] = [
       audioChoir: 41,
       audioPad: 37,
       audioEqTrim: -1.6,
-      audioCutoff: 3400,
+      audioMixGrainsAirHz: 3400,
+      audioMixGrainsAir: -5,
+      audioToneBirdsHigh: -2.5,
       audioTapeBLevel: 2.3,
       audioGrains: 38,
     },

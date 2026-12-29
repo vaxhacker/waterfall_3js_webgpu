@@ -1,4 +1,4 @@
-import { allocateTogether } from './resources'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 /** Triangles to search, where they stand. */
 export interface Support {

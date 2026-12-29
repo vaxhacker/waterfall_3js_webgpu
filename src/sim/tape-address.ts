@@ -1,6 +1,6 @@
-import { deviceKeys, isReturn, localPatch, type TrackId } from './insert-design'
-import { tapeKey, tapePatch, type TapeHead } from './tape-design'
-import type { Parameter } from './settings'
+import { deviceKeys, isReturn, localPatch, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { tapeKey, tapePatch, type TapeHead } from '@waterfallsim/studio/scene/tape-design'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
 
 /**
  * Every saved tape control has a single owner. Master and the source

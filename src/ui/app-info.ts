@@ -1,4 +1,4 @@
-import { appTitles, type AppTitleId } from '../app-titles'
+import { appTitles, type AppTitleId } from '@waterfallsim/studio/app/app-titles'
 import apps from './config/apps.json'
 import tools from './config/tools.json'
 import menu from './config/menu.json'

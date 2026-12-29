@@ -1,51 +1,54 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
-import { dialNumber } from './setting-step'
-import { indexedSelect, selectField } from './select-field'
-import { beatTime, studioBeats } from './studio-options'
-import { mistbankOptions } from '../sim/mistbank-design'
-import { mistTiming } from './mistbank-timing'
-import { logarithmicDial } from '../sim/dials'
-import { findMarks, type ControlMarks } from './control-marks'
-import { ControlScene } from './control-scene'
-import { concealed, onceShown } from './concealed'
-import { emit } from './events'
-export { emit } from './events'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { macroLabel, macros } from '../sim/macros'
-import { desktopFor } from '../sim/desktops'
-import { isChoice, isSwitch, settingEditor, settingLabel, sliderLabel, type TextSetting } from './catalog'
-import { numberEditor } from './number-editors'
-import './precise-value'
-import './gate-steps'
-import type { DialOptions, PreciseValue } from './precise-value'
-export type { DialOptions } from './precise-value'
-import { ParameterRoutes } from './parameter-routes'
-export { lfoColors } from './parameter-routes'
+import { cycleChanged, cycleMs, cycleName, cycleTime } from '@waterfallsim/studio/ui/lfo-clock'
+import { clockRatio, dialNumber } from '@waterfallsim/studio/ui/setting-step'
+import { indexedSelect, selectField } from '@waterfallsim/sdk/controls/select'
+import { beatTime, studioBeats } from '@waterfallsim/studio/ui/studio-options'
+import { mistbankOptions } from '@waterfallsim/studio/scene/mistbank-design'
+import { mistTiming } from '@waterfallsim/studio/ui/mistbank-timing'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { findMarks, type ControlMarks } from '@waterfallsim/studio/ui/control-marks'
+import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
+import { concealed, onceShown } from '@waterfallsim/studio/ui/concealed'
+import { emit } from '@waterfallsim/studio/ui/events'
+export { emit } from '@waterfallsim/studio/ui/events'
+import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macroLabel, macros } from '@waterfallsim/studio/scene/macros'
+import { desktopFor } from '@waterfallsim/studio/scene/desktops'
+import { isChoice, isSwitch, settingEditor, settingLabel, sliderLabel, type TextSetting } from '@waterfallsim/studio/ui/catalog'
+import '@waterfallsim/studio/ui/face-picker'
+import { numberEditor } from '@waterfallsim/studio/ui/number-editors'
+import '@waterfallsim/studio/ui/precise-value'
+import '@waterfallsim/studio/ui/gate-steps'
+import type { DialOptions, PreciseValue } from '@waterfallsim/studio/ui/precise-value'
+export type { DialOptions } from '@waterfallsim/studio/ui/precise-value'
+import { ParameterRoutes } from '@waterfallsim/studio/ui/parameter-routes'
+export { lfoColors } from '@waterfallsim/studio/ui/parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
-import { DialGesture } from './dial-gesture'
-import './beat-strip'
-import './face-picker'
-import './picture-choice'
-import { rhythmChoices, studioDiagrams } from './studio-diagrams'
-import { SceneGesture } from './scene-gesture'
+import { DialGesture } from '@waterfallsim/studio/ui/dial-gesture'
+import '@waterfallsim/studio/ui/beat-strip'
+import '@waterfallsim/studio/ui/face-picker'
+import '@waterfallsim/studio/ui/picture-choice'
+import { valveModels } from '@waterfallsim/studio/scene/valve-design'
+import { rhythmChoices, studioDiagrams } from '@waterfallsim/studio/ui/studio-diagrams'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import dressedStyles from './styles/dressed-slider.css'
-import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
-import { isKnob } from './control-face'
-import './tape-label'
-import { liquidSwatches } from './liquid-swatches'
+import type { ControlStyle, LabelStyle, Wallpaper } from '@waterfallsim/studio/scene/macro-look'
+import { isKnob } from '@waterfallsim/studio/ui/control-face'
+import '@waterfallsim/studio/ui/tape-label'
+import { liquidSwatches } from '@waterfallsim/studio/ui/liquid-swatches'
 import samples from './styles/selection-swatches.css'
 import selectStyles from './styles/select.css'
 import settingsStyles from './styles/settings.css'
-import { foundation } from './foundation'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { advice } from './advice'
-import { displayValue } from './parameter-help'
-import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
-import { assignable } from '../sim/modulation'
-import { onlyMovesWithScene } from '../sim/slides'
-import { icon, type Icon } from './icons'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { controls, defaults, lfoDials, palette, themes, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { assignable } from '@waterfallsim/studio/scene/modulation'
+import { onlyMovesWithScene } from '@waterfallsim/studio/scene/slides'
+import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
 
 /** Settings a common control can edit. A few are one short text that only their own window writes. */
 export type SettingKey<T> = { [K in Exclude<keyof Settings, TextSetting>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, TextSetting>]
@@ -69,7 +72,7 @@ export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
     dialOptions: { attribute: false },
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
-    text: {}, live: {type:Number}, count: {type:Number}, hint: {},
+    stepLabels: { attribute: false }, text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
   private readonly gestures = new SceneGesture(this)
   declare rotary: boolean
@@ -80,6 +83,7 @@ export class FlowSlider extends ParameterRoutes {
   declare idleHint?: string
   /** The value in words, where its number says little. */
   declare text?: string
+  declare stepLabels?: readonly string[]
   /** What automation makes of the value right now. The figure shows it, except
    * while the slider is held: then it shows what is being set. */
   declare live?: number | undefined
@@ -101,6 +105,10 @@ export class FlowSlider extends ParameterRoutes {
   }
 
   private sliderHint() {
+    if (this.sources && controls[this.param] === lfoDials.division) {
+      const ms = cycleMs(this.param, this.sources)
+      if (ms !== undefined) return `${cycleName(this.sources[this.param])} · ${cycleTime(ms)} per cycle. ${advice[this.param]}`
+    }
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
     const targets = macros(this.sources)[macroKeys.indexOf(this.param)]?.targets ?? []
     const labels = targets.slice(0, 3).map(({ key }) => sliderLabel(key))
@@ -110,9 +118,13 @@ export class FlowSlider extends ParameterRoutes {
   }
   static override styles = [...super.styles, rotaryStyles, dressedStyles]
   private told?: string
-  /** The hint of a macro names what it moves. A scene that only moves on keeps the same words. */
+  /** The hint follows a macro’s targets or a clock’s effective tempo. */
   protected override shouldUpdate(changed: PropertyValues<this>) {
-    return super.shouldUpdate(changed) || (isMacro(this.param) && this.sliderHint() !== this.told)
+    if (super.shouldUpdate(changed)) return true
+    if (isMacro(this.param)) return this.sliderHint() !== this.told
+    const before = changed.get('sources')
+    return !!(before && this.sources && controls[this.param] === lfoDials.division &&
+      cycleChanged(this.param, before, this.sources))
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
@@ -146,12 +158,13 @@ export class FlowSlider extends ParameterRoutes {
     const bounded = (v: number) => Math.max(min, Math.min(max, v))
     const saved = this.hand.value ?? this.value
     const value = bounds ? bounded(saved) : saved
-    const log = logarithmicDial(this.param)
-    const fraction = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
+    const division = this.rotary && controls[this.param] === lfoDials.division
+    const logSteps = division ? Math.log2(max / min) : logarithmicDial(this.param) ? 1000 : 0
+    const fraction = (v: number) => logSteps ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
     const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const words = (amount: number) => amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
-      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const words = (amount: number) => division ? clockRatio(amount) : this.stepLabels?.[Math.round(amount - low)] ?? (amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
+      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const tune = (amount: number) => {
@@ -161,10 +174,10 @@ export class FlowSlider extends ParameterRoutes {
     }
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
-      const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
+      const next = Number((logSteps ? min * (max / min) ** (x / logSteps) : x).toFixed(digits))
       // One notch of a logarithmic slider can be finer than its step. An
       // arrow key must still move it.
-      const way = log && next === value ? this.arrow : 0
+      const way = logSteps && next === value ? this.arrow : 0
       tune(next + way * step)
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
@@ -182,7 +195,7 @@ export class FlowSlider extends ParameterRoutes {
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${doubleClick}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
-      const position = log ? (v: number) => Math.round(fraction(v) * 1000)
+      const position = logSteps ? (v: number) => Math.round(fraction(v) * logSteps)
         : bounds ? value : (e.currentTarget as HTMLInputElement).valueAsNumber
       this.hand.press(e, value, turning ? position : undefined)
     }
@@ -191,12 +204,13 @@ export class FlowSlider extends ParameterRoutes {
         part="track"
         id="v"
         type="range"
-        min=${log ? 0 : min}
-        max=${log ? 1000 : max}
-        step=${log ? 1 : step}
-        .value=${String(log ? Math.round(pct * 1000) : value)}
+        min=${logSteps ? 0 : min}
+        max=${logSteps || max}
+        step=${logSteps ? 1 : step}
+        .value=${String(logSteps ? Math.round(pct * logSteps) : value)}
         aria-label=${this.caption ? label : nothing}
-        aria-valuetext=${this.hand.value === undefined ? display : display + ' · Manual hold'}
+        aria-valuetext=${division ? cycleName(value) :
+          this.hand.value === undefined ? display : display + ' · Manual hold'}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
         aria-description=${this.idleHint ?? (live === undefined ? hint : `Saved ${display}. Live ${live}. ${hint}`)}
@@ -206,7 +220,15 @@ export class FlowSlider extends ParameterRoutes {
         @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (!this.hand.key(e, value)) return
           const way = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key.startsWith('Arrow') ? -1 : 0
-          if (log) this.arrow = way
+          if (logSteps) {
+            this.arrow = way
+            // Between octave detents start on the side opposite the motion.
+            // Native arrow movement will land exactly on the desired stop.
+            if (division && way && !e.defaultPrevented) {
+              const input = e.currentTarget as HTMLInputElement
+              input.valueAsNumber = way > 0 ? Math.floor(pct * logSteps + 1e-9) : Math.ceil(pct * logSteps - 1e-9)
+            }
+          }
           // Native ranges round their starting number to the coarser grid.
           // Step from the exact value instead, e.g. 0.01 + 0.04 = 0.05.
           else if (bounds && way && !e.defaultPrevented) {
@@ -216,7 +238,7 @@ export class FlowSlider extends ParameterRoutes {
             if (next !== origin) tune(next)
           }
         })}
-        @keyup=${inputDispatcher.focused(log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing)}
+        @keyup=${inputDispatcher.focused(logSteps ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing)}
         @focus=${this.focused}
         @blur=${this.focused}
         @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}
@@ -310,11 +332,13 @@ export abstract class SettingsPanel extends LitElement {
     editVisit: { attribute: false },
     pins: { attribute: false },
     compactSliders: { type: Boolean },
+    localDials: { type: Boolean },
   }
   declare settings: Settings
   declare editVisit?: object | undefined
   declare pins: readonly Field[] | undefined
   declare compactSliders?: boolean
+  declare localDials?: boolean
 
   static override styles = [...foundation, settingsStyles]
 
@@ -421,8 +445,12 @@ export abstract class SettingsPanel extends LitElement {
   private numeric(editor: ReturnType<typeof numberEditor>, label: string, action?: TemplateResult,
     rotary: boolean | DialOptions = false, idleHint?: string, dress?: SliderDress, live?: number): TemplateResult {
     const { key } = editor
-    if (studioBeats(key)) return this.beatStrip(key, label, this.settings, idleHint)
-    if (editor.kind === 'indexed') {
+    const stepLabels = typeof rotary === 'object' ? rotary.labels : undefined
+    // The oscillator face turns in octaves. Its pinned row still offers
+    // all 128 quarter-beat positions on the shared rhythm strip.
+    if (!(rotary && controls[key] === lfoDials.division) && studioBeats(key))
+      return this.beatStrip(key, label, this.settings, idleHint)
+    if (editor.kind === 'indexed' && stepLabels?.length !== editor.options.length) {
       if (editor.options === mistbankOptions.audioMistClock || editor.options === mistbankOptions.audioMistFeel)
         return this.indexed(key, label, idleHint)
       return this.select(label, key, editor.options)
@@ -445,6 +473,7 @@ export abstract class SettingsPanel extends LitElement {
       ${action}${this.routing(key, label, !rotary && compact)}
     </div>`
     return html`<flow-slider
+      .direct=${!!this.localDials}
       .scene=${this.sliderVisit}
       .param=${key}
       .label=${label}
@@ -452,6 +481,11 @@ export abstract class SettingsPanel extends LitElement {
       .rotary=${!!rotary}
       .dialOptions=${typeof rotary === 'object' ? rotary : undefined}
       .idleHint=${idleHint}
+      .stepLabels=${stepLabels}
+      ?data-stepped=${stepLabels && stepLabels.length > 1}
+      style=${stepLabels && stepLabels.length > 1 ? `--dial-step:${270 / (stepLabels.length - 1)}deg` : nothing}
+      .idleHint=${idleHint}
+      .direct=${this.directEdits}
       .compact=${!!rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
@@ -464,13 +498,14 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected routing(key: Parameter, label = controls[key][0], compact = false) {
+    if (this.localDials) return html``
     return html`<parameter-routes .compact=${compact} .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
-  protected indexed(key: Parameter, label: string, idle?: string) {
+  protected indexed(key: Parameter, label: string, idle?: string, diagrams?: readonly TemplateResult[]) {
     const editor = numberEditor(key)
     if (editor.kind !== 'indexed') return this.control(key, label)
     const { options } = editor
@@ -478,6 +513,22 @@ export abstract class SettingsPanel extends LitElement {
     if (options === mistbankOptions.audioMistClock || options === mistbankOptions.audioMistFeel)
       return mistTiming(key, label, this.settings, this.writtenDials, this.sliderVisit, this.routing(key, label)) ?? html``
     const selected = Math.round(this.writtenDials[key])
+    if (diagrams && diagrams.length === editor.options.length) {
+      const choose = (event: CustomEvent<string>) => {
+        event.stopPropagation()
+        const index = editor.options.indexOf(event.detail)
+        if (index >= 0 && index !== selected) this.tune({ [key]: index })
+      }
+      return html`<div class="device-choice">
+        <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
+          <face-picker .label=${label} .setting=${key} .value=${editor.options[selected]}
+            .hint=${idle ?? advice[key]} @choose=${choose}
+            .options=${guard([diagrams, editor.options], () => editor.options.map((name, i) =>
+              ({ id: name, label: name, diagram: diagrams[i] })))}></face-picker>
+        </div>
+        ${this.routing(key, label)}
+      </div>`
+    }
     const rhythm = rhythmChoices(options)
     const pictures = rhythm ? undefined : studioDiagrams(options)
     if (rhythm || pictures) {
@@ -494,7 +545,7 @@ export abstract class SettingsPanel extends LitElement {
       </div>`
       return html`<div class="device-choice">
         <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
-          <face-picker .label=${label} .setting=${key} .value=${options[selected]}
+          <face-picker ?data-valve=${options === valveModels} .label=${label} .setting=${key} .value=${options[selected]}
             .hint=${idle ?? advice[key]} .options=${pictures} @choose=${choose}></face-picker>
         </div>
         ${this.routing(key, label)}

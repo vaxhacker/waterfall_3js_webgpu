@@ -1,11 +1,11 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
-import { DropOptics, DropSurface } from './drop-optics'
-import { eachFrame } from './each-frame'
-import { paintBath, paintTube } from './tension-painter'
-import { pendant, releaseFrame, type TensionSample, tip } from './tension-model'
-import { rippleInstant, RippleTray } from './tension-ripples'
-import { VisibleMeter } from './visible-meter'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { DropOptics, DropSurface } from '@waterfallsim/studio/ui/drop-optics'
+import { eachFrame } from '@waterfallsim/studio/ui/each-frame'
+import { paintBath, paintTube } from '@waterfallsim/studio/ui/tension-painter'
+import { pendant, releaseFrame, type TensionSample, tip } from '@waterfallsim/studio/ui/tension-model'
+import { rippleInstant, RippleTray } from '@waterfallsim/studio/ui/tension-ripples'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/tension-glass.css'
 
 /** The tube, its pendant drop and a cut through the sample bath. The glass

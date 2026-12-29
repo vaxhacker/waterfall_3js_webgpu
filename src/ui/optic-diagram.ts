@@ -1,6 +1,6 @@
-import type { MoonbeamKey } from '../sim/moonlight'
-import { dot, ray, ring, share, stroke } from './moon-guides'
-import { sequence } from './lunar-disc'
+import type { MoonbeamKey } from '@waterfallsim/studio/scene/moonlight'
+import { dot, ray, ring, share, stroke } from '@waterfallsim/studio/ui/moon-guides'
+import { sequence } from '@waterfallsim/studio/ui/lunar-disc'
 
 const lit = '#ffb65f', dim = 'rgba(248,167,82,.43)', TAU = Math.PI * 2
 const quarter = Math.PI / 2

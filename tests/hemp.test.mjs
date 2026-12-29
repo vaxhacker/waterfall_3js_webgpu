@@ -43,7 +43,8 @@ test('Hemp Forest keeps its pitch as birds give way to keys, paired glass and ev
   assert.ok(flowers.audioEuclid && !flowers.audioMixRingsMute)
   assert.equal(flowers.audioRing1Pulses + flowers.audioRing2Pulses + flowers.audioRing3Pulses, 2)
   assert.equal(flowers.audioRing2Pitch - flowers.audioRing1Pitch, 7)
-  assert.ok(mist.audioCutoff < flowers.audioCutoff)
+  assert.ok(mist.audioGrains > 0 && !mist.audioMixGrainsMute && !mist.audioMixGrainsBypass)
+  assert.ok(mist.audioMixGrainsAir < 0 && mist.audioMixGrainsAirHz < flowers.audioMixGrainsAirHz)
   assert.ok(dusk.audioCrickets && !dusk.audioCalls)
 })
 

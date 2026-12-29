@@ -1,17 +1,17 @@
 import type { PropertyValues } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import type { SceneSlot } from '../sim/crossfader'
-import { RackConnection } from './rack-audio'
-import { SettingsPanel } from './fields'
-import { ControlScene } from './control-scene'
-import { copyParkedLevels } from '../sim/arrival'
-import { instruments, type InstrumentSpec } from './instrument-catalog'
-import { analogKeys } from '../sim/analog-design'
-import { mixerOwners } from '../sim/mixer'
-import { channelIds, deviceKeys, insertOwners, type TrackId } from '../sim/insert-design'
-import { lockGroups } from '../sim/random'
-import { demoKeys } from '../sim/post-programs'
-import { defaults, type Settings } from '../sim/settings'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import type { SceneSlot } from '@waterfallsim/studio/scene/crossfader'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
+import { copyParkedLevels } from '@waterfallsim/studio/scene/arrival'
+import { instruments, type InstrumentSpec } from '@waterfallsim/studio/ui/instrument-catalog'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
+import { mixerOwners } from '@waterfallsim/studio/scene/mixer'
+import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { lockGroups } from '@waterfallsim/studio/scene/random'
+import { demoKeys } from '@waterfallsim/studio/scene/post-programs'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // Only these groups are independent of the channel rack and its source
 // editors. Keep the rest, including scene triggers (forge, wheel, wildlife),
@@ -30,18 +30,13 @@ const inputs = (Object.keys(defaults) as (keyof Settings)[]).filter(key => !visu
 
 // Only narrow a sample for fields owned exclusively by one strip.
 // Solo switches, shared transport, pitch and scene sensors affect peers.
-const local = new Map<string, TrackId>()
-for (const key of Object.values(deviceKeys('Master'))) local.set(key, 'Master')
-for (const track of [...channelIds, 'Master'] as const) {
-  for (const key of Object.values(analogKeys(track))) local.set(key, track)
-}
+const local = new Map<string, TrackId>(analog.owners)
 for (const { bus, keys } of Object.values<InstrumentSpec>(instruments)) {
   if (!bus) continue
-  // Rivet owns the older Beat, Pulse and Break names. Strata owns Pad
-  // and PadEnter, while Choir also displays its Drift and Detune.
-  const prefix = bus === 'Drone' ? 'audioPad' : `audio${bus}`
+  // These instruments also own keys which predate their bus names.
+  const ownsAll = bus === 'Drums' || bus === 'Drone' || bus === 'Choir' || bus === 'Falls' || bus === 'Birds' || bus === 'Crickets'
   for (const key of keys)
-    if (bus === 'Drums' || key.startsWith(prefix)) local.set(key, bus)
+    if (ownsAll || key.startsWith(`audio${bus}`)) local.set(key, bus)
 }
 const trackFor = (key: string) => local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
 

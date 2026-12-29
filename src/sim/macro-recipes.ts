@@ -1,22 +1,20 @@
-import { hasMixture } from './liquid-mix'
-import { analogKeys } from './analog-design'
-import { drumVelocityKeys } from './break-score'
-import { earlierScenes } from './earlier-scenes'
-import { effectOrder } from './effect-chains'
-import { eqPlan, outputEQDefaults } from './equalizer'
-import { gateWorks } from './gate-design'
-import { deviceKeys, eqFields } from './insert-design'
-import { hasTaps } from './multitap-design'
-import { laneKey, lanes } from './rhythm'
-import { firstSceneLane, sensorIndex } from './scene-detectors'
-import { anySolo, busAudible, mixerBuses, mixKey, type Bus } from './mixer'
-import { auxKey, type TapeReturn } from './tape-design'
-import { synthTrigger } from './sequencer'
-import { gestures, type Gesture, type GestureId } from './macro-gestures'
-import { arrangement, layouts, type Layout } from './macro-layouts'
-import { players, type Player } from './macro-players'
+import { processorRoute } from '@waterfallsim/studio/scene/processor-routing'
+import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
+import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
+import { drumVelocityKeys } from '@waterfallsim/studio/scene/break-score'
+import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
+import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
+import { hasTaps } from '@waterfallsim/studio/scene/multitap-design'
+import { laneKey, lanes } from '@waterfallsim/studio/scene/rhythm'
+import { firstSceneLane, sensorIndex } from '@waterfallsim/studio/scene/scene-detectors'
+import { anySolo, busAudible, mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
+import { synthTrigger } from '@waterfallsim/studio/scene/sequencer'
+import { gestures, type Gesture, type GestureId } from '@waterfallsim/studio/scene/macro-gestures'
+import { arrangement, layouts, type Layout } from '@waterfallsim/studio/scene/macro-layouts'
+import { players, type Player } from '@waterfallsim/studio/scene/macro-players'
 import formerSettings from './removed-scenes.json'
-import { controls, defaults, presets, type Parameter, type Settings } from './settings'
+import { controls, defaults, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // The recipe editor, short links and crossfader all work with plain settings.
 // Recognise the composition from its public controls, even after a round trip.
@@ -189,8 +187,8 @@ const relative: Partial<Record<Parameter, number>> = {
   patternMix:.79, patternRate:.76, dyeDose:.71, dyeWidth:.63, dyePeriod:.74, toneMix:.82,
   audioRoar: .38, audioSpray: .38,
   audioDrops: 0.59, audioDamping: 0.61, audioDensity: 0.53, audioSongGap: 0.45, audioCricketRate: 0.58,
-  audioOrbit: 0.52, audioSwell: 0.83,
-  audioCutoff: 0.72, audioTapeBLevel: 0.33, audioGrainSize: 0.59, audioCycle: 0.53,
+  audioSwell: 0.83,
+  audioTapeBLevel: 0.33, audioGrainSize: 0.59, audioCycle: 0.53,
 }
 
 // Speed is signed on these controls. Turn up a retrograde motion in
@@ -246,7 +244,7 @@ export function macroRecipes(s: Settings): readonly MacroRecipe[] {
       if (active(s)) strokes.push(...links)
     }
     if (index === 7) {
-      strokes.push(['audioCutoff', 6800, 1.16])
+      strokes.push(['audioToneMasterHigh', 3, 1.16])
       if (s.audioTapeBLevel > -60) strokes.push(['audioTapeBLevel', 5, 1.42])
     }
     const links = strokes.map(([key, amount, curve = 1]): Link => {
@@ -269,41 +267,19 @@ const partStrips = {
   crickets: 'Crickets', fire: 'Fire', canopy: 'Birds', balance: 'Falls', surge: 'Falls',
 } as const satisfies Partial<Record<Player, Bus>>
 
+const returnProcessors = { TapeA: processorRoute('TapeA'), TapeB: processorRoute('TapeB') }
+
 // A bypassed return generator passes a parallel feed only when tone or
 // an insert is actually processing it. A blank multitap pattern stays wet
 // and silent, even with processors after it.
 function returnPasses(s: Settings, id: TapeReturn) {
   if (id === 'TapeA' && s.audioReturnEchoBypass < .5) return s.audioReturnEchoMode < .5 || hasTaps(s)
   if (id === 'TapeB' && s.audioReturnReverbBypass < .5) return true
+  // The fixed EQ+ stays in circuit independently of the tone switch.
+  if (s.vintageEQ?.[id]?.on) return true
   const tone = analogKeys(id)
-  if (s[tone.Bypass] < .5 && (s[tone.Model] || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
-  const port = deviceKeys(id)
-  return effectOrder(s, id).some(effect => {
-    switch (effect) {
-      case 'Tape': return s[`audio${id}HeadBypass`] < .5
-      case 'Glue': return s[port.audioGlueBypass] < .5 && s[port.audioGlueMix] > 0
-      case 'BLKH0LE': return s[port.audioHoleBypass] < .5 && s[port.audioHoleMix] > 0
-      case 'Comb': return s[port.audioCombBypass] < .5 && s[port.audioCombMix] > 0
-      case 'SPACEDUB': return s[port.audioDubBypass] < .5 && s[port.audioDubMix] > 0
-      case 'FUMAR0LE': return s[port.audioVentBypass] < .5 && s[port.audioVentMix] > 0
-      case 'AUDIOWARMER': return s[port.audioWarmBypass] < .5 && s[port.audioWarmMix] > 0
-      case 'RIPTIDE': return s[port.audioRipBypass] < .5 && s[port.audioRipMix] > 0
-      case 'MISTBANK': return s[port.audioMistBypass] < .5 && s[port.audioMistMix] > 0
-      case 'UNDERTOW': return s[port.audioTowBypass] < .5 && s[port.audioTowMix] > 0
-      case 'ROT0R': return s[port.audioRotorBypass] < .5 && s[port.audioRotorMix] > 0
-      case 'Gate': return gateWorks(s[port.audioGateBypass], s[port.audioGateFloor])
-      case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
-      case 'EQ': {
-        // Match eq-graph's flat-path test, including stereo and side bands.
-        const eq = { ...outputEQDefaults }
-        for (const field of eqFields) eq[field] = s[port[field]]
-        const { wet, dry, common, lanes, mode } = eqPlan('audio', eq)
-        return Math.abs(dry + wet - 1) > 1e-8 || !!(wet && (common.length ||
-          lanes.some(lane => lane.filters.length || (mode && lane.level !== 1))))
-      }
-      default: return false
-    }
-  })
+  if (s[tone.Bypass] < .5 && (Math.round(s[tone.Model]) || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
+  return effectOrder(s, id).some(name => returnProcessors[id](s, name))
 }
 
 // A route can remain assigned while its amount or detector depth is zero.
@@ -342,8 +318,7 @@ function partIsHeard(s: Settings) {
     if (part === 'hall') return mixerBuses.some(({id, sources}) =>
       sources.some(key => s[key] > 0 && (key !== 'audioBeat' || drums) && (key !== 'audioEuclid' || rings)) &&
       busAudible(s, id, solo) && send(id, 'TapeB'))
-    if (part === 'surge') return Boolean(((s.audioRoar || s.audioSpray || s.audioDrops) && audible('Falls')) ||
-      (s.audioField && audible('Field')))
+    if (part === 'surge') return Boolean((s.audioRoar || s.audioSpray || s.audioDrops) && audible('Falls'))
     if (part === 'focus' && !s.audioResonance) return false
     if ((part === 'breaks' || part === 'snare') && !drums) return false
     if (part === 'rings' && !rings) return false

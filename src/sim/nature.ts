@@ -1,5 +1,5 @@
-import { habitat, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { habitat, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type NatureScene = {
   name: string

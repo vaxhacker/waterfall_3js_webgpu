@@ -1,8 +1,8 @@
-import { sceneBase } from './scene-base'
-import { hasGorge } from './basalt-gorge'
-import { hasLakeCliff } from './lake-cliff'
-import { machinePresent } from './machines'
-import type { Settings } from './settings'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { machinePresent } from '@waterfallsim/studio/scene/machines'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** What the shaders of some lands have and those of most go without. */
 export type LandPart = 'lake' | 'objects' | 'gorge'

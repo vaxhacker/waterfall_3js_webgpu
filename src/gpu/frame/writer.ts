@@ -1,4 +1,4 @@
-import { frameRoom, globalOffset } from './globals'
+import { frameRoom, globalOffset } from '@waterfallsim/studio/graphics/frame/globals'
 
 type Field = keyof typeof globalOffset
 

@@ -479,7 +479,7 @@ struct Globals {
   resortWater: vec4f, // volume RGB, amount
   resortShape: vec4f, // corner radius, lamp pitch, bezel radius, slope length per metre
   flood: vec4f, // level above tide, wet sheen strength, moss depth, enabled
-  shore: vec4f, // low water, highest flood, shells and lichen, reserved
+  shore: vec4f, // low water, highest flood, shells and lichen, ocean swell in metres
   highWater: array<vec4f, 18>, // exposed and sheltered pairs, from -0.24 m in 6 cm bands
   dive: vec4f, // active, local water level, signed depth below surface, immersion
   diveGlass: vec4f, // residual film, seconds above water, entrained air, dry time
@@ -566,6 +566,12 @@ struct Globals {
   subWater: vec4f, // absorption, scattering, extra extinction per metre, depth loss
   subTone: vec4f, // underwater RGB and ambient gain
   subTravel: vec4f, // integrated grain displacement and caustic clock
+  sips: array<vec4f, 9>, // drinking deer: lip xz and the cosine and sine of a sip, scaled by contact
+  mistfall: vec4f, // density, descent speed, lip width multiplier, runout in metres
+  mistfallRoute: vec4f, // source across the lip, lateral aim, throw in metres, directed
+  bankMist: vec4f, // density on each bank, spread towards the centre and height
+  bankPool: vec4f, // lower bank widening and its start in metres
+  mistfallPool: vec4f, // sine and cosine of the heading across the pool, curl, spare
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -779,13 +785,29 @@ fn whirlSurface(p: vec2f) -> vec3f {
   return vec3f(poolStage() - h, 2. * h * q / g.whirl.z);
 }
 
+// Height and exact x,z derivatives. The same two fronts carry floating
+// objects and meet airborne drops in poolSurface in sim/ripples.ts.
+fn oceanWave(p: vec2f) -> vec3f {
+  let incoming = vec2f(.19, -1.26);
+  let crossing = vec2f(-.68, -2.51);
+  let a = dot(incoming, p) - g.swellTurns.x;
+  let b = dot(crossing, p) - g.swellTurns.y;
+  let height = .68 * cos(a) + .12 * cos(2. * a) + .2 * cos(b);
+  let slope = -(.68 * sin(a) + .24 * sin(2. * a)) * incoming - .2 * sin(b) * crossing;
+  return vec3f(height, slope);
+}
+
 fn poolSwell(p: vec2f) -> vec3f {
   let a =
     0.043 * swell(p, vec2f(0.48, 0.88), g.math.x, g.swellTurns.x)
       + 0.022 * swell(p, vec2f(-0.87, 0.49), 3.65, g.swellTurns.y)
       + 0.018 * g.math.z * swell(p, vec2f(0.48, 0.88), 2. * g.math.x, g.swellTurns.z)
       + 0.012 * swell(p, vec2f(-0.36, 0.93), 7.8, g.swellTurns.w);
-  return a * g.surface.z / (1. + g.fluid.y * .61);
+  let surface = a * g.surface.z / (1. + g.fluid.y * .61);
+  if (atLake() && g.shore.w > 0.) {
+    return surface + g.shore.w * oceanWave(p);
+  }
+  return surface;
 }
 
 fn openWater() -> f32 {
@@ -1156,6 +1178,18 @@ fn arrivalFlow(travel: f32) -> f32 {
   let j = min(15u, i + 1u);
   let flow = mix(g.discharge[i / 4u][i % 4u], g.discharge[j / 4u][j % 4u], fract(u));
   return mix(g.fluid.x, flow, g.fallMotion.x);
+}
+
+// The second set of sixteen samples carries runoff beyond the first impact.
+fn runoffFlow(t: f32) -> f32 {
+  if (t <= 1.) {
+    return arrivalFlow(t);
+  }
+  let cell = min(15.9999, (t - 1.) * 15.);
+  let i = u32(cell);
+  let j = max(i, 1u) - 1u;
+  let a = select(g.runoff[j / 4u][j % 4u], g.discharge[3].w, i == 0u);
+  return mix(g.fluid.x, mix(a, g.runoff[i / 4u][i % 4u], fract(cell)), g.fallMotion.x);
 }
 
 // Velocity of a material point on the ballistic sheet. Reuse at the pool

@@ -1,7 +1,7 @@
-import { syrupDraw } from '../sim/syrup'
-import { color, Marbling, sampleAt } from './pour-light'
-import { pourBeaker } from './pour-beaker'
-import type { Pigment, PourModel } from './pour-model'
+import { syrupDraw } from '@waterfallsim/studio/scene/syrup'
+import { color, Marbling, sampleAt } from '@waterfallsim/studio/ui/pour-light'
+import { pourBeaker } from '@waterfallsim/studio/ui/pour-beaker'
+import type { Pigment, PourModel } from '@waterfallsim/studio/ui/pour-model'
 
 const tau = Math.PI * 2
 const fract = (n: number) => n - Math.floor(n)

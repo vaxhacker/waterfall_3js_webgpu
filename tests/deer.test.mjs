@@ -15,10 +15,12 @@ const { outputFiles } = await build({
       export { strideOf, walk } from './src/gpu/deer-gait'
       export { feetOf, poseFloats, solvePose } from './src/gpu/deer-pose'
       export { jointIndex, rigOf } from './src/gpu/deer-rig'
-      export { bodyForms } from './src/gpu/deer-body'
+      export { headForm } from './src/gpu/deer-head-forms'
+      export { bodyForms, pastRing } from './src/gpu/deer-body'
       export { Form } from './src/gpu/deer-form'
       export { makeSkin } from './src/gpu/deer-mesh'
-      export { deerStride, skinLayout } from './src/gpu/deer-layouts'
+      export { furOn } from './src/gpu/deer-fur'
+      export { deerStride, furStride, skinLayout } from './src/gpu/deer-layouts'
       export { solidCells } from './src/sim/solid-cells'
       export { PIT } from './src/sim/hearth'
       export * from './src/gpu/deer-sites'
@@ -374,6 +376,180 @@ test('whoever eats or drinks brings the mouth to the grass or the water', () => 
     levels.add(level)
   }
   assert.ok(levels.size > 3)
+})
+
+test('a sip puts the lip at the local surface, nostrils clear and the neck reaching forward', () => {
+  const out = new Float32Array(r.poseFloats)
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const size of [.7, 1.4]) {
+    const animal = { kind, role }, rig = r.rigOf(animal), head = r.headForm(animal), tall = rig.at.bladeL[1] * size
+    const deer = { ...flat('Drinking'), animal, size, heading: .6, ground: (x, z) => z > .46 * tall ? -.12 * tall : 0 }
+    for (const level of [0, .14 * tall]) {
+      const surface = (x, z) => {
+        assert.ok(deer.ground(x, z) < 0, 'sample the pool beyond the bank')
+        return level
+      }
+      const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0, [deer], surface)
+      const { spot, spin } = r.solvePose(rig, pose, out, 0, size)
+      const height = (point) => pose.y + size * spot.head.clone().set(...point).multiplyScalar(.001).applyQuaternion(spin.head).add(spot.head).y - level
+      const lip = height(head.net[0][5]), nose = height(head.nose.at)
+      assert.ok(Math.abs(lip) < .006 * tall && nose > 0, `${kind} ${role} lip ${lip}, nostril ${nose}`)
+      const chain = [spot.neck1, spot.neck2, spot.neck3, spot.head]
+      const angles = chain.slice(1).map((joint, i) => {
+        const { x, y, z } = joint.clone().sub(chain[i])
+        assert.ok(z > 0 && y < 0, 'the neck doubles back')
+        return Math.atan2(-y, Math.hypot(x, z))
+      })
+      assert.ok(Math.max(...angles) - Math.min(...angles) < .16, `${kind} ${role} kink ${angles}`)
+    }
+  }
+})
+
+function checkNeck(rig, spot, out) {
+  const { animal } = rig
+  // Check the actual triangles and the centre seam with the packed weights the shader sees.
+  const { vertices, indices } = r.makeSkin({ animal, part: 'body', level: 1 }), view = new DataView(vertices)
+  const past = r.pastRing(animal), length = -past(...rig.at.neck1), nape = [], neck = new Map()
+  for (let o = 0; o < vertices.byteLength; o += r.deerStride) {
+    const x = view.getFloat32(o, true), y = view.getFloat32(o + 4, true), z = view.getFloat32(o + 8, true)
+    const t = 1 + past(x, y, z) / length
+    if (t < -.1 || t > 1) continue
+    const bent = (a, b, c, w) => {
+      const point = spot.head.clone().set(0, 0, 0)
+      for (let k = 0; k < 4; k++) {
+        const joint = 12 * view.getUint8(o + 24 + k), weight = view.getUint8(o + 28 + k) / 255
+        const at = (j) => weight * (out[j] * a + out[j + 1] * b + out[j + 2] * c + out[j + 3] * w)
+        point.x += at(joint)
+        point.y += at(joint + 4)
+        point.z += at(joint + 8)
+      }
+      return point
+    }
+    const p = bent(x, y, z, 1), normal = (offset) => view.getInt16(o + offset, true) / 32767
+    neck.set(o / r.deerStride, { p, n: bent(normal(12), normal(14), normal(16), 0).normalize() })
+    if (!x && t >= .32 && t <= .97 && z < rig.at.head[2] + (y - rig.at.head[1]) * .78) nape.push({ t, p })
+  }
+  // The throat used to fold back inside the breast while the spine still looked straight.
+  let area = 0, reversed = 0
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = neck.get(indices[i]), b = neck.get(indices[i + 1]), c = neck.get(indices[i + 2])
+    if (!a || !b || !c) continue
+    const face = b.p.clone().sub(a.p).cross(c.p.clone().sub(a.p))
+    area += face.length()
+    if (face.dot(a.n) + face.dot(b.n) + face.dot(c.n) < 0) reversed += face.length()
+  }
+  assert.ok(reversed < .001 * area, `${100 * reversed / area}% of the neck turns inward`)
+  return nape
+}
+
+test('the inside of a stag’s heavier neck stays open as he drinks', () => {
+  const animal = { kind: 'Red deer', role: 'male' }, rig = r.rigOf(animal)
+  const deer = { ...flat('Drinking'), animal, ground: (x, z) => z > .65 ? -.2 : 0 }
+  const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0)
+  const out = new Float32Array(r.poseFloats), { spot } = r.solvePose(rig, pose, out)
+  checkNeck(rig, spot, out)
+})
+
+test('the drawn nape runs smoothly into the head on the bank in First Down to the Water', () => {
+  const s = m.preset(m.presets.findIndex(p => p.name === 'First Down to the Water')), { terrain } = m.landscapes.read(s)
+  const [deer] = r.herdOf(s, terrain), { animal, size, ground } = deer, rig = r.rigOf(animal)
+  assert.equal(deer.stance, 'Drinking')
+  const pose = r.deerMotion(deer, { ...s, deerMovement: 0 }, 0), out = new Float32Array(r.poseFloats)
+  const { spot, spin } = r.solvePose(rig, pose, out, 0, size)
+  const lip = spot.head.clone().set(...r.headForm(animal).net[0][5]).multiplyScalar(.001).applyQuaternion(spin.head).add(spot.head).multiplyScalar(size)
+  assert.ok(ground(pose.x + lip.x, pose.z + lip.z) < -.04 && Math.abs(pose.y + lip.y) < .006)
+  const nape = checkNeck(rig, spot, out)
+  nape.sort((a, b) => a.t - b.t)
+  assert.ok(nape.length > 12)
+  const first = nape[0].p, axis = nape.at(-1).p.clone().sub(first).normalize()
+  for (const [i, { p }] of nape.entries()) {
+    const deviation = p.clone().sub(first).cross(axis).length()
+    assert.ok(deviation < .03 * size, `nape bows ${deviation} m`)
+    if (i) assert.ok(p.clone().sub(nape[i - 1].p).dot(axis) > 0, 'skin folds back')
+  }
+})
+
+test('coat roots share the bend of the triangle underneath them', () => {
+  // A neck triangle with one joint per corner. The two coordinates are
+  // also the fractions belonging to its second and third joints.
+  const vertices = new ArrayBuffer(3 * r.deerStride), view = new DataView(vertices)
+  const neck = [r.jointIndex.neck1, r.jointIndex.neck2, r.jointIndex.neck3]
+  for (const [i, bone] of neck.entries()) {
+    const at = i * r.deerStride
+    view.setFloat32(at, i === 1 ? 1 : 0, true)
+    view.setFloat32(at + 4, i === 2 ? 1 : 0, true)
+    view.setUint8(at + 24, bone)
+    view.setUint8(at + 28, 255)
+  }
+  const coat = new DataView(r.furOn({ vertices, indices: new Uint32Array([0, 1, 2]) }, 64))
+  for (let o = 0; o < coat.byteLength; o += r.furStride) {
+    const x = coat.getFloat32(o, true), y = coat.getFloat32(o + 4, true)
+    const expected = [1 - x - y, x, y], weights = [0, 0, 0]
+    for (let k = 0; k < 4; k++) {
+      const part = coat.getUint8(o + 24 + k)
+      if (part) weights[neck.indexOf(coat.getUint8(o + 20 + k))] += part
+    }
+    assert.equal(weights.reduce((a, b) => a + b), 255)
+    assert.ok(weights.every((w, i) => Math.abs(w - 255 * expected[i]) <= 1))
+  }
+})
+
+test('drinking sites need reachable water under the muzzle even at low tide', () => {
+  const s = { ...m.preset(at), deerKind: 'White-tailed deer', deerSize: 1 }, { terrain } = m.landscapes.read(s)
+  const wish = { ...doe, x: 0, z: 0, heading: 0, stance: 'Drinking' }
+  const land = { ...r.landOf(s, terrain), ground: (x, z) => z > .55 ? -.12 : 0, clear: () => true, splash: { left: 1, right: 2, front: -2 } }
+  const here = (patch) => r.standsAt(s, { ...land, ...patch }, wish, 0, [], 0)
+  assert.equal(here({}).stance, 'Drinking')
+  assert.equal(here({ ground: (x, z) => z > .8 ? -.12 : .15 }), undefined, 'the old fixed probe is wet beyond the reach of the lip')
+  assert.equal(here({ lowWater: -.16 }), undefined)
+  assert.equal(here({ inPool: () => false }), undefined)
+  assert.equal(here({ wades: 0 }), undefined)
+})
+
+test('the bank doe starts a sip at the pool, swallows, lifts clear and comes back to the same water', () => {
+  const s = m.preset(m.presets.findIndex(p => p.name === 'First Down to the Water')), { terrain } = m.landscapes.read(s)
+  const herd = r.herdOf(s, terrain), [deer] = herd, { animal, size } = deer
+  const rig = r.rigOf(animal), head = r.headForm(animal), out = new Float32Array(r.poseFloats)
+  const drawn = new r.DeerHerd(deviceForAudit(), {})
+  drawn.stand(herd)
+  const beat = new Set()
+  let wet = 0, dry = 0, again = 0
+  try {
+    for (let i = 0; i < 150; i++) {
+      const t = i / 24, surface = (x, z) => .018 * Math.sin(3 * t + x + z)
+      const pose = r.deerMotion(deer, s, t, herd, surface)
+      const { spot, spin } = r.solvePose(rig, pose, out, 0, size)
+      const point = (p) => spot.head.clone().set(...p).multiplyScalar(.001).applyQuaternion(spin.head).add(spot.head).multiplyScalar(size)
+      const lip = point(head.net[0][5]), x = pose.x + lip.x, z = pose.z + lip.z
+      const gap = pose.y + lip.y - surface(x, z)
+      drawn.move(s, t, undefined, surface)
+      const [cx, cz, cos, sin, ...others] = drawn.sips
+      assert.ok(others.every(v => v === 0), 'the standing fawn makes a ring')
+      if (i === 0) assert.ok(Math.abs(gap) < .006 && Math.hypot(cos, sin) > .8)
+      if (Math.hypot(cos, sin)) {
+        assert.ok(Math.abs(gap) < .02 && Math.hypot(cx - x, cz - z) < .0001)
+        assert.ok(deer.ground(x, z) < surface(x, z))
+        if (i < 24) beat.add(Math.floor(4 * pose.sip.phase))
+        if (dry) again++
+        wet++
+      }
+      if (gap > .05) {
+        assert.equal(Math.hypot(cos, sin), 0)
+        dry++
+      }
+    }
+    assert.ok(wet > 60 && dry > 15 && again > 15)
+    assert.equal(beat.size, 4)
+    drawn.move(s, 0, undefined, () => 0)
+    const first = drawn.sips.slice()
+    drawn.stand([])
+    drawn.move(s, 1, undefined, () => 0)
+    assert.ok(drawn.sips.every(v => v === 0))
+    drawn.stand(herd)
+    drawn.move(s, 0, undefined, () => 0)
+    assert.deepEqual(drawn.sips, first)
+  } finally {
+    drawn.destroy()
+  }
 })
 
 test('a resting deer lies on its folded legs, and none of them goes through the ground', () => {

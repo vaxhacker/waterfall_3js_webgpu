@@ -61,7 +61,7 @@ Every tool uses the same code as the matching button. An agent's changes are ste
 
 ## Keyboard and gamepads
 
-All five tools share the [KEYBINDINGZ profile](CONTROLLERS.md) with the app and [WaterfallLISP](LISP.md#keyboard-and-gamepads). A profile belongs to this browser and applies across scenes. Connection counts and channel IDs are available. Device names, typed keys and the incoming input stream stay private.
+All five tools share the [KEYBINDINGZ profile](CONTROLLERS.md) with the app and [WaterfallScript](WATERFALLSCRIPT.md#keyboard-and-gamepads). A profile belongs to this browser and applies across scenes. Connection counts and channel IDs are available. Device names, typed keys and the incoming input stream stay private.
 
 While PATHFINDER controls a flight, `get_bindings` reports `routingApp: "PATHFINDER"` and counts the pilot’s controllers. Each input has a `routingAction` such as `"Climb"` for RT, or `null` when the pilot has no assignment for it. The `outputs` array still describes the saved scene profile. Use `get_binding_preview` to calculate a response without interrupting flight. Test and Learn temporarily take over the inputs and omit both routing fields.
 

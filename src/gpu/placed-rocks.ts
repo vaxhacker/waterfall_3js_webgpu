@@ -1,10 +1,10 @@
 import { Box3, Matrix4, Vector3 } from 'three'
-import { type PlacedRock, type RockPose, rockBed, rockReach } from '../sim/placed-rocks'
-import { rockMesh, rockShapes } from '../sim/rock-shapes'
-import type { Terrain } from '../sim/terrain'
-import type { Support } from './mesh-survey'
-import { allocateTogether } from './resources'
-import { refineSurface } from './scan-detail'
+import { type PlacedRock, type RockPose, rockBed, rockReach } from '@waterfallsim/studio/scene/placed-rocks'
+import { rockMesh, rockShapes } from '@waterfallsim/studio/scene/rock-shapes'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Support } from '@waterfallsim/studio/graphics/mesh-survey'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
+import { refineSurface } from '@waterfallsim/studio/graphics/scan-detail'
 
 // The gorge's own rock face, which repeats without a seam.
 const layer = 3,

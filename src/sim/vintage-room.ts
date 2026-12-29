@@ -1,9 +1,9 @@
-import { valveTable } from '../audio/quad-valve'
-import { audioModule, sceneFailure } from './audio-module'
-import { afterFade, type audioNodes } from './audio-nodes'
-import { tankFields, vintageRoom, type TankFrame } from './vintage-room-design'
-import { meterReader } from './strip-worklet'
-import { tankName, tankSource } from './vintage-room-processor'
+import { valveTable } from '@waterfallsim/studio/audio/quad-valve'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { afterFade, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { tankFields, vintageRoom, type TankFrame } from '@waterfallsim/studio/scene/vintage-room-design'
+import { meterReader } from '@waterfallsim/studio/scene/strip-worklet'
+import { tankName, tankSource } from '@waterfallsim/studio/scene/vintage-room-processor'
 
 const install = audioModule(tankSource)
 type Frame = TankFrame & { audioRoom: number; audioSize: number; loudness?: number }

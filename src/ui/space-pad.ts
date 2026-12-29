@@ -1,8 +1,8 @@
-import { spaceControls, type SpaceEffect, type SpaceKey } from '../sim/space-design'
-import { pitchName } from '../sim/note'
-import { headPositions, noteHz, orbits, ship, tape, teeth } from './space-display'
-import { InsertPad } from './insert-pad'
-import { clamp } from './motion-pad'
+import { spaceControls, type SpaceEffect, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
+import { pitchName } from '@waterfallsim/studio/scene/note'
+import { headPositions, noteHz, orbits, ship, tape, teeth } from '@waterfallsim/studio/ui/space-display'
+import { InsertPad } from '@waterfallsim/studio/ui/insert-pad'
+import { clamp } from '@waterfallsim/studio/ui/motion-pad'
 
 type Axis = readonly [SpaceKey, SpaceKey]
 const axes = {

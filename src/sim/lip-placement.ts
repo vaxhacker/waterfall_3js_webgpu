@@ -1,7 +1,7 @@
-import { riverFlow, riverVelocity } from './discharge'
-import { writeLipPlan, type LipRock } from './lip-plan'
-import { center, wideHalf } from './river-line'
-import type { Settings } from './settings'
+import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/discharge'
+import { writeLipPlan, type LipRock } from '@waterfallsim/studio/scene/lip-plan'
+import { center, wideHalf } from '@waterfallsim/studio/scene/river-line'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Fit a shelf and a smaller opposing spur to the last stretch of channel.
  * Return ordinary editable positions. Once chosen they stay put, even if

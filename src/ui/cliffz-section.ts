@@ -1,5 +1,5 @@
-import { controls, type Settings } from '../sim/settings'
-import type { formationKeys } from './cliffz-app'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { formationKeys } from '@waterfallsim/studio/ui/cliffz-app'
 
 export type Formation = Pick<Settings, typeof formationKeys[number]>
 export const handles = ['rockHeight', 'rockWidth', 'rockTilt', 'mineralHeight'] as const

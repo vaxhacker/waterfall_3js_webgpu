@@ -1,11 +1,12 @@
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, type PropertyValues } from 'lit'
-import { blkhole, holePresets, type HoleKey } from '../sim/blkhole-design'
-import { trackName } from '../sim/insert-design'
-import './hole-lens'
-import { holeMenu } from './hole-menu'
-import { InsertDevice } from './insert-device'
-import './performance-pad'
-import type { PerformancePad } from './performance-pad'
+import { blkhole, holePresets, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
+import { trackName } from '@waterfallsim/studio/scene/insert-design'
+import '@waterfallsim/studio/ui/hole-lens'
+import { holeMenu } from '@waterfallsim/studio/ui/hole-menu'
+import { InsertDevice } from '@waterfallsim/studio/ui/insert-device'
+import '@waterfallsim/studio/ui/performance-pad'
+import type { PerformancePad } from '@waterfallsim/studio/ui/performance-pad'
 import style from './styles/blkhole-device.css'
 
 const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -54,7 +55,7 @@ export class BlkholeDevice extends InsertDevice<HoleKey> {
   private report(values?: Float32Array) {
     const reduction = Math.round((values?.[2] ?? 0) * 100) + '%'
     const peak = Math.max(values?.[0] ?? 0, values?.[1] ?? 0) * this.mix / 100
-    const wet = (peak > .00001 ? Math.round(20 * Math.log10(peak)) : '−∞') + ' dB'
+    const wet = (peak > .00001 ? Math.round(amplitudeDb(peak)) : '−∞') + ' dBFS'
     if (this.reduction && this.reduction.textContent !== reduction) this.reduction.textContent = reduction
     if (this.wet && this.wet.textContent !== wet) this.wet.textContent = wet
   }
@@ -99,7 +100,7 @@ export class BlkholeDevice extends InsertDevice<HoleKey> {
           .sample=${this.sample} .active=${this.active}></hole-lens>
         <div class="brand">BLKH<span>0</span>LE</div>
         <div class="caption">${trackName(this.track)} · Stereo reverb</div>
-        <div class="read"><span>Wet <b class="wet">−∞ dB</b></span>
+        <div class="read"><span>Wet <b class="wet">−∞ dBFS</b></span>
           <span>Duck <b class="reduction">0%</b></span></div>
         <div class="wait" ?data-long=${pre >= 1000}>
           ${sustain ? html`<b>${sustain}</b>` : ''}

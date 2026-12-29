@@ -203,7 +203,7 @@ export async function checkColorJourneys(page,desk) {
   await inputs(page,desk)
   await desk.evaluate(async el=>{
     const keys=window.model.gradeKeys
-    for(const key of keys)if(!window.model.legacyColorKey(key)&&!await el.reveal(key))throw Error('Lost setting '+key)
+    for(const key of keys)if(!window.model.legacyControlKey(key)&&!await el.reveal(key))throw Error('Lost setting '+key)
     el.sceneKey=1
     el.base=el.settings={...window.model.defaults}
     Object.assign(el, {zone:'Sheet',band:5,neutral:false,tint:'Water',stop:3,page:'Materials'})

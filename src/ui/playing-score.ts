@@ -1,6 +1,6 @@
-import { moodScore } from '../sim/mood-score'
-import type { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
+import { moodScore } from '@waterfallsim/studio/scene/mood-score'
+import type { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 /** The same bar and harmony as SoundStudio. A displayed pitch can change
  * on a downbeat even when none of the instrument's own settings changed. */

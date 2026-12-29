@@ -1,4 +1,4 @@
-import { chantFormants } from '../sim/chant'
+import { chantFormants } from '@waterfallsim/studio/scene/chant'
 
 type Brush = CanvasRenderingContext2D
 

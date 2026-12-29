@@ -1,12 +1,12 @@
-import { drumLanes, drumSignal } from './break-score'
-import { grainLanes, grainSignal } from './grain-score'
-import { defineDials } from './dials'
-import type { Parameter, Settings } from './settings'
+import { drumLanes, drumSignal } from '@waterfallsim/studio/scene/break-score'
+import { grainLanes, grainSignal } from '@waterfallsim/studio/scene/grain-score'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
-import { detectorLanes, firstSceneLane, sceneSensors, sensorIndex } from './scene-detectors'
-import { effectOrder } from './effect-chains'
-import {channelIds, deviceKeys, type Binding} from './insert-design'
-export * from './scene-detectors'
+import { detectorLanes, firstSceneLane, sceneSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-detectors'
+import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
+import {channelIds, deviceKeys, type Binding} from '@waterfallsim/studio/scene/insert-design'
+export * from '@waterfallsim/studio/scene/scene-detectors'
 
 // Saved score lanes can sit between banks of physical sensors. Identify
 // them by ID so later sensors still use the scene detector and its depth.
@@ -29,7 +29,7 @@ export function sensorLabel(id: number) {
 }
 
 type DetectorFrame = Partial<Pick<Settings, Binding | 'effectChains'>>
-type Surface = Pick<Settings, 'chainLanes' | 'routes'> & DetectorFrame
+type Surface = Pick<Settings, 'chainLanes' | 'routes'> & Partial<Pick<Settings, 'octopus'>> & DetectorFrame
 
 // Use the DSP addresses, including return inserts. Keep sensors alive for
 // a listening strip even if Master and every other route are switched off.
@@ -51,9 +51,13 @@ function glueMask(s: DetectorFrame, input: boolean) {
 }
 export const usesSplitDetector=(s:DetectorFrame)=>!!glueMask(s,true)
 
-/** Only an active route or a live compressor key arms a scene sensor. */
+/** A source scope also needs live sensors before its first destination. */
 export function sceneMask(s: Surface) {
   let mask = glueMask(s,false)
+  if (s.octopus?.mix) for (const { lane } of s.octopus.mix.sources) {
+    const index = typeof lane === 'number' ? sensorIndex(lane) : -1
+    if (index >= 0) mask |= 1 << index
+  }
   for (const target in s.chainLanes) {
     const param = target as Parameter
     const index = sensorIndex(s.chainLanes[param]!)

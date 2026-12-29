@@ -2,6 +2,8 @@
 
 Choose a channel in Mixer, open **Add effect** and select **UNDERTOW**. It also works on Return A, Return B and Master. Old scenes keep the same chains. Power bypasses this effect. Turning Mix to zero connects the dry signal directly.
 
+Select **Drive**, **Shape**, **Gate** or **Feedback** to work on that part of all four bands together. Solo, Mute and M/S stay in view. Use **Routes** to turn the unit around. Pick Main or a band to connect A–D, sidechain or pins. **Used** brings together all connected destinations from the five groups. Choose **Controls** to turn back. The view switches instantly with reduced motion.
+
 ## First pass
 
 1. Open **Shore break** and solo Band 2. Move Split 1 and Split 2 to find the middle of the sound you want to drive.
@@ -16,7 +18,7 @@ A split is the upper edge of one band and the lower edge of the next. The band h
 
 The twelve keys call up different programs. **Store** followed by a key replaces that key for this strip during the session. **Factory** restores the keyboard. The preset menu always has the original programs. Saving a scene saves the current sound, including Morph and bypass. The temporary keyboard assignments expire when the page closes.
 
-Morph sets the transition time for multi-control edits. Drive curves crossfade and continuous controls glide. A single edit uses a short smoothing ramp. The three split controls retain their saved positions even if an earlier split temporarily covers them. **Routes** exposes pins and modulation controls in the mixer.
+Morph sets the transition time for multi-control edits. Drive curves crossfade and continuous controls glide. A single edit uses a short smoothing ramp. The three split controls retain their saved positions even if an earlier split temporarily covers them.
 
 The upper display shows the selected parameter, two spectra and four red line segments. A segment spans the band's frequency range. Height follows Level, thickness follows its measured peak and brightness responds to the gate. The analyzer only reads a running insert while the display is visible.
 

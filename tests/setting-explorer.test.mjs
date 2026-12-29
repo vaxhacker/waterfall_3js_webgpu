@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { Simulation } from './src/sim/dynamics'
       export { readShare, shareURL } from './src/sim/share'
       export { manualField, readRecent } from './src/ui/recent-settings'
-      export { legacyColorKey } from './src/sim/material-edits'
+      export { legacyControlKey } from './src/sim/legacy-controls'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
       export { choices, searchSettings, settingEditor, switches, textSettings } from './src/ui/catalog'
@@ -34,6 +34,8 @@ const { outputFiles } = await build({
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
       export { folderPieces } from './src/ui/scene-folders'
+      export { moteKeys } from './src/sim/mote-layers'
+      export { settingPlace } from './src/ui/setting-place'
       export { namesMix } from './src/ui/mix-controls'
       export { mixerAddress } from './src/ui/mixer-address'
       export { settingLocations } from './src/ui/setting-locations'
@@ -60,7 +62,7 @@ const { outputFiles } = await build({
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const { applyPatch, defaults, preset, presets, folderPieces, SettingTags } = m
 const settings = Object.keys(defaults).filter((key) =>
-  typeof defaults[key] !== 'object' && defaults[key] !== undefined && !m.legacyColorKey(key))
+  typeof defaults[key] !== 'object' && defaults[key] !== undefined && !m.legacyControlKey(key))
 const places = ['Fluid', 'World', 'Motion', 'Render']
 const tree = () => new m.SettingTree(folderPieces)
 const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])
@@ -69,7 +71,7 @@ test('every numeric setting is registered and each live destination accepts A–
   const numeric = Object.keys(defaults).filter(key => typeof defaults[key] === 'number')
   assert.deepEqual(new Set(Object.keys(m.controls)), new Set(numeric))
   for (const key of numeric) {
-    if (m.legacyColorKey(key)) continue // retained for old files only
+    if (m.legacyControlKey(key)) continue // retained for old files only
     const wire = { routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
     if (!m.assignable(key)) {
       for (const bit of [1, 16]) assert.throws(() => m.editRoute(wire, { key, bit, amount: 1 }), /Invalid route destination/, key)
@@ -114,8 +116,8 @@ test('every generic editor follows its parameter, including numeric choices and 
   for (const key of ['flow', 'lip', 'spray', 'foam', 'pines']) assert.equal(settingEditor(key).kind, 'slider', key)
   assert.equal(settingEditor('audioSpiritHold').kind, 'switch')
   assert.equal(settingEditor('terrainSeed').kind, 'number')
-  assert.equal(settingEditor('audioNightBank').kind, 'indexed')
-  assert.equal(displayValue('audioNightBank', 1), 'Marsh radio')
+  assert.equal(settingEditor('audioBreakKit').kind, 'indexed')
+  assert.equal(displayValue('audioBreakKit', 1), 'Legowelt · Punch')
   assert.equal(displayValue('audioSongType', 6), 'Keel-billed Toucan')
   for (const track of m.channelIds) {
     assert.equal(settingEditor(m.deviceKeys(track).audioFlightPattern).kind, 'steps')
@@ -164,6 +166,20 @@ test('every setting has one place in the tree, and those of the scene keep their
   for (const top of nodes) assert.equal(top.count, settings.filter((key) => m.placeOf(key).split(' › ')[0] === top.id).length, top.id)
 })
 
+test('Explorer folders contain settings, never standalone app launchers', () => {
+  const nodes = tree().nodes(defaults)
+  for (const folder of flat(nodes)) {
+    if (!folder.pieces.length || folder.id === 'A/B') continue
+    assert.ok(places.includes(folder.id.split(' › ')[0]), folder.id)
+    assert.ok(flat([folder]).some(child => child.named.length), `${folder.id} has no settings`)
+  }
+  for (const key of [...m.moteKeys, 'orbCount', 'dropTaper', 'demo', 'julia', 'chainGain', 'audioLevel']) {
+    const home = m.folderTrail(nodes, key).at(-1)
+    assert.ok(home.fields.includes(key), `${key} needs an individual row`)
+    if (m.moteKeys.includes(key)) assert.equal(m.settingPlace(key).app, 'dryft')
+  }
+})
+
 test('every preset exposes exactly its assigned macros, including after scene changes', () => {
   const model = tree()
   const folder = (scene) => model.nodes(scene).find((node) => node.id === 'Macros')
@@ -187,6 +203,19 @@ test('every preset exposes exactly its assigned macros, including after scene ch
   assert.deepEqual(folder(s).fields.slice(0, 2), ['macro1', 'macro2'])
 })
 
+test('controller feedback lives in Motion and uses ordinary searchable sliders', () => {
+  const nodes = tree().nodes(defaults)
+  const home = 'Motion › Controller feedback'
+  const keys = m.settingLocations[home].split(' ')
+  assert.equal(keys.length, 7)
+  const results = m.searchSettings('haptics', defaults)
+  for (const key of keys) {
+    assert.ok(results.includes(key), key)
+    assert.equal(m.folderTrail(nodes, key).at(-1).id, home)
+    assert.ok(m.assignable(key))
+  }
+})
+
 test('the tree has the folders of the scene, in their order', () => {
   const nodes = tree().nodes(defaults)
   for (const place of places) {
@@ -199,6 +228,16 @@ test('the tree has the folders of the scene, in their order', () => {
       if (top === place && folder) assert.ok(known.has(folder), path)
     }
   }
+})
+
+test('Farbank is the only home of the mistfall settings', () => {
+  const nodes = tree().nodes(defaults)
+  const keys = Object.keys(defaults).filter(key => key.startsWith('mistfall'))
+  for (const term of ['Farbank', 'mistfall', 'falling fog'])
+    assert.equal(m.searchSettings(term, defaults)[0], 'mistfall', term)
+  assert.deepEqual(new Set(m.settingLocations['Apps › Farbank'].split(' ')), new Set(keys))
+  for (const key of keys) assert.equal(m.folderTrail(nodes, key).at(-1).id, 'Apps › Farbank', key)
+  assert.ok(!folderPieces.get('Fluid').some(piece => piece.folder === 'Mistfall'))
 })
 
 test('a scene folder lists every control it draws, also those that belong to an app', () => {
@@ -230,15 +269,18 @@ test('an effect outside its chain is one row until it is added', () => {
   assert.ok(rows.filter((node) => node.unused).length > 80)
 })
 
-test('search offers exactly one preview per missing insert across every strip, then exposes its controls', () => {
+test('search offers exactly one preview per missing insert with numeric settings across every strip, then exposes its controls', () => {
   const strips = ['Master', ...m.channelIds]
   const scene = { ...defaults, effectChains: Object.fromEntries(strips.map((track) => [track, []])) }
   const full = { ...scene, effectChains: Object.fromEntries(strips.map((track) => [track, m.availableEffects(track)])) }
   const missing = settings.filter((key) => m.missingInsert(scene, key))
   const previews = m.searchRows(scene, missing)
-  assert.deepEqual(new Set(previews.map((key) => m.missingInsert(scene, key))),
-    new Set(strips.flatMap((track) => m.availableEffects(track).map((effect) => `${track}/${effect}`))))
-  assert.equal(previews.length, strips.reduce((count, track) => count + m.availableEffects(track).length, 0))
+  // EQ+ stores an entire circuit. Its preview belongs to Add effect,
+  // without a made-up slider address in the settings search.
+  const numeric = strips.flatMap(track => m.availableEffects(track)
+    .filter(effect => effect !== 'EQ+').map(effect => `${track}/${effect}`))
+  assert.deepEqual(new Set(previews.map((key) => m.missingInsert(scene, key))), new Set(numeric))
+  assert.equal(previews.length, numeric.length)
   assert.deepEqual(m.searchRows(full, missing), missing)
   for (const key of ['audioLimiterGain', 'audioReturnReverbBypass', 'audioReturnEchoMs', 'audioLevel']) {
     assert.equal(m.missingInsert(scene, key), undefined, key)
@@ -441,7 +483,7 @@ test('one column offers the tools of a folder that are no setting', () => {
   const whole = every(new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true }))).filter((node) => node.whole)
   const wide = every(new m.ExplorerTree().nodes(explore({ ...defaults }))).filter((node) => node.whole)
   assert.equal(wide.length, 0)
-  assert.equal(whole.length, new Set([...folderPieces].flatMap(([top, pieces]) => pieces.map(({ folder }) => `${top}/${top === 'Input' || top === 'Mixer' ? '' : folder}`))).size)
+  assert.equal(whole.length, [...folderPieces.values()].flat().length)
 })
 
 test('a search leaves the folders that hold matches, with their numbers', () => {
@@ -619,11 +661,15 @@ test('comparing scenes looks for automation only where it differs', () => {
       return target[key]
     },
   })
-  const scene = { ...preset(0), routes: { slant: 1 } }
+  // A change to Flow must leave both the scene’s existing sensor routes
+  // and the controller’s SC assignment alone.
+  const initial = preset(0)
+  const scene = { ...initial, routes: { ...initial.routes, slant: 1, padRumble: 16 },
+    chainLanes: { ...initial.chainLanes, padRumble: 12 } }
   assert.deepEqual(m.sceneChanges(counted(scene), counted({ ...scene, flow: scene.flow + 1 })), ['flow'])
   assert.ok(looks <= 2 * wiring.length, `${looks} looks at the automation for one moved slider`)
   for (const [part, value] of [['routes', { slant: 1, flow: 1 }], ['routeAmounts', { flow: { 1: 0.5 } }], ['routeRanges', { flow: [1, 2] }], ['chainLanes', { flow: 2 }]])
-    assert.deepEqual(m.sceneChanges(scene, { ...scene, [part]: value }), ['flow'], part)
+    assert.deepEqual(m.sceneChanges(scene, { ...scene, [part]: { ...scene[part], ...value } }), ['flow'], part)
 })
 
 const disk = (text) => {

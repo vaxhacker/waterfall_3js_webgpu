@@ -1,8 +1,8 @@
-import { analogKeys } from './analog-design'
-import { deviceKeys } from './insert-design'
-import { maxMacroTargets } from './macros'
-import { resetStrip } from './mixer'
-import { mixerBuses, splitStrips } from './strip-catalog'
+import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
+import { deviceKeys } from '@waterfallsim/studio/scene/insert-design'
+import { maxMacroTargets } from '@waterfallsim/studio/scene/macros'
+import { resetStrip } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, splitStrips } from '@waterfallsim/studio/scene/strip-catalog'
 
 type Saved = Record<string, unknown>
 const record = (x: unknown): x is Saved => !!x && typeof x === 'object' && !Array.isArray(x)

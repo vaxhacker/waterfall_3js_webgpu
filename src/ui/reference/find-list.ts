@@ -1,6 +1,6 @@
-import { inputDispatcher } from '../../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/find-list.css'

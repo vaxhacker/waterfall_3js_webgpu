@@ -1,7 +1,7 @@
 /** See opium-app.ts for an editor registration and config/apps.json for its copy. */
-import { appInfo, type AppInfo, type CatalogId } from './app-info'
-import type { Settings } from '../sim/settings'
-import type { InstrumentSpec } from './instrument-catalog'
+import { appInfo, type AppInfo, type CatalogId } from '@waterfallsim/studio/ui/app-info'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { InstrumentSpec } from '@waterfallsim/studio/ui/instrument-catalog'
 
 /** What a window can ask for besides the scene's own settings and the pins.
  * `live` is what the settings are right now, with automation and morphs. */
@@ -50,6 +50,8 @@ export interface AppDefinition extends InstrumentSpec, AppInfo {
   id: string
   /** The name of its element. */
   element: `${string}-${string}`
+  /** Shared StudioWindow geometry, independent of whether the face is opaque. */
+  windowLayout?: 'illustrated' | 'side' | 'flush'
   /** A paged editor may need the control that unlocks a setting first. */
   revealFocus?: boolean
   /** A channel already gets its deck's transport, meters, scene and voice. */

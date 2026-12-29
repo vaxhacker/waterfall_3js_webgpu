@@ -187,7 +187,7 @@ async function checkInputs(page) {
   assert.equal((await read('chainLanes')).spray, 8)
   await response('Storm echoes')
   await response('Fire choir')
-  assert.equal((await read('chainLanes')).audioEcho, 16)
+  assert.equal((await read('chainLanes')).audioMixGrainsTapeA, 16)
   assert.equal((await read('chainLanes')).audioChoir, 10)
   await tab('Signals')
   assert.equal(await side.locator('sensor-screen [role=meter]').count(), 20)
@@ -243,21 +243,21 @@ async function checkPing(page){
     const {echoPlayer,areaPresets,areaResponse,audioNodes,defaults}=window.graph
     const area=areaResponse({...defaults,...areaPresets['Stone chamber']})
     const checks=[]
-    // The fourth isolated output is a selected strip. Its mix ping must
-    // never double up on dry or Return B, and path pings stay on Master.
+    // A mix ping goes to Master and Return B, or just the selected strip.
+    // Isolated path pings stay on Master.
     for(const [mode, track] of [['mix'], [0], ['early'], ['mix','Birds'], ['early','Birds']]){
-      const ctx=new OfflineAudioContext(4,48000,48000)
+      const ctx=new OfflineAudioContext(3,48000,48000)
       const nodes=audioNodes(ctx)
-      const sum=ctx.createChannelMerger(4)
+      const sum=ctx.createChannelMerger(3)
       sum.connect(ctx.destination)
-      const paths=[0,1,2,3].map(i=>{
+      const paths=[0,1,2].map(i=>{
         const node=nodes.gain(1)
         node.connect(sum,0,i)
         return node
       })
-      const p=echoPlayer(nodes,paths[0],paths[1],paths[2],id=>{
+      const p=echoPlayer(nodes,paths[0],paths[1],id=>{
         if(id!=='Birds')throw Error('Wrong strip for room ping')
-        return paths[3]
+        return paths[2]
       })
       if(!p.play({mode,area,track})||p.play({mode,area,track}))throw Error('Ping guard')
       const audio=await ctx.startRendering()
@@ -268,8 +268,8 @@ async function checkPing(page){
     return checks
   })
   assert.deepEqual(peaks.map(row=>row.map(n=>n>0)),[
-    [false,true,true,false], [true,false,false,false], [true,false,false,false],
-    [false,false,false,true], [true,false,false,false],
+    [true,true,false], [true,false,false], [true,false,false],
+    [false,false,true], [true,false,false],
   ])
   assert.ok(Math.max(...peaks.flat())<.16)
 }

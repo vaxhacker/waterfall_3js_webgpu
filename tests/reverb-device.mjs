@@ -76,7 +76,7 @@ export async function checkReverbDevice(page) {
     // Every preset is a single scoped write. A scene program keeps both
     // the impulse and modulation rate from the last impulse program.
     const programs = await preset.locator('optgroup option').allTextContents()
-    assert.equal(programs.length, 22)
+    assert.equal(programs.length, 28)
     assert.deepEqual(await preset.locator('optgroup[label="Vintage spaces"] option').allTextContents(),
       ['Hall at dusk', 'Steel mist', 'Spring runoff', 'Flash flood'])
     const digital = 'optgroup[label="1980s digital"] option'
@@ -128,7 +128,7 @@ export async function checkReverbDevice(page) {
     assert.equal(await room.inputValue(), '11')
     assert.match(await scope.locator('header').innerText(), /395 ms/)
     assert.match(await scope.locator('footer').innerText(), /L\s+63 ms\s+R\s+63 ms/)
-    assert.equal(await room.locator('optgroup').count(), 6)
+    assert.equal(await room.locator('optgroup').count(), 7)
     const outlines = new Set()
     for (const id of [12, 13, 14, 15, 16, 17, 18, 19, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
       await room.selectOption(String(id))
@@ -138,6 +138,41 @@ export async function checkReverbDevice(page) {
       outlines.add(path)
     }
     assert.equal(outlines.size, 20)
+    await load('Wandering hall')
+    assert.equal(await room.inputValue(), '20')
+    assert.match(await scope.locator('header').innerText(), /Network.*4.8 s/i)
+    assert.equal(await scope.locator('.outline').count(), 0)
+    const evolving = field('Evolving IR')
+    await evolving.selectOption({ label: 'Second space' })
+    assert.equal(await field('Second impulse').locator('option').count(), 20)
+    await field('Second impulse').selectOption('12')
+    assert.equal(await read('audioIRTarget'), 12)
+    await dial('IR morph').press('End')
+    assert.equal(await read('audioIRMorph'), 100)
+    await dial('IR position').press('ArrowRight')
+    await dial('IR granulation').press('ArrowRight')
+    assert.equal(await read('audioIRPosition'), .1)
+    assert.equal(await read('audioIRGrain'), .1)
+    await evolving.selectOption({ label: 'Live capture' })
+    await button('Hold capture').click()
+    await button('Spectral freeze').click()
+    assert.equal(await read('audioIRHold'), 1)
+    assert.equal(await read('audioIRFreeze'), 1)
+    assert.equal(await read('audioRoom'), 20)
+    assert.deepEqual(await host.evaluate(el => {
+      const failures = []
+      for (const w of [930, 460, 320, 255]) {
+        el.style.width = w + 'px'
+        for (const node of el.shadowRoot.querySelectorAll('.ir, .ir > *, .ir-controls > *'))
+          if (node.scrollWidth > node.clientWidth + 1) failures.push([node.className, w, node.scrollWidth, node.clientWidth])
+      }
+      el.style.width = 'min(930px,100vw)'
+      return failures
+    }), [])
+    await evolving.selectOption({ label: 'Off' })
+    await dial('Decay').press('Home')
+    assert.match(await scope.locator('header').innerText(), /4.8 s/)
+    await load('’80s kit')
     await room.selectOption('3')
     await dial('Room size').press('End')
     assert.match(await scope.locator('header').innerText(), /12.00 s cap|12 s cap/)

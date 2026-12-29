@@ -1,6 +1,6 @@
-import { appTitles } from '../app-titles'
-import { assignable } from '../sim/destinations'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export const commands = {
   pause: 'Pause / resume', step: 'Single step', bullet: 'Frozen orbit',
@@ -122,6 +122,7 @@ export class Router {
 
   constructor(private readonly fire: (action: Command) => void) {}
 
+  links(source: string) { return this.routes[source] }
   get busy() { return this.active.size > 0 }
   /** Includes the tail of a released envelope until it reaches zero. */
   activeInputs() { return this.active.values() }
@@ -168,11 +169,11 @@ export class Router {
    * long release. The next frame still clears its contribution to the mix. */
   disconnect(source: string) {
     this.sample(source, 0)
-    if (!this.level(source)) for (const link of this.routes[source] ?? []) this.envelopes.delete(link)
+    if (!this.level(source)) for (const link of this.links(source) ?? []) this.envelopes.delete(link)
   }
   private commands(source: string) {
     const level = this.level(source)
-    for (const link of this.routes[source] ?? []) {
+    for (const link of this.links(source) ?? []) {
       if (!isCommand(link.target)) continue
       const value = response(link.shape, level)
       const threshold = link.amount / 100
@@ -207,7 +208,7 @@ export class Router {
     for (const source of this.active) {
       const level = this.level(source)
       let ringing = false
-      for (const link of this.routes[source] ?? []) {
+      for (const link of this.links(source) ?? []) {
         const { target } = link
         if (isCommand(target)) continue
         const prior = this.envelope(link)

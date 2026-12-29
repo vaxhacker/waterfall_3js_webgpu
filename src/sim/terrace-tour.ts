@@ -1,5 +1,5 @@
-import { flyby } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby } from '@waterfallsim/studio/scene/scene-sounds'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Imagined landscapes. The structures and their lighting can be rebuilt
 // from the Cloud Terraces bank, the landscaping tools and the three lamps.
@@ -218,7 +218,8 @@ export const terracedFalls = [
       audioCricketHz: 3310,
       audioRoot: 98,
       audioPulse: 51,
-      audioEcho: 58,
+      audioMixDrumsTapeA: -4,
+      audioReturnEchoFeedback: 36,
       audioChoir: 27,
     },
     cascade(29, 5, 22),
@@ -447,7 +448,8 @@ export const terracedFalls = [
       audioDrift: 26,
       audioVowel: 21,
       audioChoir: 34,
-      audioOrbit: 59,
+      audioMixChoirTapeA: -10,
+      audioReturnEchoCross: 95,
     },
     dissolve(30, 6),
     ['lookout', 'gallery', 'circular', 'sunset'],

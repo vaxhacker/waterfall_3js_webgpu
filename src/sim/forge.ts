@@ -1,6 +1,6 @@
-import type { HammerBlow } from './forge-bell'
-import { wheelHub, wheelYaw } from './waterfront'
-import type { Settings } from './settings'
+import type { HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
+import { wheelHub, wheelYaw } from '@waterfallsim/studio/scene/waterfront'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const forgeDials = {
   forgeHeat: [

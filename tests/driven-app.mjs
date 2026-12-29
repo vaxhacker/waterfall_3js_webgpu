@@ -11,6 +11,7 @@ import { setImmediate } from 'node:timers/promises'
 import { build } from 'esbuild'
 
 const entry = `
+  export { presetURL } from './src/sim/share'
   export { CascadeLab } from './src/main'
   export { landscapes } from './src/gpu/cache'
   export { fieldKey, plainKey } from './src/gpu/field'
@@ -53,6 +54,7 @@ const page = `
   // Other app bundles in this process must not see our simulated worker.
   let Worker = globalThis.Worker
   const $fresh = (seed, queued) => {
+    location.hash = ''
     $stored.clear()
     $frames.clear()
     $chance(seed)
@@ -63,7 +65,7 @@ const page = `
   const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
   class IntersectionObserver { observe() {} unobserve() {} }
   const customElements = { define() {} }
-  const location = { protocol: 'file:', hash: '' }
+  const location = window.location = { protocol: 'file:', hash: '' }
   class HTMLElement {} class HTMLButtonElement {} class HTMLSelectElement {} class HTMLInputElement {} class HTMLTextAreaElement {}
   export { $clock as clock, window as page, $draw as drawFrame, $fresh as fresh, $chance as chance }
 `

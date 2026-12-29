@@ -1,5 +1,5 @@
-import { flyby, keys, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { flyby, keys, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 type Feature = { name: string; description: string; note: string; options: Partial<Settings> }
 const orbit = {
   region: 'Frozen moon',
@@ -109,7 +109,7 @@ const features: Feature[] = [
       audioGrainSize: 507,
       audioPitch: -13,
       audioReverse: 64,
-      audioOrbit: 24,
+      audioMixGrainsTapeA: -14,
       audioRoom: 7,
       audioTapeBLevel: -4.6,
       ...orbit,
@@ -187,7 +187,7 @@ const features: Feature[] = [
       audioNoise: 8,
       audioRoar: 52,
       audioRoot: 73,
-      audioEcho: 19,
+      audioMixDrumsTapeA: -11,
       terrainSeed: 853,
       frameRadius: 22.9,
       frameYaw: 13,
@@ -509,7 +509,8 @@ const features: Feature[] = [
       ...keys('Glass splice', 65, 92, 51),
       audioSynthTone: 1190,
       audioResonance: 82,
-      audioEcho: 52,
+      audioMixSynthTapeA: -4.5,
+      audioReturnEchoHighCut: 3200,
       audioSynthWow: 15,
       audioBreakPattern: 4,
       audioBreakRate: 0.81,

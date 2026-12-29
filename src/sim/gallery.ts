@@ -1,18 +1,18 @@
-import { flyby, habitat, hearth, keys, soundBeds } from './scene-sounds'
-import { withLiquid } from './liquids'
-import { saverScenes } from './saver'
-import { reels } from './reels'
-import { constellations } from './sky'
-import { habitats } from './life'
-import { electronica } from './electronica'
-import { places, worldCircuit, impossiblePlaces } from './places'
-import { questScenes } from './quest'
-import { nature } from './nature'
-import { nocturnes } from './night'
-import { encores } from './encores'
-import { spectacles } from './spectacle'
-import { headliners } from './headliners'
-import type { Preset, Settings } from './settings'
+import { flyby, habitat, hearth, keys, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import { withLiquid } from '@waterfallsim/studio/scene/liquids'
+import { saverScenes } from '@waterfallsim/studio/scene/saver'
+import { reels } from '@waterfallsim/studio/scene/reels'
+import { constellations } from '@waterfallsim/studio/scene/sky'
+import { habitats } from '@waterfallsim/studio/scene/life'
+import { electronica } from '@waterfallsim/studio/scene/electronica'
+import { places, worldCircuit, impossiblePlaces } from '@waterfallsim/studio/scene/places'
+import { questScenes } from '@waterfallsim/studio/scene/quest'
+import { nature } from '@waterfallsim/studio/scene/nature'
+import { nocturnes } from '@waterfallsim/studio/scene/night'
+import { encores } from '@waterfallsim/studio/scene/encores'
+import { spectacles } from '@waterfallsim/studio/scene/spectacle'
+import { headliners } from '@waterfallsim/studio/scene/headliners'
+import type { Preset, Settings } from '@waterfallsim/studio/scene/settings'
 
 // Keep the original preset order intact for saved scenes and keyboard shortcuts.
 // A preview points out a detail worth watching once the scene starts moving.
@@ -298,7 +298,7 @@ const prior: (Preset & Caption)[] = [
       audioReverse: 100,
       audioPitch: -13,
       audioTempo: 79,
-      audioEcho: 35,
+      audioMixGrainsTapeA: -6,
       audioMixDronePan: -6,
       audioDrift: 25,
       audioRoom: 16,
@@ -371,7 +371,7 @@ const prior: (Preset & Caption)[] = [
       audioNoise: 4,
       audioRoot: 131,
       audioPad: 26,
-      audioOrbit: 42,
+      audioMixGrainsTapeA: -8.4,
       audioRoar: 33,
       ...silver,
       terrainSeed: 605,
@@ -632,7 +632,7 @@ const prior: (Preset & Caption)[] = [
     options: {
       ...soundBeds.digital,
       ...keys('Tape chords', 65, 78, 38),
-      audioEcho: 44,
+      audioMixSynthTapeA: -4.5,
       audioGrains: 29,
       audioBeat: 13,
       audioBreakPattern: 6,
@@ -1209,9 +1209,9 @@ const prior: (Preset & Caption)[] = [
     options: {
       ...soundBeds.metal,
       audioRoot: 73,
-      audioOrbit: 43,
+      audioMixGrainsTapeA: -8.2,
       audioTempo: 66,
-      audioEcho: 32,
+      audioMixMetalTapeA: -8.8,
       audioDrift: 51,
       audioDetune: 4,
       ...showcase,
@@ -1883,7 +1883,7 @@ const prior: (Preset & Caption)[] = [
       audioResonance: 76,
       audioPlayhead: 39,
       audioEmbers: 41,
-      audioEcho: 29,
+      audioMixSynthTapeA: -8.3,
       audioBreakPattern: 5,
       audioBreakDecay: 0.54,
       ...interference,
@@ -1949,7 +1949,7 @@ const prior: (Preset & Caption)[] = [
       ...keys('Contrary motion', 65, 135, 59),
       audioSynthTone: 1810,
       audioBeat: 22,
-      audioOrbit: 57,
+      audioMixSynthTapeA: -7,
       audioSynthGlide: 124,
       audioBreakPattern: 3,
       ...interference,

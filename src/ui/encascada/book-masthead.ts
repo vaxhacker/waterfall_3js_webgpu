@@ -1,11 +1,11 @@
 import { html, LitElement } from 'lit'
-import { brand } from '../../brand'
-import type { Ink } from '../reference/brush'
+import { brand } from '@waterfallsim/studio/app/brand'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
 import styles from '../styles/book-masthead.css'
-import { broadFall, columnWall, melt, tallFall } from './pictures/montage'
-import '../company-seal'
-import '../reference/figure-canvas'
-import './encascada-mark'
+import { broadFall, columnWall, melt, tallFall } from '@waterfallsim/studio/ui/encascada/pictures/montage'
+import '@waterfallsim/studio/ui/company-seal'
+import '@waterfallsim/studio/ui/reference/figure-canvas'
+import '@waterfallsim/studio/ui/encascada/encascada-mark'
 
 const size = { width: 640, height: 116 } as const
 

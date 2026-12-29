@@ -31,7 +31,7 @@ export async function checkVents(page) {
         el.style.width = width + 'px'
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const r = el.getBoundingClientRect()
-        const clipped = [...el.shadowRoot.querySelectorAll('button, flow-slider, vent-lens, device-strip, picture-choice, maker-mark')].filter(node => {
+        const clipped = [...el.shadowRoot.querySelectorAll('button, flow-slider, vent-lens, device-strip, picture-choice, face-picker, maker-mark')].filter(node => {
           const b = node.getBoundingClientRect()
           return b.left < r.left - 1 || b.right > r.right + 1
         })
@@ -58,16 +58,22 @@ async function checkFace(page, face, read) {
   assert.equal(await read('HzB'), 1250)
   assert.equal(await read('Mix'), 100)
   // A new kind keeps the slope, and a kind without one hides the switch.
-  const steep = face.getByRole('button', { name: 'Vent 1 steep' }), kinds = face.getByRole('radiogroup', { name: 'Vent 1 shape' })
+  const choose = async (label, name) => {
+    await face.getByRole('combobox', { name: label, exact: true }).click()
+    const item = face.getByRole('option', { name, exact: true })
+    assert.equal(await item.locator('svg').count(), 1)
+    await item.click()
+  }
+  const steep = face.getByRole('button', { name: 'Vent 1 steep' })
   assert.equal(await steep.getAttribute('aria-pressed'), 'true')
-  await kinds.getByRole('radio', { name: 'High pass' }).click()
+  await choose('Vent 1 shape', 'High pass')
   assert.equal(await read('ShapeA'), 6)
   await steep.click()
   assert.equal(await read('ShapeA'), 5)
-  await kinds.getByRole('radio', { name: 'Bell' }).click()
+  await choose('Vent 1 shape', 'Bell')
   assert.equal(await read('ShapeA'), 8)
   assert.equal(await steep.isVisible(), false)
-  await kinds.getByRole('radio', { name: 'Low pass' }).click()
+  await choose('Vent 1 shape', 'Low pass')
 
   // The curve can sweep through High while the saved filter is Low.
   await face.evaluate(el => {
@@ -107,13 +113,9 @@ async function checkFace(page, face, read) {
 
   await face.getByRole('radio', { name: 'Side by side' }).click()
   assert.equal(await read('Route'), 1)
-  await face.getByRole('radio', { name: 'Steps' }).click()
+  await choose('Sweep shape', 'Steps')
   assert.equal(await read('Wave'), 3)
-  const sweep = face.getByRole('slider', { name: 'One turn', exact: true })
-  await sweep.press('Home')
-  assert.equal(await read('Length'), 8)
-  await sweep.press('ArrowRight')
-  await face.getByRole('button', { name: 'Longer · One turn', exact: true }).click()
+  await choose('One turn', '1/8')
   assert.equal(await read('Length'), 6)
   await face.getByRole('switch', { name: 'FUMAR0LE' }).click()
   assert.equal(await read('Bypass'), 1)

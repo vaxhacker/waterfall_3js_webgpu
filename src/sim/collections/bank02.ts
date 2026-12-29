@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank02 = {
   'The Sunken Forum': {
@@ -43,7 +43,9 @@ export const bank02 = {
     audioPad: 39,
     audioDrift: 41,
     audioSwell: 47,
-    audioOrbit: 23,
+    audioMixDroneTapeA: -14,
+    audioReturnEchoBeats: 12,
+    audioReturnEchoFeedback: 26,
     audioMixFireTapeB: -15,
     audioMixFireDry: 1.4,
     audioMixDroneTapeB: -4.3,
@@ -577,7 +579,9 @@ export const bank02 = {
     audioCrickets: 17,
     audioPulse: 57,
     audioRoot: 165,
-    audioOrbit: 24,
+    audioMixDrumsTapeA: -15,
+    audioReturnEchoLowCut: 240,
+    audioReturnEchoFeedback: 19,
     audioMixDrumsTapeB: -3.7,
     audioMixDrumsDry: 1.8,
     audioMixBirdsTapeB: -10.1,
@@ -663,7 +667,7 @@ export const bank02 = {
     audioMixGrainsAir: -4.6,
     audioMixGrainsAirHz: 3900,
     audioGrainQ: 23,
-    audioCutoff: 6350,
+    audioToneFallsHigh: -2.8,
   },
   'Sutherland Falls': {
     realHeight: 248, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 0.8,
@@ -813,7 +817,9 @@ export const bank02 = {
     audioMixGrainsTapeB: -8.5,
     audioLowCut: 144,
     audioDamping: 4200,
-    audioEcho: 36,
+    audioMixBellsTapeA: -4.8,
+    audioReturnEchoHighCut: 3170,
+    audioReturnEchoFeedback: 27,
     audioBells: 17,
     audioMixBellsPan: -6,
   },
@@ -886,7 +892,7 @@ export const bank02 = {
     audioMixDronePan: 6,
     audioMixGrainsMid: -2.4,
     audioMixGrainsMidHz: 1670,
-    audioCutoff: 7190,
+    audioToneMasterHigh: -2.1,
   },
   'Valles Marineris · First Rain': {
     gasPressure: 1150,
@@ -906,7 +912,7 @@ export const bank02 = {
     audioPitch: 7,
     audioSpray: 16,
     audioDrops: 23,
-    audioEcho: 29,
+    audioMixGrainsTapeA: -8.3,
     audioRainmaker: 57,
     audioRainmakerBeads: 24,
     audioRainmakerFlow: 47,
@@ -985,7 +991,7 @@ export const bank02 = {
     audioDetune: 8,
     audioBells: 11,
     audioBellWidth: 34,
-    audioCutoff: 1150,
+    audioEqHighCut: 1680,
     audioDamping: 1430,
     audioMixChoirPan: -7,
     audioMixGrainsPan: -4,
@@ -1080,7 +1086,7 @@ export const bank02 = {
     audioSwell: 32,
     audioDrift: 49,
     audioDetune: 12,
-    audioCutoff: 1330,
+    audioEqHighCut: 1790,
     audioDamping: 1260,
     audioPredelay: 91,
     audioEarly: 16,

@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { ControlScene } from './control-scene'
-import { emit } from './events'
-import { arrowStep, PressDrag, wheelStep } from './press-drag'
-import { SceneGesture } from './scene-gesture'
+import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { arrowStep, PressDrag, wheelStep } from '@waterfallsim/studio/ui/press-drag'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import styles from './styles/drag-target.css'
 
 export interface Pull { across: number, up: number }

@@ -79,7 +79,6 @@ async function renderWater(page, host) {
     }
     console.log('Field level 0 / 50 / 100% RMS', off.rms, half.rms, full.rms)
     await (await import('./field-loop-render.mjs')).checkFieldLoops(page, host, source)
-    await (await import('./night-glass.mjs')).checkNightGlass(page, source)
     return { playing: half.meters, muted: muted.meters }
   } finally { await page.unroute(water, file) }
 }
@@ -140,7 +139,7 @@ async function checkOpening(page) {
   const opened = await page.evaluate(async () => {
     const { defaults } = window.model
     const cases = []
-    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioNightBank'], [0, 0, 'audioFieldMic3Aim']]) {
+    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioFieldRelease'], [0, 0, 'audioFieldMic3Aim']]) {
       const el = document.createElement('field-recorder')
       el.pins = []
       el.settings = { ...defaults, audioFieldRigEnable: rig, audioFieldTake: take }
@@ -152,7 +151,7 @@ async function checkOpening(page) {
       try {
         await el.updateComplete
         const tab = () => el.shadowRoot.querySelector('nav [aria-pressed=true]').textContent
-        if (key === 'audioNightBank' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden bank selector')
+        if (key === 'audioFieldRelease' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden loop controls')
         const first = tab()
         el.shadowRoot.querySelector('nav [aria-pressed=false]').click()
         el.settings = { ...el.settings, audioFieldRigEnable: 1 - rig }
@@ -164,6 +163,62 @@ async function checkOpening(page) {
   })
   const tape = ['Tape', 'Microphones', []], mics = ['Microphones', 'Tape', []]
   assert.deepEqual(opened, [tape, mics, mics, tape, tape, mics])
+}
+
+async function checkQuickSetups(page, host, desk) {
+  const button = name => desk.getByRole('button', { name, exact: true })
+  const press = name => button(name).click()
+  const patch = values => host.evaluate((el, values) => { el.settings = { ...el.settings, ...values } }, values)
+  const sound = () => host.evaluate(({ settings: s }) => [s.audioFieldMic1Rail, s.audioFieldMic1Model, s.audioFieldRigWet])
+  await desk.getByLabel('Mic arrangement', { exact: true }).selectOption({ label: 'Eight stands' })
+  await patch({ audioField: 0, audioFieldRigMix: 0, audioFieldRigListen: 4, audioMixFieldMute: 1 })
+  await press('Select mic 2, Studio valve')
+  const before = await host.evaluate(el => el.settings)
+  await press('Solo recording')
+  assert.equal(await host.evaluate(el => el.settings.audioMixFieldSolo), 1)
+  await press('Solo recording')
+  await press('Underwater')
+  assert.deepEqual(await sound(), [1, 10, 18])
+  assert.deepEqual(await host.evaluate(({ settings: s }) =>
+    [s.audioField, s.audioFieldRigMix, s.audioFieldRigListen, s.audioFieldMic2Model, s.audioMixFieldMute]),
+  [36, 100, 0, 0, 1])
+  const mic = desk.locator('field-stand-map .body')
+  await mic.scrollIntoViewIfNeeded()
+  const box = await mic.boundingBox()
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(x + 5, y - 65, { steps: 6 })
+    assert.deepEqual(await sound(), [2, 4, 9])
+    await page.mouse.move(x + 10, y + 74, { steps: 9 })
+    assert.deepEqual(await sound(), [0, 5, 78])
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await sound(), [1, 10, 18])
+  } finally { await page.mouse.up() }
+  await desk.getByLabel('Nature recording', { exact: true }).selectOption({ label: 'Glass rain' })
+  assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Level), 0)
+  for (const [name, angle] of [['front left', -45], ['front right', 45], ['rear left', -135], ['rear right', 135]]) {
+    await press(`Focus ${name}`)
+    assert.deepEqual(await host.evaluate(({ settings: s }) => [s.audioFieldMic1Model, s.audioFieldMic1Aim]), [6, angle])
+  }
+  await press('Original')
+  await press('Restore')
+  assert.deepEqual(await host.evaluate(el => el.settings), before)
+  assert.equal(await button('Select mic 2, Studio valve').getAttribute('aria-pressed'), 'true')
+  await patch({ audioField: 4 })
+  await press('Bank echo')
+  await press('Keep')
+  await press('Crest')
+  assert.deepEqual(await sound(), [2, 5, 78], 'Keep returns the map to manual placement')
+  assert.equal(await host.evaluate(el => el.settings.audioField), 4)
+  await press('Underwater')
+  await patch({ audioFieldMic1Aim: 21 })
+  assert.equal(await button('Restore').count(), 0, 'a competing edit ends the trial')
+  await press('Crest spray')
+  await host.evaluate(el => { el.scene = {} })
+  assert.equal(await button('Restore').count(), 0, 'a matching scene is a different visit')
+  await host.evaluate(el => { el.settings = { ...window.model.defaults } })
 }
 
 export async function checkFieldRecorder(page) {
@@ -369,10 +424,8 @@ export async function checkFieldRecorder(page) {
     }
     const open = host.locator('details > summary')
     await open.click()
-    await host.getByRole('combobox', { name: 'Night glass bank' }).selectOption('1')
-    assert.equal(await host.evaluate(el => el.settings.audioNightBank), 1)
-    await host.getByRole('slider', {name:'Night glass',exact:true}).press('ArrowUp')
-    assert.equal(await host.evaluate(el => el.settings.audioNightGlass), 1)
+    assert.equal(await host.locator('details flow-slider').count(), 4)
+    assert.equal(await host.locator('details select').count(), 0)
     await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')
     await host.getByRole('slider', {name:'Fade out',exact:true}).press('ArrowUp')
     assert.deepEqual(await params(), [11,90,25,16])
@@ -519,6 +572,7 @@ export async function checkFieldRecorder(page) {
     await routes.getByRole('button', { name: /^LFO A · / }).click()
     assert.deepEqual(await host.evaluate(el => el.signals.at(-1)), ['map-lfo', { key: 'audioFieldMic1Aim', bit: 1 }])
     assert.equal(await host.locator('input[type=file]').count(), 0)
+    await checkQuickSetups(page, host, desk)
     const takes = desk.getByLabel('Nature recording', { exact: true })
     const written = await desk.evaluate(async el => {
       const { settings, base } = el
@@ -527,7 +581,7 @@ export async function checkFieldRecorder(page) {
       try {
         await el.updateComplete
         return ['Nature recording', 'Recording space'].map(name =>
-          el.shadowRoot.querySelector('select[aria-label="' + name + '"]').selectedIndex)
+          el.shadowRoot.querySelector(`select[aria-label="${name}"]`).selectedIndex)
       } finally {
         Object.assign(el, { settings, base })
         await el.updateComplete
@@ -544,8 +598,10 @@ export async function checkFieldRecorder(page) {
     await takes.selectOption({ label: 'Flowing water' })
     assert.equal(await pickup.getByRole('img').count(), 2)
     const mic = desk.locator('.strip').first()
-    await desk.getByRole('button', { name: 'Remove mic 1' }).click()
-    assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isDisabled(), true)
+    assert.equal(await desk.locator('field-stand-controls').getByRole('button', { name: /Remove/ }).count(), 0)
+    await mic.getByRole('button', { name: /^Remove mic 1,/ }).click()
+    assert.deepEqual(await host.evaluate(({ settings: s }) => [s.audioFieldMic1Model, s.audioFieldRigEnable]), [0, 0])
+    assert.equal(await mic.getByRole('button', { name: 'Add mic 1' }).count(), 1)
     assert.equal(await desk.locator('.strips input').count(), 0)
     assert.equal(await desk.getByLabel('Recording space', { exact: true }).locator('option').count(), 5)
     assert.equal(await desk.getByLabel('Mic arrangement', { exact: true }).locator('option:enabled').count(), 7)
@@ -557,7 +613,7 @@ export async function checkFieldRecorder(page) {
     assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Model), 13)
     await desk.getByRole('button', { name: /Choose mic 1 · Parabolic dish/ }).click()
     await desk.locator('.locker').getByRole('button', { name: /Long shotgun/ }).click()
-    assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isEnabled(), true)
+    assert.equal(await mic.getByRole('button', { name: /^Remove mic 1, Long shotgun/ }).count(), 1)
     await desk.getByRole('button', { name: 'Channel', exact: true }).click()
     await desk.getByRole('button', { name: 'Mute mic 1' }).click()
     assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Mute), 1)
@@ -602,6 +658,18 @@ export async function checkFieldRecorder(page) {
     assert.equal(await setup.inputValue(), '')
     assert.equal(await desk.getByRole('button', { name: 'Position' }).getAttribute('aria-pressed'), 'true')
     await takes.selectOption({ label: 'Garden at dawn' })
+    await setup.selectOption({ label: 'Warsaw garden' })
+    const countBeforeSelect = await host.evaluate(el => el.writes.length)
+    const second = desk.locator('.strip').nth(1)
+    await second.getByRole('button', { name: /^Select mic 2,/ }).click()
+    assert.equal(await host.evaluate(el => el.writes.length), countBeforeSelect)
+    await desk.getByRole('button', { name: 'Channel', exact: true }).click()
+    await desk.getByRole('button', { name: 'Solo mic 2' }).click()
+    await second.getByRole('button', { name: /^Remove mic 2,/ }).press('Enter')
+    assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { audioFieldMic2Model: 0, audioFieldRigListen: 0 })
+    assert.equal(await host.evaluate(el => el.settings.audioFieldRigEnable), 1)
+    await second.getByRole('button', { name: 'Add mic 2' }).click()
+    await desk.locator('.locker').waitFor()
     await setup.selectOption({ label: 'Warsaw garden' })
     assert.equal(await setup.inputValue(), 'Warsaw garden')
     await desk.locator('.take').getByText('Stereo', { exact: true }).waitFor()
@@ -722,9 +790,9 @@ export async function checkFieldRecorder(page) {
     await checkWaves(true)
     await desk.getByRole('button', { name: 'Position', exact: true }).click()
     for (const width of [320, 390, 900]) {
-      await host.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+      await host.evaluate((el, width) => { el.style.width = `${width}px` }, width)
       const box = await desk.evaluate(el => [el.clientWidth, el.scrollWidth])
-      assert.equal(box[0], box[1], 'mic desk must fit at ' + width)
+      assert.equal(box[0], box[1], `mic desk must fit at ${width}`)
       const stage = await map.boundingBox(), display = await pickup.boundingBox()
       assert.ok(Math.abs(stage.y + stage.height - display.y) < 12)
       assert.ok(Math.abs(stage.width - display.width) < 2)

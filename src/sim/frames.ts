@@ -4,11 +4,11 @@
  * loading the scenes themselves, so nothing here may import from settings.ts
  * except types.
  */
-import { authored, authoredSettings } from './authored-settings'
-import { carryForecast } from './forecast-cycle'
-import { carryWorks } from './headworks'
-import { carryIce, settleIce } from './ice-cone'
-import type { Settings } from './settings'
+import { authored, authoredSettings } from '@waterfallsim/studio/scene/authored-settings'
+import { carryForecast } from '@waterfallsim/studio/scene/forecast-cycle'
+import { carryWorks } from '@waterfallsim/studio/scene/headworks'
+import { carryIce, settleIce } from '@waterfallsim/studio/scene/ice-cone'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // The simulation and renderer read a few hundred out of thousands of
 // settings. On the hot path, store only the changes to an immutable scene.

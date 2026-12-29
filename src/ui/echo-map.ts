@@ -1,14 +1,15 @@
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement, nothing, svg } from 'lit'
-import { echoProjection, type EchoTest, type EchoView } from '../sim/echo'
-import { surfaces, type AreaResponse } from '../sim/environmental-acoustics'
-import { trackName, type TrackId } from '../sim/insert-design'
-import { RackConnection } from './rack-audio'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { echoProjection, type EchoTest, type EchoView } from '@waterfallsim/studio/scene/echo'
+import { surfaces, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/echo-map.css'
 
 const ms = (v: number) => (v * 1000).toFixed(1) + ' ms'
-const level = (v: number) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) + ' dB' : 'Silent')
+const level = (v: number) => (v > 0 ? amplitudeDb(v).toFixed(1) + ' dB' : 'Silent')
 
 export class EchoMap extends LitElement {
   static override properties = {

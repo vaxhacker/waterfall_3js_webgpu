@@ -1,24 +1,24 @@
-import type { PulseClock } from './pulse-clock'
-import type { AudioDesign } from './audio-design'
-import type { SoundScene } from './soundscape'
-import type { EdgeReader } from './scene-sensors'
-import { strikeListener } from './strike-input'
-import { voiceGuard } from './voice-guard'
-import { createSankyoku } from './sankyoku'
-import { apolloRadio } from './apollo'
-import { scriptureVoice } from './scripture'
-import { brinEnsemble } from './brin'
-import { createCity } from './city'
-import { createRainmaker } from './rainmaker'
-import { createTekher } from './tekher'
-import { createSpirit } from './spirit'
-import { createPanFord } from './pan-ford'
-import { createWf2080 } from './wf2080'
-import { createWf33 } from './wf33'
-import { createLeakyPipe } from './leaky-pipe'
-import { createDidgeridoo } from './didgeridoo'
-import { createSteelPan } from './steel-pan'
-import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
+import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
+import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
+import { strikeListener } from '@waterfallsim/studio/scene/strike-input'
+import { voiceGuard } from '@waterfallsim/studio/scene/voice-guard'
+import { createSankyoku } from '@waterfallsim/studio/scene/sankyoku'
+import { apolloRadio } from '@waterfallsim/studio/scene/apollo'
+import { scriptureVoice } from '@waterfallsim/studio/scene/scripture'
+import { brinEnsemble } from '@waterfallsim/studio/scene/brin'
+import { createCity } from '@waterfallsim/studio/scene/city'
+import { createRainmaker } from '@waterfallsim/studio/scene/rainmaker'
+import { createTekher } from '@waterfallsim/studio/scene/tekher'
+import { createSpirit } from '@waterfallsim/studio/scene/spirit'
+import { createPanFord } from '@waterfallsim/studio/scene/pan-ford'
+import { createWf2080 } from '@waterfallsim/studio/scene/wf2080'
+import { createWf33 } from '@waterfallsim/studio/scene/wf33'
+import { createLeakyPipe } from '@waterfallsim/studio/scene/leaky-pipe'
+import { createDidgeridoo } from '@waterfallsim/studio/scene/didgeridoo'
+import { createSteelPan } from '@waterfallsim/studio/scene/steel-pan'
+import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 export function voiceBuilders() {
   return {
@@ -116,6 +116,7 @@ export function createVoiceRack(
     begin: (id: VoiceId) => !paused && !!parts.run(id, () => live.get(id)?.begin?.()),
     echo: (id: VoiceId) => live.get(id)?.echo,
     restart: parts.restart,
+    get lastTekher() { return live.get('Tekher')?.lastStep },
     read(id: VoiceId) {
       return paused ? undefined : parts.read(id, () => live.get(id)?.read?.())
     },

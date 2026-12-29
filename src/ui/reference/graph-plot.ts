@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, svg } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import styles from '../styles/graph-plot.css'
-import { stepKey } from './step-key'
-import './tool-key'
+import { stepKey } from '@waterfallsim/studio/ui/reference/step-key'
+import '@waterfallsim/studio/ui/reference/tool-key'
 
 export interface Trace {
   name: string

@@ -1,4 +1,4 @@
-import { parseHex } from './color'
+import { parseHex } from '@waterfallsim/studio/scene/color'
 import {
   gradeDefaults,
   gradeKeys,
@@ -14,7 +14,7 @@ import {
   type GradeSettings,
   type Zone,
   type Stop,
-} from './zones'
+} from '@waterfallsim/studio/scene/zones'
 
 export const paletteLooks = {
   'Blue hour': ['#111331', '#2e4279', '#28a4a2', '#86ddbe', '#fff9d6'],

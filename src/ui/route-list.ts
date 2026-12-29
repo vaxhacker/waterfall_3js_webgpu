@@ -1,11 +1,11 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { channels, destination } from '../sim/modulation'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { emit, lfoColors } from './fields'
-import { foundation } from './foundation'
+import { channels, destination } from '@waterfallsim/studio/scene/modulation'
+import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emit, lfoColors } from '@waterfallsim/studio/ui/fields'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import routeStyles from './styles/route-list.css'
 
 const oscillators = channels.map((name, i) => ({ name, bit: 1 << i, color: lfoColors[name] }))

@@ -1,5 +1,5 @@
-import type { TapeFrame } from './tape-frame'
-import type { tapeCompander } from './tape-compander'
+import type { TapeFrame } from '@waterfallsim/studio/audio/tape-frame'
+import type { tapeCompander } from '@waterfallsim/studio/audio/tape-compander'
 
 /** One track of the service electronics, always at the nonlinear sample
  * rate. No simulation imports, timers or message passing in this factory.

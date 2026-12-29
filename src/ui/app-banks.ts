@@ -1,95 +1,96 @@
-import { dubLooks, penLooks } from '../sim/picture-devices'
-import { apolloGenesis, apolloPresets } from '../sim/apollo-design'
-import { aviaryPresets } from '../sim/aviary'
-import { bashPrograms } from '../sim/bash-programs'
-import { drumDials, drumLooks } from '../sim/break-score'
-import { brinPresets } from '../sim/brin-design'
-import { directionRecipes } from '../sim/cascade'
-import { chantPresets } from '../sim/chant-score'
-import { cityPresets } from '../sim/city-design'
-import { macroKit } from '../sim/close-focus'
-import { bandLooks, paletteFrom, paletteLooks } from '../sim/color-recipes'
-import { darkroomPrograms } from '../sim/darkroom-programs'
-import { debrisPresets } from '../sim/debris-presets'
-import { ribbonRecipes } from '../sim/designer'
-import { dronePresets } from '../sim/didgeridoo-design'
-import { dropPrograms } from '../sim/drop-programs'
-import { dyeRecipes } from '../sim/dye'
-import { waterfallPresets } from '../sim/environmental-design'
-import { fireRecipes } from '../sim/fire'
-import { floodRecipes } from '../sim/flood-memory'
-import { forecastAt, forecastPatterns, stormOffset } from '../sim/forecast-cycle'
-import { grainStudies } from '../sim/grain-studies'
-import { hallPrograms, tubePrograms } from '../sim/hall-programs'
-import { hydraulicPrograms } from '../sim/headworks-design'
-import { compressorRecipes } from '../sim/input-compressor'
-import { leakyPipePresets } from '../sim/leaky-pipe-design'
-import { primeKit, irisKit } from '../sim/lens'
-import { calderaPrograms, galliumPrograms, materialEdit, type MaterialKind } from '../sim/material-studio'
-import { metalTones } from '../sim/metal-design'
-import { slabDefaults, slabLooks } from '../sim/monolith'
-import { moods } from '../sim/mood-design'
-import { moonbeamPrograms } from '../sim/moonlight'
-import { moteRecipes } from '../sim/motes'
-import { mushikagoPresets } from '../sim/mushikago'
-import { codeRecipes, terminal } from '../sim/night-effects'
-import { oilRecipes } from '../sim/oil'
-import { orreryPrograms } from '../sim/orrery-programs'
-import { panFordPresets } from '../sim/pan-ford-design'
-import { demoPrograms, juliaPrograms } from '../sim/post-programs'
-import { pourDefaults, pourRecipes } from '../sim/pour'
-import { printLooks } from '../sim/print-curve'
-import { rainmakerPresets } from '../sim/rainmaker-design'
-import { regionalWeather } from '../sim/regional-weather'
-import { resortPrograms } from '../sim/resort-programs'
-import { beatPresets } from '../sim/rhythm'
-import { sankyokuPresets } from '../sim/sankyoku-design'
-import { saverPrograms } from '../sim/saver-programs'
-import { scripturePresets } from '../sim/scripture-design'
-import { synthPatterns, synthPresets, tinyAcidVoice } from '../sim/sequencer'
-import type { Settings } from '../sim/settings'
-import { impactPresets } from '../sim/sidechain-design'
-import { skipRecipes } from '../sim/skipping'
-import { icePrograms, skyboxPrograms, airPrograms, sunlightPrograms } from '../sim/skybox-programs'
-import { droneTones, choirVowels } from '../sim/slow-tones'
-import { spiritPresets } from '../sim/spirit-design'
-import { splashDefaults, splashRecipes } from '../sim/splash'
-import { steelPresets } from '../sim/steel-pan-design'
-import { sphereRecipes, suspension } from '../sim/suspended'
-import { tekherPresets } from '../sim/tekher-design'
-import { texturePrograms } from '../sim/texture-programs'
-import { waterLooks } from '../sim/underwater-looks'
-import { rackPerformance, rackProgram, rackVoices } from '../sim/video-rack'
-import { webRecipes, webWorld } from '../sim/vr-world'
-import { wfSounds } from '../sim/wf2080-design'
-import { wf33Sounds } from '../sim/wf33-design'
-import { curtainRecipes, foamRecipes } from '../sim/whitewater'
-import { designs } from './altar-programs'
-import type { AppId } from './app-directory'
-import { fireBase } from './campfire-design'
-import { carrierRecipes } from './carrier-tuning'
-import { nozzlePrograms, waterfallPrograms } from './designer-programs'
-import { seaLooks } from './fathomz-settings'
-import { palmLooks } from './frondz-settings'
-import { hushLooks } from './hush-settings'
-import { whirlChoices } from './hydro-settings'
-import { beamPrograms, fluorescentBank } from './lighting'
-import { blends, syrups } from './liquid-programs'
-import { soundPrograms } from './mix-programs'
-import { muddLooks } from './mudd-settings'
-import { plantTrees, treeLooks } from './old-growth-settings'
-import { faceLooks } from './open-wide-settings'
-import { peltLooks } from './pelt-settings'
-import { bank as px24Programs } from './px24-bank'
-import type { RecipeBank as Bank } from './recipes'
-import { riverRecipes } from './river-settings'
-import { moves, shotBase } from './shot-programs'
-import { shroomLooks } from './shroomz-settings'
-import { bellMixes, fallsMixes, fireSounds } from './sound-programs'
-import { calmPatch, fallPatch, fallSettings, fullLip, namedFalls, shapePatch } from './surge-patches'
-import { tinselLooks } from './tinsel-settings'
-import { toxicLooks } from './toxic-settings'
-import { videoEffectLooks } from './video-programs'
+import { dubLooks, penLooks } from '@waterfallsim/studio/scene/picture-devices'
+import { apolloGenesis, apolloPresets } from '@waterfallsim/studio/scene/apollo-design'
+import { aviaryPresets } from '@waterfallsim/studio/scene/aviary'
+import { bashPrograms } from '@waterfallsim/studio/scene/bash-programs'
+import { drumDials, drumLooks } from '@waterfallsim/studio/scene/break-score'
+import { brinPresets } from '@waterfallsim/studio/scene/brin-design'
+import { directionRecipes } from '@waterfallsim/studio/scene/cascade'
+import { chantPresets } from '@waterfallsim/studio/scene/chant-score'
+import { cityPresets } from '@waterfallsim/studio/scene/city-design'
+import { macroKit } from '@waterfallsim/studio/scene/close-focus'
+import { bandLooks, paletteFrom, paletteLooks } from '@waterfallsim/studio/scene/color-recipes'
+import { darkroomPrograms } from '@waterfallsim/studio/scene/darkroom-programs'
+import { debrisPresets } from '@waterfallsim/studio/scene/debris-presets'
+import { ribbonRecipes } from '@waterfallsim/studio/scene/designer'
+import { dronePresets } from '@waterfallsim/studio/scene/didgeridoo-design'
+import { dropPrograms } from '@waterfallsim/studio/scene/drop-programs'
+import { dyeRecipes } from '@waterfallsim/studio/scene/dye'
+import { waterfallPresets } from '@waterfallsim/studio/scene/environmental-design'
+import { fireRecipes } from '@waterfallsim/studio/scene/fire'
+import { floodRecipes } from '@waterfallsim/studio/scene/flood-memory'
+import { forecastAt, forecastPatterns, stormOffset } from '@waterfallsim/studio/scene/forecast-cycle'
+import { grainKeys, grainStudies } from '@waterfallsim/studio/scene/grain-studies'
+import { hallPrograms, tubePrograms } from '@waterfallsim/studio/scene/hall-programs'
+import { hydraulicPrograms } from '@waterfallsim/studio/scene/headworks-design'
+import { compressorRecipes } from '@waterfallsim/studio/scene/input-compressor'
+import { leakyPipePresets } from '@waterfallsim/studio/scene/leaky-pipe-design'
+import { primeKit, irisKit } from '@waterfallsim/studio/scene/lens'
+import { calderaPrograms, galliumPrograms, materialEdit, type MaterialKind } from '@waterfallsim/studio/scene/material-studio'
+import { metalTones } from '@waterfallsim/studio/scene/metal-design'
+import { slabDefaults, slabLooks } from '@waterfallsim/studio/scene/monolith'
+import { moods } from '@waterfallsim/studio/scene/mood-design'
+import { moonbeamPrograms } from '@waterfallsim/studio/scene/moonlight'
+import { moteRecipes } from '@waterfallsim/studio/scene/motes'
+import { mushikagoPresets } from '@waterfallsim/studio/scene/mushikago'
+import { codeRecipes, terminal } from '@waterfallsim/studio/scene/night-effects'
+import { oilRecipes } from '@waterfallsim/studio/scene/oil'
+import { orreryPrograms } from '@waterfallsim/studio/scene/orrery-programs'
+import { panFordPresets } from '@waterfallsim/studio/scene/pan-ford-design'
+import { demoPrograms, juliaPrograms } from '@waterfallsim/studio/scene/post-programs'
+import { pourDefaults, pourRecipes } from '@waterfallsim/studio/scene/pour'
+import { printLooks } from '@waterfallsim/studio/scene/print-curve'
+import { rainmakerPresets } from '@waterfallsim/studio/scene/rainmaker-design'
+import { regionalWeather } from '@waterfallsim/studio/scene/regional-weather'
+import { resortPrograms } from '@waterfallsim/studio/scene/resort-programs'
+import { agateKeys, beatPresets } from '@waterfallsim/studio/scene/rhythm'
+import { sankyokuPresets } from '@waterfallsim/studio/scene/sankyoku-design'
+import { saverPrograms } from '@waterfallsim/studio/scene/saver-programs'
+import { scripturePresets } from '@waterfallsim/studio/scene/scripture-design'
+import { synthPatterns, synthPresets, tinyAcidVoice } from '@waterfallsim/studio/scene/sequencer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { impactPresets } from '@waterfallsim/studio/scene/sidechain-design'
+import { skipRecipes } from '@waterfallsim/studio/scene/skipping'
+import { icePrograms, skyboxPrograms, airPrograms, sunlightPrograms } from '@waterfallsim/studio/scene/skybox-programs'
+import { droneTones, choirVowels } from '@waterfallsim/studio/scene/slow-tones'
+import { spiritPresets } from '@waterfallsim/studio/scene/spirit-design'
+import { splashDefaults, splashRecipes } from '@waterfallsim/studio/scene/splash'
+import { steelPresets } from '@waterfallsim/studio/scene/steel-pan-design'
+import { sphereRecipes, suspension } from '@waterfallsim/studio/scene/suspended'
+import { tekherPresets } from '@waterfallsim/studio/scene/tekher-design'
+import { texturePrograms } from '@waterfallsim/studio/scene/texture-programs'
+import { waterLooks } from '@waterfallsim/studio/scene/underwater-looks'
+import { rackPerformance, rackProgram, rackVoices } from '@waterfallsim/studio/scene/video-rack'
+import { webRecipes, webWorld } from '@waterfallsim/studio/scene/vr-world'
+import { wfSounds } from '@waterfallsim/studio/scene/wf2080-design'
+import { wf33Sounds } from '@waterfallsim/studio/scene/wf33-design'
+import { curtainRecipes, foamRecipes } from '@waterfallsim/studio/scene/whitewater'
+import { designs } from '@waterfallsim/studio/ui/altar-programs'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import { fireBase } from '@waterfallsim/studio/ui/campfire-design'
+import { carrierRecipes } from '@waterfallsim/studio/ui/carrier-tuning'
+import { nozzlePrograms, waterfallPrograms } from '@waterfallsim/studio/ui/designer-programs'
+import { seaLooks } from '@waterfallsim/studio/ui/fathomz-settings'
+import { palmLooks } from '@waterfallsim/studio/ui/frondz-settings'
+import { hushLooks } from '@waterfallsim/studio/ui/hush-settings'
+import { whirlChoices } from '@waterfallsim/studio/ui/hydro-settings'
+import { beamPrograms, fluorescentBank } from '@waterfallsim/studio/ui/lighting'
+import { blends, syrups } from '@waterfallsim/studio/ui/liquid-programs'
+import { soundPrograms } from '@waterfallsim/studio/ui/mix-programs'
+import { muddLooks } from '@waterfallsim/studio/ui/mudd-settings'
+import { plantTrees, treeLooks } from '@waterfallsim/studio/ui/old-growth-settings'
+import { faceLooks } from '@waterfallsim/studio/ui/open-wide-settings'
+import { peltLooks } from '@waterfallsim/studio/ui/pelt-settings'
+import { bank as px24Programs } from '@waterfallsim/studio/ui/px24-bank'
+import type { RecipeBank as Bank } from '@waterfallsim/studio/ui/recipes'
+import { riverRecipes } from '@waterfallsim/studio/ui/river-settings'
+import { moves, shotBase } from '@waterfallsim/studio/ui/shot-programs'
+import { shroomLooks } from '@waterfallsim/studio/ui/shroomz-settings'
+import { bellMixes, fallsMixes, fireSounds } from '@waterfallsim/studio/ui/sound-programs'
+import { calmPatch, fallPatch, fallSettings, fullLip, namedFalls, shapePatch } from '@waterfallsim/studio/ui/surge-patches'
+import { tinselLooks } from '@waterfallsim/studio/ui/tinsel-settings'
+import { toxicLooks } from '@waterfallsim/studio/ui/toxic-settings'
+import { videoEffectLooks } from '@waterfallsim/studio/ui/video-programs'
+import { noiseMachinePresets } from '@waterfallsim/studio/scene/noise-machine-design'
 
 const lenses = [
   {
@@ -141,6 +142,12 @@ function materialPrograms(kind: MaterialKind, programs: typeof galliumPrograms |
   }))
 }
 
+// A session can supply a sound for one app. Keep the rest of the arrangement
+// out of the patch used for both recall and matching the current preset.
+function instrumentPatch(keys: readonly string[], arrangement: Partial<Settings>): Partial<Settings> {
+  return Object.fromEntries(Object.entries(arrangement).filter(([key]) => keys.includes(key)))
+}
+
 /** App-owned setting recipes only. Whole scenes and actions like saving a
  * custom program never belong in the list of things a click can recall. */
 export const appBanks = {
@@ -157,6 +164,7 @@ export const appBanks = {
   altar: { recipes: designs },
   px24: { recipes: px24Programs },
   leakypipe: { recipes: leakyPipePresets, level: 'audioLeakyPipe' },
+  noisemachine: { recipes: noiseMachinePresets, level: 'audioNoiseMachine' },
   puremoods: { recipes: moods.map(({ name }, i) => ({ name, patch: { audioMood: i + 1 } })) },
   videorack: { recipes: rackVoices.map(([name], i) => ({
     name, patch: rackProgram(i), resolve: (s: Settings) => rackPerformance(i, s),
@@ -203,7 +211,7 @@ export const appBanks = {
     level: s => s.audioCalls || (Math.round(s.birds) && s.flight && s.audioMacaw && s.audioMacawChance)
       ? undefined : 'audioBirdsong',
   },
-  drone: { recipes: droneTones, level: s => s.audioChoir ? undefined : 'audioPad' },
+  drone: { recipes: droneTones, level: 'audioPad' },
   grip: { recipes: moves, base: shotBase },
   input: { recipes: compressorRecipes, base: { chainCompress: true } },
   gallium: { recipes: materialPrograms('gallium', galliumPrograms) },
@@ -235,7 +243,9 @@ export const appBanks = {
   bash: { recipes: bashPrograms },
   sensor: { recipes: waterfallPresets },
   drums: { recipes: drumLooks, base: drumDials.defaults, level: 'audioBeat', preserve: ['audioBreakKit'] },
-  agate: { recipes: beatPresets },
+  agate: { recipes: Object.entries(beatPresets).map(([name, patch]) => ({
+    name, patch: instrumentPatch(agateKeys, patch),
+  })) },
   tekher: { recipes: tekherPresets, level: 'audioTekher' },
   synth: {
     recipes: Object.entries(synthPresets).map(([name, patch]) => ({
@@ -255,7 +265,9 @@ export const appBanks = {
   crickets: { recipes: mushikagoPresets, level: 'audioCrickets' },
   scripture: { recipes: scripturePresets, level: 'audioScripture' },
   mixer: { recipes: soundPrograms },
-  grains: { recipes: grainStudies },
+  grains: { recipes: grainStudies.map(({ name, description, patch }) => ({
+    name, description, patch: instrumentPatch(grainKeys, patch),
+  })) },
   metal: { recipes: metalTones, level: 'audioNoise' },
   spirit: { recipes: spiritPresets, level: 'audioSpirit' },
 } satisfies Partial<Record<AppId, Bank>>

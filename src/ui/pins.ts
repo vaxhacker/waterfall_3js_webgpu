@@ -1,6 +1,6 @@
 import type { ReactiveController } from 'lit'
-import { readPins, writePins } from './catalog'
-import type { Field, SettingsPanel } from './fields'
+import { readPins, writePins } from '@waterfallsim/studio/ui/catalog'
+import type { Field, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 
 // Favorites belong to the session, regardless of which window edited them.
 const shared = new EventTarget()

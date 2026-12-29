@@ -1,4 +1,4 @@
-import { rippleHeight, type TensionSample, wallCurve } from './tension-model'
+import { rippleHeight, type TensionSample, wallCurve } from '@waterfallsim/studio/ui/tension-model'
 
 type Pen = CanvasRenderingContext2D
 

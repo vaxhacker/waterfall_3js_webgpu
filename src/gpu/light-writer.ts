@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { CameraRig } from '../sim/camera'
-import { FLOAT, DEPTH } from './vertex-layouts'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { FLOAT, DEPTH } from '@waterfallsim/studio/graphics/vertex-layouts'
 import source from './light-writer.wgsl'
 
 // A separate, depth-tested additive pass. The ribbon follows a closed

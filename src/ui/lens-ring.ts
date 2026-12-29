@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html } from 'lit'
-import type { SceneHands } from './scene-part'
-import type { SceneGesture } from './scene-gesture'
-import { activeProfile } from '../sim/lens'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { emit } from './events'
+import type { SceneHands } from '@waterfallsim/studio/ui/scene-part'
+import type { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import { activeProfile } from '@waterfallsim/studio/scene/lens'
+import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 const marks = {
   fStop: [0.7, 0.95, 1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22],

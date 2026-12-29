@@ -1,6 +1,7 @@
 /** FUMAR0LE: its place on every strip, what it adds to saved scenes, and the sound of its filters. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -212,5 +213,90 @@ test('a vent above the internal Nyquist limit never turns a gentle low pass into
     const graph = hz => m.ventCurve(s, [hz, s.audioVentHzB], [379, rate * .32, rate * .46], rate)
     assert.deepEqual(graph(20000), graph(top))
     assert.ok(loudest(play(dsp, new Float32Array(8192), rate)[0].subarray(7168)) < .00001)
+  }
+})
+
+test('the S950 full cascade reaches its half-power corner and rejects the next octave', () => {
+  const pulse = new Float32Array(8192)
+  pulse[0] = .01
+  for (const rate of [32000, 48000, 96000]) {
+    const dsp = m.makeVents(rate, { ...still, audioVentMachine: 1, audioVentShapeA: 2, audioVentHzA: 1000,
+      audioVentPeakA: 0, audioVentShapeB: 0, audioVentMix: 100 })
+    const [y] = play(dsp, pulse, rate)
+    const db = hz => 20 * Math.log10(level(y, hz, rate) / pulse[0])
+    assert.ok(Math.abs(db(1000) + 3.01) < .1)
+    assert.ok(db(2000) < -35.9 && db(2000) > -37)
+  }
+})
+
+test('circuit changes reach the minified worklet, preserve each ear and leave Off wired through', () => {
+  let Processor
+  runInNewContext(m.ventSource(), {
+    sampleRate: 48000, currentTime: 0, AudioWorkletProcessor: class { port = {} },
+    registerProcessor(name, implementation) {
+      assert.equal(name, m.ventProcessor)
+      Processor = implementation
+    },
+  })
+  const random = seeded(), input = Float32Array.from({ length: 128 }, () => random() * .38)
+  const zero = new Float32Array(128), heard = []
+  for (let audioVentMachine = 0; audioVentMachine <= 6; audioVentMachine++) {
+    const s = { ...still, audioVentShapeA: 2, audioVentShapeB: 0, audioVentHzA: 1540, audioVentPeakA: 67,
+      audioVentMix: 100, audioVentMachine }
+    const processor = new Processor({ processorOptions: s })
+    const left = new Float32Array(128), right = new Float32Array(128)
+    processor.process([[input, zero]], [[left, right]])
+    assert.equal(loudest(right), 0)
+    assert.deepEqual(left, play(m.makeVents(48000, s), input)[0])
+    assert.ok(loudest(left) > .002)
+    for (const other of heard) assert.ok(loudest(other.map((x, i) => x - left[i])) > .001)
+    heard.push(left.slice())
+
+    // Change the topology while it rings. The last change wins, even
+    // when it arrives before the first crossfade has completed.
+    processor.port.onmessage({ data: { ...s, audioVentMachine: (audioVentMachine + 1) % 7 } })
+    processor.process([[input, zero]], [[left, right]])
+    processor.port.onmessage({ data: { ...s, audioVentMachine: 5, audioVentShapeA: 0 } })
+    for (let i = 0; i < 12; i++) processor.process([[input, zero]], [[left, right]])
+    const off = m.makeVents(48000, { ...s, audioVentShapeA: 0 })
+    const expected = new Float32Array(128)
+    for (let i = 0; i < 14; i++) off.process(0, input, zero, expected, right)
+    // The half-band filters retain a short history after a handoff.
+    assert.ok(loudest(left.map((x, i) => x - expected[i])) < 1e-5)
+  }
+})
+
+test('fast routing, full resonance and hot input stay bounded across the six circuits', () => {
+  const random = seeded(), noise = Float32Array.from({ length: 128 }, () => random() * 8)
+  const zero = new Float32Array(128), left = zero.slice(), right = zero.slice()
+  for (const rate of [32000, 44100, 96000]) {
+    for (let audioVentMachine = 1; audioVentMachine <= 6; audioVentMachine++) {
+      const s = { ...still, audioVentMachine, audioVentShapeA: 2, audioVentShapeB: 3, audioVentHzA: 20,
+        audioVentHzB: 20000, audioVentPeakA: 100, audioVentPeakB: 100, audioVentDrive: 24,
+        audioVentSweep: 4, audioVentLength: 8, audioVentWave: 3, audioVentFollow: -5, audioVentSpread: 3 }
+      const dsp = m.makeVents(rate, s)
+      for (let i = 0; i < 64; i++) {
+        if (!(i % 8)) dsp.update({ ...s, audioVentShapeA: 1 + i / 8, audioVentRoute: i % 16 ? 1 : 0 })
+        dsp.process(i * 128 / rate, noise, zero, left, right)
+        assert.ok(left.every(x => Number.isFinite(x) && Math.abs(x) <= 1.5))
+        assert.equal(loudest(right), 0)
+      }
+    }
+  }
+})
+
+test('both ladders keep the notch tuned when resonance changes the loop gain', () => {
+  // At small signal the weighted taps must cancel at the corner while
+  // passing the bass. Unequal diode pole spacing needs different weights.
+  const rate = 96000, pulse = new Float32Array(8192)
+  pulse[0] = .0001
+  for (const audioVentMachine of [3, 4]) {
+    for (const audioVentPeakA of [0, 60]) {
+      const dsp = m.makeVents(rate, { ...still, audioVentMachine, audioVentShapeA: 7, audioVentHzA: 1000,
+        audioVentPeakA, audioVentShapeB: 0, audioVentMix: 100 })
+      const [y] = play(dsp, pulse, rate)
+      assert.ok(level(y, 80, rate) > .9 * pulse[0])
+      assert.ok(level(y, 1000, rate) < .01 * pulse[0])
+    }
   }
 })

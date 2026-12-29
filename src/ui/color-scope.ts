@@ -1,8 +1,8 @@
-import { watchMeter } from './window-stack'
-import './material-monitor'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
+import '@waterfallsim/studio/ui/material-monitor'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
-import type { ScopeReader, ScopeReading } from '../gpu/color-scope'
-import { foundation } from './foundation'
+import type { ScopeReader, ScopeReading } from '@waterfallsim/studio/graphics/color-scope'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/color-scope.css'
 import slate from './styles/color-measurements.css'
 

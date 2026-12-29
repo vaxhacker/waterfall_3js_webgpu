@@ -8,7 +8,7 @@ import { audioStimuli } from './audio-stimuli.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['vintage-design', 'vintage-filter', 'vintage-kernel', 'vintage-circuit']
+    contents: ['vintage-design', 'vintage-filter', 'vintage-kernel', 'vintage-circuit', 'vintage-effects']
       .map(name => `export * from "./src/sim/${name}"`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -20,9 +20,11 @@ assert.ok(rates.every(rate => Number.isSafeInteger(rate) && rate >= 8000 && rate
 
 function plan(unit, values, rate) {
   const master = { Master: { id: unit.id, on: true, values } }
-  const saved = m.readVintage(JSON.parse(JSON.stringify(master)))
-  assert.deepEqual(saved, master)
-  return m.vintagePlan(saved.Master, rate)
+  const legacy = m.readVintage(JSON.parse(JSON.stringify(master)))
+  assert.deepEqual(legacy, master)
+  const saved = m.readVintageFX(JSON.parse(JSON.stringify({ Master: { 'EQ+': master.Master } })))
+  assert.deepEqual(saved.Master['EQ+'], legacy.Master)
+  return m.vintagePlan(saved.Master['EQ+'], rate)
 }
 
 function measure(unit, rate, input) {

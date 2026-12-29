@@ -1,10 +1,10 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
-import { SuspendedField } from '../sim/suspended'
-import { SleevePainter } from './sleeve-painter'
-import { ease, type Frame, frameOf, type Sleeve, type SphereFeed, type Spot, spotOf } from './spheres-layout'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { SuspendedField } from '@waterfallsim/studio/scene/suspended'
+import { SleevePainter } from '@waterfallsim/studio/ui/sleeve-painter'
+import { ease, type Frame, frameOf, type Sleeve, type SphereFeed, type Spot, spotOf } from '@waterfallsim/studio/ui/spheres-layout'
 import styles from './styles/record-sleeve.css'
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 const beat = 33
 

@@ -1,7 +1,8 @@
 // One definition is all that a new app takes, besides its element.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -69,6 +70,21 @@ const m = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
+test('each sound instrument owns its controls independently of every other strip', () => {
+  const owners = new Map()
+  for (const { bus, keys } of m.definedApps) {
+    if (!bus) continue
+    for (const key of keys) {
+      assert.ok(!owners.has(key), `${key} belongs to both ${owners.get(key)} and ${bus}`)
+      owners.set(key, bus)
+    }
+  }
+  for (const [key, bus] of Object.entries({
+    audioSwell: 'Falls', audioFieldIn: 'Field', audioDrift: 'Drone', audioChoirDrift: 'Choir',
+    audioNatureSeed: 'Birds', audioCricketSeed: 'Crickets', audioBreakKit: 'Drums',
+  })) assert.equal(owners.get(key), bus, key)
+})
+
 test('a new app is in the catalog, the menu, search and the notes', () => {
   assert.ok(m.isInstrument('trial') && m.instrumentIds.includes('trial'))
   assert.equal(m.appDirectory.trial.title, 'TRIAL')
@@ -82,6 +98,22 @@ test('a new app is in the catalog, the menu, search and the notes', () => {
       .ids.includes('trial'),
   )
   assert.deepEqual(m.findApps('zeppelin').ids, ['trial'])
+})
+
+test('Farbank is searchable under Water and owns the mistfall and riverbank fog', () => {
+  const app = m.definedApps.find(({ id }) => id === 'farbank')
+  assert.equal(m.appDirectory.farbank.title, 'Farbank')
+  assert.ok(m.findApps().groups.flat().find(({ label }) => label === 'Water').ids.includes(app.id))
+  for (const term of ['Farbank', 'far bank', 'mistfall', 'falling fog', 'waterfall fog', '#mistfall', 'riverbank', 'shore mist'])
+    assert.ok(m.findApps(term).ids.includes(app.id), term)
+  assert.equal(m.sceneActivity(app.id, m.defaults), '')
+  assert.equal(m.sceneActivity(app.id, { ...m.defaults, mistfall: 1, flow: 0 }), 'Mistfall')
+  assert.equal(m.sceneActivity(app.id, { ...m.defaults, mistfallBankRight: .4 }), 'Bank mist')
+  assert.deepEqual(new Set(app.keys), new Set(Object.keys(m.defaults).filter(key => key.startsWith('mistfall'))))
+  for (const key of app.keys)
+    assert.deepEqual(m.settingPlace(key, m.defaults), { window: 'apps', app: app.id, name: 'Farbank' }, key)
+  for (const [key, owner] of Object.entries({ wind: 'forecast', flow: 'designer', groundFog: 'dryft', impactMist: 'dryft' }))
+    assert.equal(m.instrumentFor(key), owner, key)
 })
 
 test('Octopus owns its dial and wiring, and only lights up with an assigned arm', () => {
@@ -179,18 +211,18 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
   assert.deepEqual(m.definedApps.map(({ id }) => id).sort(), [...m.instrumentIds].sort())
   const list = resolve('src/ui/instrument-studios.ts')
+  const studio = createRequire(list)
   const studios = await readFile(list, 'utf8')
   const files = await Promise.all(
-    [...studios.matchAll(/^import '(\..*)'/gm)].map(([, path]) =>
-      readFile(resolve(dirname(list), `${path}.ts`), 'utf8').catch(() => ''),
-    ),
+    [...studios.matchAll(/^import '(@waterfallsim\/studio\/[^']+)'/gm)]
+      .map(([, id]) => readFile(studio.resolve(id), 'utf8')),
   )
   // The shell needs the loupe before the studios load. The encyclopedia
   // has its own lazy bundle shared by previews and open windows.
-  const view = await readFile(resolve(dirname(list), 'instrument-view.ts'), 'utf8')
-  for (const path of ['./loupe', './encascada/encascada-book']) {
-    assert.ok(view.includes(`'${path}'`))
-    files.push(await readFile(resolve(dirname(list), `${path}.ts`), 'utf8'))
+  const view = await readFile(studio.resolve('@waterfallsim/studio/ui/instrument-view'), 'utf8')
+  for (const id of ['@waterfallsim/studio/ui/loupe', '@waterfallsim/studio/ui/encascada/encascada-book']) {
+    assert.ok(view.includes(`'${id}'`))
+    files.push(await readFile(studio.resolve(id), 'utf8'))
   }
   for (const { element } of m.definedApps)
     if (element !== 'trial-studio')
@@ -198,6 +230,18 @@ test('every defined app stands in the menu once, and its element is loaded', asy
         files.some((text) => text.includes(`define('${element}'`)),
         `${element} has no registration in the editor bundles`,
       )
+})
+
+test('Noise Machine owns the colors, surf and both LFOs on a separate channel', () => {
+  assert.ok(m.findApps('white noise').ids.includes('noisemachine'))
+  assert.equal(m.instrumentFor('audioField'), 'field')
+  assert.equal(m.instrumentFor('audioNoise'), 'metal')
+  for (const suffix of ['', 'Color', 'Tone', 'Period', 'AShape', 'ATarget', 'ARate', 'ADepth', 'BShape', 'BTarget', 'BRate', 'BDepth']) {
+    const key = `audioNoiseMachine${suffix}`
+    assert.equal(m.instrumentFor(key), 'noisemachine')
+    assert.equal(m.pathFor(key), 'Apps › Noise Machine')
+  }
+  assert.equal(m.pathFor('audioMixNoiseMachineSolo'), 'Mixer › Noise Machine')
 })
 
 test('a live microphone and the virtual microphones stay searchable in their original groups', () => {
@@ -240,17 +284,24 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
 test('instrument ownership does not construct the Explorer search index or import navigation', async () => {
   const { metafile } = await build({
     entryPoints: ['src/ui/instrument-catalog.ts'], bundle: true, write: false, metafile: true,
-    format: 'esm', packages: 'external',
+    format: 'esm', external: ['lit', 'three'],
     loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
   })
+  assert.ok(Object.keys(metafile.inputs).length > 1)
   for (const name of ['catalog', 'paths', 'mixer-address', 'instrument-entry'])
     assert.ok(!metafile.inputs['src/ui/' + name + '.ts'], name)
 })
 
-test('the channel and entrance can be found from their own editors even with the river off', () => {
+test('channel and entrance have separate editors, even with the river off', () => {
   assert.equal(m.isInstrument('waterway'), false)
-  for (const [key, app] of [['waterwaySource', 'river'], ['waterwayEntry', 'designer']]) {
-    assert.equal(m.instrumentFor(key, { ...m.defaults, riverEnabled: false }), app)
-    assert.ok(m.findApps('waterway').ids.includes(app))
-  }
+  const scene = { ...m.defaults, riverEnabled: false }
+  assert.equal(m.instrumentFor('waterwaySource', scene), 'river')
+  assert.ok(m.findApps('waterway').ids.includes('river'))
+  assert.equal(m.pathFor('waterwayEntry', scene), 'Apps › Entrances')
+  assert.equal(m.settingPlace('waterwayEntry', scene).app, 'entrances')
+  assert.deepEqual(m.definedApps.find(app => app.id === 'entrances').keys, ['waterwayEntry'])
+  for (const word of ['entrance', 'tunnel', 'arch', 'floodgate'])
+    assert.ok(m.findApps(word).ids.includes('entrances'))
+  assert.ok(!m.findApps('waterway').ids.includes('designer'))
+  assert.ok(m.findApps('steps').ids.includes('designer'))
 })

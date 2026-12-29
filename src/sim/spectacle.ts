@@ -1,5 +1,5 @@
-import { hearth, keys, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { hearth, keys, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type Act = readonly [name: string, description: string, note: string, settings: Partial<Settings>]
 const acts: Act[] = [
@@ -17,7 +17,8 @@ const acts: Act[] = [
       audioRing1Pulses: 3,
       audioRing2Pulses: 0,
       audioRing3Pulses: 0,
-      audioOrbit: 66,
+      audioMixRingsTapeA: -6,
+      audioReturnEchoCross: 98,
       audioDetune: 3,
       audioResonance: 91,
       demo: 'Kaleidoscope',
@@ -50,7 +51,7 @@ const acts: Act[] = [
       audioRoom: 15,
       audioRoot: 123,
       audioTempo: 97,
-      audioEcho: 26,
+      audioMixDrumsTapeA: -9,
       audioPitch: -7,
       audioPulse: 26,
       demo: 'Tunnel',
@@ -404,7 +405,7 @@ const acts: Act[] = [
       audioSynthWidth: 69,
       audioPitch: 4,
       audioGrains: 27,
-      audioOrbit: 53,
+      audioReturnEchoCross: 90,
       audioBreakPattern: 1,
       audioSynthFM: 25,
       audioSynthSweep: 76,

@@ -1,4 +1,4 @@
-import type { Parameter } from '../sim/settings'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import layouts from './config/sliders.json'
 
 export const panelIds = new Set<string>()

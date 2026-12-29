@@ -1,9 +1,10 @@
-import { busAudible } from './mixer'
-import { chordStep, inMood, moodOf, moodStep, overlay } from './mood-design'
-import { type Hit, synthReader, synthTrigger } from './sequencer'
-import type { SoundScene } from './soundscape'
-import { soundOf, wfLayerKeys } from './wf2080-design'
-import { wfSteps } from './wf2080-score'
+import { atConcertPitch } from '@waterfallsim/studio/scene/concert-pitch'
+import { busAudible } from '@waterfallsim/studio/scene/mixer'
+import { chordStep, inMood, moodOf, moodStep, overlay } from '@waterfallsim/studio/scene/mood-design'
+import { type Hit, synthReader, synthTrigger } from '@waterfallsim/studio/scene/sequencer'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
+import { soundOf, wfLayerKeys } from '@waterfallsim/studio/scene/wf2080-design'
+import { wfSteps } from '@waterfallsim/studio/scene/wf2080-score'
 
 // Each bit represents a pitch class. JS keeps the sign of a remainder, so −1 needs
 // the second wrap to share bit 11 with +11 and +23.
@@ -50,7 +51,7 @@ export function moodScore() {
     return bit(base) | bit(moodStep(s, base + (scale.includes(3) ? 3 : 4))) | bit(moodStep(s, base + 7))
   }
 
-  return (scene: SoundScene, bar: number) => {
+  function arrange(scene: SoundScene, bar: number) {
     const mood = moodOf(scene)
     if (!mood) return scene
     const s = inMood(scene)
@@ -78,4 +79,5 @@ export function moodScore() {
     heard.audioCarrierHz = hz
     return heard
   }
+  return (scene: SoundScene, bar: number) => atConcertPitch(arrange(scene, bar))
 }

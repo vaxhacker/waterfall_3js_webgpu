@@ -1,7 +1,7 @@
-import { liquidState, shareOf } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
-import { sprayAngle } from '../sim/water-light'
-import type { ParameterBankSpec } from './parameter-bank'
+import { liquidState, shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { sprayAngle } from '@waterfallsim/studio/scene/water-light'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export function bowReading(settings: Settings) {
   if (!settings.bowGain) return 'Raise Spray rainbow to light the droplets.'

@@ -1,9 +1,9 @@
-import type { Settings } from '../sim/settings'
-import { pairedMorph } from '../sim/slides'
-import { LandscapeWorker } from './landscape-worker'
-import { appleMobile } from './mobile-start'
-import { prepare, type LandscapeData } from './preparation'
-import { fieldKey } from './field'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { pairedMorph } from '@waterfallsim/studio/scene/slides'
+import { LandscapeWorker } from '@waterfallsim/studio/graphics/landscape-worker'
+import { appleMobile } from '@waterfallsim/studio/graphics/mobile-start'
+import { prepare, type LandscapeData } from '@waterfallsim/studio/graphics/preparation'
+import { fieldKey } from '@waterfallsim/studio/graphics/field'
 
 export const landscapeBytes = (value: LandscapeData) =>
   value.vertices.buffer.byteLength +

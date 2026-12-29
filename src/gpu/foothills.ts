@@ -1,8 +1,8 @@
-import { covers } from './bank-space'
-import { regions } from '../sim/setting-options'
-import { frontLand } from '../sim/ice-front'
-import type { Settings } from '../sim/settings'
-import { poolSite } from './pool-site'
+import { covers } from '@waterfallsim/studio/graphics/bank-space'
+import { regions } from '@waterfallsim/studio/scene/setting-options'
+import { frontLand } from '@waterfallsim/studio/scene/ice-front'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { poolSite } from '@waterfallsim/studio/graphics/pool-site'
 
 type Point = [number, number, number]
 /** Rings of the ground around the basin, from under the water to the far ridge. */

@@ -1,15 +1,16 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { bassEdge, trebleEdge } from '../sim/music-bands'
-import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, sceneSensors, sensorIndex, sensorLabel } from '../sim/scene-signals'
-import type { ChainLane, Parameter } from '../sim/settings'
-import type { Sidechain } from '../sim/sidechain'
-import { VisibleMeter } from './visible-meter'
-import { signalPercent } from './signal-meter'
+import { bassEdge, trebleEdge } from '@waterfallsim/studio/scene/music-bands'
+import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, sceneSensors, sensorIndex, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
+import type { ChainLane, Parameter } from '@waterfallsim/studio/scene/settings'
+import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { signalPercent } from '@waterfallsim/studio/ui/signal-meter'
 import pickers from './styles/route-picker.css'
-import { foundation } from './foundation'
-import { signalName } from './input-routing'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { signalName } from '@waterfallsim/studio/ui/input-routing'
 
 const physicalSensors = sceneSensors.filter(row => !isPictureLane(row.level))
 const music = [
@@ -115,7 +116,7 @@ class LaneSelector extends LitElement {
 customElements.define('chain-lane', LaneSelector)
 
 function db(value: number) {
-  return value > 1e-6 ? Math.round(20 * Math.log10(value)) + ' dB' : '−∞ dB'
+  return value > 1e-6 ? Math.round(amplitudeDb(value)) + ' dB' : '−∞ dB'
 }
 
 export class LaneMeters extends LitElement {
@@ -241,7 +242,7 @@ class SceneMeters extends LitElement {
           <meter aria-label=${name + ' trigger'} .value=${pulse} class="trigger" data-tip=${info}
             aria-valuetext="${s?.count ?? 0} hits · ${signalPercent(pulse)}"></meter>
           <output data-tip=${info} aria-live="off" aria-label=${name + ' input in dB'}>
-            ${s?.input && s.input > 1e-6 ? Math.round(20 * Math.log10(s.input)) : '−∞'}
+            ${s?.input && s.input > 1e-6 ? Math.round(amplitudeDb(s.input)) : '−∞'}
           </output>`
       })}`
   }

@@ -433,7 +433,7 @@ if (process.env.CASCADE_DAWN)
     })
     const sim = new m.Simulation()
     const s = { ...m.defaults, wetness: 100, patternMix: 100,
-      routes: { audioSynth: 16, audioEcho: 16 }, chainLanes: { audioSynth: 25, audioEcho: 24 } }
+      routes: { audioSynth: 16, audioMixGrainsTapeA: 16 }, chainLanes: { audioSynth: 25, audioMixGrainsTapeA: 24 } }
     const chain = new m.Sidechain(() => undefined)
     chain.syncWater(sim, s)
     // Restarted in a running scene, a pattern grows from its seeds. A scene that opens has grown already.
@@ -534,7 +534,7 @@ if (process.env.CASCADE_DAWN)
           await device.queue.onSubmittedWorkDone()
           clock.update(state, () => { notes++ })
           brightened ||= state.patternGlow > score.patternGlow
-          accented ||= state.audioEcho > score.audioEcho
+          accented ||= state.audioMixGrainsTapeA > score.audioMixGrainsTapeA
         }
         assert.ok(brightened && chain.lane(24) > 0, name)
         assert.ok(chain.scene.trigger(25).count > 0, name)

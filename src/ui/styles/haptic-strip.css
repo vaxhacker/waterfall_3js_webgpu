@@ -1,0 +1,94 @@
+:host {
+  --panel: #393448;
+  --label: #80ebd4;
+  --cap: #6fe5d0;
+  justify-items: stretch;
+  align-self: stretch;
+  grid-template:
+    "name" 25px
+    "status" 26px
+    "art" 46px
+    "level" auto
+    "switches" 26px
+    "number" 14px / minmax(0, 1fr);
+}
+.owner:hover, .owner:focus-visible { color: #201837; }
+.owner:focus-visible::before { background-color: #fff6ce; }
+.decal {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px #756b64) drop-shadow(1px 1.5px 1px #100b1cb3);
+}
+.gamepad {
+  grid-area: art;
+  height: 100%;
+}
+.buzz { height: 25px; }
+.level {
+  display: grid;
+  justify-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.readout {
+  display: flex;
+  align-items: baseline;
+  margin-top: 1px;
+  border-radius: 2px;
+  padding-right: 4px;
+  font: 10px/15px Arial, sans-serif;
+  color: #dfd9cd;
+  background: #18181899;
+  box-shadow: inset 0 1px 1px #0007;
+}
+.readout input {
+  color: var(--aqua);
+  font: bold 12px/15px Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border: none;
+  width: 40px;
+  padding: 2px 1px;
+  background: transparent;
+}
+.track input:focus-visible { --lift: 0 0 0 2px #fff1c7, 1px 3px 6px #000c; }
+.readout input:is(:hover, :focus) { background: #fff2; }
+.sparks, .meter {
+  grid-area: level;
+  justify-self: end;
+  align-self: start;
+  height: var(--fader-length);
+}
+/* Keep to the sliver between the scale's longest ticks and the meter. */
+.sparks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-evenly;
+  width: clamp(12px, 50% - 32px, 20px);
+  margin-inline-end: 11px;
+}
+.sparks svg:first-child { transform: rotate(12deg) scale(.83); }
+.sparks svg:last-child { transform: rotate(-12deg); }
+.meter {
+  position: relative;
+  width: 10px;
+  border: 2px solid #0a0e0e;
+  border-radius: 2px;
+  background: linear-gradient(to top, #14312f 72%, #392d19 72% 91%, #3d1d27 91%);
+  box-shadow: 0 1px #fff3, 0 -1px #141517;
+}
+.meter::before, .meter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.meter::before {
+  background: linear-gradient(to top, #33b9ad, #82ffe1 72%, #ffcf57 72% 91%, #ff5283 91%);
+  clip-path: inset(var(--empty, 100%) 0 0);
+}
+.meter::after { background: repeating-linear-gradient(to top, transparent 0 3px, #0b1111bb 3px 4px); }
+.gates button:focus-visible { border-color: #fff1c7; }
+@media (forced-colors: active) {
+  .decal, .meter { forced-color-adjust: none; }
+}

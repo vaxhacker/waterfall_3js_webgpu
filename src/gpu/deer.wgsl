@@ -9,7 +9,7 @@ struct DeerLook {
   body: vec4f, // breath, place of the body
   atlas: vec4f, // the joint of neck and skull on the standing animal, size of the head against the doe's
   ring: vec4f, // up the neck at the ring, and how far along it the ring lies from the atlas
-  spare: array<vec4f, 2>, // height at the withers and size of the skull as modelled, and which way it heads
+  spare: array<vec4f, 2>, // withers, skull, heading sin and cos. Then neck length, sip phase and strength, spare
 }
 
 struct DeerGround {
@@ -144,8 +144,26 @@ fn deerPlace(v: DeerIn) -> mat3x4f {
       + herd.bones[v.id][b.w] * v.shares.w;
 }
 
+// A swallow travels down the underside of the neck just after the jaw
+// closes. Use the same rest-space displacement on the coat and its shadow.
+fn deerSwallow(id: u32, p: vec3f, n: vec3f) -> f32 {
+  let look = herd.looks[id];
+  let sip = look.spare[1];
+  if (sip.z == 0.) {
+    return 0.;
+  }
+  let axis = look.ring.xyz;
+  let down = (look.ring.w - dot(p - look.atlas.xyz, axis)) / sip.x;
+  let throat = smoothstep(.4, .93, dot(n.yz, vec2f(-axis.z, axis.y)));
+  let travel = (sip.y - .28) / .58;
+  let pulse = smoothstep(.0, .18, travel) * (1. - smoothstep(.72, 1., travel));
+  let swell = 1. - smoothstep(.025, .18, abs(down - (.07 + .76 * travel)));
+  return .016 * look.spare[0].y * sip.z * pulse * swell * throat;
+}
+
 fn deerBent(v: DeerIn) -> vec3f {
-  let q = v.p + v.normal.xyz * v.normal.w * .011 * herd.looks[v.id].body.x;
+  let breath = v.normal.w * .011 * herd.looks[v.id].body.x;
+  let q = v.p + v.normal.xyz * (breath + deerSwallow(v.id, v.p, v.normal.xyz));
   return vec4f(q, 1.) * deerPlace(v);
 }
 
@@ -320,12 +338,12 @@ fn deerFurVS(v: DeerFurIn, @builtin(vertex_index) index: u32) -> DeerStrand {
   let lift = mix(.30 + .12 * look.coat.x, .05, deerWet(id));
   let side = normalize(cross(v.normal.xyz, v.lay.xyz));
   let reach = v.lay.xyz * t + v.normal.xyz * lift * (t - .45 * t * t) + side * v.normal.w * .3 * t * t;
-  let root = v.p + v.normal.xyz * -.0006;
+  let root = v.p + v.normal.xyz * (deerSwallow(id, v.p, v.normal.xyz) - .0006);
   let p = vec4f(root + long * reach, 1.) * m;
   let tangent =
     normalize(vec4f(v.lay.xyz + v.normal.xyz * lift * (1. - .9 * t) + side * v.normal.w * .6 * t, 0.) * m);
   let toEye = scenePoint(g.eye.xyz) - p;
-  let away = length(toEye);
+  let away = max(.001, clip(p).w);
   let pixel = 2. * away / (g.screen.y * length(vec3f(g.vp[0].y, g.vp[1].y, g.vp[2].y))) * g.sampling.x;
   let width = max(.0007 * (1. - .4 * t) * look.who.w, .42 * pixel);
   let at = deerRide(id, p + normalize(cross(tangent, toEye)) * edge * width);

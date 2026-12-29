@@ -1,6 +1,6 @@
 import source from './relief.wgsl'
-import type { CoverageTextures } from './coverage'
-import { FLOAT } from './vertex-layouts'
+import type { CoverageTextures } from '@waterfallsim/studio/graphics/coverage'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 /** The glow reaches as far across a small picture as across a large one. At this height it takes six steps. */
 const HEIGHT = 900,

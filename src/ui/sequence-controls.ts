@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit'
-import { icon } from './icons'
+import { icon } from '@waterfallsim/studio/ui/icons'
 
 interface Sequence {
   item: string

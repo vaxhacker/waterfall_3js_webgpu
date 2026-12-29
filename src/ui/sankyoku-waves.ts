@@ -1,6 +1,6 @@
-import { partKey, players, playerName, type Sankyoku } from '../sim/sankyoku-design'
-import { sankyokuPattern, sounds, type Pulse } from '../sim/sankyoku-rhythm'
-import type { SankyokuFrame } from '../sim/sankyoku'
+import { partKey, players, playerName, type Sankyoku } from '@waterfallsim/studio/scene/sankyoku-design'
+import { sankyokuPattern, sounds, type Pulse } from '@waterfallsim/studio/scene/sankyoku-rhythm'
+import type { SankyokuFrame } from '@waterfallsim/studio/scene/sankyoku'
 
 export const tint = { Koto: '#fdd888', Shamisen: '#ff997b', Flute: '#a5ebe1', Drum: '#d5baff' }
 const tau = 2 * Math.PI

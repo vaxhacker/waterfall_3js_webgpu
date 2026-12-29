@@ -51,7 +51,7 @@ async function checkCricketSound(page) {
       ...programs,
       solo: await render(solo), repeat: await render({ ...solo, audioTempo: 160 }),
       muted: await render({ audioCrickets: 0, audioBirdsong: 100 }),
-      distant: await render({ ...solo, audioNatureDistance: 100 }),
+      distant: await render({ ...solo, audioCricketDistance: 100 }),
       dense: await render({ audioCrickets: 100, audioCricketCount: 18, audioCricketRate: 6, audioCricketPulses: 10 }),
     }
   }, `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -104,14 +104,14 @@ export async function checkMushikago(page) {
     assert.equal(await writes(), 0)
     assert.match(await status(), /Audio off or paused/)
     assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
-    assert.match(await host.locator('h3').first().innerText(), /Aviary · Distance 57% · Seed 374/i)
+    assert.match(await host.locator('h3').first().innerText(), /Distance 22% · Seed 271/i)
     await preset.selectOption('One lantern')
     assert.ok(await value('audioCrickets') > 0, 'a chosen sound can be heard')
     assert.equal(await marks.count(), 1)
     await preset.selectOption('Silver reeds')
     const controls = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].map(node =>
       [node.param, node.label, node.shadowRoot.querySelectorAll('[data-bit]').length, !!node.querySelector('.pin')]))
-    assert.equal(new Set(controls.map(([key]) => key)).size, 8)
+    assert.equal(new Set(controls.map(([key]) => key)).size, 10)
     for (const [key, label, routes, pin] of controls) {
       assert.ok(routes === 5 && pin, key)
       assert.match(await dial(label).getAttribute('aria-description'), /Shift.*reset/)
@@ -186,9 +186,9 @@ export async function checkMushikago(page) {
       assert.equal(await marks.count(), 18)
     }
 
-    // Presets are atomic even with a route, non-default sends and a shared seed.
+    // Presets are atomic even with a route, non-default sends and the colony’s own seed.
     const kept = () => host.evaluate(({ settings: s }) => [
-      s.audioCrickets, s.audioBirdsong, s.audioNatureDistance, s.audioNatureSeed,
+      s.audioCrickets, s.audioCricketDistance, s.audioCricketSeed, s.audioBirdsong, s.audioNatureDistance, s.audioNatureSeed,
       s.audioLevel, s.audioTempo, s.routes, s.audioMixCricketsDry, s.audioMixCricketsTapeB,
     ])
     const fixed = await kept()
@@ -240,7 +240,7 @@ export async function checkMushikago(page) {
         const initial = bounds()
         el.running = false
         el.settings = { ...base, audioCrickets: 0, audioCricketCount: 18, audioCricketPulses: 10,
-          audioCricketRate: 6, audioCricketSpan: 90, audioNatureSeed: 9999, audioNatureDistance: 100 }
+          audioCricketRate: 6, audioCricketSpan: 90, audioCricketSeed: 9999, audioCricketDistance: 100 }
         await el.updateComplete
         if (bounds() !== initial) issues.push([w, 'controls moved'])
         if (el.shadowRoot.querySelector('.landscape') !== art) issues.push([w, 'art replaced'])

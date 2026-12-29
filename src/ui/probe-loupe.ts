@@ -1,5 +1,5 @@
 import { LitElement, html } from 'lit'
-import { loupePixels, tileSide, type Area, type ProbeTile } from '../sim/eyedropper'
+import { loupePixels, tileSide, type Area, type ProbeTile } from '@waterfallsim/studio/scene/eyedropper'
 import styles from './styles/probe-loupe.css'
 
 /** One canvas for 121 cells. The source tile is immutable once mapped.

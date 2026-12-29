@@ -1,8 +1,8 @@
-import { breakingOverhang, cliffAt, niagara, rows, type Account, type Cliff } from '../../../encyclopedia/models/retreat'
-import { bevel, dice, fade, line, shadow, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { clamp, smooth } from '../../reference/relief'
-import { rock, type Rock } from '../rocks'
-import { curtainSheet, deep, mist, stream } from '../water'
+import { breakingOverhang, cliffAt, niagara, rows, type Account, type Cliff } from '@waterfallsim/studio/encyclopedia/models/retreat'
+import { bevel, dice, fade, line, shadow, shape, texture, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { clamp, smooth } from '@waterfallsim/studio/ui/reference/relief'
+import { rock, type Rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { curtainSheet, deep, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
 
 export interface RetreatView {
   /** Meters of gorge cut so far. */

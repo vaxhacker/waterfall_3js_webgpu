@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { folder, list, readScenes } from '../build/picture-source.mjs'
+import { drawingSource, folder, list, readScenes } from '../build/picture-source.mjs'
 import { build } from 'esbuild'
 import { setImmediate as turn } from 'node:timers/promises'
 
@@ -228,6 +228,17 @@ test('a stalled download gives way to a drawing', async (t) => {
   }
 })
 
+test('gallery signatures follow the resolved renderer and retain changes to calls and targets', () => {
+  const file = 'src/gpu/scene.ts'
+  const original = '@waterfallsim/studio/graphics/light'
+  const source = "import { draw } from '" + original + "'\ndraw(1)"
+  const canonical = (text, path) => drawingSource(file, text, [{ original, path }])
+  const same = "import { draw } from './light'\ndraw(1)"
+  assert.equal(canonical(source, 'src/gpu/light.ts'), same)
+  assert.notEqual(canonical(source, 'src/gpu/other.ts'), same)
+  assert.notEqual(canonical(source.replace('draw(1)', 'draw(2)'), 'src/gpu/light.ts'), same)
+})
+
 test('every scene and tour has a picture that shows it as it is now', async () => {
   const pictures = JSON.parse(await readFile(list, 'utf8'))
   const { scenes, tours } = await readScenes()
@@ -237,7 +248,7 @@ test('every scene and tour has a picture that shows it as it is now', async () =
   assert.deepEqual(tours.filter(({ cues }) => !names.has(cues[0]?.scene)).map(({ name }) => name), [], 'These tours start with a scene that does not exist')
   assert.deepEqual(scenes.filter(({ key, look }) => pictures[key].split(' ')[1] !== look).map(({ name }) => name), [], `These scenes look different since their pictures were made. ${redo}`)
   assert.equal(Object.keys(pictures).length, scenes.length, `The list names scenes that are gone. ${redo}`)
-  const files = await readdir(folder)
+  const files = (await readdir(folder)).filter(name => name !== 'README.md')
   assert.deepEqual(files.sort(), [...new Set(Object.values(pictures))].map((entry) => entry.split(' ')[0] + '.webp').sort(), redo)
   let size = 0
   for (const file of files) {

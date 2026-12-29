@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.webp': 'dataurl' },
   bundle: true, write: false, minify: true, target: 'es2022',
 })
-const browser = await launchChrome({ channel: 'chrome', headless: true })
+const browser = await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu'] })
 try {
   const page = await browser.newPage()
   const errors = []
@@ -40,6 +40,7 @@ try {
   await checkEndings(page)
   await checkDecks(page)
   await checkMaster(page)
+  await checkSolo(page)
   await checkReturn(page)
   await checkHeadroom(page)
   await checkLimit(page)
@@ -123,6 +124,7 @@ function install() {
         const [at, action, value, mode, length] = waiting.shift()
         if (action === 'go') move = { at, from: scene, to: value, mode, length }
         else if (action === 'set') scene = { ...scene, ...value }
+        else if (action === 'solo') mixer.eqScope.monitor(value)
         else mixer[action](value, mode, length)
       }
       if (move) {
@@ -339,6 +341,38 @@ async function checkMaster(page) {
   console.log('Bass and echo, flat and with Master EQ 12 dB down, dB:', JSON.stringify(rows))
   for (const [flat, cut] of [[rows.flat, rows.cut], [rows.plain, rows.tour]])
     for (const i of [0, 1]) assert.ok(Math.abs(flat[i] - cut[i] - 12) < 0.5, `${flat[i]} dB flat, ${cut[i]} with the EQ`)
+}
+
+/** Listening to Air isolates the top of the spectrum even on a flat EQ.
+ * Compare the low end of the note, its echo alone, and the released echo. */
+async function checkSolo(page) {
+  const rows = await page.evaluate(async () => {
+    const { scenes: { preset }, play, level } = window
+    const start = preset('Far bank', { audioPanFordHarmonics: 0, effectChains: { Master: ['EQ'] } })
+    const listen = [.3, 'solo', { lane: 0, band: 5 }]
+    const stop = [2, 'set', { audioPanFord: 0 }]
+    const run = async (audioEqTrim, solo) => {
+      const { ears } = await play(5, { ...start, audioEqTrim }, solo ? [listen, stop, [3.5, 'solo']] : [stop])
+      // Two 300 Hz low-pass stages on each ear of the 24 kHz render.
+      const k = 1 - Math.exp(-2 * Math.PI * 300 / 24000)
+      for (const ear of ears) {
+        let a = 0, b = 0
+        for (let i = 0; i < ear.length; i++) {
+          a += k * (ear[i] - a)
+          b += k * (a - b)
+          ear[i] = b
+        }
+      }
+      return [level(ears, .7, 1.7), level(ears, 2.6, 3.4), level(ears, 4, 5)]
+    }
+    return { flat: await run(0, false), solo: await run(0, true), trim: await run(-.1, true) }
+  })
+  console.log('PAN•FORD bass during Air audition, echo and release, dB:', JSON.stringify(rows))
+  for (const i of [0, 1]) {
+    assert.ok(rows.flat[i] > -80 && rows.solo[i] < rows.flat[i] - 40, 'Air removes the bass')
+    assert.ok(Math.abs(rows.solo[i] - rows.trim[i]) < 1, 'small trim keeps the same audition')
+  }
+  assert.ok(Math.abs(rows.flat[2] - rows.solo[2]) < .5, 'the last echo returns on release')
 }
 
 /** Tape and EQ move for the bass, and go back once its last echo is over. */

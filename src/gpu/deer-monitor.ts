@@ -1,10 +1,16 @@
 import { type OrthographicCamera, type PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { DeerHerd, type DeerPipes } from './deer-herd'
-import type { Joint, Point3 } from './deer-rig'
-import type { Deer } from './deer-sites'
-import { InstrumentDisplay } from './instrument-display'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { DeerHerd, type DeerPipes } from '@waterfallsim/studio/graphics/deer-herd'
+import type { Joint, Point3 } from '@waterfallsim/studio/graphics/deer-rig'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
+import {
+  aloft,
+  fastest,
+  samplePrint,
+  WindowStage,
+  type WindowFrame,
+} from '@waterfallsim/studio/graphics/window-stage'
 import fragment from './monitors/deer.wgsl'
 
 /** Finds a point of the standing animal in the picture that was just drawn,

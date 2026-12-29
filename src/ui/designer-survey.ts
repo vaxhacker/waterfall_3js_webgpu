@@ -1,6 +1,6 @@
-import { jetSection, LIP, slopeSection, slopeSpeed } from '../sim/nappe'
-import { slides } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
+import { jetSection, LIP, slopeSection, slopeSpeed } from '@waterfallsim/studio/scene/nappe'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import {
   home,
   projection,
@@ -10,7 +10,7 @@ import {
   type Point,
   type Projection,
   type Surface,
-} from './designer-view'
+} from '@waterfallsim/studio/ui/designer-view'
 
 type Painter = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type Probe = { lane: number; t: number; slot: number; distance: number }

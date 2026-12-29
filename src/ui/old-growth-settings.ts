@@ -1,6 +1,6 @@
-import { redwoodChoices, redwoods } from '../sim/redwoods'
-import type { Parameter, Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { redwoodChoices, redwoods } from '@waterfallsim/studio/scene/redwoods'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 /** Each group of sliders with the names they have in this window. */
 export const treeGroups = {

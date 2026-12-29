@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Start from a gallery scene so edits, undo and sharing follow the usual scene path.
 export const cinematicShots = [

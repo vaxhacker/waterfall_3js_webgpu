@@ -48,7 +48,7 @@ select {
 .sources {
   display: grid;
   gap: 7px;
-  grid-template-columns: minmax(174px,1fr) minmax(212px, .83fr);
+  grid-template-columns: minmax(155px,1fr) minmax(166px, .9fr) minmax(209px, .93fr);
 }
 .sources .buttons { grid-row: 1; grid-column: -2 / -1; }
 .take {
@@ -72,7 +72,13 @@ select {
   color: #c0d8d1;
   font: 600 11px/1.2 var(--mono);
 }
-.listening { display: grid; grid-template-rows: 1fr auto; gap: 6px; min-width: 0; }
+.sources .adjust { padding-inline: 6px; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick > :first-child { flex: 1 1 228px; }
+.quick > :where(:first-child) button { flex: 1 1 0; padding-inline: 2px; }
+.quick .decision { flex: 1 1 110px; }
+.decision button { color: var(--glow); }
+.listening { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; min-width: 0; }
 .console {
   display: grid;
   grid-template-columns: minmax(0,1fr) clamp(234px, 31cqi, 274px);
@@ -182,7 +188,7 @@ select {
   field-stand-controls { grid-row: 5; }
   field-stand-map { aspect-ratio: 1.72; min-height: 222px; width: 100%; }
   .sources { grid-template-columns: minmax(0,1fr); }
-  .sources .buttons { grid-row: auto; grid-column: 1/-1; }
+  .sources .buttons { grid-row: 2; grid-column: 1/-1; }
   .take { grid-column: 1 / -1; }
   .take select { font-size: 13px; }
   .tools .take { display: grid; flex: 1 1 0; gap: 3px; min-width: 0; }
@@ -198,7 +204,7 @@ select {
   .locker section button { flex-wrap: wrap; justify-content: center; text-align: center; overflow-wrap: anywhere; }
   .locker { gap: 4px; }
   .take span { display: none; }
-  .sources .buttons button { font-size: 11px; padding-inline: 3px; }
+  .quick .buttons button, .sources .buttons button { font-size: 11px; padding-inline: 3px; }
 }
 
 .strip .pick:focus-visible { background: #a3f5e6; color: #0f2926; }

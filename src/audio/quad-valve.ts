@@ -1,4 +1,4 @@
-import type { triode } from './triode'
+import type { triode } from '@waterfallsim/studio/audio/triode'
 
 // Matched linear-phase interpolation and decimation. Two stages plus a
 // 9 ms sampler and a 10 ms compressor still fit the 25 ms delay bank.

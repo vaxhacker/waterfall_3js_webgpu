@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 export const rockSpray = defineDials({
   rockSpray: [0, 'Rock spray', 0, 2, .01, '×',

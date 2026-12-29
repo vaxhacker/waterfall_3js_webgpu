@@ -1,8 +1,8 @@
-import { lockGroups, motionModes, recipes, shuffleDefaults, type Lock, type Recipe } from '../sim/random'
-import { sceneCatalog } from '../sim/scene-search'
-import { transitions, type Transition } from '../sim/slides'
-import type { AgentTool } from './host'
-import { flag, named, number, object, oneOf, searchScenes, text } from './input'
+import { lockGroups, motionModes, recipes, shuffleDefaults, type Lock, type Recipe } from '@waterfallsim/studio/scene/random'
+import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
+import { transitions, type Transition } from '@waterfallsim/studio/scene/slides'
+import type { AgentTool } from '@waterfallsim/studio/automation/host'
+import { flag, named, number, object, oneOf, searchScenes, text } from '@waterfallsim/studio/automation/input'
 
 const changes = (Object.keys(transitions) as Transition[]).filter((name) => name !== 'Cut')
 const locks = Object.keys(lockGroups) as Lock[]

@@ -1,15 +1,28 @@
-import { PanelOutput } from './panel-output'
+import { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
 import { html, nothing, type TemplateResult } from 'lit'
-import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
-import { insertBlock } from './channel-status'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import './face-picker'
-import type { ModelMenu } from './insert-model'
-import { OutputDevice } from './output-device'
-import './picture-choice'
-import type { PictureOption } from './picture-choice'
-import { returnStatus } from './return-status'
+import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId, type LocalKey } from '@waterfallsim/studio/scene/insert-design'
+import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/face-picker'
+import type { ModelMenu } from '@waterfallsim/studio/ui/insert-model'
+import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
+import '@waterfallsim/studio/ui/picture-choice'
+import type { PictureOption } from '@waterfallsim/studio/ui/picture-choice'
+import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+
+const menus = new WeakMap<readonly PictureOption[], ReturnType<typeof illustrate>>()
+function illustrate(options: readonly PictureOption[]) {
+  return options.map(({ id, label, name, picture }) => ({ id, label: name ?? label, diagram: picture, thumbnail: picture }))
+}
+function menuOptions(options: readonly PictureOption[]) {
+  let choices = menus.get(options)
+  if (!choices) {
+    choices = illustrate(options)
+    menus.set(options, choices)
+  }
+  return choices
+}
 
 type Programs = Readonly<Record<string, Partial<Record<DeviceKey, number>>>>
 type LocalBank = Record<string, Partial<Settings>>
@@ -33,7 +46,7 @@ function programsFor(track: TrackId, presets: Programs) {
 
 /** A track-local OutputDevice. Keep the actual Lit controls in the device's
  * shadow tree so Explorer, mappings, pins and preview styling see them. */
-export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
+export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
   static override properties = { ...super.properties, track: {} }
   declare track: TrackId
   protected readonly outputs = new PanelOutput(this)
@@ -90,6 +103,22 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
       ${this.routing(this.keys[key], label)}
     </div>`
   }
+  /** Same picture data as a row of radios. The picker owns browse, focus
+   * and dismissal. Only a confirmed choice writes the strip's saved value. */
+  protected pictureMenu(key: Key, options: readonly PictureOption[], label = this.design.controls[key][0],
+    value = String(Math.round(this.writtenDials[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {
+    const field = this.keys[key]
+    return html`<div class="device-choice illustrated">
+      <face-picker frames .label=${label} .setting=${field} .hint=${this.design.advice[key]}
+        .value=${value} .options=${menuOptions(options)}
+        @focusin=${() => emit(this, 'focus-mix', field)}
+        @choose=${(event: CustomEvent<string>) => {
+          event.stopPropagation()
+          choose(event.detail)
+        }}></face-picker>
+      ${this.routing(field, label)}
+    </div>`
+  }
   protected pictures(key: Key, options: readonly PictureOption[],
     value = String(Math.round(this.writtenDials[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {
     const field = this.keys[key], label = this.design.controls[key][0]
@@ -109,11 +138,12 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
       ${this.routing(field, route ?? label)}
     </div>`
   }
-  protected strip(label: string, presets?: Programs, end: TemplateResult | typeof nothing = nothing) {
+  protected strip(label: string, presets?: Programs, end: TemplateResult | typeof nothing = nothing,
+    diagrams?: Readonly<Record<string, TemplateResult>>) {
     const key = this.powerKey, field = this.keys[key]
     return html`<device-strip .label=${label} .field=${field} .enabled=${this.writtenDials[field] < .5}
       .hint=${this.design.advice[key]} .settings=${this.base ?? this.settings}
-      .recipes=${presets && programsFor(this.track, presets)}
+      .recipes=${presets && programsFor(this.track, presets)} .diagrams=${diagrams}
       @power-change=${(e: CustomEvent<boolean>) => this.pick(key, +!e.detail)}>
       <div slot="modulation">${this.routing(field, label + ' bypass')}</div>
       ${end}

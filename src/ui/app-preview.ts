@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import type { AppId } from './app-directory'
-import { isToolApp } from './tool-catalog'
-import { VisibleMeter } from './visible-meter'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import { isToolApp } from '@waterfallsim/studio/ui/tool-catalog'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import previewStyles from './styles/app-preview.css'
 
 export type AppPreviewRenderer<T extends string = AppId> = (id: T) => TemplateResult

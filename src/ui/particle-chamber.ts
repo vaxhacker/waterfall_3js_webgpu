@@ -1,11 +1,11 @@
 import { html, LitElement, css } from 'lit'
-import type { Family } from '../sim/mote-air'
-import { inPicture, type PictureCamera } from '../sim/scene-crop'
-import type { ChamberAir, Readings } from './dryft-air'
-import { desk } from './dryft-desk'
-import { vatFlow } from './dryft-vat'
-import { enlarged, grains, mote, sat } from './particle-motion'
-import { VisibleMeter } from './visible-meter'
+import type { Family } from '@waterfallsim/studio/scene/mote-air'
+import { inPicture, type PictureCamera } from '@waterfallsim/studio/scene/scene-crop'
+import type { ChamberAir, Readings } from '@waterfallsim/studio/ui/dryft-air'
+import { desk } from '@waterfallsim/studio/ui/dryft-desk'
+import { vatFlow } from '@waterfallsim/studio/ui/dryft-vat'
+import { enlarged, grains, mote, sat } from '@waterfallsim/studio/ui/particle-motion'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 const turn = 2 * Math.PI
 const shades = new Map<string, HTMLCanvasElement>()

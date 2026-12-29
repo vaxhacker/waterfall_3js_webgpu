@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank09 = {
   // Nightfall
@@ -30,7 +30,8 @@ export const bank09 = {
     rimColor: 0.97, fallWaist: 0.9, fallFray: 16, fallIrregularity: 45, foam: 23, mist: 29,
     audioPitch: -12, audioGrains: 42, audioGrainSize: 558, audioReverse: 84, audioGrainFigure: 5,
     audioGrainBurst: 65, audioGrainStride: 8, audioGrainRise: 78, audioDensity: 7,
-    audioResonance: 72, audioGrainQ: 33, audioCycle: 16.4, audioDetune: 12, audioOrbit: 44,
+    audioResonance: 72, audioGrainQ: 33, audioCycle: 16.4, audioDetune: 12, audioMixGrainsTapeA: -8.6,
+    audioReturnEchoBeats: 10, audioReturnEchoCross: 94, audioReturnEchoHighCut: 2780,
   },
   'Firefly Garden': {
     frameX: -0.56,
@@ -77,7 +78,7 @@ export const bank09 = {
     audioRoar: 44, audioField: 29, audioSpray: 16, audioCrickets: 61, audioNatureDistance: 15,
     audioBirdsong: 38, audioGrains: 37, audioSongGap: 7.8, audioSongReply: 69, audioGrainSize: 124, audioDensity: 10,
     audioGrainRise: 18, audioGrainRoll: 3, audioGrainBurst: 55, audioGrainFigure: 2, audioGrainStride: 3,
-    audioPitch: 7, audioGrainQ: 33, audioOrbit: 26,
+    audioPitch: 7, audioGrainQ: 33, audioMixGrainsTapeA: -11.6,
   },
   'Altar of Ice': {
     frameX: -0.15, frameY: 2.19, icicles: 1.65, frost: 78, fillPower: 8.5, skyPower: 0.75,
@@ -107,7 +108,7 @@ export const bank09 = {
     framePitch: 8.4, frameY: 3.63, frameRadius: 17, skyPower: 0.48, skySaturation: 0.74,
     ash: 468, ashSize: 14, ashLight: 0.89, firePower: 2.45, flame: 1.45, groundFog: 29, rimPower: 31,
     audioDrops: 61, audioBells: 53, audioBellWidth: 39, audioDamping: 4260, audioEarly: 42,
-    audioPredelay: 74, audioEcho: 17, audioEmbers: 55, audioMixFirePan: -24, audioWidth: 119,
+    audioPredelay: 74, audioMixBellsTapeA: -12, audioEmbers: 55, audioMixFirePan: -24, audioWidth: 119,
   },
 
   // The Orchard Above the Storm. Leave the three-beat modulation under the bells in every chapter.
@@ -133,13 +134,13 @@ export const bank09 = {
     fillPower: 12, keyPower: 19, bioGlow: 1.05, spores: 91, alienHue: 24, tintStoneAmount: 36,
     audioPad: 41, audioBells: 56, audioCrickets: 31, audioNatureDistance: 26, audioSongGap: 6.2,
     audioGrains: 28, audioPitch: 7, audioGrainSize: 124, audioGrainRise: 74, audioDensity: 8,
-    audioResonance: 70, audioGrainQ: 35, audioSpread: 89, audioOrbit: 37, audioDamping: 3480,
+    audioResonance: 70, audioGrainQ: 35, audioSpread: 89, audioMixBellsTapeA: -9.4, audioDamping: 3480,
   },
   'The Carp That Swallowed Summer': {
     printPaper: 0.16, printLight: 0.42, ink: 0.38, lineWeight: 0.95, seaHue: 16, seaGlow: 0.64,
     caustics: 0.74, schoolSpread: 1.53, swimSpeed: 0.59, animalSize: 1.8, fish: 19, ripple: 26,
     tintWaterAmount: 15, exposure: -0.9, frameRadius: 9.9, focus: 9.9,
-    audioPad: 37, audioField: 22, audioDrops: 59, audioSwell: 43, audioCycle: 8, audioEcho: 36,
+    audioPad: 37, audioField: 22, audioDrops: 59, audioSwell: 43, audioCycle: 8, audioMixRingsTapeA: -6.8,
     audioEuclid: 56, audioRing1Voice: 8, audioRing1Pulses: 2, audioRing1Steps: 24, audioRing1Pitch: -5,
     audioRing2Voice: 9, audioRing2Pulses: 3, audioRing2Steps: 24, audioRing2Rotation: 3,
     audioRing3Pulses: 0, audioRhythmDecay: 1.55, audioPanMotion: 87, audioMixRingsDry: 2.4,
@@ -155,14 +156,15 @@ export const bank09 = {
     printPaper: 0.23, printLight: 0.48, emberSize: 13, sparkTrail: 27, smoke: 14, fireCurl: 1.24,
     fillPower: 13, fallFray: 23, fallLace: 1.03, mist: 32,
     audioTimber: 49, audioEmbers: 68, audioMixFirePan: -28, audioMixFallsPan: 18, audioPad: 39,
-    audioBells: 39, audioBreakGhost: 25, audioSwell: 42, audioCycle: 6, audioCutoff: 3910, audioEcho: 19,
+    audioBells: 39, audioBreakGhost: 25, audioSwell: 42, audioCycle: 6,
+    audioToneFireHigh: -4.6, audioMixBellsTapeA: -11.8, audioReturnEchoFeedback: 15,
   },
   'Islands of the Updraft': {
     frameY: 4.83, frameRadius: 16.4, frameYaw: -6, framePitch: -8.5, fov: 61, zoomRise: 0, skyPower: 0.65,
     printPaper: 0.19, leafSize: 1.73, leafLift: 3.45, pollen: 728, fallWave: 0.62, mistRise: 1.81,
     audioGrains: 39, audioGrainFigure: 2, audioGrainStride: 3, audioGrainSize: 417, audioGrainRise: 87,
     audioGrainBurst: 73, audioPitch: 0, audioReverse: 88, audioResonance: 78, audioGrainQ: 36,
-    audioOrbit: 54, audioDensity: 6, audioPad: 44, audioBells: 43, audioBeat: 28, audioSongGap: 6.6,
+    audioMixGrainsTapeA: -6.7, audioDensity: 6, audioPad: 44, audioBells: 43, audioBeat: 28, audioSongGap: 6.6,
   },
   // At 90 BPM these two taps recur every four seconds, one beat apart, like the paired throws.
   'A Thousand Green Tomorrows': {
@@ -184,7 +186,7 @@ export const bank09 = {
     audioEuclid: 69, audioRing1Voice: 7, audioRing1Pulses: 1, audioRing1Level: 89,
     audioRing2Voice: 7, audioRing2Pulses: 1, audioRing2Rotation: 2, audioRing2Pitch: 7, audioRing2Level: 85,
     audioRing3Pulses: 0, audioRhythmDecay: 1.25, audioMixRingsDry: 2.6, audioPanMotion: 37, audioHumanize: 2,
-    audioPad: 41, audioBells: 27, audioRoar: 19, audioCrickets: 21, audioEcho: 26, audioCycle: 4,
+    audioPad: 41, audioBells: 27, audioRoar: 19, audioCrickets: 21, audioMixRingsTapeA: -8.8, audioCycle: 4,
   },
   'Westbound on the Canal': {
     riverFoam: 124, riverRiffles: 0.73, pulseLight: 0.55, pulseScale: 5.9, pulseAmount: 0.37,
@@ -193,7 +195,7 @@ export const bank09 = {
     audioSynth: 49, audioSynthPattern: 1, audioSynthKeys: 53, audioSynthGlide: 77, audioSynthTone: 2210,
     audioSynthLength: 0.7, audioSynthWidth: 73, audioSynthFM: 29, audioPad: 26, audioBells: 17,
     audioBeat: 62, audioBreakHats: 71, audioBreakVelocity4: 82, audioBreakVelocity8: 113,
-    audioRoar: 24, audioSpray: 13, audioSwell: 52, audioCycle: 2, audioEcho: 25,
+    audioRoar: 24, audioSpray: 13, audioSwell: 52, audioCycle: 2, audioMixSynthTapeA: -9.2,
   },
   'Sawgrass Wiretap': {
     flySize: 11, flyGlow: 1.55, flyBlink: 0.48, fogOpacity: 0.41, groundFog: 61,
@@ -202,7 +204,7 @@ export const bank09 = {
     audioSpiritStatic: 17, audioSpiritWhistle: 43, audioSpiritInterference: 62, audioSpiritWash: 31,
     audioSpiritSwell: 72, audioSpiritShape: 63, audioMixSpiritPan: -12, audioCrickets: 48,
     audioCricketHz: 2352, audioMixCricketsPan: 16, audioNoise: 5,
-    audioPad: 35, audioBeat: 37, audioEcho: 37, audioCutoff: 3450,
+    audioPad: 35, audioBeat: 37, audioMixMetalTapeA: -8, audioToneMasterHigh: -4.7,
   },
   // A nine-step metal click moves against the station's straight two-beat knock.
   'Operator at Lock Nine': {
@@ -219,9 +221,9 @@ export const bank09 = {
     schoolZ: 4.35, fish: 16, schoolSpread: 1.34, seaGlow: 2.14, swimSpeed: 0.76, animalSize: 1.38,
     framePitch: 38.5, frameY: 0.15, ripple: 31, caustics: 1.19, fillPower: 13, tintWaterAmount: 29,
     audioPad: 33, audioBells: 29, audioCarrier: 38, audioCarrierHz: 369, audioCarrierOffset: 2,
-    audioCarrierWidth: 32, audioCarrierBlend: 18, audioCarrierGlide: 2, audioCutoff: 2870,
+    audioCarrierWidth: 32, audioCarrierBlend: 18, audioCarrierGlide: 2, audioEqHighCut: 4250, audioEqTrim: 2.9,
     audioGrains: 24, audioGrainSize: 364, audioDensity: 6, audioPitch: -12, audioGrainRise: 81,
-    audioReverse: 78, audioOrbit: 48, audioEcho: 43, audioDamping: 2510, audioDrops: 34,
+    audioReverse: 78, audioMixGrainsTapeA: -8.6, audioMixBellsTapeA: -4.2, audioDamping: 2510, audioDrops: 34,
   },
   // Three bright taps mark the three throws in each two-second group.
   'Last Call at the Spillway': {
@@ -229,7 +231,7 @@ export const bank09 = {
     skipGlow: 2.83, skipBands: 1.35, fallGap: -21, fallIrregularity: 15, fallFlare: 0.89, panArc: 8,
     audioSynth: 45, audioSynthPattern: 6, audioSynthKeys: 82, audioSynthTone: 2360, audioSynthPeak: 5.6,
     audioSynthLength: 0.6, audioSynthWidth: 79, audioSynthWow: 9, audioPad: 23, audioBells: 14,
-    audioBeat: 65, audioBreakHats: 55, audioBreakVelocity4: 87, audioBreakVelocity8: 114, audioEcho: 24,
+    audioBeat: 65, audioBreakHats: 55, audioBreakVelocity4: 87, audioBreakVelocity8: 114, audioMixRingsTapeA: -10,
     audioEuclid: 61, audioRing1Voice: 9, audioRing1Pulses: 1, audioRing2Voice: 9, audioRing2Pulses: 1,
     audioRing2Rotation: 2, audioRing2Pitch: 7, audioRing3Voice: 9, audioRing3Pulses: 1,
     audioRing3Rotation: 4, audioRing3Pitch: 12, audioPanMotion: 79, audioMixRingsDry: 2.7,
@@ -240,7 +242,7 @@ export const bank09 = {
     rain: 56, slant: 5.6, rimPower: 35, plumeHeight: 1.42, impactMist: 73, normal: 68, reflection: 149,
     audioMixFirePan: -28, audioMixFallsPan: 17, audioFlame: 31, audioEmbers: 67, audioFireRate: 1.05,
     audioPad: 38, audioNoise: 6, audioDrops: 51, audioSpray: 17, audioSwell: 62, audioCycle: 4,
-    audioEcho: 18, audioCutoff: 2380, audioBreakVelocity4: 63, audioBreakVelocity8: 37,
+    audioMixFireTapeA: -13.5, audioEqHighCut: 3400, audioBreakVelocity4: 63, audioBreakVelocity8: 37,
   },
   // The same pair answers after a bar of birds. Keep the opening break and playback rate.
   'Dial Tone at Sunrise': {
@@ -252,7 +254,7 @@ export const bank09 = {
     audioRing1Level: 89, audioRing2Voice: 7, audioRing2Pulses: 1, audioRing2Steps: 32,
     audioRing2Rotation: 18, audioRing2Pitch: 7, audioRing2Level: 85, audioRing3Pulses: 0,
     audioRhythmDecay: 1.55, audioPanMotion: 37, audioMixRingsDry: 2.6, audioHumanize: 2,
-    audioBells: 27, audioMacawChance: 66, audioRoar: 22, audioSpray: 12, audioCycle: 4, audioEcho: 26,
+    audioBells: 27, audioMacawChance: 66, audioRoar: 22, audioSpray: 12, audioCycle: 4, audioMixBellsTapeA: -8.5,
   },
 
   // The Last Starwood
@@ -281,7 +283,7 @@ export const bank09 = {
     lunarRadius: 7.65, lunarElevation: 22.3, lunarHalo: 0.94, groundFog: 72, fogOpacity: 0.48,
     fogHeight: 0.6, mist: 61, normal: 42, reflection: 146, shardGlow: 0.91, keyPower: 9,
     fallFlare: 0.83, fallSpread: -0.02,
-    audioPad: 57, audioEcho: 33, audioChoir: 38, audioVowel: 26, audioGrains: 38, audioDensity: 9,
+    audioPad: 57, audioMixGrainsTapeA: -7.5, audioChoir: 38, audioVowel: 26, audioGrains: 38, audioDensity: 9,
     audioGrainSize: 547, audioGrainRise: 79, audioGrainFigure: 3, audioGrainStride: 6, audioGrainBurst: 53,
     audioGrainQ: 34, audioResonance: 68, audioReverse: 69, audioSwell: 49, audioCycle: 10.4,
   },
@@ -291,7 +293,7 @@ export const bank09 = {
     audioDidgeridoo: 35, audioDidgeridooVowel: 27, audioDidgeridooBreath: 53, audioDidgeridooLips: 29,
     audioDidgeridooBore: 79, audioDidgeridooVoice: 47, audioDidgeridooCircle: 96, audioDidgeridooAccents: 28,
     audioDidgeridooPulses: 3,
-    audioPad: 23, audioField: 19, audioFlame: 28, audioEmbers: 65, audioCycle: 10, audioCutoff: 1920,
+    audioPad: 23, audioField: 19, audioFlame: 28, audioEmbers: 65, audioCycle: 10, audioEqHighCut: 2610,
   },
   'Beyond the Western Rain': {
     signalPower: 3.26, signalHue: 29, skyPower: 0.64, sunRadius: 1.15, flare: 0.55, flareStreak: 1.52,
@@ -299,7 +301,8 @@ export const bank09 = {
     audioChant: 62, audioChantHarmony: 52, audioChantWidth: 42, audioGrains: 19, audioGrainRise: 78,
     audioRainmaker: 56, audioRainmakerCycle: 16, audioRainmakerBeads: 38, audioRainmakerRock: 63,
     audioRainmakerRattle: 36, audioRainmakerBody: 35, audioRainmakerFlow: 47, audioRainmakerWidth: 91,
-    audioCycle: 17.1, audioEcho: 9, audioDamping: 3320,
+    audioCycle: 17.1, audioMixChantTapeA: -16.7, audioDamping: 3320,
+    audioReturnEchoFeedback: 13, audioReturnEchoHighCut: 3210,
   },
 
   // Hemp Forest. One 73 Hz root at 64 BPM follows the six plant portraits.
@@ -309,7 +312,7 @@ export const bank09 = {
     hempWidth: 1.11, leafTransmission: 1.44, shafts: 34, mist: 36, skyPower: 0.84,
     audioBirdsong: 71, audioNatureDistance: 11, audioSongReply: 78, audioCalls: 29, audioCallGap: 8.3,
     audioField: 34, audioMixFieldPan: -17, audioRoar: 17, audioSpray: 14, audioGrains: 16,
-    audioDensity: 7, audioGrainSize: 299, audioEcho: 16, audioSwell: 46,
+    audioDensity: 7, audioGrainSize: 299, audioMixGrainsTapeA: -13.2, audioSwell: 46,
   },
   'Canopy over Basalt': {
     frameRadius: 3.3, framePitch: 57, focus: 2.99, aperture: 2, tintStoneHue: 198, tintStoneSaturation: 21,
@@ -317,7 +320,7 @@ export const bank09 = {
     hempWidth: 1.16, sun: -48, elevation: 40,
     audioField: 32, audioGrains: 24, audioGrainSize: 112, audioGrainRise: 19, audioDensity: 7,
     audioResonance: 58, audioPitch: 0, audioSpread: 63, audioSynth: 36, audioSynthLength: 0.61, audioSynthKeys: 93,
-    audioSynthWow: 11, audioSynthTone: 1940, audioPad: 18, audioCycle: 7.5, audioEcho: 19,
+    audioSynthWow: 11, audioSynthTone: 1940, audioPad: 18, audioCycle: 7.5, audioMixSynthTapeA: -11.7,
   },
   'The Tall Stand': {
     frameRadius: 6.86, frameY: 3.46, frameYaw: 2.4, framePitch: -8.7, focus: 6.55, aperture: 4,
@@ -325,14 +328,14 @@ export const bank09 = {
     hempFiber: 1.74, hempWidth: 1.09, leafTransmission: 1.1, hempFlex: 1.12, breeze: 0.58,
     audioField: 29, audioMixFieldPan: 18, audioRoar: 26, audioChoir: 58, audioVowel: 47,
     audioDrift: 23, audioGrainSize: 550, audioGrainRise: 82, audioDensity: 6, audioReverse: 68,
-    audioOrbit: 37, audioSwell: 63, audioCycle: 11.3, audioCallGap: 8.1,
+    audioMixChoirTapeA: -10.4, audioSwell: 63, audioCycle: 11.3, audioCallGap: 8.1,
   },
   'Northern Lights in Bloom': {
     hempTint: 39, hempResin: 1.43, hempFiber: 1.72, leafTransmission: 1.14, hempFlex: 0.33,
     sun: -21, elevation: 20, skyPower: 0.82, frameY: 3.68, frameRadius: 1.03, focus: 0.97, aperture: 4, breeze: 0.34,
     audioEuclid: 72, audioRing1Level: 89, audioRing2Level: 81, audioPanMotion: 74, audioRhythmDecay: 1.9,
     audioMixRingsDry: 3.2, audioField: 24, audioSpray: 7, audioGrainRise: 77, audioGrainSize: 563,
-    audioCycle: 7.5, audioSwell: 39, audioEcho: 13, audioHumanize: 4,
+    audioCycle: 7.5, audioSwell: 39, audioMixRingsTapeA: -14, audioHumanize: 4,
   },
   'Indica in the Mist': {
     shrubs: 0, hempWidth: 1.14, hempResin: 1.37, hempTint: 17, leafScatter: 0.69, ambient: 1.21,
@@ -349,6 +352,6 @@ export const bank09 = {
     audioCrickets: 65, audioCricketCount: 6, audioNatureDistance: 14,
     audioMixCricketsDry: 3.4, audioMixFieldPan: 18, audioField: 31, audioSpray: 12, audioGrains: 17,
     audioDensity: 6, audioBells: 44, audioVowel: 37, audioChoir: 32, audioDamping: 3220,
-    audioEcho: 17, audioCycle: 12.2,
+    audioMixBellsTapeA: -12.4, audioCycle: 12.2,
   },
 } satisfies Record<string, Partial<Settings>>

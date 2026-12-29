@@ -1,5 +1,5 @@
 import { html, svg, type TemplateResult } from 'lit'
-import { listeningCages } from './mushikago-cages'
+import { listeningCages } from '@waterfallsim/studio/ui/mushikago-cages'
 
 // Engraved strokes in groups rather than a live canvas. The scene is a
 // single immutable Lit part. It doesn't run a clock while the window is open.

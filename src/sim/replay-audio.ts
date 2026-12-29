@@ -1,5 +1,5 @@
-import { opusClockRate, opusFrameUs, type ReplayBuffer, type ReplayClock, replaySeconds } from './replay'
-import type { FallsAudio } from './sound'
+import { opusClockRate, opusFrameUs, type ReplayBuffer, type ReplayClock, replaySeconds } from '@waterfallsim/studio/scene/replay'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
 
 // Chrome exposes this on Window for generated audio tracks. Other browsers
 // expose it only in workers or only for video. Keep VP8 available in both cases.

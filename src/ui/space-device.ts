@@ -1,19 +1,21 @@
+import { watchTuning } from '@waterfallsim/studio/ui/concert-tuning'
 import { html, nothing } from 'lit'
-import { insertOwners } from '../sim/insert-design'
+import { insertOwners } from '@waterfallsim/studio/scene/insert-design'
 import { combVoices, dubModels, echoHeads, echoTime,
-  spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '../sim/space-design'
-import type { Field } from './fields'
-import { MeteredInsert } from './insert-status'
-import { headPositions, noteHz } from './space-display'
-import { chordMenu, deckMenu, dubMenu, headMenu } from './space-menu'
-import './space-pad'
-import { reelBank } from './reel-bank'
+  spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import { headPositions, noteHz } from '@waterfallsim/studio/ui/space-display'
+import { chordMenu, deckMenu, dubMenu, headMenu } from '@waterfallsim/studio/ui/space-menu'
+import '@waterfallsim/studio/ui/space-pad'
+import { reelBank } from '@waterfallsim/studio/ui/reel-bank'
 import chassis from './styles/valve-bank.css'
 import style from './styles/space-device.css'
 
 const space = { controls: spaceControls, advice: spaceAdvice }
 
 class SpaceDevice extends MeteredInsert<SpaceKey> {
+  private readonly tuning = watchTuning(this)
   static override styles = [...super.styles, style, chassis]
   static override properties = { ...super.properties, effect: {}, inspectBoth: { state: true } }
   declare effect: SpaceEffect
@@ -37,15 +39,19 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const s = this.settings, k = this.keys
     if (this.effect === 'Comb') {
       const note = s[k.audioCombPitch]
-      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + noteHz(note).toFixed(1) + ' Hz'
+      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + (noteHz(note) * this.tuning() / 440).toFixed(1) + ' Hz'
     }
     const model = Math.round(s[k.audioDubModel])
     if (model !== 2) return dubModels[model]
-    const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo)
+    const circuit = Math.round(s[k.audioEchoMachine])
+    const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo, circuit)
     const mode = Math.round(s[k.audioEchoMode])
     const times = headPositions(s, k)
     const arrival = (n: number) => times ? times[n - 1]! * 1000 : ms * n
-    return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(arrival(n))).join(' · ') + ' ms' + (mode >= 4 ? ' + spring' : '')
+    if (mode === 11) return 'Spring only'
+    const scale = !times && circuit >= 5 && !Math.round(s[k.audioEchoClock]) ? (circuit === 5 ? '½ × ' : '¼ × ') : ''
+    const readout = echoHeads(mode).map(n => scale ? Math.round(arrival(n) * 100) / 100 : Math.round(arrival(n))).join(' / ')
+    return (scale ? scale + 'Free · ' : '') + readout + ' ms' + (mode >= 4 ? ' + spring' : '')
   }
   private recorder() {
     const s = this.settings, k = this.keys
@@ -78,6 +84,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const label = spaceLabels[id], comb = id === 'Comb'
     const tape = !comb && Math.round(s[k.audioDubModel]) === 2
     const both = !comb && this.inspectBoth
+    const chorus = !comb && Math.round(s[k.audioEchoMachine]) >= 5
     const status = this.status
     return html`<section class="chassis" aria-label=${label} data-effect=${id}>
       ${this.strip(label, spacePresets[id], comb ? nothing : this.latch('audioDubCut'))}
@@ -90,6 +97,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
       <div class="selectors" ?data-tape=${tape || both}>
         ${comb ? this.model('audioCombVoice', chordMenu) : this.model('audioDubModel', dubMenu)}
         ${tape || both ? html`
+          ${this.choice('audioEchoMachine', 'Delay circuit')}
           ${this.model('audioEchoModel', deckMenu)}
           ${this.model('audioEchoMode', headMenu)}
           ${this.beatStrip(k.audioEchoClock, spaceControls.audioEchoClock[0])}` : nothing}
@@ -98,9 +106,11 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         .sample=${this.sample} .active=${this.active}></space-pad>
       <div class="bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
         ${comb ? this.knobs('audioCombPitch', 'audioCombRing', 'audioCombDamp', 'audioCombSpread') : nothing}
-        ${tape || both ?
-          this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive', 'audioEchoAge', 'audioEchoBass',
-            'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck') : nothing}
+        ${tape || both ? html`
+          ${this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive')}
+          ${this.knob('audioEchoAge', chorus ? 'Depth' : 'Age')}
+          ${this.knobs('audioEchoBass', 'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck',
+            'audioEchoPitch', 'audioEchoFlutter')}` : nothing}
         ${!comb && (!tape || both) ?
           this.knobs('audioDubSize', 'audioDubDecay', 'audioDubCenter', 'audioDubDrift', 'audioDubRegen', 'audioDubSwing') : nothing}
         ${this.knob(spaceMix[id])}

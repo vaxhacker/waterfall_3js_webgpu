@@ -1,31 +1,32 @@
 import type { Vector3 } from 'three'
-import type { Simulation } from '../sim/dynamics'
-import { floodLevel } from '../sim/flood-memory'
-import { hasIceCone } from '../sim/ice-cone'
-import { hasIceFront } from '../sim/ice-front'
-import { automated, coatReturns } from '../sim/moss-growth'
-import { poolTide } from '../sim/orrery'
-import { palmGrove } from '../sim/palms'
-import { redwoodsGrow } from '../sim/redwoods'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { BranchDraw } from './branch-draw'
-import { ChristmasTrees } from './christmas/trees'
-import { DeerHerd } from './deer-herd'
-import { IceConeDraw } from './ice-cone'
-import { IceFrontDraw } from './ice-front'
-import type { Looks, ShowLook } from './looks'
-import { coatPlants, coatSupports, MossCoat, strandsGrow } from './moss-coat'
-import { PalmGrove } from './palm-grove'
-import { palmRoots } from './palm-sites'
-import { automaticRoots, mushroomLine, placePatches } from './planting'
-import { PoppyBed } from './poppy-bed'
-import { patience, RedwoodGrove } from './redwoods/grove'
-import type { RenderAssets } from './render-assets'
-import type { QualityLevel } from './render-quality'
-import { allocateTogether } from './resources'
-import { plantShadowRate } from './shadows'
-import { TreeRootDraw, treeRootPasses } from './tree-root-draw'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { floodLevel } from '@waterfallsim/studio/scene/flood-memory'
+import { hasIceCone } from '@waterfallsim/studio/scene/ice-cone'
+import { hasIceFront } from '@waterfallsim/studio/scene/ice-front'
+import { automated, coatReturns } from '@waterfallsim/studio/scene/moss-growth'
+import { poolTide } from '@waterfallsim/studio/scene/orrery'
+import { palmGrove } from '@waterfallsim/studio/scene/palms'
+import { redwoodsGrow } from '@waterfallsim/studio/scene/redwoods'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { BranchDraw } from '@waterfallsim/studio/graphics/branch-draw'
+import { ChristmasTrees } from '@waterfallsim/studio/graphics/christmas/trees'
+import { HorseHerd } from '@waterfallsim/studio/graphics/horse-herd'
+import { DeerHerd } from '@waterfallsim/studio/graphics/deer-herd'
+import { IceConeDraw } from '@waterfallsim/studio/graphics/ice-cone'
+import { IceFrontDraw } from '@waterfallsim/studio/graphics/ice-front'
+import type { Looks, ShowLook } from '@waterfallsim/studio/graphics/looks'
+import { coatPlants, coatSupports, MossCoat, strandsGrow } from '@waterfallsim/studio/graphics/moss-coat'
+import { PalmGrove } from '@waterfallsim/studio/graphics/palm-grove'
+import { palmRoots } from '@waterfallsim/studio/graphics/palm-sites'
+import { automaticRoots, mushroomLine, placePatches } from '@waterfallsim/studio/graphics/planting'
+import { PoppyBed } from '@waterfallsim/studio/graphics/poppy-bed'
+import { patience, RedwoodGrove } from '@waterfallsim/studio/graphics/redwoods/grove'
+import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
+import { plantShadowRate } from '@waterfallsim/studio/graphics/shadows'
+import { TreeRootDraw, treeRootPasses } from '@waterfallsim/studio/graphics/tree-root-draw'
 
 interface GrowthFrame {
   s: Settings
@@ -64,6 +65,7 @@ export class SceneObjects {
   poppies?: PoppyBed
   grove?: PalmGrove
   moss?: MossCoat
+  horses?: HorseHerd
   deer?: DeerHerd
   redwoods?: RedwoodGrove
   christmas?: ChristmasTrees
@@ -79,6 +81,7 @@ export class SceneObjects {
     return !!(
       this.treeRoots?.growing ||
       this.moss?.growing ||
+      this.horses?.building ||
       this.deer?.building ||
       this.redwoods?.growing ||
       (this.christmas?.any && this.christmas.growing)
@@ -203,6 +206,18 @@ export class SceneObjects {
     return { coated, strands, waits }
   }
 
+  private ranch(frame: GrowthFrame) {
+    const { s, shows } = frame
+    if (s.horses) {
+      this.horses ??= new HorseHerd(this.device)
+      this.horses.gather(s, frame.ground)
+    } else if (this.horses) {
+      this.horses.destroy()
+      delete this.horses
+    }
+    return shows('horses', !!this.horses?.any, String(s.shadows)) ? this.horses : undefined
+  }
+
   private herd(frame: GrowthFrame) {
     const { device, p } = this
     const { s, sim, wait, shows } = frame
@@ -213,7 +228,7 @@ export class SceneObjects {
     }
     this.deer?.gather(s, frame.ground, frame.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
-    deer?.move(s, sim.time)
+    deer?.move(s, sim.time, undefined, (x, z) => sim.poolLevel(s, x, z))
     return deer
   }
 
@@ -275,6 +290,7 @@ export class SceneObjects {
       ...this.ice(frame),
       ...this.plant(frame),
       ...this.coat(cmd, frame),
+      horses: this.ranch(frame),
       deer: this.herd(frame),
       ...this.groveFor(frame),
       christmas: this.firs(frame),
@@ -303,6 +319,7 @@ export class SceneObjects {
     this.branches?.destroy()
     this.grove?.destroy()
     this.moss?.destroy()
+    this.horses?.destroy()
     this.deer?.destroy()
     this.redwoods?.destroy()
     this.christmas?.destroy()

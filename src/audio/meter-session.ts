@@ -1,7 +1,7 @@
-import type { EarBlock, MeterBlock } from './meter-kernel'
+import { amplitudeDb, powerDb } from '@waterfallsim/sdk/audio/decibels'
+import type { EarBlock, MeterBlock } from '@waterfallsim/studio/audio/meter-kernel'
 
-export const amplitudeDb = (value: number) => value > 0 ? 20 * Math.log10(value) : -Infinity
-const powerDb = (power: number) => power > 0 ? 10 * Math.log10(power) : -Infinity
+export { amplitudeDb }
 const loudness = (power: number) => powerDb(power) - .691
 const over = (peak: number, level: number) => Number.isFinite(peak - level) ? peak - level : NaN
 const channels = [0, 1] as const
@@ -34,7 +34,12 @@ export class LoudnessDistribution {
       n += this.count[j]!
     }
     this.integrated = loudness(energy / n)
-    if (!percentiles || n < 2) return
+    if (!percentiles) return
+    // Raising the gate can leave a single short-term block again.
+    if (n < 2) {
+      this.range = NaN
+      return
+    }
     const low = Math.round(.1 * (n - 1)), high = Math.round(.95 * (n - 1))
     let below = 0, from = -1
     for (let j = first; j <= this.end; j++) {
@@ -150,9 +155,17 @@ export class MeterSession {
   get current() { return this.history.at(-1) }
   get latest() { return this.loud.at(-1) }
   distribution() { return this.range.histogram() }
-  clearPeaks() { for (const hold of this.holds) hold.clear() }
+  clearPeaks() {
+    for (const hold of this.holds) hold.clear()
+    // Paused inputs may never deliver another block. Replace the current
+    // reading so any frozen snapshot can keep its original frame.
+    const frame = this.current
+    if (!frame) return
+    const clear = (ear: EarReading) => ({ ...ear, held: -Infinity, bar: ear.peak, maxPeak: -Infinity, maxMean: -Infinity })
+    this.history[this.history.length - 1] = { ...frame, ears: [clear(frame.ears[0]), clear(frame.ears[1])] }
+  }
   clearLevels() {
-    this.clearPeaks()
+    for (const hold of this.holds) hold.clear()
     this.history.length = this.recent.length = this.frames = this.ticks = 0
     this.energy.fill(0)
   }

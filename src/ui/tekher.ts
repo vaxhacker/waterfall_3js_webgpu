@@ -1,17 +1,17 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { accentTitle } from './accent-title'
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { accentTitle } from '@waterfallsim/studio/ui/accent-title'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing, svg } from 'lit'
-import { brand } from '../brand'
-import { accentTargets, returnLimit, tekher } from '../sim/tekher-design'
-import { tekherAccent } from '../sim/tekher-pattern'
-import { channelStatus, outputPath } from './channel-status'
-import { HeldSettings } from './held-value'
-import { InstrumentPanel } from './instrument-panel'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { accentTargets, returnLimit, tekher } from '@waterfallsim/studio/scene/tekher-design'
+import { freezeTekher, tekherAccent } from '@waterfallsim/studio/scene/tekher-pattern'
+import { channelStatus, outputPath } from '@waterfallsim/studio/ui/channel-status'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
 import styles from './styles/tekher.css'
-import './tekher-monitor'
-import './tekher-pad'
+import '@waterfallsim/studio/ui/tekher-monitor'
+import '@waterfallsim/studio/ui/tekher-pad'
 
 const panelTitle = accentTitle(appTitles.tekher, /(\S+)$/, part => html`<span>${part}</span>`)
 
@@ -99,7 +99,8 @@ export class TekherStudio extends InstrumentPanel {
     const s = this.settings
     if (!this.running) return 'Clock stopped'
     if (!s.audioTekher && !s.routes.audioTekher) return 'Raise Level'
-    if (!s.audioTekherGate && !s.routes.audioTekherGate) return 'Gate closed'
+    if (s.audioTekherLoop) return 'Loop frozen'
+    if (!s.audioTekherGate && !s.routes.audioTekherGate && !s.audioTekherMemory && !s.routes.audioTekherMemory) return 'Gate closed'
     return channelStatus(s, this.running, 'Tekher') || outputPath(s, 'Tekher').path || 'Clock running'
   }
 
@@ -113,7 +114,7 @@ export class TekherStudio extends InstrumentPanel {
         </div>
         <div class="timing" data-tip="The clock follows simulation playback with audio enabled. Raising Level leaves the mixer and global audio settings alone.">
           <span role="status" class=${this.running ? 'running' : ''}>${this.status()}</span>
-          <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
+          <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${+this.tunedHz(s.audioRoot).toFixed(1)} Hz</span>
         </div>
         <preset-picker .scene=${this.scene} instant compact subject=${appTitles.tekher} .settings=${this.own} .bank=${appBanks.tekher}></preset-picker>
       </div>
@@ -138,8 +139,19 @@ export class TekherStudio extends InstrumentPanel {
             .bend=${s.audioTekherBend} .snap=${s.audioTekherSnap}></tekher-pad>
         </section>
       </div>
-      <tekher-monitor .settings=${s} .reader=${this.readVoice} .position=${this.position}
-        .running=${this.running && !!(s.audioTekher || s.routes.audioTekher)}></tekher-monitor>
+      <section class="pattern" aria-label="Pattern memory">
+        ${this.dial('audioTekherLength', 'Loop length')}
+        <tekher-monitor .settings=${s} .reader=${this.readVoice} .position=${this.position}
+          .running=${this.running && !!(s.audioTekher || s.routes.audioTekher)}>
+          <button data-setting="audioTekherLoop" aria-label="Freeze pattern" aria-pressed=${!!s.audioTekherLoop}
+            data-tip="Keep the last audible steps, or the opening pattern during preview. Length and Memory take effect again on release."
+            @click=${() => this.tune({ audioTekherLoop: s.audioTekherLoop ? '' : freezeTekher(s, this.readVoice?.()?.memory) })}>
+            <svg aria-hidden="true" viewBox="0 0 20 16"><path d="M2 8V6q0-3 3-3h10m-3-3 3 3-3 3m6 2v2q0 3-3 3H5m3-3-3 3 3 3"/></svg>
+            ${s.audioTekherLoop ? 'Release' : 'Freeze'}
+          </button>
+        </tekher-monitor>
+        ${this.dial('audioTekherMemory', 'Memory')}
+      </section>
       <div class="bank">
         <section class="gate controls">
           <h3>Gate <small>4 per beat</small></h3>

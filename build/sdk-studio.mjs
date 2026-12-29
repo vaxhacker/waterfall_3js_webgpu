@@ -1,0 +1,77 @@
+// Studio is the optional, bundler-facing TypeScript part of the SDK.
+// Only modules reachable from its reviewed public API enter the archive.
+import { execFileSync } from 'node:child_process'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, posix, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { audit, diagnostic, hostFiles } from './sdk-check.mjs'
+
+export { hostFiles }
+export const examples = ['waterfall', 'video']
+const root = fileURLToPath(new URL('../', import.meta.url))
+const output = join(root, '.cache/sdk')
+const read = async path => JSON.parse(await readFile(join(root, path), 'utf8'))
+
+export async function studioPlan() {
+  const manifest = await read('src/package.json')
+  delete manifest.files // The source directory cannot be packed directly.
+  const { graph, rules, report } = audit()
+  if (report.violations.length) throw Error(diagnostic(report.violations[0]))
+
+  // Walk from the actual five product roots. Even type-only and lazy edges
+  // have to resolve through the same public map as an installed consumer.
+  const reachable = new Set(hostFiles)
+  const files = new Set(['src/assets.d.ts'])
+  const imports = {}
+  for (const file of reachable) {
+    const edges = graph.get(file)
+    if (!edges) throw Error('No SDK source for ' + file)
+    if (hostFiles.includes(file)) imports[file] = [...new Set(edges.map(edge => edge.id))]
+    for (const { id } of edges) {
+      const target = rules.targets.get(id)
+      if (target) {
+        reachable.add(target)
+        if (!rules.core.has(id)) files.add(target)
+      } else if (id.startsWith('.')) {
+        // The audit permits relative links only to non-code resources.
+        files.add(posix.join(posix.dirname(file), id))
+      }
+    }
+  }
+  const exports = {}
+  for (const [id, file] of rules.targets) {
+    if (!reachable.has(file)) throw Error('WaterfallSim does not use ' + id)
+    if (!rules.core.has(id)) exports['.' + id.slice(manifest.name.length)] = './' + file
+  }
+  return { files, imports, manifest: {
+    ...manifest,
+    exports: { ...exports, './styles': './build/styles.mjs', './assets': './src/assets.d.ts' },
+  } }
+}
+
+export async function packStudio() {
+  const { files, imports, manifest } = await studioPlan()
+  await mkdir(output, { recursive: true })
+  const work = await mkdtemp(join(output, 'studio-'))
+  try {
+    for (const file of [...files, 'build/styles.mjs', 'LICENSE', 'public/THIRD-PARTY-NOTICES.txt']) {
+      await mkdir(dirname(join(work, file)), { recursive: true })
+      await copyFile(join(root, file), join(work, file))
+    }
+    await copyFile(join(root, 'packages/studio/README.md'), join(work, 'README.md'))
+    await writeFile(join(work, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+    const [packed] = JSON.parse(execFileSync('npm',
+      ['pack', '--ignore-scripts', '--json', '--pack-destination', output], { cwd: work, encoding: 'utf8' }))
+    const shipped = new Set(packed.files.map(f => f.path))
+    for (const file of files) if (!shipped.has(file)) throw Error('Missing from Studio: ' + file)
+    for (const file of hostFiles) if (shipped.has(file)) throw Error('Host leaked into Studio: ' + file)
+    const archive = join(output, packed.filename)
+    await writeFile(join(output, 'studio-imports.json'), JSON.stringify(imports, null, 2) + '\n')
+    console.log('Packed', archive, packed.size, 'bytes')
+    return { archive, manifest, files }
+  } finally {
+    await rm(work, { recursive: true, force: true })
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await packStudio()

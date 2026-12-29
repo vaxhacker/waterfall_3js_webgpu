@@ -1,6 +1,6 @@
-import type { EditHistory } from '../sim/edit-history'
-import { settingLabel } from './catalog'
-import { describeInput, sceneName, stepWords } from './step-words'
+import type { EditHistory } from '@waterfallsim/studio/scene/edit-history'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { describeInput, sceneName, stepWords } from '@waterfallsim/studio/ui/step-words'
 
 /** A step as one line of the sheet. Numbers stay numbers, for sorting. */
 export interface SheetRow {

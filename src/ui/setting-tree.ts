@@ -1,14 +1,14 @@
-import { legacyColorKey } from '../sim/material-edits'
-import { channelIds, trackName } from '../sim/insert-design'
-import { macroKeys } from '../sim/macro-dials'
-import { macroLabel, unassignedMacro } from '../sim/macros'
-import { defaults, type Settings } from '../sim/settings'
-import { isField } from './catalog'
-import type { Field } from './fields'
-import { pathFor } from './paths'
-import { missingInsert, stripEffects } from './setting-availability'
-import { otherLocations, settingLocations } from './setting-locations'
-import type { TreeNode } from './tree-view'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import { channelIds, trackName } from '@waterfallsim/studio/scene/insert-design'
+import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macroLabel, unassignedMacro } from '@waterfallsim/studio/scene/macros'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { isField } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { pathFor } from '@waterfallsim/studio/ui/paths'
+import { missingInsert, stripEffects } from '@waterfallsim/studio/ui/setting-availability'
+import { otherLocations, settingLocations } from '@waterfallsim/studio/ui/setting-locations'
+import type { TreeNode } from '@waterfallsim/studio/ui/tree-view'
 
 export interface FolderPlace<P extends string = string> {
   readonly place: P
@@ -67,7 +67,7 @@ function draft(): Draft {
   const root: Draft = { id: '', label: '', fields: [], children: new Map() }
   const homes = new Map<string, Field[]>()
   for (const key of Object.keys(defaults)) {
-    if (!isField(key) || legacyColorKey(key)) continue
+    if (!isField(key) || legacyControlKey(key)) continue
     const path = placeOf(key)
     const list = homes.get(path)
     if (list) list.push(key)
@@ -96,7 +96,7 @@ function draft(): Draft {
 // the liquid, which belongs to an app.
 const guests = new Map<string, Field[]>()
 function invite(key: string, path: string) {
-  if (!isField(key) || legacyColorKey(key) || placeOf(key) === path) return
+  if (!isField(key) || legacyControlKey(key) || placeOf(key) === path) return
   const list = guests.get(path)
   if (list) list.push(key)
   else guests.set(path, [key])
@@ -197,7 +197,7 @@ export class SettingTree<P extends string> {
   private current: readonly SettingFolder<P>[] = []
 
   /** `pieces` lists what the scene folders draw for each place. A place
-   * can also borrow a piece, such as the button that opens Input. */
+   * can also borrow a piece, such as the controls of the A/B mix. */
   constructor(pieces: FolderTitles<P>) {
     this.folders = (laidOut.get(pieces) as readonly SettingFolder<P>[] | undefined) ?? layOut(pieces)
   }

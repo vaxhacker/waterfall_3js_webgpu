@@ -1,55 +1,54 @@
-import { opposite, type Crossfader, type Side } from '../sim/crossfader'
-import { advice } from './advice'
-import { appBanks } from './app-banks'
-import { sourceIcon } from './app-activity'
-import { brand } from '../brand'
+import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
+import { opposite, type Crossfader, type Side } from '@waterfallsim/studio/scene/crossfader'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
+import { brand } from '@waterfallsim/studio/app/brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, resetStrip, type Bus, type MeterReader } from '../sim/mixer'
-import { resetAnalog } from '../sim/analog-design'
-import { resetReturn } from '../sim/return-design'
-import { resetTape, tapeReturns } from '../sim/tape-design'
-import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
-import { controls, presets, type Parameter, type Settings } from '../sim/settings'
-import type { CameraRig } from '../sim/camera'
-import type { FallsAudio } from '../sim/sound'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { emit } from './events'
-import type { Field } from './fields'
-import { PinController } from './pins'
-import { settingLabel } from './catalog'
-import { overtaken } from './jump-line'
-import { effectNames } from './rack-add'
-import { revealSetting } from './reveal'
-import { spotlight } from './setting-spotlight'
-import { mixerAddress, type Editor } from './mixer-address'
-import { EffectRack } from './effect-rack'
-import { AudioPanel } from './audio-panel'
-import { rackOrder } from '../sim/rack-edit'
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import { canUndoMix, mixerUndo, type MixerUndo } from './mixer-undo'
-import './audio'
-import './preset-picker'
-import './master-compressor'
-import './tape'
-import './equalizer'
-import './reverb-device'
-import './echo-device'
-import './converter-device'
-import './limiter-device'
-import { copyParkedLevels, levelUndo } from '../sim/arrival'
-import { MixStrip } from './mix-strip'
-import './rack-device'
-import './device-power'
+import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, type Bus, type MeterReader } from '@waterfallsim/studio/scene/mixer'
+import { tapeReturns } from '@waterfallsim/studio/scene/tape-design'
+import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { controls, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { PinController } from '@waterfallsim/studio/ui/pins'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { overtaken } from '@waterfallsim/studio/ui/jump-line'
+import { effectNames } from '@waterfallsim/studio/ui/rack-add'
+import { revealSetting } from '@waterfallsim/studio/ui/reveal'
+import { spotlight } from '@waterfallsim/studio/ui/setting-spotlight'
+import { mixerAddress, type Editor } from '@waterfallsim/studio/ui/mixer-address'
+import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
+import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
+import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { isOutputStage, outputStages } from '@waterfallsim/studio/scene/master-output'
+import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { canUndoMix, mixerUndo, type MixerUndo } from '@waterfallsim/studio/ui/mixer-undo'
+import '@waterfallsim/studio/ui/audio'
+import '@waterfallsim/studio/ui/preset-picker'
+import '@waterfallsim/studio/ui/master-compressor'
+import '@waterfallsim/studio/ui/tape'
+import '@waterfallsim/studio/ui/equalizer'
+import '@waterfallsim/studio/ui/reverb-device'
+import '@waterfallsim/studio/ui/echo-device'
+import '@waterfallsim/studio/ui/converter-device'
+import '@waterfallsim/studio/ui/stereoizer-device'
+import '@waterfallsim/studio/ui/limiter-device'
+import '@waterfallsim/studio/ui/haptic-strip'
+import '@waterfallsim/studio/ui/haptic-chain'
+import { copyParkedLevels, levelUndo } from '@waterfallsim/studio/scene/arrival'
+import { MixStrip } from '@waterfallsim/studio/ui/mix-strip'
+import '@waterfallsim/studio/ui/rack-device'
+import '@waterfallsim/studio/ui/device-power'
 import rackStyles from './styles/app-rack.css'
 import mixerSkin from './styles/mixer.css'
 
 // Only fixed rows use this table. Inserts get their names from the rack.
-const titles = {
-  Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  BLKH0LE:'BLKH0LE', Dry:'Dry DSP · Before returns', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
-}
+const titles = { Source:'Source', ReturnReverb:'Reverb', Echo:'Echo', Stereoizer:'Stereoizer', Limiter:'Limiter' }
 const maker = html`<div class="maker" aria-hidden="true">
   <div class="plate"><svg viewBox="0 0 42 26" width="40" height="25" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
       <path d="M2 4h18q6 0 6 6v7M7 8h10q5 0 5 6v5M12 12h3q3 0 3 5M30 6v12M34 3v12M4 22q4-4 8 0t8 0 8 0 8 0"/>
@@ -67,7 +66,7 @@ export class SoundMixer extends AudioPanel {
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number }, watchVideo: { attribute: false }, rig: { attribute: false },
     scene: {attribute:false}, base:{attribute:false},
-    showAll: { state: true },
+    haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
@@ -82,6 +81,7 @@ export class SoundMixer extends AudioPanel {
   declare watchVideo?: VideoFeed
   declare rig?: CameraRig
   declare scene?: object
+  declare private haptic: boolean
   declare showAll: boolean
   /** The picture in the Apps menu: the desk alone, without the signal chain. */
   declare preview?: boolean
@@ -169,7 +169,6 @@ export class SoundMixer extends AudioPanel {
     super()
     this.showAll=false
     this.mapping='audioLevel'
-    this.folded.add('MasterDry')
     new PinController(this)
   }
 
@@ -233,7 +232,7 @@ export class SoundMixer extends AudioPanel {
     }
     // A new source slides the returns to the right on phones. Keep the
     // selected one on screen unless the user already scrolled away.
-    this.holdReturn = !this.showAll && isReturn(this.track) &&
+    this.holdReturn = !this.showAll && (this.haptic || isReturn(this.track)) &&
       count !== this.activeSources.size && !!this.stripPosition()?.visible
   }
 
@@ -261,8 +260,8 @@ export class SoundMixer extends AudioPanel {
   }
 
   private stripPosition() {
-    if (this.track === 'Master') return
-    const strip = this.renderRoot.querySelector<HTMLElement>(`mix-strip[track="${this.track}"]`)
+    if (!this.haptic && this.track === 'Master') return
+    const strip = this.renderRoot.querySelector<HTMLElement>(this.haptic ? 'haptic-strip' : `mix-strip[track="${this.track}"]`)
     // On compact consoles the source group becomes display:contents.
     const row = strip?.parentElement?.clientWidth ? strip.parentElement : strip?.parentElement?.parentElement
     if (!row || !strip) return
@@ -286,12 +285,22 @@ export class SoundMixer extends AudioPanel {
     this.requestUpdate()
   }
 
+  private showHaptics() {
+    const current = this.renderRoot.querySelector('.editor')
+    if (!this.haptic && current) this.scrollByTrack.set(this.track, current.scrollTop)
+    this.selectionId++
+    this.haptic = true
+    this.short = false
+    current?.scrollTo(0, 0)
+    this.revealStrip()
+  }
   private async show(track:TrackId,device?:Editor){
     this.chooseInitial = false
     this.retain(track)
     const current=this.renderRoot.querySelector('.editor')
-    const changing=track!==this.track
-    if(changing && current) this.scrollByTrack.set(this.track,current.scrollTop)
+    const changing=this.haptic || track!==this.track
+    if(changing && current && !this.haptic) this.scrollByTrack.set(this.track,current.scrollTop)
+    this.haptic = false
     this.track=track
     this.short=false
     if(device) {
@@ -313,7 +322,7 @@ export class SoundMixer extends AudioPanel {
     if (device) {
       const row=panel.querySelector<HTMLElement>(`rack-device[data-device="${device}"]`)
       row?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})
-      if (device === 'EQ') row?.querySelector<import('./equalizer').Equalizer>('eq-studio')?.revealPlot()
+      if (device === 'EQ') row?.querySelector<import('@waterfallsim/studio/ui/equalizer').Equalizer>('eq-studio')?.revealPlot()
     } else if (changing && panel.scrollTop === initial) {
       panel.scrollTop = this.scrollByTrack.get(track) ?? 0
     }
@@ -330,7 +339,7 @@ export class SoundMixer extends AudioPanel {
     const effect = availableEffects(hit.track).find(device => device === hit.device)
     if (effect && !this.renderRoot.querySelector(`rack-device[data-device="${effect}"]`)) {
       const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
-        ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
+        ?.querySelector<import('@waterfallsim/studio/ui/face-picker').FacePicker<RackEffect>>('face-picker')
       if (!picker?.previewChoice(effect)) return false
       // The first strip can expand below the phone viewport after focus.
       picker.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
@@ -338,20 +347,20 @@ export class SoundMixer extends AudioPanel {
       return `Add ${effectNames[effect]} to ${trackName(hit.track)} to set ${settingLabel(field)}.`
     }
     if (hit.device === 'Source') {
-      const source = this.renderRoot.querySelector<import('./audio').SoundStudio>('sound-studio')
+      const source = this.renderRoot.querySelector<import('@waterfallsim/studio/ui/audio').SoundStudio>('sound-studio')
       await source?.updateComplete
     }
-    const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
+    const eq=this.renderRoot.querySelector<import('@waterfallsim/studio/ui/equalizer').Equalizer>('eq-studio')
     if(eq){await eq.updateComplete;eq.selectBand(field)}
     if (hit.device === 'Reverb' || hit.device === 'ReturnReverb') {
-      const room = this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>(
+      const room = this.renderRoot.querySelector<import('@waterfallsim/studio/ui/reverb-device').ReverbDevice>(
         `rack-device[data-device="${hit.device}"] reverb-device`,
       )
       if (!room) return false
       await room.updateComplete
       room.inspect(field)
     }
-    const echo=this.renderRoot.querySelector<import('./echo-device').EchoDevice>('echo-device')
+    const echo=this.renderRoot.querySelector<import('@waterfallsim/studio/ui/echo-device').EchoDevice>('echo-device')
     if(echo){await echo.updateComplete;echo.inspect(field)}
     const found = await revealSetting(this,field)
     const gate = found ? undefined : eq?.gate(field)
@@ -367,17 +376,8 @@ export class SoundMixer extends AudioPanel {
     this.remember(patch)
     this.tune(patch)
   }
-  private restoreChannel(){
-    const id=this.track
-    if(id==='Master')return
-    const effects=Object.fromEntries(Object.entries(insertDefaults).filter(([k])=>insertOwners.get(k)?.id===id))
-    const effectChains = { ...(this.base??this.settings).effectChains }
-    delete effectChains[id]
-    const vintage = { ...(this.base??this.settings).vintageEQ }
-    delete vintage[id]
-    const boards={...(this.base??this.settings).vintageFX}
-    delete boards[id]
-    this.utility({effectChains,vintageFX:Object.keys(boards).length?boards:null,vintageEQ:Object.keys(vintage).length ? vintage : null,...effects,...resetAnalog(id),...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
+  private restoreChannel() {
+    if (this.track !== 'Master') this.utility(resetChannels(this.base ?? this.settings, this.track))
   }
   private utilities(){
     const id=this.track
@@ -441,7 +441,7 @@ export class SoundMixer extends AudioPanel {
   private strip(id:TrackId,index=0){
     return html`<mix-strip role="group" aria-label=${trackName(id)+' channel'}
       data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
-      .track=${id} .selected=${id===this.track}
+      .track=${id} .selected=${!this.haptic && id===this.track}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
       .otherReader=${this.side && this.reader ? this.otherReader : undefined}
       @flip-channel=${(e: CustomEvent<TrackId>) => { if (this.side) this.flip(opposite(this.side), e.detail) }}
@@ -458,23 +458,9 @@ export class SoundMixer extends AudioPanel {
       // grid gestures belong to one visit, even on identical settings.
       case 'Echo':return html`<echo-device .editVisit=${this.scene} .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<MixerUndo>)=>{this.restore=event.detail}}></echo-device>`
+      case 'Stereoizer':return html`<stereoizer-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></stereoizer-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
-      case 'Dry':return html`<div class="dry-fx">
-        ${(['audioDrive','audioCutoff','audioEcho','audioOrbit'] as const).map(key=>{
-          const power = `${key}Off` as const
-          const on = (this.base ?? s)[power] < .5
-          const label = controls[key][0]
-          return html`<section aria-label=${label}>
-            <button type="button" data-setting=${power} aria-label=${label + ' enabled'}
-              aria-pressed=${on} aria-description=${advice[power]}
-              @focus=${() => { this.mapping = power }}
-              @click=${()=>this.tune({ [power]: +on })}>${on ? 'On' : 'Off'}</button>
-            ${this.dial(key, label)}
-          </section>`
-        })}
-        <small>Dry mix only · Drive → low pass → parallel echo and trails · Returns join after these effects</small>
-      </div>`
       case 'Source':return html`<sound-studio .deck=${this.deck} .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
     }
@@ -485,7 +471,7 @@ export class SoundMixer extends AudioPanel {
     const folded=this.folded.has(this.track+device)
     return html`<rack-device role="region" data-device=${device}
       aria-label=${name+' · '+titles[device]} .heading=${title} .number=${number} .folded=${folded}
-      .track=${this.track} .stage=${device === 'Limiter' ? 'Limiter' : 'Source'}
+      .track=${this.track} .stage=${isOutputStage(device) ? device : 'Source'}
       .reader=${this.audioState === 'running' && !this.paused ? this.channelReader : undefined}
       @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
       ${this.editor(device)}
@@ -493,14 +479,15 @@ export class SoundMixer extends AudioPanel {
   }
   private rack() {
     const id = this.track
-    const first = id==='Master' ? 'Dry' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
-    return html`${this.fixed(first,1)}
+    const first = id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
+    const afterInserts = id === 'Master' ? rackOrder(this.base??this.settings,id).length + 1 : 0
+    return html`${id==='Master' ? nothing : this.fixed(first,1)}
       ${this.effects.channel(id, {
         scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
         enabled: this.audioState === 'running', paused: !!this.paused,
       })}
       ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.channelReader)}
-      ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
+      ${id==='Master' ? outputStages.map((device, index) => this.fixed(device, afterInserts + index)) : nothing}`
   }
   protected override render(){
     this.presentControls(this.scene)
@@ -517,6 +504,9 @@ export class SoundMixer extends AudioPanel {
             </div>` : nothing}
           </div>
           ${tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
+          <haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
+            .mix=${this.audio?.haptics} .paused=${this.paused} .selected=${!!this.haptic}
+            @select-haptics=${this.showHaptics}></haptic-strip>
         </div>
         ${this.strip('Master')}
       </div>
@@ -525,16 +515,18 @@ export class SoundMixer extends AudioPanel {
 
   /** The devices of the selected strip, under the bar that folds them. */
   private chain() {
+    const name = this.haptic ? 'Haptics' : trackName(this.track)
     return html`<div class="rack">
         <button class="chain-title" aria-expanded=${!this.short} aria-controls="devices"
           title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
-          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${sourceIcon(this.track, 16)}${trackName(this.track)} · Signal chain
+          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${this.haptic ? nothing : sourceIcon(this.track, 16)}${name} · Signal chain
         </button>
         ${maker}
-        ${this.short ? nothing : this.utilities()}
+        ${this.short || this.haptic ? nothing : this.utilities()}
       </div>
-      ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${trackName(this.track)+' signal chain'}>
-        ${keyed(this.track,this.rack())}
+      ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${name+' signal chain'}>
+        ${this.haptic ? html`<haptic-chain .audio=${this.audio}
+          .running=${this.audioState === 'running' && !this.paused}></haptic-chain>` : keyed(this.track,this.rack())}
       </section>`}`
   }
 }

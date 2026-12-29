@@ -1,14 +1,15 @@
-import { colorTargets } from '../sim/color'
-import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
-import type { Parameter, Settings } from '../sim/settings'
-import { bandEnabled, bands, zones } from '../sim/zones'
-import { type AppId, appDirectory, appGlyph } from './app-directory'
-import { definitionOf } from './apps'
-import type { Field } from './fields'
-import { instrumentFor, instrumentOn } from './instrument-catalog'
-import { mixerAddress } from './mixer-address'
-import { returnStatus } from './return-status'
-import { sensorRoute } from './sensor-layout'
+import { sourceOn } from '@waterfallsim/studio/scene/arrival'
+import { colorTargets } from '@waterfallsim/studio/scene/color'
+import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '@waterfallsim/studio/scene/mixer'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { bandEnabled, bands, zones } from '@waterfallsim/studio/scene/zones'
+import { type AppId, appDirectory, appGlyph } from '@waterfallsim/studio/ui/app-directory'
+import { definitionOf } from '@waterfallsim/studio/ui/apps'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { instrumentFor, instrumentOn } from '@waterfallsim/studio/ui/instrument-catalog'
+import { mixerAddress } from '@waterfallsim/studio/ui/mixer-address'
+import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { sensorRoute } from '@waterfallsim/studio/ui/sensor-layout'
 import { html, nothing } from 'lit'
 
 const extras = {
@@ -50,7 +51,9 @@ export function sourceStatus(s: Settings | undefined, id: MeterId, solo = s && a
   if (s[mixKey(id, 'Mute')] >= .5) return 'Muted'
   if (!busAudible(s, id, solo)) return 'Solo excluded'
   if (s[mixKey(id, 'Dry')] <= -60) return 'Dry off'
-  if (strips.get(id)?.sources.every(key => !s[key] || (owner && instrumentFor(key) !== owner))) return 'Source off'
+  const strip = strips.get(id)
+  if (strip && (id === 'Falls' ? !sourceOn(s, strip) :
+    strip.sources.every(key => !s[key] || (owner && instrumentFor(key) !== owner)))) return 'Source off'
   return ''
 }
 

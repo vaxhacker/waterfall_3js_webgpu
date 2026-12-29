@@ -1,18 +1,18 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { videoPreview } from './video-preview'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { videoPreview } from '@waterfallsim/studio/ui/video-preview'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Crossfader } from '../sim/crossfader'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import type { Crossfader } from '@waterfallsim/studio/scene/crossfader'
 import {
   copyVideoTransition, dialsOf, isLayer, switcherDefaults, switcherFor,
   videoMoves, videoWipes, videoLayers, type Switch, type Switcher, type VideoTransition,
-} from '../sim/switcher'
-import { emit, focusWindow } from './events'
-import { MixPart } from './mix-part'
-import { switchMark } from './switcher-marks'
-import { videoDiagram } from './video-diagram'
-import { videoFields } from './video-fields'
-import { videoLength } from './video-transport'
+} from '@waterfallsim/studio/scene/switcher'
+import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
+import { MixPart } from '@waterfallsim/studio/ui/mix-part'
+import { switchMark } from '@waterfallsim/studio/ui/switcher-marks'
+import { videoDiagram } from '@waterfallsim/studio/ui/video-diagram'
+import { videoFields } from '@waterfallsim/studio/ui/video-fields'
+import { videoLength } from '@waterfallsim/studio/ui/video-transport'
 import styles from './styles/video-transition.css'
 
 const banks = { Wipes: videoWipes, Moves: videoMoves, Layers: videoLayers }

@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from 'lit'
-import type { AnalyticsMode } from '../analytics'
+import type { AnalyticsMode } from '@waterfallsim/studio/app/analytics'
 
 const choices = ['off', 'standard', 'extended'] as const
 

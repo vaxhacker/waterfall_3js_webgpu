@@ -1,10 +1,10 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
-import type { Channel, Settings } from '../sim/settings'
-import { lfoColors } from './fields'
-import { scope } from './lfo-scope'
+import type { Channel, Settings } from '@waterfallsim/studio/scene/settings'
+import { lfoColors } from '@waterfallsim/studio/ui/fields'
+import { scope } from '@waterfallsim/studio/ui/lfo-scope'
 import styles from './styles/lfo-wave.css'
 import screens from './styles/lfo-scope.css'
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 /** The wave of one LFO, in step with the scene. It reads the clock by itself
  * while someone can see it, so nothing around it is drawn again. */

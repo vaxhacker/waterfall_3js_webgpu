@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const formDials = {
   orbRibbons: [

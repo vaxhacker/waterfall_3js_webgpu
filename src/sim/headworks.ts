@@ -1,10 +1,10 @@
-import { landedShare } from './boil-away'
+import { landedShare } from '@waterfallsim/studio/scene/boil-away'
 import {
   basinLimit, gateFlow, maxDischarge, nominalHead, reservoirLimit, weirFlow, worksRunning,
-} from './headworks-design'
-import { riverSupply } from './inflow'
-import type { Settings } from './settings'
-import { maxWaveSteps, stations, TransitTube } from './transit-tube'
+} from '@waterfallsim/studio/scene/headworks-design'
+import { riverSupply } from '@waterfallsim/studio/scene/inflow'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { maxWaveSteps, stations, TransitTube } from '@waterfallsim/studio/scene/transit-tube'
 
 type Sample = {
   time: number

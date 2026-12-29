@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
-import { focusedKey } from '../controls/focused-key'
-import { emit } from './events'
+import { focusedKey } from '@waterfallsim/sdk/input'
+import { emit } from '@waterfallsim/studio/ui/events'
 import controls from './styles/binding-controls.css'
 import styles from './styles/shortcut-editor.css'
 

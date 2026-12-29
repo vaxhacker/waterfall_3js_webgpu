@@ -1,12 +1,12 @@
-import { boilAmount, boilSpan } from './boil-away'
-import { CascadeTransit } from './cascade'
-import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
-import { riverFlow, riverVelocity } from './discharge'
-import { dyeCurrent, type DyeCurrent, type DyeLanding } from './dye-current'
-import { airTime, fallTime, LIP } from './nappe'
-import { draftFrame } from './frames'
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
+import { boilAmount, boilSpan } from '@waterfallsim/studio/scene/boil-away'
+import { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
+import { riverAt, riverReach, stationVelocity, stationWidth } from '@waterfallsim/studio/scene/channel'
+import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/discharge'
+import { dyeCurrent, type DyeCurrent, type DyeLanding } from '@waterfallsim/studio/scene/dye-current'
+import { airTime, fallTime, LIP } from '@waterfallsim/studio/scene/nappe'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
 // Ordered sections through three material lines. Keep x in bank fractions,
 // z in negative upstream metres then normalized flight time, and switch to

@@ -1,6 +1,6 @@
-import { machineExcavated, machinePresent, wristOffset } from '../sim/machines'
-import type { Settings } from '../sim/settings'
-import type { Point, Triangle } from './architecture'
+import { machineExcavated, machinePresent, wristOffset } from '@waterfallsim/studio/scene/machines'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point, Triangle } from '@waterfallsim/studio/graphics/architecture'
 import {
   add,
   axis,
@@ -38,10 +38,10 @@ import {
   steel,
   concrete,
   armor,
-} from './machine-kit'
-import { cableRuns, pumpLab, pylons } from './machine-station'
-import { welding } from './machine-crew'
-import { portalCranes, wreck } from './machine-dock'
+} from '@waterfallsim/studio/graphics/machine-kit'
+import { cableRuns, pumpLab, pylons } from '@waterfallsim/studio/graphics/machine-station'
+import { welding } from '@waterfallsim/studio/graphics/machine-crew'
+import { portalCranes, wreck } from '@waterfallsim/studio/graphics/machine-dock'
 const { sin, cos, hypot } = Math
 
 // Successive vertebrae follow a single tendon. The fins point back along

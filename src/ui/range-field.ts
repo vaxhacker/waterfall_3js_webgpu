@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, type HTMLTemplateResult } from 'lit'
 
 interface RangeField {
   label: string
@@ -12,7 +12,7 @@ interface RangeField {
   change: (value: number) => void
 }
 
-export function rangeInput({ label, name, value, min, max, step, unit, tip, change }: RangeField) {
+export function rangeInput({ label, name, value, min, max, step, unit, tip, change }: RangeField): HTMLTemplateResult {
   return html`<input
     type="range"
     aria-label=${name ?? label}
@@ -27,7 +27,7 @@ export function rangeInput({ label, name, value, min, max, step, unit, tip, chan
 }
 
 /** A labelled transport control for continuous values outside the modulation matrix. */
-export function rangeField(field: RangeField) {
+export function rangeField(field: RangeField): HTMLTemplateResult {
   const { label, value, unit, tip } = field
   return html`<label title=${tip}>${label}${rangeInput(field)}<output>${value} ${unit}</output></label>`
 }

@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { columnWidth, peclet, yearsThrough } from '../../../encyclopedia/models/columns'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
-import { paintColumns, place, size } from '../pictures/columns'
+import { columnWidth, peclet, yearsThrough } from '@waterfallsim/studio/encyclopedia/models/columns'
+import { BenchModel, type Note } from '@waterfallsim/studio/ui/reference/bench-model'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import type { Callout } from '@waterfallsim/studio/ui/reference/callout-layer'
+import { plateHeight } from '@waterfallsim/studio/ui/reference/plate-frame'
+import { paintColumns, place, size } from '@waterfallsim/studio/ui/encascada/pictures/columns'
 
 const notes: Record<string, Note> = {
   top: { title: 'Top of the flow.', text: 'It cools first and shrinks. Cracks start at random, meet, and settle into cells with mostly five to seven sides.' },

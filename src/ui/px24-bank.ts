@@ -1,8 +1,8 @@
-import { initialPattern } from '../sim/px24'
-import { loadProgram, matchesProgram, px24Presets } from '../sim/px24-presets'
-import type { Settings } from '../sim/settings'
-import type { PresetPainter } from './preset-strip'
-import type { Recipe } from './recipes'
+import { initialPattern } from '@waterfallsim/studio/scene/px24'
+import { loadProgram, matchesProgram, px24Presets } from '@waterfallsim/studio/scene/px24-presets'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { PresetPainter } from '@waterfallsim/studio/ui/preset-strip'
+import type { Recipe } from '@waterfallsim/studio/ui/recipes'
 
 const starter = initialPattern()
 // A personal pattern, like a factory program, leaves transport and mutes alone.

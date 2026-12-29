@@ -1,8 +1,8 @@
-import { once } from '../sim/once'
-import { tours, type Cue, type Tour } from '../sim/tours'
-import { tourTiming } from '../sim/tour-timing'
-import { transitionDuration } from '../sim/transition'
-import type { Feat } from './catalog'
+import { once } from '@waterfallsim/studio/scene/once'
+import { tours, type Cue, type Tour } from '@waterfallsim/studio/scene/tours'
+import { tourTiming } from '@waterfallsim/studio/scene/tour-timing'
+import { transitionDuration } from '@waterfallsim/studio/scene/transition'
+import type { Feat } from '@waterfallsim/studio/achievements/catalog'
 
 /** A long tour needs stops, not one very long hold. */
 const longestHold = 15

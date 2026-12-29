@@ -1,5 +1,21 @@
 # Listening to Hidden Sanctuary
 
+**A walk with two ears** · *The microphone walked from the pool to the bank. The cable took the scenic route.*
+
+[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../../postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/pool.webp)
+
+Listen to the same stretch of water from Close, Pool and Bank. Hold one position and toggle the reflections to hear how much of the change belongs to the room.
+
+[field-study.mjs](../../../build/field-study.mjs) · [Field recorder](../../field-recorder/README.md)
+
+## From the recorder to the stand
+
+| **Field Recorder** | **Microphones** |
+| --- | --- |
+| [![The Field Recorder and its recording controls over Multnomah Falls](../../postcards/field.webp)](../../postcards/field.webp) | [![The microphone desk in Field Recorder over Multnomah Falls](../../postcards/mics.webp)](../../postcards/mics.webp) |
+
 From the repository root with the project dependencies installed, run
 `node build/field-study.mjs`. Open `.cache/field-listening.html` in a browser.
 Playback starts only when you press Play. No microphone permission is needed.
@@ -113,3 +129,7 @@ The second check renders both decks offline through all seven stops and
 back to the opening take. It checks the active recordings, shared instrument
 download, Scene IR, peak and both channels in 100 ms windows after startup.
 Neither check measures physical speaker output.
+
+---
+
+[↑ reviews](../README.md) · [Postcards](../../postcards/README.md) · [WaterfallSim](../../../README.md)

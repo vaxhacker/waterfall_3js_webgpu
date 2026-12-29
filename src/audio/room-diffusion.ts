@@ -1,6 +1,6 @@
-import type { delayLine } from './delay-line'
-import type { variableClock } from './variable-clock'
-import type { platePickup } from './plate-modes'
+import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import type { variableClock } from '@waterfallsim/studio/audio/variable-clock'
+import type { platePickup } from '@waterfallsim/studio/audio/plate-modes'
 
 /** A stretched, lossless allpass cascade. One delay cell per sample of
  * spacing in each section. Positive and negative gains disperse opposite ends. */

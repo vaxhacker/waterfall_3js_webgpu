@@ -1,12 +1,12 @@
 import { html } from 'lit'
-import { diagrams, type Diagram } from '../../encyclopedia/entry'
-import { emit } from '../events'
+import { diagrams, type Diagram } from '@waterfallsim/studio/encyclopedia/entry'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/diagrams-page.css'
-import { BookPage } from './book-page'
-import { diagramPictures } from './pictures/keys'
-import '../reference/picture-key'
+import { BookPage } from '@waterfallsim/studio/ui/encascada/book-page'
+import { diagramPictures } from '@waterfallsim/studio/ui/encascada/pictures/keys'
+import '@waterfallsim/studio/ui/reference/picture-key'
 
 const notes: Record<Diagram, string> = {
   retreat: 'Niagara cut away. Run the gorge from the ice age to today, or take one rock fall at a time.',

@@ -1,12 +1,12 @@
 /** AUDIOWARMER on the audio thread, and the text that brings it there. */
-import { triode } from '../audio/triode'
-import { oxide } from '../audio/oxide'
-import { bandBend } from './audiowarmer-bands'
-import { halfBand, baseHalfBand as narrow, upperHalfBand as wide } from './half-band'
-import { squeeze, type WarmFrame } from './audiowarmer-catalog'
-import { diodePair, warmStage } from './audiowarmer-color'
-import { warmKernel } from './audiowarmer-kernel'
-import { stripProcessor } from './strip-worklet'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { oxide } from '@waterfallsim/studio/audio/oxide'
+import { bandBend } from '@waterfallsim/studio/scene/audiowarmer-bands'
+import { halfBand, baseHalfBand as narrow, upperHalfBand as wide } from '@waterfallsim/studio/scene/half-band'
+import { squeeze, type WarmFrame } from '@waterfallsim/studio/scene/audiowarmer-catalog'
+import { diodePair, warmStage } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { warmKernel } from '@waterfallsim/studio/scene/audiowarmer-kernel'
+import { stripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
 /** The kernel with all it needs, for a test or a measurement. */
 export const makeWarmth = (rate: number, first: WarmFrame) => warmKernel(rate, first, squeeze, halfBand, narrow, wide, warmStage, diodePair(), bandBend, triode, oxide)

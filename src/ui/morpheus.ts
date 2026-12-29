@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { SlideOptions } from '../sim/slides'
-import { emit } from './events'
-import { morphTraces } from './morph-traces'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { morphTraces } from '@waterfallsim/studio/ui/morph-traces'
 import styles from './styles/morpheus.css'
 
 /** The editor owns the cue. Scrubbing only moves its playhead. */

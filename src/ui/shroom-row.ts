@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, svg } from 'lit'
-import { mushrooms } from '../sim/life'
-import { advice } from './advice'
-import { emit } from './events'
-import { type MushroomKind, shroomDrawings } from './shroom-shapes'
+import { mushrooms } from '@waterfallsim/studio/scene/life'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { type MushroomKind, shroomDrawings } from '@waterfallsim/studio/ui/shroom-shapes'
 import styles from './styles/shroom-row.css'
 
 const choices = [...mushrooms.filter(kind => kind !== 'Mixed grove'), 'Mixed grove'] as const

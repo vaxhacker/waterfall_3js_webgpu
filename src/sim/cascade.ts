@@ -1,9 +1,11 @@
-import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
-import { boilAmount, boils, boilSpan, landedShare, liquidShare } from './boil-away'
-import { clockBlock, inBlocks } from './long-clock'
-import { fallTime, tallTime } from './nappe'
-import { sputterValve } from './nozzle'
-import type { Settings } from './settings'
+import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from '@waterfallsim/studio/scene/transit-tube'
+import { boilAmount, boils, boilSpan, landedShare, liquidShare } from '@waterfallsim/studio/scene/boil-away'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { lowerPace, poolFlights } from '@waterfallsim/studio/scene/gorge-flow'
+import { clockBlock, inBlocks } from '@waterfallsim/studio/scene/long-clock'
+import { fallTime, tallTime } from '@waterfallsim/studio/scene/nappe'
+import { sputterValve } from '@waterfallsim/studio/scene/nozzle'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const cascadeDefaults = {
   fallDirection: 1,
@@ -64,6 +66,22 @@ const mistStep = .5
 export const noBoil: readonly number[] = Array.from({ length: 8 + stations }, () => 0)
 export const MAX_WAVE_STEPS = maxWaveSteps
 
+/** Travel to the pool that drives the wave grid and carries dye. */
+export const poolTravel = (s: Settings) => hasGorge(s) ? 1 + poolFlights + lowerPace(s) : 1
+
+/** Match runoffFlow(lowerLane(1.)) in the gorge. The first runoff station
+ * is one interval beyond the upper impact. Use the last sample at the end. */
+export function poolFeed(s: Settings, transit: CascadeTransit, feed: number) {
+  let q = transit.profile[15] ?? feed
+  if (hasGorge(s)) {
+    const u = Math.min(15, (poolTravel(s) - 1) * 15 - 1)
+    const i = Math.min(14, Math.floor(u)), a = transit.runoff[i] ?? q
+    const b = transit.runoff[i + 1] ?? a
+    q = a + (b - a) * (u - i)
+  }
+  return feed + (q - feed) * transportWeight(s)
+}
+
 /** A fixed strip of delayed discharge values. Upwind interpolation follows
  * the signed velocity and stays bounded even at extreme fall speeds. */
 export class CascadeTransit {
@@ -77,6 +95,8 @@ export class CascadeTransit {
   // discharge until the wave solver consumes that batch. This is transient
   // like the wave grid itself, never part of a save or a photo checkpoint.
   private readonly arrivals = new Float64Array(MAX_WAVE_STEPS)
+  // The metered mass balance and mist still use the first landing.
+  private lowerArrivals?: Float64Array
   private ticks = 0
   private initialized = false
   seconds = 0
@@ -141,7 +161,12 @@ export class CascadeTransit {
     if (!tube) this.transport(s, dt, flow, slow)
     const arrival = tube ? tube.advance(s, dt, flow, slow, this.profile, this.runoff)
       : flow + (this.profile[15]! - flow) * s.fallDelay
-    this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = arrival
+    const tick = this.ticks++ % MAX_WAVE_STEPS
+    this.arrivals[tick] = arrival
+    if (hasGorge(s)) {
+      this.lowerArrivals ??= new Float64Array(MAX_WAVE_STEPS)
+      this.lowerArrivals[tick] = poolFeed(s, this, flow)
+    } else if (this.lowerArrivals) this.lowerArrivals[tick] = arrival
     // Without the new mist, or with the water rising, the past is not kept. It
     // follows the arrival, so a slider raised while paused shows a full plume.
     const kept = (s.realPlume + s.realVeil > 0 || boils(s)) && speed >= 0
@@ -159,9 +184,10 @@ export class CascadeTransit {
     const level = (k: number) => Math.round(255 * Math.sqrt(Math.min(1, landed * this.mist[4 * k + 3]! / 24)))
     return [0, 3].map((k) => level(k) + 256 * level(k + 1) + 65536 * level(k + 2))
   }
-  discharge(ticksAgo: number) {
+  discharge(ticksAgo: number, lower = false) {
     if (ticksAgo >= this.ticks || ticksAgo >= MAX_WAVE_STEPS) return undefined
-    return this.arrivals[(this.ticks - 1 - ticksAgo) % MAX_WAVE_STEPS]
+    const history = lower ? this.lowerArrivals : this.arrivals
+    return history?.[(this.ticks - 1 - ticksAgo) % MAX_WAVE_STEPS]
   }
   private transport(s: Settings, dt: number, flow: number, flight: number) {
     const speed = s.fallDirection
@@ -208,10 +234,12 @@ export class CascadeTransit {
    * arrivalFlow() at all stations, ignoring less than a millilitre per second. */
   flowing(s: Settings, feed: number) {
     const delay = transportWeight(s)
-    return (
-      feed * (1 - delay) > 0 ||
-      (delay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * delay > 1e-6)))
-    )
+    if (feed * (1 - delay) > 0) return true
+    if (delay <= 0 || !this.initialized) return feed > 0
+    // In the gorge the last of the water can still be crossing the
+    // intermediate pool or falling below its lip after the first sheet clears.
+    const wet = (q: number) => q * delay > 1e-6
+    return this.profile.some(wet) || (hasGorge(s) && this.runoff.some(wet))
   }
   /** With settings, the coils are those of the cord that they show. Turns may have
    * moved since the last tick, as in a scene that is paused. */

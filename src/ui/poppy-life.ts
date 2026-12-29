@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { poppyLife, stemStage } from '../sim/poppies'
-import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import { poppyLife, stemStage } from '@waterfallsim/studio/scene/poppies'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { PressDrag, snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/poppy-life.css'
 
 const { opens, falls, bare, dry } = poppyLife

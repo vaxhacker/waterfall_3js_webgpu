@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank05 = {
   // Topology
@@ -200,7 +200,10 @@ export const bank05 = {
     audioGrains: 44,
     audioRoar: 29,
     audioPulse: 33,
-    audioOrbit: 77,
+    audioMixGrainsTapeA: -3.8,
+    audioReturnEchoCross: 98,
+    audioReturnEchoBeats: 8,
+    audioReturnEchoHighCut: 3370,
     audioMixMetalPan: 17,
     audioMixGrainsPan: -9,
   },
@@ -303,8 +306,8 @@ export const bank05 = {
     audioSpread: 65,
     audioEqSideAGain: -4.2,
     audioWidth: 116,
-    audioOrbit: 61,
-    audioCutoff: 3230,
+    audioMixRingsTapeA: -6.4,
+    audioToneMasterHigh: -4.7,
     audioPad: 23,
     audioRoar: 17,
   },
@@ -454,8 +457,8 @@ export const bank05 = {
     audioMixGrainsPan: 12,
     audioEqSideAGain: -3.6,
     audioSpread: 64,
-    audioCutoff: 2890,
-    audioEcho: 47,
+    audioEqHighCut: 3790,
+    audioMixBellsTapeA: -3.5,
     audioWidth: 132,
     audioGrainSize: 138,
     audioGrainRise: 22,
@@ -538,7 +541,9 @@ export const bank05 = {
     audioHumanize: 5,
     audioMixRingsDry: 1.8,
     audioMixRingsTapeB: -7.7,
-    audioEcho: 47,
+    audioMixRingsTapeA: -3.7,
+    audioReturnEchoFeedback: 27,
+    audioReturnEchoLowCut: 210,
     audioBeat: 36,
     audioMixDrumsTapeB: -9,
     audioMixFieldPan: 5,

@@ -1,5 +1,5 @@
-import { LIP } from '../sim/nappe'
-import type { designSurface } from '../sim/designer-flow'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import type { designSurface } from '@waterfallsim/studio/scene/designer-flow'
 
 export type Point = { x: number; y: number; z: number }
 export type Pixel = { x: number; y: number }

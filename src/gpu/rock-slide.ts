@@ -1,11 +1,11 @@
-import type { RockProfile } from '../sim/rock-profile'
-import { slideFront } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import { maxRows, SlideFlow, slideFloats, slideLanes, slideRows } from '../sim/slide-flow'
-import { SlideLevels } from '../sim/slide-levels'
-import type { Terrain } from '../sim/terrain'
-import type { Support } from './mesh-survey'
-import { allocateTogether, type ResourceGroup } from './resources'
+import type { RockProfile } from '@waterfallsim/studio/scene/rock-profile'
+import { slideFront } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { maxRows, SlideFlow, slideFloats, slideLanes, slideRows } from '@waterfallsim/studio/scene/slide-flow'
+import { SlideLevels } from '@waterfallsim/studio/scene/slide-levels'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Support } from '@waterfallsim/studio/graphics/mesh-survey'
+import { allocateTogether, type ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 
 /** Columns of the sheet, as in slide-water.wgsl: three a lane, and more in each
  * of the two gaps, where the sheet lies over the stone that parts it. */

@@ -1,20 +1,20 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { observeSize } from './observe-size'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement, nothing, type CSSResultGroup, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit'
-import { Mask } from './placement/mask'
-import type { TextSetting } from './catalog'
+import { Mask } from '@waterfallsim/studio/ui/placement/mask'
+import type { TextSetting } from '@waterfallsim/studio/ui/catalog'
 import { repeat } from 'lit/directives/repeat.js'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import type { Chosen, Place } from './chosen'
-import { drawLand, poolArea, type LandArea } from './deer-land'
-import type { Pull } from './drag-target'
-import './drag-target'
-import { emit } from './events'
-import type { Held, Placing, Standing } from './placing'
-import { arrowStep, PressDrag } from './press-drag'
-import { apart, type Offer, type Site } from './sites'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Chosen, Place } from '@waterfallsim/studio/ui/chosen'
+import { drawLand, poolArea, type LandArea } from '@waterfallsim/studio/ui/deer-land'
+import type { Pull } from '@waterfallsim/studio/ui/drag-target'
+import '@waterfallsim/studio/ui/drag-target'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Held, Placing, Standing } from '@waterfallsim/studio/ui/placing'
+import { arrowStep, PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { apart, type Offer, type Site } from '@waterfallsim/studio/ui/sites'
 import styles from './styles/bank-map.css'
 
 export const degrees = 180 / Math.PI
@@ -100,7 +100,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** What stands on the land, all of them in one picture. */
   protected abstract picture(): TemplateResult
   /** What a finger presses, over the picture. */
-  protected abstract mark(heading: number): TemplateResult | ''
+  protected abstract mark(heading: number, thing: Thing): TemplateResult | ''
   protected abstract handle(heading: number): TemplateResult
   /** The mark of a free place. */
   protected abstract spot(site: Site): TemplateResult
@@ -358,7 +358,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"
         aria-label=${`${name}, ${label}, ${whereabouts(thing, this.placing?.water)}`} aria-description="Arrow keys move it, with Shift to the next place. Delete removes it."
         @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
-        @keydown=${inputDispatcher.focused(this.keys)} @click=${() => { this.ring.slot = slot }}>${this.mark(heading)}</button>
+        @keydown=${inputDispatcher.focused(this.keys)} @click=${() => { this.ring.slot = slot }}>${this.mark(heading, thing)}</button>
       ${chosen ? html`<drag-target class="turn" .gesture=${this.drag} @lostpointercapture=${this.drag.cancel}
           style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
           text=${facing} hint="Drag to turn it." @pull-start=${() => { this.take(slot, true); this.grip = turn }} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, this.grip)}

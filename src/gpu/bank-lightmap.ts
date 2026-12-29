@@ -1,4 +1,4 @@
-import type { Terrain } from '../sim/terrain'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
 type Bank = Pick<Terrain, 'heights' | 'spacing'>
 const channels = 4

@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
-import type { Crossfader } from '../sim/crossfader'
-import type { ABSlider } from './ab-slider'
-import './ab-slider'
-import { MixPiece, refreshMix } from './mix-part'
-import type { Span } from './span-slider'
+import type { Crossfader } from '@waterfallsim/studio/scene/crossfader'
+import type { ABSlider } from '@waterfallsim/studio/ui/ab-slider'
+import '@waterfallsim/studio/ui/ab-slider'
+import { MixPiece, refreshMix } from '@waterfallsim/studio/ui/mix-part'
+import type { Span } from '@waterfallsim/studio/ui/span-slider'
 import styles from './styles/mix-fader.css'
 
 /** The A/B fader, with the loop range marked above it. */

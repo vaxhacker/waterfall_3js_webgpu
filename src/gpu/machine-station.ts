@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point } from '@waterfallsim/studio/graphics/architecture'
 import {
   add,
   armor,
@@ -27,7 +27,7 @@ import {
   tubeLight,
   up,
   type Shop,
-} from './machine-kit'
+} from '@waterfallsim/studio/graphics/machine-kit'
 
 const { sin, cos } = Math
 

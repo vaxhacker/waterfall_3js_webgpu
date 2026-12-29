@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Hold, SettingHold } from '../sim/drivers'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { snap } from './press-drag'
+import type { Hold, SettingHold } from '@waterfallsim/studio/scene/drivers'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { snap } from '@waterfallsim/studio/ui/press-drag'
 
 export interface Glide {
   readonly to: number

@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { live } from 'lit/directives/live.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/star-rating.css'
 
 /** A name with a row of stars. Knows nothing about what is rated.
@@ -11,7 +11,7 @@ import styles from './styles/star-rating.css'
  *
  * @fires rate with the number of stars, 0 for none */
 export class StarRating extends LitElement {
-  static override styles = [...foundation, styles]
+  static override styles = [...controlStyles, styles]
   static override properties = { label: {}, hint: {}, value: { type: Number }, most: { type: Number }, disabled: { type: Boolean, reflect: true } }
   declare label: string
   /** What the name means, under the pointer and for screen readers. */

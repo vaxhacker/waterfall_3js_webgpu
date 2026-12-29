@@ -17,7 +17,7 @@ Each scene has **one path** in this browser. Finishing a new recording replaces 
 
 ## Playtest a flight
 
-In **Achievements**, search for **playtest pathfinder**. You can earn three medals in one take. Fly for at least one second and steer while the window is folded. Stop and wait for **Path saved** to earn **Flight Recorder** and **Clear View**. Press **Play** and let the flight run to the end for **Second Pass**.
+In **Achievements → Playtesting**, search for **PATHFINDER**. You can earn three medals in one take. Fly for at least one second and steer while the window is folded. Stop and wait for **Path saved** to earn **Flight Recorder** and **Clear View**. Press **Play** and let the flight run to the end for **Second Pass**.
 
 ## Pilot controls
 

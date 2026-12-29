@@ -1,9 +1,9 @@
-import { softRail } from '../audio/headroom'
-import { valveDelay, valveTable, quadValve } from '../audio/quad-valve'
-import { triode } from '../audio/triode'
-import { crossover } from '../audio/crossover'
-import { variableClock } from '../audio/variable-clock'
-import type { ConverterDesign } from './converter-design'
+import { softRail } from '@waterfallsim/studio/audio/headroom'
+import { valveDelay, valveTable, quadValve } from '@waterfallsim/studio/audio/quad-valve'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { crossover } from '@waterfallsim/studio/audio/crossover'
+import { variableClock } from '@waterfallsim/studio/audio/variable-clock'
+import type { ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
 
 export interface ConverterMeter {
   input: number
@@ -80,23 +80,6 @@ export function converterKernel(
   let frame = 0, phase = 0, ticks = 0, warm = 0
   let first = true, active = 0, reduced = 0, rate = 0
   let drive = 1, trim = 1, mix = 0, fold = 0, images = 0, jitter = 0, dither = 0
-
-  // A topology-preserving state variable filter per ear at both insertion
-  // points. Crossfade modes and position without switching filter history.
-  let g = 0, damping = 1, inverse = 1, post = 0
-  let low = 0, high = 0, band = 0, notch = 0
-  function filter() {
-    let memory1 = 0, memory2 = 0
-    return (x: number, gain: number) => {
-      const v1 = (memory1 + g * (x - memory2)) * inverse
-      const v2 = memory2 + g * v1
-      memory1 = 2 * v1 - memory1
-      memory2 = 2 * v2 - memory2
-      const b = damping * v1
-      return x + gain * (low * (v2 - x) - high * (v2 + b) + band * (b - x) - notch * b)
-    }
-  }
-  const beforeL = filter(), beforeR = filter(), afterL = filter(), afterR = filter()
 
   // Signed code counts encode mid-tread (+), mid-rise (−) and Off (0).
   // A short transition between quantizers avoids a hard bit-depth switch.
@@ -229,6 +212,71 @@ export function converterKernel(
     return direct * (1 - sockets) ** 2 + 2 * one * sockets * (1 - sockets) + both * sockets ** 2
   }
 
+  // Two moving playback heads share a clock across both ears. Their delay
+  // changes by 1 - ratio each frame. The head that wraps has zero weight.
+  const spanPitch = Math.round(.048 * host)
+  const pitchMask = 2 ** Math.ceil(Math.log2(spanPitch + 8)) - 1
+  let turn = 0, speed = 1, transpose = 0, law = 0
+  let machine = 0, amount = 0, railMix = 0, capturePole = 0, corner = 0
+  const bandwidth = [1, .395, .44, .47, .31, .39, .36]
+  const replay = [3, 2, 3, 3, 1, 3, 2]
+  const pole = (hz: number) => -Math.expm1(-2 * Math.PI * hz / host)
+  function sampler() {
+    const history = new Float32Array(pitchMask + 1)
+    const state = new Float64Array(6)
+    let base = 0, emphasis = 0
+    function reset() { state.fill(0); base = emphasis = 0 }
+    function record(x: number) {
+      if (!amount) return x
+      base += capturePole * (x - base)
+      const bright = x - base
+      // Input headroom is independent of the selected quantizer and dither.
+      let v = base
+      if (machine === 1) v = Math.tanh(1.15 * base) / 1.15
+      if (machine === 2) v = base + .32 * bright
+      if (machine === 3) v = base + .72 * bright
+      if (machine === 4) v = Math.max(-.84, Math.min(.84, base + .48 * bright))
+      if (machine === 5) v = (base + .17 * bright) / Math.sqrt(1 + .45 * base * base)
+      if (machine === 6) {
+        emphasis += .22 * (base - emphasis)
+        v = Math.tanh(.94 * (base + .26 * (base - emphasis))) / .94
+      }
+      return x + amount * (v - x)
+    }
+    function read(at: number) {
+      const j = Math.floor(at), t = at - j
+      const b = history[j & pitchMask]!, c = history[(j + 1) & pitchMask]!
+      if (law === 1) return b
+      if (law === 2) return b + t * (c - b)
+      const a = history[(j - 1) & pitchMask]!, d = history[(j + 2) & pitchMask]!
+      return b + .5 * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*(b-c) + d-a)))
+    }
+    function play(x: number, window: number) {
+      let y = x
+      if (amount) {
+        // Cascaded two-pole reconstruction, clock-tracking in the early
+        // samplers and nearly flat through the passband of the later rack.
+        const order = machine === 1 ? 3 : machine === 4 || machine === 6 ? 2 : 1
+        for (let j = 0; j < order; j++) {
+          const k = machine === 1 ? (j === 0 ? 1.932 : j === 1 ? 1.414 : .518)
+            : machine === 5 ? .82 : order === 2 ? (j ? .765 : 1.848) : Math.SQRT2
+          const a = state[2*j]!, b = state[2*j+1]!
+          const band = (a + corner * (y - b)) / (1 + corner * (corner + k))
+          y = b + corner * band
+          state[2*j] = 2 * band - a
+          state[2*j+1] = 2 * y - b
+        }
+        y = x + amount * (y - x)
+      }
+      history[frame & pitchMask] = y
+      if (!transpose) return y
+      const a = read(frame - 3 - turn * spanPitch)
+      const b = read(frame - 3 - (turn < .5 ? turn + .5 : turn - .5) * spanPitch)
+      return y + transpose * (b + window * (a - b) - y)
+    }
+    return { record, play, reset }
+  }
+  const samplerL = sampler(), samplerR = sampler()
   function process(
     s: ConverterDesign, left: Float32Array, right: Float32Array,
     deltaL: Float32Array, deltaR: Float32Array,
@@ -251,12 +299,18 @@ export function converterKernel(
     const next = (mode === 2 ? -1 : mode) * 2 ** (Math.round(s.audioConverterBits) - 1)
     const input = Math.exp((s.audioConverterDrive + s.audioConverterBoost) * db)
     const output = Math.exp(s.audioConverterTrim * db)
-    const type = Math.round(s.audioConverterFilter)
-    // Once neutral, remove even the residual of a previous filter tail.
-    const unity = !sample && !mode && !type && !kind &&
+    const request = Math.round(s.audioConverterMachine ?? 0)
+    const pitch = s.audioConverterPitch ?? 0
+    const ratio = 2 ** (pitch / 12)
+    const hzIn = sample ? (selected ? hz : target) : host
+    if (first) { machine = request; railMix = amount = +!!machine; speed = ratio; transpose = +!!pitch }
+    const inputPole = pole(hzIn * (request === 4 ? .62 : .54))
+    const cut = Math.tan(Math.PI * Math.min(.46, hzIn / host * bandwidth[request]! / Math.max(1, ratio)))
+    const interpolation = Math.round(s.audioConverterReplay ?? 0)
+    law = interpolation || replay[machine]!
+    const unity = !pitch && !request && !sample && !mode && !kind &&
       s.audioConverterDrive + s.audioConverterBoost + s.audioConverterTrim === 0
     const on = !unity && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    const cutoff = Math.tan(Math.PI * Math.min(0.46, s.audioConverterCutoff / host))
     if (codes !== next) {
       if (morph >= 0.5) previous = codes
       codes = next
@@ -290,22 +344,26 @@ export function converterKernel(
       jitter += (s.audioConverterJitter * 0.0035 - jitter) * k
       dither += (s.audioConverterDither * 0.01 - dither) * k
       morph = Math.min(1, morph + change)
-      g += (cutoff - g) * k
-      damping += (1 / s.audioConverterResonance - damping) * k
-      inverse = 1 / (1 + g * (g + damping))
-      low += (+(type === 1) - low) * k
-      high += (+(type === 2) - high) * k
-      band += (+(type === 3) - band) * k
-      notch += (+(type === 4) - notch) * k
-      post += (Math.round(s.audioConverterPosition) - post) * k
-
       const index = frame & mask
       const l = left[i]!, r = right[i]!
       const subL = protectL(l, bass) * protection, subR = protectR(r, bass) * protection
       const a = (l - subL) * drive, b = (r - subR) * drive
       const recL = recordL.tick(a), recR = recordR.tick(b)
-      const beforeLeft = beforeL(a + sockets * (recL - a), 1 - post)
-      const beforeRight = beforeR(b + sockets * (recR - b), 1 - post)
+      if (machine !== request) {
+        amount = Math.max(0, amount - transition)
+        if (!amount) {
+          machine = request
+          // Auto follows the read head on the actual swap sample, even
+          // when that sample falls in the middle of a process block.
+          law = interpolation || replay[machine]!
+          samplerL.reset()
+          samplerR.reset()
+        }
+      } else amount = Math.min(+!!machine, amount + transition)
+      capturePole += k * (inputPole - capturePole)
+      corner += k * (cut - corner)
+      const beforeLeft = samplerL.record(a + sockets * (recL - a))
+      const beforeRight = samplerR.record(b + sockets * (recR - b))
       dryL[index] = l
       dryR[index] = r
       lowL[index] = subL
@@ -365,14 +423,33 @@ export function converterKernel(
       const wetR = (outR[index]! * clean + images * holdR[index]!) * (1 - studio) + studio * wideR
       weight[index] = outL[index] = outR[index] = holdL[index] = holdR[index] = 0
       const refL = reference(dryL, l), refR = reference(dryR, r)
-      const u = afterL(codedL * (1 - reduced) + reduced * wetL, post)
-      const v = afterR(codedR * (1 - reduced) + reduced * wetR, post)
+      speed += k * (ratio - speed)
+      transpose = pitch ? Math.min(1, transpose + transition) : Math.max(0, transpose - transition)
+      if (transpose) {
+        turn += (1 - speed) / spanPitch
+        turn -= Math.floor(turn)
+      }
+      const window = transpose ? .5 - .5 * Math.cos(2 * Math.PI * turn) : 0
+      const u = samplerL.play(codedL * (1 - reduced) + reduced * wetL, window)
+      const v = samplerR.play(codedR * (1 - reduced) + reduced * wetR, window)
       let convertedL = (u + sockets * (playL.tick(u) - u)) * trim + reference(lowL, subL)
       let convertedR = (v + sockets * (playR.tick(v) - v)) * trim + reference(lowR, subR)
-      if (guarded || sockets || studio || protection || drive > 16) {
+      // A model swap fades the sampler through zero for one frame. Keep
+      // the rail engaged across that frame, fading it only at the boundary
+      // with the original, unguarded native path.
+      railMix = request ? Math.min(1, railMix + transition) : Math.max(0, railMix - transition)
+      // Native pitch is a crossfade too. Treating its first nonzero
+      // weight as fully wet would snap a hot native signal to the rail.
+      const limit = guarded || sockets || studio || protection || drive > 16 ? 1 : Math.max(transpose, railMix)
+      if (limit) {
         if (Math.max(Math.abs(convertedL), Math.abs(convertedR)) > 1) meter.overload = 1
-        convertedL = rail(convertedL)
-        convertedR = rail(convertedR)
+        if (limit === 1) {
+          convertedL = rail(convertedL)
+          convertedR = rail(convertedR)
+        } else {
+          convertedL += limit * (rail(convertedL) - convertedL)
+          convertedR += limit * (rail(convertedR) - convertedR)
+        }
       }
       // Return a correction to a permanently connected, failure-safe wire.
       const dl = active * (refL - l + mix * (convertedL - refL))

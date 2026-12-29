@@ -1,9 +1,9 @@
-import type { AudioDesign } from './audio-design'
-import { carrierPresets } from './carrier'
-import { chantPresets } from './chant-score'
-import { reverbPresets } from './reverb-design'
-import { beatPresets } from './rhythm'
-import { synthPresets } from './sequencer'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { carrierPresets } from '@waterfallsim/studio/scene/carrier'
+import { chantPresets } from '@waterfallsim/studio/scene/chant-score'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { beatPresets } from '@waterfallsim/studio/scene/rhythm'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
 
 export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesign) {
   const moment = (settings: Partial<AudioDesign>) =>
@@ -24,7 +24,6 @@ export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesig
       audioResonance: 83,
       audioDrift: 49,
       audioDetune: 13,
-      audioCutoff: 5740,
       ...settings,
     })
   return {
@@ -41,8 +40,8 @@ export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesig
       audioPad: 24,
       audioBells: 16,
       audioPitch: -12,
-      audioEcho: 16,
-      audioOrbit: 48,
+      audioEarly: 17,
+      audioStereoOffset: 26,
       audioTapeBLevel: 1.2,
       audioTail: 4.1,
       audioWander: 3.2,
@@ -68,9 +67,11 @@ export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesig
       audioDamping: 5150,
       audioPredelay: 39,
       audioPitch: 7,
-      audioEcho: 32,
+      audioDelayBeats: 2,
+      audioEarly: 24,
       audioGrains: 33,
-      audioOrbit: 53,
+      audioStereoOffset: -32,
+      audioWidth: 115,
     }),
     'Folded halo': moment({
       ...carrierPresets['Low mirror'],
@@ -93,12 +94,12 @@ export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesig
       audioPredelay: 97,
       audioDamping: 3700,
       audioLowCut: 173,
-      audioDrive: 9,
+      audioSynthTone: 1760,
       audioPitch: -7,
       audioGrainSize: 132,
       audioNoise: 3,
-      audioEcho: 36,
-      audioOrbit: 27,
+      audioEarly: 29,
+      audioStereoOffset: 17,
     }),
     'Clear return': moment({
       ...carrierPresets['Pure carrier'],
@@ -121,7 +122,9 @@ export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesig
       audioGrains: 19,
       audioTapeBLevel: 0.6,
       audioTail: 2.1,
-      audioOrbit: 38,
+      audioStereoOffset: -21,
+      audioWander: 1.6,
+      audioWanderRate: 0.16,
     }),
   }
 }

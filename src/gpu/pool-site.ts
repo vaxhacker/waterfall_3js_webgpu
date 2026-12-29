@@ -1,7 +1,7 @@
-import { excavated } from '../sim/liminal'
-import { poolAxis, poolHead, resortPlan } from '../sim/resort'
-import type { Settings } from '../sim/settings'
-import { masonry, type Triangle } from './architecture'
+import { excavated } from '@waterfallsim/studio/scene/liminal'
+import { poolAxis, poolHead, resortPlan } from '@waterfallsim/studio/scene/resort'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { masonry, type Triangle } from '@waterfallsim/studio/graphics/architecture'
 
 // The same plan clears the visible banks, the contact raster and the
 // planting sites. Keep a gallery's side aisles and rear passages clear only

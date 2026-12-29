@@ -1,17 +1,19 @@
-import { rackActive, rackVoices } from './video-rack'
-import { searchEntry, searchQuery } from './library-search'
-export { searchEntry, searchQuery, searchTags, tagKey, toggleTag } from './library-search'
-import { blendNames, hasMixture } from './liquid-mix'
-import { displayActive } from './philter'
-import { industrialBeds } from './industrial'
-import { branching } from './branches'
-import { chantStyles } from './chant-score'
-import { riverFlow } from './environment'
-import { sceneFlashes } from './flashes'
-import { worldEditions, worldFinishes } from './vr-world'
-import { category, note } from './gallery'
-import { angleOfView } from './lens'
-import { presetView, presets, type Settings } from './settings'
+import { lakeLand, oceanAmplitude } from '@waterfallsim/studio/scene/lake-cliff'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import { rackActive, rackVoices } from '@waterfallsim/studio/scene/video-rack'
+import { searchEntry, searchQuery } from '@waterfallsim/studio/scene/library-search'
+export { searchEntry, searchQuery, searchTags, tagKey, toggleTag } from '@waterfallsim/studio/scene/library-search'
+import { blendNames, hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
+import { displayActive } from '@waterfallsim/studio/scene/philter'
+import { industrialBeds } from '@waterfallsim/studio/scene/industrial'
+import { branching } from '@waterfallsim/studio/scene/branches'
+import { chantStyles } from '@waterfallsim/studio/scene/chant-score'
+import { riverFlow } from '@waterfallsim/studio/scene/environment'
+import { sceneFlashes } from '@waterfallsim/studio/scene/flashes'
+import { worldEditions, worldFinishes } from '@waterfallsim/studio/scene/vr-world'
+import { category, note } from '@waterfallsim/studio/scene/gallery'
+import { angleOfView } from '@waterfallsim/studio/scene/lens'
+import { presetView, presets, type Settings } from '@waterfallsim/studio/scene/settings'
 
 const groupTags: Record<string, string[]> = {
   Briarfall: ['RuneScape', 'OSRS', 'Old School RuneScape', 'fantasy', 'guild'],
@@ -53,7 +55,9 @@ export function settingTags(s: Settings) {
   }
   if (s.region === 'Pyramids') add('egypt', 'desert')
   if (s.region === 'Lake cliff') add('sandstone', 'headland', 'shore', 'lake')
-  if (s.region === 'Basalt gorge') add('basalt', 'lava', 'canyon', 'two falls', 'forest', 'Multnomah Falls', 'Benson Bridge', 'Columbia River Gorge', 'Oregon')
+  if (s.beachWidth && lakeLand(s) && sceneBase(s) === 'landscape') add('beach', 'sand', 'coast')
+  if (oceanAmplitude(s)) add('ocean', 'surf', 'breakers')
+  if (s.region === 'Basalt gorge') add('basalt', 'lava', 'canyon', 'two falls', 'tiered pool', 'upper pool', 'plunge pool', 'forest', 'Multnomah Falls', 'Benson Bridge', 'Columbia River Gorge', 'Oregon')
   if (s.region === 'Ancient ruins') add('temple', 'columns', 'architecture')
   if (s.relicGate || s.relicBays) add('temple', 'flooded city', 'architecture')
   if (s.relicIbis) add('ibis', 'stone birds')

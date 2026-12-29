@@ -1,4 +1,4 @@
-import { cascade, dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Dark glass, a low D and its fifth tie the valley scenes together.
 const pass = shoot(
@@ -251,7 +251,9 @@ export const moonfall = [
       audioDrops: 31,
       audioRoot: 110,
       audioRoom: 3,
-      audioCutoff: 1940,
+      audioMixChantAirHz: 2100,
+      audioMixChantAir: -5.5,
+      audioToneFallsHigh: -4,
       audioChantBreath: 39,
       audioDrift: 47,
       accentHue: 173,
@@ -341,7 +343,6 @@ export const moonfall = [
       audioVowel: 23,
       audioRoot: 147,
       audioChoir: 41,
-      audioOrbit: 71,
       audioDrift: 25,
       glassTint: 230,
       accentHue: 204,
@@ -444,7 +445,8 @@ export const moonfall = [
       audioVowel: 62,
       audioMixDronePan: -7,
       audioMixChoirPan: -4,
-      audioEcho: 41,
+      audioMixBellsTapeA: -5,
+      audioMixGrainsTapeA: -13,
       glassTint: 261,
       accentHue: 39,
       routes: { signalPower: 1, veilGlow: 2 },

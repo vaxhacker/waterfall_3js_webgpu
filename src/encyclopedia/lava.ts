@@ -1,4 +1,4 @@
-import type { Entry } from './entry'
+import type { Entry } from '@waterfallsim/studio/encyclopedia/entry'
 
 const viscosity: Entry = {
   id: 'runny-or-stiff',

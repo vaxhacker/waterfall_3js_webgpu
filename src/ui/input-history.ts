@@ -1,5 +1,5 @@
-import { EditLinks } from '../sim/edit-links'
-import type { Parameter, RouteRange, Settings } from '../sim/settings'
+import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
+import type { Parameter, RouteRange, Settings } from '@waterfallsim/studio/scene/settings'
 
 type Patch = Partial<Settings>
 type Key = keyof Settings

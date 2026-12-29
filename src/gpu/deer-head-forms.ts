@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
-import { bodyForms } from './deer-body'
-import { Form } from './deer-form'
-import { rigOf, type Animal, type Rig } from './deer-rig'
+import { bodyForms } from '@waterfallsim/studio/graphics/deer-body'
+import { Form } from '@waterfallsim/studio/graphics/deer-form'
+import { rigOf, type Animal, type Rig } from '@waterfallsim/studio/graphics/deer-rig'
 
 const { max, min } = Math
 

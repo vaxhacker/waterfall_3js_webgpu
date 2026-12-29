@@ -1,4 +1,4 @@
-import { html, nothing } from 'lit'
+import { html, nothing, type HTMLTemplateResult } from 'lit'
 
 interface Toggle {
   text: string
@@ -11,7 +11,7 @@ interface Toggle {
 
 /** The owner supplies the current state and decides how toggling affects
  * the other settings in its group. */
-export function toggleButton(button: Toggle, press: () => void) {
+export function toggleButton(button: Toggle, press: () => void): HTMLTemplateResult {
   return html`<button type="button" ?disabled=${button.disabled}
     data-setting=${button.setting ?? nothing} aria-label=${button.label ?? button.text}
     aria-pressed=${button.pressed} aria-description=${button.hint ?? nothing}

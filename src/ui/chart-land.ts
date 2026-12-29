@@ -1,5 +1,5 @@
-import { lip } from '../sim/pool-flow'
-import { type Box, noise, type PoolView } from './flow-lines'
+import { lip } from '@waterfallsim/studio/scene/pool-flow'
+import { type Box, noise, type PoolView } from '@waterfallsim/studio/ui/flow-lines'
 
 /** Which side of the chart is land, and how many pixels of it. */
 export interface Shore { side: 'right' | 'bottom', wide: number }

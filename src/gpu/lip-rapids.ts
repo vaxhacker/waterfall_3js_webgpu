@@ -1,10 +1,10 @@
-import { lipDraft } from '../sim/channel'
-import { lipCut } from '../sim/lip-cut'
-import { lipStoneCount } from '../sim/lip-plan'
-import { lipSites, type LipSite } from '../sim/lip-rapids'
-import type { RockPose } from '../sim/placed-rocks'
-import type { Settings } from '../sim/settings'
-import { PlacedStones, standRocks } from './placed-rocks'
+import { lipDraft } from '@waterfallsim/studio/scene/channel'
+import { lipCut } from '@waterfallsim/studio/scene/lip-cut'
+import { lipStoneCount } from '@waterfallsim/studio/scene/lip-plan'
+import { lipSites, type LipSite } from '@waterfallsim/studio/scene/lip-rapids'
+import type { RockPose } from '@waterfallsim/studio/scene/placed-rocks'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { PlacedStones, standRocks } from '@waterfallsim/studio/graphics/placed-rocks'
 
 function lipPose(site: LipSite, draft: number): RockPose {
   const { shape, x, y, z, yaw, top, wide, deep } = site

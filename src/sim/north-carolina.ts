@@ -1,6 +1,6 @@
-import type { Reel, ReelCue, ReelScene } from './reels'
-import type { Settings } from './settings'
-import { shoot } from './shoot'
+import type { Reel, ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Scaled studies. One bed, lighting setup and discharge per site. The two cuts
 // change only the camera, so a ledge can be followed from one view to the next.

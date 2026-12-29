@@ -1,12 +1,12 @@
-import { originalScale } from '../sim/geometry-detail'
-import { filmGrain } from '../sim/optics'
-import { uploadScans } from './field'
-import { emptyCube } from './local-reflection'
-import type { ScenePipelines } from './pipelines'
-import { PropPass } from './props'
-import { solidDepth } from './render-targets'
-import { ResourceGroup } from './resources'
-import { DEPTH } from './vertex-layouts'
+import { originalScale } from '@waterfallsim/studio/scene/geometry-detail'
+import { filmGrain } from '@waterfallsim/studio/scene/optics'
+import { uploadScans } from '@waterfallsim/studio/graphics/field'
+import { emptyCube } from '@waterfallsim/studio/graphics/local-reflection'
+import type { ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import { PropPass } from '@waterfallsim/studio/graphics/props'
+import { solidDepth } from '@waterfallsim/studio/graphics/render-targets'
+import { ResourceGroup } from '@waterfallsim/studio/graphics/resources'
+import { DEPTH } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 // A grid has (n + 1)^2 vertices. The 256-cell wave grid already
 // exceeds 16 bits even though the regular 152-cell Ultra sheet fits.

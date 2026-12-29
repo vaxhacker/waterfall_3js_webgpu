@@ -1,9 +1,9 @@
 import { html, nothing, svg, type SVGTemplateResult } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { Posture } from './foreman-acting'
-import { type Hold, pointingArm } from './foreman-arm'
-import { fist, flatHand } from './foreman-hands'
-import { Pen } from './ink'
+import type { Posture } from '@waterfallsim/studio/ui/foreman-acting'
+import { type Hold, pointingArm } from '@waterfallsim/studio/ui/foreman-arm'
+import { fist, flatHand } from '@waterfallsim/studio/ui/foreman-hands'
+import { Pen } from '@waterfallsim/studio/ui/ink'
 
 // He stands at x 215 with his shoes at y 206.
 const { part, flat, lines } = new Pen()

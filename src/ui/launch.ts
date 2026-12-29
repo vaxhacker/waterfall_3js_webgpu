@@ -1,10 +1,10 @@
 import { LitElement, html, nothing } from 'lit'
-import { appleMobile } from '../gpu/mobile-start'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import './progress'
-import './analytics-choice'
-import './waterfall-spinner'
+import { appleMobile } from '@waterfallsim/studio/graphics/mobile-start'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import '@waterfallsim/studio/ui/progress'
+import '@waterfallsim/studio/ui/analytics-choice'
+import '@waterfallsim/studio/ui/waterfall-spinner'
 import launch from './styles/launch.css'
 
 /**

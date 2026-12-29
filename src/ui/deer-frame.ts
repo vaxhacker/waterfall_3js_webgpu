@@ -1,9 +1,9 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import { antlerTip } from '../gpu/deer-antlers'
-import type { DeerFinder } from '../gpu/deer-monitor'
-import { rigOf, type Animal } from '../gpu/deer-rig'
-import { seedOf, type Deer } from '../gpu/deer-sites'
-import { aloft } from '../gpu/window-stage'
+import { antlerTip, palmReach } from '@waterfallsim/studio/graphics/deer-antlers'
+import type { DeerFinder } from '@waterfallsim/studio/graphics/deer-monitor'
+import { rigOf, type Animal } from '@waterfallsim/studio/graphics/deer-rig'
+import { seedOf, type Deer } from '@waterfallsim/studio/graphics/deer-sites'
+import { aloft } from '@waterfallsim/studio/graphics/window-stage'
 
 export const antlerSides = [1, -1] as const
 /** Radians that the nose of a standing deer hangs below level. */
@@ -17,7 +17,7 @@ export function headFrame(animal: Animal, seed: number): HeadFrame {
   const { at: { head: [, y, z] }, skull } = rigOf(animal)
   const tips = animal.role === 'male' ? antlerSides.map((side) => {
     const [tx, ty, tz] = antlerTip(animal, 1, seed, side)
-    return { x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) }
+    return { x: Math.max(Math.abs(tx), palmReach(animal, seed, side)), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) }
   }) : []
   return {
     low: y - .84 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.1 * tip.y)),

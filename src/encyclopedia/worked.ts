@@ -1,6 +1,6 @@
-import { high, low, sayFigure, type Fall, type Section } from './entry'
-import { fallTime, freeSpeed, freeTime, warming } from './models/falling'
-import { megawatts } from './models/power'
+import { high, low, sayFigure, type Fall, type Section } from '@waterfallsim/studio/encyclopedia/entry'
+import { fallTime, freeSpeed, freeTime, warming } from '@waterfallsim/studio/encyclopedia/models/falling'
+import { megawatts } from '@waterfallsim/studio/encyclopedia/models/power'
 
 /** Falls the free-fall sum says nothing about. */
 const other = /fossil|diverted|drowned|rapid|cataract|channel|cascade|chute|seep|undersea|made by people|slot/i

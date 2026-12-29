@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import { drumDials, drumVelocityKeys } from '../sim/break-score'
-import { LevelBank } from './level-bank'
+import { drumDials, drumVelocityKeys } from '@waterfallsim/studio/scene/break-score'
+import { LevelBank } from '@waterfallsim/studio/ui/level-bank'
 import styles from './styles/break-velocity.css'
 
 const keys = drumVelocityKeys

@@ -1,11 +1,11 @@
-import { draftFrame } from '../sim/frames'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { macros, writeMaster } from '../sim/macros'
-import { carryFeedback } from '../sim/modulation'
-import { playOctopus } from '../sim/octopus'
-import { slideHolds } from '../sim/rock-slide'
-import { relativeValue } from '../sim/route-value'
-import type { Parameter, Settings } from '../sim/settings'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macros, writeMaster } from '@waterfallsim/studio/scene/macros'
+import { carryFeedback } from '@waterfallsim/studio/scene/modulation'
+import { playOctopus } from '@waterfallsim/studio/scene/octopus'
+import { slideHolds } from '@waterfallsim/studio/scene/rock-slide'
+import { relativeValue } from '@waterfallsim/studio/scene/route-value'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 export function shifted(key: Parameter, value: number, amount: number) {
   return relativeValue(key, value, amount)

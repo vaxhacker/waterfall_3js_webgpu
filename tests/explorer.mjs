@@ -71,9 +71,10 @@ const bundle = async () => (await build({
       import {SettingTree} from './src/ui/setting-tree'
       import {SettingFeed} from './src/ui/setting-feed'
       import {folderPieces} from './src/ui/scene-folders'
+      import {definedApps} from './src/ui/apps'
       import {LoadedScenes} from './src/ui/loaded-scenes'
       import {settingLocations} from './src/ui/setting-locations'
-      import {legacyColorKey} from './src/sim/material-edits'
+      import {legacyControlKey} from './src/sim/legacy-controls'
       import {revealSetting} from './src/ui/reveal'
       import {ringJump,spotlight} from './src/ui/setting-spotlight'
       import {settingPlace} from './src/ui/setting-place'
@@ -87,8 +88,9 @@ const bundle = async () => (await build({
       import {deviceKeys} from './src/sim/insert-design'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
+      window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyControlKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed,deviceKeys})
+      model.editors = new Set(definedApps.map(app => app.element))
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -403,20 +405,18 @@ async function smallElementsAlone(page) {
   assert.deepEqual(await filters.evaluate((el) => el.heard), [['toggle-tag', 'v']])
 }
 
-// One jump button in three forms, and one ring for what it leads to.
+// The row arrow and path link, and one ring for what it leads to.
 async function jumpAlone(page) {
   const heard = () => page.evaluate(() => document.querySelector('main').firstChild.heard.splice(0))
   const events = ['open-apps', 'open-color', 'open-input', 'open-macros', 'open-mix', 'open-mixer', 'open-explorer', 'open-section']
   const jump = page.locator('setting-jump')
   for (const [field, name, event] of [['bankStart', 'Explorer', 'open-explorer'], ['whirlSpeed', 'Hydrodynamics', 'open-apps'], ['pourX', 'Pour', 'open-apps'], ['dropTaper', 'Droplets', 'open-apps'],
     ['audioLevel', 'Mixer', 'open-mixer'], ['macro1', 'Scene macros', 'open-macros'], ['revealLevel', 'A/B mix', 'open-mix'], ['chainDepth', 'Input', 'open-input'], ['gradeBypass', 'K0LORS', 'open-color']]) {
-    for (const look of ['button', 'compact']) {
-      await page.evaluate(([field, look, events]) => mount('setting-jump', { field, look }, events), [field, look, events])
-      const button = jump.getByRole('button', { name: new RegExp(`^Open .* in ${name}$`) })
-      if (look === 'button') assert.equal((await button.innerText()).trim(), `Open in ${name}`)
-      await button.press('Enter')
-      assert.deepEqual(await heard(), [[event, field]])
-    }
+    await page.evaluate(([field, events]) => mount('setting-jump', { field }, events), [field, events])
+    const button = jump.getByRole('button', { name: new RegExp(`^Open .* in ${name}$`) })
+    assert.equal((await button.innerText()).trim(), '')
+    await button.press('Enter')
+    assert.deepEqual(await heard(), [[event, field]])
   }
   await page.evaluate((events) => mount('setting-jump', { field: 'whirlSpeed', look: 'trail', path: 'Fluid › Whirlpool' }, events), events)
   await jump.getByRole('button').click()
@@ -561,7 +561,7 @@ async function settingElementsAlone(page) {
   })
   assert.deepEqual(renders, [0, 1], 'a row follows its own setting and no other')
 
-  await page.evaluate(() => drive(mount('setting-list', { fields: Object.keys(model.defaults).filter((k) => typeof model.defaults[k] === 'number' && !model.legacyColorKey(k)).slice(0, 300) }), model.defaults))
+  await page.evaluate(() => drive(mount('setting-list', { fields: Object.keys(model.defaults).filter((k) => typeof model.defaults[k] === 'number' && !model.legacyControlKey(k)).slice(0, 300) }), model.defaults))
   const list = page.locator('setting-list')
   await list.locator('setting-row').first().waitFor()
   assert.ok(await list.locator('setting-row').count() < 120, 'a long list is built as it scrolls')
@@ -570,6 +570,8 @@ async function settingElementsAlone(page) {
 
 // What a person can use or read in a folder, wherever it is drawn.
 function installInventory() {
+  // Run on the bare folder as well as the one with Explorer's own row marks.
+  // A second way into an app is a regression even if the setting still works.
   window.inventory = (hosts) => {
     const found = new Set()
     const words = (el) => (el.getAttribute('aria-label') ?? el.textContent).trim().replace(/\s+/g, ' ')
@@ -577,6 +579,12 @@ function installInventory() {
       for (const el of root.querySelectorAll('*')) {
         // The explorer adds its own marks beside each control.
         if (el.localName === 'setting-marks') continue
+        if (model.editors.has(el.localName) && !el.hasAttribute('inline'))
+          throw Error(`App editor embedded in Explorer: ${el.localName}`)
+        if (el.matches('app-launcher, instrument-view, landscape-controls, setting-jump, control-path, a[href]'))
+          throw Error(`Extra panel or link in Explorer: ${el.outerHTML.slice(0, 120)}`)
+        if (el.matches('button, [role=button]') && /^(?:open|launch)\s|↗/i.test(words(el)))
+          throw Error(`Standalone launcher in Explorer: ${words(el)}`)
         if (el.localName === 'flow-slider') found.add(`slider ${el.param}`)
         else if (el.localName === 'flow-select') found.add(`list ${el.field}`)
         else if (el.dataset?.setting) found.add(`setting ${el.dataset.setting}`)
@@ -678,7 +686,7 @@ async function nothingIsMissing(page) {
         const el = mount('scene-folder', { place, folder, pins: [] })
         drive(el, model.applyPatch({ ...model.defaults }, patch))
         await settle(el)
-        folders[folder && place !== 'Sound' ? `${top} › ${folder}` : top] = inventory([el.shadowRoot])
+        folders[folder ? `${top} › ${folder}` : top] = inventory([el.shadowRoot])
       }
       return folders
     }, patch)
@@ -1401,7 +1409,7 @@ async function panelControls(page) {
     localStorage.setItem('cascade.recentSettings.v1', JSON.stringify({keys:['flow']}))
     const scene = { ...model.preset(0), routes:{}, explorerFolders: [
       { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip', alias:'Crest width'},{key:'riverEnabled'},{key:'look'},{key:'rocks'},
-        {key:'terrainSeed'}, {key:'audioNightBank'}, {key:'audioSpiritHold'}, {key:'audioSongType'}] },
+        {key:'terrainSeed'}, {key:'audioBreakKit'}, {key:'audioSpiritHold'}, {key:'audioSongType'}] },
       { id:'light', name:'Light', parent:'', note:'', links:[{key:'bloom'},{key:'exposure'}] }
     ] }
     const el = explore(scene,scene,'Hidden Sanctuary',900)
@@ -1460,7 +1468,7 @@ async function panelControls(page) {
       }
       return result
     })
-    const keys = ['flow', 'lip', 'audioNightBank', 'audioSpiritHold', 'audioSongType']
+    const keys = ['flow', 'lip', 'audioBreakKit', 'audioSpiritHold', 'audioSongType']
     assert.deepEqual(mapped, Object.fromEntries(keys.map(key => [key, [1, 2, 4, 8, 16]])))
   }
   await shared(list)
@@ -1470,9 +1478,9 @@ async function panelControls(page) {
   await seed.fill('173')
   await seed.press('F9')
   assert.equal(await x.evaluate(el => el.base.terrainSeed), 173)
-  const bank = list.getByRole('combobox', {name:/Night glass bank/i})
-  await bank.selectOption({label:'Marsh radio'})
-  assert.equal(await x.evaluate(el => el.base.audioNightBank), 1)
+  const bank = list.getByRole('combobox', {name:/Drum sound/i})
+  await bank.selectOption({label:'Legowelt · Punch'})
+  assert.equal(await x.evaluate(el => el.base.audioBreakKit), 1)
   const phrase = list.getByRole('combobox', {name:'Bird phrase'})
   await phrase.selectOption({label:'Keel-billed Toucan'})
   assert.equal(await x.evaluate(el => el.base.audioSongType), 6)
@@ -1532,7 +1540,7 @@ async function panelControls(page) {
   await toggleSidechain(sc, 'lip')
   assert.deepEqual(await x.evaluate(el => el.base.routes), {audioSongType:1,lip:2})
   await map.click()
-  assert.equal(await panel.getByRole('combobox', {name:/Night glass bank/i}).inputValue(), '1')
+  assert.equal(await panel.getByRole('combobox', {name:/Drum sound/i}).inputValue(), '1')
   assert.equal(await panel.getByRole('combobox', {name:'Bird phrase'}).inputValue(), '6')
   assert.equal(await panel.getByRole('textbox', {name:'Terrain seed'}).inputValue(), '173')
   await readout(panel).click()
@@ -2294,6 +2302,10 @@ async function details(browser, code, errors) {
   const pane = x.locator('aside')
   const about = pane.locator('setting-about')
   await pane.getByText('Choose a setting').waitFor()
+  await x.evaluate((el) => el.reveal('impactMist'))
+  await about.getByRole('heading', { name: await page.evaluate(() => model.settingLabel('impactMist')), exact: true }).waitFor()
+  assert.equal(await about.locator('setting-jump:visible, control-path, a[href]').count(), 0)
+  assert.equal(await about.getByText(/Open (in )?DRYFT/i).count(), 0)
   await x.evaluate((el) => el.reveal('flow'))
   await about.getByRole('heading', { name: await page.evaluate(() => model.settingLabel('flow')), exact: true }).waitFor()
   const movers = await about.locator('.mover').allTextContents()

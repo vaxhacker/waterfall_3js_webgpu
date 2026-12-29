@@ -1,0 +1,19 @@
+:host { display: contents; }
+dialog {
+  width: min(620px, 95vw);
+  background: var(--desk-paper, #141b22);
+  color: var(--silver-ink, #e3e9ee);
+  border: 1px solid var(--desk-mid, #899aaa);
+  box-shadow: 0 12px 48px #0009;
+  border-radius: var(--desk-corner, 8px);
+}
+header { font-size: 18px; }
+p { font: 13px/1.5 var(--desk-font, system-ui); margin: 10px 0 16px; }
+.wake {
+  color: var(--ui-on-accent, #111);
+  background: var(--aqua, #aef0ee);
+  padding: 8px 16px;
+  margin-bottom: 12px;
+  border-radius: var(--ui-radius, 4px);
+}
+@media (width < 400px) { dialog { padding: 12px; } }

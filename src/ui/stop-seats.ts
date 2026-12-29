@@ -1,4 +1,4 @@
-import type { Spot } from './spheres-layout'
+import type { Spot } from '@waterfallsim/studio/ui/spheres-layout'
 
 /** Which way a name leans from its stop. */
 export type Lean = 'left' | 'right' | 'below-left' | 'below-right' | 'above-left' | 'above-right'

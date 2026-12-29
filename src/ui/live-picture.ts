@@ -1,6 +1,6 @@
 import { LitElement } from 'lit'
-import { Brushwork } from './brushwork'
-import { watchMeter } from './window-stack'
+import { Brushwork } from '@waterfallsim/studio/ui/brushwork'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 
 export interface Sheet {
   /** CSS pixels. */

@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { opticalKeys, relevantZones, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '../sim/zone-effects'
-import { zoneLabels } from '../sim/zones'
-import { emit, type Field, SettingsPanel } from './fields'
+import { opticalKeys, relevantZones, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '@waterfallsim/studio/scene/zone-effects'
+import { zoneLabels } from '@waterfallsim/studio/scene/zones'
+import { emit, type Field, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import controls from './styles/color-controls.css'
 import styles from './styles/zone-sends.css'
 

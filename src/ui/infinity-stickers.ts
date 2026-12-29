@@ -1,4 +1,4 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html } from 'lit'
 
 // Two original die cuts for the matte faceplate.

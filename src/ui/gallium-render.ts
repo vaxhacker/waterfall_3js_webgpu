@@ -1,7 +1,7 @@
-import { dropletRadius } from '../sim/drop-profile'
-import type { Settings } from '../sim/settings'
-import { conductorFresnel } from '../sim/water-light'
-import { side, type Mirror } from './gallium-reflection'
+import { dropletRadius } from '@waterfallsim/studio/scene/drop-profile'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { conductorFresnel } from '@waterfallsim/studio/scene/water-light'
+import { side, type Mirror } from '@waterfallsim/studio/ui/gallium-reflection'
 
 const tau = 2 * Math.PI
 type Context = CanvasRenderingContext2D

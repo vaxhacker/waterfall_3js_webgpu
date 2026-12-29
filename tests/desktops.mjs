@@ -12,7 +12,7 @@ function luminance(color) {
 }
 
 // A selected button may have light text on dark fill or the reverse.
-function contrastRatio(foreground,background) {
+export function contrastRatio(foreground,background) {
   const ratio = (luminance(foreground) + 0.05) / (luminance(background) + 0.05)
   return Math.max(ratio,1/ratio)
 }

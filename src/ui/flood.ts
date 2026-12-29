@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import type { Simulation } from '../sim/dynamics'
-import { floodBands, floodLevel, floodLimit, floodLow, floodRecipes, floodSpacing } from '../sim/flood-memory'
-import { poolStage } from '../sim/ripples'
-import type { Settings } from '../sim/settings'
-import type { ParameterBankSpec } from './parameter-bank'
-import { VisibleMeter } from './visible-meter'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { floodBands, floodLevel, floodLimit, floodLow, floodRecipes, floodSpacing } from '@waterfallsim/studio/scene/flood-memory'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/flood.css'
 
 export type FloodMonitor = Pick<Simulation, 'time' | 'floodMemory'>

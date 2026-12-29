@@ -1,5 +1,15 @@
 # BLKH0LE in the mixer
 
+**Event horizon customer service** · *Your call is important to us. Time outside the hold queue may pass at a different rate.*
+
+[![Mixer with the Falls instrument open over Hidden Sanctuary](../../postcards/mixer.webp)](../../postcards/mixer.webp)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Mixer · full size](../../postcards/mixer.webp)
+
+Look for the hold control in both widths. Use the sequence below to distinguish a latched state from a knob that merely looks pressed.
+
+[before-360.webp](before-360.webp) · [after-360.webp](after-360.webp)
+
 [Playing guide](../../audio/BLKH0LE.md)
 
 Captured in Chrome with the Lit panels and Mixer. Live inserts received brief noise bursts with the output muted. The mixer shots show editing with playback stopped. Widths are in CSS pixels. Touch uses a simulated 390 px viewport. Open any image at full size.
@@ -93,3 +103,7 @@ The menu stacks above the preview at 390 px.
 | Frozen Ice shelf at 360 px. | Tapping Freeze on Reverse tide in a 390 px touch viewport. |
 | --- | --- |
 | [![Frozen Ice shelf at 360 px.](hole-freeze-phone.webp)](hole-freeze-phone.webp) | [![Tapping Freeze on Reverse tide in a 390 px touch viewport.](hole-touch.webp)](hole-touch.webp) |
+
+---
+
+[↑ reviews](../README.md) · [Postcards](../../postcards/README.md) · [WaterfallSim](../../../README.md)

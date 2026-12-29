@@ -1,4 +1,4 @@
-import { shoot } from './shoot'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Two sites, each in four ten-second shots. Cut from one specimen to the
 // next on the same rock. The close views keep the lens, light and terrain
@@ -27,11 +27,11 @@ const cream = {
 } as const
 const rose = { ...spring, bed: 'Rose granite', waterfallShape: 'Natural' } as const
 
-// The projecting tooth just to the right of the spring. Leave the stream
-// in the left of the picture and the dry shoulder in the right.
+// Frame the wet edge of the projecting tooth below the thin shelf. Keep
+// both water and dry stone in the narrow crop as the two specimens switch.
 const brink = {
-  path: 'Manual', frameX: 0.81, frameY: 6.12, frameZ: -2.88,
-  frameYaw: 14, framePitch: 15, frameRadius: 2.1, fov: 32, focus: 2.1,
+  path: 'Manual', frameX: 0.55, frameY: 5.92, frameZ: -2.88,
+  frameYaw: 48, framePitch: 30, frameRadius: 1.8, fov: 32, focus: 1.8,
   audioField: 9, audioDrops: 34,
 } as const
 

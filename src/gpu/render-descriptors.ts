@@ -1,7 +1,7 @@
-import type { FallsLook } from '../sim/real-falls'
-import type { SceneLayouts } from './scene-layouts'
-import type { Part, ShaderSource } from './shader-source'
-import { DEPTH, FLOAT } from './vertex-layouts'
+import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
+import type { SceneLayouts } from '@waterfallsim/studio/graphics/scene-layouts'
+import type { Part, ShaderSource } from '@waterfallsim/studio/graphics/shader-source'
+import { DEPTH, FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 const over: GPUBlendState = {
   color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },

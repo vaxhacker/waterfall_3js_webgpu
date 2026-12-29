@@ -1,15 +1,15 @@
-import { readBank } from '../sim/router-bank'
-import { lipName } from '../sim/lip-plan'
-import { readDeer } from '../sim/placed-deer'
-import { readTrees } from '../sim/placed-trees'
-import { readRocks } from '../sim/placed-rocks'
-import { readPattern } from '../sim/surge-pattern'
-import { readWords } from '../sim/scripture-words'
-import { brand } from '../brand'
-import { controls, defaults } from '../sim/settings'
-import { isChoice, isField, isSwitch, isText, settingEditor, settingLabel } from './catalog'
-import type { Field } from './fields'
-import { settingLocations } from './setting-locations'
+import { readBank } from '@waterfallsim/studio/scene/router-bank'
+import { lipName } from '@waterfallsim/studio/scene/lip-plan'
+import { readDeer } from '@waterfallsim/studio/scene/placed-deer'
+import { readTrees } from '@waterfallsim/studio/scene/placed-trees'
+import { readRocks } from '@waterfallsim/studio/scene/placed-rocks'
+import { readPattern } from '@waterfallsim/studio/scene/surge-pattern'
+import { readWords } from '@waterfallsim/studio/scene/scripture-words'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { controls, defaults } from '@waterfallsim/studio/scene/settings'
+import { isChoice, isField, isSwitch, isText, settingEditor, settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { settingLocations } from '@waterfallsim/studio/ui/setting-locations'
 
 // Make closed sections searchable by eye. Use their own controls as examples
 // without mounting hidden sliders or reading layout on pointer movement.
@@ -43,8 +43,6 @@ const groupNotes: Record<string, string> = {
   'Lip & envelope': 'Shape the edge the water spills over and the rhythm of each surge.',
   Hydrodynamics: 'Adjust turbulence, impact, waves and gravity. Gravity also affects thrown objects.',
   'Rock skipping': 'Choose a stone and a throw pattern. Use English to curve the throw sideways.',
-  'Suspended spheres': 'Place floating lenses above the river, lip or pool. Hit one with a splash or a thrown object.',
-  'Particles & fog': 'Fireflies, pollen, embers, ash, glitter, fog and mist now have their own app, DRYFT.',
   'Flood memory': 'Raise the waterline and watch the newly exposed bank dry. Sheltered pockets retain water longer.',
   'Pond life': 'Float lily pads, flowers, duckweed, pond scum and frogs in the pool.',
   'Wet patterns': 'Grow reaction–diffusion patterns on wet stone and connect them to music.',
@@ -164,7 +162,7 @@ export function displayValue(key: Field, value: unknown) {
   return literalValue(key, value)
 }
 
-/** Keep the number and its unit where the reader needs to type it, as in Lisp. */
+/** Keep the number and its unit where the reader needs to type it, as in WaterfallScript. */
 export function literalValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'diveShafts' && value === -1) return 'Follow caustics'
@@ -173,6 +171,7 @@ export function literalValue(key: Field, value: unknown) {
   if (key === 'lipPlan') return lipName(value)
   if (key === 'rocks') return rockCount(value)
   if (key === 'surgePattern') return pushCount(value)
+  if (key === 'audioTekherLoop') return value ? String(value).split(',').length + ' frozen steps' : 'Live'
   if (key === 'scriptureWords') return wordCount(value)
   if (key === 'deer') return deerCount(value)
   if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'

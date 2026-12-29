@@ -1,12 +1,12 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { draftFrame, type Settings } from '../sim/settings'
-import { Terrain } from '../sim/terrain'
-import { InstrumentDisplay } from './instrument-display'
-import { crownWood, redwoodTop } from './redwoods/tops'
-import { patience, type Clearing, type RedwoodGrove } from './redwoods/grove'
-import type { Redwood } from './redwoods/sites'
+import { draftFrame, type Settings } from '@waterfallsim/studio/scene/settings'
+import { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
+import { crownWood, redwoodTop } from '@waterfallsim/studio/graphics/redwoods/tops'
+import { patience, type Clearing, type RedwoodGrove } from '@waterfallsim/studio/graphics/redwoods/grove'
+import type { Redwood } from '@waterfallsim/studio/graphics/redwoods/sites'
 import fogShader from './redwoods/window.wgsl'
-import { FLOAT } from './vertex-layouts'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 import {
   daylight,
   fastest,
@@ -14,7 +14,7 @@ import {
   type WindowFrame,
   type WindowLight,
   WindowStage,
-} from './window-stage'
+} from '@waterfallsim/studio/graphics/window-stage'
 import fragment from './monitors/redwood.wgsl'
 
 interface RedwoodSize {

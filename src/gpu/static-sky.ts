@@ -1,10 +1,10 @@
-import type { Settings } from '../sim/settings'
-import { stormCover } from '../sim/weather-input'
-import type { Variant } from './coverage'
-import type { ScenePipelines } from './pipelines'
-import type { SceneBindings } from './scene-bindings'
-import type { SkyFrame } from './sky-monitor'
-import type { RenderTimer } from './timer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { stormCover } from '@waterfallsim/studio/scene/weather-input'
+import type { Variant } from '@waterfallsim/studio/graphics/coverage'
+import type { ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import type { SceneBindings } from '@waterfallsim/studio/graphics/scene-bindings'
+import type { SkyFrame } from '@waterfallsim/studio/graphics/sky-monitor'
+import type { RenderTimer } from '@waterfallsim/studio/graphics/timer'
 
 // Only camera-independent panoramas in scene.wgsl:skyRadiance. Treat
 // new backdrops as animated until their shader inputs have been checked.

@@ -1,4 +1,4 @@
-import { dissolve, shoot } from './shoot'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The first three views follow the same bend from the left bank.
 // The fourth looks back from across the pool.
@@ -352,7 +352,10 @@ export const headwaters = [
       audioSwell: 39,
       audioField: 46,
       audioSpray: 11,
-      audioCutoff: 1130,
+      audioMixFallsAirHz: 1300,
+      audioMixFallsAir: -10,
+      audioMixFieldAirHz: 1500,
+      audioMixFieldAir: -8,
       audioDrift: 43,
       audioPad: 24,
     },

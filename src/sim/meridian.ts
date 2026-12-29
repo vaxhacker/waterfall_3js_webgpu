@@ -1,4 +1,4 @@
-import { cascade, dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Two stops in one drowned observatory. The same shoreline, gate and
 // ten-centimetre marks tie the wide view to the stair on the bank.
@@ -227,8 +227,8 @@ export const meridian = [
       audioChoir: 32,
       audioGrains: 24,
       audioPulse: 47,
-      audioEcho: 21,
-      audioCutoff: 5120,
+      audioMixBellsTapeA: -10,
+      audioToneGrainsHigh: -2.5,
     },
     cascade(24, 4, 16),
     ['water level', 'flood gauge', 'steps', 'sunset'],

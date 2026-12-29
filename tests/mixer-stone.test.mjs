@@ -5,14 +5,14 @@ import { deviceForAudit } from './gpu-commands.mjs'
 
 // What the first start gets from the browser and the network.
 const swaps = {
-  './gpu/first-device': `export * from './src/gpu/first-device'
+  '@waterfallsim/studio/graphics/first-device': `export * from './src/gpu/first-device'
     export const takeGraphics = async () => ({ adapter: {}, device: globalThis.mixer.device })
     export const takePipelines = async () => {}
     export const handheldScreen = () => false
     export const softwareAdapter = () => false`,
-  './gpu/materials': `export * from './src/gpu/materials'
+  '@waterfallsim/studio/graphics/materials': `export * from './src/gpu/materials'
     export const loadRock = async () => globalThis.mixer.maps`,
-  './gpu/field': `export * from './src/gpu/field'
+  '@waterfallsim/studio/graphics/field': `export * from './src/gpu/field'
     export const loadScans = async () => {}`,
 }
 // The app itself, with its real stage and renderer on a device that only keeps a list.
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   plugins: [{
     name: 'start',
     setup(app) {
-      app.onResolve({ filter: /^\.\/gpu\// }, ({ path, importer }) => importer.endsWith('/src/lab.ts') && swaps[path] ? { path, namespace: 'start' } : undefined)
+      app.onResolve({ filter: /^@waterfallsim\/studio\/graphics\// }, ({ path, importer }) => importer.endsWith('/src/lab.ts') && swaps[path] ? { path, namespace: 'start' } : undefined)
       app.onLoad({ filter: /./, namespace: 'start' }, ({ path }) => ({ contents: swaps[path], resolveDir: process.cwd(), loader: 'ts' }))
     },
   }],

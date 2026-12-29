@@ -1,5 +1,5 @@
-import { accents } from './letters'
-import { centreLines, linesOf, trace, type Lines, type Point } from './pen'
+import { accents } from '@waterfallsim/studio/ui/lettering/letters'
+import { centreLines, linesOf, trace, type Lines, type Point } from '@waterfallsim/studio/ui/lettering/pen'
 
 /** A joined hand in one even line, drawn for this app like the capitals. The
  * small letters stand between 46 and 100. */

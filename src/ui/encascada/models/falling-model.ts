@@ -1,13 +1,13 @@
 import { html } from 'lit'
 import {
   fallenAfter, fallSpeed, fallTime, freeSpeed, freeTime, gravity, largestDrop, terminalSpeed, warming,
-} from '../../../encyclopedia/models/falling'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { roundMarks } from '../../reference/graph-plot'
-import { plateHeight } from '../../reference/plate-frame'
-import { flash, paintFalling, size, tags } from '../pictures/falling'
+} from '@waterfallsim/studio/encyclopedia/models/falling'
+import { BenchModel, type Note } from '@waterfallsim/studio/ui/reference/bench-model'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import type { Callout } from '@waterfallsim/studio/ui/reference/callout-layer'
+import { roundMarks } from '@waterfallsim/studio/ui/reference/graph-plot'
+import { plateHeight } from '@waterfallsim/studio/ui/reference/plate-frame'
+import { flash, paintFalling, size, tags } from '@waterfallsim/studio/ui/encascada/pictures/falling'
 
 const falls = [
   { height: 6.48, name: 'Scene' }, { height: 51, name: 'Horseshoe' }, { height: 226, name: 'Kaieteur' }, { height: 807, name: 'Angel' },

@@ -7,9 +7,9 @@
  * `npm run sound-levels` measures it again.
  */
 import measured from './arrival-levels.json'
-import { routedDial as automated } from './macro-dials'
-import { busGain, mixerBuses, mixKey, type Strip } from './mixer'
-import type { Parameter, Settings } from './settings'
+import { routedDial as automated } from '@waterfallsim/studio/scene/macro-dials'
+import { busGain, mixerBuses, mixKey, type Strip } from '@waterfallsim/studio/scene/mixer'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 export type Source = (typeof mixerBuses)[number]['sources'][number]
 const levels: Partial<Record<Source, Readonly<Record<string, number>>>> = measured
@@ -57,11 +57,12 @@ export function arrival(s: Settings, key: Source, sound = '') {
   const nearest = Math.round(ideal)
   const level = most + 20 * Math.log10(nearest / 100) <= rest - 14 ? Math.ceil(ideal) : nearest
   const start = Math.min(top, Math.max(1, level))
-  // Without a measured preset we cannot predict how the attacks will stack.
-  // Above the usual water (about −17 LUFS), ease only the incoming part
-  // down by up to 3 dB. Keep the full starting level for a named preset.
-  if (presetLevel !== undefined || rest <= -17) return start
-  const reserve = Math.min(3, 2 * (rest + 17))
+  // Above the usual water (about −17 LUFS), leave up to 3 dB for
+  // unmeasured attacks. Continuous noise also masks quieter parts between
+  // notes, so leave it 1 dB of room even with a measured starting level.
+  const headroom = presetLevel === undefined ? 3 : key === 'audioNoiseMachine' ? 1 : 0
+  if (!headroom || rest <= -17) return start
+  const reserve = Math.min(headroom, 2 * (rest + 17))
   return Math.max(1, Math.round(start * 10 ** (-reserve / 20)))
 }
 
@@ -128,6 +129,16 @@ export function setSavedSwitch(owner: object, key: Parameter, state: Switch | un
 }
 export const savedSwitch = (owner: object, key: Parameter) => visits.get(owner)?.memory.switches.get(key)
 
+// Zero is a valid starting point for automation. A switch must distinguish
+// an armed source at zero from one the listener explicitly stopped.
+function mappedFalls(base: Settings, strip: Strip) {
+  return strip.id === 'Falls' && strip.sources.some(key => automated(base, key))
+}
+
+export function sourceOn(base: Settings, strip: Strip) {
+  return strip.sources.some(key => base[key] > 0) || (!base.fallsOff && mappedFalls(base, strip))
+}
+
 /** Mixer, standalone channels and inline strips share explicit power
  * changes for this visit only. Two visits can reuse the exact same frame.
  * A normal level edit that happens to reach zero never parks a source. */
@@ -136,8 +147,11 @@ export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owne
   const bank = history.managed ? history.memory.parked : history.previews?.get(base)
   const { sources } = strip
   const saved = bank?.get(strip)
-  if (enabled && !saved) return arrive(base, sources[0], '', {}, true, owner)
-  if (!enabled && sources.some(key => base[key] > 0)) {
+  const resume = strip.id === 'Falls' && base.fallsOff
+  // Removing the last route while parked can leave no level to restart.
+  if (enabled && (!saved || (resume && !sources.some(key => saved[key]) && !mappedFalls(base, strip))))
+    return arrive(base, sources[0], '', resume ? { fallsOff: null } : {}, true, owner)
+  if (!enabled && sourceOn(base, strip)) {
     const parked = new Map(bank)
     parked.set(strip, Object.fromEntries(sources.map(key => [key, base[key]])))
     history.memory = { ...history.memory, parked }
@@ -146,7 +160,9 @@ export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owne
       history.previews.set(base, parked)
     }
   }
-  const patch = enabled ? { ...saved } : Object.fromEntries(sources.map(key => [key, 0]))
+  const patch: Partial<Settings> = enabled ? { ...saved } : Object.fromEntries(sources.map(key => [key, 0]))
+  if (enabled && resume) patch.fallsOff = null
+  if (!enabled && mappedFalls(base, strip)) patch.fallsOff = true
   // Power restores a balance. It does not turn a fitted level into a manual one.
   powerEdits.add(patch)
   return patch

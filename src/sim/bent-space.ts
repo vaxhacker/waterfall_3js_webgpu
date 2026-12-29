@@ -1,6 +1,6 @@
-import { shareOf } from './liquid-mix'
-import { poolStage } from './ripples'
-import type { Settings } from './settings'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export type Point = readonly [x: number, y: number, z: number]
 const smooth = (from: number, to: number, at: number) => {

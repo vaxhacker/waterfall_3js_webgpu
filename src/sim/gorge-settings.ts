@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 /** These controls belong to the formation. The deck meets the same two banks
  * for every arch profile, including when a different camera visits it. */

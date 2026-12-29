@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Mote } from './particle-motion'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Mote } from '@waterfallsim/studio/ui/particle-motion'
 
 const turn = 2 * Math.PI
 const noise = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5453) % 1

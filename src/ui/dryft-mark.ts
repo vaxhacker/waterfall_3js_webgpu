@@ -1,6 +1,6 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html } from 'lit'
-import { line, spark } from './brass-art'
+import { line, spark } from '@waterfallsim/studio/ui/brass-art'
 
 /** The engraved name on the glass. */
 export const dryftMark = html`<div class="brand" role="img" aria-label="${appTitles.dryft}, Etherite">

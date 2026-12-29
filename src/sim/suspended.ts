@@ -1,12 +1,12 @@
 import { Vector3 } from 'three'
-import type { Body } from './dynamics'
-import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPlaces } from './drips'
-import { RibbonProfile, beadNoise, formDials, maxFlyingBeads } from './liquid-forms'
-import { riverAt, riverPoint, riverYaw } from './channel'
-import type { OrbResponse } from './sphere-contacts'
-import { defineDials } from './dials'
-import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
+import type { Body } from '@waterfallsim/studio/scene/dynamics'
+import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPlaces } from '@waterfallsim/studio/scene/drips'
+import { RibbonProfile, beadNoise, formDials, maxFlyingBeads } from '@waterfallsim/studio/scene/liquid-forms'
+import { riverAt, riverPoint, riverYaw } from '@waterfallsim/studio/scene/channel'
+import type { OrbResponse } from '@waterfallsim/studio/scene/sphere-contacts'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // One geometry model feeds the fixed-step solver, the pointer tools and
 // the GPU instance table. Rendering can skip the optical merge in previews.

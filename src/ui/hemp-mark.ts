@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import { leafPath } from './growroom-leaf'
+import { leafPath } from '@waterfallsim/studio/ui/growroom-leaf'
 import styles from './styles/hemp-mark.css'
 
 // The leaf shares its outline with the plants. Its stalk is the waterfall.

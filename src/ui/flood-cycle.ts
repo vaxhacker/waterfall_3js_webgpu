@@ -1,6 +1,6 @@
-import { flood, floodLimit, prescribedFlood } from '../sim/flood-memory'
-import { worksRunning } from '../sim/headworks-design'
-import type { Settings } from '../sim/settings'
+import { flood, floodLimit, prescribedFlood } from '@waterfallsim/studio/scene/flood-memory'
+import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const floodKeys = ['floodEnabled', ...Object.keys(flood.controls)] as (keyof typeof flood.defaults | 'floodEnabled')[]
 export type FloodKey = keyof typeof flood.defaults

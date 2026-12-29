@@ -41,6 +41,8 @@ Keep tabs, presets and commands visually distinct. Reserve buttons for clear act
 
 Every value has one owner. The title tells you **what you are editing**. The control tells you **what will change**. The adjacent feedback tells you **what happened**.
 
+Give each app its own controls, defaults and preset library. Before adding a setting, trace every reader in the audio engine as well as every writer in the UI. The former Night glass bank in Field Recorder changed seven other instruments. Keep that pattern out of every app. Reuse samples and components with independent playback state. Test presets and edits in both directions with the other app playing. See [CREED.md](../CREED.md) for routing, Mixer and transport ownership.
+
 | Task | Expected workflow |
 | --- | --- |
 | See how a scene was made | Explorer → This scene shows just the scene recipe. Show authored values, including starting points for animated controls. Keep shortcuts to other windows out of the recipe. Each preset must be reproducible from exposed settings. |

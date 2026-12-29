@@ -3,9 +3,8 @@
  * itself and the levels of the signal. A scene that leaves them alone never
  * creates any of this.
  */
-import { photoWindow, type FilmOffset, type PhotoPlan } from '../sim/photo'
-import type { Settings } from '../sim/settings'
-import { videoEffectUniforms } from '../sim/video-effects'
+import { photoWindow, type FilmOffset, type PhotoPlan } from '@waterfallsim/studio/scene/photo'
+import { videoEffectUniforms, type VideoEffectValues } from '@waterfallsim/studio/scene/video-effects'
 import source from './video-effects.wgsl'
 
 const FLOAT = 'rgba16float'
@@ -110,7 +109,7 @@ export class VideoEffects {
   draw(
     cmd: GPUCommandEncoder,
     output: GPUTexture,
-    s: Settings,
+    s: VideoEffectValues,
     time: number | undefined,
     paused: boolean,
     {

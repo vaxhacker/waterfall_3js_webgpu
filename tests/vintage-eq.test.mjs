@@ -580,7 +580,7 @@ test('a dense vintage rack fits a shared scene and survives reordered link colum
   const ids = [...m.channelIds, 'Master']
   for (const [i, track] of ids.entries()) {
     vintageEQ[track] = unit(models[i % models.length], { spread: i })
-    const names = m.availableEffects(track).slice(0, 12)
+    const names = m.availableEffects(track).filter(name => name !== 'EQ+').slice(0, 12)
     effectChains[track] = names
     vintageFX[track] = Object.fromEntries(
       names.map((name, j) => {
@@ -961,17 +961,62 @@ test('coil and iron controls alter a loaded transient and gain calibration can r
   assert.throws(() => calibrate(m, v, []))
   assert.throws(() => probe(m, v, 30000, 0))
 })
+test('EQ+ moves independently of the strip, Equalizer, and attached circuits on every track', async () => {
+  const tracks = [...m.channelIds, 'Master']
+  let s = { ...m.preset(0), effectChains: {}, vintageFX: null, vintageEQ: null }
+  for (const [index, id] of tracks.entries()) {
+    const circuit = unit(models[index % models.length])
+    const attached = unit(models[1])
+    const added = m.editRack(s, id, { add: 'EQ+' })
+    assert.deepEqual(Object.keys(added).sort(), ['effectChains', 'vintageFX'])
+    assert.equal(added.vintageFX[id]['EQ+'].on, true)
+    assert.equal(m.editRack({ ...s, ...added }, id, { add: 'EQ+' }), undefined)
+    // Preserve the original legacy processor on load and on unrelated edits.
+    const old = {
+      ...s, vintageEQ: { [id]: circuit },
+      vintageFX: { ...s.vintageFX, [id]: { EQ: attached } },
+      effectChains: { ...s.effectChains, [id]: ['EQ'] },
+    }
+    assert.deepEqual(m.rackOrder(old, id), ['EQ+', 'EQ'])
+    assert.deepEqual(m.effectOrder(old, id), ['EQ'])
+    const longer = { ...old, ...m.editRack(old, id, { add: 'Gate' }) }
+    assert.deepEqual(m.rackOrder(longer, id), ['EQ+', 'EQ', 'Gate'])
+    assert.deepEqual(m.effectOrder(longer, id), ['EQ', 'Gate'])
+    assert.equal(longer.vintageEQ[id], circuit)
+    const moved = { ...longer, ...m.editRack(longer, id, { move: 'EQ+', to: 1 }) }
+    assert.equal(moved.vintageEQ, null)
+    assert.deepEqual(m.effectOrder(moved, id), ['EQ', 'EQ+', 'Gate'])
+    assert.deepEqual(moved.vintageFX[id], { EQ: attached, 'EQ+': circuit })
+    for (const source of [longer, moved]) {
+      const removed = { ...source, ...m.editRack(source, id, { remove: 'EQ+' }) }
+      assert.equal(removed.vintageEQ, null)
+      assert.deepEqual(m.rackOrder(removed, id), ['EQ', 'Gate'])
+      s = { ...removed, ...m.editRack(removed, id, { add: 'EQ+' }) }
+      assert.deepEqual(m.effectOrder(s, id), ['EQ', 'Gate', 'EQ+'])
+      assert.deepEqual(s.vintageFX[id], moved.vintageFX[id])
+    }
+  }
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON(s, rig, sim, 0)
+  const link = await m.shareURL(saved, 'https://example.org/')
+  const copy = m.restoreScene(await m.readShare(new URL(link).hash), rig, sim).settings
+  assert.deepEqual(copy.effectChains, s.effectChains)
+  assert.deepEqual(copy.vintageFX, s.vintageFX)
+  assert.equal(copy.vintageEQ, null)
+})
+
 test('rack boards follow authored device addresses and reject invalid track, processor and dial names', () => {
   for (const id of ['Master', ...m.channelIds]) {
     const k = m.deviceKeys(id)
     for (const name of m.availableEffects(id)) {
       const [power, mix] = m.deviceControls(name)
-      if (!(name === 'Tape' && ['TapeA', 'TapeB'].includes(id))) {
-        for (const control of mix ? [power, mix] : [power]) {
+      if (name === 'EQ+') assert.deepEqual([power, mix], [undefined, undefined])
+      else {
+        const wetOnly = name === 'Tape' && ['TapeA', 'TapeB'].includes(id)
+        for (const control of mix && !wetOnly ? [power, mix] : [power]) {
           const address = k[control]
-          assert.ok(address in m.defaults, id + ' ' + control)
-          // Master still has its original unprefixed controls.
-          if (address !== control) assert.deepEqual(m.insertOwners.get(address), { id, device: name, key: control })
+          assert.ok(address in m.defaults, `${id} ${control}`)
+          assert.deepEqual(m.insertOwners.get(address), { id, device: name, key: control })
         }
       }
       const raw = { [id]: { [name]: unit(models[1]) } }
@@ -1100,9 +1145,10 @@ test('seven Clean boards can share the same maximum boost without losing a chann
   }
 })
 
-test('the next scene can retry an identical board without a fader or knob edit', async () => {
+test('the next scene can retry identical fixed and attached boards without a fader or knob edit', async () => {
   const original = globalThis.AudioWorkletNode
   const boards = new Set()
+  const plans = []
   class Wire {
     constructor(context) {
       this.context = context
@@ -1114,24 +1160,31 @@ test('the next scene can retry an identical board without a fader or knob edit',
   globalThis.AudioWorkletNode = class extends Wire {
     constructor(ctx, name, options) {
       super(ctx)
-      if (options.processorOptions.plan) boards.add(this)
+      if (options.processorOptions.plan) {
+        boards.add(this)
+        plans.push(options.processorOptions.plan)
+      }
       this.port = { postMessage() {}, close: () => boards.delete(this) }
     }
   }
   try {
-    for (const failure of ['module', 'processor']) {
+    for (const slot of ['fixed', 'EQ', 'Gate']) for (const failure of ['module', 'processor']) {
+      plans.length = 0
       let loads = 0
       const ctx = {
         currentTime: 0, sampleRate: 48000, state: 'running', createGain: () => new Wire(ctx),
         audioWorklet: { async addModule() { if (++loads === 1 && failure === 'module') throw Error('missing module') } },
       }
-      const rack = m.createInsert('Master', new Wire(ctx), new Wire(ctx))
-      // At floor zero the gate itself needs no worklet. The board on
-      // its output is the only one which can request a module here.
-      const s = { ...m.defaults, audioFxMasterGateFloor: 0, audioFxMasterGateBypass: 0,
-        vintageFX: { Master: { Gate: flatBoard('tracking', { a: 4 }) } } }
+      const id = slot === 'Gate' ? 'Master' : 'Field'
+      const rack = m.createInsert(id, new Wire(ctx), new Wire(ctx))
+      // A flat EQ or a Gate at floor zero needs no worklet of its own.
+      const s = { ...m.defaults, audioFxMasterGateFloor: 0, audioFxMasterGateBypass: 0, effectChains: { Field: ['EQ'] } }
+      const board = flatBoard('tracking', { a: 4 })
       async function frame() {
-        rack.updateMaster(s, ['Gate'], false, undefined, 1)
+        if (slot === 'fixed') s.vintageEQ = { Field: structuredClone(board) }
+        else s.vintageFX = { [id]: { [slot]: structuredClone(board) } }
+        if (id === 'Master') rack.updateMaster(s, ['Gate'], false, undefined, 1)
+        else rack.update(s, 0, true, false)
         await rack.ready
       }
       await frame()
@@ -1141,10 +1194,16 @@ test('the next scene can retry an identical board without a fader or knob edit',
       }
       for (let i = 0; i < 8; i++) await frame()
       assert.equal(boards.size, 0)
+      const initial = failure === 'module' ? 0 : 1
+      assert.equal(plans.length, initial, 'no processor restart in the failed scene')
       assert.equal(loads, 1, 'one attempt in the failed scene')
       m.nextScene(ctx)
       await frame()
-      assert.equal(boards.size, 1, failure)
+      assert.equal(boards.size, 1, `${slot} / ${failure}`)
+      assert.equal(rack.processing, true)
+      await frame()
+      assert.equal(plans.length, initial + 1, 'one restart on the next scene')
+      if (initial) assert.equal(plans[1], plans[0], 'the retry reuses the compiled plan')
       assert.equal(loads, failure === 'module' ? 2 : 1)
       rack.close()
       assert.equal(boards.size, 0)

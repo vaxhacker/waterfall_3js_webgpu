@@ -1,18 +1,18 @@
-import type { Held } from './drivers'
-import { audioDefaults } from './audio-design'
-import { groupEdits } from './tape-groups'
-import { isInsert } from './insert-design'
-import { isMacro } from './macro-dials'
-import { editOctopus } from './octopus'
-import { editMasters } from './macros'
-import { copyValues, draftFrame } from './frames'
-import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
+import type { Held } from '@waterfallsim/studio/scene/drivers'
+import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+import { groupEdits } from '@waterfallsim/studio/scene/tape-groups'
+import { isInsert } from '@waterfallsim/studio/scene/insert-design'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { editOctopus } from '@waterfallsim/studio/scene/octopus'
+import { editMasters } from '@waterfallsim/studio/scene/macros'
+import { copyValues, draftFrame } from '@waterfallsim/studio/scene/frames'
+import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from '@waterfallsim/studio/scene/settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.
  * With a route present a drum or grain pattern could be driving the image.
  * Only sound controls with an explicit owner can skip the draw. */
 export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
-  if (s.px24?.on || Object.keys(s.routes).length) return false
+  if (s.octopus?.mix || s.px24?.on || Object.keys(s.routes).length) return false
   // A source can change a visual setting. A different strip does not need
   // to redraw a paused scene just because a connection exists elsewhere.
   if (s.octopus?.targets.length && Object.hasOwn(patch, s.octopus.source)) return false
@@ -39,7 +39,10 @@ export function patchView(s: Settings, patch: Partial<Settings>, held?: Readonly
       : {},
     patch,
   )
-  return editOctopus(s, editMasters(s, next, patch), patch, held)
+  const edited = editOctopus(s, editMasters(s, next, patch), patch, held)
+  // Raising a fader or recalling an audible sound starts the generators again.
+  if (edited.fallsOff && (edited.audioRoar || edited.audioSpray || edited.audioDrops)) edited.fallsOff = null
+  return edited
 }
 
 /** Shared by the live editor and the preset-reproduction check. Changes

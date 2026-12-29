@@ -1,5 +1,5 @@
-import { underwaterDials } from './underwater'
-import { defaults, type Settings } from './settings'
+import { underwaterDials } from '@waterfallsim/studio/scene/underwater'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // Each recipe replaces the entire optical setup, leaving the camera and
 // erosion alone. The three shared dials still work in their original panels.

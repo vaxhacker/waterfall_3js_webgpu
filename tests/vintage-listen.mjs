@@ -34,6 +34,7 @@ const { outputFiles } = await build({
     contents: `
     import { compareBlind, prepareLoop } from './tests/vintage-abx.mjs'
     import './src/ui/strip-tone'
+    import './src/ui/vintage-panel'
     import './src/ui/tap-ruler'
     import './src/ui/tap-play'
     import { analogStage } from './src/sim/analog'
@@ -52,7 +53,8 @@ const { outputFiles } = await build({
     function paint(){
       Object.assign(panel,{track:'Field',model:stock.audioToneFieldModel,bypass:!!stock.audioToneFieldBypass,
         low:stock.audioToneFieldLow,mid:stock.audioToneFieldMid,hz:stock.audioToneFieldHz,high:stock.audioToneFieldHigh,
-        sampleRate:context?.sampleRate??48000,vintage:rack})
+        sampleRate:context?.sampleRate??48000})
+      Object.assign(el('equalizer'),{rate:context?.sampleRate??48000,rack})
       Object.assign(roll,{settings:taps,live:taps})
       Object.assign(el('pads'),{settings:taps,live:taps})
       el('loss').value=taps.audioReturnEchoLoopTone
@@ -210,7 +212,7 @@ const { outputFiles } = await build({
     }
     el('loss').onchange=e=>{taps={...taps,audioReturnEchoLoopTone:+e.target.value};el('delay').checked=playing=true;request()}
     el('recipe').onchange=e=>{taps={...tapPresets[+e.target.value].patch,audioTempo:taps.audioTempo};el('delay').checked=playing=true;request()}
-    panel.addEventListener('tune',e=>{
+    for(const face of [panel,el('equalizer')])face.addEventListener('tune',e=>{
       if('vintageEQ' in e.detail){rack=e.detail.vintageEQ;mode='new'}
       else {Object.assign(stock,e.detail);mode='old'}
       request()
@@ -277,6 +279,7 @@ ${process.argv.includes('--ex') ? '<div><button id="openControls">Open controls<
 <h2>Compare strip equalizers</h2>
 <p>Play a loop and choose an example. Click ${process.argv.includes('--ex') ? 'Open controls' : 'EQ+ beside Tone'} to change the circuit. Edit a Tone knob to hear the original strip alone. Press Escape to return here.</p>
 <strip-tone id="tone"></strip-tone>
+<vintage-panel id="equalizer" track="Field"></vintage-panel>
 <section><div><button id="hear">Hear echoes</button><label><input type="checkbox" id="delay">Return A · multitap</label><select aria-label="Tap pattern" id="recipe"></select>
 <button id="edit">Edit taps</button></div><div><label>Echo level <input type="range" id="amount" min="0" max="100" value="55"></label>
 <label><input type="checkbox" id="solo">Echoes only</label><meter id="return" aria-label="Return level" max=".12"></meter></div><tap-play id="pads"></tap-play><article id="detail" hidden><label>Tap tone <select id="loss" aria-label="Tap tone"><option value="0">Output only</option><option value="1">Each pass</option><option value="2">Tape</option></select></label><tap-ruler id="ruler"></tap-ruler></article></section>

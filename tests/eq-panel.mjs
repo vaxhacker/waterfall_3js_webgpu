@@ -82,6 +82,7 @@ export async function checkEqPanel(page) {
       },
       open(pre) {
         state.readers++
+        state.pre = pre
         const view = audio.scope.open(pre)
         return {
           read: (...arrays) => {
@@ -137,6 +138,32 @@ export async function checkEqPanel(page) {
   }
   const waveform = () => trace.evaluate(visual)
   await watch(1)
+  assert.equal(await eq.getByLabel('EQ traces').inputValue(), 'waterfall')
+  const plot = eq.locator('eq-plot')
+  // Waterfall history and the spectrum contour share a single analyser.
+  // Look for older rows beneath the latest frame in the source raster.
+  await page.waitForFunction(() => {
+    const plot = window.eqCheck.desk.shadowRoot.querySelector('eq-studio').shadowRoot.querySelector('eq-plot')
+    const image = plot.traces?.waterfall?.canvas
+    return image?.getContext('2d').getImageData(0, 3, image.width, 1).data.some(x => x > 0)
+  })
+  const history = () => plot.evaluate(el => el.traces.waterfall.canvas.toDataURL())
+  await eq.getByLabel('Hold traces').check()
+  await watch(0)
+  const still = await history()
+  await press('Expand EQ graph')
+  await press('Compact EQ graph')
+  assert.equal(await history(), still, 'resizing must not add a row while held')
+  await pick('EQ trace position', 'pre')
+  await watch(1)
+  assert.equal(await page.evaluate(() => window.eqCheck.pre), true)
+  assert.equal(await eq.getByLabel('Hold traces').isChecked(), false)
+  // The pre-filter waterfall must never include the previous post-filter rows.
+  await plot.evaluate(el => { el.oldHistory = el.traces.waterfall })
+  await pick('EQ trace position', 'post')
+  assert.equal(await page.evaluate(() => window.eqCheck.pre), false)
+  assert.equal(await plot.evaluate(el => el.traces.waterfall !== el.oldHistory), true)
+  await pick('EQ traces', 'both')
   await page.waitForFunction(()=>{
     const plot = window.eqCheck.desk.shadowRoot.querySelector('eq-studio').shadowRoot.querySelector('eq-plot')
     return ['left','right','bins'].every(k=>plot[k]?.some(v=>Math.abs(v)>0.001))
@@ -160,7 +187,7 @@ export async function checkEqPanel(page) {
   await pick('EQ traces','off')
   await watch(0)
   assert.equal(await waveform(),0)
-  await pick('EQ traces','both')
+  await pick('EQ traces','waterfall')
   await watch(1)
   assert.equal(await read('audioEqMode'), 0)
   await checkMasteringEditor(page, eq, { pick, press, preset, read, solo, watch })
@@ -208,7 +235,22 @@ export async function checkEqPanel(page) {
   assert.equal(await read('audioEqSideDGain'), 2.5)
   await checkSidechain(eq.getByRole('button', { name: 'Sidechain · Q', exact: true }), 'audioEqSideDQ')
   assert.equal(await page.evaluate(() => window.eqCheck.route), undefined)
-  await eq.getByLabel('Band 4 filter').selectOption({ label: 'Notch' })
+  const filter = eq.getByRole('combobox', { name: 'Band 4 filter' })
+  await filter.press('Enter')
+  const options = eq.getByRole('listbox', { name: 'Band 4 filter' }).getByRole('option')
+  const icons = await options.evaluateAll(rows => rows.map(row => row.querySelector('polyline').getAttribute('points')))
+  assert.equal(icons.length, 9)
+  assert.equal(new Set(icons).size, 9)
+  await filter.press('End')
+  await filter.press('Escape')
+  assert.equal(await read('audioEqSideDType'), 0)
+  await filter.press('End')
+  await filter.press('Enter')
+  assert.equal(await read('audioEqSideDType'), 8)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqSideDType'), 0)
+  await filter.click()
+  await eq.getByRole('option', { name: 'Notch', exact: true }).click()
   assert.equal(await read('audioEqSideDType'), 3)
   assert.equal(await slider('Gain').count(), 0)
   await eq.getByLabel('Mute band 4').check()
@@ -299,6 +341,27 @@ export async function checkEqPanel(page) {
     const overflow = await eq.evaluate((el, w) => {
       el.style.width = w + 'px'
       const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials')]
+      const picker = el.shadowRoot.querySelector('.shape face-picker').shadowRoot.querySelector('button')
+      const shape = picker.getBoundingClientRect()
+      const tools = [...el.shadowRoot.querySelector('.tools').children].map(node => node.getBoundingClientRect())
+      if (shape.height < 40 || picker.scrollWidth > picker.clientWidth + 1) return ['filter size', shape.width, shape.height]
+      for (const [index, a] of tools.entries()) {
+        if (a.height < 30) return ['meter target', a.height]
+        for (const b of tools.slice(index + 1)) {
+          const gap = Math.max(b.left - a.right, b.top - a.bottom)
+          if (gap < 5) return ['meter gap', gap]
+        }
+      }
+      // Leave a visible break between the last socket of one dial and the
+      // first of the next. Each group stays inside its own column.
+      for (const dial of el.shadowRoot.querySelectorAll('.dials flow-slider')) {
+        const bounds = dial.getBoundingClientRect()
+        for (const socket of dial.shadowRoot.querySelectorAll('[data-bit]')) {
+          const box = socket.getBoundingClientRect()
+          if (!box.width || box.left < bounds.left + 3 || box.right > bounds.right - 3)
+            return ['socket margin', dial.param, box.left - bounds.left, bounds.right - box.right]
+        }
+      }
       // A socket can cover the next knob without overflowing the entire rack.
       const adaptive = el.shadowRoot.querySelector('.dials .toggle-row')
       const bounds = adaptive.getBoundingClientRect()
@@ -354,6 +417,7 @@ export async function checkEqPanel(page) {
   // The graph rests below the edge of the screen.
   await input.locator('eq-plot').scrollIntoViewIfNeeded()
   await page.waitForFunction(()=>window.eqCheck.input.shadowRoot.querySelector('eq-plot').bins.some(v=>v>0.001))
+  await input.getByLabel('EQ traces').selectOption('both')
   await input.getByRole('checkbox',{name:/^Solo band /}).check()
   await input.getByText(/Detector solo/).waitFor()
   await page.waitForFunction(() => {

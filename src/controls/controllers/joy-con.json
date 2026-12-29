@@ -1,0 +1,16 @@
+{
+  "title": "Joy-Con",
+  "match": "Joy.?Con|057e.*(2006|2007|200e)",
+  "family": "switch",
+  "accent": "#ff9682",
+  "buttons": [
+    "B",
+    "A",
+    "Y",
+    "X",
+    "L",
+    "R",
+    "ZL",
+    "ZR"
+  ]
+}

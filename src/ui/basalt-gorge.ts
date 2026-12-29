@@ -1,5 +1,5 @@
-import { bridgeKeys, gorgeSettings, ledgeKeys } from '../sim/gorge-settings'
-import type { ParameterBankSpec } from './parameter-bank'
+import { bridgeKeys, gorgeSettings, ledgeKeys } from '@waterfallsim/studio/scene/gorge-settings'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const gorgeBank = {
   title: 'Basalt gorge',

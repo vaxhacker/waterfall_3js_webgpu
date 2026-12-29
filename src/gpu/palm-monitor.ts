@@ -1,11 +1,18 @@
 import { Matrix4, OrthographicCamera, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { InstrumentDisplay } from './instrument-display'
-import { PalmGrove, palmKey } from './palm-grove'
-import { palmForms } from './palm-kinds'
-import { dice, growPalm, growShrub, shrubLimit, type Palm, type Shrub } from './palm-sites'
-import { DEPTH } from './vertex-layouts'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
+import { PalmGrove, palmKey } from '@waterfallsim/studio/graphics/palm-grove'
+import { palmForms } from '@waterfallsim/studio/graphics/palm-kinds'
+import {
+  dice,
+  growPalm,
+  growShrub,
+  shrubLimit,
+  type Palm,
+  type Shrub,
+} from '@waterfallsim/studio/graphics/palm-sites'
+import { DEPTH } from '@waterfallsim/studio/graphics/vertex-layouts'
 import {
   aloft,
   daylight,
@@ -15,7 +22,7 @@ import {
   type WindowLight,
   type WindowShade,
   WindowStage,
-} from './window-stage'
+} from '@waterfallsim/studio/graphics/window-stage'
 import fragment from './monitors/palm.wgsl'
 
 /** What a window asks for with every picture of its example palms. */

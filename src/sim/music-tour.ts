@@ -1,9 +1,9 @@
-import { once } from './once'
-import { macros } from './macros'
-import { MusicAudition } from './music-motion'
-import { afterimage, colourOrgan, juliaGlass, kickTest, type MusicLook } from './music-looks'
-import { preset, presets, type Parameter } from './settings'
-import type { Cue, Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { MusicAudition } from '@waterfallsim/studio/scene/music-motion'
+import { afterimage, colourOrgan, juliaGlass, kickTest, type MusicLook } from '@waterfallsim/studio/scene/music-looks'
+import { preset, presets, type Parameter } from '@waterfallsim/studio/scene/settings'
+import type { Cue, Tour } from '@waterfallsim/studio/scene/tours'
 
 // An ordinary cue snapshot. The live source belongs to the listener and
 // survives every shot. Nothing here can request a device or start sound.

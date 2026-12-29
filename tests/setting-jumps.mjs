@@ -20,7 +20,7 @@ const bundle = async () => bundled ??= (await build({
       import {loadStudios} from './src/ui/studio-loader'
       import {settingPlace} from './src/ui/setting-place'
       import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
-      import {legacyColorKey} from './src/sim/material-edits'
+      import {legacyControlKey} from './src/sim/legacy-controls'
       import {defaults, presets} from './src/sim/settings'
       import {landscapes} from './src/gpu/cache'
       class WindowFixture extends CascadeLab {
@@ -32,7 +32,7 @@ const bundle = async () => bundled ??= (await build({
         }
       }
       customElements.define('window-fixture',WindowFixture)
-      Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})
+      Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyControlKey(key))})
     `,
   },
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'binary' },
@@ -209,7 +209,11 @@ export const cases = [
   { key: 'moonLight', scene: { orreryEnabled: false, moon: 5 }, found: 'moonLight', name: 'Moonbeamz' },
   { key: 'impactMist', after: 'orreryYear', found: 'impactMist', name: 'DRYFT' },
   { key: 'waterwaySource', scene: { riverEnabled: false }, found: 'waterwaySource', name: 'Upstream River' },
-  { key: 'waterwayEntry', scene: { riverEnabled: false }, found: 'waterwayEntry', name: 'Waterfall Designer' },
+  { key: 'waterwayEntry', scene: { riverEnabled: false }, found: 'waterwayEntry', name: 'Entrances', option: 'Auto' },
+  { key: 'waterwayEntry', scene: { riverEnabled: true, waterwayEntry: 'Roman arch' }, size: [390, 844], found: 'waterwayEntry', name: 'Entrances', option: 'Roman arch' },
+  { key: 'slideSteps', scene: { riverEnabled: true }, found: 'slideSteps', idle: true, hint: /Upstream river is on.*Direct feed/ },
+  { key: 'slideSteps', scene: { riverEnabled: false, slideRun: 0 }, size: [390, 844], found: 'slideSteps', idle: true, hint: /Raise Slope/ },
+  { key: 'slideSteps', scene: { riverEnabled: false, slideRun: 3 }, found: 'slideSteps' },
   { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
   { key: 'riverDepth', scene: { riverEnabled: true }, found: 'riverDepth', name: 'Upstream River' },
   // The sound buttons move to the upper rack on the first phone layout.

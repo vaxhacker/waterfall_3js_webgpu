@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>TheSquirts · Pair response</title>
+<style>
+*{box-sizing:border-box}body{background:#10171c;color:#e7e9e5;font:15px system-ui;margin:auto;max-width:1220px;padding:clamp(12px,3vw,42px)}
+h1{font-size:clamp(26px,5vw,52px);letter-spacing:-.045em;margin:0}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h2{font-size:21px;letter-spacing:-.025em;margin:.35em 0 1em}p{color:#b5c6ce;line-height:1.5}select,button,pre{background:#1f2c34;color:inherit;font:inherit;border:1px solid #39515b;border-radius:5px;padding:8px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(295px,35%);gap:24px}
+#cells{display:grid;grid-template-columns:repeat(var(--size),1fr);aspect-ratio:1;gap:1px}
+#cells button{border:0;border-radius:1px;padding:0;min-width:0}
+#cells button:nth-child(6n){margin-right:2px}
+#cells button:is(:hover,:focus-visible,[aria-pressed=true]){outline:2px solid white;z-index:1}
+#legend{display:flex;flex-wrap:wrap;gap:10px;font:12px monospace;color:#b9ccd3}i{display:inline-block;width:11px;height:11px;margin-right:4px}
+aside{min-width:0}small{font:12px monospace;color:#95e4ca;letter-spacing:.08em}
+pre{white-space:pre-wrap;font:13px/1.6 monospace;overflow-wrap:anywhere}
+#passes{display:flex;flex-wrap:wrap;gap:6px}#passes button[aria-pressed=true]{border-color:#73dabc;color:#73dabc}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:6px}dd{font:14px monospace;text-align:right;margin:0}
+@media(max-width:760px){main{display:block}aside{margin-top:16px}#cells button:nth-child(6n){margin-right:0}}
+</style>
+<header><h1>TheSquirts</h1><select id="mode" aria-label="Probe group"><option>Ordinary probes</option><option>Overload only</option></select></header>
+<p>Rows feed columns. Choose a cell for its loudest second-stage output, then inspect any of its seven trials. Each block of six covers one family. Use the arrow keys to move.</p>
+<main><section aria-label="Ordered pairs"><div id="cells"></div><p id="legend"></p><p id="guide"></p></section>
+<aside><small id="position"></small><h2 id="pair">Device order</h2><div id="passes"></div><p id="signal"></p><button type="button" id="reverse">Reverse order</button><dl id="values"></dl><pre id="command"></pre></aside></main>
+<script type="application/json" id="records">"__PAIR_DATA__"</script>
+<script>
+const el = id => document.getElementById(id)
+const { names, grid, columns, seed } = JSON.parse(el('records').textContent)
+const size = names.length, cells = el('cells')
+cells.style.setProperty('--size',size)
+const limits = [-36,-24,-12,-6,0,Infinity], colors = ['#243340','#325366','#277c87','#48b5a0','#bbdb92','#f87953']
+const db = x => x > 0 ? 20 * Math.log10(x) : -Infinity
+const text = (tag, label) => { const node = document.createElement(tag); node.textContent = label; return node }
+const label = i => names[Math.floor(i/size)].name + ' → ' + names[i%size].name
+function inspect(record) {
+  for (const button of el('passes').children) button.ariaPressed = String(button.value === String(record.id))
+  el('signal').textContent = record.probe + ' · ' + record.field + ' · ' + record.rate + ' Hz · ' + record.motion
+  const other = (selected % size) * size + Math.floor(selected / size)
+  const reversed = grid[other].find(t => t.probe === record.probe)
+  const toggle = el('reverse')
+  toggle.hidden = other === selected
+  const diff = db(reversed.row[1]) - db(record.row[1])
+  toggle.textContent = 'Reverse order · ' + (Number.isFinite(diff) ?
+    (diff > 0 ? '+' : '') + diff.toFixed(2) + ' dB RMS' : 'compare silence')
+  toggle.onclick = () => choose(other, reversed.id)
+  el('values').replaceChildren()
+  columns.forEach((key, i) => {
+    const x = record.row[i]
+    const value = ['first','stepFrame','correlation','overFrames'].includes(key) ? x : x ? db(x).toFixed(2) + ' dBFS' : '−∞'
+    el('values').append(text('dt', key), text('dd', value))
+  })
+  el('command').textContent = 'node tests/the-squirts/run.mjs --suite deep --seed ' + seed + ' --only ' + record.id
+}
+let selected = 0
+function choose(i, id) {
+  const prev = cells.children[selected], target = cells.children[i]
+  prev.ariaPressed = 'false'
+  prev.tabIndex = -1
+  selected = i
+  target.tabIndex = 0
+  target.ariaPressed = 'true'
+  el('position').textContent = 'ROW ' + (1+Math.floor(i/size)) + '    COLUMN ' + (1+i%size)
+  el('pair').textContent = label(i)
+  el('passes').replaceChildren()
+  for (const record of grid[i]) {
+    const button = text('button', '#' + record.id)
+    button.value = record.id
+    button.onclick = () => inspect(record)
+    el('passes').append(button)
+  }
+  inspect(grid[i].find(r => r.id === (id ?? Number(target.value))) ?? grid[i][0])
+}
+function draw() {
+  const overload = el('mode').selectedIndex === 1
+  let largest = -1, loudest = selected
+  grid.forEach((cell, i) => {
+    const top = cell.filter(t => (t.probe === 'overload') === overload).sort((a,b) => b.row[0] - a.row[0])[0]
+    const button = cells.children[i]
+    button.title = label(i) + (' · ' + db(top.row[0]).toFixed(2) + ' dBFS')
+    button.setAttribute('aria-label', button.title)
+    button.style.background = colors[limits.findIndex(limit => db(top.row[0]) <= limit)]
+    button.value = top.id
+    if (top.row[0] > largest) { largest = top.row[0]; loudest = i }
+  })
+  choose(loudest)
+}
+for (let i=0;i<grid.length;i++) {
+  const button = text('button','')
+  button.tabIndex = -1
+  button.onclick = () => choose(i)
+  button.onkeydown = e => {
+    const step = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-size, ArrowDown:size}[e.key]
+    if (step && cells.children[i+step]) { e.preventDefault(); choose(i+step); cells.children[i+step].focus() }
+  }
+  cells.append(button)
+}
+limits.forEach((limit,i) => {
+  const tag = text('span', i===5 ? '> 0 dBFS' : '≤ ' + limit)
+  const chip = document.createElement('i')
+  chip.style.background=colors[i]
+  tag.prepend(chip)
+  el('legend').append(tag)
+})
+el('guide').textContent = [...new Set(names.map(n=>n.family))].map((f,i)=> (i*6+1)+'–'+(i*6+6)+' '+f).join('  ·  ') + '. Levels are raw, before any master protection.'
+el('mode').onchange=draw
+draw()
+</script></html>

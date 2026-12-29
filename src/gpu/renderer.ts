@@ -1,106 +1,130 @@
-import { routedPicture } from '../sim/video-router'
-import { LightWriter } from './light-writer'
-import { railVertices } from './benson-bridge'
-import { hasGorge } from '../sim/basalt-gorge'
-import { boils } from '../sim/boil-away'
-import type { CameraRig } from '../sim/camera'
-import { lipRun } from '../sim/channel'
-import { designerUniforms } from '../sim/designer'
-import { MAX_BODIES, type Simulation } from '../sim/dynamics'
-import { riverFlow, weatherFrame } from '../sim/environment'
-import type { ProbeRequest } from '../sim/eyedropper'
-import { floodActive, floodLevel } from '../sim/flood-memory'
-import { forgeUniforms } from '../sim/forge'
-import { skyService } from '../sim/foundry'
-import { type GeometryScale, originalScale } from '../sim/geometry-detail'
-import { hasLakeCliff } from '../sim/lake-cliff'
-import { hasBuildings, landParts } from '../sim/land-parts'
-import { lipBlocked } from '../sim/lip-rapids'
-import { shareOf } from '../sim/liquid-mix'
-import { OpticalClock } from '../sim/optics'
-import { poolTide } from '../sim/orrery'
-import { incomingDimensions } from '../sim/performance'
-import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
-import { pondActive } from '../sim/pond'
-import { fallsLook } from '../sim/real-falls'
-import { canStrikeRock, noStrikes, strikesRock } from '../sim/rock-contact'
-import { RockImpact } from '../sim/rock-impact'
-import { seatKey, seatRocks } from '../sim/rock-seat'
-import { slideShape, slides } from '../sim/rock-slide'
-import { sceneFrame } from '../sim/scene-frame'
-import { draftFrame, type Settings } from '../sim/settings'
-import type { SlideFrame, TransitionShape } from '../sim/slides'
-import type { Terrain } from '../sim/terrain'
-import { boiling, filmCoefficients, flash, vents } from '../sim/thermal'
-import { waterSamples } from '../sim/underwater'
-import { stainActive } from '../sim/water-stain'
-import { stormSky } from '../sim/weather-input'
-import { patternSide } from '../sim/wet-patterns'
-import { localSheet, primaryOnly, sheetGrid, traceCurtain } from '../sim/whitewater'
-import { coverageForEdit, coverageUniforms, type Reveal } from '../sim/zone-effects'
-import type { GradePreview } from '../sim/zones'
-import { bambooRun, softBamboo } from './bamboo'
-import { drawBankVertices, drawBankRanges } from './bank-draw'
-import { BankLightmap } from './bank-lightmap'
-import { BankView } from './bank-visibility'
-import { bareBranches } from './branch-draw'
-import { landscapes } from './cache'
-import { Caustics, sunlightSide } from './caustics'
-import type { TreeMonitor } from './christmas/monitor'
-import { ColorScope } from './color-scope'
-import { CoverageMaps, ordinary, type Variant } from './coverage'
-import type { DeerMonitor } from './deer-monitor'
-import { DyeAtlas } from './dye-atlas'
-import { prepareFalls } from './falls-draw'
-import { bedKey, Field, fieldKey, plainKey, poolPlace } from './field'
-import { frameTile, uploadCameras } from './frame/cameras'
-import { writeLandscape, writeSky, writeWeather } from './frame/environment'
-import { frameRoom } from './frame/globals'
-import { writeLayers } from './frame/layers'
-import { SceneLighting } from './frame/lighting'
-import { writeMaterials } from './frame/materials'
-import { waterTiming } from './frame/timing'
-import { writeLens, writeTransport, writeView } from './frame/view'
-import { writeBanks, writeFalls, writeWater } from './frame/water'
-import { writeWorld } from './frame/world'
-import { FrameWriter } from './frame/writer'
-import { prepareHeat } from './heat-draw'
-import { FireMap, lavaBurning } from './lava-fire'
-import { LightGrid, WaterHistory } from './light-grid'
-import { LipStones } from './lip-rapids'
-import { LocalReflection } from './local-reflection'
-import { Looks, type ShowLook } from './looks'
-import { MistVolume, mistActive } from './mist'
-import { coatPlants } from './moss-coat'
-import type { MossMonitor } from './moss-monitor'
-import { openingDetails, openingSheet, photographic, plainOpening, sheetLook } from './opening'
-import { encodeOverlays } from './overlay-draw'
-import type { PalmMonitor } from './palm-monitor'
-import { prepareParticles } from './particle-draw'
-import { fallsPass, pipelinePlan, type Rock, type ScenePipelines, startPlan } from './pipelines'
-import { PixelProbe } from './pixel-probe'
-import { PlacedStones, placeRocks } from './placed-rocks'
-import { emptyPond, PondLayout } from './pond'
-import { encodePool, encodeReflectedAir } from './pool-draw'
-import type { PoolMonitor } from './pool-monitor'
-import { poolViewCode } from './pool-view'
-import type { PoppyMonitor } from './poppy-monitor'
-import { PostProcessing, postPlan } from './post-processing'
-import type { LandscapeData } from './preparation'
-import { birdPlumage } from './props'
-import { rainOnWater } from './rain-contacts'
-import type { DisplayPass } from './reconstruction'
-import type { RedwoodMonitor } from './redwood-monitor'
-import { RedwoodAir } from './redwoods/air'
-import { wooded } from './redwoods/sites'
-import { curtainProbeSize, reflectionPlan } from './reflection-plan'
-import { gridFormat, RenderAssets } from './render-assets'
-import { gridSizes, type QualityLevel, qualityLevel } from './render-quality'
-import { RenderTargets, shadowMap, shadowSide, solidDepth, type Targets } from './render-targets'
-import { allocateTogether, ResourceGroup } from './resources'
-import { RockSlide } from './rock-slide'
-import { RockSpray } from './rock-spray'
-import { viewPasses } from './scene-attachments'
+import { routedPicture } from '@waterfallsim/studio/scene/video-router'
+import { LightWriter } from '@waterfallsim/studio/graphics/light-writer'
+import { railVertices } from '@waterfallsim/studio/graphics/benson-bridge'
+import { gorgeLand, hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { boils } from '@waterfallsim/studio/scene/boil-away'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { lipRun } from '@waterfallsim/studio/scene/channel'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { MAX_BODIES, type Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { riverFlow, weatherFrame } from '@waterfallsim/studio/scene/environment'
+import type { ProbeRequest } from '@waterfallsim/studio/scene/eyedropper'
+import { floodActive, floodLevel } from '@waterfallsim/studio/scene/flood-memory'
+import { forgeUniforms } from '@waterfallsim/studio/scene/forge'
+import { skyService } from '@waterfallsim/studio/scene/foundry'
+import { type GeometryScale, originalScale } from '@waterfallsim/studio/scene/geometry-detail'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { hasBuildings, landParts } from '@waterfallsim/studio/scene/land-parts'
+import { lipBlocked } from '@waterfallsim/studio/scene/lip-rapids'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { OpticalClock } from '@waterfallsim/studio/scene/optics'
+import { poolTide } from '@waterfallsim/studio/scene/orrery'
+import { incomingDimensions } from '@waterfallsim/studio/scene/performance'
+import { rockBlocked, rocksPlaced, writeRocks } from '@waterfallsim/studio/scene/placed-rocks'
+import { pondActive } from '@waterfallsim/studio/scene/pond'
+import { fallsLook } from '@waterfallsim/studio/scene/real-falls'
+import { canStrikeRock, noStrikes, strikesRock } from '@waterfallsim/studio/scene/rock-contact'
+import { RockImpact } from '@waterfallsim/studio/scene/rock-impact'
+import { seatKey, seatRocks } from '@waterfallsim/studio/scene/rock-seat'
+import { slideShape, slides } from '@waterfallsim/studio/scene/rock-slide'
+import { sceneFrame } from '@waterfallsim/studio/scene/scene-frame'
+import { draftFrame, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideFrame, TransitionShape } from '@waterfallsim/studio/scene/slides'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { boiling, filmCoefficients, flash, vents } from '@waterfallsim/studio/scene/thermal'
+import { waterSamples } from '@waterfallsim/studio/scene/underwater'
+import { stainActive } from '@waterfallsim/studio/scene/water-stain'
+import { stormSky } from '@waterfallsim/studio/scene/weather-input'
+import { patternSide } from '@waterfallsim/studio/scene/wet-patterns'
+import { localSheet, primaryOnly, sheetGrid, traceCurtain } from '@waterfallsim/studio/scene/whitewater'
+import { coverageForEdit, coverageUniforms, type Reveal } from '@waterfallsim/studio/scene/zone-effects'
+import type { GradePreview } from '@waterfallsim/studio/scene/zones'
+import { bambooRun, softBamboo } from '@waterfallsim/studio/graphics/bamboo'
+import { drawBankVertices, drawBankRanges } from '@waterfallsim/studio/graphics/bank-draw'
+import { BankLightmap } from '@waterfallsim/studio/graphics/bank-lightmap'
+import { BankView } from '@waterfallsim/studio/graphics/bank-visibility'
+import { bareBranches } from '@waterfallsim/studio/graphics/branch-draw'
+import { landscapes } from '@waterfallsim/studio/graphics/cache'
+import { Caustics, sunlightSide } from '@waterfallsim/studio/graphics/caustics'
+import type { TreeMonitor } from '@waterfallsim/studio/graphics/christmas/monitor'
+import { ColorScope } from '@waterfallsim/studio/graphics/color-scope'
+import { CoverageMaps, ordinary, type Variant } from '@waterfallsim/studio/graphics/coverage'
+import type { DeerMonitor } from '@waterfallsim/studio/graphics/deer-monitor'
+import { DyeAtlas } from '@waterfallsim/studio/graphics/dye-atlas'
+import { prepareFalls } from '@waterfallsim/studio/graphics/falls-draw'
+import { bedKey, Field, fieldKey, plainKey, poolPlace } from '@waterfallsim/studio/graphics/field'
+import { frameTile, uploadCameras } from '@waterfallsim/studio/graphics/frame/cameras'
+import { writeLandscape, writeSky, writeWeather } from '@waterfallsim/studio/graphics/frame/environment'
+import { frameRoom } from '@waterfallsim/studio/graphics/frame/globals'
+import { writeLayers } from '@waterfallsim/studio/graphics/frame/layers'
+import { SceneLighting } from '@waterfallsim/studio/graphics/frame/lighting'
+import { writeMaterials } from '@waterfallsim/studio/graphics/frame/materials'
+import { waterTiming } from '@waterfallsim/studio/graphics/frame/timing'
+import { writeLens, writeTransport, writeView } from '@waterfallsim/studio/graphics/frame/view'
+import {
+  writeBanks,
+  writeFalls,
+  writeMistfall,
+  writeSips,
+  writeWater,
+} from '@waterfallsim/studio/graphics/frame/water'
+import { writeWorld } from '@waterfallsim/studio/graphics/frame/world'
+import { FrameWriter } from '@waterfallsim/studio/graphics/frame/writer'
+import { prepareHeat } from '@waterfallsim/studio/graphics/heat-draw'
+import { FireMap, lavaBurning } from '@waterfallsim/studio/graphics/lava-fire'
+import { LightGrid, WaterHistory } from '@waterfallsim/studio/graphics/light-grid'
+import { LipStones } from '@waterfallsim/studio/graphics/lip-rapids'
+import { LocalReflection } from '@waterfallsim/studio/graphics/local-reflection'
+import { Looks, type ShowLook } from '@waterfallsim/studio/graphics/looks'
+import { farbankActive, MistVolume, mistActive, plumeActive } from '@waterfallsim/studio/graphics/mist'
+import { coatPlants } from '@waterfallsim/studio/graphics/moss-coat'
+import type { MossMonitor } from '@waterfallsim/studio/graphics/moss-monitor'
+import {
+  openingDetails,
+  openingSheet,
+  photographic,
+  plainOpening,
+  sheetLook,
+} from '@waterfallsim/studio/graphics/opening'
+import { encodeOverlays } from '@waterfallsim/studio/graphics/overlay-draw'
+import type { PalmMonitor } from '@waterfallsim/studio/graphics/palm-monitor'
+import { prepareParticles } from '@waterfallsim/studio/graphics/particle-draw'
+import {
+  fallsPass,
+  pipelinePlan,
+  type Rock,
+  type ScenePipelines,
+  startPlan,
+} from '@waterfallsim/studio/graphics/pipelines'
+import { PixelProbe } from '@waterfallsim/studio/graphics/pixel-probe'
+import { PlacedStones, placeRocks } from '@waterfallsim/studio/graphics/placed-rocks'
+import { emptyPond, PondLayout } from '@waterfallsim/studio/graphics/pond'
+import { encodePool, encodeReflectedAir } from '@waterfallsim/studio/graphics/pool-draw'
+import type { PoolMonitor } from '@waterfallsim/studio/graphics/pool-monitor'
+import { poolViewCode } from '@waterfallsim/studio/graphics/pool-view'
+import type { PoppyMonitor } from '@waterfallsim/studio/graphics/poppy-monitor'
+import { PostProcessing, postPlan } from '@waterfallsim/studio/graphics/post-processing'
+import type { LandscapeData } from '@waterfallsim/studio/graphics/preparation'
+import { birdPlumage } from '@waterfallsim/studio/graphics/props'
+import { rainOnWater } from '@waterfallsim/studio/graphics/rain-contacts'
+import type { DisplayPass } from '@waterfallsim/studio/graphics/reconstruction'
+import type { RedwoodMonitor } from '@waterfallsim/studio/graphics/redwood-monitor'
+import { RedwoodAir } from '@waterfallsim/studio/graphics/redwoods/air'
+import { wooded } from '@waterfallsim/studio/graphics/redwoods/sites'
+import { curtainProbeSize, reflectionPlan } from '@waterfallsim/studio/graphics/reflection-plan'
+import { gridFormat, RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
+import { gridSizes, type QualityLevel, qualityLevel } from '@waterfallsim/studio/graphics/render-quality'
+import {
+  RenderTargets,
+  shadowMap,
+  shadowSide,
+  solidDepth,
+  type Targets,
+} from '@waterfallsim/studio/graphics/render-targets'
+import { allocateTogether, ResourceGroup } from '@waterfallsim/studio/graphics/resources'
+import { RockSlide } from '@waterfallsim/studio/graphics/rock-slide'
+import { RockSpray } from '@waterfallsim/studio/graphics/rock-spray'
+import { viewPasses } from '@waterfallsim/studio/graphics/scene-attachments'
 import {
   type BindingContext,
   bindingsFor,
@@ -108,30 +132,35 @@ import {
   type SceneBindings,
   type SharedResources,
   textureViews,
-} from './scene-bindings'
-import { coverageShape, type HintOptions, landPasses, warmScene } from './scene-hints'
-import { SceneMaps } from './scene-maps'
-import { SceneObjects } from './scene-objects'
-import { SceneWindows, type SubmittedFrame } from './scene-windows'
-import { prepareScenery } from './scenery-draw'
-import { ShadowPass } from './shadows'
-import type { ShroomMonitor } from './shroom-monitor'
-import type { SkyMonitor } from './sky-monitor'
-import { drawSolids, packBodies } from './solid-instances'
-import { WaveGrid } from './solver'
-import { encodeSky } from './static-sky'
-import { SpherePass } from './suspended'
-import type { TankMonitor } from './tank-monitor'
-import { TerrainBuffers } from './terrain-buffers'
-import { prepareTerrain } from './terrain-draw'
-import { RenderTimer } from './timer'
-import { FLOAT } from './vertex-layouts'
-import { WaterLook } from './water-look'
-import { WetFilm } from './wet-patterns'
+} from '@waterfallsim/studio/graphics/scene-bindings'
+import {
+  coverageShape,
+  type HintOptions,
+  landPasses,
+  warmScene,
+} from '@waterfallsim/studio/graphics/scene-hints'
+import { SceneMaps } from '@waterfallsim/studio/graphics/scene-maps'
+import { SceneObjects } from '@waterfallsim/studio/graphics/scene-objects'
+import { SceneWindows, type SubmittedFrame } from '@waterfallsim/studio/graphics/scene-windows'
+import { prepareScenery } from '@waterfallsim/studio/graphics/scenery-draw'
+import { ShadowPass } from '@waterfallsim/studio/graphics/shadows'
+import type { ShroomMonitor } from '@waterfallsim/studio/graphics/shroom-monitor'
+import type { SkyMonitor } from '@waterfallsim/studio/graphics/sky-monitor'
+import { drawSolids, packBodies } from '@waterfallsim/studio/graphics/solid-instances'
+import { WaveGrid } from '@waterfallsim/studio/graphics/solver'
+import { encodeSky } from '@waterfallsim/studio/graphics/static-sky'
+import { SpherePass } from '@waterfallsim/studio/graphics/suspended'
+import type { TankMonitor } from '@waterfallsim/studio/graphics/tank-monitor'
+import { TerrainBuffers } from '@waterfallsim/studio/graphics/terrain-buffers'
+import { prepareTerrain } from '@waterfallsim/studio/graphics/terrain-draw'
+import { RenderTimer } from '@waterfallsim/studio/graphics/timer'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
+import { WaterLook } from '@waterfallsim/studio/graphics/water-look'
+import { WetFilm } from '@waterfallsim/studio/graphics/wet-patterns'
 
 const noSphereCasts = new Float32Array(20)
 
-/** Whether this scene needs the volume at all, for mist from the landing or for falls that boil. */
+/** Keep the volume while a fog bank, landing plume or boiling fall can use it. */
 const airborne = (s: Settings) => mistActive(s) || boils(s)
 const sameHeights = (a: Terrain, b: Terrain) => a.heights.every((height, i) => height === b.heights[i])
 
@@ -601,9 +630,8 @@ export class Renderer {
     if (!this.device.createRenderPipelineAsync || this.rockIn(s, true) !== 'struck') return
     const sends = coverageUniforms(s),
       look = photographic(s) ? fallsLook(s) : 'plain'
-    return this.p.land(
-      `struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`,
-      () => this.hint(s, this.matches(s) ? {} : { target: 'cut' }),
+    return this.p.land(`struck ${look} ${mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () =>
+      this.hint(s, this.matches(s) ? {} : { target: 'cut' }),
     )
   }
 
@@ -1352,7 +1380,7 @@ export class Renderer {
     const slide = shows(
       'rock slide',
       !!this.slideKey,
-      `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`,
+      `${this.flooded} ${this.own} ${stainActive(s)} ${mistActive(s)} ${coatPlants(s)}`,
     )
       ? this.slide
       : undefined
@@ -1508,10 +1536,11 @@ export class Renderer {
     const airy = s.freeze < 100 && (water.flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
     const fog = steam && airy
-    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
+    const spill = farbankActive(s) && !this.miniature
+    const plume = plumeActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
     const misty =
       fog ||
-      shows('mist', plume, `${rock} ${view.run}`, () =>
+      shows('mist', plume || spill, `${rock} ${view.run}`, () =>
         p.ready(() => {
           // The settings alone do not say whether the falls strike any rock.
           p.warmMist(rock, false, shaped)
@@ -1590,6 +1619,7 @@ export class Renderer {
       geometry,
       maps,
       plume,
+      spill,
       fog,
       misty,
       bindings,
@@ -1851,6 +1881,8 @@ export class Renderer {
       delayed: view.post.echo || view.post.switching,
       diveSamples: reflections.diveSamples,
     })
+    writeSips(frame, world.objects.deer)
+    writeMistfall(frame, scene, misty && world.spill)
     uploadCameras(
       device.queue,
       this.uniforms,
@@ -1891,6 +1923,7 @@ export class Renderer {
     const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]
     const density = Math.fround(s.hemp / 100)
     const visibleScenery = {
+      horses: world.objects.horses,
       grove: world.objects.grove,
       poppies: world.objects.poppies,
       vines: environment.vines,
@@ -1950,9 +1983,19 @@ export class Renderer {
     const details = p.plain ? openingDetails(s, camera.dive.active) : undefined
     const base = p.forView(details)
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
+    // Keep the pass alive for the same gravity-scaled lifetime as crownVS.
     const crown =
       s.crown > 0 &&
-      sim.rings.some((start, i, rings) => i % 4 === 2 && (rings[i + 1] ?? 0) > 0 && sim.time - start < 1)
+      sim.rings.some(
+        (size, j, rings) =>
+          j % 4 === 3 &&
+          size > 0 &&
+          (sim.time - (rings[j - 1] ?? 0)) * Math.sqrt(s.gravity / 9.81) <
+            Math.max(0.05, 0.46 * Math.sqrt(size * s.crown)),
+      )
+    // A submerged eye sees the rim through the refracting pool. Above
+    // water the opaque metal surface would paint over it in that pass.
+    const overPool = crown && !(camera.dive.active && camera.dive.immersion > 0)
     const sampleTime = layer?.source || film ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
@@ -1995,6 +2038,7 @@ export class Renderer {
       base,
       primary,
       crown,
+      overPool,
       sampleTime,
       timer,
       frozen,
@@ -2184,8 +2228,10 @@ export class Renderer {
           )
           // The pool and sphere probes include the falls. Bind the fallback
           // cube while drawing the curtain so the pass cannot sample itself.
-          if ((spheres?.capture || view.reflection.survey) && falls)
-            draws.fallsDraw.probe(pass, base, m, bindings.curtain)
+          if (spheres?.capture || view.reflection.survey) {
+            if (falls) draws.fallsDraw.probe(pass, base, m, bindings.curtain)
+            else if (gorgeLand(s)) draws.fallsDraw.basin(pass, base, bindings.curtain)
+          }
           if (instances.solidCount) {
             pass.setPipeline(p.bodies)
             drawSolids(pass, instances)
@@ -2278,11 +2324,13 @@ export class Renderer {
         pass.setPipeline(variant(p.outfalls))
         pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
       }
-      if (falls) {
-        const m = world.subdivisions[i]
+      if (falls || gorgeLand(s)) {
         if (!i && solid) pass = views.refract(pass, solid)
-        draws.fallsDraw.draw(pass, variant, m, i ? bindings.curtain : reflections.curtain)
-        if (i) particles.drawSpray(pass, variant, true)
+        const behind = i ? bindings.curtain : reflections.curtain
+        if (falls) {
+          draws.fallsDraw.draw(pass, variant, world.subdivisions[i], behind)
+          if (i) particles.drawSpray(pass, variant, true)
+        } else draws.fallsDraw.basin(pass, variant, behind)
       }
       const rail = railVertices(s)
       if (rail) {
@@ -2313,7 +2361,7 @@ export class Renderer {
       if (i && combustion.flames) combustion.drawHeat(pass, ordinary)
       if (i) particles.drawMotes(pass, variant, true)
       combustion.drawBarrels(pass, variant)
-      if (light.crown) {
+      if (light.crown && (i || !light.overPool)) {
         pass.setPipeline(variant(p.crown))
         pass.draw(96 * 6, 8)
       }
@@ -2397,6 +2445,7 @@ export class Renderer {
       particles: draws.particles,
       rain: grid.rain,
       contacts,
+      overPool: light.overPool,
       vents: !!world.heat.heat,
       drops: instances.bodyCount - solidCount,
       solidCount,

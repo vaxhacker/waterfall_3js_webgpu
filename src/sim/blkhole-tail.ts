@@ -1,4 +1,4 @@
-import type { HoleFrame } from './blkhole-design'
+import type { HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 
 // Original, close dark rack, staggered stereo rack and dense pedal.
 // All lengths fit the original 6200-frame allocation at maximum Size.

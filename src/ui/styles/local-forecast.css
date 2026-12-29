@@ -12,13 +12,13 @@
   --desk-round: 2px;
   --desk-paper: #aacbf8;
   --desk-face: #375ba3;
-  --desk-thumb: 13px;
+  --slider-thumb-width: 13px;
   --desk-highlight: none;
   --desk-field-ink: #f9faff;
   --desk-field-bg: #061950;
   --desk-button-surface: linear-gradient(#4482da, #08357e);
   --desk-control: linear-gradient(90deg, #fffa, #fff1 40%, #05265466 46% 55%, #fff1 60%);
-  --desk-track: 5px;
+  --slider-track-height: 5px;
   --desk-field: inset 1px 2px 2px #02072e88, 0 1px #cee7ff4a;
   --desk-bevel: inset 1px 1px #ffffff4f, inset -1px -1px #0008;
   --ui-muted: #d1e7ff;

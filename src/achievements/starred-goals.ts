@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { achievementById } from './catalog'
+import { achievementById } from '@waterfallsim/studio/achievements/catalog'
 
 // Tracking is a view preference. Unstarring never writes achievement progress.
 const key = 'cascade.achievementStars.v1'
@@ -49,13 +49,5 @@ export class StarredGoals implements ReactiveController {
     const ids = before.ids.includes(id) ? before.ids.filter(one => one !== id) : [...before.ids, id]
     save({ ...before, ids })
   }
-  clear() {
-    const before = current()
-    save({ ...before, ids: [] })
-    return before.ids
-  }
-  restore(ids: readonly string[]) {
-    const before = current()
-    save({ ...before, ids: [...new Set([...ids, ...before.ids])] })
-  }
+  clear() { save({ ...current(), ids: [] }) }
 }

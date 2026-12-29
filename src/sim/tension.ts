@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The liquid already supplies σ, density and viscosity. These two belong to
  * the contact with a solid and the fine waves on the pool, respectively. */

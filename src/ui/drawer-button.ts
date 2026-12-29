@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { glyph, type Glyph } from './console-glyphs'
+import { glyph, type Glyph } from '@waterfallsim/studio/ui/console-glyphs'
 import part from './styles/console-part.css'
 import styles from './styles/drawer-button.css'
 

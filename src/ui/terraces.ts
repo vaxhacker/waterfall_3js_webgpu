@@ -1,5 +1,5 @@
-import { terraceRecipes, terraces } from '../sim/terraces'
-import type { ParameterBankSpec } from './parameter-bank'
+import { terraceRecipes, terraces } from '@waterfallsim/studio/scene/terraces'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const terraceBank = {
   title: 'Cloud Terraces',

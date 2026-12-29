@@ -1,9 +1,9 @@
-import type { EditHistory } from '../sim/edit-history'
-import { sources } from '../sim/event-log'
-import { findEvents } from '../ui/event-words'
-import { sceneName, stepWords } from '../ui/step-words'
-import type { AgentHost, AgentTool, Args } from './host'
-import { pagination, number, object, oneOf, page, query, readsShared, text, whole } from './input'
+import type { EditHistory } from '@waterfallsim/studio/scene/edit-history'
+import { sources } from '@waterfallsim/studio/scene/event-log'
+import { findEvents } from '@waterfallsim/studio/ui/event-words'
+import { sceneName, stepWords } from '@waterfallsim/studio/ui/step-words'
+import type { AgentHost, AgentTool, Args } from '@waterfallsim/studio/automation/host'
+import { pagination, number, object, oneOf, page, query, readsShared, text, whole } from '@waterfallsim/studio/automation/input'
 
 const time = (at: number) => new Date(at).toISOString()
 const clip = (words: string, most: number) => words.length > most ? `${words.slice(0, most)}…` : words

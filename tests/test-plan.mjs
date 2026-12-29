@@ -102,7 +102,8 @@ export async function runJobs(jobs, processes, run) {
 
 /** Divide an entry's files over processes. Each job is a list of files, with
  * a pattern when it runs only some of their tests. */
-export async function testPlan(entry, processes) {
+export async function testPlan(entry, processes, batchSize = Number(process.env.CASCADE_TEST_BATCH_SIZE ?? Number.MAX_SAFE_INTEGER)) {
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw Error('CASCADE_TEST_BATCH_SIZE must be a positive integer')
   const files = await filesOf(entry)
   if (!files.length || new Set(files).size !== files.length)
     throw Error(`Expected a nonempty list of unique test files in ${entry}`)
@@ -112,7 +113,13 @@ export async function testPlan(entry, processes) {
   const separate = named(apart)
   const rest = files.filter((file) => ![first, alone, separate].some((list) => list.includes(file)))
   const divided = first.flatMap(jobsFor)
-  const hands = distribute(rest, processes)
+  // Each worker retains the imported bundles until it exits. Smaller
+  // batches let memory-constrained hosts reclaim them between jobs.
+  const hands = []
+  for (const hand of distribute(rest, processes)) {
+    for (let i = 0; i < hand.files.length; i += batchSize)
+      hands.push({ files: hand.files.slice(i, i + batchSize) })
+  }
   return { together: [...divided, ...separate.map((file) => ({ files: [file] })), ...hands], alone: alone.map((file) => ({ files: [file] })) }
 }
 
@@ -121,12 +128,12 @@ export async function testPlan(entry, processes) {
 const weights = new Map([
   [24, ['looks']],
   [18, ['good-places', 'release-audit', 'drivers-attack', 'deer']],
-  [14, ['audio', 'mixer-stone', 'real-falls', 'lisp-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
+  [14, ['audio', 'mixer-stone', 'real-falls', 'script-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
   [10, ['drivers-sweep', 'setting-explorer', 'sidechain', 'tinsel', 'sharing', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
-  [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'lisp-things', 'photo', 'bedrock']],
-  [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'lisp-hints', 'lisp-scope']],
+  [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'script-things', 'photo', 'bedrock']],
+  [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'script-prompt', 'waterfall-script']],
   [4, ['documentation', 'scene-switch', 'scene-effects', 'living-score', 'water-light', 'device-budget', 'hemp',
-    'orrery-clock', 'manchester', 'lfo-phase', 'redwoods', 'spheres', 'scene-search', 'lisp', 'tree-roots']],
+    'orrery-clock', 'manchester', 'lfo-phase', 'redwoods', 'spheres', 'scene-search', 'scene-script', 'tree-roots']],
 ].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
 const cost = file => weights.get(file.split('/').at(-1)) ?? 1
 const weight = job => job.files.reduce((total, file) => total + cost(file), 0)
@@ -146,7 +153,7 @@ export function distribute(files, processes) {
 
 /** Share one worker budget across npm test. Each process still belongs to
  * one group. Only the timed checks have to wait for every other worker. */
-export async function cpuPlan(entries, processes) {
+export async function cpuPlan(entries, processes, shard) {
   if (!entries.length || entries.some(entry => !/^tests\/[-\w./]+\.mjs$/.test(entry)) || new Set(entries).size !== entries.length)
     throw Error('Specify each CPU test entry once')
   const plans = await Promise.all(entries.map(entry => testPlan(entry, processes)))
@@ -164,5 +171,17 @@ export async function cpuPlan(entries, processes) {
   // workers never sit idle waiting for the whole group to become free.
   const gallery = job => job.files[0].endsWith('/redwood-view.test.mjs')
   together.sort((a, b) => Number(gallery(b)) - Number(gallery(a)) || weight(b) - weight(a))
-  return { together, alone: plans.flatMap(plan => plan.alone), groups: plans }
+  const alone = plans.flatMap(plan => plan.alone)
+  if (!shard) return { together, alone, groups: plans }
+
+  // Deal the cost-ordered jobs across CI machines. Keep the filters on
+  // divided files and run the isolated timing tests on one machine only.
+  if (entries.length !== 1 || !/^[1-9]\d*\/[1-9]\d*$/.test(shard))
+    throw Error('Expected one CPU suite and a shard such as 1/4')
+  const [part, count] = shard.split('/').map(Number)
+  if (part > count || count > together.length) throw Error('Invalid CPU shard ' + shard)
+  return {
+    together: together.filter((_, i) => i % count === part - 1),
+    alone: part === 1 ? alone : [],
+  }
 }

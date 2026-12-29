@@ -1,9 +1,15 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { RockPose } from '../sim/placed-rocks'
-import { InstrumentDisplay } from './instrument-display'
-import { type MossCoat, mossUniforms } from './moss-coat'
-import { PlacedStones, standRocks } from './placed-rocks'
-import { aloft, fastest, plainPrint, WindowStage, type WindowFrame } from './window-stage'
+import type { RockPose } from '@waterfallsim/studio/scene/placed-rocks'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
+import { type MossCoat, mossUniforms } from '@waterfallsim/studio/graphics/moss-coat'
+import { PlacedStones, standRocks } from '@waterfallsim/studio/graphics/placed-rocks'
+import {
+  aloft,
+  fastest,
+  plainPrint,
+  WindowStage,
+  type WindowFrame,
+} from '@waterfallsim/studio/graphics/window-stage'
 
 /** What a window asks for with every picture of its mossy stone. */
 export interface MossShot {

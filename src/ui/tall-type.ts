@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import styles from './styles/tall-type.css'
-import { tallText } from './tall-letters'
+import { tallText } from '@waterfallsim/studio/ui/tall-letters'
 
 const height = 100
 

@@ -1,8 +1,8 @@
-import { morphFlashes, tourFlashes, washes } from './flashes'
-import type { Settings } from './settings'
-import { defaultSlides, type SlideOptions } from './slides'
-import { readTransition, tours, type Tour } from './tours'
-import { transitionDuration } from './transition'
+import { morphFlashes, tourFlashes, washes } from '@waterfallsim/studio/scene/flashes'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { defaultSlides, type SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { readTransition, tours, type Tour } from '@waterfallsim/studio/scene/tours'
+import { transitionDuration } from '@waterfallsim/studio/scene/transition'
 
 const softly: SlideOptions = { ...defaultSlides, mode: 'Soft morph', out: 1.2, in: 1.8, feather: 97, warp: 6, swirl: 0 }
 

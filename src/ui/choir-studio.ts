@@ -1,24 +1,24 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { appTitles } from '../app-titles'
-import { channelIndicator } from './channel-indicator'
-import { channelStatus } from './channel-status'
-import { appBanks } from './app-banks'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { noSignal, type MeterReader } from '../sim/mixer'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { formants } from '../sim/soundscape'
-import { GestureAxis } from './gesture-axis'
-import { InstrumentPanel } from './instrument-panel'
-import { paintGlass } from './choir-glass'
-import './stereo-meter'
+import { noSignal, type MeterReader } from '@waterfallsim/studio/scene/mixer'
+import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { formants } from '@waterfallsim/studio/scene/soundscape'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { paintGlass } from '@waterfallsim/studio/ui/choir-glass'
+import '@waterfallsim/studio/ui/stereo-meter'
 import styles from './styles/choir-studio.css'
 
 const vowels = ['oo', 'ah', 'ee']
 const vowelName = (value: number) => vowels[value / 50] ?? (value < 50 ? 'oo to ah' : 'ah to ee')
 const gesture = 'Drag across the singers to blend oo, ah and ee. Arrows move one step. Escape cancels a drag. Double-click to reset.'
 const meterHelp = 'Choir peaks after inserts, pan and Dry gain. The light in the glass follows the left and right channels. Sends are separate.'
-const toneHelp = 'Three filter centers follow the live vowel. Drift on Drone sweeps the filters around these frequencies and sets how long each singer sustains a note.'
+const toneHelp = 'Three filter centers follow the live vowel. Choir drift sweeps the filters around these frequencies and sets how long each singer sustains a note.'
 const [vowelLabel, min, max, step, unit] = controls.audioVowel
 const levelLabel = controls.audioChoir[0]
 const emblem = html`<svg viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -208,9 +208,9 @@ export class ChoirStudio extends InstrumentPanel {
         ${guard([s.audioVowel], () => resonances(s.audioVowel))}
       </aside>
       <footer>
-        <div class="shared" data-tip="Master tunes the whole mix. Drift and Detune on Drone shape the pace and pitch spread of new voices.">
-          <span>Master root <b>${Math.round(s.audioRoot)} Hz</b></span>
-          <span>Drone <b>Drift ${Math.round(s.audioDrift)} s · Detune ${Math.round(s.audioDetune)} ct</b></span>
+        <div class="voices">
+          ${this.dial('audioChoirDrift', 'Choir drift')}
+          ${this.dial('audioChoirDetune', 'Choir detune')}
         </div>
         <div class="meter" data-tip=${meterHelp}>Dry peaks
           <stereo-meter graduated bus="Choir" label="Choir dry" .reader=${meter}></stereo-meter>

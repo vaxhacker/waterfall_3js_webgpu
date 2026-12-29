@@ -1,4 +1,4 @@
-import { clamp, css, mix, type Ink } from './growroom-ink'
+import { clamp, css, mix, type Ink } from '@waterfallsim/studio/ui/growroom-ink'
 
 export type Vec = readonly [number, number, number]
 export type Brush = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D

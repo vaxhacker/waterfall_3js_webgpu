@@ -1,5 +1,5 @@
-import type { DeerKind } from '../sim/deer'
-import type { DeerRole } from '../sim/placed-deer'
+import type { DeerKind } from '@waterfallsim/studio/scene/deer'
+import type { DeerRole } from '@waterfallsim/studio/scene/placed-deer'
 
 /** Nine animals: each kind has a male, a female and a fawn of its own build. */
 export interface Animal {
@@ -132,7 +132,7 @@ const doe: Build = {
     [0.083, 0.036, -0.358],
   ],
   skull: 0.3,
-  ring: [0.054, 0.062, 0.088],
+  ring: [0.052, 0.061, 0.074],
   trunk: [
     [-0.485, 0.765, 0.035, 0.045, 0.06],
     [-0.42, 0.765, 0.088, 0.098, 0.12],
@@ -145,9 +145,9 @@ const doe: Build = {
     [0.45, 0.7, 0.042, 0.08, 0.09],
   ],
   neck: [
-    [0.072, 0.095, 0.125],
-    [0.057, 0.073, 0.097],
-    [0.052, 0.064, 0.088],
+    [0.078, 0.099, 0.125],
+    [0.061, 0.077, 0.089],
+    [0.051, 0.064, 0.071],
   ],
   bone: 1,
   muscle: 1,
@@ -357,6 +357,6 @@ function makeRig(animal: Animal, b: Build): Rig {
     build: b,
     at,
     skull: s,
-    ring: { middle: [0, -0.09 * s, -0.06 * s], axis: [0, 0.78, 0.626], wide, nape, throat },
+    ring: { middle: [0, 0.01 * s, -0.05 * s], axis: [0, 0.67, 0.742], wide, nape, throat },
   }
 }

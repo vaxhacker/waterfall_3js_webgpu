@@ -1,6 +1,6 @@
-import { draftFrame } from './frames'
-import { sceneBase } from './scene-base'
-import type { Settings } from './settings'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // These belong to the displaced land, including its separate animated
 // passes and sources of water. Leave the camera, sky, weather, main fall,

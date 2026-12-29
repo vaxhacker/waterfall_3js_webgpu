@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import { brassDefs, dot, glowDefs, line, times } from './brass-art'
+import { brassDefs, dot, glowDefs, line, times } from '@waterfallsim/studio/ui/brass-art'
 import focus from './styles/focus.css'
 import styles from './styles/picture-grip.css'
 

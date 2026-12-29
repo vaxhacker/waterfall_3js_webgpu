@@ -1,8 +1,9 @@
-import { serviceDials } from './tape-service-design'
-import { tapeSaturation, tapeBias, tapeStock } from './coating-design'
-import { toneFields, toneInitial, toneKeys, type ToneField } from './strip-eq'
-import { valveBias, valveSag } from './valve-design'
-import { defineDials } from './dials'
+import { serviceDials } from '@waterfallsim/studio/scene/tape-service-design'
+import { tapeSaturation, tapeBias, tapeStock } from '@waterfallsim/studio/scene/coating-design'
+import { machine } from '@waterfallsim/studio/scene/hardware'
+import { toneFields, toneInitial, toneKeys, type ToneField } from '@waterfallsim/studio/scene/strip-eq'
+import { valveBias, valveSag } from '@waterfallsim/studio/scene/valve-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const tapeReturns = ['TapeA', 'TapeB'] as const
 export type TapeReturn = (typeof tapeReturns)[number]
@@ -22,7 +23,7 @@ export const tapeStation = {
   ValveSag: valveSag,
   Stock: tapeStock,
 } as const
-export { tapeStocks } from './coating-design'
+export { tapeStocks } from '@waterfallsim/studio/scene/coating-design'
 const head = {
   Speed: [
     15,
@@ -118,6 +119,8 @@ const head = {
   ],
   ...tapeStation,
   ...serviceDials,
+  Machine: machine('audioTapeMachine', 'Recorder', 'Select the record head, coating response and playback electronics. PCM-R500 replaces the analog path with a digital converter.'),
+  Digital: [0, 'DAT clock', 0, 2, 1, '', 'Choose the digital recording rate for PCM-R500. The 32 kHz mode uses a companded word.'],
 } as const
 
 const insert = {
@@ -320,6 +323,17 @@ export const tapePresets = [
     description: 'Throw the second reel through zero. Reverse phase makes the two paths cancel at the crossing.',
     patch: { Flange: 2, Invert: 1, Range: 4, Sweep: 3, Quality: 1, Noise: 1, Stock: 2, Wow: 0, Flutter: 0 },
   },
+  ...([
+    ['A800 · Weight', 15, 32, 2.4, 2, 7, 6],
+    ['A80 · Round', 15, 24, 1.8, 1, 8, 5],
+    ['ATR-102 · Print', 30, 17, .8, 2, 3, 2],
+    ['38 · Eight track', 15, 37, 1.4, 1, 13, 11],
+    ['424 · Cassette', 3.75, 46, 1.8, 1, 23, 15],
+    ['PCM-R500 · DAT', 15, 0, 0, 0, 0, 0],
+  ] as const).map(([name, Speed, Saturation, Bump, Stock, Wow, Flutter], i) => ({
+    name, description: 'Load the transport, recording curve and playback head together.',
+    patch: { Machine: i + 1, Speed, Saturation, Bump, Stock, Wow, Flutter, TubePre: 0, TubePost: 0, Warble: 0, Wear: 0, Hiss: 0 },
+  })),
 ] satisfies { name: string; description: string; patch: Partial<TapeHead> }[]
 
 export function tapePatch(id: TapeId, values: Partial<TapeHead>) {

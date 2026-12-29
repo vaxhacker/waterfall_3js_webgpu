@@ -1,4 +1,4 @@
-import { EnergyWindow, splitBands } from './music-bands'
+import { EnergyWindow, splitBands } from '@waterfallsim/studio/scene/music-bands'
 
 /** Extra detector controls are zero-impact on manual mic and Water patches. */
 export const manualSensitivity = { chainAdapt: 0, chainMemory: 1.6, chainWindow: 24 }

@@ -1,16 +1,16 @@
 import { Vector3, type Matrix4 } from 'three'
-import { redwoodKey, redwoodKinds } from '../../sim/redwoods'
-import { draftFrame, type Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { partPass } from '../part-passes'
-import { linearProjection, mirrorExtent } from '../scan-visibility'
-import { DEPTH } from '../vertex-layouts'
-import type { RedwoodAir } from './air'
-import { crown } from './crown'
-import { fallenGiant, floor } from './floor'
-import { foot } from './foot'
-import { Lens } from './lens'
-import { takeMaterials, type RedwoodBake } from './materials'
+import { redwoodKey, redwoodKinds } from '@waterfallsim/studio/scene/redwoods'
+import { draftFrame, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { partPass } from '@waterfallsim/studio/graphics/part-passes'
+import { linearProjection, mirrorExtent } from '@waterfallsim/studio/graphics/scan-visibility'
+import { DEPTH } from '@waterfallsim/studio/graphics/vertex-layouts'
+import type { RedwoodAir } from '@waterfallsim/studio/graphics/redwoods/air'
+import { crown } from '@waterfallsim/studio/graphics/redwoods/crown'
+import { fallenGiant, floor } from '@waterfallsim/studio/graphics/redwoods/floor'
+import { foot } from '@waterfallsim/studio/graphics/redwoods/foot'
+import { Lens } from '@waterfallsim/studio/graphics/redwoods/lens'
+import { takeMaterials, type RedwoodBake } from '@waterfallsim/studio/graphics/redwoods/materials'
 import {
   redwoodViews,
   type Grove,
@@ -21,11 +21,19 @@ import {
   type RedwoodPass,
   type RedwoodView,
   type Sight,
-} from './parts'
-import { farLand } from './shore'
-import { floorBelow, landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
-import { trunk } from './trunk'
-import { type drawings, redwoodPasses } from './passes'
+} from '@waterfallsim/studio/graphics/redwoods/parts'
+import { farLand } from '@waterfallsim/studio/graphics/redwoods/shore'
+import {
+  floorBelow,
+  landHeight,
+  redwoodStand,
+  surveyed,
+  type Land,
+  type Redwood,
+  type Wood,
+} from '@waterfallsim/studio/graphics/redwoods/sites'
+import { trunk } from '@waterfallsim/studio/graphics/redwoods/trunk'
+import { type drawings, redwoodPasses } from '@waterfallsim/studio/graphics/redwoods/passes'
 
 const parts: Readonly<Record<keyof typeof drawings, RedwoodPart>> = { trunk, foot, crown, floor }
 

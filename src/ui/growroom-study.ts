@@ -1,8 +1,8 @@
-import type { Settings } from '../sim/settings'
-import { bractStamps, colaPlan, paintCola } from './growroom-cola'
-import { clamp, css, mix, plantInk, smooth } from './growroom-ink'
-import { add, fanBlades, paintBlade, sequence, turn, unit, type Brush, type Vec } from './growroom-leaf'
-import { plantShape } from './growroom-plant'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bractStamps, colaPlan, paintCola } from '@waterfallsim/studio/ui/growroom-cola'
+import { clamp, css, mix, plantInk, smooth } from '@waterfallsim/studio/ui/growroom-ink'
+import { add, fanBlades, paintBlade, sequence, turn, unit, type Brush, type Vec } from '@waterfallsim/studio/ui/growroom-leaf'
+import { plantShape } from '@waterfallsim/studio/ui/growroom-plant'
 
 /** The soil in the clay pot, as a share of the height of the study. */
 const soil = 0.185

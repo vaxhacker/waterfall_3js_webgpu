@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
-import { letterWidth, signLetters } from './sign-letters'
-import './hemp-mark'
+import { letterWidth, signLetters } from '@waterfallsim/studio/ui/sign-letters'
+import '@waterfallsim/studio/ui/hemp-mark'
 import styles from './styles/hemp-sign.css'
 
 /** A painted board for the brand. `line` is the second row of capitals. */

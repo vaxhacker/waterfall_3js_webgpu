@@ -1,18 +1,19 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { css, html, nothing, svg, type PropertyValues } from 'lit'
 import {
   echoRoll, tappedSpacing, tappedTempo, gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
   type TapField, type TapFrame, type TapKey, type TapNumber,
-} from '../sim/multitap-design'
-import { levelUndo } from '../sim/arrival'
-import { EditLinks, reconcileStroke } from '../sim/edit-links'
-import type { MixerUndo } from './mixer-undo'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
-import { GestureAxis } from './gesture-axis'
-import { ScenePart } from './scene-part'
-import { VisibleMeter } from './visible-meter'
-import { pingLine, showPing, tapWarning } from './tap-meter'
+} from '@waterfallsim/studio/scene/multitap-design'
+import { levelUndo } from '@waterfallsim/studio/scene/arrival'
+import { EditLinks, reconcileStroke } from '@waterfallsim/studio/scene/edit-links'
+import type { MixerUndo } from '@waterfallsim/studio/ui/mixer-undo'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { pingLine, showPing, tapWarning } from '@waterfallsim/studio/ui/tap-meter'
 import focus from './styles/focus.css'
 import styles from './styles/tap-ruler.css'
 
@@ -110,7 +111,7 @@ export class TapRuler extends ScenePart {
     const reading = this.read?.()
     const peaks = reading?.peaks
     for (let i = 0; i < this.bars.length; i++) {
-      const level = 20 * Math.log10(peaks?.[i] ?? 0)
+      const level = amplitudeDb(peaks?.[i] ?? 0)
       const bar = this.bars[i]
       const scale = `scaleY(${Number(clamp(1 + level / 60, 0, 1).toFixed(3))})`
       if (bar && bar.style.transform !== scale) bar.style.transform = scale

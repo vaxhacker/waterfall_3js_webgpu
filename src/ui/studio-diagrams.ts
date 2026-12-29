@@ -1,16 +1,17 @@
-import { glueModels } from '../sim/glue-models'
-import { glueDiagrams } from './glue-response'
+import { glueModels } from '@waterfallsim/studio/scene/glue-models'
+import { glueDiagrams } from '@waterfallsim/studio/ui/glue-response'
 import { html, svg } from 'lit'
-import { tapeStocks } from '../sim/coating-design'
-import { clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers,
-  valvePositions } from '../sim/converter-design'
-import { coilNames } from '../sim/echo-reel-design'
-import { flightModes } from '../sim/flight-design'
-import { scriptureCadences, scriptureLandings, scriptureTimings } from '../sim/scripture-design'
-import { valveModels } from '../sim/valve-design'
-import { tankNames } from '../sim/vintage-room-design'
-import type { FaceChoice } from './face-picker'
-import type { PictureOption } from './picture-choice'
+import { mistbankOptions } from '@waterfallsim/studio/scene/mistbank-design'
+import { tapeStocks } from '@waterfallsim/studio/scene/coating-design'
+import { clocks, converterBanks, converterFilters, noiseTypes, quantizers,
+  valvePositions } from '@waterfallsim/studio/scene/converter-design'
+import { coilNames } from '@waterfallsim/studio/scene/echo-reel-design'
+import { flightModes } from '@waterfallsim/studio/scene/flight-design'
+import { scriptureCadences, scriptureLandings, scriptureTimings } from '@waterfallsim/studio/scene/scripture-design'
+import { valveModels } from '@waterfallsim/studio/scene/valve-design'
+import { tankNames } from '@waterfallsim/studio/scene/vintage-room-design'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
+import type { PictureOption } from '@waterfallsim/studio/ui/picture-choice'
 
 // Choice diagrams are schematic. The scopes on each device read live signals.
 type Sketch = readonly [trace: string, reference?: string]
@@ -35,9 +36,27 @@ function landing(at: number): Sketch {
   return [`M${x} 14h16v10h-16Z`, 'M7 19h56']
 }
 const diagrams = new Map<readonly string[], readonly Sketch[]>([
-  [filterTypes, [
-    [flat], [low], ['M5 32C29 32 32 9 44 9H67'],
-    ['M5 32C22 32 24 7 36 7S50 32 67 32'], ['M5 9H23C32 9 32 32 36 32S40 9 49 9H67'],
+  [mistbankOptions.audioMistClock, [
+    ['M6 28L20 12L35 26L47 10L66 22', wire],
+    rhythm([0]), rhythm([0, 8]), rhythm([0, 4, 8, 12]), rhythm(eighths),
+    rhythm(Array.from({ length: 16 }, (_, i) => i)),
+    // At the shortest intervals zoom in to one beat.
+    ...[8, 16].map((count): Sketch => [
+      Array.from({ length: count }, (_, i) => `M${6 + i * 60 / count} 6v13`).join(''),
+      'M4 19H68M6 25v6M66 25v6',
+    ]),
+  ]],
+  [mistbankOptions.audioMistFeel, [
+    rhythm([0, 4, 8, 12]), rhythm([0, 8/3, 16/3, 8, 32/3, 40/3]), rhythm([0, 6, 12]),
+  ]],
+  [mistbankOptions.audioMistMode, [
+    ['M7 12H65M7 26H65', 'M7 19H65'], ['M7 10L36 19L65 10M7 28L36 19L65 28', wire],
+  ]],
+  // Both return EQs share one option list.
+  [mistbankOptions.audioMistEarlyShape, [
+    ['M5 7H24C36 7 36 24 48 24H67', 'M5 24H67'],
+    ['M5 24H16C27 24 26 6 36 6S45 24 56 24H67', 'M5 24H67'],
+    ['M5 24H24C36 24 36 7 48 7H67', 'M5 24H67'],
   ]],
   [converterFilters, [[flat], [low]]],
   [quantizers, [
@@ -52,10 +71,6 @@ const diagrams = new Map<readonly string[], readonly Sketch[]>([
   [converterBanks, [
     ['M23 19H54M23 13V25M54 13V25', wire],
     ['M6 19H66M6 13V25M66 13V25', wire],
-  ]],
-  [filterPositions, [
-    ['M5 11H10Q15 11 18 21T24 27', chip + 'M45 19H67'],
-    ['M48 11H53Q58 11 61 21T67 27', chip + 'M5 19H27'],
   ]],
   [valvePositions, [[before, chip + links], [after, chip + links], [before + after, chip + links]]],
   [valveModels, [

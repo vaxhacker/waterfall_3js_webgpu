@@ -1,7 +1,7 @@
-import { barrelPositions, sluice } from '../sim/foundry'
-import { floodworks } from './sluice'
-import type { Settings } from '../sim/settings'
-import { skycity } from './skycity'
+import { barrelPositions, sluice } from '@waterfallsim/studio/scene/foundry'
+import { floodworks } from '@waterfallsim/studio/graphics/sluice'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { skycity } from '@waterfallsim/studio/graphics/skycity'
 
 type Point = [number, number, number]
 type Triangle = (a: Point, b: Point, c: Point, material: number, shade: number) => void

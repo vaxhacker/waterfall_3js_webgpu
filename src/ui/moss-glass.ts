@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html } from 'lit'
-import type { MossShot } from '../gpu/moss-monitor'
-import { arrowStep, PressDrag, snap } from './press-drag'
-import { SceneGlass } from './scene-glass'
+import type { MossShot } from '@waterfallsim/studio/graphics/moss-monitor'
+import { arrowStep, PressDrag, snap } from '@waterfallsim/studio/ui/press-drag'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
 import styles from './styles/moss-glass.css'
 
 const share = (value: number) => snap(value, -1, 1, .01)

@@ -1,9 +1,9 @@
-import { focusedKey } from '../controls/focused-key'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/tag-manager.css'
 
 export interface TagCount {
@@ -24,7 +24,7 @@ export class TagManager extends LitElement {
     limit: { type: Number },
     leaving: { state: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   declare tags: readonly TagCount[]
   /** What a tag is on, one and many. */
   declare noun: readonly [one: string, many: string]

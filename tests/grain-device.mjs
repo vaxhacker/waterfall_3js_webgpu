@@ -184,8 +184,11 @@ export async function checkGrainDevice(page, pictures = false) {
       await mkdir('.cache/grains', { recursive: true })
       await host.screenshot({ path: '.cache/grains/900-off.png' })
     }
+    const mix = () => host.evaluate(({ settings: s }) => [s.audioRoar, s.audioField, s.audioTempo, s.audioRoot, s.audioTapeBLevel])
+    const beforeStudy = await mix()
     await preset.selectOption('Frost tape')
     await preset.selectOption('Frost tape')
+    assert.deepEqual(await mix(), beforeStudy)
     assert.equal(await count(), 1)
     assert.equal(await read('audioLevel'), 23)
     assert.equal(await read('audioMixGrainsTapeA'), -13)

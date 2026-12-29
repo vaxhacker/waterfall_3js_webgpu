@@ -1,0 +1,181 @@
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { posix, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { SyntaxKind as K } from 'typescript/ast'
+import { API } from 'typescript/sync'
+import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
+import { entries, startup, staticAsset } from './host.mjs'
+
+export const hostFiles = Object.values({ ...entries, ...startup })
+
+const code = /\.[cm]?[jt]sx?$/
+const roots = ['src', 'packages/sdk', 'examples']
+const relative = /^\.{1,2}\//
+const layer = path => path.split('/').length > 2 ? path.split('/')[1] : 'app'
+
+function typeOnly(parent) {
+  const clause = parent.importClause
+  const items = clause?.namedBindings?.elements ?? parent.exportClause?.elements
+  return parent.kind === K.LiteralType || parent.isTypeOnly || clause?.isTypeOnly ||
+    (!clause?.name && !!items?.length && items.every(item => item.isTypeOnly))
+}
+
+// TypeScript retains re-exports, side effects, literal dynamic imports and
+// import types even when the bundler would erase the dependency.
+export function importsOf(api, file, text) {
+  const lease = api.createSourceFile(file, text)
+  try {
+    const source = lease.sourceFile
+    const line = node => source.getLineAndCharacterOfPosition(node.getStart()).line + 1
+    const imports = (source.imports ?? []).map(node => ({
+      file, line: line(node), id: node.text, kind: typeOnly(node.parent) ? 'type' : 'runtime',
+    }))
+    for (const ref of [...(source.referencedFiles ?? []), ...(source.typeReferenceDirectives ?? [])]) {
+      imports.push({ file, line: source.getLineAndCharacterOfPosition(ref.pos).line + 1,
+        id: ref.fileName, error: 'Path references bypass package exports' })
+    }
+    // Computed imports and CommonJS calls can be absent from source.imports.
+    function visit(node) {
+      if (node.kind === K.CallExpression) {
+        const fn = node.expression
+        if (fn.kind === K.ImportKeyword && ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
+          imports.push({ file, line: line(node), id: node.getText(), error: 'Use a literal dynamic import' })
+        }
+        const resolve = fn.kind === K.PropertyAccessExpression && fn.name.text === 'resolve' &&
+          ['import.meta', 'require'].includes(fn.expression.getText())
+        if ((fn.kind === K.Identifier && fn.text === 'require') || resolve) {
+          imports.push({ file, line: line(node), id: node.getText(), error: 'Use an ES module import' })
+        }
+      }
+      node.forEachChild(visit)
+    }
+    if (text.includes('require') || /\bimport\s*[(./]/.test(text)) visit(source)
+    return imports.sort((a, b) => a.line - b.line)
+  } finally {
+    lease.dispose()
+  }
+}
+
+export function publicNames(manifest) {
+  return new Set(Object.keys(manifest.exports).map(key => {
+    if (!/^\.\/[\w-]+(?:\/[\w-]+)*$/.test(key)) throw Error('Expected an explicit package export: ' + key)
+    return manifest.name + key.slice(1)
+  }))
+}
+
+export function policy(sdk, studio) {
+  if (sdk.name !== '@waterfallsim/sdk' || studio.name !== '@waterfallsim/studio') throw Error('Unexpected SDK package name')
+  const targets = new Map()
+  const named = new Map()
+  function register(id, file) {
+    if (named.has(file)) throw Error('Duplicate export of ' + file)
+    named.set(file, id)
+    targets.set(id, file)
+  }
+  const core = publicNames(sdk)
+  for (const id of core) {
+    const entry = id.slice(sdk.name.length + 1)
+    const spec = sdk.exports['./' + entry]
+    if (spec.import !== './' + entry + '.js' || spec.types !== './types/' + entry + '.d.ts' ||
+      Object.keys(spec).join() !== 'types,import') throw Error('Unexpected Core export for ' + id)
+    register(id, coreSource(entry))
+  }
+  for (const id of publicNames(studio)) {
+    const path = studio.exports['.' + id.slice(studio.name.length)]
+    const file = 'src/' + path.slice(2)
+    if (!/^\.\/[\w/-]+\.ts$/.test(path) || posix.normalize(file) !== file ||
+      coreOwner(file) || hostFiles.includes(file) || ['@waterfallsim/studio/styles', '@waterfallsim/studio/assets'].includes(id))
+      throw Error('Invalid Studio export ' + id + ' -> ' + path)
+    register(id, file)
+  }
+  return { targets, named, core }
+}
+
+const peer = /^(?:lit|three)(?:\/[\w-]+(?:\.[\w-]+)*)*$/
+const studioLibraries = new Set(['@babel/parser', '@babel/types', '@breezystack/lamejs'])
+
+// All product code, including Core's own entry points, follows the very same
+// export map. Relative imports are reserved for static resources in Studio.
+export function classify(edge, rules) {
+  const { file, id, kind } = edge
+  if (edge.error) return edge
+  const fail = error => ({ ...edge, error })
+  const path = relative.test(id) ? posix.join(posix.dirname(file), id) : undefined
+  const example = file.startsWith('examples/')
+  if (example) {
+    // An example can have its own source files but cannot reach another
+    // example, an installed dependency's private files or the checkout.
+    if (file === 'examples/waterfallsim/build.mjs' &&
+      ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', '@waterfallsim/studio/styles'].includes(id)) return
+    if (path?.startsWith('examples/' + layer(file) + '/') && !/[\\%?#]/.test(id) && !path.includes('/node_modules/')) return
+  }
+  const owner = coreOwner(file)
+  if (path) {
+    if (!owner && !example && !hostFiles.includes(file) && staticAsset(id) &&
+      (path === 'public/icon.svg' || path.startsWith('src/') && !path.includes('/node_modules/'))) return
+    const base = path.replace(/\.[cm]?[jt]sx?$/, '')
+    const name = rules.named.get(base + '.ts') ?? rules.named.get(base + '/index.ts')
+    return fail('Private import. ' + (name ? 'Use ' + name : 'Declare a public entry before importing code'))
+  }
+  if (owner) {
+    if (!coreAllows(owner, id) || (id !== 'lit' && !rules.core.has(id))) return fail(owner + ' cannot depend on ' + id)
+    return
+  }
+  if (file.startsWith('packages/sdk/')) return fail('Unregistered Core implementation')
+  if (file.startsWith('src/') && studioLibraries.has(id)) return
+  if (!rules.targets.has(id) && !peer.test(id)) return fail('Use a public package import')
+  const target = rules.targets.get(id)
+  if (file.startsWith('src/sim/') && kind === 'runtime' &&
+    (/^src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) || /^@waterfallsim\/sdk\/(?:controls|dom)(?:\/|$)/.test(id)))
+    return fail('Simulation must stay independent of UI, graphics and the app runtime')
+}
+
+export function diagnostic(item) {
+  return item.file + ':' + item.line + '  ' + item.id + '  ' + item.error
+}
+
+// Scan the working files directly. Git history never grants permission.
+export function audit() {
+  const read = path => JSON.parse(readFileSync(path, 'utf8'))
+  const rules = policy(read('packages/sdk/package.json'), read('src/package.json'))
+  const { paths } = read('tsconfig.json').compilerOptions
+  if (Object.keys(paths).length !== rules.core.size) throw Error('Only exact Core aliases are permitted')
+  for (const id of rules.core) {
+    const alias = paths[id]
+    if (alias?.length !== 1 || alias[0] !== './' + rules.targets.get(id)) throw Error('Incorrect Core alias for ' + id)
+  }
+  const files = roots.flatMap(root => readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter(item => !item.isDirectory() && code.test(item.name))
+    .map(item => posix.join(item.parentPath.replaceAll('\\', '/'), item.name))
+    .filter(file => !file.includes('/node_modules/')))
+  const api = new API()
+  const graph = new Map()
+  const violations = []
+  let publicImports = 0
+  try {
+    for (const file of files.sort()) {
+      const edges = importsOf(api, file, readFileSync(file, 'utf8'))
+      graph.set(file, edges)
+      for (const edge of edges) {
+        const problem = classify(edge, rules)
+        if (problem) violations.push(problem)
+        else if (rules.targets.has(edge.id)) publicImports++
+      }
+    }
+  } finally {
+    api.close()
+  }
+  for (const [id, file] of rules.targets) if (!graph.has(file)) throw Error('Missing source for ' + id)
+  return { graph, rules, report: { files: graph.size, publicImports, violations } }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // The former --strict invocation remains valid. It is the only mode.
+  for (const arg of process.argv.slice(2)) if (arg !== '--strict') throw Error('Unknown SDK check option ' + arg)
+  const { report } = audit()
+  mkdirSync('.cache/sdk', { recursive: true })
+  writeFileSync('.cache/sdk/architecture.json', JSON.stringify(report, null, 2) + '\n')
+  console.log('Checked', report.files, 'files,', report.publicImports, 'public SDK imports,', report.violations.length, 'violations')
+  for (const item of report.violations.slice(0, 20)) console.error(diagnostic(item))
+  if (report.violations.length) process.exitCode = 1
+}

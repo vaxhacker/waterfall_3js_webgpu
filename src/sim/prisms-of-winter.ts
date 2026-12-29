@@ -1,6 +1,6 @@
-import { shoot } from './shoot'
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const valley = shoot(
   {
@@ -135,7 +135,7 @@ export const prismsOfWinter: ReelScene[] = [
       rimHue: 181,
       exposure: -0.45,
       bloom: 12,
-      audioOrbit: 38,
+      audioMixBellsTapeA: -11,
       audioGrains: 41,
       audioGrainBurst: 29,
       audioGrainFigure: 1,
@@ -238,7 +238,8 @@ export const prismsOfWinter: ReelScene[] = [
       audioSpray: 31,
       audioRoar: 19,
       audioDrops: 23,
-      audioOrbit: 55,
+      audioMixGrainsTapeA: -8,
+      audioReturnEchoCross: 90,
       audioDamping: 4100,
     },
     { mode: 'Fade', hold: 22, out: 1.4, in: 1.6 },

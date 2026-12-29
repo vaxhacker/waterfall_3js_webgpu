@@ -1,7 +1,7 @@
-import type { Settings } from './settings'
-import { shroomRpm } from './shroom-traits'
-import { boiling } from './thermal'
-import { whirlField } from './whirlpool'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { shroomRpm } from '@waterfallsim/studio/scene/shroom-traits'
+import { boiling } from '@waterfallsim/studio/scene/thermal'
+import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
 
 type Shifts<Name extends string> = Readonly<Record<Name, number>>
 

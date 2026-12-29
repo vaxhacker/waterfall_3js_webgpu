@@ -1,7 +1,7 @@
-import { moodOf, moodStep } from './mood-design'
-import type { audioNodes } from './audio-nodes'
-import { chantLine, chantVowel, type ChantSettings } from './chant-score'
-import type { VoiceReading } from './voice'
+import { moodOf, moodStep } from '@waterfallsim/studio/scene/mood-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { chantLine, chantVowel, type ChantSettings } from '@waterfallsim/studio/scene/chant-score'
+import type { VoiceReading } from '@waterfallsim/studio/scene/voice'
 
 // Four parallel, moving vocal-tract resonances, in Hz. Use logarithmic
 // interpolation so a smooth control sweep sounds even across several octaves.

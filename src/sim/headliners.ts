@@ -1,5 +1,5 @@
-import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
-import type { Preset, Settings } from './settings'
+import { flyby, habitat, hearth, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Preset, Settings } from '@waterfallsim/studio/scene/settings'
 
 type Headliner = Preset & {
   category: string
@@ -559,7 +559,8 @@ export const headliners: Headliner[] = [
       audioPitch: -10,
       audioGrainSize: 133,
       audioDrops: 56,
-      audioCutoff: 4530,
+      audioToneGrainsHigh: -3.5,
+      audioToneFallsHigh: -2,
       audioSpread: 7,
       audioDensity: 19,
       ...camera,
@@ -654,7 +655,7 @@ export const headliners: Headliner[] = [
       audioRoom: 8,
       audioPad: 29,
       audioRoot: 147,
-      audioOrbit: 43,
+      audioMixChoirTapeA: -12,
       audioChoir: 37,
       audioVowel: 34,
       audioGrains: 34,

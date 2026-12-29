@@ -1,12 +1,12 @@
 import { svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { Color } from 'three'
-import { colorHex } from '../sim/color'
-import { fireDynamics } from '../sim/environment'
-import { coalKelvin, fireBend, fireChroma, sparkAt } from '../sim/fire'
-import type { Settings } from '../sim/settings'
-import { quenchEnergy } from '../sim/thermal'
-import { caveRoof, dusk, ledge } from './campfire-print'
+import { colorHex } from '@waterfallsim/studio/scene/color'
+import { fireDynamics } from '@waterfallsim/studio/scene/environment'
+import { coalKelvin, fireBend, fireChroma, sparkAt } from '@waterfallsim/studio/scene/fire'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { quenchEnergy } from '@waterfallsim/studio/scene/thermal'
+import { caveRoof, dusk, ledge } from '@waterfallsim/studio/ui/campfire-print'
 
 // Printed in its own ink over the landscape, the movable layer uses the
 // simulation's bend, temperatures and ballistic arcs at a representative

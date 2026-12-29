@@ -1,11 +1,11 @@
-import { controls, defaults, type Settings } from '../sim/settings'
-import { calmSurges, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
-import { readPattern, writePattern } from '../sim/surge-pattern'
-import type { NamedFall } from './falls-names'
-import { respace } from './push-pattern'
-import { realFallsBank, surgeMixes, tallAndHeavy } from './real-falls'
-import { leastFallTime } from './surge-drawings'
-import { smallest, surgeStop } from './surge-start'
+import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { calmSurges, surgeKinds, surgeShape, type SurgeKind } from '@waterfallsim/studio/scene/surge-kinds'
+import { readPattern, writePattern } from '@waterfallsim/studio/scene/surge-pattern'
+import type { NamedFall } from '@waterfallsim/studio/ui/falls-names'
+import { respace } from '@waterfallsim/studio/ui/push-pattern'
+import { realFallsBank, surgeMixes, tallAndHeavy } from '@waterfallsim/studio/ui/real-falls'
+import { leastFallTime } from '@waterfallsim/studio/ui/surge-drawings'
+import { smallest, surgeStop } from '@waterfallsim/studio/ui/surge-start'
 
 type Patch = Partial<Settings>
 /** Size, pace and the six that bend a kind, as each kind comes. */

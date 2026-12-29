@@ -1,4 +1,4 @@
-import type { PulseClock } from './pulse-clock'
+import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
 
 /** Only a rise from silence can arm a voice. Infinity means its bar has
  * yet to reach PulseClock's lookahead. Once queued, the audio thread owns

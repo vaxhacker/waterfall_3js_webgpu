@@ -1,5 +1,5 @@
-import { macroKeys, primaryMacroCount, type MacroKey } from './macro-dials'
-import type { Settings } from './settings'
+import { macroKeys, primaryMacroCount, type MacroKey } from '@waterfallsim/studio/scene/macro-dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export interface MacroPreset {
   readonly name: string

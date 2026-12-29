@@ -1,36 +1,38 @@
-import { studioPortOptions } from './studio-options'
-import { analogKeys, analogModels } from '../sim/analog-design'
-import { apolloReels } from '../sim/apollo-design'
-import { bassWaves } from '../sim/bass-waves'
-import { holeModels } from '../sim/blkhole-design'
-import { signs } from '../sim/beat-devil-design'
-import { drumScores } from '../sim/break-score'
-import { brinScales } from '../sim/brin-design'
-import { chantStyles } from '../sim/chant-score'
-import { bands, eqKey, eqModes, filterChoices } from '../sim/equalizer'
-import { fieldRecordings } from '../sim/field-design'
-import { capsules, micKey, rooms as micSpaces, stands, tracks } from '../sim/field-mic-design'
-import { sweepWaves, ventRoutes, ventShapes } from '../sim/fumarole-design'
-import { lookaheads } from '../sim/glue-design'
-import { grainFigures } from '../sim/grain-score'
-import { loops, loopSpeeds } from '../sim/infinity-design'
-import { channelIds, insertOwners, type DeviceKey } from '../sim/insert-design'
-import { moods } from '../sim/mood-design'
-import { figures, tails } from '../sim/pan-ford-design'
-import { rooms } from '../sim/reverb-design'
-import { laneKey, lanes, percussion } from '../sim/rhythm'
-import { tunings } from '../sim/sankyoku-design'
-import { detectorLanes, sensorLabel } from '../sim/scene-signals'
+import { studioPortOptions } from '@waterfallsim/studio/ui/studio-options'
+import { analogKeys, analogModels } from '@waterfallsim/studio/scene/analog-design'
+import { apolloReels } from '@waterfallsim/studio/scene/apollo-design'
+import { bassWaves } from '@waterfallsim/studio/scene/bass-waves'
+import { holeModels } from '@waterfallsim/studio/scene/blkhole-design'
+import { signs } from '@waterfallsim/studio/scene/beat-devil-design'
+import { drumScores } from '@waterfallsim/studio/scene/break-score'
+import { brinScales } from '@waterfallsim/studio/scene/brin-design'
+import { chantStyles } from '@waterfallsim/studio/scene/chant-score'
+import { bands, eqKey, eqModes, filterChoices } from '@waterfallsim/sdk/audio/eq/bands'
+import { fieldRecordings } from '@waterfallsim/studio/scene/field-design'
+import { capsules, micKey, rooms as micSpaces, stands, tracks } from '@waterfallsim/studio/scene/field-mic-design'
+import { sweepWaves, ventRoutes, ventShapes } from '@waterfallsim/studio/scene/fumarole-design'
+import { limiterOptions } from '@waterfallsim/studio/scene/limiter-design'
+import { lookaheads } from '@waterfallsim/studio/scene/glue-design'
+import { grainFigures } from '@waterfallsim/studio/scene/grain-score'
+import { loops, loopSpeeds } from '@waterfallsim/studio/scene/infinity-design'
+import { channelIds, insertOwners, type DeviceKey } from '@waterfallsim/studio/scene/insert-design'
+import { moods } from '@waterfallsim/studio/scene/mood-design'
+import { figures, tails } from '@waterfallsim/studio/scene/pan-ford-design'
+import { irModes, rooms } from '@waterfallsim/studio/scene/reverb-design'
+import { laneKey, lanes, percussion } from '@waterfallsim/studio/scene/rhythm'
+import { tunings } from '@waterfallsim/studio/scene/sankyoku-design'
+import { detectorLanes, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
+import { noiseColors, noiseShapes, noiseTargets } from '@waterfallsim/studio/scene/noise-machine-design'
 import { scriptureCadences, scriptureCollections, scriptureCuts, scriptureLandings, scriptureModes,
-  scriptureTimings } from '../sim/scripture-design'
-import { synthPatterns } from '../sim/sequencer'
-import { controls, type Parameter } from '../sim/settings'
-import { accentTargets } from '../sim/tekher-design'
-import { rackVoices, rackWires } from '../sim/video-rack'
-import { worldEditions, worldFinishes } from '../sim/vr-world'
-import { wf33Paths, wf33Sounds } from '../sim/wf33-design'
-import { wfSounds } from '../sim/wf2080-design'
-import { birdRecordings, songNames } from '../sim/wildlife'
+  scriptureTimings } from '@waterfallsim/studio/scene/scripture-design'
+import { synthPatterns } from '@waterfallsim/studio/scene/sequencer'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { accentTargets } from '@waterfallsim/studio/scene/tekher-design'
+import { rackVoices, rackWires } from '@waterfallsim/studio/scene/video-rack'
+import { worldEditions, worldFinishes } from '@waterfallsim/studio/scene/vr-world'
+import { wf33Paths, wf33Sounds } from '@waterfallsim/studio/scene/wf33-design'
+import { wfSounds } from '@waterfallsim/studio/scene/wf2080-design'
+import { birdRecordings, songNames } from '@waterfallsim/studio/scene/wildlife'
 
 /** Numeric codes use their device's option order. An insert on any track
  * inherits the definition of the device port it was made from. */
@@ -49,14 +51,21 @@ const names: Partial<Record<Port, readonly string[]>> = {
   audioEqEngine: numbered(eqEngines),
   audioEqOversample: numbered(eqOversampling),
   ...placementOptions,
+  ...limiterOptions,
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),
   audioSongType: [...songNames, ...birdRecordings.map(({ name }) => name)],
-  audioNightBank: ['Original', 'Marsh radio'],
+  audioNoiseMachineColor: noiseColors,
+  audioNoiseMachineAShape: noiseShapes,
+  audioNoiseMachineATarget: noiseTargets,
+  audioNoiseMachineBShape: noiseShapes,
+  audioNoiseMachineBTarget: noiseTargets,
   audioFieldRigListen: ['Mix', ...stands.map(n => 'Mic ' + n)],
   audioFieldRigSpace: micSpaces,
   audioFieldTake: fieldRecordings.map(({ name }) => name),
   audioRoom: rooms.map(({ name }) => name),
+  audioIRMode: irModes,
+  audioIRTarget: rooms.slice(0, 20).map(({ name }) => name),
   audioReturnEchoMode: ['Stereo', 'Multitap'],
   audioReturnEchoPingPong: ['Off', 'On'],
   audioReturnEchoLoopTone: ['Output only', 'Each pass', 'Tape'],

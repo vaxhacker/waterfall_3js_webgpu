@@ -1,6 +1,6 @@
-import { orbitBase } from '../sim/post-programs'
-import { orbitRecipes } from '../sim/orbits'
-import type { ParameterBankSpec } from './parameter-bank'
+import { orbitBase } from '@waterfallsim/studio/scene/post-programs'
+import { orbitRecipes } from '@waterfallsim/studio/scene/orbits'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const orbitBank: ParameterBankSpec = {
   title: 'fractal orbit',

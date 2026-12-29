@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -315,7 +316,13 @@ const tinselFit = bench(async (fixture, page) => {
 const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
-if (process.argv.includes('--bindings')) {
+if (process.argv.includes('--release-preflight')) {
+  assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
+  assert.deepEqual(process.argv.slice(2), ['--release-preflight'])
+  const { checkAppDirectory } = await import('./app-launcher.mjs')
+  const directory = bench((fixture, page) => checkAppDirectory(fixture, page, apps))
+  await runParts({ alone: { directory } })
+} else if (process.argv.includes('--bindings')) {
   await runParts({ alone: { owners, bindings } })
 } else if (process.argv.includes('--input-dispatch')) {
   await runParts({ alone: { owners, bindings, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, header } })

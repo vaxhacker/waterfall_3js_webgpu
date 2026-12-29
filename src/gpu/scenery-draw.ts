@@ -1,21 +1,23 @@
 import type { Matrix4, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import type { BranchDraw } from './branch-draw'
-import type { ChristmasTrees } from './christmas/trees'
-import { ordinary, type Variant } from './coverage'
-import type { DeerHerd } from './deer-herd'
-import type { IceFrontDraw } from './ice-front'
-import type { PalmGrove } from './palm-grove'
-import type { ScenePipelines } from './pipelines'
-import type { PoppyBed } from './poppy-bed'
-import type { RedwoodGrove } from './redwoods/grove'
-import type { QualityLevel } from './render-quality'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { BranchDraw } from '@waterfallsim/studio/graphics/branch-draw'
+import type { ChristmasTrees } from '@waterfallsim/studio/graphics/christmas/trees'
+import { ordinary, type Variant } from '@waterfallsim/studio/graphics/coverage'
+import type { HorseHerd } from '@waterfallsim/studio/graphics/horse-herd'
+import type { DeerHerd } from '@waterfallsim/studio/graphics/deer-herd'
+import type { IceFrontDraw } from '@waterfallsim/studio/graphics/ice-front'
+import type { PalmGrove } from '@waterfallsim/studio/graphics/palm-grove'
+import type { ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import type { PoppyBed } from '@waterfallsim/studio/graphics/poppy-bed'
+import type { RedwoodGrove } from '@waterfallsim/studio/graphics/redwoods/grove'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
 
 /** The shadow map, probe and both cameras must agree on which meshes are ready. */
 export interface Scenery {
   grove: PalmGrove | undefined
   poppies: PoppyBed | undefined
   vines: BranchDraw | undefined
+  horses: HorseHerd | undefined
   deer: DeerHerd | undefined
   redwoods: RedwoodGrove | undefined
   christmas: ChristmasTrees | undefined
@@ -43,7 +45,7 @@ function deerLevel(height: number) {
 }
 
 export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View) {
-  const { grove, poppies, vines, deer, redwoods, christmas } = scenery
+  const { grove, poppies, vines, horses, deer, redwoods, christmas } = scenery
   const { s, eye, quality, grain, miniature, wait, iceFront, panorama } = frame
 
   function ice(pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) {
@@ -79,6 +81,7 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
       pass.setPipeline(p.vines)
       vines.draw(pass, 'all')
     }
+    if (horses) horses.draw(pass, p.horses)
     if (deer) deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
     redwoods?.draw(pass, 'around', key => p.redwood(key))
     christmas?.all('around', 0)
@@ -117,6 +120,7 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
       pass.setPipeline(variant(p.vines))
       vines.draw(pass, view)
     }
+    if (horses) horses.draw(pass, variant(p.horses))
     if (deer) {
       const limit = miniature || !quality || mirror ? 1 : 0
       const skin = {

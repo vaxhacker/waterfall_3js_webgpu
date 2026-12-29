@@ -1,13 +1,13 @@
-import { solidDensity } from '../../sim/dynamics'
-import { flash } from '../../sim/thermal'
-import { gustAtOrigin, precipitationSpeed } from '../../sim/weather-input'
-import { fanField, fanSpeed } from '../../sim/airjet'
-import { growthAt } from '../../sim/growth'
-import { skipLift } from '../../sim/stone'
-import { dropPath } from '../../sim/math-figures'
-import type { Settings } from '../../sim/settings'
-import { plotInk, type Point } from '../plot-pen'
-import { mod, show, steps, type MathFigure } from './frame'
+import { solidDensity } from '@waterfallsim/studio/scene/dynamics'
+import { flash } from '@waterfallsim/studio/scene/thermal'
+import { gustAtOrigin, precipitationSpeed } from '@waterfallsim/studio/scene/weather-input'
+import { fanField, fanSpeed } from '@waterfallsim/studio/scene/airjet'
+import { growthAt } from '@waterfallsim/studio/scene/growth'
+import { skipLift } from '@waterfallsim/studio/scene/stone'
+import { dropPath } from '@waterfallsim/studio/scene/math-figures'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { plotInk, type Point } from '@waterfallsim/studio/ui/plot-pen'
+import { mod, show, steps, type MathFigure } from '@waterfallsim/studio/ui/math-figures/frame'
 
 const dropSeconds = 6
 let kept: { key: string, path: readonly number[] } | undefined

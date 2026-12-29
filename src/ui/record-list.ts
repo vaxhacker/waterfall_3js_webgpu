@@ -1,14 +1,13 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/record-list.css'
 
 export interface ListRecord {
   readonly id: string
   readonly name: string
-  readonly badge?: TemplateResult
   readonly action?: TemplateResult
   /** A small picture before the name. */
   readonly mark: TemplateResult
@@ -58,10 +57,10 @@ export class RecordList extends LitElement {
     const { records, selected } = this
     const active = records.findIndex(({ id }) => id === selected)
     return html`<ul role="listbox" tabindex="0" aria-label=${this.label} aria-activedescendant=${active < 0 ? '' : `record-${active}`}
-      @keydown=${inputDispatcher.focused(this.keys)}>${repeat(records, ({ id }) => id, ({ id, name, badge, action, mark, state, facts, dim }, i) => html`
+      @keydown=${inputDispatcher.focused(this.keys)}>${repeat(records, ({ id }) => id, ({ id, name, action, mark, state, facts, dim }, i) => html`
       <li role="option" id=${`record-${i}`} data-id=${id} aria-selected=${id === selected} ?data-dim=${dim}
         aria-label=${[name, state, ...facts.filter(Boolean)].join(', ')} @click=${() => emit(this, 'select-record', id)}>
-        <i>${mark}</i><span>${badge}${name}</span>${facts.map((fact) => html`<small>${fact}</small>`)}${action}</li>`)}</ul>`
+        <i>${mark}</i><span>${name}</span>${facts.map((fact) => html`<small>${fact}</small>`)}${action}</li>`)}</ul>`
   }
 }
 customElements.define('record-list', RecordList)

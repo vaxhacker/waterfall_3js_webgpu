@@ -1,9 +1,9 @@
-import type { Simulation } from '../sim/dynamics'
-import type { Settings } from '../sim/settings'
-import type { Variant } from './coverage'
-import { lavaFireDraws } from './lava-fire'
-import type { ScenePipelines } from './pipelines'
-import type { QualityLevel } from './render-quality'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Variant } from '@waterfallsim/studio/graphics/coverage'
+import { lavaFireDraws } from '@waterfallsim/studio/graphics/lava-fire'
+import type { ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
 
 interface HeatSources {
   s: Settings

@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { landscapes } from './cache'
-import type { LandscapeData } from './preparation'
-import type { RenderAssets } from './render-assets'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { landscapes } from '@waterfallsim/studio/graphics/cache'
+import type { LandscapeData } from '@waterfallsim/studio/graphics/preparation'
+import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
 
 // The same mesh is drawn as stone and searched for places where moss hangs.
 const usage = () => GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE

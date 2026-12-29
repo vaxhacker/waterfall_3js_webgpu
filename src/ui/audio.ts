@@ -1,14 +1,14 @@
 import { html } from 'lit'
-import { type Settings } from '../sim/settings'
-import type { CameraRig } from '../sim/camera'
-import type { SceneSlot } from '../sim/crossfader'
-import type { FallsAudio } from '../sim/sound'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Bus } from '../sim/mixer'
-import { instrumentOn } from './instrument-catalog'
-import { SettingsPanel } from './fields'
+import { type Settings } from '@waterfallsim/studio/scene/settings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { SceneSlot } from '@waterfallsim/studio/scene/crossfader'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import { instrumentOn } from '@waterfallsim/studio/ui/instrument-catalog'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import styles from './styles/audio.css'
-import './instrument-view'
+import '@waterfallsim/studio/ui/instrument-view'
 
 /** Render only the sound generator on the selected channel. Processor
  * parameters, returns and routing never belong to a source editor. */

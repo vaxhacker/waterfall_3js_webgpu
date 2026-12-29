@@ -1,6 +1,6 @@
-import { figures, tails } from '../sim/pan-ford-design'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { Field } from './fields'
+import { figures, tails } from '@waterfallsim/studio/scene/pan-ford-design'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 /** An amount. The ones reached for first are big. */
 interface KnobCell { kind: 'knob'; key: Parameter; big?: boolean; hint?: string }

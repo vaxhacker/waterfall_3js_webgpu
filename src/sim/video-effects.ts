@@ -2,9 +2,8 @@
  * The picture effects of the TOASTER: what a video mixer of the early nineties
  * did to the finished picture. They belong to the scene and start neutral.
  */
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 export const videoEffectDials = defineDials({
   // What the mixer does to the picture
@@ -43,17 +42,18 @@ export const videoEffectSettings = settingGroup({
 })
 
 export type VideoEffectKey = keyof typeof videoEffectDials.defaults
+export type VideoEffectValues = Readonly<Record<VideoEffectKey, number>>
 export const videoEffectKeys = Object.keys(videoEffectDials.defaults) as VideoEffectKey[]
 
 /** The three that only shape the copies. Without Feedback they do nothing. */
 const shapes: readonly VideoEffectKey[] = ['vtZoom', 'vtTurn', 'vtTint']
 const working = videoEffectKeys.filter((key) => !shapes.includes(key))
 
-export const videoEffectsActive = (s: Settings) =>
+export const videoEffectsActive = (s: VideoEffectValues) =>
   working.some((key) => s[key] !== videoEffectDials.defaults[key])
 
 /** Both pictures of a blend go through one mixer, so its knobs move with the blend. */
-export function videoEffectsBetween(a: Settings, b: Settings, at: number) {
+export function videoEffectsBetween(a: VideoEffectValues, b: VideoEffectValues, at: number) {
   const between = {} as Record<VideoEffectKey, number>
   for (const key of videoEffectKeys) {
     // Hue wraps. Adding one turn plus 180° keeps the remainder nonnegative, then
@@ -67,7 +67,7 @@ export function videoEffectsBetween(a: Settings, b: Settings, at: number) {
 
 /** The numbers of the shader, in its order. `step` is the time since the
  * last picture, counted in sixtieths of a second. */
-export function videoEffectUniforms(s: Settings, aspect: number, step: number) {
+export function videoEffectUniforms(s: VideoEffectValues, aspect: number, step: number) {
   const radians = Math.PI / 180
   return [
     // Tiles per picture height, from 240 down to 6

@@ -1,8 +1,9 @@
-import { logarithmicDial } from '../sim/dials'
-import { fittingScale } from '../sim/modulation'
-import { numberField } from './number-field'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { fittingScale } from '@waterfallsim/studio/scene/modulation'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { controls, type Parameter, type RouteRange } from '../sim/settings'
+import type { Parameter, RouteRange } from '@waterfallsim/studio/scene/settings'
+import { routeDestination } from '@waterfallsim/studio/scene/route-units'
 import focus from './styles/focus.css'
 import panel from './styles/route-panel.css'
 import display from './styles/route-display.css'
@@ -52,7 +53,7 @@ export class RouteRangeEditor extends LitElement {
     return fittingScale(this.depth)
   }
   private field(range: RouteRange, key: 'min' | 'max' | 'scale' | 'curve', label: string, min: number, max: number, tip: string) {
-    const integer = (key === 'min' || key === 'max') && controls[this.param][3] === 1
+    const integer = (key === 'min' || key === 'max') && routeDestination(this.param).step === 1
     // A fitted reciprocal often repeats. Keep its exact value when editing
     // the endpoints and show the full input for a manually chosen scale.
     const display = key === 'scale' && range.scale === this.fit()
@@ -106,7 +107,7 @@ export class RouteRangeEditor extends LitElement {
     </div>`
   }
   private endpoint(range: RouteRange, key: 'min' | 'max', label: string) {
-    const [, low, high, step, unit] = controls[this.param]
+    const { min: low, max: high, step, unit } = routeDestination(this.param)
     const log = logarithmicDial(this.param)
     const fraction = log ? Math.log(range[key] / low) / Math.log(high / low) : (range[key] - low) / (high - low)
     return html`<label class="endpoint lcd">${label}<input type="range" min="0" max="1000"
@@ -121,7 +122,7 @@ export class RouteRangeEditor extends LitElement {
       }}><output>${Number(range[key].toPrecision(6))}</output></label>`
   }
   protected override render() {
-    const [, min, max, , unit] = controls[this.param]
+    const { min, max, unit } = routeDestination(this.param)
     const range = this.range
     const fitHelp = !this.depth ? 'Set Scale to 1. Raise source depth above zero to see movement.'
       : Math.abs(this.depth) < 1 ? 'Set Scale to its limit of 100. Raise source depth to at least 1% to reach both ends.'

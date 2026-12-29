@@ -1,5 +1,5 @@
-import type { VideoRoute } from '../sim/video-router'
-import { FLOAT } from './vertex-layouts'
+import type { VideoRoute } from '@waterfallsim/studio/scene/video-router'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 import source from './picture-passes.wgsl'
 
 /** Keep only the taps that survive a reuse of the renderer's two scratch

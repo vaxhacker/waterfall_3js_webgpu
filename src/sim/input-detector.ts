@@ -1,10 +1,10 @@
-import { inputCompressor } from './input-compressor'
-import { GateEnvelope } from './sidechain-envelope'
-import { createEqualizer } from './equalizer'
-import { MusicContrast, MusicWindow } from './music-follow'
-import type { AccentMeter } from './music-accent'
-import { stereoAnalysers } from './audio-nodes'
-import type { ChainDesign, ChainSettings } from './sidechain-design'
+import { inputCompressor } from '@waterfallsim/studio/scene/input-compressor'
+import { GateEnvelope } from '@waterfallsim/studio/scene/sidechain-envelope'
+import { createEqualizer } from '@waterfallsim/sdk/audio/eq'
+import { MusicContrast, MusicWindow } from '@waterfallsim/studio/scene/music-follow'
+import type { AccentMeter } from '@waterfallsim/studio/scene/music-accent'
+import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
+import type { ChainDesign, ChainSettings } from '@waterfallsim/studio/scene/sidechain-design'
 
 function target(s: ChainDesign, input: number) {
   // After trim, remap the range from the gate to full scale onto [0,1]. With a −20

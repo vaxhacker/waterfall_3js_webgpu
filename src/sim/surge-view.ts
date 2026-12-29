@@ -1,8 +1,8 @@
-import { designerUniforms } from './designer'
-import { brinkCurve } from './designer-flow'
-import { fallsCrop, fitCrop, inPicture, pictureAspect, type PictureCamera, type SceneCrop } from './scene-crop'
-import type { Settings } from './settings'
-import { calmSurges } from './surge-kinds'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { brinkCurve } from '@waterfallsim/studio/scene/designer-flow'
+import { fallsCrop, fitCrop, inPicture, pictureAspect, type PictureCamera, type SceneCrop } from '@waterfallsim/studio/scene/scene-crop'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { calmSurges } from '@waterfallsim/studio/scene/surge-kinds'
 
 export interface Box { width: number, height: number }
 /** Where one place on the lip shows in a glass, in its pixels. Places go from

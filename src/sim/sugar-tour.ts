@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import { shoot, dissolve } from './shoot'
-import { syrupRecipes } from './syrup'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { shoot, dissolve } from '@waterfallsim/studio/scene/shoot'
+import { syrupRecipes } from '@waterfallsim/studio/scene/syrup'
 
 // Leave the clock at real time so the different pour rates are apparent.
 const pour = shoot(
@@ -230,7 +230,9 @@ export const sugarHouse: ReelScene[] = [
       audioGrainSize: 269,
       audioSpread: 27,
       audioTapeBLevel: -6.1,
-      audioCutoff: 3240,
+      audioMixGrainsAirHz: 3200,
+      audioMixGrainsAir: -5,
+      audioToneFallsHigh: -3,
     },
     dissolve(22, 5),
     ['honey', 'macro', 'pool', 'coiling'],

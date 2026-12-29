@@ -1,7 +1,7 @@
-import { drawingRecipes } from './drawing'
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
-import { webRecipes } from './vr-world'
+import { drawingRecipes } from '@waterfallsim/studio/scene/drawing'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { webRecipes } from '@waterfallsim/studio/scene/vr-world'
 
 // A small tour through early web 3D. The same model controls work with
 // ordinary photo lighting and survive snapshots, morphs and scene links.
@@ -104,7 +104,8 @@ export const webTour: ReelScene[] = [
       audioPulse: 39,
       audioVowel: 38,
       audioChoir: 25,
-      audioEcho: 56,
+      audioMixDrumsTapeA: -4,
+      audioReturnEchoFeedback: 33,
     },
     dissolve(14, 2.8),
     ['GlowDoor', 'Tread', 'staircase', 'VRML specification', 'checkerboard'],
@@ -375,9 +376,10 @@ export const webTour: ReelScene[] = [
       skyPower: 0.42,
       bloom: 27,
       exposure: -0.25,
-      audioDrive: 12,
+      audioToneDrumsLow: 0.9,
       audioBeat: 61,
-      audioOrbit: 64,
+      audioMixGrainsTapeA: -6,
+      audioReturnEchoCross: 96,
       audioGrains: 16,
       audioPitch: 6,
       audioBreakPattern: 3,

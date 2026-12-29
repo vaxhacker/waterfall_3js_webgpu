@@ -1,8 +1,8 @@
-import { shoot, dissolve, cascade } from './shoot'
-import { synthPresets } from './sequencer'
-import { morphRecipes } from './transition'
-import type { ReelCue } from './reels'
-import type { ShotMove } from './shot'
+import { shoot, dissolve, cascade } from '@waterfallsim/studio/scene/shoot'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import { morphRecipes } from '@waterfallsim/studio/scene/transition'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
 
 // One rowing boat, from noon to the next sunrise. Every picture asks the
 // same question: what is underneath? The scenes stay in the air and look
@@ -173,9 +173,8 @@ export const everythingUnder = [
       audioRoar: 10,
       audioSpray: 26,
       audioDrops: 14,
-      audioOrbit: 24,
+      audioReturnEchoCross: 85,
       audioDamping: 7200,
-      audioCutoff: 14000,
     },
     dissolve(16, 4),
     ['shallows', 'clear water', 'caustics', 'reef fish', 'turquoise'],
@@ -304,7 +303,7 @@ export const everythingUnder = [
       audioTapeBLevel: -2,
       audioPredelay: 64,
       audioDamping: 4200,
-      audioCutoff: 9000,
+      audioToneSankyokuHigh: -1.8,
     },
     cascade(16, 4),
     ['drowned street', 'ruins', 'lanterns', 'flood', 'violet'],
@@ -418,7 +417,7 @@ export const everythingUnder = [
       audioTapeBLevel: -1,
       audioPredelay: 90,
       audioDamping: 3000,
-      audioCutoff: 7000,
+      audioToneSankyokuHigh: -3.4,
     },
     dissolve(16, 4),
     ['manta rays', 'overhead', 'open deep', 'moonlight', 'bioluminescence', 'lantern'],
@@ -526,7 +525,7 @@ export const everythingUnder = [
       audioRoom: 4,
       audioTapeBLevel: -2,
       audioDamping: 5200,
-      audioCutoff: 11000,
+      audioToneBellsHigh: -1,
     },
     dissolve(16, 4),
     ['jellyfish', 'cavern', 'jade', 'coral pink', 'glow'],
@@ -617,7 +616,6 @@ export const everythingUnder = [
       audioSpray: 16,
       audioDrops: 8,
       audioDamping: 7000,
-      audioCutoff: 14000,
     },
     dissolve(20, 4),
     ['sunrise', 'jetty', 'fog', 'lanterns', 'homecoming'],

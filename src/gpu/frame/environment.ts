@@ -1,12 +1,17 @@
-import { hasGorge } from '../../sim/basalt-gorge'
-import { fixtureData } from '../../sim/ballast'
-import { lapShare } from '../../sim/boil-away'
-import { lipDraft } from '../../sim/channel'
-import { focalLength, focusDistance, riverSurface, riverVelocity } from '../../sim/environment'
-import type { HardFloor } from '../../sim/hard-floor'
-import { backwater } from '../../sim/headworks'
-import { PIT } from '../../sim/hearth'
-import { orbitalIrradiance } from '../../sim/lighting'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { fixtureData } from '@waterfallsim/studio/scene/ballast'
+import { lapShare } from '@waterfallsim/studio/scene/boil-away'
+import { lipDraft } from '@waterfallsim/studio/scene/channel'
+import {
+  focalLength,
+  focusDistance,
+  riverSurface,
+  riverVelocity,
+} from '@waterfallsim/studio/scene/environment'
+import type { HardFloor } from '@waterfallsim/studio/scene/hard-floor'
+import { backwater } from '@waterfallsim/studio/scene/headworks'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import { orbitalIrradiance } from '@waterfallsim/studio/scene/lighting'
 import {
   boltTypes,
   demos,
@@ -16,14 +21,14 @@ import {
   planetTypes,
   stocks,
   weatherTypes,
-} from '../../sim/settings'
-import { slideBlow } from '../../sim/slide-flow'
-import type { boiling, filmCoefficients, flash } from '../../sim/thermal'
-import { surfaceWater } from '../../sim/weather-input'
-import { canopyDusk } from '../redwoods/air'
-import { FLOAT } from '../vertex-layouts'
-import { type FrameScene, radians } from './scene'
-import type { FrameWriter } from './writer'
+} from '@waterfallsim/studio/scene/settings'
+import { slideBlow } from '@waterfallsim/studio/scene/slide-flow'
+import type { boiling, filmCoefficients, flash } from '@waterfallsim/studio/scene/thermal'
+import { surfaceWater } from '@waterfallsim/studio/scene/weather-input'
+import { canopyDusk } from '@waterfallsim/studio/graphics/redwoods/air'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
+import { type FrameScene, radians } from '@waterfallsim/studio/graphics/frame/scene'
+import type { FrameWriter } from '@waterfallsim/studio/graphics/frame/writer'
 
 interface Weather {
   displayFormat: GPUTextureFormat

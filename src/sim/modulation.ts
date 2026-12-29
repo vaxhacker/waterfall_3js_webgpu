@@ -1,27 +1,30 @@
-import { applyPattern, position, retimePattern, valueAt } from './px24'
-import { playOctopus } from './octopus'
-import { modulationClocks as internal } from './setting-options'
-import { controlOwner } from './control-owner'
-export { sameControls, carryFeedback } from './control-owner'
-import { feedsBack, listensTo, routesFor, type MasterGroup, type RoutePlan } from './route-plan'
-import { bindWorks } from './headworks'
-import { worksRunning } from './headworks-design'
-import { slideHolds } from './rock-slide'
-import { weatherActive } from './forecast-cycle'
-import { combineRoutes, rangeValue } from './route-value'
-export { rangePosition } from './route-value'
-import { routedMacros, writeMaster } from './macros'
-import type { Simulation } from './dynamics'
-import { holdInput, type Held } from './drivers'
-import { hasMixture } from './liquid-mix'
-import { applyAir, airState } from './environment'
-import { hasIceCone } from './ice-cone'
-import { depthFor, firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
-import { copySettings, draftFrame } from './frames'
-import { channels, controls, initialClock, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
+import { pathValue, perlin, probabilityGate } from '@waterfallsim/studio/scene/generative-wave'
+import { checkRouteUnits, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
+import { applyPattern, position, retimePattern, valueAt } from '@waterfallsim/studio/scene/px24'
+import { carryMix, mixTimed, sampleMix } from '@waterfallsim/studio/scene/signal-mix'
+import { playOctopus } from '@waterfallsim/studio/scene/octopus'
+import { modulationClocks as internal } from '@waterfallsim/studio/scene/setting-options'
+import { controlOwner } from '@waterfallsim/studio/scene/control-owner'
+export { sameControls, carryFeedback } from '@waterfallsim/studio/scene/control-owner'
+import { feedsBack, listensTo, routesFor, type MasterGroup, type RoutePlan } from '@waterfallsim/studio/scene/route-plan'
+import { bindWorks } from '@waterfallsim/studio/scene/headworks'
+import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import { slideHolds } from '@waterfallsim/studio/scene/rock-slide'
+import { weatherActive } from '@waterfallsim/studio/scene/forecast-cycle'
+import { combineRoutes, rangeValue } from '@waterfallsim/studio/scene/route-value'
+export { rangePosition } from '@waterfallsim/studio/scene/route-value'
+import { routedMacros, writeMaster } from '@waterfallsim/studio/scene/macros'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { holdInput, type Held } from '@waterfallsim/studio/scene/drivers'
+import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
+import { applyAir, airState } from '@waterfallsim/studio/scene/environment'
+import { hasIceCone } from '@waterfallsim/studio/scene/ice-cone'
+import { depthFor, firstSceneLane, isPictureLane, pictureTarget, scoreSource } from '@waterfallsim/studio/scene/scene-signals'
+import { copySettings, draftFrame } from '@waterfallsim/studio/scene/frames'
+import { channels, controls, initialClock, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
 export { channels, type Channel }
 
-export { assignable } from './destinations'
+export { assignable } from '@waterfallsim/studio/scene/destinations'
 
 export function destination(key: Parameter) {
   return (internal.has(key) && key !== 'tempo' ? 'LFO ' + key.slice(-1) + ' · ' : '') + controls[key][0]
@@ -60,12 +63,12 @@ export function oscillator(s: Settings, id: Channel, t: number) {
   // square still reads +1 there, while sampling once at .5 s gives −1.
   const boundary = Math.round(2 * raw) / 2
   const phase = Math.abs(raw - boundary) < 1e-10 ? boundary : raw
-  return waveform(s[`shape${id}`], id, phase, lfoEnvelope(s, id, t))
+  return waveform(s[`shape${id}`], id, phase, lfoEnvelope(s, id, t), s[`chance${id}`])
 }
 
 /** The unwrapped phase seeds each random step. Menus sample this function
  * at unity without consulting the transport or advancing the scene. */
-export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, level = 1) {
+export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, level = 1, chance = 50) {
   const f = phase - Math.floor(phase)
   switch (shape) {
     case 'Sine':
@@ -76,6 +79,16 @@ export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, 
       return f < 0.5 ? level : -level
     case 'Saw':
       return level * (2 * f - 1)
+    case 'Brownian':
+    case 'Lorenz':
+    case 'Logistic map':
+      return level * pathValue(shape, id, phase)
+    case 'Perlin noise':
+      return level * perlin(id, phase)
+    case 'Probability gate':
+      return level * probabilityGate(id, phase, chance)
+    case 'Clock pulse':
+      return f < .25 ? level : -level
     case 'Hold':
     case 'Smooth random': {
       const random = (index: number) => {
@@ -95,6 +108,7 @@ export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, 
 }
 
 export type MappingEdit = {
+  units?: RouteUnits
   key: Parameter
   bit: number
   amount: number
@@ -123,7 +137,10 @@ export interface ChainDetector {
 export type ChainSignal = number | ChainDetector
 
 function signalFor(base: Settings, key: Parameter, input: ChainSignal, t: number, scene: Settings, tick?: number) {
-  const lane = base.chainLanes[key]
+  return laneValue(base.chainLanes[key] ?? 0, input, t, scene, tick)
+}
+
+function laneValue(lane: ChainLane | 0, input: ChainSignal, t: number, scene: Settings, tick?: number) {
   const score = lane && scoreSource(lane)
   if (score) return score.signal(scene, tick ?? (t * scene.audioTempo) / 15, score.id)
   if (typeof input === 'number') return input
@@ -135,7 +152,8 @@ export const fittingScale = (depth: number) => Math.min(100, 100 / (Math.abs(dep
 
 export type Wiring = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'>
 /** Edit a mapping without sharing a nested object with the original preset. */
-export function editMapping(base: Wiring, { key, bit, amount, range, lane }: MappingEdit) {
+export function editMapping(base: Wiring, { key, bit, amount, range, lane, units }: MappingEdit) {
+  checkRouteUnits(key, bit, units)
   if (bit === 16 && isPictureLane(lane ?? base.chainLanes[key] ?? 0) && !pictureTarget(key))
     throw Error('Choose a visual control, water sound or effect for a color source.')
   const routes = { ...base.routes, [key]: (base.routes[key] ?? 0) | bit }
@@ -354,6 +372,10 @@ function sample(
   // Checkpoints only need phase. The direct controls were already sampled
   // for this frame and must not poll the detector again.
   if (clockOnly) return out
+  // Score sources follow the written pattern on the same transport as SC.
+  // Sampling before the arms also breaks a loop back into a drum control.
+  const mix = base.octopus.mix
+  if (mix) sampleMix(base, out, mix, t, pace, 1 / samples, signals, lane => laneValue(lane, input, t, base, step))
   run(early, signals, t, step)
   if (score.length) apply(base, out, score, signals, input, t, step, linked)
   keepHeld()
@@ -394,6 +416,14 @@ function sample(
     keepHeld()
   }
   if (slideHolds('lip', base)) out.lip = base.lip
+  return respectSourcePower(base, out)
+}
+
+// Resolve this after every controller, including PX-24, on the sampled
+// frame only. Keep routes, the recording, shared tide and mixer independent.
+function respectSourcePower(base: Settings, out: Settings) {
+  if (base.fallsOff && !base.audioRoar && !base.audioSpray && !base.audioDrops)
+    out.audioRoar = out.audioSpray = out.audioDrops = 0
   return out
 }
 
@@ -403,7 +433,7 @@ export function snapshotLfo(base: Settings, t: number) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.some((key) => feedsBack(base, key))) {
     // Stopped or shared between two scenes, it goes on from the same phase.
-    const clock = keys.length ? running(base, base.lfoClock, t) : base.lfoClock
+    const clock = keys.length || base.octopus?.mix ? running(base, base.lfoClock, t) : base.lfoClock
     if (clock === base.lfoClock) return base
     const cycles = channels.map((id, i) => clock.cycles[i]! + (t - clock.time) * frequency(base, id))
     return { ...base, lfoClock: { ...clock, time: t, cycles } }
@@ -435,6 +465,10 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   next.macroMap = routedMacros(next)
   retimePattern(base, next, t)
   next.lfoClock = { ...clock, triggers }
+  if (next.octopus?.mix) {
+    carryMix(base, next, running)
+    carryMix(base, next, ownPace)
+  }
   // In a mix the sound of the scene is in another phase, and stays in it.
   const { sound, ahead } = runs.get(controlOwner(base)) ?? {}
   if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: [0, 0, 0, 0],
@@ -461,12 +495,12 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
     if (child) out[target.key] = child.valueIn(base)
   }
   if (slideHolds('lip', base)) out.lip = base.lip
-  return out
+  return respectSourcePower(base, out)
 }
 
 export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && !base.px24?.on && t >= base.lfoClock.time) return unrouted(base, input, copySettings)
+  if (!keys.length && !base.octopus?.mix && !base.px24?.on && t >= base.lfoClock.time) return unrouted(base, input, copySettings)
   return sample(base, t, routesFor(base, keys), input, undefined, pace)
 }
 
@@ -483,7 +517,7 @@ export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0,
 // serialization and capture. A draw only needs a read-through view.
 export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && !base.px24?.on && sim.signalTime >= base.lfoClock.time) return frameAir(unrouted(base, input, draftFrame), sim)
+  if (!keys.length && !base.octopus?.mix && !base.px24?.on && sim.signalTime >= base.lfoClock.time) return frameAir(unrouted(base, input, draftFrame), sim)
   const live = applyAir(sample(base, sim.signalTime, routesFor(base, keys), input, draftFrame(base), pace), sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }
@@ -506,7 +540,7 @@ export function advanceLive(
 ) {
   if (sim.paused || seconds <= 0) return 0
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && !base.px24?.on) return sim.advance(seconds, first ?? renderSettings(base, sim, detector))
+  if (!keys.length && !base.octopus?.mix && !base.px24?.on) return sim.advance(seconds, first ?? renderSettings(base, sim, detector))
   const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
   const end = sim.signalTime + Math.min(seconds, 0.1)
   let tick = Math.floor((sim.signalTime - origin) * samples + 1e-8)
@@ -520,7 +554,8 @@ export function advanceLive(
   // The rendered preview samples the live audio clock at the end of the
   // frame. Reconstruct the earlier score positions, including interval
   // zero. Read once even when the sound clock is currently unavailable.
-  const transport = detector && ((base.px24?.on && base.px24.sync) || keys.some(key => listensTo(base, key)))
+  const transport = detector && ((base.px24?.on && base.px24.sync) || mixTimed(base.octopus.mix)
+    || keys.some(key => listensTo(base, key)))
     ? scoreTime(base, detector, end) : null
   const start = sim.signalTime
   while (end - sim.signalTime > 1e-12) {

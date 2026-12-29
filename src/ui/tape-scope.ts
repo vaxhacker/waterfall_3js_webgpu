@@ -1,7 +1,7 @@
 import { css, html, LitElement, svg, type PropertyValues } from 'lit'
-import type { TapeFrame } from '../sim/tape-kernel'
-import { tapeProbeSource, type tapeProbe } from '../sim/tape-probe'
-import { VisibleMeter } from './visible-meter'
+import type { TapeFrame } from '@waterfallsim/studio/scene/tape-kernel'
+import { tapeProbeSource, type tapeProbe } from '@waterfallsim/studio/scene/tape-probe'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 type Result = ReturnType<typeof tapeProbe>
 

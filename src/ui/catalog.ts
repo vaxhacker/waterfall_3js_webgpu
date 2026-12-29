@@ -1,27 +1,27 @@
 /**
  * What every setting is called, where it is listed and which words find it.
  */
-import { eqEngines, eqOversampling, numberEditor } from './number-editors'
-import { once } from '../sim/once'
-import { masteringKeys } from '../sim/insert-design'
-import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
-import { sphereKeys } from './spheres-layout'
-import { worldKeys } from './wrlds-settings'
-import { headworksKeys } from '../sim/headworks-design'
-import { floodKeys } from './flood-cycle'
-import { icicleKeys } from './ice-forms'
-import { ripplezKeys } from '../sim/ripples'
-import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
-import { altarForms, altarMarks, altarStones } from '../sim/altar'
-import { demoKeys, juliaKeys, ridgeDials } from '../sim/post-programs'
-import { lensProfiles, opticalFilters } from '../sim/lens-profiles'
-import { legacyColorKey } from '../sim/material-edits'
-import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
-import { isPrintKey } from '../sim/print-curve'
-import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
-import { growroomKeys } from './growroom-settings'
-import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
-import { groupChoices, groupWords } from '../sim/setting-groups'
+import { eqEngines, eqOversampling, numberEditor } from '@waterfallsim/studio/ui/number-editors'
+import { once } from '@waterfallsim/studio/scene/once'
+import { masteringKeys } from '@waterfallsim/studio/scene/insert-design'
+import { calderaFireKeys, calderaKeys, galliumKeys } from '@waterfallsim/studio/scene/material-studio'
+import { sphereKeys } from '@waterfallsim/studio/ui/spheres-layout'
+import { worldKeys } from '@waterfallsim/studio/ui/wrlds-settings'
+import { headworksKeys } from '@waterfallsim/studio/scene/headworks-design'
+import { floodKeys } from '@waterfallsim/studio/ui/flood-cycle'
+import { icicleKeys } from '@waterfallsim/studio/ui/ice-forms'
+import { ripplezKeys } from '@waterfallsim/studio/scene/ripples'
+import { filmKeys, liquidKeys, walkerKeys } from '@waterfallsim/studio/ui/liquid-programs'
+import { altarForms, altarMarks, altarStones } from '@waterfallsim/studio/scene/altar'
+import { demoKeys, juliaKeys, ridgeDials } from '@waterfallsim/studio/scene/post-programs'
+import { lensProfiles, opticalFilters } from '@waterfallsim/studio/scene/lens-profiles'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import { inkDefaults, inkWeaves } from '@waterfallsim/studio/scene/paint-cycle'
+import { isPrintKey } from '@waterfallsim/studio/scene/print-curve'
+import { gradeKeys, gradeSwitches, paletteAxes } from '@waterfallsim/studio/scene/zones'
+import { growroomKeys } from '@waterfallsim/studio/ui/growroom-settings'
+import { hempForms, horizonStyles, plantLayouts } from '@waterfallsim/studio/scene/scenery'
+import { groupChoices, groupWords } from '@waterfallsim/studio/scene/setting-groups'
 import {
   themes,
   planetTypes,
@@ -51,29 +51,29 @@ import {
   shapes,
   type Parameter,
   type Settings,
-} from '../sim/settings'
+} from '@waterfallsim/studio/scene/settings'
 
-import { dyeFeeds } from '../sim/dye'
-import { waterfallShapes } from '../sim/designer'
-import { nozzles } from '../sim/pour'
-import { skipPatterns } from '../sim/skipping'
-import { stoneColors, stoneShapes } from '../sim/stone'
-import { mushrooms } from '../sim/life'
-import { destination } from '../sim/modulation'
-import { macroKeys } from '../sim/macro-dials'
-import { macros, unassignedMacro } from '../sim/macros'
-import { beamAliases } from './lighting'
-import { fixtures, lampParts } from '../sim/lighting'
-import type { Field, SettingKey } from './fields'
-import { searchPaths } from './paths'
-import { stationControls, stationRoof } from '../sim/station'
-import { diveSwitches } from '../sim/dive-design'
-import { orrerySwitches } from '../sim/orrery'
-import { wetPatterns } from '../sim/wet-patterns'
-import { waterfrontControls } from '../sim/waterfront'
-import { palace } from '../sim/palace'
-import { relics } from '../sim/relics'
-import { textureTerms } from '../sim/texture-programs'
+import { dyeFeeds } from '@waterfallsim/studio/scene/dye'
+import { waterfallShapes } from '@waterfallsim/studio/scene/designer'
+import { nozzles } from '@waterfallsim/studio/scene/pour'
+import { skipPatterns } from '@waterfallsim/studio/scene/skipping'
+import { stoneColors, stoneShapes } from '@waterfallsim/studio/scene/stone'
+import { mushrooms } from '@waterfallsim/studio/scene/life'
+import { destination } from '@waterfallsim/studio/scene/modulation'
+import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macros, unassignedMacro } from '@waterfallsim/studio/scene/macros'
+import { beamAliases } from '@waterfallsim/studio/ui/lighting'
+import { fixtures, lampParts } from '@waterfallsim/studio/scene/lighting'
+import type { Field, SettingKey } from '@waterfallsim/studio/ui/fields'
+import { searchPaths } from '@waterfallsim/studio/ui/paths'
+import { stationControls, stationRoof } from '@waterfallsim/studio/scene/station'
+import { diveSwitches } from '@waterfallsim/studio/scene/dive-design'
+import { orrerySwitches } from '@waterfallsim/studio/scene/orrery'
+import { wetPatterns } from '@waterfallsim/studio/scene/wet-patterns'
+import { waterfrontControls } from '@waterfallsim/studio/scene/waterfront'
+import { palace } from '@waterfallsim/studio/scene/palace'
+import { relics } from '@waterfallsim/studio/scene/relics'
+import { textureTerms } from '@waterfallsim/studio/scene/texture-programs'
 
 // Share control definitions across tabs, search results and pinned settings.
 export const choices = {
@@ -211,20 +211,8 @@ const normalize = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-// Keep the old shortcut searchable alongside the names people see in Sound.
-// A source is an action, so finding one should also offer a way to connect it.
-const otherInputs = new Set(['audio file', 'local audio file', 'mix input', 'loopback', 'other inputs', 'list inputs'])
-export const findsOtherInput = (query: string) => otherInputs.has(normalize(query))
-const sourceNames = new Set([
-  'audio', 'sound', 'sidechain', 'side chain', 'audio input', 'audio input sidechain',
-  'audio visualizer', 'audio visualiser', 'visualizer', 'visualiser', 'open audio visualizer',
-  'open audio input sidechain', 'music', 'microphone', 'mic', 'connect mic', 'tab audio',
-  'share tab audio', 'music visualizer', 'music visualiser', 'music response', ...otherInputs,
-])
-export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
-
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { routerBank: ['Routing memories', 'Video Router'], mushroomPatches: ['Mushroom patches', 'SHROOMZ'], lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { routerBank: ['Routing memories', 'Video Router'], audioTekherLoop: ['Freeze pattern', 'BAD MATH'], mushroomPatches: ['Mushroom patches', 'SHROOMZ'], lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], horses: ['Horses', 'Hey Dude!'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -367,7 +355,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(calderaKeys.filter(k => k.startsWith('magma') || k === 'crust').map(k => [k, 'caldera magma hot lava cooling thermal crust basalt molten rock'])),
   ...Object.fromEntries(icicleKeys.map(key => [key, 'icicle ice waterfall frozen freeze winter'])),
   ...Object.fromEntries(sphereKeys.map(key => [key, 'spheres suspended orbs balls lens chrome'])),
-  ...Object.fromEntries(ripplezKeys.map(key => [key, 'ripplez fluid ripples waves swell hydrodynamics advanced physics pool shoreline surface'])),
+  ...Object.fromEntries(ripplezKeys.map(key => [key, 'ripplez fluid ripples waves swell hydrodynamics advanced physics pool shoreline surface' + (key === 'oceanSwell' ? ' ' + groupWords.oceanSwell : '')])),
   ...Object.fromEntries(worldKeys.map(key => [key, 'wrlds wrl vrml sgi irix virtual world model'])),
   ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
   ...Object.fromEntries(floodKeys.map(key => [key, 'flood memory high water waterline wet rock drying'])),
@@ -449,6 +437,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   keyPower: ['beamz', 'lighting', 'studio lights', 'key light'],
   fillPower: ['fill light'],
   rimPower: ['rim light'],
+  mistfallBankLeft: ['riverbank', 'river bank mist', 'bank fog', 'shore mist'],
+  mistfall: ['farbank', 'far bank', 'mistfall', 'mist fall', 'falling mist', 'falling fog', 'waterfall fog'],
   lampMist: ['haze', 'lamp mist'],
   tubeMotion: ['fluorescent circuits', 'circuit'],
   sheetBeam: ['backlit water', 'backlighting'],
@@ -466,12 +456,20 @@ const startingControls: Partial<Record<Field, string[]>> = {
   audioLevel: ['mixer', 'channel mixer', 'master volume'],
   audioEqEngine: ['tideglass', 'mastering eq', 'linear phase', 'minimum phase', 'linear phase eq', 'minimum phase eq'],
   audioEqOversample: ['tideglass oversampling', 'eq oversampling'],
-  chainGain: ['mic', 'microphone', 'microphone input'],
+  chainGain: [
+    'mic', 'microphone', 'microphone input', 'connect mic', 'audio input', 'audio input sidechain', 'open audio input sidechain',
+    'audio visualizer', 'audio visualiser', 'open audio visualizer', 'visualizer', 'visualiser', 'music visualizer', 'music visualiser',
+    'tab audio', 'share tab audio', 'audio file', 'local audio file', 'mix input', 'loopback', 'other inputs', 'list inputs',
+  ],
+  audioLimiterOversample: ['true peak', 'intersample', 'dBTP', 'mastering limiter'],
+  audioLimiterAlgorithm: ['adaptive release', 'punch', 'classic limiter', 'studio', 'dual stage'],
+  audioLimiterLink: ['independent', 'stereo image', 'dual mono'],
+  audioLimiterMasking: ['psychoacoustic', 'audibility', 'enhancement'],
+  audioLimiterTransient: ['clip', 'predict', 'lookahead'],
+  audioLimiterRecon: ['true peak', 'intersample', 'peak meter'],
   audioFieldRigEnable: ['mics', 'field mics', 'microphones', 'parabolic dish', 'dynamic mic', 'ribbon mic', 'shotgun mic', 'hydrophone', 'glass rain', '4d', 'quad recording', 'microphonezz', 'm1crophonezz'],
   audioFieldRigSpace: ['field reverb', 'field recorder reverb', 'scene ir', 'impulse response'],
-  audioNightBank: ['legowelt', 'marsh radio', 'robot grains', 'electric eel'],
   audioBreakKit: ['legowelt', 'punch', 'mutant', 'drum samples', 'drumnibus'],
-  audioNightGlass: ['legowelt', 'night glass fm', 'instrument samples'],
   audioFieldMic1Model: ['360 mic', 'shotgun mic', 'vintage mic', 'hydrophone'],
   audioConverterBypass: ['converter', 'bitcrusher', 'bit crush', 'resampler', 'sampler'],
   audioGrains: ['grain', 'grains', 'granular', 'granular synth', 'grain synth', 'grain links'],
@@ -481,6 +479,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   palms: ['palm', 'palm trees', 'fronds'],
   mossKind: ['moss', 'cushion moss', 'peat moss'],
   lichenKind: ['lichen', 'beard lichen', 'old man\'s beard'],
+  horses: ['horse', 'ranch', 'equine', 'grazing'],
   deer: ['stag', 'buck', 'doe', 'fawn', 'antlers', 'wildlife'],
   redwoods: ['redwood', 'sequoia', 'giant redwood', 'giant sequoia', 'big trees'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
@@ -515,7 +514,7 @@ export { eqEngines, eqOversampling }
 export function masteringLabels(key: Field) {
   if (masteringKeys.has(key)) return key.endsWith('Engine') ? eqEngines : eqOversampling
 }
-const searchable = once(() => fields.filter(key => !legacyColorKey(key)))
+const searchable = once(() => fields.filter(key => !legacyControlKey(key)))
 function describe(key: Field) {
   const label = normalize(settingLabel(key))
   const names = masteringLabels(key)
@@ -584,7 +583,7 @@ const storageKey = 'cascade.pins.v1'
 export function readPins(): Field[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => typeof key === 'string' && isField(key) && !legacyColorKey(key)))]
+    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => typeof key === 'string' && isField(key) && !legacyControlKey(key)))]
   } catch {
     // Storage can be unavailable in private windows and local files.
   }

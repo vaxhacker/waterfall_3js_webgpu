@@ -1,4 +1,4 @@
-import type { AsciiArt } from './ascii-picture'
+import type { AsciiArt } from '@waterfallsim/studio/ui/ascii-picture'
 
 /** The falls at Waterfall Co., seventy-eight columns wide. A row of `ink` says
  * what each character is: star, moon, rock, water, the edge of the water,
@@ -47,15 +47,14 @@ const ink = [
 ] as const
 
 const title = [
-  ' aab  .,  ab                     .dPY       88 "8P aaaP    aabP ,aPba  Yaaaaa,',
-  '  8b .8b  P  ,a,, a8,  ,a, ,,.,,,88,  ,a,,  8P d8  .8P     d8P  8b  "   88  88',
-  '  88 P88 P aP  8P 8P a8`d8 d8P`` 8P a8` 8P d8  8P  d8      d8   \'888,  d8badP`',
-  '  d8P \'8P  8P d8 .8P 88`   88   d8  88 .8P 88 d8P  88   a  88  a   88  88',
-  '   P   P   PPPPP  PP"\'PPP` PP   88  "PPPPY PP YPY PPPPPPP PPP  PbdPP  PPPP',
-  '                                8P',
+  ' 8   8  d8b  88888 8888 88b  8888  d8b  8    8     d88  d88 88b  8 88b  88888',
+  ' 8   8 8   8   8   8    8  8 8    8   8 8    8    8    8    8  8 8 8  8   8',
+  ' 8 8 8 88888   8   888  88P  888  88888 8    8    \'88, 8    88P  8 88P    8',
+  ' 8d8b8 8   8   8   8    8 8  8    8   8 8    8       8 8    8 8  8 8      8',
+  ' \'P P\' 8   8   8   8888 8  8 8    8   8 8888 8888 88P   88P 8  8 8 8      8',
 ] as const
 
 export const waterfall: AsciiArt = {
-  label: 'WaterfallLISP, under a waterfall between basalt columns in the moonlight',
+  label: 'WaterfallScript, under a waterfall between basalt columns in the moonlight',
   rows, ink, title,
 }

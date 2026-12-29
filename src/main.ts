@@ -1,122 +1,124 @@
-import { appTitles, windowTitles } from './app-titles'
-import { keepPaths, pathPending, savedPath } from './path-store'
-import type { PilotSession } from './ui/pathfinder'
-import type { StudioHost } from './ui/lisp-studio'
-import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
-import './ui/event-capture'
-import { Devices, sourceLabel } from './controls/devices'
-import { inputDispatcher, type InputHost } from './controls/input-dispatcher'
-import { SenseController } from './controls/sense-controller'
-import type { BindingHost } from './controls/profiles'
-import { defaults as factoryRoutes, label as targetName, type Command } from './controls/bindings'
-import { ProbeSession } from './ui/probe-session'
-import { toolPointer } from './ui/tool-pointer'
-import { waitPointer } from './ui/wait-pointer'
-import { ClickMapping } from './ui/click-mapping'
-import { focusWindow } from './ui/events'
-import { analyticsCatalog, popularity, report } from './analytics'
-import { revealInstrument } from './ui/instrument-jump'
-import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
-import { carryArrivals, followParkedLevels, levelsTaken } from './sim/arrival'
-import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
-import { riverView } from './sim/river-view'
-import { performMacros, settleTourMacros } from './sim/macro-sessions'
-import { Drivers, type Driver, type Held, type SettingHold } from './sim/drivers'
+import { appTitles, windowTitles } from '@waterfallsim/studio/app/app-titles'
+import { keepPaths, pathPending, savedPath } from '@waterfallsim/studio/app/path-store'
+import type { PilotSession } from '@waterfallsim/studio/ui/pathfinder'
+import type { StudioHost } from '@waterfallsim/studio/ui/script-studio'
+import { atTime, liveOffset, tourTiming } from '@waterfallsim/studio/scene/tour-timing'
+import '@waterfallsim/studio/ui/event-capture'
+import { Devices, sourceLabel } from '@waterfallsim/studio/controls/devices'
+import { inputDispatcher, type InputHost } from '@waterfallsim/studio/controls/input-dispatcher'
+import { SenseController } from '@waterfallsim/studio/controls/sense-controller'
+import type { BindingHost } from '@waterfallsim/studio/controls/profiles'
+import { defaults as factoryRoutes, label as targetName, type Command } from '@waterfallsim/studio/controls/bindings'
+import { ProbeSession } from '@waterfallsim/studio/ui/probe-session'
+import { toolPointer } from '@waterfallsim/studio/ui/tool-pointer'
+import { waitPointer } from '@waterfallsim/studio/ui/wait-pointer'
+import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
+import { focusWindow } from '@waterfallsim/studio/ui/events'
+import { analyticsCatalog, popularity, report } from '@waterfallsim/studio/app/analytics'
+import { revealInstrument } from '@waterfallsim/studio/ui/instrument-jump'
+import { appearanceOnly, updateWindowStyle } from '@waterfallsim/studio/ui/window-theme'
+import { carryArrivals, followParkedLevels, levelsTaken } from '@waterfallsim/studio/scene/arrival'
+import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from '@waterfallsim/studio/scene/recipe'
+import { riverView } from '@waterfallsim/studio/scene/river-view'
+import { performMacros, settleTourMacros } from '@waterfallsim/studio/scene/macro-sessions'
+import { Drivers, type Driver, type Held, type SettingHold } from '@waterfallsim/studio/scene/drivers'
 
-import { focusPatch } from './sim/close-focus'
-import { ShotPath } from './sim/shot'
-import { positionShot } from './sim/tour-scrub'
-import { Crossfader, opposite, type SceneSlot, type Side } from './sim/crossfader'
-import './ui/crossfader'
-import { refreshMix } from './ui/mix-part'
-import './ui/studio-glass'
-import type { VoiceId } from './sim/voice'
-import type { MixAction, SceneCrossfader } from './ui/crossfader'
-import { framingKeys } from './sim/framing'
-import './ui/action'
-import './ui/launch'
-import type { LaunchStatus } from './ui/launch'
-import './ui/replay'
-import type { InstantReplay } from './ui/replay'
-import './ui/benchmark'
-import type { cinematicShots } from './sim/cinematic-shots'
-import type { ScorePanel } from './ui/benchmark'
+import { focusPatch } from '@waterfallsim/studio/scene/close-focus'
+import { ShotPath } from '@waterfallsim/studio/scene/shot'
+import { positionShot } from '@waterfallsim/studio/scene/tour-scrub'
+import { Crossfader, opposite, type SceneSlot, type Side } from '@waterfallsim/studio/scene/crossfader'
+import '@waterfallsim/studio/ui/crossfader'
+import { refreshMix } from '@waterfallsim/studio/ui/mix-part'
+import '@waterfallsim/studio/ui/studio-glass'
+import type { VoiceId } from '@waterfallsim/studio/scene/voice'
+import type { MixAction, SceneCrossfader } from '@waterfallsim/studio/ui/crossfader'
+import { framingKeys } from '@waterfallsim/studio/scene/framing'
+import '@waterfallsim/studio/ui/action'
+import '@waterfallsim/studio/ui/launch'
+import type { LaunchStatus } from '@waterfallsim/studio/ui/launch'
+import '@waterfallsim/studio/ui/replay'
+import type { InstantReplay } from '@waterfallsim/studio/ui/replay'
+import '@waterfallsim/studio/ui/benchmark'
+import type { cinematicShots } from '@waterfallsim/studio/scene/cinematic-shots'
+import type { ScorePanel } from '@waterfallsim/studio/ui/benchmark'
 import { Vector3 } from 'three'
-import './ui/photo'
-import type { PhotoStudio } from './ui/photo'
-import './ui/recorder'
-import './ui/on-air-badge'
-import './ui/on-air-light'
-import { Broadcast } from './ui/broadcast'
-import { CrashCheckpoint } from './ui/crash-checkpoint'
-import type { ClipRecorder } from './ui/recorder'
-import './ui/probe'
-import { loupeDefaults, type LoupeSettings, type SceneLoupe } from './ui/loupe'
-import type { DyeAction } from './ui/dye'
-import { dyePatch, pigmentRamp, type Pigment } from './sim/dye'
-import type { SceneProbe } from './ui/probe'
-import type { ProbeRequest } from './sim/eyedropper'
-import './ui/scene-macros'
-import './ui/volume-panel'
-import './ui/manual-indicator'
-import { ControlScene } from './ui/control-scene'
-import type { ManualIndicator } from './ui/manual-indicator'
-import './ui/color-console'
-import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
-import { SoundMixer } from './ui/mixer'
-import { recentSettings } from './ui/recent-settings'
-import { FolderWindows, type OpenFolder } from './ui/folder-windows'
-import type { SettingsExplorer } from './ui/settings-explorer'
-import type { VolumePanel } from './ui/volume-panel'
-import type { Field } from './ui/fields'
-import { unassignedMacro } from './sim/macros'
-import { settingLabel } from './ui/catalog'
-import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
-import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Opened, type Reopening } from './ui/edit-history-controller'
-import { difference } from './sim/edit-history'
-import { eventLog, type Level } from './sim/event-log'
-import { EventWatch } from './ui/event-watch'
-import { streamTitles } from './ui/titles/stream-titles'
-import { TitlePreview } from './ui/titles/title-preview'
-import { TourTitles } from './ui/titles/tour-titles'
-import './ui/title-overlay'
-import { duringVisit, JumpLine } from './ui/jump-line'
-import { lift } from './ui/lift'
-import { revealSetting, type Landing } from './ui/reveal'
-import { appFor, type InstrumentJump } from './ui/setting-place'
-import { heldInExplorer, settingEntry, takenOver } from './ui/setting-entry'
-import { masterFade, SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
-import { explain, ringJump, spotlight } from './ui/setting-spotlight'
-import './ui/studio-launch'
-import './ui/settings-explorer'
-import { FlightTrials } from './achievements/flight'
-import { controllerFrame } from './achievements/controller'
-import { padSource } from './controls/input-names'
-import { AchievementWatch } from './achievements/watch'
-import type { AchievementsBrowser } from './ui/achievements-browser'
-import './ui/achievement-toasts'
-import './ui/achievement-sticky'
-import './ui/objects'
-import { holdAction } from './ui/hold-action'
-import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
-import { bindWorks } from './sim/headworks'
-import { keepGrown } from './sim/moss-growth'
-import { unlinkRiver } from './sim/river-link'
-import { hasMixture } from './sim/liquid-mix'
-import { assignable, carryFeedback, modulate, ownPace, retune, retuneEdit, sameControls, type MappingEdit } from './sim/modulation'
-import { editRoute, setConnection } from './sim/routing'
-import type { Reading } from './gpu/probe'
-import { landscapes } from './gpu/cache'
-import { readShare, readTour } from './sim/share'
-import { offerTools } from './webmcp/register'
-import type { AgentHost, View } from './webmcp/host'
-import { plainText } from './sim/plain-text'
-import { readCredit } from './sim/shared-document'
-import './ui/link-button'
-import { leftBehind, reloadAfterFailure, resumeAfterReload, retried } from './ui/release'
-import { joinTours, randomTour } from './sim/next-tour'
-import { RandomScenes } from './sim/random-scene'
-import type { Intro } from './sim/tour-intro'
+import '@waterfallsim/studio/ui/photo'
+import type { PhotoStudio } from '@waterfallsim/studio/ui/photo'
+import '@waterfallsim/studio/ui/recorder'
+import '@waterfallsim/studio/ui/audio-export-dialog'
+import type { AudioExportDialog } from '@waterfallsim/studio/ui/audio-export-dialog'
+import '@waterfallsim/studio/ui/on-air-badge'
+import '@waterfallsim/studio/ui/on-air-light'
+import { Broadcast } from '@waterfallsim/studio/ui/broadcast'
+import { CrashCheckpoint } from '@waterfallsim/studio/ui/crash-checkpoint'
+import type { ClipRecorder } from '@waterfallsim/studio/ui/recorder'
+import '@waterfallsim/studio/ui/probe'
+import { loupeDefaults, type LoupeSettings, type SceneLoupe } from '@waterfallsim/studio/ui/loupe'
+import type { DyeAction } from '@waterfallsim/studio/ui/dye'
+import { dyePatch, pigmentRamp, type Pigment } from '@waterfallsim/studio/scene/dye'
+import type { SceneProbe } from '@waterfallsim/studio/ui/probe'
+import type { ProbeRequest } from '@waterfallsim/studio/scene/eyedropper'
+import '@waterfallsim/studio/ui/scene-macros'
+import '@waterfallsim/studio/ui/volume-panel'
+import '@waterfallsim/studio/ui/manual-indicator'
+import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
+import type { ManualIndicator } from '@waterfallsim/studio/ui/manual-indicator'
+import '@waterfallsim/studio/ui/color-console'
+import type { ColorConsole, ColorPick, ProbeTransfer } from '@waterfallsim/studio/ui/color-console'
+import { SoundMixer } from '@waterfallsim/studio/ui/mixer'
+import { recentSettings } from '@waterfallsim/studio/ui/recent-settings'
+import { FolderWindows, type OpenFolder } from '@waterfallsim/studio/ui/folder-windows'
+import type { SettingsExplorer } from '@waterfallsim/studio/ui/settings-explorer'
+import type { VolumePanel } from '@waterfallsim/studio/ui/volume-panel'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { unassignedMacro } from '@waterfallsim/studio/scene/macros'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { LoadedScenes, sceneToken, type SceneOwner } from '@waterfallsim/studio/ui/loaded-scenes'
+import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Opened, type Reopening } from '@waterfallsim/studio/ui/edit-history-controller'
+import { difference } from '@waterfallsim/studio/scene/edit-history'
+import { eventLog, type Level } from '@waterfallsim/studio/scene/event-log'
+import { EventWatch } from '@waterfallsim/studio/ui/event-watch'
+import { streamTitles } from '@waterfallsim/studio/ui/titles/stream-titles'
+import { TitlePreview } from '@waterfallsim/studio/ui/titles/title-preview'
+import { TourTitles } from '@waterfallsim/studio/ui/titles/tour-titles'
+import '@waterfallsim/studio/ui/title-overlay'
+import { duringVisit, JumpLine } from '@waterfallsim/studio/ui/jump-line'
+import { lift } from '@waterfallsim/studio/ui/lift'
+import { revealSetting, type Landing } from '@waterfallsim/studio/ui/reveal'
+import { appFor, type InstrumentJump } from '@waterfallsim/studio/ui/setting-place'
+import { heldInExplorer, settingEntry, takenOver } from '@waterfallsim/studio/ui/setting-entry'
+import { masterFade, SettingGlides, type GlideEdit, type Glides } from '@waterfallsim/studio/ui/setting-glides'
+import { explain, ringJump, spotlight } from '@waterfallsim/studio/ui/setting-spotlight'
+import '@waterfallsim/studio/ui/studio-launch'
+import '@waterfallsim/studio/ui/settings-explorer'
+import { FlightTrials } from '@waterfallsim/studio/achievements/flight'
+import { controllerFrame } from '@waterfallsim/studio/achievements/controller'
+import { padSource } from '@waterfallsim/sdk/input/names'
+import { AchievementWatch } from '@waterfallsim/studio/achievements/watch'
+import type { AchievementsBrowser } from '@waterfallsim/studio/ui/achievements-browser'
+import '@waterfallsim/studio/ui/achievement-toasts'
+import '@waterfallsim/studio/ui/achievement-sticky'
+import '@waterfallsim/studio/ui/objects'
+import { holdAction } from '@waterfallsim/studio/ui/hold-action'
+import { isToolApp, toolForApp, toolIds, type ToolApp } from '@waterfallsim/studio/ui/tool-catalog'
+import { bindWorks } from '@waterfallsim/studio/scene/headworks'
+import { keepGrown } from '@waterfallsim/studio/scene/moss-growth'
+import { unlinkRiver } from '@waterfallsim/studio/scene/river-link'
+import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
+import { assignable, carryFeedback, modulate, ownPace, retune, retuneEdit, sameControls, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
+import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
+import type { Reading } from '@waterfallsim/studio/graphics/probe'
+import { landscapes } from '@waterfallsim/studio/graphics/cache'
+import { readShare, readTour } from '@waterfallsim/studio/scene/share'
+import { offerTools } from '@waterfallsim/studio/automation/register'
+import type { AgentHost, View } from '@waterfallsim/studio/automation/host'
+import { plainText } from '@waterfallsim/studio/scene/plain-text'
+import { readCredit } from '@waterfallsim/studio/scene/shared-document'
+import '@waterfallsim/studio/ui/link-button'
+import { leftBehind, reloadAfterFailure, resumeAfterReload, retried } from '@waterfallsim/studio/ui/release'
+import { joinTours, randomTour } from '@waterfallsim/studio/scene/next-tour'
+import { RandomScenes } from '@waterfallsim/studio/scene/random-scene'
+import type { Intro } from '@waterfallsim/studio/scene/tour-intro'
 import {
   sameStops,
   sameTour,
@@ -127,64 +129,64 @@ import {
   cueSettings,
   type Cue,
   type Tour,
-} from './sim/tours'
-import { listenerEdit, listenerKey, personalKeys, type ListenerPatch } from './sim/listener-controls'
-import { carried, defaultSlides, editUnderway, goesAlong, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
-import { present } from './ui/present'
-import './ui/tour-library'
-import { savedTours, isListed, keepFollow, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
+} from '@waterfallsim/studio/scene/tours'
+import { listenerEdit, listenerKey, personalKeys, type ListenerPatch } from '@waterfallsim/studio/scene/listener-controls'
+import { carried, defaultSlides, editUnderway, goesAlong, isBlend, SlideTrack, type SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { present } from '@waterfallsim/studio/ui/present'
+import '@waterfallsim/studio/ui/tour-library'
+import { savedTours, isListed, keepFollow, withKeptFollow, type PlayTourAt, type TourEditor } from '@waterfallsim/studio/ui/tours'
 import { LitElement, html, nothing, type TemplateResult } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { Lab } from './lab'
-import { shotSettings } from './ui/motion-layout'
-import { resetCameraSettings } from './sim/lens'
-import { cameraMoves } from './sim/camera'
-import { controls, copySettings, defaults, type Parameter, preset, presets, settingNames, type Settings, type Tool } from './sim/settings'
-import { helpOverlay, type HelpSection } from './ui/help-overlay'
-import { hints, toolDock } from './ui/tool-dock'
-import { sceneChooser, toolbarBrand } from './ui/scene-chooser'
-import './ui/identity'
-import './ui/release-notes'
-import { icon } from './ui/icons'
-import { action } from './ui/shared'
-import { shellStyles } from './ui/style'
-import './ui/pour'
-import './ui/skipping'
-import './ui/tip'
-import './ui/studio-window'
-import type { SensorStudio } from './ui/sensor-studio'
-import './ui/sidechain'
-import type { InputDestination, SideChain } from './ui/sidechain'
-import { InstrumentView } from './ui/instrument-view'
-import type { SentSurge } from './ui/lip-launcher'
-import type { PoolTap } from './ui/pool-basin'
-import { prepareBehindOpening } from './ui/behind-opening'
-import { warmFonts } from './ui/warm-fonts'
-import { handheldScreen } from './gpu/first-device'
-import './ui/instrument-menu'
-import type { AppPreset, AppPresetLibrary, Snapshot } from './ui/app-presets'
-import { framing } from './ui/shot-scope'
-import {appDirectory, type AppId} from './ui/app-directory'
-import { AppHost, type EditorId, type WindowView } from './ui/app-host'
-import type { SceneVisit } from './ui/encascada/scene-visit'
-import { instrumentFor, instruments, isInstrument, isOpaque, type InstrumentId } from './ui/instrument-catalog'
-import { replants } from './ui/growroom-settings'
+import { Lab } from '@waterfallsim/studio/runtime'
+import { shotSettings } from '@waterfallsim/studio/ui/motion-layout'
+import { resetCameraSettings } from '@waterfallsim/studio/scene/lens'
+import { cameraMoves } from '@waterfallsim/studio/scene/camera'
+import { controls, copySettings, defaults, type Parameter, preset, presets, settingNames, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
+import { helpOverlay, type HelpSection } from '@waterfallsim/studio/ui/help-overlay'
+import { hints, toolDock } from '@waterfallsim/studio/ui/tool-dock'
+import { sceneChooser, toolbarBrand } from '@waterfallsim/studio/ui/scene-chooser'
+import '@waterfallsim/studio/ui/identity'
+import '@waterfallsim/studio/ui/release-notes'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { action } from '@waterfallsim/studio/ui/shared'
+import { shellStyles } from '@waterfallsim/studio/ui/style'
+import '@waterfallsim/studio/ui/pour'
+import '@waterfallsim/studio/ui/skipping'
+import '@waterfallsim/studio/ui/tip'
+import '@waterfallsim/studio/ui/studio-window'
+import type { SensorStudio } from '@waterfallsim/studio/ui/sensor-studio'
+import '@waterfallsim/studio/ui/sidechain'
+import type { InputDestination, SideChain } from '@waterfallsim/studio/ui/sidechain'
+import { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
+import type { SentSurge } from '@waterfallsim/studio/ui/lip-launcher'
+import type { PoolTap } from '@waterfallsim/studio/ui/pool-basin'
+import { prepareBehindOpening } from '@waterfallsim/studio/ui/behind-opening'
+import { warmFonts } from '@waterfallsim/studio/ui/warm-fonts'
+import { handheldScreen } from '@waterfallsim/studio/graphics/first-device'
+import '@waterfallsim/studio/ui/instrument-menu'
+import type { AppPreset, AppPresetLibrary, Snapshot } from '@waterfallsim/studio/ui/app-presets'
+import { framing } from '@waterfallsim/studio/ui/shot-scope'
+import {appDirectory, type AppId} from '@waterfallsim/studio/ui/app-directory'
+import { AppHost, type EditorId, type WindowView } from '@waterfallsim/studio/ui/app-host'
+import type { SceneVisit } from '@waterfallsim/studio/ui/encascada/scene-visit'
+import { instrumentFor, instruments, isInstrument, isOpaque, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
+import { replants } from '@waterfallsim/studio/ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
-import type { StudioWindow } from './ui/studio-window'
-import { WindowController, type StudioId, type WindowId } from './ui/window-controller'
-import { shippedPicture } from './sim/shipped-pictures'
-import { PictureCache, ScenePictures, type PictureRequest } from './ui/scene-pictures'
-import './ui/math'
-import './ui/browser'
-import { randomScene, type Shuffle } from './sim/config'
-import './ui/studio'
-import './ui/scene-sharing'
-import type { SceneSharing, SharingHost } from './ui/scene-sharing'
-import './ui/image-preview'
-import type { ImagePreview } from './ui/image-preview'
-import type { SceneStudio, StudioMode } from './ui/studio'
+import type { StudioWindow } from '@waterfallsim/studio/ui/studio-window'
+import { WindowController, type StudioId, type WindowId } from '@waterfallsim/studio/ui/window-controller'
+import { shippedPicture } from '@waterfallsim/studio/scene/shipped-pictures'
+import { PictureCache, ScenePictures, type PictureRequest } from '@waterfallsim/studio/ui/scene-pictures'
+import '@waterfallsim/studio/ui/math'
+import '@waterfallsim/studio/ui/browser'
+import { randomScene, type Shuffle } from '@waterfallsim/studio/scene/config'
+import '@waterfallsim/studio/ui/studio'
+import '@waterfallsim/studio/ui/scene-sharing'
+import type { SceneSharing, SharingHost } from '@waterfallsim/studio/ui/scene-sharing'
+import '@waterfallsim/studio/ui/image-preview'
+import type { ImagePreview } from '@waterfallsim/studio/ui/image-preview'
+import type { SceneStudio, StudioMode } from '@waterfallsim/studio/ui/studio'
 
 type InputJump = InputDestination | { picture: number | null } | { matrix: true }
 const keptMixHint = 'Mix kept · Select A/B to adjust it'
@@ -251,6 +253,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready || lab.switching || (broadcast.active ? !broadcast.onAir : !tour)) return
     this.checkpoint.save(this.session, broadcast.onAir, tour?.current)
   }
+  private get audioExport() {
+    return this.renderRoot.querySelector<AudioExportDialog>('audio-export-dialog')!
+  }
+  private exportAudio = () => {
+    this.popup = null
+    this.clearKeys()
+    this.audioExport.show()
+    this.requestUpdate()
+  }
+  private startExportAudio = async () => {
+    const audio = this.lab.audio
+    if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
+    this.requestUpdate()
+  }
   private get recorder() {
     return this.renderRoot.querySelector<ClipRecorder>('clip-recorder')!
   }
@@ -281,7 +297,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return this.renderRoot.querySelector<SceneSharing>('scene-sharing')!
   }
   private get dialogOpen() {
-    return this.imagePreview.opened || this.sharing.showing || !!this.studio.shadowRoot?.querySelector('dialog[open]')
+    return this.audioExport?.opened || this.imagePreview.opened || this.sharing.showing || !!this.studio.shadowRoot?.querySelector('dialog[open]')
   }
   private readonly sharingHost: SharingHost = {
     scene: () => this.lab.json(),
@@ -585,7 +601,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       let error: string | undefined = `Could not open ${appTitles.bindings}.`
       await this.runJump('bindings', async current => {
         const root = await this.readyEditor('bindings', current)
-        const app = root?.querySelector<import('./ui/bindings-studio').BindingsStudio>('bindings-studio')
+        const app = root?.querySelector<import('@waterfallsim/studio/ui/bindings-studio').BindingsStudio>('bindings-studio')
         if (current() && app?.isConnected && !document.hidden) error = app.reveal(view)
       })
       if (error) this.hint(error)
@@ -779,7 +795,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   colorOpen = false
   timelineOpen = false
   private ruler: { tour: Tour; timing: ReturnType<typeof tourTiming> } | undefined
-  private readonly lispClock: StudioHost['clock'] = () => {
+  private readonly scriptSession: StudioHost['session'] = {}
+  private readonly scriptClock: StudioHost['clock'] = () => {
     const player = this.tour, tour = player?.tour
     if (tour && this.ruler?.tour !== tour) this.ruler = { tour, timing: tourTiming(tour) }
     const item = player && this.ruler?.timing.intervals[player.position]
@@ -787,7 +804,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return { tour, owner: player ? this.inputScene : undefined, cue: player && !player.entering ? player.position : -1,
       time: item ? item.start + offset : 0 }
   }
-  private readonly lispPlayback: StudioHost['playback'] = ({ action, tour, seconds }) => {
+  private readonly scriptPlayback: StudioHost['playback'] = ({ action, tour, seconds }) => {
     if (tour && action === 'edit-tour') this.editTour(structuredClone(tour))
     else if (tour) this.playTour(tour)
     else if (action === 'stop') this.stopTour()
@@ -795,7 +812,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     else if (this.tour && seconds !== undefined) {
       const ruler = tourTiming(this.tour.tour)
       const time = Math.min(ruler.total, seconds), item = atTime(ruler, time)
-      // A playhead jump normally starts playback. Lisp can seek between pause and resume.
+      // A playhead jump normally starts playback. WaterfallScript can seek between pause and resume.
       const paused = this.tour.manual
       this.jumpToCue(item.index, time - item.start)
       if (paused && !this.tour.held) this.holdTour()
@@ -2117,27 +2134,32 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
     this.requestUpdate()
   }
+  private navigation = 0
   private readLink = async (change?: Event) => {
+    // Two visits can have the very same URL. Even a hash we don't handle
+    // ends the previous read. A local open can replace it without a hash change.
+    const visit = ++this.navigation, opened = this.opened
     // For a day there were greeting cards. Their links open as the tour they hold.
     if (location.hash.startsWith('#card=')) history.replaceState(history.state, '', location.hash.replace('#card=', '#tour='))
     const hash = location.hash
+    const current = () => this.isConnected && visit === this.navigation && opened === this.opened && location.hash === hash
     if (this.sharing.follow(hash)) return
     if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
       if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
         const selected = await readTour(hash)
-        if (location.hash !== hash || !this.isConnected) return
+        if (!current()) return
         // A link followed later on replaces a scene, so keep the way back.
         if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
         else this.sharingHost.openTour(selected)
         return
       }
       const json = await readShare(hash)
-      if (location.hash !== hash || !this.isConnected) return
+      if (!current()) return
       if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
     } catch (error) {
-      if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
+      if (current()) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
   /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
@@ -2288,11 +2310,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.chain.onStoneTrigger = stone => this.achievements.stoneTrigger(stone)
     this.addEventListener('scene-export', e => this.achievements.exported((e as CustomEvent<string>).detail))
     this.addEventListener('scene-file-applied', e => this.achievements.restored((e as CustomEvent<string>).detail, this.editable))
-    this.addEventListener('playtest-readout', e => {
-      const detail = (e as CustomEvent<{ gpu: string; fps: number }>).detail
-      detail.gpu = this.lab.adapterLabel
-      detail.fps = this.lab.fps
-    })
     this.addEventListener('hold-setting', this.holdSetting)
     this.devices.restore()
     this.addEventListener('choose-speaker', event => {
@@ -2522,6 +2539,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.broadcast.removeEventListener('change', this.keepScene)
     window.removeEventListener('pagehide', this.checkpoint.clear)
     this.resetTrack()
+    this.navigation++
     window.removeEventListener('hashchange', this.readLink)
     this.removeEventListener('scene-picture', this.requestPicture)
     this.pictures.dispose()
@@ -2573,7 +2591,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if ((!e || e.detail === 0) && this.popup && (name === 'presets' || name === 'tours')) {
       void this.updateComplete.then(() => {
         if (this.popup !== name) return
-        if (name === 'tours') this.renderRoot.querySelector<import('./ui/tour-library').TourLibrary>('tour-library')?.focusSearch()
+        if (name === 'tours') this.renderRoot.querySelector<import('@waterfallsim/studio/ui/tour-library').TourLibrary>('tour-library')?.focusSearch()
         else this.renderRoot.querySelector('preset-browser')?.shadowRoot?.querySelector('input')?.focus({preventScroll:true})
       })
     }
@@ -2616,7 +2634,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @open-instrument=${this.openApp}></instrument-menu>`
   }
   private async managePresets(app: AppId) {
-    const module = await import('./ui/app-preset-manager').catch(() => undefined)
+    const module = await import('@waterfallsim/studio/ui/app-preset-manager').catch(() => undefined)
     if (!module) return this.hint('Could not load app presets. Try again.')
     if (this.renderRoot.querySelector('app-preset-manager')) return
     const dialog = new module.AppPresetManager()
@@ -2814,7 +2832,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleStudio(id: WindowId, focus = true) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
     this.windows.toggle(id, focus)
-    if (!this.mixerOpen && !this.apps.has('lisp')) this.mixerSlot = undefined
+    if (!this.mixerOpen && !this.apps.has('waterfallscript')) this.mixerSlot = undefined
   }
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
@@ -2867,7 +2885,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track?.(detail)
     lab.invalidate()
   }
-  // A single Lisp answer can have both a mixer on B and a dial on A.
+  // A single WaterfallScript answer can have both a mixer on B and a dial on A.
   // Follow the deck shown when the control rendered, even after Swap. A
   // retired deck or visit (null) must never fall through to the picture.
   private mixerBank(event: Event, holding = false) {
@@ -3203,7 +3221,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
   }
   /** A panel sends a liquid or a camera path together with what belongs to it,
-   * so none of that was set by itself. An agent and Lisp name what they set. */
+   * so none of that was set by itself. An agent and WaterfallScript name what they set. */
   private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail, held = this.inHand) => {
     const { mossGrowth, time, works } = this.lab.sim
     const chosen = finitePatch(e.detail)
@@ -3245,7 +3263,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.edits.gave(given)
     if (active) this.brought = { ...this.brought, ...given }
   }
-  /** One history step for the immediate and gradual parts of a Lisp or WebMCP edit. */
+  /** One history step for the immediate and gradual parts of a WaterfallScript or WebMCP edit. */
   private startGlide(glides: Glides, now?: Partial<Settings>) {
     this.edits.apart()
     if (now && !Object.keys(now).length) now = undefined
@@ -3263,9 +3281,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private changeNamed = (e: CustomEvent<Partial<Settings>>) => this.change(e, e.detail)
   /** A line at the prompt names what it sets. A control in its answer is one of a panel. */
-  private changeByLisp = (e: CustomEvent<Partial<Settings>>) => {
+  private changeByScript = (e: CustomEvent<Partial<Settings>>) => {
     const [from] = e.composedPath()
-    if (from instanceof Element && from.localName === 'lisp-listener') this.changeNamed(e)
+    if (from instanceof Element && from.localName === 'script-listener') this.changeNamed(e)
     else this.change(e)
   }
   /** A listener command never owns the transport. Keep the snapshots used
@@ -3457,8 +3475,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const open = (pointer?: PointerEvent) => {
       if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value, pointer)
     }
-    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume`}
-      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ to set the volume.'}
+    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume and concert A tuning`}
+      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes and concert A tuning.' : 'Hold or press ↓ to set the volume and concert A tuning.'}
       aria-haspopup="dialog" aria-expanded="false"
       ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(broadcast.speakersOn ? 'sound' : 'mute', 19)}</button>`
   }
@@ -3690,8 +3708,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const heading = id === 'explorer' ? 'Explorer' : id === 'macros' ? 'Scene macros'
       : windowTitles[id] ?? appDirectory[id].title
     const mix = id === 'input' && lab.crossfader
-    const tune = id === 'lisp' ? this.changeByLisp : this.change
-    const editsBank = lab.crossfader && (id === 'lisp' || id === 'mixer' || (isInstrument(id) && instruments[id].group === 'Sound'))
+    const tune = id === 'waterfallscript' ? this.changeByScript : this.change
+    const editsBank = lab.crossfader && (id === 'waterfallscript' || id === 'mixer' || (isInstrument(id) && instruments[id].group === 'Sound'))
     const subtitle = mix ? 'Editing ' + mix.side + ' · Mix ' + Math.round(100 * mix.position) + '% B'
       : side && lab.crossfader ? side + ' · ' + presets[lab.crossfader.slot(side).index]?.name
       : id === 'explorer' && lab.crossfader ? 'Editing ' + lab.crossfader.side
@@ -3816,7 +3834,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const seen = this.held ?? now
     const mix = lab.crossfader
     // Both audio decks keep their own LFO pace while the picture blends
-    // their speeds. Share each reading across the Mixer, sound apps and Lisp.
+    // their speeds. Share each reading across the Mixer, sound apps and WaterfallScript.
     let firstFrame: Settings | undefined, secondFrame: Settings | undefined
     const sample = (slot: SceneSlot) => controlScene.sample(this.mixerSample(slot), slot.settings)
     const mixerFrame = (slot: SceneSlot) => {
@@ -3845,14 +3863,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
       draftScene: this.draftScene, showIntro: this.showIntro,
     }
     function editor(id: EditorId) {
-      return shell.appHost.render(id, inputs, frame, id === 'lisp' ? host : undefined)
+      return shell.appHost.render(id, inputs, frame, id === 'waterfallscript' ? host : undefined)
     }
     const host: StudioHost = {
+      session: this.scriptSession,
       bindings: this.bindingHost,
       render: editor,
       tours: () => [...tours.map(t => withKeptFollow(t)), ...savedTours()],
-      clock: this.lispClock,
-      playback: this.lispPlayback,
+      clock: this.scriptClock,
+      playback: this.scriptPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
     this.style.setProperty('--busy', this.blockingWait ? waitPointer(live) : '')
@@ -3888,6 +3907,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.achievements.pictured(this.lab.live)
         this.achievements.progress.reach('photoWidth', e.detail)
       }}></photo-studio>
+      <audio-export-dialog .source=${lab.audio.exportSource} .wake=${this.startExportAudio}></audio-export-dialog>
       <clip-recorder @clip-ready=${(e: CustomEvent<number>) => {
         this.achievements.did('clip')
         this.achievements.progress.reach('clipSeconds', e.detail)
@@ -4036,7 +4056,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         @choose=${(e: CustomEvent<number>) => this.choosePreset(e.detail)}
                         @mix-with=${(e: CustomEvent<number>) => this.openMix(e.detail)}
                         .options=${this.options}
-                        @quick-morph=${(e: CustomEvent<import('./ui/quick-morph').MorphRequest>) => this.selectMorph(e.detail.index, e.detail.options)}
+                        @quick-morph=${(e: CustomEvent<import('@waterfallsim/studio/ui/quick-morph').MorphRequest>) => this.selectMorph(e.detail.index, e.detail.options)}
                         @morph=${(e: CustomEvent<number>) => this.selectMorph(e.detail)}
                       ></preset-browser>`
                     : nothing
@@ -4089,6 +4109,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         this.menu(null)
                         this.score.open()
                       }}
+                    ></flow-action>
+                    <flow-action
+                      symbol="audioExport"
+                      variant="glass"
+                      label="Export audio"
+                      hint="Record the stereo master as raw WAV, PCM WAV or MP3"
+                      @click=${this.exportAudio}
                     ></flow-action>
                     <flow-action
                       symbol="video"

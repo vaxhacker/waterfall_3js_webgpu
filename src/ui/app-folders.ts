@@ -1,15 +1,15 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { appIcon } from './app-activity'
-import { appDirectory, families, familyOf, type AppId } from './app-directory'
-import { acceptLink, appButton, dropLink, leaveLink, presetButton, previewLink } from './app-links'
-import { collectionKey, collections, readCollections, target, type Collection } from './app-collections'
-import './app-folder-editor'
-import type { AppPreset, MenuPresets } from './app-presets'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { appIcon } from '@waterfallsim/studio/ui/app-activity'
+import { appDirectory, families, familyOf, type AppId } from '@waterfallsim/studio/ui/app-directory'
+import { acceptLink, appButton, dropLink, leaveLink, presetButton, previewLink } from '@waterfallsim/studio/ui/app-links'
+import { collectionKey, collections, readCollections, type Collection } from '@waterfallsim/studio/ui/app-collections'
+import '@waterfallsim/studio/ui/app-folder-editor'
+import type { AppPreset, MenuPresets } from '@waterfallsim/studio/ui/app-presets'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import nameStyles from './styles/app-name.css'
 import styles from './styles/app-folders.css'
 
@@ -26,17 +26,17 @@ export type Peek =
 // Split long folders while keeping new apps visible without another registration.
 const sections: Partial<Record<AppId, string>> = {
   designer: 'Falls & rivers', headworks: 'Falls & rivers', flood: 'Falls & rivers',
-  river: 'Falls & rivers', whitewater: 'Falls & rivers', stacks: 'Falls & rivers',
+  river: 'Falls & rivers', whitewater: 'Falls & rivers', farbank: 'Falls & rivers', stacks: 'Falls & rivers',
   foam: 'Pool & currents', ripplez: 'Pool & currents', fathomz: 'Pool & currents', hydro: 'Pool & currents',
   chroma: 'Pool & currents', resort: 'Pool & currents',
   spheres: 'Drops & ice', icicle: 'Drops & ice', tension: 'Drops & ice', droplets: 'Drops & ice',
   liquid: 'Other liquids', gallium: 'Other liquids', caldera: 'Other liquids', walker: 'Other liquids',
   mudd: 'Other liquids', toxic: 'Other liquids',
-  boulder: 'Rock & structures', cliffz: 'Rock & structures', openwide: 'Rock & structures',
+  boulder: 'Rock & structures', cliffz: 'Rock & structures', entrances: 'Rock & structures', openwide: 'Rock & structures',
   altar: 'Rock & structures', wrlds: 'Rock & structures', hall: 'Rock & structures',
   growroom: 'Plants & trees', opium: 'Plants & trees', frondz: 'Plants & trees', shroomz: 'Plants & trees',
   oldgrowth: 'Plants & trees', pelt: 'Plants & trees', tinsel: 'Plants & trees',
-  hush: 'Wildlife & fire', campfire: 'Wildlife & fire',
+  hush: 'Wildlife & fire', felis: 'Wildlife & fire', heydude: 'Wildlife & fire', campfire: 'Wildlife & fire',
   lightwriter: 'Sky & light', dryft: 'Sky & light', beamz: 'Sky & light', orrery: 'Sky & light', suno: 'Sky & light',
   moonbeamz: 'Sky & light', forecast: 'Sky & light', skybox: 'Sky & light',
 }
@@ -214,7 +214,7 @@ export class AppFolders extends LitElement {
     const links = row.links.filter(link => allowed.has(link.app))
     const ids = links.filter(link => !link.preset).map(link => link.app)
     const pins = links.flatMap(link => {
-      const preset = link.preset && target(link, this.banks?.get(link.app))
+      const preset = link.preset && this.banks?.pin(link)
       return preset ? [preset] : []
     })
     return { name: row.name, key: 'personal:' + row.name, ids, pins }
@@ -222,7 +222,7 @@ export class AppFolders extends LitElement {
 
   private drop(e: DragEvent, row: Collection) {
     const link = dropLink(e, true)
-    if (!link || (link.preset !== undefined && !target(link, this.banks?.get(link.app)))) return
+    if (!link || (link.preset !== undefined && !this.banks?.pin(link))) return
     if (row.links.some(l => l.app === link.app && l.preset === link.preset && !!l.saved === !!link.saved)) return
     this.save(row, { name: row.name, links: [...row.links, link] })
   }

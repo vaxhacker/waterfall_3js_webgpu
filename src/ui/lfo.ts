@@ -1,16 +1,16 @@
 import { html, svg, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { channels, controls, type Channel, type LfoKey, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { type Field, lfoColors, SettingsPanel } from './fields'
-import { waveformChoices } from './waveform-choices'
-import './face-picker'
-import { dialNumber } from './setting-step'
-import { scope, envelopeScreen } from './lfo-scope'
-import './lfo-patch'
-import { revealSetting } from './reveal'
-import { VisibleMeter } from './visible-meter'
+import { channels, controls, lfoDials, type Channel, type LfoKey, type Settings } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { type Field, lfoColors, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { waveformChoices } from '@waterfallsim/studio/ui/waveform-choices'
+import '@waterfallsim/studio/ui/face-picker'
+import { clockRatio, dialNumber } from '@waterfallsim/studio/ui/setting-step'
+import { scope, envelopeScreen } from '@waterfallsim/studio/ui/lfo-scope'
+import '@waterfallsim/studio/ui/lfo-patch'
+import { revealSetting } from '@waterfallsim/studio/ui/reveal'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/lfo.css'
 import screens from './styles/lfo-scope.css'
 
@@ -37,6 +37,7 @@ export class LfoRack extends SettingsPanel {
   private readonly meter = new VisibleMeter(this, 40,
     () => !!this.readTime && !!this.running && !this.motion.matches && !Object.keys(this.settings.routes).length)
   private lastFrame = 0
+  private shownChance?: Field | undefined
 
   constructor() {
     super()
@@ -67,6 +68,8 @@ export class LfoRack extends SettingsPanel {
   async reveal(field: Field) {
     const id = channels.find(letter => field.endsWith(letter))
     if (id) this.channel = id
+    this.shownChance = field
+    this.requestUpdate()
     return revealSetting(this, field)
   }
   private switch(field: `sync${Channel}` | `envelope${Channel}` | `loop${Channel}`, label: string, short: string) {
@@ -87,10 +90,11 @@ export class LfoRack extends SettingsPanel {
     const live = this.live ?? this.settings
     const [, min, max, , unit] = controls[key]
     const mapped = this.settings.routes[key] || this.settings[key] !== live[key]
-    const angle = 270 * (live[key] - min) / (max - min)
-    return html`<div class="knob" style=${mapped ? `--live-turn:${angle}deg` : nothing}>
+    const division = controls[key] === lfoDials.division
+    const angle = 270 * (division ? Math.log(live[key] / min) / Math.log(max / min) : (live[key] - min) / (max - min))
+    return html`<div class="knob" ?data-clock=${division} style=${mapped ? `--live-turn:${angle}deg` : nothing}>
       ${this.guardControls([key, short], () => keyed(key, this.dial(key, short)))}
-      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${dialNumber(key, live[key])}${unit}</span>` : nothing}
+      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${division ? clockRatio(live[key]) : dialNumber(key, live[key]) + unit}</span>` : nothing}
     </div>`
   }
   private head(id: Channel) {
@@ -121,6 +125,9 @@ export class LfoRack extends SettingsPanel {
   }
   private voice(id: Channel, time: number) {
     const sync = this.settings[`sync${id}`]
+    const shape = this.settings[`shape${id}`]
+    const chance = `chance${id}` as const
+    const gate = shape === 'Probability gate' || this.shownChance === chance
     return html`<section class="voice" aria-label=${'LFO ' + id} data-voice=${id} ?data-selected=${this.channel === id} style=${'--signal:' + lfoColors[id]}>
       ${this.guardControls([id], () => this.head(id))}
       <div class="monitor">
@@ -134,11 +141,13 @@ export class LfoRack extends SettingsPanel {
       <div class="rate">
         ${guard([], () => this.print(id))}
         ${this.switch(`sync${id}`, 'Sync to tempo', 'Sync')}
-        ${sync ? this.beatStrip(`division${id}`, 'Beats per cycle', this.live ?? this.settings)
-          : this.knob(`rate${id}`, 'Rate')}
+        ${this.knob(sync ? `division${id}` : `rate${id}`, sync ? 'Beats per cycle' : 'Rate')}
         ${this.switch(`envelope${id}`, 'ADSR envelope', 'ADSR')}
       </div>
-      <div class="pair">${this.knob(`depth${id}`)}${this.knob(`phase${id}`)}</div>
+      <div class="pair" ?data-gate=${gate}>
+        ${this.knob(`depth${id}`)}${this.knob(`phase${id}`)}
+        ${gate ? this.knob(chance, 'Gate chance') : nothing}
+      </div>
     </section>`
   }
   private trigger() {

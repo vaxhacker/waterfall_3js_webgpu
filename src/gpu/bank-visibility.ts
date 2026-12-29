@@ -1,7 +1,7 @@
 import { Box3, Frustum, type Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { overhangs } from './lake-cliff'
-import { linearProjection, mirrorExtent } from './scan-visibility'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { overhangs } from '@waterfallsim/studio/graphics/lake-cliff'
+import { linearProjection, mirrorExtent } from '@waterfallsim/studio/graphics/scan-visibility'
 
 // Consecutive triangles in a rock are usually close. Keep their original
 // order, normals and vertex IDs, even with a wireframe or a depth fill.

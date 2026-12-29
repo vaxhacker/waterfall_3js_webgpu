@@ -1,9 +1,9 @@
-import { didgeridoo } from '../sim/didgeridoo-design'
-import { rainmaker } from '../sim/rainmaker-design'
-import { sankyoku } from '../sim/sankyoku-design'
-import { synthControls } from '../sim/sequencer'
-import { steelPan } from '../sim/steel-pan-design'
-import { defineApp } from './app-definition'
+import { didgeridoo } from '@waterfallsim/studio/scene/didgeridoo-design'
+import { rainmaker } from '@waterfallsim/studio/scene/rainmaker-design'
+import { sankyoku } from '@waterfallsim/studio/scene/sankyoku-design'
+import { synthControls } from '@waterfallsim/studio/scene/sequencer'
+import { steelPan } from '@waterfallsim/studio/scene/steel-pan-design'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const instrumentApps = [
   defineApp({

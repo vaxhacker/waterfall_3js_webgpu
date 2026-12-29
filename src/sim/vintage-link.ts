@@ -1,5 +1,5 @@
-import type { Settings } from './settings'
-import { type Vintage, vintageUnits } from './vintage-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { type Vintage, vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 
 // Large mixes repeat the same set of knob names hundreds of times. Store
 // one header per model in a scene link. Include every value, even defaults,

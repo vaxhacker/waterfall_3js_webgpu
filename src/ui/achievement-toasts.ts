@@ -1,9 +1,9 @@
 import { html } from 'lit'
-import { categoryHue, type Achievement } from '../achievements/catalog'
-import { achievementProgress } from '../achievements/progress'
-import { appGlyph } from './app-directory'
-import './pixel-icon'
-import { ToastStack } from './toast-stack'
+import { categoryHue, type Achievement } from '@waterfallsim/studio/achievements/catalog'
+import { achievementProgress } from '@waterfallsim/studio/achievements/progress'
+import { appGlyph } from '@waterfallsim/studio/ui/app-directory'
+import '@waterfallsim/studio/ui/pixel-icon'
+import { ToastStack } from '@waterfallsim/studio/ui/toast-stack'
 import styles from './styles/achievement-toasts.css'
 
 /** Only the tab that earned an achievement announces it. A reset or a

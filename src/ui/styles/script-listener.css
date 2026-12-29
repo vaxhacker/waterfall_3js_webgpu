@@ -1,0 +1,160 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container-type: inline-size;
+  color-scheme: dark;
+  --command-font: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font: 14px/1.45 var(--command-font);
+  text-align: left;
+}
+/* Only mix the surface with transparency. The ink, prompt and controls stay
+   opaque, including inside other elements' shadow roots. */
+.face {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  --alpha: var(--terminal-alpha);
+  --command-on-accent: var(--terminal-paper);
+  --command-current: var(--command-accent);
+  --command-on-current: var(--command-on-accent);
+  --command-run-hover: color-mix(in srgb, var(--command-accent) 66%, white);
+  --command-wrong: #ffba9d;
+  --command-background: #00152a;
+  --command-soft: #abc8e5;
+  --command-hover: #18416a;
+  --command-edge: #325270;
+  --terminal-glow: #0f345d;
+  --terminal-selection: #11385c;
+  --terminal-bar: #05172a;
+  --terminal-highlight: #ffcd93;
+  color: #f1f8ff;
+  background: color-mix(in srgb, var(--terminal-paper) var(--alpha), transparent);
+}
+.face[data-scheme]:not([data-scheme=Ocean]) {
+  --command-background: color-mix(in srgb, var(--terminal-paper) 76%, black);
+  --command-soft: color-mix(in srgb, var(--command-accent) 70%, white);
+  --command-hover: color-mix(in srgb, var(--terminal-paper) 74%, var(--command-accent));
+  --command-edge: color-mix(in srgb, var(--terminal-paper) 60%, var(--command-accent));
+  --terminal-glow: color-mix(in srgb, var(--terminal-paper) 88%, var(--command-accent));
+  --terminal-bar: var(--command-background);
+  --terminal-selection: color-mix(in srgb, var(--terminal-paper) 82%, var(--command-accent));
+  --terminal-highlight: var(--command-accent);
+  --ascii-rock: color-mix(in srgb, var(--terminal-paper) 25%, var(--command-accent));
+  --ascii-water: var(--command-soft);
+  --ascii-edge: var(--command-accent);
+  --ascii-moon: var(--command-soft);
+  color: color-mix(in srgb, var(--command-accent) 33%, white);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .face { --alpha: 100%; }
+}
+movable-tabs {
+  flex: 1;
+  --tabs-accent: var(--command-accent);
+  --tabs-line: var(--command-edge);
+  --tabs-hover: var(--command-hover);
+  --tabs-background: var(--terminal-bar);
+  --tabs-selected: var(--terminal-selection);
+  --tabs-muted: var(--command-soft);
+}
+.palette {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  color: var(--command-accent);
+}
+.palette svg { fill: currentcolor; width: 20px; }
+.palette:hover, .palette[aria-expanded=true] { background: var(--command-hover); }
+command-appearance { flex: none; max-height: 52%; overflow-y: auto; }
+movable-tabs[edge=bottom] command-appearance { order: 1; }
+.screen {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px clamp(9px, 3cqi, 16px) 4px;
+  scrollbar-color: var(--command-edge) transparent;
+  overflow-wrap: anywhere;
+  cursor: text;
+  background: linear-gradient(color-mix(in srgb, var(--terminal-glow) var(--alpha), transparent), transparent 340px) no-repeat local;
+}
+.face[data-glass] .screen {
+  text-shadow: 0 1px 2px #000, 0 0 4px #000a;
+}
+ascii-picture { max-width: 460px; margin: 0 auto; }
+.about {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 1.5ch;
+  padding-block: 4px;
+  color: var(--command-soft);
+  font-size: 13px;
+  border-block-end: 1px solid var(--command-edge);
+}
+button {
+  font: inherit;
+  color: var(--command-accent);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  min-height: 32px;
+}
+.about button { margin-inline-start: auto; }
+button:hover { color: white; }
+button:focus-visible { outline: 2px solid var(--command-accent); outline-offset: 2px; }
+.starter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 6px;
+  margin-top: 12px;
+  padding: 4px 4px 8px 12px;
+  background: var(--terminal-selection);
+  border-inline-start: 3px solid var(--terminal-highlight);
+}
+.starter button + button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: start;
+  font-size: 20px;
+  min-width: 34px;
+  color: var(--command-soft);
+  text-align: center;
+  text-decoration: none;
+}
+.starter button:first-child { color: var(--terminal-highlight); }
+.starter button:first-child:hover { color: white; }
+.starter span { color: var(--command-soft); font-size: 13px; }
+command-prompt { margin-top: 8px; scroll-margin-bottom: 4px; }
+/* Below the scroll bar, so neither covers the other. */
+size-grip {
+  --grip-shade: var(--terminal-paper);
+  --grip-light: var(--command-soft);
+  --grip-focus: var(--command-accent);
+  flex: none;
+  align-self: flex-end;
+}
+@container (max-width: 370px) {
+  .about { font-size: 12px; gap: 0 1ch; }
+  .about span:nth-child(2) { display: none; }
+}
+/* Phones zoom in on a field with smaller text. */
+@media (pointer: coarse) {
+  :host { font-size: 16px; }
+  /* The grip extends its touch area 22px above the visible 16px corner. */
+  movable-tabs[edge=bottom]::part(bar) { padding-inline-end: 38px; }
+  button { min-width: 44px; min-height: 44px; }
+  .starter button + button { min-width: 44px; }
+  @container (max-width: 380px) {
+    .palette { width: 38px; min-width: 38px; }
+  }
+}
+@media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; }
+}

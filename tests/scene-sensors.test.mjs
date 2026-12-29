@@ -7,10 +7,10 @@ import { deferred } from './deferred.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
-      'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design',
+      'settings', 'arrival', 'strip-catalog', 'recipe', 'px24', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
+      'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design', 'audio-water',
       'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', 'picture-signals', '../gpu/picture-reader',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { Vector3 } from 'three'",
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -31,9 +31,173 @@ const setup = (lanes, patch) => {
   return { s, sim, chain, tick }
 }
 
+test('the opening falls respond to flow, gusts and a falling cork without connecting Input', () => {
+  const s = m.preset(0)
+  assert.deepEqual(s.chainLanes, { audioRoar: 4, audioSpray: 8, audioDrops: 12 })
+  assert.deepEqual(s.routes, { audioRoar: 16, audioSpray: 16, audioDrops: 16 })
+  const sim = new m.Simulation()
+  const chain = new m.Sidechain(() => assert.fail('No audio input needed'), () => s)
+  chain.syncWater(sim, s)
+  const bubbles = []
+  const plunk = m.impactBubbles(id => chain.scene.trigger(id), (...args) => bubbles.push(args))
+  const advance = n => {
+    for (let i = 0; i < n; i++) sim.tick(s)
+    const live = m.modulate(s, sim.time, chain)
+    plunk(live, false)
+    return live
+  }
+  plunk(s, true)
+  const breeze = advance(180)
+  assert.ok(breeze.audioRoar > s.audioRoar && breeze.audioRoar < 100)
+  assert.ok(breeze.audioSpray > s.audioSpray && breeze.audioSpray < 100)
+  assert.equal(breeze.audioDrops, s.audioDrops)
+  sim.float(new m.Vector3(0, 0, 2), s)
+  assert.equal(advance(24).audioDrops, s.audioDrops)
+  assert.equal(bubbles.length, 0, 'neither startup nor release is a splash')
+  let landed
+  for (let i = 0; i < 60 && !bubbles.length; i++) landed = advance(1)
+  assert.equal(bubbles.length, 2, 'one pair of bubbles at the waterline')
+  assert.ok(landed.audioDrops > s.audioDrops)
+  assert.equal(bubbles[0][0], 0)
+  assert.ok(bubbles[1][0] > 0 && bubbles[0][4] > bubbles[1][4])
+  assert.ok(advance(60).audioDrops < landed.audioDrops)
+  assert.equal(bubbles.length, 2)
+  const bypass = { ...s, sceneDepth: 0 }
+  sim.tick(bypass)
+  const still = m.modulate(bypass, sim.time, chain)
+  assert.deepEqual([still.audioRoar, still.audioSpray, still.audioDrops], [s.audioRoar, s.audioSpray, s.audioDrops])
+  const calm = { ...s, flow: 0, wind: 0 }
+  for (let i = 0; i < 240; i++) sim.tick(calm)
+  const quiet = m.modulate(calm, sim.time, chain)
+  assert.deepEqual([quiet.audioRoar, quiet.audioSpray], [s.audioRoar, s.audioSpray])
+  assert.equal(chain.mode, undefined)
+  assert.deepEqual(s, m.preset(0))
+})
+
+test('Falls power overrides mapped water sounds without changing recording, tide, mixer or links', async () => {
+  const owner = {}, strip = m.fallsStrip
+  const base = { ...m.preset(0), audioSwell: 37, audioField: 51, audioMixFallsDry: -7 }
+  const levels = s => strip.sources.map(key => s[key])
+  const off = m.applyPatch(base, m.sourcePower(base, strip, false, owner))
+  m.copyParkedLevels(base, off, owner)
+  const sim = new m.Simulation()
+  const chain = new m.Sidechain(() => assert.fail('No input needed'), () => off)
+  chain.syncWater(sim, off)
+  const notes = []
+  const play = m.impactBubbles(id => chain.scene.trigger(id), (...args) => notes.push(args))
+  play(off, true)
+  for (let i = 0; i < 180; ++i) sim.tick(off)
+  const muted = m.renderSettings(off, sim, chain)
+  assert.deepEqual(levels(muted), [0, 0, 0])
+  assert.equal(m.sourceOn(off, strip), false)
+  assert.deepEqual([muted.audioSwell, muted.audioField, muted.audioMixFallsDry, muted.audioMixFallsMute], [37, 51, -7, 0])
+  sim.float(new m.Vector3(0, 0, 2), off)
+  for (let i = 0; i < 84; ++i) {
+    sim.tick(off)
+    const live = m.renderSettings(off, sim, chain)
+    play(live, false)
+    assert.deepEqual(levels(live), [0, 0, 0])
+  }
+  assert.ok(chain.scene.trigger(12).count > 0)
+  assert.equal(notes.length, 0)
+  const on = m.applyPatch(off, m.sourcePower(off, strip, true, owner))
+  assert.deepEqual(on, base)
+  play(on, false)
+  assert.equal(notes.length, 0, 'restoring power does not replay a parked impact')
+  assert.ok(m.modulate(on, sim.time, chain).audioRoar > base.audioRoar)
+  assert.deepEqual(levels(m.modulate(m.preset(0), sim.time, chain)), levels(m.modulate(on, sim.time, chain)))
+  const file = m.sceneJSON(off, new m.CameraRig(), new m.Simulation(), 0)
+  const link = await m.shareURL(file, 'https://example.test/')
+  for (const text of [file, await m.readShare(new URL(link).hash)]) {
+    const restored = m.restoreScene(text, new m.CameraRig(), new m.Simulation()).settings
+    assert.deepEqual(levels(m.modulate(restored, sim.time, chain)), [0, 0, 0])
+    for (const key of ['routes', 'chainLanes', 'routeAmounts']) assert.deepEqual(restored[key], base[key])
+    const started = m.applyPatch(restored, m.sourcePower(restored, strip, true, {}))
+    assert.ok(m.modulate(started, sim.time, chain).audioRoar > 0)
+  }
+})
+
+test('zero-based automated Falls remain playable until explicitly powered off', () => {
+  const strip = m.fallsStrip, owner = {}
+  const s = m.preset(0)
+  const zero = { ...s, audioRoar: 0, audioSpray: 0, audioDrops: 0, audioMixFallsMute: 1 }
+  assert.ok(m.modulate(zero, 1, 1).audioRoar > 0)
+  assert.ok(m.sourceOn(zero, strip))
+  const off = m.applyPatch(zero, m.sourcePower(zero, strip, false, owner))
+  m.copyParkedLevels(zero, off, owner)
+  assert.equal(m.modulate(off, 1, 1).audioRoar, 0)
+  assert.equal(m.sourceOn(off, strip), false)
+  const on = m.applyPatch(off, m.sourcePower(off, strip, true, owner))
+  assert.deepEqual(on, zero)
+  const disconnected = { ...off, routes: {} }
+  m.copyParkedLevels(off, disconnected, owner)
+  const started = m.applyPatch(disconnected, m.sourcePower(disconnected, strip, true, owner))
+  assert.ok(started.audioRoar > 0)
+  const raised = m.applyPatch(off, { audioSpray: 28 })
+  assert.ok(m.sourceOn(raised, strip))
+  assert.ok(m.modulate(raised, 1, 1).audioRoar > 0)
+  assert.equal(raised.audioMixFallsMute, 1)
+})
+
+test('Falls power also gates a user PX-24 lane and preserves the pattern', () => {
+  const px24 = m.initialPattern(), strip = m.fallsStrip, owner = {}
+  px24.on = true
+  Object.assign(px24.lanes[0], { key: 'audioDrops', low: 40, high: 90 })
+  const base = m.validateSettings({ ...m.defaults, routes: {}, px24 })
+  const off = m.applyPatch(base, m.sourcePower(base, strip, false, owner))
+  m.copyParkedLevels(base, off, owner)
+  assert.equal(m.modulate(off, 0).audioDrops, 0)
+  const on = m.applyPatch(off, m.sourcePower(off, strip, true, owner))
+  assert.ok(m.modulate(on, 0).audioDrops >= 40)
+  assert.deepEqual(on, base)
+  assert.throws(() => m.validateSettings({ ...base, fallsOff: 'true' }), /Falls power/)
+})
+
+test('a plunk follows only fresh contacts on the playing deck and respects Matrix edits and mute', () => {
+  const s = m.preset(0)
+  const sensor = new m.SceneSensor()
+  const notes = []
+  const play = m.impactBubbles(id => id === 12 ? sensor : undefined, (...args) => notes.push(args))
+  const hit = (patch = {}, strength = 1, restart = false) => {
+    sensor.sample(s, 0.2, 1, 0.1, 1, strength)
+    play({ ...s, ...patch }, restart)
+    play(s, false)
+  }
+  hit({}, 1, true)
+  hit({ audioMixFallsMute: 1 })
+  hit({ audioLevel: 0 })
+  hit({ sceneDepth: 0 })
+  hit({ routes: {} })
+  hit({ chainLanes: { audioDrops: 5 } })
+  hit({ routeAmounts: { audioDrops: { 16: -1 } } })
+  hit({ routeRanges: { audioDrops: { 16: { min: 0, max: 0, scale: 1, curve: 1 } } } })
+  assert.equal(notes.length, 0)
+  hit({}, 0.25)
+  hit()
+  assert.equal(notes.length, 4)
+  assert.ok(notes[0][1] > notes[2][1] && notes[0][4] < notes[2][4], 'heavier entries are lower and louder')
+  sensor.sample(s, 0.2, 1, 0.1, 1, 1)
+  sensor.sample(s, 0.2, 1, 0.1, 1, 0)
+  play(s, false)
+  assert.equal(notes.length, 4, 'no backlog after a stall')
+})
+
+test('Natural falls adds only free sidechains and keeps other automation intact', () => {
+  const s = { ...m.defaults, routes: { audioRoar: 2, audioDrops: 16 },
+    chainLanes: { audioDrops: 14 }, routeAmounts: { audioRoar: { 2: -0.4 }, audioDrops: { 16: -0.8 } } }
+  const program = m.sceneSuggestions.find(p => p.title === 'Natural falls')
+  const patch = m.addChainRoutes(s, program)
+  assert.deepEqual(patch.routes, { audioRoar: 18, audioSpray: 16, audioDrops: 16 })
+  assert.deepEqual(patch.chainLanes, { audioRoar: 4, audioSpray: 8, audioDrops: 14 })
+  assert.deepEqual(patch.routeAmounts.audioRoar, { 2: -0.4, 16: m.preset(0).routeAmounts.audioRoar[16] })
+  assert.deepEqual(patch.routeAmounts.audioDrops, { 16: -0.8 })
+  assert.deepEqual(m.addChainRoutes(patch, program), patch)
+  assert.deepEqual(s.routes, { audioRoar: 2, audioDrops: 16 })
+})
+
 test('a dormant mapping has no contact callback, room, bank or playback cost', () => {
   const { s, sim, chain, tick } = setup({})
-  chain.syncWater(sim, { ...s, chainLanes: { audioEcho: 16 }, routes: { audioEcho: 1 } })
+  chain.syncWater(sim, { ...s, chainLanes: { audioEarly: 16 }, routes: { audioEarly: 1 } })
   tick()
   assert.equal(sim.waterInput, undefined)
   assert.equal(chain.scene, undefined)
@@ -53,7 +217,7 @@ test('a dormant mapping has no contact callback, room, bank or playback cost', (
 })
 
 test('a disconnected scene listens to the whole falls alongside the original Water contacts mode', async () => {
-  const lanes = { audioSynthTone: 4, audioEcho: 5, audioTapeBLevel: 6 }
+  const lanes = { audioSynthTone: 4, audioEarly: 5, audioTapeBLevel: 6 }
   const { s, sim, chain, tick } = setup(lanes, { flow: 12, senseFalls: 0 })
   tick(120)
   const before = m.modulate(s, 0, 0)
@@ -85,7 +249,7 @@ test('a disconnected scene listens to the whole falls alongside the original Wat
 })
 
 test('one-shot impacts share no cooldown with other sensors, re-arm after a fixed delay and clear on replay', () => {
-  const { s, sim, chain, tick } = setup({ audioSynth: 12, audioTapeBLevel: 5, audioEcho: 17 }, { sceneDepth: 72 })
+  const { s, sim, chain, tick } = setup({ audioSynth: 12, audioTapeBLevel: 5, audioEarly: 17 }, { sceneDepth: 72 })
   const strike = () => { chain.impact(s, 'senseSplash', 1, 0, 0); tick() }
   tick(3)
   near(chain.lane(12), 0)
@@ -144,7 +308,7 @@ test('room-only triggers wait for the actual return, including scene pre-delay',
 })
 
 test('rain follows the actual precipitation budget while only pool contacts fire a trigger', () => {
-  const { s, chain, tick } = setup({ audioGrains: 7, audioEcho: 14 }, {
+  const { s, chain, tick } = setup({ audioGrains: 7, audioEarly: 14 }, {
     weather: 'Clear', rain: 12, fallSpeed: 1, gravity: 9.81, senseRain: 0,
   })
   tick(180)
@@ -175,7 +339,7 @@ test('rain follows the actual precipitation budget while only pool contacts fire
 
 test('gust phase, lightning cycle, flame strength, individual drum heat and quenching match the scene', () => {
   const { s, sim, chain, tick } = setup({
-    audioCutoff: 8, audioDamping: 9, audioEcho: 16, audioChoir: 10, audioVowel: 17,
+    audioToneGrainsHigh: 8, audioDamping: 9, audioEarly: 16, audioChoir: 10, audioVowel: 17,
   }, {
     breeze: 1, wind: -2, gust: 0.5, gustPeriod: 1, pi: Math.PI, lightning: 78, boltRate: 1,
     fire: true, firePower: 1.5, flame: 1.5, sceneRelease: 5,
@@ -239,8 +403,8 @@ test('scene notes advance the score once per edge, skip muted history and retain
 })
 
 test('all scene choices survive links and preset auditions with independent depth and ranges', async () => {
-  const lanes = {}
-  const destinations = ['flow', 'audioSynth', 'audioGrains', 'audioPad', 'audioCutoff', 'audioTapeBLevel', 'audioEcho',
+  const lanes = { audioRoar: 4, audioSpray: 8 }
+  const destinations = ['flow', 'audioSynth', 'audioGrains', 'audioPad', 'audioToneGrainsHigh', 'audioTapeBLevel', 'audioMixGrainsTapeA',
     'audioDamping', 'audioChoir', 'audioVowel', 'audioTempo', 'audioBells', 'audioDrops', 'audioSynthTone']
   for (const [index, key] of destinations.entries()) lanes[key] = index + m.firstSceneLane
   const { s } = setup(lanes)
@@ -466,7 +630,7 @@ test('the preview outlines the actual sampled cells and owns the pixels after We
 })
 
 test('retuning Hue keeps a separate light trigger and change detector running', () => {
-  const { chain, tick, s } = setup({ mist: 38, audioEcho: 43, audioRoar: 41 }, { pictureHue: 240 })
+  const { chain, tick, s } = setup({ mist: 38, audioEarly: 43, audioRoar: 41 }, { pictureHue: 240 })
   const bank = chain.scene
   bank.picture.receive(frame(0, 0, 0), s)
   tick(15)
@@ -585,7 +749,7 @@ test('only a visible color panel or a color destination requests readback, and p
 })
 
 test('a constant picture never makes an event even through tempo changes and a pause', () => {
-  const {chain,s,sim,tick}=setup({flow:37,audioEcho:43,spray:40},{pictureHue:0,pictureBand:15})
+  const {chain,s,sim,tick}=setup({flow:37,audioEarly:43,spray:40},{pictureHue:0,pictureBand:15})
   const still=frame(221,40,31)
   for(let i=0;i<96;i++){
     s.audioTempo=i%3===0?72:135

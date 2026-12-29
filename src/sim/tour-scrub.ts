@@ -1,10 +1,10 @@
-import type { CameraRig } from './camera'
-import { riverVelocity } from './discharge'
-import type { Simulation } from './dynamics'
-import type { Settings } from './settings'
-import type { ShotPath } from './shot'
-import { isBlend, SlideTrack, type SlideFrame } from './slides'
-import { cueSettings, sceneIndex, tourBlackout, type Cue, type Tour } from './tours'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { riverVelocity } from '@waterfallsim/studio/scene/discharge'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ShotPath } from '@waterfallsim/studio/scene/shot'
+import { isBlend, SlideTrack, type SlideFrame } from '@waterfallsim/studio/scene/slides'
+import { cueSettings, sceneIndex, tourBlackout, type Cue, type Tour } from '@waterfallsim/studio/scene/tours'
 
 export interface TourPosition {
   tour: Tour

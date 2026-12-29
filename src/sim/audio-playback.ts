@@ -1,5 +1,5 @@
-import { noticeFailure } from './audio-output'
-import { logger } from './event-log'
+import { noticeFailure } from '@waterfallsim/studio/scene/audio-output'
+import { logger } from '@waterfallsim/studio/scene/event-log'
 
 const log = logger('Sound')
 

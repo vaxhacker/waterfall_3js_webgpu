@@ -1,5 +1,5 @@
 // First-order tonal profiles. They do not claim to match particular commercial equipment.
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const capsules = [
   { name: 'Off', group: 'Empty', pattern: 'off', body: 0, air: 0, cut: 0, top: 0, focus: 0, width: 0 },
@@ -109,6 +109,8 @@ export function standMic(s: FieldMix, n: Stand) {
   const model = capsules[Math.round(s[micKey(n, 'Model')])]
   if (!model || model.pattern === 'off') return null
   return {
+    // Solo and mute must leave the calibration of an installed array alone.
+    single: !stands.some(other => other !== n && Math.round(s[micKey(other, 'Model')])),
     model, ...placement(s, n), level: s[micKey(n, 'Level')],
     aim: s[micKey(n, 'Aim')], tilt: s[micKey(n, 'Tilt')],
     width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,
@@ -233,4 +235,37 @@ export function arrange(index: number): FieldMix {
     add(8, 10, 1, 48, 0, 0, -15)
   }
   return s
+}
+
+// The quick setups use ordinary stand and room controls. Only these six
+// values follow a rail crossing. Side, reach and aim stay in the player's hands.
+export const railSounds = [
+  { label: 'Bank echo', model: 5, height: 95, space: 2, wet: 78 },
+  { label: 'Underwater', model: 10, height: 0, space: 3, wet: 18 },
+  { label: 'Crest spray', model: 4, height: 95, space: 1, wet: 9 },
+] as const
+
+export function railSound(rail: number, trims: readonly number[]) {
+  const sound = railSounds[rail]
+  if (!sound) throw new RangeError('Unknown microphone rail')
+  return {
+    audioFieldMic1Rail: rail, audioFieldMic1Model: sound.model, audioFieldMic1Height: sound.height,
+    audioFieldMic1Level: trims[rail] ?? 0, audioFieldRigSpace: sound.space, audioFieldRigWet: sound.wet,
+  }
+}
+
+export function playRail(rail: number, trims: readonly number[]): FieldMix {
+  return { ...fieldMics.defaults, audioFieldRigEnable: 1, ...railSound(rail, trims) }
+}
+
+// In recorded channel order. Stereo has the front pair only. Aiming a
+// single narrow capsule loses the contribution of the other directions.
+export function focusInput(input: number, channels: 2 | 4): FieldMix {
+  const aim = [-45, 45, -135, 135][input]
+  if (aim === undefined || input >= channels) throw new RangeError('Unknown recording direction')
+  return {
+    ...fieldMics.defaults, audioFieldRigEnable: 1, audioFieldMic1Model: 6,
+    audioFieldMic1Aim: aim, audioFieldMic1Level: channels === 4 ? 6 : 5,
+    audioFieldRigSpace: 1, audioFieldRigWet: 10,
+  }
 }

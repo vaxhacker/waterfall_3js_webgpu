@@ -1,10 +1,11 @@
-import { barsOf, wfLayerKeys, type Wf2080Key, type WfSound } from '../sim/wf2080-design'
-import { wfCutoff, wfDamping, wfFrame, wfLevel } from '../sim/wf2080-processor'
-import { wfDegree, wfNotes } from '../sim/wf2080-score'
-import { moodOf, moodStep } from '../sim/mood-design'
-import { pitchName } from '../sim/note'
-import type { Settings } from '../sim/settings'
-import { DotDisplay } from './dot-display'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { barsOf, wfLayerKeys, type Wf2080Key, type WfSound } from '@waterfallsim/studio/scene/wf2080-design'
+import { wfCutoff, wfDamping, wfFrame, wfLevel } from '@waterfallsim/studio/scene/wf2080-processor'
+import { wfDegree, wfNotes } from '@waterfallsim/studio/scene/wf2080-score'
+import { moodOf, moodStep } from '@waterfallsim/studio/scene/mood-design'
+import { pitchName } from '@waterfallsim/studio/scene/note'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { DotDisplay } from '@waterfallsim/studio/ui/dot-display'
 
 export const wfPages = ['Tone', 'Swell', 'Motion', 'Chord'] as const
 export type WfPage = (typeof wfPages)[number]
@@ -70,7 +71,7 @@ function tone(d: DotDisplay, { settings: s, sound, layer }: WfView, { left: x0, 
     return { open, y(x: number) {
       const r = 2 ** (x / width * span - open), q = (1 - r * r) ** 2
       const gain = level * trim / Math.sqrt((q + (1.25 * r) ** 2) * (q + (damping * r) ** 2))
-      return base - Math.max(0, Math.min(1.12, (20 * Math.log10(gain + 1e-9) + 30) / 37)) * (high - 4)
+      return base - Math.max(0, Math.min(1.12, (amplitudeDb(gain + 1e-9) + 30) / 37)) * (high - 4)
     } }
   })
   const marked = curves[layer]!

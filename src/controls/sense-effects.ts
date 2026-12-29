@@ -1,5 +1,5 @@
-import type { Parameter } from '../sim/settings'
-import type { SenseInput, SenseOptions } from './sense-types'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 
 type Offsets = ReadonlyMap<Parameter, number>
 const empty: Offsets = new Map()
@@ -7,11 +7,11 @@ export const maxTakeSeconds = 60
 const sampleRate = 60
 
 // Like a KEYBINDINGZ Hold, each amount is a fraction of the dial's range.
-// Use the dry strip and the existing reverb return. Leave bypass, send
-// routing and the choice of room to the mixer.
+// Use the mixer's high shelf, Master tape and wet returns. A gesture never
+// adds an insert or changes which strips feed an effect.
 const effects = {
-  Filter: ['audioCutoff', .54],
-  Distortion: ['audioDrive', .48],
+  Filter: ['audioToneMasterHigh', .54],
+  Distortion: ['audioTapeSaturation', .48],
   Reverb: ['audioTapeBLevel', .12],
 } as const satisfies Record<Exclude<SenseOptions['gyroEffect'], 'Off'>, readonly [Parameter, number]>
 
@@ -87,8 +87,8 @@ export class SenseEffects {
     if (!gyro && !finger && this.mode === 'idle') return empty
     const live = new Map<Parameter, number>()
     if (finger) {
-      add(live, 'audioCutoff', bipolar(2 * finger.x - 1) * .54)
-      add(live, 'audioEcho', bipolar(1 - 2 * finger.y) * .5)
+      add(live, 'audioToneMasterHigh', bipolar(2 * finger.x - 1) * .54)
+      add(live, 'audioTapeALevel', bipolar(1 - 2 * finger.y) * .12)
     }
     if (gyro) {
       // Roll rate follows quick twists. Gravity corrects drift and lets a

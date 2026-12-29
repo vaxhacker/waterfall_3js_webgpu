@@ -1,27 +1,27 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { appTitles } from '../app-titles'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '../sim/px24'
-import { loadProgram, matchesProgram, px24Presets, type Program } from '../sim/px24-presets'
-import { bank, printPattern } from './px24-bank'
-import './preset-strip'
-import { searchSettings, sliderLabel } from './catalog'
-import { emit } from './events'
-import { dialField } from './panel-dial'
-import { beatScale } from './beat-scale'
-import './beat-strip'
-import { rangeField } from './range-field'
-import './search-field'
-import './choice-keys'
-import './step-values'
-import type { StepEdit, StepValues } from './step-values'
-import { VisibleMeter } from './visible-meter'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '@waterfallsim/studio/scene/px24'
+import { loadProgram, matchesProgram, px24Presets, type Program } from '@waterfallsim/studio/scene/px24-presets'
+import { bank, printPattern } from '@waterfallsim/studio/ui/px24-bank'
+import '@waterfallsim/studio/ui/preset-strip'
+import { searchSettings, sliderLabel } from '@waterfallsim/studio/ui/catalog'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { dialField } from '@waterfallsim/studio/ui/panel-dial'
+import { beatScale } from '@waterfallsim/studio/ui/beat-scale'
+import '@waterfallsim/studio/ui/beat-strip'
+import { rangeField } from '@waterfallsim/sdk/controls/range'
+import '@waterfallsim/studio/ui/search-field'
+import '@waterfallsim/studio/ui/choice-keys'
+import '@waterfallsim/studio/ui/step-values'
+import type { StepEdit, StepValues } from '@waterfallsim/studio/ui/step-values'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/px24.css'
 
 const labels = ['A', 'B']
 const rates = beatScale(divisions.map(n => 1 / n))
-const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho', 'audioRoom', 'audioWidth',
+const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioToneFallsHigh', 'audioMixFallsTapeA', 'audioRoom', 'audioWidth',
   'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
   'vtHue', 'vtChroma', 'vtMosaic', 'vtFeedback', 'vtPaint', 'vtVideo']
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -72,7 +72,9 @@ class PX24Studio extends LitElement {
     const lanes: [Lane, Lane] = [...this.pattern.lanes]
     const lane = lanes[i]
     if (!lane) return
-    lanes[i] = { ...lane, ...patch }
+    const next = { ...lane, ...patch }
+    if (patch.key) delete next.unassigned
+    lanes[i] = next
     this.patch({ lanes })
   }
 
@@ -91,7 +93,7 @@ class PX24Studio extends LitElement {
       const [, , , increment, unit] = controls[lane.key]
       const digits = String(increment).split('.')[1]?.length ?? 0
       const value = playing ? valueAt(lane, phase) : this.settings[lane.key]
-      const text = value.toFixed(digits) + unit
+      const text = lane.unassigned ? '—' : value.toFixed(digits) + unit
       if (meter.textContent !== text) meter.textContent = text
     })
   }
@@ -158,7 +160,7 @@ class PX24Studio extends LitElement {
         const used = this.pattern.lanes.findIndex(l => l.key === key)
         return html`<button ?disabled=${used >= 0 && used !== this.selected} @click=${() => {
           const [, low, high] = controls[key]
-          if (used < 0) {
+          if (used < 0 || this.pattern.lanes[this.selected]?.unassigned) {
             const glide = audio(key) ? this.pattern.lanes[this.selected]!.glide : 100
             this.laneEdit(this.selected, { key, low, high, glide })
           }
@@ -177,15 +179,15 @@ class PX24Studio extends LitElement {
     this.laneEdit(i, { values })
   }
   private row(lane: Lane, i: number) {
-    const id = labels[i], selected = this.selected === i, label = sliderLabel(lane.key)
+    const id = labels[i], selected = this.selected === i, label = lane.unassigned ? 'Choose destination' : sliderLabel(lane.key)
     return html`<section class="lane" aria-label=${'Lane ' + id} ?data-selected=${selected}
         ?data-audio=${audio(lane.key)} ?data-muted=${lane.muted}>
       <div class="routing">
         <button class="id" aria-pressed=${selected} aria-label=${'Edit lane ' + id}
           @click=${() => this.selectLane(i)}>${id}</button>
         <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
-          title=${'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
-        <button class="mute" aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
+          title=${lane.unassigned ? 'The old control was removed. Choose a destination.' : 'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
+        <button class="mute" ?disabled=${lane.unassigned} aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
           @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute lane"><i class="lever"></i>M</button>
         <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
       </div>
@@ -237,7 +239,7 @@ class PX24Studio extends LitElement {
     const rotate = (by: number) => transform((_, j) => lane.values[(j + by + lane.length) % lane.length]!)
     return html`<section class="tools">
       <div class="fields">
-        <strong>Lane ${labels[i]}<small>${sliderLabel(lane.key)}</small></strong>
+        <strong>Lane ${labels[i]}<small>${lane.unassigned ? 'Unassigned' : sliderLabel(lane.key)}</small></strong>
         ${dialField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }))}
         ${dialField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment)}
         ${dialField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment)}

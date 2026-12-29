@@ -1,0 +1,16 @@
+{
+  "title": "Steam Controller",
+  "match": "Valve|Steam Controller|Steam Deck|28de.*11",
+  "family": "xbox",
+  "accent": "#86d1f9",
+  "buttons": [
+    "A",
+    "B",
+    "X",
+    "Y",
+    "LB",
+    "RB",
+    "LT",
+    "RT"
+  ]
+}

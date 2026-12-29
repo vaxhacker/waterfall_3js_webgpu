@@ -1,6 +1,6 @@
 import { html, nothing, svg } from 'lit'
-import { acidGate } from '../sim/acid-patterns'
-import type { Sequence } from '../sim/sequencer'
+import { acidGate } from '@waterfallsim/studio/scene/acid-patterns'
+import type { Sequence } from '@waterfallsim/studio/scene/sequencer'
 
 /** The pitch plot and lenses use the same 32 steps as the sequencer. */
 export function phraseGraphic(phrase: Sequence, length: number, triggered: boolean) {

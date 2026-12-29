@@ -1,9 +1,9 @@
-import { audioPresets } from './audio-design'
-import { juliaStudy } from './orbit-study'
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
-import { mercuryLoop, sanctuary } from './studio-materials'
-import { sphereRecipes } from './suspended'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
+import { juliaStudy } from '@waterfallsim/studio/scene/orbit-study'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { mercuryLoop, sanctuary } from '@waterfallsim/studio/scene/studio-materials'
+import { sphereRecipes } from '@waterfallsim/studio/scene/suspended'
 
 // A record sleeve has to read when it is very small. Use one shape per
 // track, then let the modulation or the coalescence carry the motion.
@@ -140,7 +140,7 @@ export const sleeves: ReelScene[] = [
       fillColor: 0.78,
       fillHue: 282,
       audioRoot: 110,
-      audioOrbit: 36,
+      audioMixMetalTapeA: -9,
       audioTempo: 108,
       tempo: 108,
       audioPitch: -2,
@@ -245,7 +245,7 @@ export const sleeves: ReelScene[] = [
       frameYaw: 7,
       theme: 'Orchid',
       audioRoot: 55,
-      audioOrbit: 46,
+      audioReturnEchoCross: 92,
       audioPitch: -3,
       audioBreakPattern: 3,
       audioBreakHats: 37,

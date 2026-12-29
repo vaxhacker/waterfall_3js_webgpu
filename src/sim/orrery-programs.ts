@@ -1,4 +1,4 @@
-import { orreryDefaults, type Orrery } from './orrery'
+import { orreryDefaults, type Orrery } from '@waterfallsim/studio/scene/orrery'
 
 // A program changes only the model. Surface maps, sky palette, bounce,
 // world gravity, water and the separate Moonfall layer stay with the scene.

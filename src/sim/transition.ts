@@ -1,4 +1,4 @@
-import type { Transition } from './slides'
+import type { Transition } from '@waterfallsim/studio/scene/slides'
 
 // Both the mixer and the picture need this decision. Importing the slide
 // player itself would pull the scene catalog and renderer into audio.

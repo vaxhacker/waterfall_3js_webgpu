@@ -1,4 +1,4 @@
-import { plumage } from './aviary-birds'
+import { plumage } from '@waterfallsim/studio/ui/aviary-birds'
 
 /** Layered tropical plate. Draw just once per size, never on a meter
  * tick or a pan gesture. Portraits keep their aspect as the valley widens. */

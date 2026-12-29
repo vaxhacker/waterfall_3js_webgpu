@@ -1,41 +1,44 @@
-import { deviceControls, type VintageBanks, type Boards } from './vintage-effects'
-import { vintageInsert } from './vintage-kernel'
-import { vintagePlan } from './vintage-filter'
-import { sameVintage, type Vintage } from './vintage-design'
-import { analogStage } from './analog'
-import type { AnalogState } from './analog-design'
-import { audioNodes } from './audio-nodes'
-import { blkholeInsert } from './blkhole'
-import { blkhole, holeFields, type HoleKey } from './blkhole-design'
-import { afterFade, converterSeconds, delayBank } from './audio-timing'
-import { glueInsert, type KeyReader } from './bus-glue'
-import { masterConverter } from './converter'
-import { converter, converterKeys, type ConverterDesign } from './converter-design'
-import type { EffectChains, RackEffect } from './effect-chains'
-import type { AreaResponse } from './environmental-acoustics'
-import { dubInsert, combInsert } from './space-insert'
-import { dubDefaults, comb, spaceFields, type SpaceKey } from './space-design'
-import { fumarole, ventFields, type VentKey } from './fumarole-design'
-import { fumaroleInsert } from './fumarole'
-import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-catalog'
-import { audiowarmerInsert } from './audiowarmer'
-import { gate, gateFields, type GateKey } from './gate-design'
-import { studioInsert } from './studio-insert'
-import { colorInsert } from './color-insert'
-import { isColor } from './color-design'
-import { gateInsert } from './gate'
-import { bands, createEqualizer, eqKey, filterChoices, hasGain, outputEQDefaults, type EQSolo } from './equalizer'
-import { glue } from './glue-design'
+import { eqProbe, hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
+import { type VintageBanks, type Boards } from '@waterfallsim/studio/scene/vintage-effects'
+import { vintageInsert } from '@waterfallsim/studio/scene/vintage-kernel'
+import { vintagePlan } from '@waterfallsim/studio/scene/vintage-filter'
+import { sameVintage, type Vintage } from '@waterfallsim/studio/scene/vintage-design'
+import { pitchShift } from '@waterfallsim/studio/scene/concert-pitch'
+import { analogStage } from '@waterfallsim/studio/scene/analog'
+import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
+import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
+import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
+import { afterFade, converterSeconds, delayBank } from '@waterfallsim/studio/scene/audio-timing'
+import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
+import { masterConverter } from '@waterfallsim/studio/scene/converter'
+import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
+import type { EffectChains, RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { dubInsert, combInsert } from '@waterfallsim/studio/scene/space-insert'
+import { dubDefaults, comb, spaceFields, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
+import { fumarole, ventFields, type VentKey } from '@waterfallsim/studio/scene/fumarole-design'
+import { fumaroleInsert } from '@waterfallsim/studio/scene/fumarole'
+import { audiowarmer, warmFields, type WarmKey } from '@waterfallsim/studio/scene/audiowarmer-catalog'
+import { audiowarmerInsert } from '@waterfallsim/studio/scene/audiowarmer'
+import { gate, gateFields, type GateKey } from '@waterfallsim/studio/scene/gate-design'
+import { studioInsert } from '@waterfallsim/studio/scene/studio-insert'
+import { colorInsert } from '@waterfallsim/studio/scene/color-insert'
+import { isColor } from '@waterfallsim/studio/scene/color-design'
+import { gateInsert } from '@waterfallsim/studio/scene/gate'
+import { createEqualizer, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { glue } from '@waterfallsim/studio/scene/glue-design'
 import {
   deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
   type Binding, type ReverbKey, type TrackId,
-} from './insert-design'
-import { delayTimes } from './reverb'
-import { rooms } from './reverb-design'
-import { reverbInsert, type SpaceLibrary } from './reverb-insert'
-import { headKeys, tape, tapeKey, type TapeDesign } from './tape-design'
-import { tapeStage } from './tape-stage'
+} from '@waterfallsim/studio/scene/insert-design'
+import { delayTimes } from '@waterfallsim/studio/scene/reverb'
+import { rooms } from '@waterfallsim/studio/scene/reverb-design'
+import { reverbInsert, type SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
+import { headKeys, tape, tapeKey, type TapeDesign } from '@waterfallsim/studio/scene/tape-design'
+import { tapeStage } from '@waterfallsim/studio/scene/tape-stage'
 
+export { eqProbe } from '@waterfallsim/studio/scene/processor-routing'
 export type InsertStage = 'Source' | 'Channel' | RackEffect
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
@@ -60,26 +63,6 @@ function reader<K extends Port, T extends Record<K, number>>(
 // around unity spans 10^(±1/80), so .972 and 1.029 both send 1. The .001 floor is
 // −60 dB.
 const stepped = (loudness: number) => 10 ** (Math.round(40 * Math.log10(Math.max(.001, loudness))) / 40)
-
-export function eqProbe(keys: ReturnType<typeof deviceKeys>) {
-  // A legacy strip can contain a flat EQ without an explicit rack entry.
-  // Frequency, Q and on/off have no effect with unity gain. Probe only
-  // fields that can wake a flat stereo path, even on a reused live frame.
-  const shapes = bands.map(({ id }) => ({
-    gain: keys[eqKey('audio', `${id}Gain`)],
-    type: keys[eqKey('audio', `${id}Type`)],
-  }))
-  return (s: InsertFrame) => {
-    if ((s[keys.audioEqBypass] ?? 0) >= 0.5 || s[keys.audioEqMix] === 0) return false
-    if (s[keys.audioEqEngine] || s[keys.audioEqMode] || s[keys.audioEqTrim] || s[keys.audioEqLowCut] ||
-        (s[keys.audioEqHighCut] ?? 20000) < 20000) return true
-    for (const band of shapes) {
-      const shape = filterChoices[Math.round(s[band.type] ?? 0)]
-      if (!shape || s[band.gain] || !hasGain(shape[1])) return true
-    }
-    return false
-  }
-}
 
 type ColorStage = ReturnType<typeof colorInsert>
 
@@ -181,15 +164,12 @@ export function insertPath(
     pause: () => void
     update: (s: InsertFrame, open: boolean, loudness: number) => void
   }[] = []
-  const tapeBypassKey = id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass'
   function board(name: RackEffect, from: AudioNode) {
     if (!layout?.[name]) return from
     const outlet = gain(1)
     const unit = vintageInsert(outlet)
     connect(from, unit.input)
-    const [power, wet] = deviceControls(name)
-    const bypass = aux && name === 'Tape' ? tapeBypassKey : keys[power]
-    const mix = wet && !(aux && name === 'Tape') ? keys[wet] : undefined
+    const enabled = hostEnabled(id, name)
     let last: Vintage | undefined
     let plan: ReturnType<typeof vintagePlan> | undefined
     let level = 0
@@ -202,8 +182,10 @@ export function insertPath(
       },
       update(s: InsertFrame, open: boolean, loudness: number) {
         const before = unit.ready
-        const v = s.vintageFX?.[id]?.[name]
-        const on = v?.on && open && (s[bypass] ?? 0) < 0.5 && (!mix || (s[mix] ?? 100) > 0)
+        // A partial scene import can retain a legacy strip board. Give it
+        // the same precedence as the editor so it never plays twice.
+        const v = name === 'EQ+' && s.vintageEQ?.[id] ? undefined : s.vintageFX?.[id]?.[name]
+        const on = v?.on && open && enabled(s)
         if (!on) {
           if (last) unit.silence()
           last = undefined
@@ -236,6 +218,11 @@ export function insertPath(
     }
     const name = series[i]
     if (!name) break
+    if (name === 'EQ+') {
+      end = board(name, end)
+      taps[name] = end
+      continue
+    }
     // Reuse an adjacent input or the final fader for summation. The
     // standard Tape → EQ → Glue strip needs no intermediate unity gains.
     if (name === 'Peak') end = board(name, end)
@@ -329,7 +316,7 @@ export function insertPath(
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
     ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
-    : reader(deckFields, tape.defaults, keys))
+    : reader(deckFields, tape.defaults, deviceKeys(id)))
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
@@ -338,7 +325,8 @@ export function insertPath(
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)
   const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
-  const tapeBypass = aux ? (id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass') : keys.audioTapeBypass
+  const allowTape = deck && hostEnabled(id, 'Tape')
+  const allowGlue = compressor && hostEnabled(id, 'Glue')
   let first = true
   let parallel = false
   let closed = false
@@ -453,11 +441,14 @@ export function insertPath(
       // Master comes after the deck fader. Its note pads must still obey
       // low listening levels. Channel pads already pass through the fader.
       const level = s.audioLevel ?? 55
-      hole.update(readHole(s), open && level > 0, id === 'Master' ? Math.min(1, level / 55) : 1)
+      const frame = readHole(s)
+      frame.audioHoleRoot += pitchShift
+      hole.update(frame, open && level > 0, id === 'Master' ? Math.min(1, level / 55) : 1)
       if (direct && !before && hole.ready) void hole.ready.then(route)
     }
     if (resonator && readComb) {
       const before = resonator.ready, frame = readComb(s)
+      frame.audioCombPitch += pitchShift
       frame.loudness = stepped(loudness)
       resonator.update(frame, open)
       if (direct && !before && resonator.ready) void resonator.ready.then(route)
@@ -499,8 +490,8 @@ export function insertPath(
       frame.audioTempo = s.audioTempo ?? 96
       reverbOn = reverb.update(frame, open, area)
     }
-    if (compressor && readGlue) {
-      const on = open && (s[keys.audioGlueMix] ?? 0) > 0 && (s[keys.audioGlueBypass] ?? 0) < 0.5
+    if (compressor && readGlue && allowGlue) {
+      const on = open && allowGlue(s)
       if (on || glueOn) {
         if (!on) release = true
         const frame = readGlue(s)
@@ -510,9 +501,8 @@ export function insertPath(
         glueOn = on
       } else compressor.align(wait ?? 0, stageWait)
     }
-    if (deck && readTape) {
-      const enabled = open && (s[tapeBypass] ?? (aux ? 0 : 1)) < 0.5
-      const wet = enabled ? (aux ? 100 : s[keys.audioTapeMix] ?? 100) : 0
+    if (deck && readTape && allowTape) {
+      const wet = open && allowTape(s) ? (keys.audioTapeMix ? s[keys.audioTapeMix] ?? 100 : 100) : 0
       if (wet || tapeOn) {
         if (!wet) release = true
         deck.update(readTape(s), wet)

@@ -1,6 +1,6 @@
-import { mushrooms } from '../sim/life'
-import { controls, type Settings } from '../sim/settings'
-import { type ShroomLook, type ShroomPage, type ShroomSlider, shroomPageFor, shroomSliders } from './shroomz-settings'
+import { mushrooms } from '@waterfallsim/studio/scene/life'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { type ShroomLook, type ShroomPage, type ShroomSlider, shroomPageFor, shroomSliders } from '@waterfallsim/studio/ui/shroomz-settings'
 
 /** Snapshot the authored values only. No modulation routes, lighting or other scene settings. */
 export function shroomSnapshot(s: Settings): ShroomLook {

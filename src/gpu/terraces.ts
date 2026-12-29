@@ -1,10 +1,17 @@
-import type { Settings } from '../sim/settings'
-import { engagedColumn, insetRelief } from './reliefs'
-import type { Finish } from './architecture'
-import { wheelHub, wheelYaw } from '../sim/waterfront'
-import { box, turn as lathe, tau, type Point, type Profile, type Surface } from './waterfront-parts'
-import { furnaceBase, furnaceYaw } from '../sim/forge'
-import { furnace, sluice, tiltHammer } from './ore-forge'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { engagedColumn, insetRelief } from '@waterfallsim/studio/graphics/reliefs'
+import type { Finish } from '@waterfallsim/studio/graphics/architecture'
+import { wheelHub, wheelYaw } from '@waterfallsim/studio/scene/waterfront'
+import {
+  box,
+  turn as lathe,
+  tau,
+  type Point,
+  type Profile,
+  type Surface,
+} from '@waterfallsim/studio/graphics/waterfront-parts'
+import { furnaceBase, furnaceYaw } from '@waterfallsim/studio/scene/forge'
+import { furnace, sluice, tiltHammer } from '@waterfallsim/studio/graphics/ore-forge'
 
 type Triangle = (
   a: Point,

@@ -1,7 +1,7 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
 import spanSlider from './styles/span-slider.css'
 
 type Handle = 'from' | 'to'
@@ -23,7 +23,7 @@ const clip = (value: number, low = 0, high = ticks) => Math.min(high, Math.max(l
 /** A tenth-percent region with two independent edges. The handles face out
  * so even a one-tick region is editable with touch, mouse or keyboard. */
 export class SpanSlider extends LitElement {
-  static override styles = [...foundation, spanSlider]
+  static override styles = [...controlStyles, spanSlider]
   static override properties = {
     compact: { type: Boolean, reflect: true },
     label: {},

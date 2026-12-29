@@ -1,4 +1,4 @@
-import type { Bounds, Region } from './window-regions'
+import type { Bounds, Region } from '@waterfallsim/studio/ui/window-regions'
 
 type Read = (ratio: number) => void
 type Target = { listeners: Set<Read>; ratio?: number }

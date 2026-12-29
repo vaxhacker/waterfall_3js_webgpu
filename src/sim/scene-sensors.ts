@@ -1,14 +1,14 @@
-import {branching, BranchSensor} from './branches'
-import type { Simulation } from './dynamics'
-import type { WaterfallPickup } from './environmental-water'
-import { gustAtOrigin, rainStrikes } from './environment'
-import { PictureSignals } from './picture-signals'
-import { isTrigger, sceneSensors, pictureSensors, sensorIndex } from './scene-signals'
-import type { Settings } from './settings'
-import { flash } from './thermal'
-import { visiblePatterns } from './wet-patterns'
+import {branching, BranchSensor} from '@waterfallsim/studio/scene/branches'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { WaterfallPickup } from '@waterfallsim/studio/scene/environmental-water'
+import { gustAtOrigin, rainStrikes } from '@waterfallsim/studio/scene/environment'
+import { PictureSignals } from '@waterfallsim/studio/scene/picture-signals'
+import { isTrigger, sceneSensors, pictureSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { flash } from '@waterfallsim/studio/scene/thermal'
+import { visiblePatterns } from '@waterfallsim/studio/scene/wet-patterns'
 
-export type EdgeReader = (id: number) => Pick<SceneSensor, 'count' | 'age'> | undefined
+export type EdgeReader = (id: number) => Pick<SceneSensor, 'count' | 'age' | 'hit'> | undefined
 
 export const contactStrike = (s: Settings, contact: number) =>
   contact * (s.senseContacts / 100) * Math.sqrt(1 - s.senseReflections / 100)
@@ -28,6 +28,9 @@ export class SceneSensor {
   input = 0
   level = 0
   trigger = 0
+  // Strength of the discrete strike on this edge. A steady level can also
+  // cross threshold, but the first frame of a waterfall is not a contact.
+  hit = 0
   count = 0
   age = Infinity
   private high = false
@@ -40,7 +43,7 @@ export class SceneSensor {
   }
 
   silence() {
-    this.input = this.level = this.trigger = 0
+    this.input = this.level = this.trigger = this.hit = 0
     this.age = Infinity
     this.high = false
   }
@@ -53,8 +56,10 @@ export class SceneSensor {
     if (this.input < 0.56 * threshold) this.high = false
     const edge = edges && !this.high && this.input >= threshold
     if (edge) this.high = true
-    if ((edge || gain * hit >= threshold) && this.age + 1e-9 >= s.sceneCooldown / 1000) {
+    const strike = gain * hit
+    if ((edge || strike >= threshold) && this.age + 1e-9 >= s.sceneCooldown / 1000) {
       this.age = 0
+      this.hit = strike >= threshold ? Math.min(1, strike) : 0
       this.count = (this.count + 1) >>> 0
       this.trigger = 1
     } else if (this.trigger > 0) {

@@ -1,4 +1,4 @@
-import { bandID, bands, eqKey, filterChoices, outputEQControls, type EQField, type Tuning } from './equalizer'
+import { bandID, bands, eqKey, filterChoices, outputEQControls, type EQField, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 // A file describes the authored EQ, including any dormant second curve.
 // The mixer translates these Master addresses to the destination strip.

@@ -1,7 +1,7 @@
-import { hasGorge } from './basalt-gorge'
-import { hasLakeCliff } from './lake-cliff'
-import { slides, type SlideWorld } from './rock-slide'
-import type { Settings } from './settings'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { slides, type SlideWorld } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type World = SlideWorld & Pick<Settings, 'sideJets'>
 /** How strong the shaders draw the small falls beside the main one. A lake

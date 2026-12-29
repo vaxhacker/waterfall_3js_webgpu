@@ -1,11 +1,11 @@
 import { Frustum, Sphere, type Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
-import { framingKeys } from '../sim/framing'
-import { palmKinds, palmTerrain } from '../sim/palms'
-import { redwoodGround } from '../sim/redwoods'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { kindRows, kindTable, palmForms } from './palm-kinds'
-import { buildPalms, palmParts, type PalmPart, type Range } from './palm-mesh'
+import { framingKeys } from '@waterfallsim/studio/scene/framing'
+import { palmKinds, palmTerrain } from '@waterfallsim/studio/scene/palms'
+import { redwoodGround } from '@waterfallsim/studio/scene/redwoods'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { kindRows, kindTable, palmForms } from '@waterfallsim/studio/graphics/palm-kinds'
+import { buildPalms, palmParts, type PalmPart, type Range } from '@waterfallsim/studio/graphics/palm-mesh'
 import {
   clearFalls,
   fallsSight,
@@ -15,9 +15,9 @@ import {
   underPalms,
   type Palm,
   type Shrub,
-} from './palm-sites'
-import { palmLens, viewKey } from './palm-view'
-import { linearProjection, mirrorExtent } from './scan-visibility'
+} from '@waterfallsim/studio/graphics/palm-sites'
+import { palmLens, viewKey } from '@waterfallsim/studio/graphics/palm-view'
+import { linearProjection, mirrorExtent } from '@waterfallsim/studio/graphics/scan-visibility'
 
 /** Trunks of one palm, as the shader draws them. */
 interface Stem extends Palm {

@@ -133,19 +133,19 @@ export async function checkPathTours(page, app, shell, shot, second) {
   assert.equal(await app.evaluate(el => el.lab.paths.current.time), 2)
   console.log('Cold seek, paused Stop and Shift preserve the requested camera')
 
-  // Lisp restores Hold before either camera gets its first frame.
+  // WaterfallScript restores Hold before either camera gets its first frame.
   await app.evaluate((el, scenes) => {
     el.openTour({
       name: 'Held seek', loop: true,
       cues: scenes.map(scene => ({ scene, hold: 1, mode: 'Soft morph', out: .5, in: .5 })),
     })
-    el.lispPlayback({ action: 'pause' })
-    el.lispPlayback({ action: 'seek', seconds: 1.5 })
+    el.scriptPlayback({ action: 'pause' })
+    el.scriptPlayback({ action: 'seek', seconds: 1.5 })
   }, scenes)
   await until(el => el.tour.position === 1 && el.lab.paths.current?.time === 0)
   assert.deepEqual(await app.evaluate(el =>
-    [el.lispClock().time, el.tour.held, el.lab.camera.camera.position.x]), [2, true, 3])
-  await app.evaluate(el => el.lispPlayback({ action: 'resume' }))
+    [el.scriptClock().time, el.tour.held, el.lab.camera.camera.position.x]), [2, true, 3])
+  await app.evaluate(el => el.scriptPlayback({ action: 'resume' }))
   await until(el => el.tour.elapsedHold > 0 && el.lab.paths.current?.time === el.tour.elapsedHold)
-  console.log('A paused Lisp seek finishes the morph and holds the incoming flight until Resume')
+  console.log('A paused WaterfallScript seek finishes the morph and holds the incoming flight until Resume')
 }

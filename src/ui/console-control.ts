@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { css, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { SettingHold } from '../sim/drivers'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { retireWhenHidden } from './scene-gesture'
-import { ScenePart } from './scene-part'
+import type { SettingHold } from '@waterfallsim/studio/scene/drivers'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { retireWhenHidden } from '@waterfallsim/studio/ui/scene-gesture'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 
 /** The console owner translates a reading into one or more settings. Keep the
  * input and its rollback with the part that made it, even as the sky turns. */

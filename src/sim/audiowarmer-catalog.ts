@@ -1,10 +1,10 @@
 /** Combine configured controls with the same optional hardware used by Tape. */
-import { audiowarmer as base, warmPresets as factory, type WarmFrame as Basic } from './audiowarmer-design'
-import { tapeBias, tapeStock } from './coating-design'
-import { gridDrive, valveBias, valveModel, valveSag } from './valve-design'
-import { extendDials } from './dials'
+import { audiowarmer as base, warmPresets as factory, type WarmFrame as Basic } from '@waterfallsim/studio/scene/audiowarmer-design'
+import { tapeBias, tapeStock } from '@waterfallsim/studio/scene/coating-design'
+import { gridDrive, valveBias, valveModel, valveSag } from '@waterfallsim/studio/scene/valve-design'
+import { extendDials } from '@waterfallsim/sdk/parameters/dials'
 
-export { squeeze } from './audiowarmer-design'
+export { squeeze } from '@waterfallsim/studio/scene/audiowarmer-design'
 
 const threshold = (name: string) => [0, name + ' limit', -12, 12, .1, 'dB',
   'Offset the −14 dB threshold in Three bands. Negative values press this band earlier.'] as const
@@ -71,4 +71,7 @@ export const warmPresets = {
     audioWarmLowLimit: 3, audioWarmLowRelease: 2, audioWarmMidBend: 9, audioWarmHighBend: 4, audioWarmHighRelease: .6,
     audioWarmStock: 1, audioWarmFlux: 55, audioWarmBias: 16,
   },
+  ...Object.fromEntries(Object.entries(factory)
+    .filter(([, patch]) => patch.audioWarmMachine > 0)
+    .map(([name, patch]) => [name, { ...start, ...patch }])),
 } satisfies Record<string, typeof start>

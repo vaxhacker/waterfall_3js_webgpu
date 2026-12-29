@@ -1,6 +1,6 @@
-import { sceneIR } from './field-mic-design'
-import type { Settings } from './settings'
-import type { Cue } from './tours'
+import { sceneIR } from '@waterfallsim/studio/scene/field-mic-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Cue } from '@waterfallsim/studio/scene/tours'
 
 // The station broadcasts ten bars per stop at 100 BPM. The incoming deck
 // starts on bar ten. Every exit, including the return to the dam, is one bar.
@@ -10,7 +10,7 @@ function stop(scene: string, take: Take, model: number, rail: number, across: nu
   return {
     scene, mode: 'Soft morph', hold: 21.6, out: 1.2, in: 1.2, feather: 92, warp: 10, swirl: 0,
     patch: {
-      intro: 0, tempo: 100, audioTempo: 100, audioNightGlass: 82,
+      intro: 0, tempo: 100, audioTempo: 100,
       audioField: 52, audioFieldTake: tape[take], audioFieldIn: 0, audioFieldOut: 100,
       audioFieldAttack: 0, audioFieldRelease: 0, audioFieldRigEnable: 1,
       audioFieldRigMix: 72, audioFieldRigSpace: sceneIR, audioFieldRigWet: 31,
@@ -18,7 +18,7 @@ function stop(scene: string, take: Take, model: number, rail: number, across: nu
       audioRoot: 98, audioRoar: 17, audioSpray: 11, audioDrops: 6,
       audioGrainLive: 0, audioGrainSize: 226, audioDensity: 11, audioSpread: 32,
       audioGrains: 0, audioBells: 0, audioBeat: 0, audioPad: 0, audioChoir: 0,
-      audioEuclid: 0, audioSynth: 0, audioHammer: 0, audioEcho: 24, audioSwing: 11,
+      audioEuclid: 0, audioSynth: 0, audioHammer: 0, audioMixGrainsTapeA: mix.audioGrains ? -11 : -60, audioSwing: 11,
       ...mix,
     },
   }
@@ -35,11 +35,11 @@ export const nightTour = {
     }),
     stop('The Bell in the Leaf', 'cistern', 4, 2, 61, {
       audioField: 47, audioFieldRigWet: 18, audioSynthPattern: 5, audioGrains: 21, audioPitch: -5,
-      audioPlayhead: 49, audioPad: 14, audioRoot: 196, audioNightGlass: 100,
+      audioPlayhead: 49, audioPad: 14, audioRoot: 196,
     }),
     // The hammer is still clocked by the visible machine, never the sequencer.
     stop('The Drowned Forge', 'spillway', 1, 1, 36, {
-      audioHammer: 63, audioBellWidth: 78, audioPad: 17, audioBeat: 32, audioField: 35,
+      audioHammer: 63, audioBellWidth: 78, audioMixBellsTapeA: -9, audioPad: 17, audioBeat: 32, audioField: 35,
       audioEuclid: 29, audioRing1Voice: 3, audioRing1Steps: 16, audioRing1Pulses: 3, audioRing1Level: 71,
       audioRing2Voice: 6, audioRing2Steps: 13, audioRing2Pulses: 2, audioRing2Level: 60, audioRing3Level: 0,
     }),

@@ -1,5 +1,11 @@
-import { type DeerMesh, loft, mirrorJoint, skins } from './deer-form'
-import { jointIndex, rigOf, type Animal, type Joint, type Point3 } from './deer-rig'
+import { type DeerMesh, loft, mirrorJoint, skins } from '@waterfallsim/studio/graphics/deer-form'
+import {
+  jointIndex,
+  rigOf,
+  type Animal,
+  type Joint,
+  type Point3,
+} from '@waterfallsim/studio/graphics/deer-rig'
 
 /** Rows of one claw from the crown to the ground: how far down, how far it has
  * run forward, and how wide it is. */

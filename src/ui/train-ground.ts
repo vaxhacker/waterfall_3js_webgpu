@@ -1,5 +1,5 @@
-import { carriesTrain } from '../gpu/christmas/gifts'
-import type { Planting } from './planting'
+import { carriesTrain } from '@waterfallsim/studio/graphics/christmas/gifts'
+import type { Planting } from '@waterfallsim/studio/ui/planting'
 
 /** Whether a toy train can run around any tree of a scene. Laying a track
  * takes a while, so each look tries one tree, and only once the trees rest. */

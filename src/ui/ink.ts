@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import { brush, placed, shape, type Place } from './brush'
+import { brush, placed, shape, type Place } from '@waterfallsim/studio/ui/brush'
 
 /** Draws in the manner of nineties clip art, at one place in a picture: flat
  * color over its own ink. The ink sits a little down and to the right, so a

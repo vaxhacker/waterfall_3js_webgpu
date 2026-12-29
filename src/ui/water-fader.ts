@@ -1,4 +1,4 @@
-import { FlowSlider } from './fields'
+import { FlowSlider } from '@waterfallsim/studio/ui/fields'
 import skin from './styles/water-fader.css'
 
 /** The shared slider in the lacquer of WHITEWATER: a cut slot, an orange

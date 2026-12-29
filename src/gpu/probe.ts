@@ -1,10 +1,16 @@
-import { sphereOptics } from '../sim/suspended'
-import { zones, type Zone } from '../sim/zones'
-import { measure, tileAt, unpackTile, type ProbeImage, type ProbeRequest } from '../sim/eyedropper'
-import { balls, type Settings } from '../sim/settings'
-import { sluice } from '../sim/foundry'
+import { sphereOptics } from '@waterfallsim/studio/scene/suspended'
+import { zones, type Zone } from '@waterfallsim/studio/scene/zones'
+import {
+  measure,
+  tileAt,
+  unpackTile,
+  type ProbeImage,
+  type ProbeRequest,
+} from '@waterfallsim/studio/scene/eyedropper'
+import { balls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { sluice } from '@waterfallsim/studio/scene/foundry'
 
-export type { ProbePoint } from '../sim/eyedropper'
+export type { ProbePoint } from '@waterfallsim/studio/scene/eyedropper'
 
 export interface MaterialWeight {
   zone: Zone

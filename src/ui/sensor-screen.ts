@@ -1,20 +1,21 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, svg, type PropertyValues } from 'lit'
-import { sceneSensors, sensorIndex, isPictureLane, isTrigger, type SceneLane } from '../sim/scene-detectors'
-import { quietReason } from './sensor-layout'
-import { sensorMarks } from './sensor-marks'
-import type { Settings } from '../sim/settings'
-import type { Sidechain } from '../sim/sidechain'
-import { emit } from './events'
-import { HeldSettings } from './held-value'
-import { ScenePart } from './scene-part'
-import { VisibleMeter } from './visible-meter'
-import { signalPercent as percent } from './signal-meter'
-import { foundation } from './foundation'
+import { sceneSensors, sensorIndex, isPictureLane, isTrigger, type SceneLane } from '@waterfallsim/studio/scene/scene-detectors'
+import { quietReason } from '@waterfallsim/studio/ui/sensor-layout'
+import { sensorMarks } from '@waterfallsim/studio/ui/sensor-marks'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { signalPercent as percent } from '@waterfallsim/studio/ui/signal-meter'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/sensor-screen.css'
 
 
-const db = (v: number) => v > 0 ? Math.max(-72, 20 * Math.log10(v)) : -72
+const db = (v: number) => v > 0 ? Math.max(-72, amplitudeDb(v)) : -72
 const reading = (v: number) => v > 0 ? (db(v) === -72 ? '≤−72' : db(v).toFixed(1)) : '−∞'
 const points = 72
 const y = (v: number) => Math.round(-db(v) * 10) / 10

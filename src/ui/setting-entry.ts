@@ -1,16 +1,17 @@
-import { saturation, waterFilm } from '../sim/decompression'
-import { worksRunning } from '../sim/headworks-design'
-import { gorgeLand } from '../sim/basalt-gorge'
-import { lakeLand } from '../sim/lake-cliff'
-import { excavated } from '../sim/liminal'
-import type { Settings } from '../sim/settings'
-import { stationRoof } from '../sim/station'
-import { settingLabel } from './catalog'
-import { checkerBank } from './checker'
-import type { Field } from './fields'
-import { growthBank } from './growth'
-import { instrumentFor } from './instrument-catalog'
-import { inExplorer } from './paths'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import { saturation, waterFilm } from '@waterfallsim/studio/scene/decompression'
+import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import { gorgeLand } from '@waterfallsim/studio/scene/basalt-gorge'
+import { lakeLand } from '@waterfallsim/studio/scene/lake-cliff'
+import { excavated } from '@waterfallsim/studio/scene/liminal'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { stationRoof } from '@waterfallsim/studio/scene/station'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { checkerBank } from '@waterfallsim/studio/ui/checker'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { growthBank } from '@waterfallsim/studio/ui/growth'
+import { instrumentFor } from '@waterfallsim/studio/ui/instrument-catalog'
+import { inExplorer } from '@waterfallsim/studio/ui/paths'
 
 const either = (field: Field, ...fields: Field[]) => fields.includes(field)
 const waterline = ['floodEnabled', 'floodBase', 'floodPulse', 'floodPeriod', 'floodHold'] satisfies Field[]
@@ -27,6 +28,18 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
   if (key === 'highlights' && !s.hdr) return on('hdr')
   if (either(key, 'floorDrain', 'floorRelief', 'floorErosion') && !s.hardFloor) return on('hardFloor')
   if (key === 'depth' && s.hardFloor) return off('hardFloor')
+  if (either(key, 'beachWidth', 'oceanSwell')) {
+    if (s.region !== 'Lake cliff') return ['region', 'Choose the Lake cliff landscape']
+    const base = sceneBase(s)
+    if (base === 'gallery') return ['hallCut', 'Leave the landscape in place']
+    if (base === 'pool') return off('resortEnabled')
+    if (!lakeLand(s)) {
+      const cut = s.cityBasin > 0 ? 'cityBasin' : s.citySluice > 0 ? 'citySluice' : 'machineCut'
+      return [cut, `Set ${settingLabel(cut)} to zero`]
+    }
+    if (key === 'oceanSwell' && s.hardFloor) return off('hardFloor')
+    if (key === 'oceanSwell' && !s.ripple) return ['ripple', 'Raise Ripple strength']
+  }
   if (key.startsWith('flood')) {
     if (s.hardFloor) return off('hardFloor')
     if (worksRunning(s) && either(key, ...waterline)) return ['worksEnabled', 'HEADWORKS sets the waterline. Turn off HEADWORKS']

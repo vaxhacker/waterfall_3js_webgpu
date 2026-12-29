@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import { markFalls, markLeaf } from './hemp-mark'
-import { signLetters } from './sign-letters'
+import { markFalls, markLeaf } from '@waterfallsim/studio/ui/hemp-mark'
+import { signLetters } from '@waterfallsim/studio/ui/sign-letters'
 import styles from './styles/growroom-prop.css'
 
 /** A tied hemp sack, stamped in green ink. */

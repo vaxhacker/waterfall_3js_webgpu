@@ -1,13 +1,13 @@
-import { darkroomKeys } from '../sim/darkroom-programs'
-import { lensKeys } from '../sim/lens'
-import { activeProfile, activeFilter } from '../sim/lens-profiles'
-import { philterKeys, displayActive } from '../sim/philter'
-import { textureIds } from '../sim/settings'
-import { textureKeys } from '../sim/texture-programs'
-import { sendKey } from '../sim/zone-effects'
-import { zones } from '../sim/zones'
-import { gripKeys } from './motion-layout'
-import { defineApp } from './app-definition'
+import { darkroomKeys } from '@waterfallsim/studio/scene/darkroom-programs'
+import { lensKeys } from '@waterfallsim/studio/scene/lens'
+import { activeProfile, activeFilter } from '@waterfallsim/studio/scene/lens-profiles'
+import { philterKeys, displayActive } from '@waterfallsim/studio/scene/philter'
+import { textureIds } from '@waterfallsim/studio/scene/settings'
+import { textureKeys } from '@waterfallsim/studio/scene/texture-programs'
+import { sendKey } from '@waterfallsim/studio/scene/zone-effects'
+import { zones } from '@waterfallsim/studio/scene/zones'
+import { gripKeys } from '@waterfallsim/studio/ui/motion-layout'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const imageApps = [
   defineApp({

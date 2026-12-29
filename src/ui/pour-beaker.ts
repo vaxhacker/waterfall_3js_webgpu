@@ -1,5 +1,5 @@
-import { color } from './pour-light'
-import { pourProfile, type Pigment, type PourModel } from './pour-model'
+import { color } from '@waterfallsim/studio/ui/pour-light'
+import { pourProfile, type Pigment, type PourModel } from '@waterfallsim/studio/ui/pour-model'
 
 type Pen = CanvasRenderingContext2D
 const tau = Math.PI * 2

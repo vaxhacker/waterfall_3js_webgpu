@@ -1,7 +1,7 @@
-import { centreLines, type Lines } from '../lettering/pen'
-import { follow, sheet, type Paper } from './brushes'
-import { standIn, type DrawnLine } from './drawn'
-import { fontOf } from './type'
+import { centreLines, type Lines } from '@waterfallsim/studio/ui/lettering/pen'
+import { follow, sheet, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { standIn, type DrawnLine } from '@waterfallsim/studio/ui/titles/drawn'
+import { fontOf } from '@waterfallsim/studio/ui/titles/type'
 
 export interface PixelPen {
   /** Height of a capital and thickness of a stroke, in pixels of the small picture. */

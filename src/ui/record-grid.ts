@@ -1,4 +1,4 @@
-import { focusedKey } from '../controls/focused-key'
+import { focusedKey } from '@waterfallsim/sdk/input'
 import { html, nothing, type TemplateResult } from 'lit'
 
 interface Column {

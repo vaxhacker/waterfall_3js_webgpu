@@ -1,42 +1,47 @@
-import { railVertices } from './benson-bridge'
-import { hasGorge } from '../sim/basalt-gorge'
-import { boils } from '../sim/boil-away'
-import { hasBranches } from '../sim/branches'
-import { floodActive } from '../sim/flood-memory'
-import { hasIceCone } from '../sim/ice-cone'
-import { hasIceFront } from '../sim/ice-front'
-import { hasBuildings, landParts } from '../sim/land-parts'
-import { shareOf } from '../sim/liquid-mix'
-import { lichenGrows, mossGrows } from '../sim/moss'
-import { moteBatches } from '../sim/motes'
-import { palmGrove } from '../sim/palms'
-import { rocksPlaced } from '../sim/placed-rocks'
-import type { FallsLook } from '../sim/real-falls'
-import { redwoodsGrow } from '../sim/redwoods'
-import { orderedPasses, passPriority } from '../sim/render-priority'
-import { slides } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import { boiling } from '../sim/thermal'
-import { stainActive } from '../sim/water-stain'
-import { localSheet } from '../sim/whitewater'
-import { coverageUniforms } from '../sim/zone-effects'
-import { softBamboo } from './bamboo'
-import { hasVines } from './creepers'
-import { warmDye } from './dye-atlas'
-import { frontPasses } from './ice-front'
-import { lavaBurning } from './lava-fire'
-import { LocalReflection } from './local-reflection'
-import type { Looks } from './looks'
-import { mistActive } from './mist'
-import { coatPlants, coatSupports, strandsGrow } from './moss-coat'
-import { openingDetails, photographic, sheetLook } from './opening'
-import { fallsPass, type LandPass, type Rock, type ScenePipelines } from './pipelines'
-import { warmPost } from './post-processing'
-import { birdPlumage, type PropPass, type SceneProp, sceneProps } from './props'
-import { rainOnWater } from './rain-contacts'
-import { Relief } from './relief'
-import { treeRootPasses } from './tree-root-draw'
-import { warmPatterns } from './wet-patterns'
+import { railVertices } from '@waterfallsim/studio/graphics/benson-bridge'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { boils } from '@waterfallsim/studio/scene/boil-away'
+import { hasBranches } from '@waterfallsim/studio/scene/branches'
+import { floodActive } from '@waterfallsim/studio/scene/flood-memory'
+import { hasIceCone } from '@waterfallsim/studio/scene/ice-cone'
+import { hasIceFront } from '@waterfallsim/studio/scene/ice-front'
+import { hasBuildings, landParts } from '@waterfallsim/studio/scene/land-parts'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { lichenGrows, mossGrows } from '@waterfallsim/studio/scene/moss'
+import { moteBatches } from '@waterfallsim/studio/scene/motes'
+import { palmGrove } from '@waterfallsim/studio/scene/palms'
+import { rocksPlaced } from '@waterfallsim/studio/scene/placed-rocks'
+import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
+import { redwoodsGrow } from '@waterfallsim/studio/scene/redwoods'
+import { orderedPasses, passPriority } from '@waterfallsim/studio/scene/render-priority'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { boiling } from '@waterfallsim/studio/scene/thermal'
+import { stainActive } from '@waterfallsim/studio/scene/water-stain'
+import { localSheet } from '@waterfallsim/studio/scene/whitewater'
+import { coverageUniforms } from '@waterfallsim/studio/scene/zone-effects'
+import { softBamboo } from '@waterfallsim/studio/graphics/bamboo'
+import { hasVines } from '@waterfallsim/studio/graphics/creepers'
+import { warmDye } from '@waterfallsim/studio/graphics/dye-atlas'
+import { frontPasses } from '@waterfallsim/studio/graphics/ice-front'
+import { lavaBurning } from '@waterfallsim/studio/graphics/lava-fire'
+import { LocalReflection } from '@waterfallsim/studio/graphics/local-reflection'
+import type { Looks } from '@waterfallsim/studio/graphics/looks'
+import { farbankActive, mistActive } from '@waterfallsim/studio/graphics/mist'
+import { coatPlants, coatSupports, strandsGrow } from '@waterfallsim/studio/graphics/moss-coat'
+import { openingDetails, photographic, sheetLook } from '@waterfallsim/studio/graphics/opening'
+import {
+  fallsPass,
+  type LandPass,
+  type Rock,
+  type ScenePipelines,
+} from '@waterfallsim/studio/graphics/pipelines'
+import { warmPost } from '@waterfallsim/studio/graphics/post-processing'
+import { birdPlumage, type PropPass, type SceneProp, sceneProps } from '@waterfallsim/studio/graphics/props'
+import { rainOnWater } from '@waterfallsim/studio/graphics/rain-contacts'
+import { Relief } from '@waterfallsim/studio/graphics/relief'
+import { treeRootPasses } from '@waterfallsim/studio/graphics/tree-root-draw'
+import { warmPatterns } from '@waterfallsim/studio/graphics/wet-patterns'
 
 export interface HintOptions {
   /** A cut or staged scene can ignore the outgoing falls. */
@@ -117,7 +122,7 @@ export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
     lake: own.includes('lake'),
     flooded: floodActive(s),
     glisten,
-    misty: glisten && !view.miniature && mistActive(s),
+    misty: !view.miniature && (farbankActive(s) || (glisten && mistActive(s))),
     boil: boils(s),
   }
   for (const warm of hintOrder) warm(s, view, plan)
@@ -153,6 +158,7 @@ function warmLighting(s: Settings, view: SceneView, { edit, roots }: HintPlan) {
     if (s.poppies > 0) p.warm('poppyShadow')
     if (palmGrove(s)) p.warm('groveShadow')
     if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
+    if (s.horses) p.warm('horseShadow')
     if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
   }
   if (s.sunColumns) {
@@ -181,6 +187,10 @@ function warmFinish(s: Settings, view: SceneView, { edit, morph = false }: HintP
 function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, roots, target }: HintPlan) {
   const { pipelines: p, looks, miniature } = view
   const prepare = (item: SceneProp) => p.warmProp(item, shaped)
+  if (s.pourLocked) {
+    p.warm('glass', shaped)
+    if (s.crown && !s.hardFloor) p.warm('crown', shaped)
+  }
   if (target === 'staged') view.props.warm(s, birdPlumage(s, miniature), prepare)
   else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
   if (roots) prepare(roots.surface)
@@ -199,6 +209,7 @@ function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, root
     for (const plant of coatPlants(s))
       for (const support of coatSupports(s)) p.warm(`${plant}${support}`, shaped)
   }
+  if (s.horses) p.warm('horses', shaped)
   if (s.deer)
     for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
   if (redwoodsGrow(s) && !p.lookingAhead) {
@@ -262,7 +273,7 @@ function warmEffects(s: Settings, view: SceneView, plan: HintPlan) {
       if (flooded) p.warm('floodSlideStone', shaped)
     }
     for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
-    if (photographic(s) && mistActive(s) && !miniature) p.warm('mistSlideSpray', shaped)
+    if (mistActive(s) && !miniature) p.warm('mistSlideSpray', shaped)
   }
 }
 

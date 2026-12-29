@@ -1,6 +1,6 @@
-import { pngChunk, pngSignature, tagPNG } from './png'
-import type { PhotoProof } from './photo-proof'
-import type { PhotoPlan, ProgressListener } from './photo'
+import { pngChunk, pngSignature, tagPNG } from '@waterfallsim/studio/scene/png'
+import type { PhotoProof } from '@waterfallsim/studio/scene/photo-proof'
+import type { PhotoPlan, ProgressListener } from '@waterfallsim/studio/scene/photo'
 
 /** Reassemble complete RGB scanlines a few at a time. Only the current
  * row band crosses into JS. The original passes can stay in Blob storage,

@@ -1,5 +1,5 @@
-import { codeRecipes, terminal } from '../sim/night-effects'
-import type { ParameterBankSpec } from './parameter-bank'
+import { codeRecipes, terminal } from '@waterfallsim/studio/scene/night-effects'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const skyTerminalBank: ParameterBankSpec = {
   title: 'sky terminal',

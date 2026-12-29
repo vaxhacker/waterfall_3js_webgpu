@@ -1,4 +1,4 @@
-import { duration, Flight, pose, type Track } from './pathfinder'
+import { duration, Flight, pose, type Track } from '@waterfallsim/studio/scene/pathfinder'
 
 // A visit is a single stop, even if two adjacent stops share the same scene.
 // The tour owns time. Only a standalone scene advances and wraps its own clock.

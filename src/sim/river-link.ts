@@ -1,11 +1,11 @@
-import { riverFlow } from './discharge'
-import { bindWorks, type Headworks } from './headworks'
-import { worksRunning } from './headworks-design'
-import { flowFor, riverSupply } from './inflow'
-import { isMacro } from './macro-dials'
-import { hasMacroRoute } from './macros'
-import { copySettings } from './frames'
-import { controls, type Parameter, type Settings } from './settings'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { bindWorks, type Headworks } from '@waterfallsim/studio/scene/headworks'
+import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import { flowFor, riverSupply } from '@waterfallsim/studio/scene/inflow'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { hasMacroRoute } from '@waterfallsim/studio/scene/macros'
+import { copySettings } from '@waterfallsim/studio/scene/frames'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 const within = (key: 'flow' | 'riverVelocity', value: number) =>
   Math.min(controls[key][2], Math.max(controls[key][1], value))

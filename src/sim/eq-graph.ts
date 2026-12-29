@@ -1,7 +1,7 @@
-import { masterDelay } from '../audio/mastering'
-import { masteringLane, prepareMinimum } from './mastering-path'
-import { atAudioTime, audioNodes, stereoAnalysers } from './audio-nodes'
-import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from './equalizer'
+import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
+import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
+import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 type Bank = Plan['common']
@@ -168,42 +168,22 @@ function plotReader(tap: AudioNode, release: () => void) {
   // 8192 samples of history at 44.1/48 kHz. Keep the short time-domain
   // window for transients. Only the visible meter pays for a longer FFT.
   const { meters, samples, start, disconnect } = stereoAnalysers(ctx, feed, 0.16)
-  const resolution = samples.length / ctx.sampleRate
-  let edges = new Uint16Array(0)
-  // Map logarithmic cells once per display size. At low frequencies a
-  // single FFT line can span many columns. Above Nyquist draw silence.
-  function boundaries(length: number) {
-    if (edges.length === length+1) return
-    edges=new Uint16Array(length+1)
-    for(let i=0;i<=length;i++)
-      edges[i]=Math.min(samples.length/2,Math.max(1,Math.round(20*resolution*1000**(i/length))))
-  }
+  const other = new Float32Array(samples.length)
+  const spectrum = stereoSpectrum(ctx.sampleRate, samples.length)
   let closed = false
-  for (const meter of meters) meter.smoothingTimeConstant = 0.58
   function read(bins?: Float32Array, left?: Float32Array, right?: Float32Array) {
     if (closed || (ctx.state !== 'running' && !('startRendering' in ctx))) return false
-    if (bins) {bins.fill(0);boundaries(bins.length)}
-    for (const [ear, meter] of meters.entries()) {
-      if (bins) {
-        meter.getFloatFrequencyData(samples)
-        let first = edges[0]!
-        for (let i = 0; i < bins.length; i++) {
-          const next = edges[i+1]!
-          const end = Math.min(meter.frequencyBinCount, Math.max(first + 1, next))
-          let peak = -90
-          for (let k = first; k < end; k++) peak = Math.max(peak, samples[k]!)
-          bins[i] = Math.max(bins[i]!, Math.min(1, (peak + 90) / 90))
-          first = next
-        }
-      }
-      const wave = ear ? right : left
+    if (bins || left) meters[0]!.getFloatTimeDomainData(samples)
+    if (bins || right) meters[1]!.getFloatTimeDomainData(other)
+    if (bins) spectrum(samples, other, bins)
+    for (let ear = 0; ear < 2; ear++) {
+      const wave = ear ? right : left, data = ear ? other : samples
       if (!wave) continue
-      meter.getFloatTimeDomainData(samples)
       let first = start
       for (let i = 0; i < wave.length; i++) {
         const end = start + Math.round(((i + 1) * (samples.length - start)) / wave.length)
         let peak = 0
-        for (let k = first; k < end; k++) if (Math.abs(samples[k]!) > Math.abs(peak)) peak = samples[k]!
+        for (let k = first; k < end; k++) if (Math.abs(data[k]!) > Math.abs(peak)) peak = data[k]!
         wave[i] = peak
         first = end
       }

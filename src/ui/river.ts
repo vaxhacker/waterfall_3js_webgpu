@@ -1,8 +1,8 @@
-import { appBanks } from './app-banks'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing } from 'lit'
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { emit, SettingsPanel } from './fields'
-import './preset-picker'
+import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/preset-picker'
 import controlStack from './styles/control-stack.css'
 import riverStyles from './styles/river.css'
 

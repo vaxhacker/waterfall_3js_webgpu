@@ -1,8 +1,8 @@
-import { flyby } from './scene-sounds'
-import { drawingRecipes } from './drawing'
-import { maskRecipes } from './mask'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby } from '@waterfallsim/studio/scene/scene-sounds'
+import { drawingRecipes } from '@waterfallsim/studio/scene/drawing'
+import { maskRecipes } from '@waterfallsim/studio/scene/mask'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const draw = shoot(
   {
@@ -293,7 +293,8 @@ export const lightTour: ReelScene[] = [
       audioChantGroup: 1,
       audioChantPace: 0.75,
       audioChantReply: 55,
-      audioEcho: 32,
+      audioMixChantTapeA: -10,
+      audioReturnEchoFeedback: 27,
     },
     dissolve(23, 4),
     ['1990s', '90s anime', 'traditional cel', 'rain', 'lantern', 'fireflies'],

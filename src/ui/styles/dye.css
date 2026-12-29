@@ -14,12 +14,12 @@
   --desk-corner: 4px;
   --desk-round: 4px;
   --desk-face: #122633;
-  --desk-thumb: 12px;
+  --slider-thumb-width: 12px;
   --desk-highlight: linear-gradient(#0f25402e,#0f25402e);
   --desk-field-ink: #112e46;
   --desk-field-bg: #fffef2;
   --desk-control: none;
-  --desk-track: 6px;
+  --slider-track-height: 6px;
   --desk-field: inset 0 0 0 1px #344c6157;
   --silver-ink: #172941;
   --ui-muted: #364961;

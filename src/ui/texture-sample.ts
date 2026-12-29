@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { ScenePart } from './scene-part'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 import { html, type PropertyValues } from 'lit'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { finishDials, hasFineDetail } from '../sim/texture-programs'
-import { emit } from './events'
-import { GestureAxis } from './gesture-axis'
+import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { finishDials, hasFineDetail } from '@waterfallsim/studio/scene/texture-programs'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
 import styles from './styles/texture-sample.css'
 
 type RGB = readonly [number, number, number]

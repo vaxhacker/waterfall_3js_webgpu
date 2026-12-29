@@ -13,6 +13,7 @@ const { outputFiles } = await build({
       export { BrinStudio } from './src/ui/brin-studio'
       export { CarrierStudio } from './src/ui/carrier-studio'
       export { TekherPad } from './src/ui/tekher-pad'
+      import './src/ui/field-mic-desk'
       import './src/ui/didgeridoo'
       export { defaults } from './src/sim/settings'
       export { finitePatch } from './src/sim/recipe'
@@ -69,6 +70,32 @@ const pointer = (type, clientX, clientY) => Object.assign(new PointerEvent(), {
   type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0, currentTarget: target, preventDefault() {}, stopPropagation() {},
 })
 const press = (key) => Object.assign(new KeyboardEvent(), { type: 'keydown', key, currentTarget: target, preventDefault() {}, stopPropagation() {} })
+
+test('bottom mic tabs select, remove and reopen the cabinet without disturbing other stands', () => {
+  const { el, edits } = pad(customElements.get('field-mic-desk'), {
+    audioFieldRigEnable: 1, audioFieldMic1Model: 5, audioFieldMic2Model: 6, audioFieldRigListen: 2,
+  }, {})
+  const click = n => {
+    const { strings, values } = el.strip(n)
+    values[strings.findIndex(part => part.endsWith('@click='))]()
+  }
+  click(2)
+  assert.equal(el.selected, 2)
+  assert.deepEqual(edits, [])
+  click(2)
+  assert.equal(el.base.audioFieldMic2Model, 0)
+  assert.equal(el.base.audioFieldRigListen, 0)
+  assert.equal(el.base.audioFieldMic1Model, 5)
+  assert.equal(el.base.audioFieldRigEnable, 1)
+  click(2)
+  assert.ok(el.cabinet)
+  click(1)
+  assert.equal(el.cabinet, false)
+  assert.equal(edits.length, 1)
+  click(1)
+  assert.equal(el.base.audioFieldMic1Model, 0)
+  assert.equal(el.base.audioFieldRigEnable, 0)
+})
 
 test('2815 keeps the distance an LFO moves while the traffic is dragged', () => {
   const { el, edits } = pad(CityStudio, { audioCityTraffic: 10, audioCityDistance: 20 }, { audioCityDistance: 55 })

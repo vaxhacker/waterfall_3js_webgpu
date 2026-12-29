@@ -18,11 +18,11 @@ article {
   --desk-field-bg: #fbf3da;
   --desk-field-ink: var(--ink);
   --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
-  --desk-track: 2px;
-  --thumb-lit: #760645;
-  --desk-thumb: 12px;
-  --thumb-shadow: 0 0 0 2px var(--chart-land);
-  --thumb-border: 0;
+  --slider-track-height: 2px;
+  --slider-thumb-hover: #760645;
+  --slider-thumb-width: 12px;
+  --slider-thumb-shadow: 0 0 0 2px var(--chart-land);
+  --slider-thumb-border: 0;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr) 294px;
   min-height: 100%;

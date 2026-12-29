@@ -1,13 +1,13 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { capsules, centre, micKey, micKeys, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
-import { ScenePart } from './scene-part'
-import { GestureAxis } from './gesture-axis'
-import { emit } from './events'
-import { micDrawing, micInks } from './field-mic-drawings'
+import { capsules, centre, micKey, micKeys, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '@waterfallsim/studio/scene/field-mic-design'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { micDrawing, micInks } from '@waterfallsim/studio/ui/field-mic-drawings'
 import backdrop from './field-stage.webp'
-import { arrowStep, PressDrag } from './press-drag'
+import { arrowStep, PressDrag } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/field-stand-map.css'
 
 const left = (x: number) => .095 + .81 * x
@@ -22,11 +22,12 @@ const rails = tracks.map((_, i) => Array.from({ length: 73 }, (_, j) => {
 export class FieldStandMap extends ScenePart {
   static override styles = styles
   static override properties = {
-    take: { type: Number }, listening: { attribute: false },
+    take: { type: Number }, listening: { attribute: false }, guide: { attribute: false },
     mix: { attribute: false }, saved: { attribute: false }, impulse: { type: Boolean }, selected: { type: Number }, moving: { state: true },
   }
   declare take: number
   declare listening?: object
+  declare guide?: object
   declare mix: FieldMix
   declare saved?: FieldMix
   declare impulse: boolean
@@ -47,9 +48,12 @@ export class FieldStandMap extends ScenePart {
     // A release or Escape from the previous recording must never edit the
     // replacement. Follow the saved take, so modulation can keep playing.
     const previous = changes.get('saved') ?? (!this.saved && changes.get('mix'))
-    const replaced = previous && stands.some(n => previous[micKey(n, 'Model')] !== this.written[micKey(n, 'Model')])
+    // The guided stand swaps capsules as it crosses a rail. That swap
+    // belongs to this drag. Loading another setup still retires it.
+    const replaced = previous && stands.some(n => !(this.guide && n === 1) &&
+      previous[micKey(n, 'Model')] !== this.written[micKey(n, 'Model')])
     const switched = changes.has('selected') && (!this.hand.active || this.selected !== this.picked?.n)
-    if (changes.has('scene') || changes.has('take') || replaced || switched) {
+    if (changes.has('scene') || changes.has('take') || changes.has('guide') || replaced || switched) {
       this.floor = false
       this.gestures.retire()
       this.hand.drop()
@@ -238,7 +242,7 @@ export class FieldStandMap extends ScenePart {
     const p = placement(this.mix, this.selected)
     const id = Math.round(this.mix[micKey(this.selected, 'Model')])
     const side = Math.round((p.x - .5) * 200)
-    const position = side ? Math.abs(side) + '% ' + (side < 0 ? 'L' : 'R') : 'Center'
+    const position = side ? `${Math.abs(side)}% ${side < 0 ? 'L' : 'R'}` : 'Center'
     return html`<div class="stage" ?data-ir=${this.impulse} ?data-moving=${this.moving} @click=${this.drop}
       @pointerdown=${(e: PointerEvent) => { this.floor = e.isPrimary && e.target === e.currentTarget && !this.hand.active }}
       @pointermove=${this.hand.move} @pointerup=${this.hand.end} @pointercancel=${this.hand.cancel}

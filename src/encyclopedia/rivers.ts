@@ -1,5 +1,5 @@
-import type { Entry } from './entry'
-import { studies as s } from './water-sources'
+import type { Entry } from '@waterfallsim/studio/encyclopedia/entry'
+import { studies as s } from '@waterfallsim/studio/encyclopedia/water-sources'
 
 /** A reading path from the approach to the wet margin of the pool. */
 export const rivers: readonly Entry[] = [

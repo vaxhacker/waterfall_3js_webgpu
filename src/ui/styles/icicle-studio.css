@@ -23,7 +23,7 @@ article {
   --desk-highlight: none;
   --desk-control: none;
   --desk-corner: 4px;
-  --desk-thumb: 28px;
+  --slider-thumb-width: 28px;
   --control-scheme: ice;
   --control-chrome: ice;
   --value-size: 13px;
@@ -33,7 +33,7 @@ article {
   --wide: 50px;
   --name: 11px;
   position: relative;
-  height: clamp(606px, 100dvh - var(--ice-top, 0px) - 62px, 756px);
+  height: clamp(606px, 100dvh - var(--case-top, 0px) - 62px, 756px);
   overflow: hidden;
   color: var(--navy);
   color-scheme: light;
@@ -196,7 +196,7 @@ drag-handle::part(grip) { opacity: 0; }
 .strip .pin[aria-pressed='true'] { color: var(--red); }
 
 article[data-phone] {
-  height: clamp(560px, 100dvh - var(--ice-top, 0px) - 62px, 700px);
+  height: clamp(560px, 100dvh - var(--case-top, 0px) - 62px, 700px);
   --value-size: 12px;
   --value-pad: 1px 2px;
   --wide: 42px;

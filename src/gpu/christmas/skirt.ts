@@ -1,5 +1,11 @@
-import { fieldOf, heightIn, standReach, type Field, type Gift } from './heap'
-import type { ChristmasTree } from './shape'
+import {
+  fieldOf,
+  heightIn,
+  standReach,
+  type Field,
+  type Gift,
+} from '@waterfallsim/studio/graphics/christmas/heap'
+import type { ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
 
 /** The skirt: a round cloth, `size` meters from the trunk to its edge, in rings, each ring with
  * the same columns. At a ring and a column it has a distance from the trunk, a

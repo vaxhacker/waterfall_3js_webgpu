@@ -1,6 +1,6 @@
-import type { Parameter } from '../sim/settings'
-import { controlAvailable } from './concealed'
-import type { PreciseValue } from './precise-value'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
+import type { PreciseValue } from '@waterfallsim/studio/ui/precise-value'
 
 /** A mixer strip can have several exact editors in the same shadow root. */
 export function rotaryDraft(host: HTMLElement & { scene?: object | undefined }, key: Parameter | undefined) {
@@ -21,6 +21,7 @@ interface Grab {
   x: number
   y: number
   value: number
+  travel: number
   scrolls: boolean
   waiting: boolean
   input: HTMLInputElement
@@ -55,11 +56,13 @@ export class RotaryDrag {
     event.preventDefault()
     if (this.grab && this.grab.id !== event.pointerId) return
     const target = event.currentTarget as HTMLInputElement
-    const scrolls = event.pointerType === 'touch' && getComputedStyle(target).touchAction === 'pan-y'
+    const style = getComputedStyle(target)
+    const scrolls = event.pointerType === 'touch' && style.touchAction === 'pan-y'
+    const travel = Number(style.getPropertyValue('--dial-travel')) || 130
     target.setPointerCapture(event.pointerId)
     this.end()
     target.addEventListener('input', this.holdStill, true)
-    this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value, scrolls, waiting: scrolls,
+    this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value, scrolls, travel, waiting: scrolls,
       input: target, primary: event.isPrimary !== false, handoff }
     if (!scrolls) this.focus(this.grab)
   }
@@ -88,7 +91,7 @@ export class RotaryDrag {
     grab.x = event.clientX
     grab.y = event.clientY
     if (!delta) return
-    grab.value = Math.min(max, Math.max(min, grab.value + delta * (max - min) / (event.shiftKey ? 880 : 130)))
+    grab.value = Math.min(max, Math.max(min, grab.value + delta * (max - min) / (event.shiftKey ? 880 : grab.travel)))
     // Let the input enforce its step, including ranges that start between
     // integer values. Use the same tune path as an arrow key.
     const next = min + Math.round((grab.value - min) / step) * step

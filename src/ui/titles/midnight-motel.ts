@@ -1,10 +1,10 @@
-import { once } from '../../sim/once'
-import { scriptLines } from '../lettering/script'
-import { follow, grow, lengthOf, patch, shade, smooth, step, type Paper } from './brushes'
-import { drawn, standIn, type DrawnLine } from './drawn'
-import { fitName, safeArea, stand, unitOf } from './layout'
-import type { TitleStyle } from './style'
-import { fontOf } from './type'
+import { once } from '@waterfallsim/studio/scene/once'
+import { scriptLines } from '@waterfallsim/studio/ui/lettering/script'
+import { follow, grow, lengthOf, patch, shade, smooth, step, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { drawn, standIn, type DrawnLine } from '@waterfallsim/studio/ui/titles/drawn'
+import { fitName, safeArea, stand, unitOf } from '@waterfallsim/studio/ui/titles/layout'
+import type { TitleStyle } from '@waterfallsim/studio/ui/titles/style'
+import { fontOf } from '@waterfallsim/studio/ui/titles/type'
 
 const tilt = -5 * Math.PI / 180
 const pink = { glow: '#ff1fa8', tube: '#ff5cc8', core: '#fff1fb' }, blue = { glow: '#00c8ff', tube: '#45e4ff', core: '#f0feff' }

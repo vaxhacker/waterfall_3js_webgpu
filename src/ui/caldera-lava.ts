@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { calderaLandscape, calderaRandom } from './caldera-landscape'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { calderaLandscape, calderaRandom } from '@waterfallsim/studio/ui/caldera-landscape'
 
 export const frame = { width: 960, height: 340, lip: 83, pool: 270 } as const
 const { width, height, lip, pool } = frame

@@ -1,25 +1,34 @@
-import { visibleReveal } from '../sim/zone-effects'
-import type { Exposure } from '../sim/photo'
-import type { DisplayPass } from './reconstruction'
-import { DeviceBudget } from '../sim/device-budget'
-import { incomingDimensions } from '../sim/performance'
-import type { Frame as CameraFrame } from '../sim/pathfinder'
-import { CameraRig } from '../sim/camera'
-import { Simulation } from '../sim/dynamics'
-import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
-import { alignShots, cleanMix } from '../sim/match-cut'
-import { morph, isBlend, type SlideFrame, type Transition } from '../sim/slides'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { videoEffectDials, videoEffectsActive, videoEffectsBetween } from '../sim/video-effects'
-import { stainActive } from '../sim/water-stain'
-import { halfway, landscapes } from './cache'
-import { fieldKey } from './field'
-import type { Renderer } from './renderer'
-import { shadeProgram } from './program-fade'
-import { SwitcherPass } from './switcher'
-import { isLayer } from '../sim/switcher'
-import type { LandscapeData } from './preparation'
+import { visibleReveal } from '@waterfallsim/studio/scene/zone-effects'
+import type { Exposure } from '@waterfallsim/studio/scene/photo'
+import type { DisplayPass } from '@waterfallsim/studio/graphics/reconstruction'
+import { DeviceBudget } from '@waterfallsim/studio/scene/device-budget'
+import { incomingDimensions } from '@waterfallsim/studio/scene/performance'
+import type { Frame as CameraFrame } from '@waterfallsim/studio/scene/pathfinder'
+import { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import {
+  advanceLive,
+  liveSettings,
+  renderSettings,
+  type ChainDetector,
+} from '@waterfallsim/studio/scene/modulation'
+import { alignShots, cleanMix } from '@waterfallsim/studio/scene/match-cut'
+import { morph, isBlend, type SlideFrame, type Transition } from '@waterfallsim/studio/scene/slides'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import {
+  videoEffectDials,
+  videoEffectsActive,
+  videoEffectsBetween,
+} from '@waterfallsim/studio/scene/video-effects'
+import { stainActive } from '@waterfallsim/studio/scene/water-stain'
+import { halfway, landscapes } from '@waterfallsim/studio/graphics/cache'
+import { fieldKey } from '@waterfallsim/studio/graphics/field'
+import type { Renderer } from '@waterfallsim/studio/graphics/renderer'
+import { shadeProgram } from '@waterfallsim/studio/graphics/program-fade'
+import { SwitcherPass } from '@waterfallsim/studio/graphics/switcher'
+import { isLayer } from '@waterfallsim/studio/scene/switcher'
+import type { LandscapeData } from '@waterfallsim/studio/graphics/preparation'
 
 const stationary = new Set<string>()
 /** A mesh that someone waits for goes up in so many pictures, each a few milliseconds longer. */

@@ -1,11 +1,11 @@
-import type { AudioDesign } from './audio-design'
-import { playBreak } from './break-score'
-import { anySolo, busAudible, mixerBuses, mixKey, type Bus, type Strip } from './mixer'
-import { overlay } from './mood-design'
-import { euclideanHit, laneSettings, lanes, type Pattern } from './rhythm'
-import { woodPulse } from './soundscape'
-import { steelStroke } from './steel-pan-design'
-import { tekherStep } from './tekher-pattern'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { playBreak } from '@waterfallsim/studio/scene/break-score'
+import { anySolo, busAudible, mixerBuses, mixKey, type Bus, type Strip } from '@waterfallsim/studio/scene/mixer'
+import { overlay } from '@waterfallsim/studio/scene/mood-design'
+import { euclideanHit, laneSettings, lanes, type Pattern } from '@waterfallsim/studio/scene/rhythm'
+import { woodPulse } from '@waterfallsim/studio/scene/soundscape'
+import { steelStroke } from '@waterfallsim/studio/scene/steel-pan-design'
+import { type MemoryCell, tekherStep, type TekherStep } from '@waterfallsim/studio/scene/tekher-pattern'
 
 type Leader = 'A + B' | 'Steel pan' | 'Kick' | 'Ring kick' | 'Wood' | 'Silent wood'
 export interface BeatPair {
@@ -68,43 +68,67 @@ function dip(sign: number, age: number, force: number) {
   }
 }
 
-/** No extra clock or randomness. Re-read a bounded piece of the same
- * generated score for the meters, offline renders and either live deck. */
-export function beatReading(s: AudioDesign, pair: BeatPair, tick: number) {
+type Strike = (onset: number, level: number) => void
+export type BeatStep = { step: number; leader: Leader; hits: [number, number][] }
+
+// Form the full onset before subtracting it from the clock, as drumSignal
+// does. At 20% swing, 1.2 - 1 - .2 would miss the attack at exactly 1.2.
+function score(s: AudioDesign, pair: BeatPair, step: number, strike: Strike, event?: TekherStep) {
+  const start = step + (step % 2 ? s.audioSwing / 100 : 0)
+  switch (pair.leader) {
+    case 'Kick':
+      playBreak(s, step, (voice, fraction, level) => {
+        if (voice === 0) strike(start + fraction, level)
+      })
+      break
+    case 'A + B': {
+      const hit = event ?? tekherStep(s, step)
+      if (hit.bass && hit.accent && hit.count > 0) strike(start, 1)
+      break
+    }
+    case 'Ring kick':
+      if (pair.ring && euclideanHit(step, pair.ring)) strike(start, 1)
+      break
+    case 'Steel pan':
+      strike(start, (steelStroke(s, step)?.velocity ?? 0) / .82)
+      break
+    default: strike(start, woodPulse(step)?.[1] ?? 0)
+  }
+}
+
+// Each deck keeps just the scheduled attacks, never copies of the scene.
+// Leave room for the twelve-step release and the scheduler's lookahead.
+export function rememberBeat(beats: BeatStep[], s: AudioDesign, step: number, last?: MemoryCell, late = 0) {
+  while (beats.length && beats.at(-1)!.step >= step) beats.pop()
+  const pair = beatPair(s)
+  if (!pair) return
+  const hits: BeatStep['hits'] = []
+  const earliest = step + (step % 2 ? s.audioSwing / 100 : 0) + late
+  const hit = last?.at === step ? last.event : undefined
+  if (pair.leader !== 'A + B' || hit) score(s, pair, step, (onset, level) => {
+    if (level > 0 && onset >= earliest) hits.push([onset, level])
+  }, hit)
+  beats.push({ step, leader: pair.leader, hits })
+  if (beats.length > 24) beats.shift()
+}
+
+export function beatReading(s: AudioDesign, pair: BeatPair, tick: number, beats?: readonly BeatStep[]) {
   const sign = Math.round(s.audioBeatDevil)
   let pulse = 0, reduction = 0
   if (Number.isFinite(tick) && tick >= 0) {
-    const strike = (age: number, level: number) => {
+    const strike = (onset: number, level: number) => {
+      const age = tick - onset
       if (age < 0 || level <= 0) return
       const force = Math.min(1, level)
       pulse = Math.max(pulse, force * fade(age, 1.5))
       reduction = Math.max(reduction, dip(sign, age, force))
     }
-    for (let step = Math.floor(tick); step >= 0 && step > tick - 12; step--) {
-      // Match drumSignal. Subtracting swing separately can make the age
-      // negative at the exact attack (step 1 at tick 1.2 with 20% swing).
-      const start = step + (step % 2 ? s.audioSwing / 100 : 0)
-      const age = tick - start
-      if (age < 0) continue
-      switch (pair.leader) {
-        case 'Kick':
-          playBreak(s, step, (voice, fraction, level) => {
-            if (voice === 0) strike(tick - (start + fraction), level)
-          })
-          break
-        case 'A + B': {
-          const hit = tekherStep(s, step)
-          if (hit.bass && hit.accent && hit.count > 0) strike(age, 1)
-          break
-        }
-        case 'Ring kick':
-          if (pair.ring && euclideanHit(step, pair.ring)) strike(age, 1)
-          break
-        case 'Steel pan':
-          strike(age, (steelStroke(s, step)?.velocity ?? 0) / .82)
-          break
-        default: strike(age, woodPulse(step)?.[1] ?? 0)
-      }
+    if (beats) {
+      for (const beat of beats) if (beat.leader === pair.leader && beat.step > tick - 12)
+        for (const [onset, level] of beat.hits) strike(onset, level)
+    } else {
+      // A static preview has no scheduler.
+      for (let step = Math.floor(tick); step >= 0 && step > tick - 12; step--) score(s, pair, step, strike)
     }
   }
   // Never hit the strip's hard mute at −60 dB, even near the floor.
@@ -112,11 +136,11 @@ export function beatReading(s: AudioDesign, pair: BeatPair, tick: number) {
   return { pulse, reduction: Math.min(reduction, Math.max(0, s[mixKey(pair.target, 'Dry')] + 59.9)) }
 }
 
-export function beatMix(s: AudioDesign, tick: number | undefined) {
+export function beatMix(s: AudioDesign, tick: number | undefined, beats?: readonly BeatStep[]) {
   if (!s.audioBeatDevil || tick === undefined) return s
   const pair = beatPair(s)
   if (!pair) return s
-  const { reduction } = beatReading(s, pair, tick)
+  const { reduction } = beatReading(s, pair, tick, beats)
   const key = mixKey(pair.target, 'Dry')
   return reduction ? overlay(s, { [key]: s[key] - reduction }) : s
 }

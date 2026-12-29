@@ -1,11 +1,11 @@
-import { moodPitch } from './mood-design'
-import type { AudioDesign } from './audio-design'
-import { players, partKey, type Player } from './sankyoku-design'
-import { modelRate, renderLayer, type Layer } from './sankyoku-kernel'
-import { flutePhrase } from './sankyoku-phrase'
-import { cycleSteps, kotoPitch, pulseTime, sankyokuPattern, sounds } from './sankyoku-rhythm'
-import { swungSpan } from './pulse-clock'
-import type { VoiceBuilder, VoiceReading } from './voice'
+import { moodPitch } from '@waterfallsim/studio/scene/mood-design'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { players, partKey, type Player } from '@waterfallsim/studio/scene/sankyoku-design'
+import { modelRate, renderLayer, type Layer } from '@waterfallsim/studio/scene/sankyoku-kernel'
+import { flutePhrase } from '@waterfallsim/studio/scene/sankyoku-phrase'
+import { cycleSteps, kotoPitch, pulseTime, sankyokuPattern, sounds } from '@waterfallsim/studio/scene/sankyoku-rhythm'
+import { swungSpan } from '@waterfallsim/studio/scene/pulse-clock'
+import type { VoiceBuilder, VoiceReading } from '@waterfallsim/studio/scene/voice'
 
 type Strike = {
   player: Player

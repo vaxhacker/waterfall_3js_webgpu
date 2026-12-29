@@ -174,10 +174,10 @@ test('a pending return strike cannot leak onto the dry bus or replace a newer pi
   }
   const nodes = { ctx, track: (source) => source }
   const request = { mode: 'mix', track: 'TapeA', previewTaps: true }
-  const plain = echoPlayer(nodes, 'master', 'dry', 'room', () => 'strip')
+  const plain = echoPlayer(nodes, 'master', 'room', () => 'strip')
   assert.equal(plain.play(request), false)
   let pending
-  const player = echoPlayer(nodes, 'master', 'dry', 'room', () => 'strip', (strike) => {
+  const player = echoPlayer(nodes, 'master', 'room', () => 'strip', (strike) => {
     pending = strike
     return true
   })
@@ -189,13 +189,13 @@ test('a pending return strike cannot leak onto the dry bus or replace a newer pi
   assert.equal(player.play(request), true)
   assert.equal(player.play({ mode: 'mix' }), true)
   assert.equal(pending('older bank'), false)
-  assert.deepEqual(targets, ['dry', 'room'])
+  assert.deepEqual(targets, ['master', 'room'])
   assert.equal(player.play(request), false)
   ctx.currentTime += 0.2
   assert.equal(player.play(request), true)
   assert.equal(pending('wet bank'), true)
   assert.equal(pending('duplicate'), false)
-  assert.deepEqual(targets, ['dry', 'room', 'wet bank'])
+  assert.deepEqual(targets, ['master', 'room', 'wet bank'])
   assert.deepEqual(starts, [1, 1.2])
 })
 

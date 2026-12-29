@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
-import type { AirMotion } from './air-motion'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { AirMotion } from '@waterfallsim/studio/scene/air-motion'
 
 export const schedule = defineDials({
   stormRise: [60, 'Build', 1, 1800, 1, 's', 'Simulation seconds from the first drops to full intensity. Wind and mist arrive ahead of the front.'],

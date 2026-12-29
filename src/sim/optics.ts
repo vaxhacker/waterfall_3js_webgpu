@@ -1,9 +1,9 @@
-import { EffluentClock } from './effluent-clock'
-import { freeMetal, type MetalTrail } from './calm-metal'
-import { LayerClocks, waterLayers, type FallClocks } from './layer-clocks'
-import { advanceSlab, stillSlab } from './monolith'
-import { advanceInks, stillInks } from './paint-cycle'
-import type { Settings } from './settings'
+import { EffluentClock } from '@waterfallsim/studio/scene/effluent-clock'
+import { freeMetal, type MetalTrail } from '@waterfallsim/studio/scene/calm-metal'
+import { LayerClocks, waterLayers, type FallClocks } from '@waterfallsim/studio/scene/layer-clocks'
+import { advanceSlab, stillSlab } from '@waterfallsim/studio/scene/monolith'
+import { advanceInks, stillInks } from '@waterfallsim/studio/scene/paint-cycle'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const opticsDefaults = {
   rayFocus: 0,

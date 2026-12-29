@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signal desk</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: dark; background: #101216; color: #f3f3ec; font: 16px/1.45 system-ui, sans-serif;
+      --mint: #95f0cc; --line: #3b404a; --muted: #b4bbc7;
+      --bars: linear-gradient(90deg, #edeae0 14.3%, #fed25d 14.3% 28.6%, #75e0db 28.6% 42.9%,
+        #42a978 42.9% 57.1%, #b95baf 57.1% 71.4%, #ed665f 71.4% 85.7%, #313d9c 85.7%);
+    }
+    body { margin: auto; padding: clamp(1rem, 3vw, 2.75rem); max-width: 83rem }
+    header, h1, .readout, nav, .presets { display: flex; align-items: center; gap: .55rem }
+    header, .readout { justify-content: space-between }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 1.1rem; margin-bottom: 1.35rem }
+    h1 { margin: 0; font-size: clamp(1.55rem, 4vw, 2.25rem); line-height: 1.15; letter-spacing: -.055em }
+    h1::before { content: ''; width: 1.2em; height: .88em; border-radius: .1em; background: var(--bars) }
+    h2, .readout, .standby {
+      font: 600 .73rem/1.4 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .1em;
+    }
+    .readout { color: var(--muted) }
+    main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(22rem, 1fr); gap: clamp(1.25rem, 3vw, 2.5rem); align-items: start }
+    .monitor { position: sticky; top: 1rem; z-index: 1; background: #101216 }
+    .readout { margin-bottom: .6rem }
+    #source::before {
+      display: inline-block; content: ''; width: .65em; height: .65em; margin-right: .65em;
+      border-radius: 50%; background: currentColor; vertical-align: .08em;
+    }
+    .running #source { color: var(--mint) }
+    .camera #source { color: #ff977d }
+    .screen { position: relative; isolation: isolate; background: #090a0d; border-radius: .55rem; overflow: hidden }
+    canvas { display: block; width: 100%; height: auto }
+    .standby {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      background: repeating-linear-gradient(#0709121c 0 1px, transparent 1px 3px), var(--bars);
+    }
+    .standby span { padding: .7rem 1.2rem; background: #101216; border-radius: .25rem; text-align: center }
+    .running .standby { display: none }
+    .rack { min-width: 0 }
+    h2 { color: var(--mint); margin: 0 0 .5rem }
+    button {
+      min-height: 2.75rem; padding: .55rem .9rem; background: #1f232b; color: inherit;
+      font: 600 .92rem system-ui, sans-serif; border: 1px solid #525968; border-radius: .45rem;
+    }
+    button:enabled, input { cursor: pointer }
+    button:disabled { opacity: .5 }
+    button:enabled:hover { border-color: var(--mint) }
+    button[aria-pressed="true"] { color: var(--mint); border-color: var(--mint); background: #1c3932 }
+    #start:enabled { color: #101216; background: var(--mint); border-color: transparent }
+    #camera { flex: 1 }
+    #stop:enabled { color: #ffb5a6 }
+    :focus-visible { outline: 3px solid white; outline-offset: 2px }
+    nav { margin-top: 1rem }
+    p { color: var(--muted); font-size: .92rem; margin: .75rem 0 0; overflow-wrap: anywhere }
+    .presets { gap: .4rem; margin: 0 0 1.15rem; padding: 0; min-width: 0; border: none }
+    .presets button { flex: 1; padding: .35rem }
+    section h2 { border-top: 1px solid var(--line); padding-top: .85rem; margin-top: .85rem }
+    label {
+      display: grid; grid-template-columns: 7.4rem minmax(0, 1fr) 3.8rem;
+      align-items: center; font-size: .9rem; min-height: 2.65rem;
+    }
+    label:hover { color: var(--mint) }
+    input { width: 100%; min-width: 0; margin: 0; accent-color: var(--mint); height: 2.55rem }
+    output { text-align: right; font: .85rem ui-monospace, monospace; color: #d4dbe7; white-space: nowrap }
+    @media (max-width: 49rem) {
+      main { grid-template-columns: minmax(0, 1fr) }
+      .monitor { position: static }
+      .screen { border-radius: .35rem }
+      nav { margin-top: .65rem; gap: .4rem }
+      button { padding: .45rem .55rem; font-size: .86rem }
+      header { padding-bottom: .85rem; margin-bottom: 1rem }
+      label { grid-template-columns: 6.9rem minmax(0, 1fr) 3.65rem; font-size: .86rem }
+    }
+    @media (max-width: 49rem) and (min-height: 40rem) and (orientation: portrait) {
+      .monitor { position: sticky; top: 0; padding: .6rem 0; border-bottom: 1px solid var(--line) }
+      :root { scroll-padding-top: calc(56vw + 11rem) }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Signal desk</h1>
+    <button type="button" id="bypass" aria-pressed="false" title="Compare the original input with your effects" disabled>Bypass effects</button>
+  </header>
+  <main>
+    <div class="monitor">
+      <div class="readout"><span id="source">Standby</span><span>960 × 540</span></div>
+      <div class="screen">
+        <canvas width="960" height="540" aria-label="Processed video"></canvas>
+        <div class="standby" aria-hidden="true"><span>Test pattern</span></div>
+      </div>
+      <nav aria-label="Video source">
+        <button type="button" id="start">Test pattern</button>
+        <button type="button" id="camera" disabled>Use camera</button>
+        <button type="button" id="stop" disabled>Stop</button>
+      </nav>
+      <p role="status">Start the test pattern to see your edits. Your camera stays off until you choose it.</p>
+    </div>
+    <div class="rack">
+      <h2>Looks</h2>
+      <fieldset class="presets" aria-label="Looks"></fieldset>
+      <section aria-label="Picture controls"></section>
+    </div>
+  </main>
+  <script src="video.js"></script>
+</body>
+</html>

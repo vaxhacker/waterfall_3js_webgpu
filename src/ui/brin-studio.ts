@@ -1,15 +1,15 @@
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html } from 'lit'
-import { brin, brinParts, type BrinPart } from '../sim/brin-design'
-import { phrases } from '../sim/brin-score'
-import { pitchName } from '../sim/note'
-import type { BrinFrame } from '../sim/brin'
-import { monitorStatus } from './monitor-status'
-import { GestureAxis } from './gesture-axis'
-import { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
-import { cover, mark, nearest } from './brin-print'
+import { brin, brinParts, type BrinPart } from '@waterfallsim/studio/scene/brin-design'
+import { phrases } from '@waterfallsim/studio/scene/brin-score'
+import { pitchName } from '@waterfallsim/studio/scene/note'
+import type { BrinFrame } from '@waterfallsim/studio/scene/brin'
+import { monitorStatus } from '@waterfallsim/studio/ui/monitor-status'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { cover, mark, nearest } from '@waterfallsim/studio/ui/brin-print'
 import styles from './styles/brin.css'
 
 const noteHint =
@@ -222,7 +222,7 @@ export class BrinStudio extends InstrumentPanel {
           <div class="title">
             <h3>${appTitles.brin}</h3>
             <span data-tip="Root pitch comes from Орбита. The three phrases run in seconds at any tempo.">
-              <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
+              <b>${pitchName(s.audioRoot)}</b>${this.tunedHz(s.audioRoot).toFixed(0)} Hz
             </span>
           </div>
           <preset-picker .scene=${this.scene} instant compact subject=${appTitles.brin} .bank=${appBanks.brin} .settings=${this.own}></preset-picker>

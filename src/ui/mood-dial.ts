@@ -2,12 +2,12 @@
  * One very big dial with a name at each stop. It knows nothing about sound:
  * names go in, and `choose` comes out with the number of the stop.
  */
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
-import type { Parameter } from '../sim/settings'
-import { ScenePart } from './scene-part'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 import styles from './styles/mood-dial.css'
-import { disc } from './mood-art'
+import { disc } from '@waterfallsim/studio/ui/mood-art'
 
 /** Inside this part of the radius a hand turns the knob. Outside it, it points at a name. */
 const knob = 0.67

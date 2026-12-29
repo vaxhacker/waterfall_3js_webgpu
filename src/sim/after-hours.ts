@@ -1,6 +1,6 @@
-import { nightStage } from './saver'
-import { codeRecipes, nightRecipes } from './night-effects'
-import { shoot } from './shoot'
+import { nightStage } from '@waterfallsim/studio/scene/saver'
+import { codeRecipes, nightRecipes } from '@waterfallsim/studio/scene/night-effects'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
 
 const screen = shoot(
   {
@@ -50,7 +50,7 @@ export const afterHours = [
       keyZ: 1.3,
       keyCone: 170,
       audioDensity: 24,
-      audioOrbit: 47,
+      audioMixGrainsTapeA: -8,
       audioGrainSize: 43,
       audioEarly: 11,
       audioChoir: 11,
@@ -107,7 +107,7 @@ export const afterHours = [
       audioBreakHats: 41,
       audioMixDronePan: -6,
       audioDrift: 38,
-      audioEqTrim: -2.1,
+      audioEqTrim: 0.2,
     },
     { mode: 'Ring mod', hold: 12, in: 0.96, out: 0.79, ringCount: 9, ringCycles: -2, ringBend: 11 },
     ['oscilloscope', 'ribbons'],
@@ -146,7 +146,7 @@ export const afterHours = [
       frameRadius: 19.58,
       codeRefresh: 1.1,
       moon: 0,
-      audioOrbit: 59,
+      audioReturnEchoCross: 94,
       audioReverse: 73,
       audioPitch: -6,
       audioPlayhead: 39,

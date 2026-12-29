@@ -1,5 +1,5 @@
-import { tube, type Skin } from './joinery'
-import { tau, type Point } from './waterfront-parts'
+import { tube, type Skin } from '@waterfallsim/studio/graphics/joinery'
+import { tau, type Point } from '@waterfallsim/studio/graphics/waterfront-parts'
 
 export const flame = 24,
   globeGlass = 25

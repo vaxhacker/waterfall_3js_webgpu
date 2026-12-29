@@ -1,47 +1,48 @@
 import { html, type LitElement } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { guard } from 'lit/directives/guard.js'
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, trackName, type TrackId } from '../sim/insert-design'
-import { converterKeys } from '../sim/converter-design'
-import { holeFields } from '../sim/blkhole-design'
-import { isSpace, spaceFields } from '../sim/space-design'
-import { ventFields } from '../sim/fumarole-design'
-import { warmFields } from '../sim/audiowarmer-catalog'
-import { colorFields } from '../sim/color-catalog'
-import { riptideFields } from '../sim/riptide-design'
-import { mistbankFields } from '../sim/mistbank-design'
-import './riptide-device'
-import './mistbank-device'
-import { undertowFields } from '../sim/undertow-design'
-import './undertow-device'
-import './color-device'
-import { gateFields } from '../sim/gate-design'
-import type { MeterReader } from '../sim/mixer'
-import { insertBlock } from './channel-status'
-import { sourceIcon } from './app-activity'
-import './mix-strip'
-import { returnStatus } from './return-status'
-import { editRack, rackOrder, type InsertEdit } from '../sim/rack-edit'
-import { linkDependencies } from '../sim/edit-links'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import type { SettingsPanel } from './fields'
-import { effectNames } from './rack-add'
-import { equalizerAddress } from './eq-address'
-import './rack-device'
-import './vintage-panel'
-import './equalizer'
-import './master-compressor'
-import './converter-device'
-import './tape'
-import './reverb-device'
-import './blkhole-device'
-import './space-device'
-import './fumarole-device'
-import './audiowarmer-device'
-import './gate-device'
-import './rotor-device'
+import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { converterKeys } from '@waterfallsim/studio/scene/converter-design'
+import { holeFields } from '@waterfallsim/studio/scene/blkhole-design'
+import { isSpace, spaceFields } from '@waterfallsim/studio/scene/space-design'
+import { ventFields } from '@waterfallsim/studio/scene/fumarole-design'
+import { warmFields } from '@waterfallsim/studio/scene/audiowarmer-catalog'
+import { colorFields } from '@waterfallsim/studio/scene/color-catalog'
+import { riptideFields } from '@waterfallsim/studio/scene/riptide-design'
+import { mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
+import '@waterfallsim/studio/ui/riptide-device'
+import '@waterfallsim/studio/ui/mistbank-device'
+import { undertowFields } from '@waterfallsim/studio/scene/undertow-design'
+import '@waterfallsim/studio/ui/undertow-device'
+import '@waterfallsim/studio/ui/color-device'
+import '@waterfallsim/studio/ui/wavefolder-device'
+import { gateFields } from '@waterfallsim/studio/scene/gate-design'
+import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
+import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
+import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
+import '@waterfallsim/studio/ui/mix-strip'
+import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { editRack, rackOrder, type InsertEdit } from '@waterfallsim/studio/scene/rack-edit'
+import { linkDependencies } from '@waterfallsim/studio/scene/edit-links'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { effectNames } from '@waterfallsim/studio/ui/rack-add'
+import { equalizerAddress } from '@waterfallsim/studio/ui/eq-address'
+import '@waterfallsim/studio/ui/rack-device'
+import '@waterfallsim/studio/ui/vintage-panel'
+import '@waterfallsim/studio/ui/equalizer'
+import '@waterfallsim/studio/ui/master-compressor'
+import '@waterfallsim/studio/ui/converter-device'
+import '@waterfallsim/studio/ui/tape'
+import '@waterfallsim/studio/ui/reverb-device'
+import '@waterfallsim/studio/ui/blkhole-device'
+import '@waterfallsim/studio/ui/space-device'
+import '@waterfallsim/studio/ui/fumarole-device'
+import '@waterfallsim/studio/ui/audiowarmer-device'
+import '@waterfallsim/studio/ui/gate-device'
+import '@waterfallsim/studio/ui/rotor-device'
 
 const fields = {
   ...colorFields, ...spaceFields, RIPTIDE: riptideFields, MISTBANK: mistbankFields, UNDERTOW: undertowFields,
@@ -60,7 +61,6 @@ export class EffectRack {
   private readonly folded = new Set<string>()
   private pending: RackEffect | undefined
   private readonly collapsedStrips = new Set<TrackId>()
-  private readonly usedOnly = new Set<TrackId>()
   constructor(private readonly host: RackHost) {}
 
   // Other editors can retune a child or pivot without moving a single
@@ -111,31 +111,16 @@ export class EffectRack {
   }) {
     const expanded = !this.collapsedStrips.has(track)
     const name = trackName(track)
-    const used = this.usedOnly.has(track)
-    const help = used
-      ? 'Show the A–D and sidechain buttons on every assignable control in this channel.'
-      : 'Hide unused A–D and sidechain rows in this channel. Keep controls with connections visible.'
     const toggle = () => {
       if (expanded) this.collapsedStrips.add(track)
       else this.collapsedStrips.delete(track)
       this.host.requestUpdate()
     }
-    return html`<div class="channel-heading" ?data-used-only=${used} title="Fixed channel strip and Tone. Add effects below in playback order.">
+    return html`<div class="channel-heading" title="Fixed channel strip and Tone. Add effects below in playback order.">
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
           ${sourceIcon(track, 16)}${name} · Channel
-        </button>
-        <button class="used-routes" type="button" aria-pressed=${used} aria-label=${`Used routes only · ${name}`}
-          title=${help} aria-description=${help} @click=${() => {
-            if (used) this.usedOnly.delete(track)
-            else this.usedOnly.add(track)
-            this.host.requestUpdate()
-          }}>
-          <svg aria-hidden="true" width="17" height="16" viewBox="0 0 17 16" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M4 4H7C11 4 6 12 11 12H13"/><circle cx="2.5" cy="4" r="1.7"/><circle cx="14.5" cy="12" r="1.7"/>
-            <path d="M1 12H5M12 4H16" opacity=".55"/>
-          </svg>Used routes
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"
@@ -160,16 +145,23 @@ export class EffectRack {
   // authored scene, and a route can mask a genuine edit on this device.
   private insert(track: TrackId, device: RackEffect, enabled: boolean | 'preview', rate?: number, paused = false) {
     const { settings, base } = this.host
+    if (device === 'EQ+') {
+      const s = base ?? settings
+      return html`<vintage-panel inline .track=${track} .scene=${this.visit} .rate=${rate}
+        .effect=${s.vintageEQ?.[track] ? undefined : device}
+        .rack=${s.vintageEQ} .fx=${s.vintageFX}></vintage-panel>`
+    }
     const pins = enabled === 'preview' ? undefined : this.host.pins
     const render = () => this.face(track, device, enabled === true, rate, paused, pins)
-    // Return tape uses its own wet-only head instead of the insert addresses.
-    if (!base || (device === 'Tape' && isReturn(track))) return render()
+    if (!base) return render()
     // A folded device retains its controls, while its header continues
     // to meter independently. Refresh the live dials on the reveal tick.
     const folded = enabled !== 'preview' && this.folded.has(track + device)
     const s = folded ? base : settings
     const keys = deviceKeys(track)
-    const dials = (device === 'Converter' ? converterKeys : fields[device]).map(key => keys[key])
+    // The return tape heads have a bypass switch but no mix dial.
+    const dials = (device === 'Converter' ? converterKeys : fields[device])
+      .map(key => keys[key]).filter(key => key !== undefined)
     // Converter binds its controls to the authored settings and shows
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
@@ -231,6 +223,9 @@ export class EffectRack {
       case 'Reverb':
         return html`<reverb-device .editVisit=${this.visit} .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
+      case 'Wavefolder':
+        return html`<wavefolder-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></wavefolder-device>`
       case 'TURBULENCE':
       case 'Spectrum':
       case 'Trails':
@@ -256,9 +251,10 @@ export class EffectRack {
       (device, i) => {
         const title = device === 'Reverb' ? 'Reverb insert' : effectNames[device]
         const key = track + device
+        const legacy = device === 'EQ+' && (this.host.base ?? this.host.settings).vintageEQ?.[track]
         return html`<rack-device role="region" data-device=${device}
-        aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + 2}
-        .track=${track} .stage=${device} .reader=${enabled && !paused ? reader : undefined}
+        aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' ? 1 : 2)}
+        .track=${track} .stage=${legacy ? 'Channel' : device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {
           if (e.detail) this.folded.add(key)
@@ -268,8 +264,8 @@ export class EffectRack {
         @remove-device=${() => this.change(track, { remove: device })}
         @move-device=${(e: CustomEvent<number>) => this.change(track, { move: device, to: e.detail })}>
         ${this.insert(track, device, enabled, sampleRate, paused)}
-        <vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
-          .effect=${device} .fx=${(this.host.base??this.host.settings).vintageFX}></vintage-panel>
+        ${device === 'EQ+' ? null : html`<vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
+          .effect=${device} .fx=${(this.host.base??this.host.settings).vintageFX}></vintage-panel>`}
       </rack-device>`
       },
     )

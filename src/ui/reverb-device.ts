@@ -1,22 +1,22 @@
 import { html, nothing, svg } from 'lit'
-import { areaPresets, areaReverb, echoKeys } from '../sim/environmental-design'
-import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
-import { insertBlock } from './channel-status'
-import { reverbAdvice, reverbDefaults, reverbPresets, rooms, type ReverbSettings } from '../sim/reverb-design'
-import { controls, type Settings } from '../sim/settings'
-import type { Sidechain } from '../sim/sidechain'
-import './environmental'
-import { emit, type Field, SettingsPanel } from './fields'
-import { PanelOutput } from './panel-output'
-import type { Recipe } from './preset-picker'
-import './device-strip'
-import { returnStatus } from './return-status'
-import { RackConnection } from './rack-audio'
-import './reverb-scope'
-import { tankNames, tankNotes } from '../sim/vintage-room-design'
-import { valveBank } from './valve-bank'
+import { areaPresets, areaReverb, echoKeys } from '@waterfallsim/studio/scene/environmental-design'
+import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
+import { irModes, liveProgram, reverbAdvice, reverbDefaults, reverbPresets, rooms, type ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
+import '@waterfallsim/studio/ui/environmental'
+import { emit, type Field, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
+import type { Recipe } from '@waterfallsim/studio/ui/preset-picker'
+import '@waterfallsim/studio/ui/device-strip'
+import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import '@waterfallsim/studio/ui/reverb-scope'
+import { tankNames, tankNotes } from '@waterfallsim/studio/scene/vintage-room-design'
+import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
 import chassis from './styles/valve-bank.css'
-import { tankDrawing, visibleTank } from './tank-drawing'
+import { tankDrawing, visibleTank } from '@waterfallsim/studio/ui/tank-drawing'
 import styles from './styles/reverb-device.css'
 
 type RoomKey = keyof ReverbSettings
@@ -41,13 +41,16 @@ function programs(track?: TrackId) {
   const recall = (patch: Partial<ReverbSettings>) =>
     track ? localPatch(track, { ...patch, audioReverbBypass: 0 }) : { ...patch, audioReturnReverbBypass: 0 }
   bank = [
-    ...Object.entries(reverbPresets).map(([name, patch]) => ({
-      name,
-      patch: recall(patch),
-      group: patch.audioTankModel ? 'Vintage spaces' : rooms[patch.audioRoom]?.group === '1980s digital' ? '1980s digital' : 'Impulse responses',
-      description: patch.audioTankModel ? tankNotes[patch.audioTankModel]!
-        : `Powers on ${rooms[patch.audioRoom]?.name ?? 'Impulse'} with ${patch.audioTail} s tail extension. Resets scene reflections.`,
-    })),
+    ...Object.entries(reverbPresets).map(([name, patch]) => {
+      const space = rooms[patch.audioRoom]!
+      return {
+        name,
+        patch: recall(patch),
+        group: patch.audioTankModel ? 'Vintage spaces' : space.program || space.group === '1980s digital' ? space.group : 'Impulse responses',
+        description: patch.audioTankModel ? tankNotes[patch.audioTankModel]! : space.program ? space.description
+          : `Powers on ${space.name} with ${patch.audioTail} s tail extension. Resets scene reflections.`,
+      }
+    }),
     ...Object.entries(areaPresets).map(([name, patch]) => ({
       name,
       patch: recall(patch),
@@ -132,7 +135,7 @@ export class ReverbDevice extends SettingsPanel {
         : field === this.key('audioWanderRate')
           ? this.base[this.key('audioWander')] > 0
           : this.base[this.key('audioArea')] > 0
-    this.inspecting = active ? undefined : field
+    this.inspecting = active && !String(field).includes('IR') ? undefined : field
   }
   private toggleArea() {
     const key = this.key('audioArea')
@@ -165,7 +168,7 @@ export class ReverbDevice extends SettingsPanel {
         show
           ? html`
         <select id="space" data-setting=${key} aria-label="Reverb space"
-          aria-description=${`Choose an impulse. At 100% tank, lower Tank blend to hear it. Spaces ${digitalBank} are 1980s digital programs. ${reverbAdvice.audioRoom}`}
+          aria-description=${`Choose an impulse or network. At 100% tank, lower Tank blend to hear it. Spaces ${digitalBank} are 1980s digital programs. ${reverbAdvice.audioRoom}`}
           @change=${(event: Event) => {
             const audioRoom = Number((event.currentTarget as HTMLSelectElement).value)
             if (audioRoom !== this.base[key]) this.tune({ [key]: audioRoom })
@@ -236,7 +239,7 @@ export class ReverbDevice extends SettingsPanel {
             : 'Scene only · use the echo map below to hear each reflection.'
           : visibleTank(s)
             ? `${tankNames[Math.round(s.audioTankModel)]} · ${Math.round(s.audioTankBlend)}% tank${s.audioTankBlend < 100 ? ' + ' + room?.name : ''}${s.audioArea ? ' + scene' : ''}`
-            : `${s.audioArea > 0 ? 'Impulse + scene' : room?.file ? 'Measured' : 'Synthesized'} · ${room?.description ?? 'Select a reverb space.'}`
+            : `${s.audioArea > 0 ? room?.program ? 'Network + scene' : 'Impulse + scene' : room?.program ? 'Live network' : room?.file ? 'Measured' : 'Synthesized'} · ${room?.description ?? 'Select a reverb space.'}`
       }</span>
     </div>`
   }
@@ -253,6 +256,7 @@ export class ReverbDevice extends SettingsPanel {
     const status = s.audioArea >= 100 ? 'Scene only · lower Area blend to hear the tank.'
       : model && !s.audioTankBlend ? 'Raise Tank blend to hear this vintage space.'
       : model && typeof AudioWorkletNode === 'undefined' ? 'AudioWorklet unavailable · playing the selected impulse.'
+      : !model && liveProgram(s) ? 'The selected live network is active. Choose a vintage space to blend it in.'
       : tankNotes[model]
     return html`<section class="tanks" aria-label="Vintage spaces">
       <h3>Vintage spaces <span>${status}</span></h3>
@@ -273,14 +277,14 @@ export class ReverbDevice extends SettingsPanel {
     </section>`
   }
 
-  private controls() {
+  private controls(s: Frame) {
     const wander = this.base[this.key('audioWander')]
     return html`<div class="controls">
       <section class="reflections" aria-label="Reflections">
         <h3>Reflections <span>Tail up to 60 s</span></h3>
         <div class="four">
           ${this.fader('audioSize', 'Room size')}
-          ${this.fader('audioTail', 'Tail extension')}
+          ${this.fader('audioTail', liveProgram(s) ? 'Decay' : 'Tail extension')}
           ${this.fader('audioEarly', 'Early reflections')}
           ${this.fader('audioDiffusion', 'Diffusion')}
         </div>
@@ -324,6 +328,50 @@ export class ReverbDevice extends SettingsPanel {
         </div>
       </section>
     </div>`
+  }
+
+  private evolving(s: Frame) {
+    const mode = Math.round(s.audioIRMode)
+    const show = !!mode || reverbKeys.some(k => k.startsWith('audioIR') && this.key(k) === this.inspecting)
+    const menu = (key: 'audioIRMode' | 'audioIRTarget', choices: readonly string[]) => {
+      const field = this.key(key), label = controls[key][0]
+      return html`<div class="ir-menu">
+        <label>${label}
+          <select data-setting=${field} aria-label=${label} data-tip=${reverbAdvice[key]}
+            @change=${(e: Event) => this.tune({ [field]: Number((e.currentTarget as HTMLSelectElement).value) })}>
+            ${choices.map((name, i) => html`<option value=${i} .selected=${i === Math.round(s[key])}>${name}</option>`)}
+          </select>
+        </label>${this.routing(field, label)}
+      </div>`
+    }
+    const latch = (key: 'audioIRHold' | 'audioIRFreeze') => {
+      const field = this.key(key), label = controls[key][0]
+      return html`<div class="ir-switch">
+        <button class="toggle" data-setting=${field} aria-pressed=${s[key] >= .5}
+          aria-label=${label} data-tip=${reverbAdvice[key]}
+          @click=${() => this.tune({ [field]: this.base[field] >= .5 ? 0 : 1 })}>
+          ${label} <b>${s[key] >= .5 ? 'On' : 'Off'}</b>
+        </button>${this.routing(field, label)}
+      </div>`
+    }
+    return html`<section class="ir" aria-label="Evolving convolution">
+      ${menu('audioIRMode', irModes)}
+      ${show ? html`
+        ${mode !== 2 || this.inspecting === this.key('audioIRTarget')
+          ? menu('audioIRTarget', rooms.slice(0, 20).map(r => r.name)) : nothing}
+        ${mode === 2 || this.inspecting === this.key('audioIRHold') ? latch('audioIRHold') : nothing}
+        ${latch('audioIRFreeze')}
+        <div class="ir-controls">
+          ${this.knob('audioIRMorph', 'IR morph')}
+          ${this.knob('audioIRPosition', 'IR position')}
+          ${this.knob('audioIRGrain', 'IR granulation')}
+        </div>
+        <small>${!mode ? 'Select a source to hear these settings.' : s.audioArea >= 100
+          ? 'Lower Area blend to hear the rooms.' : mode === 2
+            ? 'B uses 0.5 s of this input. Hold keeps it until release. Audio is temporary.'
+            : 'Map a slow LFO to IR morph to move between A and B.'}</small>
+      ` : html`<small>Blend a second space or capture this input.</small>`}
+    </section>`
   }
 
   private scene(s: Frame) {
@@ -389,7 +437,8 @@ export class ReverbDevice extends SettingsPanel {
       </div>
       ${this.feedback(s)}
       ${this.tank(s)}
-      ${this.controls()}
+      ${this.controls(s)}
+      ${this.evolving(s)}
       ${this.scene(s)}
     </div>`
   }

@@ -1,21 +1,23 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { silent } from '../sim/arrival'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { presetHint } from './parameter-help'
-import { asList, matchesRecipe, prepareRecipe, preservedKeys, recipeLevel, recallRecipe, type RecipeBank, type Recipe, type Recipes } from './recipes'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit'
+import '@waterfallsim/studio/ui/face-picker'
+import { silent } from '@waterfallsim/studio/scene/arrival'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { presetHint } from '@waterfallsim/studio/ui/parameter-help'
+import { asList, matchesRecipe, prepareRecipe, preservedKeys, recipeLevel, recallRecipe, type RecipeBank, type Recipe, type Recipes } from '@waterfallsim/studio/ui/recipes'
 import samples from './styles/selection-swatches.css'
 import styles from './styles/preset-picker.css'
 
-export { matchesRecipe, type Recipe, type Recipes } from './recipes'
+export { matchesRecipe, type Recipe, type Recipes } from '@waterfallsim/studio/ui/recipes'
 
 /** Preview and Apply by default. Color editors opt into immediate recall.
  * Both paths resolve against the current authored settings exactly once. */
 export class PresetPicker<T extends object = Settings> extends LitElement {
   static override properties = {
     recipes: { attribute: false },
+    diagrams: { attribute: false },
     swatches: { attribute: false },
     base: { attribute: false },
     settings: { attribute: false },
@@ -28,6 +30,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     instant: { type: Boolean, reflect: true },
   }
   static override styles = [...foundation, styles, samples]
+  declare diagrams?: Readonly<Record<string, TemplateResult>>
   declare swatches?: Readonly<Record<string, string>>
   /** An app picker and the global library can consume the same bank,
    * including its base, preserved controls and audio arrival policy. */
@@ -64,7 +67,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     this.disconnectLibrary()
     this.saved = undefined
     // Standalone pickers keep working even if the optional library chunk fails.
-    const module = await import('./app-presets').catch(() => undefined)
+    const module = await import('@waterfallsim/studio/ui/app-presets').catch(() => undefined)
     if (!this.isConnected || this.currentBank !== bank) return
     const library = module?.libraryFor(bank)
     if (!library) return
@@ -153,6 +156,20 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     const help = this.instant
       ? [explain, current?.description].filter(Boolean).join(' ')
       : ready?.description ?? 'Choose a preset to review its changes before applying it.'
+    if (this.instant && this.diagrams) {
+      const choose = (event: CustomEvent<string>) => {
+        event.stopPropagation()
+        const recipe = this.items.find(item => item.name === event.detail)
+        if (recipe && !matches(recipe)) this.apply(recipe)
+      }
+      return html`<div class="picker">
+        <span part="label">${label}</span>
+        <face-picker .label=${label} .hint=${explain} data-tip=${help}
+          .value=${current?.name} .placeholder=${s && !off ? 'Custom' : 'Choose…'}
+          .options=${this.items.map(({ name, group }) => ({ id: name, label: name, group, diagram: this.diagrams?.[name] }))}
+          @choose=${choose}></face-picker>
+      </div>`
+    }
     const options = (items: Recipe<T>[]) =>
       items.map(
         (item) => html`<option .value=${item.name} .selected=${chosen === item}

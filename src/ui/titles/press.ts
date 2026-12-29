@@ -1,10 +1,10 @@
-import { sizes, type Intro } from '../../sim/tour-intro'
-import { sheet, smooth, type Paper } from './brushes'
-import { hasRoom, type TitleFrame } from './layout'
-import type { TitleArt } from './style'
-import { titleStyles } from './styles'
-import { resting, type Moment } from './timeline'
-import { ruler } from './type'
+import { sizes, type Intro } from '@waterfallsim/studio/scene/tour-intro'
+import { sheet, smooth, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { hasRoom, type TitleFrame } from '@waterfallsim/studio/ui/titles/layout'
+import type { TitleArt } from '@waterfallsim/studio/ui/titles/style'
+import { titleStyles } from '@waterfallsim/studio/ui/titles/styles'
+import { resting, type Moment } from '@waterfallsim/studio/ui/titles/timeline'
+import { ruler } from '@waterfallsim/studio/ui/titles/type'
 
 export interface TitlePicture {
   readonly intro: Omit<Intro, 'hold'>

@@ -1,7 +1,7 @@
-import { loadingPipeline } from './gpu/loading-pipeline'
-import { loadingChoice } from './sim/loading-policy'
-import { startPipelines } from './gpu/first-device'
-import { commonEffects, openingEffects, startPlan } from './gpu/pipelines'
+import { loadingPipeline } from '@waterfallsim/studio/graphics/loading-pipeline'
+import { loadingChoice } from '@waterfallsim/studio/scene/loading-policy'
+import { startPipelines } from '@waterfallsim/studio/graphics/first-device'
+import { commonEffects, openingEffects, startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
 // A link or a restored session can open any scene. Leave its effects to the app.
 const plain = !location.hash && !location.search

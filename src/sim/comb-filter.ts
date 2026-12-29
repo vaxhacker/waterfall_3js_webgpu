@@ -1,4 +1,4 @@
-import type { comb, combChords } from './space-design'
+import type { comb, combChords } from '@waterfallsim/studio/scene/space-design'
 
 type Frame = typeof comb.defaults
 /** Fractional-delay resonators. Neither the direct signal nor one voice's

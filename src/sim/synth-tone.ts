@@ -1,9 +1,9 @@
-import { moodPitch } from './mood-design'
-import { twinBass } from './twin-bass'
-import { bassWaveIndex, setBassWave, twinWave } from './bass-waves'
-import { acidGate } from './acid-patterns'
-import type { Hit, Sequence, SynthTone } from './sequencer'
-import type { VoiceNodes } from './voice'
+import { moodPitch } from '@waterfallsim/studio/scene/mood-design'
+import { twinBass } from '@waterfallsim/studio/scene/twin-bass'
+import { bassWaveIndex, setBassWave, twinWave } from '@waterfallsim/studio/scene/bass-waves'
+import { acidGate } from '@waterfallsim/studio/scene/acid-patterns'
+import type { Hit, Sequence, SynthTone } from '@waterfallsim/studio/scene/sequencer'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 // All oscillators in a chord hear the same movement. Derive the phase
 // from absolute audio time, so moving between timbres never resets it.

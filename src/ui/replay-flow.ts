@@ -1,4 +1,4 @@
-import { betweenFrames, flowField } from '../sim/replay-flow'
+import { betweenFrames, flowField } from '@waterfallsim/studio/scene/replay-flow'
 
 // Interpolate one frame behind the video clock. The video stays in charge of
 // sound, seeking and time display. No frame or decoded clip survives a seek.

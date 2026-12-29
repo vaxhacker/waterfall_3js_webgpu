@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // A morph emits a new settings object per frame. Its discrete controls (and
 // feedback network) still belong to one endpoint. Keep the two clocks separate,
@@ -13,7 +13,7 @@ export function sameControls(a: Settings, b: Settings) {
   return a === b || controlOwner(a) === controlOwner(b)
 }
 export function carryFeedback(surface: Settings, frame: Settings) {
-  if (surface.px24?.on || surface.octopus?.targets.length || Object.keys(surface.routes).length)
+  if (surface.px24?.on || surface.octopus?.targets.length || surface.octopus?.mix || Object.keys(surface.routes).length)
     owners.set(frame, controlOwner(surface))
   return frame
 }

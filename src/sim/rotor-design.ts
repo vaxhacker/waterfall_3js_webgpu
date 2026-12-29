@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const rotorSpeeds = ['Brake', 'Slow', 'Fast'] as const
 export const rotorDials = {

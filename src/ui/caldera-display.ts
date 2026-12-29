@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { calderaFireKeys, calderaKeys } from '../sim/material-studio'
-import { controls, defaults, type Settings } from '../sim/settings'
-import { calderaRenderer, frame } from './caldera-lava'
-import { emit } from './events'
+import { calderaFireKeys, calderaKeys } from '@waterfallsim/studio/scene/material-studio'
+import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { calderaRenderer, frame } from '@waterfallsim/studio/ui/caldera-lava'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/caldera-display.css'
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 const drop = `--lip:${100 * frame.lip / frame.height}%;--drop:${100 * (frame.pool - frame.lip) / frame.height}%`
 const tip = 'Drag between the lip and the pool to set where the lava forms a crust. Use the arrow keys for 1% steps. Double-click to reset.'

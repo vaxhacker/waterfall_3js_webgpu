@@ -1,14 +1,15 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
-import { apollo, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
-import type { ApolloFrame } from '../sim/apollo'
-import { monitorStatus } from './monitor-status'
-import { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
-import './apollo-flight'
-import { clock, readout, setClock, traces, two } from './apollo-display'
+import { apollo, apolloReels, apolloTapes, genesisReel, startingReel } from '@waterfallsim/studio/scene/apollo-design'
+import type { ApolloFrame } from '@waterfallsim/studio/scene/apollo'
+import { monitorStatus } from '@waterfallsim/studio/ui/monitor-status'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import '@waterfallsim/studio/ui/apollo-flight'
+import { clock, readout, setClock, traces, two } from '@waterfallsim/studio/ui/apollo-display'
 import styles from './styles/apollo.css'
 
 const labels = ['Flight', 'Scan']
@@ -99,7 +100,7 @@ export class ApolloStudio extends InstrumentPanel {
       d.status.textContent = current
       d.status.classList.toggle('on', current === 'Receiving')
     }
-    const db = frame?.peak ? 20 * Math.log10(frame.peak) : -Infinity
+    const db = frame?.peak ? amplitudeDb(frame.peak) : -Infinity
     const currentPeak = db > -100 ? Math.round(db) + ' dBFS' : '−∞ dBFS'
     if (d.peak.textContent !== currentPeak) d.peak.textContent = currentPeak
     const level = Math.min(1, Math.max(0, (db + 60) / 60))

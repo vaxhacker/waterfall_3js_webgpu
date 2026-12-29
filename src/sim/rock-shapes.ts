@@ -1,4 +1,4 @@
-import { boulderShapes, boulderSurface, type BoulderShape } from './boulder-shapes'
+import { boulderShapes, boulderSurface, type BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
 
 /** Each boulder in two cuts. Its place picks the one that fits. */
 export const rockShapes = [...boulderShapes.map(s => `low ${s}` as const), ...boulderShapes.map(s => `tall ${s}` as const)] as const

@@ -1,7 +1,7 @@
-import { busAudible, mixKey, type Bus } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import { outputPath } from './channel-status'
-import type { PanelOutput } from './panel-output'
+import { busAudible, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { outputPath } from '@waterfallsim/studio/ui/channel-status'
+import type { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
 
 /** A muted listener can still turn a playing instrument off. */
 export function stripStatus(s: Settings, running: boolean, bus: Bus, name: string) {

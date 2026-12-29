@@ -1,5 +1,5 @@
-import { rackActive, rackKeys, rackVoices } from '../sim/video-rack'
-import { defineApp } from './app-definition'
+import { rackActive, rackKeys, rackVoices } from '@waterfallsim/studio/scene/video-rack'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const videoRackApp = defineApp({
   id: 'videorack',

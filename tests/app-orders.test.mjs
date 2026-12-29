@@ -7,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `export * from './src/ui/app-directory'
+      export { instruments } from './src/ui/instrument-catalog'
       export { appTitles } from './src/app-titles'
       export { searchEntry } from './src/sim/library-search'
       import { libraries, AppPresetLibrary, MenuPresets } from './src/ui/app-presets'
@@ -116,6 +117,26 @@ test('Apps reads each requested preset list once per opening and leaves other ap
   assert.equal(lens.mock.callCount(), 0)
 })
 
+test('starter folder pins need no saved programs and saved pins refresh on reopen', t => {
+  const pins = m.collections(null).flatMap(folder => folder.links).filter(link => link.preset)
+  assert.ok(pins.length)
+  const reads = new Map(pins.map(({ app }) => [app, t.mock.method(m.libraries.get(app), 'saved', () => [])]))
+  const banks = new m.MenuPresets()
+  for (const link of pins) {
+    assert.equal(banks.pin(link).name, link.preset)
+    assert.equal(reads.get(link.app).mock.callCount(), 0)
+  }
+  const link = { ...pins[0], saved: true }
+  assert.equal(banks.pin(link), undefined, 'a missing saved pin cannot use a factory namesake')
+  const saved = { ...banks.pin(pins[0]), saved: link.preset }
+  const read = reads.get(link.app)
+  read.mock.mockImplementation(() => [saved])
+  assert.equal(banks.pin(link), undefined)
+  assert.equal(read.mock.callCount(), 1)
+  assert.equal(new m.MenuPresets().pin(link), saved)
+  assert.equal(read.mock.callCount(), 2)
+})
+
 test('app preset banks recall named patches without touching the input scene', () => {
   const before = structuredClone(m.defaults)
   for (const app of m.libraries.keys()) {
@@ -159,7 +180,11 @@ test('the launcher and the picker apply the same programs, including settings-de
     assert.equal(index, library.factory.length)
   }
   assert.equal(m.appPresets.get('birds')[0].recall(edited).audioBirdsong, undefined)
-  assert.equal(m.appPresets.get('drone')[0].recall(edited).audioPad, undefined)
+  const strata = m.appPresets.get('drone')[0]
+  const pad = strata.recall({ ...edited, audioPad: 0, audioChoir: 75 })
+  assert.ok(pad.audioPad > 0)
+  assert.deepEqual(pad, strata.recall({ ...edited, audioPad: 0, audioChoir: 0 }))
+  assert.ok(!Object.keys(pad).some(key => key.startsWith('audioChoir')))
   for (const item of m.appPresets.get('skybox').filter(p => p.name.startsWith('Sky · ')))
     assert.ok(!('eclipse' in item.recall(edited)))
 })
@@ -209,6 +234,37 @@ test('saved materials follow the visible dial between primary and secondary inle
     assert.ok(!(key in patch || 'liquid' in patch || 'liquidMix' in patch))
     file = JSON.stringify([{ name: 'Legacy', data: { patch: { [doseKey]: value } } }])
     assert.equal(library.saved()[0].recall(blend)[doseKey], value)
+  }
+})
+
+test('Designer can reopen and rename pre-Entrances presets without changing the entrance', () => {
+  const key = 'waterfallsim.app-presets.v1.designer'
+  const data = new Map()
+  const storage = () => ({ getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) })
+  const library = new m.AppPresetLibrary('designer', storage)
+  const current = library.capture({ ...m.defaults, slideRun: 4, slideSteps: 5 })
+  assert.ok(!('waterwayEntry' in current.patch))
+  const legacy = { patch: { ...current.patch, waterwayEntry: 'Roman arch' } }
+  const original = JSON.stringify([{ name: 'Steps', data: legacy }])
+  data.set(key, original)
+  const [saved] = library.saved()
+  assert.equal(saved?.name, 'Steps')
+  assert.deepEqual(saved.patch, current.patch)
+  assert.deepEqual(saved.recall({ ...m.defaults, waterwayEntry: 'Open air' }), current.patch)
+  assert.equal(data.get(key), original)
+
+  library.save('New', library.capture(m.defaults))
+  library.rename('Steps', 'Old')
+  const reopened = new m.AppPresetLibrary('designer', storage)
+  assert.deepEqual(reopened.saved().map(item => item.name), ['New', 'Old'])
+  assert.deepEqual(JSON.parse(data.get(key))[1].data, legacy)
+  assert.throws(() => library.save('Wrong app', legacy))
+  for (const patch of [{ ...legacy.patch, waterwayEntry: 'Invalid' }, { ...legacy.patch, waterwaySource: 'Aqueduct' }]) {
+    const invalid = JSON.stringify([{ name: 'Bad', data: { patch } }])
+    data.set(key, invalid)
+    assert.deepEqual(library.saved(), [])
+    assert.throws(() => library.save('Another', current))
+    assert.equal(data.get(key), invalid)
   }
 })
 
@@ -396,13 +452,36 @@ test('Shroomz My looks and the app manager share the same names and file format'
   assert.deepEqual(JSON.parse(raw), [{ name: 'Forest', look }])
 })
 
-test('personal Agate presets leave the shared clock alone even when a built-in sets it', () => {
-  const library = m.libraries.get('agate')
-  const beat = library.factory.find(item => item.name === 'Four floor').recall(m.defaults)
-  assert.equal(beat.audioTempo, 118)
-  const { patch } = library.capture({ ...m.defaults, ...beat })
+test('every instrument preset changes only its own sound, including Agate and Grains', () => {
+  for (const [id, spec] of Object.entries(m.instruments)) {
+    if (!spec.bus) continue
+    const library = m.libraries.get(id)
+    for (const preset of library?.factory ?? []) {
+      const edited = { ...m.defaults, audioBeat: 49, audioField: 62, audioTempo: 139, audioSwing: 23, audioRoar: 0 }
+      for (const patch of [preset.patch, preset.recall(m.defaults), preset.recall(edited)])
+        for (const key of Object.keys(patch)) assert.ok(library.keys.has(key), `${id} · ${preset.name} changed ${key}`)
+    }
+  }
+  const agate = m.libraries.get('agate')
+  const beat = agate.factory.find(item => item.name === 'Four floor').recall(m.defaults)
+  const { patch } = agate.capture({ ...m.defaults, ...beat })
+  assert.ok(beat.audioEuclid > 0)
   assert.equal(patch.audioEuclid, beat.audioEuclid)
   assert.ok(!('audioTempo' in patch || 'audioSwing' in patch))
+  assert.equal(m.libraries.get('grains').factory[0].recall(m.defaults).audioGrainLive, 100)
+})
+
+test('saved Field Recorder presets keep their loops and mic settings when the old bank is removed', () => {
+  const patch = { audioFieldIn: 14, audioFieldMic1Model: 5, audioNightGlass: 80, audioNightBank: 1 }
+  let raw = JSON.stringify([{ name: 'Rain', data: { patch } }])
+  const library = new m.AppPresetLibrary('field', () => ({
+    getItem: () => raw, setItem: (_, value) => { raw = value },
+  }))
+  const kept = { audioFieldIn: 14, audioFieldMic1Model: 5 }
+  assert.deepEqual(library.saved()[0].recall(m.defaults), kept)
+  library.rename('Rain', 'Rainy night')
+  assert.deepEqual(JSON.parse(raw)[0].data.patch, kept)
+  assert.throws(() => library.save('Typo', { patch: { ...kept, audioNightBanq: 1 } }))
 })
 
 test('the music starter keeps its shortcuts and respects saved folder edits', () => {

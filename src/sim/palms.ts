@@ -1,8 +1,8 @@
-import { defineDials } from './dials'
-import { redwoodsGrow } from './redwoods'
-import { settingGroup } from './setting-group'
-import { automated } from './moss-growth'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { redwoodsGrow } from '@waterfallsim/studio/scene/redwoods'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import { automated } from '@waterfallsim/studio/scene/moss-growth'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const palmKinds = ['Coconut', 'Royal', 'Fan', 'Date', 'Clump', 'Jungle'] as const
 export type PalmKind = (typeof palmKinds)[number]

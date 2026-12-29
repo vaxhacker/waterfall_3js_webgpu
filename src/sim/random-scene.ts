@@ -1,5 +1,5 @@
-import { sceneFlashes } from './flashes'
-import { presets, presetView } from './settings'
+import { sceneFlashes } from '@waterfallsim/studio/scene/flashes'
+import { presets, presetView } from '@waterfallsim/studio/scene/settings'
 
 /** Scenes picked at random, none of them twice within twenty. Nobody sees the
  * name first, so nothing could warn of flashes: scenes with any stay out. */

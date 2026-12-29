@@ -1,8 +1,10 @@
 import { html, LitElement, type TemplateResult } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { triode } from '../audio/triode'
-import { valveModels } from '../sim/valve-design'
-import { VisibleMeter } from './visible-meter'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { valveModels } from '@waterfallsim/studio/scene/valve-design'
+import type { FacePicker } from '@waterfallsim/studio/ui/face-picker'
+import '@waterfallsim/studio/ui/valve-tube'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 export { valveModels }
 export type ValveReader = (() => Float32Array | undefined) | undefined
@@ -35,6 +37,14 @@ class ValveSockets extends LitElement {
   private readonly meter = new VisibleMeter(this, 80, () => !!this.sample, undefined, () => this.requestUpdate())
   protected override createRenderRoot() { return this }
 
+  private choose(index: number) {
+    // Converter shares one model across both sockets. Tape and the echo
+    // reel have independent models with a stock selector in between.
+    const models = this.closest('.valve-bank')?.querySelectorAll<FacePicker>('face-picker[data-valve]')
+    const picker = models?.[models.length === 1 ? 0 : index]
+    if (picker?.value) picker.previewChoice(picker.value)
+  }
+
   protected override render() {
     const values = this.meter.shown ? this.sample?.() : undefined
     return this.sockets.map(({ label, model, drive }, index) => {
@@ -45,7 +55,9 @@ class ValveSockets extends LitElement {
         ? `Stereo mean supply, ${Math.abs(drop).toFixed(2)} V ${drop >= 0 ? 'below' : 'above'} idle. Higher grid current peak of both channels with 120 ms release.`
         : kind ? 'Idle plate voltage and current at the chosen cathode and supply settings.' : 'Original signal path.'
       return html`<div class="socket" ?data-hot=${!!kind} ?data-live=${measured} data-tip=${tip}>
-        <i aria-hidden="true" style=${'--filament:' + (kind ? Math.min(1, .53 + drive / 60) : .08)}></i>
+        <valve-tube .label=${`Choose ${label} valve · ${valveModels[kind]}`}
+          .heat=${kind ? .48 + drive / 90 + (measured ? Math.min(.22, grid) : 0) : 0}
+          @click=${() => this.choose(index)}></valve-tube>
         <div><b>${label} · ${valveModels[kind]}</b>
           ${measured ? html`<span class="voltage">B+ ${rail.toFixed(1)} V<br>Grid ${grid.toFixed(2)} mA</span>`
             : guard([kind, this.bias, this.sag], () => idle(kind, this.bias, this.sag))}

@@ -1,9 +1,9 @@
-import { opposite, type Crossfader, type Side } from './crossfader'
-import { macroKeys } from './macro-dials'
-import { macros } from './macros'
-import { channels, presetView, type Parameter, type Settings } from './settings'
-import type { SlideOptions, Transition } from './slides'
-import { cueView, sceneIndex, type Tour } from './tours'
+import { opposite, type Crossfader, type Side } from '@waterfallsim/studio/scene/crossfader'
+import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { channels, presetView, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideOptions, Transition } from '@waterfallsim/studio/scene/slides'
+import { cueView, sceneIndex, type Tour } from '@waterfallsim/studio/scene/tours'
 
 const sidechain = 1 << channels.length
 
@@ -22,7 +22,7 @@ function canFlash(s: Settings, differs: Differs = () => false) {
   if (macroTargets(s, 'lightning').some(({ low, home, high }) => Math.max(low, home, high) > 0)) return true
   const { source, targets } = s.octopus
   if (targets.some(({ key, low, home, high }) => key === 'lightning' && Math.max(low, home, high) > 0)
-    && (macroTargets(s, source).length || activeRoute(s, source, differs))) return true
+    && (s.octopus.mix || macroTargets(s, source).length || activeRoute(s, source, differs))) return true
   return activeRoute(s, 'lightning', differs)
 }
 

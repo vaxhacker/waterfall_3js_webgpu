@@ -50,7 +50,7 @@ test('wave travel moves the solver and leaves the rings alone, and ring speed do
 })
 
 test('every wave setting has RiPPLEZ as its home', () => {
-  assert.equal(m.ripplezKeys.length, 20)
+  assert.equal(m.ripplezKeys.length, 21)
   for (const key of m.ripplezKeys) {
     assert.ok(Object.hasOwn(m.defaults, key), key)
     assert.equal(m.instrumentFor(key), 'ripplez', key)
@@ -85,7 +85,7 @@ test('the first RiPPLEZ preview has water and all dials without taking the live 
     assert.equal(count('pool-basin'), preview ? 0 : 1, 'only the open instrument mounts the canvas stack')
     assert.equal(result.includes(feed), !preview)
     assert.equal(result.some(part => typeof part === 'string' && part.startsWith('data:image/webp;base64,')), preview)
-    assert.equal(count('flow-slider'), 20)
+    assert.equal(count('flow-slider'), m.ripplezKeys.length)
     for (const key of m.ripplezKeys) assert.ok(result.includes(key), key)
   }
 })

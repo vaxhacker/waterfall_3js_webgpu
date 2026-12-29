@@ -1,14 +1,17 @@
-import { vintageRoom } from './vintage-room-design'
-import { brand } from '../brand'
-import { areaReverb } from './environmental-design'
+import type { SpaceProgram } from '@waterfallsim/studio/scene/room-network'
+import { vintageRoom } from '@waterfallsim/studio/scene/vintage-room-design'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { areaReverb } from '@waterfallsim/studio/scene/environmental-design'
 
 // Indices are stored in scene files. Keep the original gorge and measured
 // responses in their original order, then append synthetic designs.
 export interface Space {
   name: string
   file: string
-  group: 'Original' | 'Measured' | 'Outdoors' | 'Plates' | '1980s digital' | 'Strange spaces'
+  group: 'Original' | 'Measured' | 'Outdoors' | 'Plates' | '1980s digital' | 'Strange spaces' | 'Vintage networks'
   description: string
+  program?: SpaceProgram
   model?:
     | 'forest'
     | 'cliffs'
@@ -182,8 +185,38 @@ export const rooms: Space[] = [
     5.2,
     0.56,
   ),
+  { group: 'Vintage networks', name: 'Wandering hall', program: 'wander', file: '', seconds: 4.8,
+    description: 'Smooth random movement inside eight crossing paths. A longer bass decay under a soft treble wash.' },
+  { group: 'Vintage networks', name: 'Silk plate', program: 'silk', file: '', seconds: 2.3,
+    description: 'Dense diffusion with a fast onset and optional pitch sweeps. Bass falls away before the body.' },
+  { group: 'Vintage networks', name: 'Glass chamber', program: 'chamber', file: '', seconds: .8,
+    description: 'Short rotating reflections with a grainy input and limited bandwidth.' },
+  { group: 'Vintage networks', name: 'Prism cloud', program: 'prism', file: '', seconds: 3.7,
+    description: 'Wide, uneven reflection spacing and slow random drift for pads.' },
+  { group: 'Vintage networks', name: 'Dusk room', program: 'dusk', file: '', seconds: 2.9,
+    description: 'A dark narrow-band return with coarse input steps and a warmer bass tail.' },
+  { group: 'Vintage networks', name: 'Steel room', program: 'steel', file: '', seconds: 1.6,
+    description: 'Closely spaced, bright reflections and a dense, fast buildup.' },
 ]
+export const irModes = ['Off', 'Second space', 'Live capture'] as const
+export const irDials = defineDials({
+  audioIRMode: [0, 'Evolving IR', 0, 2, 1, '',
+    'Morph the selected room toward another impulse or a rolling capture of the audio entering this Reverb.'],
+  audioIRTarget: [9, 'Second impulse', 0, 19, 1, '',
+    'Choose a measured or synthesized impulse for the other end of the morph.'],
+  audioIRMorph: [50, 'IR morph', 0, 100, .1, '%',
+    'Blend from the selected space at zero to the second response at 100%. Map a slow LFO to move between them.'],
+  audioIRPosition: [0, 'IR position', 0, 100, .1, '%',
+    'Start deeper in the second impulse. At the end, keep a short window of the final reflections.'],
+  audioIRGrain: [0, 'IR granulation', 0, 100, .1, '%',
+    'Rearrange overlapping fragments of the second impulse. Raise this to use shorter, more scattered grains.'],
+  audioIRHold: [0, 'Hold capture', 0, 1, 1, '',
+    'Keep the most recent half second of input as the second impulse. Release to refresh it automatically. Audio stays in this instance.'],
+  audioIRFreeze: [0, 'Spectral freeze', 0, 1, 1, '',
+    'Sustain the current wet spectrum while the dry signal continues. Release to hear the changing room again.'],
+})
 export const reverbDefaults = {
+  ...irDials.defaults,
   ...areaReverb.defaults,
   audioRoom: 0,
   audioPredelay: 18,
@@ -201,13 +234,23 @@ export const reverbDefaults = {
   ...vintageRoom.defaults,
 }
 export type ReverbSettings = typeof reverbDefaults
+// A stored room must have no effect on pre-delay when either the scene
+// or the auxiliary vintage tank completely replaces that room.
+export function liveProgram(s: ReverbSettings) {
+  if (s.audioArea >= 100 || (s.audioTankModel >= .5 && s.audioTankBlend >= 100)) return
+  return rooms[Math.round(s.audioRoom)]?.program
+}
+// The two responses meet at a common bus. Move its routing by the
+// network's power share, avoiding a step at the end of the tank dial.
+export function networkShare(s: ReverbSettings) {
+  if (!liveProgram(s)) return 0
+  return s.audioTankModel >= .5 ? Math.cos(Math.PI * s.audioTankBlend / 200) ** 2 : 1
+}
 export function reverbDelay(s: ReverbSettings & { audioTempo: number }) {
-  // A quarter note lasts 60 / BPM seconds, so a thirty-second is 7.5 / BPM. At 120
-  // BPM each step adds 62.5 ms. Adding one wander amplitude to the centre lets the
-  // negative swing reach the chosen delay exactly.
-  return (s.audioPredelay + s.audioWander) / 1000 + (7.5 * s.audioDelayBeats) / s.audioTempo
+  return (s.audioPredelay + (1 - networkShare(s)) * s.audioWander) / 1000 + (7.5 * s.audioDelayBeats) / s.audioTempo
 }
 export const reverbControls = {
+  ...irDials.controls,
   ...areaReverb.controls,
   audioRoom: ['Impulse response', 0, rooms.length - 1, 1, ''],
   audioPredelay: ['Pre-delay', 0, 1000, 1, 'ms'],
@@ -225,26 +268,27 @@ export const reverbControls = {
   ...vintageRoom.controls,
 } as const
 export const reverbAdvice: Record<keyof ReverbSettings, string> = {
+  ...irDials.advice,
   ...areaReverb.advice,
   ...vintageRoom.advice,
   audioRoom:
-    'Choose the sound of a recorded or simulated space. If a recording is missing, the simulated gorge plays.',
+    'Choose a recorded space, a synthesized impulse or a live vintage network. If a recording is missing, the simulated gorge plays.',
   audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
   audioDelayBeats:
     'Add time before the first reflections. Eight ticks make one beat. Off leaves just the millisecond pre-delay.',
   audioStereoOffset: 'Delay the right reflections by this many milliseconds. Negative values delay the left.',
-  audioEarly: 'Add two near-wall echoes to the impulse. With scene reflections, raise the level of the modeled returns.',
+  audioEarly: 'Raise the near-wall echoes of an impulse, the six early taps of a network or the modeled scene reflections.',
   audioSize:
-    'Stretch or compress the response, including gates and early reflections. Large measured spaces have a memory limit.',
+    'Scale network delays or stretch the impulse, including gates and early reflections. Large recordings have a memory limit.',
   audioDiffusion:
     'Blend sharp echoes into a smoother wash. Lower values keep individual echoes distinct.',
   audioTail:
-    'Set how long low echoes take to fade by about 60 dB. Lower Reverb cutoff to make high notes fade faster.',
+    'Set the decay time. At zero, vintage networks use their own natural decay. Lower Reverb cutoff to make high notes fade faster.',
   audioWidth:
     'Spread the reflections left and right. Zero gives mono and 100% keeps the original stereo width.',
   audioLowCut: 'Remove bass from the reflections to leave room for the kick and deep water sounds.',
   audioDamping: 'Lower the cutoff to soften the reflections and absorb treble on successive repeats.',
-  audioWander: 'Modulate the left and right delay times independently for a moving, chorused tail.',
+  audioWander: 'Move the delay times inside a vintage network or the stereo pre-delay of an impulse.',
   audioWanderRate: 'Set the speed of the reverb modulation. Raise Tail modulation to hear it.',
 }
 function patch(audioRoom: number, changes: Partial<ReverbSettings>): ReverbSettings {
@@ -355,4 +399,16 @@ export const reverbPresets = {
     audioTankModel: 4, audioTankDecay: 1.2, audioTankDark: 35, audioTankMotion: 28,
     audioPredelay: 16, audioDamping: 10000, audioLowCut: 91,
   }),
+  'Wandering hall': patch(20, { audioPredelay: 36, audioSize: 115, audioTail: 4.8, audioEarly: 18,
+    audioDiffusion: 78, audioWander: 3.7, audioWanderRate: .29, audioDamping: 7600, audioLowCut: 160, audioWidth: 128 }),
+  'Silk plate': patch(21, { audioPredelay: 18, audioSize: 84, audioTail: 2.3, audioEarly: 24,
+    audioDiffusion: 87, audioWander: 0, audioWanderRate: .47, audioDamping: 9800, audioLowCut: 210, audioWidth: 114 }),
+  'Glass chamber': patch(22, { audioPredelay: 9, audioSize: 71, audioTail: .8, audioEarly: 37,
+    audioDiffusion: 62, audioWander: .6, audioWanderRate: .77, audioDamping: 5700, audioLowCut: 230 }),
+  'Prism cloud': patch(23, { audioPredelay: 23, audioSize: 122, audioTail: 3.7, audioEarly: 12,
+    audioDiffusion: 75, audioWander: 5.3, audioWanderRate: .2, audioDamping: 7200, audioLowCut: 190, audioWidth: 134 }),
+  'Dusk room': patch(24, { audioPredelay: 12, audioSize: 92, audioTail: 2.9, audioEarly: 22,
+    audioDiffusion: 51, audioWander: 1.6, audioWanderRate: .35, audioDamping: 3900, audioLowCut: 120 }),
+  'Steel room': patch(25, { audioPredelay: 15, audioSize: 94, audioTail: 1.6, audioEarly: 27,
+    audioDiffusion: 94, audioWander: 1.3, audioWanderRate: .63, audioDamping: 11400, audioLowCut: 180, audioWidth: 107 }),
 }

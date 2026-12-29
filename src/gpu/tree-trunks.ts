@@ -1,8 +1,8 @@
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { findGround, growPalm, palmRoots, type Palm } from './palm-sites'
-import { rootedPatches } from './planting'
-import { mangroveSites } from './tree-roots'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { findGround, growPalm, palmRoots, type Palm } from '@waterfallsim/studio/graphics/palm-sites'
+import { rootedPatches } from '@waterfallsim/studio/graphics/planting'
+import { mangroveSites } from '@waterfallsim/studio/graphics/tree-roots'
 
 /** A trunk near the ground, with the room it takes to every side, in meters. */
 export interface TreeTrunk {

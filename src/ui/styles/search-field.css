@@ -26,10 +26,6 @@ input {
   font: inherit;
   font-size: var(--ui-label);
 }
-/* The frame shows focus for the field and its button together. */
-input:focus-visible {
-  outline: none;
-}
 input::placeholder {
   color: var(--desk-mid, #b3c6c8);
 }

@@ -1,10 +1,10 @@
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, svg } from 'lit'
-import { syrups } from './liquid-programs'
-import { syrupBank } from './syrup'
-import { recipeSwatches } from './liquid-swatches'
-import { PourPanel } from './pour-panel'
+import { syrups } from '@waterfallsim/studio/ui/liquid-programs'
+import { syrupBank } from '@waterfallsim/studio/ui/syrup'
+import { recipeSwatches } from '@waterfallsim/studio/ui/liquid-swatches'
+import { PourPanel } from '@waterfallsim/studio/ui/pour-panel'
 import styles from './styles/walker-house.css'
 
 const leaf = html`<svg viewBox="0 0 72 76" fill="none" aria-hidden="true">

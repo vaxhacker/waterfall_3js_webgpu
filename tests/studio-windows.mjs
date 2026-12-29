@@ -10,8 +10,8 @@ import { checkExplorerWindow } from './explorer-window.mjs'
 import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkSteadyBar } from './steady-bar.mjs'
 import { checkHistory } from './history-window.mjs'
-import { checkLispScene } from './lisp-device.mjs'
-import { checkLispAnswersScene } from './lisp-answers-device.mjs'
+import { checkScriptScene } from './script-device.mjs'
+import { checkScriptAnswersScene } from './script-answers-device.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -51,8 +51,8 @@ export async function checkStudioWindows(page) {
   await checkMixThemes(page)
   await checkAchievementsWindow(page)
   await checkHistory(page)
-  await checkLispScene(page)
-  await checkLispAnswersScene(page)
+  await checkScriptScene(page)
+  await checkScriptAnswersScene(page)
   // A tour in the History check set the water going. Color compares still frames.
   await app.evaluate(({ lab }) => { lab.sim.paused = true; lab.invalidate() })
   await checkColorWindow(page)
@@ -60,9 +60,10 @@ export async function checkStudioWindows(page) {
   const startFlow = await current('flow')
   await trigger.click()
   await region.waitFor()
-  assert.equal(await rack.locator('flow-slider').count(), 10)
+  assert.equal(await rack.locator('flow-slider').count(), 9)
   await rack.getByRole('slider', { name: 'Canopy distance', exact: true }).waitFor()
-  await rack.getByRole('slider', { name: 'Spray balance', exact: true }).waitFor()
+  // The opening scene already drives both balance targets with Sens0R.
+  assert.equal(await rack.getByRole('slider', { name: 'Spray balance', exact: true }).count(), 0)
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
   const overflow = (box) => box.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
   assert.ok(!(await overflow(rack)))

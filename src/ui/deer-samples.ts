@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import { deerKinds, type DeerKind } from '../sim/deer'
-import { deerRoles, deerStances, type DeerRole, type DeerStance } from '../sim/placed-deer'
-import { arrangements } from './deer-places'
-import type { PictureOption } from './picture-choice'
+import { deerKinds, type DeerKind } from '@waterfallsim/studio/scene/deer'
+import { deerRoles, deerStances, type DeerRole, type DeerStance } from '@waterfallsim/studio/scene/placed-deer'
+import { arrangements } from '@waterfallsim/studio/ui/deer-places'
+import type { PictureOption } from '@waterfallsim/studio/ui/picture-choice'
 import heads from './samples/deer-heads.webp'
 import poses from './samples/deer-poses.webp'
 

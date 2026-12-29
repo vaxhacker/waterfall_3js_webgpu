@@ -18,12 +18,12 @@ article {
   --desk-field-ink: var(--ink);
   --desk-font: Inter, 'Segoe UI', Arial, sans-serif;
   --desk-corner: 3px;
-  --desk-track: 2px;
-  --desk-thumb: 5px;
-  --desk-thumb-height: 16px;
-  --thumb-shadow: none;
-  --thumb-lit: #a8482c;
-  --thumb-border: 0;
+  --slider-track-height: 2px;
+  --slider-thumb-width: 5px;
+  --slider-thumb-height: 16px;
+  --slider-thumb-shadow: none;
+  --slider-thumb-hover: #a8482c;
+  --slider-thumb-border: 0;
   --side: 20px;
   position: relative;
   isolation: isolate;

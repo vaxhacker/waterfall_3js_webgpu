@@ -1,5 +1,5 @@
-import { once } from '../../sim/once'
-import { accents, aliases, letters } from './letters'
+import { once } from '@waterfallsim/studio/scene/once'
+import { accents, aliases, letters } from '@waterfallsim/studio/ui/lettering/letters'
 
 /** A repeatable run of numbers from 0 to 1 for one name, so a drawing
  * that depends on chance comes out the same every time it is made. */

@@ -1,7 +1,7 @@
-import { lichenGrows, mossGrows, mossPlacements } from './moss'
-import { defineDials } from './dials'
-import { machinePresent } from './machines'
-import type { Settings } from './settings'
+import { lichenGrows, mossGrows, mossPlacements } from '@waterfallsim/studio/scene/moss'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { machinePresent } from '@waterfallsim/studio/scene/machines'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const growth = defineDials({
   plantAge: [

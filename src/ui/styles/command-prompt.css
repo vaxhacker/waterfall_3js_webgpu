@@ -1,12 +1,20 @@
 /* The owner sets the font and the --command colours. */
 :host { display: flex; flex-direction: column; }
-label { display: flex; gap: 1ch; }
 /* A finger covers what is under it. */
 @media (pointer: coarse) { match-list { order: -1; } }
 b { flex: none; color: var(--command-accent, currentcolor); }
 /* The ghost holds the same text, so it makes the field as tall as it needs.
  * Every letter of it stands exactly on its own in the field. */
-.field { display: grid; flex: 1; min-width: 0; }
+/* The field and ghost scroll together on long programs. */
+.field {
+  display: grid;
+  grid-template-rows: max-content;
+  flex: 1;
+  min-width: 0;
+  max-height: min(12lh, 36dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
 textarea, .ghost {
   grid-area: 1 / 1;
   box-sizing: border-box;
@@ -31,6 +39,7 @@ textarea {
   width: 100%;
   resize: none;
   color: inherit;
+  text-shadow: inherit;
   caret-color: var(--command-accent, currentcolor);
   caret-shape: block;
   outline: 0;
@@ -43,7 +52,7 @@ textarea {
 /* A field can't color one letter. With the caret beside a parenthesis its text
  * gives way to the copy, which can. */
 @media (forced-colors: none) {
-  textarea.paired:focus { color: transparent; }
+  textarea.paired:focus { color: transparent; text-shadow: none; }
   textarea.paired:focus + .ghost i { visibility: visible; }
   .ghost i::highlight(command-pair) { color: var(--command-accent, currentcolor); }
   textarea:focus + .ghost .pair { color: var(--command-accent, currentcolor); }
@@ -57,4 +66,29 @@ textarea {
 @media (forced-colors: active) {
   .ghost { forced-color-adjust: none; }
   .after, .closers { color: GrayText; }
+}
+
+label { display: flex; gap: 1ch; cursor: text; }
+.long textarea { overflow: auto; height: 5lh; }
+[role=alert] { color: var(--command-wrong, currentcolor); }
+.touch { display: flex; justify-content: flex-end; gap: 2ch; }
+button {
+  font: inherit;
+  font-size: .875em;
+  text-shadow: inherit;
+  color: var(--command-accent, currentcolor);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+button:disabled { color: var(--command-soft, GrayText); text-decoration: none; cursor: default; }
+button:focus-visible { outline: 2px solid var(--command-accent, currentcolor); }
+@media (forced-colors: active) {
+  label:focus-within, button:focus-visible { outline: 2px solid Highlight; }
+  button:disabled { color: GrayText; }
 }

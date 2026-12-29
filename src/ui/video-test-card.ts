@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import type { Settings } from '../sim/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import styles from './styles/video-test-card.css'
 
 const bars = ['#efefef', '#ebdd36', '#38d8e5', '#46db65', '#d146c8', '#e34436', '#394def', '#101519']

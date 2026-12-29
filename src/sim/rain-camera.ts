@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
-import { rainMix, rainTempo } from './rain-camera-sound'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { rainMix, rainTempo } from '@waterfallsim/studio/scene/rain-camera-sound'
 
 const aphelion = 'The Seven Fields of Aphelion'
 const moth = 'Black Moth Super Rainbow'
@@ -170,7 +170,7 @@ export const rainCamera: ReelScene[] = [
         leafScatter: drift, audioSynthWow: drift,
         shafts: exposure, audioPlayhead: exposure,
         mistOpacity: phrase, audioSynthTone: phrase,
-        tintPlantsHue: tide, audioOrbit: tide,
+        tintPlantsHue: tide, audioWidth: tide,
       },
       routeAmounts: { shafts: { 1: 0.65 }, tintPlantsHue: { 8: -0.18 } },
     },
@@ -338,12 +338,12 @@ export const rainCamera: ReelScene[] = [
         juliaZoom: exposure, audioVowel: exposure,
         flyBlink: drift, audioSynthWow: drift,
         lampMist: phrase, audioSynthTone: phrase,
-        fillHue: tide, audioOrbit: tide,
+        fillHue: tide, audioWidth: tide,
       },
       routeAmounts: {
         juliaZoom: { 1: 0.41 }, fillHue: { 8: -0.53 },
         audioSynthTone: { 4: 0.12 }, audioSynthWow: { 2: 0.36 },
-        audioVowel: { 1: 0.21 }, audioOrbit: { 8: 0.22 },
+        audioVowel: { 1: 0.21 }, audioWidth: { 8: 0.22 },
       },
     },
     exit: dissolve(6, 19, 5, 25),
@@ -430,9 +430,9 @@ export const rainCamera: ReelScene[] = [
         mistOpacity: exposure, audioVowel: exposure,
         skyContrast: drift, audioSynthWow: drift,
         orbGlow: phrase, audioSynthTone: phrase,
-        orbHue: tide, audioOrbit: tide,
+        orbHue: tide, audioWidth: tide,
       },
-      routeAmounts: { orbGlow: { 4: 0.53 }, orbHue: { 8: 0.42 }, audioOrbit: { 8: -0.8 } },
+      routeAmounts: { orbGlow: { 4: 0.53 }, orbHue: { 8: 0.42 }, audioWidth: { 8: -0.8 } },
       audioEqTrim: -2.1,
     },
     exit: dissolve(8, 9),
@@ -581,7 +581,7 @@ export const rainCamera: ReelScene[] = [
       routes: {
         thinRim: exposure, audioReverse: exposure,
         mistDrift: drift, audioPlayhead: drift,
-        sprayLight: phrase, audioOrbit: phrase,
+        sprayLight: phrase, audioWidth: phrase,
         rimHue: tide, audioVowel: tide,
       },
       routeAmounts: { rimHue: { 8: 0.71 }, audioVowel: { 8: -0.56 } },
@@ -655,7 +655,7 @@ export const rainCamera: ReelScene[] = [
       routes: {
         mistRise: exposure, audioPlayhead: exposure,
         iceDrip: drift, audioPitch: drift,
-        sprayLight: phrase, audioOrbit: phrase,
+        sprayLight: phrase, audioWidth: phrase,
         tintWaterHue: tide, audioReverse: tide,
       },
       routeAmounts: { audioPitch: { 2: 0.31 }, tintWaterHue: { 8: 0.36 }, audioReverse: { 8: -0.42 } },
@@ -727,7 +727,7 @@ export const rainCamera: ReelScene[] = [
         tintWaterHue: exposure, audioVowel: exposure,
         mistOpacity: drift, audioSynthWow: drift,
         sprayLight: phrase, audioSynthTone: phrase,
-        skySaturation: tide, audioOrbit: tide,
+        skySaturation: tide, audioWidth: tide,
       },
       routeAmounts: { tintWaterHue: { 1: 0.36 }, audioSynthTone: { 4: 0.61 } },
     },

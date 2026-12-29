@@ -1,6 +1,6 @@
-import { dice, write, type Pen } from '../lettering/pen'
-import { grit } from './lathe'
-import { step } from './light'
+import { dice, write, type Pen } from '@waterfallsim/studio/ui/lettering/pen'
+import { grit } from '@waterfallsim/studio/ui/hardware/lathe'
+import { step } from '@waterfallsim/studio/ui/hardware/light'
 
 /** The picture, in CSS pixels. The tape lies in the middle, with room for
  * its shadow and for a little tilt. */

@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { patternLimit, type PatternPush, readPattern, writePattern } from '../sim/surge-pattern'
-import { type LipLine, placeOnLip } from '../sim/surge-view'
-import { emit } from './events'
-import { arrowStep, PressDrag } from './press-drag'
-import { asTheyFall, freeMoment, joinPattern, whole } from './push-pattern'
+import { patternLimit, type PatternPush, readPattern, writePattern } from '@waterfallsim/studio/scene/surge-pattern'
+import { type LipLine, placeOnLip } from '@waterfallsim/studio/scene/surge-view'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { arrowStep, PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { asTheyFall, freeMoment, joinPattern, whole } from '@waterfallsim/studio/ui/push-pattern'
 import styles from './styles/push-board.css'
 
 const between = (low: number, value: number, high: number) => Math.max(low, Math.min(high, value))

@@ -1,5 +1,5 @@
-import { sphereRecipes, suspension } from '../sim/suspended'
-import type { ParameterBankSpec } from './parameter-bank'
+import { sphereRecipes, suspension } from '@waterfallsim/studio/scene/suspended'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const sphereBank: ParameterBankSpec = {
   title: 'suspended spheres and ribbons',

@@ -1,9 +1,10 @@
-import type { Lab } from '../lab'
-import { fallsHalf, lip, poolFlow } from '../sim/pool-flow'
-import { LIP } from '../sim/nappe'
-import { flash } from '../sim/thermal'
-import type { Settings } from '../sim/settings'
-import type { RGB, SenseInput, SenseOptions, SenseOutput } from './sense-types'
+import { applySceneOutput, type FeedbackFrame } from '@waterfallsim/studio/controls/controllers/scene-output'
+import type { Lab } from '@waterfallsim/studio/runtime'
+import { fallsHalf, lip, poolFlow } from '@waterfallsim/studio/scene/pool-flow'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import { flash } from '@waterfallsim/studio/scene/thermal'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { RGB, SenseInput, SenseOptions, SenseOutput } from '@waterfallsim/studio/controls/sense-types'
 
 const amber: RGB = [255, 117, 8], green: RGB = [14, 202, 75], red: RGB = [236, 14, 12]
 const neutral: RGB = [36, 107, 145], white: RGB = [240, 242, 255]
@@ -98,7 +99,7 @@ export class SenseFeedback {
     const live = lab.glance
     const active = !sim.paused && !this.loading
     const state = active && (options.resistance || options.vibration) ? water(lab, live) : undefined
-    const output = triggerFeel(options, input, !!pilot, zoom, state?.left ?? 0, state?.right ?? 0)
+    const output: FeedbackFrame = triggerFeel(options, input, !!pilot, zoom, state?.left ?? 0, state?.right ?? 0)
     if (options.lights) {
       const lightning = active && !camera.reducedMotion && live.lightning && flash(live, sim.time).power > .15
       output.light = recording ? red : this.loading ? amber : now < this.readyUntil ? green : lightning ? white : this.color
@@ -113,6 +114,7 @@ export class SenseFeedback {
       output.strong = Math.max(output.impact, output.beat)
       output.weak = level * (state?.spray ?? 0) * (.6 + .25 * Math.sin(49 * sim.time) + .15 * Math.sin(97 * sim.time))
     }
+    if (active) applySceneOutput(output, live, recording || now < this.readyUntil)
     this.impact = 0
     return output
   }

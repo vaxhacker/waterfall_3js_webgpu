@@ -1,10 +1,10 @@
-import type { BoulderShape } from './boulder-shapes'
-import { writeRocks, type RockMaterial } from './placed-rocks'
-import type { ReelCue } from './reels'
-import { percussion } from './rhythm'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
+import type { BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import { writeRocks, type RockMaterial } from '@waterfallsim/studio/scene/placed-rocks'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import { percussion } from '@waterfallsim/studio/scene/rhythm'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
 
 // Water as near as nobody may stand to it: under it, over it and right in front of it.
 // No plants and no props. Every scene slows the water down until its shape can be read.
@@ -305,23 +305,37 @@ export const scenes = [
     'Every drop of metal puts one foot down first, to check that the pool is there.',
     'Ice memory',
     {
-      ...eye(-0.7, 0.4, -1.4, 2.4, 16, 5),
+      ...eye(-0.7, 0.3, -1, 2.4, 16, 18),
       theme: 'Volcanic glass',
       liquid: 'Liquid metal',
-      metalCords: 18,
+      // Give each landing enough grid cells for its own raised collar.
+      basin: 24,
+      metalCords: 6,
       metalNeck: 1.3,
       metalRise: 0.14,
       metalSpread: 1.6,
       metalWake: 1.4,
+      swell: 0.13,
+      spray: 12,
+      normal: 18,
+      metalRough: 0.06,
+      // A small highlight travels with each bead against the red sky.
+      keyPower: 2,
+      keyY: 3,
+      keyColor: 0.12,
+      keyRadius: 0.32,
+      keyCone: 180,
+      zoneSheetBrightness: 1,
+      zoneSheetSaturation: -70,
       region: 'Basalt needles',
       bed: 'Obsidian',
       sky: 'Sunset',
       backdrop: 'Red eclipse',
       exposure: -0.3,
-      fov: 28,
+      fov: 36,
       aperture: 7,
       focus: 2.4,
-      timeScale: 0.17,
+      timeScale: 0.28,
     },
     cascade(15, 4),
     ['liquid metal', 'drops', 'red', 'reflections', 'bells'],

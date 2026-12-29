@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { emit } from './events'
-import './drag-target'
-import type { Pull } from './drag-target'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/drag-target'
+import type { Pull } from '@waterfallsim/studio/ui/drag-target'
 import styles from './styles/whirl-dial.css'
 
 const most = 10, half = 150

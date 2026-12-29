@@ -1,8 +1,8 @@
-import type { ReelScene } from './reels'
-import type { SceneLane } from './scene-detectors'
-import type { Parameter, Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import { manchesterMix, tempo } from './manchester-sound'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { SceneLane } from '@waterfallsim/studio/scene/scene-detectors'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { manchesterMix, tempo } from '@waterfallsim/studio/scene/manchester-sound'
 
 // An imagined journey upstream. Each incoming camera has two whole bars
 // to appear. All seven cuts land on the first beat of a two-bar phrase.

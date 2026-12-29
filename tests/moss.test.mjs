@@ -86,6 +86,23 @@ function running(s, time) {
 const plain = { ...m.preset(0), timeScale: 1 }
 const young = { ...plain, mossKind: 'Cushion', mossSpread: 22, mossSpeed: 2 }
 
+test('a paused exposure has its own growth, hand settings and flood bands', () => {
+  const sim = new m.Simulation()
+  sim.time = 4
+  sim.mossGrowth.restore(8, young)
+  sim.floodMemory.restore(new Float32Array(sim.floodMemory.bands.length).fill(.5))
+  sim.paused = true
+  const shot = sim.forkForPhoto()
+  assert.deepEqual(shot.floodMemory.snapshot(), sim.floodMemory.snapshot())
+  shot.advance(.1, young)
+  near(shot.mossGrowth.cover(young, shot.time), .302)
+  shot.tick({ ...young, mossSpeed: -1 })
+  shot.floodMemory.clear()
+  near(sim.mossGrowth.cover(young, sim.time), .30)
+  assert.ok(sim.floodMemory.snapshot().every(value => value === .5))
+  assert.equal(sim.time, 4)
+})
+
 test('growth counts from the moment it is set, however long the scene has run', () => {
   const { sim, cover } = running(plain, 300)
   near(cover(young), .22)

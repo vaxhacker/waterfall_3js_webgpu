@@ -1,9 +1,9 @@
 /** Gate in the mixer: the running sound with a line to drag, and six dials. */
 import { html, nothing } from 'lit'
-import { gate, gatePresets, gateWorks, type GateKey } from '../sim/gate-design'
-import './gate-lane'
-import { MeteredInsert } from './insert-status'
-import './maker-mark'
+import { gate, gatePresets, gateWorks, type GateKey } from '@waterfallsim/studio/scene/gate-design'
+import '@waterfallsim/studio/ui/gate-lane'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import '@waterfallsim/studio/ui/maker-mark'
 import style from './styles/gate-device.css'
 
 const dials = ['audioGateThreshold', 'audioGateFloor', 'audioGateAttack', 'audioGateHold', 'audioGateRelease', 'audioGateLowCut'] as const satisfies GateKey[]
@@ -34,6 +34,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
   protected override render() {
     const s = this.settings, { status } = this
     return html`<section class="chassis" aria-label="Gate">
+      <header><maker-mark></maker-mark><strong>Gate</strong><span>STEREO &nbsp; / &nbsp; WG–6</span></header>
       ${this.strip('Gate', gatePresets)}
       <gate-lane .scene=${this.editVisit} .track=${this.track} .settings=${this.base ?? s} .live=${s} .active=${this.active}
         .sample=${this.sampleGate} .tell=${this.tell}></gate-lane>
@@ -41,7 +42,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
       <footer>
         ${status ? html`<em role="status">${status}</em>`
           : this.open === undefined ? nothing : html`<b ?data-open=${this.open}>${this.open ? 'Open' : 'Closed'}</b>`}
-        <maker-mark></maker-mark>
+        <span class="limits">Open ${s[this.keys.audioGateThreshold].toFixed(1)} · Close ${(s[this.keys.audioGateThreshold] - 4).toFixed(1)} dB</span>
       </footer>
     </section>`
   }

@@ -1,26 +1,41 @@
 import { html, svg } from 'lit'
-import { riptide, riptideBend, riptideOptions, riptidePresets, riptideRoutes, type RiptideKey } from '../sim/riptide-design'
-import { MeteredInsert } from './insert-status'
-import { choicePath } from './picture-choice'
-import './studio-meter'
-import { valveBank } from './valve-bank'
+import { riptide, riptideBend, riptideOptions, riptidePresets, riptideRoutes, type RiptideKey } from '@waterfallsim/studio/scene/riptide-design'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import { choicePath } from '@waterfallsim/studio/ui/picture-choice'
+import '@waterfallsim/studio/ui/studio-meter'
+import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
 import chassis from './styles/valve-bank.css'
 import panel from './styles/studio-inserts.css'
 
-// Read the same branch membership as the audio processor. The diamond marks
-// the nonlinear stage. The lower line avoids it entirely.
+// Draw the actual signal path. The copper lip is Drive. A clear stream
+// runs underneath only when there are parallel branches.
 const routes = riptideRoutes.map(({ before, after, parallel }, i) => ({
-  id: String(i), label: String(i + 1), name: riptideOptions.audioRipRoute[i]!,
-  picture: html`<svg viewBox="0 0 88 42" aria-hidden="true" fill="currentColor" text-anchor="middle"
-    font-family="monospace" font-size="14" font-weight="bold">
-    <path fill="none" stroke="currentColor" stroke-width="1.5" d="M0 16H6M34 16H38M50 16H54M82 16H88"/>
-    <path d="M37 16L44 8L51 16L44 24Z" fill="var(--drive)"/>
-    ${before ? svg`<text x="20" y="21">${before}</text>` : svg`<path stroke="currentColor" d="M6 16H34"/>`}
-    ${after ? svg`<text x="68" y="21">${after}</text>` : svg`<path stroke="currentColor" d="M54 16H82"/>`}
-    ${parallel ? svg`<path fill="none" stroke="currentColor" d="M3 16V35H33M55 35H85V16"/>
-      <text x="44" y="40" fill="var(--clean)">${parallel}</text>` : null}
+  id: String(i), label: riptideOptions.audioRipRoute[i]!,
+  picture: html`<svg viewBox="0 0 112 58" aria-hidden="true" text-anchor="middle"
+    font-family="monospace" font-size="15" font-weight="bold" fill="currentColor">
+    <path fill="#8c6d51" opacity=".48" d="M4 22H50L54 39L47 46H22L29 36H4Z"/>
+    <path fill="#a7ebe8" d="M2 15H48Q59 15 60 26T69 34H110V38H59Q50 37 50 27T42 19H2Z"/>
+    <path fill="none" stroke="#cef8ff" d="M5 21H43Q48 21 48 28T51 38M61 39Q71 41 106 40M57 11Q62 14 62 20"/>
+    <path fill="var(--drive)" d="M39 17L49 7L59 17L49 27Z"/>
+    <text x="22" y="13">${before}</text><text x="88" y="31">${after}</text>
+    ${parallel ? svg`<path fill="none" stroke="var(--clean)" stroke-width="2" d="M3 18V50H43M69 50H108V36"/>
+      <text x="56" y="55" fill="var(--clean)">${parallel}</text>` : null}
   </svg>`,
 }))
+
+const filters = [
+  'M2 9H32', 'M2 5H17Q24 5 31 16', 'M2 16Q9 16 13 6T21 6Q25 16 32 16',
+  'M3 16Q10 5 17 5H32', 'M2 4H10C15 4 15 16 17 16S19 4 24 4H32',
+].map((line, i) => ({ id: String(i), label: riptideOptions.audioRipAMode[i]!, picture: choicePath(line) }))
+
+// Straight through, tape reels, triode, transformer and a diode pair.
+const circuits = [
+  'M1 9H33M27 4L33 9L27 14',
+  'M14 8a6 6 0 1 0 0 .1M32 8a6 6 0 1 0 0 .1M8 8h.1M26 8h.1M8 14H26',
+  'M11 16Q5 11 10 2H24Q29 11 23 16ZM13 5H21M12 9H14M16 9H18M20 9H22M14 13H20',
+  'M2 2H10C14 2 14 7 10 7C14 7 14 11 10 11C14 11 14 16 10 16H2M16 2V16M19 2V16M33 2H25C21 2 21 7 25 7C21 7 21 11 25 11C21 11 21 16 25 16H33',
+  'M2 9H8M8 3V15L16 9ZM16 3V15M18 3V15M26 3V15L18 9ZM26 9H32',
+].map((line, i) => ({ id: String(i), label: riptideOptions.audioRipCircuit[i]!, picture: choicePath(line) }))
 
 // Evaluate the same transfer functions as DSP. Rebuild the six plots
 // only when the live contour changes, even under unrelated automation.
@@ -55,7 +70,7 @@ class RiptideDevice extends MeteredInsert<RiptideKey> {
     const side = route.parallel.includes(id)
     return html`<section class="section" ?data-off=${!mode} ?data-clean=${side}>
       <h3>${id} · ${side ? 'Parallel' : route.before.includes(id) ? 'Pre' : 'Post'}</h3>
-      ${this.indexed(ports[field], id + ' filter')}
+      ${this.pictureMenu(field, filters)}
       <div class="dials">
         ${this.knob(`audioRip${id}Hz`, 'Cutoff')}
         ${this.knob(`audioRip${id}Width`, mode === 2 || mode === 4 ? 'Width' : 'Resonance')}
@@ -76,23 +91,28 @@ class RiptideDevice extends MeteredInsert<RiptideKey> {
       ${this.strip('RIPTIDE', riptidePresets)}
       <div class="screen">
         <div class="display">
-          <div><strong>Multiband distortion</strong>
-            <div class="readout">${riptideOptions.audioRipRoute[route]}</div>
-            <small><b>◆</b> Drive · Lower path stays clean</small>
+          <div class="algorithm">
+            ${routes[route]!.picture}
+            <div><strong>Waterfall · Riptide</strong>
+              <div class="readout">${riptideOptions.audioRipRoute[route]}</div>
+              <small><b>◆</b> Drive · Lower stream stays clean</small>
+            </div>
           </div>
           <studio-meter effect="RIPTIDE" .active=${this.active} .status=${this.status} .sample=${this.sample}></studio-meter>
         </div>
-        <div class="routes">${this.pictures('audioRipRoute', routes)}</div>
       </div>
       <div class="drive">
         <div class="dials four">${this.knobs('audioRipFlatten', 'audioRipPreamp', 'audioRipThreshold', 'audioRipShape')}</div>
-        <div class="curves">${this.pictures('audioRipCurve', this.curves)}</div>
+        <div class="menus">
+          ${this.pictureMenu('audioRipRoute', routes)}
+          ${this.pictureMenu('audioRipCurve', this.curves)}
+        </div>
       </div>
       <div class="filters">${this.branch('A')}${this.branch('B')}${this.branch('C')}</div>
       <section class="section">
         <h3>Drive circuit <small>${stock ? 'Studio 15 · magnetic stock' : 'Stock and bias apply to Studio 15'}</small></h3>
         <div class="dials four">
-          ${this.indexed(k.audioRipCircuit, 'Circuit')}
+          ${this.pictureMenu('audioRipCircuit', circuits)}
           ${this.indexed(k.audioRipStock, 'Stock')}
           ${this.knob('audioRipBias')}${this.knob('audioRipFlux')}
         </div>

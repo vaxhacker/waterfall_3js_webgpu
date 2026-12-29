@@ -1,4 +1,4 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { svg } from 'lit'
 
 /** The RiPPLEZ name as a silver throw-up with orange overspray. */

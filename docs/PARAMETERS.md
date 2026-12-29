@@ -10,7 +10,7 @@ In the built-in setting folders, a wide window also shows details of the setting
 
 Explorer opens where you left it, with the same folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
 
-**Open in …** takes you to a setting in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. The button is in the details, and as a small ↗ on the selected setting, on its row in the tree and beside its control. On a built-in setting row, the default shortcut is Shift + Enter. Change **Jump to control** under **KEYBINDINGZZZZZ → Keyboard → Explorer shortcuts**. A setting without an app opens here. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
+The **↗** beside a setting opens it in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. On a built-in setting row, the default shortcut is Shift + Enter. Change **Jump to control** under **KEYBINDINGZZZZZ → Keyboard → Explorer shortcuts**. A setting without an app opens here. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
 
 **Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
@@ -42,7 +42,7 @@ Search groups controls for a missing mixer effect under one **not in use** link 
 
 “Audio visualizer” describes a result you can get from the six music scenes. The same panel also responds to a microphone, a file, the generated mix or water moving in silence. A sidechain uses that signal to move connected sliders. Mixer controls what you hear.
 
-The Input folder and search offer **Open audio input & sidechain**. Searching for `audio visualizer`, `mic` or `tab audio` leads there. Opening it never starts capture. The tab picker explains **Share tab audio**, and the mic control warns that playback will stop. The hints distinguish input EQ from output EQ, explain which sources bypass compression and say what a preset keeps. A channel silenced by a solo elsewhere now says **Silent** and explains how to hear it again.
+Search for `audio visualizer`, `mic` or `tab audio` and follow the link beside **Input trim** to open Input. Choose **Source** to select a signal. Opening it never starts capture. The tab picker explains **Share tab audio**, and the mic control warns that playback will stop. The hints distinguish input EQ from output EQ, explain which sources bypass compression and say what a preset keeps. A channel silenced by a solo elsewhere now says **Silent** and explains how to hear it again.
 
 Keep recognizable studio terms where the hint can teach the action. For **Gate hysteresis**, the hint reads “Let the input dip this far below the trigger before closing the gate. Raise it to avoid repeated triggers.” Test **Gate closing margin**, **Trigger blend** for **ADSR mix**, and **Water sensors** for **Water pickup** before any broader rename. Preserve the existing terms in search if those names change.
 
