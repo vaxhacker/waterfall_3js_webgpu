@@ -1,6 +1,6 @@
-import type { DeerFinder, DeerShot } from '../gpu/deer-monitor'
-import type { Deer } from '../gpu/deer-sites'
-import { SceneGlass } from './scene-glass'
+import type { DeerFinder, DeerShot } from '@waterfallsim/studio/graphics/deer-monitor'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
 import styles from './styles/deer-glass.css'
 
 /** Deer on their own, drawn by the scene's renderer. Whatever lies behind the

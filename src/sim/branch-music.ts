@@ -1,6 +1,6 @@
-import { addChainRoutes, suggestedRoutes, type Suggestions } from './sidechain-presets'
-import { sceneDials, sceneMask } from './scene-signals'
-import type { Settings } from './settings'
+import { addChainRoutes, suggestedRoutes, type Suggestions } from '@waterfallsim/studio/scene/sidechain-presets'
+import { sceneDials, sceneMask } from '@waterfallsim/studio/scene/scene-signals'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const links: Suggestions = {
   suggestions: { audioSynth: 0.44, audioSynthTone: 0.21, vineGlow: 0.19 },

@@ -77,6 +77,14 @@ Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool 
 
 For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
 
+### Take the falls to the Pacific
+
+Open **Torrey Pines Falls** in Scenes, or play **Where the Falls Meet the Pacific** in Tours. These four imagined waterfalls borrow their beaches from Torrey Pines, Del Mar, Encinitas and La Jolla Shores. Turn on sound to hear **Shore wash** in the Field Recorder. In Macros, move **Incoming surf** to bring in a stronger set of waves.
+
+To try another waterfall, open **Explorer → World → Beach & ocean**. Choose **Sandy beach**, **Open ocean**, **Surf cove** or **Still beach** and press **Apply**. The recipes expose the Lake cliff terrain, bypassing rooms, pools and excavations, and switch off Hard floor. Change **Beach width** to move the shoreline. At zero the water meets the rock. Under **Lake cliff**, bend the shoreline around the waterfall or extend **Shallow water** to broaden the surf zone.
+
+**Ocean swell** sets the height of the incoming crests. The **Ocean** fader under **Pool waves** in **RiPPLEZ** controls the same setting. Adjust **Ripple strength** and **Travel** to change the height and pace of all waves. **Shore foam** controls the breakers. Try **Flood memory** to wash higher up the beach, or skip a stone across the channel. Lower both beach and ocean controls to zero to return to the original lake.
+
 ### Run a seasonal catchment
 
 In **Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. Start in midwinter, watch the snow and ice recede, then look for the spring peak after 15 seconds. The annual cycle is an idealized snow store. Its rate of change scales the supply, while a prescribed pool rise adds to existing floods. HEADWORKS retains control of its own waterline.
@@ -86,6 +94,8 @@ With **Hard floor** on, the waterline follows the actual inflow and drains. Clos
 **Apps → DEBRIS** releases crates, logs, branches, leaves, driftwood and discarded bottles. Use **Release one** for a single piece, even while paused. **Base rate** also appears as **Floating debris** in Pool & shoreline. Zero stops the feed. **Clear all debris** removes just the generated pieces. It leaves the feed and anything you dropped by hand alone.
 
 **Automatic** releases upstream on the river or below the falls. Drag A on the current map to use a pool outlet. Drag B to alternate between both. Arrow keys move a point by a centimetre, or ten with Shift. Dots show the pieces inside the map. The count includes all pieces, up to 48. Ice, reverse falls and stopped flow suspend the feed.
+
+On a regular pool, tan cells show the banks. A and B report how far each bank raises the release above the pool level. The number on an outlet counts pieces underneath it. **Off map** counts pieces beyond the view. In **Cedar ravine**, stop the feed, choose **Logs**, **A + B** and **Size variation** 0%. Pause and release twice. Resume to watch the log at B roll off its ledge. Move **B along** from −0.75 m to 0.00 m to start both over water. Existing waves can still affect the next pair.
 
 Try **Storm surge** for a burst every 20 seconds. **Spring thaw** and **Autumn drift** follow the runoff year without changing the weather. **Log jam** increases bank retention. Raise density to waterlog the material or lower rebound so pieces settle at the edges. Size and material affect new releases. Drag, buoyancy, density, rebound, bank retention and lifetime also affect pieces already in the water. Scene files and shared links remember the pieces and the release clock.
 
@@ -139,7 +149,9 @@ Opening the tab leaves the scene alone. Picking a layout raises the rocks to 92%
 
 The plan looks down on the last 1.7 m of water. The dashed line marks the drop. The turquoise outline shows where the selected rock’s center can go. Stripes mark the limits at the banks and the opening that must stay clear for water. The outline changes with the rock’s width. Drag a numbered rock or select it and use the arrow keys. Hold Shift for bigger steps. Escape cancels a drag. If two rocks overlap, pick one by number in the menu. Try turning the wide rock in **Left shelf** and watch its wake change sides. Set **Height** to zero to hide one rock. **Done** keeps your edits and returns to Shape. **Reset** clears the brink and restores the default layout and lip foam.
 
-Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
+Open **Rock** and raise **Slope** to **3 m**. Try **5 Steps**, then change **Ledge depth**. **Gather** draws the water into a chute or spreads it into a fan. Set **Slope** to zero to return to free fall. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
+
+If **Rock** is grey, open the tab to see why. In **Carmine Returns**, open **Upstream River** and choose **Direct feed** to use rock steps. This stops the dye. Choose **River channel** to bring it back. The Rock settings stay saved while the river is on.
 
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
 
@@ -903,7 +915,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
-| [Explorer → World](WATERWAY.md) | Switch **Liminal** and **Riveria** on together for an indoor pool. Turn off the room for an outdoor pool, or both to see your original landscape. Choose the channel and entrance independently. |
+| [Liminal Spaces and Riveria](WATERWAY.md) | Switch **Liminal Spaces** and **Riveria** on together for an indoor pool. Turn off the room for an outdoor pool, or both to see your original landscape. Choose the channel in **Upstream River** and the structure at the lip in **Entrances**. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
@@ -1267,6 +1279,8 @@ Use a dedicated clean checkout with an empty `dist` and keep the same revision f
 ```sh
 WATERFALL_RECORD_PACKAGE=1 npm run build
 ```
+
+Each production build checks the 42 device fingerprints. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run includes live switching checks, 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
 
 Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
 

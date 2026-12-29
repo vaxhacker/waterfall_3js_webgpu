@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { emit } from './events'
-import './fields'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/fields'
 import styles from './styles/level-line.css'
 
 /** A water level across a picture, with a grip that moves it. The shared

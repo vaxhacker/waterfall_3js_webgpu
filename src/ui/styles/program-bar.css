@@ -78,6 +78,14 @@ input::placeholder { color: inherit; opacity: .62; font-weight: 400; }
   line-height: 1.2;
   pointer-events: none;
 }
+@media (forced-colors: none) {
+  .key:enabled:focus-visible, face-picker::part(trigger):focus-visible, action-menu::part(key):focus-visible, input:focus-visible {
+    background: var(--desk-pick, var(--aqua, #62eed8));
+    color: var(--desk-pick-text, var(--ui-on-accent));
+    text-decoration: underline;
+    transition: none;
+  }
+}
 @media (forced-colors: active) {
   .key:focus-visible, face-picker::part(trigger):focus-visible, action-menu::part(key):focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 }

@@ -1,7 +1,7 @@
-import { orbitRecipes, orbits } from './orbits'
-import type { Settings } from './settings'
-import { followKey, sendKey } from './zone-effects'
-import { zones } from './zones'
+import { orbitRecipes, orbits } from '@waterfallsim/studio/scene/orbits'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { followKey, sendKey } from '@waterfallsim/studio/scene/zone-effects'
+import { zones } from '@waterfallsim/studio/scene/zones'
 
 export const demoDials = ['demoMix', 'demoRate', 'demoScale', 'demoFolds'] as const
 export const orbitDials = ['julia', 'juliaX', 'juliaY', 'juliaZoom', ...Object.keys(orbits.defaults) as (keyof typeof orbits.defaults)[]] as const

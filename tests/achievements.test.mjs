@@ -839,16 +839,22 @@ const wire = (s, key, bit, amount = 1, extra = {}) => ({
 })
 const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
 
-test('playtest search and three named apps remain available after the ordinary app shelf fills', () => {
+test('Playtesting uses the same search and saved progress as every category', () => {
   const { progress, storage } = open()
-  const checklist = search(progress, 'playtest')
-  assert.ok(checklist.length >= 35)
-  assert.deepEqual(new Set(checklist.map(item => item.id)), new Set(m.playtests.map(item => item.id)))
-  const signals = search(progress, 'playtest sidechain')
-  assert.ok(signals.length >= 22)
-  assert.deepEqual(new Set(signals.map(item => item.id)),
-    new Set(m.playtests.filter(item => item.tags.includes('sidechain')).map(item => item.id)))
-  assert.ok(checklist.every(item => !item.secret))
+  const items = search(progress, '', 'Playtesting')
+  assert.ok(items.length >= 45)
+  assert.deepEqual(items, search(progress, 'playtest'))
+  assert.deepEqual(search(progress, 'sidechain', 'Playtesting'), items.filter(item => item.tags.includes('sidechain')))
+  assert.ok(items.includes(item('heartbeat')))
+  progress.reach('heartbeat', 60)
+  const categories = m.tallies(open(storage).progress)
+  assert.deepEqual(categories.filter(({ name }) => name === 'Playtesting'),
+    [{ name: 'Playtesting', done: 1, total: items.length }])
+  assert.equal(categories.reduce((sum, category) => sum + category.total, 0), achievements.filter(one => !one.secret).length)
+})
+
+test('three named apps remain available after the ordinary app shelf fills', () => {
+  const { progress, storage } = open()
   progress.collect('app', ...Object.keys(m.appDirectory).filter(id => !['input', 'sensor', 'events'].includes(id)))
   assert.equal(progress.steps(item('desk')).done, 0)
   progress.collect('app', 'input', 'sensor', 'sensor')

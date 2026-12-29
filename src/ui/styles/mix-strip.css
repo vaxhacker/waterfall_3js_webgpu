@@ -13,6 +13,7 @@
   grid-template:
     "name" 25px
     "status" 26px
+    "sends" 46px
     "level" auto
     "switches" 26px
     "number" 14px / minmax(0, 1fr);
@@ -126,6 +127,14 @@
   text-shadow: 0 1px 1px #181310;
 }
 strip-tone { grid-area: tone; margin-inline: -2px; }
+.sends {
+  grid-area: sends;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-inline: -2px;
+}
+.TapeA { color: var(--echo, #75d4a1); }
+.TapeB { color: var(--reverb, #84c6f4); }
 .feeds {
   grid-area: sends;
   display: grid;

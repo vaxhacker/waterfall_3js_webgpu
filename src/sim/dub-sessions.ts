@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { reverbPresets } from './reverb-design'
-import { beatPresets } from './rhythm'
-import { synthPresets } from './sequencer'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { beatPresets } from '@waterfallsim/studio/scene/rhythm'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
 
 // A shared downbeat at 108 BPM. Keep the lowest octave on the dry path
 // and let the upper keys and water fragments carry the moving returns.
@@ -23,15 +23,14 @@ export function dubSessions(take: (settings: Partial<AudioDesign>) => AudioDesig
       audioHumanize: 9,
       audioEqLowCut: 32,
       audioEqBGain: -1.8,
-      audioDrive: 9,
       audioLowCut: 168,
       audioDamping: 2950,
-      audioCutoff: 3870,
+      audioEqHighCut: 5370,
       audioGrains: 22,
       audioPitch: -12,
       audioReverse: 47,
-      audioEcho: 37,
-      audioOrbit: 31,
+      audioEarly: 21,
+      audioStereoOffset: 18,
       ...patch,
     })
   }
@@ -55,7 +54,7 @@ export function dubSessions(take: (settings: Partial<AudioDesign>) => AudioDesig
       audioCycle: 17.8,
       audioPad: 9,
       audioTapeBLevel: -1.1,
-      audioEcho: 49,
+      audioDelayBeats: 4,
       audioStereoOffset: 28,
       audioWander: 1.9,
     }),
@@ -80,8 +79,9 @@ export function dubSessions(take: (settings: Partial<AudioDesign>) => AudioDesig
       audioDensity: 14,
       audioResonance: 62,
       audioTapeBLevel: -1.2,
-      audioOrbit: 48,
-      audioEcho: 54,
+      audioStereoOffset: -28,
+      audioDelayBeats: 6,
+      audioPredelay: 0,
       audioTail: 3.3,
     }),
     'Magnetic splice': mix('Glass splice', 'Broken orbit', 'Reverse hit', {
@@ -105,9 +105,10 @@ export function dubSessions(take: (settings: Partial<AudioDesign>) => AudioDesig
       audioResonance: 68,
       audioSpread: 36,
       audioTapeBLevel: -1.7,
-      audioEcho: 32,
+      audioDelayBeats: 1,
+      audioStereoOffset: -12,
       audioWander: 1.1,
-      audioCutoff: 5180,
+      audioEqHighCut: 6670,
     }),
     'Oxide dust': mix('Negative space', 'Signal box', 'Velvet plate', {
       audioSynth: 64,
@@ -132,9 +133,11 @@ export function dubSessions(take: (settings: Partial<AudioDesign>) => AudioDesig
       audioPitch: -4,
       audioReverse: 71,
       audioResonance: 57,
-      audioDrive: 15,
-      audioOrbit: 46,
-      audioCutoff: 2920,
+      audioMetalDepth: 530,
+      audioStereoOffset: 27,
+      audioEarly: 12,
+      audioEqHighCut: 3870,
+      audioEqTrim: 1.5,
       audioEqDGain: -2.2,
       audioDamping: 2110,
       audioTapeBLevel: -1.4,
@@ -152,12 +155,12 @@ export function dubSessions(take: (settings: Partial<AudioDesign>) => AudioDesig
       audioPitch: -19,
       audioGrainSize: 496,
       audioDensity: 9,
-      audioOrbit: 46,
+      audioStereoOffset: -29,
       audioTapeBLevel: 0.8,
       audioTail: 4.7,
       audioWander: 1.7,
-      audioEcho: 28,
-      audioCutoff: 3080,
+      audioEarly: 16,
+      audioEqHighCut: 4430,
     }),
   }
 }

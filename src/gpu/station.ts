@@ -1,5 +1,5 @@
-import { LIP } from '../sim/nappe'
-import type { Settings } from '../sim/settings'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import {
   bridgeLevel,
   gateLamps,
@@ -8,7 +8,7 @@ import {
   stationHalls,
   stationX,
   wingOffset,
-} from '../sim/station'
+} from '@waterfallsim/studio/scene/station'
 
 type Point = [number, number, number]
 type Triangle = (a: Point, b: Point, c: Point, material: number, shade: number) => void

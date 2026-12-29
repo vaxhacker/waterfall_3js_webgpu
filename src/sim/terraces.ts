@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { forgeDials, forgeWheel } from './forge'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { forgeDials, forgeWheel } from '@waterfallsim/studio/scene/forge'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const terraces = defineDials({
   rainTemple: [

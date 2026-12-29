@@ -7,10 +7,10 @@
  * terrain, because only real depth lets one cape hide the next and lets a fall
  * stand in front of its wall.
  */
-import { defineDials } from './dials'
-import { rockNoise } from './rock-profile'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { rockNoise } from '@waterfallsim/studio/scene/rock-profile'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const iceFront = defineDials({
   frontHeight: [0, 'Ice front', 0, 800, 1, 'm',

@@ -1,15 +1,22 @@
 {
   "name": "waterfallsim",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "node build.mjs --serve",
-    "check": "tsc --noEmit --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo",
-    "check:clean": "tsc --noEmit",
+    "check:sdk": "node build/sdk-check.mjs",
+    "check": "npm run check:sdk && tsc --noEmit --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo",
+    "check:clean": "npm run check:sdk && tsc --noEmit",
     "build": "npm run check && node build.mjs",
+    "sdk:pack": "npm run check:sdk && node build/sdk.mjs",
+    "sdk:studio": "node build/sdk-studio.mjs",
+    "test:sdk:studio": "node build/sdk-waterfallsim.mjs",
+    "test:sdk": "node --test --test-concurrency=1 tests/sdk-boundary.test.mjs tests/sdk-check.test.mjs tests/sdk-eq.test.mjs tests/sdk-eq-transfer.test.mjs tests/sdk-history.test.mjs tests/sdk-input.test.mjs tests/sdk-parameters.test.mjs tests/sdk-studio.test.mjs && node tests/sdk-consumer.mjs",
+    "test:sdk:browser": "node tests/sdk-consumer.mjs --browser",
     "test": "node tests/parallel.mjs --cpu tests/studio-suites.mjs tests/world-suites.mjs tests/simulation.test.mjs",
+    "audio:release": "node tests/the-squirts/release.mjs",
     "test:audio-layout": "node tests/audio-layout.mjs",
     "test:routing": "node tests/routing-matrix.mjs && node tests/strip-isolation.mjs",
     "test:field-desk": "node tests/field-desk-live.mjs",
@@ -30,10 +37,13 @@
     "generate:globals": "node build/global-layout.mjs"
   },
   "dependencies": {
+    "@babel/parser": "7.28.6",
+    "@breezystack/lamejs": "1.2.7",
     "lit": "3.3.3",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@babel/types": "7.29.20",
     "@biomejs/biome": "2.6.11",
     "@types/three": "0.187.0",
     "@webgpu/types": "0.1.74",

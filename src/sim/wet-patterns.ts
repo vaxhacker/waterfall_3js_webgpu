@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const wetPatterns = defineDials({
   patternMix: [0, 'Wet patterns', 0, 100, 0.1, '%',

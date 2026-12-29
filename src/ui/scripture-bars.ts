@@ -1,13 +1,13 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { observeSize } from './observe-size'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { composeLine, scoreBars, type Part, type Score } from '../sim/scripture-cadence'
-import { scriptureLandings } from '../sim/scripture-design'
-import { startingPhrase } from '../sim/scripture-phrase'
-import type { ScriptureScore } from '../sim/scripture-timing'
-import { markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
+import { composeLine, scoreBars, type Part, type Score } from '@waterfallsim/studio/scene/scripture-cadence'
+import { scriptureLandings } from '@waterfallsim/studio/scene/scripture-design'
+import { startingPhrase } from '@waterfallsim/studio/scene/scripture-phrase'
+import type { ScriptureScore } from '@waterfallsim/studio/scene/scripture-timing'
+import { markWords, scriptureLine, wordMarks, wordStates } from '@waterfallsim/studio/scene/scripture-words'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/scripture-bars.css'
 
 type Printed = { word: number; row: number; x: number; end: number; left: number; room: number; kind: Part['kind']; beat: boolean; quiet: boolean }
@@ -212,7 +212,10 @@ export class ScriptureBars extends LitElement {
           const first = !seen.has(i)
           seen.add(i)
           const text = bare(words[i]!)
-          const at = `${place}left:${left.toFixed(1)}px;max-width:${room.toFixed(1)}px`
+          // The folio switches columns before ResizeObserver measures the
+          // new sheet. Keep word positions inside it during that frame too.
+          const width = Math.max(1, this.width)
+          const at = `${place}left:${100 * left / width}%;max-width:${100 * room / width}%`
           const look = `word${i === landed ? ' landing' : ''}${kind === 'rest' ? ' rest' : ''}${quiet ? ' quiet' : ''}${i === word ? ' chosen' : ''}`
           return first ? html`${rule}<button class=${look} data-word=${i} style=${at} ?disabled=${idle}
               tabindex=${i === Math.max(0, word) ? 0 : -1} data-setting=${i === Math.max(0, word) ? 'scriptureWords' : nothing}

@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from '../styles/play-strip.css'
-import type { Tick } from './track-bar'
-import './tool-key'
-import './track-bar'
+import type { Tick } from '@waterfallsim/studio/ui/reference/track-bar'
+import '@waterfallsim/studio/ui/reference/tool-key'
+import '@waterfallsim/studio/ui/reference/track-bar'
 
 /** The strip under a moving picture: play, single steps and a slider. */
 export class PlayStrip extends LitElement {

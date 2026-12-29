@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import { defineDials } from './dials'
-import { audioPresets } from './audio-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
 
 export const saver = defineDials({
   toasters: [
@@ -374,7 +374,7 @@ export const saverScenes = [
       audioRoar: 42,
       audioSwell: 20,
       audioDrops: 41,
-      audioCutoff: 1560,
+      audioEqHighCut: 2120,
       audioDrift: 41,
       audioCycle: 18,
     },
@@ -422,7 +422,7 @@ export const saverScenes = [
       audioGrainSize: 74,
       audioMixGrainsAir: -3.3,
       audioMixGrainsAirHz: 3500,
-      audioOrbit: 38,
+      audioReturnEchoCross: 83,
       audioBellWidth: 33,
       audioEqTrim: -1.2,
     },
@@ -519,7 +519,7 @@ export const saverScenes = [
       audioDrops: 59,
       audioTempo: 60,
       audioBells: 50,
-      audioEcho: 43,
+      audioReturnEchoFeedback: 31,
       audioBellWidth: 63,
     },
   },
@@ -559,7 +559,7 @@ export const saverScenes = [
       theme: 'Orchid',
       filter: 'None',
       toastSeed: 24,
-      audioOrbit: 55,
+      audioReturnEchoCross: 91,
       audioGrains: 19,
       audioPitch: -12,
       audioGrainSize: 320,

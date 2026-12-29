@@ -1,7 +1,7 @@
-import { deviceKeys, insertOwners } from '../sim/insert-design'
-import { mistbank, mistbankOptions, mistbankTimes } from '../sim/mistbank-design'
-import type { Parameter, Settings } from '../sim/settings'
-import { beatScale } from './beat-scale'
+import { deviceKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
+import { mistbank, mistbankOptions, mistbankTimes } from '@waterfallsim/studio/scene/mistbank-design'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { beatScale } from '@waterfallsim/studio/ui/beat-scale'
 
 // At 60 BPM a second is a beat. Read the base lengths from the reverb,
 // before the separate Triplet and Dotted modifiers. Keep Free on the left

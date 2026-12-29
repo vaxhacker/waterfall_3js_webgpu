@@ -6,11 +6,11 @@ import {
   resetTone,
   type SpectrumReader,
   type EqualizedStrip,
-} from '../sim/mixer'
-import { SettingsPanel } from './fields'
-import type { PointEdit } from './eq-plot'
+} from '@waterfallsim/studio/scene/mixer'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import type { PointEdit } from '@waterfallsim/studio/ui/eq-plot'
 import toneStyle from './styles/channel-tone.css'
-import './eq-plot'
+import '@waterfallsim/studio/ui/eq-plot'
 
 export class ChannelTone extends SettingsPanel {
   static override properties = {

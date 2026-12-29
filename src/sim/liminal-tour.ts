@@ -1,4 +1,4 @@
-import { dissolve, shoot } from './shoot'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The first four rooms look upstream toward the spillway. The last
 // view turns back down the flooded arcade.
@@ -303,7 +303,7 @@ export const emptyBaths = [
       audioLowCut: 187,
       audioTapeBLevel: 1.6,
       audioPulse: 45,
-      audioEcho: 24,
+      audioMixDrumsTapeA: -9,
       audioVowel: 14,
       audioBells: 0,
     },
@@ -368,7 +368,7 @@ export const emptyBaths = [
       audioBells: 0,
       audioVowel: 31,
       audioDrift: 54,
-      audioOrbit: 48,
+      audioMixChoirTapeA: -11,
     },
     dissolve(25, 5),
     ['hallway', 'endless', 'infinity'],

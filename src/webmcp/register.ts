@@ -1,5 +1,5 @@
-import type { AgentHost, AgentTool } from './host'
-import { agentTools, runTool } from './tools'
+import type { AgentHost, AgentTool } from '@waterfallsim/studio/automation/host'
+import { agentTools, runTool } from '@waterfallsim/studio/automation/tools'
 
 /** WebMCP, as Chrome has it: https://developer.chrome.com/docs/ai/webmcp */
 interface ModelContext {

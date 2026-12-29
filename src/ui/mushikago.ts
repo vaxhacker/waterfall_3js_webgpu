@@ -1,14 +1,14 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
-import { channelIndicator } from './channel-indicator'
-import { channelStatus } from './channel-status'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { cricketPhrase, wildlife } from '../sim/wildlife'
-import { HeldSettings } from './held-value'
-import { InstrumentPanel } from './instrument-panel'
-import { moonGarden } from './mushikago-garden'
+import { cricketPhrase, wildlife } from '@waterfallsim/studio/scene/wildlife'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { moonGarden } from '@waterfallsim/studio/ui/mushikago-garden'
 import styles from './styles/mushikago.css'
 
 const seal = html`<svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true">
@@ -25,7 +25,7 @@ const tassel = html`<svg viewBox="0 0 36 56" aria-hidden="true">
   <path fill="#ba5b26" d="M11 23H25V24H11Z"/>
 </svg>`
 
-const stereoTip = 'Each dot marks a cricket before mixer pan. Spread moves them toward the edges. Aviary sets Distance and Seed for songbirds and crickets together.'
+const stereoTip = 'Each dot marks a cricket before mixer pan. Spread moves them toward the edges. Seed moves the crickets and varies their chirps.'
 const time = (seconds: number) => seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(2)} s`
 type Pull = 'audioCricketCount' | 'audioCricketPulses'
 
@@ -84,7 +84,7 @@ export class MushikagoStudio extends InstrumentPanel {
       return html`<i style=${`left:${x}%; top:${y}%; height:${Math.min(19, 62 / stack.length)}%`}></i>`
     }))
     return html`<div class="preview" data-tip=${stereoTip}>
-      <h3>Stereo field <span>Aviary · Distance ${Math.round(s.audioNatureDistance)}% · Seed ${Math.round(s.audioNatureSeed)}</span></h3>
+      <h3>Stereo field <span>Distance ${Math.round(s.audioCricketDistance)}% · Seed ${Math.round(s.audioCricketSeed)}</span></h3>
       <div class="stage" role="img" aria-description=${stereoTip}
         aria-label=${`${marks.length} cricket positions before mixer pan, spread ${s.audioCricketWidth}%`}>
         L<div class="lineup">${marks}</div>R
@@ -136,17 +136,19 @@ export class MushikagoStudio extends InstrumentPanel {
       </div>
       <div class="banks">
         <section aria-label="Cricket colony">
-          ${guard([s.audioCricketCount, s.audioCricketWidth, s.audioNatureSeed, s.audioNatureDistance], () => this.stereo())}
+          ${guard([s.audioCricketCount, s.audioCricketWidth, s.audioCricketSeed, s.audioCricketDistance], () => this.stereo())}
           <div class="knobs">
             ${this.dial('audioCrickets', 'Level')}
             ${this.dial('audioCricketCount', 'Voices')}
             ${this.dial('audioCricketWidth', 'Spread')}
             ${this.dial('audioCricketSwing', 'Variation')}
+            ${this.dial('audioCricketDistance', 'Distance')}
+            ${this.dial('audioCricketSeed', 'Seed')}
           </div>
         </section>
         <section aria-label="Cricket chirp">
           ${guard([s.audioCricketHz, s.audioCricketSpan, s.audioCricketPulses, s.audioCricketRate,
-            s.audioCricketSwing, s.audioNatureSeed], () => this.chirp())}
+            s.audioCricketSwing, s.audioCricketSeed], () => this.chirp())}
           <div class="knobs">
             ${this.dial('audioCricketHz', 'Wing tone')}
             ${this.dial('audioCricketRate', 'Chirp rate')}

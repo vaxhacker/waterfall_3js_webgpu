@@ -4,8 +4,9 @@ studio-window#mixer:has(> sound-mixer[short]) {
 /* Lift the readouts clear of the centered tool dock when there is no
    longer room for both on one row. Compact layouts use the top row. */
 @media (min-width: 811px) and (max-width: 1490px) and (min-height: 551px) {
+  :host { --dock-lift: 86px; }
   .info {
-    bottom: calc(var(--edge) + 86px);
+    bottom: calc(var(--edge) + var(--dock-lift));
   }
   live-math {
     max-height: calc(100dvh - 284px);
@@ -291,7 +292,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
 /* The default Explorer dock leaves the live fader and its loop controls
    reachable. A window the user has moved still goes where they put it. */
 studio-window#explorer:not([floating]):has(~ scene-crossfader) {
-  --window-height: max(40px, 100dvh - var(--explorer-top) - var(--mix-space));
+  --window-height: max(40px, 100dvh - var(--explorer-top) - var(--mix-space) - var(--mix-readouts, 0px));
 }
 /* It stands aside while a title is tried out, and sets its own display. */
 live-math[hidden] {
@@ -312,7 +313,16 @@ on-air-badge[active]:not([hidden]) ~ title-overlay {
   title-overlay:has(~ scene-crossfader) {
     padding-bottom: max(190px, var(--mix-space));
   }
-  @media (max-width: 1439px) {
+  /* The left-side Explorer shares its column with the launchers (46px),
+     their gap (13px) and the status line (24px). Keep a 10px gutter. */
+  :host { --readout-space: 93px; }
+  studio-window#explorer:not([floating]):has(~ .dock) {
+    --window-height: max(40px, 100dvh - var(--explorer-top) - var(--edge) - var(--dock-lift, 0px) - var(--readout-space));
+  }
+  /* The 760px transport needs a clear lane on each side. Allow for the
+     Live math label, five launchers including audio export, and the inset. */
+  @media (max-width: 1579px) {
+    studio-window#explorer { --mix-readouts: var(--readout-space); }
     .info:has(~ scene-crossfader) {
       bottom: var(--mix-space);
     }

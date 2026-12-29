@@ -65,7 +65,7 @@ export async function checkBalance() {
     }))
     // Optional voices load separately from the embedded WAV map.
     // The normal fallback (water or radio hiss) can hide a missing fixture.
-    await page.route(/^https:\/\/cascade\.test\/audio\/(?:(?:apollo|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)|night-glass\.mp3)$/, route => {
+    await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)$/, route => {
       const file = new URL(route.request().url()).pathname
       return route.fulfill({ path: `public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
     })
@@ -192,6 +192,8 @@ export async function checkBalance() {
           groups.birds = ['Birds']
           groups.crickets = ['Crickets']
           groups.fire = ['Fire']
+          groups.water.push('NoiseMachine')
+          groups.texture.push('NoiseMachine')
         }
         const channels = Object.keys(groups).length * 2
         const ctx = new OfflineAudioContext(channels, rate * seconds, rate)

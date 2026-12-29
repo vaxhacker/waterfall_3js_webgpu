@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import styles from '../styles/form-field.css'
-import type { Option } from './option-set'
+import type { Option } from '@waterfallsim/studio/ui/reference/option-set'
 
 /** A drop-down list with its name above it. */
 export class ChoiceBox extends LitElement {

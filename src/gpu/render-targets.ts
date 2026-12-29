@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { gridSizes, type QualityLevel } from './render-quality'
-import { allocateTogether, type ResourceGroup } from './resources'
-import { DEPTH, FLOAT } from './vertex-layouts'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { gridSizes, type QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
+import { allocateTogether, type ResourceGroup } from '@waterfallsim/studio/graphics/resources'
+import { DEPTH, FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 // Binding 3 always requires a depth view. Disabled shadows never sample it.
 // Low budgets a ninth as many texels for both the live map and its cached bed.

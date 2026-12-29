@@ -20,8 +20,8 @@ article {
   --desk-field-ink: #fff7e6;
   --desk-field-bg: #141e26;
   --desk-button-surface: linear-gradient(#3c4a51, #223039);
-  --desk-track: 5px;
-  --desk-thumb: 13px;
+  --slider-track-height: 5px;
+  --slider-thumb-width: 13px;
   --desk-control: linear-gradient(140deg,#ffffff86,transparent 45%,#27150c42);
   --desk-highlight: none;
   --desk-bevel: none;

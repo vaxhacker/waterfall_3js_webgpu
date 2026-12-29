@@ -1,5 +1,5 @@
-import { syrupDrag } from './syrup'
-import type { Settings } from './settings'
+import { syrupDrag } from '@waterfallsim/studio/scene/syrup'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Reference cross-section is 4.2 m × 0.75 m. Cap the grid forcing
 // at the same headroom as the flow control.

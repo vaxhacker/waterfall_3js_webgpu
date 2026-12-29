@@ -1,21 +1,26 @@
-import { isInstrument } from './instrument-catalog'
-import { appIcon } from './app-activity'
-import './suno-mark'
+import { definitionOf } from '@waterfallsim/studio/ui/apps'
+import { isInstrument } from '@waterfallsim/studio/ui/instrument-catalog'
+import { appIcon } from '@waterfallsim/studio/ui/app-activity'
+import '@waterfallsim/studio/ui/suno-mark'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import { overtaken } from './jump-line'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { overtaken } from '@waterfallsim/studio/ui/jump-line'
+import { RouteView } from '@waterfallsim/studio/ui/used-routes'
+import routeStyles from './styles/used-routes.css'
 import styles from './styles/studio-window.css'
+import instruments from './styles/instrument-windows.css'
 
-import { SteadyBar } from './steady-bar'
-import { WindowMotion } from './window-motion'
-import { WindowSize } from './window-size'
+import { SteadyBar } from '@waterfallsim/studio/ui/steady-bar'
+import { WindowMotion } from '@waterfallsim/studio/ui/window-motion'
+import { WindowSize } from '@waterfallsim/studio/ui/window-size'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */
 export class StudioWindow extends LitElement {
-  static override styles = [...foundation, WindowMotion.styles, styles]
+  static override styles = [...foundation, WindowMotion.styles, styles, instruments, routeStyles]
+  private readonly routeView = new RouteView(this)
   static override properties = {
     heading: {},
     subtitle: {},
@@ -39,6 +44,15 @@ export class StudioWindow extends LitElement {
     this.addEventListener('pointermove', (event) => {
       if (this.hidden) event.stopImmediatePropagation()
     }, { capture: true })
+  }
+
+  // Like WindowSize, resolve from the permanent id when the frame connects.
+  // Editors opened outside the main shell use the same layout.
+  override connectedCallback() {
+    super.connectedCallback()
+    const layout = definitionOf(this.id)?.windowLayout
+    if (layout) this.setAttribute('data-layout', layout)
+    else this.removeAttribute('data-layout')
   }
 
   protected override firstUpdated() {
@@ -101,6 +115,7 @@ export class StudioWindow extends LitElement {
             ${isInstrument(this.id) ? appIcon(this.id, 16) : null}
             ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
+        ${this.routeView.button(heading)}
         ${this.motion.foldControl(heading, 'content')}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."
           @click=${() => emit(this, 'dismiss', null)}>

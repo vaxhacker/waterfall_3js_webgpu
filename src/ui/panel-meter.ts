@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { type Arc, arcPoint, arcShare } from './arc-slider'
-import { DrawingDrag } from './drawing-drag'
-import { emit } from './events'
-import { snap } from './press-drag'
+import { type Arc, arcPoint, arcShare } from '@waterfallsim/studio/ui/arc-slider'
+import { DrawingDrag } from '@waterfallsim/studio/ui/drawing-drag'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/panel-meter.css'
 
 /** The scale, in degrees from straight up. */

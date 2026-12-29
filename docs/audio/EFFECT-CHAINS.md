@@ -4,6 +4,10 @@ A bell boost before Tape drives that frequency into saturation. Move EQ after Ta
 
 ## Routing
 
+To move an effect, tap the arrows in its title bar. You can also drag its handle to another unit. The line marks where it will land. Hold near the edge to scroll, or press Escape to cancel. With the handle focused, use Up, Down, Home or End.
+
+**Used routes** in a window title hides unused A–D and sidechain rows. The dials stay in place. Use the same symbol on a device to change just that unit. Changing the window setting again applies it to all its devices. These choices leave the scene and signal path alone.
+
 Select a channel by name in Mixer. The rack reads from top to bottom. Opening an instrument from Apps gives you the same controls and order. The strip’s **Tone** controls stay attached when the list of effects is empty.
 
 | Strip | Fixed input | After the input | Output |
@@ -17,6 +21,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 
 | Add effect | What to try |
 | --- | --- |
+| [EQ+](VINTAGE-EQ.md) | Choose a vintage equalizer by its response picture. Try it before or after Tape. |
 | Equalizer, Tape, [Glue compressor](GLUE.md) | Move EQ ahead of Tape to drive its input. Move Glue after Tape to control the result. |
 | Bitcrusher | Start with Eight-bit tails, then Broken pocket. Rate and Bits work independently. |
 | Reverb, BLKH0LE | Add a local space while keeping both returns free. |
@@ -33,9 +38,11 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | [UNDERTOW](UNDERTOW.md) | Split the sound into four bands. Shape each attack, tune feedback and morph between distortion presets. |
 | Peak limiter | Limit sample peaks at this point in the chain. The final Master protection stays in place. |
 
-**Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Bitcrusher on Master. Its saved device ID remains `Converter`. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.
+**Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Bitcrusher on Master. Its saved device ID remains `Converter`. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages. A legacy EQ+ saved on the strip appears first. It stays fixed after Tone until you move or remove it.
 
 With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or compression. If every remaining insert is empty, bypassed, flat or waiting for an external key, the return stays silent. An open spatial effect supplies only its wet sound. A silent Multitap pattern therefore stays silent.
+
+For linked stereo protection after the rack, see [Master limiter](MASTER-LIMITER.md) for algorithms, oversampling, hold, knee and meter readings.
 
 ## Playback and transitions
 
@@ -47,7 +54,7 @@ With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or com
 
 ## Reusing insert controls
 
-[InsertDevice](../../src/ui/insert-device.ts) extends OutputDevice. Give it the effect’s dial catalog and bypass key. Use `strip` with a stable preset collection to bind power, recall and modulation to this track. The collection supplies the fields to recall. Leave Mix, bypass and performance switches out to preserve them when changing programs. `knobs`, `choice`, `pictures` and `latch` use the catalog labels and the same setting addresses as Explorer.
+[InsertDevice](../../src/ui/insert-device.ts) extends OutputDevice. Give it the effect’s dial catalog and bypass key. Use `strip` with a stable preset collection to bind power, recall and modulation to this track. The collection supplies the fields to recall. Leave Mix, bypass and performance switches out to preserve them when changing programs. `knobs`, `choice`, `pictures`, `pictureMenu` and `latch` use the catalog labels and the same setting addresses as Explorer.
 
 For a running strip worklet, [MeteredInsert](../../src/ui/insert-status.ts) reads the existing unit without starting playback. [InsertPad](../../src/ui/insert-pad.ts) gives its interactive display the track’s keys, live values and visible meter. Draw from `shown` and edit `settings` so automation stays separate from the stored values. [Gate](../../src/ui/gate-device.ts) demonstrates a single bank. [SPACEDUB and Comb filter](../../src/ui/space-device.ts) demonstrate two independent banks on a shared panel.
 
@@ -68,8 +75,10 @@ Run `npm run play -- --test --background --audio`. The [effect-chain fixture](..
 
 The fixture also checks mute, solo, a disconnected key, failed module loading, cancellation during startup, EQ taps across a live Master move and cue identity. These are browser signal measurements. Hardware latency and listening quality require separate checks.
 
-## Dry DSP and scene response
+## Master channel
 
-Master opens with the dry path folded. Its Overdrive, Tone cutoff, Dotted echo and Stereo trails processors each have independent bypass. The 27 Hz blocking filter belongs to Overdrive. Dotted echo and Stereo trails take parallel feeds after Tone cutoff. The returns join downstream, so switching off Dotted echo leaves Return A alone. The final output guard stays connected.
+The direct mix and both returns meet at the Master channel. Use the channel's Tone controls for the combined sound. For repeats from one instrument, raise its Return A send or add Dotted echo or Stereo trails on that instrument. Use Overdrive on the strip that needs saturation. An empty Master rack leaves only the channel and output protection.
+
+Older projects can sound different. Loading one ignores the former direct-mix controls and their automation. It keeps the channel gains, inserts and return settings you saved. A PX-24 lane that used one of those controls keeps its steps and stays muted. Choose a destination in PX-24, then unmute the lane to use it again.
 
 The older Shared sound instrument has been retired. Find the two water routes at Sens0R → Water pickup. They remain independent of mixer macros.

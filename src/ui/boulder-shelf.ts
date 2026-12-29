@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { boulderHints, boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
-import type { BoulderLayout } from './boulder-view'
-import { emit } from './events'
+import { boulderHints, boulderShapes, type BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import type { BoulderLayout } from '@waterfallsim/studio/ui/boulder-view'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/boulder-shelf.css'
 
 export interface ShapeGrab { shape: BoulderShape; event: PointerEvent }

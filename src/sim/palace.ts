@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const palace = defineDials({
   palaceHeight: [0, 'Palace towers', 0, 1.5, .01, '×',

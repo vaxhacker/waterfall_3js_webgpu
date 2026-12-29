@@ -1,6 +1,6 @@
-import { audioModule } from './audio-module'
-import { tapKeys, type TapFrame } from './multitap-design'
-import { tapProcessor, tapSource, tapVoices } from './multitap-processor'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { tapKeys, type TapFrame } from '@waterfallsim/studio/scene/multitap-design'
+import { tapProcessor, tapSource, tapVoices } from '@waterfallsim/studio/scene/multitap-processor'
 
 const fields = ['audioTempo', ...tapKeys] as const
 

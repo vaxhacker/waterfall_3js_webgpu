@@ -1,8 +1,8 @@
-import { bankPoint, riverAt, riverPoint, riverYaw } from '../sim/channel'
-import { beforeCrest, riverShoulder } from '../sim/river-line'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { type Bounds, floorAt, type Occupant, type Point, rotatedBounds } from './world'
+import { bankPoint, riverAt, riverPoint, riverYaw } from '@waterfallsim/studio/scene/channel'
+import { beforeCrest, riverShoulder } from '@waterfallsim/studio/scene/river-line'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { type Bounds, floorAt, type Occupant, type Point, rotatedBounds } from '@waterfallsim/studio/placement/world'
 
 /** Project once per search or gesture, including a whole map mask. */
 function banks(s: Settings, rocks: Float32Array) {

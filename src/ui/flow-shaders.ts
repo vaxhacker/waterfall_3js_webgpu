@@ -1,4 +1,4 @@
-import { linePoints } from './flow-lines'
+import { linePoints } from '@waterfallsim/studio/ui/flow-lines'
 
 /** The three inks of the chart: water, a line on it, and the falls. */
 const inks = `

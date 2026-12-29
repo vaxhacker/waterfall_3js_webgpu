@@ -1,18 +1,18 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, type PropertyValues } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { Parameter, Settings } from '../sim/settings'
-import type { PoppyKind } from '../sim/poppies'
-import { advice } from './advice'
-import type { FaceChoice } from './face-picker'
-import { InstrumentPanel } from './instrument-panel'
-import { opiumMark } from './opium-mark'
-import { field, opiumIdle, opiumKeys, petals, pods, stems } from './opium-settings'
-import { poppySamples } from './poppy-samples'
-import './face-picker'
-import './opium-picture'
-import './poppy-glass'
-import './poppy-life'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { PoppyKind } from '@waterfallsim/studio/scene/poppies'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { opiumMark } from '@waterfallsim/studio/ui/opium-mark'
+import { field, opiumIdle, opiumKeys, petals, pods, raised, stems } from '@waterfallsim/studio/ui/opium-settings'
+import { poppySamples } from '@waterfallsim/studio/ui/poppy-samples'
+import '@waterfallsim/studio/ui/face-picker'
+import '@waterfallsim/studio/ui/opium-picture'
+import '@waterfallsim/studio/ui/poppy-glass'
+import '@waterfallsim/studio/ui/poppy-life'
 import styles from './styles/opium.css'
 
 const none = 'None'
@@ -36,7 +36,7 @@ export class OpiumStudio extends InstrumentPanel {
   private group(name: string, keys: readonly Parameter[]) {
     return html`<section aria-label=${name} data-group=${name}><h3>${name}</h3>${keys.map(key => this.level(key))}</section>`
   }
-  /** Mixing in another poppy starts with a third of the stems. None also takes off whatever moves that share. */
+  /** Mixing in another poppy starts with a third of the stems. None clears the direct route and leaves shared automation alone. */
   private mix(kind: PoppyKind | typeof none) {
     const { poppyShare, routes: { poppyShare: moved, ...routes } } = this.settings
     if (kind === none) this.tune({ poppyShare: 0, ...(moved ? { routes } : {}) })
@@ -64,7 +64,7 @@ export class OpiumStudio extends InstrumentPanel {
           @choose=${(e: CustomEvent<PoppyKind>) => this.tune({ poppyKind: e.detail })}></face-picker>
         ${this.pin('poppyKind', 'Kind of poppy')}
       </header>
-      <opium-picture .watchVideo=${this.watchVideo} .planted=${!!s.poppies || !!s.routes.poppies}
+      <opium-picture .watchVideo=${this.watchVideo} .planted=${raised(s, 'poppies')}
         @plant=${this.plant}></opium-picture>
       <section class="life" aria-label="Life of the poppy" @focusin=${this.showFocus} @focusout=${this.showFocus}>
         ${this.level('poppyStage')}${this.level('poppyAges')}
@@ -76,7 +76,7 @@ export class OpiumStudio extends InstrumentPanel {
         <section aria-label="Field"><h3>Field</h3>
           ${this.level('poppies')}
           <div class="second"><span>Second poppy</span>${this.pin('poppyOther', 'Second poppy')}
-            <face-picker frames setting="poppyOther" label="Second poppy" .hint=${advice.poppyOther} .value=${s.poppyShare || s.routes.poppyShare ? s.poppyOther : none}
+            <face-picker frames setting="poppyOther" label="Second poppy" .hint=${advice.poppyOther} .value=${raised(s, 'poppyShare') ? s.poppyOther : none}
               .options=${second} @choose=${(e: CustomEvent<PoppyKind | typeof none>) => this.mix(e.detail)}></face-picker></div>
           ${field.map(key => this.level(key))}
         </section>

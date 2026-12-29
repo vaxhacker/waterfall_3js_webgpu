@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank01 = {
   'Fernwater Falls': {
@@ -59,7 +59,7 @@ export const bank01 = {
     fallBells: 1.04, fallRoll: 1.03, fallScatter: 1.16, frameYaw: 21, frameX: -1.2, frameY: 2.32,
     framePitch: 2.7, fov: 48, waterfallFoam: 0.58, zoneSkyBrightness: -0.75,
     audioRoar: 66, audioField: 25, audioSpray: 16, audioDrops: 11, audioSwell: 42, audioCycle: 12,
-    audioCutoff: 5350, audioRoot: 82, audioTempo: 60, audioSwing: 0, audioEuclid: 71,
+    audioToneFallsHigh: -3.2, audioRoot: 82, audioTempo: 60, audioSwing: 0, audioEuclid: 71,
     audioRing1Voice: 9, audioRing1Pulses: 1, audioRing1Rotation: 2, audioRing2Voice: 7,
     audioRing2Steps: 24, audioRing2Pulses: 1, audioRing2Rotation: 9, audioRing2Level: 75,
     audioRing3Level: 0, audioPanMotion: 69, audioHumanize: 46, audioRhythmDecay: 1.5,
@@ -141,7 +141,7 @@ export const bank01 = {
     rain: 60, flakes: 1.8,
     audioRoar: 52, audioSpray: 9, audioField: 21, audioDrops: 6, audioGrains: 25,
     audioGrainSize: 237, audioGrainRise: 82, audioReverse: 73, audioPitch: 3, audioSpread: 63,
-    audioCutoff: 3330, audioSwell: 24, audioRoom: 15, audioEarly: 11, audioDamping: 2110,
+    audioEqHighCut: 4370, audioSwell: 24, audioRoom: 15, audioEarly: 11, audioDamping: 2110,
     audioTapeBLevel: -7.2,
   },
   'Jade Monsoon': {

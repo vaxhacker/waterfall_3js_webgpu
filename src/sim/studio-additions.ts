@@ -1,16 +1,16 @@
-import { mistbankFields } from './mistbank-design'
-import { undertowFields } from './undertow-design'
-import { riptideFields } from './riptide-design'
-import { physicalHeads, serviceKeys } from './tape-service-design'
-import { rotorFields } from './rotor-design'
-import { echoReel } from './echo-reel-design'
-import { vintageRoom } from './vintage-room-design'
-import { warmStation } from './audiowarmer-catalog'
-import { flightStation } from './flight-design'
-import { glue, glueStation } from './glue-design'
-import { converter, converterStation } from './converter-design'
-import { insertDefaults, insertOwners } from './insert-design'
-import { tape, tapeIds, tapeKey, tapeStation } from './tape-design'
+import { mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
+import { undertowFields } from '@waterfallsim/studio/scene/undertow-design'
+import { riptideFields } from '@waterfallsim/studio/scene/riptide-design'
+import { physicalHeads, serviceKeys } from '@waterfallsim/studio/scene/tape-service-design'
+import { rotorFields } from '@waterfallsim/studio/scene/rotor-design'
+import { echoReel } from '@waterfallsim/studio/scene/echo-reel-design'
+import { vintageRoom } from '@waterfallsim/studio/scene/vintage-room-design'
+import { warmStation } from '@waterfallsim/studio/scene/audiowarmer-catalog'
+import { flightStation } from '@waterfallsim/studio/scene/flight-design'
+import { glue, glueStation } from '@waterfallsim/studio/scene/glue-design'
+import { converter, converterStation } from '@waterfallsim/studio/scene/converter-design'
+import { insertDefaults, insertOwners } from '@waterfallsim/studio/scene/insert-design'
+import { tape, tapeIds, tapeKey, tapeStation } from '@waterfallsim/studio/scene/tape-design'
 
 // A new dial on an existing effect produces one address per strip. Keep each
 // release's group together, including the old unprefixed Master and return
@@ -22,7 +22,10 @@ function register(keys: readonly string[]) {
   const fields = new Set(keys)
   for (const [key, value] of Object.entries(direct)) if (fields.has(key)) studioAdditions.set(key, value)
   for (const [key, value] of Object.entries(insertDefaults)) {
-    if (fields.has(insertOwners.get(key)!.key)) studioAdditions.set(key, value)
+    const owner = insertOwners.get(key)
+    if (!owner) throw new Error(`Missing insert owner for ${key}`)
+    // Later strips save their whole rack together, after these banks.
+    if (owner.id !== 'NoiseMachine' && fields.has(owner.key)) studioAdditions.set(key, value)
   }
 }
 

@@ -14,7 +14,7 @@ async function render({ key, id, ear }) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const ctx = new OfflineAudioContext(mixerBuses.length + 2, rate * seconds, rate)
+  const ctx = new OfflineAudioContext(mixerBuses.length + 1, rate * seconds, rate)
   ctx.destination.channelInterpretation = 'discrete'
   const mixer = new SoundMixer(ctx)
   const settings = alone(key, {
@@ -30,16 +30,20 @@ async function render({ key, id, ear }) {
   try {
     await tick(0)
     const deck = mixer.voices.find(Boolean)
-    // Reserve channels 0 and 1 for the speaker pair. Connect the other
-    // channels to individual pre-insert taps in the production graph.
-    const join = ctx.createChannelMerger(mixerBuses.length + 2)
+    // Web Audio allows 32 channels. Capture the matching speaker on
+    // each ear's pass to leave the other 31 for the pre-insert taps.
+    const join = ctx.createChannelMerger(mixerBuses.length + 1)
     join.connect(ctx.destination)
+    const masterPair = ctx.createChannelSplitter(2)
+    mixer.output.disconnect(ctx.destination)
+    mixer.output.connect(masterPair)
+    masterPair.connect(join, ear, 0)
     // Inspect both ears in separate passes. Mixing to mono can hide
     // leakage from a source with opposite polarities on the two sides.
     mixerBuses.forEach(({ id }, i) => {
       const split = ctx.createChannelSplitter(2)
       deck.inputs[id].connect(split)
-      split.connect(join, ear, i + 2)
+      split.connect(join, ear, i + 1)
     })
     const steps = []
     for (let i = 1; i < seconds * 10; i++) {
@@ -52,10 +56,10 @@ async function render({ key, id, ear }) {
       if (!Number.isFinite(top)) throw Error(`Invalid sample in channel ${i}`)
       return top
     }
-    const levels = mixerBuses.map(({ id }, i) => [id, peak(i + 2)])
+    const levels = mixerBuses.map(({ id }, i) => [id, peak(i + 1)])
     const intended = levels.find(([bus]) => bus === id)[1]
     const leaks = levels.filter(([bus, value]) => bus !== id && value > 1e-6)
-    const master = Math.max(peak(0), peak(1))
+    const master = peak(0)
     return { id, key, intended, master, leaks }
   } finally {
     mixer.close()

@@ -1,8 +1,8 @@
-import { videoPace } from '../sim/pace-clocks'
-import type { Simulation } from '../sim/dynamics'
-import { bashActive, rackActive } from '../sim/video-rack'
-import type { Settings } from '../sim/settings'
-import { FLOAT } from './vertex-layouts'
+import { videoPace } from '@waterfallsim/studio/scene/pace-clocks'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { bashActive, rackActive } from '@waterfallsim/studio/scene/video-rack'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 // A recirculating signal belongs to one renderer. A/B, preview and film must
 // never record over each other. Repainting a paused frame can't run the loop.

@@ -1,0 +1,20 @@
+{
+  "title": "DualSense",
+  "match": "DualSense|054c.*0ce6|PlayStation 5",
+  "family": "sony",
+  "accent": "#90b1ff",
+  "buttons": [
+    "×",
+    "○",
+    "□",
+    "△",
+    "L1",
+    "R1",
+    "L2",
+    "R2"
+  ],
+  "hid": {
+    "vendorId": 1356,
+    "productId": 3302
+  }
+}

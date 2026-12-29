@@ -1,6 +1,6 @@
-import type { ReelCue, ReelScene } from './reels'
-import { keys } from './scene-sounds'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { keys } from '@waterfallsim/studio/scene/scene-sounds'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Five dead media, one river. The tempos run 72, 96, 120, 144 and 168, so
 // every ten seconds all five scenes reach a downbeat together. Their roots
@@ -24,7 +24,6 @@ const film = shoot(
     audioEqLowCut: 30,
     audioEqFHz: 7000,
     audioEqFGain: 3,
-    audioCutoff: 15000,
     audioResponse: 40,
     audioSwell: 30,
     audioCycle: 10,
@@ -196,7 +195,7 @@ export const broadcastScenes: ReelScene[] = [
       audioDamping: 4200,
       audioEqTrim: -1.3,
       audioTapeBypass: 0,
-      audioCutoff: 9000,
+      audioToneScriptureHigh: -1.4,
       audioTapeSpeed: 7.5,
       audioTapeWow: 30,
       audioTapeFlutter: 12,

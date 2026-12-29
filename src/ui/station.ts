@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import { stationDefaults, stationRecipes, stationRoof } from '../sim/station'
-import type { ParameterBankSpec } from './parameter-bank'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { stationDefaults, stationRecipes, stationRoof } from '@waterfallsim/studio/scene/station'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const stationBank = {
   title: 'Power station',

@@ -1,12 +1,12 @@
 import { html, LitElement } from 'lit'
-import { controls } from '../sim/settings'
-import { valueScale, type ValueScale } from '../sim/value-scale'
-import './drawn-slider'
-import './precise-value'
-import type { PreciseValue } from './precise-value'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { valueScale, type ValueScale } from '@waterfallsim/studio/scene/value-scale'
+import '@waterfallsim/studio/ui/drawn-slider'
+import '@waterfallsim/studio/ui/precise-value'
+import type { PreciseValue } from '@waterfallsim/studio/ui/precise-value'
 import styles from './styles/surge-bar.css'
-import { surgeDrawings, tall, wide, type DrawnKey } from './surge-drawings'
-import { timeAt, type TimeSpan } from './time-span'
+import { surgeDrawings, tall, wide, type DrawnKey } from '@waterfallsim/studio/ui/surge-drawings'
+import { timeAt, type TimeSpan } from '@waterfallsim/studio/ui/time-span'
 
 const scales = new Map<DrawnKey, ValueScale>()
 function scaleOf(key: DrawnKey) {

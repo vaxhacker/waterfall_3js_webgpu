@@ -1,6 +1,6 @@
-import type { KeyMap } from '../sim/insert-design'
-import type { Settings } from '../sim/settings'
-import { combChords, echoHeads, transport } from '../sim/space-design'
+import type { KeyMap } from '@waterfallsim/studio/scene/insert-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { combChords, echoHeads, transport } from '@waterfallsim/studio/scene/space-design'
 
 type Surface = CanvasRenderingContext2D
 export const noteHz = (note: number) => 440 * 2 ** ((note - 69) / 12)

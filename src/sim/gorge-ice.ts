@@ -4,9 +4,9 @@
  * of the high one. The curtains beside both falls grow on the stone itself, in
  * basalt-gorge.wgsl.
  */
-import { gorgeForm, type Spot } from './basalt-gorge'
-import { chance, type Icicle } from './ice-shape'
-import type { Settings } from './settings'
+import { gorgeForm, type Spot } from '@waterfallsim/studio/scene/basalt-gorge'
+import { chance, type Icicle } from '@waterfallsim/studio/scene/ice-shape'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))

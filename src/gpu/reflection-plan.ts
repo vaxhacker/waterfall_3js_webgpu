@@ -1,8 +1,9 @@
-import { boils } from '../sim/boil-away'
-import type { CameraRig } from '../sim/camera'
-import { shareOf } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
-import type { QualityLevel } from './render-quality'
+import { boils } from '@waterfallsim/studio/scene/boil-away'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { lowAutoEdge } from '@waterfallsim/studio/scene/scene-size'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
 
 interface View {
   width: number
@@ -23,10 +24,11 @@ export function reflectionPlan(s: Settings, view: View) {
   const needsReflection =
     shareOf(s, 'Blood') > 0 ||
     (s.model === 'Physical' && (s.reflection > 0 || shareOf(s, 'Magma') > 0 || shareOf(s, 'Mud') > 0))
+  // Keep the same pool pass as a Low view scales back up to its automatic ceiling.
   const compactReflection =
     needsReflection &&
     quality === 0 &&
-    Math.max(width, height) <= 960 &&
+    Math.max(width, height) <= lowAutoEdge &&
     !film &&
     !rays &&
     !boils(s) &&

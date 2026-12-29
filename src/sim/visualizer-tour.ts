@@ -1,7 +1,7 @@
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
-import { addChainRoutes, type ChainPreset } from './sidechain-presets'
-import { mastered, quietVoice, signalCheck, slowly, subTest, topTest } from './visualizer'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { addChainRoutes, type ChainPreset } from '@waterfallsim/studio/scene/sidechain-presets'
+import { mastered, quietVoice, signalCheck, slowly, subTest, topTest } from '@waterfallsim/studio/scene/visualizer'
 
 const record = shoot(
   {
@@ -98,7 +98,7 @@ export const soundIntoLight: ReelScene[] = [
       audioSwell: 46,
       audioField: 33,
       audioChantWidth: 13,
-      audioOrbit: 27,
+      audioMixChantTapeA: -15,
       audioChant: 49,
     },
     dissolve(15, 3.5),

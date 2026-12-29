@@ -1,4 +1,4 @@
-import { gravity } from './falling'
+import { gravity } from '@waterfallsim/studio/encyclopedia/models/falling'
 
 // A river in a plain rectangular bed, and the sheet that leaves its edge.
 

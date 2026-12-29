@@ -1,23 +1,23 @@
-import { appBanks, extraBanks } from './app-banks'
+import { appBanks, extraBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { appTitles } from '../app-titles'
-import { toneAmount } from '../sim/water-response'
-import { sensors } from '../sim/environmental-water'
-import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
-import type { Parameter, Settings } from '../sim/settings'
-import { advice } from './advice'
-import { emit } from './events'
-import type { Field } from './fields'
-import { consumers, signalName } from './input-routing'
-import { RouteEditor } from './route-editor'
-import { contactKeys, sensorKeys } from './sensor-layout'
-import { revealSetting } from './reveal'
-import { VisibleMeter } from './visible-meter'
-import './environmental'
-import './sensor-screen'
-import './picture-sampler'
-import './studio-tabs'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { toneAmount } from '@waterfallsim/studio/scene/water-response'
+import { sensors } from '@waterfallsim/studio/scene/environmental-water'
+import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '@waterfallsim/studio/scene/scene-signals'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { consumers, signalName } from '@waterfallsim/studio/ui/input-routing'
+import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
+import { contactKeys, sensorKeys } from '@waterfallsim/studio/ui/sensor-layout'
+import { revealSetting } from '@waterfallsim/studio/ui/reveal'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import '@waterfallsim/studio/ui/environmental'
+import '@waterfallsim/studio/ui/sensor-screen'
+import '@waterfallsim/studio/ui/picture-sampler'
+import '@waterfallsim/studio/ui/studio-tabs'
 import tools from './styles/input-tools.css'
 import styles from './styles/sensor-studio.css'
 
@@ -224,7 +224,7 @@ export class SensorStudio extends RouteEditor {
     ${this.waterRoute(false)}
     <small>Weak flow or distance can lower all music. At 100%, stopped water silences the mix.</small>
     ${this.waterRoute(true)}
-    <small>Changes the brightness of the falls and recording. Both responses work without Input.</small>
+    <small>Changes the brightness of Falls. Both responses work without Input.</small>
     <h3>Water pickup</h3>
     <div class="line">
       <preset-picker instant compact subject="Water pickup" .bank=${appBanks.sensor} .settings=${this.base}></preset-picker>

@@ -1,4 +1,4 @@
-import type { Sankyoku } from './sankyoku-design'
+import type { Sankyoku } from '@waterfallsim/studio/scene/sankyoku-design'
 
 // Breath, upper partials and pitch respond to the same head motion.
 // Keep this at control rate, prepared only when a flute note is struck.

@@ -1,7 +1,17 @@
-import { galleryPost, gatePier } from './court-plan'
-import { poolAxis as axis } from '../sim/resort'
-import type { Settings } from '../sim/settings'
-import { box, face, globe, rod, tau, turn, type Point, type Surface, type Triangle } from './waterfront-parts'
+import { galleryPost, gatePier } from '@waterfallsim/studio/graphics/court-plan'
+import { poolAxis as axis } from '@waterfallsim/studio/scene/resort'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import {
+  box,
+  face,
+  globe,
+  rod,
+  tau,
+  turn,
+  type Point,
+  type Surface,
+  type Triangle,
+} from '@waterfallsim/studio/graphics/waterfront-parts'
 
 const edges = [
   [0, 1],

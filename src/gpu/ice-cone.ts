@@ -1,6 +1,6 @@
-import { gorgeLand } from '../sim/basalt-gorge'
-import { gorgeIcicles } from '../sim/gorge-ice'
-import { hasIceCone, iceNow } from '../sim/ice-cone'
+import { gorgeLand } from '@waterfallsim/studio/scene/basalt-gorge'
+import { gorgeIcicles } from '@waterfallsim/studio/scene/gorge-ice'
+import { hasIceCone, iceNow } from '@waterfallsim/studio/scene/ice-cone'
 import {
   columnIcicles,
   columnShell,
@@ -19,18 +19,18 @@ import {
   type Icicle,
   type RockEdge,
   type WaterPath,
-} from '../sim/ice-shape'
-import { cliffEdges, slideEdges } from '../sim/ice-ledges'
-import { lakeCliffTerrain } from '../sim/lake-cliff'
-import { slideFront, slideShape } from '../sim/rock-slide'
-import { faceHeight, type Terrain } from '../sim/terrain'
-import { designerUniforms } from '../sim/designer'
-import { jetReach } from '../sim/nappe'
-import { sheetWind } from '../sim/decompression'
-import { riverFlow } from '../sim/discharge'
-import { authoredSettings, type Settings } from '../sim/settings'
-import { cliffKey, lakeLand, landSettings } from './lake-cliff'
-import { thinPond } from './pond'
+} from '@waterfallsim/studio/scene/ice-shape'
+import { cliffEdges, slideEdges } from '@waterfallsim/studio/scene/ice-ledges'
+import { lakeCliffTerrain } from '@waterfallsim/studio/scene/lake-cliff'
+import { slideFront, slideShape } from '@waterfallsim/studio/scene/rock-slide'
+import { faceHeight, type Terrain } from '@waterfallsim/studio/scene/terrain'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { jetReach } from '@waterfallsim/studio/scene/nappe'
+import { sheetWind } from '@waterfallsim/studio/scene/decompression'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import { cliffKey, lakeLand, landSettings } from '@waterfallsim/studio/graphics/lake-cliff'
+import { thinPond } from '@waterfallsim/studio/graphics/pond'
 
 /** One closed icicle for every size: a point at either end and rings between.
  * The shader gives each point its place, so growing never touches the mesh. */

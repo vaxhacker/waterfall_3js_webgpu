@@ -1,7 +1,7 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, svg } from 'lit'
-import type { ResortPlan } from '../sim/resort'
-import type { Settings } from '../sim/settings'
+import type { ResortPlan } from '@waterfallsim/studio/scene/resort'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // A brush signature drawn as paths, with the same silhouette for the two
 // slightly offset layers of ink. Does not depend on the system's script fonts.

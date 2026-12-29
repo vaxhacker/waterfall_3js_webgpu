@@ -1,12 +1,13 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import {
   octaveCentres, octaveLabels, octaveName, octaveSource, octaveWeight, type OctaveOptions,
-} from '../audio/third-octave'
-import { audioModule } from '../sim/audio-module'
-import type { EQScope } from '../sim/equalizer'
-import { zoomSteps } from './eq-plot'
-import { VisibleMeter } from './visible-meter'
+} from '@waterfallsim/studio/audio/third-octave'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import type { EQScope } from '@waterfallsim/sdk/audio/eq/bands'
+import { zoomSteps } from '@waterfallsim/studio/ui/eq-plot'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import style from './styles/third-octave.css'
 
 const install = audioModule(octaveSource)
@@ -177,7 +178,7 @@ class ThirdOctave extends LitElement {
     return octaveCentres.map(hz => gain + octaveWeight(hz, choices.Weight[this.prefs.Weight]!))
   }
   private paint() {
-    const db = (index: number) => 20 * Math.log10(this.levels[index] || 1e-10) +
+    const db = (index: number) => amplitudeDb(this.levels[index] || 1e-10) +
       this.offsets[index % octaveCentres.length]!
     const height = (value: number) => Math.max(0, Math.min(1, (value + 72) / 72))
     for (let i = 0; i < this.bars.length; i++) {
@@ -191,9 +192,9 @@ class ThirdOctave extends LitElement {
     // indicators stay latched until reset, independent of display weighting.
     for (const [ear, meter] of this.meters.entries()) {
       const recent = this.levels[sampleOffset + ear]!
-      meter.style.setProperty('--sample', String(height(20 * Math.log10(recent))))
+      meter.style.setProperty('--sample', String(height(amplitudeDb(recent))))
       const peak = this.peaks[ear]!
-      const label = peak ? (20 * Math.log10(peak)).toFixed(1) : '−∞'
+      const label = peak ? amplitudeDb(peak).toFixed(1) : '−∞'
       meter.toggleAttribute('data-clip', peak >= 1)
       const text = (ear ? 'R ' : 'L ') + label + (peak >= 1 ? ' CLIP' : ' dBFS')
       if (meter.textContent !== text) meter.textContent = text

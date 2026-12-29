@@ -1,5 +1,5 @@
-import type { Reading } from '../gpu/probe'
-import type { ProbeRequest } from '../sim/eyedropper'
+import type { Reading } from '@waterfallsim/studio/graphics/probe'
+import type { ProbeRequest } from '@waterfallsim/studio/scene/eyedropper'
 
 interface ProbeHost {
   readonly index: number

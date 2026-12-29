@@ -1,10 +1,12 @@
-import { configuredDials } from './configured-dials'
+import { extendDials } from '@waterfallsim/sdk/parameters/dials'
+import { machine } from '@waterfallsim/studio/scene/hardware'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import echoDials from './config/inserts/echo.json'
 import combDials from './config/inserts/comb.json'
 import dubDials from './config/inserts/dub.json'
 
-import { physicalHeads } from './tape-service-design'
-import { echoReel, reelPresets } from './echo-reel-design'
+import { physicalHeads } from '@waterfallsim/studio/scene/tape-service-design'
+import { echoReel, reelPresets } from '@waterfallsim/studio/scene/echo-reel-design'
 
 export const echoModels = ['Space Echo · 201', 'Dub desk · Stereo', 'Worn tape · Mono'] as const
 export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluster'] as const
@@ -40,23 +42,41 @@ export const echoModes = echoMasks.map((_, i) => i < 11
   : 'Spring only')
 
 // Shared by the panel and the serialized worklet. Times are for the first head.
-export function echoTime(ms: number, clock: number, tempo: number) {
+export function echoTime(ms: number, clock: number, tempo: number, machine = 0) {
   // At 120 BPM a quarter lasts 500 ms. Dotted eighths use ¾ of that for the first
   // head, putting the other two at 750 and 1125 ms when all are active.
   const beats = [0, .25, 1 / 3, .5, .75, 1][Math.round(clock)]
-  return beats ? beats * 60000 / Math.max(40, tempo) : ms
+  // Give the two short chorus lines their own free-running time range.
+  // The beat clock overrides that multiplier in every circuit.
+  if (beats) return beats * 60000 / Math.max(40, tempo)
+  return machine === 5 ? ms / 2 : machine === 6 ? ms / 4 : ms
 }
-export const echo = configuredDials(echoDials, [
+export const echo = extendDials(configuredDials<keyof typeof echoDials>(echoDials, [
   'audioEchoModel', 'audioEchoMode', 'audioEchoClock', 'audioEchoTime', 'audioEchoFeedback',
   'audioEchoDrive', 'audioEchoAge', 'audioEchoBass', 'audioEchoTreble', 'audioEchoCross',
   'audioEchoSpring', 'audioEchoDuck',
-])
+]), {
+  audioEchoMachine: machine('audioEchoMachine', 'Delay circuit', 'Select the recording, playback and modulation circuit for the echo bank. In Free, Dimension D uses half the dial time and CE-2 a quarter. The panel shows the actual time. Age sets chorus depth.'),
+  audioEchoPitch: [0, 'H3000 detune', -50, 50, .1, 'ct', 'Shift opposite ears up and down in H3000. Zero turns off both pitch shifters.'],
+  audioEchoFlutter: [0, 'Flutter', 0, 100, 1, '%', 'Add fast speed variations to the selected delay circuit. Age sets slow motion on tape and chorus depth on the two bucket-brigade models.'],
+})
 export type EchoSettings = typeof echo.defaults
 export type EchoKey = keyof EchoSettings
 
 const base = echo.defaults
 const patch = (edits: Partial<typeof base>) => ({ ...base, ...edits })
 export const echoPresets = {
+  ...Object.fromEntries(([
+    ['RE-201 · Dub throw', 143, 8, 65, 49, 34, 0, 0, 28],
+    ['SDE-3000 · Strata', 308, 0, 42, 14, 21, 48, 0, 12],
+    ['SDD-3000 · Copper', 375, 0, 48, 62, 13, 22, 0, 8],
+    ['H3000 · Twin shift', 25, 0, 9, 12, 4, 0, 9, 0],
+    ['Dimension D · Wide', 33, 0, 0, 10, 53, 0, 0, 0],
+    ['CE-2 · Liquid', 28, 0, 6, 27, 58, 0, 0, 0],
+  ] as const).map(([name, time, mode, feedback, drive, age, cross, pitch, flutter], i) =>
+    [name, patch({ audioEchoMachine: i + 1, audioEchoTime: time, audioEchoMode: mode, audioEchoClock: 0,
+      audioEchoDrive: drive, audioEchoFeedback: feedback, audioEchoAge: age, audioEchoCross: cross,
+      audioEchoPitch: pitch, audioEchoFlutter: flutter, audioEchoDuck: 0, audioEchoSpring: i ? 0 : 31 })])),
   'Desk · Three heads': base,
   'Desk · Offbeat': patch({ audioEchoMode: 2, audioEchoClock: 1, audioEchoCross: 100, audioEchoFeedback: 74 }),
   'Desk · Last word': patch({ audioEchoMode: 4, audioEchoClock: 4, audioEchoDuck: 92, audioEchoFeedback: 81, audioEchoSpring: 45 }),

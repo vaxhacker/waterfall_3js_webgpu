@@ -4,6 +4,18 @@ Open **Multnomah Falls** in Scenes, or play **Crossing Multnomah Creek** in Tour
 
 ![The two drops in autumn, seen across the lower pool](media/multnomah/scene.webp)
 
+## Make a two-tier shot with Apps
+
+1. In **Scenes**, search for **tiered pool** and choose **Multnomah Falls**. To keep your own light and weather, open your scene instead and choose **Explorer → World → Basalt gorge → Open arch → Apply**. This sets the terrain and both drops.
+2. In **Apps → Video → LENS**, choose **Both tiers** for the full course. Switch to **Upper pool** to see where the water lands or **Spillway** to look downstream. If the camera strip is missing, check that the region is **Basalt gorge**.
+3. In **Apps → Waterfall Designer**, lower **Flow rate** to zero while the scene plays. Let the last water pass the bridge. The bowl holds water below the lip. Restore the flow to see the current pick up at the notch.
+4. For winter, start with **Closed Until the Thaw** and choose **Upper pool** again. Open **Apps → Icicle** and vary **Pool ice**, **Crystal scale** and **Ice fractures**. Watch the edges of the pool first.
+5. To keep a shot in a tour, open **Apps → Tour Editor** and use **+ Current settings** in your draft, then **Save**. To play the eight shots below, download [Between the falls](examples/multnomah/between-the-falls.json) and choose **JSON → Open JSON** in Tour Editor.
+
+![The ten Basalt gorge camera buttons in LENS](media/multnomah/tiers/lens-wide.webp)
+
+[Compare the same cameras before and after the pool changes](media/multnomah/README.md#between-the-falls).
+
 ## Scenes to import
 
 Download the raw JSON from any of the links below. Open the three scene files individually in a build with **Basalt gorge**. Each contains the settings, camera and initial simulation state. The tour files open in **Tour Editor**.
@@ -13,6 +25,7 @@ Download the raw JSON from any of the links below. Open the three scene files in
 | [Autumn](examples/multnomah/Autumn.json) | The opening view in Multnomah Falls. Follow the gold maple branches down to the arch and the lower pool. |
 | [Spring](examples/multnomah/Spring.json) | The same camera with green leaves and a stronger flow. This is a variation from the tour. |
 | [Ice](examples/multnomah/Ice.json) | The winter scene, Closed Until the Thaw. Look for the narrow channel of running water. |
+| [Between the falls](examples/multnomah/between-the-falls.json) | 8 shots, 68 seconds. Follow the upper plunge through the bowl, over the spillway and into the lower pool. The last two shots return in winter. |
 | [Bridge and ledges](examples/multnomah/bridge-tour.json) | 13 shots, 82 seconds. Compare the empty ravine with three arch profiles and change the cover on the ledges. |
 | [The footings](examples/multnomah/footings-tour.json) | 10 shots, 64 seconds. Compare the minimum and maximum bearing projection, then look down each approach. |
 
@@ -31,14 +44,17 @@ Open **Apps → Video → LENS**. The strip appears in the Basalt gorge region. 
 | Camera | What to look for | Reference |
 | --- | --- | --- |
 | Overlook | White water disappears behind the crossing before it fans out. | [Spring, Matt Ramich, USFS](https://commons.wikimedia.org/wiki/File:20190407_FS_CRGNSA_Multnomah_Falls_in_the_spring_sun_by_Forest_Service_Ranger_Matt_Ramich.jpg) |
+| Both tiers | Trace the whole course from the high rim to the lower pool. | Between the falls, shot 1 |
 | Upper fall | A thin thread meets the slabs and spreads. | [Upper fall in April](https://commons.wikimedia.org/wiki/File:Multnomah_Falls_upper_falls_2_-_April_2015.JPG) |
+| Upper pool | Watch the foam spread over the impact ridge and drift around two shelves. | Between the falls, shot 3 |
+| Spillway | Look downstream as the current gathers speed in the notch. | Between the falls, shot 5 |
 | Benson Bridge | The little arches beneath the deck grow taller near each bank. | [Frontal elevation, USFS](https://commons.wikimedia.org/wiki/File:Upper_Footbridge_at_Multnomah_Falls-_Columbia_River_Gorge.jpg) |
 | On the deck | The scored path passes between two rows of posts. | [Three 1994 views by Brian Grogan, HAER](https://www.loc.gov/resource/hhh.or0369.photos/?st=gallery) |
 | Railing | Raised rings sit above the square bases. Runoff stains the slab edge. | [Oblique view, USFS](https://commons.wikimedia.org/wiki/File:Bridge_at_Multnomah_Falls,_Columbia_River_Gorge_National_Scenic_Area.jpg) |
 | Wet stone | Ferns project from the rock where the moss thins. | [Basalt wall](https://commons.wikimedia.org/wiki/File:Basalt_Cliff_1781.jpg) |
 | Lower pool | The short fall leaves the lip unevenly and spreads to the left. | [Plunge pool](https://commons.wikimedia.org/wiki/File:Plunge_Pool_(21123259259).jpg) |
 
-The wide view starts with **Fluid → Vibrance** at 94%, **Apps → Local Forecast → Atmosphere** at 0.74× and **Apps → Darkroom → Contrast** at 1.05×. Use **Color → Materials** to adjust Vegetation, Pool & river and Waterfall separately. Look for gold against dark green on the banks and white threads above the blue-green pool. The seven LENS views preserve those choices.
+The wide view starts with **Fluid → Vibrance** at 94%, **Apps → Local Forecast → Atmosphere** at 0.74× and **Apps → Darkroom → Contrast** at 1.05×. Use **Color → Materials** to adjust Vegetation, Pool & river and Waterfall separately. Look for gold against dark green on the banks and white threads above the blue-green pool. All ten LENS views preserve those choices. With the bridge removed, the seven landscape views remain.
 
 For the spring view in the tour, set Autumn color to 6%, Drifting leaves to 0%, Flow rate to 13.5 m³/s and Mist density to 13%. For winter choose **Closed Until the Thaw**, open Icicle, and ease back the frozen fraction while keeping frost high. Compare the [March 2019 freeze photographed by Bart Kicklighter, USFS](https://commons.wikimedia.org/wiki/File:20190305_FS_CRGNSA_A_frozen_Multnomah_Falls_Bart_Kicklighter.jpg).
 
@@ -84,4 +100,4 @@ The comparison links above are for study. The [photo materials record](MULTNOMAH
 
 ## Draft release note
 
-Follow Multnomah Creek through two falls and across Benson Bridge. The new gorge opens in autumn, freezes in Closed Until the Thaw, and has seven cameras in LENS. Try the Crossing Multnomah Creek tour, then open Encascada for the story of the crossing.
+Follow Multnomah Creek through two falls and across Benson Bridge. The new gorge opens in autumn, freezes in Closed Until the Thaw, and has ten cameras in LENS. Try the Crossing Multnomah Creek tour, then open Encascada for the story of the crossing.

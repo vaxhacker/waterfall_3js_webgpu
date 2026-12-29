@@ -1,7 +1,7 @@
 import { Vector3, type Ray } from 'three'
-import { barrelPositions } from './foundry'
-import type { Settings } from './settings'
-import { quenchEnergy } from './thermal'
+import { barrelPositions } from '@waterfallsim/studio/scene/foundry'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { quenchEnergy } from '@waterfallsim/studio/scene/thermal'
 
 export const DRUMS = 6
 const SOURCES = 8

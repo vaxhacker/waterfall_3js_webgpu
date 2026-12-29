@@ -1,8 +1,8 @@
-import { slider } from '../controls/bindings'
-import type { Devices } from '../controls/devices'
-import { padSource } from '../controls/input-names'
-import type { Settings } from '../sim/settings'
-import type { AchievementProgress } from './progress'
+import { slider } from '@waterfallsim/studio/controls/bindings'
+import type { Devices } from '@waterfallsim/studio/controls/devices'
+import { padSource } from '@waterfallsim/sdk/input/names'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { AchievementProgress } from '@waterfallsim/studio/achievements/progress'
 
 const opposite = {
   forward: 'back', back: 'forward', left: 'right', right: 'left', rise: 'sink', sink: 'rise',
@@ -19,7 +19,7 @@ export function controllerFrame(progress: Pick<AchievementProgress, 'reach'>, de
     if (!padSource(id)) continue
     const level = devices.level(id)
     let held: Set<string> | undefined
-    for (const link of devices.routes[id] ?? []) {
+    for (const link of devices.links(id) ?? []) {
       const strength = devices.signal(link)
       if (!strength) continue
       const { target } = link

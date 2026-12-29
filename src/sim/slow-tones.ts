@@ -1,9 +1,9 @@
-import { audioDefaults, type AudioDesign } from './audio-design'
+import { audioDefaults, type AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 
 type Pair = Pick<AudioDesign, 'audioDetune' | 'audioDrift'>
 const pair = (audioDetune: number, audioDrift: number): Pair => ({ audioDetune, audioDrift })
 
-/** The sounds of Strata. Each owns only the pair that it shares with Choir. */
+/** The sounds of Strata. Each shapes the spread and movement of its six voices. */
 export const droneTones = {
   'Blue hour': pair(audioDefaults.audioDetune, audioDefaults.audioDrift),
   'Eclipse': pair(0, 69),

@@ -1,11 +1,11 @@
-import { PIT } from '../sim/hearth'
-import type { Family } from '../sim/mote-air'
-import { inPicture, type PictureCamera, type SceneCrop } from '../sim/scene-crop'
-import { intoCrop, levelHit, outOfCrop, pictureRight, uprightHit } from '../sim/picture-ray'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { type ChamberAir, markedAge, mistClimb, mistReach } from './dryft-air'
-import { deskLayer, type DeskPage, type DeskView } from './dryft-desk'
-import { travel } from './setting-step'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import type { Family } from '@waterfallsim/studio/scene/mote-air'
+import { inPicture, type PictureCamera, type SceneCrop } from '@waterfallsim/studio/scene/scene-crop'
+import { intoCrop, levelHit, outOfCrop, pictureRight, uprightHit } from '@waterfallsim/studio/scene/picture-ray'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { type ChamberAir, markedAge, mistClimb, mistReach } from '@waterfallsim/studio/ui/dryft-air'
+import { deskLayer, type DeskPage, type DeskView } from '@waterfallsim/studio/ui/dryft-desk'
+import { travel } from '@waterfallsim/studio/ui/setting-step'
 
 type Patch = Partial<Record<Parameter, number>>
 interface Spot { readonly x: number; readonly y: number }

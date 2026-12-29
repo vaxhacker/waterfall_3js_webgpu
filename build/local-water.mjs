@@ -1,5 +1,5 @@
 // Optional regeneration from the original instrument library. Writes only
-// the finished mixes, instrument tape and peak displays. FFmpeg with libmp3lame.
+// the finished mixes, Rivet kits and peak displays. FFmpeg with libmp3lame.
 import { execFileSync } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -115,62 +115,39 @@ function render({ bed, layers }, files, path) {
   return encoded
 }
 
-// A short stereo tape for the instrument layers. Each region combines
-// several sounds with the current, with short fades between gestures.
-// Seconds on this tape are shared with the deck in night-glass.ts.
-const colours = [
-  [0, .20, 'Synth-DigiAnvil', 'DRUMS-NoiseSplash', .68],
-  [.25, .18, 'SHAKE_AnalogShaker3', 'PSS795-Brushwhrilpool', 1.24],
-  [.5, .12, 'RIM_Losimple', 'FX-ER1-WoodzbloxDropletz', .86],
-  [.75, .23, 'PSS795-BongoHigh', 'Synth-DigiAnvil', 1.48],
-  [1, .96, 'Synth Harpsoft1', 'Synth-Bellotopy2hi', .5],
-  [2, 1.98, 'Synth-DigiMetalBell', 'Synth-Bellotopy2hi', 1],
-  [4, 3.98, '106 Pad English Coast Fog', 'Pad Moodwaves3', 1],
-  [8, 3.98, 'pad-PoseidonVoice 3', 'Synth-12BitsChoirHigher2', 261.7 / 252.84],
-  [12, 6, 'Icepalace', 'FX-UnderwaterWharf', .68],
+// Two kits of three hits. The drum cuts match src/sim/rivet-kits.ts.
+const kits = [
+  [0, .58, 'BD_Punchtron', 'BD-dx200-SP1200esqueKick', 1.2],
+  [.625, .48, 'SD-dx200-SP1200ishSnare', 'Drums-ShortElectroSnare', .92],
+  [1.125, .21, 'HAT-dx200-909HatClosed', 'HH-ER-ShortyHat', .92],
+  [1.5, .58, 'BD-ER1-Hotmix95laser', 'WEIRD-BlubbyChomper', .54],
+  [2.125, .48, 'SD-ER-MetallicSnarezzz', 'FXAlienSnare', 1.12],
+  [2.625, .21, 'HH-ER1-TunaMelt2', 'SCRT-dx200-Scratch2', 1.47],
 ]
-// Marsh radio keeps the instrument offsets and replaces the shaker with two Rivet kits.
-// Keep the last six seconds of the instrument section clear for Grains.
-const marsh = [
-  [0, .20, 'TOM-ER-MetallioTom', 'SCRT-dx200-Scratch2', .65],
-  [.5, .12, 'SD_808A1200', 'FX_Quarkulator', 1.6],
-  [.75, .23, 'PSS795-ElectroTomHigh', 'WEIRD-BlubbyChomper', .73],
-  [1, .96, 'SYNTH-Frogger', 'Synth Electric Eelio 1', 259.8 / 262],
-  [2, 1.98, 'Synth-MysteryBell', 'Synth-SpookOrgelOneNote', 2],
-  [4, 3.98, 'Synth Electric Eelio 2', 'atmos-HauntedSeaCucumber 2', 65.41 / 66.49],
-  [8, 3.98, 'Synth-SpookOrgelOneNote', 'Pad-ThickDigitalCrystalClouds', 1],
-  [12, 6, 'WEIRD-GrindWorm', 'FX Robotjunk', 1.35],
-  [18, .58, 'BD_Punchtron', 'BD-dx200-SP1200esqueKick', 1.2],
-  [18.625, .48, 'SD-dx200-SP1200ishSnare', 'Drums-ShortElectroSnare', .92],
-  [19.125, .21, 'HAT-dx200-909HatClosed', 'HH-ER-ShortyHat', .92],
-  [19.5, .58, 'BD-ER1-Hotmix95laser', 'WEIRD-BlubbyChomper', .54],
-  [20.125, .48, 'SD-ER-MetallicSnarezzz', 'FXAlienSnare', 1.12],
-  [20.625, .21, 'HH-ER1-TunaMelt2', 'SCRT-dx200-Scratch2', 1.47],
-]
-function printColours(files, regions, seconds, name) {
+function printKits(files) {
   const bed = decode('public/audio/field/shore.mp3')
   const side = decode('public/audio/field/canopy.mp3')
-  const tape = new Float32Array(seconds * rate * 2)
-  for (const [start, length, a, b, speed] of regions) {
+  const tape = new Float32Array(3 * rate * 2)
+  for (const [start, length, a, b, speed] of kits) {
     const first = decode(files.get(a)), second = decode(files.get(b))
     const count = Math.round(length * rate), at = Math.round(start * rate)
     const unit = (x) => .105 / levels(x.subarray(0, 2 * count)).rms
     const main = unit(first), other = unit(second)
     for (let i = 0; i < count; i++) {
-      const rise = length >= 3 ? .25 : .001
-      const weight = Math.min(1, i / (rate * rise), (count - i) / (rate * Math.min(length * .2, .4)))
+      const weight = Math.min(1, i / (rate * .001), (count - i) / (count * .2))
       const shift = Math.sin(2 * Math.PI * i / count)
       for (let ear = 0; ear < 2; ear++) {
         const j = 2 * (at + i) + ear
         const dry = (first[2 * i + ear] ?? 0) * main
         const echo = (second[2 * Math.floor(i * speed) + ear] ?? 0) * other
-        const tide = bed[j] * .38 + side[j] * .18
+        const water = 18 * rate * 2 + j
+        const tide = bed[water] * .38 + side[water] * .18
         const level = dry + echo * (.5 + (ear ? .23 : -.23) * shift) + tide
         tape[j] = .79 * Math.tanh(level * 1.55) * weight
       }
     }
   }
-  ffmpeg([...pcm, '-i', '-', '-c:a', 'libmp3lame', '-b:a', '192k', `public/audio/${name}.mp3`], Buffer.from(tape.buffer))
+  ffmpeg([...pcm, '-i', '-', '-c:a', 'pcm_s16le', '-bitexact', 'public/audio/rivet-kits.wav'], Buffer.from(tape.buffer))
 }
 
 async function localWater(folder) {
@@ -179,7 +156,7 @@ async function localWater(folder) {
   const extension = process.argv.includes('--marsh-only')
   const takes = extension ? mixes.slice(3) : mixes
   const wanted = new Set(takes.flatMap(mix => mix.layers.map(([stem]) => stem)))
-  for (const [, , a, b] of extension ? marsh : [...colours, ...marsh]) { wanted.add(a); wanted.add(b) }
+  for (const [, , a, b] of kits) { wanted.add(a); wanted.add(b) }
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
     const stem = entry.name.replace(/\.wav$/i, '')
     if (!entry.isFile() || stem === entry.name || !wanted.has(stem)) continue
@@ -189,8 +166,7 @@ async function localWater(folder) {
   const missing = [...wanted].filter(stem => !files.has(stem))
   if (missing.length) throw Error(`Missing local WAVs: ${missing.join(', ')}`)
 
-  if (!extension) printColours(files, colours, 18, 'night-glass')
-  printColours(files, marsh, 21, 'marsh-radio')
+  printKits(files)
   for (const mix of takes) render(mix, files, `public/audio/field/${mix.file}.mp3`)
   execFileSync(process.execPath, ['build/field-recordings.mjs', '--previews'], { stdio: 'inherit' })
 }

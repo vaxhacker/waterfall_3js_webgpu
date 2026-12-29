@@ -1,5 +1,5 @@
-import { brand } from '../brand'
-import type { ReplayOpus } from './replay-audio'
+import { brand } from '@waterfallsim/studio/app/brand'
+import type { ReplayOpus } from '@waterfallsim/studio/scene/replay-audio'
 
 export const replaySeconds = 6
 export const replayFps = 30
@@ -131,7 +131,7 @@ function block(frame: EncodedVideoChunk | EncodedAudioChunk, track: 1 | 2, time:
   trim.setInt32(0, padding)
   return element(0xa0, element(0xa1, data), element(0x75a2, trim))
 }
-function webm(groups: EncodedVideoChunk[][], duration: number, width: number, height: number, sound?: ReplayOpus) {
+export function webm(groups: EncodedVideoChunk[][], duration: number, width: number, height: number, sound?: ReplayOpus, fps = replayFps) {
   const header = element(
     0x1a45dfa3,
     element(0x4282, 'webm'),
@@ -169,7 +169,7 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
       element(0x73c5, uint(1)), // track UID
       element(0x83, uint(1)), // video
       element(0x86, 'V_VP8'),
-      element(0x23e383, uint(Math.round(1e9 / replayFps))),
+      element(0x23e383, uint(Math.round(1e9 / fps))),
       video,
     ),
     audio,

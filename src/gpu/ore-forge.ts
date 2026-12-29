@@ -1,6 +1,6 @@
-import { helve, tailLength } from '../sim/forge'
-import { box, rod, tau, turn, type Point, type Surface } from './waterfront-parts'
-import type { Site } from './terraces'
+import { helve, tailLength } from '@waterfallsim/studio/scene/forge'
+import { box, rod, tau, turn, type Point, type Surface } from '@waterfallsim/studio/graphics/waterfront-parts'
+import type { Site } from '@waterfallsim/studio/graphics/terraces'
 
 // Cast iron, charcoal and timber have their own finishes in the stone
 // pass. The cam, hammer and oak beam move with the wheel in forgeMotion().

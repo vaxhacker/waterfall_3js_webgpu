@@ -141,7 +141,6 @@ test('all audio presets carry complete, valid patches without enabling playback'
       'audioChoir',
       'audioPulse',
       'audioCalls',
-      'audioOrbit',
       'audioReverse',
       'audioResonance',
       'audioChant',
@@ -157,6 +156,14 @@ test('all audio presets carry complete, valid patches without enabling playback'
   assert.equal(audio.capture(), undefined)
   assert.deepEqual(audio.meterLevels('Master'), [0, 0])
   audio.close()
+})
+
+test('Ocean waves starts on its own strip, independent of water flow and the recording', () => {
+  const s = studioPresets['Ocean waves']
+  assert.equal(audioDefaults.audioNoiseMachine, 0)
+  assert.equal(s.audioNoiseMachineColor, 3)
+  assert.equal(s.audioResponse, 0)
+  assert.deepEqual(mixerBuses.flatMap(strip => strip.sources).filter(key => s[key]), ['audioNoiseMachine'])
 })
 
 test('session mixes and carrier studies are complete, distinct, named and never enable playback', () => {
@@ -302,7 +309,7 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   assert.deepEqual(mixerBuses.map(({ id }) => id), [
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
     'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku',
-    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080', 'Wf33', 'LeakyPipe',
+    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080', 'Wf33', 'LeakyPipe', 'NoiseMachine',
   ])
   assert.equal(mixerKeys.length, mixerBuses.length * 14)
   for (const key of mixerKeys) {
@@ -455,7 +462,7 @@ test('stereo reverb combines tempo and free delay within the delay lines and kee
       const [, lo, hi] = audioControls[key]
       assert.ok(value >= lo && value <= hi)
     }
-    assert.ok(rooms[patch.audioRoom].model)
+    assert.ok(rooms[patch.audioRoom].model || rooms[patch.audioRoom].program)
     assert.equal(patch.audioLevel, undefined)
   }
 })
@@ -535,14 +542,14 @@ test('a blend glides its crossfader and only a cut restarts it', () => {
 })
 
 test('synthetic stereo spaces have bounded energy and distinct plate, outdoor and nonlinear envelopes', async () => {
-  assert.equal(rooms.length, 20)
+  assert.equal(rooms.filter(room => !room.program).length, 20)
   assert.deepEqual(
     rooms.slice(0, 5).map((room) => room.file),
     ['', 'audio/forest.wav', 'audio/hall.wav', 'audio/reactor.wav', 'audio/church.wav'],
   )
   const power = (a) => a.reduce((sum, x) => sum + x * x, 0)
   const results = new Set()
-  for (const room of rooms.slice(5)) {
+  for (const room of rooms.slice(5).filter(room => !room.program)) {
     const [l, r] = await roomImpulse(room, 16000)
     assert.equal(l.length, Math.ceil(room.seconds * 16000))
     assert.ok(Math.abs(power(l) + power(r) - 2 * 0.68 ** 2) < 0.00001, room.name)
@@ -556,7 +563,7 @@ test('synthetic stereo spaces have bounded energy and distinct plate, outdoor an
     if (room.model === 'plate') assert.ok(front > rear && rear > 1e-8)
     if (room.group === 'Outdoors') assert.ok(l.slice(0, 220).every((x) => x === 0))
   }
-  assert.equal(results.size, rooms.length - 5)
+  assert.equal(results.size, 15)
 })
 
 test('Environments loops through eight complete mixes, keeping listener volume through every morph', async () => {
@@ -588,6 +595,10 @@ test('Environments loops through eight complete mixes, keeping listener volume t
   assert.equal(new Set(patches.map((mix) => JSON.stringify(mix))).size, tour.cues.length)
   for (const [i, c] of tour.cues.entries()) {
     assert.equal(c.hold + c.in + c.out, 45)
+    // A stop can replace a preset's wiring. Reconnecting it later must not
+    // silently restore a source from the original scene.
+    for (const key of Object.keys(c.settings.chainLanes))
+      assert.ok(c.settings.routes[key] & 16, c.scene + ' disconnected sidechain ' + key)
     for (const [k, value] of Object.entries(patches[i])) assert.equal(c.settings[k], value, c.scene + ' ' + k)
     const next = tour.cues[(i + 1) % tour.cues.length]
     const scan = new Set()
@@ -822,7 +833,7 @@ async function testMixer(page, context, preflight = false) {
     // The EQ, Glue and Tape inserts each have a second child for their
     // vintage stage. An editor left over from the last channel can look
     // right and still write the other strip, so check both addresses.
-    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Limiter: 'limiter-device' }
+    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Stereoizer: 'stereoizer-device', Limiter: 'limiter-device' }
     const primary = { EQ: 'eq-studio', Glue: 'master-compressor', Tape: 'tape-studio' }[device]
     const mounted = await editor.evaluate(el => ({
       owner: el.track,
@@ -926,7 +937,12 @@ async function testMixer(page, context, preflight = false) {
   })
 
   await journey('Channel racks expose the full signal chain and selection stays silent', async () => {
-    assert.equal(await mixer.locator('.console:has(> .channels)').getByRole('meter').count(), (mixerBuses.length + 3) * 2)
+    const consoleStrips = mixer.locator('.console:has(> .channels)')
+    const stereo = consoleStrips.locator('mix-strip')
+    assert.equal(await stereo.count(), mixerBuses.length + 3)
+    assert.equal(await stereo.getByRole('meter').count(), (mixerBuses.length + 3) * 2)
+    const haptics = consoleStrips.getByRole('group', { name: 'Haptics channel', exact: true })
+    assert.equal(await haptics.getByRole('meter', { name: 'Haptic output intensity', exact: true }).count(), 1)
     assert.equal(await power('Master audio').getAttribute('aria-checked'), 'false')
     await visit('Falls', 'Source')
     await screenshot('desktop')
@@ -1010,8 +1026,15 @@ async function testMixer(page, context, preflight = false) {
     await power('Reverb').click()
     assert.equal(await read('audioReturnReverbBypass'),1)
     assert.equal(await read('audioTapeBHeadBypass'),1)
+    await visit('Master','Stereoizer')
+    assert.equal(await read('audioImageBypass'), 1)
+    await power('Stereoizer').click()
+    await exact('Width', 200)
+    assert.equal(await read('audioImageWidth'), 200)
+    await power('Stereoizer').click()
+    assert.equal(await read('audioImageBypass'), 1)
     await visit('Master','Limiter')
-    assert.deepEqual(await order(),['Dry','Tape','EQ','Glue','Converter','Limiter'])
+    assert.deepEqual(await order(),['Tape','EQ','Glue','Converter','Stereoizer','Limiter'])
     await apply('Master limiter','Peak guard')
     assert.equal(await read('audioLimiterCeiling'),-6)
     assert.equal(await read('audioLimiterBypass'),0)
@@ -1045,7 +1068,8 @@ async function testMixer(page, context, preflight = false) {
     assert.equal(await read('audioMixFallsDry'), -0.1)
     await slider('Falls · Pan').press('Home')
     assert.equal(await read('audioMixFallsPan'), -100)
-    await slider('Falls · Return B send').press('Home')
+    await falls.getByRole('slider', { name: 'Falls · Return B send', exact: true }).press('Home')
+    assert.equal(await racks.getByRole('slider', { name: 'Falls · Return B send', exact: true }).inputValue(), '-60')
     assert.equal(await read('audioMixFallsTapeB'), -60)
     await click('Solo Falls')
     assert.equal(await strip('Field').locator('.status').innerText(), 'Other solo')
@@ -1404,11 +1428,12 @@ async function testMixer(page, context, preflight = false) {
     assert.equal((await read('routes'))[key], 14)
     await route.click()
     assert.equal((await read('routeAmounts'))[key][1], -1)
-    await slider('Chant · Return A send').focus()
+    const chantSend = { name: 'Chant · Return A send', exact: true }
+    await strip('Chant').getByRole('slider', chantSend).focus()
     await click('LFO B · Chant · Return A send')
     assert.equal((await read('routes')).audioMixChantTapeA, 2)
     await apply('Chant EQ', 'Wide banks')
-    await visit('Master', 'Dry')
+    await visit('Master', 'Limiter')
     await click('Undo change')
     assert.equal(await read('audioMixChantMid'), 5)
     assert.equal(await read(key), -3)
@@ -1428,7 +1453,8 @@ async function testMixer(page, context, preflight = false) {
     assert.equal(await slider('Gain').inputValue(), '-3')
     assert.equal(await button('LFO A · Gain').getAttribute('aria-pressed'), 'true')
     assert.equal(await slider('Master volume').inputValue(), '32')
-    assert.equal(await slider('Chant · Return A send').inputValue(), '-22.4')
+    assert.equal(await strip('Chant').getByRole('slider', chantSend).inputValue(), '-22.4')
+    assert.equal(await racks.getByRole('slider', chantSend).inputValue(), '-22.4')
     assert.equal(await strip('Chant').getByRole('button',{name:'Mute Chant'}).getAttribute('aria-pressed'), 'true')
   })
 
@@ -1558,7 +1584,7 @@ async function testMixer(page, context, preflight = false) {
     await visit('Chant', 'EQ')
     await inBank('Chant')
     await layout()
-    await visit('Master', 'Dry')
+    await visit('Master', 'Limiter')
     await layout()
     await viewport(720, 450)
     await visit('Tekher', 'Tape')
@@ -1743,7 +1769,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             audioNodes,
             createSoundscape,
             createFire,
-            createTrails,
             createMixer,
             createChant,
             createCarrier,
@@ -1873,9 +1898,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           audio.close()
 
           // Render each generator in isolation so a ringing room or drone
-          // from an earlier preset cannot hide a broken voice. A left-only
-          // impulse should return on the right, left and right in turn.
-          const trails = []
+          // from an earlier preset cannot hide a broken voice.
           for (const key of ['audioFlame', 'audioTimber', 'audioEmbers', 'cold']) {
             const rate = 32000
             const render = new OfflineAudioContext(2, rate * 2, rate)
@@ -1895,11 +1918,10 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             if (peak(0) !== peak(1)) throw Error('Centred fire channels differ')
             levels[key] = peak(0)
           }
-          for (const key of ['audioChoir', 'audioCalls', 'audioPulse', 'audioOrbit', 'audioMacaw']) {
+          for (const key of ['audioChoir', 'audioCalls', 'audioPulse', 'audioMacaw']) {
             const rate = 24000
             const render = new OfflineAudioContext(2, rate * 4, rate)
             const nodes = audioNodes(render)
-            const input = nodes.gain(1)
             const silent = nodes.gain(0)
             const bus = render.destination
             const layer = createSoundscape(nodes, { Choir: bus, Drums: bus, Birds: bus }, silent)
@@ -1913,14 +1935,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             layer.update(settings)
             layer.schedule(settings, 0.2, 0.34)
             if (key === 'audioPulse') layer.pulse(settings, 0, 0.2)
-            if (key === 'audioOrbit') {
-              createTrails(nodes, input, bus)(settings)
-              const impulse = render.createBufferSource()
-              impulse.buffer = render.createBuffer(2, 128, rate)
-              impulse.buffer.getChannelData(0)[0] = 1
-              impulse.connect(input)
-              impulse.start(0.2)
-            }
             const buffer = await render.startRendering()
             const peak = (ear, a = 0, b = 4) =>
               buffer
@@ -1928,9 +1942,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
                 .subarray(rate * a, rate * b)
                 .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
             levels[key] = Math.max(peak(0), peak(1))
-            if (key === 'audioOrbit') {
-              trails.push(peak(1, 0.8, 1.1), peak(0, 2, 2.3), peak(1, 2.7, 3), peak(0, 0, 1.5))
-            }
           }
           // Render one unaccompanied strike from each percussion voice.
           // A rest at step 1 must produce complete silence with the same mix.
@@ -2184,7 +2195,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             decoded,
             track,
             startup,
-            trails,
             step,
             prevented,
             eqError: Math.max(...errors),
@@ -2229,8 +2239,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           else within(frame, [0, 0, 0, 0])
         }
         assert.ok(report.eqError < 0.03, 'EQ preview must agree with the rendered impulse')
-        const [first, second, third, leak] = report.trails
-        assert.ok(first > second && second > third && third > 1e-5 && leak < 1e-6)
         for (const [key, peak] of [...Object.entries(report.wallLevels), ...Object.entries(report.levels)]) {
           if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key)
           else assert.ok(peak > 0.001 && peak < 0.8, key)

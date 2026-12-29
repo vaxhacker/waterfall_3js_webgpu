@@ -1,5 +1,5 @@
-import { habitat, hearth, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { habitat, hearth, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 const night = {
   sky: 'Moonlight',
   backdrop: 'Rogland night',
@@ -252,7 +252,7 @@ const scenes: { name: string; description: string; note: string; options: Partia
       audioChoir: 38,
       audioVowel: 17,
       audioRoom: 4,
-      audioCutoff: 2800,
+      audioEqHighCut: 3610,
       audioDrift: 67,
       audioDetune: 7,
       ...night,
@@ -431,7 +431,7 @@ const scenes: { name: string; description: string; note: string; options: Partia
       audioLowCut: 165,
       audioTapeBLevel: -1.4,
       audioRoot: 82,
-      audioEcho: 22,
+      audioMixMetalTapeA: -11.9,
       ...night,
       terrainSeed: 91,
       frameRadius: 20.1,

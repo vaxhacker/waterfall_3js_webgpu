@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point } from '@waterfallsim/studio/graphics/architecture'
 
 // The natural bank widens downstream. Buildings, roots and placed scans
 // already have world coordinates. Apply the spread only to the bank mesh.

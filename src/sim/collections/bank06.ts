@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank06 = {
   // Game worlds
@@ -7,14 +7,15 @@ export const bank06 = {
     skyPower: 0.46, bloom: 15, framePitch: -12.7, fallTwist: 33,
     audioGrainFigure: 2, audioGrainStride: 4, audioGrainBurst: 57, audioGrainSize: 228, audioGrainRise: 72,
     audioGrains: 36, audioPitch: 0, audioGrainQ: 36, audioResonance: 79, audioSpread: 73,
-    audioSynthLength: 1.2, audioMixSynthBass: -1.6, audioRoar: 23, audioOrbit: 38,
+    audioSynthLength: 1.2, audioMixSynthBass: -1.6, audioRoar: 23, audioMixGrainsTapeB: -3.4,
   },
   'The Drowned Arcade': {
     rain: 47, slant: -3.4, flakes: 1.25, firePower: 3.1, smoke: 18, mist: 38, skyPower: 0.45,
-    audioPulse: 48, audioRoar: 66, audioField: 38, audioSpray: 27, audioEcho: 28, audioDrops: 31,
+    audioPulse: 48, audioRoar: 66, audioField: 38, audioSpray: 27, audioMixRainmakerTapeA: -8.8, audioDrops: 31,
     audioRainmaker: 56, audioRainmakerBeads: 38, audioRainmakerFlow: 68, audioRainmakerCycle: 9,
     audioRainmakerRock: 84, audioRainmakerRattle: 58, audioRainmakerBody: 75, audioRainmakerWidth: 78,
     audioMixDrumsPan: 13, audioCycle: 10.1, audioGrainSize: 395, audioReverse: 64,
+    audioReturnEchoHighCut: 2650, audioReturnEchoFeedback: 24,
   },
   'Tithe of Gold': {
     skyPower: 0.22, shafts: 29, sun: -35, leafSize: 1.46, leafFall: 46, pollen: 92, leafSpeed: 0.53,
@@ -39,7 +40,7 @@ export const bank06 = {
     fallIrregularity: 29, mist: 19, spray: 27, bloom: 14, skyPower: 0.41, sun: -42, guildMist: 0.3,
     audioPad: 61, audioGrainSize: 559, audioDensity: 12, audioGrainRise: 74, audioGrainHold: 16,
     audioResonance: 43, audioGrainQ: 22, audioGrainBurst: 33, audioGrainFigure: 3, audioGrainStride: 4,
-    audioOrbit: 16, audioRoar: 26, audioSwell: 35, audioCycle: 8,
+    audioMixDroneTapeB: -4.7, audioRoar: 26, audioSwell: 35, audioCycle: 8,
   },
   'Foxglove Reach': {
     mist: 26, spray: 69, sprayLight: 1.09, guildMist: 0.4, guildBands: 10, riverRiffles: 0.94,
@@ -61,19 +62,19 @@ export const bank06 = {
     batSize: 2.18, batSpeed: 1.13, moonY: 20.2, moonX: 28, guildMist: 0.66, skyContrast: 1.21,
     bloom: 25, mist: 23,
     audioGrains: 24, audioGrainSize: 94, audioGrainBurst: 54, audioGrainFigure: 1,
-    audioGrainRoll: 2, audioGrainRise: 19, audioResonance: 77, audioPitch: 7, audioOrbit: 39,
-    audioRoar: 14, audioPad: 49, audioDetune: 18, audioEcho: 18, audioMixDronePan: -5,
+    audioGrainRoll: 2, audioGrainRise: 19, audioResonance: 77, audioPitch: 7, audioMixGrainsTapeA: -9,
+    audioRoar: 14, audioPad: 49, audioDetune: 18, audioMixDroneTapeA: -15, audioMixDronePan: -5,
   },
   'The Smith’s Hollow': {
     guildOre: 0.91, guildLight: 0.69, firePower: 2.5, flame: 1.75, rimPower: 27, fillPower: 9.3,
     lampMist: 0.29, batSize: 1.64, frameX: -1.86, frameY: 1.91,
     audioRoar: 63, audioTimber: 38, audioPulse: 32, audioSwell: 46, audioCycle: 6, audioDamping: 1790,
-    audioCutoff: 2760, audioDetune: 10, audioEcho: 13, audioMixDrumsPan: -18,
+    audioToneMasterHigh: -4.8, audioDetune: 10, audioMixFireTapeA: -15, audioMixDrumsPan: -18,
   },
   'Mooncap Grotto': {
     fungusGlow: 1.17, flySize: 9, skyPower: 0.59, frameY: 2.53, mist: 24, bloom: 25,
     audioBellWidth: 54, audioMixBellsPan: -8, audioDrops: 76, audioDamping: 5380, audioSpray: 17,
-    audioOrbit: 21, audioEcho: 35, audioCycle: 7.1, audioSwell: 44,
+    audioReturnEchoCross: 84, audioMixBellsTapeA: -5, audioCycle: 7.1, audioSwell: 44,
   },
   // The red seal beats every two seconds. Four grain steps span one pulse.
   'The Frost Seal': {
@@ -82,7 +83,8 @@ export const bank06 = {
     flakes: 0.8, rain: 34, frost: 78, mist: 24,
     audioTempo: 60, audioPad: 71, audioGrains: 48, audioGrainRise: 74, audioGrainSize: 481,
     audioGrainBurst: 47, audioGrainFigure: 2, audioGrainQ: 31, audioResonance: 58,
-    audioOrbit: 26, audioTapeBLevel: 2.9, audioDamping: 3660, audioMixGrainsAir: -2.4, audioMixGrainsAirHz: 1820,
+    audioMixRingsTapeA: -10.5, audioTapeBLevel: 2.9, audioDamping: 3660,
+    audioMixGrainsAir: -2.4, audioMixGrainsAirHz: 1820,
     audioMixDronePan: -5, audioBells: 16, audioRoar: 24, audioDrift: 46,
     audioEuclid: 46, audioRing1Voice: 8, audioRing1Steps: 8, audioRing1Pulses: 1, audioRing1Pitch: 12,
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 1.95, audioPanMotion: 27, audioHumanize: 0,
@@ -90,11 +92,12 @@ export const bank06 = {
   'The Bell Foundry': {
     fallDirection: 0.7,
     crust: 0.98, magmaHeat: 0.7, bloom: 23, exposure: -0.7, fallFlare: 1.42, ashSize: 8,
-    audioBeat: 46, audioBreakHats: 37, audioEcho: 43, audioBells: 25, audioPad: 24, audioFlame: 23,
+    audioBeat: 46, audioBreakHats: 37, audioMixTekherTapeA: -6.5, audioBells: 25, audioPad: 24, audioFlame: 23,
     audioTekher: 36, audioTekherA: 16, audioTekherB: 8, audioTekherShift: 4, audioTekherGate: 100,
     audioTekherFills: 0, audioTekherRoll: 0, audioTekherSnap: 41, audioTekherDecay: 587,
     audioTekherBend: 33, audioTekherFM: 63, audioTekherFeedback: 22,
     audioTekherRoute: 3, audioTekherDepth: 29,
+    audioReturnEchoFeedback: 28, audioReturnEchoHighCut: 3250,
   },
   'The Crimson Oath': {
     skyPower: 0.72, pulseSpread: 0.12, pulseAmount: 0.46, pulseLight: 0.2, keyPower: 38,
@@ -106,7 +109,7 @@ export const bank06 = {
   'Storm at the Abbey': {
     boltX: 0.1, boltWidth: 0.81, boltSpread: 1.4, branches: 8, sheetGlow: 0.32, mist: 46,
     spray: 77, guildMist: 0.93, bloom: 18, flashDuration: 0.51,
-    audioCutoff: 2190, audioDamping: 1720, audioGrainRise: 31, audioGrainSize: 336, audioSpray: 14,
+    audioEqHighCut: 2930, audioDamping: 1720, audioGrainRise: 31, audioGrainSize: 336, audioSpray: 14,
     audioGrains: 28, audioReverse: 44, audioRoar: 56, audioSwell: 57, audioCycle: 4,
     audioRainmaker: 53, audioRainmakerCycle: 6, audioRainmakerRock: 90, audioRainmakerBeads: 101,
     audioRainmakerFlow: 78, audioRainmakerRattle: 31, audioRainmakerBody: 46,
@@ -114,22 +117,23 @@ export const bank06 = {
   'The First Peal': {
     frameY: 3.55, framePitch: -0.9, fallFlare: 1.13, guildOre: 1.46, skipRadius: 0.15,
     groundFog: 29, mist: 34, bloom: 21, leafFall: 28, skyPower: 0.42,
-    audioDrops: 68, audioBells: 64, audioDamping: 6110, audioEcho: 38, audioBellWidth: 23,
-    audioSwell: 46, audioCycle: 6, audioRoar: 27, audioOrbit: 13,
+    audioDrops: 68, audioBells: 64, audioDamping: 6110, audioMixBellsTapeA: -4.4, audioBellWidth: 23,
+    audioSwell: 46, audioCycle: 6, audioRoar: 27, audioReturnEchoCross: 64,
   },
 
   // Midnight desktop. The 89 BPM bookends flap once and twice per beat.
   'Breakfast at 3 AM': {
     toastSeed: 27, toastScale: 1.35, toastSpread: 0.68, toastOrbit: 0.91, toastHue: 184,
     toastSpeed: 0.81, toastFlap: 1.48, toastGlide: 0.74, frameY: 3.24, toastSlices: 5,
-    audioBreakHats: 69, audioBreakGhost: 31, audioPulse: 23, audioSwing: 19, audioEcho: 39,
+    audioBreakHats: 69, audioBreakGhost: 31, audioPulse: 23, audioSwing: 19, audioMixDrumsTapeA: -8.7,
+    audioReturnEchoLowCut: 280, audioReturnEchoFeedback: 26,
     audioBellWidth: 34, audioMixBellsPan: -9, audioDrift: 19, audioPad: 27, audioTapeBLevel: -2.3,
   },
   'Last Window Awake': {
     saverCity: 0.85, saverSpan: 0.89, saverRate: 0.37, skyPower: 0.52, frameY: 4.08,
     frameYaw: 12, rain: 19, mist: 12, sideJets: 0, waterfallShape: 'Veil', fallBands: 3,
     fallGap: -9, fallGather: 92, lip: 0.94, normal: 31,
-    audioBells: 18, audioBellWidth: 27, audioPad: 46, audioOrbit: 23, audioGrains: 41,
+    audioBells: 18, audioBellWidth: 27, audioPad: 46, audioMixGrainsTapeA: -12.8, audioGrains: 41,
     audioGrainSize: 306, audioDensity: 9, audioGrainRise: 71, audioReverse: 64, audioSpread: 77,
     audioTapeBLevel: 1.7, audioSpray: 16, audioRoar: 22, audioCycle: 7.5, audioSwell: 37,
   },
@@ -140,22 +144,22 @@ export const bank06 = {
     audioEuclid: 41, audioRing1Voice: 8, audioRing1Steps: 24, audioRing1Pulses: 1, audioRing1Pitch: 7,
     audioRing2Voice: 9, audioRing2Steps: 24, audioRing2Pulses: 1, audioRing2Rotation: 9, audioRing2Pitch: -5,
     audioRing3Pulses: 0, audioRhythmDecay: 1.8, audioPanMotion: 53,
-    audioMixRingsPan: -14, audioPad: 33, audioOrbit: 38,
+    audioMixRingsPan: -14, audioPad: 33, audioMixRingsTapeA: -9.3,
     audioRoar: 39, audioDetune: 11, audioDamping: 1320, audioCycle: 15,
   },
   'Rose Plotter': {
     saverSpan: 0.87, saverOrigin: -0.08, saverStars: 0.02, saverHue: 313, saverRate: 0.58,
     bloom: 28, reflection: 140, normal: 31, frameY: 3.91, fallBands: 5,
     audioGrainFigure: 1, audioGrainStride: 1, audioGrainBurst: 63, audioGrainSize: 95, audioPitch: 0,
-    audioGrainRise: 14, audioResonance: 77, audioGrainQ: 47, audioGrains: 43, audioOrbit: 56,
-    audioBreakDecay: 0.81, audioBells: 39, audioEcho: 33, audioMixBellsPan: -7,
+    audioGrainRise: 14, audioResonance: 77, audioGrainQ: 47, audioGrains: 43, audioMixGrainsTapeA: -7,
+    audioBreakDecay: 0.81, audioBells: 39, audioMixBellsTapeA: -6.3, audioMixBellsPan: -7,
   },
   // Two 13-step bell intervals take 6.5 seconds. The horizontal sweep takes 6.46.
   'The Night Watchman': {
     saverSpot: 0.95, saverRate: 0.71, windowCoverage: 51, windowSpill: 1.48, stackBeacons: 0.89,
     fogHeight: 0.85, mist: 25, groundFog: 35, bloom: 24, frameX: -0.82, framePitch: 20.7,
-    audioBellWidth: 58, audioMixBellsPan: -6, audioDamping: 4850, audioCutoff: 6750, audioDrops: 51,
-    audioRoar: 28, audioCycle: 6.5, audioSwell: 43, audioEcho: 38, audioOrbit: 24,
+    audioBellWidth: 58, audioMixBellsPan: -6, audioDamping: 4850, audioToneMasterHigh: -2.6, audioDrops: 51,
+    audioRoar: 28, audioCycle: 6.5, audioSwell: 43, audioMixBellsTapeA: -5, audioReturnEchoCross: 81,
     audioSpirit: 27, audioSpiritTune: 5910, audioSpiritWidth: 51, audioSpiritDrift: 96,
     audioSpiritCycle: 13, audioSpiritStatic: 9, audioSpiritInterference: 16, audioSpiritWhistle: 17,
     audioSpiritWash: 78, audioSpiritShape: 63,
@@ -165,8 +169,8 @@ export const bank06 = {
     saverStars: 0.62, skyPower: 0.81, longitude: 8, latitude: 18, planet: 5.4, toasters: 6,
     audioGrainSize: 261, audioReverse: 82, audioGrainRise: 74, audioGrainBurst: 51,
     audioGrainFigure: 2, audioGrainStride: 3, audioGrains: 33, audioResonance: 81, audioGrainQ: 38,
-    audioRoot: 98, audioPad: 43, audioPulse: 26, audioEcho: 27, audioRoar: 16,
-    audioDetune: 13, audioOrbit: 62,
+    audioRoot: 98, audioPad: 43, audioPulse: 26, audioMixDrumsTapeA: -11.2, audioRoar: 16,
+    audioDetune: 13, audioMixGrainsTapeA: -5.8,
   },
 
   // Disk Two
@@ -188,20 +192,21 @@ export const bank06 = {
     audioRing2Pulses: 1, audioRing2Pitch: -7, audioRing2Level: 53,
     audioRing2Rotation: 0, audioPulse: 44, audioGrainBurst: 37, audioPad: 32,
     audioGrains: 41, audioDrift: 30, audioGrainFigure: 5,
-    audioGrainSize: 183, audioGrainRise: 21, audioOrbit: 41, audioEcho: 34, audioField: 15, audioRoar: 13,
+    audioGrainSize: 183, audioGrainRise: 21, audioField: 15, audioRoar: 13,
+    audioMixGrainsTapeA: -9, audioMixRingsTapeA: -6, audioReturnEchoCross: 94,
   },
   'First World.wrl': {
     vrSkyBands: 13, vrSkyHue: 269, vrHead: 1.24, vrGloss: 0.87, vrFacet: 1,
     frameYaw: 25.8, frameX: 0.74, frameY: 3.29, lip: 0.74, mist: 12,
     audioMixChantPan: 9, audioSynthWidth: 78, audioMixSynthPan: 6, audioField: 27,
     audioRoar: 14, audioTapeBLevel: 2.9, audioSynth: 40,
-    audioOrbit: 32, audioChantReply: 73,
+    audioMixSynthTapeA: -10.8, audioChantReply: 73,
   },
   'Wireframe Island': {
     vrWireWidth: 0.49, vrWire: 0.33, vrWireHue: 303, vrSkyBands: 20, vrSkyHue: 231, vrHead: 0.41,
     mist: 15, spray: 29, fillColor: 0.57, framePitch: -6, frameYaw: 2.4,
     audioBreakPattern: 3, audioBreakHats: 49, audioBreakGhost: 31, audioBreakDecay: 0.62,
-    audioBellWidth: 27, audioMixDronePan: -11, audioPad: 28, audioEcho: 44, audioSwing: 17,
+    audioBellWidth: 27, audioMixDronePan: -11, audioPad: 28, audioMixRingsTapeA: -4, audioSwing: 17,
     audioEuclid: 35, audioRing1Voice: 7, audioRing1Steps: 8, audioRing1Pulses: 1, audioRing1Pitch: 7,
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 0.65, audioPanMotion: 91,
   },
@@ -210,7 +215,7 @@ export const bank06 = {
     cityChannel: 3.85, neonPower: 5.3, tintStoneAmount: 29, skyPower: 0.83, bloom: 13,
     audioMixSynthBass: -2.1, audioSynthGlide: 92, audioSynthTone: 2430, audioSynthSweep: 71,
     audioBreakHats: 53, audioRing3Level: 53, audioRing2Level: 67, audioGrains: 33, audioNoise: 4,
-    audioPanMotion: 79, audioOrbit: 32, audioPulse: 17, audioRoar: 13, audioField: 10,
+    audioPanMotion: 79, audioMixGrainsTapeA: -11, audioPulse: 17, audioRoar: 13, audioField: 10,
   },
   'After the Test Card': {
     checkerX: 1.35, checkerReach: 0.75, checkerRate: 0.04, checkerSpin: 0.07, checkerGloss: 0.76,
@@ -220,7 +225,7 @@ export const bank06 = {
     floorContrast: 0.87, skyPower: 0.86, vrSkyBands: 7,
     audioBeat: 61, audioGrains: 41, audioBells: 33, audioBreakRate: 1.21, audioBreakDecay: 0.67,
     audioGrainBurst: 46, audioGrainFigure: 4, audioGrainRoll: 2, audioGrainSize: 107,
-    audioGrainRise: 16, audioResonance: 73, audioSwing: 15, audioOrbit: 31,
+    audioGrainRise: 16, audioResonance: 73, audioSwing: 15, audioMixBellsTapeA: -10.2,
   },
 
   // Idle Time. A clear pool in both daylight scenes keeps the creatures and
@@ -236,7 +241,7 @@ export const bank06 = {
     saverStars: 0.03, bloom: 25, sideJets: 0, waterfallShape: 'Split fan', fallBands: 2, fallGap: 19,
     fallGather: 98, fallFlare: 1.16, normal: 31,
     audioGrainBurst: 64, audioGrainFigure: 3, audioGrainStride: 4, audioGrainSize: 334,
-    audioGrainRise: 64, audioGrainQ: 44, audioReverse: 71, audioEcho: 48, audioBellWidth: 79,
+    audioGrainRise: 64, audioGrainQ: 44, audioReverse: 71, audioMixBellsTapeA: -3.7, audioBellWidth: 79,
     audioMixDrumsPan: -19, audioMixBellsPan: 21, audioRoar: 14, audioSwell: 32, audioCycle: 15,
   },
   'Somebody Left the Lights On': {
@@ -245,7 +250,7 @@ export const bank06 = {
     fallWaist: 0.84, lip: 1.12, mist: 12, normal: 32,
     audioRing1Pulses: 4, audioRing2Rotation: 3, audioRing3Level: 36, audioPanMotion: 84,
     audioMixSynthBass: -2.3, audioSynthGlide: 81, audioSynthLength: 0.75, audioSynthTone: 1820,
-    audioField: 12, audioRoar: 15, audioDrops: 38, audioGrainSize: 119, audioOrbit: 31,
+    audioField: 12, audioRoar: 15, audioDrops: 38, audioGrainSize: 119, audioMixRingsTapeA: -10.3,
   },
   // The nonlinear digital bloom keeps the 60 Hz hum centered under the radio.
   'Three Windows Past Midnight': {
@@ -254,7 +259,8 @@ export const bank06 = {
     audioSpirit: 35, audioSpiritTune: 6208, audioSpiritWidth: 34, audioSpiritDrift: 62,
     audioSpiritCycle: 18, audioSpiritWhistle: 42, audioSpiritInterference: 29, audioSpiritStatic: 12,
     audioSpiritWash: 46, audioSpiritSwell: 68, audioPad: 62, audioRoar: 16, audioDetune: 8, audioRoot: 60,
-    audioOrbit: 36, audioCutoff: 3560, audioEcho: 23, audioMixDronePan: -11,
+    audioMixDroneTapeB: -3.8, audioToneMasterHigh: -4.4, audioMixSpiritTapeA: -9.6, audioMixDronePan: -11,
+    audioReturnEchoHighCut: 2690, audioReturnEchoFeedback: 32,
     audioRoom: 13, audioTapeBLevel: -0.9, audioDrift: 44,
   },
   'Rain on the Desktop': {
@@ -266,7 +272,7 @@ export const bank06 = {
     fallFlare: 0.94, lip: 1.19, mist: 11, spray: 23,
     audioGrainSize: 128, audioGrainRise: 73, audioGrains: 29, audioDensity: 10, audioSynthWidth: 82,
     audioSynthFM: 19, audioMixSynthPan: -6, audioDrops: 58, audioRoar: 17, audioField: 26,
-    audioOrbit: 24, audioTail: 2.4, audioWidth: 103, audioLowCut: 255, audioChoir: 0,
+    audioMixGrainsTapeA: -12, audioTail: 2.4, audioWidth: 103, audioLowCut: 255, audioChoir: 0,
   },
   'Phosphor Burn': {
     saverDim: 0.11, interferePitch: 14, interfereBend: 0.13, interfereClip: 0.65, saverRate: 0.73,
@@ -274,7 +280,7 @@ export const bank06 = {
     sideJets: 0, fillPower: 10.4, bloom: 12,
     audioTekher: 44, audioTekherA: 6, audioTekherB: 10, audioTekherShift: 3, audioTekherGate: 100,
     audioTekherFills: 0, audioTekherRoll: 0, audioTekherBend: 28, audioTekherFM: 51, audioTekherDecay: 172,
-    audioTekherFeedback: 21, audioTekherRoute: 2, audioTekherDepth: 33, audioBeat: 49, audioEcho: 37,
+    audioTekherFeedback: 21, audioTekherRoute: 2, audioTekherDepth: 33, audioBeat: 49, audioMixTekherTapeA: -6.9,
     audioPad: 23, audioBells: 21, audioMixDronePan: -9, audioSwing: 9,
   },
   'Palette at the End of the Disk': {
@@ -283,7 +289,7 @@ export const bank06 = {
     lip: 0.93, mist: 13, skyPower: 0.42, frameYaw: 4,
     audioGrainFigure: 5, audioGrainStride: 4, audioGrainBurst: 67, audioGrainRise: 53,
     audioGrainSize: 301, audioResonance: 77, audioGrainQ: 35, audioGrains: 32, audioPitch: 0,
-    audioSynthWow: 22, audioEcho: 34, audioOrbit: 42, audioCycle: 13.4,
+    audioSynthWow: 22, audioMixSynthTapeA: -6.6, audioMixGrainsTapeA: -9, audioCycle: 13.4,
   },
   'Nobody at the Terminal': {
     soapWobble: 0.26,
@@ -294,7 +300,8 @@ export const bank06 = {
     soap: 0.35, soapSize: 0.1, skyPower: 0.97, bloom: 25, mist: 12, sideJets: 0,
     waterfallShape: 'Veil', fallBands: 4, fallGather: 87, fallGap: -14,
     audioGrainSize: 132, audioGrainRise: 78, audioGrainQ: 36, audioReverse: 79, audioSpread: 53,
-    audioOrbit: 44, audioPulse: 22, audioNoise: 5, audioEcho: 41, audioRoar: 16,
+    audioMixMetalTapeA: -8, audioPulse: 22, audioNoise: 5, audioMixDrumsTapeA: -10.2, audioRoar: 16,
     audioMixDronePan: -6, audioMixDrumsPan: 14, audioCycle: 15,
+    audioReturnEchoBeats: 8, audioReturnEchoLowCut: 255, audioReturnEchoFeedback: 33,
   },
 } satisfies Record<string, Partial<Settings>>

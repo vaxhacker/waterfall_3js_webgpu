@@ -1,9 +1,9 @@
-import { adjustable, commands, isCommand, label, movement, slider, type Target } from '../controls/bindings'
-import { keyRows, padChannels, sourceLabel } from '../controls/input-names'
-import type { BindingState } from '../controls/profiles'
-import { once } from '../sim/once'
-import { controls, type Settings } from '../sim/settings'
-import { targetLabel } from './input-routing'
+import { adjustable, commands, isCommand, label, movement, slider, type Target } from '@waterfallsim/studio/controls/bindings'
+import { keyRows, padChannels, sourceLabel } from '@waterfallsim/sdk/input'
+import type { BindingState } from '@waterfallsim/studio/controls/profiles'
+import { once } from '@waterfallsim/studio/scene/once'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { targetLabel } from '@waterfallsim/studio/ui/input-routing'
 
 /** Use the same disambiguated slider names and custom macro titles as Sens0R. */
 export function outputName(target: Target, base?: Settings) {

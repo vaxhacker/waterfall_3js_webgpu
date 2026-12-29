@@ -10,8 +10,8 @@ import { checkExplorerWindow } from './explorer-window.mjs'
 import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkSteadyBar } from './steady-bar.mjs'
 import { checkHistory } from './history-window.mjs'
-import { checkLispScene } from './lisp-device.mjs'
-import { checkLispAnswersScene } from './lisp-answers-device.mjs'
+import { checkScriptScene } from './script-device.mjs'
+import { checkScriptAnswersScene } from './script-answers-device.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -51,8 +51,8 @@ export async function checkStudioWindows(page) {
   await checkMixThemes(page)
   await checkAchievementsWindow(page)
   await checkHistory(page)
-  await checkLispScene(page)
-  await checkLispAnswersScene(page)
+  await checkScriptScene(page)
+  await checkScriptAnswersScene(page)
   // A tour in the History check set the water going. Color compares still frames.
   await app.evaluate(({ lab }) => { lab.sim.paused = true; lab.invalidate() })
   await checkColorWindow(page)
@@ -60,9 +60,10 @@ export async function checkStudioWindows(page) {
   const startFlow = await current('flow')
   await trigger.click()
   await region.waitFor()
-  assert.equal(await rack.locator('flow-slider').count(), 10)
+  assert.equal(await rack.locator('flow-slider').count(), 9)
   await rack.getByRole('slider', { name: 'Canopy distance', exact: true }).waitFor()
-  await rack.getByRole('slider', { name: 'Spray balance', exact: true }).waitFor()
+  // The opening scene already drives both balance targets with Sens0R.
+  assert.equal(await rack.getByRole('slider', { name: 'Spray balance', exact: true }).count(), 0)
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
   const overflow = (box) => box.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
   assert.ok(!(await overflow(rack)))
@@ -129,12 +130,16 @@ export async function checkStudioWindows(page) {
   const master = consoleRow.locator('mix-strip[track=Master]')
   // The mixer opens on the sources this scene uses. These steps need them all.
   const everySource = () => desk.getByRole('combobox', { name: 'Mixer sources' }).selectOption('All')
-  assert.ok(await sources.count() < 30)
+  const sourceIds = await app.evaluate(el => Object.keys(el.lab.settings)
+    .flatMap(key => key.match(/^audioMix(.+)Dry$/)?.slice(1) ?? []).sort())
+  assert.ok(sourceIds.includes('Wf33') && sourceIds.includes('NoiseMachine'))
+  assert.ok(await sources.count() < sourceIds.length)
   await everySource()
-  assert.equal(await sources.count(), 30)
-  assert.equal(await bank.locator('mix-strip[track=Wf33]').count(), 1)
+  assert.deepEqual(await sources.evaluateAll(rows => rows.map(el => el.track).sort()), sourceIds)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 30)
+  assert.equal(await sources.getByRole('slider', { name: / · Dry gain$/ }).count(), sourceIds.length)
+  assert.equal(await sources.getByRole('slider', { name: / · Return [AB] send$/ }).count(), 2 * sourceIds.length)
+  assert.equal(await bank.getByRole('slider', { name: 'Haptics level', exact: true }).count(), 1)
   assert.equal(await returns.getByRole('slider').count(), 2)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
@@ -297,7 +302,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 30 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    `Floating mixer, ${sourceIds.length} sources, both returns, Haptics, pinned Master, activation, sends, pan, mute, solo and window ownership passed`,
   )
   await page.locator('studio-window#orbita').getByRole('button', { name: /^Close / }).first().click()
   await button('Close Explorer').click()

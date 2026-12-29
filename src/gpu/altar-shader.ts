@@ -1,6 +1,6 @@
 import surface from './altar.wgsl'
-import { altarMarks } from '../sim/altar'
-import { inscriptions, outerRadius } from '../sim/altar-glyphs'
+import { altarMarks } from '@waterfallsim/studio/scene/altar'
+import { inscriptions, outerRadius } from '@waterfallsim/studio/scene/altar-glyphs'
 
 // Generate only from fixed numerical glyph data at module load. No scene
 // strings enter a shader. Every material and engraving shares one pipeline.

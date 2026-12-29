@@ -1,7 +1,7 @@
-import { lensExposure } from '../../sim/lens'
-import { effectiveCurve, grayResponse, highlightChroma, printKeys, type PrintShape } from '../../sim/print-curve'
-import { plotInk } from '../plot-pen'
-import { mod, show, steps, type MathFigure, type MathFrame } from './frame'
+import { lensExposure } from '@waterfallsim/studio/scene/lens'
+import { effectiveCurve, grayResponse, highlightChroma, printKeys, type PrintShape } from '@waterfallsim/studio/scene/print-curve'
+import { plotInk } from '@waterfallsim/studio/ui/plot-pen'
+import { mod, show, steps, type MathFigure, type MathFrame } from '@waterfallsim/studio/ui/math-figures/frame'
 
 const printed = ({ s }: MathFrame, mix = effectiveCurve(s)) => {
   const curve = Object.fromEntries(printKeys.map((key) => [key, s[key]])) as unknown as PrintShape

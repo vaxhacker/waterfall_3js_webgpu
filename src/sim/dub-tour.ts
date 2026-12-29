@@ -1,8 +1,8 @@
-import { once } from './once'
-import { sessionPresets } from './audio-design'
-import type { dubNotes } from './dub-sessions'
-import { presets, preset } from './settings'
-import type { Cue, Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { sessionPresets } from '@waterfallsim/studio/scene/audio-design'
+import type { dubNotes } from '@waterfallsim/studio/scene/dub-sessions'
+import { presets, preset } from '@waterfallsim/studio/scene/settings'
+import type { Cue, Tour } from '@waterfallsim/studio/scene/tours'
 
 // The incoming deck plays from the start of the dissolve. Each two-bar
 // phrase therefore meets the next cue on a downbeat after sixteen bars.
@@ -21,7 +21,7 @@ function side(scene: string, mix: keyof typeof dubNotes): Cue {
       routes: {
         ...base.routes,
         audioPlayhead: 2,
-        audioOrbit: 4,
+        audioWidth: 4,
         audioSynthTone: 8,
       },
       routeAmounts: { ...base.routeAmounts, audioSynthTone: { 8: 0.22 } },

@@ -1,35 +1,36 @@
-import { dropletKeys } from '../sim/drop-programs'
-import { headworksKeys } from '../sim/headworks-design'
-import { blendNames, shareOf } from '../sim/liquid-mix'
-import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
-import { fallsLook } from '../sim/real-falls'
-import { resortKeys } from '../sim/resort'
-import { ripplezKeys } from '../sim/ripples'
-import { syrupShare } from '../sim/syrup'
-import { curtainKeys } from '../sim/whitewater'
-import { designerKeys } from './designer-programs'
-import { floodKeys } from './flood-cycle'
-import { foamAppKeys } from './foam-settings'
-import { icicleKeys } from './ice-forms'
-import { liquidKeys, walkerKeys } from './liquid-programs'
-import { chromaKeys } from './motion-layout'
-import { riverKeys } from './river-settings'
-import { sphereKeys } from './spheres-layout'
-import { defineApp } from './app-definition'
-import { underwaterApp } from './underwater-app'
-import { fathomzApp } from './fathomz-app'
-import { muddApp } from './mudd-app'
-import { toxicApp } from './toxic-app'
-import { debrisApp } from './debris-app'
-import { hydroApp } from './hydro-app'
-import { tensionApp } from './tension-app'
+import { dropletKeys } from '@waterfallsim/studio/scene/drop-programs'
+import { headworksKeys } from '@waterfallsim/studio/scene/headworks-design'
+import { blendNames, shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { calderaFireKeys, calderaKeys, galliumKeys } from '@waterfallsim/studio/scene/material-studio'
+import { mistfallDials } from '@waterfallsim/studio/scene/mistfall'
+import { fallsLook } from '@waterfallsim/studio/scene/real-falls'
+import { resortKeys } from '@waterfallsim/studio/scene/resort'
+import { ripplezKeys } from '@waterfallsim/studio/scene/ripples'
+import { syrupShare } from '@waterfallsim/studio/scene/syrup'
+import { curtainKeys } from '@waterfallsim/studio/scene/whitewater'
+import { designerKeys } from '@waterfallsim/studio/ui/designer-programs'
+import { floodKeys } from '@waterfallsim/studio/ui/flood-cycle'
+import { foamAppKeys } from '@waterfallsim/studio/ui/foam-settings'
+import { icicleKeys } from '@waterfallsim/studio/ui/ice-forms'
+import { liquidKeys, walkerKeys } from '@waterfallsim/studio/ui/liquid-programs'
+import { chromaKeys } from '@waterfallsim/studio/ui/motion-layout'
+import { riverKeys } from '@waterfallsim/studio/ui/river-settings'
+import { sphereKeys } from '@waterfallsim/studio/ui/spheres-layout'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { underwaterApp } from '@waterfallsim/studio/ui/underwater-app'
+import { fathomzApp } from '@waterfallsim/studio/ui/fathomz-app'
+import { muddApp } from '@waterfallsim/studio/ui/mudd-app'
+import { toxicApp } from '@waterfallsim/studio/ui/toxic-app'
+import { debrisApp } from '@waterfallsim/studio/ui/debris-app'
+import { hydroApp } from '@waterfallsim/studio/ui/hydro-app'
+import { tensionApp } from '@waterfallsim/studio/ui/tension-app'
 
 export const waterApps = [
   defineApp({
     id: 'designer',
     group: 'Water',
     element: 'waterfall-designer',
-    keys: [...designerKeys, 'waterwayEntry'],
+    keys: designerKeys,
     needs: ['scene', 'live', 'running', 'readTime', 'readTransit'],
     active: (s) => (s.flow ? 'Water flow' : ''),
   }),
@@ -43,6 +44,7 @@ export const waterApps = [
   }),
   defineApp({
     id: 'flood',
+    windowLayout: 'side',
     group: 'Water',
     element: 'flood-studio',
     opaque: true,
@@ -93,6 +95,7 @@ export const waterApps = [
   }),
   defineApp({
     id: 'spheres',
+    windowLayout: 'side',
     group: 'Water',
     element: 'spheres-studio',
     opaque: true,
@@ -102,6 +105,7 @@ export const waterApps = [
   }),
   defineApp({
     id: 'icicle',
+    windowLayout: 'side',
     group: 'Water',
     element: 'icicle-studio',
     opaque: true,
@@ -171,5 +175,14 @@ export const waterApps = [
     keys: resortKeys,
     needs: ['live', 'running', 'readTime', 'watchVideo'],
     active: (s) => (s.resortEnabled ? 'Swimming pool' : ''),
+  }),
+  defineApp({
+    id: 'farbank',
+    group: 'Water',
+    element: 'farbank-studio',
+    keys: Object.keys(mistfallDials.defaults),
+    needs: ['live'],
+    opaque: true,
+    active: (s) => s.mistfall > 0 ? 'Mistfall' : s.mistfallBankLeft || s.mistfallBankRight ? 'Bank mist' : '',
   }),
 ] as const

@@ -7,7 +7,12 @@ export function macroPresetChecks(m) {
   const patch = ({ positions }) => m.macroPresetPatch(positions, positions.length)
 
   test('manual silence survives macro moves, recall, sharing and modulation even at the endpoints', async () => {
-    const base = preset(0)
+    // The automatic rack gives the roar and hiss to Sens0R when connected.
+    // Disconnect it so this test still drives both dials with Spray balance.
+    const opening = preset(0)
+    assert.deepEqual(macros(opening).slice(8).map(slot => slot.label), ['Canopy distance'])
+    const base = { ...opening, routes: {}, routeAmounts: {}, chainLanes: {} }
+    assert.equal(macros(base)[9].label, 'Spray balance')
     for (const [fader, source, floor] of [
       ['macro10', 'audioRoar', 0],
       ['macro10', 'audioSpray', 0],

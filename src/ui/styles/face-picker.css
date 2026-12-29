@@ -37,7 +37,7 @@ button small {
   font-weight: 400;
   opacity: .72;
 }
-button svg {
+button > svg:last-child {
   flex:none;
   width:11px;
   height:8px;
@@ -136,10 +136,8 @@ button[data-illustrated] {
 }
 button[data-illustrated] span { flex: 1; white-space: normal; overflow: visible; }
 button[data-illustrated] svg:first-child {
-  width: min(30%, 63px);
+  width: min(var(--menu-picture-width, 30%), 63px);
   height: 41px;
-  stroke: none;
-  fill: initial;
 }
 #picker[data-illustrated] {
   inline-size: min(366px, 100dvw - 12px);
@@ -338,3 +336,7 @@ button[data-illustrated] svg:first-child {
   :host([oscillator]) { --trace: CanvasText; }
   :host([oscillator]) [role=option][aria-selected=true] { text-decoration: underline; }
 }
+:host([frames]) button[data-illustrated] svg:first-child {
+  height: var(--menu-picture-height, 32px);
+}
+:host([frames]) #picker[data-illustrated] { --aqua: #97f4e3; --silver-ink: #f6f6eb; }

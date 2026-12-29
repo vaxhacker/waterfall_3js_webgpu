@@ -2386,7 +2386,7 @@ test('an edit made while a slider is held stays in History when a mix is opened 
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, m.preset(20).flow, 77])
 })
 
-/** Moves settings as WaterfallLISP does, in pictures of 1/60 s. */
+/** Moves settings as WaterfallScript does, in pictures of 1/60 s. */
 function gliding(t, made = recorded()) {
   const { edits, glides } = made.shell
   let now = 1000
@@ -4803,7 +4803,7 @@ test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', 
 })
 
 function editorTemplates(shell) {
-  shell.apps = new Set(['lisp', 'events'])
+  shell.apps = new Set(['waterfallscript', 'events'])
   shell.mixerOpen = true
   // Replay mounts after the shell first renders.
   const { querySelector } = shell.renderRoot
@@ -4812,15 +4812,18 @@ function editorTemplates(shell) {
   const repeat = template.values.find(part => part?.values?.[0] === shell.apps)
   const windowFor = repeat.values[2]
   const content = pane => pane.values.at(-1)
-  const listener = windowFor('lisp')
-  const host = bound(content(listener), '.lispHost')
+  const listener = windowFor('waterfallscript')
+  const host = bound(content(listener), '.scriptHost')
   const mixer = template.values.find(part => part?.strings?.[0].includes('<studio-window') && bound(part, 'id') === 'mixer')
   return { windowFor, listener, host, mixer, content }
 }
 
-test('WaterfallLISP and native windows share the editor and scene, with one edit handler per window', () => {
+test('WaterfallScript and native windows share the editor and scene, with one edit handler per window', () => {
   const { shell } = controller()
   const { windowFor, listener, host, mixer, content } = editorTemplates(shell)
+  assert.ok(host.session)
+  assert.equal(editorTemplates(shell).host.session, host.session, 'a render keeps the terminal session')
+  assert.notEqual(editorTemplates(controller().shell).host.session, host.session, 'each simulator owns its terminals')
   for (const [id, pane] of [['mixer', mixer], ['events', windowFor('events')]]) {
     const editor = content(pane)
     const inline = host.render(id)
@@ -4829,11 +4832,20 @@ test('WaterfallLISP and native windows share the editor and scene, with one edit
     assert.equal(bound(inline, '.settings'), bound(editor, '.settings'))
     assert.equal(bound(inline, '@tune'), undefined)
     assert.equal(bound(pane, '@tune'), shell.change)
-    assert.equal(bound(listener, '@tune'), shell.changeByLisp)
+    assert.equal(bound(listener, '@tune'), shell.changeByScript)
   }
   assert.equal(bound(shell.previewInstrument('mixer'), '?preview'), true)
   assert.equal(bound(host.render('mixer'), '?preview'), false)
 })
+
+function mixerElements(t) {
+  elements(t)
+  // These detached test inputs have no stylesheet and use the default travel.
+  if (!globalThis.getComputedStyle) {
+    globalThis.getComputedStyle = () => ({ touchAction: 'auto', getPropertyValue: () => '' })
+    t.after(() => delete globalThis.getComputedStyle)
+  }
+}
 
 function pressMixer() {
   const currentTarget = Object.assign(new EventTarget(), {
@@ -4860,7 +4872,7 @@ test('a rotary press from a detached or covered Mixer cannot take a new hold', t
 })
 
 test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
-  elements(t)
+  mixerElements(t)
   const strip = { id: 'Falls' }
   for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
     const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
@@ -4883,7 +4895,7 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
 })
 
 test('a tone knob of the Mixer stays under the hand while an LFO moves it', t => {
-  elements(t)
+  mixerElements(t)
   const tone = Object.assign(new StripTone(), { track: 'Falls', low: 0, mid: 0, hz: 1000, high: 0 }), tuned = []
   tone.addEventListener('tune', ({ detail }) => tuned.push(detail))
   const knobs = { Low: 'low', Mid: 'mid', Hz: 'hz', High: 'high' }

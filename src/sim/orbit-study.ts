@@ -1,6 +1,6 @@
-import { orbitRecipes } from './orbits'
-import type { ReelScene } from './reels'
-import { shoot, dissolve } from './shoot'
+import { orbitRecipes } from '@waterfallsim/studio/scene/orbits'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { shoot, dissolve } from '@waterfallsim/studio/scene/shoot'
 
 // All five cues leave the demo selector off. The interpolated controls
 // include the map itself, the camera in C and the shape of the orbit trap.
@@ -65,7 +65,7 @@ export const juliaStudy: ReelScene[] = [
       bloom: 28,
       theme: 'Aero glass',
       audioChantWidth: 22,
-      audioOrbit: 27,
+      audioMixSynthTapeA: -11,
       audioPlayhead: 15,
       audioGrainSize: 279,
       audioEqTrim: 1.5,
@@ -140,7 +140,7 @@ export const juliaStudy: ReelScene[] = [
       audioChoir: 21,
       audioVowel: 26,
       audioPulse: 41,
-      audioEcho: 36,
+      audioMixRingsTapeA: -6,
       audioDrift: 33,
     },
     dissolve(14, 6.6),
@@ -166,7 +166,7 @@ export const juliaStudy: ReelScene[] = [
       audioPitch: -18,
       audioReverse: 74,
       audioGrainSize: 334,
-      audioOrbit: 39,
+      audioMixGrainsTapeA: -10,
       audioDrift: 38,
     },
     dissolve(13, 6),

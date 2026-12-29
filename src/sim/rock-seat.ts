@@ -1,9 +1,9 @@
-import { designSurface } from './designer-flow'
-import { readRocks, rocksPlaced, type RockPose } from './placed-rocks'
-import { outlet, steady } from './rock-contact'
-import { layPile } from './rock-places'
-import { authoredSettings } from './frames'
-import type { Settings } from './settings'
+import { designSurface } from '@waterfallsim/studio/scene/designer-flow'
+import { readRocks, rocksPlaced, type RockPose } from '@waterfallsim/studio/scene/placed-rocks'
+import { outlet, steady } from '@waterfallsim/studio/scene/rock-contact'
+import { layPile } from '@waterfallsim/studio/scene/rock-places'
+import { authoredSettings } from '@waterfallsim/studio/scene/frames'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const lanes = 17
 

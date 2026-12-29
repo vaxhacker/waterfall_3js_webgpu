@@ -18,6 +18,7 @@
           "flood",
           "river",
           "whitewater",
+          "farbank",
           "stacks",
           "foam",
           "ripplez",
@@ -65,9 +66,12 @@
           "openwide",
           "shroomz",
           "cliffz",
+          "entrances",
           "oldgrowth",
           "pelt",
           "hush",
+          "felis",
+          "heydude",
           "tinsel",
           "campfire",
           "dryft",
@@ -175,6 +179,7 @@
         "ids": [
           "leakypipe",
           "falls",
+          "noisemachine",
           "fire",
           "birds",
           "crickets",
@@ -214,7 +219,7 @@
           "events",
           "achievements",
           "ditto",
-          "lisp",
+          "waterfallscript",
           "interface",
           "bindings"
         ]

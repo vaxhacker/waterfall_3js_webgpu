@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import { type ModelId, shownAmount, type WorldKey } from './wrlds-settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { type ModelId, shownAmount, type WorldKey } from '@waterfallsim/studio/ui/wrlds-settings'
 
 const { cos, sin, PI, max, min, abs, round } = Math
 const radians = PI / 180

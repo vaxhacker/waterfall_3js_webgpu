@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { nativeGpu } from './native-gpu.mjs'
-import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
+import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const misty = { realPlume: 1, realVeil: 1 }
 function draw({ device, renderer, output, rig, sim }, s) {
@@ -41,6 +43,139 @@ test('mist runs only for flowing photographic water that asks for it', async () 
     output.destroy()
     maps.destroy()
   }
+})
+
+test('a dry lip spills its own mist without a plume, liquid or spray', async () => {
+  const settings = { flow: 0, mist: 0, spray: 0, impactMist: 0, groundFog: 0, quality: 'High' }
+  const ctx = setup(settings)
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  const spill = { ...s, mistfall: 1.35, mistfallSpeed: .75, mistfallWidth: 1.24, mistfallSpread: 4 }
+  try {
+    sim.tick(s)
+    assert.equal(s.mistfall, 0)
+    assert.deepEqual(draw(ctx, s), [])
+    assert.deepEqual(draw(ctx, spill), [], 'wait for the grid before exposing its density')
+    await renderer.looks.pending
+    for (const patch of [{}, { freeze: 100 }, { look: 'Comic ink', liquid: 'Honey', ...misty }]) {
+      log.uniforms.length = 0
+      const steps = draw(ctx, { ...spill, ...patch })
+      assert.ok(steps.includes('mistMarch') && steps.includes('mistLayerFS'))
+      const frame = log.uniforms.find(u => u.length === globalsLength)
+      assert.deepEqual(readGlobal(frame, 'mistfall'), [1.35, .75, 1.24, 4].map(Math.fround))
+      assert.deepEqual(readGlobal(frame, 'realLand').slice(2), [0, 0])
+    }
+    assert.deepEqual(draw(ctx, s), [], 'off releases the pass even after an edit')
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(log.live, 0)
+})
+
+test('a mistfall and impact mist share the grid and keep separate strengths', () => {
+  const ctx = setup({ ...misty, mistfall: .65, mist: 50, flow: 9, quality: 'High' })
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  try {
+    sim.tick(s)
+    const steps = draw(ctx, s)
+    assert.equal(steps.filter(name => name === 'mistPlace').length, 1)
+    const frame = log.uniforms.find(u => u.length === globalsLength)
+    assert.equal(readGlobal(frame, 'mistfall')[0], Math.fround(.65))
+    assert.deepEqual(readGlobal(frame, 'realLand').slice(2), [1, 1])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('Farbank sends a held landing and independent pool heading to dry and mixed scenes', () => {
+  const path = {
+    mistfallSource: -.72, mistfallAim: 2.2, mistfallThrow: .65, mistfallDirected: 1,
+    mistfallHeading: -45, mistfallCurl: .4, mistfall: .8,
+  }
+  const ctx = setup({ ...path, flow: 0, quality: 'High' })
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  try {
+    for (const [mistfallSpeed, wind, flow] of [[.2, 4, 0], [2.5, -4, 7]]) {
+      const scene = { ...s, mistfallSpeed, wind, flow }
+      log.uniforms.length = 0
+      sim.tick(scene)
+      assert.ok(draw(ctx, scene).includes('mistMarch'))
+      const frame = log.uniforms.find(u => u.length === globalsLength)
+      assert.deepEqual(readGlobal(frame, 'mistfallRoute'), [-.72, 2.2, .65, 1].map(Math.fround))
+      assert.deepEqual(readGlobal(frame, 'mistfallPool'), [-Math.SQRT1_2, Math.SQRT1_2, .4, 0].map(Math.fround))
+      assert.equal(readGlobal(frame, 'mistfall')[1], Math.fround(mistfallSpeed))
+      assert.equal(scene.wind, wind)
+      assert.equal(scene.flow, flow)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('Farbank follows either river edge or the lower shores without enabling the falls', () => {
+  const ctx = setup({
+    riverEnabled: true, riverLength: 15, meander: 1.3, mistfallBankLeft: .9, mistfallBankWidth: 1.55,
+    mistfallBankHeight: .72, flow: 0, groundFog: 0, quality: 'High',
+  })
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  try {
+    for (const [left, right, riverEnabled, fall] of [[.9, 0, true, 0], [0, 1.2, true, 0], [.5, .7, false, 1]]) {
+      const scene = { ...s, mistfallBankLeft: left, mistfallBankRight: right, riverEnabled, mistfall: fall }
+      log.uniforms.length = 0
+      sim.tick(scene)
+      const steps = draw(ctx, scene)
+      // The main camera and its reflection march the same volume.
+      assert.equal(steps.filter(name => name === 'mistPlace').length, 1)
+      assert.equal(steps.filter(name => name === 'mistMarch').length, 2)
+      const frame = log.uniforms.find(u => u.length === globalsLength)
+      assert.deepEqual(readGlobal(frame, 'bankMist'), [left, right, 1.55, .72].map(Math.fround))
+      assert.equal(readGlobal(frame, 'channel')[0] > 0, riverEnabled)
+      assert.equal(readGlobal(frame, 'mistfall')[0], fall)
+      assert.deepEqual(readGlobal(frame, 'realLand').slice(2), [0, 0])
+    }
+    assert.deepEqual(draw(ctx, { ...s, mistfallBankLeft: 0 }), [])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(log.live, 0)
+})
+
+test('mistfall settings survive scene files and edited links, older scenes stay clear', async () => {
+  const patch = {
+    mistfall: 1.35, mistfallSpeed: .75, mistfallWidth: 1.24, mistfallSpread: 4,
+    mistfallSource: .8, mistfallAim: -3.1, mistfallThrow: 2.5,
+    mistfallHeading: 75, mistfallDirected: 1, mistfallCurl: 1.2,
+    mistfallBankLeft: 1.35, mistfallBankRight: .22, mistfallBankWidth: 1.5, mistfallBankHeight: .6,
+  }
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON({ ...m.preset(0), ...patch, flow: 0 }, rig, sim, 0)
+  const link = await m.shareURL(saved, 'https://example.org/')
+  for (const data of [saved, await m.readShare(new URL(link).hash)]) {
+    const { settings } = m.restoreScene(data, rig, sim)
+    for (const [key, value] of Object.entries(patch)) assert.equal(settings[key], value, key)
+    assert.equal(settings.flow, 0)
+  }
+  const legacy = JSON.parse(saved)
+  const initialPath = {
+    mistfallSource: 0, mistfallAim: 0, mistfallThrow: 1.35,
+    mistfallHeading: 0, mistfallDirected: 0, mistfallCurl: 1,
+    mistfallBankLeft: 0, mistfallBankRight: 0, mistfallBankWidth: 1.2, mistfallBankHeight: .85,
+  }
+  for (const key of Object.keys(initialPath)) delete legacy.settings[key]
+  const original = m.restoreScene(JSON.stringify(legacy), rig, sim).settings
+  assert.equal(original.mistfall, patch.mistfall)
+  for (const [key, value] of Object.entries(initialPath)) assert.equal(original[key], value, key)
+  for (const key of Object.keys(patch)) delete legacy.settings[key]
+  const old = m.restoreScene(JSON.stringify(legacy), rig, sim).settings
+  assert.equal(old.mistfall, 0)
+  assert.equal(old.mistfallSpeed, 1)
 })
 
 test('drifting air sees the depth behind it, and no pass writes that depth meanwhile', () => {
@@ -208,5 +343,38 @@ if (process.env.CASCADE_DAWN)
       output.destroy()
       maps.destroy()
       device.destroy()
+    }
+  })
+
+if (process.env.CASCADE_DAWN)
+  test('a near bank leaves samples on the distant curtain at Low quality', async () => {
+    const code = await withParts(`
+      struct Controls { mistfall: vec4f, bankMist: vec4f }
+      var<private> g: Controls;
+      @group(0) @binding(0) var<storage,read_write> depths: array<vec4f>;
+      @compute @workgroup_size(32)
+      fn proof(@builtin(global_invocation_id) id: vec3u) {
+        if (id.x > 24u) { return; }
+        g.mistfall.x = f32(id.y & 1u);
+        g.bankMist.y = f32(id.y >> 1u);
+        let span = mistSpan(.25, 18.25, true);
+        let s = f32(id.x) / 24.;
+        let w = mistSlice(s, span);
+        depths[25u * id.y + id.x] = vec4f(w, mistFraction(w, span), mistFraction(0., span), mistFraction(22., span));
+      }
+    `, 'common', 'mist')
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, 25, 4)
+    for (let mode = 0; mode < 4; mode++) {
+      for (let i = 0; i <= 24; i++) {
+        const start = 4 * (25 * mode + i)
+        const [w, fraction, front, back] = data.slice(start, start + 4)
+        // Ordinary spray keeps its close-up spacing. At this depth range
+        // Farbank should never leave more than 75 cm between samples.
+        const expected = mode ? .25 + .75 * i : .25 * 73 ** (i / 24)
+        assert.ok(Math.abs(w - expected) < .001, JSON.stringify({ mode, i, w }))
+        assert.ok(Math.abs(fraction - i / 24) < .0001)
+        assert.equal(front, 0)
+        assert.equal(back, 1)
+      }
     }
   })

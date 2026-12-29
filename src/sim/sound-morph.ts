@@ -1,42 +1,40 @@
-import { sameControls } from './control-owner'
-import { atDrive, OutputLevels } from './output-levels'
-import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
-import { nextScene } from './audio-module'
-import { afterFade, glideLead, peakReader } from './audio-nodes'
-import { atAudioTime, eqSeconds, immediate, mixTiming, rackSeconds, type MixTiming } from './audio-timing'
-import type { MonitoredVoice, VoiceId } from './voice'
-import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId, type TrackId } from './insert-design'
-import { createInsert, followEQ, sameOrder } from './insert'
-import { blkhole } from './blkhole-design'
-import { dub, comb } from './space-design'
-import { fumarole } from './fumarole-design'
-import { audiowarmer } from './audiowarmer-design'
-import { colorPower, colorMix, isColor } from './color-design'
-import { gate, gateWorks } from './gate-design'
-import { keepBeat } from './score-beat'
-import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
-import type { TapeId } from './tape-design'
-import type { EchoTest } from './echo'
-import type { HammerBlow } from './forge-bell'
-import { audioDefaults } from './audio-design'
-import { masterLimiter, outputGuardCurve } from './limiter'
-import type { KeyReader } from './bus-glue'
-import type { EdgeReader } from './scene-sensors'
-import type { Crossfader, SceneSlot, Side } from './crossfader'
-import { riverFlow } from './discharge'
-import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
-import type { SpaceLibrary } from './reverb-insert'
-import { bankMoves } from './macro-dials'
-import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
-import type { Parameter, Settings } from './settings'
-import type { SlideFrame } from './slides'
-import { isBlend } from './transition'
-import type { SoundScene } from './soundscape'
-import { createStudio, soundLibrary } from './sound-studio'
-import { deckLoudness } from './deck-level'
-import { eqProbe } from './insert-path'
-import { sameBoards, sameDeckFX } from './vintage-effects'
+import { processorRoute } from '@waterfallsim/studio/scene/processor-routing'
+import { sameControls } from '@waterfallsim/studio/scene/control-owner'
+import { atDrive, OutputLevels } from '@waterfallsim/studio/scene/output-levels'
+import { blendDive, createDiveFilter, type DiveAudio } from '@waterfallsim/studio/scene/dive-audio'
+import { nextScene } from '@waterfallsim/sdk/audio/module'
+import { afterFade, glideLead, peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { atAudioTime, eqSeconds, immediate, mixTiming, rackSeconds, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
+import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
+import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { channelIds, deviceKeys, insertKeys, isInsert, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { createInsert, followEQ, sameOrder } from '@waterfallsim/studio/scene/insert'
+import { keepBeat } from '@waterfallsim/studio/scene/score-beat'
+import { effectOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
+import type { EchoTest } from '@waterfallsim/studio/scene/echo'
+import type { HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
+import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+import { pcmSource } from '@waterfallsim/studio/scene/pcm-source'
+import { stereoImage } from '@waterfallsim/studio/audio/stereo-image'
+import { outputOwners } from '@waterfallsim/studio/scene/master-output'
+import { createOutputGuard, masterLimiter } from '@waterfallsim/studio/scene/limiter'
+import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
+import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
+import type { Crossfader, SceneSlot, Side } from '@waterfallsim/studio/scene/crossfader'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { areaResponse, needsArea, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
+import { bankMoves } from '@waterfallsim/studio/scene/macro-dials'
+import type { HapticSources } from '@waterfallsim/studio/scene/haptic-graph'
+import { busGain, type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
+import { isBlend } from '@waterfallsim/studio/scene/transition'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
+import { createStudio, soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
+import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
+import { sameBoards, sameDeckFX } from '@waterfallsim/studio/scene/vintage-effects'
 
 // The renderer owns the two simulations. Read their clocks, listener
 // positions and terrain here without importing a renderer into audio.
@@ -73,10 +71,10 @@ type Passage = {
   /** In a brief one: the second scene has taken over. */
   late: boolean
 }
-// Master reverb, Glue, Converter and Limiter share one bus. An edit there never
+// Master reverb, Glue, Converter, Stereoizer and Limiter share one bus. An edit there never
 // requires duplicating the sequencers or restarting a room tail.
 const onDeck = (key: string) => !key.startsWith('audioGlue') && !key.startsWith('audioConverter') &&
-  !key.startsWith('audioLimiter') && !key.startsWith('audioFxMaster')
+  !outputOwners.has(key) && !key.startsWith('audioFxMaster')
 const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).filter(onDeck)
 const deckInserts = insertKeys.filter(onDeck)
 const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefaults, key) || isInsert(key))
@@ -94,11 +92,14 @@ function samePatch(a: Settings, b: Settings) {
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
       sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
-      a.scriptureWords === b.scriptureWords &&
+      a.audioTekherLoop === b.audioTekherLoop && a.scriptureWords === b.scriptureWords &&
       deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
       dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))
   )
 }
+
+const masterProcesses = processorRoute('Master')
+const deckEffect = (name: RackEffect) => name === 'Tape' || name === 'EQ'
 
 // Keep the original deck gain and guard after Tape/EQ whenever possible.
 // Moving a bypassed common device around the rack must not change what
@@ -107,52 +108,26 @@ function samePatch(a: Settings, b: Settings) {
 function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boolean) {
   let common = false
   for (const name of order) {
-    if (name === 'Glue') common ||= worklets && s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
-    else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
-      (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0
-    else if (name === 'Comb') common ||= worklets && (s.audioFxMasterCombBypass ?? 0) < .5 &&
-      (s.audioFxMasterCombMix ?? comb.defaults.audioCombMix) > 0
-    else if (name === 'SPACEDUB') common ||= worklets && (s.audioFxMasterDubBypass ?? 0) < .5 &&
-      (s.audioFxMasterDubMix ?? dub.defaults.audioDubMix) > 0
-    else if (name === 'FUMAR0LE') common ||= worklets && (s.audioFxMasterVentBypass ?? 0) < .5 &&
-      (s.audioFxMasterVentMix ?? fumarole.defaults.audioVentMix) > 0
-    else if (name === 'AUDIOWARMER') common ||= worklets && (s.audioFxMasterWarmBypass ?? 0) < .5 &&
-      (s.audioFxMasterWarmMix ?? audiowarmer.defaults.audioWarmMix) > 0
-    else if (name === 'RIPTIDE') common ||= worklets && (s.audioFxMasterRipBypass ?? 0) < .5 && (s.audioFxMasterRipMix ?? 100) > 0
-    else if (name === 'MISTBANK') common ||= worklets && (s.audioFxMasterMistBypass ?? 0) < .5 && (s.audioFxMasterMistMix ?? 100) > 0
-    else if (name === 'UNDERTOW') common ||= worklets && (s.audioFxMasterTowBypass ?? 0) < .5 && (s.audioFxMasterTowMix ?? 100) > 0
-    else if (isColor(name)) {
-      const k = deviceKeys('Master'), mix = colorMix[name]
-      const frame = s as Settings
-      common ||= worklets && (frame[k[colorPower[name]]] ?? 0) < .5 && (!mix || (frame[k[mix]] ?? 100) > 0)
-    }
-    else if (name === 'Gate') {
-      // At a 0 dB floor the gate itself is a wire. An enabled board after
-      // it still colors the signal. Keep Gate → Tape in that order across
-      // the deck fader, including when PAN•FORD is silent.
-      const bypass = s.audioFxMasterGateBypass ?? 0
-      common ||= worklets && (gateWorks(bypass, s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor) ||
-        (bypass < .5 && !!s.vintageFX?.Master?.Gate?.on))
-    }
-    else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
-      (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
-    else if (common) return true
+    if (deckEffect(name)) {
+      if (common) return true
+    } else common ||= masterProcesses(s, name, worklets)
   }
   return false
 }
-// PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
-// sound, move them to the shared bus so they shape PAN•FORD as well.
+
+// PAN•FORD joins behind its deck's Tape and EQ. An audition of an otherwise
+// flat EQ needs the same shared route as a permanent change to its curve.
+function shapesDeck(order: readonly RackEffect[], s: SoundScene, worklets: boolean, solo?: EQSolo) {
+  return order.some(name => deckEffect(name) && masterProcesses(s, name, worklets, solo))
+}
+
 const masterKeys = deviceKeys('Master')
-const masterEQ = eqProbe(masterKeys)
 const delayedMaster = (s: SoundScene | undefined, rate: number) =>
   !!s?.audioEqEngine && eqSeconds(s, masterKeys, rate) > 0
-const shapesDeck = (s: SoundScene) => masterEQ(s) ||
-  (s.vintageFX?.Master?.EQ?.on && (s.audioEqBypass??0)<.5 && (s.audioEqMix??100)>0) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
+
 function masterRoute(order: readonly RackEffect[], crossed = false) {
-  const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
-  const deck = crossed ? [] : order.filter(local)
-  const shared = crossed ? order : order.filter(name => !local(name))
+  const deck = crossed ? [] : order.filter(deckEffect)
+  const shared = crossed ? order : order.filter(name => !deckEffect(name))
   return { order, crossed, deck, shared }
 }
 
@@ -181,22 +156,33 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // reversals between display frames retain equal power at the crossover.
   const position = ctx.createConstantSource()
   position.offset.value = 0
-  const limit = ctx.createWaveShaper()
-  limit.curve = outputGuardCurve()
+  const limit = createOutputGuard(ctx)
   const output = ctx.createGain()
   // A shared Mix key must see the music before its own gain reduction.
   const monitor = ctx.createGain()
   const processed = ctx.createGain()
   const master = createInsert('Master', monitor, processed, key, undefined, library)
-  const limiter = masterLimiter(processed, limit)
+  // Both decks feed one image. Keep the detector ahead of it and the
+  // linked limiter and fixed guard after it, including on a capture.
+  const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
+  // The dedicated export point is stable through bypass, scene changes
+  // and worklet fallback. The monitor and broadcast retain their guard.
+  const masterOut = ctx.createGain()
+  const limiter = masterLimiter(image.output, masterOut)
+  // The compact rack meter and PCM export must share the limiter output.
+  // The playback guard changes samples above its knee before the speakers.
+  const recording = pcmSource(masterOut)
+  masterOut.connect(limit)
   limit.connect(output)
   const dive = createDiveFilter(limit, output)
   const levels = new OutputLevels(ctx, output, () => {
     // A bypass or a rack change can still have its old path fading
     // out, even when the new path has no active processors.
     master.clear()
+    image.clear()
     return limiter.tail + dive.tail
   })
+  const weights: WaveShaperNode[] = []
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
     curve.curve = Float32Array.from({ length: 2049 }, (_, i) => {
@@ -212,6 +198,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     // Web Audio adds a connected control signal to the parameter's own value. A
     // unity base here would keep even the closed deck audible.
     gain.gain.value = 0
+    weights.push(curve)
     position.connect(curve).connect(gain.gain)
     gain.connect(levels.trims[reverse ? 0 : 1]).connect(monitor)
     return gain
@@ -228,13 +215,16 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   function close() {
     dive.close()
     position.stop()
-    master.close()
+    recording.close()
     limiter.close()
+    image.close()
+    master.close()
+    masterOut.disconnect()
     monitor.disconnect()
     levels.close()
     output.disconnect()
   }
-  return { move, lead, levels, monitor, master, limiter, limit, ports, dive, close }
+  return { move, lead, levels, monitor, master, image, limiter, masterOut, recording, limit, ports, weights, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -320,6 +310,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get converter() {
     return this.quiet ? undefined : this.fade.master.converter
   }
+  readImage() {
+    if (!this.quiet) return this.meters.get(this.fade.image.output).image()
+  }
+  /** Original float master before monitor protection and listener gain. */
+  get exportSource() { return this.fade.recording.port }
   get limiter() {
     return this.quiet ? undefined : this.fade.limiter.meter
   }
@@ -401,6 +396,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   /** Let PAN•FORD's echo go now, in every deck or in one end of an A/B mix. */
   readonly clearTail = (end?: 'from' | 'to') => {
     const { voices, active, other } = this
+    if (!end) this.fade.image.clear()
     if (end !== 'to') voices[active]?.clearTail()
     if (end !== 'from') voices[other]?.clearTail()
   }
@@ -487,11 +483,23 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const gain = Math.sin(share * Math.PI / 2)
     return [levels[0] * gain, levels[1] * gain] as const
   }
+  readonly hapticSources: HapticSources = (sends, connect) => {
+    if (this.quiet) return
+    for (const [index, voice] of this.voices.entries()) {
+      const weight = this.fade.weights[index]
+      if (!voice || !weight) continue
+      for (const [id, db] of sends) {
+        const strip = voice.hapticStrip(id)
+        if (strip.sendOpen) connect(strip.balance, weight, busGain(db))
+      }
+    }
+  }
   readonly meterLevels: MeterReader = (id, stage) => {
     if (this.quiet) return noSignal
     if (id === 'Master') {
       if (!stage) return this.meters.get(this.output).peaks()
-      if (stage === 'Limiter') return this.meters.get(this.fade.limit).peaks()
+      if (stage === 'Stereoizer') return this.meters.get(this.fade.image.output).peaks()
+      if (stage === 'Limiter') return this.meters.get(this.fade.masterOut).peaks()
       // Tape and EQ can move across the crossfader. Follow their owner
       // just as the EQ scope follows the current master route.
       if (stage !== 'Source' && stage !== 'Channel') {
@@ -661,8 +669,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // either saved scene. Compare exactly the frames render() will use.
     const from = first?.settings ?? p?.from
     const to = second?.settings ?? (p?.kind === 'cut' ? design : p?.to)
+    // During a blend either port can still be feeding its last PAN•FORD
+    // echo to the shared Master after its source level reaches zero.
     const bass = [design, going && from, going && to].some(s => s && s.audioPanFord > 0) ||
-      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
+      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass) ||
+      (!!going && !!this.voices[this.other]?.bass)
     // New delayed Masters start on the sum. A live deck can keep its
     // own filters when a second deck will use exactly the same delay.
     const rate = this.ctx.sampleRate
@@ -675,7 +686,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (starting || !this.route.order.includes('EQ') || !order.includes('EQ')) this.sharedEQ = delayed
     else if (delayed && (this.route.crossed || splitClocks)) this.sharedEQ = true
     else if (p && !delayed) this.sharedEQ = false
-    const crossed = this.sharedEQ || crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
+    const worklets = !!this.ctx.audioWorklet
+    const crossed = this.sharedEQ || crossesFader(order, design, worklets) ||
+      (bass && shapesDeck(order, design, worklets, this.eqSolo))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route
@@ -715,6 +728,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const bus = atDrive(design, this.levels.bus)
     const loudness = deckLoudness(bus, flow, distance, this.levels.bus ?? ceiling) / 0.77
     this.fade.master.updateMaster(bus, this.route.shared, toShared, area, loudness)
+    if (design.audioImageBypass < .5)
+      this.fade.image.update(design.audioImageWidth / 100, design.audioImageCreate / 100, 10 ** (design.audioImageTrim / 20))
+    else this.fade.image.update(1, 0, 1)
     this.fade.limiter.update(design)
     if (going?.brief) {
       this.handOver(going, first ?? second, distance, time)
@@ -833,6 +849,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     for (const voice of this.voices) voice?.silence()
     if (!('startRendering' in this.ctx)) {
       this.idle = afterFade(this.ctx, 0.18, () => {
+        this.fade.image.retire()
         this.fade.master.silence()
         this.fade.limiter.retire()
         this.idle = undefined
@@ -851,6 +868,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.idle?.()
     this.idle = undefined
     this.fade.dive.close()
+    this.fade.image.retire()
     this.fade.master.silence()
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()

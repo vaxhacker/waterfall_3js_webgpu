@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { tapeFrames, VideoTape } from '../sim/video-tape'
-import { VideoMemory } from './video-memory'
-import { FLOAT } from './vertex-layouts'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { tapeFrames, VideoTape } from '@waterfallsim/studio/scene/video-tape'
+import { VideoMemory } from '@waterfallsim/studio/graphics/video-memory'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 import source from './picture-passes.wgsl'
 
 type Operation = 'pickup' | 'camera' | 'streak' | 'echo' | 'record'

@@ -347,7 +347,7 @@ test('a streamed panorama replaces the sky already on screen gradually, then sta
 
 test('Cinematic scans are native 4K and only the current choice owns a texture', async t => {
   const folder = new URL('../src/materials/geology/', import.meta.url)
-  const files = await readdir(folder)
+  const files = (await readdir(folder)).filter(name => name !== 'README.md')
   assert.equal(files.length, m.geology.length - 1)
   for (const name of files) assert.deepEqual(dimensions(await readFile(new URL(name, folder))), [4096, 4096])
   let decodes = 0, closed = 0, fail = false
@@ -386,11 +386,18 @@ test('Cinematic scans are native 4K and only the current choice owns a texture',
   assert.equal(stream.surfaceView.texture.width, 2048)
   assert.match(stream.surfaceStatus, /2K loaded/)
   assert.equal(device.log.live, 3)
+  // Inspect the expected allocation failure here. Printing its stack
+  // writes the entire bundled renderer data URL into the test log.
+  const warning = t.mock.method(console, 'warn', () => {})
   fail = true
   stream.surface(choice)
   await settle()
   assert.equal(stream.surfaceView, undefined)
   assert.match(stream.surfaceStatus, /unavailable/)
+  assert.equal(warning.mock.callCount(), 1)
+  assert.equal(warning.mock.calls[0].arguments[0], stream.surfaceStatus)
+  assert.equal(warning.mock.calls[0].arguments[1].message, 'out of memory')
+  warning.mock.restore()
   assert.equal(device.log.live, 2)
   stream.surface({ ...choice, surface: 'Mossy outcrop' })
   stream.stop()

@@ -1,5 +1,6 @@
-import { returnSeconds, type PanFordDesign } from '../sim/pan-ford-design'
-import { fordFade, fordPhrase, touchOf } from '../sim/pan-ford-score'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { returnSeconds, type PanFordDesign } from '@waterfallsim/studio/scene/pan-ford-design'
+import { fordFade, fordPhrase, touchOf } from '@waterfallsim/studio/scene/pan-ford-score'
 
 export const traceNames = ['deep', 'reed', 'tail'] as const
 export type TraceName = (typeof traceNames)[number]
@@ -106,4 +107,4 @@ export function drawCurves(
 const quietest = -57
 /** Height of a level from 0 to 1, on a decibel scale. */
 export const traceHeight = (rms: number) =>
-  rms > 0 ? clamp(1 - 20 * Math.log10(rms * Math.SQRT2) / quietest) : 0
+  rms > 0 ? clamp(1 - amplitudeDb(rms * Math.SQRT2) / quietest) : 0

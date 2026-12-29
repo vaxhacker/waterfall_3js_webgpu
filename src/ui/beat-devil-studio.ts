@@ -1,11 +1,11 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, nothing } from 'lit'
-import { beatPair, beatReading, type BeatPair } from '../sim/beat-devil'
-import { beatSign, signs } from '../sim/beat-devil-design'
-import { InstrumentPanel } from './instrument-panel'
-import { VisibleMeter } from './visible-meter'
-import './maker-mark'
-import './beat-devil-dial'
+import { beatPair, beatReading, type BeatPair } from '@waterfallsim/studio/scene/beat-devil'
+import { beatSign, signs } from '@waterfallsim/studio/scene/beat-devil-design'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import '@waterfallsim/studio/ui/maker-mark'
+import '@waterfallsim/studio/ui/beat-devil-dial'
 import styles from './styles/beat-devil.css'
 
 const labels = signs.map(([symbol, name]) => symbol + ' · ' + name)
@@ -23,7 +23,7 @@ class BeatDevilStudio extends InstrumentPanel {
 
   private paint() {
     const tick = this.running ? this.readTick?.() : undefined
-    const reading = this.pair && tick !== undefined ? beatReading(this.settings, this.pair, tick) : undefined
+    const reading = this.pair && tick !== undefined ? beatReading(this.settings, this.pair, tick, this.readVoice?.()?.beats) : undefined
     this.style.setProperty('--hit', String(reading?.pulse ?? 0))
     this.style.setProperty('--cut', String((reading?.reduction ?? 0) / 13))
   }

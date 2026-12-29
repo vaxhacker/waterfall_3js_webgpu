@@ -1,7 +1,7 @@
-import { audioDefaults } from './audio-design'
-import { audioModule } from './audio-module'
-import { guardKnee } from './limiter'
-import type { VoiceNodes } from './voice'
+import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { guardKnee } from '@waterfallsim/studio/scene/limiter'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 /** Keep the bass inside the linear part of the final guard. */
 export const room = guardKnee
@@ -76,9 +76,14 @@ function register(kernel: typeof headroomKernel, name: string) {
 const processor = 'bass-headroom'
 const install = audioModule(() => `(${register.toString()})(${headroomKernel.toString()}, '${processor}')`)
 
-/** Up to the default Master the bass plays exactly as it is. Above it, the bass
- * may lose a little more than Master adds, but never goes away under loud water. */
-const floorAt = (level: number) => Math.min(1, audioDefaults.audioLevel / Math.max(1, level)) ** 1.75
+/** Only a peak that needs room can reduce the bass. Allow the maximum
+ * reduction to rise evenly in dB from zero at the default Master level
+ * to about 12 dB at full volume. Always keep at least a quarter of the bass. */
+function floorAt(level: number) {
+  const start = audioDefaults.audioLevel
+  const travel = Math.max(0, Math.min(1, (level - start) / (100 - start)))
+  return 0.25 ** travel
+}
 
 /** Lets the bass through 5 ms late, and holds it back where a raised Master
  * would drive it into the output guard. Only the bass changes. The delay is

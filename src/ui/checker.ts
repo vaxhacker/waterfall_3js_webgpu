@@ -1,6 +1,6 @@
-import { checker, checkerRecipes } from '../sim/checker'
-import type { Settings } from '../sim/settings'
-import type { ParameterBankSpec } from './parameter-bank'
+import { checker, checkerRecipes } from '@waterfallsim/studio/scene/checker'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 export const checkerBank = {
   title: 'checkerball',
   help: 'Set Bounce height and Bounce travel to zero for free motion.',

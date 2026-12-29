@@ -1,7 +1,7 @@
-import type { Parameter, Settings } from '../sim/settings'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/device-power.css'
 
 /** A bypass switch edits the saved setting. The live signal can be

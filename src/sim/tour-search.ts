@@ -1,6 +1,6 @@
-import { once } from './once'
-import { indexNextScene, sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
-import { cueView, tours, type Cue, type Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { indexNextScene, sceneCatalog, sceneEntry, searchEntry, searchQuery } from '@waterfallsim/studio/scene/scene-search'
+import { cueView, tours, type Cue, type Tour } from '@waterfallsim/studio/scene/tours'
 
 const byName = once(() => new Map(sceneCatalog().map((scene) => [scene.name, scene])))
 
@@ -8,7 +8,7 @@ const byName = once(() => new Map(sceneCatalog().map((scene) => [scene.name, sce
 // for that reference should lead to the mix that actually plays it.
 const inspirations = new Map([
   ['Night Glass FM', ['Legowelt', 'field recorder', 'scene IR', 'Midnight spillway', 'Glass cistern', 'Below the pier']],
-  ['Follow the Water', ['Waterway', 'Riveria', 'Liminal Spaces', 'canal', 'spillway', 'floodgate']],
+  ['Follow the Water', ['Entrances', 'Upstream River', 'Riveria', 'Liminal Spaces', 'canal', 'spillway', 'floodgate']],
   ['Synesthesia', ['picture sidechain', 'color sidechain', 'colour sidechain', 'Sens0R', 'ducking']],
   ['In One Breath', ['intro','opening','match cut','camera moves']],
   ['Living Score', ['generative music', 'wet patterns', 'reaction diffusion', 'dye tracer', 'ink', 'river prints', 'vines', 'branching', 'granular', 'flowers', 'environmental sidechain']],

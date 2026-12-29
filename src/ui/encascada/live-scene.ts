@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { sceneFlashes } from '../../sim/flashes'
-import { presets, presetView } from '../../sim/settings'
-import type { Preview } from '../browser'
-import { emit } from '../events'
+import { sceneFlashes } from '@waterfallsim/studio/scene/flashes'
+import { presets, presetView } from '@waterfallsim/studio/scene/settings'
+import type { Preview } from '@waterfallsim/studio/ui/browser'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from '../styles/live-scene.css'
-import '../thumbnail'
+import '@waterfallsim/studio/ui/thumbnail'
 
 /** A scene of the simulator as a photograph. It asks for a still when it
  * comes into view, and runs live only while `playing`. */

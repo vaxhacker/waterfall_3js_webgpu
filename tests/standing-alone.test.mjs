@@ -11,7 +11,7 @@ const parts = {
   'src/sim/dynamics.ts': 20000,
   'src/gpu/solver.ts': 20000,
   'src/gpu/reconstruction.ts': 200,
-  'src/sim/lisp.ts': 1100,
+  'src/sim/waterfall-script.ts': 1100,
   'src/ui/tag-shelf.ts': 700,
   'src/ui/tree-view.ts': 800,
   'src/ui/row-table.ts': 500,
@@ -28,7 +28,7 @@ for (const [part, limit] of Object.entries(parts))
       write: false,
       metafile: true,
       format: 'esm',
-      packages: 'external',
+      external: ['lit', 'three'],
       loader: {
         '.bin': 'empty',
         '.webp': 'empty',
@@ -45,6 +45,8 @@ for (const [part, limit] of Object.entries(parts))
       assert.ok(!files.includes('src/controls/input-dispatcher.ts'), 'Standalone controls loaded the app dispatcher')
     assert.ok(!files.includes('src/sim/settings.ts'), 'settings.ts came along')
     if (part === 'src/first-pipelines.ts') {
+      for (const heavy of ['src/gpu/opening.ts', 'src/sim/machines.ts'])
+        assert.ok(!files.includes(heavy), 'Opening pipelines imported ' + heavy)
       const imports = Object.values(metafile.outputs).flatMap(output => output.imports)
       assert.ok(!imports.some(item => item.path === 'three'), 'Opening pipelines imported Three.js')
     }

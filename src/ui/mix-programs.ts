@@ -1,16 +1,16 @@
-import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPresets, studioPresets, type AudioDesign } from '../sim/audio-design'
-import { analog, resetAnalog } from '../sim/analog-design'
-import { insertDefaults, channelIds } from '../sim/insert-design'
-import { mixerDefaults, mixerKeys, mixerPresets } from '../sim/mixer'
-import { resetTape, tapeKeys } from '../sim/tape-design'
-import { converterKeys } from '../sim/converter-design'
-import { limiter } from '../sim/limiter-design'
-import { resetReturn } from '../sim/return-design'
-import { glueKeys } from '../sim/glue-design'
-import { outputEQDefaults } from '../sim/equalizer'
-import type { Recipe } from './preset-picker'
-import { landscapeEffects } from './landscape-effects'
-import { naturePresets } from '../sim/wildlife'
+import { resetChannels, stripDefaults } from '@waterfallsim/studio/scene/strip-reset'
+import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPresets, studioPresets, type AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
+import { mixerKeys, mixerPresets } from '@waterfallsim/studio/scene/mixer'
+import { tapeKeys } from '@waterfallsim/studio/scene/tape-design'
+import { savedConverterKeys } from '@waterfallsim/studio/scene/converter-design'
+import { outputOwners } from '@waterfallsim/studio/scene/master-output'
+import { resetReturn } from '@waterfallsim/studio/scene/return-design'
+import { glueKeys } from '@waterfallsim/studio/scene/glue-design'
+import { outputEQDefaults } from '@waterfallsim/sdk/audio/eq/bands'
+import type { Recipe } from '@waterfallsim/studio/ui/preset-picker'
+import { landscapeEffects } from '@waterfallsim/studio/ui/landscape-effects'
+import { naturePresets } from '@waterfallsim/studio/scene/wildlife'
 
 const notes: Record<keyof typeof environmentPresets, string> = {
   'Dawn canopy': 'A pair of birds calls across the water in Wheldrake Wood.',
@@ -26,14 +26,13 @@ const notes: Record<keyof typeof environmentPresets, string> = {
 // Every full sound preset is a set of instrument and space values. Keep
 // downstream processing, channel routing and the listener's volume.
 const returns = { ...resetReturn('TapeA'), ...resetReturn('TapeB') }
-const keep = new Set(['audioLevel', ...mixerKeys, ...Object.keys(analog.defaults), ...tapeKeys, ...glueKeys, ...converterKeys,
-  ...Object.keys(outputEQDefaults), ...Object.keys(limiter.defaults), ...Object.keys(returns)])
+const keep = new Set(['audioLevel', ...mixerKeys, ...Object.keys(analog.defaults), ...tapeKeys, ...glueKeys, ...savedConverterKeys,
+  ...Object.keys(outputEQDefaults), ...outputOwners.keys(), ...Object.keys(returns)])
 const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Record<string,string>):Recipe[] =>
   Object.entries(bank).map(([name,values])=>({name,group,
     patch:Object.fromEntries(Object.entries(values).filter(([key])=>!keep.has(key))),
     description:(details?.[name]??'')+' Changes sounds, space and tempo ('+values.audioTempo+' BPM). Keeps strips, Master and picture.'
   }))
-const resetChannels = {...mixerDefaults,...insertDefaults,...Object.assign({}, ...channelIds.map(resetAnalog)),...resetTape('TapeA'),...resetTape('TapeB'),...returns}
 export const soundPrograms:Recipe[] = [
   ...arrangements('Studio',studioPresets),
   ...arrangements('Sessions',sessionPresets,sessionNotes),
@@ -45,7 +44,7 @@ export const soundPrograms:Recipe[] = [
   ...Object.entries(mixerPresets).map(([name,patch])=>({name,patch,partial:true,group:'Channel balances only',
     description:'Changes source strip levels, pan and reverb sends only. Keeps the sound generators, Master and picture.'})),
   {name:'Reset strips and returns',partial:true,group:'Utilities',
-    patch:resetChannels,
-    resolve:s=>({...resetChannels, vintageFX:s.vintageFX?.Master ? {Master:s.vintageFX.Master} : null, vintageEQ:s.vintageEQ?.Master ? {Master:s.vintageEQ.Master} : null}),
-    description:'Reset all channel faders, mutes, solos, sends and channel processors. Keep generators and Master.'}
+    patch:stripDefaults,
+    resolve:s=>resetChannels(s),
+    description:'Restore channel faders, mutes, solos, sends, racks, Echo and the Return B room to their defaults. Keep generators and Master.'}
 ]

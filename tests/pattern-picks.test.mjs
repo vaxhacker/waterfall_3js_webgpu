@@ -46,7 +46,7 @@ test('a new count in the picture is either a pattern or known to be safe', () =>
   // These may run. Each particle keeps its place whatever their number is, so
   // they come and go one at a time. The last two only refine what is there.
   // Emitter instances keep their own index. Tape and bypass switches have just two states.
-  const switches = ['dubSync', 'dubReverse', 'dubFreeze', 'routerBypass', 'routerMute', 'routerFxMute']
+  const switches = ['mistfallDirected', 'dubSync', 'dubReverse', 'dubFreeze', 'routerBypass', 'routerMute', 'routerFxMute']
   for (const key of switches) assert.deepEqual(controls[key].slice(1, 4), [0, 1, 1], key)
   const safe = [...switches, 'emitCount', 'groundFog', 'impactMist', 'ash', 'pollen', 'fireAsh', 'cinders', 'fireflies', 'glitter',
     'fogClouds', 'cityExhaust', 'frontFalls', 'orbitBudget', 'vrExponent']

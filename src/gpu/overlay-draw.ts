@@ -1,14 +1,14 @@
-import type { Settings } from '../sim/settings'
-import { precipitationCount } from '../sim/weather-input'
-import type { Variant } from './coverage'
-import type { prepareHeat } from './heat-draw'
-import { type FireMap, nearFire } from './lava-fire'
-import type { prepareParticles } from './particle-draw'
-import type { RainContacts } from './rain-contacts'
-import type { RenderAssets } from './render-assets'
-import type { QualityLevel } from './render-quality'
-import type { SceneBindings } from './scene-bindings'
-import type { SpherePass } from './suspended'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { precipitationCount } from '@waterfallsim/studio/scene/weather-input'
+import type { Variant } from '@waterfallsim/studio/graphics/coverage'
+import type { prepareHeat } from '@waterfallsim/studio/graphics/heat-draw'
+import { type FireMap, nearFire } from '@waterfallsim/studio/graphics/lava-fire'
+import type { prepareParticles } from '@waterfallsim/studio/graphics/particle-draw'
+import type { RainContacts } from '@waterfallsim/studio/graphics/rain-contacts'
+import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
+import type { SceneBindings } from '@waterfallsim/studio/graphics/scene-bindings'
+import type { SpherePass } from '@waterfallsim/studio/graphics/suspended'
 
 interface Overlays {
   s: Settings
@@ -24,6 +24,7 @@ interface Overlays {
   particles: ReturnType<typeof prepareParticles>
   rain: RainContacts
   contacts: number
+  overPool: boolean
   vents: boolean
   drops: number
   solidCount: number
@@ -46,6 +47,7 @@ export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
     particles,
     rain,
     contacts,
+    overPool,
     vents,
     drops,
     solidCount,
@@ -72,7 +74,7 @@ export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
 
   // The refraction source has already been overwritten at the waterline.
   // Draw the air in front of it using the depth of the completed scene.
-  const air = fire || contacts || particles.active
+  const air = fire || contacts || overPool || particles.active
   if (air) {
     pass?.end()
     pass = overlay(attachments.readDepth)
@@ -84,6 +86,10 @@ export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
       pass.setPipeline(primary(p.lavaBlaze))
       pass.setBindGroup(1, fire.inputs(attachments.readDepth.view))
       pass.draw(nearFire.boxVertices, nearFire.boxes)
+    }
+    if (overPool) {
+      pass.setPipeline(primary(p.crown))
+      pass.draw(96 * 6, 8)
     }
     if (contacts) {
       pass.setPipeline(primary(p.rainContacts))

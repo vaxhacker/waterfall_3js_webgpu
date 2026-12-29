@@ -1,5 +1,5 @@
-import { relicRecipes, relics, relicTerrain } from '../sim/relics'
-import type { ParameterBankSpec } from './parameter-bank'
+import { relicRecipes, relics, relicTerrain } from '@waterfallsim/studio/scene/relics'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const relicBank = {
   title: 'Flooded city',

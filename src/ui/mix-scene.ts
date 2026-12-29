@@ -1,10 +1,10 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import type { Crossfader, Side } from '../sim/crossfader'
-import { sideFlashes } from '../sim/flashes'
-import { emit } from './events'
-import { icon } from './icons'
-import { MixPiece } from './mix-part'
-import './thumbnail'
+import type { Crossfader, Side } from '@waterfallsim/studio/scene/crossfader'
+import { sideFlashes } from '@waterfallsim/studio/scene/flashes'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { MixPiece } from '@waterfallsim/studio/ui/mix-part'
+import '@waterfallsim/studio/ui/thumbnail'
 import styles from './styles/mix-scene.css'
 
 /** One scene of the mix. Press it to choose another.

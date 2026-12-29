@@ -24,6 +24,11 @@ export async function checkGate(page) {
   try {
     const line = face.getByRole('slider', { name: 'Threshold line' }), box = await line.boundingBox()
     assert.equal(await face.locator('flow-slider').count(), 6)
+    assert.equal(await face.locator('maker-mark').count(), 1)
+    await face.getByText(/Gain preview/).waitFor()
+    const gain = face.getByRole('meter', { name: 'Gate gain preview' })
+    assert.equal(await gain.getAttribute('aria-valuetext'), '0 dB')
+    assert.match(await face.locator('.limits').innerText(), /Open -42.0 · Close -46.0/)
     // A press alone changes nothing. A drag up raises the line.
     const x = box.x + box.width / 2, y = box.y + box.height / 2
     await page.mouse.move(x, y)
@@ -51,6 +56,8 @@ export async function checkGate(page) {
     assert.equal(await read('Threshold'), -80)
     await face.getByRole('combobox', { name: 'Gate preset' }).selectOption({ label: 'Step back' })
     assert.deepEqual([await read('Threshold'), await read('Floor'), await read('Release')], [-32, -12, 600])
+    const floorMarker = gain.locator('[part="marker"]')
+    assert.equal(await floorMarker.evaluate(node => node.style.getPropertyValue('--at')), '85%')
     await face.getByRole('slider', { name: 'Floor', exact: true }).press('End')
     assert.match(await face.locator('em[role=status]').innerText(), /nothing closes/)
     const stale = await face.locator('gate-lane').evaluate(async el => {
@@ -92,15 +99,18 @@ export async function checkGate(page) {
       draw(false)
       values[0] = -5
       draw(false)
-      const kept = lane.levels.includes(-8) && lane.levels.includes(-5)
+      const kept = lane.shadowRoot.querySelector('span').textContent.includes('-5.0 dB') && lane.levels.includes(-8) && lane.levels.includes(-5)
       values = Float32Array.of(-70, -60, -1)
       draw(true)
-      const replaced = lane.levels.includes(-70) && !lane.opens.some(Boolean) && !lane.levels.some(db => db > -70)
+      const replaced = lane.gains.includes(-60) && lane.levels.includes(-70) && !lane.opens.some(Boolean) && !lane.levels.some(db => db > -70)
+      const gauge = lane.shadowRoot.querySelector('level-gauge')
+      for (let i = 0; i < 20; i++) draw(false)
+      const settled = gauge.label === 'Gate gain' && gauge.value === -60 && gauge.marker === -80
       values = undefined
       draw(false)
-      return { kept, replaced, cleared: lane.levels.every(db => db === -80) && lane.lift === 1 && el.open === undefined }
+      return { kept, replaced, settled, cleared: gauge.value === 0 && lane.levels.every(db => db === -80) && !lane.gains.some(Boolean) && lane.lift === 1 && el.open === undefined }
     })
-    assert.deepEqual(trace, { kept: true, replaced: true, cleared: true }, 'Gate history belongs to one running processor')
+    assert.deepEqual(trace, { kept: true, replaced: true, settled: true, cleared: true }, 'Gate history belongs to one running processor')
   } finally {
     await bench.evaluate(el => el.remove())
     await page.setViewportSize(size)

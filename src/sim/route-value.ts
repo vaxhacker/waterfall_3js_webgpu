@@ -1,6 +1,6 @@
-import { logarithmicDial } from './dials'
-import { insertOwners } from './insert-design'
-import { controls, type Parameter, type RouteRange } from './settings'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { insertOwners } from '@waterfallsim/studio/scene/insert-design'
+import { controls, type Parameter, type RouteRange } from '@waterfallsim/studio/scene/settings'
 
 const unit = (v: number) => Math.min(1, Math.max(0, v))
 // The detector already includes depth. Match the envelope shown in SC,
@@ -41,12 +41,16 @@ function eqTravel(key: string) {
 }
 
 /** A held control, an oscillator and a detector move the same dial. */
-export function relativeValue(key: Parameter, origin: number, delta: number, rest?: number) {
+export function relativeValue(key: Parameter, origin: number, delta: number, rest?: number, relativeRoom = true) {
   const [, low, high, step] = controls[key]
   const span = delta ? eqTravel(key) : undefined
   const calibrated = span && origin >= span[0] && origin <= span[1]
   const min = calibrated ? span[0] : low
-  const max = calibrated ? span[1] : high
+  // The first 20 rooms belong to the original bank. A mapped range
+  // or a newer room as the starting point unlocks the extended bank.
+  const oldRoom = relativeRoom && origin <= 19 && (key === 'audioRoom' ||
+    (key.startsWith('audioFx') && key.endsWith('Room')))
+  const max = calibrated ? span[1] : oldRoom ? 19 : high
   const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
   return Math.max(min, Math.min(max, step === 1 && x !== rest ? Math.round(x) : x))
 }
@@ -60,7 +64,7 @@ export function combineRoutes(key: Parameter, source: number, mapped: number, we
   // parked at .25× and 4× share the dial at 2.125×. A relative move then scales
   // this result by (max/min)^delta on a log dial.
   const origin = !rangeMoves ? source : weight > 1 ? mapped / weight : source * (1 - weight) + mapped
-  return relativeValue(key, origin, delta, source)
+  return relativeValue(key, origin, delta, source, !weight)
 }
 
 export function rangeValue(key: Parameter, range: RouteRange, signal: number, mic: boolean, reverse: boolean, depth = 1) {

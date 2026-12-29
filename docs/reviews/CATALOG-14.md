@@ -2,12 +2,12 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-547 scenes across 93 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+551 scenes across 94 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 30 | 30 |
-| [02 · Landmarks and expeditions](#group-02) | 85 | 57 |
+| [02 · Landmarks and expeditions](#group-02) | 89 | 57 |
 | [03 · Material studies](#group-03) | 41 | 31 |
 | [04 · Space and planetary light](#group-04) | 42 | 42 |
 | [05 · Optical and kinetic studies](#group-05) | 18 | 18 |
@@ -188,6 +188,13 @@
 - [ ] 545 · [High Shoals Falls](https://thewaterfall.co/#p=tgppkf)
 - [ ] 546 · [Stone Mountain Falls](https://thewaterfall.co/#p=1mbprvr)
 - [ ] 547 · [Window Falls](https://thewaterfall.co/#p=6w8tdb)
+
+### Pacific coast
+
+- [ ] 548 · [Torrey Pines Falls](https://thewaterfall.co/#p=2izfy3)
+- [ ] 549 · [Del Mar at Low Tide](https://thewaterfall.co/#p=yvkruv)
+- [ ] 550 · [Moonlight Beach Break](https://thewaterfall.co/#p=1cf92co)
+- [ ] 551 · [La Jolla Shores](https://thewaterfall.co/#p=1m2ytxa)
 
 <a id="group-03"></a>
 

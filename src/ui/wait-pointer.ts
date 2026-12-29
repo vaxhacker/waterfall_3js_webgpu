@@ -1,6 +1,6 @@
-import { desktopFor } from '../sim/desktops'
-import type { Settings } from '../sim/settings'
-import { windowTokens } from './window-theme'
+import { desktopFor } from '@waterfallsim/studio/scene/desktops'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { windowTokens } from '@waterfallsim/studio/ui/window-theme'
 
 /** Desktops that draw smooth lines. The older ones are made of whole pixels. */
 const smooth = new Set(['luna', 'aero', 'metro', 'fluent', 'aqua', 'brushed', 'dark'])

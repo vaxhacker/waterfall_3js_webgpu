@@ -1,5 +1,5 @@
-import type { BoulderShape } from './boulder-shapes'
-import type { RockShape } from './rock-shapes'
+import type { BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import type { RockShape } from '@waterfallsim/studio/scene/rock-shapes'
 
 /** A channel across the crown. Drift follows the downhill direction of the
  * Wedge in world space. Spread opens a fan, lip lifts the sheet off a Block. */

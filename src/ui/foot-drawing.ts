@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
-import type { RedwoodLook } from './redwood-drawing'
-import { requiredElements } from './required-element'
-import { sheetOf } from './sheet-helper'
+import { LivePicture, showPicture, type Sheet } from '@waterfallsim/studio/ui/live-picture'
+import type { RedwoodLook } from '@waterfallsim/studio/ui/redwood-drawing'
+import { requiredElements } from '@waterfallsim/sdk/dom'
+import { sheetOf } from '@waterfallsim/studio/ui/sheet-helper'
 import styles from './styles/foot-drawing.css'
 
 /** The foot of a redwood in the fog. It stands in for the picture of one while that is still to come. */

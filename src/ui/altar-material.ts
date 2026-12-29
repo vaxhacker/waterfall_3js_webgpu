@@ -1,4 +1,4 @@
-import type { AltarStone } from '../sim/altar'
+import type { AltarStone } from '@waterfallsim/studio/scene/altar'
 
 type RGB = [number, number, number]
 export const stoneColors: Record<AltarStone, RGB> = {

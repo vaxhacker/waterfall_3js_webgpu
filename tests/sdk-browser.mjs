@@ -1,0 +1,412 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
+import { transferEQ } from '../build/sdk-eq.mjs'
+import { launchChrome } from './launch-chrome.mjs'
+import { checkInstalledEQ } from './sdk-audio-browser.mjs'
+
+async function controls(page, mobile) {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(pathToFileURL(resolve('.cache/sdk/controls.html')).href)
+  const css = page.locator('#css')
+  const initial = await css.innerText()
+  assert.match(initial, /135deg, #ff482e, 46%, #ffea83/)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.locator('#swap').click()
+  assert.match(await css.innerText(), /#ffea83, 46%, #ff482e/)
+  await page.getByLabel('Custom start color').fill('#336699')
+  assert.match(await css.innerText(), /#336699/)
+  await page.locator('#reset').click()
+  const start = page.locator('#start')
+  await start.selectOption({ label: 'Cobalt' })
+  await page.locator('#end').selectOption({ label: 'Mint' })
+  assert.equal(await start.inputValue(), '5')
+  await page.getByLabel('Angle', { exact: true }).fill('90')
+  const midpoint = page.getByLabel('Midpoint', { exact: true })
+  await midpoint.fill('69')
+  await midpoint.press('ArrowRight')
+  const edited = 'background: linear-gradient(90deg, #2843ef, 70%, #84efd0);'
+  assert.equal(await css.innerText(), edited)
+  const motion = page.getByRole('button', { name: 'Animate preview' })
+  if (mobile) await motion.tap()
+  else await motion.click()
+  assert.equal(await motion.getAttribute('aria-pressed'), 'true')
+  const seconds = page.getByRole('spinbutton')
+  await seconds.fill('90')
+  await seconds.press('Tab')
+  assert.equal(await seconds.inputValue(), '60')
+  assert.equal(await page.locator('#preview').evaluate(el => el.style.animationDuration), '60s')
+  assert.equal(await css.innerText(), edited)
+  await page.locator('#reset').click()
+  assert.equal(await css.innerText(), initial)
+  assert.equal(await motion.getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(errors, [])
+  if (process.env.SDK_PICTURES) {
+    await page.screenshot({ path: resolve(process.env.SDK_PICTURES, mobile ? 'phone.png' : 'desktop.png'), fullPage: true })
+  }
+}
+
+async function notes(page, mobile) {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(pathToFileURL(resolve('.cache/sdk/notes.html')).href)
+  const editor = page.locator('#editor')
+  const timeline = page.locator('#timeline')
+  const ideas = page.locator('[data-note="ideas"]')
+  const journal = page.locator('[data-note="field"]')
+  const status = page.locator('#status')
+  const text = 'Low tide at sunrise'
+  assert.ok(await page.locator('#undo').isDisabled())
+  await editor.pressSequentially(text)
+  assert.equal(await timeline.inputValue(), '1')
+  await editor.press('Control+z')
+  assert.equal(await editor.inputValue(), '')
+  await editor.press('Control+Shift+z')
+  assert.equal(await editor.inputValue(), text)
+  if (mobile) await ideas.tap()
+  else await ideas.click()
+  await editor.fill('Develop the film')
+  await journal.click()
+  assert.equal(await editor.inputValue(), text)
+  await editor.fill('Low tide at sunrise. The herons are back.')
+  await timeline.fill('1')
+  assert.equal(await editor.inputValue(), text)
+  await page.reload()
+  assert.equal(await editor.inputValue(), text)
+  assert.ok(await page.locator('#redo').isEnabled())
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (process.env.SDK_PICTURES) {
+    const file = mobile ? 'notes-phone.png' : 'notes-desktop.png'
+    await page.screenshot({ path: resolve(process.env.SDK_PICTURES, file), fullPage: true })
+  }
+  const saving = page.waitForEvent('download')
+  await page.locator('#save').click()
+  const saved = await saving
+  assert.equal(saved.suggestedFilename(), 'daybook.json')
+  const path = await saved.path()
+  const parsed = JSON.parse(await readFile(path, 'utf8'))
+  assert.deepEqual(parsed.notes.ideas.values, ['', 'Develop the film'])
+  parsed.notes.field.values[1] = 'Should never appear'
+  parsed.notes.list.values.push(3)
+  const input = page.locator('#file')
+  await input.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(parsed)) })
+  await status.getByText(/Cannot open/).waitFor()
+  assert.equal(await editor.inputValue(), text)
+  await page.locator('#redo').click()
+  assert.match(await editor.inputValue(), /herons/)
+  await page.locator('#undo').click()
+  await editor.fill('A new draft')
+  assert.ok(await page.locator('#redo').isDisabled())
+  await input.setInputFiles(path)
+  await status.getByText('Opened notebook').waitFor()
+  assert.equal(await editor.inputValue(), text)
+  assert.ok(await page.locator('#redo').isEnabled())
+  await page.locator('#restore').click()
+  assert.equal(await editor.inputValue(), text)
+  assert.ok(await page.locator('#redo').isDisabled())
+  await page.locator('#undo').click()
+  assert.match(await editor.inputValue(), /herons/)
+  await page.locator('#search').fill('film')
+  assert.ok(await journal.isHidden())
+  await ideas.click()
+  assert.equal(await editor.inputValue(), 'Develop the film')
+  assert.deepEqual(errors, [])
+}
+
+// A single impulse, at a different frame and ear on each track. No device.
+function clip(channel, frame, length) {
+  const buffer = Buffer.alloc(44 + 4 * length)
+  buffer.write('RIFF')
+  buffer.writeUInt32LE(buffer.length - 8, 4)
+  buffer.write('WAVEfmt ', 8)
+  buffer.writeUInt32LE(16, 16)
+  buffer.writeUInt16LE(1, 20)
+  buffer.writeUInt16LE(2, 22)
+  buffer.writeUInt32LE(48000, 24)
+  buffer.writeUInt32LE(192000, 28)
+  buffer.writeUInt16LE(4, 32)
+  buffer.writeUInt16LE(16, 34)
+  buffer.write('data', 36)
+  buffer.writeUInt32LE(buffer.length - 44, 40)
+  buffer.writeInt16LE(16000, 44 + 4 * frame + 2 * channel)
+  return { name: 'Impulse-' + channel + '.wav', mimeType: 'audio/wav', buffer }
+}
+
+async function mixer(page, mobile, work) {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(pathToFileURL(resolve('.cache/sdk/mixer.html')).href)
+  const left = page.locator('[data-track="0"]')
+  const right = page.locator('[data-track="1"]')
+  const curve = track => track.locator('.response').getAttribute('d')
+  const save = async button => {
+    const saving = page.waitForEvent('download')
+    await button.click()
+    return (await saving).path()
+  }
+  assert.ok(await page.locator('#play').isDisabled())
+  assert.ok(await page.locator('#export').isDisabled())
+  const initial = await curve(right)
+  assert.ok(initial.startsWith('M4.00,'))
+  await left.locator('select').selectOption({ label: 'Wide banks' })
+  const preset = await curve(left)
+  await left.getByLabel('Track 1 Trim').fill('-6')
+  const edited = await curve(left)
+  assert.notEqual(edited, preset)
+  await left.locator('.undo').click()
+  assert.equal(await curve(left), preset)
+  await left.locator('.redo').click()
+  assert.equal(await curve(left), edited)
+  assert.equal(await curve(right), initial)
+  assert.ok(await right.locator('.undo').isDisabled())
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (process.env.SDK_PICTURES) {
+    const file = mobile ? 'mixer-phone.png' : 'mixer-desktop.png'
+    await page.screenshot({ path: resolve(process.env.SDK_PICTURES, file), fullPage: true })
+  }
+  const setup = await save(left.locator('.save'))
+  const parsed = JSON.parse(await readFile(setup, 'utf8'))
+  assert.equal(Object.keys(parsed.values).length, 91)
+  assert.equal(parsed.values.audioEqTrim, -6)
+  await right.locator('.setup').setInputFiles(setup)
+  await right.getByText('EQ loaded').waitFor()
+  assert.equal(await curve(right), edited)
+  await right.locator('.setup').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await right.getByText(/Invalid EQ/).waitFor()
+  assert.equal(await curve(right), edited)
+  await right.locator('.undo').click()
+  assert.equal(await curve(right), initial)
+  for (const [channel, track] of [left, right].entries()) {
+    await track.locator('select').selectOption({ label: 'Flat' })
+    const file = clip(channel, channel ? 1024 : 256, channel ? 4096 : 2048)
+    await track.locator('.audio').setInputFiles(file)
+    await track.getByText(/Impulse-/).waitFor()
+  }
+  await left.locator('.level input').fill('50')
+  assert.ok(await page.locator('#play').isEnabled())
+  async function render() {
+    const result = await readFile(await save(page.locator('#export')))
+    assert.equal(result.toString('ascii', 0, 4), 'RIFF')
+    assert.equal(result.readUInt32LE(24), 48000)
+    assert.equal(result.length, 44 + 4096 * 4)
+    return [result.readInt16LE(44 + 256 * 4), result.readInt16LE(46 + 1024 * 4)]
+  }
+  assert.deepEqual(await render(), [8000, 6400])
+  assert.equal(await page.locator('.lanes svg').count(), 2)
+  const solo = left.locator('[data-setting="solo"]')
+  if (mobile) await solo.tap()
+  else await solo.click()
+  assert.deepEqual(await render(), [8000, 0])
+  await left.locator('.undo').click()
+  assert.deepEqual(await render(), [8000, 6400])
+  await left.getByLabel('Track 1 Pan').fill('100')
+  const panned = await readFile(await save(page.locator('#export')))
+  assert.equal(panned.readInt16LE(44 + 256 * 4), 0)
+  assert.equal(panned.readInt16LE(46 + 256 * 4), 8000)
+  await left.locator('.undo').click()
+  await page.locator('#seek').fill('0.01')
+  assert.equal(await page.locator('#status').innerText(), 'Paused')
+  assert.deepEqual(await render(), [8000, 6400])
+  await page.locator('#stop').click()
+  assert.equal(await page.locator('#position').innerText(), '0:00.00')
+  const mute = right.locator('[data-setting="mute"]')
+  if (mobile) await mute.tap()
+  else await mute.click()
+  assert.deepEqual(await render(), [8000, 0])
+  await left.getByLabel('Track 1 Trim').fill('-6')
+  // WAV decoding, float processing and PCM rounding can differ by one 16-bit step.
+  const [trimmed, silent] = await render()
+  assert.ok(Math.abs(trimmed - 8000 * 10 ** (-6 / 20)) <= 1, 'Incorrect -6 dB trim')
+  assert.equal(silent, 0)
+  await left.locator('[data-setting="bypass"]').click()
+  assert.deepEqual(await render(), [8000, 0])
+
+  // Exercise the Play and Stop handlers using a controllable offline clock.
+  // The browser never opens a speaker route, even when the test fails.
+  await page.evaluate(() => {
+    window.AudioContext = class extends OfflineAudioContext {
+      constructor({ sampleRate }) {
+        super(2, 8192, sampleRate)
+        window.playback = this
+      }
+      async resume() {}
+      async close() {}
+    }
+  })
+  await page.locator('#play').click()
+  assert.ok(await page.locator('#stop').isEnabled())
+  await page.locator('#stop').click()
+  assert.ok(await page.locator('#play').isEnabled())
+  await mute.click()
+  await page.locator('#play').click()
+  const peaks = await page.evaluate(async () => {
+    const mix = await window.playback.startRendering()
+    return [0, 1].map(channel => mix.getChannelData(channel).findIndex(sample => Math.abs(sample) > 0.01))
+  })
+  assert.deepEqual(peaks, [2400 + 256, 2400 + 1024])
+  await page.getByText('Ready', { exact: true }).waitFor()
+  assert.ok(await page.locator('#play').isEnabled())
+
+  // Transfer a real studio strip through the installed app and back to Master.
+  const scene = 'tests/fixtures/mix-v1.json'
+  const setupPath = resolve(work, 'falls-' + mobile + '.json')
+  const resultPath = resolve(work, 'edited-' + mobile + '.json')
+  const masterPath = resolve(work, 'master-' + mobile + '.json')
+  await transferEQ(['export', scene, 'Falls', setupPath])
+  await left.locator('.setup').setInputFiles(setupPath)
+  await left.getByText('EQ loaded').waitFor()
+  await left.getByLabel('Track 1 Trim').fill('-7.5')
+  const saved = await save(left.locator('.save'))
+  await transferEQ(['apply', scene, 'Master', saved, resultPath])
+  await transferEQ(['export', resultPath, 'Master', masterPath])
+  const original = JSON.parse(await readFile(setupPath, 'utf8'))
+  const master = JSON.parse(await readFile(masterPath, 'utf8'))
+  assert.deepEqual(master.values, { ...original.values, audioEqTrim: -7.5 })
+  await right.locator('.clear').click()
+  await left.locator('.clear').click()
+  assert.ok(await page.locator('#play').isDisabled())
+  assert.ok(await page.locator('#export').isDisabled())
+  assert.ok(await page.locator('.lanes').isHidden())
+  assert.deepEqual(errors, [])
+}
+
+async function input(page, mobile) {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  // No hardware access. A denied request is one of the supported host paths.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', { value() { throw Error('Unavailable') } })
+  })
+  await page.goto(pathToFileURL(resolve('.cache/sdk/input.html')).href)
+  const physical = page.locator('#physical')
+  const active = page.locator('#active')
+  const demo = page.locator('#step')
+  const advance = () => mobile ? demo.tap() : demo.click()
+  const reading = panel => panel.locator('.channels').innerText()
+  await advance()
+  assert.match(await reading(physical), /Cross/)
+  assert.equal(await reading(active), 'Idle')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (process.env.SDK_PICTURES) {
+    const file = mobile ? 'input-phone.png' : 'input-desktop.png'
+    await page.screenshot({ path: resolve(process.env.SDK_PICTURES, file), fullPage: true })
+  }
+  await advance()
+  assert.equal(await reading(physical), 'Idle')
+  await advance()
+  assert.equal(await reading(physical), await reading(active))
+  assert.match(await active.locator('output').innerText(), /0.71.*-0.71/)
+  await advance()
+  assert.equal(await reading(active), 'Idle')
+  await page.keyboard.down('ArrowLeft')
+  assert.match(await reading(active), /Left stick/)
+  await page.keyboard.down('Control')
+  await page.keyboard.up('ArrowLeft')
+  await page.keyboard.up('Control')
+  assert.equal(await reading(active), 'Idle')
+  await page.keyboard.down('ArrowRight')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  assert.equal(await reading(active), 'Idle')
+  await page.keyboard.up('ArrowRight')
+  await page.locator('#zone').fill('60')
+  const stick = physical.locator('svg')
+  await stick.scrollIntoViewIfNeeded()
+  const box = await stick.boundingBox()
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width * 0.6, y)
+  await page.mouse.down()
+  assert.equal(await reading(active), 'Idle')
+  await page.mouse.move(box.x + box.width * 0.9, y)
+  assert.match(await reading(active), /Left stick/)
+  await page.mouse.up()
+  assert.equal(await reading(active), 'Idle')
+  await page.locator('#connect').click()
+  assert.match(await page.locator('#status').innerText(), /unavailable/)
+  assert.equal(await page.locator('#connect').getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(errors, [])
+}
+
+export async function checkBrowser(installedSource, work) {
+  const reference = await build({
+    entryPoints: ['src/sim/equalizer.ts'], bundle: true, write: false, format: 'esm',
+  })
+  const browser = await launchChrome({
+    channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],
+  })
+  try {
+    for (const mobile of [false, true]) {
+      const page = await browser.newPage({
+        viewport: mobile ? { width: 360, height: 780 } : { width: 1152, height: 768 },
+        hasTouch: mobile, offline: true,
+      })
+      page.setDefaultTimeout(5000)
+      await controls(page, mobile)
+      console.log('Passed installed controls on', mobile ? 'phone' : 'desktop')
+      await notes(page, mobile)
+      console.log('Passed installed history on', mobile ? 'phone' : 'desktop')
+      await mixer(page, mobile, work)
+      console.log('Passed EQ exchange and WAV export on', mobile ? 'phone' : 'desktop')
+      await input(page, mobile)
+      console.log('Passed controller demo and keyboard release on', mobile ? 'phone' : 'desktop')
+      await page.close()
+    }
+    const page = await browser.newPage({ offline: true })
+    console.log('Offline audio comparison', await checkInstalledEQ(page, installedSource, reference.outputFiles[0].text))
+  } finally {
+    await browser.close()
+  }
+}
+
+// The installed project must boot without checkout files or a graphics device.
+// Exercise the public error paths deliberately. Pixel checks need a real adapter.
+export async function checkStudioBrowser(folder) {
+  const browser = await launchChrome({
+    channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],
+  })
+  try {
+    const page = await browser.newPage({ offline: true })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'gpu', { value: undefined })
+      window.cameraRequests = 0
+      Object.defineProperty(navigator, 'mediaDevices', { value: {
+        getUserMedia: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
+      } })
+    })
+    const open = name => page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)
+    await open('index')
+    await page.waitForFunction(() => {
+      const host = document.querySelector('cascade-lab')
+      return host?.matches(':defined') && host.shadowRoot?.querySelector('canvas') && !!host.error
+    })
+    assert.match(await page.locator('cascade-lab').evaluate(host => host.error), /WebGPU is unavailable/)
+    await open('waterfall')
+    await page.getByText(/WebGPU is unavailable/).waitFor()
+    const initial = await page.locator('h2').innerText()
+    await page.locator('#next').click()
+    assert.notEqual(await page.locator('h2').innerText(), initial)
+    await page.locator('img').waitFor({ state: 'visible' })
+    await page.locator('#previous').click()
+    assert.equal(await page.locator('h2').innerText(), initial)
+    await open('video')
+    const mosaic = page.getByLabel('Mosaic', { exact: true })
+    await mosaic.fill('71')
+    assert.equal(await mosaic.getAttribute('aria-valuetext'), '71 %')
+    await page.getByRole('button', { name: 'Clean', exact: true }).click()
+    assert.equal(await mosaic.inputValue(), '0')
+    await page.getByRole('button', { name: 'Echo', exact: true }).click()
+    assert.equal(await mosaic.inputValue(), '40')
+    await page.locator('#start').click()
+    await page.getByText(/WebGPU is unavailable/).waitFor()
+    assert.equal(await page.locator('#camera').isDisabled(), true)
+    assert.equal(await page.evaluate(() => window.cameraRequests), 0)
+    assert.deepEqual(errors, [])
+    console.log('Passed offline startup without a GPU for the installed shell, viewer and video controls')
+  } finally {
+    await browser.close()
+  }
+}

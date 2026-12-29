@@ -1,8 +1,9 @@
 import { css, LitElement, type CSSResultArray, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { Crossfader, Side } from '../sim/crossfader'
-import { presets } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import type { Crossfader, Side } from '@waterfallsim/studio/scene/crossfader'
+import { presets } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 
 const parts = new Set<MixPart>()
 /** The A/B mix moves by itself and has controls in more than one window. Call
@@ -62,7 +63,7 @@ export abstract class MixPart extends LitElement {
  * the grid or row of the owner. It keeps the owner's type and colors, which
  * the window theme can set on the glass around it. */
 export abstract class MixPiece extends MixPart {
-  static override styles = [...super.styles, css`:host {
+  static override styles = [...keyStyles, css`:host {
     display: contents;
     color: inherit;
     font: inherit;

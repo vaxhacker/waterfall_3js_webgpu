@@ -1,4 +1,4 @@
-import { rippleHeight, type TensionSample } from './tension-model'
+import { rippleHeight, type TensionSample } from '@waterfallsim/studio/ui/tension-model'
 
 /** The same instant makes the spacing of two liquids easy to compare.
  * The view is 135 mm wide for water. Keep at least a few crests in frame

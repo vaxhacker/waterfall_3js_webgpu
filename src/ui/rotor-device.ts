@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { rotor, rotorPresets, rotorSpeeds, type RotorFrame } from '../sim/rotor-design'
-import { MeteredInsert } from './insert-status'
-import { VisibleMeter } from './visible-meter'
-import './rotor-reservoir'
+import { rotor, rotorPresets, rotorSpeeds, type RotorFrame } from '@waterfallsim/studio/scene/rotor-design'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import '@waterfallsim/studio/ui/rotor-reservoir'
 import style from './styles/rotor-device.css'
 
 class RotorDevice extends MeteredInsert<keyof RotorFrame> {

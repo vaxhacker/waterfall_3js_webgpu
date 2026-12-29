@@ -1,7 +1,7 @@
-import { channelIds, type TrackId } from './insert-design'
-import { deckKey } from './tape-address'
-import { headKeys, type TapeHead } from './tape-design'
-import type { Settings, Parameter } from './settings'
+import { channelIds, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { deckKey } from '@waterfallsim/studio/scene/tape-address'
+import { headKeys, type TapeHead } from '@waterfallsim/studio/scene/tape-design'
+import type { Settings, Parameter } from '@waterfallsim/studio/scene/settings'
 
 /** Grouping is an edit operation. Never resample another strip's audio or
  * touch its modulation routes. That preserves per-strip automation, works

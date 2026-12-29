@@ -27,8 +27,8 @@ async function soundSource() {
     stdin: {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
-        export { audioNodes } from './src/sim/audio-nodes'
-        export { dryDSP } from './src/sim/dry-dsp'
+        export { createStudio } from './src/sim/sound-studio'
+        export { HapticMix } from './src/sim/haptic-mix'
         export { SlideTrack } from './src/sim/slides'
         export { rooms as reverbRooms } from './src/sim/reverb-design'
         export { eventLog } from './src/sim/event-log'
@@ -62,86 +62,169 @@ async function soundPage(t) {
   return { page, source }
 }
 
-test('saved Dry bypass passes both channels unchanged from the first sample', async (t) => {
+test('the Limiter rack meter preserves float peaks above the playback guard on both channels', async t => {
   const { page, source } = await soundPage(t) ?? {}
   if (!page) return
-  const measurements = await page.evaluate(async (source) => {
-    const { audioNodes, defaults, dryDSP } =
-      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+  const rows = await page.evaluate(async code => {
+    const { SoundMixer, defaults } = await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
     const rows = []
-    for (const rate of [32000, 44100, 48000, 96000]) {
-      // Allow the echo and both trails enough time to come back if a tap leaks.
-      const ctx = new OfflineAudioContext(2, Math.round(1.6 * rate), rate)
-      const bus = dryDSP(audioNodes(ctx))
-      const input = ctx.createBuffer(2, ctx.length, rate)
-      const player = ctx.createBufferSource()
-      for (const ear of [0, 1]) {
-        const signal = input.getChannelData(ear)
-        for (let i = 0; i < .2 * rate; i++) signal[i] = (ear ? -.4 : .6) * Math.cos(i * (ear ? .21 : .037))
+    for (const rate of [44100, 48000, 96000]) {
+      const ctx = new OfflineAudioContext(2, rate / 4, rate)
+      const mixer = new SoundMixer(ctx)
+      mixer.update(0, 9, {
+        ...defaults, audioLevel: 0, audioLimiterBypass: 1, audioImageBypass: 1, effectChains: { Master: [] },
+      }, 0)
+      await mixer.ready
+      // Inject known stereo samples at the limiter input. Disconnect the
+      // listener path so only the guard's direct output reaches this render.
+      mixer.fade.monitor.gain.value = 0
+      mixer.output.disconnect(ctx.destination)
+      const signal = ctx.createBuffer(2, ctx.length, rate)
+      for (const [ear, level] of [.75, -1.25].entries()) {
+        const samples = signal.getChannelData(ear)
+        samples.fill(level / 4)
+        samples.fill(level, Math.floor(ctx.length / 2))
       }
-      player.buffer = input
-      player.connect(bus.input)
-      bus.output.connect(ctx.destination)
-      bus.update({ ...defaults, audioDrive: 43, audioCutoff: 3310, audioOrbit: 65, audioEcho: 48, audioTempo: 119,
-        audioDriveOff: 1, audioCutoffOff: 1, audioOrbitOff: 1, audioEchoOff: 1 })
-      player.start()
-      const output = await ctx.startRendering()
-      for (const ear of [0, 1]) {
-        const reference = input.getChannelData(ear)
-        const error = output.getChannelData(ear).reduce((peak, x, i) => Math.max(peak, Math.abs(x - reference[i])), 0)
-        rows.push({ rate, ear, error })
-      }
+      const input = ctx.createBufferSource()
+      input.buffer = signal
+      input.connect(mixer.fade.image.output)
+      input.start()
+      mixer.fade.limit.connect(ctx.destination)
+      const meter = () => [...mixer.meterLevels('Master', 'Limiter')]
+      meter()
+      const audio = await ctx.startRendering()
+      const frame = i => [0, 1].map(ear => audio.getChannelData(ear)[i])
+      rows.push({ rate, peaks: meter(), quiet: frame(2048), loud: frame(ctx.length - 1) })
+      mixer.close()
     }
     return rows
   }, source)
-  for (const row of measurements) assert.ok(row.error < 1e-6, JSON.stringify(row))
+  for (const { rate, peaks, quiet, loud } of rows) {
+    assert.deepEqual(quiet, [.1875, -.3125], `linear playback at ${rate} Hz`)
+    assert.deepEqual(loud, [38 / 64, -38 / 64], `protected playback at ${rate} Hz`)
+    assert.deepEqual(peaks, [.75, 1.25], `float sample peaks at ${rate} Hz`)
+  }
 })
 
-test('Dry uses the saved tone on attack and keeps bypassed notes out of Dotted echo', async (t) => {
+test('Haptics processes only the send, follows the fade and lets either device be removed', async t => {
   const { page, source } = await soundPage(t) ?? {}
   if (!page) return
-  const rows = await page.evaluate(async (source) => {
-    const { audioNodes, defaults, dryDSP } =
-      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+  const rows = await page.evaluate(async code => {
+    const { HapticMix } = await import(URL.createObjectURL(new Blob([code], {type:'text/javascript'})))
+    const mix = new HapticMix()
+    const chain = mix.chain
+    const rows = []
+    for (const [hz, devices, db = 0, level = 1] of [
+      [90,chain], [12,chain], [1400,chain], [1400,['Limiter']], [90,['EQ']], [90,[]], [90,[],-12], [90,[],0,0],
+    ]) {
+      const ctx = new OfflineAudioContext(2,24000,48000)
+      const source = ctx.createOscillator(), weight = ctx.createConstantSource()
+      source.frequency.value = hz
+      weight.offset.value = level
+      source.start()
+      weight.start()
+      mix.setChain(devices)
+      mix.setSend('Falls',0)
+      mix.setLevel(db)
+      mix.update(ctx, (_, connect) => connect(source,weight,.5))
+      const graph = mix.graph
+      await Promise.all([graph.eq?.ready,graph.limiter?.ready])
+      const rendered = await ctx.startRendering()
+      const data = new Float32Array(graph.meter.fftSize)
+      graph.meter.getFloatTimeDomainData(data)
+      const leaked = [0,1].some(channel => rendered.getChannelData(channel).some(sample => sample !== 0))
+      rows.push({peak:Math.max(...data.map(Math.abs)), leaked, limiter:graph.limiter?.meter?.state})
+      mix.stop()
+    }
+    return rows
+  },source)
+  assert(rows.every(row => !row.leaked))
+  const [bass,sub,high,noEQ,noLimiter,raw,attenuated,closed] = rows
+  assert.equal(bass.limiter,'active')
+  assert(bass.peak > .25 && bass.peak < .37)
+  assert(sub.peak < .01 && high.peak < .01)
+  assert(noEQ.peak > .25 && noLimiter.peak > .45)
+  assert(raw.peak > .49 && attenuated.peak < .14)
+  assert.equal(closed.peak,0)
+})
+
+test('Haptics takes the real deck after pan and before Dry, respecting source mute and solo', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async code => {
+    const { HapticMix, SoundMixer, defaults } =
+      await import(URL.createObjectURL(new Blob([code], {type:'text/javascript'})))
+    const ctx = new OfflineAudioContext(2,24000,48000)
+    const mixer = new SoundMixer(ctx), mix = new HapticMix()
+    mix.setChain([])
+    mix.setSend('Falls',-6)
+    const scene = { ...defaults, audioLevel:75, audioRoar:0, audioDrops:0, audioSpray:0,
+      audioMixFallsDry:-60, audioMixFallsMute:0, audioMixFallsSolo:0 }
+    const inputs = []
+    for (const options of [{audioMixFallsMute:1}, {audioMixDrumsSolo:1}, {}]) {
+      mixer.update(0,9,{...scene,...options},0)
+      mix.update(ctx,mixer.hapticSources)
+      inputs.push(mix.graph.feeds.size)
+    }
+    const deck = mixer.lead
+    const tone = ctx.createOscillator()
+    tone.frequency.value = 90
+    tone.connect(deck.inputs.Falls)
+    tone.start()
+    await mixer.ready
+    const postPan = mix.graph.feeds.has(deck.hapticStrip('Falls').balance)
+    await ctx.startRendering()
+    const data = new Float32Array(mix.graph.meter.fftSize)
+    mix.graph.meter.getFloatTimeDomainData(data)
+    mix.stop()
+    return { inputs, postPan, peak:Math.max(...data.map(Math.abs)) }
+  },source)
+  assert.deepEqual(result.inputs,[0,0,1])
+  assert(result.postPan && result.peak > .4, JSON.stringify(result))
+})
+
+test('a direct strip reaches Master unchanged with no extra filter or repeats', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const rows = await page.evaluate(async source => {
+    const { createStudio, defaults } = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
     const rows = []
     for (const rate of [32000, 44100, 48000, 96000]) {
-      const ctx = new OfflineAudioContext(2, rate, rate)
-      const nodes = audioNodes(ctx)
-      const bus = dryDSP(nodes)
-      const signal = ctx.createBuffer(2, rate, rate)
-      const player = ctx.createBufferSource()
-      player.buffer = signal
-      player.connect(bus.input)
-      bus.output.connect(ctx.destination)
-      const settings = { ...defaults, audioDriveOff: 1, audioCutoff: 500, audioCutoffOff: 0,
-        audioOrbitOff: 1, audioEchoOff: 1, audioEcho: 100, audioTempo: 120 }
-      bus.update(settings)
-      // The two pulses are one dotted eighth (375 ms) away from
-      // each corresponding repeat. The right ear checks the low pass.
-      const left = signal.getChannelData(0), right = signal.getChannelData(1)
-      for (const at of [.06, .30]) {
-        for (let i = 0; i < .04 * rate; i++)
-          left[Math.round(at * rate) + i] = .2 * Math.sin(2 * Math.PI * 200 * i / rate)
+      // Compare the same click at an empty source and at Master. Both go
+      // through the real output guard and gain ramp. Leave time for tails.
+      const ctx = new OfflineAudioContext(4, Math.round(1.6 * rate), rate)
+      const capture = ctx.createChannelMerger(4)
+      capture.connect(ctx.destination)
+      const settings = {
+        ...defaults, audioResponse: 0, audioMixBellsSolo: 1, audioBells: 0, audioHammer: 0,
+        audioMixBellsTapeA: -60, audioMixBellsTapeB: -60, effectChains: { Bells: [], Master: [] },
+        audioDrive: 98, audioCutoff: 250, audioEcho: 90, audioOrbit: 75,
       }
-      for (let i = 0; i < .04 * rate; i++)
-        right[i] = .2 * Math.sin(2 * Math.PI * 5000 * i / rate)
-      player.start()
-      const change = ctx.suspend(.2).then(() => {
-        bus.update({ ...settings, audioEchoOff: 0 })
-        return ctx.resume()
+      const decks = ['Bells', 'Master'].map((track, i) => {
+        const pair = ctx.createChannelSplitter(2)
+        pair.connect(capture, 0, 2 * i)
+        pair.connect(capture, 1, 2 * i + 1)
+        const deck = createStudio(ctx, pair)
+        deck.update(0, 9, settings, 0)
+        if (!deck.ping({ mode: 'mix', track })) throw Error('Missing click on ' + track)
+        return deck
       })
-      const [out] = await Promise.all([ctx.startRendering(), change])
-      const peak = (ear, a, b) => out.getChannelData(ear).subarray(Math.round(rate * a), Math.round(rate * b))
-        .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
-      rows.push({ rate, high: peak(1, .008, .03), direct: peak(0, .06, .10),
-        ghost: peak(0, .43, .49), repeat: peak(0, .67, .73) })
+      await Promise.all(decks.map(deck => deck.ready))
+      const pcm = await ctx.startRendering()
+      for (const ear of [0, 1]) {
+        const direct = pcm.getChannelData(ear), reference = pcm.getChannelData(ear + 2)
+        const peak = direct.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+        const error = direct.reduce((max, x, i) => Math.max(max, Math.abs(x - reference[i])), 0)
+        const tail = direct.subarray(Math.round(rate * .1)).reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+        rows.push({ rate, ear, peak, error, tail })
+      }
+      for (const deck of decks) deck.close()
     }
     return rows
   }, source)
   for (const row of rows) {
-    assert.ok(row.high < .005, JSON.stringify(row))
-    assert.ok(row.direct > .15 && row.repeat > .1, JSON.stringify(row))
-    assert.ok(row.ghost < 1e-6, JSON.stringify(row))
+    assert.ok(row.peak > .001, JSON.stringify(row))
+    assert.ok(row.error < 1e-6 && row.tail < 1e-6, JSON.stringify(row))
   }
 })
 

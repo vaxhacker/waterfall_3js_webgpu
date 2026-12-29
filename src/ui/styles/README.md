@@ -1,18 +1,35 @@
 # Styling WaterfallSim
 
-Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../build/styles.mjs). Lit reuses the same compiled stylesheet between instances. Rules stay inside the receiving shadow root. The desktop, offline and browser-test bundles use the same loader.
+**The wardrobe** · *We took in the mixer by twelve pixels. It can finally sit down on a phone.*
+
+[![Mixer with the Falls instrument open over Hidden Sanctuary](../../../docs/postcards/mixer.webp)](../../../docs/postcards/mixer.webp)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Mixer · full size](../../../docs/postcards/mixer.webp)
+
+Start at the component that owns the shadow root. When changing a shared rule, compare a standalone window, its embedded face and a narrow view.
+
+[WORKSTATIONS-30.md](../../../docs/reviews/WORKSTATIONS-30.md) · [window-controller.ts](../window-controller.ts)
+
+## One window, two faceplates
+
+| **Field Recorder** | **Microphones** |
+| --- | --- |
+| [![The Field Recorder and its recording controls over Multnomah Falls](../../../docs/postcards/field.webp)](../../../docs/postcards/field.webp) | [![The microphone desk in Field Recorder over Multnomah Falls](../../../docs/postcards/mics.webp)](../../../docs/postcards/mics.webp) |
+
+The [esbuild plugin](../../../build/styles.mjs) exports a pair of Lit styles for each CSS import. The first supplies shared cursors and the ordinary focus reset. The second contains the local rules. Lit keeps one copy of each sheet in a shadow root and reuses it across instances. The web, standalone and browser-test bundles use the same loader.
 
 | Responsibility | Start here |
 | --- | --- |
 | Layout of the main app | [Shell composition](../style.ts), [stage](stage.css), [toolbar](toolbar.css), [transport](transport.css), [overlays](overlays.css) and [layout breakpoints](layout.css) |
-| Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
+| Control defaults, type and keyboard focus | [Control styles](../control-styles.ts), [base](base.css), [focus](focus.css), [simple keys](key-focus.css) and [grouped choices](choice-group.css) |
+| Window surfaces and placement | [Foundation](../foundation.ts), [glass](glass.css), [window](studio-window.css) and [instrument layouts](instrument-windows.css) |
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css), [pick lists](pick-list.css), [sharing forms](sharing-form.css) [choices side by side](segments.css), [follow action](follow-action.css), [transition and its length](transition-fields.css) and [disclosures](settings-details.css) |
 | Settings in any window | [Settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Field recorder | [Case and tape controls](field-recorder.css), [microphones](field-mic-desk.css) and [waterfall](field-stand-map.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css), [details](step-details.css) and [sessions](session-list.css) |
 | Achievements | [Browser](achievements-browser.css), [unlock toasts](achievement-toasts.css), [toast stack](toast-stack.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
-| WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css), [answers with controls](lisp-answer.css), [wave of an LFO](lfo-wave.css) and [ASCII picture](ascii-picture.css) |
+| WaterfallScript | [Window](script-listener.css), [terminal tabs](movable-tabs.css), [appearance](command-appearance.css), [prompt](command-prompt.css), [answers](command-log.css), [answers with controls](script-answer.css), [wave of an LFO](lfo-wave.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
 | Ratings in the scene library and the Apps menu | [Rows of a scene or an app](rating-rows.css), [stars](star-rating.css) and [export](ratings-export.css) |
 | Titles of tours | [Fields](tour-intro.css) in the Tour Editor, [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
@@ -22,12 +39,12 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | WF-33 | [Panel](wf33.css) and the [field with its stick](vector-field.css) |
 | Hydrodynamics | [Panel](hydro.css), [chart](flow-chart.css), [water](flow-water.css), [whirlpool](whirl-dial.css), [stream](stream-arrow.css) and [cut through the funnel](funnel-section.css) |
 | OPEN WIDE | [Panel](open-wide.css), [patient and handles](patient-view.css), [tooth chart](tooth-chart.css), [film](bone-film.css), [lamps](gaze-lamps.css) and [fan of shades](shade-guide.css) |
-| SHROOMZ | [Panel](shroomz.css), [inspection controls](shroom-glass.css) and [row of kinds](shroom-row.css) |
-| FATHOMZ | [Panel](fathomz.css) and [stamp](sea-stamp.css) |
-| Mr. BOILS | [Panel](mudd.css), [basin](mud-glass.css) and the [button](boil-button.css) |
+| SHROOMZ | [Panel](../instruments/shroomz/shroomz.css), [inspection controls](shroom-glass.css) and [row of kinds](shroom-row.css) |
+| FATHOMZ | [Panel](../instruments/fathomz/fathomz.css) and [stamp](sea-stamp.css) |
+| Mr. BOILS | [Panel](../instruments/mudd/mudd.css), [basin](mud-glass.css) and the [button](boil-button.css) |
 | TOASTER | [Embedded switcher](video-transition.css) and [scene effects](video-effects.css) |
 | MOSS | [Panel](pelt.css), [close view](moss-glass.css), [stones](stone-picker.css), [ring](arc-slider.css) and [diamond](balance-pad.css) |
-| TOXIC | [Panel](toxic.css), [outfall](outfall-glass.css), [tube](sight-tube.css) with its [sample](tube-sample.css), [meters](panel-meter.css) and [pulse strip](pulse-strip.css) |
+| TOXIC | [Panel](../instruments/toxic/toxic.css), [outfall](outfall-glass.css), [tube](sight-tube.css) with its [sample](tube-sample.css), [meters](panel-meter.css) and [pulse strip](pulse-strip.css) |
 | HUSH | [Panel](hush.css), [deer up close](deer-portrait.css), [map](bank-map.css) and [its deer](deer-map.css), [the deer in both](deer-glass.css), [choices with pictures](picture-choice.css) and [ready-made looks](look-pill.css) |
 | OLD GROWTH | [Panel](old-growth.css), [tree to scale](tree-scale.css), [foot before its picture](foot-drawing.css), [trees in the fog](far-trees.css) and [tall lettering](tall-type.css) |
 | Apps menu | [Menu](instrument-menu.css), [caption](app-caption.css), [picture of the app](app-preview.css), [Start here](app-shortcuts.css), [folders](app-folders.css) and [category and order keys](choice-keys.css) |
@@ -67,7 +84,64 @@ customElements.define('current-controls', CurrentControls)
 - [RouteList](../route-list.ts) shows LFO connections by default. Set `sidechain` for audio connections and pass `amounts` to display signed percentages. SC sockets show the destination’s shared editor. Explicit matrix links emit `open-input`. A source emits `map-sidechain` to arm the next control click. A–D control the LFO assignments. [RouteAmount](../route-amount.ts) and [RouteRange](../route-range.ts) handle signed amounts and endpoints in both editors.
 - Keep the black case, LCD, keys and source menus consistent across desktop themes. Share [panel](route-panel.css), [display](route-display.css) and [picker](route-picker.css) styles. Instruments can size the A–D and SC buttons to fit. Use the same SC controls on the destination and in the matrix. Check both editors with range expanded, including the narrow layout and forced colors.
 
-For a plain `LitElement`, start with `...foundation`. For a small isolated field, import only the focus rules and its local sheet. Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the native button, its pressed state, accessible description and help text. The parent supplies the action.
+## Choose the smallest style set that fits
+
+- A plain `LitElement` with native fields can use `static override styles = [...controlStyles, local]`. Paint a keyboard cue on the actual field, as [stars](star-rating.css) do on the focused radio's label. Use `keyStyles` for simple buttons that can take an accent fill and underline. Keep pressed and focused states distinguishable. Leave system outlines intact in forced colors.
+- Windows and dialogs use `...foundation` for glass, headings and workstation decoration. A subclass can extend `...super.styles`. Share a sheet between components by importing it into both shadow roots.
+- Keep a sheet owned by one new instrument beside its view. [SHROOMZ](../instruments/shroomz/shroomz.ts) imports [its face](../instruments/shroomz/shroomz.css) when the instrument bundle loads. Keep shared controls and frame rules in this directory.
+- [StudioWindow](../studio-window.ts) owns the position, title, content slot, scrolling and fold. Set `windowLayout` in the [app definition](../app-definition.ts) to `illustrated` for a picture that fills the window, `side` to keep the falls in sight, or `flush` for an edge-to-edge faceplate. For the same layout as [SHROOMZ](../shroomz-app.ts), set `--window-width` and `--window-preferred-height` in [instrument layouts](instrument-windows.css). [WindowSize](../window-size.ts) overrides the defaults for a saved size. The opaque flag controls compositing independently.
+- Use container queries for the arrangement inside a resizable panel. Try a narrow panel on a wide screen. Use viewport queries for the outer placement and media queries for pointer and display preferences.
+
+### Customize a slider
+
+Set the property on the panel for all its sliders or on an individual field for one exception. [Mr. BOILS](../instruments/mudd/mudd.css) has a thicker track for temperature.
+
+```css
+:host {
+  --slider-track-height: 6px;
+  --slider-thumb-width: 16px;
+  --slider-thumb-height: 16px;
+}
+.heat flow-slider { --slider-track-height: 10px; }
+```
+
+[FlowSlider](slider.css) resolves dimensions on its native input. The range parts share these values and the WebKit thumb is centered on the track. Optional `--slider-thumb-shadow`, `--slider-thumb-border` and `--slider-thumb-hover` customize the finish where supported. Unset properties fall back to the existing desktop and instrument settings. A [panel surface](panel-looks.css) starts its own palette. Keep changing fill and rotation values on the control that draws them.
+
+Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the native button, its pressed state, accessible description and help text. The parent supplies the action.
+
+## Reuse the terminal controls
+
+[MovableTabs](../movable-tabs.ts) is a Lit element with a single default slot. The owner supplies `tabs` (each with an ID and label), `selected` and `edge`. The element emits `tabs-request` for a change. Handle that event on the element to keep the request separate from any other tab controls in the slotted content. [TabGroup](../tab-group.ts) is an optional data model for adding, moving, selecting, closing and reopening tabs. An owner can keep it when its view is unmounted.
+
+```ts
+import './movable-tabs'
+import { TabGroup, type TabRequest } from './tab-group'
+
+// In a LitElement. Put any view in the slot.
+private readonly pages = new TabGroup(n => ({ id: String(n), label: `Page ${n}` }), 6)
+
+protected override render() {
+  const pages = this.pages
+  return html`<movable-tabs closable label="Pages" add-label="New page"
+    .tabs=${pages.items} .selected=${pages.selected.id} .edge=${pages.edge} .full=${!pages.canAdd}
+    @tabs-request=${(event: CustomEvent<TabRequest>) => {
+      if (event.target !== event.currentTarget) return
+      pages.apply(event.detail)
+      this.requestUpdate()
+    }}>
+    <p>${pages.selected.label}</p>
+  </movable-tabs>`
+}
+```
+
+Set `add-label` to put **+** on each tab and `closable` to add **−** and the Delete shortcut. Both requests include the tab ID. Add inserts to the right and close targets the named tab. Place extra controls in `slot="tools"` to keep them visible beside the docking arrow. Omit both to keep a predefined set of tabs. Style `::part(bar)`, `::part(tab)`, `::part(add)`, `::part(close)` or `::part(panel)` from outside the shadow root. Give the host an available height and the slotted page its own overflow rules. The bar stays outside that scroll area. Set `--tabs-accent`, `--tabs-background`, `--tabs-selected`, `--tabs-line` and `--tabs-hover` on the element to match the surrounding window.
+
+[CommandPrompt](../command-prompt.ts) takes the current value, earlier inputs and completion callbacks. Save `capture()` before switching histories and use `restore(value, position)` to recover the selection and any unsent line underneath a recalled command. Restoring never submits a command. [CommandLog](../command-log.ts) takes immutable entries. The optional `draw` callback renders a group of lines carrying any application-specific `shown` data. Plain text and clickable examples work on their own. Both elements inherit the font and foreground. The prompt shares the transcript background. Set `--command-accent` for the prompt and caret, `--command-on-accent` for the character under the caret and `--command-soft` for suggestions. Neither element imports the interpreter.
+
+[CommandAppearance](../command-appearance.ts) takes an array of `{ name, background, accent }` swatches in `schemes`, a selected `scheme` and a numeric `opacity` percentage. Handle `appearance-change` to apply `{ scheme, opacity }` to the desired surface. Reset selects the first scheme at 100%. Listen for `appearance-done` to close the editor.
+
+[WaterfallScriptListener](../script-listener.ts) connects those elements to the simulator. Each instance starts with an independent set of terminals. To retain state across a window close, keep a `ScriptSession` object (`{}` initially) in the owner and set `.session` on the replacement listener before mounting. Previews always use private state.
+
 
 ## Reuse the pieces of Explorer
 
@@ -79,7 +153,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [RowTable](../row-table.ts) is a table of any records, sorted by a click on a heading, with one row selected. Give it `columns` that read a row. Each cell has its column's id as a `part` to style from outside.
 - [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
 - [SizeGrip](../size-grip.ts) is the corner to resize a window by. Only a window that shows one can be resized. The [window](../window-size.ts) keeps the size.
-- [MatchList](../match-list.ts) shows what fits a word being typed, in columns or in a row for fingers. The field keeps the keyboard and moves `at`. [CommandPrompt](../command-prompt.ts) has one, and its owner supplies `complete`, which [completion](../completion.ts) makes from any list of words. The owner also supplies `closers`, which the prompt shows faintly after the text, and `pair`, the two letters to color at the caret. For Lisp both are in [lisp-parens](../../sim/lisp-parens.ts).
+- [MatchList](../match-list.ts) shows what fits a word being typed, in columns or in a row for fingers. The field keeps the keyboard and moves `at`. [CommandPrompt](../command-prompt.ts) has one, and its owner supplies `complete`, which [completion](../completion.ts) makes from any list of words. The owner also supplies `closers`, which the prompt shows faintly after the text, and `pair`, the two letters to color at the caret. For WaterfallScript both are in [script-prompt](../script-prompt.ts).
 - [KeepInView](../keep-in-view.ts) holds one part of a scrolled area in sight while either changes size. Someone who has scrolled away to read is left alone.
 - [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
@@ -142,4 +216,14 @@ An illustration that follows the settings is drawn in code. Nothing pre-rendered
 - Put layout rules that depend on a panel’s own width in a container query. Use viewport media queries for the shell. Respect reduced motion and reduced transparency.
 - Keep static resources in the bundle. The scene sheet uses one direct background URL because the offline data URI exceeds CSS custom-property limits in some browsers.
 
+## Verify styles
+
+Run `node --test tests/style-delivery.test.mjs tests/focus-lines.test.mjs tests/tool-pointer.test.mjs` for delivery and shared-sheet checks. Run `npm run play -- --test --theme-switch` for keyboard cues, forced colors, window dimensions, folding, theme changes and touch reveals.
+
+The normal site build logs the bytes esbuild attributes to CSS modules, including their Lit wrappers. `npm run build -- --css-report` also writes `.cache/style-report.json` with per-sheet and per-chunk results. Static dependencies of the opening entries count first, then the [instrument import](../studio-loader.ts), then other chunks. The HTML cover has a separate byte count. A shared chunk counts once. The gzip size is for each complete script. Compare the same build options and use `--interface --ui-performance` and `--background --window-performance` separately to investigate timing.
+
 Run `npm run play -- --test --interface` to check adopted stylesheet reuse, inherited color, keyboard focus, card decoding and controls. Use `--tour` to check toolbar overlap. Use `--desktop` for the live gallery, tour and presentation controls.
+
+---
+
+[↑ ui](../README.md) · [Postcards](../../../docs/postcards/README.md) · [WaterfallSim](../../../README.md)

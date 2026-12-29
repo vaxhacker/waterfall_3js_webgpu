@@ -1,21 +1,21 @@
-import { dub, comb } from './space-design'
-import { blkhole } from './blkhole-design'
-import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
-import { fumarole } from './fumarole-design'
-import { audiowarmer } from './audiowarmer-design'
-import { color, colorMix, colorPower, isColor } from './color-design'
-import { gate } from './gate-design'
-import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
-import { automated } from './macros'
-import { tapePower } from './tape-address'
-import { defaults, type Parameter, type Settings } from './settings'
+import { dub, comb } from '@waterfallsim/studio/scene/space-design'
+import { blkhole } from '@waterfallsim/studio/scene/blkhole-design'
+import { availableEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { fumarole } from '@waterfallsim/studio/scene/fumarole-design'
+import { audiowarmer } from '@waterfallsim/studio/scene/audiowarmer-design'
+import { color, colorMix, colorPower, isColor } from '@waterfallsim/studio/scene/color-design'
+import { gate } from '@waterfallsim/studio/scene/gate-design'
+import { deviceKeys, eqFields, insertReverbDefaults, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { starting, vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
+import { automated } from '@waterfallsim/studio/scene/macros'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
 
 /** Legacy scenes have a fixed set of processors, most at unity or bypassed.
  * Expose existing processing without editing the scene just by looking at it.
  * Use the base settings, so a modulation crossing zero cannot move a device. */
-export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
+function visibleDevices(s: Settings, id: TrackId): readonly RackEffect[] {
   const saved = s.effectChains?.[id]
   if (saved) return saved
   const keys = deviceKeys(id)
@@ -24,7 +24,7 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
     if (s.vintageFX?.[id]?.[effect]) return true
     switch (effect) {
       case 'Tape':
-        return s[tapePower(id)] < 0.5 || routed(tapePower(id))
+        return s[keys.audioTapeBypass] < 0.5 || routed(keys.audioTapeBypass)
       case 'Converter':
         return s[keys.audioConverterBypass] < 0.5 || routed(keys.audioConverterBypass)
       case 'Glue':
@@ -36,6 +36,34 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
     }
     return false
   })
+}
+
+// An old EQ+ sits between Tone and the first insert. Show it once, in
+// that position, without moving it across the Master fader on scene load.
+export function rackOrder(s: Settings, id: TrackId, order = visibleDevices(s, id)): readonly RackEffect[] {
+  if (!s.vintageEQ?.[id]) return order
+  return ['EQ+', ...order.filter(name => name !== 'EQ+')]
+}
+
+export function arrangeRack(s: Settings, id: TrackId, order: readonly RackEffect[]): Partial<Settings> {
+  const legacy = s.vintageEQ?.[id]
+  if (legacy && order[0] === 'EQ+') {
+    return { effectChains: { ...s.effectChains, [id]: order.slice(1) } }
+  }
+  const patch: Partial<Settings> = { effectChains: { ...s.effectChains, [id]: order } }
+  const row = s.vintageFX?.[id]
+  if (legacy) {
+    // Move (or park on removal) the original settings atomically.
+    const rest = { ...s.vintageEQ }
+    delete rest[id]
+    patch.vintageEQ = Object.keys(rest).length ? rest : null
+    patch.vintageFX = { ...s.vintageFX, [id]: { ...row, 'EQ+': legacy } }
+  } else if (order.includes('EQ+') && !s.effectChains?.[id]?.includes('EQ+')) {
+    const unit = vintageUnits[0]!
+    const board = row?.['EQ+'] ?? { id: unit.id, values: starting(unit) }
+    patch.vintageFX = { ...s.vintageFX, [id]: { ...row, 'EQ+': { ...board, on: true } } }
+  }
+  return patch
 }
 
 /** One atomic settings patch per gesture. Removing a module leaves its
@@ -103,8 +131,8 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
         if (!s[keys.audioReverbMix]) patch[keys.audioReverbMix] = insertReverbDefaults.audioReverbMix
         break
       case 'Tape':
-        patch[tapePower(id)] = 0
-        if (!isReturn(id) && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
+        patch[keys.audioTapeBypass] = 0
+        if (keys.audioTapeMix && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
         break
       case 'Converter':
         patch[keys.audioConverterBypass] = 0
@@ -122,6 +150,5 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
     next.splice(from, 1)
     next.splice(to, 0, edit.move)
   }
-  patch.effectChains = { ...s.effectChains, [id]: next }
-  return patch
+  return { ...patch, ...arrangeRack(s, id, next) }
 }

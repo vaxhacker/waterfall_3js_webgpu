@@ -1,54 +1,100 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { checkProtectedPeaks } from './the-squirts/output.mjs'
 
 // Measure an exact FFT line through the shipped analyser, including the
 // polarity case that disappears with a simple Web Audio mono downmix.
-async function checkCalibration(page) {
+export async function checkCalibration(page) {
   const {outputFiles} = await build({
-    entryPoints:['src/sim/spectra.ts'], bundle:true, write:false, target:'es2022', format:'esm',
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        export { openSpectra } from './src/sim/spectra'
+        export { createEqualizer } from './src/sim/eq-graph'
+        export { outputEQDefaults } from './src/sim/equalizer'
+        export { peakReader } from './src/sim/audio-nodes'
+      `,
+    },
+    bundle: true, write: false, target: 'es2022', format: 'esm',
   })
   const source = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
   const results = await page.evaluate(async source => {
-    const { openSpectra } = await import(source)
+    const { openSpectra, createEqualizer, outputEQDefaults, peakReader } = await import(source)
     const results = []
-    for (const rate of [32000, 44100, 48000, 96000]) {
+    // First read, without a warm-up. A smoothed analyser starts below the
+    // actual peak. Both EQ paths must agree with the samples and Spectra.
+    const cases = [32000, 44100, 48000, 96000].map(rate => [rate, .5, 0])
+    cases.push([48000, .125, 6], [48000, .5, -12], [48000, .0001, 0], [48000, 0, 0])
+    for (const [rate, amplitude, trim] of cases) {
       const ctx = new OfflineAudioContext(2, Math.round(rate * .5), rate)
+      const create = ctx.createAnalyser.bind(ctx)
+      ctx.createAnalyser = () => {
+        const tap = create()
+        const forbidden = () => { throw new Error('A meter requested browser FFT data') }
+        tap.getFloatFrequencyData = tap.getByteFrequencyData = forbidden
+        return tap
+      }
       const tap = ctx.createChannelMerger(2)
       const tone = ctx.createOscillator()
       tone.frequency.value = rate / 64
       for (const ear of [0, 1]) {
         const gain = ctx.createGain()
-        gain.gain.value = ear ? -.5 : .5
+        gain.gain.value = ear ? -amplitude : amplitude
         tone.connect(gain).connect(tap, 0, ear)
       }
-      tap.connect(ctx.destination)
-      const reader = openSpectra(tap)
+      const eq = createEqualizer(ctx, 'audio')
+      eq.update({ ...outputEQDefaults, audioEqTrim: trim })
+      tap.connect(eq.input)
+      eq.output.connect(ctx.destination)
+      const before = eq.scope.open(true)
+      const after = eq.scope.open(false)
+      const strip = peakReader(ctx, eq.output)
+      const reader = openSpectra(eq.output)
       tone.start()
       const output = await ctx.startRendering()
       reader.read()
       const frame = reader.frame
       const { peak, rms, correlation } = frame.levels
-      results.push({ rate, peak, rms, correlation, strongest: frame.strongest,
+      const bins = new Float32Array(512)
+      const height = read => read(bins) ? Math.max(...bins) : NaN
+      results.push({ rate, amplitude, trim, peak, rms, correlation, strongest: frame.strongest,
+        pre: height(before.read), post: height(after.read), compact: height(strip.spectrum),
         out: Math.abs(output.getChannelData(0)[16]),
         l: Math.max(...frame.l), r: Math.max(...frame.r), nyquist: frame.l.at(-1) })
       reader.close()
       reader.close()
+      strip.disconnect()
+      before.close()
+      after.close()
+      eq.disconnect()
     }
     return results
   }, source)
-  for (const {rate, peak, rms, correlation, strongest, out, l, r, nyquist} of results) {
+  for (const row of results) {
+    const { rate, amplitude, trim, peak, rms, correlation, strongest, out, l, r, nyquist, pre, post, compact } = row
+    const info = JSON.stringify(row)
+    if (!amplitude) {
+      assert.deepEqual([peak, rms, strongest, out, pre, post, compact], [0, 0, 0, 0, 0, 0, 0])
+      assert.deepEqual([l, r], [-Infinity, -Infinity])
+      continue
+    }
+    const input = 20 * Math.log10(amplitude)
+    const target = input + trim
     assert.equal(strongest, rate / 64)
-    assert.ok(Math.abs(out - .5) < .001 && Math.abs(peak - .5) < .001)
-    assert.ok(Math.abs(rms - Math.SQRT1_2 / 2) < .004)
-    assert.ok(Math.abs(correlation + 1) < .001)
-    assert.ok(Math.abs(l + 6.02) < .04 && Math.abs(r + 6.02) < .04)
+    for (const db of [20 * Math.log10(out), 20 * Math.log10(peak), l, r, 96 * (post - 1), 96 * (compact - 1)])
+      assert.ok(Math.abs(db - target) < .04, info)
+    assert.ok(Math.abs(96 * (pre - 1) - input) < .04, info)
+    assert.ok(Math.abs(20 * Math.log10(rms) - (target - 3.0103)) < .08, info)
+    assert.ok(Math.abs(correlation + 1) < .001, info)
     if (rate === 32000) assert.equal(nyquist, -Infinity)
   }
   console.log('FFT level, peak, RMS, polarity, Nyquist and pass-through verified at four sample rates')
+  console.log('EQ pre and post, strip and Spectra agree within 0.04 dB on the first read, including −80 dBFS')
 }
 
 export async function checkSpectra(page, { artwork = false } = {}) {
   await checkCalibration(page)
+  await checkProtectedPeaks(page)
   const host = page.locator('#spectra-test')
   const source = host.getByRole('combobox', { name: 'Source', exact: true })
   const view = host.getByRole('combobox', { name: 'View', exact: true })
@@ -120,7 +166,7 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     const frozen = await image()
     await page.waitForTimeout(140)
     assert.equal(await image(), frozen)
-    const chart = host.getByRole('slider')
+    const chart = host.locator('canvas.trace[role=slider]')
     await chart.press('ArrowRight')
     assert.equal(await chart.getAttribute('aria-valuenow'), '51')
     assert.match(await chart.getAttribute('aria-valuetext'), /Hz.+dB/)
@@ -179,7 +225,8 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     assert.deepEqual(resized, Array(3).fill([1, true, .49, '49']))
     const box = await hold.boundingBox()
     const all = await view.locator('option').evaluateAll(list => list.map(el => el.value))
-    assert.equal(all.length, 11)
+    assert.equal(all.length, 13)
+    assert.deepEqual(all.slice(-2), ['Levels', 'Loudness'])
     for (const name of all) {
       await view.selectOption(name)
       await shot(name.replace(/[^a-z]/gi,''))
@@ -258,7 +305,7 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     await hold.click()
     await host.evaluate(el => {el.playing = false})
     assert.deepEqual(await host.evaluate(el => [el.writes, el.hasAttribute('signal')]), [[],false])
-    console.log('Spectrascope live mix, eleven views, local palettes, freeze, silent source, layout and visibility passed')
+    console.log('Spectrascope live mix, thirteen views, local palettes, freeze, silent source, layout and visibility passed')
   } finally {
     if (await host.count()) await host.evaluate(async el => {
       el.remove()

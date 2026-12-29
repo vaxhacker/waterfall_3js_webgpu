@@ -1,6 +1,6 @@
-import { habitat } from './scene-sounds'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
+import { habitat } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The big single drops, each at its true height, so that the water takes as long
 // to come down as it does there.

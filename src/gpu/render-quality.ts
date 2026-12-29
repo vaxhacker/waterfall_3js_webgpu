@@ -1,4 +1,9 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+
+// Shared by the first mist pipelines and the full scene without importing the scene catalog.
+export function photographic(s: Settings) {
+  return s.look === 'Photorealistic' || s.look === 'Ultra photorealistic'
+}
 
 // Frame writers, target sizes and the geometry passes must agree on the
 // numeric tier. Keep the mapping exhaustive when the settings change.

@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { glyph } from './console-glyphs'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { glyph } from '@waterfallsim/studio/ui/console-glyphs'
 import part from './styles/console-part.css'
 import styles from './styles/fact-list.css'
 

@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import './face-picker'
-import type { FaceChoice } from './face-picker'
-import { icon } from './icons'
-import { matchesRecipe } from './preset-picker'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/face-picker'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import styles from './styles/look-pill.css'
 
 /** Ready-made looks in one pill: a list with a step back and forth beside it.

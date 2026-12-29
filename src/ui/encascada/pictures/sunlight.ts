@@ -1,6 +1,6 @@
-import { across, grainHeight, haze, mirrorPath } from '../../../encyclopedia/models/sunlight'
-import { dot, fade, line, type Ink, type Point } from '../../reference/brush'
-import { broadFall } from './montage'
+import { across, grainHeight, haze, mirrorPath } from '@waterfallsim/studio/encyclopedia/models/sunlight'
+import { dot, fade, line, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { broadFall } from '@waterfallsim/studio/ui/encascada/pictures/montage'
 
 export const size = { width: 680, height: 400, margin: 34 }
 export const scale = 66

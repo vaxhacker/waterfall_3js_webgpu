@@ -1,37 +1,43 @@
 import { Euler, Matrix4, Vector3 } from 'three'
 import geometry from '../materials/field.bin'
-import { hasBranches } from '../sim/branches'
-import { forgePit } from '../sim/forge'
-import { foundryTerrain } from '../sim/foundry'
-import { PIT } from '../sim/hearth'
-import { frontLand } from '../sim/ice-front'
-import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
-import { hallTerrain } from '../sim/liminal'
-import { machineTerrain } from '../sim/machines'
-import { maskTerrain } from '../sim/mask'
-import { slabShape } from '../sim/monolith'
-import { palaceTerrain } from '../sim/palace'
-import { relicTerrain } from '../sim/relics'
-import { resortTerrain } from '../sim/resort'
-import { slideSettles, slideShape, slides } from '../sim/rock-slide'
-import { sceneBase } from '../sim/scene-base'
-import { bridgeKeys, ledgeKeys } from '../sim/gorge-settings'
-import { gorgeLand, hasGorge } from '../sim/basalt-gorge'
-import type { Settings } from '../sim/settings'
-import { terraceTerrain } from '../sim/terraces'
-import type { Terrain } from '../sim/terrain'
-import { waterfrontTerrain } from '../sim/waterfront'
-import { hasVines } from './creepers'
-import { cliffKey } from './lake-cliff'
-import type { Support } from './mesh-survey'
-import { formation } from './outcrops'
-import { bankPlan } from './bank-plan'
-import { bankPosition, overlaps } from './bank-space'
-import { patchDensity, plantSite } from './planting'
-import { reflectionRocks } from './reflection-rocks'
-import { allocateTogether, type ResourceGroup } from './resources'
-import { refineSurface } from './scan-detail'
-import { linearProjection, placedBoxes, type ScanBatch, ScanView, scanBoxes } from './scan-visibility'
+import { hasBranches } from '@waterfallsim/studio/scene/branches'
+import { forgePit } from '@waterfallsim/studio/scene/forge'
+import { foundryTerrain } from '@waterfallsim/studio/scene/foundry'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import { frontLand } from '@waterfallsim/studio/scene/ice-front'
+import { hasLakeCliff, lakeCliffTerrain, lakeLand } from '@waterfallsim/studio/scene/lake-cliff'
+import { hallTerrain } from '@waterfallsim/studio/scene/liminal'
+import { machineTerrain } from '@waterfallsim/studio/scene/machines'
+import { maskTerrain } from '@waterfallsim/studio/scene/mask'
+import { slabShape } from '@waterfallsim/studio/scene/monolith'
+import { palaceTerrain } from '@waterfallsim/studio/scene/palace'
+import { relicTerrain } from '@waterfallsim/studio/scene/relics'
+import { resortTerrain } from '@waterfallsim/studio/scene/resort'
+import { slideSettles, slideShape, slides } from '@waterfallsim/studio/scene/rock-slide'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import { bridgeKeys, ledgeKeys } from '@waterfallsim/studio/scene/gorge-settings'
+import { gorgeLand, hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { terraceTerrain } from '@waterfallsim/studio/scene/terraces'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { waterfrontTerrain } from '@waterfallsim/studio/scene/waterfront'
+import { hasVines } from '@waterfallsim/studio/graphics/creepers'
+import { cliffKey } from '@waterfallsim/studio/graphics/lake-cliff'
+import type { Support } from '@waterfallsim/studio/graphics/mesh-survey'
+import { formation } from '@waterfallsim/studio/graphics/outcrops'
+import { bankPlan } from '@waterfallsim/studio/graphics/bank-plan'
+import { bankPosition, overlaps } from '@waterfallsim/studio/graphics/bank-space'
+import { patchDensity, plantSite } from '@waterfallsim/studio/graphics/planting'
+import { reflectionRocks } from '@waterfallsim/studio/graphics/reflection-rocks'
+import { allocateTogether, type ResourceGroup } from '@waterfallsim/studio/graphics/resources'
+import { refineSurface } from '@waterfallsim/studio/graphics/scan-detail'
+import {
+  linearProjection,
+  placedBoxes,
+  type ScanBatch,
+  ScanView,
+  scanBoxes,
+} from '@waterfallsim/studio/graphics/scan-visibility'
 
 export const fieldKey = (s: Settings) => {
   const base = sceneBase(s)
@@ -91,6 +97,7 @@ export const fieldKey = (s: Settings) => {
     ...(hasLakeCliff(s)
       ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map(key => s[key]), slideShape(s)]
       : []),
+    ...(s.beachWidth && lakeLand(s) ? ['beach', s.beachWidth] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
 }

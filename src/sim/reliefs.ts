@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { excavated } from './liminal'
-import { machineExcavated } from './machines'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { excavated } from '@waterfallsim/studio/scene/liminal'
+import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const reliefs = defineDials({
   museumRelief: [

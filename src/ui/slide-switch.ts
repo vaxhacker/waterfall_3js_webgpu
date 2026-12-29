@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import part from './styles/console-part.css'
 import styles from './styles/slide-switch.css'
 

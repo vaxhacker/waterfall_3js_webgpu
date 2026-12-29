@@ -1,9 +1,9 @@
 import { LitElement, html, nothing } from 'lit'
-import { maxAccentWindow } from '../sim/tours'
-import type { SlideOptions } from '../sim/slides'
-import { foundation } from './foundation'
-import { emit } from './events'
-import { rangeField } from './range-field'
+import { maxAccentWindow } from '@waterfallsim/studio/scene/tours'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { rangeField } from '@waterfallsim/sdk/controls'
 import styles from './styles/cue-rhythm.css'
 
 /** Each cue uses the same bounded listening window. */

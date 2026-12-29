@@ -1,7 +1,7 @@
-import { category } from './gallery'
-import { sameLook, type MacroLook } from './macro-look'
-import { sceneLooks } from './scene-looks'
-import { presets, presetView, type Settings } from './settings'
+import { category } from '@waterfallsim/studio/scene/gallery'
+import { sameLook, type MacroLook } from '@waterfallsim/studio/scene/macro-look'
+import { sceneLooks } from '@waterfallsim/studio/scene/scene-looks'
+import { presets, presetView, type Settings } from '@waterfallsim/studio/scene/settings'
 
 /** A wallpaper, a control and a label that were drawn for each other. */
 export interface Scheme extends MacroLook {

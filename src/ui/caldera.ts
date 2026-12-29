@@ -1,9 +1,9 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { MaterialStudio } from './material-studio'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { MaterialStudio } from '@waterfallsim/studio/ui/material-studio'
 import styles from './styles/caldera.css'
-import './caldera-display'
+import '@waterfallsim/studio/ui/caldera-display'
 
 const title = html`<h1 aria-label=${appTitles.caldera}>
   <svg viewBox="0 0 274 46" aria-hidden="true">

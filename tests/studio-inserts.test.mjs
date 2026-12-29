@@ -63,7 +63,7 @@ test('MISTBANK puts Free first, then longer delays, keeping the saved index on e
   }
 })
 
-test('RIPTIDE, MISTBANK and UNDERTOW are optional, with separate dial banks appended after the reel heads', () => {
+test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later Noise Machine rack', () => {
   const old = { ...m.preset(0), effectChains: {} }
   const ports = []
   for (const [device, bank, recipes, menus] of devices) {
@@ -90,10 +90,19 @@ test('RIPTIDE, MISTBANK and UNDERTOW are optional, with separate dial banks appe
     }
   }
   assert.equal(new Set(ports).size, ports.length)
+  // Noise Machine arrived with its complete rack. Inserting each device
+  // among the earlier strips would renumber every subsequent saved key.
+  const machine = ports.filter(key => m.insertOwners.get(key).id === 'NoiseMachine')
+  const released = ports.filter(key => m.insertOwners.get(key).id !== 'NoiseMachine')
+  assert.equal(machine.length, 162)
+  assert.equal(released.length, 33 * machine.length)
   for (const table of [m.defaults, m.controls]) {
     const list = Object.keys(table)
     const start = list.indexOf('audioFxMasterEchoDecay') + 1
-    assert.deepEqual(list.slice(start, start + ports.length), ports)
+    const next = list.indexOf('audioFxNoiseMachineGateBypass') + 1
+    assert.ok(start > 0 && next > start + released.length)
+    assert.deepEqual(list.slice(start, start + released.length), released)
+    assert.deepEqual(list.slice(next, next + machine.length), machine)
   }
   const restored = m.validateSettings(old)
   for (const key of ports) assert.equal(restored[key], m.defaults[key], key)

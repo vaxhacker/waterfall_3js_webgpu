@@ -1,0 +1,16 @@
+{
+  "title": "Xbox",
+  "match": "Xbox|X-input|XInput",
+  "family": "xbox",
+  "accent": "#89da86",
+  "buttons": [
+    "A",
+    "B",
+    "X",
+    "Y",
+    "LB",
+    "RB",
+    "LT",
+    "RT"
+  ]
+}

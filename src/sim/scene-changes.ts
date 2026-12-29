@@ -1,16 +1,16 @@
-import { legacyColorKey } from './material-edits'
-import { sameBoards, sameVintageFX } from './vintage-effects'
-import { macros } from './macros'
-import type { MacroTarget } from './macro-dials'
-import { applyPatch, type EditableKey } from './recipe'
-import { linkMoves } from './river-link'
-import { defaults, type Settings } from './settings'
+import { sameBoards, sameVintageFX } from '@waterfallsim/studio/scene/vintage-effects'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import { applyPatch, type EditableKey } from '@waterfallsim/studio/scene/recipe'
+import { linkMoves } from '@waterfallsim/studio/scene/river-link'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // A route, its amount, range and lane are stored beside the setting they move.
 const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 type Wiring = (typeof wiring)[number]
 const all = Object.keys(defaults) as (keyof Settings)[]
-const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyColorKey(key))
+const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyControlKey(key))
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const wire = (s: Settings, part: Wiring, key: string): unknown =>
@@ -51,7 +51,7 @@ function assignments(s: Settings) {
 function octopusChanged(from: Settings, to: Settings) {
   const before = from.octopus, after = to.octopus
   if (before === after) return false
-  if (before.source !== after.source || !same(ranges(before.targets), ranges(after.targets))) return true
+  if (before.source !== after.source || !same(before.mix, after.mix) || !same(ranges(before.targets), ranges(after.targets))) return true
   // Moving a dial already has its own row. Once both dials are back,
   // a new pivot can still change the curve on the next sweep.
   return from[before.source] === to[before.source] && before.targets.some(({ key, at, home }, i) => {
@@ -63,6 +63,7 @@ function octopusChanged(from: Settings, to: Settings) {
 /** Edits that belong to no single setting. Only a full reset undoes them. */
 export function structureChanges(from: Settings, to: Settings) {
   const changed: string[] = []
+  if (from.fallsOff !== to.fallsOff) changed.push('Falls source power')
   if (!same(from.px24, to.px24)) changed.push('the PX-24 pattern')
   if (!same(from.effectChains, to.effectChains)) changed.push('the order of mixer effects')
   if (!sameVintageFX(from.vintageFX, to.vintageFX)) changed.push('the vintage effect stages')

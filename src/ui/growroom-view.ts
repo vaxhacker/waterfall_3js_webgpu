@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Settings } from '../sim/settings'
-import './glass-house'
-import './hemp-bank'
-import './potting-bench'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import '@waterfallsim/studio/ui/glass-house'
+import '@waterfallsim/studio/ui/hemp-bank'
+import '@waterfallsim/studio/ui/potting-bench'
 import styles from './styles/growroom-view.css'
 
 /**

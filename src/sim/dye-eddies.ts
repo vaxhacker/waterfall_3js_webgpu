@@ -1,9 +1,9 @@
-import type { CascadeTransit } from './cascade'
-import { riverPoint } from './channel'
-import { primaryOnly } from './whitewater'
-import { dyeCurrent, dyeTravel } from './dye-current'
-import type { DyeFlow, DyePoint } from './dye-flow'
-import type { Settings } from './settings'
+import type { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
+import { riverPoint } from '@waterfallsim/studio/scene/channel'
+import { primaryOnly } from '@waterfallsim/studio/scene/whitewater'
+import { dyeCurrent, dyeTravel } from '@waterfallsim/studio/scene/dye-current'
+import type { DyeFlow, DyePoint } from '@waterfallsim/studio/scene/dye-flow'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // A thick stream folds as it lands and the edges of its colors roll up.
 // Hang both marks on the landed sections, which already carry the current,

@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { bankScale } from './bank-space'
-import { placed, sheet, tube, type Mesh, type Skin } from './joinery'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { bankScale } from '@waterfallsim/studio/graphics/bank-space'
+import { placed, sheet, tube, type Mesh, type Skin } from '@waterfallsim/studio/graphics/joinery'
 import {
   box,
   brass,
@@ -14,7 +14,7 @@ import {
   stone,
   tau,
   type Point,
-} from './waterfront-parts'
+} from '@waterfallsim/studio/graphics/waterfront-parts'
 
 // Heights in metres at 1x. The lamp keeps its place in the sky, and the
 // tower below it is as long as the ground allows.

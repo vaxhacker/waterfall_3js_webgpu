@@ -266,10 +266,12 @@ export async function checkPelt(page) {
     assert.deepEqual(await asked(), [])
     await host.evaluate(el => { el.settings = el.base = el.before })
 
-    await page.setViewportSize({ width: 390, height: 844 })
-    await wait()
-    const place = await shell.boundingBox()
-    assert.ok(place.y >= 66 && place.y + place.height <= 844, 'the main bar of the app stays in view on a phone')
+    for (const width of [320, 390, 810]) {
+      await page.setViewportSize({ width, height: 844 })
+      await wait()
+      const place = await shell.boundingBox()
+      assert.ok(place.y >= 66 && place.y + place.height <= 844, `MOSS clears the main bar at ${width}px and stays on screen`)
+    }
     console.log('MOSS ·', settings, 'settings, placement, stones, ring, diamond, looks and eleven sizes, at rest and under automation')
   } finally {
     await shell.evaluate(el => el.remove())

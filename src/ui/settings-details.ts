@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { sectionHint } from './parameter-help'
+import { sectionHint } from '@waterfallsim/studio/ui/parameter-help'
 import focusStyles from './styles/focus.css'
 import detailsStyles from './styles/settings-details.css'
 

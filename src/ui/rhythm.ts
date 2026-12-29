@@ -1,12 +1,12 @@
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
-import { channelIndicator } from './channel-indicator'
-import { channelStatus } from './channel-status'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
-import { InstrumentPanel } from './instrument-panel'
-import { ringColors, type Turn } from './pulse-rings'
+import { lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '@waterfallsim/studio/scene/rhythm'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { ringColors, type Turn } from '@waterfallsim/studio/ui/pulse-rings'
 import slate from './agate-slate.webp'
 import styles from './styles/rhythm.css'
 
@@ -89,7 +89,7 @@ export class RhythmStudio extends InstrumentPanel {
       </header>
       <div class="transport">
         <preset-picker .scene=${this.scene} instant compact subject="Beat presets" .bank=${appBanks.agate} .settings=${this.own}
-          hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
+          hint="Load the three rings and their mix. Keep the current tempo, swing and drum kit."
         ></preset-picker>
         ${channelIndicator(s, 'Rings', status, this.outputs.notice || 'Running')}
       </div>
@@ -107,7 +107,7 @@ export class RhythmStudio extends InstrumentPanel {
       </div>
       ${patterns.map(p => this.track(p))}
       <div class="track mix" role="group" aria-label="All rings">
-        <div class="clock" data-tip="Tempo and swing follow the shared Mixer clock. Each step is one sixteenth note.">
+        <div class="clock" data-tip="Tempo and swing follow the shared clock. Each step is one sixteenth note.">
           <strong>All rings</strong>
           <span>${Math.round(s.audioTempo)} BPM</span>
           <span>Swing ${Math.round(s.audioSwing)}%</span>

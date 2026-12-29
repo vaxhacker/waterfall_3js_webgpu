@@ -1,6 +1,6 @@
-import { appIcon, ownerIcon } from './app-activity'
-import { branches, type ExplorerNode, type Folder } from './explorer-nodes'
-import { icon, type Icon } from './icons'
+import { appIcon, ownerIcon } from '@waterfallsim/studio/ui/app-activity'
+import { branches, type ExplorerNode, type Folder } from '@waterfallsim/studio/ui/explorer-nodes'
+import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
 
 const size = 14
 const places: Readonly<Record<string, Icon>> = {

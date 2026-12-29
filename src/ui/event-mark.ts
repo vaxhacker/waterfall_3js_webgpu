@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import type { Level } from '../sim/event-log'
+import type { Level } from '@waterfallsim/studio/scene/event-log'
 
 // Drawn on a grid of 16 with hard edges, like the icons of the time.
 const faces: Record<Level, unknown> = {

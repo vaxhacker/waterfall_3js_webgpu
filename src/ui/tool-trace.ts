@@ -1,9 +1,9 @@
 import type { PropertyValues } from 'lit'
-import { type Settings, controls } from '../sim/settings'
-import { skipTurn, stoneProfiles, stoneTints } from '../sim/stone'
-import { dropSwatch } from './drop-swatch'
-import { MotionPad } from './motion-pad'
-import { adjustFlight, axes, descent, type Flight, sameFlight, skipProfile, spraySample } from './tool-flight'
+import { type Settings, controls } from '@waterfallsim/studio/scene/settings'
+import { skipTurn, stoneProfiles, stoneTints } from '@waterfallsim/studio/scene/stone'
+import { dropSwatch } from '@waterfallsim/studio/ui/drop-swatch'
+import { MotionPad } from '@waterfallsim/studio/ui/motion-pad'
+import { adjustFlight, axes, descent, type Flight, sameFlight, skipProfile, spraySample } from '@waterfallsim/studio/ui/tool-flight'
 
 type Pen = CanvasRenderingContext2D
 const tau = 2 * Math.PI

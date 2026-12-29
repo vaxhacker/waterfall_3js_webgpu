@@ -1,11 +1,11 @@
-import { macroKeys, macroScales, type MacroTarget } from '../sim/macro-dials'
-import { macroPresetPatch, presetLimit, presetNameLimit, saveMacroPreset } from '../sim/macro-library'
-import { controlStyles, labelStyles, wallpapers } from '../sim/macro-look'
-import { macroPresets } from '../sim/macro-presets'
-import { availableTarget, macroLabelLimit, macros, maxMacroTargets, targetValue } from '../sim/macros'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { AgentHost, AgentTool } from './host'
-import { list, number, object, oneOf, readsShared, text, whole } from './input'
+import { macroKeys, macroScales, type MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import { macroPresetPatch, presetLimit, presetNameLimit, saveMacroPreset } from '@waterfallsim/studio/scene/macro-library'
+import { controlStyles, labelStyles, wallpapers } from '@waterfallsim/studio/scene/macro-look'
+import { macroPresets } from '@waterfallsim/studio/scene/macro-presets'
+import { availableTarget, macroLabelLimit, macros, maxMacroTargets, targetValue } from '@waterfallsim/studio/scene/macros'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { AgentHost, AgentTool } from '@waterfallsim/studio/automation/host'
+import { list, number, object, oneOf, readsShared, text, whole } from '@waterfallsim/studio/automation/input'
 
 const presetActions = ['use', 'save', 'delete'] as const
 const show = (settings: Settings, i: number) => {

@@ -1,13 +1,13 @@
-import { wildlife } from './wildlife'
+import { wildlife } from '@waterfallsim/studio/scene/wildlife'
 
 export const mushikagoKeys = [
-  'audioCrickets', 'audioCricketCount', 'audioCricketWidth', 'audioCricketSwing',
+  'audioCrickets', 'audioCricketDistance', 'audioCricketSeed', 'audioCricketCount', 'audioCricketWidth', 'audioCricketSwing',
   'audioCricketHz', 'audioCricketRate', 'audioCricketPulses', 'audioCricketSpan',
 ] as const satisfies readonly (keyof typeof wildlife.defaults)[]
 
-// A cage changes the shape of the chorus. The strip level and the
-// distance and seed shared with the birds always belong to the listener.
-type Chorus = Pick<typeof wildlife.defaults, Exclude<typeof mushikagoKeys[number], 'audioCrickets'>>
+// Factory voices preserve the listener's placement, seed and level.
+type Chorus = Pick<typeof wildlife.defaults, Exclude<typeof mushikagoKeys[number],
+  'audioCrickets' | 'audioCricketDistance' | 'audioCricketSeed'>>
 
 const {
   audioCricketCount, audioCricketWidth, audioCricketSwing, audioCricketHz,

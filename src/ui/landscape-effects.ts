@@ -1,19 +1,19 @@
-import { warmPresets } from '../sim/audiowarmer-catalog'
-import { converterPresets } from '../sim/converter-design'
-import type { RackEffect } from '../sim/effect-chains'
-import { flightPresets } from '../sim/flight-design'
-import { ventPresets } from '../sim/fumarole-design'
-import { deviceKeys, localPatch, trackName, type DeviceKey } from '../sim/insert-design'
-import { automated } from '../sim/macros'
-import { rackOrder } from '../sim/rack-edit'
-import { reverbPresets } from '../sim/reverb-design'
-import { editRoute } from '../sim/routing'
-import { sceneSensors } from '../sim/scene-detectors'
-import type { Parameter, Settings } from '../sim/settings'
-import { spacePresets } from '../sim/space-design'
-import type { Bus } from '../sim/strip-catalog'
-import { tapePatch, tapePresets } from '../sim/tape-design'
-import type { Recipe } from './recipes'
+import { warmPresets } from '@waterfallsim/studio/scene/audiowarmer-catalog'
+import { converterPresets } from '@waterfallsim/studio/scene/converter-design'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { flightPresets } from '@waterfallsim/studio/scene/flight-design'
+import { ventPresets } from '@waterfallsim/studio/scene/fumarole-design'
+import { deviceKeys, localPatch, trackName, type DeviceKey } from '@waterfallsim/studio/scene/insert-design'
+import { automated } from '@waterfallsim/studio/scene/macros'
+import { arrangeRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { editRoute } from '@waterfallsim/studio/scene/routing'
+import { sceneSensors } from '@waterfallsim/studio/scene/scene-detectors'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { spacePresets } from '@waterfallsim/studio/scene/space-design'
+import type { Bus } from '@waterfallsim/studio/scene/strip-catalog'
+import { tapePatch, tapePresets } from '@waterfallsim/studio/scene/tape-design'
+import type { Recipe } from '@waterfallsim/studio/ui/recipes'
 
 type Gesture = readonly [
   key: DeviceKey, sensor: (typeof sceneSensors)[number]['name'], signal: 'level' | 'trigger',
@@ -60,8 +60,7 @@ function program(track: Bus, title: string, description: string, effects: readon
     resolve(s) {
       const order = rackOrder(s, track)
       const add = effects.filter(id => !order.includes(id))
-      const changes: Partial<Settings> = {}
-      if (add.length) changes.effectChains = { ...s.effectChains, [track]: [...order, ...add] }
+      const changes = add.length ? arrangeRack(s, track, [...order, ...add]) : {}
       for (const key of fields) {
         const value = patch[key]
         if (value !== undefined && s[key] !== value && !protectedDial(s, key)) changes[key] = value

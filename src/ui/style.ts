@@ -1,4 +1,4 @@
-import { foundation } from './foundation'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import stage from './styles/stage.css'
 import toolbar from './styles/toolbar.css'
 import transport from './styles/transport.css'

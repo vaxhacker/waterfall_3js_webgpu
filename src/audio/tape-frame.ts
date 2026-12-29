@@ -14,6 +14,8 @@ export const neutralTape = Object.freeze({
   // Speed is in inches per second, bump in dB, oxide and motor depths in %.
   Speed: 15, Stock: 0, Bias: 0, Bump: 0, Saturation: 0, Wow: 0, Flutter: 0, Warble: 0,
   Wear: 0, Hiss: 0, Trim: 0, Mix: 100,
+  // Recorder type and DAT word clock. Zero retains the original transfer.
+  Machine: 0, Digital: 0,
   // Quality steps select 2×, 4× and 8×. Reference is in dBFS RMS,
   // Flux in nWb/m. Zero headroom disables the extra circuit limit.
   Quality: 0, Profile: 0, Record: 0, Makeup: 0, Headroom: 0, Reference: -18,

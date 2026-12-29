@@ -1,9 +1,9 @@
 import type { Ray, Vector3 } from 'three'
-import type { Settings } from './settings'
-import type { Simulation } from './dynamics'
-import { PIT, type Hearth } from './hearth'
-import { quenchEnergy } from './thermal'
-import { fireBend } from './fire'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { PIT, type Hearth } from '@waterfallsim/studio/scene/hearth'
+import { quenchEnergy } from '@waterfallsim/studio/scene/thermal'
+import { fireBend } from '@waterfallsim/studio/scene/fire'
 
 export const steamDefaults = {
   fireCooling: 1,

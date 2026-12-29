@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { drumCell, drumLanes, drumScore, drumSignal, drumVelocityKeys, drumVoices } from '../sim/break-score'
-import type { Settings } from '../sim/settings'
-import { woodPulse } from '../sim/soundscape'
-import { VisibleMeter } from './visible-meter'
+import { drumCell, drumLanes, drumScore, drumSignal, drumVelocityKeys, drumVoices } from '@waterfallsim/studio/scene/break-score'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { woodPulse } from '@waterfallsim/studio/scene/soundscape'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/break-roll.css'
 
 const steps = Array.from({ length: 32 }, (_, i) => i)

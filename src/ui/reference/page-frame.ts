@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/page-frame.css'
-import type { TitleBand } from './title-band'
-import './title-band'
+import type { TitleBand } from '@waterfallsim/studio/ui/reference/title-band'
+import '@waterfallsim/studio/ui/reference/title-band'
 
 /** The browser can report zero once a window has been detached. Store each
  * visible reading position without scheduling a Lit render on scroll. */

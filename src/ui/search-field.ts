@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import { action } from './shared'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { action } from '@waterfallsim/studio/ui/shared'
 import styles from './styles/search-field.css'
 
 /** A search box with a clear button. Escape clears it, and only an empty one
@@ -13,7 +13,7 @@ import styles from './styles/search-field.css'
  */
 export class SearchField extends LitElement {
   static override properties = { value: {}, label: {}, hint: {} }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   declare value: string
   /** The name of the field, also shown while it is empty. */
   declare label: string

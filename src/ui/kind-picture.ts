@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import { surgeKinds, type SurgeKind } from '../sim/surge-kinds'
+import { surgeKinds, type SurgeKind } from '@waterfallsim/studio/scene/surge-kinds'
 import pictures from './samples/surges.webp'
 import styles from './styles/kind-picture.css'
 

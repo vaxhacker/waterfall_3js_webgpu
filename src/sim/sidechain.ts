@@ -1,16 +1,16 @@
-import { chainDefaults, type ChainSettings } from './sidechain-design'
-import { analysisGraph, ChainFollower, InputCheck } from './input-detector'
-import { InputSource, type Source, type Request } from './input-source'
-export { ChainFollower, follow } from './input-detector'
-import { areaResponse, needsArea, type AreaListener, type AreaResponse } from './environmental-acoustics'
-import { pickupAt, WaterfallPickup } from './environmental-water'
-import type { Body, Simulation } from './dynamics'
-import type { ChainLane, Parameter, Settings } from './settings'
-import { AccentMeter } from './music-accent'
-import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from './scene-signals'
-import { SceneSensors, contactStrike, pictureMask } from './scene-sensors'
-import type { ChainDetector } from './modulation'
-export * from './sidechain-design'
+import { chainDefaults, type ChainSettings } from '@waterfallsim/studio/scene/sidechain-design'
+import { analysisGraph, ChainFollower, InputCheck } from '@waterfallsim/studio/scene/input-detector'
+import { InputSource, type Source, type Request } from '@waterfallsim/studio/scene/input-source'
+export { ChainFollower, follow } from '@waterfallsim/studio/scene/input-detector'
+import { areaResponse, needsArea, type AreaListener, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { pickupAt, WaterfallPickup } from '@waterfallsim/studio/scene/environmental-water'
+import type { Body, Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { ChainLane, Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { AccentMeter } from '@waterfallsim/studio/scene/music-accent'
+import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from '@waterfallsim/studio/scene/scene-signals'
+import { SceneSensors, contactStrike, pictureMask } from '@waterfallsim/studio/scene/scene-sensors'
+import type { ChainDetector } from '@waterfallsim/studio/scene/modulation'
+export * from '@waterfallsim/studio/scene/sidechain-design'
 
 export type ContactKind = 'senseDrops' | 'senseStone' | 'senseSplash' | 'senseObjects' | 'senseRain'
 export interface WaterInput {
@@ -20,9 +20,10 @@ export interface WaterInput {
   sampleWater(s: Settings, dt: number, sim: Simulation): void
 }
 
-type InputFrame = ChainSettings & Partial<Pick<Settings, 'chainLanes' | 'routes' | 'audioGlueMix' | 'audioGlueSource'>>
+type InputFrame = ChainSettings & Partial<Pick<Settings, 'chainLanes' | 'routes' | 'octopus' | 'audioGlueMix' | 'audioGlueSource'>>
 
 function splitRequested(s: InputFrame) {
+  if (s.octopus?.mix?.sources.some(({ lane }) => typeof lane === 'number' && lane > 0 && lane < firstSceneLane)) return true
   if (usesSplitDetector(s)) return true
   for (const target in s.chainLanes) {
     const key = target as Parameter

@@ -1,12 +1,12 @@
-import { envelope, LIP } from '../../sim/dynamics'
-import { riverFlow } from '../../sim/environment'
-import { airTime, fallTime, jetSection, slopeSection } from '../../sim/nappe'
-import { slides } from '../../sim/rock-slide'
-import { dropShare } from '../../sim/math-figures'
-import type { Settings } from '../../sim/settings'
-import { plotInk } from '../plot-pen'
-import { forces } from './waves'
-import { mod, show, steps, type MathFigure, type MathFrame } from './frame'
+import { envelope, LIP } from '@waterfallsim/studio/scene/dynamics'
+import { riverFlow } from '@waterfallsim/studio/scene/environment'
+import { airTime, fallTime, jetSection, slopeSection } from '@waterfallsim/studio/scene/nappe'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
+import { dropShare } from '@waterfallsim/studio/scene/math-figures'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { plotInk } from '@waterfallsim/studio/ui/plot-pen'
+import { forces } from '@waterfallsim/studio/ui/math-figures/waves'
+import { mod, show, steps, type MathFigure, type MathFrame } from '@waterfallsim/studio/ui/math-figures/frame'
 
 const returnSpeed = (s: Settings) => Math.min(
   Math.sqrt(6.8 * s.gravity),

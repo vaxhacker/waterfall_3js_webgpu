@@ -1,8 +1,8 @@
-import type { ReelCue, ReelScene } from './reels'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
 
 // Each of these has turned up where it does not belong: a hotel pool in the
 // snow, a rowing boat on a burning lake. The pictures are set in bank14. The

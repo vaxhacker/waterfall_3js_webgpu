@@ -1,6 +1,6 @@
 import { svg, type SVGTemplateResult } from 'lit'
-import { arcMark, inlayMetal, markSpan } from './makers-mark'
-import { arc, diamond, place, rotate, screw, segment, slope, ticks, times } from './round-parts'
+import { arcMark, inlayMetal, markSpan } from '@waterfallsim/studio/ui/makers-mark'
+import { arc, diamond, place, rotate, screw, segment, slope, ticks, times } from '@waterfallsim/studio/ui/round-parts'
 
 export type DialView = 'orbit' | 'observatory' | 'clock'
 const every = (n: number, keep: (i: number) => boolean) => times(n, i => i).filter(keep).map(i => i * 360 / n)

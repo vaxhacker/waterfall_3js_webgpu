@@ -1,6 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { allocateTogether, ResourceGroup } from './resources'
-import type { ShaderSource } from './shader-source'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { photographic } from '@waterfallsim/studio/graphics/render-quality'
+import { allocateTogether, ResourceGroup } from '@waterfallsim/studio/graphics/resources'
+import type { ShaderSource } from '@waterfallsim/studio/graphics/shader-source'
 
 /** Columns, rows and slices of the mist in one view, for Low, High and Ultra.
  * Columns and rows fill whole 8 by 8 workgroups. */
@@ -13,9 +14,9 @@ const block = 64
 /** Cells of the shared block that holds shade and bursts, in whole groups of 4. */
 const calm = [48, 28, 24] as const
 
-/** MistField in mist.wgsl: a box, the plume, two lists of four and nine rows.
+/** MistField in mist.wgsl: a box, the plume, two lists of four, nine rows and the mistfall.
  * Behind them the bank of boil-fog.wgsl. */
-const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48 + 48
+const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48 + 32 + 48
 
 export type MistPlan = ReturnType<typeof mistPlan>
 /** Every pass that shapes the mist. Nothing here is built until a scene asks for it. */
@@ -130,8 +131,13 @@ export interface MistScene {
   floor: GPUBuffer
 }
 
+/** A fog bank spilling over the lip needs neither a particular liquid nor flowing water. */
+export const farbankActive = (s: Settings) =>
+  s.mistfall > 0 || s.mistfallBankLeft > 0 || s.mistfallBankRight > 0
+export const mistActive = (s: Settings) => farbankActive(s) || (photographic(s) && plumeActive(s))
+
 /** Mist from the landing. */
-export function mistActive(s: Settings) {
+export function plumeActive(s: Settings) {
   return s.realVeil + s.realPlume > 0 && s.mist > 0
 }
 

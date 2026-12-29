@@ -2,7 +2,33 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
-import { followSteadyPlayback } from './playback-soak.mjs'
+import { estimatedOutputMs, followSteadyPlayback, onsetSource } from './playback-soak.mjs'
+
+test('a playback probe distinguishes a late ear, a missing attack and unavailable output time', () => {
+  let Processor
+  const readings = []
+  const env = {
+    currentFrame: 512, sampleRate: 48000,
+    AudioWorkletProcessor: class { port = { postMessage: data => readings.push(Array.from(data)) } },
+    registerProcessor(name, factory) { Processor = factory },
+  }
+  runInNewContext(onsetSource, env)
+  const node = new Processor(), left = new Float32Array(128), right = new Float32Array(128)
+  left[23] = .01
+  assert.equal(node.process([[left, right]], [[left]]), true)
+  env.currentFrame += 128
+  right[18] = -.1
+  assert.equal(node.process([[left, right]], [[left]]), false)
+  const silent = new Processor()
+  for (let i = 0; i < 94; i++) silent.process([[]], [[left]])
+  const oneEar = new Processor()
+  for (let i = 0; i < 95; i++) oneEar.process([[left]], [[left]])
+  assert.deepEqual(readings, [[535, 658], [-1, -1], [663, -1]])
+  assert.equal(estimatedOutputMs(48000, 48000, { contextTime: .75, performanceTime: 1000 }), 1250)
+  assert.equal(estimatedOutputMs(120, 48000, {}), null)
+  assert.equal(estimatedOutputMs(120, 48000, { contextTime: Infinity, performanceTime: 10 }), null)
+  assert.equal(estimatedOutputMs(-1, 48000, { contextTime: .75, performanceTime: 1000 }), null)
+})
 
 const bundle = await build({
   stdin: {

@@ -1,7 +1,7 @@
-import type { VoiceBuilder } from './voice'
-import { scheduleAhead } from './audio-playback'
-import { pinColumns, type Bead } from './rainmaker-bed'
-import { rainmakerKernel } from './rainmaker-kernel'
+import type { VoiceBuilder } from '@waterfallsim/studio/scene/voice'
+import { scheduleAhead } from '@waterfallsim/studio/scene/audio-playback'
+import { pinColumns, type Bead } from '@waterfallsim/studio/scene/rainmaker-bed'
+import { rainmakerKernel } from '@waterfallsim/studio/scene/rainmaker-kernel'
 
 /** One short stereo buffer per scheduler call, never a Web Audio node per
  * impact. Keep enough motion history for the listener's side of lookahead. */

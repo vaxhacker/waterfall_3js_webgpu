@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Positions are measured on an invented day zero. Signs and units match
 // the visible controls. All three clocks advance from simulation seconds.

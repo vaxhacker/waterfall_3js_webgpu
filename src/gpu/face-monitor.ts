@@ -1,13 +1,19 @@
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
-import { logger } from '../sim/event-log'
-import { maskUniforms } from '../sim/mask'
-import type { Settings } from '../sim/settings'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { maskUniforms } from '@waterfallsim/studio/scene/mask'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import code from './face.wgsl'
-import { faceAlone, type FaceMesh, faceMesh, faceShape, faceStride } from './face-mesh'
-import { bowl, faceCamera, type FaceLook } from './face-view'
+import {
+  faceAlone,
+  type FaceMesh,
+  faceMesh,
+  faceShape,
+  faceStride,
+} from '@waterfallsim/studio/graphics/face-mesh'
+import { bowl, faceCamera, type FaceLook } from '@waterfallsim/studio/graphics/face-view'
 import stone from './mask.wgsl'
-import { fangUniforms } from './mask-bones'
-import { fastest } from './window-stage'
+import { fangUniforms } from '@waterfallsim/studio/graphics/mask-bones'
+import { fastest } from '@waterfallsim/studio/graphics/window-stage'
 
 /** What the OPEN WIDE window asks for with every picture of its patient. */
 export interface FaceShot {

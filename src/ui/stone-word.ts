@@ -1,8 +1,8 @@
-import { plainVS } from './boulder-shaders'
-import { GlBuild } from './gl-build'
-import { chippedStone, chipProgram, glProgram, type GlProgram, noiseTexture, readUniforms, screenQuad } from './stone-gl'
-import { letterField, margin, tall, width, type StoneField } from './stone-letters'
-import { wordFS } from './stone-word-shader'
+import { plainVS } from '@waterfallsim/studio/ui/boulder-shaders'
+import { GlBuild } from '@waterfallsim/studio/ui/gl-build'
+import { chippedStone, chipProgram, glProgram, type GlProgram, noiseTexture, readUniforms, screenQuad } from '@waterfallsim/studio/ui/stone-gl'
+import { letterField, margin, tall, width, type StoneField } from '@waterfallsim/studio/ui/stone-letters'
+import { wordFS } from '@waterfallsim/studio/ui/stone-word-shader'
 
 /** Height of the word's picture over its width. */
 export const wordRatio = .24

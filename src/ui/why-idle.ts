@@ -1,19 +1,19 @@
-import { iceBlocked, iceCone } from '../sim/ice-cone'
-import { designerUniforms } from '../sim/designer'
-import { slideIdles, slideLeads } from '../sim/rock-slide'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { designerIdle, designerKeys, type DesignerDial } from './designer-programs'
-import type { Field } from './fields'
-import { foamAppKeys, foamIdle } from './foam-settings'
-import { frondzIdle, frondzKeys } from './frondz-settings'
-import { hushIdle } from './hush-settings'
-import { instrumentEntry } from './instrument-entry'
-import { oldGrowthIdle } from './old-growth-settings'
-import { opiumIdle } from './opium-settings'
-import { echoIdle } from './pan-ford-console'
-import { peltIdle } from './pelt-settings'
-import { settingEntry } from './setting-entry'
-import { tinselIdle } from './tinsel-settings'
+import { iceBlocked, iceCone } from '@waterfallsim/studio/scene/ice-cone'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { slideIdles, slideLeads } from '@waterfallsim/studio/scene/rock-slide'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { designerIdle, designerKeys, type DesignerDial } from '@waterfallsim/studio/ui/designer-programs'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { foamAppKeys, foamIdle } from '@waterfallsim/studio/ui/foam-settings'
+import { frondzIdle, frondzKeys } from '@waterfallsim/studio/ui/frondz-settings'
+import { hushIdle } from '@waterfallsim/studio/ui/hush-settings'
+import { instrumentEntry } from '@waterfallsim/studio/ui/instrument-entry'
+import { oldGrowthIdle } from '@waterfallsim/studio/ui/old-growth-settings'
+import { opiumIdle } from '@waterfallsim/studio/ui/opium-settings'
+import { echoIdle } from '@waterfallsim/studio/ui/pan-ford-console'
+import { peltIdle } from '@waterfallsim/studio/ui/pelt-settings'
+import { settingEntry } from '@waterfallsim/studio/ui/setting-entry'
+import { tinselIdle } from '@waterfallsim/studio/ui/tinsel-settings'
 
 type Reason = (key: Field, s: Settings) => string | undefined
 /** For a window that only asks about its own settings. */
@@ -32,7 +32,7 @@ const falls = designerKeys.filter((key): key is DesignerDial => key !== 'waterfa
 
 /** These say enough only beside the dial. */
 const farFromDial: Readonly<Record<string, string>> = {
-  'Depth 0%': 'Pulse 0%', Even: 'Even edges', 'Free fall': 'The water falls free of the rock', '1 step': 'There is only one step', '1 ribbon': 'There is only one ribbon',
+  'Depth 0%': 'Pulse 0%', Even: 'Even edges', '1 ribbon': 'There is only one ribbon',
 }
 
 /** What each window says beside a control that rests. The words stay there. */

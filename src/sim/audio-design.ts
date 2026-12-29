@@ -1,50 +1,53 @@
-import { fieldDials } from './field-design'
-import { fieldMics } from './field-mic-design'
-import { infinity } from './infinity-design'
-import { analog } from './analog-design'
-import { outputEQDefaults, outputEQControls, outputEQAdvice } from './equalizer'
-import { mixerDefaults, mixerControls, mixerAdvice } from './mixer'
-import { converter } from './converter-design'
-import { limiter } from './limiter-design'
-import { returnEcho, returnHeads, returnReverb } from './return-design'
-import { glue } from './glue-design'
-import { tape } from './tape-design'
-import { chantDefaults, chantControls, chantAdvice } from './chant-score'
-import { synthDefaults, synthControls, synthAdvice } from './sequencer'
-import { wildlife } from './wildlife'
-import { strikes } from './strike-design'
-import { steelPan } from './steel-pan-design'
-import { city } from './city-design'
-import { rainmaker } from './rainmaker-design'
-import { sankyoku } from './sankyoku-design'
-import { apollo } from './apollo-design'
-import { scripture } from './scripture-design'
-import { brin } from './brin-design'
-import { tekher } from './tekher-design'
-import { wf2080 } from './wf2080-design'
-import { wf33 } from './wf33-design'
-import { leakyPipe } from './leaky-pipe-design'
-import { beatDevil } from './beat-devil-design'
-import { mood } from './mood-design'
-import { spirit } from './spirit-design'
-import { panFord } from './pan-ford-design'
-import { didgeridoo } from './didgeridoo-design'
-import { fireSound } from './fire-sound'
-import { metalDials } from './metal-design'
-import { makeSessions } from './session-presets'
-import { carrierDefaults, carrierControls, carrierAdvice } from './carrier'
-import { makeDivine } from './divine-presets'
-export { divineNotes } from './divine-presets'
-export { sessionNotes } from './session-presets'
-import { grainDials } from './grain-score'
-import { rhythmDefaults, rhythmControls, rhythmAdvice } from './rhythm'
-import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
-export { rooms, reverbPresets } from './reverb-design'
+import { fieldDials } from '@waterfallsim/studio/scene/field-design'
+import { fieldMics } from '@waterfallsim/studio/scene/field-mic-design'
+import { infinity } from '@waterfallsim/studio/scene/infinity-design'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
+import { outputEQDefaults, outputEQControls, outputEQAdvice } from '@waterfallsim/sdk/audio/eq/bands'
+import { mixerDefaults, mixerControls, mixerAdvice } from '@waterfallsim/studio/scene/mixer'
+import { converter } from '@waterfallsim/studio/scene/converter-design'
+import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
+import { limiter } from '@waterfallsim/studio/scene/limiter-design'
+import { returnEcho, returnHeads, returnReverb } from '@waterfallsim/studio/scene/return-design'
+import { glue } from '@waterfallsim/studio/scene/glue-design'
+import { tape } from '@waterfallsim/studio/scene/tape-design'
+import { chantDefaults, chantControls, chantAdvice } from '@waterfallsim/studio/scene/chant-score'
+import { synthDefaults, synthControls, synthAdvice } from '@waterfallsim/studio/scene/sequencer'
+import { wildlife } from '@waterfallsim/studio/scene/wildlife'
+import { strikes } from '@waterfallsim/studio/scene/strike-design'
+import { steelPan } from '@waterfallsim/studio/scene/steel-pan-design'
+import { city } from '@waterfallsim/studio/scene/city-design'
+import { rainmaker } from '@waterfallsim/studio/scene/rainmaker-design'
+import { sankyoku } from '@waterfallsim/studio/scene/sankyoku-design'
+import { apollo } from '@waterfallsim/studio/scene/apollo-design'
+import { scripture } from '@waterfallsim/studio/scene/scripture-design'
+import { brin } from '@waterfallsim/studio/scene/brin-design'
+import { tekher } from '@waterfallsim/studio/scene/tekher-design'
+import { wf2080 } from '@waterfallsim/studio/scene/wf2080-design'
+import { wf33 } from '@waterfallsim/studio/scene/wf33-design'
+import { leakyPipe } from '@waterfallsim/studio/scene/leaky-pipe-design'
+import { beatDevil } from '@waterfallsim/studio/scene/beat-devil-design'
+import { mood } from '@waterfallsim/studio/scene/mood-design'
+import { spirit } from '@waterfallsim/studio/scene/spirit-design'
+import { panFord } from '@waterfallsim/studio/scene/pan-ford-design'
+import { didgeridoo } from '@waterfallsim/studio/scene/didgeridoo-design'
+import { fireSound } from '@waterfallsim/studio/scene/fire-sound'
+import { metalDials } from '@waterfallsim/studio/scene/metal-design'
+import { makeSessions } from '@waterfallsim/studio/scene/session-presets'
+import { carrierDefaults, carrierControls, carrierAdvice } from '@waterfallsim/studio/scene/carrier'
+import { makeDivine } from '@waterfallsim/studio/scene/divine-presets'
+export { divineNotes } from '@waterfallsim/studio/scene/divine-presets'
+export { sessionNotes } from '@waterfallsim/studio/scene/session-presets'
+import { grainDials } from '@waterfallsim/studio/scene/grain-score'
+import { rhythmDefaults, rhythmControls, rhythmAdvice } from '@waterfallsim/studio/scene/rhythm'
+import { reverbDefaults, reverbControls, reverbAdvice } from '@waterfallsim/studio/scene/reverb-design'
+export { rooms, reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { noiseMachine } from '@waterfallsim/studio/scene/noise-machine-design'
 
 export const audioDefaults = {
   ...glue.defaults,
   ...converter.defaults,
   ...limiter.defaults,
+  ...stereoizer.defaults,
   ...returnEcho.defaults,
   ...returnHeads.defaults,
   ...returnReverb.defaults,
@@ -71,6 +74,7 @@ export const audioDefaults = {
   ...wf2080.defaults,
   ...wf33.defaults,
   ...leakyPipe.defaults,
+  ...noiseMachine.defaults,
   ...mood.defaults,
   ...carrierDefaults,
   ...chantDefaults,
@@ -97,12 +101,13 @@ export const audioDefaults = {
   audioResonance: 0,
   audioChoir: 0,
   audioVowel: 34,
+  audioChoirDrift: 28,
+  audioChoirDetune: 6,
   audioCalls: 0,
   audioCallGap: 8,
   audioMacaw: 0,
   audioMacawChance: 36,
   audioPulse: 0,
-  audioOrbit: 0,
   audioPad: 0,
   audioPadEnter: 0,
   audioDrift: 28,
@@ -116,13 +121,6 @@ export const audioDefaults = {
   audioSwing: 12,
   audioBreaks: 24,
   audioNoise: 0,
-  audioDriveOff: 0,
-  audioCutoffOff: 0,
-  audioEchoOff: 0,
-  audioOrbitOff: 0,
-  audioDrive: 0,
-  audioCutoff: 9800,
-  audioEcho: 0,
   ...reverbDefaults,
   ...fieldMics.defaults,
   ...beatDevil.defaults,
@@ -133,6 +131,7 @@ export const audioControls = {
   ...glue.controls,
   ...converter.controls,
   ...limiter.controls,
+  ...stereoizer.controls,
   ...returnEcho.controls,
   ...returnHeads.controls,
   ...returnReverb.controls,
@@ -159,6 +158,7 @@ export const audioControls = {
   ...wf2080.controls,
   ...wf33.controls,
   ...leakyPipe.controls,
+  ...noiseMachine.controls,
   ...mood.controls,
   ...carrierControls,
   ...chantControls,
@@ -187,12 +187,13 @@ export const audioControls = {
   audioResonance: ['Tuned grains', 0, 100, 1, '%'],
   audioChoir: ['Breath choir', 0, 100, 1, '%'],
   audioVowel: ['Vowel color', 0, 100, 1, '%'],
+  audioChoirDrift: ['Choir drift', 2, 90, 1, 's'],
+  audioChoirDetune: ['Choir detune', 0, 40, 1, 'ct'],
   audioCalls: ['Distant calls', 0, 100, 1, '%'],
   audioCallGap: ['Call spacing', 2, 36, 0.1, 's'],
   audioMacaw: ['Macaw calls', 0, 100, 1, '%'],
   audioMacawChance: ['Call chance', 0, 100, 1, '%'],
   audioPulse: ['Wood pulses', 0, 100, 1, '%'],
-  audioOrbit: ['Stereo trails', 0, 100, 1, '%'],
   audioDrift: ['Drift period', 2, 90, 1, 's'],
   audioPadEnter: ['Strata entry', 0, 1, 1, ''],
   audioPad: ['Harmonic drone', 0, 100, 1, '%'],
@@ -206,13 +207,6 @@ export const audioControls = {
   audioSwing: ['Swing', 0, 50, 1, '%'],
   audioBreaks: ['Glitch fills', 0, 100, 1, '%'],
   audioNoise: ['Metallic noise', 0, 100, 1, '%'],
-  audioDriveOff: ['Bypass Overdrive', 0, 1, 1, ''],
-  audioCutoffOff: ['Bypass Tone cutoff', 0, 1, 1, ''],
-  audioEchoOff: ['Bypass Dotted echo', 0, 1, 1, ''],
-  audioOrbitOff: ['Bypass Stereo trails', 0, 1, 1, ''],
-  audioDrive: ['Overdrive', 0, 100, 1, '%'],
-  audioCutoff: ['Tone cutoff', 250, 18000, 10, 'Hz'],
-  audioEcho: ['Dotted echo', 0, 100, 1, '%'],
   ...reverbControls,
   ...fieldMics.controls,
   ...beatDevil.controls,
@@ -222,7 +216,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...glue.advice,
   ...converter.advice,
   ...limiter.advice,
-  audioLimiterCeiling: 'Set the maximum sample peak for both channels. The final guard softens peaks above −4.76 dBFS.',
+  ...stereoizer.advice,
   ...returnEcho.advice,
   ...returnHeads.advice,
   ...returnReverb.advice,
@@ -249,6 +243,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...wf2080.advice,
   ...wf33.advice,
   ...leakyPipe.advice,
+  ...noiseMachine.advice,
   ...mood.advice,
   ...carrierAdvice,
   ...chantAdvice,
@@ -265,9 +260,9 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioField: 'Blend in the looping water recording. A filtered noise layer fills in while it loads.',
   audioRoar: 'Raise the deep, turbulent sound of the plunge pool.',
   audioSpray: 'Add the bright hiss of airborne droplets above the falls.',
-  audioDrops: 'Scatter rising bubble tones between the left and right channels.',
-  audioSwell: 'Make the water sound louder and brighter at the crest of each wave.',
-  audioCycle: 'Set the time between swells in the water sound. Raise Tidal swell to hear them.',
+  audioDrops: 'Scatter rising bubbles in stereo. Map Impact trigger with a positive amount for a plunk on water contact.',
+  audioSwell: 'Make Falls louder and brighter at the crest of each wave.',
+  audioCycle: 'Set the time between swells in Falls. Raise Tidal swell to hear them.',
   audioGrains:
     'Layer slices of the recording or live Falls. This level is independent of direct playback.',
   audioGrainSize: 'Set the duration of each grain. Live slices shorten when the capture history runs out.',
@@ -278,6 +273,8 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioReverse: 'Set the share of grains that read the selected slice of water backwards.',
   audioResonance: 'Pass this share of grains through narrow resonances tuned to the root and its harmonics.',
   audioChoir: 'Overlap slow, breathy notes. Each enters at a different pitch and moves across the pool.',
+  audioChoirDrift: 'Slow the movement of the vowel and lengthen the singers’ phrases.',
+  audioChoirDetune: 'Spread the pitches of new singers around the written notes.',
   audioVowel: 'Sweep the choir’s resonances from “oo” through “ah” to “ee”.',
   audioCalls: 'Add pairs of synthesized bird calls that answer each other from opposite banks.',
   audioCallGap: 'Set the average time between pairs of calls. Their timing varies with each phrase.',
@@ -285,8 +282,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioMacawChance:
     'Set the chance of a call as a macaw crosses the gorge. Calls have a short rest between them.',
   audioPulse: 'Add hollow, pitched strikes. The pattern repeats every 17 sixteenth notes.',
-  audioOrbit: 'Cross the echoes between left and right, softening each return.',
-  audioDrift: 'Stretch or compress the swells of the six drone voices and the choir’s phrasing.',
+  audioDrift: 'Stretch or compress the swells of the six drone voices.',
   audioPadEnter: 'Fade in Strata as soon as you raise Drone level from zero or on the next downbeat. Return to zero to cancel. Once playing, level changes are immediate.',
   audioPad: 'Fade in overlapping stereo voices that move at different rates.',
   audioRoot: 'Tune the chord, voices, calls, percussion and resonances together. 110 Hz is A2.',
@@ -299,13 +295,6 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioSwing: 'Delay every other sixteenth note. The length of each bar stays fixed.',
   audioBreaks: 'Break up the drum groove with syncopated kicks, skipped hats and rapid repeats.',
   audioNoise: 'Add a metallic hiss that sweeps in pitch through ring modulation.',
-  audioDriveOff: 'Bypass Overdrive on the dry mix. Keep the dial and its modulation.',
-  audioCutoffOff: 'Bypass Tone cutoff on the dry mix. Keep the dial and its modulation.',
-  audioEchoOff: 'Bypass Dotted echo on the dry mix. Keep the dial and its modulation.',
-  audioOrbitOff: 'Bypass Stereo trails on the dry mix. Keep the dial and its modulation.',
-  audioDrive: 'Warm up the mix with soft distortion before the tone filter. Raise it for a rougher sound.',
-  audioCutoff: 'Roll off high frequencies on the dry mix. The sends to returns A and B keep their original tone.',
-  audioEcho: 'Add dotted repeats to the dry mix. Return A has its own Echo timing and feedback.',
   ...reverbAdvice,
   ...fieldMics.advice,
   ...beatDevil.advice,
@@ -316,6 +305,10 @@ function patch(changes: Partial<AudioDesign>): AudioDesign {
 }
 export const studioPresets = {
   Falls: patch({}),
+  'Ocean waves': patch({
+    audioResponse: 0, audioRoar: 0, audioField: 0, audioSpray: 0, audioDrops: 0,
+    audioNoiseMachine: 80,
+  }),
   'High tides': patch({
     audioRoar: 81,
     audioField: 75,
@@ -343,7 +336,9 @@ export const studioPresets = {
     audioRoot: 98,
     audioDetune: 8,
     audioBells: 32,
-    audioEcho: 34,
+    audioEarly: 23,
+    audioStereoOffset: 24,
+    audioWander: 1.8,
     audioTempo: 52,
     audioRoom: 4,
     audioTapeBLevel: 0.7,
@@ -372,11 +367,13 @@ export const studioPresets = {
     audioBreakPattern: 2,
     audioBreakDecay: 0.78,
     audioBreakRate: 0.94,
-    audioBreakHats: 61,
-    audioDrive: 13,
-    audioCutoff: 5260,
+    audioBreakHats: 53,
+    audioBreakSnare: 87,
+    audioEqHighCut: 7630,
+    audioEqTrim: 0.7,
     audioDamping: 3680,
-    audioEcho: 24,
+    audioDelayBeats: 2,
+    audioStereoOffset: -14,
     audioRoom: 1,
     audioTapeBLevel: -4.9,
     audioLowCut: 187,
@@ -392,19 +389,19 @@ export const studioPresets = {
     audioGrains: 65,
     audioGrainSize: 24,
     audioDensity: 34,
-    audioPitch: 3,
+    audioPitch: 1,
     audioSpread: 13,
     audioSwell: 75,
     audioCycle: 2.8,
     audioRoot: 178,
-    audioNoise: 41,
+    audioNoise: 39,
     audioMetalRate: 0.32,
-    audioMetalFocus: 3.6,
-    audioMetalRatio: 4.1,
-    audioDrive: 9,
-    audioCutoff: 2100,
+    audioMetalFocus: 4.2,
+    audioMetalRatio: 3.5,
+    audioMetalDepth: 580,
+    audioEqHighCut: 3450,
     audioEqDGain: -1.2,
-    audioEqTrim: -0.4,
+    audioEqTrim: 0.4,
     audioRoom: 3,
     audioTapeBLevel: -6.1,
     audioLowCut: 230,
@@ -420,7 +417,8 @@ export const studioPresets = {
     audioRoot: 74,
     audioDetune: 16,
     audioDrift: 56,
-    audioCutoff: 2600,
+    audioWander: 1.1,
+    audioEqHighCut: 4190,
     audioRoom: 3,
     audioTapeBLevel: 1.2,
     audioLowCut: 155,
@@ -440,7 +438,8 @@ export const studioPresets = {
     audioBells: 82,
     audioBellWidth: 51,
     audioTempo: 84,
-    audioEcho: 27,
+    audioEarly: 21,
+    audioStereoOffset: -17,
     audioRoom: 2,
     audioTapeBLevel: -1.1,
     audioLowCut: 220,
@@ -452,14 +451,15 @@ export const studioPresets = {
     audioResponse: 69,
     audioRoar: 60,
     audioField: 36,
-    audioSpray: 6,
+    audioSpray: 3,
     audioDrops: 7,
     audioSwell: 67,
     audioCycle: 16,
     audioPad: 35,
     audioRoot: 65,
     audioDetune: 12,
-    audioCutoff: 740,
+    audioEqHighCut: 1430,
+    audioEqDGain: -3.2,
     audioRoom: 3,
     audioTapeBLevel: -4.1,
     audioLowCut: 156,
@@ -485,11 +485,14 @@ export const studioPresets = {
     audioBreakPattern: 4,
     audioBreakRate: 0.94,
     audioBreakDecay: 1.16,
-    audioBreakHats: 54,
-    audioDrive: 19,
-    audioEcho: 56,
+    audioBreakHats: 47,
+    audioWander: 2.2,
+    audioStereoOffset: 23,
+    audioDelayBeats: 6,
+    audioEarly: 37,
     audioLowCut: 162,
-    audioCutoff: 3500,
+    audioEqHighCut: 4510,
+    audioEqTrim: 2.1,
     audioRoom: 2,
     audioTapeBLevel: -2.4,
     audioWidth: 88,
@@ -518,12 +521,13 @@ function environment(changes: Partial<AudioDesign>) {
     audioPad: 26,
     audioDrift: 37,
     audioTempo: 64,
-    audioEcho: 24,
-    audioOrbit: 51,
+    audioEarly: 20,
+    audioWander: 2.1,
+    audioWanderRate: 0.17,
     audioRoom: 2,
     audioPredelay: 69,
     audioDamping: 3900,
-    audioCutoff: 5400,
+    audioStereoOffset: 24,
     ...changes,
   })
 }
@@ -542,8 +546,8 @@ export const environmentPresets = {
     audioReverse: 24,
     audioRoom: 1,
     audioTapeBLevel: -1.3,
-    audioOrbit: 32,
-    audioCutoff: 6840,
+    audioWander: 1.1,
+    audioStereoOffset: 12,
   }),
   'Spore print': environment({
     audioDrops: 14,
@@ -562,7 +566,8 @@ export const environmentPresets = {
     audioResonance: 68,
     audioPlayhead: 34,
     audioSpread: 48,
-    audioOrbit: 69,
+    audioEarly: 31,
+    audioStereoOffset: -28,
     audioRoom: 1,
     audioTapeBLevel: -0.7,
     audioWidth: 114,
@@ -580,13 +585,13 @@ export const environmentPresets = {
     audioGrains: 33,
     audioReverse: 42,
     audioResonance: 84,
-    audioEcho: 35,
-    audioOrbit: 64,
+    audioDelayBeats: 2,
+    audioWidth: 118,
     audioPredelay: 113,
     audioTapeBLevel: -0.8,
     audioLowCut: 153,
     audioDiffusion: 26,
-    audioCutoff: 3700,
+    audioEqHighCut: 4960,
   }),
   'Night relay': environment({
     audioField: 11,
@@ -603,14 +608,14 @@ export const environmentPresets = {
     audioBreakPattern: 6,
     audioBreakRate: 1.24,
     audioBreakHats: 37,
-    audioDrive: 11,
+    audioMetalDepth: 650,
     audioGrainSize: 57,
     audioDensity: 8,
     audioSpread: 16,
     audioPitch: -5,
     audioReverse: 80,
-    audioEcho: 42,
-    audioOrbit: 44,
+    audioDelayBeats: 3,
+    audioStereoOffset: -21,
     audioRoom: 3,
     audioTapeBLevel: -1,
     audioSize: 114,
@@ -618,7 +623,7 @@ export const environmentPresets = {
     audioLowCut: 180,
     audioEqTrim: -0.7,
     audioDamping: 2100,
-    audioCutoff: 2380,
+    audioEqHighCut: 3610,
   }),
   Sounding: environment({
     audioField: 9,
@@ -636,15 +641,15 @@ export const environmentPresets = {
     audioPad: 29,
     audioDetune: 14,
     audioDrift: 51,
-    audioOrbit: 64,
-    audioEcho: 14,
+    audioWander: 3.6,
+    audioStereoOffset: -41,
     audioRoom: 3,
     audioTapeBLevel: -4.3,
     audioLowCut: 177,
     audioWidth: 94,
     audioEqTrim: -0.6,
     audioDamping: 1130,
-    audioCutoff: 870,
+    audioEqHighCut: 1530,
   }),
   'Airless sea': environment({
     audioField: 0,
@@ -661,7 +666,8 @@ export const environmentPresets = {
     audioPad: 23,
     audioBells: 17,
     audioDrift: 44,
-    audioOrbit: 69,
+    audioWander: 3.2,
+    audioStereoOffset: 42,
     audioRoom: 4,
     audioTapeBLevel: 2.6,
     audioLowCut: 91,
@@ -692,7 +698,7 @@ export const environmentPresets = {
     audioWidth: 125,
     audioStereoOffset: -18,
     audioDamping: 4890,
-    audioCutoff: 6450,
+    audioEarly: 27,
     audioEqTrim: 0.4,
   }),
   'Green return': environment({

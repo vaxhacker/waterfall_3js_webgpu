@@ -1,7 +1,8 @@
 import { html, svg, nothing } from 'lit'
-import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../sim/modulation'
-import type { Settings } from '../sim/settings'
-import { reading as dialReading } from './setting-step'
+import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '@waterfallsim/studio/scene/modulation'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cycleMs, cycleName, cycleTime } from '@waterfallsim/studio/ui/lfo-clock'
+import { reading as dialReading } from '@waterfallsim/studio/ui/setting-step'
 
 const ranges = [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100]
 
@@ -10,12 +11,14 @@ const ranges = [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100]
 export function scope(s: Settings, id: Channel, time: number, still: boolean) {
   const hz = frequency(s, id)
   const rate = dialReading(`rate${id}`, hz)
+  const ms = cycleMs(`division${id}`, s)
+  const cycle = ms === undefined ? '' : ` ${cycleName(s[`division${id}`])} · ${cycleTime(ms)} per cycle.`
   const depth = s[`depth${id}`]
   const scale = ranges.find(range => depth <= range) ?? 100
   const output = (t: number) => oscillator(s, id, t) * depth
   const current = output(time)
   const reading = (current > 0 ? '+' : '') + current.toFixed(1) + '%'
-  const span = s[`shape${id}`].endsWith('random') || s[`shape${id}`] === 'Hold' ? 6 : 2
+  const span = ['Sine', 'Square', 'Saw', 'Triangle', 'Clock pulse'].includes(s[`shape${id}`]) ? 2 : 6
   const y = (level: number) => 36 - 32 * level / scale
   let d = ''
   for (let x = 0; x <= 192; x++) {
@@ -25,7 +28,7 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
     const level = output(time + (x - 96) * span / (192 * hz))
     d += (x ? 'L' : 'M') + x + ' ' + y(level).toFixed(1)
   }
-  const description = `LFO ${id} · ${s[`shape${id}`]} at ${rate}. Output ${reading}. ${span} cycles at the current rate. Centre line is now. Vertical range ±${scale}%.`
+  const description = `LFO ${id} · ${s[`shape${id}`]} at ${rate}.${cycle} Output ${reading}. ${span} cycles at the current rate. Centre line is now. Vertical range ±${scale}%.`
   return html`<div class="scope" role="img" aria-label=${'LFO ' + id + ' output'} aria-description=${description} data-tip=${description}>
     <div class="readout"><b>${rate}</b><span>${reading}</span></div>
     ${svg`<svg aria-hidden="true" viewBox="0 0 192 72" preserveAspectRatio="none">
@@ -34,7 +37,7 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
       <path class="trace" d=${d}/>
       ${still ? nothing : svg`<circle cx="96" cy=${y(current)} r="3"/>`}
     </svg>`}
-    <div class="scale"><span>±${scale}%</span><i style=${'--level:' + (current / scale) * 50 + '%'}></i><span>${span} cyc</span></div>
+    <div class="scale"><span>±${scale}%</span><i style=${'--level:' + (current / scale) * 50 + '%'}></i><span>${ms === undefined ? span + ' cyc' : cycleTime(ms)}</span></div>
   </div>`
 }
 

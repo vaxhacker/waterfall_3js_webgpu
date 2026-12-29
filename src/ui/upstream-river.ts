@@ -1,19 +1,19 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing } from 'lit'
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { emit, type Field, SettingsPanel } from './fields'
-import './maker-mark'
-import { inspectorPath, pathWindow } from './paths'
-import './preset-picker'
-import './river-block'
-import { previewPicture } from './preview-picture'
+import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { emit, type Field, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/maker-mark'
+import { inspectorPath, pathWindow } from '@waterfallsim/studio/ui/paths'
+import '@waterfallsim/studio/ui/preset-picker'
+import '@waterfallsim/studio/ui/river-block'
+import { previewPicture } from '@waterfallsim/studio/ui/preview-picture'
 import cutaway from './samples/river.inline.webp'
-import './river-seal'
-import { waterStyle } from './water-style'
+import '@waterfallsim/studio/ui/river-seal'
+import { channelStyle } from '@waterfallsim/studio/ui/water-style'
 import stylePicker from './styles/water-style.css'
 import styles from './styles/upstream-river.css'
 
@@ -88,7 +88,7 @@ export class UpstreamRiver extends SettingsPanel {
         <label data-tip=${advice.riverEnabled}><input type="radio" name="supply" data-setting="riverEnabled" aria-label="River channel" .checked=${on}
           aria-description=${advice.riverEnabled} @change=${() => this.tune({ riverEnabled: true })}><span>River channel</span></label>
       </div>
-      ${waterStyle('waterwaySource', this.settings, patch => this.tune(patch), s)}
+      ${channelStyle(this.settings, patch => this.tune(patch), s)}
       <label data-tip=${linked ? 'River and falls carry the same water.' : 'The river moves on its own and leaves the falls alone.'}>
         <input type="checkbox" data-setting="riverLinked" aria-label="Link to waterfall" aria-description=${advice.riverLinked} .checked=${linked}
           @change=${() => this.tune({ riverLinked: !linked })}><span>Link<span class="long"> to waterfall</span><span class="short"> flow</span></span></label>

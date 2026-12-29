@@ -1,95 +1,96 @@
 /**
  * The help text of every setting.
  */
-import { coreAdvice } from '../sim/core-settings'
-import { altarDials } from '../sim/altar'
-import { ingredientDials, lava } from '../sim/lava'
-import { beadShape } from '../sim/drop-profile'
-import { suspension } from '../sim/suspended'
-import { lensAdvice } from '../sim/lens'
-import { mixtureAdvice } from '../sim/liquid-mix'
-import { nozzle } from '../sim/nozzle'
-import { cascadeAdvice } from '../sim/cascade'
-import { cycleHelp } from '../sim/forecast-cycle'
-import { diveAdvice } from '../sim/dive-design'
-import { frameAdvice } from '../sim/framing'
-import { illuminationAdvice } from '../sim/illumination'
-import { moonlight } from '../sim/moonlight'
-import { night, terminal } from '../sim/night-effects'
-import { reliefs } from '../sim/reliefs'
-import { terraces } from '../sim/terraces'
-import { relics } from '../sim/relics'
-import { orreryAdvice } from '../sim/orrery'
-import { planetarium } from '../sim/planetarium'
-import { foundry } from '../sim/foundry'
-import { effluent } from '../sim/effluent'
-import { liminal } from '../sim/liminal'
-import { resort } from '../sim/resort'
-import { machines } from '../sim/machines'
-import { suns } from '../sim/suns'
-import { printmaking } from '../sim/printmaking'
-import { mask } from '../sim/mask'
-import { palace } from '../sim/palace'
-import { drawing } from '../sim/drawing'
-import { neon } from '../sim/neon'
-import { syrup } from '../sim/syrup'
-import { evergreen } from '../sim/evergreen'
-import { airjet } from '../sim/airjet'
-import { orbits } from '../sim/orbits'
-import { checker } from '../sim/checker'
-import { floorDials } from '../sim/hard-floor'
-import { industrial } from '../sim/industrial'
-import { webWorld } from '../sim/vr-world'
-import { idle } from '../sim/idle'
-import { sceneMasters } from '../sim/macro-dials'
-import { growth } from '../sim/growth'
-import { wetPatterns } from '../sim/wet-patterns'
-import { stability } from '../sim/stability'
-import { waterLight } from '../sim/water-light'
-import { dyeAdvice } from '../sim/dye'
-import { flightControls } from '../sim/decompression'
-import { nappe } from '../sim/nappe'
-import { groupAdvice } from '../sim/setting-groups'
-import { scriptureWordsAdvice } from '../sim/scripture-words'
-import { whitewater } from '../sim/whitewater'
-import { veil } from '../sim/veil'
-import { sandAdvice } from '../sim/sand'
-import { whirlAdvice } from '../sim/whirlpool'
-import { stationAdvice } from '../sim/station'
-import { waterfrontAdvice } from '../sim/waterfront'
-import { sceneryAdvice } from '../sim/scenery'
-import { saverAdvice } from '../sim/saver'
-import { moteAdvice } from '../sim/motes'
-import { oilAdvice } from '../sim/oil'
-import { skyAdvice } from '../sim/sky'
-import { splashAdvice } from '../sim/splash'
-import { steamAdvice } from '../sim/steam'
-import { fireAdvice } from '../sim/fire'
-import { lifeAdvice } from '../sim/life'
-import { pond } from '../sim/pond'
-import { works } from '../sim/headworks-design'
-import { flood } from '../sim/flood-memory'
-import { rippleAdvice } from '../sim/ripples'
-import { chainAdvice } from '../sim/sidechain-design'
-import { insertAdvice } from '../sim/insert-design'
-import { audioAdvice } from '../sim/audio-design'
-import { effectAdvice } from '../sim/zone-effects'
-import { gradeAdvice } from '../sim/zones'
-import { colorAdvice } from '../sim/color'
-import { opticsAdvice } from '../sim/optics'
-import { textureAdvice } from '../sim/textures'
-import { designerAdvice } from '../sim/designer'
-import { pourAdvice } from '../sim/pour'
-import { skipAdvice } from '../sim/skipping'
-import { fixtures, lampParts, lampHelp, type LampKey } from '../sim/lighting'
-import { channels, type Settings, type Channel } from '../sim/settings'
+import { coreAdvice } from '@waterfallsim/studio/scene/core-settings'
+import { altarDials } from '@waterfallsim/studio/scene/altar'
+import { ingredientDials, lava } from '@waterfallsim/studio/scene/lava'
+import { beadShape } from '@waterfallsim/studio/scene/drop-profile'
+import { suspension } from '@waterfallsim/studio/scene/suspended'
+import { lensAdvice } from '@waterfallsim/studio/scene/lens'
+import { mixtureAdvice } from '@waterfallsim/studio/scene/liquid-mix'
+import { nozzle } from '@waterfallsim/studio/scene/nozzle'
+import { cascadeAdvice } from '@waterfallsim/studio/scene/cascade'
+import { cycleHelp } from '@waterfallsim/studio/scene/forecast-cycle'
+import { diveAdvice } from '@waterfallsim/studio/scene/dive-design'
+import { frameAdvice } from '@waterfallsim/studio/scene/framing'
+import { illuminationAdvice } from '@waterfallsim/studio/scene/illumination'
+import { moonlight } from '@waterfallsim/studio/scene/moonlight'
+import { night, terminal } from '@waterfallsim/studio/scene/night-effects'
+import { reliefs } from '@waterfallsim/studio/scene/reliefs'
+import { terraces } from '@waterfallsim/studio/scene/terraces'
+import { relics } from '@waterfallsim/studio/scene/relics'
+import { orreryAdvice } from '@waterfallsim/studio/scene/orrery'
+import { planetarium } from '@waterfallsim/studio/scene/planetarium'
+import { foundry } from '@waterfallsim/studio/scene/foundry'
+import { effluent } from '@waterfallsim/studio/scene/effluent'
+import { liminal } from '@waterfallsim/studio/scene/liminal'
+import { resort } from '@waterfallsim/studio/scene/resort'
+import { machines } from '@waterfallsim/studio/scene/machines'
+import { suns } from '@waterfallsim/studio/scene/suns'
+import { printmaking } from '@waterfallsim/studio/scene/printmaking'
+import { mask } from '@waterfallsim/studio/scene/mask'
+import { palace } from '@waterfallsim/studio/scene/palace'
+import { drawing } from '@waterfallsim/studio/scene/drawing'
+import { neon } from '@waterfallsim/studio/scene/neon'
+import { syrup } from '@waterfallsim/studio/scene/syrup'
+import { evergreen } from '@waterfallsim/studio/scene/evergreen'
+import { airjet } from '@waterfallsim/studio/scene/airjet'
+import { orbits } from '@waterfallsim/studio/scene/orbits'
+import { checker } from '@waterfallsim/studio/scene/checker'
+import { floorDials } from '@waterfallsim/studio/scene/hard-floor'
+import { industrial } from '@waterfallsim/studio/scene/industrial'
+import { webWorld } from '@waterfallsim/studio/scene/vr-world'
+import { idle } from '@waterfallsim/studio/scene/idle'
+import { sceneMasters } from '@waterfallsim/studio/scene/macro-dials'
+import { growth } from '@waterfallsim/studio/scene/growth'
+import { wetPatterns } from '@waterfallsim/studio/scene/wet-patterns'
+import { stability } from '@waterfallsim/studio/scene/stability'
+import { waterLight } from '@waterfallsim/studio/scene/water-light'
+import { dyeAdvice } from '@waterfallsim/studio/scene/dye'
+import { flightControls } from '@waterfallsim/studio/scene/decompression'
+import { nappe } from '@waterfallsim/studio/scene/nappe'
+import { groupAdvice } from '@waterfallsim/studio/scene/setting-groups'
+import { scriptureWordsAdvice } from '@waterfallsim/studio/scene/scripture-words'
+import { whitewater } from '@waterfallsim/studio/scene/whitewater'
+import { veil } from '@waterfallsim/studio/scene/veil'
+import { sandAdvice } from '@waterfallsim/studio/scene/sand'
+import { whirlAdvice } from '@waterfallsim/studio/scene/whirlpool'
+import { stationAdvice } from '@waterfallsim/studio/scene/station'
+import { waterfrontAdvice } from '@waterfallsim/studio/scene/waterfront'
+import { sceneryAdvice } from '@waterfallsim/studio/scene/scenery'
+import { saverAdvice } from '@waterfallsim/studio/scene/saver'
+import { moteAdvice } from '@waterfallsim/studio/scene/motes'
+import { oilAdvice } from '@waterfallsim/studio/scene/oil'
+import { skyAdvice } from '@waterfallsim/studio/scene/sky'
+import { splashAdvice } from '@waterfallsim/studio/scene/splash'
+import { steamAdvice } from '@waterfallsim/studio/scene/steam'
+import { fireAdvice } from '@waterfallsim/studio/scene/fire'
+import { lifeAdvice } from '@waterfallsim/studio/scene/life'
+import { pond } from '@waterfallsim/studio/scene/pond'
+import { works } from '@waterfallsim/studio/scene/headworks-design'
+import { flood } from '@waterfallsim/studio/scene/flood-memory'
+import { rippleAdvice } from '@waterfallsim/studio/scene/ripples'
+import { chainAdvice } from '@waterfallsim/studio/scene/sidechain-design'
+import { insertAdvice } from '@waterfallsim/studio/scene/insert-design'
+import { audioAdvice } from '@waterfallsim/studio/scene/audio-design'
+import { effectAdvice } from '@waterfallsim/studio/scene/zone-effects'
+import { gradeAdvice } from '@waterfallsim/studio/scene/zones'
+import { colorAdvice } from '@waterfallsim/studio/scene/color'
+import { opticsAdvice } from '@waterfallsim/studio/scene/optics'
+import { textureAdvice } from '@waterfallsim/studio/scene/textures'
+import { designerAdvice } from '@waterfallsim/studio/scene/designer'
+import { pourAdvice } from '@waterfallsim/studio/scene/pour'
+import { skipAdvice } from '@waterfallsim/studio/scene/skipping'
+import { fixtures, lampParts, lampHelp, type LampKey } from '@waterfallsim/studio/scene/lighting'
+import { channels, type Settings, type Channel } from '@waterfallsim/studio/scene/settings'
 const lfoHelp = {
+  chance: 'Chance of opening a probability gate for the first half of each cycle. Choose Probability gate in Waveform.',
   shape: 'Choose how sliders move each cycle. Sine is smooth. Hold picks a new random value.',
   sync: 'Use beats per cycle at the shared LFO tempo. Turn off for cycles per second.',
   rate: 'Set how many cycles play each second.',
   depth: 'Set how far the signal moves each assigned slider.',
   phase: 'Offset the starting point in the waveform.',
-  division: 'With Sync on, choose how many beats one cycle lasts. Higher values slow the movement.',
+  division: 'With Sync on, turn from ×4 to ÷32. Click the ratio to type an exact number of beats per cycle.',
   envelope: 'Shape the depth with attack, decay, sustain and release. Switch on to start.',
   loop: 'Repeat after release. Turn off for a single pass.',
   attack: 'Time to rise from zero to full depth.',
@@ -106,12 +107,13 @@ const lamps = Object.fromEntries(
   fixtures.flatMap((id) => lampParts.map((part) => [id + part, lampHelp[part]])),
 ) as Record<LampKey, string>
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
+  fallsOff: 'Keep Falls silent while its controls are mapped. Switch Falls on to hear the mapped levels again.',
   explorerFolders: 'Organize shortcuts saved with this scene. Personal folders stay on this device.',
   effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
-  vintageFX: 'Open Vintage on a rack device to add a circuit that follows its bypass and position.',
-  vintageEQ: 'Open EQ+ beside Tone to shape this channel with a vintage equalizer before the rack.',
+  vintageFX: 'Add EQ+ to place a vintage equalizer anywhere in the rack. Vintage on other effects follows their bypass and position.',
+  vintageEQ: 'Open EQ+ at the start of the rack to edit a saved vintage equalizer.',
   macroLibrary: 'Save named macro positions for this scene. Picking a preset moves the faders while keeping their assignments.',
-  octopus: 'Connect one input to up to eight settings. Reverse an arm or give it a separate range.',
+  octopus: 'Mix up to three signals. Map the combined envelope to eight controls with independent ranges and curves.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',
   macroLook: 'Choose the wallpaper, controls and labels of the Macros panel for this scene.',
   ...coreAdvice,
@@ -172,6 +174,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...whitewater.advice,
   ...nappe.advice,
   ...groupAdvice,
+  audioTekherLoop: 'Lock the most recent BAD MATH steps, including rests, bursts and pitch choices. Release to resume evolution.',
   ...scriptureWordsAdvice,
   ...flightControls.advice,
   ...dyeAdvice,

@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { mostStars } from '../sim/star-ratings'
-import type { RatingsStore } from './ratings-store'
-import './star-rating'
+import { mostStars } from '@waterfallsim/studio/scene/star-ratings'
+import type { RatingsStore } from '@waterfallsim/studio/ui/ratings-store'
+import '@waterfallsim/studio/ui/star-rating'
 import styles from './styles/rating-rows.css'
 
 /** All the stars of one scene or one app. Every click is saved at once, and

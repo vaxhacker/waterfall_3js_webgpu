@@ -1,6 +1,6 @@
-import { controls, lfoDials, type Parameter } from '../sim/settings'
+import { controls, lfoDials, type Parameter } from '@waterfallsim/studio/scene/settings'
 
-import { moveBy, rangeKey } from './controls/range-step'
+import { moveBy, rangeKey } from '@waterfallsim/studio/ui/controls/range-step'
 
 /** Move from the stored value by a distance, to the control's own step. A
  * small move leaves a typed value between two steps alone. */
@@ -19,6 +19,14 @@ export function dialNumber(key: Parameter, value: number, digits = String(contro
   // Keep short exact edits such as 12.75 on a 0.1-step slider visible.
   // Live calculations with long fractional tails retain the dial precision.
   return digits && Number(value.toFixed(digits + 2)) === value ? String(value) : text
+}
+
+// A synchronized rate knob has one detent per doubling. The exact
+// editor and automation still work in beats, including dotted values.
+export function clockRatio(beats: number) {
+  if (beats === 1) return '1×'
+  if (beats < 1 && Number.isInteger(1 / beats)) return '×' + 1 / beats
+  return '÷' + Number(beats.toFixed(3))
 }
 
 /** The value in the control's own precision, with its unit. */

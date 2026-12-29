@@ -1,17 +1,16 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { categoryHue, type Achievement } from '../achievements/catalog'
-import { lineFor, moodOf, type Mood } from '../achievements/foreman'
-import { foundation } from './foundation'
-import { appGlyph } from './app-directory'
-import './brush-lettering'
-import { markHeight } from './clip-art-checkbox'
-import './clip-art-foreman'
-import './desk-note'
-import type { Pose } from './foreman-art'
-import './pixel-icon'
-import './playtest-star'
-import './water-beaker'
+import { categoryHue, type Achievement } from '@waterfallsim/studio/achievements/catalog'
+import { lineFor, moodOf, type Mood } from '@waterfallsim/studio/achievements/foreman'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { appGlyph } from '@waterfallsim/studio/ui/app-directory'
+import '@waterfallsim/studio/ui/brush-lettering'
+import { markHeight } from '@waterfallsim/studio/ui/clip-art-checkbox'
+import '@waterfallsim/studio/ui/clip-art-foreman'
+import '@waterfallsim/studio/ui/desk-note'
+import type { Pose } from '@waterfallsim/studio/ui/foreman-art'
+import '@waterfallsim/studio/ui/pixel-icon'
+import '@waterfallsim/studio/ui/water-beaker'
 import styles from './styles/achievement-card.css'
 
 const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
@@ -82,7 +81,7 @@ export class AchievementCard extends LitElement {
       <header>
         <pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>
         <div><h3>${title}</h3>
-          <small>${hidden ? '' : `${item.category} · `}${item.level}${!hidden && item.tags.includes('playtest') ? html` · <playtest-star ?complete=${!!unlocked} aria-hidden="true"></playtest-star>Playtest` : nothing}</small></div>
+          <small>${hidden ? '' : `${item.category} · `}${item.level}</small></div>
       </header>
       ${keyed(item.id, html`<desk-note .heading=${unlocked ? `Unlocked ${date.format(unlocked)}` : hidden ? 'Not for circulation' : 'To do'}>
         <p>${hidden ? 'Nobody will say what this one is for.' : item.task}</p>

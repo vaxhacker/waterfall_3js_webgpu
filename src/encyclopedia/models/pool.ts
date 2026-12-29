@@ -1,4 +1,4 @@
-import { freeSpeed, gravity } from './falling'
+import { freeSpeed, gravity } from '@waterfallsim/studio/encyclopedia/models/falling'
 
 // A flat sheet of water diving into a deep pool. It is treated as a jet
 // from a slot: a core that keeps its speed for 5.2 thicknesses, then a

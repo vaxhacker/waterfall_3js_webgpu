@@ -283,7 +283,7 @@ test('pause, exposure, files and links preserve the floor state and reject malfo
     assert.deepEqual(next.floorSnapshot(), saved)
     assert.deepEqual(next.floor.cells, sim.floor.cells)
   }
-  for (const invalid of [{ field: 'AAE=' }, { field: '//8=' }, { rain: -2 }, { seed: 0.4 }]) {
+  for (const invalid of [{ field: 'AAE=' }, { field: '//8=' }, { rain: -2 }, { rain: 1 }, { seed: 0.4 }]) {
     const parsed = JSON.parse(json)
     Object.assign(parsed.physics.floor, invalid)
     assert.throws(() => m.restoreScene(JSON.stringify(parsed), camera, sim))

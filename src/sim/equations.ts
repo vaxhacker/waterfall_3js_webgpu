@@ -1,38 +1,38 @@
-import { lunarBeams } from './illumination'
-import { precipitationSpeed } from './weather-input'
-import { orreryAt } from './orrery'
-import { readWorks } from './headworks'
-import { gateRegime, worksRunning } from './headworks-design'
-import { riverSupply } from './inflow'
-import { floodActive, floodLevel, floodLimit } from './flood-memory'
-import { companionAt, parhelionAzimuth } from './suns'
-import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
-import { dripPlaces } from './drips'
-import { capillaryHz, sphereOptics } from './suspended'
-import { capillarySurface } from './tension'
-import { branchBudget, branchDrying, branchMist, rainSoak } from './branches'
-import { growthAt } from './growth'
-import { designerUniforms } from './designer'
-import { sheetGrid } from './whitewater'
-import { patternSide } from './wet-patterns'
-import { extensionLoss, reproduction, workingDistance } from './close-focus'
-import { sprayAngle, sprayDispersion, conductorFresnel, fringeSpacing } from './water-light'
-import { fanField } from './airjet'
-import { syrupDrag, syrupDraw, syrupShare } from './syrup'
-import { swellLength, swellSum, swellTerms, transmission } from './math-figures'
-import { airLoad, filmPhase, saturation, waterFilm } from './decompression'
-import { blendFractions, blendVolume, contactFactor, fraction, hasMixture, shareOf } from './liquid-mix'
-import { activeFilter, activeProfile, angleOfView, lensExposure } from './lens'
-import { whirlField } from './whirlpool'
-import { grainRestitution } from './sand'
-import type { PatternShifts } from './pace-clocks'
-import { pourRate } from './pour'
-import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
-import { fixtures, orbitalIrradiance } from './lighting'
-import { dyeDiffusion } from './dye-flow'
-import { lipDraft, stationVelocity } from './channel'
-import { airTime, askedTime, jetReach, jetSection, slopeSpeed, tallTime } from './nappe'
-import { slides } from './rock-slide'
+import { lunarBeams } from '@waterfallsim/studio/scene/illumination'
+import { precipitationSpeed } from '@waterfallsim/studio/scene/weather-input'
+import { orreryAt } from '@waterfallsim/studio/scene/orrery'
+import { readWorks } from '@waterfallsim/studio/scene/headworks'
+import { gateRegime, worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import { riverSupply } from '@waterfallsim/studio/scene/inflow'
+import { floodActive, floodLevel, floodLimit } from '@waterfallsim/studio/scene/flood-memory'
+import { companionAt, parhelionAzimuth } from '@waterfallsim/studio/scene/suns'
+import { effectiveCurve, grayResponse, highlightChroma } from '@waterfallsim/studio/scene/print-curve'
+import { dripPlaces } from '@waterfallsim/studio/scene/drips'
+import { capillaryHz, sphereOptics } from '@waterfallsim/studio/scene/suspended'
+import { capillarySurface } from '@waterfallsim/studio/scene/tension'
+import { branchBudget, branchDrying, branchMist, rainSoak } from '@waterfallsim/studio/scene/branches'
+import { growthAt } from '@waterfallsim/studio/scene/growth'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { sheetGrid } from '@waterfallsim/studio/scene/whitewater'
+import { patternSide } from '@waterfallsim/studio/scene/wet-patterns'
+import { extensionLoss, reproduction, workingDistance } from '@waterfallsim/studio/scene/close-focus'
+import { sprayAngle, sprayDispersion, conductorFresnel, fringeSpacing } from '@waterfallsim/studio/scene/water-light'
+import { fanField } from '@waterfallsim/studio/scene/airjet'
+import { syrupDrag, syrupDraw, syrupShare } from '@waterfallsim/studio/scene/syrup'
+import { swellLength, swellSum, swellTerms, transmission } from '@waterfallsim/studio/scene/math-figures'
+import { airLoad, filmPhase, saturation, waterFilm } from '@waterfallsim/studio/scene/decompression'
+import { blendFractions, blendVolume, contactFactor, fraction, hasMixture, shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { activeFilter, activeProfile, angleOfView, lensExposure } from '@waterfallsim/studio/scene/lens'
+import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
+import { grainRestitution } from '@waterfallsim/studio/scene/sand'
+import type { PatternShifts } from '@waterfallsim/studio/scene/pace-clocks'
+import { pourRate } from '@waterfallsim/studio/scene/pour'
+import { skipLift, skipTurn, skipSpin, stoneProfiles } from '@waterfallsim/studio/scene/stone'
+import { fixtures, orbitalIrradiance } from '@waterfallsim/studio/scene/lighting'
+import { dyeDiffusion } from '@waterfallsim/studio/scene/dye-flow'
+import { lipDraft, stationVelocity } from '@waterfallsim/studio/scene/channel'
+import { airTime, askedTime, jetReach, jetSection, slopeSpeed, tallTime } from '@waterfallsim/studio/scene/nappe'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
 import {
   riverVelocity,
   riverFlow,
@@ -40,9 +40,9 @@ import {
   focusDistance,
   fireDynamics,
   gustAtOrigin,
-} from './environment'
-import { coalKelvin, fireBend, fireChroma, fireRadius, sparkAt } from './fire'
-import { detail, type Settings } from './settings'
+} from '@waterfallsim/studio/scene/environment'
+import { coalKelvin, fireBend, fireChroma, fireRadius, sparkAt } from '@waterfallsim/studio/scene/fire'
+import { detail, type Settings } from '@waterfallsim/studio/scene/settings'
 import {
   dropletRadius,
   STEP,
@@ -53,11 +53,11 @@ import {
   solverSteps,
   solidDensity,
   LIP,
-} from './dynamics'
-import { flash, boiling, bubbleNumbers, quenchEnergy } from './thermal'
-import { drumLanes, drumSignal } from './break-score'
-import { grainRate, grainSignal, grainSource, liveDuration } from './grain-score'
-import { channels, frequency, oscillator, lfoEnvelope } from './modulation'
+} from '@waterfallsim/studio/scene/dynamics'
+import { flash, boiling, bubbleNumbers, quenchEnergy } from '@waterfallsim/studio/scene/thermal'
+import { drumLanes, drumSignal } from '@waterfallsim/studio/scene/break-score'
+import { grainRate, grainSignal, grainSource, liveDuration } from '@waterfallsim/studio/scene/grain-score'
+import { channels, frequency, oscillator, lfoEnvelope } from '@waterfallsim/studio/scene/modulation'
 
 export const topics = [
   'Waves',
@@ -82,7 +82,7 @@ export interface Reading {
   unit: string
 }
 
-// A cross-section through world z=0 of all four GPU swell components.
+// A cross-section through world z=0 of the GPU swell components.
 // Dynamic wave-grid displacement and local impacts are additional terms.
 export const swellAt = (x: number, t: number, s: Settings, apart?: readonly number[]) => swellSum(swellTerms(s, t, x, 0, apart))
 

@@ -1,11 +1,12 @@
-import { availableEffects, effectOrder, type RackEffect } from '../sim/effect-chains'
-import { channelIds, trackName, type TrackId } from '../sim/insert-design'
-import { scriptureCuts, scriptureLandings } from '../sim/scripture-design'
-import { landingIndex, markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
-import { routeKeys } from '../ui/input-routing'
-import { groups, resolve, ResponseState, responses, scopes } from '../ui/music-choices'
-import type { AgentHost, AgentTool, Args } from './host'
-import { pagination, named, object, oneOf, page, query, reads, text } from './input'
+import { arrangeRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { availableEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { channelIds, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { scriptureCuts, scriptureLandings } from '@waterfallsim/studio/scene/scripture-design'
+import { landingIndex, markWords, scriptureLine, wordMarks, wordStates } from '@waterfallsim/studio/scene/scripture-words'
+import { routeKeys } from '@waterfallsim/studio/ui/input-routing'
+import { groups, resolve, ResponseState, responses, scopes } from '@waterfallsim/studio/ui/music-choices'
+import type { AgentHost, AgentTool, Args } from '@waterfallsim/studio/automation/host'
+import { pagination, named, object, oneOf, page, query, reads, text } from '@waterfallsim/studio/automation/input'
 
 const tracks: readonly TrackId[] = ['Master', ...channelIds]
 const trackNames = tracks.map(trackName)
@@ -73,12 +74,12 @@ export const musicTools: readonly AgentTool[] = [
     description: 'The order of the effects on each track of the Mixer, and which ones each can take.',
     inputSchema: object(),
     annotations: reads,
-    run: ({ settings }) => tracks.map((id) => ({ track: trackName(id), effects: effectOrder(settings, id), canTake: availableEffects(id) })),
+    run: ({ settings }) => tracks.map((id) => ({ track: trackName(id), effects: rackOrder(settings, id, effectOrder(settings, id)), canTake: availableEffects(id) })),
   },
   {
     name: 'order_effects',
     title: 'Order the sound effects',
-    description: 'Choose the effects on a track of the Mixer and their order, from first to last. An empty list takes all of them off. Their dials are settings: search with find_settings.',
+    description: 'Choose the effects on a track of the Mixer and their order, from first to last. An empty list takes all of them off. Use find_settings for numeric dials. Choose the EQ+ circuit and controls in the rack.',
     inputSchema: object({
       track: { type: 'string', enum: trackNames },
       effects: { type: 'array', items: { type: 'string' }, description: 'Names from canTake in read_effects, each at most once.' },
@@ -88,8 +89,8 @@ export const musicTools: readonly AgentTool[] = [
       const id = readTrack(args), allowed = availableEffects(id), { effects } = args
       if (!Array.isArray(effects) || new Set(effects).size !== effects.length || effects.some((effect) => !allowed.includes(effect)))
         throw Error(`effects must be a list of these, each at most once: ${allowed.join(', ')}.`)
-      host.change({ effectChains: { ...host.settings.effectChains, [id]: effects as RackEffect[] } })
-      return { track: trackName(id), effects: effectOrder(host.settings, id) }
+      host.change(arrangeRack(host.settings, id, effects as RackEffect[]))
+      return { track: trackName(id), effects: rackOrder(host.settings, id, effectOrder(host.settings, id)) }
     },
   },
   {

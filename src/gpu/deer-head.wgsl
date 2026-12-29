@@ -550,7 +550,7 @@ fn deerHairVS(v: DeerHair, @builtin(vertex_index) index: u32) -> DeerStrand {
   let rise = lift * (t - .62 * t * t);
   let reach = joint.t * t + joint.n * rise + side * v.normal.w * .5 * t * t;
   let scale = length(deer.frame[0].xyz);
-  let root = length(scenePoint(g.eye.xyz) - deerWorld(joint.p));
+  let root = max(.001, clip(deerWorld(joint.p)).w);
   let grain = 2. * root / (g.screen.y * length(vec3f(g.vp[0].y, g.vp[1].y, g.vp[2].y))) * g.sampling.x;
   // Whiskers finer than a pixel would be too dark together, so they go one by
   // one. Fur sinks into the skin before it is too short to hold still.

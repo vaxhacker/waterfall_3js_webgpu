@@ -1,8 +1,8 @@
-import { dice, fade, shape, texture, type Ink } from '../../reference/brush'
-import { clamp, smooth } from '../../reference/relief'
-import { rock } from '../rocks'
-import { deep, fallingStrip, mist, stream } from '../water'
-import { dapple, ragged } from './montage'
+import { dice, fade, shape, texture, type Ink } from '@waterfallsim/studio/ui/reference/brush'
+import { clamp, smooth } from '@waterfallsim/studio/ui/reference/relief'
+import { rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { deep, fallingStrip, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
+import { dapple, ragged } from '@waterfallsim/studio/ui/encascada/pictures/montage'
 
 export const size = { width: 680, height: 320, margin: 0 } as const
 export interface YearView {

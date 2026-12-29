@@ -1,9 +1,9 @@
-import { beginCopy } from './clipboard'
+import { beginCopy } from '@waterfallsim/studio/ui/clipboard'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { playSite, presetURL, tourURL } from '../sim/share'
-import type { Tour } from '../sim/tours'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { playSite, presetURL, tourURL } from '@waterfallsim/studio/scene/share'
+import type { Tour } from '@waterfallsim/studio/scene/tours'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/link-button.css'
 
 /** A single copy gesture for short text, catalog links and async tour links.

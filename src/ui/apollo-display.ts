@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
 import envelopes from '../sim/apollo-envelopes.json'
-import { apolloTapes } from '../sim/apollo-design'
+import { apolloTapes } from '@waterfallsim/studio/scene/apollo-design'
 
 export const two = (n: number) => String(n).padStart(2, '0')
 export const clock = (seconds: number) => two(Math.floor(seconds / 60)) + ':' + two(Math.floor(seconds % 60))

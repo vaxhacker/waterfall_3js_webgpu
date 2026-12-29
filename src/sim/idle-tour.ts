@@ -1,7 +1,7 @@
-import { nightStage } from './saver'
-import { idleRecipes } from './idle'
-import type { ReelScene } from './reels'
-import { shoot, dissolve, cascade } from './shoot'
+import { nightStage } from '@waterfallsim/studio/scene/saver'
+import { idleRecipes } from '@waterfallsim/studio/scene/idle'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { shoot, dissolve, cascade } from '@waterfallsim/studio/scene/shoot'
 
 const blank = shoot(
   {
@@ -124,12 +124,13 @@ export const idleTour: ReelScene[] = [
       filter: 'CRT',
       filterMix: 0.19,
       skyPower: 0.89,
-      audioOrbit: 41,
+      audioMixGrainsTapeA: -10,
       audioPulse: 24,
       audioGrainSize: 179,
       audioChoir: 19,
       audioVowel: 29,
-      audioEcho: 58,
+      audioMixDrumsTapeA: -4,
+      audioReturnEchoCross: 88,
       audioDrift: 48,
     },
     { mode: 'Bitshift', hold: 19, in: 0.7, out: 0.55, bitRows: 57, bitShift: 43, bitLoss: 4, bitSteps: 14 },
@@ -241,7 +242,8 @@ export const idleTour: ReelScene[] = [
       exposure: 0.21,
       bloom: 29,
       audioDrift: 39,
-      audioOrbit: 27,
+      audioMixDroneTapeA: -13,
+      audioReturnEchoCross: 100,
     },
     cascade(23, 3.6, 22),
     ['CRT', 'TV', 'tesseract', 'projection', '4D', 'oscilloscope', 'video wall'],
@@ -288,7 +290,7 @@ export const idleTour: ReelScene[] = [
       audioDrops: 43,
       audioGrainSize: 170,
       audioPitch: -4,
-      audioOrbit: 33,
+      audioMixSynthTapeA: -10,
       audioSynthPattern: 13,
       audioRoot: 98,
       audioSynthTone: 1870,

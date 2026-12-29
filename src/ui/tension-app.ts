@@ -1,6 +1,6 @@
-import { liquids } from '../sim/liquids'
-import { tensionKeys, tensionSettings } from '../sim/tension'
-import { defineApp } from './app-definition'
+import { liquids } from '@waterfallsim/studio/scene/liquids'
+import { tensionKeys, tensionSettings } from '@waterfallsim/studio/scene/tension'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 const { contactAngle, capillaryWaves } = tensionSettings.defaults
 export const tensionApp = defineApp({

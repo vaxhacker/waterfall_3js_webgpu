@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html } from 'lit'
 
 /** Native validation and identical keyboard behaviour for numeric mapping
@@ -12,6 +12,7 @@ export function numberField(
   change: (value: number) => void,
   integer = false,
   validate?: (value: number) => string,
+  retainFocus = false,
 ) {
   // Generated ranges can land a couple of floating point steps away from
   // a short decimal. Keep the stored endpoint and any meaningful extra digits.
@@ -47,7 +48,10 @@ export function numberField(
           e.preventDefault()
           const input = e.currentTarget as HTMLInputElement
           if (e.key === 'Escape') input.value = text
-          input.blur()
+          if (retainFocus) {
+            if (e.key === 'Enter') input.dispatchEvent(new Event('change', { bubbles: true }))
+            input.select()
+          } else input.blur()
         }
       })}
     />

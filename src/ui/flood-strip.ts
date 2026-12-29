@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues, svg } from 'lit'
-import type { Settings } from '../sim/settings'
-import { cycling, type FloodKey, floodShape, floodTimes } from './flood-cycle'
-import { VisibleMeter } from './visible-meter'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cycling, type FloodKey, floodShape, floodTimes } from '@waterfallsim/studio/ui/flood-cycle'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/flood-strip.css'
 
 const drawn: FloodKey[] = ['floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry']

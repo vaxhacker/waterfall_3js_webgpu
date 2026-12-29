@@ -1,5 +1,5 @@
-import { centreLines, type Lines } from '../lettering/pen'
-import type { Face, Ruler } from './layout'
+import { centreLines, type Lines } from '@waterfallsim/studio/ui/lettering/pen'
+import type { Face, Ruler } from '@waterfallsim/studio/ui/titles/layout'
 
 const plain: Face = { family: `'Helvetica Neue', Arial, 'Noto Sans', 'Liberation Sans', sans-serif`, weight: 700 }
 

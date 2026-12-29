@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
@@ -11,11 +11,11 @@ import {
   printDials,
   printKeys,
   type CurveAnchor,
-} from '../sim/print-curve'
-import type { Settings } from '../sim/settings'
-import { ColorDrag, ColorPanel } from './color-panel'
-import { extraBanks } from './app-banks'
-import './preset-picker'
+} from '@waterfallsim/studio/scene/print-curve'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { ColorDrag, ColorPanel } from '@waterfallsim/studio/ui/color-panel'
+import { extraBanks } from '@waterfallsim/studio/ui/app-banks'
+import '@waterfallsim/studio/ui/preset-picker'
 import shared from './styles/color-controls.css'
 import styles from './styles/print-curve.css'
 

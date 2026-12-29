@@ -1,9 +1,9 @@
-import { orbitScale } from '../sim/mask'
-import type { Settings } from '../sim/settings'
-import type { Finish, Triangle } from './architecture'
-import { loft, bell, bone, carving, smooth } from './mask-loft'
-import { jaw, ribs, teeth } from './mask-bones'
-import { headdress } from './mask-cast'
+import { orbitScale } from '@waterfallsim/studio/scene/mask'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish, Triangle } from '@waterfallsim/studio/graphics/architecture'
+import { loft, bell, bone, carving, smooth } from '@waterfallsim/studio/graphics/mask-loft'
+import { jaw, ribs, teeth } from '@waterfallsim/studio/graphics/mask-bones'
+import { headdress } from '@waterfallsim/studio/graphics/mask-cast'
 
 // The fractional parts are interpolated by the built material pass. They
 // describe the occlusion inside an aperture or the depth of an inlay.

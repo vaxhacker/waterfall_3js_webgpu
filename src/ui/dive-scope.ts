@@ -1,8 +1,8 @@
-import type { CameraRig } from '../sim/camera'
-import { diveCurve, diveRise } from '../sim/dive'
-import { diveAudio } from '../sim/dive-audio'
-import type { Settings } from '../sim/settings'
-import { clamp, MotionPad, tenth } from './motion-pad'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { diveCurve, diveRise } from '@waterfallsim/studio/scene/dive'
+import { diveAudio } from '@waterfallsim/studio/scene/dive-audio'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, MotionPad, tenth } from '@waterfallsim/studio/ui/motion-pad'
 
 const tau = Math.PI * 2
 const height = (n: number) => Math.round(100 * clamp(n, -6, 8)) / 100

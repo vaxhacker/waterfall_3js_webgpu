@@ -2,8 +2,8 @@
  * Puts the two finished pictures of an A/B mix together as the TOASTER says.
  * A mix without it never creates any of this.
  */
-import { photoWindow, type Exposure } from '../sim/photo'
-import { switcherUniforms, type Switcher } from '../sim/switcher'
+import { photoWindow, type Exposure } from '@waterfallsim/studio/scene/photo'
+import { switcherUniforms, type Switcher } from '@waterfallsim/studio/scene/switcher'
 import source from './switcher.wgsl'
 
 type Library = { module: GPUShaderModule; pipelines: Map<GPUTextureFormat, GPURenderPipeline> }

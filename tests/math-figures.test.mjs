@@ -41,9 +41,11 @@ function sheet(log) {
   })
 }
 
-test('The four drawn swells add up to the pool the simulation uses', () => {
-  for (const index of [0, 3, 17]) {
-    const s = { ...m.preset(index), freeze: index, phase: 0.7, chaos: 1.2, pi: 3 }
+test('The drawn swells add up to the pool and ocean the simulation uses', () => {
+  const surf = { ...m.preset(0), region: 'Lake cliff', oceanSwell: .33, freeze: 60 }
+  assert.equal(m.swellTerms(surf, 0).length, 7)
+  for (const base of [0, 3, 17].map(index => ({ ...m.preset(index), freeze: index })).concat(surf)) {
+    const s = { ...base, phase: 0.7, chaos: 1.2, pi: 3 }
     for (const [x, z, t] of [[0, 0, 0], [2.5, 0, 9.1], [-4, 3, 31]]) {
       const drawn = m.swellSum(m.swellTerms(s, t, x, z))
       close(drawn, m.poolDisplacement({ ...s, floodDepth: 0 }, t, x, z, new Float32Array(), 0))

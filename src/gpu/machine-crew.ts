@@ -1,6 +1,6 @@
-import { weldMount, wristOffset } from '../sim/machines'
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import { weldMount, wristOffset } from '@waterfallsim/studio/scene/machines'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point } from '@waterfallsim/studio/graphics/architecture'
 import {
   add,
   arc,
@@ -20,7 +20,7 @@ import {
   tau,
   up,
   type Shop,
-} from './machine-kit'
+} from '@waterfallsim/studio/graphics/machine-kit'
 
 export function welding(kit: Shop, s: Settings, side: number) {
   const { block, foot, beam, panel, rod, tube, preview } = kit

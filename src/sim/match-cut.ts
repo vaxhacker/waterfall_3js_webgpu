@@ -1,11 +1,11 @@
 import { Vector3 } from 'three'
-import { lensCharacter, lensFrame, lensSource } from './lens-profiles'
-import type { CameraRig } from './camera'
-import type { Terrain } from './terrain'
-import type { Settings } from './settings'
-import { transitionDefaults, type TransitionShape } from './transition'
-import { curtainMark, waterMark } from './shot'
-import { riverFlow } from './discharge'
+import { lensCharacter, lensFrame, lensSource } from '@waterfallsim/studio/scene/lens-profiles'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { transitionDefaults, type TransitionShape } from '@waterfallsim/studio/scene/transition'
+import { curtainMark, waterMark } from '@waterfallsim/studio/scene/shot'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
 
 export const matchMarks = ['Impact', 'Lip', 'Curtain', 'View centre', 'Picked point'] as const
 

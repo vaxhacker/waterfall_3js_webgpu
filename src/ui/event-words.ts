@@ -1,4 +1,4 @@
-import type { LoggedEvent } from '../sim/event-log'
+import type { LoggedEvent } from '@waterfallsim/studio/scene/event-log'
 
 export const clockTime = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })

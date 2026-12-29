@@ -4,7 +4,7 @@ import mars from '../materials/compact/compact-mars-map-0.webp'
 import marsEast from '../materials/compact/compact-mars-map-1.webp'
 import jupiter from '../materials/compact/compact-jovian-0.webp'
 import jupiterEast from '../materials/compact/compact-jovian-1.webp'
-import { arc, diamond, glow, metals, point, rotate, times } from './round-parts'
+import { arc, diamond, glow, metals, point, rotate, times } from '@waterfallsim/studio/ui/round-parts'
 import styles from './styles/sky-body.css'
 
 /** Halves of a map, west first, each one half turn wide. */

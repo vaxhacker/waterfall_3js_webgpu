@@ -8,6 +8,33 @@ struct LakeStone {
   rough: f32,
 }
 
+// Fine wind ripples break up the dry beach. The tide, a receding wave and
+// the existing wet film leave progressively darker and smoother sand.
+fn beachSand(p: vec3f, face: vec3f, fine: f32, pixel: f32, film: f32) -> LakeStone {
+  let q = p.xz;
+  let tone = noise(q * .59) - .5;
+  let grain = noise(q * 103.) - .5;
+  let close = 1. - smoothstep(.003, .016, pixel);
+  let thread = noise(q * 5.2) - .5;
+  let ridges = 25. * q.y + 7. * q.x + 5. * noise(q * 1.6) + 1.4 * thread;
+  let comb = (1. - smoothstep(.026, .12, pixel)) * sin(ridges);
+  let swash = g.shore.w * g.waves.x;
+  let height = p.y - poolStage() + .07 * thread + .08 * tone;
+  let damp = 1. - smoothstep(.03 + .74 * swash, .14 + swash, height);
+  let wet = max(sat(film), damp);
+  let sand =
+    vec3f(.402, .273, .154) * (1.
+      + .17 * tone
+      + .09 * thread
+      + .09 * (fine - .5)
+      + .43 * close * grain
+      + .052 * comb);
+  let dark = mix(sand, sand * vec3f(.43, .46, .55), wet);
+  let slope = vec2f(.29, 1.) * (.086 * comb) + .26 * close * vec2f(grain, noise(q * 179.) - .5);
+  let n = normalize(face + (1. - .66 * wet) * vec3f(slope.x, 0., slope.y));
+  return LakeStone(dark, n, mix(.86, .18, wet));
+}
+
 // Water seeps out of the seam under a bed and stains the stone below it. Each
 // stain begins sharply at that seam and runs down for its own length, thinner
 // and fainter on the way. x is how much of the stone it covers, y varies its

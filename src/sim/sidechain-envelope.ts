@@ -1,4 +1,4 @@
-import type { ChainDesign } from './sidechain'
+import type { ChainDesign } from '@waterfallsim/studio/scene/sidechain'
 
 type Stage = 'Idle' | 'Attack' | 'Decay' | 'Sustain' | 'Release'
 

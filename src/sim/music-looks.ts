@@ -1,6 +1,6 @@
-import type { Parameter } from './settings'
-import type { ChainPreset } from './sidechain-presets'
-import { mastered } from './visualizer'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import type { ChainPreset } from '@waterfallsim/studio/scene/sidechain-presets'
+import { mastered } from '@waterfallsim/studio/scene/visualizer'
 
 export type MusicLook = ChainPreset & {
   picture?: Partial<Record<Parameter, number>>

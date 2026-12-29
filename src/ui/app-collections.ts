@@ -1,6 +1,6 @@
-import { entryCode } from '../sim/entry-code'
-import { appDirectory, type AppId } from './app-directory'
-import type { AppPreset } from './app-presets'
+import { entryCode } from '@waterfallsim/studio/scene/entry-code'
+import { appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
+import type { AppPreset } from '@waterfallsim/studio/ui/app-presets'
 
 export type AppLink = { app: AppId; preset?: string; saved?: boolean }
 export interface Collection { name: string; links: AppLink[] }

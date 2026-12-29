@@ -1,10 +1,11 @@
-import { authoredSettings } from './authored-settings'
-import { logarithmicDial } from './dials'
-import { legacyColorKey } from './material-edits'
-import { retiredSetting } from './legacy'
-import { assignable } from './destinations'
-import { readLibrary } from './macro-library'
-import { readMacroLook } from './macro-look'
+import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
+import { authoredSettings } from '@waterfallsim/studio/scene/authored-settings'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import { retiredSetting } from '@waterfallsim/studio/scene/legacy'
+import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { readLibrary } from '@waterfallsim/studio/scene/macro-library'
+import { readMacroLook } from '@waterfallsim/studio/scene/macro-look'
 import {
   bankMoves,
   isMacro,
@@ -17,10 +18,10 @@ import {
   type MacroKey,
   type MacroTarget,
   type SceneMacro,
-} from './macro-dials'
-import { mixerBuses, mixKey } from './mixer'
-import { macroRecipes } from './macro-recipes'
-import { controls, type Parameter, type Settings } from './settings'
+} from '@waterfallsim/studio/scene/macro-dials'
+import { mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
+import { macroRecipes } from '@waterfallsim/studio/scene/macro-recipes'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export const maxMacroTargets = 16
 export const macroLabelLimit = 28
@@ -32,7 +33,7 @@ export function canMap(key: string): key is Parameter {
 // Saved mappings can reference retired controls. Keep them readable without
 // advertising them as a destination in the live editor.
 export function availableTarget(key: string): key is Parameter {
-  return canMap(key) && !legacyColorKey(key)
+  return canMap(key) && !legacyControlKey(key)
 }
 
 // A level deliberately set to silence stays there until the player raises
@@ -139,7 +140,7 @@ export function readTarget(item: unknown, used: Set<string>): MacroTarget {
     key,
     low: finite(low, min, max),
     high: finite(high, min, max),
-    home: key.endsWith('GlueSource') || key.endsWith('GlueModel') ? Math.round(pivot) : pivot,
+    home: hardwareChoice(key) || key.endsWith('GlueSource') || key.endsWith('GlueModel') ? Math.round(pivot) : pivot,
     at: finite(at, 0, 100),
     curve: finite(curve, 0.1, 5),
     ...(scale !== undefined ? { scale: scale as MacroScale } : {}),

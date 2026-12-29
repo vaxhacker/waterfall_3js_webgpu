@@ -1,5 +1,5 @@
-import type { AudioDesign } from './audio-design'
-import { RainBed } from './rainmaker-bed'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { RainBed } from '@waterfallsim/studio/scene/rainmaker-bed'
 
 // A damped rotation stores displacement and velocity separately. A live
 // pitch change can retune it without adding energy to the old vibration.

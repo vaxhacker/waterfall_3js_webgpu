@@ -1,12 +1,12 @@
-import { appTitles } from '../app-titles'
-import type { Devices } from '../controls/devices'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import type { Devices } from '@waterfallsim/studio/controls/devices'
 import { html, nothing, type TemplateResult } from 'lit'
-import type { Simulation } from '../sim/dynamics'
-import { tools, type Settings, type Tool } from '../sim/settings'
-import { holdAction } from './hold-action'
-import { icon } from './icons'
-import { action } from './shared'
-import { toolIds } from './tool-catalog'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { tools, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
+import { holdAction } from '@waterfallsim/studio/ui/hold-action'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { action } from '@waterfallsim/studio/ui/shared'
+import { toolIds } from '@waterfallsim/studio/ui/tool-catalog'
 
 export const hints: Record<Tool, string> = {
   Orbit: 'Drag to orbit · Scroll to zoom · Shift + drag to pan',

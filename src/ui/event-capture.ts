@@ -1,6 +1,6 @@
-import { report } from '../analytics'
-import { asText, eventLog, logger, type Level } from '../sim/event-log'
-import { version, versionLabel } from './release'
+import { report } from '@waterfallsim/studio/app/analytics'
+import { asText, eventLog, logger, type Level } from '@waterfallsim/studio/scene/event-log'
+import { version, versionLabel } from '@waterfallsim/studio/ui/release'
 
 // Loaded before the rest of the app, so the log also has what goes wrong
 // while it starts.

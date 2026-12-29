@@ -1,4 +1,4 @@
-import type { ScriptureDesign } from './scripture-design'
+import type { ScriptureDesign } from '@waterfallsim/studio/scene/scripture-design'
 
 export interface Phrase {
   cut: number

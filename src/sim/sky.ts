@@ -1,6 +1,6 @@
-import { hearth } from './scene-sounds'
-import type { Settings } from './settings'
-import { audioPresets } from './audio-design'
+import { hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
 
 export const skyDefaults = {
   sundogs: 0,
@@ -151,13 +151,13 @@ export const constellations = [
       moonY: 20,
       planet: 0,
       gravity: 2.36,
-      audioOrbit: 31,
+      audioReturnEchoCross: 89,
       audioPlayhead: 31,
       audioDrift: 55,
       audioPad: 67,
       audioDetune: 4,
       audioBellWidth: 73,
-      audioEcho: 34,
+      audioReturnEchoFeedback: 36,
       audioEqTrim: -2.3,
     },
   },
@@ -450,7 +450,7 @@ export const constellations = [
       audioBreakPattern: 6,
       audioBreakHats: 36,
       audioBreakRate: 0.91,
-      audioEcho: 48,
+      audioReturnEchoHighCut: 3340,
     },
   },
   {

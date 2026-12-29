@@ -1,5 +1,5 @@
-import { veil, veilRecipes } from '../sim/veil'
-import type { ParameterBankSpec } from './parameter-bank'
+import { veil, veilRecipes } from '@waterfallsim/studio/scene/veil'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const veilBank: ParameterBankSpec = {
   title: 'moonfall',

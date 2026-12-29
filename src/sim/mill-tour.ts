@@ -1,7 +1,7 @@
-import { airRecipes } from './airjet'
-import { millRecipes } from './industrial'
-import type { ReelScene } from './reels'
-import { shoot, cascade, dissolve } from './shoot'
+import { airRecipes } from '@waterfallsim/studio/scene/airjet'
+import { millRecipes } from '@waterfallsim/studio/scene/industrial'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { shoot, cascade, dissolve } from '@waterfallsim/studio/scene/shoot'
 
 const shift = shoot(
   {
@@ -85,7 +85,8 @@ export const secondShift: ReelScene[] = [
       audioTapeBLevel: -0.1,
       audioBreakPattern: 6,
       audioBreakHats: 24,
-      audioEcho: 46,
+      audioMixDrumsTapeA: -6,
+      audioReturnEchoFeedback: 31,
       audioPulse: 31,
     },
     dissolve(22, 4),

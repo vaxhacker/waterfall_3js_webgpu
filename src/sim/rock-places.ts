@@ -1,7 +1,7 @@
-import type { BoulderShape } from './boulder-shapes'
-import type { Boulder, Boulders, RockPose } from './placed-rocks'
-import { reachOf, wedge, type Stone } from './rock-pile'
-import { rockMesh, type RockShape } from './rock-shapes'
+import type { BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import type { Boulder, Boulders, RockPose } from '@waterfallsim/studio/scene/placed-rocks'
+import { reachOf, wedge, type Stone } from '@waterfallsim/studio/scene/rock-pile'
+import { rockMesh, type RockShape } from '@waterfallsim/studio/scene/rock-shapes'
 
 /** A place for one boulder at the foot of the falls: its part in the pile, and
  * where it stands alone. Every boulder stands in the pool, so one looks as

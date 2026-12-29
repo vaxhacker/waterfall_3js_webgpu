@@ -1,6 +1,6 @@
-import { flyby, habitat } from './scene-sounds'
-import { audioPresets } from './audio-design'
-import type { Settings } from './settings'
+import { flyby, habitat } from '@waterfallsim/studio/scene/scene-sounds'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type Place = {
   name: string
@@ -933,7 +933,7 @@ export const worldCircuit: Place[] = [
       audioSpray: 39,
       audioMixFieldAir: -4.5,
       audioMixFieldAirHz: 3600,
-      audioCutoff: 5650,
+      audioToneFallsHigh: -3.7,
       audioDamping: 3170,
       audioCycle: 14.3,
       audioSwell: 29,
@@ -2029,7 +2029,7 @@ export const impossiblePlaces = [
       audioSpray: 29,
       audioField: 25,
       audioBellWidth: 88,
-      audioEcho: 36,
+      audioMixChoirTapeA: -8.3,
       audioDrops: 35,
     },
   ),

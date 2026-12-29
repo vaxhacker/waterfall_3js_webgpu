@@ -1,21 +1,22 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { outputPath } from './channel-status'
-import { analogKeys } from '../sim/analog-design'
-import { copyParkedLevels, sourcePower } from '../sim/arrival'
-import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
-import { isReturn, trackName, type TrackId } from '../sim/insert-design'
-import { auxKey, type TapeReturn } from '../sim/tape-design'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { tapeLabel } from './track-lettering'
-import { returnStatus } from './return-status'
-import { emit, SettingsPanel } from './fields'
-import type { AudioFader } from './audio-fader'
-import './audio-fader'
-import './strip-tone'
-import './stereo-meter'
-import './device-power'
+import { outputPath } from '@waterfallsim/studio/ui/channel-status'
+import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
+import { copyParkedLevels, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
+import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '@waterfallsim/studio/scene/mixer'
+import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
+import { controls, defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { tapeLabel } from '@waterfallsim/studio/ui/track-lettering'
+import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import type { AudioFader } from '@waterfallsim/studio/ui/audio-fader'
+import '@waterfallsim/studio/ui/audio-fader'
+import '@waterfallsim/studio/ui/haptic-send'
+import '@waterfallsim/studio/ui/strip-tone'
+import '@waterfallsim/studio/ui/stereo-meter'
+import '@waterfallsim/studio/ui/device-power'
 import styles from './styles/mix-strip.css'
 
 type Control = 'Dry' | 'Pan' | TapeReturn
@@ -60,7 +61,7 @@ export class MixStrip extends SettingsPanel {
     this.addEventListener('click', event => {
       for (const item of event.composedPath()) {
         if (item === this) break
-        if (item instanceof Element && item.matches('button, input, select, a, audio-fader, strip-tone, device-power, [role="slider"]')) return
+        if (item instanceof Element && item.matches('button, input, select, a, pad-dial, haptic-send, audio-fader, strip-tone, device-power, [role="slider"]')) return
       }
       if(!this.horizontal) emit(this, 'select-track', this.track)
     })
@@ -103,6 +104,14 @@ export class MixStrip extends SettingsPanel {
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .saved=${saved} .value=${this.settings[field]}
       @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`)
   }
+  private send(strip: Strip, mode: TapeReturn) {
+    const key = mixKey(strip.id, mode)
+    return html`<pad-dial compact class=${mode} label=${controls[key][0]} caption=${mode.slice(-1)}
+      hint=${mode === 'TapeA' ? 'Return A · Echo' : 'Return B · Reverb'} unit=" dB"
+      .min=${-60} .max=${6} .step=${.1} .initial=${defaults[key]} .value=${(this.base ?? this.settings)[key]}
+      @focusin=${() => this.route(key)}
+      @dial-value=${(e: CustomEvent<number>) => this.tune({ [key]: e.detail })}></pad-dial>`
+  }
   private sourcePower(strip: Strip, enabled: boolean) {
     this.tune(sourcePower(this.base ?? this.settings, strip, enabled, this.visit))
   }
@@ -121,9 +130,8 @@ export class MixStrip extends SettingsPanel {
     if (this.localRoutes && changed.has('base')) return true
     if (this.horizontal) {
       if (strip && changed.has('base')) {
-        if (!old || strip.sources.some(key => old[key] > 0) !== strip.sources.some(key => base[key] > 0)) return true
+        if (!old || sourceOn(old, strip) !== sourceOn(base, strip)) return true
       }
-      if (before.vintageEQ !== after.vintageEQ || (changed.has('base') && old?.vintageEQ !== base.vintageEQ)) return true
       if (Object.values(analogKeys(id)).some(altered)) return true
     }
     if (id === 'Master') return before.audioLevel !== after.audioLevel
@@ -143,7 +151,7 @@ export class MixStrip extends SettingsPanel {
       return returnStatus(s,id) || 'Wet only'
     }
     if(s[mixKey(id,'Mute')]>=.5)return 'Muted'
-    if(!this.strip?.sources.some(k=>s[k]>0))return 'Source off'
+    if(!this.strip || !sourceOn(s,this.strip))return 'Source off'
     if(!busAudible(s,id))return 'Other solo'
     if(id==='Birds'&&!s.audioBirdsong&&!s.audioCalls&&!s.birds)return 'No macaws'
     const { blocked, via } = outputPath(s, id)
@@ -166,7 +174,7 @@ export class MixStrip extends SettingsPanel {
     const s = this.settings
     const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings
-    const on=strip?.sources.some(k=>base[k]>0)
+    const on=strip && sourceOn(base, strip)
     const status = this.reason()
     const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))
     return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
@@ -178,14 +186,17 @@ export class MixStrip extends SettingsPanel {
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
         html`<span class="return">${id==='Master'?'Main':id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>` : id === 'Master' ? html`<div class="head"><slot name="transport"></slot></div>` : nothing}
-      ${tone ? keyed(id, html`<strip-tone .vintage=${base.vintageEQ} .track=${id} .scene=${this.visit}
+      ${tone ? keyed(id, html`<strip-tone .track=${id} .scene=${this.visit}
         .saved=${guard([base[tone.Model], base[tone.Bypass], base[tone.Low], base[tone.Mid], base[tone.Hz], base[tone.High]], () =>
           ({ Model: base[tone.Model], Bypass: base[tone.Bypass], Low: base[tone.Low], Mid: base[tone.Mid], Hz: base[tone.Hz], High: base[tone.High] }))}
         .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
         .low=${s[tone.Low]} .mid=${s[tone.Mid]} .hz=${s[tone.Hz]} .high=${s[tone.High]}
         .sampleRate=${this.sampleRate}></strip-tone>`) : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
-        (strip?feeds:returns).map(mode=>this.fader(mode))}</div>` : nothing}
+        (strip?feeds:returns).map(mode=>this.fader(mode))}
+        ${strip ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
+        : strip ? html`<div class="sends">${this.send(strip, 'TapeA')}${this.send(strip, 'TapeB')}
+          <haptic-send compact .bus=${strip.id}></haptic-send></div>` : nothing}
       ${this.horizontal || id!=='Master' ? html`<span class="status">${this.otherScene && status === 'Source off' ? 'Off here' : status}${this.light(name)}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}

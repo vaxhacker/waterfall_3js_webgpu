@@ -1,7 +1,7 @@
-import { glueCell } from './glue-cell'
-import { glueAttack, glueRelease } from './glue-models'
-import { glue, glueKeys, type GlueDesign } from './glue-design'
-import { meterFeed } from './worklet-meter'
+import { glueCell } from '@waterfallsim/studio/scene/glue-cell'
+import { glueAttack, glueRelease, glueVoice } from '@waterfallsim/studio/scene/glue-models'
+import { glue, glueKeys, type GlueDesign } from '@waterfallsim/studio/scene/glue-design'
+import { meterFeed } from '@waterfallsim/studio/scene/worklet-meter'
 
 export interface GlueMeter {
   reduction: number
@@ -12,10 +12,10 @@ export interface GlueMeter {
 /** Use the same dependency list for direct DSP tests and the serialized
  * worklet. No imports survive Function.toString() in the standalone page. */
 export function glueKernel(rate: number) {
-  return stereoGlue(rate, glueCell, glueAttack, glueRelease)
+  return stereoGlue(rate, glueCell, glueAttack, glueRelease, glueVoice)
 }
 
-function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease) {
+function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease, voice: typeof glueVoice) {
   const db = Math.LN10 / 20
   const smooth = -Math.expm1(-1000 / (rate * 6))
   const fadeFrames = Math.max(1, Math.round(.012 * rate))
@@ -37,10 +37,14 @@ function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAtta
   ) {
     const self = s.audioGlueSource === 0
     const mix = !(s.audioGlueBypass >= .5) && (self || external >= 0) ? s.audioGlueMix / 100 : 0
-    const lowPass = -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate)
+    // The 8 ms AudioParam glide approaches zero asymptotically. Below
+    // 1/1000 of a dial step, bypass and discard only the two filter states.
+    // Otherwise even a long quiet passage can retain the previous bass note.
+    const lowPass = s.audioGlueHPF >= .001 ? -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate) : 0
+    if (!lowPass) lowL = lowR = 0
     const match = matched * (s.audioGlueMatch / 100)
     const makeup = Math.exp(db * (s.audioGlueMakeup + match))
-    const model = Math.round(s.audioGlueModel ?? 0)
+    const model = voice(s.audioGlueModel ?? 0, s.audioGlueMachine)
     const tint = (s.audioGlueColor ?? 55) / 100
     if (!started) {
       // A new studio may already have an edited circuit. Don't play a
@@ -64,10 +68,12 @@ function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAtta
       // Only the key sees the low cut. It may be ahead of the program by
       // 1 or 10 ms. Never send its samples to the output or color stage.
       const keyL = detectorL[i]!, keyR = detectorR[i]!
-      lowL += lowPass * (keyL - lowL)
-      lowR += lowPass * (keyR - lowR)
+      if (lowPass) {
+        lowL += lowPass * (keyL - lowL)
+        lowR += lowPass * (keyR - lowR)
+      }
       const key = self
-        ? Math.max(Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR))
+        ? Math.max(Math.abs(keyL - lowL), Math.abs(keyR - lowR))
         : Math.max(0, external)
       range += (s.audioGlueRange - range) * smooth
       color += (tint - color) * smooth
@@ -138,12 +144,12 @@ type Descriptor = {
 }
 
 function register(make: typeof stereoGlue, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease,
-  feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
+  voice: typeof glueVoice, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
   class Glue extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
     }
-    private readonly dsp = make(sampleRate, create, rise, fall)
+    private readonly dsp = make(sampleRate, create, rise, fall, voice)
     private readonly settings = {} as GlueDesign
     private readonly meter: ReturnType<typeof feed>
     constructor(options?: { processorOptions?: { live: boolean } }) {
@@ -177,5 +183,5 @@ export function processorSource() {
   // A negative key is disconnected. A connected, silent input is zero.
   descriptors.push({ name: 'detector', minValue: -1, maxValue: 1, defaultValue: -1, automationRate: 'k-rate' })
   return `(${register.toString()})(${stereoGlue.toString()}, ${glueCell.toString()},
-    ${glueAttack.toString()}, ${glueRelease.toString()}, ${meterFeed.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
+    ${glueAttack.toString()}, ${glueRelease.toString()}, ${glueVoice.toString()}, ${meterFeed.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
 }

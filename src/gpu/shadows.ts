@@ -1,16 +1,16 @@
 import type { Matrix4 } from 'three'
-import { lipDraft } from '../sim/channel'
-import { sheetWind } from '../sim/decompression'
-import type { designerUniforms } from '../sim/designer'
-import { palmsMove } from '../sim/palms'
-import type { Settings } from '../sim/settings'
-import { landingShape } from '../sim/whitewater'
-import { drawBankVertices, drawBankRanges } from './bank-draw'
-import { fixedBanks } from './bank-visibility'
-import type { RenderAssets } from './render-assets'
-import { type BindingContext, bindGroup } from './scene-bindings'
-import type { Scenery } from './scenery-draw'
-import type { GroundMeshes } from './terrain-draw'
+import { lipDraft } from '@waterfallsim/studio/scene/channel'
+import { sheetWind } from '@waterfallsim/studio/scene/decompression'
+import type { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { palmsMove } from '@waterfallsim/studio/scene/palms'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { drawBankVertices, drawBankRanges } from '@waterfallsim/studio/graphics/bank-draw'
+import { fixedBanks } from '@waterfallsim/studio/graphics/bank-visibility'
+import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
+import { type BindingContext, bindGroup } from '@waterfallsim/studio/graphics/scene-bindings'
+import type { Scenery } from '@waterfallsim/studio/graphics/scenery-draw'
+import type { GroundMeshes } from '@waterfallsim/studio/graphics/terrain-draw'
 
 /** All cameras see the same scene from the sun. Use the casters actually
  * ready to draw this frame, including while optional pipelines warm up. */
@@ -70,6 +70,7 @@ function casterKey(frame: ShadowFrame) {
     poppies,
     grove,
     iceCone,
+    horses,
     deer,
     redwoods,
     shaded,
@@ -124,6 +125,7 @@ function casterKey(frame: ShadowFrame) {
     poppies?.revision,
     s.palmShade > 0 ? grove?.revision : undefined,
     iceCone?.revision,
+    horses?.revision,
     deer?.revision,
     redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark, shaded].join(),
     christmas?.revision,
@@ -308,6 +310,7 @@ export class ShadowPass {
       grove,
       vines,
       iceCone,
+      horses,
       deer,
       wait,
       redwoods,
@@ -340,6 +343,10 @@ export class ShadowPass {
         () => p.iceGroundShadow,
         () => p.iceShellShadow,
       )
+    }
+    if (horses) {
+      pass.setBindGroup(0, this.plantSun)
+      horses.draw(pass, p.horseShadow)
     }
     if (deer) {
       pass.setBindGroup(0, this.plantSun)

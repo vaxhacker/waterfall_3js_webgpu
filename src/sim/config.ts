@@ -1,67 +1,69 @@
-import { memoryKeys } from './video-router'
-import { readBank } from './router-bank'
-import { rackSwitches } from './video-rack'
+import { memoryKeys } from '@waterfallsim/studio/scene/video-router'
+import { readBank } from '@waterfallsim/studio/scene/router-bank'
+import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
+import { rackSwitches } from '@waterfallsim/studio/scene/video-rack'
 /**
  * Scene files: settings, camera and the running simulation as JSON, and back.
  * A file is checked as a whole before anything changes. Links, tours and A/B
  * slots use the same checks for their settings.
  */
-import { altarForms, altarMarks, altarStones } from './altar'
-import { lensProfiles, opticalFilters } from './lens-profiles'
-import { ingredientDials, lava } from './lava'
-import { infinity } from './infinity-design'
-import { analog } from './analog-design'
-import { readEffectChains } from './effect-chains'
-import { brand } from '../brand'
-import { HardFloor } from './hard-floor'
-import { readOrbImpacts } from './sphere-contacts'
-import { migrateRoom, needsRoomMigration } from './room-migration'
-import { inheritStrips } from './strip-migration'
-import { palace } from './palace'
-import { activeFields } from './legacy'
-import { readLibrary } from './macro-library'
-import { readMacroLook } from './macro-look'
-import { readFolders } from './control-folders'
-import { readOctopus } from './octopus'
-import { readMacros } from './macros'
-import { readAirMotion } from './air-motion'
-import { readWorksSnapshot } from './headworks'
-import { floodActive, readFlood } from './flood-memory'
-import { automated } from './moss-growth'
-import { readDrums } from './drum-fires'
-import type { CrossfaderState } from './crossfader'
-import { inkWeaves } from './paint-cycle'
-import { paletteAxes } from './zones'
-import { hempForms } from './scenery'
-import { mistStations } from './cascade'
-import { mushrooms } from './life'
-import { generateScene, type Shuffle } from './random'
-export type { Shuffle } from './random'
-import { readDye } from './dye-flow'
-import { dyeFeeds } from './dye'
-import { once } from './once'
-import { nozzles } from './pour'
-import { skipPatterns, readSkipSchedule } from './skipping'
-import type { LinkScenes } from './link-releases'
-import { earlierScenes } from './earlier-scenes'
+import { altarForms, altarMarks, altarStones } from '@waterfallsim/studio/scene/altar'
+import { lensProfiles, opticalFilters } from '@waterfallsim/studio/scene/lens-profiles'
+import { ingredientDials, lava } from '@waterfallsim/studio/scene/lava'
+import { infinity } from '@waterfallsim/studio/scene/infinity-design'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
+import { readEffectChains } from '@waterfallsim/studio/scene/effect-chains'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { HardFloor } from '@waterfallsim/studio/scene/hard-floor'
+import { readOrbImpacts } from '@waterfallsim/studio/scene/sphere-contacts'
+import { migrateRoom, needsRoomMigration } from '@waterfallsim/studio/scene/room-migration'
+import { inheritStrips } from '@waterfallsim/studio/scene/strip-migration'
+import { palace } from '@waterfallsim/studio/scene/palace'
+import { activeFields } from '@waterfallsim/studio/scene/legacy'
+import { readLibrary } from '@waterfallsim/studio/scene/macro-library'
+import { readMacroLook } from '@waterfallsim/studio/scene/macro-look'
+import { readFolders } from '@waterfallsim/studio/scene/control-folders'
+import { readOctopus } from '@waterfallsim/studio/scene/octopus'
+import { readMacros } from '@waterfallsim/studio/scene/macros'
+import { readAirMotion } from '@waterfallsim/studio/scene/air-motion'
+import { readWorksSnapshot } from '@waterfallsim/studio/scene/headworks'
+import { floodActive, readFlood } from '@waterfallsim/studio/scene/flood-memory'
+import { automated } from '@waterfallsim/studio/scene/moss-growth'
+import { readDrums } from '@waterfallsim/studio/scene/drum-fires'
+import type { CrossfaderState } from '@waterfallsim/studio/scene/crossfader'
+import { inkWeaves } from '@waterfallsim/studio/scene/paint-cycle'
+import { paletteAxes } from '@waterfallsim/studio/scene/zones'
+import { hempForms } from '@waterfallsim/studio/scene/scenery'
+import { mistStations } from '@waterfallsim/studio/scene/cascade'
+import { mushrooms } from '@waterfallsim/studio/scene/life'
+import { generateScene, type Shuffle } from '@waterfallsim/studio/scene/random'
+export type { Shuffle } from '@waterfallsim/studio/scene/random'
+import { readDye } from '@waterfallsim/studio/scene/dye-flow'
+import { dyeFeeds } from '@waterfallsim/studio/scene/dye'
+import { once } from '@waterfallsim/studio/scene/once'
+import { nozzles } from '@waterfallsim/studio/scene/pour'
+import { skipPatterns, readSkipSchedule } from '@waterfallsim/studio/scene/skipping'
+import type { LinkScenes } from '@waterfallsim/studio/scene/link-releases'
+import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
 import formerSettings from './removed-scenes.json'
-import {readVintageFX} from './vintage-effects'
-import { readVintage } from './vintage-design'
-import { readPattern } from './px24'
-import { fittedLandscape, laterDefaults } from './later-settings'
-import { groupOptions, groupReaders } from './setting-groups'
-import { readWords } from './scripture-words'
-import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
-import { readQuench } from './steam'
-import { assignable, liveSettings, snapshotLfo } from './modulation'
-import { checkLane, checkRange } from './routing'
+import {readVintageFX} from '@waterfallsim/studio/scene/vintage-effects'
+import { readVintage } from '@waterfallsim/studio/scene/vintage-design'
+import { readTekherLoop } from '@waterfallsim/studio/scene/tekher-pattern'
+import { readPattern } from '@waterfallsim/studio/scene/px24'
+import { fittedLandscape, laterDefaults } from '@waterfallsim/studio/scene/later-settings'
+import { groupOptions, groupReaders } from '@waterfallsim/studio/scene/setting-groups'
+import { readWords } from '@waterfallsim/studio/scene/scripture-words'
+import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from '@waterfallsim/studio/scene/stone'
+import { readQuench } from '@waterfallsim/studio/scene/steam'
+import { assignable, liveSettings, snapshotLfo } from '@waterfallsim/studio/scene/modulation'
+import { checkLane, checkRange } from '@waterfallsim/studio/scene/routing'
 import { Vector3 } from 'three'
-import type { CameraRig } from './camera'
-import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
-import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
-import { draftFrame } from './frames'
-import { sceneChoices } from './core-settings'
-import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from './settings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { debrisForms, debrisLimit, type DebrisForm } from '@waterfallsim/studio/scene/debris-design'
+import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import { sceneChoices } from '@waterfallsim/studio/scene/core-settings'
+import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // Wild draws once per eligible choice in this order. Keep it independent of
 // the startup settings so a seed still gives the same scene when JSON keys move.
@@ -216,10 +218,10 @@ export function presetIndex(title: unknown) {
   return presets.findIndex((p) => p.name === name)
 }
 
-function number(x: unknown, min = -1e6, max = 1e6) {
-  if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max)
-    throw Error('Scene contains an invalid number')
-  return x
+function number(x: unknown, min = -1e6, max = 1e6, field?: string) {
+  if (typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max) return x
+  if (!field) throw Error('Scene contains an invalid number')
+  throw Error(`Scene contains an invalid number for ${field} (expected ${min} to ${max})`)
 }
 function flag(x: unknown) {
   if (typeof x !== 'boolean') throw Error('Expected a boolean')
@@ -295,6 +297,29 @@ function inheritGate(settings: Record<string, unknown>, supplied: Record<string,
   if (!Object.hasOwn(supplied, 'worksSpeed')) settings.worksSpeed = .48
 }
 
+// Through 1.22 the colony used the same distance and seed as the birds.
+// Copy those two values once on import. A separate dial, even one turned
+// back to its factory value, always wins. Never link the live controls.
+const wildlife = [
+  ['audioCricketDistance', 'audioNatureDistance'],
+  ['audioCricketSeed', 'audioNatureSeed'],
+] as const
+type Habitat = Pick<Settings, (typeof wildlife)[number][number]>
+const habitat = eachScene((index): Habitat => {
+  const { audioCricketDistance, audioCricketSeed, audioNatureDistance, audioNatureSeed } = presetView(index)
+  return { audioCricketDistance, audioCricketSeed, audioNatureDistance, audioNatureSeed }
+})
+
+function inheritCrickets(settings: Record<string, unknown>, saved: Record<string, unknown>, scene?: Habitat) {
+  for (const [key, old] of wildlife) {
+    if (Object.hasOwn(saved, key)) continue
+    const value = settings[old] ?? scene?.[old] ?? defaults[old]
+    // Compact stops inherit their scene. Keep only the necessary overrides.
+    if (scene && value === scene[key]) delete settings[key]
+    else settings[key] = value
+  }
+}
+
 /** Values that a patch leaves out although they are not those of its scene. */
 const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
 /** The settings of a scene that a patch always writes, edited or not. */
@@ -347,7 +372,7 @@ export function formerScene(title: string | undefined): Readonly<Partial<Setting
   const now = preset(presetIndex(title))
   // A retired scene may itself have changed. Older patches omitted the
   // original values, newer ones explicitly carry any changes to them.
-  const then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults, ...earlierScenes[title] }
+  const then = { ...defaults, ...activeFields(record(formers[title])), hardFloor: false, ...laterDefaults, ...earlierScenes[title] }
   const former = Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
   formerScenes.set(title, former)
   return former
@@ -370,6 +395,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   const legacy = formerScene(title) ?? patchDefaults(index, values)
   const released = title === undefined ? undefined : scenes?.get(title)
   const settings = { ...base, hardFloor: false, ...legacy, ...released, ...returnPower(values), ...values }
+  inheritCrickets(settings, values)
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -404,6 +430,7 @@ export function validateSettings(input: unknown, title?: string): Settings {
   // them against the original title before switching to its replacement.
   const panel = formerScene(title)?.macroLook
   if (panel && !Object.hasOwn(values, 'macroLook')) o.macroLook = panel
+  inheritCrickets(o, values)
   inheritGate(o, values)
   inheritStrips(o, values)
   // Most files are complete. Reading thousands of fields through an empty
@@ -417,20 +444,23 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(presetIndex(title), values, true)
-  const clean = { ...inherited, ...activeFields(migrateRoom(values)) }
+  const index = presetIndex(title)
+  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(index, values, true)
+  const saved = activeFields(migrateRoom(values))
+  const clean = { ...inherited, ...saved }
+  inheritCrickets(clean, saved, index < 0 ? undefined : habitat(index))
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
 }
 
 const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max]]) =>
-  [key, { min, max, detector: key.endsWith('GlueSource'), circuit: key.endsWith('GlueModel') }])))
+  [key, { min, max, hardware: hardwareChoice(key), detector: key.endsWith('GlueSource'), circuit: key.endsWith('GlueModel') }])))
 
 // App presets contain only fields owned by their app. No scene defaults or
 // inherited mixer fields are filled in when reading a partial snapshot.
 export function readAppPatch(input: unknown, allowed: ReadonlySet<string>) {
-  const fields = record(input)
+  const fields = activeFields(record(input))
   const keys = Object.keys(fields)
   if (!keys.length || keys.some(key => !allowed.has(key) || !Object.hasOwn(defaults, key))) throw Error('Invalid app preset')
   return validateFields(fields, keys)
@@ -449,8 +479,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const dial = ranges.get(key)
     if (dial) {
       if (dial.circuit && !Number.isInteger(o[key])) throw Error('Invalid glue circuit')
+      if (dial.hardware && !Number.isInteger(o[key])) throw Error('Invalid hardware selection')
       if (dial.detector && !Number.isInteger(o[key])) throw Error('Invalid glue detector')
-      result[key] = number(o[key], dial.min, dial.max)
+      result[key] = number(o[key], dial.min, dial.max, key)
       continue
     }
     const value = o[key]
@@ -461,13 +492,19 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
         for (const patch of readBank(value)) if (patch) readAppPatch(patch, memoryKeys)
       }
       result[key] = value
+    } else if (key === 'audioTekherLoop') {
+      readTekherLoop(value)
+      result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'vintageFX') result[key] = readVintageFX(value)
     else if (key === 'vintageEQ') result[key] = readVintage(value)
-    else if (key === 'px24') result[key] = readPattern(value)
+    else if (key === 'fallsOff') {
+      if (value !== null && value !== true) throw Error('Invalid Falls power')
+      result[key] = value
+    } else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'explorerFolders') result[key] = readFolders(value)
     else if (key === 'octopus') result[key] = readOctopus(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
@@ -548,7 +585,11 @@ export function differsFromPreset(index: number, settings: Settings) {
  * lanes are numbers under the same names, and always stay. */
 export const skipUnused = (key: string, value: unknown) =>
   key === 'settings' && value
-    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || !same(setting, laterDefaults[name])))
+    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => {
+      if (name === 'audioCricketDistance') return setting !== record(value).audioNatureDistance
+      if (name === 'audioCricketSeed') return setting !== record(value).audioNatureSeed
+      return !isLater(name) || !same(setting, laterDefaults[name])
+    }))
     : value
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
@@ -564,6 +605,8 @@ export function sparsePatch(index: number, edits: Partial<Settings>) {
   const original = presetView(index)
   // Later settings are written whenever they are on, edited or not.
   const keys = new Set([...(Object.keys(edits) as (keyof Settings)[]), ...alwaysWritten(index)])
+  // Even an unchanged colony needs writing if the bird dials differ.
+  for (const [key] of wildlife) keys.add(key)
   if (original.hardFloor) keys.add('hardFloor')
   const order = fieldOrder()
   const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
@@ -576,6 +619,8 @@ function changes(index: number, settings: Settings, keys: (keyof Settings)[], or
   const values = Object.fromEntries(
     keys
       .filter((k) => {
+        if (k === 'audioCricketDistance') return settings[k] !== settings.audioNatureDistance
+        if (k === 'audioCricketSeed') return settings[k] !== settings.audioNatureSeed
         if (k === 'hardFloor' && original.hardFloor) return true
         return !same(settings[k], (Object.hasOwn(left, k) ? left : original)[k])
       })
@@ -747,6 +792,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         : {}),
       ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
       ...(b.kind === 'drop' && b.suspended !== undefined ? { suspended: number(b.suspended,-1,1) } : {}),
+      ...(b.kind === 'drop' && b.poured !== undefined ? { poured: flag(b.poured) } : {}),
       ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
       ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
     }
@@ -835,6 +881,9 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     pour: number(wet.pour, 0, 1),
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
+  // The floor and the weather share a partial strike. A whole strike
+  // has already fallen and cannot be carried into the next saved frame.
+  if (floor?.rain === 1) throw Error('Invalid weather history')
   const airMotion = readAirMotion(physics.airMotion)
   const feed = physics.debrisFeed == null ? undefined : record(physics.debrisFeed)
   // Before the feed had its own clock, time times the rate determined
@@ -857,7 +906,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
   const wakes = physics.wakes == null ? null : record(physics.wakes)
   const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
-  if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
+  const poured = number(wakes?.poured ?? 0, 0, 255)
+  if (!Number.isInteger(poured) || !Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
     throw Error('Invalid wake history')
   const rings =
     wakes && (wakes.rings as unknown[]).map((x, i) => (i % 4 === 3 ? number(x, 0, 100) : number(x)))
@@ -899,7 +949,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     sim.boils.follow(live, sim.time)
   }
   sim.restoreBodies(bodies)
-  if (rings) sim.restoreWakes(cursor, rings)
+  if (rings) sim.restoreWakes(cursor, rings, poured)
   Object.assign(sim.hearth, hearth)
   sim.hearth.tip.copy(tip)
   sim.hearth.velocity.copy(velocity)

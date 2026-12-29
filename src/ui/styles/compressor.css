@@ -116,6 +116,7 @@
   border-bottom: 1px solid #090d13;
   box-shadow: 0 1px #ffffff18;
 }
+.selectors { display: grid; gap: 6px; min-width: 0; }
 .circuit .sketched { color: #ffc98c; }
 .circuit face-picker::part(trigger) { color: #ffe2af; border-color: #b98e62; min-height: 32px; }
 .voice, .response {
@@ -149,7 +150,7 @@
 }
 @container (width < 355px) {
   .circuit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .circuit .device-choice, .voice { grid-column: 1 / -1; }
+  .selectors, .voice { grid-column: 1 / -1; }
   .voice { grid-row: 3; }
   .response { font-size: 10px; }
 }

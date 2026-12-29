@@ -14,6 +14,7 @@ import { cityPresets } from '../src/sim/city-design'
 import { wfSounds } from '../src/sim/wf2080-design'
 import { wf33Sounds } from '../src/sim/wf33-design'
 import { leakyPipePresets } from '../src/sim/leaky-pipe-design'
+import { noiseMachinePresets } from '../src/sim/noise-machine-design'
 import { scripturePresets } from '../src/sim/scripture-design'
 import { apolloGenesis, apolloPresets } from '../src/sim/apollo-design'
 import { loops } from '../src/sim/infinity-design'
@@ -44,6 +45,7 @@ export const readySounds = {
   audioWf2080: choices('audioWf2080Sound', wfSounds.map(({ name }) => name)),
   audioWf33: choices('audioWf33Sound', wf33Sounds.map(({ name }) => name)),
   audioLeakyPipe: leakyPipePresets,
+  audioNoiseMachine: noiseMachinePresets,
   audioScripture: scripturePresets,
   audioApollo: [...apolloPresets, apolloGenesis],
   audioInfinity: choices('audioInfinityLoop', loops),

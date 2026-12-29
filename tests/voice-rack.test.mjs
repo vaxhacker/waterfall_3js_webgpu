@@ -63,7 +63,7 @@ test('the browser listening bank exercises every voice, recording and complete s
   assert.equal(new Set(names).size, names.length, 'duplicate voice program')
   // Sequencers and wildlife run outside the voice rack. Some deliberately
   // play several strips together, so check those by bank rather than level.
-  for (const group of ['Chant', 'Carrier', 'Synth', 'Rings', 'Birds', 'Drums'])
+  for (const group of ['Chant', 'Carrier', 'Synth', 'Rings', 'Birds', 'Drums', 'NoiseMachine'])
     assert.ok(names.some(name => name.startsWith(`${group} / `)), `Missing ${group} bank`)
   const levels = mixerBuses.flatMap(bus => bus.sources)
   for (const id of Object.keys(voiceBuilders())) {

@@ -1,10 +1,10 @@
 import { Frustum, Sphere, WebGPUCoordinateSystem, type Matrix4, type Vector3 } from 'three'
-import { branchBudget, branchFrame, branchLimit } from '../sim/branches'
-import type { Simulation } from '../sim/dynamics'
-import type { Settings } from '../sim/settings'
-import { linearProjection, mirrorExtent } from './scan-visibility'
-import { buildForms } from './vine-forms'
-import type { Vines } from './vine-parts'
+import { branchBudget, branchFrame, branchLimit } from '@waterfallsim/studio/scene/branches'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { linearProjection, mirrorExtent } from '@waterfallsim/studio/graphics/scan-visibility'
+import { buildForms } from '@waterfallsim/studio/graphics/vine-forms'
+import type { Vines } from '@waterfallsim/studio/graphics/vine-parts'
 
 export const bareBranches = new Float32Array(2 * branchLimit)
 

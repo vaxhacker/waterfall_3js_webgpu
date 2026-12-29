@@ -1,11 +1,11 @@
-import { bodyIds, type Body } from '../sim/sky-edit'
-import type { Settings } from '../sim/settings'
-import { orreryDefaults } from '../sim/orrery'
-import { planetarium } from '../sim/planetarium'
-import { suns } from '../sim/suns'
-import { veil } from '../sim/veil'
-import { solarPlacement } from '../sim/skybox-programs'
-import type { Field } from './fields'
+import { bodyIds, type Body } from '@waterfallsim/studio/scene/sky-edit'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { orreryDefaults } from '@waterfallsim/studio/scene/orrery'
+import { planetarium } from '@waterfallsim/studio/scene/planetarium'
+import { suns } from '@waterfallsim/studio/scene/suns'
+import { veil } from '@waterfallsim/studio/scene/veil'
+import { solarPlacement } from '@waterfallsim/studio/scene/skybox-programs'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 export const greatMoonKeys = Object.keys(veil.defaults).filter(key=>key.startsWith('lunar')) as (keyof typeof veil.defaults)[]
 export const skyBodies = {
@@ -18,7 +18,7 @@ export const skyBodies = {
   moon: ['moonType','moon','moonX','moonY','moonPhase','moonSpeed','craters','moonClearance','orreryShadow','orreryTide'],
   lunar: [...greatMoonKeys, 'orreryLunarTrack'],
 }
-export { bearings, bodyIds, type Body } from '../sim/sky-edit'
+export { bearings, bodyIds, type Body } from '@waterfallsim/studio/scene/sky-edit'
 export const orreryKeys = [...new Set([...Object.keys(orreryDefaults), ...Object.values(skyBodies).flat()])] as Field[]
 
 export function bodyFor(key:string):Body | undefined {

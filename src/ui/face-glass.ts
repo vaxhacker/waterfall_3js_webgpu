@@ -1,8 +1,8 @@
 import type { PropertyDeclarations } from 'lit'
-import { FaceMonitor, type FaceShot } from '../gpu/face-monitor'
-import type { FaceLook } from '../gpu/face-view'
-import type { Settings } from '../sim/settings'
-import { SceneGlass } from './scene-glass'
+import { FaceMonitor, type FaceShot } from '@waterfallsim/studio/graphics/face-monitor'
+import type { FaceLook } from '@waterfallsim/studio/graphics/face-view'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
 
 /** The carved face by itself, as the settings shape it: under the lamp of its
  * window, with water from its mouth, or as `film`, with its bones. It never

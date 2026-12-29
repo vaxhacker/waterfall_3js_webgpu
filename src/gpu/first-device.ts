@@ -1,6 +1,6 @@
-import { touchScreen } from '../sim/texture-budget'
-import { appleMobile } from './mobile-start'
-import type { startPlan } from './pipelines'
+import { touchScreen } from '@waterfallsim/studio/scene/texture-budget'
+import { appleMobile } from '@waterfallsim/studio/graphics/mobile-start'
+import type { startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
 // The hosted build can acquire its single GPU device while the script is in
 // flight. Offline, dev, and restrictive CSP pages take the same path in Lab.

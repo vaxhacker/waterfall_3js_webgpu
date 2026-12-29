@@ -1,8 +1,8 @@
 import { Quaternion, Vector3 } from 'three'
-import { distantStar, observer, orreryAt, wrapDegrees, type OrreryFrame } from './orrery'
-import { controls, type Parameter, type Settings } from './settings'
-import { companionAt } from './suns'
-import { greatMoonAt } from './veil'
+import { distantStar, observer, orreryAt, wrapDegrees, type OrreryFrame } from '@waterfallsim/studio/scene/orrery'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { companionAt } from '@waterfallsim/studio/scene/suns'
+import { greatMoonAt } from '@waterfallsim/studio/scene/veil'
 
 export const bodyIds = ['sun', 'B', 'C', 'planet', 'moon', 'lunar'] as const
 export type Body = (typeof bodyIds)[number]

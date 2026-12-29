@@ -38,10 +38,10 @@ export function musicMacroChecks(m) {
     assert.ok(!room({ audioTapeASolo: 1 }))
   })
 
-  test('A recorded field loop follows the shared water tide, while APOLLO has its own signal path', () => {
+  test('Only audible Falls offers tide macros, independent of Field and APOLLO', () => {
     const base = { ...scene('Ice Cathedral'), audioRoar: 0, audioSpray: 0, audioDrops: 0,
       audioField: 30, audioMixFallsMute: 1 }
-    assert.ok(keys(base).has('audioCycle'))
+    assert.ok(!keys(base).has('audioCycle'))
     assert.ok(!keys({ ...base, audioMixFieldMute: 1 }).has('audioCycle'))
     assert.ok(!keys({ ...base, audioField: 0, audioApollo: 40 }).has('audioCycle'))
     assert.ok(!keys({ ...base, audioSwell: 0 }).has('audioCycle'))
@@ -87,6 +87,53 @@ export function musicMacroChecks(m) {
     assert.ok(passes(['BLKH0LE'], { audioFxTapeBHoleMix: 30, audioFxTapeBHoleBypass: 0 }))
     assert.ok(!passes(['BLKH0LE'], { audioFxTapeBHoleMix: 30, audioFxTapeBHoleBypass: 1 }))
   })
+
+  for (const id of ['TapeA', 'TapeB']) {
+    test(`Music follows every parallel processor and EQ+ board on ${id}`, () => {
+      const s = { ...scene('Jade Monsoon'), audioMixGrainsDry: -60,
+        audioMixGrainsTapeA: -60, audioMixGrainsTapeB: -60, [`audioMixGrains${id}`]: -6,
+        [`audio${id}Solo`]: 1, [`audio${id}Level`]: -12, [`audio${id}HeadBypass`]: 1,
+        audioReturnEchoBypass: 1, audioReturnReverbBypass: 1, effectChains: { [id]: [] } }
+      const passes = patch => keys({ ...s, ...patch }).has('audioGrainSize')
+      const port = m.deviceKeys(id), effects = m.availableEffects(id)
+      const unit = m.vintageUnits[0]
+      const board = { id: unit.id, on: true, values: { ...m.starting(unit), ...unit.example } }
+      const attached = name => ({ vintageFX: { [id]: { [name]: board } } })
+      assert.equal(passes({}), false)
+      assert.deepEqual(effects, [
+        'Tape', 'EQ', 'Glue', 'Converter', 'EQ+', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER',
+        'Gate', 'TURBULENCE', 'Spectrum', 'Trails', 'Peak', 'Dotted', 'Drive', 'ROT0R', 'Wavefolder',
+        'SPACEDUB', 'Comb', 'RIPTIDE', 'MISTBANK', 'UNDERTOW',
+      ])
+      for (const name of effects) {
+        const patch = m.editRack(s, id, { add: name })
+        if (name === 'EQ') patch[port.audioEqAGain] = 2
+        assert.equal(passes(patch), true, name)
+        const [power, wet] = m.deviceControls(name)
+        if (name === 'EQ+') {
+          assert.equal(power, undefined)
+          assert.equal(wet, undefined)
+          const off = { ...patch, vintageFX: { [id]: { [name]: { ...board, on: false } } } }
+          assert.equal(passes(off), false, 'standalone EQ+ bypass')
+          assert.equal(passes({ ...off, ...attached(name) }), true, 'standalone EQ+ active')
+          continue
+        }
+        assert.ok(power, name)
+        const bypass = name === 'Tape' ? `audio${id}HeadBypass` : port[power]
+        const fitted = { ...patch, ...attached(name) }
+        assert.equal(passes({ ...fitted, [bypass]: 1 }), false, `${name} bypass`)
+        if (wet && name !== 'Tape') assert.equal(passes({ ...fitted, [port[wet]]: 0 }), false, `${name} dry`)
+      }
+      assert.equal(passes({ vintageEQ: { [id]: board }, [`audioTone${id}Bypass`]: 1 }), true, 'fixed EQ+')
+      assert.equal(passes({ vintageEQ: { [id]: { ...board, on: false } } }), false)
+      for (const name of ['EQ', 'Gate']) {
+        const flat = { ...m.editRack(s, id, { add: name }), [port.audioGateFloor]: 0 }
+        assert.equal(passes(flat), false, `${name} unity`)
+        assert.equal(passes({ ...flat, ...attached(name) }), true, `${name} with EQ+`)
+        assert.equal(passes(attached(name)), false, `${name} absent`)
+      }
+    })
+  }
 
   test('An active but empty multitap pattern keeps a wet-only Return A silent', () => {
     const wet = { ...scene('Jade Monsoon'), audioMixGrainsDry: -60,
@@ -138,7 +185,7 @@ export function musicMacroChecks(m) {
     const open = scene('Golden Hour')
     const base = { ...open, audioTapeBLevel: -60 }
     const last = m.macros(base)[7].targets.map(t => t.key)
-    assert.ok(last.includes('audioCutoff'))
+    assert.ok(last.includes('audioToneMasterHigh'))
     assert.ok(!last.includes('audioTapeBLevel'))
     assert.ok(m.macros(open)[7].targets.some(t => t.key === 'audioTapeBLevel'))
     for (const { positions } of m.macroPresets(base)) {

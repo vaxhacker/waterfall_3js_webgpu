@@ -56,6 +56,7 @@ export async function checkRenamedApps(fixture, page) {
     ['field', 'field-recorder h2'],
     ['hydro', 'hydro-studio h2'],
     ['hush', 'hush-studio article', 'aria-label'],
+    ['heydude', 'heydude-studio article', 'aria-label'],
     ['shroomz', 'shroomz-studio h2', 'aria-label'],
     ['scripture', 'scripture-studio h3'],
     ['tekher', 'tekher-studio preset-picker', 'subject'],

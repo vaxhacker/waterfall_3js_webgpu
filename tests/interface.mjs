@@ -71,7 +71,7 @@ const { outputFiles } = await build({
    import {colorTargets} from './src/sim/color'
    import {effects,effectKeys} from './src/sim/zone-effects'
    import {colorLocation} from './src/ui/color-console'
-   import {legacyColorKey} from './src/sim/material-edits'
+   import {legacyControlKey} from './src/sim/legacy-controls'
    import {bands, zones, stops, gradeKeys} from './src/sim/zones'
    import './src/ui/reverb-device'
    import {areaResponse} from './src/sim/environmental-acoustics'
@@ -99,7 +99,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -131,7 +131,7 @@ const { outputFiles } = await build({
    Object.assign(window.model,explorerFolders,{folderPieces})
    const explorer=document.querySelector('settings-explorer')
    if(explorer)explorerFolders.follow(explorer,{...defaults})
-   window.schema=Object.keys(controls).filter(key=>!legacyColorKey(key))
+   window.schema=Object.keys(controls).filter(key=>!legacyControlKey(key))
    window.mappable=window.schema.filter(assignable)
    import {loadStudios} from './src/ui/studio-loader'
    window.model.loadStudios=loadStudios
@@ -538,11 +538,11 @@ const moon = bench(async (page, browser) => {
   const { checkDitto, checkDittoTabs } = await import('./ditto-device.mjs')
   await checkDitto(page)
   await checkDittoTabs(browser, outputFiles[0].text)
-  const lisp = await import('./lisp-device.mjs')
-  await lisp.checkLisp(page)
-  await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)
-  await lisp.checkLispWindow(page)
-  await (await import('./lisp-answers-device.mjs')).checkLispAnswers(browser)
+  const repl = await import('./script-device.mjs')
+  await repl.checkScript(page)
+  await (await import('./script-prompt-device.mjs')).checkScriptPrompt(page)
+  await repl.checkScriptWindow(page)
+  await (await import('./script-answers-device.mjs')).checkScriptAnswers(browser)
   const events = await import('./event-viewer-device.mjs')
   await events.checkEventViewer(page)
   await events.checkEventWindow(page)
@@ -572,11 +572,13 @@ const voices = bench(async (page) => {
 
 const halls = bench(async (page) => {
   await (await import('./falls-device.mjs')).checkFalls(page)
+  await (await import('./noise-machine-device.mjs')).checkNoiseMachine(page)
   await (await import('./fire-device.mjs')).checkFire(page)
   await (await import('./saver-device.mjs')).checkSaver(page)
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./waterway-device.mjs')).checkWaterway(page)
+  await (await import('./entrances-device.mjs')).checkEntrances(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
   await (await import('./flood-device.mjs')).checkFlood(page)
   await (await import('./stacks-device.mjs')).checkStacks(page)
@@ -843,6 +845,7 @@ const settings = bench(async (page) => {
           select.value !== String(explorer.settings[field.field])
         )
           issues.push(field.field)
+        else if (window.schema.includes(field.field)) seen.add(field.field)
         labels.add(field.label)
       }
     }
@@ -890,9 +893,9 @@ const settings = bench(async (page) => {
     }
     hints.inspect(explorer.shadowRoot)
     await read('~scene')
-    for (const place of ['Fluid', 'World', 'Motion', 'Input', 'Mixer', 'Render']) {
-      // The controls between the folders come first.
-      const titles = window.model.folderPieces.get(place).filter((piece) => piece.place === place && piece.folder)
+    // Input and Mixer have dedicated passes below. Visit every registered scene folder.
+    for (const [place, pieces] of window.model.folderPieces) {
+      const titles = pieces.filter((piece) => piece.place === place && piece.folder)
       for (const id of [place, ...titles.map(({ folder }) => `${place} › ${folder}`)]) {
         // Discover the cooling controls in panel order before trying a
         // pressure that hides them and leaves the boiling controls visible.
@@ -955,10 +958,8 @@ const settings = bench(async (page) => {
       const track = strip.track
       strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
-      const first = track === 'Master' ? window.model.mixerAddress('audioDrive').device
-        : track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
-      const devices = [first, ...allEffects[track]]
-      if (track === 'Master') devices.push('Limiter')
+      const first = track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
+      const devices = track === 'Master' ? [...allEffects[track], 'Stereoizer', 'Limiter'] : [first, ...allEffects[track]]
       for (const device of devices) {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
@@ -978,6 +979,17 @@ const settings = bench(async (page) => {
           }
           if (closed) toggle.click()
           await deck.updateComplete
+        }
+        // The return and each insert keep evolving convolution controls
+        // folded until a mode or a search opens them. Inspect without editing.
+        const room = row?.querySelector('reverb-device')
+        if (room) {
+          const hold = device === 'ReturnReverb' ? 'audioIRHold' : window.model.deviceKeys(track).audioIRHold
+          room.inspect(hold)
+          await room.updateComplete
+          await collect(room.shadowRoot)
+          room.inspect()
+          await room.updateComplete
         }
         if (device === 'SPACEDUB' && row) {
           const space = row.querySelector('space-device')
@@ -1046,8 +1058,8 @@ const settings = bench(async (page) => {
       'audioEqBypass',
       'audioMixFallsSolo',
       'audioMixBellsAirHz',
-      'audioDrive', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
-      'audioLimiterCeiling',
+      'audioFxMasterBurnDrive', 'audioFxMasterDottedMix', 'audioFxMasterTrailMix',
+      'audioImageWidth', 'audioLimiterCeiling',
       'audioReturnEchoFeedback',
       'audioTapeBHeadBypass',
       'audioReturnReverbBypass',
@@ -1059,16 +1071,6 @@ const settings = bench(async (page) => {
       'audioFxTapeBReverbBypass',
     ]) {
       if (!(await mixer.reveal(key))) issues.push('Jump to ' + key)
-      // Like strip power, the four dry bypass switches use the mixer header.
-      if (key.endsWith('Off')) {
-        const button = consoleRoot.querySelector('.dry-fx [data-setting="' + key + '"]')
-        button.focus()
-        await mixer.updateComplete
-        const routes = consoleRoot.querySelector('.routing parameter-routes')
-        await routes.updateComplete
-        const sockets = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
-        if (routes.param === key && new Set([...sockets].map(b => b.dataset.bit)).size === 5) mapped.add(key)
-      }
     }
     mixer.remove()
     for (const app of window.model.instrumentIds) {
@@ -1168,6 +1170,13 @@ const settings = bench(async (page) => {
         await collect(view.shadowRoot)
         show(saved)
       }
+      if (app === 'octopus') {
+        const studio = view.shadowRoot.querySelector('octopus-studio')
+        const before = studio.settings.octopus
+        if (!await window.model.revealSetting(studio, 'octopusInput') || studio.settings.octopus !== before)
+          issues.push('Octopus jump to the manual input')
+        await collect(view.shadowRoot)
+      }
       if (app === 'lfo') {
         const rack = view.shadowRoot.querySelector('lfo-rack')
         view.settings = {
@@ -1187,6 +1196,9 @@ const settings = bench(async (page) => {
           await collect(view.shadowRoot)
           if (button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
             issues.push('LFO ' + rack.channel)
+          const chance = 'chance' + rack.channel
+          if (!await rack.reveal(chance)) issues.push('LFO jump to ' + chance)
+          await collect(rack.shadowRoot)
         }
       }
       if (app === 'chroma' || app === 'grip') {
@@ -1243,7 +1255,8 @@ const settings = bench(async (page) => {
         const alive = [...shadowRoot.querySelectorAll('.modules flow-slider')].filter(dial => !dial.closest('[data-idle]')).map(dial => dial.param)
         if (alive.join() !== 'ripple') issues.push('RiPPLEZ at zero strength keeps ' + alive)
         // An LFO can raise it from zero.
-        view.settings = { ...view.settings, routes: { ripple: 1 }, swell: 1, rippleFoam: 1 }
+        view.settings = { ...view.settings, routes: { ripple: 1 }, swell: 1, rippleFoam: 1,
+          region: 'Lake cliff', hardFloor: false, hallBypass: true, resortEnabled: false, cityBasin: 0, citySluice: 0, machineCut: 0 }
         await view.updateComplete
         await shadowRoot.host.updateComplete
         if (shadowRoot.querySelector('.modules [data-idle]')) issues.push('RiPPLEZ under an LFO is dimmed')
@@ -1273,7 +1286,7 @@ const settings = bench(async (page) => {
           if (!locations[key]) await collect(view.shadowRoot)
         }
       }
-      if (app === 'whitewater' || app === 'wrlds') {
+      if (app === 'whitewater' || app === 'wrlds' || app === 'farbank') {
         // These show their settings a page at a time, and WHITEWATER lays
         // itself out by its size, a frame after it opens.
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
@@ -1420,12 +1433,12 @@ const settings = bench(async (page) => {
     for (const zone of zones) await collectColor({ page: 'Materials', zone })
     await collectColor({ page: 'Tone' })
     for (const key of window.model.effectKeys) {
-      if (window.model.legacyColorKey(key)) continue
+      if (window.model.legacyControlKey(key)) continue
       if (!locations[key]) issues.push('Missing local effect path for ' + key)
       if (await grade.reveal(key)) issues.push('Global color claimed effect ' + key)
     }
     for (const key of gradeKeys) {
-      if (window.model.legacyColorKey(key)) {
+      if (window.model.legacyControlKey(key)) {
         if (locations[key] || (await grade.reveal(key))) issues.push('Obsolete Color control ' + key)
         continue
       }

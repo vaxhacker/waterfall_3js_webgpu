@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { hempUniforms } from '../gpu/hemp'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { hempUniforms } from '@waterfallsim/studio/graphics/hemp'
 
 export type Ink = readonly [number, number, number]
 

@@ -1,8 +1,8 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { EditLinks } from '../sim/edit-links'
-import type { Settings } from '../sim/settings'
-import { retireWhenHidden } from './scene-gesture'
-import { matchesRecipe } from './preset-picker'
+import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { retireWhenHidden } from '@waterfallsim/studio/ui/scene-gesture'
+import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 
 type Host = ReactiveControllerHost & { scene?: object | undefined; settings: Settings }
 type Edit = { before: Partial<Settings>; after: Partial<Settings>; links: EditLinks }

@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { presets } from '../sim/settings'
-import type { PictureRequest } from './scene-pictures'
+import { presets } from '@waterfallsim/studio/scene/settings'
+import type { PictureRequest } from '@waterfallsim/studio/ui/scene-pictures'
 import thumbnail from './styles/thumbnail.css'
 
 /** Only cards in view may request a GPU frame. Keep the finished image

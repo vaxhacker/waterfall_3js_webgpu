@@ -1,10 +1,10 @@
-import { poolHall } from '../gpu/liminal'
-import { galleryData } from '../sim/ballast'
-import { hallTerrain } from '../sim/liminal'
-import { OpticalClock } from '../sim/optics'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { roomVertex, roomFragment, screenVertex, screenFragment } from './hall-shaders'
+import { poolHall } from '@waterfallsim/studio/graphics/liminal'
+import { galleryData } from '@waterfallsim/studio/scene/ballast'
+import { hallTerrain } from '@waterfallsim/studio/scene/liminal'
+import { OpticalClock } from '@waterfallsim/studio/scene/optics'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { roomVertex, roomFragment, screenVertex, screenFragment } from '@waterfallsim/studio/ui/hall-shaders'
 
 type Context = WebGL2RenderingContext
 

@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import { zoneLabels, zones, type Zone } from '../sim/zones'
-import type { Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
-import './material-edit'
+import { zoneLabels, zones, type Zone } from '@waterfallsim/studio/scene/zones'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/material-edit'
 import shared from './styles/color-controls.css'
 import styles from './styles/color-zones.css'
 

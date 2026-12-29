@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
-import { dawn, signal, threads } from './brin-design'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { dawn, signal, threads } from '@waterfallsim/studio/scene/brin-design'
 
 // Start on the cover, follow the river into the night and take the colour
 // out one layer at a time. The last two scenes let the daylight in again.
@@ -74,7 +74,7 @@ const drive = shoot(
     audioGrains: 15,
     audioTapeHiss: 0,
     audioNoise: 0,
-    audioOrbit: 22,
+    audioMixGrainsTapeA: -14,
     audioEuclid: 27,
     audioTempo: 98,
     tempo: 98,
@@ -232,7 +232,6 @@ export const neonTour: ReelScene[] = [
       audioGrainSize: 88,
       audioGrainFigure: 2,
       audioPitch: -5,
-      audioOrbit: 31,
       audioSwing: 9,
     },
     cascade(15, 3.7, 24, 5),
@@ -360,7 +359,7 @@ export const neonTour: ReelScene[] = [
       audioGrainSize: 386,
       audioGrainFigure: 3,
       audioDrops: 31,
-      audioOrbit: 28,
+      audioMixBrinTapeA: -13,
       audioTapeBLevel: 2.7,
     },
     dissolve(21, 5),
@@ -448,7 +447,7 @@ export const neonTour: ReelScene[] = [
       audioReverse: 49,
       audioGrainRise: 54,
       audioBells: 14,
-      audioOrbit: 32,
+      audioMixBellsTapeA: -9,
       shapeA: 'Sine',
       rateA: 0.02,
       depthA: 4,
@@ -577,7 +576,7 @@ export const neonTour: ReelScene[] = [
       audioBellWidth: 79,
       audioTapeBLevel: 3.1,
       audioDrift: 21,
-      audioOrbit: 22,
+      audioMixBellsTapeA: -13,
       audioTapeWow: 14,
       shapeA: 'Sine',
       rateA: 0.02,

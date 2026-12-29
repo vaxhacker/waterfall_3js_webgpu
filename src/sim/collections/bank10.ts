@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank10 = {
   // Committees of Manitoba. Keep the paired, drifting oscillators and the 75 BPM film clock.
@@ -22,15 +22,15 @@ export const bank10 = {
   'The Lake Keeps Minutes': {
     skyPower: 0.31, skyBlur: 3.5, stars: 0.32, iceVeins: 0.48, iceGlaze: 0.75,
     iceFissure: 1.1, icicles: 1.1, fallIrregularity: 34, fallWaist: 0.92, fallGap: 0,
-    audioDetune: 10, audioDrift: 32, audioBells: 51, audioBellWidth: 41, audioEcho: 28,
+    audioDetune: 10, audioDrift: 32, audioBells: 51, audioBellWidth: 41, audioMixBellsTapeA: -8.1,
     audioCycle: 5.2, audioSwell: 61, audioBreakHats: 47, audioBreakKick: 74, audioBreakDecay: 0.56,
   },
   'Warm Earth at Station Four': {
     frameRadius: 5.85, frameX: -0.39, frameY: 0.24, frameZ: 4.74, frameYaw: 8, framePitch: 17,
     focus: 5.9, panArc: 6, tiltArc: 2, bubble: 0.22, ventSpread: 0.83, vapor: 0.19, boilKick: 0.83,
     sun: -16, elevation: 16, tintWaterLightness: 55, ripple: 54, rippleDecay: 1.5, rippleGlint: 0.58, foamThickness: 1.36, rimPower: 16, rimHue: 34,
-    audioDrops: 47, audioCutoff: 2450, audioRoar: 10, audioSwell: 34, audioMixFallsMidHz: 1290,
-    audioMixFallsMid: 2.3, audioBreakDecay: 0.82, audioBreakHats: 41, audioBreakGhost: 54, audioEcho: 23,
+    audioDrops: 47, audioEqHighCut: 3200, audioRoar: 10, audioSwell: 34, audioMixFallsMidHz: 1290,
+    audioMixFallsMid: 2.3, audioBreakDecay: 0.82, audioBreakHats: 41, audioBreakGhost: 54, audioMixFallsTapeA: -13,
   },
   'The Vacant Chair': {
     skyPower: 1.34, skySaturation: 0.73, stars: 0.34, ashSize: 11, ash: 261,
@@ -41,7 +41,7 @@ export const bank10 = {
   'Seven Names Under Water': {
     frameYaw: -9, frameX: -0.32, framePitch: 37, frameY: 0.27, schoolSpread: 1.9,
     swimDepth: 0.74, animalSize: 1.24, seaGlow: 1.81, caustics: 0.78, swimSpeed: 0.52, ripple: 22, grain: 15,
-    audioBellWidth: 82, audioBells: 54, audioPad: 45, audioEcho: 35, audioWidth: 113,
+    audioBellWidth: 82, audioBells: 54, audioPad: 45, audioMixBellsTapeA: -5.5, audioWidth: 113,
     audioBreakSnare: 49, audioBreakDecay: 1.36, audioSwell: 42, audioCycle: 5.2, audioDamping: 1730,
   },
   'A Vote by Firelight': {
@@ -49,7 +49,7 @@ export const bank10 = {
     frameY: 2.93, frameZ: -1.72, frameX: -0.62, framePitch: -1, focus: 17.8,
     ashSize: 15, ashLight: 0.93, emberSize: 11.5, emberTrail: 2.1, fogOpacity: 0.24,
     audioMixFirePan: -26, audioMixFallsPan: 17, audioEmbers: 61, audioFireWidth: 28,
-    audioFireRate: 0.85, audioBreakGhost: 44, audioBreakDecay: 0.68, audioBells: 25, audioEcho: 23,
+    audioFireRate: 0.85, audioBreakGhost: 44, audioBreakDecay: 0.68, audioBells: 25, audioMixBellsTapeA: -9.8,
   },
   // Back to the survey pitch. Long reverse swells answer the opening glass notes.
   'The Field Without Us': {
@@ -67,14 +67,14 @@ export const bank10 = {
     tintStoneHue: 19, tintStoneLightness: 33, tintStoneSaturation: 48, tintStoneAmount: 45,
     audioRing1Voice: 5, audioRing1Level: 79, audioRing2Level: 56, audioRing3Level: 62,
     audioPulse: 19, audioGrainRise: 13, audioGrainRoll: 2, audioGrainBurst: 53, audioGrainFigure: 4,
-    audioPitch: 12, audioResonance: 64, audioCutoff: 5190, audioField: 9,
+    audioPitch: 12, audioResonance: 64, audioToneRingsHigh: -3.2, audioField: 9,
   },
   'Nothing but Rings': {
     rain: 16, rippleGlint: 0.74, rippleBands: 1.6, ripple: 94, rippleSize: 1.16, rippleFoam: 0.07,
     keyPower: 8.3, fillPower: 7.2, normal: 5, clearWater: 2.15,
     audioGrains: 27, audioGrainRise: 21, audioDensity: 7, audioDrops: 24,
     audioRoar: 25, audioField: 30, audioEuclid: 51, audioRhythmDecay: 1.55,
-    audioPanMotion: 81, audioEcho: 23, audioCycle: 6.7, audioSwell: 53,
+    audioPanMotion: 81, audioMixRingsTapeA: -9.5, audioCycle: 6.7, audioSwell: 53,
   },
 
   // After Hours. Preserve the night stage and each desktop program.
@@ -83,7 +83,8 @@ export const bank10 = {
     normal: 33, ripple: 69, rain: 35, waterfallShape: 'Curtain', fallBands: 6, fallGap: 12, fallGather: 97, fallPleat: 0.1, fallFray: 14,
     audioGrains: 41, audioDensity: 15, audioGrainBurst: 64, audioGrainFigure: 1,
     audioGrainStride: 1, audioGrainRise: 9, audioGrainRoll: 2, audioPitch: 0, audioGrainQ: 32,
-    audioPad: 34, audioPulse: 52, audioBells: 16, audioDrops: 19, audioSwell: 54, audioCycle: 7.5, audioEcho: 26,
+    audioPad: 34, audioPulse: 52, audioBells: 16, audioDrops: 19, audioSwell: 54, audioCycle: 7.5,
+    audioMixBellsTapeA: -8.5, audioReturnEchoFeedback: 23,
   },
   'Nothing on Channel Three': {
     sunHalo: 0.18, skyPower: 0.61, ribbonWidth: 0.76, ribbonSpread: 0.39, filterMix: 0.27,
@@ -96,9 +97,9 @@ export const bank10 = {
   'Escape Key Observatory': {
     sunHalo: 0.09, codeDensity: 0.69, codeTrail: 0.54, codeGlow: 1.83,
     signalHue: 42, signalPower: 1.89, sideJets: 0, fallGather: 58, fallWaist: 0.62, fallFray: 12, reflection: 149,
-    audioSynth: 39, audioSynthWidth: 81, audioWidth: 122, audioOrbit: 46,
+    audioSynth: 39, audioSynthWidth: 81, audioWidth: 122, audioMixSynthTapeB: -3.4,
     audioGrainBurst: 67, audioGrainFigure: 5, audioGrainStride: 4, audioGrainRise: 74, audioPitch: 7,
-    audioResonance: 84, audioGrainQ: 29, audioDensity: 8, audioEcho: 21, audioCycle: 11.8,
+    audioResonance: 84, audioGrainQ: 29, audioDensity: 8, audioMixSynthTapeA: -11, audioCycle: 11.8,
   },
 
   // Other Frequencies. Keep the ten original synth and chant sessions.
@@ -107,7 +108,7 @@ export const bank10 = {
     palmFronds: 11, palmRibs: 25, palmSplits: 0.62, palmWidth: 0.91, palmLight: 0.76,
     palmTint: -9, leafTransmission: 0.78, spacing: 1.05, altitude: 4.6, birdGlow: 1.27,
     sunHalo: 0.45, fallFray: 17, fallIrregularity: 24, mist: 28, pollen: 284,
-    audioSynth: 67, audioSynthKeys: 82, audioGrains: 21, audioRing1Level: 69, audioEcho: 52,
+    audioSynth: 67, audioSynthKeys: 82, audioGrains: 21, audioRing1Level: 69, audioMixSteelTapeA: -3.5,
     audioMacawChance: 47, audioCalls: 26, audioCallGap: 9.7, audioMixBirdsPan: -26,
     audioSteel: 38, audioSteelHits: 2, audioSteelReach: 1, audioSteelRing: 1.02,
     audioSteelMallet: 31, audioSteelBloom: 37, audioMixSteelPan: 27, audioCycle: 6.5,
@@ -118,7 +119,7 @@ export const bank10 = {
     glitterSpread: 0.26, glitterGain: 1.46, syrupLight: 1.39, syrupBubble: 6.2, syrupGloss: 1.14,
     audioSynth: 74, audioSynthKeys: 71, audioSynthPeak: 7.9, audioSynthGlide: 103,
     audioRing1Level: 62, audioRing3Level: 73, audioGrainRise: 18, audioGrainBurst: 61,
-    audioGrainFigure: 3, audioGrainStride: 3, audioGrainQ: 30, audioSpread: 86, audioEcho: 33,
+    audioGrainFigure: 3, audioGrainStride: 3, audioGrainQ: 30, audioSpread: 86, audioMixSynthTapeA: -7,
     audioMetalFocus: 4.3, audioMetalRatio: 6, audioMixMetalPan: 19,
   },
   'Through the Other Side': {
@@ -191,7 +192,7 @@ export const bank10 = {
     stars: 0.37, skyPower: 0.86, glitter: 422, glitterSize: 14, detailLayers: 5,
     detailGain: 0.51, demoMix: 0.9, bloom: 36, fallWaist: 0.88,
     audioChant: 41, audioChantHarmonics: 81, audioChantBreath: 34, audioDetune: 8, audioGrains: 23,
-    audioGrainSize: 574, audioGrainRise: 77, audioDensity: 6, audioGrainQ: 35, audioEcho: 19,
+    audioGrainSize: 574, audioGrainRise: 77, audioDensity: 6, audioGrainQ: 35, audioMixChantTapeA: -11,
     audioCycle: 16, audioSwell: 61, audioWidth: 131,
   },
   'Prism Tide': {
@@ -199,7 +200,7 @@ export const bank10 = {
     whirlDepth: 0.13, whirlX: -0.58, whirlZ: 2.44, whirlFoam: 1.69, whirlRadius: 1.59, whirlDraw: 1.25, mist: 21, bloom: 31,
     audioSynth: 33, audioSynthLength: 0.95, audioGrains: 32, audioGrainRise: 31,
     audioGrainBurst: 52, audioGrainFigure: 2, audioGrainStride: 4, audioGrainQ: 37,
-    audioRing2Level: 74, audioRing3Level: 77, audioEuclid: 37, audioEcho: 25,
+    audioRing2Level: 74, audioRing3Level: 77, audioEuclid: 37, audioMixRingsTapeA: -9.3,
     audioDamping: 5780, audioCycle: 12.3,
   },
   'Folded Halo': {
@@ -207,7 +208,7 @@ export const bank10 = {
     metalRough: 0.169, sheetLuster: 1.14, trailMix: 0.63, bloom: 37,
     audioSynthPeak: 7.4, audioSynthLength: 0.8, audioPanMotion: 69, audioRing1Level: 73,
     audioRing3Level: 64, audioChoir: 30, audioGrainSize: 142, audioSpread: 91,
-    audioGrainRise: 38, audioOrbit: 32, audioEcho: 33, audioCycle: 6.8,
+    audioGrainRise: 38, audioMixChoirTapeB: -4.3, audioMixRingsTapeA: -7, audioCycle: 6.8,
   },
   'Clear Return': {
     frameRadius: 15.2, frameX: 0.15, frameY: 2.94, skyPower: 0.24, shafts: 32, sunHalo: 0.43,
@@ -227,8 +228,9 @@ export const bank10 = {
     audioRing3Pitch: 12, audioRing3Level: 57, audioRhythmDecay: 0.85, audioAccent: 54,
     audioSynth: 58, audioSynthKeys: 82, audioSynthTone: 1430, audioSynthPeak: 5.2,
     audioSynthSweep: 57, audioSynthFM: 7, audioSynthLength: 1.15, audioPulse: 36, audioBells: 24,
-    audioGrains: 0, audioNoise: 0, audioDrive: 7, audioField: 11, audioSpray: 1, audioCutoff: 3220,
-    audioEcho: 37, audioSwell: 42, audioCycle: 7.5, audioOrbit: 31, audioDamping: 3650,
+    audioGrains: 0, audioNoise: 0, audioToneSynthMid: 0.5, audioField: 11, audioSpray: 1, audioToneMasterHigh: -5.3,
+    audioMixSynthTapeA: -5.7, audioSwell: 42, audioCycle: 7.5, audioMixBellsTapeA: -10.2, audioDamping: 3650,
+    audioReturnEchoFeedback: 30, audioReturnEchoHighCut: 3280,
   },
   'Broken Orbit Club': {
     framePitch: 53, frameX: -0.51, frameZ: 2.16, skyPower: 0.37, wetness: 67,
@@ -239,9 +241,10 @@ export const bank10 = {
     audioRing3Level: 51, audioPanMotion: 72, audioRhythmDecay: 0.95, audioBreakRate: 0.91,
     audioBreakDecay: 0.86, audioBreakGhost: 29, audioBreakHats: 26, audioBreakSnare: 73, audioBreaks: 12,
     audioSynth: 61, audioSynthFM: 15, audioSynthTone: 1390, audioSynthPeak: 5.4, audioSynthSweep: 57,
-    audioChoir: 23, audioBells: 26, audioEcho: 26, audioRing1Level: 68,
+    audioChoir: 23, audioBells: 26, audioMixRingsTapeA: -9, audioRing1Level: 68,
     audioGrains: 14, audioDensity: 5, audioGrainSize: 273, audioGrainRise: 66, audioPitch: -5,
-    audioSpread: 85, audioNoise: 0, audioDrive: 9, audioOrbit: 24, audioField: 7, audioCutoff: 3480,
+    audioSpread: 85, audioNoise: 0, audioToneSynthMid: 0.7, audioMixGrainsTapeA: -12,
+    audioField: 7, audioToneMasterHigh: -4.8, audioReturnEchoFeedback: 26,
     audioCycle: 3.8, audioDamping: 3940,
   },
   'The Floor Drops Out': {
@@ -250,10 +253,11 @@ export const bank10 = {
     // The 5, 8 and 32 step lanes stay out of phase. Answer the glass with a low frame drum.
     audioRing1Pitch: 2, audioRing1Level: 66, audioRing2Level: 54,
     audioRing3Voice: 1, audioRing3Pitch: -4, audioRing3Level: 49, audioRhythmDecay: 0.8,
-    audioGrains: 0, audioDrops: 12, audioSpray: 1, audioDrive: 6, audioPulse: 37,
+    audioGrains: 0, audioDrops: 12, audioSpray: 1, audioToneSynthMid: 0.4, audioPulse: 37,
     audioSynth: 57, audioSynthKeys: 76, audioSynthSweep: 56, audioSynthTone: 1340,
-    audioSynthPeak: 5.3, audioSynthFM: 17, audioSynthLength: 1.15, audioCutoff: 3390,
-    audioOrbit: 34, audioCycle: 7.5, audioDamping: 3630, audioEcho: 37,
+    audioSynthPeak: 5.3, audioSynthFM: 17, audioSynthLength: 1.15, audioToneMasterHigh: -5,
+    audioMixRingsTapeA: -10, audioCycle: 7.5, audioDamping: 3630, audioMixSynthTapeA: -6.1,
+    audioReturnEchoFeedback: 31, audioReturnEchoCross: 87,
   },
   'Pale Blue Exit Sign': {
     frameRadius: 15.15, frameY: 2.51, skyPower: 0.91, palmFronds: 11, palmRibs: 25,
@@ -261,7 +265,7 @@ export const bank10 = {
     fallGather: 43, sideJets: 0, fallPleat: 0.12, fallFray: 22, fallIrregularity: 36, normal: 37, skipBands: 1.6,
     audioRing1Level: 68, audioRing2Level: 57, audioRing3Level: 75, audioPad: 28, audioBells: 31,
     audioSynth: 39, audioSynthPeak: 4.2, audioSynthSweep: 49, audioSynthFM: 6, audioSynthTone: 980,
-    audioDrive: 5, audioCutoff: 3110, audioEcho: 39, audioBellWidth: 68,
+    audioToneSynthMid: 0.3, audioToneMasterHigh: -5.5, audioMixBellsTapeA: -5.3, audioBellWidth: 68,
     audioRoar: 16, audioSpray: 2, audioField: 14, audioSwell: 48, audioCycle: 7.5, audioWidth: 83,
   },
 } satisfies Record<string, Partial<Settings>>

@@ -1,21 +1,21 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { assignable, channels, type Channel } from '../sim/modulation'
-import './route-amount'
-import './sidechain-fields'
-import type { SidechainFields, SidechainValue } from './sidechain-fields'
-import { sidechainConnection, setConnection } from '../sim/routing'
-import type { Sidechain } from '../sim/sidechain'
-import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
-import { controls, defaults, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { emit, sidechainBankReady } from './events'
-import { controlAvailable } from './concealed'
-import { ControlScene } from './control-scene'
-import { GestureAxis } from './gesture-axis'
-import { icon } from './icons'
-import { retireWhenHidden } from './scene-gesture'
-import './route-range'
+import { assignable, channels, type Channel } from '@waterfallsim/studio/scene/modulation'
+import '@waterfallsim/studio/ui/route-amount'
+import '@waterfallsim/studio/ui/sidechain-fields'
+import type { SidechainFields, SidechainValue } from '@waterfallsim/studio/ui/sidechain-fields'
+import { sidechainConnection, setConnection } from '@waterfallsim/studio/scene/routing'
+import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
+import { slideHolds, slideIdles, slideLeads, slideRests } from '@waterfallsim/studio/scene/rock-slide'
+import { controls, defaults, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emit, sidechainBankReady } from '@waterfallsim/studio/ui/events'
+import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
+import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { retireWhenHidden } from '@waterfallsim/studio/ui/scene-gesture'
+import '@waterfallsim/studio/ui/route-range'
 import focus from './styles/focus.css'
 import slider from './styles/slider.css'
 import panel from './styles/route-panel.css'
@@ -386,6 +386,14 @@ export class ParameterRoutes extends LitElement {
     >
       ${icon('math', 17)}
     </button>`
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.hasUpdated) this.announceRoutes()
+  }
+  protected override firstUpdated() { this.announceRoutes() }
+  private announceRoutes() {
+    if (this.renderRoot.querySelector('[part=sockets]')) emit(this, 'routes-available', null)
   }
   protected routeRow(label: string, inline = false) {
     return html`<div part="sockets" ?data-unused=${!this.mask && !this.editing && !this.mapping}

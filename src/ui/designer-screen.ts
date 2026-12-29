@@ -1,20 +1,20 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { GestureAxis } from './gesture-axis'
-import { ScenePart } from './scene-part'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { controls, defaults, type Settings } from '../sim/settings'
-import type { DesignPreview } from './designer-diagram'
-import { dialText } from './designer-dial'
-import { designSurface, type DesignTransit } from '../sim/designer-flow'
-import { DesignerNavigation } from './designer-navigation'
-import { fit } from './designer-view'
-import { icon } from './icons'
-import { designerFrame, drawDesigner } from './designer-glass'
-import { DesignerRaster } from './designer-raster'
-import type { DesignerBank, DesignerDial } from './designer-programs'
-import { emit } from './events'
-import { VisibleMeter } from './visible-meter'
+import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { DesignPreview } from '@waterfallsim/studio/ui/designer-diagram'
+import { dialText } from '@waterfallsim/studio/ui/designer-dial'
+import { designSurface, type DesignTransit } from '@waterfallsim/studio/scene/designer-flow'
+import { DesignerNavigation } from '@waterfallsim/studio/ui/designer-navigation'
+import { fit } from '@waterfallsim/studio/ui/designer-view'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { designerFrame, drawDesigner } from '@waterfallsim/studio/ui/designer-glass'
+import { DesignerRaster } from '@waterfallsim/studio/ui/designer-raster'
+import { rockIdle, type DesignerBank, type DesignerDial } from '@waterfallsim/studio/ui/designer-programs'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/designer-screen.css'
 
 const navigate =
@@ -170,6 +170,7 @@ export class DesignerScreen extends ScenePart {
     super.disconnectedCallback()
   }
   protected override updated(changes: PropertyValues<this>) {
+    if (this.drag && !this.drag.target.isConnected) this.finish()
     if (changes.has('bank')) {
       this.finish()
       const previous = changes.get('bank')
@@ -326,6 +327,7 @@ export class DesignerScreen extends ScenePart {
   private handle(grip: Grip, index: number) {
     const [key, label, yKey] = grip
     const s = this.settings
+    if (this.bank === 'Rock' && rockIdle(key, s)) return null
     const [name, min, max] = controls[key]
     const left = index === 1
     const width = key === 'fallWaist'

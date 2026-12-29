@@ -11,9 +11,9 @@ article {
   --desk-mid: #d9c0b2;
   --desk-font: system-ui, sans-serif;
   --desk-corner: 12px;
-  --desk-track: 6px;
-  --desk-thumb: 15px;
-  --desk-thumb-height: 15px;
+  --slider-track-height: 6px;
+  --slider-thumb-width: 15px;
+  --slider-thumb-height: 15px;
   --control-chrome: altar;
   --desk-control: radial-gradient(ellipse at 34% 24%,#fff8be 3%,#efbe76 35%,#925225 70%,#f3ca84);
   --desk-field: inset 0 1px 2px #06020b, 0 1px #e7bc8638;

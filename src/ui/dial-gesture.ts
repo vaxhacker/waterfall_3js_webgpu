@@ -1,11 +1,11 @@
 import type { LitElement } from 'lit'
-import type { SettingHold } from '../sim/drivers'
-import type { Parameter } from '../sim/settings'
-import { controlAvailable } from './concealed'
-import { emit } from './events'
-import { HeldValue } from './held-value'
-import { RotaryDrag, rotaryDraft } from './rotary'
-import type { SceneGesture } from './scene-gesture'
+import type { SettingHold } from '@waterfallsim/studio/scene/drivers'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { HeldValue } from '@waterfallsim/studio/ui/held-value'
+import { RotaryDrag, rotaryDraft } from '@waterfallsim/studio/ui/rotary'
+import type { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 
 /** Bind one native range or rotary input. Keep the parameter that was
  * taken even if Lit has already set the next one when the hand releases.

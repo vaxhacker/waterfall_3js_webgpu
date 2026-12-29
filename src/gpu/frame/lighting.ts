@@ -1,9 +1,9 @@
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
-import type { CameraRig } from '../../sim/camera'
-import { lunarGain } from '../../sim/illumination'
-import { orbitalIrradiance } from '../../sim/lighting'
-import { orreryAt } from '../../sim/orrery'
-import type { Settings } from '../../sim/settings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { lunarGain } from '@waterfallsim/studio/scene/illumination'
+import { orbitalIrradiance } from '@waterfallsim/studio/scene/lighting'
+import { orreryAt } from '@waterfallsim/studio/scene/orrery'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The shadow camera and the sky must follow the same light, including
  * during an exposure between simulation steps. Keep the scratch matrices

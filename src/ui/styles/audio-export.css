@@ -1,0 +1,73 @@
+:host {
+  margin-top: 14px;
+  --record: #ff786c;
+  font-variant-numeric: tabular-nums;
+}
+.transport {
+  --aqua: #74eed9;
+  border-radius: var(--ui-radius);
+  border: 1px solid #8fcdb64a;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  color: #f1faf9;
+  background: linear-gradient(145deg, #102c31, #071518 70%);
+  box-shadow: inset 0 2px 8px #0005;
+}
+.readout, .actions, .result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.readout, .actions { justify-content: space-between; }
+.readout strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--ui-label);
+  font-weight: 600;
+}
+.readout span, .actions span {
+  color: var(--ui-muted);
+  font-size: var(--ui-label);
+}
+.transport span, .transport label { color: #bdd7d4; }
+.readout span { display: block; margin-top: 2px; }
+time {
+  font: 500 clamp(23px, 6cqi, 32px)/1.1 ui-monospace, monospace;
+  letter-spacing: -.04em;
+  color: var(--aqua);
+}
+[data-recording] time { color: #ffafa8; }
+[data-recording] flow-progress { --aqua: var(--record); }
+.record::before, .stop::before, [data-recording] strong::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--record);
+  border-radius: 50%;
+}
+.stop::before { border-radius: 1px; }
+[data-recording] strong::before { box-shadow: 0 0 8px #ff786c66; }
+.actions button { min-width: 98px; margin-left: auto; }
+.actions .record, .actions .stop {
+  background: #44252a;
+  border-color: #ff928680;
+  color: #ffdfda;
+}
+.actions .record:enabled:hover, .actions .stop:enabled:hover { background: #6d3338; }
+.result {
+  justify-content: space-between;
+  border-top: var(--ui-stroke);
+  padding-top: 12px;
+}
+.result span { margin: 0; flex: 1 1 210px; }
+file-transfer { max-width: 100%; --aqua: var(--accent); }
+[role=alert] { color: var(--desk-text, #ffc3a4); }
+@container (width < 355px) {
+  .transport { padding: 10px; }
+  .actions .inline { justify-content: space-between; flex: 1 1 100%; }
+  .actions button { flex: 1 1 100%; }
+}

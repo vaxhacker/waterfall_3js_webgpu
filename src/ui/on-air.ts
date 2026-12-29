@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { brand } from '../brand'
-import { type Broadcast, BroadcastWatch, streamSizes, type StreamSize, type StreamView } from './broadcast'
-import { foundation } from './foundation'
-import { clock } from './on-air-clock'
-import './on-air-lamp'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { type Broadcast, BroadcastWatch, streamSizes, type StreamSize, type StreamView } from '@waterfallsim/studio/ui/broadcast'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { clock } from '@waterfallsim/studio/ui/on-air-clock'
+import '@waterfallsim/studio/ui/on-air-lamp'
 import styles from './styles/on-air.css'
-import { watchMeter } from './window-stack'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 
 const views: { id: StreamView; name: string; note: string }[] = [
   { id: 'scene', name: 'Scene only', note: 'Viewers see the falls. Menus and windows stay private.' },

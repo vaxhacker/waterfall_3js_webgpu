@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, type HTMLTemplateResult } from 'lit'
 
 interface Duration {
   label: string
@@ -11,7 +11,7 @@ interface Duration {
 
 /** Hold and transition fields keep their last value when cleared.
  * An optional fade instead treats an empty field as off. Commit once. */
-export function durationInput({ label, seconds, min = 0, max = 10, empty = seconds, disabled }: Duration, change: (seconds: number) => void) {
+export function durationInput({ label, seconds, min = 0, max = 10, empty = seconds, disabled }: Duration, change: (seconds: number) => void): HTMLTemplateResult {
   return html`<input type="number" aria-label=${label} min=${min} max=${max} step=".01"
     ?disabled=${disabled} .value=${String(seconds)} @change=${(event: Event) => {
       const input = event.currentTarget as HTMLInputElement

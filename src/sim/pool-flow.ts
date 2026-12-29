@@ -1,10 +1,10 @@
-import { CascadeTransit } from './cascade'
-import { riverFlow } from './discharge'
-import { dyeCurrent } from './dye-current'
-import { poolPatterns, waterLayers } from './layer-clocks'
-import { fallTime } from './nappe'
-import type { Settings } from './settings'
-import { landingShape } from './whitewater'
+import { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { dyeCurrent } from '@waterfallsim/studio/scene/dye-current'
+import { poolPatterns, waterLayers } from '@waterfallsim/studio/scene/layer-clocks'
+import { fallTime } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { landingShape } from '@waterfallsim/studio/scene/whitewater'
 
 /** The current that the pool gives everything on it, in metres a second, and
  * where the falls land in it. It is the current of the dye and the foam. How

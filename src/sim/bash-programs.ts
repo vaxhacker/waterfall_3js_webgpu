@@ -1,6 +1,6 @@
-import { defaults, type Parameter, type Settings } from './settings'
-import { followKey, sendKey } from './zone-effects'
-import { zones } from './zones'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { followKey, sendKey } from '@waterfallsim/studio/scene/zone-effects'
+import { zones } from '@waterfallsim/studio/scene/zones'
 
 const dials = [
   'glitch', 'glitchSeed', 'scramble', 'bashJitter', 'tear', 'bashHeight',

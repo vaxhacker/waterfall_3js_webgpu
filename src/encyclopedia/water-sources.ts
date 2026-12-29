@@ -1,4 +1,4 @@
-import type { Source } from './entry'
+import type { Source } from '@waterfallsim/studio/encyclopedia/entry'
 
 export const studies = {
   drops: { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },

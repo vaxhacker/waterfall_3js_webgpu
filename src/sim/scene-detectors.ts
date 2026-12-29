@@ -14,7 +14,7 @@ export const isPictureLane = (id: number) => pictureIds.has(id)
 // Keep note and score controls out of color routing, including indirect
 // paths through a macro, an LFO or a sensor's own controls.
 const textures = new Set(['audioResponse', 'audioField', 'audioRoar', 'audioSpray', 'audioDrops', 'audioSwell',
-  'audioCycle', 'audioEcho', 'audioSize', 'audioEarly', 'audioDiffusion', 'audioWidth', 'audioLowCut'])
+  'audioCycle', 'audioSize', 'audioEarly', 'audioDiffusion', 'audioWidth', 'audioLowCut'])
 export function pictureTarget(key: string) {
   if (key.startsWith('audio')) return textures.has(key)
   return !/^(?:macro\d|tempo$|chain|scene|sense|picture|(?:rate|depth|phase|division|attack|decay|sustain|hold|release)[ABCD]$)/.test(key)

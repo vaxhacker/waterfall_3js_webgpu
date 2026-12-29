@@ -1,7 +1,7 @@
-import { writtenRoot } from './mood-design'
-import { waveNames, type LoopZone } from './wf2080-waves'
-import { wfFold } from './wf2080-score'
-import { wfLayerKeys, type WfSound, type Wf2080Settings } from './wf2080-design'
+import { writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import { waveNames, type LoopZone } from '@waterfallsim/studio/scene/wf2080-waves'
+import { wfFold } from '@waterfallsim/studio/scene/wf2080-score'
+import { wfLayerKeys, type WfSound, type Wf2080Settings } from '@waterfallsim/studio/scene/wf2080-design'
 
 const octaves = 8.4
 export const waveOf = (layer: { wave: (typeof waveNames)[number] }) => waveNames.indexOf(layer.wave)

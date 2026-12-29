@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import { letterText, space } from './brush-letters'
+import { letterText, space } from '@waterfallsim/studio/ui/brush-letters'
 import styles from './styles/brush-lettering.css'
 
 /** A few words in inked brush capitals, as large as they fit, with no balloon

@@ -621,6 +621,7 @@ button.pin {
   gap: 5px;
   margin-top: 7px;
 }
+.multnomah-strip .crossing { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .multnomah-strip button {
   display: flex;
   flex-direction: column;
@@ -649,12 +650,12 @@ button.pin {
 }
 .multnomah-strip img { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
 @container (width < 680px) {
-  .multnomah-strip button:first-child { grid-column: span 2; grid-row: span 2; }
+  .multnomah-strip .ravine button:first-child { grid-column: span 2; grid-row: span 2; }
   .multnomah-strip div { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @container (width < 420px) {
-  .multnomah-strip div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .multnomah-strip button:first-child { grid-column: span 3; grid-row: auto; }
+  .multnomah-strip div:is(.ravine, .crossing) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .multnomah-strip div:is(.ravine, .crossing) button:first-child { grid-column: span 3; grid-row: auto; }
 }
 .motion-optics {
   grid-column: 1 / -1;

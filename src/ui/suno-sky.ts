@@ -1,10 +1,10 @@
 import { LitElement, html, svg, nothing } from 'lit'
-import { manualSky, orreryAt, type OrreryFrame } from '../sim/orrery'
-import { companionAt, parhelionAzimuth } from '../sim/suns'
-import type { Settings } from '../sim/settings'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import { plate, starfield, sun, shafts, corona, gorge, valley } from './suno-plate'
+import { manualSky, orreryAt, type OrreryFrame } from '@waterfallsim/studio/scene/orrery'
+import { companionAt, parhelionAzimuth } from '@waterfallsim/studio/scene/suns'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { plate, starfield, sun, shafts, corona, gorge, valley } from '@waterfallsim/studio/ui/suno-plate'
 import styles from './styles/suno-sky.css'
 
 const rad = Math.PI / 180

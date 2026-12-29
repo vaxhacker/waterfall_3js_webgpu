@@ -1,5 +1,5 @@
-import { suns, sunRecipes } from '../sim/suns'
-import type { ParameterBankSpec } from './parameter-bank'
+import { suns, sunRecipes } from '@waterfallsim/studio/scene/suns'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 export const solarBank: ParameterBankSpec = {
   title: 'stellar systems',
   base: suns.defaults,

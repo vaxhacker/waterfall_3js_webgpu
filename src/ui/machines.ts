@@ -1,5 +1,5 @@
-import { machineRecipes, machines } from '../sim/machines'
-import type { ParameterBankSpec } from './parameter-bank'
+import { machineRecipes, machines } from '@waterfallsim/studio/scene/machines'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 export const machineBank: ParameterBankSpec = {
   title: 'machine garden',
   recipes: machineRecipes,

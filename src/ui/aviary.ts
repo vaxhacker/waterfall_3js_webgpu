@@ -1,13 +1,13 @@
-import { appTitles } from '../app-titles'
-import { channelIndicator } from './channel-indicator'
-import { channelStatus } from './channel-status'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { appBanks } from './app-banks'
-import { arrive, silent } from '../sim/arrival'
-import { birdRecordings, firstRecording, recordedPhrase, songNames, songPhrase, wildlife } from '../sim/wildlife'
-import { InstrumentPanel } from './instrument-panel'
-import './aviary-pair'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { arrive, silent } from '@waterfallsim/studio/scene/arrival'
+import { birdRecordings, firstRecording, recordedPhrase, songNames, songPhrase, wildlife } from '@waterfallsim/studio/scene/wildlife'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import '@waterfallsim/studio/ui/aviary-pair'
 import styles from './styles/aviary.css'
 
 const groups = [...new Set(birdRecordings.map(bird => bird.group))].map(group => ({
@@ -21,7 +21,7 @@ const plumage = html`<svg viewBox="0 0 56 46" width="49" height="40" fill="curre
   <circle cx="40" cy="18" r="1.1" fill="#123b32"/>
 </svg>`
 const addHint = 'Add three macaws. Keep existing levels and mappings. Start silent, unmapped controls at 44% volume and 65% chance.'
-const shared = 'Distance and Seed affect songbirds and crickets on separate strips. Distant calls and macaw flybys keep their own timing and sound.'
+const perches = 'Distance softens the songbirds. Seed changes their perch positions and replies.'
 
 export class AviaryStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -146,8 +146,8 @@ export class AviaryStudio extends InstrumentPanel {
           <h3>Distant calls <span>${s.audioCalls ? 'Across banks' : 'Raise Calls'}</span></h3>
           <div class="knobs">${this.dial('audioCalls', 'Calls')}${this.dial('audioCallGap', 'Spacing')}</div>
         </section>
-        <section class="wildlife" aria-label="Shared wildlife">
-          <h3 data-tip=${shared}>Wildlife <span>Songbirds + crickets${!s.audioCrickets && !s.audioBirdsong ? ' off' : ''}</span></h3>
+        <section class="wildlife" aria-label="Songbird perches">
+          <h3 data-tip=${perches}>Perches <span>Songbirds${!s.audioBirdsong ? ' off' : ''}</span></h3>
           <div class="knobs">${this.dial('audioNatureDistance', 'Distance')}${this.dial('audioNatureSeed', 'Seed')}</div>
         </section>
         <section class="flight" aria-label="Macaw flybys">

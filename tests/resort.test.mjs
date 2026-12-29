@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { sites } from './fixtures/water-sites.mjs'
 import assert from 'node:assert/strict'
 import { regressionScene } from './fixtures/scene.mjs'
 import { build } from 'esbuild'
@@ -56,18 +57,18 @@ test('saved pools and galleries keep the old banks while new patches carry their
     const open = patch => m.restorePatch(index, patch, () => Error(title), title)
     const tour = patch => ({ ...today, ...m.readTourPatch(patch, title) })
     const file = { ...today, hallCut: 1 }
-    for (const key of ['resortReplace', 'mushroomPatches', 'audioNightGlass']) delete file[key]
+    for (const key of ['resortReplace', 'mushroomPatches', 'audioChoirDrift']) delete file[key]
     for (const settings of [open(old), tour(old), m.validateSettings(file)]) {
       assert.equal(settings.hallCut, 1)
       assert.equal(settings.resortReplace, 0)
       assert.equal(m.sceneBase(settings), 'landscape')
-      assert.equal(settings.audioNightGlass, 0)
+      assert.equal(settings.audioChoirDrift, defaults.audioChoirDrift)
     }
     const base = today.hallBays ? 'gallery' : 'pool'
     assert.equal(m.sceneBase(today), base)
-    const current = { ...today, bloom: 41, audioNightGlass: 62 }
+    const current = { ...today, bloom: 41, audioChoirDrift: 62 }
     const patch = m.presetPatch(index, current)
-    assert.deepEqual(m.sparsePatch(index, { bloom: 41, audioNightGlass: 62 }), patch)
+    assert.deepEqual(m.sparsePatch(index, { bloom: 41, audioChoirDrift: 62 }), patch)
     const compact = JSON.parse(JSON.stringify({ settings: current }, m.skipUnused))
     for (const settings of [open(patch), tour(patch), m.validateSettings(compact.settings)]) {
       assert.equal(m.sceneBase(settings), base)
@@ -403,15 +404,14 @@ test('no second pool, upstream water target or submerged seam beyond the swim la
 
 test('Waterway matches both ends independently and leaves the river on the shared solver', () => {
   const start = { ...defaults, meander: 0, riverEnabled: true, flow: 5.25, frameYaw: 7, audioPad: 16 }
-  const change = (s, patch) => m.applyPatch(s, m.routePatch(s, patch))
-  const terrace = change(start, { destination: 'Riveria' })
+  const terrace = m.applyPatch(start, sites.Riveria)
   assert.deepEqual(m.match(m.route(terrace)), { source: 'Tiled canal', entry: 'Infinity edge', destination: 'Riveria' })
-  const mixed = change(terrace, { source: 'Forest river', destination: 'Liminal Spaces' })
+  const mixed = m.applyPatch(terrace, { ...sites['Liminal Spaces'], waterwaySource: 'Forest river' })
   assert.deepEqual(m.match(m.route(mixed)), { source: 'Forest river', entry: 'Concrete spillway', destination: 'Liminal Spaces' })
-  const gallery = change(mixed, { source: 'Match', entry: 'Steel floodgate' })
+  const gallery = m.applyPatch(mixed, { waterwaySource: 'Match', waterwayEntry: 'Steel floodgate' })
   assert.equal(m.match(m.route(gallery)).source, 'Liminal corridor')
   assert.equal(m.sceneBase(gallery), 'gallery')
-  const basin = change(gallery, { destination: 'Industrial basin' })
+  const basin = m.applyPatch(gallery, { ...sites['Industrial basin'], hallBypass: true })
   assert.equal(m.match(m.route(basin)).source, 'Industrial canal')
   for (const s of [terrace, mixed, gallery, basin]) {
     assert.deepEqual(m.validateSettings(s), s)
@@ -423,7 +423,7 @@ test('Waterway matches both ends independently and leaves the river on the share
     sim.terrain = m.prepare(s, true).terrain
     const ray = new Ray(new Vector3(poolAxis, 12, -7), new Vector3(0, -1, 0))
     assert.ok(sim.pickWater(ray, s)?.y > 6)
-    const hidden = change(s, { source: 'Hidden' })
+    const hidden = m.applyPatch(s, { riverEnabled: false })
     assert.equal(sim.pickWater(ray, hidden), null)
     assert.notEqual(m.fieldKey(hidden), m.fieldKey(s))
     assert.equal(m.fieldKey({ ...s, riverWidth: 6, meander: 1, riverLength: 18 }), m.fieldKey(s))
@@ -460,7 +460,10 @@ test('all 392 Waterway combinations survive editing and produce finite geometry 
   const keys = new Set()
   for (const destination of m.destinations) for (const source of [...m.rivers, 'Hidden']) for (const entry of m.entrances) {
     const choices = { source, entry, destination }
-    const s = { ...defaults, ...m.routePatch(defaults, choices) }
+    const s = m.applyPatch(defaults, {
+      ...sites[destination], waterwayEntry: entry, riverEnabled: source !== 'Hidden',
+      waterwaySource: source === 'Hidden' ? 'Match' : source,
+    })
     assert.deepEqual(m.route(s), choices)
     const key = m.fieldKey(s)
     assert.ok(!keys.has(key), JSON.stringify(choices))
@@ -476,21 +479,16 @@ test('all 392 Waterway combinations survive editing and produce finite geometry 
   assert.equal(keys.size, 392)
 })
 
-test('a fitted room or pool keeps the river banks when matching and recalling a route', () => {
+test('a fitted room or pool keeps the river banks across edits and scene saves', () => {
   const candy = scene('Ribbon Candy, Still Warm')
-  const change = (s, patch) => m.applyPatch(s, m.routePatch(s, patch))
   const built = s => {
     let triangles = 0
     m.waterway(m.sceneFrame(s), () => triangles++)
     return triangles
   }
-  const old = { ...candy }
-  delete old.waterwayEntry
-  delete old.waterwaySource
-  const pool = change(candy, { destination: 'Riveria' })
-  for (const s of [candy, m.validateSettings(old), { ...candy, hallCut: 0 }, { ...pool, resortReplace: 0 }]) {
-    const saved = JSON.parse(JSON.stringify(m.route(s)))
-    const recalled = change(defaults, saved)
+  const pool = m.applyPatch(candy, { ...sites.Riveria, hallBypass: true, resortReplace: 0 })
+  for (const s of [candy, { ...candy, hallCut: 0 }, pool]) {
+    const recalled = m.validateSettings(JSON.parse(JSON.stringify(s)))
     for (const view of [s, recalled]) {
       assert.equal(m.sceneBase(view), 'landscape')
       assert.equal(m.match(m.route(view)).source, 'Forest river')
@@ -498,10 +496,10 @@ test('a fitted room or pool keeps the river banks when matching and recalling a 
       assert.equal(built(view), 0)
     }
     if (s.hallBays && !s.hallBypass) assert.equal(recalled.hallCut, s.hallCut)
-    assert.ok(built(change(s, { entry: 'Roman arch' })) > 0)
-    assert.ok(built(change(s, { source: 'Tiled canal' })) > 0)
+    assert.ok(built(m.applyPatch(s, { waterwayEntry: 'Roman arch' })) > 0)
+    assert.ok(built(m.applyPatch(s, { waterwaySource: 'Tiled canal' })) > 0)
   }
-  const standalone = change(candy, { destination: 'Liminal Spaces' })
+  const standalone = m.applyPatch(candy, sites['Liminal Spaces'])
   assert.equal(m.sceneBase(standalone), 'gallery')
   assert.equal(m.match(m.route(standalone)).source, 'Liminal corridor')
   assert.ok(built(standalone) > 0)
@@ -562,7 +560,7 @@ test('room power lets automatic styles follow the site and leaves explicit choic
   assert.equal(m.match(m.route(off)).entry, 'Roman arch')
   m.waterway(m.sceneFrame({ ...off, riverEnabled: false }), () => triangles++)
   assert.ok(triangles > 0)
-  const legacy = m.applyPatch(room, m.routePatch(room, { destination: 'Gorge' }))
+  const landscape = m.applyPatch(room, m.galleryPower(room, false))
   for (const key of ['region', 'space', 'waterwaySource', 'waterwayEntry', 'cityBasin', 'citySluice'])
-    assert.equal(legacy[key], base[key], key)
+    assert.equal(landscape[key], base[key], key)
 })

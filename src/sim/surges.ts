@@ -1,7 +1,7 @@
-import type { CascadeTransit } from './cascade'
-import type { Settings } from './settings'
-import { calmRepeat, pushesApart } from './surge-pattern'
-import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
+import type { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { calmRepeat, pushesApart } from '@waterfallsim/studio/scene/surge-pattern'
+import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from '@waterfallsim/studio/scene/surge-kinds'
 
 /** A push in the air: place on the lip, flights since it left, size and a seed. */
 type Flying = [across: number, flown: number, size: number, seed: number]

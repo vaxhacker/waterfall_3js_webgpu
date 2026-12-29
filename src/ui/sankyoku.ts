@@ -1,19 +1,19 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
-import { channelIndicator } from './channel-indicator'
-import { inMood, moodPitch } from '../sim/mood-design'
-import type { Settings } from '../sim/settings'
-import { monitorStatus } from './monitor-status'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
+import { inMood, moodPitch } from '@waterfallsim/studio/scene/mood-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { monitorStatus } from '@waterfallsim/studio/ui/monitor-status'
 import { html } from 'lit'
-import { partKey, players, playerName, sankyoku, type Player, type Sankyoku } from '../sim/sankyoku-design'
-import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
-import type { SankyokuFrame } from '../sim/sankyoku'
-import { HeldSettings } from './held-value'
-import { StrikePanel } from './strike-panel'
-import { fitCanvas, lacquerScene, woodPlate } from './sankyoku-lacquer'
-import { drawWaves, pathAt, pathWidth, tint } from './sankyoku-waves'
-import { VisibleMeter } from './visible-meter'
+import { partKey, players, playerName, sankyoku, type Player, type Sankyoku } from '@waterfallsim/studio/scene/sankyoku-design'
+import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '@waterfallsim/studio/scene/sankyoku-rhythm'
+import type { SankyokuFrame } from '@waterfallsim/studio/scene/sankyoku'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { StrikePanel } from '@waterfallsim/studio/ui/strike-panel'
+import { fitCanvas, lacquerScene, woodPlate } from '@waterfallsim/studio/ui/sankyoku-lacquer'
+import { drawWaves, pathAt, pathWidth, tint } from '@waterfallsim/studio/ui/sankyoku-waves'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/sankyoku.css'
 import stringsStyle from './styles/sankyoku-strings.css'
 
@@ -193,7 +193,7 @@ export class SankyokuStudio extends StrikePanel {
     const s = this.settings
     const hz = moodPitch(heard, kotoPitch(heard.audioRoot, s.audioSankyokuTuning, index))
     const pitch = pitchName(hz)
-    const label = `Koto string ${index + 1} · ${pitch} · ${hz.toFixed(1)} Hz`
+    const label = `Koto string ${index + 1} · ${pitch} · ${this.tunedHz(hz).toFixed(1)} Hz`
     const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : this.outputs.notice)
     const hint = status ? `${status}. ${touchHint}` : touchHint
     const position = 0.17 + 0.49 * (1 - 2 ** (-kotoSemitones(s.audioSankyokuTuning, index) / 13))
@@ -266,7 +266,7 @@ export class SankyokuStudio extends StrikePanel {
             <path stroke="#fff1cf" stroke-width="1.7" fill="none"
               d="M7 10L24 9M9 15L22 14M6 21L25 20M7 30H24V45H7ZM13 26V45M19 26V45M7 37H24"/>
           </svg>
-          <div><strong>${appTitles.sankyoku}</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(heard.audioRoot)} Hz</span></div>
+          <div><strong>${appTitles.sankyoku}</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(this.tunedHz(heard.audioRoot))} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
         <preset-picker .scene=${this.scene} instant compact subject=${appTitles.sankyoku} .bank=${appBanks.sankyoku} .settings=${this.own}></preset-picker>

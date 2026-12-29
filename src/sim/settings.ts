@@ -1,126 +1,132 @@
+import { hardwareField } from '@waterfallsim/studio/scene/hardware'
 /**
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
  */
-import { emptyFolders, type Folders } from './control-folders'
-import { rackControls, videoDefaults } from './video-rack'
-import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
-import {emptyChains, type EffectChains} from './effect-chains'
-import { once } from './once'
-import { performances } from './collections'
-import { suspension } from './suspended'
+import { emptyFolders, type Folders } from '@waterfallsim/studio/scene/control-folders'
+import { rackControls, videoDefaults } from '@waterfallsim/studio/scene/video-rack'
+import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from '@waterfallsim/studio/scene/altar'
+import {emptyChains, type EffectChains} from '@waterfallsim/studio/scene/effect-chains'
+import { once } from '@waterfallsim/studio/scene/once'
+import { performances } from '@waterfallsim/studio/scene/collections'
+import { suspension } from '@waterfallsim/studio/scene/suspended'
 import scenes from './config/scenes.json'
-import { core, initial, initialLiquid, initialOscillators, sceneChoices } from './core-settings'
-import { sanctuaryOpening } from './studio-materials'
-import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
-import { cycleDefaults, schedule } from './forecast-cycle'
-import { diveDefaults, diveDials } from './dive-design'
-import { frameControls, frameDefaults } from './framing'
-import { illuminationControls, illuminationDefaults } from './illumination'
-import { moonlight } from './moonlight'
-import { lensDefaults, lensControls, type lensProfiles, type opticalFilters } from './lens'
-import { mixtureDefaults, mixtureControls } from './liquid-mix'
-import { nozzle } from './nozzle'
-import { cascadeDefaults, cascadeControls } from './cascade'
-import { reliefs } from './reliefs'
-import { terraces } from './terraces'
-import { relics } from './relics'
-import { orrery, orreryDefaults } from './orrery'
-import { planetarium } from './planetarium'
-import { foundry } from './foundry'
-import { effluent } from './effluent'
-import { liminal } from './liminal'
-import { resort, resortDefaults } from './resort'
-import { machines } from './machines'
-import { suns } from './suns'
-import { printmaking } from './printmaking'
-import { mask } from './mask'
-import { palace } from './palace'
-import { drawing } from './drawing'
-import { neon } from './neon'
-import { syrup } from './syrup'
-import { evergreen } from './evergreen'
-import { treeRoots } from './tree-roots'
-import { poppies, poppyChoices } from './poppies'
-import { airjet } from './airjet'
-import { orbits } from './orbits'
-import { checker } from './checker'
-import { floorDials } from './hard-floor'
-import { industrial } from './industrial'
-import { webWorld } from './vr-world'
-import { idle } from './idle'
-import { emptyLibrary, type MacroLibrary } from './macro-library'
-import { sceneMasters, type SceneMacro } from './macro-dials'
-import { pictureGroups } from './picture-devices'
-import { emptyOctopus, octopusSettings, type Octopus } from './octopus-design'
-import type { MacroLook } from './macro-look'
-import { growth } from './growth'
-import { wetPatterns } from './wet-patterns'
-import { stability } from './stability'
-import { waterLight } from './water-light'
-import { dyeDefaults, dye, type dyeFeeds } from './dye'
-import { flightControls } from './decompression'
-import { nappe } from './nappe'
-import { realFalls } from './real-falls'
-import type { VintageBanks } from './vintage-effects'
-import type { Pattern } from './px24'
-import { placementSettings } from './moss'
-import { debrisSettings } from './debris-design'
-import { slabGroup } from './monolith'
-import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
-import { surgeChoices, surgeShape } from './surge-kinds'
-import { repeatDefaults } from './surge-pattern'
-import { rockSpray } from './rock-spray'
-import { rockSettings } from './placed-rocks'
-import { scriptureWordsDefaults } from './scripture-words'
-import { whitewater } from './whitewater'
-import { veil } from './veil'
-import { sandControls, sandDefaults } from './sand'
-import { whirlControls, whirlDefaults } from './whirlpool'
-import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, type plantLayouts } from './scenery'
-import { worldCircuit, impossiblePlaces } from './places'
-import { reels } from './reels'
-import { night, terminal } from './night-effects'
-import { landParts } from './land-parts'
-import { ingredientDials, lava, lavaFire } from './lava'
-import { beadShape } from './drop-profile'
-import { saverDefaults, saverControls, saverScenes } from './saver'
-import { moteDefaults, moteControls } from './motes'
-import { oilDefaults, oilControls } from './oil'
-import { skyDefaults, skyControls, constellations } from './sky'
-import { splashDefaults, splashControls } from './splash'
-import { steamDefaults, steamControls } from './steam'
-import { fireDefaults, fireControls } from './fire'
-import { stationDefaults, stationControls } from './station'
-import { waterfrontDefaults, waterfrontControls } from './waterfront'
-import { audioPresets } from './audio-design'
-import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
-import { pond } from './pond'
-import { copyValues, draftFrame, knownNames } from './frames'
-import { headworksDefaults, works } from './headworks-design'
-import { flood, floodDefaults } from './flood-memory'
-import { rippleDefaults, rippleControls } from './ripples'
-import { chainDefaults, chainControls } from './sidechain-design'
-import type { DrumLane } from './break-score'
-import type { GrainLane } from './grain-score'
-import type { SceneLane } from './scene-signals'
-import { studioAdditions, studioBanks, withStudioEffects } from './studio-additions'
-import { insertDefaults, insertControls, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
-import { audioDefaults, audioControls } from './audio-design'
-import { effectDefaults, effectControls } from './zone-effects'
-import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
-import { colorDefaults, colorControls } from './color'
-import { opticsDefaults, opticsControls } from './optics'
-import { textureDefaults, textureControls } from './textures'
-import { electronica } from './electronica'
-import { questScenes } from './quest'
-import { type waterfallShapes, designerDefaults, designerControls } from './designer'
-import { type nozzles, pourControls, pourDefaults } from './pour'
-import { lampDefaults, lampControls } from './lighting'
-import { collection, category } from './gallery'
-import { sceneTags } from './tags'
-import { withLiquid, type Liquid } from './liquids'
-export { liquids, withLiquid, type Liquid } from './liquids'
+import { core, initial, initialLiquid, initialOscillators, sceneChoices } from '@waterfallsim/studio/scene/core-settings'
+import { sanctuaryOpening } from '@waterfallsim/studio/scene/studio-materials'
+import { addChainRoutes, naturalFalls } from '@waterfallsim/studio/scene/sidechain-presets'
+import { flyby, habitat, hearth, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import { cycleDefaults, schedule } from '@waterfallsim/studio/scene/forecast-cycle'
+import { diveDefaults, diveDials } from '@waterfallsim/studio/scene/dive-design'
+import { frameControls, frameDefaults } from '@waterfallsim/studio/scene/framing'
+import { illuminationControls, illuminationDefaults } from '@waterfallsim/studio/scene/illumination'
+import { moonlight } from '@waterfallsim/studio/scene/moonlight'
+import { lensDefaults, lensControls, type lensProfiles, type opticalFilters } from '@waterfallsim/studio/scene/lens'
+import { mixtureDefaults, mixtureControls } from '@waterfallsim/studio/scene/liquid-mix'
+import { nozzle } from '@waterfallsim/studio/scene/nozzle'
+import { cascadeDefaults, cascadeControls } from '@waterfallsim/studio/scene/cascade'
+import { reliefs } from '@waterfallsim/studio/scene/reliefs'
+import { terraces } from '@waterfallsim/studio/scene/terraces'
+import { relics } from '@waterfallsim/studio/scene/relics'
+import { orrery, orreryDefaults } from '@waterfallsim/studio/scene/orrery'
+import { planetarium } from '@waterfallsim/studio/scene/planetarium'
+import { foundry } from '@waterfallsim/studio/scene/foundry'
+import { effluent } from '@waterfallsim/studio/scene/effluent'
+import { liminal } from '@waterfallsim/studio/scene/liminal'
+import { resort, resortDefaults } from '@waterfallsim/studio/scene/resort'
+import { machines } from '@waterfallsim/studio/scene/machines'
+import { suns } from '@waterfallsim/studio/scene/suns'
+import { printmaking } from '@waterfallsim/studio/scene/printmaking'
+import { mask } from '@waterfallsim/studio/scene/mask'
+import { palace } from '@waterfallsim/studio/scene/palace'
+import { drawing } from '@waterfallsim/studio/scene/drawing'
+import { neon } from '@waterfallsim/studio/scene/neon'
+import { syrup } from '@waterfallsim/studio/scene/syrup'
+import { evergreen } from '@waterfallsim/studio/scene/evergreen'
+import { treeRoots } from '@waterfallsim/studio/scene/tree-roots'
+import { poppies, poppyChoices } from '@waterfallsim/studio/scene/poppies'
+import { airjet } from '@waterfallsim/studio/scene/airjet'
+import { orbits } from '@waterfallsim/studio/scene/orbits'
+import { checker } from '@waterfallsim/studio/scene/checker'
+import { floorDials } from '@waterfallsim/studio/scene/hard-floor'
+import { industrial } from '@waterfallsim/studio/scene/industrial'
+import { webWorld } from '@waterfallsim/studio/scene/vr-world'
+import { idle } from '@waterfallsim/studio/scene/idle'
+import { emptyLibrary, type MacroLibrary } from '@waterfallsim/studio/scene/macro-library'
+import { sceneMasters, type SceneMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { pictureGroups } from '@waterfallsim/studio/scene/picture-devices'
+import { emptyOctopus, octopusSettings, type Octopus } from '@waterfallsim/studio/scene/octopus-design'
+import type { MacroLook } from '@waterfallsim/studio/scene/macro-look'
+import { growth } from '@waterfallsim/studio/scene/growth'
+import { wetPatterns } from '@waterfallsim/studio/scene/wet-patterns'
+import { stability } from '@waterfallsim/studio/scene/stability'
+import { waterLight } from '@waterfallsim/studio/scene/water-light'
+import { dyeDefaults, dye, type dyeFeeds } from '@waterfallsim/studio/scene/dye'
+import { flightControls } from '@waterfallsim/studio/scene/decompression'
+import { nappe } from '@waterfallsim/studio/scene/nappe'
+import { realFalls } from '@waterfallsim/studio/scene/real-falls'
+import type { VintageBanks } from '@waterfallsim/studio/scene/vintage-effects'
+import type { Pattern } from '@waterfallsim/studio/scene/px24'
+import { placementSettings } from '@waterfallsim/studio/scene/moss'
+import { debrisSettings } from '@waterfallsim/studio/scene/debris-design'
+import { slabGroup } from '@waterfallsim/studio/scene/monolith'
+import { type groupControls, type groupDefaults, settingGroups } from '@waterfallsim/studio/scene/setting-groups'
+import { surgeChoices, surgeShape } from '@waterfallsim/studio/scene/surge-kinds'
+import { repeatDefaults } from '@waterfallsim/studio/scene/surge-pattern'
+import { rockSpray } from '@waterfallsim/studio/scene/rock-spray'
+import { rockSettings } from '@waterfallsim/studio/scene/placed-rocks'
+import { scriptureWordsDefaults } from '@waterfallsim/studio/scene/scripture-words'
+import { whitewater } from '@waterfallsim/studio/scene/whitewater'
+import { veil } from '@waterfallsim/studio/scene/veil'
+import { sandControls, sandDefaults } from '@waterfallsim/studio/scene/sand'
+import { whirlControls, whirlDefaults } from '@waterfallsim/studio/scene/whirlpool'
+import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, type plantLayouts } from '@waterfallsim/studio/scene/scenery'
+import { worldCircuit, impossiblePlaces } from '@waterfallsim/studio/scene/places'
+import { reels } from '@waterfallsim/studio/scene/reels'
+import { night, terminal } from '@waterfallsim/studio/scene/night-effects'
+import { landParts } from '@waterfallsim/studio/scene/land-parts'
+import { ingredientDials, lava, lavaFire } from '@waterfallsim/studio/scene/lava'
+import { beadShape } from '@waterfallsim/studio/scene/drop-profile'
+import { saverDefaults, saverControls, saverScenes } from '@waterfallsim/studio/scene/saver'
+import { moteDefaults, moteControls } from '@waterfallsim/studio/scene/motes'
+import { oilDefaults, oilControls } from '@waterfallsim/studio/scene/oil'
+import { skyDefaults, skyControls, constellations } from '@waterfallsim/studio/scene/sky'
+import { splashDefaults, splashControls } from '@waterfallsim/studio/scene/splash'
+import { steamDefaults, steamControls } from '@waterfallsim/studio/scene/steam'
+import { fireDefaults, fireControls } from '@waterfallsim/studio/scene/fire'
+import { stationDefaults, stationControls } from '@waterfallsim/studio/scene/station'
+import { waterfrontDefaults, waterfrontControls } from '@waterfallsim/studio/scene/waterfront'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
+import { lifeDefaults, lifeControls, type mushrooms, habitats } from '@waterfallsim/studio/scene/life'
+import { pond } from '@waterfallsim/studio/scene/pond'
+import { copyValues, draftFrame, knownNames } from '@waterfallsim/studio/scene/frames'
+import { headworksDefaults, works } from '@waterfallsim/studio/scene/headworks-design'
+import { flood, floodDefaults } from '@waterfallsim/studio/scene/flood-memory'
+import { rippleDefaults, rippleControls } from '@waterfallsim/studio/scene/ripples'
+import { chainDefaults, chainControls } from '@waterfallsim/studio/scene/sidechain-design'
+import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
+import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
+import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
+import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
+import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
+import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
+import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
+import { limiterExtension } from '@waterfallsim/studio/scene/limiter-design'
+import { audioDefaults, audioControls } from '@waterfallsim/studio/scene/audio-design'
+import { effectDefaults, effectControls } from '@waterfallsim/studio/scene/zone-effects'
+import { gradeDefaults, gradeControls, type GradeSettings } from '@waterfallsim/studio/scene/zones'
+import { colorDefaults, colorControls } from '@waterfallsim/studio/scene/color'
+import { opticsDefaults, opticsControls } from '@waterfallsim/studio/scene/optics'
+import { textureDefaults, textureControls } from '@waterfallsim/studio/scene/textures'
+import { electronica } from '@waterfallsim/studio/scene/electronica'
+import { questScenes } from '@waterfallsim/studio/scene/quest'
+import { type waterfallShapes, designerDefaults, designerControls } from '@waterfallsim/studio/scene/designer'
+import { type nozzles, pourControls, pourDefaults } from '@waterfallsim/studio/scene/pour'
+import { lampDefaults, lampControls } from '@waterfallsim/studio/scene/lighting'
+import { collection, category } from '@waterfallsim/studio/scene/gallery'
+import { sceneTags } from '@waterfallsim/studio/scene/tags'
+import { withLiquid, type Liquid } from '@waterfallsim/studio/scene/liquids'
+export { liquids, withLiquid, type Liquid } from '@waterfallsim/studio/scene/liquids'
 import {
   channels,
   initialClock,
@@ -153,33 +159,50 @@ import {
   type stocks,
   type themes,
   type weatherTypes,
-} from './setting-options'
-export * from './setting-options'
-export { authoredSettings, copySettings, draftFrame, isFrame, keepBlend, materializeFrame } from './frames'
-const lfoControls = Object.fromEntries(
+} from '@waterfallsim/studio/scene/setting-options'
+export * from '@waterfallsim/studio/scene/setting-options'
+export { authoredSettings, copySettings, draftFrame, isFrame, keepBlend, materializeFrame } from '@waterfallsim/studio/scene/frames'
+const { chanceA, chanceB, chanceC, chanceD, ...lfoControls } = Object.fromEntries(
   channels.flatMap((id) => Object.entries(lfoDials).map(([key, dial]) => [key + id, dial])),
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
-import { skipDefaults, skipControls, type skipPatterns } from './skipping'
-import type { StoneColor, StoneShape } from './stone'
-// Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, audioReturnEchoLoopTone, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, audioReturnEchoLoopTone: loopToneControl, ...dials } = audioControls
+import { skipDefaults, skipControls, type skipPatterns } from '@waterfallsim/studio/scene/skipping'
+import type { StoneColor, StoneShape } from '@waterfallsim/studio/scene/stone'
+// Keep the positions of surviving dials. The two new Choir controls
+// join the 1.23 bank after the released keys, outside the old Night Glass slots.
+const { audioChoirDrift, audioChoirDetune, audioBreakKit, audioSynthWave, audioBeatDevil,
+  audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, ...audio } = audioDefaults
+const { audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl, audioBreakKit: kitControl,
+  audioSynthWave: waveControl, audioBeatDevil: beatControl, audioCricketDistance: distanceControl,
+  audioReturnEchoLoopTone: loopToneControl, audioCricketSeed: seedControl, ...dials } = audioControls
+const colony = {
+  controls: { audioCricketDistance: distanceControl, audioCricketSeed: seedControl },
+  defaults: { audioCricketDistance, audioCricketSeed },
+}
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
-  type Space = Extract<keyof T, SpaceInsertKey>
-  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
-  const original = {}, pipe = {}, space = {}
+  type Machine = Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}NoiseMachine${string}`>
+  type Added = Exclude<Extract<keyof T, AddedInsertKey>, Machine>
+  type Space = Exclude<Extract<keyof T, SpaceInsertKey>, Machine>
+  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space | Added>
+  type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
+  const original = {}, machine = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
-    if (studioAdditions.has(key) || masteringKeys.has(key)) continue
-    const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
+    if (/^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key)) {
+      Reflect.set(machine, key, value)
+      continue
+    }
+    if (studioAdditions.has(key) || masteringKeys.has(key) || Object.hasOwn(limiterExtension.defaults, key) || Object.hasOwn(stereoizer.controls, key)) continue
+    const group = hardwareField(key) ? hardware : key === 'audioTekherLength' || key === 'audioTekherMemory' || /^audio(?:Fx.+)?IR/.test(key)
+      ? recent : isAddedInsert(key) ? added
+      : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  const mastering = Object.fromEntries(Array.from(masteringKeys, key => [key, Reflect.get(table, key)]))
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table), mastering as object] as const
+  const mastering = Object.fromEntries(Array.from(masteringKeys).filter(key => !Object.hasOwn(machine, key)).map(key => [key, Reflect.get(table, key)]))
+  return [original as Omit<T, Pipe | Space | Added | Machine | New | keyof typeof stereoizer.controls | keyof typeof limiterExtension.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, ...studioBanks(table), mastering as object, hardware, machine as Pick<T, Machine>] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults, masteringDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls, masteringControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, addedDefaults, newAudio, studioDefaults, studioFXDefaults, masteringDefaults, hardwareDefaults, machineDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, addedControls, newDials, studioControls, studioFXControls, masteringControls, hardwareControls, machineControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
@@ -191,13 +214,38 @@ const storedVintage = {
 }
 // Pin these EQ controls to the final picture group of 1.22. New groups append after them.
 const afterPicture = settingGroups.indexOf(pictureGroups[6]) + 1
+// The original Stereoizer bank followed Mistfall. New groups append after
+// both so existing links and indexed settings keep their positions.
+const afterMistfall = settingGroups.indexOf(mistfallSettings) + 1
+// Pin the new inserts and their metadata before future setting groups.
+// Appending a group must leave every existing file and control index unchanged.
+const studio123 = {
+  controls: {
+    ...addedControls, chanceA, chanceB, chanceC, chanceD, ...newDials, ...hardwareControls,
+    audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl,
+  },
+  defaults: {
+    ...addedDefaults, ...initial('chanceA', 'chanceB', 'chanceC', 'chanceD'),
+    ...newAudio, audioTekherLoop: '', ...hardwareDefaults, fallsOff: null,
+    audioChoirDrift, audioChoirDetune,
+  },
+}
+const afterHorses = settingGroups.indexOf(horseSettings) + 1
+const machineBank = { controls: machineControls, defaults: machineDefaults }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
   storedVintage,
   ...settingGroups.slice(afterOctopus, afterPicture),
   { controls: masteringControls, defaults: masteringDefaults },
-  ...settingGroups.slice(afterPicture),
+  ...settingGroups.slice(afterPicture, afterMistfall),
+  stereoizer,
+  studio123,
+  limiterExtension,
+  colony,
+  ...settingGroups.slice(afterMistfall, afterHorses),
+  machineBank,
+  ...settingGroups.slice(afterHorses),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,
@@ -219,7 +267,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -546,9 +594,8 @@ export const controls = {
   ...core.space.controls,
   ...core.fov.controls,
   ...core.pour.controls,
-  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls, {
+  ...orderedGroups('controls', { resortReplace: replaceControl }, pipeControls, {
     sunColumns: columnsControl,
-    audioNightBank: bankControl,
     audioBreakKit: kitControl,
     audioSynthWave: waveControl,
     ...spaceControls,
@@ -570,6 +617,8 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     px24: Pattern | null
+    // An explicit stop of routed Falls. Older zero-based automation can still play.
+    fallsOff: true | null
     effectChains: EffectChains
     octopus: Octopus
     macroMap: readonly SceneMacro[]
@@ -631,6 +680,8 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
+    /** Last audible BAD MATH decisions in clock order. Empty while evolving. */
+    audioTekherLoop: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
     worksDivider: boolean
@@ -705,9 +756,8 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults, {
+  ...orderedGroups('defaults', { resortReplace }, pipeDefaults, {
     sunColumns,
-    audioNightBank,
     audioBreakKit,
     audioSynthWave,
     ...spaceDefaults,
@@ -768,7 +818,7 @@ const sources: Preset[] = [
   // flicker over the flash limit.
   // Keep the roll over the sill, then let the seven ribbons open at uneven intervals.
   // Low sun catches the left bank without drawing a bright band across the crest.
-  coreScene('Hidden Sanctuary', sanctuaryOpening),
+  coreScene('Hidden Sanctuary', sanctuaryOpening, addChainRoutes(defaults, naturalFalls)),
   coreScene('Golden Hour', habitat('After sunset', 67, 43)),
   coreScene('Ember Grotto', soundBeds.stone, hearth('Pine logs', -24)),
   // Carry the frozen curtain past the shoulders of the basalt shelf.

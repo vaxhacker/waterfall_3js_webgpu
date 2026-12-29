@@ -6,8 +6,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/audio-nodes'
       export { BarEntry } from './src/sim/bar-entry'
+      export { createSoundscape } from './src/sim/soundscape'
       export { audioDefaults } from './src/sim/audio-design'
       export { createChant } from './src/sim/chant'
+      export { createNoiseMachine } from './src/sim/noise-machine'
       export { createDidgeridoo } from './src/sim/didgeridoo'
       export { createPanFord } from './src/sim/pan-ford'
       export { createSankyoku } from './src/sim/sankyoku'
@@ -144,6 +146,54 @@ function stage() {
     { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
   return { ctx, node, fades, starts, stops, sources }
 }
+
+test('Noise Machine keeps two free-running LFOs across all colors and closes both generators with the deck', () => {
+  const { ctx, node, sources, stops } = stage()
+  const nodes = audioNodes(ctx)
+  ctx.createOscillator = () => Object.assign(node(), { frequency: wire() })
+  const machine = m.createNoiseMachine(nodes, node(), node(), node())
+  const [a, b] = sources
+  assert.equal(sources.length, 2)
+  const speed = wire()
+  ctx.createBufferSource = () => Object.assign(node(), { playbackRate: speed })
+  ctx.createBuffer = (channels, length, rate) => {
+    const data = Array.from({ length: channels }, () => new Float32Array(length))
+    return { data, length, rate, getChannelData: index => data[index] }
+  }
+  const set = (audioNoiseMachineColor, audioNoiseMachinePeriod) =>
+    machine({ ...m.audioDefaults, audioNoiseMachine: 60, audioNoiseMachineColor, audioNoiseMachinePeriod })
+  set(3, 7)
+  const waves = sources.at(-1)
+  assert.ok(waves.loop)
+  const { data, length, rate } = waves.buffer
+  const peaks = data.map(band => {
+    assert.ok(band.every(level => level > 0 && level <= 1))
+    assert.equal(band[0], band.at(-1), 'continuous across the loop point')
+    return Array.from(band.keys()).filter(i => band[i] > band[i - 1] && band[i] >= band[i + 1])
+  })
+  const [swell, breaks, foam] = peaks
+  assert.ok(Math.abs(length / (speed.value * rate) - 7 * breaks.length) < 1e-6)
+  assert.equal(foam.length, 2 * breaks.length)
+  assert.ok(breaks.every((peak, i) => swell[i] < peak && peak < foam[2 * i]), 'rumble, break, foam')
+  assert.ok(new Set(breaks.slice(1).map((peak, i) => peak - breaks[i])).size > 4, 'irregular spacing')
+  set(3, 14)
+  assert.equal(speed.rests, speed.value / 2)
+  for (const color of [0, 1, 2, 3, 0, 2]) set(color, 8)
+  const free = { ...m.audioDefaults, audioNoiseMachineARate: .61, audioNoiseMachineBRate: .17 }
+  machine(free)
+  assert.equal(a.type, 'sine')
+  assert.equal(b.type, 'triangle')
+  assert.equal(a.frequency.rests, .61)
+  assert.equal(b.frequency.rests, .17)
+  const changes = b.frequency.events.length
+  machine({ ...free, audioTempo: 150, audioNoiseMachineARate: 2, audioNoiseMachineAShape: 1 })
+  assert.equal(a.frequency.rests, 2)
+  assert.equal(a.type, 'triangle')
+  assert.equal(b.frequency.events.length, changes, 'no retiming B on a tempo or A edit')
+  assert.equal(sources.length, 4, 'two LFOs, one wave envelope, one stereo white source')
+  nodes.stop()
+  assert.equal(stops.length, sources.length)
+})
 
 test('an unknown rack effect cannot silently become a Converter', t => {
   browser(t, [])
@@ -305,7 +355,7 @@ function desk(t, sample, ceiling) {
   const ctx = Object.assign(new EventTarget(), { currentTime: 5, sampleRate: 48000, state: 'running', createPeriodicWave: () => ({}) })
   const node = () => Object.assign(new EventTarget(), Object.fromEntries(params.map(name => [name, param()])), {
     context: ctx, fftSize: 2048, frequencyBinCount: 1024, connect: to => to, start() { begun++ },
-    ...move(['disconnect', 'stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFloatFrequencyData', 'getFrequencyResponse']),
+    ...move(['disconnect', 'stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFrequencyResponse']),
   })
   ctx.destination = node()
   ctx.createBuffer = (count, length, sampleRate) => {
@@ -408,10 +458,42 @@ test('a live Master Gate board stays before Tape and EQ at a zero floor', t => {
   mixer.close()
 })
 
+test('Strata tuning cannot change a Choir entrance, phrase length or vowel motion', t => {
+  const { ctx } = desk(t)
+  const oscillator = ctx.createOscillator
+  function sing(patch) {
+    const s = { ...m.defaults, audioChoir: 45, audioCalls: 0, audioMacaw: 0,
+      audioChoirDrift: 25, audioChoirDetune: 0, ...patch }
+    const nodes = audioNodes(ctx)
+    const inputs = { Birds: nodes.gain(0), Choir: nodes.gain(0), Drums: nodes.gain(0) }
+    const values = {}
+    ctx.createOscillator = () => {
+      const o = oscillator()
+      o.detune.setValueAtTime = cents => { values.cents = cents }
+      o.stop = time => { values.length = time - ctx.currentTime }
+      return o
+    }
+    const motion = nodes.oscillator(.033)
+    const voice = m.createSoundscape({ ...nodes, oscillator: () => motion,
+      set: (param, value) => { if (param === motion.frequency) values.hz = value },
+    }, inputs, nodes.gain(0))
+    voice.update(s)
+    voice.schedule(s, ctx.currentTime, ctx.currentTime + .1)
+    return values
+  }
+  const first = sing({ audioDrift: 2, audioDetune: 40 })
+  assert.deepEqual(first, { cents: -13, length: 8, hz: 1.4 / 25 })
+  assert.deepEqual(sing({ audioDrift: 90, audioDetune: 0 }), first)
+  const changed = sing({ audioChoirDrift: 50, audioChoirDetune: 24 })
+  assert.equal(changed.length, 16)
+  assert.equal(changed.hz, first.hz / 2)
+  assert.ok(changed.cents > first.cents)
+})
+
 test('a delayed refill plays only the remaining drums, koto and Tekher strikes', t => {
   const { ctx, mixer } = desk(t)
   const s = {
-    ...m.defaults, ...silent, audioTempo: 40, audioSwing: 0, audioBeat: 85, audioNightGlass: 0,
+    ...m.defaults, ...silent, audioTempo: 40, audioSwing: 0, audioBeat: 85,
     audioBreakPattern: 0, audioBreakShift: -2, audioBreaks: 100, audioBreakHats: 100, audioBreakKick: 0, audioBreakSnare: 0,
     audioTekher: 85, audioTekherA: 1, audioTekherGate: 100, audioTekherFills: 0, audioTekherRoll: 100,
     audioSankyoku: 88, audioSankyokuCycle: 2, audioSankyokuKotoPulses: 8, audioSankyokuKotoRests: 0,
@@ -504,6 +586,81 @@ test('stream meters stay connected between one-second reports, sleep with the mi
   live.detach()
   assert.equal(removed, 1)
   assert.equal(analysers.length, 2)
+})
+
+test('the Master rack reads the limiter before playback protection across mute, bypass and deck swaps', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent, audioLevel: 75 }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  mix.slot('B').settings = { ...sound, audioTempo: 143 }
+  const guard = mixer.fade.limit
+  const seen = []
+  const get = mixer.meters.get.bind(mixer.meters)
+  mixer.meters.get = tap => { seen.push(tap); return get(tap) }
+  let atLimiter
+  for (const position of [.25, .75, .5, .9]) {
+    mix.seek(position)
+    const bypass = position > .5
+    run(.08, { ...sound, audioLimiterBypass: Number(bypass), audioLevel: position === .5 ? 0 : 75 }, mix)
+    mixer.meterLevels('Master', 'Limiter')
+    const tap = seen.at(-1)
+    assert.ok(tap && tap !== guard, 'the playback guard must not replace the limiter reading')
+    atLimiter ??= tap
+    assert.equal(tap, atLimiter)
+    for (const side of ['A', 'B']) {
+      mixer.deckLevels(mix, side, true, 'Master', 'Limiter')
+      assert.equal(seen.at(-1), atLimiter)
+    }
+    mixer.meterLevels('Master', 'Stereoizer')
+    assert.equal(seen.at(-1), mixer.fade.image.output)
+    assert.notEqual(seen.at(-1), atLimiter)
+    mixer.meterLevels('Master')
+    assert.equal(seen.at(-1), mixer.output)
+    assert.notEqual(seen.at(-1), atLimiter)
+    mix.swap()
+  }
+  mixer.retire()
+  const before = seen.length
+  assert.deepEqual(mixer.meterLevels('Master', 'Limiter'), [0, 0])
+  assert.equal(seen.length, before)
+  mixer.close()
+})
+
+test('the Master image shares a tap and both decks keep their clocks when width moves', t => {
+  const { ctx, mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioLevel: 60, audioBeat: 80 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioLevel: 40 }
+  mix.seek(.42)
+  const scene = mix.frame().settings
+  run(.1, scene, mix)
+  const decks = mixer.voices.slice()
+  assert.ok(decks[0] && decks[1])
+  let reads = 0, analysers = 0
+  const make = ctx.createAnalyser
+  ctx.createAnalyser = () => {
+    const meter = make(), value = ++analysers === 1 ? .25 : -.25
+    meter.getFloatTimeDomainData = data => { reads++; data.fill(value) }
+    return meter
+  }
+  assert.equal(mixer.readImage().sideRms, .25)
+  assert.deepEqual(mixer.meterLevels('Master', 'Stereoizer'), [.25, .25])
+  assert.equal(reads, 2)
+  for (const width of [200, 0, 100]) {
+    run(.02, { ...scene, audioImageBypass: 0, audioImageWidth: width, audioImageCreate: 30 }, mix)
+    assert.deepEqual(mixer.meterLevels('Master', 'Stereoizer'), [.25, .25])
+    assert.equal(mixer.readImage().correlation, -1)
+    assert.equal(mixer.readImage().midRms, 0)
+    assert.ok(mixer.voices.every((voice, i) => voice === decks[i]))
+  }
+  assert.equal(analysers, 2)
+  assert.equal(reads, 8)
+  mixer.retire()
+  assert.equal(mixer.readImage(), undefined)
+  run(.02, scene)
+  assert.equal(mixer.readImage().sideRms, .25)
+  assert.equal(analysers, 2)
+  mixer.close()
 })
 
 test('the master drives the final outputs without another picture or a deck restart', t => {
@@ -776,6 +933,62 @@ test('a volume that moves before the cut of a tour leaves the old scene in its b
   assert.ok(step > 16 && mixer.readStep() >= step, `from step ${step} to ${mixer.readStep()}`)
   run(.3, to)
   assert.ok(mixer.readStep() < 8, 'the cut was kept for the next scene')
+})
+
+test('PAN•FORD hears a flat Master EQ audition only while the selected band can play', t => {
+  const { mixer, run } = desk(t)
+  const flat = { ...m.defaults, ...silent, audioPanFord: 80, audioTapeBypass: 1, effectChains: { Master: ['EQ'] } }
+  const air = { lane: 0, band: 5 }
+  function check(expected, patch = {}) {
+    run(.12, { ...flat, ...patch })
+    assert.equal(mixer.fade.master.hasEQ, expected)
+    assert.equal(mixer.fade.master.processing, expected)
+    assert.deepEqual(mixer.route.shared, expected ? ['EQ'] : [])
+  }
+  check(false)
+  mixer.eqScope.monitor(air)
+  check(true)
+  check(true, { audioEqTrim: -.1 })
+  check(true)
+  check(false, { audioEqBypass: 1 })
+  check(false, { audioEqMix: 0 })
+  check(false, { effectChains: { Master: ['Tape'] }, audioEqTrim: -12 })
+  assert.deepEqual(mixer.route.deck, ['Tape'])
+  mixer.eqScope.monitor({ lane: 1, band: 5 })
+  check(false) // No second curve in linked stereo.
+  check(true, { audioEqMode: 1 })
+  mixer.eqScope.monitor()
+  check(false)
+  check(false, { audioEqMode: 1 })
+  check(false, { audioEqAGain: 2, audioEqAOn: 0 })
+  check(true, { audioEqMode: 1, audioEqSideAGain: 2 })
+  mixer.close()
+})
+
+test('Master EQ solo follows the last PAN•FORD echo on either side of an A/B fade', t => {
+  for (const side of ['A', 'B']) {
+    const { mixer, run } = desk(t)
+    const off = { ...m.defaults, ...silent, audioPanFord: 0, audioPanFordSpace: 80,
+      audioPanFordTailDecay: 6, effectChains: { Master: ['EQ'] } }
+    const mix = new m.Crossfader({ index: 0, settings: off }, 1)
+    mix.slot('B').settings = { ...off, audioTempo: 137 }
+    const slot = mix.slot(side), quiet = slot.settings
+    slot.settings = { ...quiet, audioPanFord: 80 }
+    mix.seek(.3)
+    mixer.eqScope.monitor({ lane: 0, band: 5 })
+    run(.16, off, mix)
+    assert.ok(mixer.fade.master.processing, side)
+    slot.settings = quiet
+    mix.seek(.7)
+    run(.16, off, mix)
+    assert.ok(mixer.instrument(slot).bass, `${side} echo remains`)
+    assert.ok(mixer.fade.master.processing, `${side} echo reaches solo`)
+    mixer.clearTail()
+    run(.16, off, mix)
+    assert.ok(!mixer.fade.master.hasEQ)
+    assert.deepEqual(mixer.route.deck, ['EQ'])
+    mixer.close()
+  }
 })
 
 test('PAN•FORD plays its first note at once in an A/B mix too', t => {
@@ -1215,16 +1428,15 @@ test('a scene reads its levels with the analysers of one that has gone', () => {
   const made = [], cord = () => ({ connect() {}, disconnect() {} })
   const ctx = {
     sampleRate: 48000, createChannelSplitter: cord,
-    createAnalyser: () => { const meter = { smoothingTimeConstant: 0.8 }; made.push(meter); return meter },
+    createAnalyser: () => { const meter = {}; made.push(meter); return meter },
   }
   const first = stereoAnalysers(ctx, cord()), second = stereoAnalysers(ctx, cord(), 0.16)
   assert.equal(new Set([...first.meters, ...second.meters]).size, 4, 'nobody shares one that is in use')
-  second.meters[0].smoothingTimeConstant = 0
   second.disconnect()
   second.disconnect()
   const third = stereoAnalysers(ctx, cord()), fourth = stereoAnalysers(ctx, cord())
   assert.equal(new Set([...first.meters, ...third.meters, ...fourth.meters]).size, 6)
-  assert.ok(third.meters.every(meter => meter.fftSize === 2048 && meter.smoothingTimeConstant === 0.8))
+  assert.ok(third.meters.every(meter => meter.fftSize === 2048))
   assert.equal(made.length, 6)
 })
 
@@ -1255,15 +1467,21 @@ test('EQ frequency boundaries match the stereo reference across rates and displa
   for (const sampleRate of [16000, 32000, 44100, 48000, 96000]) {
     let ear = 0
     const tap = { connect() {}, disconnect() {} }
-    const sample = (i, side) => -95 + (i * 13 + side * 37) % 100
+    // Bin-centred cosines under a periodic Blackman have just two neighbours
+    // per side. Compute the expected line heights without calling the FFT.
+    const sample = (i, side) => {
+      const distance = Math.abs(i - (side ? 24 : 8))
+      const gain = [1, .25 / .42, .04 / .42][distance] ?? 0
+      return 20 * Math.log10(gain * (side ? .25 : .5))
+    }
     const ctx = {
-      sampleRate, createChannelSplitter: () => tap,
+      currentTime: 0, sampleRate, createChannelSplitter: () => tap,
       createAnalyser() {
         const side = ear++
         return {
-          get frequencyBinCount() { return this.fftSize / 2 },
-          getFloatFrequencyData(data) {
-            for (let i = 0; i < this.frequencyBinCount; i++) data[i] = sample(i, side)
+          getFloatTimeDomainData(data) {
+            for (let i = 0; i < data.length; i++)
+              data[i] = (side ? .25 : .5) * Math.cos(2 * Math.PI * i * (side ? 24 : 8) / data.length)
           },
         }
       },
@@ -1276,9 +1494,10 @@ test('EQ frequency boundaries match the stereo reference across rates and displa
       const edge = i => Math.round(size / sampleRate * 20 * 1000 ** (i / length))
       for (let i = 0; i < length; i++) {
         const first = Math.max(1, edge(i)), end = Math.min(size / 2, Math.max(first + 1, edge(i + 1)))
-        let peak = -84
+        let peak = -Infinity
         for (let j = first; j < end; j++) peak = Math.max(peak, sample(j, 0), sample(j, 1))
-        assert.equal(bins[i], Math.fround(Math.min(1, (peak + 84) / 84)))
+        const expected = Math.max(0, Math.min(1, 1 + peak / 96))
+        assert.ok(Math.abs(bins[i] - expected) < 1e-5, [sampleRate, length, i, bins[i], expected].join(' '))
       }
     }
     reader.disconnect()

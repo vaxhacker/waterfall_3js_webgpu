@@ -1,5 +1,5 @@
-import type { LandPart } from '../sim/land-parts'
-import { compactShader } from './shader-text'
+import type { LandPart } from '@waterfallsim/studio/scene/land-parts'
+import { compactShader } from '@waterfallsim/studio/graphics/shader-text'
 
 interface Declaration {
   text: string

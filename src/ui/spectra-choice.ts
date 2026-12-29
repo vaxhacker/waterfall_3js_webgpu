@@ -1,7 +1,7 @@
 import { html, svg } from 'lit'
-import type { MeterId } from '../sim/mixer'
-import { sourceIcon } from './app-activity'
-import { paletteKey, type SpectraPalette, type SpectraView } from './spectra-plot'
+import type { MeterId } from '@waterfallsim/studio/scene/mixer'
+import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
+import { paletteKey, type SpectraPalette, type SpectraView } from '@waterfallsim/studio/ui/spectra-plot'
 
 // The menu diagrams are fixed examples of each projection. The trace
 // remains the only live spectrum and keeps its selected reader throughout.
@@ -17,6 +17,8 @@ const shapes: Record<SpectraView, readonly [string, string]> = {
   'Mid / Side': ['M1 6h3l2-3 2 6 2-7 2 8 2-7 3 5 2-3 3 1 3-2 3 2h7', 'M1 15h10l2-2 3 4 3-5 3 6 2-4 3 1h8'],
   'Stereo field': ['M18 2 8 11l10 8 11-8Z', 'M18 2c-7 7 6 13 0 17-4-6-4-6-1-12l4 7-6-1 2-8'],
   'Level history': ['M2 13l4-5 5 2 4-7 6 6 6-2 8 6', 'M2 17l4-2 5 1 4-5 6 4 6-3 8 5'],
+  Levels: ['M2 6h24m4-3v6', 'M2 15h18m5-3v6'],
+  Loudness: ['M2 17l5-2 3-5 3 3 4-10 4 7 5-2 4 6 5-3', 'M2 15Q10 14 16 10T35 12'],
 }
 
 export function choiceIcon(label: string, value: string) {

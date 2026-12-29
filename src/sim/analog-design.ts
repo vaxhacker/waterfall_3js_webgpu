@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import type { TonePoint } from './equalizer'
-import { channelIds, trackName, type TrackId } from './insert-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
+import { channelIds, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 
 // The index travels with scene links and modulation. Append new voicings.
 export const analogModels = ['Clean', 'Passive', 'Class A', 'Discrete', 'Program', 'Broadcast', 'Cinema', 'Air Coil'] as const

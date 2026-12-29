@@ -1,11 +1,11 @@
-import type { ReelCue, ReelScene } from './reels'
-import { reverbPresets } from './reverb-design'
-import { synthPresets } from './sequencer'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
-import { fadeRecipes, morphRecipes } from './transition'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { fadeRecipes, morphRecipes } from '@waterfallsim/studio/scene/transition'
 
 // The sun goes out, and the tour looks for it until morning. One circle stays
 // near the middle of the picture all night: an eclipse, the eye of a
@@ -47,8 +47,6 @@ const night = shoot(
     audioTapeBLevel: -2,
     audioMixFallsTapeB: -18,
     audioMixFieldTapeB: -14,
-    audioCutoff: 12500,
-    audioDrive: 0,
     audioHumanize: 14,
     audioPanMotion: 40,
     // One tune all night. Only the root and the players change.
@@ -287,7 +285,8 @@ const drain = night(
     audioDrift: 18,
     audioChoir: 16,
     audioVowel: 40,
-    audioOrbit: 60,
+    audioMixBrinTapeA: -8,
+    audioReturnEchoCross: 97,
     audioBrin: 90,
     audioBrinScale: 0,
     audioBrinBows: 34,

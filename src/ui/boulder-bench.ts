@@ -1,11 +1,11 @@
-import { BoulderPile } from '../sim/boulder-pile'
-import { boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
-import { readRocks, rockLimit, writeRocks, type RockMaterial } from '../sim/placed-rocks'
-import { outline, type Drawn, type Picture, type Pose, type Ring } from './boulder-painter'
-import { apart, laid, onShelf, shelfZ } from './boulder-poses'
-import { survey, type Sight } from './boulder-sight'
-import { clamp, ease, ledgeOf, screen, world, type BoulderLayout, type View } from './boulder-view'
-import { MovingBoulder, type Pull } from './moving-boulder'
+import { BoulderPile } from '@waterfallsim/studio/scene/boulder-pile'
+import { boulderShapes, type BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import { readRocks, rockLimit, writeRocks, type RockMaterial } from '@waterfallsim/studio/scene/placed-rocks'
+import { outline, type Drawn, type Picture, type Pose, type Ring } from '@waterfallsim/studio/ui/boulder-painter'
+import { apart, laid, onShelf, shelfZ } from '@waterfallsim/studio/ui/boulder-poses'
+import { survey, type Sight } from '@waterfallsim/studio/ui/boulder-sight'
+import { clamp, ease, ledgeOf, screen, world, type BoulderLayout, type View } from '@waterfallsim/studio/ui/boulder-view'
+import { MovingBoulder, type Pull } from '@waterfallsim/studio/ui/moving-boulder'
 
 export interface Point { x: number; y: number }
 /** One place for a boulder, with the others as they would stand then. */

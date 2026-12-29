@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
-import { coalKelvin } from './fire'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { coalKelvin } from '@waterfallsim/studio/scene/fire'
 
 // Water's sensible and latent heat in kJ/kg. Fuel is the effective heat
 // reserve in the glowing bed, scaled from a 1.5 m flame and 1120 K coals.

@@ -1,42 +1,42 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { popularity } from '../analytics'
-import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { popularity } from '@waterfallsim/studio/app/analytics'
+import { LitElement, html, noChange, nothing, type PropertyValues } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
-import type { AppPreviewRenderer } from './app-preview'
-import { achievements } from '../achievements/catalog'
-import { dragApp, presetButton } from './app-links'
-import type { AppShortcuts } from './app-shortcuts'
-import type { AppFolders, Folder, Peek } from './app-folders'
-import type { AppPreset, MenuPresets } from './app-presets'
-import './app-folders'
-import './app-preview'
-import { warmPreview } from './preview-picture'
-import { inSpareMoments } from './spare-moments'
-import { launcherFinish } from './waterfall-orb'
-import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
-import { toggleTag } from '../sim/library-search'
-import { appNotes } from './app-notes'
-import { favoriteButton, favoritesOnly, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
-import { mostStars, wholeStars, type Ratings } from '../sim/star-ratings'
-import { appRatings } from './ratings-store'
-import './rating-rows'
-import './ratings-export'
-import './app-caption'
-import './app-shortcuts'
-import './choice-keys'
-import type { ScopeReader } from '../gpu/color-scope'
-import './kolors-mark'
-import './suno-mark'
-import { loadView, saveView, type View } from './view-switch'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import { appBus, appIcon, sceneActivity, sourceStatus } from './app-activity'
-import { menuMeter, MenuMeters, type MenuAudio } from './menu-meters'
-import type { Settings } from '../sim/settings'
-import { anySolo } from '../sim/mixer'
+import type { AppPreviewRenderer } from '@waterfallsim/studio/ui/app-preview'
+import { achievements } from '@waterfallsim/studio/achievements/catalog'
+import { dragApp, presetButton } from '@waterfallsim/studio/ui/app-links'
+import type { AppShortcuts } from '@waterfallsim/studio/ui/app-shortcuts'
+import type { AppFolders, Folder, Peek } from '@waterfallsim/studio/ui/app-folders'
+import type { AppPreset, MenuPresets } from '@waterfallsim/studio/ui/app-presets'
+import '@waterfallsim/studio/ui/app-folders'
+import '@waterfallsim/studio/ui/app-preview'
+import { warmPreview } from '@waterfallsim/studio/ui/preview-picture'
+import { inSpareMoments } from '@waterfallsim/studio/ui/spare-moments'
+import { launcherFinish } from '@waterfallsim/studio/ui/waterfall-orb'
+import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from '@waterfallsim/studio/ui/app-directory'
+import { toggleTag } from '@waterfallsim/studio/scene/library-search'
+import { appNotes } from '@waterfallsim/studio/ui/app-notes'
+import { favoriteButton, favoritesOnly, loadStars, ratedOnly, starsGiven, toggleStar } from '@waterfallsim/studio/ui/library-controls'
+import { mostStars, wholeStars, type Ratings } from '@waterfallsim/studio/scene/star-ratings'
+import { appRatings } from '@waterfallsim/studio/ui/ratings-store'
+import '@waterfallsim/studio/ui/rating-rows'
+import '@waterfallsim/studio/ui/ratings-export'
+import '@waterfallsim/studio/ui/app-caption'
+import '@waterfallsim/studio/ui/app-shortcuts'
+import '@waterfallsim/studio/ui/choice-keys'
+import type { ScopeReader } from '@waterfallsim/studio/graphics/color-scope'
+import '@waterfallsim/studio/ui/kolors-mark'
+import '@waterfallsim/studio/ui/suno-mark'
+import { loadView, saveView, type View } from '@waterfallsim/studio/ui/view-switch'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { appBus, appIcon, sceneActivity, sourceStatus } from '@waterfallsim/studio/ui/app-activity'
+import { menuMeter, MenuMeters, type MenuAudio } from '@waterfallsim/studio/ui/menu-meters'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { anySolo } from '@waterfallsim/studio/scene/mixer'
 import meterStyles from './styles/menu-meters.css'
 import nameStyles from './styles/app-name.css'
 import styles from './styles/instrument-menu.css'
@@ -202,7 +202,7 @@ export class InstrumentMenu extends LitElement {
     this.next = undefined
   }
 
-  private peek(id?: AppId, detail?: Peek, immediate = false) {
+  private peek(id?: AppId, detail?: Peek, timing: 'settle' | 'next' | 'opening' = 'settle') {
     this.stopWaiting()
     if ((!id && !detail?.folder) || !this.preview || !this.expanded || !this.canPreview) {
       this.shown = undefined
@@ -223,8 +223,11 @@ export class InstrumentMenu extends LitElement {
         }
       })
     }
-    if (immediate) draw()
-    else this.previewDelay = window.setTimeout(draw, 135)
+    // Give the directory a paint before constructing the initial faceplate.
+    // A new choice or dismissal can cancel either frame.
+    if (timing === 'opening') this.previewFrame = requestAnimationFrame(draw)
+    else if (timing === 'next') draw()
+    else this.previewDelay = window.setTimeout(draw, 60)
   }
 
   /** On the way to the stars and the tags at the right, the pointer crosses
@@ -279,8 +282,24 @@ export class InstrumentMenu extends LitElement {
     this.ratings = appRatings.all()
     this.releaseRatings = appRatings.watch(this.ratingsChanged)
   }
+  private movingRows: Set<AppId | undefined> | undefined
   protected override willUpdate(changes: PropertyValues) {
     this.remember()
+    // A cursor or preview change affects only the old and new highlights.
+    // Recheck all visible rows on any other update, including a fresh opening.
+    this.movingRows = undefined
+    if (this.expanded && changes.size && [...changes.keys()].every(key =>
+      key === 'current' || key === 'shown' || key === 'detail' || (key === 'banks' && !this.folder))) {
+      this.movingRows = new Set()
+      if (changes.has('current')) {
+        this.movingRows.add(this.results.ids[changes.get('current') as number])
+        this.movingRows.add(this.results.ids[this.current])
+      }
+      if (changes.has('shown')) {
+        this.movingRows.add(changes.get('shown') as AppId | undefined)
+        this.movingRows.add(this.shown)
+      }
+    }
     if (!changes.has('folders') && !changes.has('expanded')) return
     // A plain app search needs no local preset files.
     if (!this.expanded || !this.folders) {
@@ -292,7 +311,7 @@ export class InstrumentMenu extends LitElement {
       this.banks = new this.presetIndex()
       return
     }
-    void import('./app-presets').then(({ MenuPresets }) => {
+    void import('@waterfallsim/studio/ui/app-presets').then(({ MenuPresets }) => {
       this.presetIndex = MenuPresets
       if (this.expanded && this.folders && !this.banks) this.banks = new MenuPresets()
     }).catch(() => { /* The ordinary launcher still works offline. Retry on next open. */ })
@@ -385,7 +404,8 @@ export class InstrumentMenu extends LitElement {
     this.drawer.toggleAttribute('data-short', height <= 500)
     const w = Math.min(this.preview && this.canPreview ? 1560 : 920, width - 16)
     if (!this.canPreview) this.peek()
-    else if (!this.shown && !this.detail?.folder) this.peek(this.results.ids[Math.max(0, this.current)])
+    else if (!this.shown && !this.detail?.folder && !this.next)
+      this.peek(this.results.ids[Math.max(0, this.current)], undefined, 'opening')
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
@@ -557,7 +577,7 @@ export class InstrumentMenu extends LitElement {
     if (value.trim()) this.current = first
     const id = this.results.ids[first]
     if (this.folder) this.peek(undefined, { folder: this.folder })
-    else this.peek(id, undefined, ids.length === 1)
+    else this.peek(id, undefined, ids.length === 1 ? 'next' : 'settle')
     if (this.expanded) void this.updateComplete.then(() => {
       this.scrollToStart()
       if (id && (this.family || keyword)) this.bringUp(id)
@@ -630,7 +650,7 @@ export class InstrumentMenu extends LitElement {
     const id = this.results.ids[position]
     if (!id) return
     this.current = position
-    this.peek(id, undefined, !repeat)
+    this.peek(id, undefined, repeat ? 'settle' : 'next')
     this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' })
   }
   /** The app at the same height in the next column, however many columns fit. */
@@ -707,7 +727,7 @@ export class InstrumentMenu extends LitElement {
   private controls() {
     const { ids } = this.results
     const id = ids[this.current]
-    const count = ids.filter((id) => this.lit(id)).length
+    const count = this.family ? ids.filter((id) => this.lit(id)).length : ids.length
     return html`
       <div class="find">
       <label data-no-tips>
@@ -728,6 +748,11 @@ export class InstrumentMenu extends LitElement {
       ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
       <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
       </div>
+    `
+  }
+
+  private shortcuts() {
+    return html`
       <div class="start">
         <button class="folders-key" aria-pressed=${this.folders} @click=${this.toggleFolders}>${icon('folder', 17)} Folders</button>
         <app-shortcuts data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
@@ -742,6 +767,7 @@ export class InstrumentMenu extends LitElement {
     const flat = !this.rated && this.order !== 'Groups'
     const visible = new Set(ids)
     const row = (id?: AppId) => {
+      if (this.movingRows && (!id || !this.movingRows.has(id))) return noChange
       // Compare the values on this row, even if the live settings object changed.
       const state = id && this.rowState(id, solo)
       return guard(state ? Object.values(state) : [], () => cache(state ? this.row(state.id, state) : nothing))
@@ -757,6 +783,8 @@ export class InstrumentMenu extends LitElement {
     }
     const columns = this.warming ? unfiltered.groups.slice(0, this.warming) : this.rated ? groups : unfiltered.groups
     const column = (items: typeof columns[number], index: number) => {
+      // Earlier columns have already been prepared during this idle pass.
+      if (this.warming && index < this.warming - 1) return noChange
       // A–Z and Recent redistribute results evenly across the columns.
       const list = flat ? groups[index]?.[0]?.ids : undefined
       if (flat ? !list : !items.some(item => item.ids.some(id => visible.has(id)))) return cache(nothing)
@@ -781,11 +809,12 @@ export class InstrumentMenu extends LitElement {
     const folder = this.detail?.folder
     const preset = this.detail?.preset
     const rated = this.expanded ? [...this.ratings.keys()].filter((id) => id in appDirectory).length : 0
-    // Keep the directory between opens. Recreate shortcuts, folder drafts
+    // Keep search controls and directory between opens. Recreate shortcuts, folder drafts
     // and live previews so they pick up saved changes and release resources.
     const main = !this.folder && !this.rated
     return html`
-      ${this.expanded ? this.controls() : nothing}
+      ${cache(this.expanded ? this.controls() : nothing)}
+      ${this.expanded ? this.shortcuts() : nothing}
       <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
       ${this.expanded && this.folders ? html`<app-folders
         .groups=${guard([this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],

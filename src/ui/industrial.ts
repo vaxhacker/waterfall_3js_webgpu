@@ -1,5 +1,5 @@
-import { industrial, millRecipes } from '../sim/industrial'
-import type { ParameterBankSpec } from './parameter-bank'
+import { industrial, millRecipes } from '@waterfallsim/studio/scene/industrial'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 export const millBank: ParameterBankSpec = {
   title: 'industrial finish',
   help: 'Choose an industrial surface or apply a finish below. Each material has its own wet impact response.',

@@ -1,7 +1,7 @@
-import { brinkFlow, brinkSpeed, criticalDepth, froude } from './channel'
-import { fallSpeed, fallTime, freeSpeed, gravity as g, terminalSpeed, warming } from './falling'
-import { coreDepth, jetSpeed } from './pool'
-import { megawatts } from './power'
+import { brinkFlow, brinkSpeed, criticalDepth, froude } from '@waterfallsim/studio/encyclopedia/models/channel'
+import { fallSpeed, fallTime, freeSpeed, gravity as g, terminalSpeed, warming } from '@waterfallsim/studio/encyclopedia/models/falling'
+import { coreDepth, jetSpeed } from '@waterfallsim/studio/encyclopedia/models/pool'
+import { megawatts } from '@waterfallsim/studio/encyclopedia/models/power'
 
 /** All distances in m, angles in degrees below horizontal, Q in m³/s.
  * The spray comparison takes a diameter in mm. */

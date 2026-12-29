@@ -14,6 +14,7 @@ div:has(> .transport) {
 .options svg {
   color: var(--aqua);
 }
+button:enabled:focus-visible svg { color: currentColor; }
 @container (max-width: 533px) {
   :is(footer, div) button {
     padding: 0 8px;

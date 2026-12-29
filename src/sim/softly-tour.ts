@@ -1,10 +1,10 @@
-import { writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from './placed-deer'
-import type { ReelCue, ReelScene } from './reels'
-import { habitat, keys, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import { sanctuaryOpening } from './studio-materials'
+import { writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '@waterfallsim/studio/scene/placed-deer'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { habitat, keys, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import { sanctuaryOpening } from '@waterfallsim/studio/scene/studio-materials'
 
 // Old trees, new palms, moss and deer: the plants of OLD GROWTH, FRONDZ and
 // MOSS and the animals of HUSH, each beside a fall it could live by. An upright

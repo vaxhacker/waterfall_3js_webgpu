@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import type { RedwoodShot } from '../gpu/redwood-monitor'
-import { emit } from './events'
-import { SceneGlass } from './scene-glass'
+import type { RedwoodShot } from '@waterfallsim/studio/graphics/redwood-monitor'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
 
 /** An example redwood with the settings of the scene, drawn on its own: its foot
  * up close, or the whole tree to scale. A whole tree has `metres` from the

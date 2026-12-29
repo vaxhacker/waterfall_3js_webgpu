@@ -1,5 +1,5 @@
-import { planetariumRecipes as world } from './planetarium'
-import { cascade, dissolve, shoot } from './shoot'
+import { planetariumRecipes as world } from '@waterfallsim/studio/scene/planetarium'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The overlooks and rivers are imagined. Each planet starts from the same
 // recipe as its button in Explorer. Angles, color and time are staged.
@@ -251,7 +251,7 @@ export const orbitTour = [
       vibrance: 98,
       audioCalls: 0,
       audioGrains: 32,
-      audioOrbit: 46,
+      audioMixChoirTapeA: -12,
       audioVowel: 42,
       audioDrift: 49,
       audioChoir: 39,
@@ -468,14 +468,14 @@ export const orbitTour = [
       fillColor: 0.78,
       exposure: -0.35,
       ambient: 1.19,
-      // Ring opening and pole tilt share an angular range and follow one oscillator.
-      audioOrbit: 41,
+      audioReturnEchoCross: 92,
       audioNoise: 3,
       audioEqTrim: -2.8,
       audioDrift: 63,
       audioDetune: 5,
       audioBells: 21,
       audioPad: 73,
+      // Ring opening and pole tilt share an angular range and follow one oscillator.
       routes: { ringPitch: 1, earthTilt: 1, glitterGain: 2 },
     },
     dissolve(27, 5),
@@ -613,7 +613,8 @@ export const orbitTour = [
       audioTapeBLevel: -0.3,
       audioVowel: 28,
       audioDrift: 35,
-      audioOrbit: 86,
+      audioReturnEchoCross: 100,
+      audioReturnEchoFeedback: 56,
       audioChoir: 39,
       routes: { stormEye: 1, limbPower: 2 },
     },

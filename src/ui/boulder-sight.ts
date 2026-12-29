@@ -1,6 +1,6 @@
-import { rockMesh } from '../sim/rock-shapes'
-import type { Pose } from './boulder-painter'
-import { eye } from './boulder-view'
+import { rockMesh } from '@waterfallsim/studio/scene/rock-shapes'
+import type { Pose } from '@waterfallsim/studio/ui/boulder-painter'
+import { eye } from '@waterfallsim/studio/ui/boulder-view'
 
 /** Points of the drawing in meters, seen from the eye on the plane at depth 0:
  * `left` and `low` are the first, `step` is how far apart they are. */

@@ -1,19 +1,19 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { insertBlock } from './channel-status'
-import { deviceKeys, isReturn, trackName, type TrackId } from '../sim/insert-design'
-import { deckKey, deckProgram, tapePower } from '../sim/tape-address'
-import type { Settings } from '../sim/settings'
-import { RackConnection } from './rack-audio'
-import { returnStatus } from './return-status'
-import { serviceChoices, serviceKeys, type ServiceField } from '../sim/tape-service-design'
-import type { TapeFrame } from '../sim/tape-kernel'
-import './tape-scope'
-import { toggleButton } from './toggle-button'
-import { tapeSignalKeys, headDials, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '../sim/tape-design'
-import { SettingsPanel, type Field } from './fields'
-import './tape-meters'
-import './device-strip'
-import { reelBank } from './reel-bank'
+import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
+import { deviceKeys, isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { deckKey, deckProgram, tapePower } from '@waterfallsim/studio/scene/tape-address'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { serviceChoices, serviceKeys, type ServiceField } from '@waterfallsim/studio/scene/tape-service-design'
+import type { TapeFrame } from '@waterfallsim/studio/scene/tape-kernel'
+import '@waterfallsim/studio/ui/tape-scope'
+import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
+import { tapeSignalKeys, headDials, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '@waterfallsim/studio/scene/tape-design'
+import { SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/tape-meters'
+import '@waterfallsim/studio/ui/device-strip'
+import { reelBank } from '@waterfallsim/studio/ui/reel-bank'
 import chassis from './styles/valve-bank.css'
 import styles from './styles/tape.css'
 
@@ -132,7 +132,8 @@ export class TapeStudio extends SettingsPanel {
         <div class="service-grid" aria-label=${title}>
           ${fields.map(field => this.serviceField(field))}
         </div>
-        <p>${title === 'Heads' && model < .5 ? 'Choose Physical head or 911 reference in Alignment to hear the dimensions.'
+        <p>${Math.round(this.settings[this.key('Machine')]) === 6 ? 'DAT uses its own clock. Trim and Mix still apply. Analog settings are retained for the next reel.'
+          : title === 'Heads' && model < .5 ? 'Choose Physical head or 911 reference in Alignment to hear the dimensions.'
           : title === 'Flange' ? 'Manual follows pressure. Select Triggered and use Throw reel for a single pass.'
           : title === 'Noise' ? 'Raise Hiss on the deck for tape noise. Continuous keeps it between notes.'
           : model >= 1.5 ? '911 replaces the stock. Recall 911 · 15 for the 320 nWb/m NAB alignment.'
@@ -153,7 +154,7 @@ export class TapeStudio extends SettingsPanel {
     const standard=tapeSpeeds.some(speed=>speed===ips)
     return html`<device-strip .field=${bypass} label="Tape" .subject=${trackName(id)+' tape'}
         .hint=${wet?'Process this return with tape. Off keeps the head settings and all other devices.':'Process this strip with stereo tape. Turning off preserves the current mix and head settings.'}
-        .mix=${wet ? undefined : k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
+        .mix=${k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(bypass,'Tape bypass')}</div>
         <label class="ips">Speed
           <select aria-label="Standard tape speed" aria-description="Set a standard speed in inches per second. Use Speed below for continuous adjustment."
@@ -164,6 +165,10 @@ export class TapeStudio extends SettingsPanel {
         </label>
       </device-strip>
       <section class="deck" aria-label=${trackName(id)+' stereo tape'}>
+        <div class="recorder">
+          ${this.indexed(this.key('Machine'), 'Recorder')}
+          ${this.indexed(this.key('Digital'), 'DAT clock')}
+        </div>
         <tape-meters .reference=${s[this.key('Reference')]} .lane=${lane} .running=${this.running} .status=${this.status()} .reader=${this.reader}
           .speed=${s[key]} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
         <div class="row tone">
@@ -172,13 +177,13 @@ export class TapeStudio extends SettingsPanel {
         </div>
         ${reelBank(field => s[this.key(field)],
           (field, label) => this.indexed(this.key(field), label), field => this.head(field),
-          this.running && s[bypass] < .5 && (wet || s[k.audioTapeMix]) ? this.readValves : undefined)}
+          this.running && s[bypass] < .5 && (!k.audioTapeMix || s[k.audioTapeMix]) ? this.readValves : undefined)}
         <div class="row">
           ${this.head('Speed')}${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}
           ${this.head('Wear')}${this.head('Hiss')}
         </div>
         ${this.service()}
-        ${wet?nothing:html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}</div>`}
+        ${k.audioTapeMix?html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}</div>`:nothing}
       </section>`
   }
 }

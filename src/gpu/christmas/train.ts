@@ -1,5 +1,5 @@
-import { giftUnit, heightIn, standReach, type Field } from './heap'
-import type { ChristmasTree, Point3 } from './shape'
+import { giftUnit, heightIn, standReach, type Field } from '@waterfallsim/studio/graphics/christmas/heap'
+import type { ChristmasTree, Point3 } from '@waterfallsim/studio/graphics/christmas/shape'
 
 /** Waves in the height of the track on its way around: so many that it follows
  * the ground, and so few that no train derails. */

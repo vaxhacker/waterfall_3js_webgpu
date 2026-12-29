@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import group from './styles/choice-group.css'
 import styles from './styles/choice-keys.css'
 
 export interface ChoiceKey {
@@ -13,7 +14,7 @@ export interface ChoiceKey {
  * choice and hears `choice` with the name of the key. */
 export class ChoiceKeys extends LitElement {
   static override properties = { keys: { attribute: false }, chosen: {}, name: {} }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, group, styles]
   declare keys: readonly ChoiceKey[]
   declare chosen: string
   declare name: string

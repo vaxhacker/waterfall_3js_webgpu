@@ -1,5 +1,5 @@
 import tools from './config/tools.json'
-import type { Tool } from '../sim/settings'
+import type { Tool } from '@waterfallsim/studio/scene/settings'
 
 /** Shared paths keep the app row, title bar and dock on the same artwork. */
 export const toolGlyphs = {

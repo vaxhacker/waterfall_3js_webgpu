@@ -61,7 +61,7 @@ Every instrument in [apps.ts](../../src/ui/apps.ts) has a [`defineApp`](../../sr
 
 | Part | Files | Lines | Needs |
 | --- | ---: | ---: | --- |
-| [Lisp](../../src/sim/lisp.ts) | 1 | 450 | nothing |
+| [WaterfallScript](../../src/sim/waterfall-script.ts) | 1 | 530 | Babel parser |
 | [WGSL linker](../../src/gpu/shader-source.ts): joins shaders and keeps what is used | 1 | 74 | nothing |
 | [GPU timer](../../src/gpu/timer.ts) | 1 | 48 | nothing |
 | [Color scope](../../src/gpu/color-scope.ts) | 1 | 124 | Three.js |
@@ -95,7 +95,7 @@ Both tables count every line a part brings along, Three.js and Lit not included.
 
 ### Suggested order
 
-1. Put `packages/` in this repository and move Lisp, the WGSL linker and the interface kit there. The app imports them from there, so they stay tested.
+1. Put `packages/` in this repository and move WaterfallScript, the WGSL linker and the interface kit there. The app imports them from there, so they stay tested.
 2. Water physics, then the sound engine.
 3. Publish one only once a second program uses it. Most of these have a single caller today, so their interfaces are untested.
 

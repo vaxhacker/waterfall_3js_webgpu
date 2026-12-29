@@ -1,12 +1,14 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { ScenePart } from './scene-part'
-import { HeldSettings } from './held-value'
-import { capsules, fieldMics, micKey, tracks, type FieldMix, type Stand } from '../sim/field-mic-design'
-import { emit } from './events'
-import { toggleButton } from './toggle-button'
-import { micDrawing, micInks } from './field-mic-drawings'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { controls, defaults } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { capsules, fieldMics, micKey, tracks, type FieldMix, type Stand } from '@waterfallsim/studio/scene/field-mic-design'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
+import { micDrawing, micInks } from '@waterfallsim/studio/ui/field-mic-drawings'
 import inputs from './styles/field-mic-inputs.css'
 import styles from './styles/field-stand-controls.css'
 
@@ -15,17 +17,18 @@ export const pattern = {
   omni: 'Omnidirectional', pair: 'Stereo', sphere: 'Rotating stereo', water: 'Submerged', rock: 'Contact',
 }
 
-export function micRange(mix: FieldMix, saved: FieldMix, ranges: HeldSettings, key: keyof FieldMix, label: string, edit: (patch: Partial<FieldMix>) => void) {
-  const [name, min, max, step, unit] = fieldMics.controls[key]
+export function micRange<K extends keyof FieldMix | 'audioField'>(mix: Record<K, number>, saved: Record<K, number>,
+  ranges: HeldSettings, key: K, label: string, edit: (patch: Partial<FieldMix & { audioField: number }>) => void) {
+  const [name, min, max, step, unit] = controls[key]
   const v = ranges.value(key, saved[key])
   const format = (value: number) => key.endsWith('Level') && value <= -60 ? '−∞' : Math.round(value) + unit
   const read = format(v), live = format(mix[key])
-  return keyed(key, html`<label class="adjust" data-tip=${fieldMics.advice[key]}>
+  return keyed(key, html`<label class="adjust" data-tip=${advice[key]}>
     <span>${label}</span>
-    <input type="range" data-setting=${key} aria-label=${name} aria-description=${fieldMics.advice[key]}
+    <input type="range" data-setting=${key} aria-label=${key === 'audioField' ? 'Field level' : name} aria-description=${advice[key]}
       aria-valuetext=${read === live ? read : `${read} · Live ${live}`} min=${min} max=${max}
       step=${step} .value=${String(v)} style=${`--value:${(v - min) / (max - min) * 100}%`}
-      @dblclick=${() => edit({ [key]: fieldMics.defaults[key] })}
+      @dblclick=${() => edit({ [key]: defaults[key] })}
       @pointerdown=${(e: PointerEvent) => ranges.press(e, key, v)}
       @keydown=${inputDispatcher.focused((e: KeyboardEvent) => ranges.key(e, key, v))}
       @input=${(e: Event) => {
@@ -90,7 +93,6 @@ class FieldStandControls extends ScenePart {
       <div class="buttons">
         ${(['Position', 'Channel'] as const).map(text =>
           toggleButton({ text, pressed: this.page === text }, () => emit(this, 'stand-page', text)))}
-        <button type="button" ?disabled=${!id} aria-label=${`Remove mic ${n}`} @click=${() => emit(this, 'remove-mic', n)}>Remove</button>
       </div>
       ${this.page === 'Position' ? html`<div class="buttons rails" role="group" aria-label="Placement rail">
           ${tracks.map((text, i) => toggleButton({

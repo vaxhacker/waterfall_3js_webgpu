@@ -1,4 +1,4 @@
-import type { Space } from './reverb-design'
+import type { Space } from '@waterfallsim/studio/scene/reverb-design'
 
 // Yield between blocks on slower devices. A new room can be prepared
 // without stalling the audio scheduler or the foreground animation.

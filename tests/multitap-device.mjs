@@ -75,12 +75,22 @@ export async function checkMultitapDevice(page, bundle) {
   const tap = n => button(`Tap ${n}`)
   const preset = field('Return A Echo preset')
   const draw = async (a, b, cancel = false) => {
+    // Explorer centers the precise dial. The drawing surface above it can
+    // be clipped by the mixer, so bring the ruler into view before measuring.
+    await panel.locator('tap-ruler').scrollIntoViewIfNeeded()
     const start = await tap(a).locator('.track').boundingBox()
     const end = await tap(b).locator('.track').boundingBox()
     await page.mouse.move(start.x + start.width / 2, start.y + start.height * 0.25)
     await page.mouse.down()
     await page.mouse.move(end.x + end.width / 2, end.y + end.height * 0.75, { steps: 3 })
-    if (cancel) await page.keyboard.press('Escape')
+    if (cancel) {
+      assert.ok(await read(`audioReturnEchoTap${a}Level`) > 70, 'the stroke reached the tap before cancellation')
+      if (await panel.evaluate(el => el.held?.has('mist'))) {
+        assert.ok((await read('octopus')).targets[0].at > 70)
+        assert.equal(await read('mist'), 60)
+      }
+      await page.keyboard.press('Escape')
+    }
     await page.mouse.up()
   }
   try {

@@ -1,4 +1,5 @@
 import { launcher, checkLauncher } from './app-launcher.mjs'
+import { checkRanch } from './heydude-window.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
@@ -7,7 +8,7 @@ export const apps = {
   bindings: 'bindings-studio',
   pathfinder: 'pathfinder-studio',
   ditto: 'ditto-editor',
-  lisp: 'lisp-listener',
+  waterfallscript: 'script-listener',
   events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',
@@ -55,6 +56,8 @@ export const apps = {
   pelt: 'pelt-studio',
   toxic: 'toxic-studio',
   hush: 'hush-studio',
+  felis: 'felis-studio',
+  heydude: 'heydude-studio',
   oldgrowth: 'old-growth-studio',
   tinsel: 'tinsel-studio',
   forecast: 'local-forecast',
@@ -84,6 +87,7 @@ export const apps = {
   wf2080: 'wf2080-studio',
   wf33: 'wf33-studio',
   leakypipe: 'leakypipe-studio',
+  noisemachine: 'noise-machine-studio',
   puremoods: 'puremoods-studio',
   beatdevil: 'beat-devil-studio',
   sankyoku: 'sankyoku-studio',
@@ -92,10 +96,12 @@ export const apps = {
   liquid: 'liquid-mixer',
   headworks: 'headworks-studio',
   boulder: 'boulder-studio',
+  entrances: 'entrances-studio',
   cliffz: 'cliffz-studio',
   flood: 'flood-studio',
   ripplez: 'ripplez-studio',
   stacks: 'stacks-studio',
+  farbank: 'farbank-studio',
   whitewater: 'whitewater-studio',
   foam: 'foam-studio',
   wrlds: 'wrlds-studio',
@@ -126,10 +132,40 @@ const simulation = (fixture) =>
     paused: el.lab.sim.paused,
   }))
 
+// A window may offer a filter as soon as it has shown real route rows.
+// Observe the public event before opening it, independently of the header.
+export async function watchWindowActions(fixture) {
+  await fixture.evaluate(root => {
+    root.addEventListener('routes-available', event => {
+      const path = event.composedPath()
+      if (path.some(el => el instanceof Element && el.matches('rack-add, app-preview'))) return
+      const owner = path.find(el => el instanceof Element && el.matches('studio-window'))
+      if (owner) owner.hasTestRoutes = true
+    }, true)
+  })
+}
+
+export async function checkWindowActions(shell) {
+  const { id, heading, routes, labels, pressed } = await shell.evaluate(async el => {
+    await el.updateComplete
+    const bar = el.shadowRoot.querySelector('section.glass > header')
+    return {
+      id: el.id, heading: el.heading, routes: !!el.hasTestRoutes,
+      labels: [...bar.querySelectorAll('button')].map(button => button.getAttribute('aria-label')),
+      pressed: bar.querySelector('button.used-routes')?.getAttribute('aria-pressed'),
+    }
+  })
+  const expected = [`Fold ${heading}`, `Close ${heading}`]
+  if (routes) expected.unshift(`Used routes only · ${heading}`)
+  assert.deepEqual(labels, expected, `${id} title actions`)
+  assert.equal(pressed, routes ? 'false' : undefined, `${id} must start with all routes visible`)
+}
+
 /** Opens these apps from the menu, folds them, opens them again and closes
  * them. Every open window makes each frame slower for all of them, eight times
  * slower with forty open, so give it a dozen or so at a time. */
 export async function checkAppWindows(fixture, page, some) {
+  await watchWindowActions(fixture)
   const menu = launcher(fixture)
   const state = () => simulation(fixture)
   const initial = await state()
@@ -139,8 +175,7 @@ export async function checkAppWindows(fixture, page, some) {
     const shell = fixture.locator('studio-window#' + id)
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
-    const actions = await shell.evaluate(el => el.shadowRoot.querySelectorAll('section.glass > header button').length)
-    assert.equal(actions, 2, `${id} should only offer fold and close`)
+    await checkWindowActions(shell)
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
     if (id === 'octopus') await (await import('./octopus-device.mjs')).checkOctopus(shell.locator(tag), page)
     if (id === 'suno') {
@@ -236,6 +271,12 @@ export async function checkAppMenu(fixture, page) {
   )
   await fixture.locator('#steel').getByRole('button', {name:/^Close /}).first().click()
   await fixture.locator('#steel').waitFor({state:'detached'})
+  await mobile.choose('heydude')
+  const ranch = fixture.locator('studio-window#heydude')
+  await checkRanch(ranch.locator('heydude-studio'))
+  await ranch.getByRole('button', { name: /^Close / }).first().click()
+  await ranch.waitFor({ state: 'detached' })
+  assert.deepEqual(await state(), initial)
 }
 
 // Exercise the real event path through the window and back to the simulator.

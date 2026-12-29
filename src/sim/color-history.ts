@@ -1,7 +1,7 @@
-import { colorDefaults, type ColorSettings } from './color'
-import { EditLinks } from './edit-links'
-import type { Settings } from './settings'
-import { isGradeKey, type GradeSettings } from './zones'
+import { colorDefaults, type ColorSettings } from '@waterfallsim/studio/scene/color'
+import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { isGradeKey, type GradeSettings } from '@waterfallsim/studio/scene/zones'
 
 type Values = GradeSettings & ColorSettings & { dyeMask?: number }
 type Key = keyof Values

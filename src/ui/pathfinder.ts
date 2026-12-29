@@ -1,17 +1,17 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { Euler } from 'three'
-import { PilotControls, actions, pilotMap, type PilotAction } from '../controls/pilot'
-import { sourceLabel, type InputOwner } from '../controls/devices'
-import { response, shapes, type Shape } from '../controls/bindings'
-import type { CameraRig } from '../sim/camera'
-import { Flight, centered, duration, neutral, type Sticks, type Track } from '../sim/pathfinder'
-import { emit } from './events'
-import type { FlightTrials } from '../achievements/flight'
-import type { Terrain } from '../sim/terrain'
-import { FlightChart } from './flight-chart'
-import { openScenePath, scenePath } from '../path-store'
-import type { StudioWindow } from './studio-window'
+import { PilotControls, actions, pilotMap, type PilotAction } from '@waterfallsim/studio/controls/pilot'
+import { sourceLabel, type InputOwner } from '@waterfallsim/studio/controls/devices'
+import { response, shapes, type Shape } from '@waterfallsim/studio/controls/bindings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { Flight, centered, duration, neutral, type Sticks, type Track } from '@waterfallsim/studio/scene/pathfinder'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { FlightTrials } from '@waterfallsim/studio/achievements/flight'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { FlightChart } from '@waterfallsim/studio/ui/flight-chart'
+import { openScenePath, scenePath } from '@waterfallsim/studio/app/path-store'
+import type { StudioWindow } from '@waterfallsim/studio/ui/studio-window'
 import panel from './samples/pilot.webp'
 import style from './styles/pathfinder.css'
 
@@ -33,7 +33,7 @@ class PathfinderStudio extends LitElement {
   static override properties = {
     pathClock: { attribute: false }, rig: { attribute: false }, terrain: { attribute: false }, sceneName: {}, preview: { type: Boolean },
   }
-  declare pathClock?: import('../sim/path-clock').PathClock
+  declare pathClock?: import('@waterfallsim/studio/scene/path-clock').PathClock
   declare rig?: CameraRig
   declare terrain?: Terrain
   private readonly chart = new FlightChart()

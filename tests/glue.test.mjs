@@ -91,20 +91,25 @@ test('a move of Range glides to the new limit without a step', () => {
 
 // Run the exact minified source sent to audioWorklet.addModule. Supply a
 // message port, separate program and key buses, and k-rate parameters.
+function glueWorklet(rate) {
+  let Processor
+  const meters = []
+  runInNewContext(m.processorSource(), {
+    sampleRate: rate,
+    AudioWorkletProcessor: class {
+      port = { postMessage: (value) => meters.push({ ...value }) }
+    },
+    registerProcessor(name, implementation) {
+      assert.equal(name, m.processorName)
+      Processor = implementation
+    },
+  })
+  return { Processor, meters }
+}
+
 test('shipped Bus glue links both lookahead channels, follows external keys and retires cleanly', () => {
   for (const rate of [32000, 44100, 48000, 96000]) {
-    let Processor
-    const meters = []
-    runInNewContext(m.processorSource(), {
-      sampleRate: rate,
-      AudioWorkletProcessor: class {
-        port = { postMessage: (value) => meters.push({ ...value }) }
-      },
-      registerProcessor(name, implementation) {
-        assert.equal(name, m.processorName)
-        Processor = implementation
-      },
-    })
+    const { Processor, meters } = glueWorklet(rate)
     const descriptors = Processor.parameterDescriptors
     assert.deepEqual(Array.from(descriptors, (d) => d.name).sort(), [...m.glueKeys, 'detector'].sort())
     const params = {}
@@ -143,6 +148,46 @@ test('shipped Bus glue links both lookahead channels, follows external keys and 
     render([block()], 22.5, -16.5)
     processor.port.onmessage()
     assert.equal(processor.process([[left, right]], [output], params), false)
+  }
+})
+
+test('Glue forgets either bass channel through direct and gliding detector low cut bypass', () => {
+  const rate = 48000, size = 128
+  const { Processor, meters } = glueWorklet(rate)
+  const settings = { ...patch, audioGlueThreshold: -36, audioGlueRatio: 8, audioGlueAttack: 1, audioGlueRelease: 40 }
+  const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name, defaultValue }) =>
+    [name, Float32Array.of(settings[name] ?? defaultValue)]))
+  for (const glide of [false, true]) for (const ear of [0, 1]) {
+    const processor = new Processor()
+    const input = [new Float32Array(size), new Float32Array(size)]
+    const output = [new Float32Array(size), new Float32Array(size)]
+    function play(seconds, from, to, burst = false) {
+      const blocks = Math.ceil(rate * seconds / size)
+      meters.length = 0
+      let peak = 0
+      for (let b = 0; b < blocks; b++) {
+        // Sample the 8 ms setTargetAtTime ramp at Float32 k-rate. Even
+        // the first block of the return glide has a positive frequency.
+        const decay = glide ? Math.exp(-b * size / rate / .008) : 0
+        params.audioGlueHPF[0] = from * decay + to * (1 - decay)
+        for (let i = 0; i < size; i++) {
+          const t = ((b - blocks) * size + i) / rate
+          if (burst) input[ear][i] = .5 * Math.cos(2 * Math.PI * (glide ? 30 : 50) * t)
+          else input[0][i] = input[1][i] = .001 * Math.sin(2 * Math.PI * 1000 * t)
+        }
+        processor.process([input], [output], params)
+        for (const channel of output) for (const sample of channel) peak = Math.max(peak, Math.abs(sample))
+      }
+      return peak
+    }
+    const cut = glide ? 20 : 200
+    assert.ok(play(.25, cut, cut, true) > .01)
+    play(.7, cut, 0)
+    const parked = params.audioGlueHPF[0]
+    assert.equal(parked > 0, glide)
+    assert.ok(meters.at(-1).reduction < .001, 'release finished before re-entry')
+    assert.ok(play(.12, parked, 200) < 1e-7, 'no correction on either ear from the first block')
+    assert.ok(meters.every(reading => reading.reduction < .001))
   }
 })
 
@@ -193,7 +238,7 @@ test('matched power respects the 6 dB cap, and missing or silent keys cannot inj
   const deep = processor({ audioGlueMatch: 100 })(2)
   near(deep.match, 6, 0.01)
   assert.ok(deep.l < 0.15)
-  const duck = processor({ ...m.gluePresets.at(-1).patch, audioGlueMakeup: 12 })
+  const duck = processor({ ...m.gluePresets.find(preset => preset.name === 'Duck test').patch, audioGlueMakeup: 12 })
   near(duck(0.2, 1, 0).l, 0)
   near(duck(0.2, 1).reduction, 30)
   near(duck(0.2).l, 0.5)
@@ -310,7 +355,8 @@ test('independent Glue circuits and color survive scene files, link compression 
     const k = m.deviceKeys(id)
     // Use a different pair on neighboring strips to catch an address that
     // silently reads the master or the first return instead of its owner.
-    Object.assign(edited, m.localPatch(id, { audioGlueModel: (i + 1) % 7, audioGlueColor: 3 * i }))
+    Object.assign(edited, m.localPatch(id, { audioGlueModel: (i + 1) % 7, audioGlueColor: 3 * i, audioGlueMachine: (i + 2) % 7 }))
+    delete old[k.audioGlueMachine]
     delete old[k.audioGlueModel]
     delete old[k.audioGlueColor]
   }
@@ -324,6 +370,8 @@ test('independent Glue circuits and color survive scene files, link compression 
       const k = m.deviceKeys(id)
       assert.equal(legacy[k.audioGlueModel], 0)
       assert.equal(legacy[k.audioGlueColor], 55)
+      assert.equal(legacy[k.audioGlueMachine], 0)
+      assert.equal(s[k.audioGlueMachine], (i + 2) % 7, id)
       assert.equal(s[k.audioGlueModel], (i + 1) % 7, id)
       assert.equal(s[k.audioGlueColor], 3 * i, id)
     }
@@ -331,4 +379,46 @@ test('independent Glue circuits and color survive scene files, link compression 
   assert.throws(() => m.validateSettings({ ...edited, audioGlueModel: 1.2 }), /Invalid glue circuit/)
   assert.throws(() => m.validateSettings({ ...edited, audioFxTapeBGlueModel: 7 }))
   assert.throws(() => m.validateSettings({ ...edited, audioFxFallsGlueColor: -1 }))
+})
+
+test('Hardware replaces the base circuit without feeding a second compressor or changing its saved setting', () => {
+  // The two selectors resolve to exactly one active cell. A saved optical
+  // or bridge setting behind a hardware selection must have no influence.
+  const signatures = new Set()
+  for (let audioGlueMachine = 1; audioGlueMachine <= 6; audioGlueMachine++) {
+    const signature = []
+    for (const audioGlueModel of [0, 1, 6]) {
+      const run = processor({ audioGlueMachine, audioGlueModel, audioGlueColor: 72, audioGlueAttack: 7 })
+      signature.push([run(.002), run(.024), run(.04, -1, 0)])
+    }
+    assert.deepEqual(signature[0], signature[1])
+    assert.deepEqual(signature[0], signature[2])
+    assert.ok(signature[0].every(hit => Number.isFinite(hit.l) && Number.isFinite(hit.r)))
+    signatures.add(JSON.stringify(signature[0]))
+  }
+  assert.equal(signatures.size, 6)
+})
+
+test('Hardware reuses the minified worklet cell fade and restores the selected base circuit', () => {
+  let Processor
+  runInNewContext(m.processorSource(), {
+    sampleRate: 48000,
+    AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_, implementation) { Processor = implementation },
+  })
+  const s = { ...patch, audioGlueModel: 2, audioGlueColor: 80 }
+  const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name, defaultValue }) =>
+    [name, Float32Array.of(s[name] ?? defaultValue)]))
+  const worklet = new Processor(), direct = m.glueKernel(48000)
+  const l = new Float32Array(128).fill(.52), r = new Float32Array(128)
+  const a = new Float32Array(128), b = new Float32Array(128), dl = new Float32Array(128), dr = new Float32Array(128)
+  for (const id of [0, 1, 6, 3, 2, 5, 4, 0]) {
+    s.audioGlueMachine = params.audioGlueMachine[0] = id
+    for (let i = 0; i < 10; i++) {
+      direct.process(s, -1, l, r, dl, dr)
+      worklet.process([[l, r]], [[a, b]], params)
+      assert.ok(a.every((v, j) => Math.abs(v - dl[j]) < 1e-6))
+      assert.ok(b.every(v => v === 0))
+    }
+  }
 })

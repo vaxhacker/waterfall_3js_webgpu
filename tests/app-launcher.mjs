@@ -30,7 +30,7 @@ async function checkLauncherFinishes(host) {
     try {
       for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon',
         'CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp']) {
-        menu.settings = { ...initial, theme }
+        menu.settings = Object.assign(window.copyToolbarSettings(initial), { theme })
         await menu.updateComplete
         await mark.updateComplete
         const { width, height } = key.getBoundingClientRect()
@@ -329,7 +329,10 @@ async function checkAppNames(host, page) {
   try {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await host.evaluate(el => {
-      el.settings = { ...el.settings, audioCarrier: 60, audioMixCarrierDry: 0, audioMixCarrierMute: 0 }
+      // Live frames inherit unchanged settings. The menu needs those too, including the liquid.
+      el.settings = Object.assign(window.copyToolbarSettings(el.settings), {
+        audioCarrier: 60, audioMixCarrierDry: 0, audioMixCarrierMute: 0,
+      })
     })
     await row.scrollIntoViewIfNeeded()
     await search.hover()
@@ -386,7 +389,7 @@ async function checkZoom(host, page) {
 }
 
 /** The mark of the previewed app must not wash out the selected row. */
-async function checkSelectedColors(root, page) {
+async function checkSelectedColors(root) {
   const { dialog, search } = launcher(root)
   await search.hover()
   for (const theme of ['Lagoon', 'DOS ASCII', 'Windows 3.11', 'NeXTSTEP', 'CDE'])
@@ -439,6 +442,34 @@ async function checkCaptions(root, page) {
     })
 }
 
+async function checkDirectoryFit(dialog, page) {
+  // A long app name in Educational must not push System out of the four-column grid.
+  for (const [width, height] of [[1366, 900], [1920, 1080], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const fit = await dialog.locator('.directory').evaluate((el) => ({
+      across: el.scrollWidth - el.clientWidth,
+      down: el.scrollHeight - el.clientHeight,
+    }))
+    assert.ok(fit.down <= 1 && fit.across <= 1, JSON.stringify({ width, height, fit }))
+  }
+}
+
+// Exercise the same grid as the full launcher test before starting a long release run.
+export async function checkAppDirectory(root, page, apps) {
+  const { trigger, dialog } = launcher(root)
+  await trigger.click()
+  const folders = dialog.locator('.folders-key')
+  assert.equal(await folders.getAttribute('aria-pressed'), 'true')
+  await folders.click()
+  await dialog.locator('app-preview').waitFor()
+  const options = dialog.getByRole('option')
+  const expected = [...Object.keys(apps), 'color', 'widget', 'timeline', 'mixer', 'input'].sort()
+  await options.nth(expected.length - 1).waitFor({ state: 'attached' })
+  assert.deepEqual((await options.evaluateAll(rows => rows.map(el => el.dataset.app))).sort(), expected)
+  await checkDirectoryFit(dialog, page)
+}
+
 /** The caption, the face and the marked row belong together. */
 async function checkPreviewPane(root, page) {
   const { dialog, search, trigger } = launcher(root)
@@ -457,16 +488,7 @@ async function checkPreviewPane(root, page) {
     assert.ok(Math.abs(hit[side] - face[side]) < 1, JSON.stringify({ hit, face }))
   // The search field explains itself in place, so nothing covers the list.
   assert.equal(await search.evaluate((el) => !!el.closest('[data-no-tips]')), true)
-  // A long app name in Educational must not push System out of the four-column grid.
-  for (const [width, height] of [[1366, 900], [1920, 1080], [1440, 900]]) {
-    await page.setViewportSize({ width, height })
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-    const fit = await dialog.locator('.directory').evaluate((el) => ({
-      across: el.scrollWidth - el.clientWidth,
-      down: el.scrollHeight - el.clientHeight,
-    }))
-    assert.ok(fit.down <= 1 && fit.across <= 1, JSON.stringify({ width, height, fit }))
-  }
+  await checkDirectoryFit(dialog, page)
   const [picture, stars] = [await box(preview.locator('.screen + .hit')), await box(dialog.locator('rating-rows'))]
   assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.
@@ -921,8 +943,10 @@ export async function checkAppFolders(root) {
   await preset.hover()
   await dialog.locator('.summary strong').getByText(/Four floor/).waitFor()
   const preview = dialog.locator('app-preview instrument-view')
-  const tempo = await preview.evaluate(el => el.base.audioTempo)
-  assert.equal(tempo, 118)
+  // Agate owns its rings. Only a full arrangement can replace the shared clock.
+  const tempo = JSON.parse(before).audioTempo
+  const pattern = el => [el.base.audioTempo, el.base.audioEuclid]
+  assert.deepEqual(await preview.evaluate(pattern), [tempo, 68])
   assert.equal(await state(), before)
   assert.equal(await dialog.locator('.tip').textContent(), tip)
   await agate.click()
@@ -937,7 +961,7 @@ export async function checkAppFolders(root) {
   await tree.locator('[data-bank="agate"]').click()
   await preset.click()
   await dialog.waitFor({ state: 'hidden' })
-  assert.equal(await root.evaluate(el => el.lab.settings.audioTempo), tempo)
+  assert.deepEqual(await root.evaluate(el => [el.lab.settings.audioTempo, el.lab.settings.audioEuclid]), [tempo, 68])
   assert.equal(await host.evaluate(el => el.expanded), false)
   console.log('App folders, shortcuts, passive previews and preset recall passed')
 }
@@ -960,12 +984,13 @@ export async function checkPresetManager(root, page) {
     await manager.getByRole('dialog').waitFor()
   }
   const tempo = () => root.evaluate(el => el.lab.settings.audioTempo)
+  const rings = () => root.evaluate(el => el.lab.settings.audioEuclid)
   await trigger.click()
   await dialog.locator('app-shortcuts [title="Agate"]').click()
   const agate = root.locator('studio-window#agate')
   await agate.locator('preset-picker select').waitFor()
   const header = agate.locator('section.glass > header').first()
-  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Fold Agate', 'Close Agate'])
+  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Used routes only · Agate', 'Fold Agate', 'Close Agate'])
   await open()
   assert.equal(await manager.getByLabel('Preset app').inputValue(), 'agate')
   const original = await tempo()
@@ -981,7 +1006,12 @@ export async function checkPresetManager(root, page) {
   await manager.getByLabel('Filter presets').fill('four')
   await click('Four floor')
   await manager.waitFor({ state: 'detached' })
-  assert.equal(await tempo(), 118)
+  assert.equal(await tempo(), original)
+  assert.equal(await rings(), 68)
+  // Give the saved pattern a distinct setting. An exact copy matches
+  // the factory preset too and cannot prove which bank supplied the edit.
+  await agate.getByRole('slider', { name: 'Mix level', exact: true }).press('ArrowLeft')
+  assert.equal(await rings(), 67)
   await open()
   await click('Update Rain')
   await click('Update')
@@ -994,19 +1024,21 @@ export async function checkPresetManager(root, page) {
   await page.setViewportSize(size)
   await click('Dust trail')
   await manager.waitFor({ state: 'detached' })
-  const rings = () => root.evaluate(el => el.lab.settings.audioEuclid)
   assert.equal(await rings(), 63)
-  assert.equal(await tempo(), 82)
+  assert.equal(await tempo(), original)
   await expandAgate()
   await tree.locator('[data-preset="Rain"][data-saved]').click()
-  assert.equal(await rings(), 68)
-  assert.equal(await tempo(), 82)
+  assert.equal(await rings(), 67)
+  assert.equal(await tempo(), original)
   const choice = root.locator('studio-window#agate preset-picker select')
   assert.equal(await choice.inputValue(), 'Rain')
   await choice.selectOption('Dust trail')
   assert.equal(await rings(), 63)
-  await choice.selectOption('Rain')
+  await choice.selectOption('Four floor')
   assert.equal(await rings(), 68)
+  await choice.selectOption('Rain')
+  assert.equal(await rings(), 67)
+  assert.equal(await choice.inputValue(), 'Rain')
   await open()
   await click('Delete Rain')
   await click('Cancel')
@@ -1014,11 +1046,11 @@ export async function checkPresetManager(root, page) {
   await click('Delete')
   assert.equal(await manager.getByRole('button', { name: 'Rain', exact: true }).count(), 0)
   assert.equal(await saved.count(), 0)
-  assert.notEqual(original, await tempo())
+  assert.equal(await rings(), 67)
   const apps = manager.getByLabel('Preset app')
   for (const id of ['history', 'widget', 'timeline']) assert.equal(await apps.locator(`option[value="${id}"]`).count(), 0)
   await click('Close presets')
-  assert.equal(await tempo(), 82)
+  assert.equal(await tempo(), original)
   console.log('Preset manager save, rename, recall, update, tree and delete passed')
 }
 
@@ -1073,7 +1105,8 @@ export async function checkCustomFolders(root, page) {
   await pin.dragTo(named('Newbies'))
   await tree.locator('[data-folder=Newbies] ~ ul .pin[data-preset="Four floor"]').click()
   await agate.waitFor()
-  assert.equal(await root.evaluate(el => el.lab.settings.audioTempo), 118)
+  assert.deepEqual(await root.evaluate(el => [el.lab.settings.audioTempo, el.lab.settings.audioEuclid]),
+    [JSON.parse(before).audioTempo, 68])
   assert.equal(await agate.locator('preset-picker select').inputValue(), 'Four floor')
   await trigger.click()
   await tree.getByRole('button', { name: 'Edit Late night' }).click()

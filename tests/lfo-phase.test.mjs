@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+    export {cycleName, cycleMs, cycleTime, cycleChanged} from './src/ui/lfo-clock'
     export {Crossfader} from './src/sim/crossfader'
     export {advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo} from './src/sim/modulation'
     export {channels, preset, presets} from './src/sim/settings'
@@ -16,7 +17,7 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', loader: { '.bin': 'binary' },
 })
-const { Crossfader, advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo, channels, preset, presets, keepBlend, SlideTrack, cueSettings, tours } =
+const { cycleName, cycleMs, cycleTime, cycleChanged, Crossfader, advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo, channels, preset, presets, keepBlend, SlideTrack, cueSettings, tours } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const day = 86400, dt = 1 / 60
@@ -169,4 +170,30 @@ test('in a mix the sound of each scene keeps the speed of its own LFOs', () => {
   const { settings } = mix.slot('A')
   mix.slot('A').settings = retuneEdit(settings, { ...settings, rateA: .6 }, sim.signalTime)
   for (let k = 0; k < 60; k++) step('after an edit')
+})
+
+test('each ratio clock reports the sounding period and follows only its own tempo and Sync', () => {
+  for (const id of channels) {
+    const key = `division${id}`, sync = `sync${id}`
+    const s = { ...preset(0), tempo: 90, audioTempo: 120, [sync]: true, [key]: 1.5 }
+    assert.equal(cycleChanged(key, s, { ...s, tempo: 180 }), true)
+    assert.equal(cycleChanged(key, s, { ...s, audioTempo: 180 }), false)
+    assert.equal(cycleChanged(key, s, { ...s, [sync]: false }), true)
+    assert.equal(cycleChanged(key, { ...s, [sync]: false }, { ...s, [sync]: false, tempo: 180 }), false)
+    assert.equal(cycleMs(key, s), 1000)
+    assert.equal(cycleMs(key, { ...s, tempo: 180 }), 500)
+    assert.equal(cycleMs(key, { ...s, audioTempo: 180 }), 1000)
+    assert.equal(cycleMs(key, { ...s, [sync]: false }), undefined)
+    assert.equal(cycleMs(`rate${id}`, s), undefined)
+    for (let i = 1; i <= 128; i++) {
+      const beats = i / 4
+      assert.ok(Math.abs(cycleMs(key, { ...s, [key]: beats }) - 60000 * beats / 90) < 1e-8)
+    }
+  }
+  assert.equal(cycleName(.25), '4 per beat')
+  assert.equal(cycleName(1.5), '1 beat + 2 steps')
+  assert.equal(cycleName(1.375), '1.375 beats')
+  assert.equal(cycleName(32), '8 bars')
+  assert.equal(cycleTime(1000 / 3), '333 ms')
+  assert.equal(cycleTime(16000), '16 s')
 })

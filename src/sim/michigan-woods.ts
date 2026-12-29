@@ -1,7 +1,7 @@
-import type { ReelCue } from './reels'
-import { habitat } from './scene-sounds'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import { habitat } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The falls in the woods near Grand Marais, Michigan.
 const fall = shoot(

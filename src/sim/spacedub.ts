@@ -1,4 +1,4 @@
-import type { SpaceFrame } from './space-design'
+import type { SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 
 type Frame = SpaceFrame
 /** Four diffuse paths feed a wandering band-pass. The returning band is

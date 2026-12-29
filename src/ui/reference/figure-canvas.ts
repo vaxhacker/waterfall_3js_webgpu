@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import styles from '../styles/figure-canvas.css'
-import { VisibleMeter } from '../visible-meter'
-import type { Ink } from './brush'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
 
 export type Paint = (ink: Ink, seconds: number) => void
 const still = matchMedia('(prefers-reduced-motion: reduce)')

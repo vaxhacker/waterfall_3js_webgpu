@@ -1,0 +1,92 @@
+name: WaterfallSim SDK
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sdk:
+    name: Public imports and clean SDK builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Reject every private implementation import
+        run: npm run check:sdk
+      - name: Test five Core installs, desktop and touch controls, and offline audio
+        run: npm run test:sdk -- --browser
+      - name: Rebuild, type-check and boot the installed simulator, viewer and video desk
+        run: npm run test:sdk:studio -- --check --browser
+
+  simulator:
+    name: WaterfallSim / ${{ matrix.suite }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [simulation.test, types, offline]
+        include:
+          - { suite: studio-suites, shard: '1/8' }
+          - { suite: studio-suites, shard: '2/8' }
+          - { suite: studio-suites, shard: '3/8' }
+          - { suite: studio-suites, shard: '4/8' }
+          - { suite: studio-suites, shard: '5/8' }
+          - { suite: studio-suites, shard: '6/8' }
+          - { suite: studio-suites, shard: '7/8' }
+          - { suite: studio-suites, shard: '8/8' }
+          - { suite: world-suites, shard: '1/4' }
+          - { suite: world-suites, shard: '2/4' }
+          - { suite: world-suites, shard: '3/4' }
+          - { suite: world-suites, shard: '4/4' }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Run the CPU suite with the repository test scheduler
+        if: matrix.suite != 'offline' && matrix.suite != 'types'
+        env:
+          CASCADE_TEST_WORKERS: '2'
+          CASCADE_TEST_BATCH_SIZE: ${{ matrix.suite == 'world-suites' && '1' || '4' }}
+          CASCADE_TEST_SHARD: ${{ matrix.shard }}
+        run: node tests/parallel.mjs --cpu tests/${{ matrix.suite }}.mjs
+      - name: Check rack and limiter controls at 44.1 and 48 kHz
+        if: matrix.suite == 'simulation.test'
+        env:
+          RATES: '44100,48000'
+        run: node tests/dial-response.mjs
+      - name: Check strip inserts, live captures and EQ+ order in offline Chrome
+        if: matrix.suite == 'simulation.test'
+        run: node tests/insert-response.mjs
+      - name: Check meter units, readings and chart labels at desktop and phone widths
+        if: matrix.suite == 'simulation.test'
+        run: node tests/spectra-meters-device.mjs
+      - name: Check the entire checkout, including the standalone examples
+        if: matrix.suite == 'types'
+        run: |
+          npm run check:clean
+          npm run lint
+          node_modules/.bin/biome lint --diagnostic-level=error examples packages/sdk
+      - name: Check the catalog and run the offline build in Chrome with software WebGPU
+        if: matrix.suite == 'offline'
+        run: |
+          npm run catalog -- --check
+          npm run test:browser -- --smoke-only --textures

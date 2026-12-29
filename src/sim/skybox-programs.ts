@@ -1,6 +1,6 @@
-import { terminal } from './night-effects'
-import { suns } from './suns'
-import type { Parameter, Settings } from './settings'
+import { terminal } from '@waterfallsim/studio/scene/night-effects'
+import { suns } from '@waterfallsim/studio/scene/suns'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 const picture = [
   'backdrop', 'skyPower', 'skyContrast', 'skySaturation', 'skyBlur', 'skyYaw', 'skyRise', 'skyDrift',

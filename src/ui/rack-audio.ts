@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit'
-import type { RackAudio } from '../sim/sound'
-import { emit } from './events'
+import type { RackAudio } from '@waterfallsim/studio/scene/sound'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 type Reader = () => RackAudio | undefined
 const request = 'get-rack-audio'

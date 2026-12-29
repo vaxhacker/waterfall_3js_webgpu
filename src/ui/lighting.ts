@@ -1,9 +1,9 @@
-import { beamRecipes } from '../sim/illumination'
-import type { Recipe } from './preset-picker'
-import { fixtures, type lampParts } from '../sim/lighting'
-import type { Field } from './fields'
-import type { Parameter } from '../sim/settings'
-import type { ParameterBankSpec } from './parameter-bank'
+import { beamRecipes } from '@waterfallsim/studio/scene/illumination'
+import type { Recipe } from '@waterfallsim/studio/ui/preset-picker'
+import { fixtures, type lampParts } from '@waterfallsim/studio/scene/lighting'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 /** Both point and strip lamps can follow the shared circuit. */
 export const lampBanks = fixtures.map((id) => {

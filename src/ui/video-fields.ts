@@ -1,5 +1,5 @@
-import { dialsOf, switcherDials, type Switcher, type SwitcherDial } from '../sim/switcher'
-import { rangeField } from './range-field'
+import { dialsOf, switcherDials, type Switcher, type SwitcherDial } from '@waterfallsim/studio/scene/switcher'
+import { rangeField } from '@waterfallsim/sdk/controls'
 
 export function videoFields(value: Switcher, set: (key: SwitcherDial, next: number) => void) {
   return dialsOf(value.name).map((key) => {

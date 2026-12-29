@@ -1,8 +1,8 @@
-import { realFalls } from '../sim/real-falls'
-import type { Settings } from '../sim/settings'
-import { surgeChoices, surgeShape } from '../sim/surge-kinds'
-import { surgeRepeat } from '../sim/surge-pattern'
-import type { ParameterBankSpec } from './parameter-bank'
+import { realFalls } from '@waterfallsim/studio/scene/real-falls'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { surgeChoices, surgeShape } from '@waterfallsim/studio/scene/surge-kinds'
+import { surgeRepeat } from '@waterfallsim/studio/scene/surge-pattern'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 /** The look with surges, which Stacks turns on as well. */
 export const tallAndHeavy = { realHeight: 60, realLight: 1, realCoarsen: 1, realGaps: .55, realClumps: .8, realPlume: .6, realVeil: .7, realSurges: 1, realPace: 1 }

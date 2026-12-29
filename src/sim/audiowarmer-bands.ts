@@ -1,4 +1,4 @@
-import type { halfBand } from './half-band'
+import type { halfBand } from '@waterfallsim/studio/scene/half-band'
 
 /**
  * Add only the extra harmonics of one band to the already oversampled sum.

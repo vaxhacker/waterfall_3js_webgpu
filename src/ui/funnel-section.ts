@@ -1,11 +1,11 @@
 import { html, LitElement, svg } from 'lit'
-import type { Settings } from '../sim/settings'
-import { controls } from '../sim/settings'
-import { whirlField } from '../sim/whirlpool'
-import './drag-target'
-import type { Pull } from './drag-target'
-import { emit } from './events'
-import { snap } from './press-drag'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
+import '@waterfallsim/studio/ui/drag-target'
+import type { Pull } from '@waterfallsim/studio/ui/drag-target'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/funnel-section.css'
 
 const wide = 300, tall = 84, level = 15, bed = 74

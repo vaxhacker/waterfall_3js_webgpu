@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { unit } from './machine-kit'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish, Point, Triangle } from '@waterfallsim/studio/graphics/architecture'
+import { unit } from '@waterfallsim/studio/graphics/machine-kit'
 
 const tau = 2 * Math.PI
 export const bell = (u: number) => Math.exp(-u * u)

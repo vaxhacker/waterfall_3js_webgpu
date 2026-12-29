@@ -1,9 +1,9 @@
-import { audioPresets } from './audio-design'
-import { withLiquid } from './liquids'
-import { once } from './once'
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
-import type { SlideOptions } from './slides'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
+import { withLiquid } from '@waterfallsim/studio/scene/liquids'
+import { once } from '@waterfallsim/studio/scene/once'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
 
 // A shot resolves to the same flat control values as a hand-built scene.
 // Only timing and transitions belong to the player.

@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
-import { branchMusic } from '../sim/branch-music'
-import type { Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
-import { matchesRecipe } from './preset-picker'
+import { branchMusic } from '@waterfallsim/studio/scene/branch-music'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import styles from './styles/control-stack.css'
 
 function guidance(s: Settings, routed: boolean, occupied: boolean) {

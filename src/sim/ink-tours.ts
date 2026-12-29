@@ -1,8 +1,8 @@
-import { habitat } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
-import { maskRecipes } from './mask'
-import { printRecipes } from './printmaking'
-import { sunRecipes } from './suns'
+import { habitat } from '@waterfallsim/studio/scene/scene-sounds'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { maskRecipes } from '@waterfallsim/studio/scene/mask'
+import { printRecipes } from '@waterfallsim/studio/scene/printmaking'
+import { sunRecipes } from '@waterfallsim/studio/scene/suns'
 
 const comix = shoot(
   {
@@ -188,7 +188,7 @@ export const inkCurrent = [
       audioRing3Pulses: 4,
       audioSynthLength: 1.2,
       audioBeat: 13,
-      audioOrbit: 19,
+      audioMixSynthTapeA: -14,
       audioEqTrim: -4.1,
       audioSynthPattern: 10,
       audioSynthTone: 1480,
@@ -474,7 +474,7 @@ export const blackIndex = [
       spray: 69,
       audioBellWidth: 24,
       audioBeat: 56,
-      audioDrive: 17,
+      audioToneDrumsLow: 1.1,
       audioBells: 28,
       audioEqTrim: -0.9,
       audioBreakPattern: 4,

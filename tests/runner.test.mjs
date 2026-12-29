@@ -18,8 +18,14 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
-  'meter-suite-device', // Muted Chrome, with optional review pictures.
+  'spectra-meters-device', // Muted Chrome, with optional review pictures.
+  'the-squirts/run', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release',
+  'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
+  'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
+  'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
+  'bells-master', 'dial-response', 'insert-response',
+  'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loading-priority-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'render-stress', 'rock-rebuilds', 'routing-matrix', 'scene-clipping', 'scene-performance',
@@ -380,7 +386,9 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
 // Keep the CLI fixtures separate from the parent test process.
 function fixtureEnv(cwd) {
   const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_BROWSER_CPUS', 'CASCADE_BROWSER_WORKERS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_TEST_BATCH_SIZE', 'CASCADE_TEST_SHARD',
+    'CASCADE_BROWSER_CPUS', 'CASCADE_BROWSER_WORKERS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN',
+    'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
     delete env[key]
   return env
 }
@@ -627,6 +635,39 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
   await assert.rejects(cpuPlan(['tests/cores.mjs'], 2), /nonempty list/)
   await assert.rejects(cpuPlan([...entries, 'tests/runner.test.mjs'], 2), /More than one CPU group/)
   await assert.rejects(cpuPlan([...entries, 'tests/gist-sharing.test.mjs'], 2), /More than one CPU group/)
+})
+
+test('smaller worker batches preserve every file, name filter and isolated timing test', async () => {
+  const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
+  const coverage = jobs => jobs.flatMap(job => job.files.map(file => [file, job.pattern]))
+  for (const entry of entries) {
+    const full = await testPlan(entry, 2, Number.MAX_SAFE_INTEGER)
+    for (const size of [1, 4]) {
+      const limited = await testPlan(entry, 2, size)
+      assert.ok(limited.together.every(job => job.files.length > 0 && job.files.length <= size))
+      assert.deepEqual(coverage(limited.together), coverage(full.together))
+      assert.deepEqual(limited.alone, full.alone)
+    }
+  }
+  for (const size of [0, -1, 2.5, NaN, Infinity])
+    await assert.rejects(testPlan(entries[0], 2, size), /CASCADE_TEST_BATCH_SIZE/)
+})
+
+test('CPU shards cover the full schedule once including filtered jobs and isolated tests', async () => {
+  const entries = ['tests/world-suites.mjs', 'tests/studio-suites.mjs']
+  const signature = jobs => jobs.map(job => JSON.stringify(job)).sort()
+  // Use the exact batch limits and runner counts in the SDK workflow.
+  for (const [entry, count, batch] of [[entries[0], 4, 1], [entries[1], 8, 4]]) {
+    const full = await cpuPlan([entry], 2, undefined, batch)
+    const plans = Array.from({ length: count }, (_, i) => cpuPlan([entry], 2, (i + 1) + '/' + count, batch))
+    const shards = await Promise.all(plans)
+    assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
+    assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
+    assert.ok(shards.every(part => part.together.length > 0))
+  }
+  for (const bad of ['0/4', '1/0', '5/4', '1/999', '1.5/4', '1'])
+    await assert.rejects(cpuPlan([entries[0]], 2, bad), /shard/)
+  await assert.rejects(cpuPlan(entries, 2, '1/4'), /shard/)
 })
 
 test('cost balancing spreads long files without changing group membership or import order', () => {

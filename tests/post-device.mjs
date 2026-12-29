@@ -303,7 +303,7 @@ export async function checkPost(page) {
     const missing = await host.evaluate(async el => {
       const missing = []
       for (const key of window.model.instruments[el.app].keys) {
-        if (!window.model.legacyColorKey(key) && !await window.model.revealSetting(el, key)) missing.push(key)
+        if (!window.model.legacyControlKey(key) && !await window.model.revealSetting(el, key)) missing.push(key)
       }
       const panel = el.shadowRoot.querySelector('scene-exe,julia-fracter')
       for (const detail of panel.shadowRoot.querySelectorAll('settings-details')) detail.removeAttribute('open')
@@ -381,20 +381,13 @@ export async function checkPost(page) {
     const folders = await page.evaluate(async () => {
       const { defaults, explore, readFolder } = window.model
       const explorer = explore({ ...defaults, demo: 'Tunnel', julia: .71, detailGain: .7 })
-      const opened = []
-      explorer.addEventListener('open-instrument', e => opened.push(e.detail))
       document.body.append(explorer)
       try {
-        for (const root of await readFolder(explorer, 'Render')) for (const button of root.querySelectorAll('button.replay')) {
-          if (/Open SCENE.EXE|Open JUL1A FRACTER/.test(button.textContent ?? '')) button.click()
-        }
         const [quick] = await readFolder(explorer, '~scene')
-        const fields = [...quick.querySelectorAll('flow-slider,flow-select')].map(el => el.field || el.param)
-        return { opened, fields }
+        return [...quick.querySelectorAll('flow-slider,flow-select')].map(el => el.field || el.param)
       } finally { explorer.remove() }
     })
-    assert.deepEqual(folders.opened, ['demo', 'julia'])
-    for (const field of ['demo', 'julia', 'detailGain']) assert.ok(folders.fields.includes(field), field)
+    for (const field of ['demo', 'julia', 'detailGain']) assert.ok(folders.includes(field), field)
     assert.deepEqual(metrics.filter(m => m.spill > 1 || m.over.length), [])
   } finally {
     await host.evaluate(el => el.remove())

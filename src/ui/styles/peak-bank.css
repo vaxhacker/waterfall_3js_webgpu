@@ -1,0 +1,40 @@
+:host { container-type: inline-size; display: grid; gap: 5px; width: 100%; }
+.row {
+  display: grid;
+  grid-template-columns: 31px minmax(0, 1fr) 42px;
+  gap: 12px;
+  align-items: center;
+  white-space: nowrap;
+}
+.row span { font-size: 13px; line-height: 1.08; }
+.scale span, .scale b { font: bold 10px/1 Arial, sans-serif; }
+.row span:last-child {
+  font: 12px/1.1 ui-monospace, monospace;
+  letter-spacing: 0;
+  color: #d1e5fe;
+  text-align: right;
+}
+.scale div { position: relative; height: 16px; }
+.scale b {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.scale b::after {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 4px;
+  margin: 2px auto 0;
+  background: #d3cfc7;
+}
+.bar {
+  height: 13px;
+  --gauge-fill: var(--peak-fill, linear-gradient(90deg, #77c8ff 0 63.64%, #ffaf52 63.64% 72.73%, #ff3b36 72.73%));
+  --gauge-bed: #222520;
+  --gauge-marker: #ffe986;
+}
+@container (width < 240px) {
+  .scale b:nth-child(even) { display: none; }
+  .row { gap: 10px; }
+  .row span:last-child { font-size: 11px; }
+}

@@ -181,7 +181,8 @@ async function checkSearchCut(app, page) {
   await app.evaluate(el => el.openInstrument('octopus'))
   try {
     const panel = app.locator('octopus-studio')
-    await panel.getByRole('button', { name: 'Change input' }).click()
+    await panel.getByRole('button', { name: 'Manual routing', exact: true }).click()
+    await panel.getByRole('button', { name: 'Change input', exact: true }).click()
     const field = await panel.locator('.source input[type=search]').elementHandle()
     await app.evaluate((el, input) => input.addEventListener('input', () => el.stepScene(1), { once: true }), field)
     await page.keyboard.type('mh')

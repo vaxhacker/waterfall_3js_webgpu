@@ -1,6 +1,6 @@
-import { liquidFraction, precipitationDrift, rainStrikes } from './weather-input'
-import { fireDynamics } from './environment'
-import type { Settings } from './settings'
+import { liquidFraction, precipitationDrift, rainStrikes } from '@waterfallsim/studio/scene/weather-input'
+import { fireDynamics } from '@waterfallsim/studio/scene/environment'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Only the first 16 doubles go to the GPU. A weather history also
 // carries two surface fractions, the partial strike and its scatter seed.

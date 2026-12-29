@@ -3,11 +3,11 @@
  * inside one another, and a coarser copy behind them that water, thrown things
  * and the shore of the pool are measured against.
  */
-import { crossing, gorgeForm, leaning, type GorgeForm } from '../sim/basalt-gorge'
-import { wetByLowerFall, wetByUpperFall } from '../sim/gorge-places'
-import type { Settings } from '../sim/settings'
-import type { Finish } from './architecture'
-import { OVERHANG } from './lake-cliff'
+import { crossing, gorgeForm, leaning, type GorgeForm } from '@waterfallsim/studio/scene/basalt-gorge'
+import { wetByLowerFall, wetByUpperFall } from '@waterfallsim/studio/scene/gorge-places'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish } from '@waterfallsim/studio/graphics/architecture'
+import { OVERHANG } from '@waterfallsim/studio/graphics/lake-cliff'
 
 type Point = [x: number, y: number, z: number]
 type Triangle = (

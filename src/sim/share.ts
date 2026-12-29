@@ -1,15 +1,15 @@
-import { entryCode } from './entry-code'
-import { linkScenes } from './link-releases'
-import { brand } from '../brand'
-import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
-import { Crossfader } from './crossfader'
-import { compactBoards, expandBoards } from './vintage-link'
-import { reels } from './reels'
-import { preset, presets } from './settings'
-import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
-import { Simulation } from './dynamics'
-import { debrisLimit } from './debris-design'
-import { CameraRig } from './camera'
+import { entryCode } from '@waterfallsim/studio/scene/entry-code'
+import { linkScenes } from '@waterfallsim/studio/scene/link-releases'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from '@waterfallsim/studio/scene/tours'
+import { Crossfader } from '@waterfallsim/studio/scene/crossfader'
+import { compactBoards, expandBoards } from '@waterfallsim/studio/scene/vintage-link'
+import { reels } from '@waterfallsim/studio/scene/reels'
+import { preset, presets } from '@waterfallsim/studio/scene/settings'
+import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from '@waterfallsim/studio/scene/config'
+import { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { debrisLimit } from '@waterfallsim/studio/scene/debris-design'
+import { CameraRig } from '@waterfallsim/studio/scene/camera'
 
 const prefix = '#scene=1.'
 const invalid = () => new Error('Invalid shared scene')
@@ -155,8 +155,14 @@ export async function shareURL(json: string, base: string) {
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
   // Preserve floating pieces, without including unrelated spray and throws.
   const debris = physics.bodies.filter((b: { debris?: string }) => b.debris)
+  // Contacts resolve in body order. Count only pieces that survive a link.
+  // Older readers ignore extra feed fields and put the checker first.
+  const checkerIndex = checker && debris.length ? simulation.bodies.slice(0, i).filter(b => b.debris).length : 0
+  let feed = physics.debrisFeed
+  if (checkerIndex) feed = { ...simulation.debrisFeed, checkerIndex }
+  else if (debris.length && !checker && physics.wakes) feed = { ...simulation.debrisFeed, wakes: physics.wakes }
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
-    undefined, physics.mossGrowth, physics.debrisFeed, debris.length ? debris : undefined]
+    undefined, physics.mossGrowth, feed, debris.length ? debris : undefined]
   while (tail.length && tail.at(-1) == null) tail.pop()
   const payload = (changes: unknown) => [name, changes, view, time, signalTime, riverTravel, paused, ...tail]
   // Keep the original wire form whenever it fits. Dense racks can share
@@ -210,6 +216,11 @@ export async function readShare(hash: string) {
     (!Array.isArray(checker) || checker.length !== 2 || checker[0]?.kind !== 'Checkerball')
   )
     throw invalid()
+  const bodies = [...(debris ?? [])]
+  const { checkerIndex = 0 } = debrisFeed ?? {}
+  if (!Number.isInteger(checkerIndex) || checkerIndex < 0 || checkerIndex > bodies.length || (checkerIndex && !checker))
+    throw invalid()
+  if (checker) bodies.splice(checkerIndex, 0, checker[0])
   const index = sceneIndex(name)
   const rig = new CameraRig(),
     sim = new Simulation()
@@ -233,7 +244,7 @@ export async function readShare(hash: string) {
       floodMemory,
       headworks: headworks ?? undefined,
       mossGrowth: mossGrowth ?? undefined,
-      debrisFeed: debrisFeed ?? undefined,
+      debrisFeed: debrisFeed == null ? undefined : { fraction: debrisFeed.fraction, sequence: debrisFeed.sequence },
       time,
       signalTime,
       riverTravel,
@@ -244,8 +255,8 @@ export async function readShare(hash: string) {
       dye,
       floor,
       remainder: remainder ?? 0,
-      bodies: [...(checker ? [checker[0]] : []), ...(debris ?? [])],
-      ...(checker && { wakes: checker[1] }),
+      bodies,
+      wakes: checker ? checker[1] : debris?.length ? debrisFeed?.wakes : undefined,
     },
   }
   // Validation also removes retired targets from routes and macro banks.

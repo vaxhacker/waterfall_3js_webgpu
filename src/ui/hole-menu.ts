@@ -1,7 +1,7 @@
-import { holeModels } from '../sim/blkhole-design'
-import { holeNetworks } from '../sim/blkhole-tail'
-import { drawHole } from './hole-sky'
-import { modelMenu } from './insert-model'
+import { holeModels } from '@waterfallsim/studio/scene/blkhole-design'
+import { holeNetworks } from '@waterfallsim/studio/scene/blkhole-tail'
+import { drawHole } from '@waterfallsim/studio/ui/hole-sky'
+import { modelMenu } from '@waterfallsim/studio/ui/insert-model'
 
 const notes = [
   'Eight paths spread evenly through the tail.',

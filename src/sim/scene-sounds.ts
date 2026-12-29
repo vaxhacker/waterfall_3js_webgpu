@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { fireTakes } from './fire-sound'
-import { synthPresets } from './sequencer'
-import { naturePresets } from './wildlife'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { fireTakes } from '@waterfallsim/studio/scene/fire-sound'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import { naturePresets } from '@waterfallsim/studio/scene/wildlife'
 
 // Small arrangements for the gallery. A layer sets only the controls it
 // names, so a place can combine a particular river, habitat and instrument.
@@ -10,6 +10,8 @@ export function habitat(name: keyof typeof naturePresets, seed: number, distance
     ...naturePresets[name],
     audioNatureSeed: seed,
     audioNatureDistance: distance,
+    audioCricketSeed: seed,
+    audioCricketDistance: distance,
     audioMixBirdsDry: 2.5,
     audioMixCricketsDry: 4,
   }
@@ -44,7 +46,7 @@ export const soundBeds = {
     audioGrainSize: 67,
     audioTapeBLevel: -8.5,
     audioDamping: 2450,
-    audioCutoff: 5110,
+    audioToneFieldHigh: -3.6,
   },
   storm: {
     audioRoar: 81,
@@ -75,7 +77,10 @@ export const soundBeds = {
     audioGrainSize: 428,
     audioPitch: -17,
     audioReverse: 67,
-    audioOrbit: 52,
+    audioMixGrainsTapeA: -7.8,
+    audioReturnEchoCross: 91,
+    audioReturnEchoBeats: 10,
+    audioReturnEchoHighCut: 3160,
     audioRoom: 17,
     audioLowCut: 147,
     audioTapeBLevel: 0.1,
@@ -99,7 +104,7 @@ export const soundBeds = {
     audioTapeBLevel: -0.1,
     audioLowCut: 134,
     audioDamping: 3190,
-    audioCutoff: 4640,
+    audioToneMetalHigh: -4.8,
   },
   molten: {
     ...fireTakes['Open furnace'],
@@ -118,7 +123,7 @@ export const soundBeds = {
     audioPad: 21,
     audioRoot: 65,
     audioDamping: 2090,
-    audioCutoff: 3030,
+    audioEqHighCut: 4050,
   },
   viscous: {
     audioResponse: 31,
@@ -134,7 +139,7 @@ export const soundBeds = {
     audioPitch: -19,
     audioSpread: 23,
     audioTapeBLevel: -7.9,
-    audioCutoff: 3270,
+    audioToneMasterHigh: -5.5,
   },
   digital: {
     audioResponse: 23,
@@ -149,12 +154,14 @@ export const soundBeds = {
     audioResonance: 53,
     audioBeat: 28,
     audioBreaks: 41,
-    audioEcho: 37,
-    audioOrbit: 23,
+    audioMixGrainsTapeA: -5.7,
+    audioMixGrainsTapeB: -4.3,
+    audioReturnEchoFeedback: 28,
+    audioReturnEchoHighCut: 3620,
     audioRoom: 9,
     audioLowCut: 156,
     audioTapeBLevel: -1.4,
     audioDamping: 3680,
-    audioCutoff: 4790,
+    audioToneMasterHigh: -3.9,
   },
 } satisfies Record<string, Partial<AudioDesign>>

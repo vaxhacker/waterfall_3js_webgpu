@@ -1,8 +1,8 @@
-import { riverShoal } from '../sim/channel'
-import { riverSurface } from '../sim/environment'
-import { type Brush, between, clamp, mix, noise, type Point, wash } from './plate-brush'
-import { type Block, beyond, corner, sheetHeight, sheetWidth, stationOf } from './river-block-map'
-import { plants } from './river-block-plants'
+import { riverShoal } from '@waterfallsim/studio/scene/channel'
+import { riverSurface } from '@waterfallsim/studio/scene/environment'
+import { type Brush, between, clamp, mix, noise, type Point, wash } from '@waterfallsim/studio/ui/plate-brush'
+import { type Block, beyond, corner, sheetHeight, sheetWidth, stationOf } from '@waterfallsim/studio/ui/river-block-map'
+import { plants } from '@waterfallsim/studio/ui/river-block-plants'
 
 /** Stones that break the surface, placed along and across the river. */
 const stones = [[.67, .19, 2], [1.04, .25, 3], [1.39, .85, 2], [1.5, .2, 5], [1.46, .13, 3], [1.54, .29, 2], [1.68, .85, 5], [1.72, .76, 3],

@@ -1,5 +1,5 @@
 {
-  "audioGateThreshold": {"default": -42, "label": "Threshold", "min": -80, "max": 0, "step": 0.1, "unit": "dB", "help": "Sound above this line opens the gate. Raise it until the noise between the notes is gone."},
+  "audioGateThreshold": {"default": -42, "label": "Threshold", "min": -80, "max": 0, "step": 0.1, "unit": "dBFS", "help": "Sound above this line opens the gate. Raise it until the noise between the notes is gone."},
   "audioGateFloor": {"default": -80, "label": "Floor", "min": -80, "max": 0, "step": 1, "unit": "dB", "help": "How much is left while the gate is closed. The lowest setting is silence. Try −12 dB to only turn the quiet parts down."},
   "audioGateAttack": {"default": 1, "label": "Attack", "min": 0.1, "max": 100, "step": 0.1, "unit": "ms", "help": "How fast the gate opens. Short keeps the hit of a drum, long fades each note in."},
   "audioGateHold": {"default": 60, "label": "Hold", "min": 10, "max": 1000, "step": 1, "unit": "ms", "help": "How long the gate stays open after the sound has dropped below the line."},

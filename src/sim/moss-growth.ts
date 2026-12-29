@@ -1,6 +1,6 @@
-import { routedDial as automated } from './macro-dials'
+import { routedDial as automated } from '@waterfallsim/studio/scene/macro-dials'
 export { automated }
-import type { Parameter, Settings } from './settings'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 type Pace = 'mossSpread' | 'mossSpeed'
 

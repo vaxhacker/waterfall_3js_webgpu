@@ -1,9 +1,9 @@
-import { MusicAudition, musicResponses } from '../sim/music-motion'
-import { musicLooks, type MusicLook } from '../sim/music-looks'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { addChainRoutes, chainPresets, sceneSuggestions, splitFalls, suggestedRoutes, waterfallMotion, waterfallSound, type Suggestions } from '../sim/sidechain-presets'
-import { signalCheck } from '../sim/visualizer'
-import { routeKeys } from './input-routing'
+import { MusicAudition, musicResponses } from '@waterfallsim/studio/scene/music-motion'
+import { musicLooks, type MusicLook } from '@waterfallsim/studio/scene/music-looks'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { addChainRoutes, chainPresets, sceneSuggestions, splitFalls, suggestedRoutes, waterfallMotion, waterfallSound, type Suggestions } from '@waterfallsim/studio/scene/sidechain-presets'
+import { signalCheck } from '@waterfallsim/studio/scene/visualizer'
+import { routeKeys } from '@waterfallsim/studio/ui/input-routing'
 
 export const scopes = ['Detector only', 'Targets only', 'Detector and targets', 'Include picture'] as const
 export type Scope = (typeof scopes)[number]
@@ -14,6 +14,8 @@ export const detectors: Response[] = chainPresets.map(r => ({
   ...r, name: r === signalCheck ? 'Quiet sound response' : r.name,
   group: 'Detector presets', scope: r === signalCheck ? 'Detector and targets' : 'Detector only', detector: r,
 }))
+const waterInput = 'Use Water as the source for the waterfall pickup. Audio uses the same slots as music bands.'
+const independent = 'Independent scene signals. Enable playback in Mixer to hear the sound. A Synth trigger can play a new note.'
 export const responses: Response[] = [
   ...detectors,
   ...[...musicResponses, ...musicLooks].map((r: MusicLook): Response => ({
@@ -21,15 +23,13 @@ export const responses: Response[] = [
     scope: r.picture ? 'Include picture' : 'Detector and targets',
   })),
   ...[
-    { ...waterfallMotion, title: 'Waterfall motion' },
-    { ...waterfallSound, title: 'Waterfall sound' },
-    { ...splitFalls, title: 'Split the falls' },
+    { ...waterfallMotion, title: 'Waterfall motion', description: waterInput },
+    { ...waterfallSound, title: 'Waterfall sound', description: waterInput },
+    { ...splitFalls, title: 'Split the falls', description: waterInput },
     ...sceneSuggestions,
   ].map((r): Response => ({
     ...r, name: r.title, group: 'Water and scene', scope: 'Targets only',
-    description: r.title.startsWith('Waterfall') || r.title === 'Split the falls'
-      ? 'Use Water as the source for the waterfall pickup. Audio uses the same slots as music bands.'
-      : 'Independent scene signals. Enable playback in Mixer to hear the sound. A Synth trigger can play a new note.',
+    description: r.description ?? independent,
   })),
 ]
 export const groups = [...new Set(responses.map(r => r.group))]

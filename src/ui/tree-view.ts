@@ -1,10 +1,10 @@
-import { focusedKey } from '../controls/focused-key'
+import { focusedKey } from '@waterfallsim/sdk/input'
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { GrowingList } from './growing-list'
-import { icon } from './icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { GrowingList } from '@waterfallsim/studio/ui/growing-list'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import treeStyles from './styles/tree-view.css'
 
 export interface TreeNode {

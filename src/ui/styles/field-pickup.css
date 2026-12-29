@@ -26,3 +26,18 @@ i {
 @media (forced-colors: active) {
   i, .level i { background: Highlight; clip-path: inset(0 calc(100% - var(--fill)) 0 0); }
 }
+.directions button {
+  min-width: 0;
+  border: 1px solid #49645e;
+  border-radius: 4px;
+  padding: 5px 6px;
+  color: #bcf5e4;
+  background: #203531;
+  font: 600 11px/1.15 Arial, sans-serif;
+  cursor: pointer;
+}
+.directions button span { grid-template-columns: auto; gap: 4px; }
+.directions button i { height: 4px; }
+.directions button:hover { border-color: currentColor; }
+.directions button:focus-visible { filter: brightness(1.6); }
+.directions button:active { background: #375d56; }

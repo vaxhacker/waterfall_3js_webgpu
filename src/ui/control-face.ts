@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import type { ControlStyle, Wallpaper } from '../sim/macro-look'
-import { Density } from './hardware/density'
-import { knobs, partFor, side, type Knob, type KnobName, type Scale } from './hardware/knobs'
-import { turned, type Picture } from './hardware/lathe'
+import type { ControlStyle, Wallpaper } from '@waterfallsim/studio/scene/macro-look'
+import { Density } from '@waterfallsim/studio/ui/hardware/density'
+import { knobs, partFor, side, type Knob, type KnobName, type Scale } from '@waterfallsim/studio/ui/hardware/knobs'
+import { turned, type Picture } from '@waterfallsim/studio/ui/hardware/lathe'
 import styles from './styles/control-face.css'
 
 export const isKnob = (kind: ControlStyle): kind is KnobName => Object.hasOwn(knobs, kind)
@@ -48,9 +48,11 @@ const scales: Record<Scale, (at: number) => unknown> = {
 const pictures = new Map<string, Picture>()
 function picture(kind: KnobName, wall: Wallpaper | undefined, density: number, turn: number) {
   const key = `${kind}/${wall}/${density}/${turn.toFixed(3)}`
-  const found = pictures.get(key) ?? turned(partFor(kind, wall), side, density, turn)
-  pictures.set(key, found)
-  return found
+  const found = pictures.get(key)
+  if (found) return found
+  const frame = turned(partFor(kind, wall), side, density, turn)
+  pictures.set(key, frame)
+  return frame
 }
 
 /** A knob, drawn as a real part under the panel's own light. Put a native
@@ -64,32 +66,42 @@ export class ControlFace extends LitElement {
   /** The value from 0 to 1. */
   declare at: number
   private readonly density = new Density(this)
-  private drawn = ''
+  private drawn: Picture | undefined
+
+  // A restored canvas is empty even when the knob hasn't moved.
+  private restored() {
+    this.drawn = undefined
+    this.requestUpdate()
+  }
 
   protected override updated() {
     const canvas = this.renderRoot.querySelector('canvas')
-    if (!canvas || !isKnob(this.kind)) return
+    if (!canvas || !isKnob(this.kind)) {
+      this.drawn = undefined
+      return
+    }
     const { rings } = knobs[this.kind].part as Knob['part']
     const ribs = rings.find(ring => ring.ribs)?.ribs?.[0]
     // Ribs look the same after each one, so a few frames cover a whole turn.
     const pitch = ribs ? 2 * Math.PI / ribs : 0, frames = 4
     const turn = pitch ? Math.floor(angle(this.at) * Math.PI / 180 % pitch / pitch * frames + frames) % frames / frames * pitch : 0
-    const density = this.density.now
-    const key = [this.kind, this.wall, density, turn].join('/')
-    if (key === this.drawn) return
-    this.drawn = key
-    const { size, data } = picture(this.kind, this.wall, density, turn)
+    const frame = picture(this.kind, this.wall, this.density.now, turn)
+    if (frame === this.drawn) return
+    const { size, data } = frame
     if (canvas.width !== size) canvas.width = canvas.height = size
-    canvas.getContext('2d')!.putImageData(new ImageData(data, size, size), 0, 0)
+    const context = canvas.getContext('2d')
+    if (!context || context.isContextLost?.()) return
+    context.putImageData(new ImageData(data, size, size), 0, 0)
+    this.drawn = frame
   }
   protected override render() {
     if (!isKnob(this.kind)) return html`<slot></slot>`
     const { scale, pointer: [from, to, wide] } = knobs[this.kind] as Knob
     const turn = `transform:rotate(${angle(this.at).toFixed(2)}deg)`
     const line = `M0 ${-from}V${-to}`
-    return html`<canvas aria-hidden="true"></canvas>
+    return html`<canvas aria-hidden="true" @contextrestored=${this.restored}></canvas>
       <svg viewBox="-38 -38 76 76" aria-hidden="true">${scales[scale](this.at)}
-        <g class="cut"><path style=${turn} stroke-width=${wide} d=${line}/></g><path class="pointer" style=${turn} stroke-width=${wide} d=${line}/></svg>
+        <g class="cut inlay"><path style=${turn} stroke-width=${wide} d=${line}/></g><path class="pointer" style=${turn} stroke-width=${wide} d=${line}/></svg>
       <slot></slot>`
   }
 }

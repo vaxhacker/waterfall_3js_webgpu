@@ -1,7 +1,7 @@
-import { clamp, slab, smooth, spring, step, type Paper } from './brushes'
-import { capitals, fitName, safeArea, stand, unitOf, type Box, type Face } from './layout'
-import type { TitleStyle } from './style'
-import { fontOf } from './type'
+import { clamp, slab, smooth, spring, step, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { capitals, fitName, safeArea, stand, unitOf, type Box, type Face } from '@waterfallsim/studio/ui/titles/layout'
+import type { TitleStyle } from '@waterfallsim/studio/ui/titles/style'
+import { fontOf } from '@waterfallsim/studio/ui/titles/type'
 
 const face: Face = {
   family: `Impact, Haettenschweiler, 'Avenir Next Condensed', 'Franklin Gothic Heavy', 'League Spartan', 'Arial Black', Inter, Roboto, 'Helvetica Neue', 'Noto Sans', 'Liberation Sans', sans-serif`,

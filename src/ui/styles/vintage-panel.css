@@ -35,13 +35,14 @@ i::after { content:""; position:absolute; inset:6px; border-radius:50%; backgrou
 .toggle { width:44px; border-radius:2px; background:none }
 .toggle::before { inset:19px 0; border-radius:8px; background:#111d20; border:1px solid #111 }
 .toggle::after { inset:15px auto auto var(--slot); transform:translateX(-50%); background:var(--cap); width:22px; height:22px; border:2px solid #181c1e; box-shadow:0 3px 5px #0008 }
-.control select,.read { padding:0 2px; background:#101b20; border:1px solid #18262a; border-radius:3px; height:25px; min-height:25px; font:12px ui-monospace,monospace; color:#ffdda6; width:calc(100% - 4px) }
+dial-picker { width:calc(100% - 4px) }
+.read { padding:0 2px; background:#101b20; border:1px solid #18262a; border-radius:3px; height:25px; min-height:25px; font:12px ui-monospace,monospace; color:#ffdda6; width:calc(100% - 4px) }
 .control.wide { min-width:96px }
 .read { display:inline-flex; align-items:center; justify-content:center; gap:2px }
 input[type=number] { appearance:textfield; padding:0; border:0; background:none; text-align:center; width:6ch; max-width:80% }
 input::-webkit-inner-spin-button { appearance:none }
 button:focus-visible, button.open:focus-visible, select:focus-visible,
-.control select:focus-visible, label:has(input:focus-visible), .read:has(input:focus-visible) {
+label:has(input:focus-visible), .read:has(input:focus-visible) {
   background:#87f2d3; color:#101b20
 }
 @media (forced-colors: active) {
@@ -140,7 +141,273 @@ output:empty { display:none }
 @media(max-width:620px) { svg circle { r:10px } }
 @media(pointer:coarse),(max-width:620px) {
   input[type=range] { touch-action:pan-y }
-  .control select,.read { height:32px }
+  .read { height:32px }
   .mouse { display:none }
   .finger { display:inline }
+}
+details{padding:8px;border-top:1px solid #ffffff38}
+summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
+
+/* The movable EQ+ has its own rack finish. Leave the attached Vintage
+   editor's modal sizing, positioning and colors independent. */
+:host([inline]) {
+  container-type: inline-size;
+  --desk-field-ink: #fff6dc;
+  --desk-field-bg: #142125;
+  --desk-font: Arial, sans-serif;
+  --aqua: #ffd289;
+  --silver-ink: #fff6dc;
+  text-align: left;
+}
+:host([inline]) article {
+  --ink: #fff9e8;
+  --ring: #e5dfd0;
+  --knob: #252321;
+  --pointer: #fff2cf;
+  --line: #ffffff43;
+  --engrave: 0 1px 1px #0009;
+  --screw: radial-gradient(circle closest-side at 39% 32%, #f5f5f1, #a19787 54%, #29271e 90%, #080907);
+  --rail: linear-gradient(90deg,#121314,#858481 17%,#e3e1d4 35%,#302d2a 89%,#13100a);
+  color: var(--ink);
+  position: relative;
+  background:
+    linear-gradient(#fffd,#fff1 2px,#15151400 8px,#15151400 calc(100% - 9px),#0009),
+    repeating-linear-gradient(0deg,#0000 0 2px,#fff1 3px,#0001 4px,#0000 6px),
+    linear-gradient(148deg,#fff1,transparent 38%,#0002),var(--paint);
+  padding: 12px 25px 10px;
+  border: 1px solid #0c1011;
+  border-radius: 7px;
+  box-shadow: inset 3px 0 5px #0006, inset -3px 0 5px #0008, 0 2px 3px #0005;
+}
+:host([inline]) article::before, :host([inline]) article::after {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px 6px;
+  width: 11px;
+  border-radius: 6px;
+  background:
+    linear-gradient(135deg,transparent 40%,#211d16 41% 55%,transparent 57%) center 3px / 6px 6px no-repeat,
+    linear-gradient(45deg,transparent 40%,#211d16 41% 55%,transparent 57%) center bottom 3px / 6px 6px no-repeat,
+    var(--screw) center top / 11px 11px no-repeat, var(--screw) center bottom / 11px 11px no-repeat,
+    linear-gradient(#151715,transparent 18%,#fff4 32%,transparent 52%,#171615) center / 8px 95% no-repeat,
+    var(--rail) center / 8px 95% no-repeat;
+  filter: drop-shadow(1px 2px 1px #0008);
+}
+:host([inline]) article::after { left: auto; right: 6px; }
+:host([inline]) header {
+  position: static; margin: 0; padding: 0; gap: 14px;
+  background: none; border: none;
+}
+.nameplate {
+  display: flex;
+  width: auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: #172e31;
+  background: linear-gradient(127deg,#956141,#e4b875 14%,#ffe1a4 38%,#bd8549 75%,#efc782);
+  border: 1px solid #31251b;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px #fffb, inset 0 -2px 2px #57310f88, 0 2px 3px #1118;
+  font: bold italic 20px/1 Georgia,serif;
+  letter-spacing: -.03em;
+  text-shadow: 0 1px #ffe5a9;
+  padding: 3px 12px 4px 8px;
+}
+.nameplate svg { width: 42px; cursor: default; }
+.nameplate path { stroke: currentColor; stroke-width: 2.4; }
+:host([inline]) .model { flex: 1; max-width: 263px; min-width: 0; }
+:host([inline]) .model::part(trigger) {
+  min-block-size: 42px;
+  padding-block: 0;
+  border-color: #0d1316;
+  background: #102228;
+  color: #fff6dc;
+  box-shadow: inset 1px 2px 4px #01090bf2, 0 1px 1px #fff5;
+  font-weight: 700;
+}
+:host([inline]) .model::part(trigger):is(:hover,:focus-visible), :host([inline]) .power:is(:hover,:focus-visible) {
+  text-decoration: underline; text-underline-offset: 3px; filter: brightness(1.2);
+}
+.family { text-transform: uppercase; color: var(--ink); font-weight: bold; letter-spacing: .12em; text-shadow: var(--engrave); }
+:host([inline]) .power {
+  margin-left: auto; min-height: 38px; width: 95px; font-weight: bold;
+  text-align: left; color: #fff9e8; background: linear-gradient(#484845,#151619);
+  box-shadow: inset 0 1px 1px #fffa,0 2px 2px #0008; border: 1px solid #101310;
+}
+:host([inline]) .power::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: radial-gradient(circle at 33% 29%,#ac9f88,#473d31 37%,#181411);
+  box-shadow: 0 0 0 2px #151313;
+}
+:host([inline]) .power[aria-pressed=true]::before {
+  background: radial-gradient(circle at 38% 33%,#fffece,#ffbb32 40%,#f16411);
+  box-shadow: 0 0 0 2px #151313, 0 0 10px #ffbf40;
+}
+:host([inline]) .scope {
+  margin: 12px 0 10px;
+  border: 2px solid #10161a;
+  background: linear-gradient(170deg,#24393e,#08171f 48%,#07131a);
+}
+.falls { fill: #73cdca; stroke: #73cdca; opacity: .23; pointer-events: none; }
+.falls path { stroke: inherit; stroke-width: 1.6; }
+:host([inline]) .scope svg polyline { stroke: #ffd683; filter: drop-shadow(0 1px 3px #06080a); }
+:host([inline]) .scope svg .zero { stroke: #719796; }
+:host([inline]) .scope text { fill: #d6fff1; }
+:host([inline]) section { gap: 10px 6px; margin-bottom: 10px; }
+:host([inline]) fieldset {
+  flex: var(--dials,5) 1 calc(var(--dials,5) * 81px + 11px);
+  gap: 10px 3px;
+  min-width: 0;
+  padding: 3px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: linear-gradient(#0001,#fff1);
+  box-shadow: inset 0 1px #10121440, 0 1px #10121440;
+}
+:host([inline]) legend {
+  color: var(--ink); text-shadow: var(--engrave);
+  letter-spacing: .14em; padding: 0 9px; font-size: 11px;
+}
+:host([inline]) .control {
+  position: relative;
+  flex: 1 1 74px;
+  min-width: 70px;
+  max-width: 125px;
+  line-height: 16px;
+  text-shadow: var(--engrave);
+}
+:host([inline]) .control.wide { min-width: 88px; }
+:host([inline]) .read {
+  display: inline-flex;
+  vertical-align: top;
+  border: 1px solid #080f12; border-radius: 3px;
+  box-shadow: inset 0 2px 3px #0009, 0 1px 1px #fff5;
+  font-size: 11.5px;
+  height: 26px;
+}
+.ends {
+  position: absolute;
+  inset: 81px auto auto 50%;
+  width: 64px;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-between;
+  font: bold 10px/1 Arial,sans-serif;
+  pointer-events: none;
+}
+:host([inline]) .control i {
+  height: 64px; width: 64px; margin: 2px auto 14px;
+  background: conic-gradient(from -135deg, transparent 270deg, var(--paint) 271deg),
+    repeating-conic-gradient(from -136deg, var(--ring) 0deg 2.5deg,transparent 3deg 13.5deg);
+}
+:host([inline]) .control i::before {
+  inset: 7px;
+  border: 2px solid #15130f;
+  background:
+    radial-gradient(circle at 32% 18%,#ffffff50,transparent 40%),
+    radial-gradient(circle closest-side, transparent 50%,#0004 80%,transparent 83%),
+    radial-gradient(circle closest-side,var(--knob) 80%,transparent 86%),
+    repeating-conic-gradient(#222 0 3deg,#3d3a37 4deg 6deg,#0e0e0d 8deg 12deg);
+  box-shadow: inset 1px 2px 2px #fff6,inset -2px -1px 4px #070603bd,1px 3px 4px #090a09b8;
+}
+:host([inline]) .control i::after {
+  inset: 9px;
+  background: linear-gradient(var(--pointer) 0 0) center 2px / 3px 15px no-repeat;
+  filter: drop-shadow(0 1px 1px #080b0b91);
+}
+:host([inline]) .control i.detent::after,
+:host([inline]) .soft .control i:not(.toggle)::after {
+  inset: 6px 21px;
+  border-radius: 45% 45% 31% 31%;
+  background: linear-gradient(#fdf6d5 0 0) center 2px / 3px 48% no-repeat,
+    linear-gradient(103deg,#151515,#544e42 35%,#26241f 52%,#151411);
+  box-shadow: inset 1px 1px 2px #fff3,1px 2px 3px #070504af;
+}
+:host([inline]) .control .toggle {
+  width: 43px; background: none;
+}
+:host([inline]) .control .toggle::before {
+  inset: 24px -2px;
+  border-radius: 10px;
+  background: linear-gradient(#050609,#2b3031);
+  box-shadow: inset 0 3px 3px #060808,0 1px 1px #fffc;
+}
+:host([inline]) .control .toggle::after {
+  inset: 21px auto auto var(--slot);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 28%,#fff,#dedcd4 19%,#655a4b 53%,#f0e3cf 76%,#342d22);
+  box-shadow: 0 2px 4px #0009;
+}
+:host([inline]) .control:has(:focus-visible) { filter: brightness(1.3); border-radius: 3px; }
+:host([inline]) details { border-color: var(--line); padding: 0; }
+:host([inline]) summary { min-height: 35px; padding: 9px 3px; color: var(--ink); text-shadow: var(--engrave); }
+:host([inline]) details small { color: var(--ink); }
+:host([inline]) .actions p { margin-top: 2px; }
+:host([inline]) footer button { color: #fff9e8; }
+
+/* Lacquer, bakelite, colored caps and spun aluminum follow the board. */
+:host([inline]) :is(.program,.mid,.line,.bridge,.soft) legend {
+  font: bold italic 16px/1.15 Georgia,serif; letter-spacing: .02em; text-transform: none;
+}
+:host([inline]) .mid { --knob: #74312a; }
+:host([inline]) .line { --knob: #a9936f; --pointer: #171512; }
+:host([inline]) .bridge { --knob: #4b467e; }
+:host([inline]) :is(.soft,.classic) {
+  --ink: #172123; --line: #23241869; --ring: #30352e; --engrave: 0 1px #ffffffe0;
+}
+:host([inline]) :is(.soft,.master) { --rail: linear-gradient(90deg,#20120e,#8c4d26,#502816,#261308); }
+:host([inline]) .soft section { border: 0; padding: 0; }
+:host([inline]) .classic { --knob: #817c6e; }
+:host([inline]) .classic fieldset:nth-child(2), :host([inline]) .console fieldset:nth-child(2) { --knob: #b53520; }
+:host([inline]) .classic fieldset:nth-child(3), :host([inline]) .console fieldset:nth-child(3) { --knob: #a77024; }
+:host([inline]) .classic fieldset:nth-child(4), :host([inline]) .console fieldset:nth-child(4) { --knob: #177948; }
+:host([inline]) .classic fieldset:nth-child(5), :host([inline]) .console fieldset:nth-child(5) { --knob: #265ba5; }
+:host([inline]) .module { --knob: #15636e; }
+:host([inline]) .bells { --knob: #404f96; }
+:host([inline]) .tracking { --knob: #bf1e0a; }
+:host([inline]) .american { --knob: #24588c; }
+:host([inline]) :is(.tilt,.master) {
+  --pointer: #0c1113;
+  --knob: #bdb8ac;
+}
+:host([inline]) :is(.tilt,.master) .control .pot i::before {
+  background: repeating-radial-gradient(#fff0 0 1px,#1111 2px),
+    conic-gradient(from 12deg,#64615b,#ecebe5,#99958c,#e0d8cf,#69675f,#fdf9ee,#64615b);
+}
+@container (width < 755px) {
+  :host([inline]) .family { display: none; }
+  :host([inline]) .scope svg text { font-size: 18px; }
+}
+@container (width < 595px) {
+  :host([inline]) article { padding-inline: 15px; }
+  :host([inline]) article::before { left: 2px; }
+  :host([inline]) article::after { right: 2px; }
+  :host([inline]) header { gap: 9px; }
+  .nameplate { font-size: 16px; padding-inline: 4px 7px; }
+  .nameplate svg { width: 34px; }
+  :host([inline]) .scope div { font-size: 10px; overflow-wrap: anywhere; }
+  :host([inline]) .scope svg { min-height: 68px; }
+  :host([inline]) .scope svg text { font-size: 23px; }
+}
+@container (width < 485px) {
+  :host([inline]) .model { order: 2; flex-basis: 100%; max-width: none; }
+  :host([inline]) fieldset { flex-basis: 100%; }
+  :host([inline]) .power { width: 84px; padding-inline: 4px; }
+}
+@container (width < 300px) {
+  :host([inline]) article { padding-inline: 6px; }
+  :host([inline]) article::before, :host([inline]) article::after { display: none; }
+  .nameplate { font-size: 14px; }
+  .nameplate svg { width: 25px; }
+  :host([inline]) .power { width: 75px; font-size: 12px; }
+}
+@media (pointer: coarse), (max-width: 620px) {
+  :host([inline]) .read { height: 32px; }
 }

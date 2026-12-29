@@ -1,6 +1,6 @@
-import { fourier } from './fourier'
+import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 
-export { fourier }
+export { fourier, separate }
 
 // The browser plays a long room in slices of 4,096 frames and transforms the
 // sound there and back again for every one, 82 times per ear in a hall of
@@ -11,23 +11,6 @@ export const roomSlice = 4096
 /** The browser's own convolver plays this much of a room, without delay. The
  * rest can wait for a full slice of sound and spread its work over the next. */
 export const roomHead = 2 * roomSlice
-
-/** Both ears fit in one transform: left as the real part, right as the
- * imaginary. Write them apart, four numbers for each frequency. */
-export function separate(re: Float64Array, im: Float64Array, out: Float32Array, at: number, scale: number) {
-  const size = re.length, half = size >> 1, k = scale / 2
-  for (let i = 0; i <= half; i++, at += 4) {
-    // With Z = L + iR, real input in each ear gives conj(Z[−k]) = L[k] − iR[k].
-    // Half the sum with Z[k] recovers L. The difference divided by 2i recovers R.
-    // DC and Nyquist are their own partners.
-    const j = (size - i) & (size - 1)
-    const a = re[i]!, b = im[i]!, c = re[j]!, d = im[j]!
-    out[at] = k * (a + c)
-    out[at + 1] = k * (b - d)
-    out[at + 2] = k * (b + d)
-    out[at + 3] = k * (c - a)
-  }
-}
 
 /** Plays a room from `head` frames on. Call it with any number of frames. */
 export function roomKernel(

@@ -7,9 +7,9 @@
  * lower pool and z toward the viewer. Water and rock read the same lines, so
  * the water lies on the stone. What stands on this land is in gorge-places.ts.
  */
-import { machineExcavated } from './machines'
-import { rockNoise } from './rock-profile'
-import type { Settings } from './settings'
+import { machineExcavated } from '@waterfallsim/studio/scene/machine-presence'
+import { rockNoise } from '@waterfallsim/studio/scene/rock-profile'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const hasGorge = (s: Pick<Settings, 'region'>) => s.region === 'Basalt gorge'
 /** False where a city or a machine has taken the land away. */
@@ -210,12 +210,25 @@ export function gorgeForm(s: Settings) {
   /** The ground behind that line, down into the valley and back to the high wall. */
   function glen(x: number, z: number) {
     const line = shoulderZ(x), back = Math.max(0, line - z), wide = valley(z), middle = -0.64 - 0.13 * smooth(2.2, -2.1, z)
+    // The plunge scours a hollow behind the throat. Two uneven shelves
+    // project back into it, clear of the central run and the bridge seats.
+    let span = wide, relief = 0
+    const side = x - middle
+    if (z > -2.36 && z < 1.28 && Math.abs(side) < 2.4) {
+      const bowl = smooth(-2.36, -1.3, z) * smooth(1.28, -.35, z) * smooth(2.4, 1.15, Math.abs(side))
+      const margin = .47 + .28 * (noise(2.7 * x, 3.1 * z, 35) - .5) + .12 * Math.sin(6.4 * z + 2 * x)
+      span *= 1 + bowl * margin * smooth(.26, .59, Math.abs(side))
+      const shelf = (offset: number, at: number, w: number, length: number) =>
+        1 - smooth(.35, 1, Math.hypot((side - offset) / w, (z - at) / length))
+      const outcrop = .29 * shelf(.67, -.28, .39, .47) + .32 * shelf(-.53, .42, .31, .32)
+      relief = outcrop * (1.12 + .42 * (noise(x * 8, z * 7, 36) - .5)) - .14 * bowl
+    }
     // The shoulders go on climbing for a while before they level out.
-    const inner = shoulderLine(middle + (x - middle) / wide), climb = 0.95 * smooth(1.9, 2.6, inner) * smooth(0, 2.2, back)
+    const inner = shoulderLine(middle + (x - middle) / span), climb = 0.95 * smooth(1.9, 2.6, inner) * smooth(0, 2.2, back)
     const bed = 0.09 * smooth(0.1, 1, back) * (1 - smooth(1.7, 2, inner))
     // Rubble lies against the foot of the high wall on both sides.
     const talus = wallLine(x) + slabLine(2.4), heap = lower(2.5 + 0.7 * (talus + 0.7 - z), 2.95 + 0.5 * noise(x * 0.9, 0.5, 24), 0.7)
-    const ground = inner + climb - bed
+    const ground = inner + climb - bed + relief
     return Math.max(ground, lower(heap, ground + 1.2, 0.6) * smooth(1.1, 2, Math.abs(x + 0.75)))
   }
   /** Rock and turf on both, along the base normal, in metres. `u` runs along the wall. */

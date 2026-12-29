@@ -1,14 +1,14 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { GestureAxis } from './gesture-axis'
-import { ScenePart } from './scene-part'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 import { html, type PropertyValues } from 'lit'
-import { controls, defaults } from '../sim/settings'
-import { advice } from './advice'
-import { controlAvailable } from './concealed'
-import type { DesignerDial as Dial } from './designer-programs'
-import { emit } from './events'
-import './precise-value'
-import { RotaryDrag, rotaryDraft } from './rotary'
+import { controls, defaults } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
+import type { DesignerDial as Dial } from '@waterfallsim/studio/ui/designer-programs'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/precise-value'
+import { RotaryDrag, rotaryDraft } from '@waterfallsim/studio/ui/rotary'
 import styles from './styles/designer-dial.css'
 
 export function dialText(key: Dial, value: number) {
@@ -74,6 +74,7 @@ export class DesignerDial extends ScenePart {
     }
   }
   private set(value: number) {
+    if (this.inert) return
     if (this.start) value = this.start.axis.move(value, this.value)
     this.hands.move(this.param, value)
     if (value !== this.value) emit(this, 'tune', { [this.param]: value })
@@ -117,7 +118,7 @@ export class DesignerDial extends ScenePart {
       <div class="dial" style=${`--needle:${angle(base) - 136}deg;--lo:${Math.min(amount, zero)}deg;--hi:${Math.max(amount, zero)}deg`}>
         <small aria-hidden="true">${min}</small><small aria-hidden="true">${max}</small>
         <span class="arc"></span><span class="knurl"><i></i></span>
-        <input id="value" type="range" data-setting=${key} aria-label=${label}
+        <input id="value" type="range" ?disabled=${this.inert} data-setting=${key} aria-label=${label}
           aria-valuetext=${display} aria-description=${tip} data-tip=${tip}
           min=${min} max=${max} step=${step} .value=${String(base)}
           @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}

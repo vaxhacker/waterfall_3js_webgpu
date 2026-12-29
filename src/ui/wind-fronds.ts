@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { windShape } from './palm-shapes'
-import { PressDrag, snap } from './press-drag'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { windShape } from '@waterfallsim/studio/ui/palm-shapes'
+import { PressDrag, snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/wind-fronds.css'
 
 const count = 9

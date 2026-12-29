@@ -1,0 +1,18 @@
+:host { display: block; flex: none; width: min(34%, 90px); }
+svg { display: block; width: 100%; fill: none; stroke-linejoin: round; }
+[part=grid] { stroke: var(--plot-grid, #425063); }
+[part=reference] { stroke: var(--plot-reference, #8da4bb); stroke-dasharray: 3 3; }
+[part=curve] { stroke: var(--plot-curve, #ff954d); stroke-width: 3; }
+:host([compact]) {
+  width: 72px;
+  max-width: 32%;
+  border-radius: 4px;
+  background: var(--plot-paper, #081b20);
+  pointer-events: none;
+}
+:host([compact]) [part=grid] { stroke: var(--plot-grid, #254045); }
+:host([compact]) [part=reference] { stroke: var(--plot-reference, #e9b46d); stroke-width: 1.4; stroke-dasharray: none; }
+:host([compact]) [part=curve] { stroke: var(--plot-curve, #93edd5); stroke-width: 2.2; stroke-linecap: round; }
+@media (forced-colors: active) {
+  :host { --plot-curve: Highlight; --plot-reference: CanvasText; }
+}

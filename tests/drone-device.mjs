@@ -94,7 +94,7 @@ export async function checkDrone(page) {
     el.style.cssText = 'position:fixed;inset:0 auto auto 0;width:900px;max-height:100dvh;overflow:auto;z-index:500'
     el.theme = theme => updateWindowStyle(el.style, { ...defaults, ...palette(theme), theme })
     el.theme('Lagoon')
-    el.settings = el.base = { ...defaults, audioPad: 0, audioChoir: 49, audioRoot: 110, audioLevel: 43,
+    el.settings = el.base = { ...defaults, audioPad: 1, audioChoir: 49, audioRoot: 110, audioLevel: 43,
       audioMixDroneTapeB: -10, audioMixChoirTapeB: -12, routes: { audioDrift: 4 } }
     el.pins = []
     el.writes = []
@@ -118,8 +118,8 @@ export async function checkDrone(page) {
   const get = key => host.evaluate((el, key) => el.settings[key], key)
   const pair = () => host.evaluate(el => [el.settings.audioDetune, el.settings.audioDrift])
   const pitch = () => host.locator('.pitch strong').allTextContents()
-  const preset = host.getByRole('combobox', { name: 'Drone + Choir preset' })
-  const suns = host.getByRole('group', { name: 'Drone and Choir twin suns' })
+  const preset = host.getByRole('combobox', { name: 'Strata preset' })
+  const suns = host.getByRole('group', { name: 'Strata twin suns' })
   try {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     assert.equal(await host.getByRole('slider').count(), 3)
@@ -131,7 +131,7 @@ export async function checkDrone(page) {
     assert.equal(await count(), 1)
     assert.deepEqual(await host.evaluate(el => el.writes[0]), { audioDetune: 0, audioDrift: 69 })
     assert.deepEqual(await pitch(), ['110.00 Hz', 'Unison', '110.00 Hz'])
-    assert.equal(await get('audioPad'), 0)
+    assert.equal(await get('audioPad'), 1)
     await dial('Detune').press('End')
     assert.equal(await preset.inputValue(), '')
     assert.deepEqual(await pitch(), ['107.79 Hz', '4.79 Hz', '112.57 Hz'])
@@ -216,7 +216,7 @@ export async function checkDrone(page) {
     await button('Pin Drone level').click()
     await button('LFO A · Detune').click()
     await checkSidechain(button('Sidechain · Drift period'), 'audioDrift')
-    for (const [key, value] of Object.entries({ audioRoot: 110, audioLevel: 43, audioChoir: 49, audioPad: 0,
+    for (const [key, value] of Object.entries({ audioRoot: 110, audioLevel: 43, audioChoir: 49, audioPad: 1,
       audioMixDroneTapeB: -10, audioMixChoirTapeB: -12, routes: { audioDrift: 4 } }))
       assert.deepEqual(await get(key), value)
 
@@ -225,8 +225,9 @@ export async function checkDrone(page) {
     await enter.selectOption({ label: 'Next bar' })
     assert.equal(await get('audioPadEnter'), 1)
     assert.equal(await get('audioBrinEnter'), 0)
-    assert.equal(await get('audioPad'), 0)
+    assert.equal(await get('audioPad'), 1)
     assert.match(await status(), /off or paused/)
+    await patch({ audioPad: 0 })
     await host.evaluate(el => {
       el.running = true
       el.readVoice = () => ({ time: 1, waiting: true })

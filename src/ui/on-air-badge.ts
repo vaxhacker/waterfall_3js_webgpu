@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { type Broadcast, BroadcastWatch } from './broadcast'
-import { clock } from './on-air-clock'
-import { foundation } from './foundation'
-import './on-air-lamp'
+import { type Broadcast, BroadcastWatch } from '@waterfallsim/studio/ui/broadcast'
+import { clock } from '@waterfallsim/studio/ui/on-air-clock'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import '@waterfallsim/studio/ui/on-air-lamp'
 import styles from './styles/on-air-badge.css'
 
 /** The way to stop a stream while the toolbar and its light are hidden. It has

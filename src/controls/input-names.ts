@@ -6,7 +6,12 @@ export const shiftedKeys = ['shift+r', 'shift+p', 'shift+c', 'shift+m']
 export const validSource = (id: string) => id.startsWith('key:shift+')
   ? shiftedKeys.includes(id.slice(4))
   : /^(?:(?:pad|raw):(?:b\d+|a\d+[-+])|key:(?:arrow(?:up|down|left|right)|shift|[^?\p{C}]))$/u.test(id)
-export function sourceLabel(id: string) {
+export function plainInput(id: string) {
+  const end = id.lastIndexOf('|')
+  return end >= 0 && padSource(id) ? id.slice(0, end) : id
+}
+export function sourceLabel(source: string) {
+  const id = plainInput(source)
   const code = id.slice(4)
   if (id.startsWith('key:arrow')) return `Arrow${code.slice(5, 6).toUpperCase()}${code.slice(6)}`
   if (id.startsWith('key:')) return code === ' ' ? 'Space' : code === 'shift' ? 'Shift' : code.toUpperCase().replace('SHIFT+', 'Shift + ')

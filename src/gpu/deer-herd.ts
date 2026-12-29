@@ -1,18 +1,19 @@
 import { Matrix4, Vector3 } from 'three'
-import { deerKinds } from '../sim/deer'
-import { deerLimit, deerRoles } from '../sim/placed-deer'
-import { redwoodGround } from '../sim/redwoods'
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { headUniforms } from './deer-head'
-import { headForm } from './deer-head-forms'
-import { deerLevels, type SkinJob } from './deer-mesh'
-import { deerMotion } from './deer-motion'
-import { poseFloats, solvePose, type DeerPose } from './deer-pose'
-import { jointIndex, rigOf, type Joint, type Point3 } from './deer-rig'
-import { herdOf, siteKey, type Deer } from './deer-sites'
-import { DeerSkins, type Drawn } from './deer-skins'
-import { allocateTogether } from './resources'
+import { deerKinds } from '@waterfallsim/studio/scene/deer'
+import { deerLimit, deerRoles } from '@waterfallsim/studio/scene/placed-deer'
+import { redwoodGround } from '@waterfallsim/studio/scene/redwoods'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { headUniforms } from '@waterfallsim/studio/graphics/deer-head'
+import { headForm } from '@waterfallsim/studio/graphics/deer-head-forms'
+import { deerLevels, type SkinJob } from '@waterfallsim/studio/graphics/deer-mesh'
+import { smooth } from '@waterfallsim/studio/graphics/deer-mind'
+import { deerMotion } from '@waterfallsim/studio/graphics/deer-motion'
+import { poseFloats, solvePose, type DeerPose } from '@waterfallsim/studio/graphics/deer-pose'
+import { jointIndex, rigOf, type Joint, type Point3 } from '@waterfallsim/studio/graphics/deer-rig'
+import { herdOf, siteKey, type Deer } from '@waterfallsim/studio/graphics/deer-sites'
+import { DeerSkins, type Drawn } from '@waterfallsim/studio/graphics/deer-skins'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 /** Numbers of the shader's DeerLook and of its DeerPose. */
 const lookFloats = 32,
@@ -74,6 +75,8 @@ const nameOf = ({ animal, seed }: Pick<Deer, 'animal' | 'seed'>) => `${animal.ki
  * window can draw one deer of its own beside the pool. */
 export class DeerHerd {
   readonly group: GPUBindGroup
+  /** Actual contacts with the pool, including those from a dry bank. */
+  readonly sips = new Float32Array(4 * deerLimit)
   /** Whoever stands there now. */
   deer: readonly Deer[] = []
   /** Whoever takes their place as soon as every one of them has a skin. */
@@ -158,15 +161,17 @@ export class DeerHerd {
   }
   /** Pose every deer for this moment and hand their looks to the shader. False
    * when all of them are just as they were. */
-  move(now: Settings, time: number, poses?: readonly DeerPose[]) {
+  move(now: Settings, time: number, poses?: readonly DeerPose[], surface?: (x: number, z: number) => number) {
     // Whoever is about to leave does not put on the coat of the next.
     const s = (this.coming && this.last) || now,
       grown = this.size ? s.deerSize / this.size : 1
     this.last = s
     this.antlers = ageOf(s)
+    this.sips.fill(0)
+    let contacts = 0
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
-      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer),
+      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer, surface),
         { animal, seed, size } = deer,
         rig = rigOf(animal)
       solvePose(rig, pose, this.data, i * poseFloats, size)
@@ -201,6 +206,13 @@ export class DeerHerd {
           skull,
           Math.sin(pose.heading),
           Math.cos(pose.heading),
+          -(
+            (rig.at.neck1[1] - atlas[1] - middle[1]) * axis[1] +
+            (rig.at.neck1[2] - atlas[2] - middle[2]) * axis[2]
+          ),
+          pose.sip?.phase ?? 0,
+          pose.sip?.strength ?? 0,
+          0,
         ],
         looksAt + lookFloats * i,
       )
@@ -211,8 +223,20 @@ export class DeerHerd {
         .multiply(new Matrix4().makeTranslation(...atlas))
       const [up, left] = pose.gaze,
         [l, r] = pose.ears
+      const head = headForm(animal)
+      if (surface && pose.sip) {
+        // The first row of the head net is the centre of the muzzle, in mm.
+        const lip = new Vector3(...head.net[0]![5]!).multiplyScalar(0.001).applyMatrix4(frame)
+        const water = surface(lip.x, lip.z),
+          scale = size * skull
+        const touch =
+          pose.sip.strength * (1 - smooth(0.012, 0.045, Math.abs(lip.y - water + 0.009 * scale) / scale))
+        const angle = 2 * Math.PI * pose.sip.phase
+        if (touch && deer.ground(lip.x, lip.z) < water)
+          this.sips.set([lip.x, lip.z, touch * Math.cos(angle), touch * Math.sin(angle)], 4 * contacts++)
+      }
       this.data.set(
-        headUniforms(headForm(animal), frame.elements, {
+        headUniforms(head, frame.elements, {
           gaze: [-left, up, left, up],
           ears: [...l, ...r],
           lids: [pose.blink, pose.blink],

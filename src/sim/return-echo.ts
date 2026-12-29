@@ -1,5 +1,5 @@
-import type { audioNodes } from './audio-nodes'
-import { echoTime, type EchoDesign } from './return-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { echoTime, type EchoDesign } from '@waterfallsim/studio/scene/return-design'
 
 type Frame = EchoDesign & { audioTempo: number }
 

@@ -1,5 +1,5 @@
 import type { LitElement } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 
 /** Subscribe after Lit has placed the canvas in the window. The same feed
  * can outlive several canvases, and a cached canvas can outlive its feed.

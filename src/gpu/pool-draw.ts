@@ -1,11 +1,11 @@
-import type { Variant } from './coverage'
-import type { MistPlan, MistVolume } from './mist'
-import type { ScenePipelines } from './pipelines'
-import type { RedwoodAir } from './redwoods/air'
-import type { RedwoodGrove } from './redwoods/grove'
-import type { RockSlide } from './rock-slide'
-import type { SceneBindings } from './scene-bindings'
-import type { RenderTimer } from './timer'
+import type { Variant } from '@waterfallsim/studio/graphics/coverage'
+import type { MistPlan, MistVolume } from '@waterfallsim/studio/graphics/mist'
+import type { ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import type { RedwoodAir } from '@waterfallsim/studio/graphics/redwoods/air'
+import type { RedwoodGrove } from '@waterfallsim/studio/graphics/redwoods/grove'
+import type { RockSlide } from '@waterfallsim/studio/graphics/rock-slide'
+import type { SceneBindings } from '@waterfallsim/studio/graphics/scene-bindings'
+import type { RenderTimer } from '@waterfallsim/studio/graphics/timer'
 
 interface Atmosphere {
   mist: { volume: MistVolume; plan: MistPlan; fog: boolean } | undefined

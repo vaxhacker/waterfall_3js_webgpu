@@ -1,4 +1,4 @@
-import { markers, sectionHeight, sectionWidth, type Formation } from './cliffz-section'
+import { markers, sectionHeight, sectionWidth, type Formation } from '@waterfallsim/studio/ui/cliffz-section'
 
 /** An illustrated cross section. Keep it independent of the scene's WebGPU
  * context so the Apps preview can paint the whole panel in its first frame. */

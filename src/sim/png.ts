@@ -1,5 +1,5 @@
-import { crc32 } from '../crc32'
-import { brand } from '../brand'
+import { crc32 } from '@waterfallsim/studio/app/crc32'
+import { brand } from '@waterfallsim/studio/app/brand'
 // PNG eXIf carries TIFF directly, without the JPEG APP1 preamble.
 // Store the portable ASCII JSON in IFD0 ImageDescription (0x010e).
 const encoder = new TextEncoder()

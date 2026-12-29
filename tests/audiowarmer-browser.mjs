@@ -23,7 +23,9 @@ export async function checkWarmth(page) {
   const read = key => face.evaluate((el, name) => el.settings['audioFxBellsWarm' + name], key)
   try {
     await face.locator('spring-pool canvas').waitFor()
-    assert.equal(await face.locator('flow-slider').count(), 25)
+    assert.equal(await face.locator('flow-slider').count(), 28)
+    for (const name of ['Input low cut', 'Crosstalk', 'Desk noise'])
+      assert.equal(await face.getByRole('slider', { name, exact: true }).count(), 1, name)
     // The painted pool lets the hand through to the dial below it.
     const heat = face.getByRole('slider', { name: 'Heat', exact: true }), box = await heat.boundingBox()
     const before = await read('Drive'), x = box.x + box.width / 2, y = box.y + box.height / 2

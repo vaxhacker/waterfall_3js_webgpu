@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pad Check · WaterfallSim SDK input</title>
+  <style>
+    * { box-sizing: border-box }
+    :root { --ink: #182425; --blue: #2546bb; --orange: #ec6539; background: #efece3; color: var(--ink); font: 16px/1.4 system-ui, sans-serif }
+    main { width: min(92%, 49rem); margin: clamp(1rem, 7vh, 5rem) auto }
+    h1, h2, p { margin: 0 }
+    h1 { display: flex; align-items: center; gap: .28em; font-size: clamp(2.2rem, 7vw, 3.8rem); letter-spacing: -.06em; line-height: 1.1 }
+    h1::before { content: ''; width: .82em; height: .82em; background: var(--blue); border-radius: .25em;
+      clip-path: polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%) }
+    header, footer, nav, .readings, h2 { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap }
+    header { border-bottom: 2px solid; padding-bottom: 1.1rem }
+    button { color: inherit; padding: .7rem .95rem; font: inherit; font-weight: 650; border: 1px solid; border-radius: 2rem; background: transparent; cursor: pointer }
+    button:hover { background: #18242510 }
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 4px }
+    #connect { background: var(--blue); color: white; border-color: var(--blue) }
+    #connect[aria-pressed=true] { background: var(--ink) }
+    #status { margin: 1rem 0; min-height: 2.8em; overflow-wrap: anywhere }
+    .readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
+    section { border-radius: 1.2rem; padding: 1.3rem; color: var(--ink); background: #fffdf7; --accent: var(--orange) }
+    section + section { --accent: #86e5cd; color: white; background: var(--ink) }
+    h2 { font-size: 1.2rem; letter-spacing: -.03em }
+    svg { display: block; width: 100%; max-height: 32vh; margin-block: .8rem }
+    #physical svg { touch-action: none; cursor: crosshair; user-select: none }
+    #physical svg:active { cursor: grabbing }
+    .threshold { fill: var(--accent); fill-opacity: .18; stroke: currentColor; stroke-width: .5; stroke-dasharray: 1.6 1.6 }
+    .grid { fill: none; stroke: currentColor; stroke-width: .6; opacity: .4 }
+    .axis { fill: var(--accent); stroke: var(--ink); stroke-width: 1.2 }
+    .lamp { display: inline-grid; place-items: center; width: 1.85rem; height: 1.85rem; border: 1px solid; border-radius: 50%; font: bold .9rem system-ui }
+    .lamp.on { background: var(--accent); color: var(--ink); border-color: transparent }
+    output { display: block; text-align: center; font: bold .95rem ui-monospace, monospace }
+    .channels { margin-top: .8rem; text-align: center; font-size: .9rem; min-height: 1.4em; overflow-wrap: anywhere }
+    .calibration { margin-top: 1rem; padding: .85rem 1.3rem; background: #fffdf7; border-radius: 1.2rem }
+    .calibration label { display: flex; align-items: center; gap: 1.2rem; font-weight: 650 }
+    .calibration input { flex: 1; min-width: 0; margin: 0; height: 2.75rem; accent-color: var(--blue); cursor: pointer }
+    .calibration output { color: var(--blue); width: 2.4em }
+    .calibration p { font-size: .9rem; color: #455555 }
+    footer { margin-top: 1.2rem; align-items: baseline }
+    footer span { font-size: .9rem }
+    @media (max-width: 35rem) {
+      header { gap: 1rem }
+      .readings { gap: .5rem }
+      section { padding: .85rem .55rem }
+      h2 { font-size: 1rem; gap: .15rem }
+      .lamp { width: 1.45rem; height: 1.45rem; font-size: .8rem }
+      nav { gap: .5rem; width: 100% }
+      nav button { padding-inline: .66rem; flex: auto }
+      .calibration { padding: .6rem 1rem 1rem; margin-top: .5rem }
+      .calibration label { gap: .7rem }
+      #status { font-size: .94rem }
+      output, .channels { font-size: .77rem }
+      button { font-size: .94rem }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Pad Check</h1>
+      <nav aria-label="Input source">
+        <button type="button" id="step">Step through demo</button>
+        <button type="button" id="connect" aria-pressed="false">Use gamepad</button>
+      </nav>
+    </header>
+    <p id="status" role="status">Drag the left stick below, step through a connection or use a gamepad.</p>
+    <div class="readings">
+      <section id="physical" aria-label="Physical stick. Use arrow keys and Space or drag the stick.">
+        <h2>Physical <span class="lamp" aria-hidden="true">A</span></h2>
+      </section>
+      <section id="active"><h2>To the app <span class="lamp" aria-hidden="true">A</span></h2></section>
+    </div>
+    <div class="calibration">
+      <label>Dead zone <input type="range" id="zone" min="0" max="60" value="16" aria-label="Dead zone" aria-describedby="hint">
+        <output for="zone" id="percent">16%</output>
+      </label>
+      <p id="hint">The dashed circle marks the area the app ignores. Raise the threshold to filter stick drift.</p>
+    </div>
+    <footer>
+      <strong>Arrows · Left stick &nbsp; Space · A / Cross</strong>
+      <span>Release held controls to activate them.</span>
+    </footer>
+  </main>
+  <template>
+    <svg viewBox="-60 -60 120 120" aria-hidden="true">
+      <g class="grid">
+        <circle r="50"/><circle r="25"/><path d="M-55 0H55M0 -55V55"/>
+        <path stroke-width="2" d="M-53 0h6M53 0h-6M0-53v6M0 53v-6"/>
+      </g>
+      <circle r="5.5" class="axis"/>
+    </svg>
+    <output aria-live="off"></output>
+    <p class="channels"></p>
+  </template>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

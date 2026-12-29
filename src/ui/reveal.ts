@@ -1,11 +1,11 @@
 import type { LitElement } from 'lit'
-import type { Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import { focusWindow } from './events'
-import type { Field, FlowSlider, FlowSelect } from './fields'
-import { overtaken } from './jump-line'
-import { echoIdle } from './pan-ford-console'
-import { spotlight } from './setting-spotlight'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { focusWindow } from '@waterfallsim/studio/ui/events'
+import type { Field, FlowSlider, FlowSelect } from '@waterfallsim/studio/ui/fields'
+import { overtaken } from '@waterfallsim/studio/ui/jump-line'
+import { echoIdle } from '@waterfallsim/studio/ui/pan-ford-console'
+import { spotlight } from '@waterfallsim/studio/ui/setting-spotlight'
 
 /** How a jump ended: on the control, or not at all. Words say what stands in
  * for the control, or keeps it idle, and what to do about it. */

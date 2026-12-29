@@ -1,13 +1,16 @@
+import { isAsset, assetsIn } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
-import { brand, brandPage } from './build/identity.mjs'
+import { development, pageWithStyles, publicImports } from './build/host.mjs'
+import { brand } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
+import { recordStyles } from './build/style-report.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
-import { build, context, transform } from 'esbuild'
+import { build, context } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
 if (test) checkTestSelection(process.argv.slice(2))
@@ -23,24 +26,17 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
 // Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
 const { shaderText } = await import('./build/shader-text.mjs')
-// Inline the opening artwork once. It can move before the bundle or
-// poster arrives and stays in place when Lit takes over the status.
-const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
-const pageHTML = brandPage(await readFile('public/index.html', 'utf8'))
-  .replace('{{cover.styles}}', cover.code)
-  .replace('{{cover.version}}', version)
-  .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
-  .replace('<head>', `<head><meta name="app-version" content="${version}">`)
+const { html: pageHTML, cover } = await pageWithStyles(version, develop)
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
 if (!verified) {
   await checkConfig()
   await mkdir(destination, { recursive: true })
-  await cp('public', destination, { recursive: true })
+  await cp('public', destination, { recursive: true, filter: isAsset })
   await cp('LICENSE', destination + '/LICENSE.txt')
 }
 const options = {
   define: develop || verified ? {} : await designerWorker(),
-  plugins: develop ? [litStyles] : [stylesForEditions(), shaderText],
+  plugins: [publicImports, stylesForEditions(), shaderText],
   entryPoints: ['src/main.ts'],
   bundle: true,
   minify: !develop,
@@ -58,17 +54,12 @@ if (verified) {
 } else if (balanceTest) {
   await (await import('./tests/environmental-balance.mjs')).checkBalance()
 } else if (develop) {
-  const html = pageHTML
-  await writeFile(
-    destination + '/index.html',
-    html.replace('<head>', '<head><meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">'),
-  )
-  const { outfile, ...devOptions } = options
+  await writeFile(destination + '/index.html', pageHTML)
   const ctx = await context({
-    ...devOptions,
-    entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/gpu/prepare-worker.ts', 'designer-dev': 'src/ui/designer-worker.ts' },
-    loader: { ...options.loader, '.bin': 'file' },
-    outdir: destination,
+    ...development(destination, litStyles),
+    sourcemap: true,
+    logLevel: 'warning',
+    logLimit: 4,
   })
   await ctx.watch()
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
@@ -95,11 +86,12 @@ if (verified) {
       write: false,
       logLevel: 'silent',
     }),
-    build({ entryPoints: ['src/opening.ts'], bundle: true, minify: true, write: false, target: 'es2022' }),
+    build({ entryPoints: ['src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
   const opening = bootstrap.outputFiles[0].text
   const worker = await build({
     entryPoints: ['src/gpu/prepare-worker.ts'],
+    plugins: [publicImports],
     bundle: true,
     write: false,
     minify: true,
@@ -110,6 +102,7 @@ if (verified) {
   const workerCode = worker.outputFiles[0].text
   const workerName = 'terrain-' + createHash('sha256').update(workerCode).digest('hex').slice(0, 12) + '.js'
   await writeFile(destination + '/' + workerName, workerCode)
+  await recordStyles(site.metafile, cover, process.argv.includes('--css-report'))
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
   const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
   // Match the source, since field-stage.webp also produces an assets/field- URL.
@@ -141,14 +134,12 @@ if (verified) {
   const marker = '<script defer src="app.js"></script>'
   const audio = Object.fromEntries(
     await Promise.all(
-      ['water', 'church', 'hall', 'reactor', 'forest'].map(async (name) => {
+      ['water', 'church', 'hall', 'reactor', 'forest', 'rivet-kits'].map(async (name) => {
         const file = 'audio/' + name + '.wav'
         return [file, 'data:audio/wav;base64,' + (await readFile('public/' + file)).toString('base64')]
       }),
     ),
   )
-  for (const file of ['audio/night-glass.mp3', 'audio/marsh-radio.mp3'])
-    audio[file] = 'data:audio/mpeg;base64,' + (await readFile('public/' + file)).toString('base64')
   // Store each recording separately. The hosted page has no recording
   // preloads, and offline playback unwraps only a requested recording.
   async function recordings(folder, catalog) {
@@ -166,7 +157,7 @@ if (verified) {
     recordings('scripture', 'scripture-cuts.json'),
   ])).flat()
   const museum = Object.fromEntries(
-    await Promise.all((await readdir('public/museum')).sort().map(async (name) => {
+    await Promise.all((await assetsIn('public/museum')).map(async (name) => {
       const file = `museum/${name}`
       const jpeg = await readFile(`public/${file}`)
       return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
@@ -174,7 +165,7 @@ if (verified) {
   )
   // Keep the stone files separate so an offline load unwraps only the
   // selected layers. Hosted scenes fetch these paths on demand.
-  const minerals = await Promise.all((await readdir('public/minerals')).sort().map(async name => {
+  const minerals = await Promise.all((await assetsIn('public/minerals')).map(async name => {
     const path = 'minerals/' + name
     const data = await readFile('public/' + path)
     return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
@@ -201,6 +192,12 @@ if (verified) {
     .update(preview)
     .digest('hex')
     .slice(0, 16)
+  // Fingerprint every production build. A recorded release must also
+  // pass the complete rack run before it can receive a package receipt.
+  if (!test) {
+    const { checkRelease } = await import('./tests/the-squirts/check.mjs')
+    await checkRelease({ version, release, revision: start?.head, full: record })
+  }
   await writeFile('dist/version.json', JSON.stringify(release))
   const siteHTML = html.replace(
     '<head>',
@@ -239,7 +236,7 @@ if (verified) {
       ...archive.map(item => item.path),
       ...Object.keys(museum),
       ...minerals.map(item => item.path),
-      ...(await readdir('public/gallery')).sort().map((file) => 'gallery/' + file),
+      ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
     ]),
   )

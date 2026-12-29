@@ -1,6 +1,6 @@
-import { tapeBias, tapeStock, tapeStocks } from './coating-design'
-import { defineDials } from './dials'
-import { gridDrive, valveBias, valveModel, valveModels, valveSag } from './valve-design'
+import { tapeBias, tapeStock, tapeStocks } from '@waterfallsim/studio/scene/coating-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { gridDrive, valveBias, valveModel, valveModels, valveSag } from '@waterfallsim/studio/scene/valve-design'
 
 /** Each group is a sum. The parallel group taps the compressor output. */
 export const riptideRoutes = [
@@ -44,7 +44,7 @@ export const riptide = defineDials({
     'Compress peaks and bring quiet detail up before the filters. Both ears share one gain. Zero keeps the original dynamics.'],
   audioRipPreamp: [12, 'Preamp', 0, 48, .1, 'dB',
     'Push the selected frequencies into the clipping stage. Parallel filters stay outside it.'],
-  audioRipThreshold: [-9, 'Threshold', -48, 0, .1, 'dB',
+  audioRipThreshold: [-9, 'Threshold', -48, 0, .1, 'dBFS',
     'Lower both clipping rails. A low threshold clips quiet notes and also lowers the driven output.'],
   audioRipCurve: [0, 'Curve', 0, 5, 1, '',
     'Choose a rounded bend, hard corners, a shallow center, an asymmetric bend or an adjustable blend.'],
@@ -65,7 +65,7 @@ export const riptide = defineDials({
     'Set the level of the blend going into the limiter. The lowest setting is silent.'],
   audioRipLimiter: [1, 'Limiter', 0, 1, 1, '',
     'Catch sample peaks above the ceiling after Trim. Both ears turn down together.'],
-  audioRipCeiling: [-1, 'Ceiling', -24, 0, .1, 'dB',
+  audioRipCeiling: [-1, 'Ceiling', -24, 0, .1, 'dBFS',
     'Set the highest sample peak at the limiter output before the Master fader.'],
   audioRipMakeup: [0, 'Makeup', 0, 1, 1, '',
     'With the limiter on, use spare headroom to bring quieter passages up by at most 9 dB.'],

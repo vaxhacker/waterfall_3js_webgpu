@@ -1,11 +1,13 @@
-import { roomResponses } from './vintage-room'
-import type { audioNodes } from './audio-nodes'
-import { sceneFailure } from './audio-module'
-import { afterFade } from './audio-timing'
-import type { AreaResponse } from './environmental-acoustics'
-import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
-import { roomImpulse } from './reverb-impulses'
-import { roomTail, splitRoom } from './reverb-tail'
+import { evolvingIR } from '@waterfallsim/studio/scene/ir-lab'
+import { movingRoom } from '@waterfallsim/studio/scene/room-worklet'
+import { roomResponses } from '@waterfallsim/studio/scene/vintage-room'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { liveProgram, networkShare, reverbDelay, rooms, type ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
+import { roomImpulse } from '@waterfallsim/studio/scene/reverb-impulses'
+import { roomTail, splitRoom } from '@waterfallsim/studio/scene/reverb-tail'
 
 type Rack = ReturnType<typeof audioNodes>
 type Mix = ReverbSettings & { audioTempo: number; loudness?: number }
@@ -129,16 +131,11 @@ export function shortenedLevel(recorded: number | undefined, size: number, secon
   return Math.sqrt(Math.min((recorded * size) / 100, Math.max(recorded, 12)) / seconds)
 }
 
-function spaces(
-  nodes: Rack,
-  source: AudioNode,
-  sink: AudioNode,
-  gorge: AudioBuffer,
-  read: (file: string) => Promise<AudioBuffer>,
-  signal: AbortSignal,
-  cache = new Map<number, Promise<AudioBuffer>>(),
-) {
-  const { ctx, gain, set } = nodes
+// The evolving secondary may remain audible while the primary impulse
+// is parked at full tank blend. Give both the same decoded-buffer cache,
+// independent of either processor's lifetime, without opening a convolver.
+function responses(ctx: BaseAudioContext, gorge: AudioBuffer, read: (file: string) => Promise<AudioBuffer>,
+  cache = new Map<number, Promise<AudioBuffer>>()) {
   async function build(index: number) {
     const room = rooms[index]
     if (room?.file) return read(room.file)
@@ -168,6 +165,20 @@ function spaces(
     }
     return room
   }
+  function retry() {
+    if (!missing.size || failure.lasts) return false
+    for (const lost of missing) found.delete(lost)
+    missing.clear()
+    return true
+  }
+  return { find, retry }
+}
+
+function spaces(
+  nodes: Rack, source: AudioNode, sink: AudioNode, gorge: AudioBuffer,
+  library: ReturnType<typeof responses>, signal: AbortSignal,
+) {
+  const { ctx, gain, set } = nodes
   type Voice = {
     room: AudioBuffer | undefined
     convolver: ConvolverNode
@@ -250,7 +261,7 @@ function spaces(
     making = index
     // Coalesce automation. A stale decode may fill the cache, but must
     // never replace a different room, or leave a final adjustment pending.
-    ready = find(index)
+    ready = library.find(index)
       .then(async (ir) => {
         if (!wanted()) return
         const response = await resize(ctx, ir, stretch, wanted)
@@ -282,12 +293,8 @@ function spaces(
   function next() {
     if (changed && !resting && making !== room) select()
   }
-  return (index: number, stretch: number) => {
-    const again = missing.size > 0 && !failure.lasts
-    if (again) {
-      for (const lost of missing) found.delete(lost)
-      missing.clear()
-    }
+  function choose(index: number, stretch: number) {
+    const again = library.retry()
     if (again || index !== room || stretch !== size) {
       room = index
       size = stretch
@@ -296,6 +303,7 @@ function spaces(
     }
     return ready
   }
+  return choose
 }
 
 function diffuser(nodes: Rack, source: AudioNode, seconds: number, g: number) {
@@ -381,8 +389,25 @@ export function createReverb(
 
   const room = gain(1)
   let local: ReturnType<typeof createReflections> | undefined
-  const chooseRoom = roomResponses(nodes, damping, room, signal,
-    (output, life) => spaces(nodes, damping, output, gorge, read, life, cache))
+  const library = responses(ctx, gorge, read, cache)
+  // The tank owns the equal-power blend and retirement clock. Its companion
+  // may now be an impulse or one of the six moving rooms. Both share the
+  // same envelope, abort signal and fallback, including offline startup.
+  let frame: Mix
+  const chooseRoom = roomResponses(nodes, damping, room, signal, (output, life) => {
+    const fallback = gain(1)
+    fallback.connect(output)
+    life.addEventListener('abort', () => fallback.disconnect(), { once: true })
+    const impulse = spaces(nodes, damping, fallback, gorge, library, life)
+    let network: ReturnType<typeof movingRoom> | undefined
+    return (index, size) => {
+      const program = liveProgram(frame)
+      const roomReady = impulse(program ? 0 : index, program ? 100 : size)
+      if (program) network ??= movingRoom(nodes, damping, output, fallback, life)
+      const live = network?.(frame, program, frame.audioTail || rooms[index]?.seconds || 1, 1)
+      return roomReady && live ? Promise.all([roomReady, live]).then(() => undefined) : roomReady ?? live
+    }
+  })
   const reflected = gain(0)
   const walls = ctx.createChannelMerger(2)
   const sides = ctx.createChannelSplitter(2)
@@ -400,8 +425,14 @@ export function createReverb(
   const spread = gain(0),
     original = gain(1),
     sum = gain(1)
-  room.connect(original).connect(sum)
-  room.connect(spread)
+  const primary = gain(1), paths = gain(1)
+  // A live network already owns its decay and diffusion. Match the
+  // extension bypass to its power share in the combined wet signal.
+  // The second impulse and area keep their own independent sends.
+  const ordinary = gain(1), integrated = gain(0)
+  room.connect(ordinary).connect(primary).connect(paths)
+  paths.connect(original).connect(sum)
+  paths.connect(spread)
   const scatter = gain(1)
   spread.connect(scatter)
   const a = diffuser(nodes, scatter, 0.0073, 0.67)
@@ -415,7 +446,7 @@ export function createReverb(
   // Keep the feedback delay in its own cycle. Nesting the three all-pass
   // cycles in this one can amplify the tail in some Web Audio graph orders.
   // Diffuse each return once on its way out instead.
-  room.connect(loop).connect(absorb).connect(returnLevel).connect(scatter)
+  paths.connect(loop).connect(absorb).connect(returnLevel).connect(scatter)
   returnLevel.connect(loop)
 
   const decoded = ctx.createChannelSplitter(2),
@@ -432,11 +463,29 @@ export function createReverb(
     other.connect(stereo, 0, 1 - i)
     return { same, other }
   })
-  stereo.connect(wet)
+  const direct = gain(1), moving = gain(1)
+  stereo.connect(direct).connect(wet)
+  room.connect(integrated).connect(moving).connect(decoded)
+  async function secondRoom(index: number) {
+    const buffer = await library.find(index)
+    const normalize = buffer === gorge || !rooms[index]?.model
+    const volume = buffer === gorge ? 1 : shortenedLevel(rooms[index]?.recorded, 100, buffer.duration)
+    return { buffer, normalize, volume }
+  }
+  let evolve: ReturnType<typeof evolvingIR> | undefined
   let first = true
   function play(s: Mix, area?: AreaResponse) {
     const blend = area ? s.audioArea / 100 : 0
+    frame = s
+    const bypass = networkShare(s)
+    const amount = blend === 1 ? 0 : Math.cos(blend * Math.PI / 2)
+    const route = ctx.currentTime ? set : nodes.initialize
+    route(ordinary.gain, 1 - bypass)
+    route(integrated.gain, bypass)
     const ready = chooseRoom(s, blend < 1)
+    if (amount && Math.round(s.audioIRMode))
+      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal)
+    const second = evolve?.(s, amount)
     if (area && blend && !local) {
       local = createReflections(nodes, damping, area)
       local.out.connect(loop)
@@ -444,11 +493,11 @@ export function createReverb(
       local.out.connect(spread)
     }
     if (local) {
-      set(room.gain, blend === 1 ? 0 : Math.cos(blend * Math.PI / 2))
+      set(room.gain, amount)
       local.update(area, Math.sin(blend * Math.PI / 2) * (0.83 + 0.0048 * s.audioEarly))
     }
     const times = delayTimes(s)
-    const seconds = Math.max(s.audioTail, blend * (area?.decay ?? 0))
+    const seconds = Math.max(blend ? s.audioTail : (1 - bypass) * s.audioTail, blend * (area?.decay ?? 0))
     const diffusion = 1 - (1 - s.audioDiffusion / 100) * (1 - blend * (area?.scatter ?? 0))
     // Keep the original early return unchanged up to 12 s. Crossfade to
     // the denser network over the following 6 s, including during automation.
@@ -467,18 +516,18 @@ export function createReverb(
     set(returnLevel.gain, tail)
     set(spread.gain, diffusion)
     set(original.gain, 1 - diffusion)
-    set(reflected.gain, s.audioEarly * 0.0048)
+    set(reflected.gain, (1 - bypass) * s.audioEarly * 0.0048)
     predelay.forEach(({ delay, wave, depth }, i) => {
       if (first) delay.delayTime.value = times[i]!
       else set(delay.delayTime, times[i]!, 0.055)
       set(wave.frequency, s.audioWanderRate * (i ? 1.17 : 1))
-      set(depth.gain, s.audioWander / 1000, 0.055)
+      set(depth.gain, (1 - bypass) * s.audioWander / 1000, 0.055)
       set(early[i]!, (i ? 0.000271 : 0.000139) * s.audioSize)
       set(width[i]!.same.gain, (energy * (1 + balance)) / 2)
       set(width[i]!.other.gain, (energy * (1 - balance)) / 2)
     })
     first = false
-    return ready
+    return second && ready ? Promise.all([second, ready]).then(() => undefined) : second ?? ready
   }
   return Object.assign(play, { readValves: chooseRoom.readValves })
 }

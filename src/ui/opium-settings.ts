@@ -1,7 +1,8 @@
-import type { PoppyKind } from '../sim/poppies'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
-import { sliderGroups } from './slider-groups'
+import { routedDial } from '@waterfallsim/studio/scene/macro-dials'
+import type { PoppyKind } from '@waterfallsim/studio/scene/poppies'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { sliderGroups } from '@waterfallsim/studio/ui/slider-groups'
 
 export const opiumKeys = [
   'poppies', 'poppyShare', 'poppySide', 'poppyKind', 'poppyOther', 'poppyStage', 'poppyAges',
@@ -16,7 +17,7 @@ export const { field, petals, pods, stems } = sliderGroups(
 const fringed: readonly PoppyKind[] = ['Scarlet fringe', 'Danish flag']
 const opium: readonly PoppyKind[] = ['Lilac', 'Peony form', ...fringed]
 /** Automation can bring a setting back from zero, so it counts as raised. */
-const raised = (s: Settings, key: 'poppyShare' | 'poppyCuts') => !!s[key] || !!s.routes[key]
+export const raised = (s: Settings, key: 'poppies' | 'poppyShare' | 'poppyCuts') => !!s[key] || routedDial(s, key)
 
 /** Why a slider would change nothing right now. */
 export function opiumIdle(key: Field, s: Settings) {

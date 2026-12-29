@@ -1,8 +1,8 @@
-import { appBanks } from './app-banks'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing } from 'lit'
-import { nozzles, pourDefaults } from '../sim/pour'
-import './preset-picker'
-import { ToolControls } from './tool-face'
+import { nozzles, pourDefaults } from '@waterfallsim/studio/scene/pour'
+import '@waterfallsim/studio/ui/preset-picker'
+import { ToolControls } from '@waterfallsim/studio/ui/tool-face'
 
 
 export class PourControls extends ToolControls {

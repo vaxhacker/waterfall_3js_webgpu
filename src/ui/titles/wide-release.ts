@@ -1,6 +1,6 @@
-import { grow, settle, shade, smooth, spaced, step, type Paper } from './brushes'
-import { capitals, fitName, safeArea, spacedWidth, stand, unitOf, type Face } from './layout'
-import type { TitleStyle } from './style'
+import { grow, settle, shade, smooth, spaced, step, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { capitals, fitName, safeArea, spacedWidth, stand, unitOf, type Face } from '@waterfallsim/studio/ui/titles/layout'
+import type { TitleStyle } from '@waterfallsim/studio/ui/titles/style'
 
 const face: Face = {
   family: `'Segoe UI Light', 'Segoe UI', 'Helvetica Neue', 'Avenir Next', Inter, Roboto, 'Open Sans', Cantarell, 'Noto Sans', 'Nimbus Sans', 'Liberation Sans', sans-serif`,

@@ -111,6 +111,9 @@ small {
   padding: 4px;
 }
 
+:host(#entrances) { --window-width: 494px; }
+:host(#entrances) #content { padding: 0; }
+
 :host(#mixer) {
   --window-width: min(1120px, 100vw - var(--desk-reserve, 0px) - 16px);
   top: clamp(8px, 100dvh - 1130px, 80px);
@@ -250,6 +253,10 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#farbank) {
+  --window-width: 460px;
+}
+:host(#farbank.instrument) #content { padding: 0; overflow-x: hidden; }
 :host(#tension) {
   --window-width: 778px;
   top: clamp(8px, 100dvh - 635px, 88px);
@@ -259,15 +266,6 @@ small {
 :host(#macros) {
   --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);
 }
-/* The palms get every bit of height that the sliders leave. */
-:host(#frondz) {
-  --window-width: 930px;
-  --window-height: min(1000px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 1000px) / 2, 60px);
-}
-:host(#frondz) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The chart of the pool runs from edge to edge, at one height for all of it. */
 /* Keep the submerged view in reach only when the scroll area can fit
    a preview and a row of controls below it, including a resized window. */
@@ -292,59 +290,6 @@ small {
 :host(#hydro) section:has(#content:not([hidden])) { height: min(var(--chart-height), var(--window-height)); }
 :host(#hydro) #content:not([hidden]) { container: pool / size; flex: 1; padding: 0; overflow-x: hidden; }
 :host(#hydro) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The surgery stands to the right, like MOSS, with the bar in view where there is room. */
-:host(#openwide) {
-  --window-width: 1060px;
-  --window-height: min(900px, 100dvh - 16px);
-  top: 8px;
-  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1268px);
-}
-@media (width > 810px) and (height >= 860px), (810px < width < 1276px) and (height >= 710px) {
-  :host(#openwide) {
-    --window-height: min(900px, 100dvh - 84px);
-    top: 76px;
-    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1080px);
-  }
-}
-:host(#openwide) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#openwide) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#openwide) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The poster of the mushrooms takes the height that the sliders leave. */
-:host(#shroomz) {
-  --window-width: 860px;
-  --window-height: min(820px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 820px) / 2, 60px);
-}
-:host(#shroomz) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#shroomz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#shroomz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The tank takes the height that the sliders leave. */
-:host(#fathomz) {
-  --window-width: 860px;
-  --window-height: min(800px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 800px) / 2, 60px);
-}
-:host(#fathomz) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#fathomz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#fathomz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The basin of Mr. BOILS takes the height that its controls leave. */
-:host(#mudd) {
-  --window-width: 880px;
-  --window-height: min(820px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 820px) / 2, 60px);
-}
-:host(#mudd) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#mudd) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#mudd) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The board of the outfall. Its picture takes the height that the controls leave. */
-:host(#toxic) {
-  --window-width: 980px;
-  --window-height: min(824px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 824px) / 2, 60px);
-}
-:host(#toxic) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#toxic) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#toxic) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* One metal face with every control on it. A phone gives it the screen. */
 :host(#panford) {
   --window-width: 1282px;
@@ -357,35 +302,6 @@ small {
   /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
   :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
 }
-:host(#pelt) {
-  --window-width: 1016px;
-  --window-height: min(964px, 100dvh - 16px);
-  top: 8px;
-  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1224px);
-}
-/* A low screen gives MOSS its whole height and keeps the Apps button free
-   beside it. With more room, or less width, the whole bar stays in view. */
-@media (width > 810px) and (height >= 860px), (810px < width < 1232px) and (height >= 710px) {
-  :host(#pelt) {
-    --window-height: min(964px, 100dvh - 84px);
-    top: 76px;
-    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1036px);
-  }
-}
-:host(#pelt) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#pelt) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#pelt) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* A tall window, so the tree can be tall. It fills a phone. The toolbar at its
-   right stays free, with or without Explorer below it. */
-:host(#oldgrowth) {
-  --window-width: 924px;
-  --window-height: min(1060px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 1060px) / 2, 60px);
-  left: max(8px, 100vw - max(310px, var(--desk-reserve, 0px)) - 950px);
-}
-:host(#oldgrowth) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#oldgrowth) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-:host(#oldgrowth) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 :host(#dryft) {
   --window-width: calc(100vw - 16px);
   --window-height: calc(100dvh - 16px);
@@ -427,12 +343,19 @@ small {
   :host(#river) { --works-top: clamp(8px, 100dvh - 726px, 34dvh); }
 }
 /* Commands change the scene, so the falls stay in view beside the prompt. */
-:host(#lisp) {
+:host(#waterfallscript) {
   --window-width: min(540px, 100vw - 16px);
   left: clamp(8px, 1vw, 18px);
 }
+/* This terminal supplies its own background alpha. An opaque desktop
+   theme under the transcript would hide the scene at every setting. */
+:host(#waterfallscript) section.glass { background: transparent; backdrop-filter: none; }
+:host(#waterfallscript) section.glass > header { background: var(--desk-panel, var(--glass-surface)); }
+@media (prefers-reduced-transparency: reduce) {
+  :host(#waterfallscript) section.glass > header { background: var(--desk-paper, #081d33); }
+}
 @media (width < 780px) and (orientation: portrait) {
-  :host(#lisp) {
+  :host(#waterfallscript) {
     --usual-height: min(480px, 56dvh);
     --window-height: var(--usual-height);
     top: calc(100dvh - var(--usual-height) - 90px);
@@ -485,6 +408,13 @@ small {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }
+:host(#heydude) {
+  --window-width: 944px;
+  --ranch-top: clamp(8px, 100dvh - 806px, 78px);
+  --window-height: calc(100dvh - var(--ranch-top) - 8px);
+  top: var(--ranch-top);
+  left: max(8px, 50vw - 472px);
+}
 /* The deer in the scene stay in view on the left. On a phone the window
    leaves the top bar and the falls above it. */
 :host(#hush) {
@@ -526,65 +456,6 @@ small {
     --tinsel-top: clamp(16dvh, 100dvh - 506px, 42dvh);
     left: 8px;
   }
-}
-/* Keep the falls in view beside the flood, or above it on a phone. */
-:host(#flood) {
-  --window-width: min(50vw, 640px);
-  --flood-top: clamp(8px, 100dvh - 818px, 72px);
-  --window-height: calc(100dvh - var(--flood-top) - 10px);
-  left: clamp(8px, 1vw, 18px);
-  top: var(--flood-top);
-}
-@media (width < 780px) and (orientation: portrait), (width < 568px) {
-  :host(#flood) {
-    --window-width: 100vw;
-    --flood-top: clamp(16dvh, 100dvh - 625px, 26dvh);
-    left: 8px;
-  }
-}
-:host(#flood.instrument) #content {
-  padding: 0;
-  border-top: 0;
-}
-/* Keep the falls in view beside the ice, or above it on a phone. */
-:host(#icicle) {
-  --window-width: min(50vw, 640px);
-  --ice-top: clamp(8px, 100dvh - 818px, 72px);
-  --window-height: calc(100dvh - var(--ice-top) - 10px);
-  left: clamp(8px, 1vw, 18px);
-  top: var(--ice-top);
-}
-@media (width < 780px) and (orientation: portrait), (width < 568px) {
-  :host(#icicle) {
-    --window-width: 100vw;
-    --ice-top: clamp(16dvh, 100dvh - 625px, 26dvh);
-    left: 8px;
-  }
-}
-/* The chest runs right up to the frame. */
-:host(#icicle.instrument) #content {
-  padding: 0;
-  border-top: 0;
-}
-/* Keep the falls in view beside the sleeve, or above it on a phone. */
-:host(#spheres) {
-  --window-width: min(50vw, 640px);
-  --sleeve-top: clamp(8px, 100dvh - 818px, 72px);
-  --window-height: calc(100dvh - var(--sleeve-top) - 10px);
-  left: clamp(8px, 1vw, 18px);
-  top: var(--sleeve-top);
-}
-@media (width < 780px) and (orientation: portrait), (width < 568px) {
-  :host(#spheres) {
-    --window-width: 100vw;
-    --sleeve-top: clamp(16dvh, 100dvh - 625px, 26dvh);
-    left: 8px;
-  }
-}
-/* The sleeve and its sheet run right up to the frame. */
-:host(#spheres.instrument) #content {
-  padding: 0;
-  border-top: 0;
 }
 /* Leave the falls and the pool in view beside the basin. */
 :host(#ripplez) {
@@ -706,11 +577,6 @@ small {
 /* Too short for the whole viewer, so it scrolls. The bar keeps its place, or
    the viewer could flip between its wide and narrow layouts. */
 @media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
-/* The one-dial faceplates reach the frame on every side. */
-:host(#puremoods) { --window-width: 520px; }
-:host(#beatdevil) { --window-width: 456px; }
-:host(#puremoods.instrument) #content,
-:host(#beatdevil.instrument) #content { padding: 0; border-top: 0; }
 /* The standalone synth fits the faceplates. The mixer supplies the rack. */
 :host(#field) { --window-width: 918px; }
 :host(#wf2080) {
@@ -727,15 +593,6 @@ small {
     left: 8px;
   }
 }
-:host(#wf2080.instrument) #content {
-  padding: 0;
-  border-top: 0;
-}
-/* The synthesizer reaches the frame on every side. */
-:host(#wf33) { --window-width: 820px; }
-:host(#wf33.instrument) #content { padding: 0; border-top: 0; }
-:host(#leakypipe) { --window-width: 620px; }
-:host(#leakypipe.instrument) #content { padding: 0; border-top: 0; }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
@@ -758,19 +615,19 @@ small {
 :host(#events) section:has(#content:not([hidden])) {
   height: min(520px, var(--window-height));
 }
-:is(:host(#encascada), :host(#achievements), :host(#lisp)) section:has(#content:not([hidden])) {
+:is(:host(#encascada), :host(#achievements), :host(#waterfallscript)) section:has(#content:not([hidden])) {
   height: min(780px, var(--window-height));
 }
 :host(#history) section:has(#content:not([hidden])) {
   height: min(660px, var(--window-height));
 }
-:is(:host(#encascada), :host(#achievements), :host(#lisp), :host(#history), :host(#events)) #content:not([hidden]) {
+:is(:host(#encascada), :host(#achievements), :host(#waterfallscript), :host(#history), :host(#events)) #content:not([hidden]) {
   display: flex;
   flex: 1;
   overflow: hidden;
   padding: 0;
 }
-:is(:host(#encascada), :host(#achievements), :host(#lisp), :host(#history), :host(#events)) ::slotted(instrument-view) {
+:is(:host(#encascada), :host(#achievements), :host(#waterfallscript), :host(#history), :host(#events)) ::slotted(instrument-view) {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -801,7 +658,7 @@ small {
 }
 /* On a phone the same three leave the top bar in view, and so does MOSS. */
 @media (width <= 810px) and (height > 550px) {
-  :host(#moonbeamz), :host(#orrery), :host(#dryft), :host(#pelt) {
+  :host(#moonbeamz), :host(#orrery), :host(#dryft), :host(#pelt.instrument) {
     --face-top: 66px;
     --window-height: calc(100dvh - var(--face-top) - 8px);
     top: var(--face-top);
@@ -916,3 +773,14 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
   top: max(8px, min(6vh, 100dvh - 760px));
 }
 :host(:is(#router,#videodub,#lightwriter)) #content { padding: 0; }
+:host(#felis) {
+  --window-width: min(100vw - 16px, 1020px);
+  --window-height: min(100dvh - 16px, 800px);
+  top: max(8px, 50dvh - 400px);
+  left: max(8px, 50vw - 510px);
+}
+:host(#felis) #content { padding: 0; overflow-x: hidden; }
+.glass > header { container: app-title / inline-size; gap: 4px; }
+@container app-title (width < 520px) {
+  button.used-routes span { display: none; }
+}

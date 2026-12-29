@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import { adjustable } from '../controls/bindings'
-import type { Parameter, Settings } from '../sim/settings'
-import { searchSettings } from './catalog'
-import { display } from './input-routing'
+import { adjustable } from '@waterfallsim/studio/controls/bindings'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { searchSettings } from '@waterfallsim/studio/ui/catalog'
+import { display } from '@waterfallsim/studio/ui/input-routing'
 
 /** Query once per keystroke. A caller can further restrict the results,
  * e.g. to controls that a picture signal can drive. */

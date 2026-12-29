@@ -1,28 +1,16 @@
-import './file-transfer'
-import './progress'
+import '@waterfallsim/studio/ui/file-transfer'
+import '@waterfallsim/studio/ui/progress'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '../sim/animated'
-import { logger } from '../sim/event-log'
-import { foundation } from './foundation'
+import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '@waterfallsim/studio/scene/animated'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { MediaFile } from '@waterfallsim/studio/ui/media-file'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import exportStyles from './styles/media-export.css'
-import { animationFromVideo } from './video-frames'
+import { animationFromVideo } from '@waterfallsim/studio/ui/video-frames'
 
 const log = logger('Capture')
 
-/** The owner of a file keeps its URL alive for both preview and download. */
-export class MediaFile {
-  readonly url: string
-  constructor(
-    readonly file: Blob,
-    readonly name: string,
-    readonly seconds: number,
-  ) {
-    this.url = URL.createObjectURL(file)
-  }
-  dispose() {
-    URL.revokeObjectURL(this.url)
-  }
-}
+export { MediaFile } from '@waterfallsim/studio/ui/media-file'
 
 type Settings = Omit<AnimationOptions, 'format'>
 const lengths = Array.from({ length: maxLoopSeconds }, (_, i) => i + 1)

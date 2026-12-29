@@ -146,6 +146,54 @@ export async function checkReverbInsert(page) {
       ...localPatch('Drone', { ...wet, audioRoom: 1, audioDelayBeats: 1 }),
     })
     const sameRoom = reads
+    // The two sparse responses put energy in different places. Check the
+    // entire wet waveform, including a continuous intermediate setting.
+    const ir = { audioFxBirdsIRMode: 1, audioFxBirdsIRTarget: 1 }
+    const [plainB] = await render({ audioFxBirdsRoom: 1 })
+    const [morphA] = await render({ ...ir, audioFxBirdsIRMorph: 0 })
+    const [morphB] = await render({ ...ir, audioFxBirdsIRMorph: 100 })
+    const [morphHalf] = await render({ ...ir, audioFxBirdsIRMorph: 50 })
+    const [forestA] = await render({ audioFxBirdsRoom: 5 })
+    const [forestB] = await render({ ...ir, audioFxBirdsIRTarget: 5, audioFxBirdsIRMorph: 100 })
+    const [held] = await render({ ...ir, audioFxBirdsIRFreeze: 1 })
+    const [fixedB] = await render({ ...send('TapeB'), effectChains: off, audioReturnReverbBypass: 0,
+      audioPredelay: 40, audioIRMode: 1, audioIRTarget: 1, audioIRMorph: 100 })
+    // Capture the first strike, then use it as the impulse for the next
+    // one. Wait for the real processor message at the suspend point rather
+    // than racing an offline render against the main thread.
+    async function capture() {
+      const { ctx, library } = bench(1.5)
+      const nodes = audioNodes(ctx), output = nodes.gain(1)
+      output.connect(ctx.destination)
+      const rack = tapeRack(nodes, output, undefined, undefined, library)
+      const desk = createMixer(nodes, output, rack.b.input, output, rack)
+      const patch = { ...base, audioFxBirdsIRMode: 2, audioFxBirdsIRHold: 1, audioFxBirdsIRMorph: 100 }
+      desk.update(patch, undefined, areaResponse(patch))
+      await Promise.all([desk.ready, rack.ready])
+      const source = ctx.createBufferSource()
+      const clicks = ctx.createBuffer(2, ctx.length, rate)
+      for (const t of [.16, .9]) clicks.getChannelData(0)[rate * t] = .25
+      source.buffer = clicks
+      source.connect(desk.inputs.Birds)
+      source.start()
+      const before = created
+      const suspended = ctx.suspend(.65).then(async () => {
+        for (let i = 0; i < 100 && created === before; i++) await new Promise(resolve => setTimeout(resolve, 5))
+        await ctx.resume()
+      })
+      const [pcm] = await Promise.all([ctx.startRendering(), suspended])
+      const x = pcm.getChannelData(0)
+      const levels = [peak(x.subarray(.19 * rate, .24 * rate)), peak(x.subarray(.92 * rate, .99 * rate)),
+        peak(x.subarray(1.12 * rate, 1.18 * rate))]
+      desk.close()
+      rack.close()
+      renders++
+      if (live.size) throw Error('Capture still active after shutdown')
+      return levels
+    }
+    const captureLevels = await capture()
+    const irCheck = [error(morphA, full), error(morphB, plainB), error(fixedB, plainB),
+      error(morphHalf, full.map((v,i) => .5 * (v + plainB[i]))), peak(held.subarray(rate * .4)), error(forestA, forestB)]
 
     // Verify measured-room selection, synthesized presets and the six
     // geometry taps against the original 100% wet Return B processor.
@@ -167,6 +215,21 @@ export async function checkReverbInsert(page) {
       for (const ear of [0, 1]) comparisons.push([error(actual[ear], fixed[ear]), peak(fixed[ear])])
       digital.push([room.audioRoom, onset(actual[0]), peak(actual[0])])
     }
+    const rooms = []
+    for (const name of ['Wandering hall', 'Silk plate', 'Glass chamber', 'Prism cloud', 'Dusk room', 'Steel room']) {
+      const space = reverbPresets[name]
+      const patch = localPatch('Birds', { ...space, audioReverbMix: 100 })
+      const actual = await render(patch, [], 1.2)
+      const fixed = await render({ ...send('TapeB'), ...space, effectChains: off, audioReturnReverbBypass: 0 }, [], 1.2)
+      for (const ear of [0, 1]) comparisons.push([error(actual[ear], fixed[ear]), peak(fixed[ear])])
+      rooms.push([space.audioRoom, onset(actual[0]), peak(actual[1].subarray(rate * .45))])
+    }
+    // At full Area, the previous program must not change the sound of
+    // the scene, even with pre-delay modulation left up.
+    const scene = { ...reverbPresets['Wandering hall'], audioReverbMix: 100, audioArea: 100 }
+    const onlyArea = await render(localPatch('Birds', scene))
+    const plainArea = await render(localPatch('Birds', { ...scene, audioRoom: 0 }))
+    for (const ear of [0, 1]) comparisons.push([error(onlyArea[ear], plainArea[ear]), peak(plainArea[ear])])
     // Compare each real vintage processor in an insert and in the full
     // wet Return B. Loading no impulse at 100% tank is important on phones.
     const vintage = []
@@ -186,6 +249,19 @@ export async function checkReverbInsert(page) {
     const [unsupported] = await render(space(100), [], .55, true)
     const tankMix = error(full, impulseOnly) + error(full, unsupported) +
       error(combined, digitalOnly.map((v, i) => Math.SQRT1_2 * (v + full[i])))
+    // The four vintage tanks can replace or blend with a moving network.
+    // An inaudible room must never move the tank's pre-delay. The secondary
+    // IR can still replace that composite while the first impulse is parked.
+    const layered = { ...reverbPresets['Wandering hall'], audioTankModel: 1 }
+    const tankOnly = await render(localPatch('Birds', { ...layered, audioReverbMix: 100 }))
+    const tankControl = await render(localPatch('Birds', { ...layered, audioRoom: 0, audioReverbMix: 100 }))
+    const secondary = await render({ ...space(100), ...ir, audioFxBirdsIRMorph: 100 })
+    for (const ear of [0, 1]) comparisons.push([error(tankOnly[ear], tankControl[ear]), peak(tankControl[ear])])
+    comparisons.push([error(secondary[0], plainB), peak(plainB)])
+    const layeredRoom = { ...layered, audioTankBlend: 43 }
+    const layeredInsert = await render(localPatch('Birds', { ...layeredRoom, audioReverbMix: 100 }))
+    const layeredReturn = await render({ ...send('TapeB'), ...layeredRoom, effectChains: off, audioReturnReverbBypass: 0 })
+    for (const ear of [0, 1]) comparisons.push([error(layeredInsert[ear], layeredReturn[ear]), peak(layeredReturn[ear])])
     const [liveEdit] = await render(space(100), [
       [.18, localPatch('Birds', { audioTankDark: 58 })],
       [.20, localPatch('Birds', { audioTankMotion: 90 })],
@@ -205,8 +281,10 @@ export async function checkReverbInsert(page) {
       [{ audioMixBirdsMute: 1 }, { audioMixBirdsMute: 0 }],
       [{ effectChains: off }, { effectChains: birds }],
     ]) {
-      const [x] = await render({ audioFxBirdsTail: 45 }, [[0.34, stop], [0.68, resume]])
-      tails.push([peak(x.subarray(hit, rate * 0.34)), peak(x.subarray(rate * 0.68))])
+      for (const patch of [{ audioFxBirdsTail: 45 }, localPatch('Birds', reverbPresets['Wandering hall'])]) {
+        const [x] = await render(patch, [[0.34, stop], [0.68, resume]])
+        tails.push([peak(x.subarray(hit, rate * 0.34)), peak(x.subarray(rate * 0.68))])
+      }
     }
 
     // Under rapid edits the previous graph can be audible while the next
@@ -356,7 +434,7 @@ export async function checkReverbInsert(page) {
     const paused = await master(verb, 0, true)
     delete window.reverbTest
     return {
-      reference, vintage, tankMix, switched, changed, renders, created, active: live.size, idle, sameRoom, comparisons, digital, history, allocations, tails, moved, stale,
+      reference, vintage, tankMix, switched, changed, renders, irCheck, captureLevels, rooms, created, active: live.size, idle, sameRoom, comparisons, digital, history, allocations, tails, moved, stale,
       silence: peak(muted) + peak(empty) + peak(leak) + peak(retiredRoom),
       transparent: error(dry, bypass) + error(dry, zero),
       blend: error(mix, full.map((v, i) => 0.35 * v + 0.65 * dry[i])),
@@ -369,9 +447,17 @@ export async function checkReverbInsert(page) {
   console.log('Reverb insert renders', report)
   assert.equal(report.active + report.idle + report.stale, 0)
   assert.equal(report.sameRoom, 1)
-  assert.ok(report.reference[0] > .001 && report.reference[1] < .00001, 'stable drive at −12 dB')
+  assert.ok(report.irCheck.slice(0, 4).every(v => v < 1e-6), JSON.stringify(report.irCheck))
+  assert.ok(report.irCheck[5] < 1e-6, JSON.stringify(report.irCheck))
+  assert.ok(report.irCheck[4] > 1e-6, 'wet spectrum survives the input impulse')
+  const [before, direct, capture] = report.captureLevels
+  assert.ok(before > 1e-6 && direct < before * .005 && capture > 1e-5, JSON.stringify(report.captureLevels))
   assert.deepEqual(report.digital.map(([id]) => id), [11, 12, 13, 14])
   assert.equal(new Set(report.digital.map(([, start]) => start)).size, 4)
+  assert.deepEqual(report.rooms.map(([id]) => id), [20, 21, 22, 23, 24, 25])
+  assert.equal(new Set(report.rooms.map(([, start]) => start)).size, 6)
+  for (const [, , tail] of report.rooms) assert.ok(tail > 1e-7)
+  assert.ok(report.reference[0] > .001 && report.reference[1] < .00001, 'stable drive at −12 dB')
   assert.deepEqual(report.vintage.map(([id]) => id), [1, 2, 3, 4])
   assert.ok(report.vintage.every(([, at, peak, count]) => at > 0 && peak > .0001 && count === 4), 'two oscillators per tank, no convolver')
   assert.ok(report.tankMix < 1e-6 && report.changed > .00001, 'blend, module fallback and retained live signal')

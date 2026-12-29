@@ -1,13 +1,13 @@
-import { landOf, standsAt, type Deer, type Land } from '../gpu/deer-sites'
-import { treesOf } from '../gpu/christmas/sites'
-import type { Point } from '../sim/bent-space'
-import { readDeer, writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
-import { seatRocks } from '../sim/rock-seat'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import type { Place } from './chosen'
-import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, fitsFrame, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, shapeStep, tallOf, type Cover, type Frame, type Shot, type Standing } from './herd-view'
-import { alongWalk, apart, bankTop, deerTreeGap, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from './sites'
+import { landOf, standsAt, type Deer, type Land } from '@waterfallsim/studio/graphics/deer-sites'
+import { treesOf } from '@waterfallsim/studio/graphics/christmas/sites'
+import type { Point } from '@waterfallsim/studio/scene/bent-space'
+import { readDeer, writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '@waterfallsim/studio/scene/placed-deer'
+import { seatRocks } from '@waterfallsim/studio/scene/rock-seat'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Place } from '@waterfallsim/studio/ui/chosen'
+import { backdropOf, bare, clearIn, contrastOf, coverOf, fallsIn, fitsFrame, frameOf, heightIn, inPicture, isWhole, lightOf, openingShot, roomOf, screened, screens, seenIn, shapeStep, tallOf, type Cover, type Frame, type Shot, type Standing } from '@waterfallsim/studio/ui/herd-view'
+import { alongWalk, apart, bankTop, deerTreeGap, framed, grade, grounds, mirrored, named, placesKey, reaches, spread, type Group, type Offer, type Site, type Spot } from '@waterfallsim/studio/ui/sites'
 
 /** One deer of an arrangement. Where it stands counts from the first one, in
  * heights of a grown doe: toward the middle of the pool, and toward the viewer. */

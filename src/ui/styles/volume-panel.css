@@ -3,10 +3,12 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: 92px;
+  width: min(210px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
   padding: 12px 10px 9px;
   border: 0;
-  --fader-length: clamp(96px, 32dvh, 168px);
+  --fader-length: clamp(72px, 30dvh, 168px);
   color: var(--desk-face, #f2f9fb);
   background-color: var(--desk-panel-color, #0b181ef5);
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
@@ -18,13 +20,17 @@
   overflow: auto;
   --fader-length: clamp(78px, 26dvh, 150px);
 }
-.panel[data-split] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.panel[data-air] audio-fader {
+.panel { grid-template-columns: minmax(0,1fr) 102px; }
+.panel[data-split] {
+  width: min(293px, calc(100vw - 20px));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 102px;
+}
+.panel audio-fader {
   grid-row: 1;
   justify-self: center;
   width: min(82px, 100%);
 }
-.panel[data-air] .state { grid-row: 2; }
+.panel .state { grid-row: 2; }
 .panel[data-split] .send { grid-column: 2; }
 .panel[data-split] .state.send { color: var(--aqua); }
 .stream {
@@ -57,3 +63,63 @@
 @supports (color: rgb(from red r g b)) {
   .panel { background-color: rgb(from var(--desk-panel-color, #0b181e) r g b); }
 }
+.reference, .pitch-label { grid-column: -2; }
+.reference {
+  grid-row: 1;
+  --size: 74px;
+  --dial-colour: var(--aqua);
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  padding-top: 6px;
+  border-left: var(--ui-stroke);
+  font: 600 12px/1.25 ui-monospace, monospace;
+}
+.reference button {
+  cursor: pointer;
+  font: inherit;
+  padding: 4px 13px;
+  color: var(--fader-ink,inherit);
+}
+.reference button:hover { color: var(--aqua); }
+.reference .rotor {
+  grid-area: auto;
+  margin-top: 4px;
+  background: conic-gradient(from -135deg, #81939761 min(135deg,var(--turn)),
+    var(--dial-colour) 0 max(135deg,var(--turn)), #81939761 0 270deg, transparent 0);
+}
+.reference .rotor::before {
+  background: repeating-conic-gradient(from -136deg,currentColor 0 2deg,transparent 2deg 16.875deg);
+  mask: radial-gradient(closest-side,transparent 87%,black 88%),conic-gradient(from -137deg,black 0 274deg,transparent 274deg);
+  mask-composite: intersect;
+}
+.reference .rotor:has(:focus-visible) { filter: brightness(1.4); }
+.reference .rotor::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+  width: 2px;
+  height: 8px;
+  top: -5px;
+  pointer-events: none;
+}
+.limits { display: flex; justify-content: space-between; width: 94px; font-size: 10px; color: var(--ui-muted); }
+.reference label {
+  display: flex;
+  align-items: center;
+  margin-top: 5px;
+  color: var(--aqua);
+}
+.reference input[type=number] {
+  appearance: textfield;
+  width: 56px;
+  height: 24px;
+  font: inherit;
+  text-align: center;
+  color: inherit;
+  background: var(--desk-field-bg, #ffffff0a);
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+.reference input[type=number]:is(:hover,:focus) { background-color: color-mix(in srgb, var(--aqua) 20%, transparent); }
+.reference input::-webkit-inner-spin-button { appearance: none; }

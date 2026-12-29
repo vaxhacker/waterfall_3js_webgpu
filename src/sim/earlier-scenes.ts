@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // The original North Carolina cliff settings were already in 1.22 when these
 // scenes first shipped. Keep that baseline fixed when their scenery changes.
@@ -7,6 +7,7 @@ const blueRidge = {
   cliffShore: 65, cliffBelly: -52, cliffTrees: 92, cliffLedges: 24, cliffCap: .38,
   cliffSeeps: 28, cliffCaves: 0, cliffShallows: 0,
 } as const
+const springLedge = { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 }
 
 /** What a scene was before it was done over, where an old link would no longer
  * make a picture. Links, tours and A/B slots leave a value out when it equals the
@@ -40,6 +41,8 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'High Shoals Falls': blueRidge,
   'Stone Mountain Falls': blueRidge,
   'Window Falls': blueRidge,
+  'Pinholes in the Cream': springLedge,
+  'Pepper in the Pink': springLedge,
   // Older edits omitted the wider gaps between these streams.
   'The Sunken Forum': { fallGap: -26 },
   'Temple of Tides': { fallGap: 0 },
@@ -51,6 +54,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   // Through 1.15, Sanctuary edits omitted the original crest, light and camera.
   // Pre-1.11 edits also omitted spray. Real falls values come from laterDefaults.
   'Hidden Sanctuary': {
+    // Older edits omitted the steady Falls mix and its empty Matrix.
+    audioResponse: 100, audioRoar: 78, audioSpray: 48, audioDrops: 19,
+    routes: {}, routeAmounts: {}, chainLanes: {},
     // Earlier edits left the side streams at their full separation.
     fallGather: 0,
     spray: 129, jetBulk: 1.31, crestClarity: .89, jetRibs: .96, jetFold: .93, crestRoll: .86,
@@ -114,6 +120,13 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
   },
   // Saved edits omitted the original landing geometry.
+  'Water Supply, Oxygen, One Gold Visor': { reach: 1, fallSpread: 0.12 },
+  'Soft Landing': {
+    frameY: 0.4, frameZ: -1.4, framePitch: 5, basin: 33, metalCords: 18, timeScale: 0.17,
+    fov: 28, swell: 0.63, spray: 85, normal: 108, metalRough: 0.114,
+    keyPower: 0, keyY: 6, keyColor: 0.34, keyRadius: 0.8, keyCone: 65,
+    zoneSheetBrightness: 0, zoneSheetSaturation: 0,
+  },
   'First Snow': { reach: 1, fallSpread: 0.12 },
   'Where the Pennies Went': { reach: 1, fallFlare: 1 },
   // Preserve the original paths of the side streams in saved edits.

@@ -1,10 +1,10 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { displayValue } from './parameter-help'
-import { SettingsPanel } from './fields'
-import './preset-picker'
-import { pourChanged } from './pour-scope'
-import { liquidGate } from './liquid-programs'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/preset-picker'
+import { pourChanged } from '@waterfallsim/studio/ui/pour-scope'
+import { liquidGate } from '@waterfallsim/studio/ui/liquid-programs'
 import styles from './styles/liquid-mixer.css'
 
 const short: Partial<Record<Parameter, string>> = {

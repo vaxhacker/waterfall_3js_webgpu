@@ -1,22 +1,22 @@
-import { colorDefaults } from '../sim/color'
-import { readAppPatch } from '../sim/config'
-import { calderaFireKeys, calderaKeys, galliumKeys, materialDials, materialEdit } from '../sim/material-studio'
-import { mixerKeys } from '../sim/mixer'
-import { pourDefaults } from '../sim/pour'
-import { defaults, type Settings } from '../sim/settings'
-import { chainDefaults } from '../sim/sidechain-design'
-import { skipDefaults } from '../sim/skipping'
-import { splashDefaults } from '../sim/splash'
-import { gradeKeys } from '../sim/zones'
-import { changeLinks } from './app-collections'
-import { appBanks, banksFor } from './app-banks'
-import { appCatalog, appDirectory, type AppId } from './app-directory'
-import { storageKey as shroomStorageKey, nameLimit as shroomLimit } from './shroomz-play'
-import { recallPattern } from './px24-bank'
-import { realFallsBank } from './real-falls'
-import { shroomzKeys } from './shroomz-settings'
-import type { LoupeSettings } from './loupe'
-import { asList, prepareRecipe, preservedKeys, recallRecipe, type Recipe, type RecipeBank } from './recipes'
+import { colorDefaults } from '@waterfallsim/studio/scene/color'
+import { readAppPatch } from '@waterfallsim/studio/scene/config'
+import { calderaFireKeys, calderaKeys, galliumKeys, materialDials, materialEdit } from '@waterfallsim/studio/scene/material-studio'
+import { mixerKeys } from '@waterfallsim/studio/scene/mixer'
+import { pourDefaults } from '@waterfallsim/studio/scene/pour'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { chainDefaults } from '@waterfallsim/studio/scene/sidechain-design'
+import { skipDefaults } from '@waterfallsim/studio/scene/skipping'
+import { splashDefaults } from '@waterfallsim/studio/scene/splash'
+import { gradeKeys } from '@waterfallsim/studio/scene/zones'
+import { changeLinks, target, type AppLink } from '@waterfallsim/studio/ui/app-collections'
+import { appBanks, banksFor } from '@waterfallsim/studio/ui/app-banks'
+import { appCatalog, appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
+import { storageKey as shroomStorageKey, nameLimit as shroomLimit } from '@waterfallsim/studio/ui/shroomz-play'
+import { recallPattern } from '@waterfallsim/studio/ui/px24-bank'
+import { realFallsBank } from '@waterfallsim/studio/ui/real-falls'
+import { shroomzKeys } from '@waterfallsim/studio/ui/shroomz-settings'
+import type { LoupeSettings } from '@waterfallsim/studio/ui/loupe'
+import { asList, prepareRecipe, preservedKeys, recallRecipe, type Recipe, type RecipeBank } from '@waterfallsim/studio/ui/recipes'
 
 export type Snapshot = { patch: Partial<Settings> } | { loupe: LoupeSettings }
 
@@ -50,8 +50,7 @@ const captureKeys: Partial<Record<AppId, readonly string[]>> = {
   color: [...gradeKeys, ...Object.keys(colorDefaults)],
 }
 
-/** Never infer ownership from a factory patch. Some factory programs also
- * start another instrument or set a shared tempo. */
+/** The app's controls define what it can save, including custom edits. */
 function ownedKeys(app: AppId) {
   const spec = appDirectory[app]
   const keys = captureKeys[app] ?? ('keys' in spec ? spec.keys : [])
@@ -86,6 +85,8 @@ function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: Loup
 
 function snapshot(app: AppId, { name, data }: Saved): AppPreset {
   const patch = 'patch' in data ? data.patch : {}
+  // Keep the original field on disk. Only Entrances can apply it now.
+  if (app === 'designer') delete patch.waterwayEntry
   return {
     app, name, ...data, patch, saved: name,
     recall(settings) {
@@ -116,7 +117,8 @@ export class AppPresetLibrary {
     this.keys = device ? new Set(device.keys) : ownedKeys(app)
     // Older material saves used the secondary inlet's setting directly.
     this.readable = app === 'gallium' ? new Set([...this.keys, 'metalTension'])
-      : app === 'caldera' ? new Set([...this.keys, 'magmaViscosity']) : this.keys
+      : app === 'caldera' ? new Set([...this.keys, 'magmaViscosity'])
+      : app === 'designer' ? new Set([...this.keys, 'waterwayEntry']) : this.keys
     this.kind = app === 'loupe' ? 'loupe' : 'settings'
     // PX-24 used to share the old layout-only format. Leave those records alone.
     this.storageKey = device ? prefix + 'mixer.' + device.id
@@ -244,6 +246,7 @@ export class AppPresetLibrary {
   }
 
   save(name: string, data: Snapshot, replace?: string) {
+    if (this.app === 'designer' && 'patch' in data && 'waterwayEntry' in data.patch) throw Error('Invalid app preset')
     const rows = this.read()
     this.put(rows, name, data, replace)
   }
@@ -301,6 +304,11 @@ export function libraryFor(bank: object) {
  * Reopening reads saved programs again, including changes from another tab. */
 export class MenuPresets {
   private readonly lists = new Map<AppId, readonly AppPreset[]>()
+
+  /** Factory pins can be resolved without reading or validating saved programs. */
+  pin(link: AppLink) {
+    return target(link, link.saved ? this.get(link.app) : libraries.get(link.app)?.factory)
+  }
 
   get(id: AppId) {
     const library = libraries.get(id)

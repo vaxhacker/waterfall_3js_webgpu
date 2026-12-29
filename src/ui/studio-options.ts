@@ -1,29 +1,30 @@
-import { mistbankOptions } from '../sim/mistbank-design'
-import { undertowButtons, undertowOptions } from '../sim/undertow-design'
-import { riptideOptions } from '../sim/riptide-design'
-import { rotorSpeeds } from '../sim/rotor-design'
-import { warmModels } from '../sim/audiowarmer-color'
-import { tapeStocks } from '../sim/coating-design'
+import { hardware, interpolation, datRates } from '@waterfallsim/studio/scene/hardware'
+import { mistbankOptions } from '@waterfallsim/studio/scene/mistbank-design'
+import { undertowButtons, undertowOptions } from '@waterfallsim/studio/scene/undertow-design'
+import { riptideOptions } from '@waterfallsim/studio/scene/riptide-design'
+import { rotorSpeeds } from '@waterfallsim/studio/scene/rotor-design'
+import { warmModels } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { tapeStocks } from '@waterfallsim/studio/scene/coating-design'
 import {
-  clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers, valvePositions,
-} from '../sim/converter-design'
-import { glueModels } from '../sim/glue-models'
-import { coilNames } from '../sim/echo-reel-design'
-import { echoBeats, flightModes } from '../sim/flight-design'
-import { sweepLengths } from '../sim/fumarole-design'
-import { frequency } from '../sim/modulation'
-import { returnSeconds } from '../sim/pan-ford-design'
-import { gridBeats } from '../sim/multitap-design'
-import { echoTime as returnTime } from '../sim/return-design'
-import { inTime, scriptureNotes, timedEchoes } from '../sim/scripture-design'
-import { deviceKeys, insertOwners, type DeviceKey } from '../sim/insert-design'
-import { channels, controls, type Channel, type Parameter, type Settings } from '../sim/settings'
-import { combVoices, dubModels, echoTime, echoModels, echoModes, spaceControls } from '../sim/space-design'
-import { serviceChoices } from '../sim/tape-service-design'
-import { tapeIds, tapeKey } from '../sim/tape-design'
-import { valveModels } from '../sim/valve-design'
-import { tankNames } from '../sim/vintage-room-design'
-import { beatLengths, beatScale, type BeatScale } from './beat-scale'
+  clocks, converterBanks, converterFilters, noiseTypes, quantizers, valvePositions,
+} from '@waterfallsim/studio/scene/converter-design'
+import { glueModels } from '@waterfallsim/studio/scene/glue-models'
+import { coilNames } from '@waterfallsim/studio/scene/echo-reel-design'
+import { echoBeats, flightModes } from '@waterfallsim/studio/scene/flight-design'
+import { sweepLengths } from '@waterfallsim/studio/scene/fumarole-design'
+import { frequency } from '@waterfallsim/studio/scene/modulation'
+import { returnSeconds } from '@waterfallsim/studio/scene/pan-ford-design'
+import { gridBeats } from '@waterfallsim/studio/scene/multitap-design'
+import { echoTime as returnTime } from '@waterfallsim/studio/scene/return-design'
+import { inTime, scriptureNotes, timedEchoes } from '@waterfallsim/studio/scene/scripture-design'
+import { deviceKeys, insertOwners, type DeviceKey } from '@waterfallsim/studio/scene/insert-design'
+import { channels, controls, type Channel, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { combVoices, dubModels, echoTime, echoModels, echoModes, spaceControls } from '@waterfallsim/studio/scene/space-design'
+import { serviceChoices } from '@waterfallsim/studio/scene/tape-service-design'
+import { tapeIds, tapeKey } from '@waterfallsim/studio/scene/tape-design'
+import { valveModels } from '@waterfallsim/studio/scene/valve-design'
+import { tankNames } from '@waterfallsim/studio/scene/vintage-room-design'
+import { beatLengths, beatScale, type BeatScale } from '@waterfallsim/studio/ui/beat-scale'
 
 const flight = beatScale(echoBeats)
 const scripture = beatScale(scriptureNotes.map(([, steps]) => steps / 4), 'In ms')
@@ -68,7 +69,7 @@ export function beatTime(key: Parameter, scale: BeatScale, s: Settings) {
   }
   const owner = insertOwners.get(key)
   if (owner?.key === 'audioEchoClock')
-    return echoTime(s[deviceKeys(owner.id).audioEchoTime], s[key], s.audioTempo)
+    return echoTime(s[deviceKeys(owner.id).audioEchoTime], s[key], s.audioTempo, Math.round(s[deviceKeys(owner.id).audioEchoMachine]))
   return 60000 * (scale.beats[Math.round(s[key])] ?? 0) / s.audioTempo
 }
 
@@ -79,8 +80,6 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioRotorSpeed: rotorSpeeds,
   audioConverterClock: clocks,
   audioConverterQuantizer: quantizers,
-  audioConverterFilter: filterTypes,
-  audioConverterPosition: filterPositions,
   audioConverterBank: converterBanks,
   audioConverterNoise: noiseTypes,
   audioConverterCapture: converterFilters,
@@ -89,6 +88,9 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioConverterValve: valveModels,
   audioFlightBank: flightModes,
   audioFlightValve: valveModels,
+  ...hardware,
+  audioGlueMachine: ['Off', ...hardware.audioGlueMachine.slice(1)],
+  audioConverterReplay: interpolation,
   audioGlueModel: glueModels,
   audioWarmBands: ['One band', 'Three bands'],
   audioWarmModel: warmModels,
@@ -109,6 +111,8 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
 for (const lane of tapeIds) {
   names[tapeKey(lane, 'RecordValve')] = valveModels
   names[tapeKey(lane, 'PlayValve')] = valveModels
+  names[tapeKey(lane, 'Machine')] = hardware.audioTapeMachine
+  names[tapeKey(lane, 'Digital')] = datRates
   names[tapeKey(lane, 'Stock')] = tapeStocks
   for (const field of Object.keys(serviceChoices) as (keyof typeof serviceChoices)[]) {
     names[tapeKey(lane, field)] = serviceChoices[field]

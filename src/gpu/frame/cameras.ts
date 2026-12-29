@@ -1,7 +1,7 @@
-import type { CameraRig } from '../../sim/camera'
-import type { CameraBuffers } from '../scene-bindings'
-import { globalOffset as offset } from './globals'
-import type { FrameWriter } from './writer'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { CameraBuffers } from '@waterfallsim/studio/graphics/scene-bindings'
+import { globalOffset as offset } from '@waterfallsim/studio/graphics/frame/globals'
+import type { FrameWriter } from '@waterfallsim/studio/graphics/frame/writer'
 
 /** The print tile and its displacement from the unshifted lens. A live
  * frame is a single tile that covers the entire view. */

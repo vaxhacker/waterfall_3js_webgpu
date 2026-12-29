@@ -1,4 +1,4 @@
-import type { HoleFrame } from './blkhole-design'
+import type { HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 
 /** Two decorrelated all-pass cascades feed a stereo reflection pattern.
  * Negative Gravity distributes most energy near the far end of the

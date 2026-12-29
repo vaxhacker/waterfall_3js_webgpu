@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/settings'
       export * from './src/sim/random'
+      export { freezeTekher } from './src/sim/tekher-pattern'
       export * from './src/sim/config'
       export * from './src/sim/modulation'
       export * from './src/sim/audio-design'
@@ -29,6 +30,7 @@ const {
   preset,
   presets,
   randomScene,
+  freezeTekher,
   validateSettings,
   lockGroups,
   recipes,
@@ -48,6 +50,8 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     ...Object.keys(audioDefaults),
     ...Object.keys(insertDefaults),
     ...Object.keys(scriptureWordsDefaults),
+    'audioTekherLoop',
+    'fallsOff',
     'effectChains',
     'vintageEQ',
     'vintageFX',
@@ -62,6 +66,13 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     'shadows',
   ]
   assert.deepEqual(names.sort(), Object.keys(defaults).sort())
+})
+
+test('a visual shuffle keeps a muted Falls source and the frozen pattern', () => {
+  const source = { ...defaults, audioRoar: 0, audioSpray: 0, audioDrops: 0, fallsOff: true, audioTekherLoop: freezeTekher(defaults) }
+  const { settings } = randomScene(source, { ...shuffleDefaults, seed: 3, includeAudio: false })
+  assert.equal(settings.fallsOff, true)
+  assert.equal(settings.audioTekherLoop, source.audioTekherLoop)
 })
 
 test('numbers, plain text and old version prefixes all draw from the current catalog', () => {

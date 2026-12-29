@@ -1,11 +1,12 @@
-import { isMacro } from './macro-dials'
-import { macroLabel } from './macros'
-import { formerScene, presetIndex } from './config'
-import { earlierScenes } from './earlier-scenes'
-import { depthDefaults, fittedLandscape } from './later-settings'
-import { realFalls } from './real-falls'
-import { defaults, preset, presets, presetView, type Settings } from './settings'
-import { surgeChoices, surgeShape } from './surge-kinds'
+import { HistoryTree, type HistoryCursor, type HistoryStep } from '@waterfallsim/sdk/history'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { macroLabel } from '@waterfallsim/studio/scene/macros'
+import { formerScene, presetIndex } from '@waterfallsim/studio/scene/config'
+import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
+import { depthDefaults, fittedLandscape } from '@waterfallsim/studio/scene/later-settings'
+import { realFalls } from '@waterfallsim/studio/scene/real-falls'
+import { defaults, preset, presets, presetView, type Settings } from '@waterfallsim/studio/scene/settings'
+import { surgeChoices, surgeShape } from '@waterfallsim/studio/scene/surge-kinds'
 
 export type Values = { readonly [K in keyof Settings]?: Settings[K] | undefined }
 
@@ -30,10 +31,7 @@ export interface Origin {
 }
 /** Edits and applied mixes change the scene. Every other kind opens one. */
 export type StepKind = 'edit' | 'mix' | 'open' | 'browse' | 'shuffle' | 'import' | 'link' | 'morph' | 'tour' | 'session'
-export interface Step {
-  readonly id: number
-  /** The step it was made from. 0 is the start of the session. */
-  readonly parent: number
+export interface Step extends HistoryStep {
   readonly at: number
   readonly kind: StepKind
   readonly visit: Visit
@@ -69,11 +67,7 @@ export interface SavedHistory {
 
 /** A place in the history. Each side of an A/B mix has its own. Going back
  * moves `at`. `tip` is the end of the version being followed, for Redo. */
-export interface Line {
-  at: number
-  tip: number
-  /** Undo stops here. The other side of a mix starts in the middle. */
-  floor: number
+export interface Line extends HistoryCursor {
   visit: Visit
   /** The settings last looked at. */
   seen: Settings
@@ -142,7 +136,7 @@ export function difference(from: Settings, to: Settings, skip?: keyof Settings) 
  * @fires change
  */
 export class EditHistory extends EventTarget {
-  private readonly steps = new Map<number, Step>()
+  private readonly steps = new HistoryTree<Step>()
   private readonly lines = new Set<Line>()
   private count = 0
   /** Steps to store, and to remove, since `take`. */
@@ -272,7 +266,7 @@ export class EditHistory extends EventTarget {
     line.seen = now
     const last = this.steps.get(line.at)
     // Going through the scenes one by one is one step while nothing is edited.
-    if (kind === 'browse' && last?.kind === 'browse' && line.at === line.tip && !this.leads(last.id)) {
+    if (kind === 'browse' && last?.kind === 'browse' && line.at === line.tip && !this.steps.leads(last.id)) {
       this.keep({ ...last, at, visit, origin })
       line.visit = visit
       this.changed()
@@ -298,7 +292,7 @@ export class EditHistory extends EventTarget {
     const last = this.step(a.at)
     const other = last && this.partner(last)
     const extending = join && last && other && other.id === b.at && a.made === a.at && b.made === b.at &&
-      !this.leads(a.at) && !this.leads(b.at)
+      !this.steps.leads(a.at) && !this.steps.leads(b.at)
     const at = Date.now()
     const beforeA = (extending && last.before.audioLevel !== undefined) ? last.before.audioLevel : a.seen.audioLevel
     const beforeB = (extending && other.before.audioLevel !== undefined) ? other.before.audioLevel : b.seen.audioLevel
@@ -360,11 +354,7 @@ export class EditHistory extends EventTarget {
     return true
   }
   private joins(last: Step, after: Values, all: boolean) {
-    return (all || Object.keys(after).some((key) => Object.hasOwn(last.after, key))) && !this.leads(last.id)
-  }
-  /** Whether another step was made from this one, which must stay as it is then. */
-  private leads(id: number) {
-    return [...this.steps.values()].some(({ parent }) => parent === id)
+    return (all || Object.keys(after).some((key) => Object.hasOwn(last.after, key))) && !this.steps.leads(last.id)
   }
 
   /** The settings as they were after a step, or at the start for 0. */
@@ -399,22 +389,18 @@ export class EditHistory extends EventTarget {
   }
   /** Where Undo goes. */
   back(line = this.line) {
-    return line.at === line.floor ? undefined : this.steps.get(line.at)?.parent
+    return this.steps.back(line)
   }
   /** Where Redo goes. */
   ahead(line = this.line) {
-    if (line.at === line.tip) return
-    let step = this.steps.get(line.tip)
-    while (step && step.parent !== line.at) step = this.steps.get(step.parent)
-    return step?.id
+    return this.steps.ahead(line)
   }
   /** Stand on a step. Redo then follows the newest version it is part of. */
   go(line: Line, id: number, now: Settings) {
-    line.at = id
+    this.steps.go(line, id)
     line.made = undefined
     line.visit = this.steps.get(id)?.visit ?? this.root
     line.seen = now
-    if (!this.trail(line.tip).includes(id)) line.tip = this.newest(id)
     this.changed()
   }
   /** Another side of the mix is being edited, or the mix is over. */
@@ -423,32 +409,14 @@ export class EditHistory extends EventTarget {
     this.line = line
     this.changed()
   }
-  /** The steps that lead here, newest first, down to the start. */
   trail(id: number) {
-    const ids: number[] = []
-    for (let step = this.steps.get(id); step; step = this.steps.get(step.parent)) ids.push(step.id)
-    ids.push(0)
-    return ids
+    return this.steps.trail(id)
   }
-  /** The steps made from each step, oldest first. */
   children() {
-    const next = new Map<number, Step[]>()
-    for (const step of this.steps.values()) {
-      const siblings = next.get(step.parent)
-      if (siblings) siblings.push(step)
-      else next.set(step.parent, [step])
-    }
-    return next
+    return this.steps.children()
   }
-  /** The latest step made from this one, however far on. Itself if none. */
   newest(id: number, next = this.children()): number {
-    let latest = id
-    const open = [id]
-    for (let at = open.pop(); at !== undefined; at = open.pop()) {
-      latest = Math.max(latest, at)
-      for (const step of next.get(at) ?? []) open.push(step.id)
-    }
-    return latest
+    return this.steps.newest(id, next)
   }
 
   /** Old history gets coarser, not shorter. The oldest steps that follow each

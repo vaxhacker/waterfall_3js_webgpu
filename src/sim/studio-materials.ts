@@ -1,6 +1,6 @@
-import { soundBeds } from './scene-sounds'
-import { withLiquid } from './liquids'
-import type { Settings } from './settings'
+import { soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import { withLiquid } from '@waterfallsim/studio/scene/liquids'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Use the same set, material and lighting for the wide shot and its macro studies.
 export const sanctuary = {
@@ -177,7 +177,7 @@ export const mercuryLoop = {
   ...soundBeds.metal,
   audioRoot: 147,
   audioNoise: 11,
-  audioOrbit: 47,
+  audioMixGrainsTapeA: -8.5,
   audioPitch: -4,
   ...withLiquid('Liquid metal'),
   terrainSeed: 57,

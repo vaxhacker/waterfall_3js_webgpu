@@ -1,8 +1,8 @@
-import type { AgentTool } from './host'
-import { pagination, object, oneOf, query, reads, text } from './input'
+import type { AgentTool } from '@waterfallsim/studio/automation/host'
+import { pagination, object, oneOf, query, reads, text } from '@waterfallsim/studio/automation/input'
 
 /** The book is large. It loads when someone reads it. */
-const book = () => import('./book')
+const book = () => import('@waterfallsim/studio/automation/book')
 const orders = ['highest', 'longest_drop', 'widest', 'most_water'] as const
 
 export const bookTools: readonly AgentTool[] = [

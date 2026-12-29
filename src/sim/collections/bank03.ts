@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank03 = {
   // Liquids
@@ -74,19 +74,20 @@ export const bank03 = {
     audioTempo: 52, audioEuclid: 49, audioRing1Voice: 8, audioRing1Pulses: 2, audioRing1Steps: 19,
     audioRing1Rotation: 2, audioRing1Level: 81, audioRing2Level: 0, audioRing3Level: 0,
     audioRhythmDecay: 1.95, audioPanMotion: 76, audioGrains: 38, audioSpread: 52, audioGrainRise: 64,
-    audioResonance: 18, audioCutoff: 1660, audioRing1Pitch: 5, audioDensity: 13, audioGrainSize: 473,
+    audioResonance: 18, audioEqHighCut: 2160, audioRing1Pitch: 5, audioDensity: 13, audioGrainSize: 473,
   },
   'A Choir of Bells': {
     audioGrains: 29, audioGrainSize: 480, audioGrainRise: 67, audioChoir: 31, audioBellWidth: 74,
-    audioDetune: 5, audioDrift: 19, audioCutoff: 2580, audioReverse: 74,
+    audioDetune: 5, audioDrift: 19, audioEqHighCut: 3210, audioReverse: 74,
   },
   'The Gilded Shoal': {
     animalSize: 1.44, schoolSpread: 1.26, normal: 36, framePitch: 28.3, frameY: 2.12, frameX: -0.91,
     frameZ: 2.9, seaGlow: 0.19, seaHue: 30,
     audioSteel: 55, audioSteelHits: 7, audioSteelReach: 9, audioSteelBloom: 65, audioSteelRing: 0.83,
     audioSteelMallet: 57, audioPulse: 19, audioDensity: 13, audioGrains: 32, audioGrainRise: 22,
-    audioReverse: 41, audioCutoff: 2220, audioOrbit: 35, audioResonance: 38, audioGrainSize: 106,
+    audioReverse: 41, audioEqHighCut: 2850, audioMixSteelTapeA: -10, audioResonance: 38, audioGrainSize: 106,
     audioMixDronePan: -9, audioMixSteelPan: -19,
+    audioReturnEchoBeats: 8, audioReturnEchoCross: 89,
   },
   'Liberty After Rain': {
     fungusSize: 1.13, capWidth: 1.14, stemHeight: 1.12, focus: 7.1, frameX: -0.71, frameYaw: -9,
@@ -118,7 +119,8 @@ export const bank03 = {
   },
   'Maple After Rain': {
     audioGrainRise: 71, audioGrainHold: 21, audioResonance: 13, audioGrainQ: 21, audioGrainSize: 241,
-    audioCycle: 6.8, audioOrbit: 14, audioDrops: 29, audioField: 16, audioGrains: 28,
+    audioCycle: 6.8, audioMixGrainsTapeA: -16.5, audioDrops: 29, audioField: 16, audioGrains: 28,
+    audioReturnEchoFeedback: 17, audioReturnEchoHighCut: 3420,
     // The syrup mirrors tree trunks and broken sky, not one white gap.
     skyYaw: -35,
   },
@@ -137,7 +139,7 @@ export const bank03 = {
     syrupGloss: 1.53, syrupLight: 1.07, rimPower: 5.2, rimX: 1.3, shadowFloor: 0.16, frameX: -0.67,
     skyPower: 0.44,
     audioDrift: 45, audioCycle: 15, audioGrainSize: 514, audioGrainRise: 73, audioDensity: 8,
-    audioGrainHold: 15, audioDrops: 18, audioCutoff: 900, audioGrains: 21,
+    audioGrainHold: 15, audioDrops: 18, audioEqHighCut: 1340, audioGrains: 21,
   },
 
   // Inside the Drop
@@ -150,7 +152,7 @@ export const bank03 = {
   'First Light in Amber': {
     audioPad: 22, audioChoir: 34, audioVowel: 67, audioGrainSize: 182, audioGrainRise: 28,
     audioGrainStride: 3, audioGrainBurst: 41, audioGrainRoll: 2, audioResonance: 49, audioGrainQ: 34,
-    audioPitch: -5, audioEcho: 18, audioCycle: 4.9, audioField: 16, audioGrains: 31, audioSpread: 45,
+    audioPitch: -5, audioMixGrainsTapeA: -12, audioCycle: 4.9, audioField: 16, audioGrains: 31, audioSpread: 45,
     audioDrops: 45,
   },
   'A Pocket of Air': {
@@ -199,7 +201,7 @@ export const bank03 = {
     framePitch: 13, frameY: 3.85, bowWidth: 0.71, bowGain: 1.27, ambient: 1.12, groundFog: 46,
     shadowFloor: 0.19, horizonHeight: 0.72, horizonRoughness: 0.49, skyPower: 0.51,
     audioGrainSize: 441, audioGrainRise: 64, audioGrainHold: 9, audioGrainQ: 35, audioSpray: 23,
-    audioDetune: 8, audioCutoff: 5800, audioGrains: 24, audioResonance: 71, audioMixDronePan: 9,
+    audioDetune: 8, audioToneMasterHigh: -3.7, audioGrains: 24, audioResonance: 71, audioMixDronePan: 9,
   },
   // The 88-step pattern lasts 20.625 s, slightly longer than the 20 s filter cycle.
   'Prism Motor': {
@@ -207,14 +209,14 @@ export const bank03 = {
     audioTekher: 33, audioTekherA: 8, audioTekherB: 11, audioTekherGate: 100, audioTekherFills: 11,
     audioTekherRoll: 13, audioTekherFM: 42, audioTekherSnap: 48, audioTekherDecay: 375,
     audioTekherFeedback: 36, audioTekherRoute: 3, audioTekherDepth: 50, audioTekherSeed: 372,
-    audioPulse: 35, audioEcho: 27, audioGrains: 31, audioBells: 25, audioRoar: 30, audioSpray: 21,
+    audioPulse: 35, audioMixBellsTapeA: -7.3, audioGrains: 31, audioBells: 25, audioRoar: 30, audioSpray: 21,
   },
   'Moon Crossing the Spray': {
     realHeight: 40, realPace: 1, realSurges: 0.9, surgeRate: 0.7,
     fillPower: 6, fillHue: 217, fillColor: 0.61, ambient: 1.17, shadowFloor: 0.17, stars: 0.57,
     bowEcho: 0.18, bowGain: 1.12, fillY: 3.9, bowSaturation: 0.77,
     audioGrains: 24, audioGrainRise: 68, audioReverse: 71, audioResonance: 48, audioCricketHz: 2720,
-    audioCricketWidth: 78, audioSpray: 11, audioCutoff: 3010, audioSwell: 54, audioCycle: 14.8,
+    audioCricketWidth: 78, audioSpray: 11, audioToneCricketsHigh: -3.5, audioSwell: 54, audioCycle: 14.8,
     audioDrift: 40, audioCrickets: 47, audioCricketSpan: 43, audioNatureDistance: 27, audioGrainSize: 543,
     audioChoir: 33,
   },

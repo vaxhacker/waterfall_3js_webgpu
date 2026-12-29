@@ -1,10 +1,16 @@
-import { sphereOptics } from '../sim/suspended'
-import { zones, type Zone } from '../sim/zones'
-import { measure, tileAt, unpackTile, type ProbeImage, type ProbeRequest } from '../sim/eyedropper'
-import { balls, type Settings } from '../sim/settings'
-import { sluice } from '../sim/foundry'
+import { sphereOptics } from '@waterfallsim/studio/scene/suspended'
+import { zones, type Zone } from '@waterfallsim/studio/scene/zones'
+import {
+  measure,
+  tileAt,
+  unpackTile,
+  type ProbeImage,
+  type ProbeRequest,
+} from '@waterfallsim/studio/scene/eyedropper'
+import { balls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { sluice } from '@waterfallsim/studio/scene/foundry'
 
-export type { ProbePoint } from '../sim/eyedropper'
+export type { ProbePoint } from '@waterfallsim/studio/scene/eyedropper'
 
 export interface MaterialWeight {
   zone: Zone
@@ -226,6 +232,7 @@ export function identify(
     62: 'Buttered toast',
     116: 'Roof worker',
     118: 'Deer',
+    124: 'Horse',
     119: 'Christmas decoration',
   }
   const label = prop[id] ?? (id >= 52 ? balls[id - 52] : undefined)
@@ -233,6 +240,7 @@ export function identify(
   if (id === 61 || id === 62)
     return { label, detail: `${s.toastFlap.toFixed(2)} Hz · ${Math.round(s.toastHeat * 100)}% brown` }
   if (id === 116) return { label, detail: 'Power station' }
+  if (id === 124) return { label, detail: 'Hey Dude!' }
   if (id === 119) return { label, detail: s.xmasTheme }
   if (id === 118) return { label, detail: `${s.deerKind} · ${s.deer} on the bank` }
   if (id === 43)

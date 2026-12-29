@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { masonry, type Point, type Triangle } from './architecture'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { masonry, type Point, type Triangle } from '@waterfallsim/studio/graphics/architecture'
 
 const ashlar = 240,
   slate = 241,

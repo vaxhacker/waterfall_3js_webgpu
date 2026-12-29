@@ -1,5 +1,5 @@
-import { fieldRecordings, type FieldRegion } from './field-design'
-import type { FieldClip } from './field-monitor'
+import { fieldRecordings, type FieldRegion } from '@waterfallsim/studio/scene/field-design'
+import type { FieldClip } from '@waterfallsim/studio/scene/field-monitor'
 
 /** All cuts are percentages of the usable recording, after folding its
  * leading overlap into the tail. The control loop runs at an exact power

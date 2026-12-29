@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { EditLinks, reconcileStroke } from '../sim/edit-links'
-import { SceneHands } from './scene-part'
-import { SceneGesture } from './scene-gesture'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { EditLinks, reconcileStroke } from '@waterfallsim/studio/scene/edit-links'
+import { SceneHands } from '@waterfallsim/studio/ui/scene-part'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import type { Parameter, Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 
 type Levels = Partial<Record<Parameter, number>>
 type Change = { before: Levels; after: Levels; links: EditLinks }

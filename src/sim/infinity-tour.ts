@@ -1,5 +1,5 @@
-import { synthPresets } from './sequencer'
-import { dissolve, shoot } from './shoot'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The same 82 BPM transport spans four coasts. The inner two take the
 // double-time break. Each overlap lasts two bars, downbeat to downbeat.
@@ -19,7 +19,7 @@ const side = shoot(
     audioPad: 12,
     audioDetune: 4,
     audioDrift: 29,
-    audioOrbit: 21,
+    audioMixBrinTapeA: -13,
     audioBrin: 24,
     audioBrinDrift: 18,
     audioBrinTail: 17,
@@ -40,9 +40,8 @@ const side = shoot(
     audioMixSynthDry: -1,
     audioMixDrumsDry: -1,
     audioMixInfinityDry: -1,
-    audioEcho: 6,
-    audioCutoff: 8700,
-    audioDrive: 7,
+    audioMixSynthTapeA: -18,
+    audioToneInfinityHigh: -1.5,
     drift: 0.081,
     panArc: 5,
     tiltArc: 0.61,
@@ -131,7 +130,7 @@ export const infinityTour = [
       audioInfinitySpeed: 2,
       audioBrinScale: 1,
       audioBrin: 31,
-      audioOrbit: 31,
+      audioMixBrinTapeA: -10,
       region: 'Basalt needles',
       bed: 'Mossy basalt',
       sky: 'Sunset',
@@ -193,7 +192,7 @@ export const infinityTour = [
       audioPad: 7,
       audioBrinGlass: 62,
       audioBrinLight: 67,
-      audioEcho: 11,
+      audioMixSynthTapeA: -13,
       audioVowel: 31,
       audioChoir: 8,
       region: 'Cavern',
@@ -248,7 +247,7 @@ export const infinityTour = [
       fireflies: 58,
       exposure: -0.08,
       caveHeight: 1.31,
-      routes: { shardPower: 1, glowInk: 2, audioVowel: 1, audioOrbit: 2 },
+      routes: { shardPower: 1, glowInk: 2, audioVowel: 1, audioMixBrinTapeA: 2 },
     },
     dissolve(6 * bar, 2 * bar, -6),
     ['luminous', 'grotto'],
@@ -270,8 +269,8 @@ export const infinityTour = [
       audioBrin: 33,
       audioBrinBows: 56,
       audioBrinGlass: 73,
-      audioOrbit: 34,
-      audioCutoff: 5750,
+      audioMixBrinTapeA: -9,
+      audioToneInfinityHigh: -3,
       audioPad: 18,
       region: 'Open highlands',
       bed: 'Mossy basalt',

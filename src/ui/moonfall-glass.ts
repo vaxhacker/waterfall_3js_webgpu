@@ -1,7 +1,7 @@
-import type { MoonfallLight, MoonfallShot } from '../gpu/moonfall-monitor'
+import type { MoonfallLight, MoonfallShot } from '@waterfallsim/studio/graphics/moonfall-monitor'
 import falls from './samples/moon-falls.webp'
-import { SceneGlass } from './scene-glass'
-import { emit } from './events'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 /** A waterfall of its own by night, the same over every scene, in the light
  * of the moon that `light` describes. `cut` picks the part of it to show. */

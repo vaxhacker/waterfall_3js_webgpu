@@ -1,12 +1,12 @@
-import type { Stroke } from './macro-gestures'
-import type { Settings } from './settings'
+import type { Stroke } from '@waterfallsim/studio/scene/macro-gestures'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Small groups of controls for one sounding part. Resolve the gate against
 // the current scene when the rack first opens. A hand edit can have muted
 // an instrument, or put its level in the hands of the sidechain.
 type Gate = (s: Settings) => boolean | number
 type Part = readonly [active: Gate, ...strokes: Stroke[]]
-const water: Gate = s => s.audioRoar || s.audioSpray || s.audioField
+const water: Gate = s => s.audioRoar || s.audioSpray || s.audioDrops
 const reverb: Gate = s => s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5
 const grains: Gate = s => s.audioGrains
 const synth: Gate = s => s.audioSynth || ((s.routes.audioSynth ?? 0) & 16)
@@ -19,9 +19,8 @@ export const players = {
   bubbles: [s => s.audioDrops && reverb(s), ['audioDrops', 18, 0.82], ['audioDiffusion', 48, 1.2]],
   hall: [reverb, ['audioWidth', 41, 0.91], ['audioDamping', 3200, 1.23]],
   distance: [reverb, ['audioWidth', 38, 0.94], ['audioDamping', -2900, 1.19]],
-  // Keep both feedback paths at their authored settings. Only spread
-  // existing trails and colour the return when a scene already uses them.
-  trails: [s => s.audioOrbit && reverb(s), ['audioOrbit', 17, 1.18], ['audioWidth', 34, 0.94]],
+  // Spread early reflections without changing the room or its decay.
+  trails: [reverb, ['audioEarly', 19, 1.18], ['audioWidth', 34, 0.94]],
 
   fire: [s => s.audioFlame || s.audioTimber || s.audioEmbers,
     ['audioFireRate', 0.65, 0.93], ['audioFireWidth', 29, 1.29]],
@@ -50,7 +49,7 @@ export const players = {
   pluck: [grains, ['audioGrainRise', -32, 0.91], ['audioResonance', 37, 1.12], ['audioGrainQ', 13, 1.28]],
   shower: [s => s.audioGrains && s.audioGrainBurst < 100,
     ['audioDensity', 9, 0.94], ['audioGrainRise', -29, 1.15], ['audioPlayhead', 21, 1.29]],
-  choir: [s => s.audioChoir, ['audioVowel', 34, 0.97], ['audioDrift', -11, 1.32]],
+  choir: [s => s.audioChoir, ['audioVowel', 34, 0.97], ['audioChoirDrift', -11, 1.32]],
   drone: [s => s.audioPad, ['audioDetune', 8, 1.09], ['audioDrift', -14, 1.32]],
   chant: [s => s.audioChant, ['audioChantWidth', 26, 1.2], ['audioChantVibrato', 9, 1.34]],
   vowels: [s => s.audioChant, ['audioChantMouth', 36, 0.9], ['audioChantMotion', 28, 1.23],

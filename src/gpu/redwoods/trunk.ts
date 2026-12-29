@@ -1,6 +1,6 @@
-import type { Draw, Mesh, RedwoodPart, Sight } from './parts'
-import { inWood, trunkAt, type Redwood } from './sites'
-import { drawings } from './passes'
+import type { Draw, Mesh, RedwoodPart, Sight } from '@waterfallsim/studio/graphics/redwoods/parts'
+import { inWood, trunkAt, type Redwood } from '@waterfallsim/studio/graphics/redwoods/sites'
+import { drawings } from '@waterfallsim/studio/graphics/redwoods/passes'
 
 /** Cells that a patch of bark may have along one side, without its skirt. */
 const sides = [5, 8, 12, 16, 20] as const,

@@ -31,7 +31,11 @@ export async function checkReturnDevices(page) {
     host.commands = []
     host.addEventListener('get-audio', e => e.detail({
       limiter: { state: 'active', reduction: 3.2, input: 0.45, left: 0.205, right: 0.12 },
-      meterLevels: () => [0.18, 0.29], tapeMeter: () => undefined,
+      meterLevels: () => [0.18, 0.29],
+      tapeMeter: () => ({
+        state: 'active', cents: 0, inputL: 0, inputR: 0,
+        outputL: 10 ** -1.8, outputR: 10 ** -1.6, peakL: .9, peakR: 1,
+      }),
     }))
     host.addEventListener('tune', ({ detail }) => {
       host.writes.push(detail)
@@ -126,6 +130,8 @@ export async function checkReturnDevices(page) {
     await layout()
 
     const untouchedB = await read('audioTapeBHeadBypass')
+    // Give Tape a real open send after checking Echo's no-send state.
+    await panel.evaluate(el => { el.settings = { ...el.settings, audioRoar: 25, audioMixFallsTapeA: -14 } })
     await show('tape-studio', 'TapeA')
     await power('Tape').click()
     assert.deepEqual(await last(), { audioTapeAHeadBypass: 1 })
@@ -136,6 +142,14 @@ export async function checkReturnDevices(page) {
     assert.equal(await read('audioTapeAHeadBypass'), 0)
     assert.equal(await read('audioTapeAMid'), 4)
     assert.equal(await read('audioTapeALevel'), -8)
+    await panel.locator('tape-meters [data-on]').waitFor()
+    assert.equal(await role('meter', 'Left tape output').getAttribute('aria-valuenow'), '0.0')
+    assert.equal(await role('meter', 'Right tape output').getAttribute('aria-valuetext'), '+2.0 VU')
+    const lamps = () => panel.locator('tape-meters needle-gauge').evaluateAll(nodes => nodes.map(node => node.lamp))
+    assert.deepEqual(await lamps(), [false, true])
+    await role('button', 'Meter tape input').click()
+    assert.deepEqual(await lamps(), [false, false])
+    assert.equal(await role('meter', 'Left tape input').getAttribute('aria-valuetext'), '−∞ VU')
     await show('reverb-device')
     const space = await read('audioRoom')
     await power('Reverb').click()
@@ -156,8 +170,10 @@ export async function checkReturnDevices(page) {
     await dial('Ceiling').press('ArrowLeft')
     assert.equal(await read('audioLimiterCeiling'), -12.1)
     assert.equal(await role('combobox', 'Master limiter preset').inputValue(), '')
-    assert.ok(Math.abs(await panel.locator('.peaks').evaluate(node =>
-      parseFloat(node.style.getPropertyValue('--ceiling'))) - 100 * (48 - 12.1) / 66) < .01)
+    const markers = await panel.locator('limiter-gauge peak-bank level-gauge [part="marker"]').evaluateAll(nodes =>
+      nodes.map(node => parseFloat(node.style.getPropertyValue('--at'))))
+    assert.equal(markers.length, 3)
+    for (const position of markers) assert.ok(Math.abs(position - 100 * (48 - 12.1) / 66) < .01)
     await power('Limiter').click()
     assert.deepEqual(await last(), { audioLimiterBypass: 1 })
     assert.equal(await read('audioLimiterCeiling'), -12.1)

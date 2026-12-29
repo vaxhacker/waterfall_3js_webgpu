@@ -1,16 +1,17 @@
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import type { Sidechain } from '../sim/sidechain'
-import type { Settings } from '../sim/settings'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import { signalMeter, signalPercent } from './signal-meter'
+import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { signalMeter, signalPercent } from '@waterfallsim/studio/ui/signal-meter'
 import styles from './styles/input-meter.css'
-import './chain-lane'
+import '@waterfallsim/studio/ui/chain-lane'
 
 // The −120 dB text floor corresponds to amplitude 10⁻⁶. The bars span only −90 to
 // 0 dB, so a −96 dB input still prints a number with an empty bar. Halfway along a
 // bar is −45 dB, about 0.56% amplitude.
-const db = (v: number) => v > 1e-6 ? 20 * Math.log10(v) : -120
+const db = (v: number) => v > 1e-6 ? amplitudeDb(v) : -120
 const reading = (value: number) => value <= -120 ? '−∞' : String(Math.round(value))
 const position = (level: number) => Math.max(0, Math.min(100, ((level + 90) / 90) * 100))
 

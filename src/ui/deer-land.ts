@@ -1,5 +1,5 @@
-import { outlet } from '../sim/rock-contact'
-import type { Terrain } from '../sim/terrain'
+import { outlet } from '@waterfallsim/studio/scene/rock-contact'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
 /** A piece of the ground seen from straight above: its left and far edge and
  * its width, in meters. */

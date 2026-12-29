@@ -1,13 +1,13 @@
 import { html, type PropertyValues } from 'lit'
-import type { ChristmasTree } from '../gpu/christmas/shape'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { BankMap } from './bank-map'
-import { ChosenTree } from './chosen-tree'
-import { plantingOf } from './planting'
+import type { ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { BankMap } from '@waterfallsim/studio/ui/bank-map'
+import { ChosenTree } from '@waterfallsim/studio/ui/chosen-tree'
+import { plantingOf } from '@waterfallsim/studio/ui/planting'
 import styles from './styles/tree-map.css'
-import { drawTrees, mapRadius } from './tree-above'
-import { treeSpotMark, turnHandle } from './tree-handles'
+import { drawTrees, mapRadius } from '@waterfallsim/studio/ui/tree-above'
+import { treeSpotMark, turnHandle } from '@waterfallsim/studio/ui/tree-handles'
 
 /** The scene from above with its Christmas trees. */
 export class TreeMap extends BankMap<ChristmasTree> {

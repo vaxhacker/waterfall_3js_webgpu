@@ -1,5 +1,5 @@
-import { debrisSettings } from '../sim/debris-design'
-import { defineApp } from './app-definition'
+import { debrisSettings } from '@waterfallsim/studio/scene/debris-design'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const debrisApp = defineApp({
   id: 'debris',
@@ -7,6 +7,6 @@ export const debrisApp = defineApp({
   element: 'debris-studio',
   keys: Object.keys(debrisSettings.defaults),
   opaque: true,
-  needs: ['live', 'running', 'scene', 'readTransit', 'readTime', 'readDebris'],
+  needs: ['live', 'running', 'scene', 'readTransit', 'readTime', 'readTerrain', 'readDebris'],
   active: s => s.debrisRate ? s.debrisKind : '',
 })

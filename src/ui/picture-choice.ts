@@ -1,6 +1,6 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, svg, type PropertyValues, type TemplateResult } from 'lit'
-import { emit } from './events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/picture-choice.css'
 
 /** `name` is what a short label stands for. */

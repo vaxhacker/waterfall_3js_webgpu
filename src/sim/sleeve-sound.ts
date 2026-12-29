@@ -1,5 +1,5 @@
-import type { AudioDesign } from './audio-design'
-import { keys } from './scene-sounds'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { keys } from '@waterfallsim/studio/scene/scene-sounds'
 
 // The same room, field position and root interval hold both sides
 // together. Give the water its own shelf behind the upper keys.
@@ -27,8 +27,8 @@ export const labelMix = {
   audioEarly: 28,
   audioLowCut: 169,
   audioDamping: 5260,
-  audioCutoff: 8950,
-  audioEcho: 17,
+  audioToneFallsHigh: -1.4,
+  audioStereoOffset: 15,
   audioReturnEchoBypass: 1,
   audioMixSynthTapeA: -14,
   audioTapeASpeed: 7.5,
@@ -58,7 +58,7 @@ const rhythm = {
   audioBreakFall: 159,
   audioSwing: 7,
   audioTapeBLevel: -4.6,
-  audioEcho: 13,
+  audioStereoOffset: -9,
   audioResponse: 11,
   audioMixSynthBass: -1.2,
   audioField: 8,
@@ -81,7 +81,7 @@ export const labelSides = {
     audioReverse: 51,
     audioDensity: 4,
     audioGrainSize: 366,
-    audioEcho: 24,
+    audioDelayBeats: 2,
   },
   night: {
     ...keys('Distant dial', 110, 84, 59),
@@ -96,7 +96,7 @@ export const labelSides = {
     audioBreakFall: 325,
     audioChoir: 23,
     audioVowel: 32,
-    audioOrbit: 29,
+    audioWander: 1.7,
     audioPad: 17,
     audioGrains: 17,
     audioGrainSize: 181,
@@ -104,12 +104,12 @@ export const labelSides = {
     audioDensity: 5,
     audioRoom: 18,
     audioTapeBLevel: -0.1,
-    audioEcho: 27,
+    audioStereoOffset: 27,
   },
   blade: {
     ...rhythm,
     ...keys('Half a mile', 123, 168, 66),
-    audioEqTrim: -1.2,
+    audioEqTrim: 1,
     audioSynthTune: -12,
     audioBeat: 53,
     audioBreakPattern: 2,
@@ -121,9 +121,10 @@ export const labelSides = {
     audioBreakHats: 61,
     audioMixDrumsTapeB: -10,
     audioRoom: 13,
-    audioCutoff: 9100,
+    audioToneSynthHigh: -1.2,
     audioTapeBLevel: -7.2,
-    audioDrive: 27,
+    audioToneDrumsLow: 1.5,
+    audioTapeBSaturation: 57,
   },
   close: {
     ...keys('Soft reset', 110, 84, 68),
@@ -144,7 +145,7 @@ export const labelSides = {
     audioPitch: -12,
     audioDensity: 7,
     audioTapeBLevel: -0.6,
-    audioEcho: 23,
+    audioDelayBeats: 2,
     audioMixSynthTapeA: -11,
   },
 } satisfies Record<string, Partial<AudioDesign>>

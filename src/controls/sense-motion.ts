@@ -1,8 +1,8 @@
 import type { Vector3 } from 'three'
-import type { Lab } from '../lab'
-import type { Simulation } from '../sim/dynamics'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { Contact, SenseInput, SenseOptions } from './sense-types'
+import type { Lab } from '@waterfallsim/studio/runtime'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Contact, SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 
 const clamp = (x: number) => Math.max(-1, Math.min(1, x))
 const rad = Math.PI / 180

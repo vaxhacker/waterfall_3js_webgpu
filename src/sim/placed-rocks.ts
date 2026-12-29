@@ -1,11 +1,11 @@
-import { hasGorge } from './basalt-gorge'
-import { settingGroup } from './setting-group'
-import { boulderShapes, type BoulderShape } from './boulder-shapes'
-import { readLetters, writeLetters } from './letters'
-import type { RockShape } from './rock-shapes'
-import { slides } from './rock-slide'
-import { beds } from './setting-options'
-import type { Settings } from './settings'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import { boulderShapes, type BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import { readLetters, writeLetters } from '@waterfallsim/studio/scene/letters'
+import type { RockShape } from '@waterfallsim/studio/scene/rock-shapes'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
+import { beds } from '@waterfallsim/studio/scene/setting-options'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The stones a boulder can be cut from. Saved scenes hold a place in this
  * list, so only ever add to its end. All but Rubber share a stream bed. */

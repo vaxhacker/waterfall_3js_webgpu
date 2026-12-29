@@ -1,4 +1,4 @@
-import { dissolve, shoot } from './shoot'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const still = shoot(
   {
@@ -73,7 +73,7 @@ export const miniatures = [
       audioSynthSweep: 59,
       audioSynthGlide: 0,
       audioSynthLength: 0.65,
-      audioEcho: 23,
+      audioMixSynthTapeA: -9,
     },
     { mode: 'Iris', hold: 16, in: 1.7, out: 2.2, irisEdge: 78, irisX: 52, irisY: 52 },
     ['falling sand'],
@@ -157,7 +157,9 @@ export const miniatures = [
       audioDrops: 56,
       audioGrains: 35,
       audioGrainSize: 86,
-      audioCutoff: 2610,
+      audioMixFieldAirHz: 2600,
+      audioMixFieldAir: -6,
+      audioToneFallsHigh: -4,
       // One bar follows two seconds of the pool at 0.6× speed.
       audioTempo: 72,
       audioEuclid: 34,

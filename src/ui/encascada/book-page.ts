@@ -1,8 +1,8 @@
 import { LitElement, type PropertyDeclarations } from 'lit'
-import { emit } from '../events'
-import type { PageFrame } from '../reference/page-frame'
-import type { Stop } from './stops'
-import '../reference/page-frame'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { PageFrame } from '@waterfallsim/studio/ui/reference/page-frame'
+import type { Stop } from '@waterfallsim/studio/ui/encascada/stops'
+import '@waterfallsim/studio/ui/reference/page-frame'
 
 /** What the screens share. A page is told where the reader is and asks its
  * host to remember what was chosen, so Back finds it again. */

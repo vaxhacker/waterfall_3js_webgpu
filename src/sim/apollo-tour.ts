@@ -1,10 +1,10 @@
-import type { ReelCue, ReelScene } from './reels'
-import { reverbPresets } from './reverb-design'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
-import { morphRecipes } from './transition'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { morphRecipes } from '@waterfallsim/studio/scene/transition'
 
 // APOLLO holds twelve reels from Apollo 11. Each scene here belongs to one of
 // them and is built around an exchange marked on it. The order is the flight.
@@ -79,7 +79,7 @@ const flight = shoot(
     audioRoar: 10,
     audioSpray: 0,
     // Leave the top open, or the voices turn to mud.
-    audioCutoff: 9000,
+    audioToneApolloHigh: -1.5,
     audioDrops: 0,
     audioSwell: 12,
     audioCycle: 12,
@@ -421,6 +421,10 @@ const visor = flight(
     orbGap: 0.5,
     waterfallShape: 'Veil',
     flow: 9,
+    // Catch the crown of the left rock and leave its outer shoulder visible.
+    reach: 1.5,
+    fallSpread: 0,
+    rockSpray: 1,
     frameRadius: 8.5,
     frameX: 1.2,
     frameY: 3.2,
@@ -486,7 +490,8 @@ const roast = flight(
 
     audioApolloReel: 8,
     audioApolloCall: 1,
-    audioOrbit: 60,
+    audioMixApolloTapeA: -15,
+    audioReturnEchoCross: 94,
     audioPad: 26,
   },
   dissolve(7 * bar, bar),

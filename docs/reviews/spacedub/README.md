@@ -1,5 +1,15 @@
 # SPACEDUB and Comb filter in the mixer
 
+**Dispatches from the echo** · *The first repeat sent a postcard. The second sent a smaller postcard.*
+
+[![Earth over four silver jets and a blue pool in a lunar crater](../../postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94)
+
+[Open Lunar Dub](https://thewaterfall.co/#p=1gf7z94) · [Full size](../../postcards/lunar-dub.webp)
+
+Choose a comb shape below and compare the menu with the resulting face. The long look at the delay lines starts after the pictures.
+
+[comb-cluster.webp](comb-cluster.webp) · [comb-fifth.webp](comb-fifth.webp)
+
 [Playing guide](../../audio/SPACEDUB.md)
 
 Captured in Chrome with the Lit panels and Mixer. Live inserts received brief noise bursts with the output muted. The mixer shots show editing with playback stopped. Widths are in CSS pixels. Touch uses a simulated 390 px viewport. Open any image at full size.
@@ -195,3 +205,7 @@ Worn tape has the widest drift and folds its input to mono.
 | Local trial of #394 and #397 with Comb filter, SPACEDUB and BLKH0LE in series. | Comb bypassed, tape Input cut and BLKH0LE Freeze. Each keeps its own settings. |
 | --- | --- |
 | [![Local trial of #394 and #397 with Comb filter, SPACEDUB and BLKH0LE in series.](joint-orbits.webp)](joint-orbits.webp) | [![Comb bypassed, tape Input cut and BLKH0LE Freeze. Each keeps its own settings.](joint-freeze.webp)](joint-freeze.webp) |
+
+---
+
+[↑ reviews](../README.md) · [Postcards](../../postcards/README.md) · [WaterfallSim](../../../README.md)

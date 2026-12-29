@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { signLetters } from './sign-letters'
-import { tapeLabel } from './track-lettering'
-import './hemp-mark'
+import { signLetters } from '@waterfallsim/studio/ui/sign-letters'
+import { tapeLabel } from '@waterfallsim/studio/ui/track-lettering'
+import '@waterfallsim/studio/ui/hemp-mark'
 import styles from './styles/grower-tag.css'
 
 /** A paper tag on a string: printed by the brand, filled in by hand. */

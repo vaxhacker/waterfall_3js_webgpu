@@ -91,3 +91,35 @@ i {
   button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
   .handle[aria-pressed=true] { outline: 2px solid Highlight; }
 }
+.banks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #c9a375;
+  opacity: .85;
+  pointer-events: none;
+}
+.sites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  padding: 7px 10px 0;
+  font: 600 12px/1.4 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+}
+.bank { color: #ffda6d; }
+.near {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 16px;
+  padding: 0 2px;
+  border: 1px solid #fff6dd;
+  border-radius: 10px;
+  color: white;
+  background: #913b17;
+  font: 650 11px/16px var(--desk-font);
+  pointer-events: none;
+}
+p { margin: 6px 10px 0; font-size: 12px; }

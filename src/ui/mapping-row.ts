@@ -1,8 +1,8 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { assignable, channels } from '../sim/modulation'
-import { emit } from './events'
-import { glyph } from './console-glyphs'
-import { ParameterRoutes } from './parameter-routes'
+import { assignable, channels } from '@waterfallsim/studio/scene/modulation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { glyph } from '@waterfallsim/studio/ui/console-glyphs'
+import { ParameterRoutes } from '@waterfallsim/studio/ui/parameter-routes'
 import part from './styles/console-part.css'
 import styles from './styles/mapping-row.css'
 

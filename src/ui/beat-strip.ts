@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { defaults, type Parameter } from '../sim/settings'
-import type { BeatScale } from './beat-scale'
-import { DialGesture } from './dial-gesture'
-import { emit } from './events'
-import { SceneGesture } from './scene-gesture'
-import './precise-value'
+import { defaults, type Parameter } from '@waterfallsim/studio/scene/settings'
+import type { BeatScale } from '@waterfallsim/studio/ui/beat-scale'
+import { DialGesture } from '@waterfallsim/studio/ui/dial-gesture'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import '@waterfallsim/studio/ui/precise-value'
 import styles from './styles/beat-strip.css'
 
 const duration = (ms: number) => ms >= 10000 ? `${+(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`

@@ -1,10 +1,10 @@
-import { reliefMaterial, reliefSetting } from './reliefs'
+import { reliefMaterial, reliefSetting } from '@waterfallsim/studio/graphics/reliefs'
 import { Triangle, Vector3 } from 'three'
-import { square } from './branch-field'
-import { automated } from '../sim/moss-growth'
-import { stationX } from '../sim/station'
-import type { Settings } from '../sim/settings'
-import { blossom, strandCode, type Strand, type VineParts } from './vine-parts'
+import { square } from '@waterfallsim/studio/graphics/branch-field'
+import { automated } from '@waterfallsim/studio/scene/moss-growth'
+import { stationX } from '@waterfallsim/studio/scene/station'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { blossom, strandCode, type Strand, type VineParts } from '@waterfallsim/studio/graphics/vine-parts'
 
 export function hasVines(s: Settings) {
   return s.vineDensity > 0 || s.vineDrop > 0 || automated(s, 'vineDensity') || automated(s, 'vineDrop')
@@ -148,6 +148,9 @@ export function creepers(
           along = heading[j]!,
           at = code | Math.round(255 * 0.949 * f)
         const wide = (t: number) => 0.6 * halfWidth * (1 - 0.7 * t)
+        // A creeper has no secondary wood. Use its strand byte for the
+        // preceding joint's reach so growth spans exactly one section.
+        const before = 0.949 * ((j - 1) / count)
         parts.wood(
           path[j - 1]!,
           foot,
@@ -157,7 +160,7 @@ export function creepers(
           along,
           face,
           face,
-          [0.75 * (1 - f), 0, shade, 0],
+          [0.75 * (1 - f), before, shade, 0],
           at,
         )
         if (!hang && !preview) {

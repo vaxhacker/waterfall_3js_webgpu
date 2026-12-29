@@ -1,6 +1,6 @@
-import { observeSize } from './observe-size'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { bulge, spread } from './lettering'
+import { bulge, spread } from '@waterfallsim/studio/ui/lettering'
 import styles from './styles/warp-title.css'
 
 const font = 'italic 900 100px "Arial Black", "Helvetica Neue", Arial, sans-serif'

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
-import type { BranchSite } from '../sim/branches'
-import type { Colony, Contact, Joint } from './branch-field'
-import { blossom, crown, type VineParts } from './vine-parts'
+import type { BranchSite } from '@waterfallsim/studio/scene/branches'
+import type { Colony, Contact, Joint } from '@waterfallsim/studio/graphics/branch-field'
+import { blossom, crown, type VineParts } from '@waterfallsim/studio/graphics/vine-parts'
 
 const up = new Vector3(0, 1, 0)
 /** Depth in eighths of a joint, the water a fork asks for, the plant, and what kind of piece it is. */
@@ -114,7 +114,10 @@ class Plant {
         behind = trunk[k - 2]?.p ?? (k ? centers[0]! : centers[start.children[0]!]!)
       const along = to.p.clone().sub(behind).normalize(),
         on = beyond.clone().sub(from.p).normalize()
-      const code = clock(this.id, k / 10, 0)
+      // trace() takes at most 16 steps. Keep their order independently of
+      // the rounded growth times, which can coincide on consecutive steps.
+      const run = ((trunk.length - 1) << 4) | k
+      const code = clock(this.id, k / 10, 0, run << 23)
       this.wood(
         from.p,
         to.p,
@@ -152,12 +155,13 @@ class Plant {
         away = b.clone().sub(a).normalize()
       const code = clock(this.id, tip.depth - 1, tip.gate)
       const r = lateral ? Math.min(radius[from]!, radius[i]! * 1.13) : radius[from]!
+      const leave = lateral ? away.addScaledVector(axes[from]!, 0.7).normalize() : axes[from]!
       this.wood(
         a,
         b,
         r,
         radius[i]!,
-        lateral ? away.addScaledVector(axes[from]!, 0.7).normalize() : axes[from]!,
+        leave,
         axes[i]!,
         parent.n,
         tip.n,
@@ -172,9 +176,13 @@ class Plant {
         const young = age[i]!,
           size = 1 - 0.62 * young
         this.leaves(b, axes[i]!, tip.n, i, size, young, leafed, 1)
-        if (!preview)
+        if (!preview) {
+          // The stalk sprouts halfway around the bend. Match vineWood's
+          // Hermite curve at s = 0.5, including the turn into a fork.
+          const scale = a.distanceTo(b) / 8
+          const mid = a.clone().lerp(b, 0.5).addScaledVector(leave, scale).addScaledVector(axes[i]!, -scale)
           this.leaves(
-            a.clone().lerp(b, 0.5).addScaledVector(tip.n, 0.004),
+            mid,
             axes[i]!,
             tip.n,
             i + 1,
@@ -184,6 +192,7 @@ class Plant {
             0.8,
             true,
           )
+        }
       }
       if (tip.lee) this.parts.shade(tip.lee, leafed)
     }

@@ -1,7 +1,7 @@
-import type { Shore } from './chart-land'
-import { type Box, type FlowLines, linePoints, lineRoom, lineStride, threadRoom, type PoolView } from './flow-lines'
-import { drawName, nameWidth } from './flow-name'
-import { lineFragment, lineVertex, waterFragment, waterVertex } from './flow-shaders'
+import type { Shore } from '@waterfallsim/studio/ui/chart-land'
+import { type Box, type FlowLines, linePoints, lineRoom, lineStride, threadRoom, type PoolView } from '@waterfallsim/studio/ui/flow-lines'
+import { drawName, nameWidth } from '@waterfallsim/studio/ui/flow-name'
+import { lineFragment, lineVertex, waterFragment, waterVertex } from '@waterfallsim/studio/ui/flow-shaders'
 
 export interface WaterState {
   whirl: readonly [x: number, z: number, radius: number, speed: number]

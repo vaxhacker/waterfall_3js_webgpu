@@ -25,6 +25,7 @@ export type Look =
   | 'dry slide'
   | 'ice column'
   | 'ice front'
+  | 'horses'
   | 'deer'
   | 'deer window'
   | 'glints'

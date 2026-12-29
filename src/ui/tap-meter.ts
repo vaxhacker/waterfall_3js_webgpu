@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import type { TapReading } from '../sim/multitap'
+import type { TapReading } from '@waterfallsim/studio/scene/multitap'
 
 // The two scopes have different scales and origins. Only move the line
 // when the existing visible meter reads audio time. A paused clock holds it.

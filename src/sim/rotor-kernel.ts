@@ -1,6 +1,6 @@
-import { crossover } from '../audio/crossover'
-import { delayLine } from '../audio/delay-line'
-import type { RotorFrame } from './rotor-design'
+import { crossover } from '@waterfallsim/studio/audio/crossover'
+import { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import type { RotorFrame } from '@waterfallsim/studio/scene/rotor-design'
 
 export const rotorReadings = 4
 export function rotorFactory() {

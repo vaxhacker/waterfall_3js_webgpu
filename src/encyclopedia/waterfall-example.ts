@@ -1,6 +1,6 @@
-import { isFall, low, sayFigure, type Entry } from './entry'
-import { cases } from './models/waterfall'
-import { leapOf } from './worked'
+import { isFall, low, sayFigure, type Entry } from '@waterfallsim/studio/encyclopedia/entry'
+import { cases } from '@waterfallsim/studio/encyclopedia/models/waterfall'
+import { leapOf } from '@waterfallsim/studio/encyclopedia/worked'
 
 /** Use only a supported single drop. A published river total can span
  * several curtains, seasons or even different drops. Never silently pair

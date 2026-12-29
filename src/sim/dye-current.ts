@@ -1,14 +1,13 @@
-import { landedShare } from './boil-away'
-import { transportWeight } from './transit-tube'
-import { sheetWind } from './decompression'
-import { envelope, type CascadeTransit } from './cascade'
-import { designerUniforms } from './designer'
-import { riverFlow } from './discharge'
-import { fallTime } from './nappe'
-import type { Settings } from './settings'
-import { syrupDrag, syrupFoot, syrupSwing } from './syrup'
-import { whirlField } from './whirlpool'
-import { landingShape } from './whitewater'
+import { landedShare } from '@waterfallsim/studio/scene/boil-away'
+import { sheetWind } from '@waterfallsim/studio/scene/decompression'
+import { envelope, poolFeed, poolTravel, type CascadeTransit } from '@waterfallsim/studio/scene/cascade'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { fallTime } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { syrupDrag, syrupFoot, syrupSwing } from '@waterfallsim/studio/scene/syrup'
+import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
+import { landingShape } from '@waterfallsim/studio/scene/whitewater'
 
 const tau = 2 * Math.PI
 const signed = (x: number) => Math.max(-1, Math.min(1, x))
@@ -23,7 +22,7 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
   const shape = designerUniforms(s)
   const [half, arc, broad, step, ax, az, depth, reach] = landingShape(s, shape)
   const q = riverFlow(s)
-  const flow = (q + ((transit.profile[15] ?? q) - q) * transportWeight(s)) * envelope(transit.seconds - fallTime(s) * transit.stretch, s) / 10.5
+  const flow = poolFeed(s, transit, q) * envelope(transit.seconds - poolTravel(s) * fallTime(s) * transit.stretch, s) / 10.5
   const speed = Math.sqrt(flow)
   const thaw = 1 - s.freeze / 100
   const x = -.53 + .38 * sheetWind(s)

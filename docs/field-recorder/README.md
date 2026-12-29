@@ -1,5 +1,15 @@
 # Field Recorder microphones
 
+**The listening post** · *Four directions of rain and one perfectly dry pair of headphones.*
+
+[![The microphone desk in Field Recorder over Multnomah Falls](../postcards/mics.webp)](../postcards/mics.webp)
+
+[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Microphones · full size](../postcards/mics.webp)
+
+Pick a stand, turn it a quarter turn and watch which corner lights up. Try the same move with the original take selected.
+
+[Audio code](../../src/audio/field/README.md) · [QUAD-SOURCES.md](../audio/QUAD-SOURCES.md)
+
 [Open the five-page guide](Microphones.pdf) · [Recorder controls](../FIELD-RECORDER.md) · [Routing checks and findings](../reviews/ROUTING-UX.md)
 
 A stand samples the selected recording. Moving and aiming the stand changes how much of each recorded channel reaches each ear. Stereo offers two channels. Glass rain and five outdoor takes, including Tay at dawn, offer four horizontal directions. Height, distance and reflections are modeled. The picture does not imply a spatial recording of the entire waterfall scene.
@@ -8,7 +18,7 @@ A stand samples the selected recording. Moving and aiming the stand changes how 
 
 ## Try the display
 
-Choose Glass rain and a centered Long shotgun. Turn Aim from +45° to +135°. The strongest mint bar should move from FR to RR. Switch to Original and the geometry stays visible while the orange meter reads Bypass. Press Mics and mute the selected stand to see Muted.
+Choose Glass rain. In the app, press **Front right** and **Rear right** under the map to try a Long shotgun. In the standalone example, choose a centered Long shotgun and turn Aim from +45° to +135°. The strongest mint bar should move from the front to the rear on the right. Switch to Original and the geometry stays visible while the orange meter reads Bypass. Press Mics and mute the selected stand to see Muted.
 
 ![The desk with the front right channel emphasized](quad-desk.png)
 
@@ -35,3 +45,7 @@ Open `.cache/microphones/Microphones.html` locally. Drag the stand, use the arro
 - The host owns the inspector page and cabinet. Respond to `stand-page` and `toggle-cabinet` and supply `page`, `cabinet` and the optional `routeKey`.
 - Give `field-pickup` a stand number, two or four weights, a linear peak as `level`, and an empty `state` for live metering. A status string replaces the live reading. Use `pickupWeights(standMic(mix, selected), channels)` for the same geometry as the worklet.
 - Keep preset handling, audio device access, mapping and mixer routing in the host. The full WaterfallSim desk and recorder still pull in the app settings registry.
+
+---
+
+[↑ docs](../README.md) · [Postcards](../postcards/README.md) · [WaterfallSim](../../README.md)

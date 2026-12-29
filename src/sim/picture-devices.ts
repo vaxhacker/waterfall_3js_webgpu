@@ -1,7 +1,7 @@
-import { readBank } from './router-bank'
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { readBank } from '@waterfallsim/studio/scene/router-bank'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const dub = defineDials({
   dubMix: [0, 'Delay mix', 0, 100, 1, '%', 'Blend delayed pictures into this scene. Zero releases the tape.'],

@@ -1,13 +1,13 @@
-import { colorNames } from './color-design'
-import { channelIds, type Processor, type TrackId } from './insert-design'
+import { colorNames } from '@waterfallsim/studio/scene/color-design'
+import { channelIds, type Processor, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 
-export type RackEffect = Processor | 'Converter'
+export type RackEffect = Processor | 'Converter' | 'EQ+'
 export type EffectChains = Readonly<Partial<Record<TrackId, readonly RackEffect[]>>>
 export const emptyChains: EffectChains = Object.freeze({})
 export const masterEffects = ['Tape', 'EQ', 'Glue', 'Converter'] as const
 export const channelEffects = ['Tape', 'EQ', 'Glue'] as const
 // These only join a chain when someone adds them.
-const extras = ['Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'SPACEDUB', 'Comb', 'RIPTIDE', 'MISTBANK', 'UNDERTOW'] as const
+const extras = ['EQ+', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'SPACEDUB', 'Comb', 'RIPTIDE', 'MISTBANK', 'UNDERTOW'] as const
 const masterChoices = [...masterEffects, ...extras] as const
 const channelChoices = [...channelEffects, 'Converter', ...extras] as const
 

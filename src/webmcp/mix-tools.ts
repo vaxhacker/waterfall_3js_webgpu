@@ -1,6 +1,6 @@
-import { sceneCatalog } from '../sim/scene-search'
-import type { AgentTool } from './host'
-import { choiceKeys, named, number, object, oneOf, searchScenes, text } from './input'
+import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
+import type { AgentTool } from '@waterfallsim/studio/automation/host'
+import { choiceKeys, named, number, object, oneOf, searchScenes, text } from '@waterfallsim/studio/automation/input'
 
 const endings = ['apply', 'keep', 'cancel'] as const
 

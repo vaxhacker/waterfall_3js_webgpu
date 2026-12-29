@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import focus from '../styles/focus.css'
 import styles from '../styles/tool-key.css'
-import { icon, type Icon } from '../icons'
+import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
 
 const glyphs = {
   calculator: 'calculator', back: 'left', forward: 'right', play: 'play', pause: 'pause', enlarge: 'expand',

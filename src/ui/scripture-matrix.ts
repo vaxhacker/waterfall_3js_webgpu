@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { emit } from './events'
-import { columns, phrasePlate, skip, spokenWord, type PhrasePlate } from './scripture-code'
-import { filigree, press, register, ribbon } from './scripture-illumination'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { columns, phrasePlate, skip, spokenWord, type PhrasePlate } from '@waterfallsim/studio/ui/scripture-code'
+import { filigree, press, register, ribbon } from '@waterfallsim/studio/ui/scripture-illumination'
 import styles from './styles/scripture-matrix.css'
 
 function typeset(plate: PhrasePlate) {

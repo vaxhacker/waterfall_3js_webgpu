@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import { opticsRecipes, opticsDefaults } from '../sim/optics'
-import './preset-picker'
-import { SettingsPanel } from './fields'
+import { opticsRecipes, opticsDefaults } from '@waterfallsim/studio/scene/optics'
+import '@waterfallsim/studio/ui/preset-picker'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import controlStack from './styles/control-stack.css'
 
 class OpticalControls extends SettingsPanel {

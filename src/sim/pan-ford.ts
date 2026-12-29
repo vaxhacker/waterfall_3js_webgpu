@@ -1,10 +1,10 @@
-import { writtenRoot } from './mood-design'
-import type { AudioDesign } from './audio-design'
-import { stereoAnalysers } from './audio-nodes'
-import { createHum } from './pan-ford-hum'
-import { createNotes } from './pan-ford-notes'
-import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from './pan-ford-score'
-import type { VoiceBuilder, VoiceReading } from './voice'
+import { writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
+import { createHum } from '@waterfallsim/studio/scene/pan-ford-hum'
+import { createNotes } from '@waterfallsim/studio/scene/pan-ford-notes'
+import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from '@waterfallsim/studio/scene/pan-ford-score'
+import type { VoiceBuilder, VoiceReading } from '@waterfallsim/studio/scene/voice'
 
 export interface PanFordReading extends VoiceReading {
   /** Recent samples of the fundamental and the harmonics. */

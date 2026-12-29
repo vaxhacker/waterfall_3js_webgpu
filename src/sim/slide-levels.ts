@@ -1,4 +1,4 @@
-import { landingsAt, lanesAt, maxLandings, maxRows, slideFloats, slideLanes, type SlideFlow } from './slide-flow'
+import { landingsAt, lanesAt, maxLandings, maxRows, slideFloats, slideLanes, type SlideFlow } from '@waterfallsim/studio/scene/slide-flow'
 
 // A strand that leaves a ledge a little sooner lands somewhere else, so with a
 // moving flow the lanes solved for each frame would hop from side to side. The

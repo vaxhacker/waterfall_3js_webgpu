@@ -1,15 +1,16 @@
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement, nothing } from 'lit'
-import './echo-map'
-import { areaPresets, echoKeys, waterfallPresets } from '../sim/environmental-design'
-import { sensors } from '../sim/environmental-water'
-import type { AreaResponse } from '../sim/environmental-acoustics'
-import type { TrackId } from '../sim/insert-design'
-import type { ReverbSettings } from '../sim/reverb-design'
-import type { Sidechain } from '../sim/sidechain'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import type { ParameterBankSpec } from './parameter-bank'
+import '@waterfallsim/studio/ui/echo-map'
+import { areaPresets, echoKeys, waterfallPresets } from '@waterfallsim/studio/scene/environmental-design'
+import { sensors } from '@waterfallsim/studio/scene/environmental-water'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
+import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 import styles from './styles/environmental.css'
 
 export const waterBank: ParameterBankSpec = {
@@ -67,7 +68,7 @@ class EnvironmentalMeter extends LitElement {
   }
 
   private level(name: string, value: number) {
-    const db = Math.max(-60, 20 * Math.log10(value))
+    const db = Math.max(-60, amplitudeDb(value))
     const reading = !value ? '−∞' : db === -60 ? '≤−60' : db.toFixed(1)
     return html`<span>${name}</span>
       <meter aria-label=${`${name} pickup`} min="-60" max="6" .value=${db}

@@ -26,7 +26,7 @@ button {
 button:hover {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
-:host([folded]) svg {
+:host([folded]) [aria-controls=face] svg {
   transform: rotate(-90deg);
 }
 span {
@@ -65,42 +65,56 @@ h3 {
 .tools {
   flex: 0 0 var(--rack-actions);
   display: flex;
-  gap: 9px;
+  gap: 4px;
   align-items: center;
   justify-content: flex-end;
 }
-@container studio-chain (width < 440px) {
-  header { gap: 4px; padding-right: 3px; }
-  .heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 3px;
-    padding-block: 4px;
-  }
-  .heading h3 { grid-column: 1 / -1; font-size: 12px; }
-  .role { grid-area: 2 / 2; }
-  .tools { display: contents; }
-  stereo-meter { grid-area: 2 / 1; width: min(100%, var(--rack-compact-width)); }
-}
-header[data-movable],
+
+.tools .used-routes span { display: none; }
+.tools button.used-routes { margin: 0; }
+.step[aria-disabled=true] { opacity: .32; cursor: default; }
 .grip {
-  cursor: grab;
+  display: grid;
+  place-items: center;
+  height: 32px;
   touch-action: none;
 }
-header[data-movable]:active {
-  cursor: grabbing;
-}
-.grip,
-.remove {
+.grip, .remove {
   font: 20px / 1 system-ui;
-  text-align: center;
   min-width: 32px;
   color: inherit;
 }
-:host([data-placement="before"]) {
-  box-shadow: 0 -3px var(--aqua);
+.remove { margin-left: 4px; }
+header[data-movable], .grip { cursor: grab; }
+.grip:hover, .grip:focus-visible { color: var(--aqua); }
+:host([data-dragging]) header {
+  cursor: grabbing;
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 14%, transparent);
 }
-:host([data-placement="after"]) {
-  box-shadow: 0 3px var(--aqua);
+:host([data-placement=before]) { box-shadow: 0 -3px var(--aqua); }
+:host([data-placement=after]) { box-shadow: 0 3px var(--aqua); }
+:host([data-placement]) header { box-shadow: inset 3px 0 var(--aqua); }
+@media (pointer: coarse) {
+  .grip { min-width: 40px; height: 44px; }
 }
-
+@container studio-chain (width < 540px) {
+  header { display: grid; grid-template-columns: auto auto minmax(0,1fr); gap: 2px 6px; padding: 2px 6px 2px 1px; }
+  .heading { grid-template-columns: minmax(0,1fr) auto var(--rack-compact-width); gap: 6px; }
+  .heading h3 { font-size: 12px; }
+  .tools { grid-column: 1 / -1; }
+  .tools:empty { display: none; }
+  .tools .used-routes { margin-right: auto; }
+  .tools .used-routes span { display: inline; }
+}
+@container studio-chain (width < 365px) {
+  .tools .used-routes span { display: none; }
+  .heading { grid-template-columns: minmax(0,1fr) auto; gap: 3px; }
+  .heading h3 { grid-column: 1 / -1; }
+  .role { grid-area: 2 / 2; }
+  stereo-meter { grid-area: 2 / 1; width: min(100%, var(--rack-compact-width)); }
+}
+@container studio-chain (width < 250px) {
+  .tools { gap: 2px; flex-wrap: wrap; }
+}
 .role { color:inherit; opacity:.78; font:600 10px/1 system-ui; letter-spacing:.05em; text-transform:uppercase }

@@ -4,7 +4,13 @@
 
 The 1.18 **Passive** switch is a curve recipe. The later **Program, Broadcast, Cinema and Air Coil** designs capture a real property of an isolated coil circuit. None of the eight Tone choices solves a shared, loaded network. Keep them for scene recall. **EQ+** adds five original passive filter circuits and ten console or bus designs. Only the raw filter networks are passive. Recovery gain, output trim and color are separate stages.
 
-To hear the difference, open Mixer, select a channel and open **EQ+** next to **Tone**. Use **Try sound** to load the selected example and switch it in. The path is Tone → EQ+ → movable rack. Bypassing Tone leaves EQ+ in place. Each source, both returns and Master have their own choice. Use Remove to clear the slot. In older scenes the slot starts empty.
+Select a source, return or Master in Mixer. Choose **Add effect → EQ+**. Each strip can have one EQ+ alongside the regular Equalizer. Use the model menu to pick a circuit. Each picture shows its example response. Open **Compare, reset & tips → Try sound** to hear that example. The graph and knobs always show your current settings.
+
+Open the readout under a stepped knob to see every choice. Tap pictures mark the frequency within that knob’s range. Shape and damping pictures show the type of curve. The Stage menu shows the circuit symbols. Browse with the arrow keys, press Enter to apply a choice or Escape to leave it alone. Click the knob itself to step forward or Shift-click to step back.
+
+![Spillway in the Drone rack with its example settings](panels/eq-plus-rack/after-desktop.jpg)
+
+Drag the EQ+ header above Tape to shape the sound going into the tape. Move it below Tape to shape the result. Bypassing Tone leaves EQ+ in place. The rack’s minus button removes EQ+ and keeps its tuning for reinsertion. A saved strip EQ+ appears first and stays on its original signal path until you move or remove it.
 
 ### Spillway EX and Albion EX
 
@@ -26,7 +32,7 @@ The console uses Waterfall's active filter sections with a shared supply, asymme
 2. **Glass cistern and Throat.** Set Hollow and Bite both to 1.5 kHz. Change Wide to Tight and move the upper tank to 2 kHz. Then compare Pinpoint with a deep cut near the same ringing partial. Listen to what happens to the body around the cut. For color alone, switch all three Red Room bands out and compare Iron, Triode and Clean at the same perceived loudness.
 3. **Test strikes and Return A.** Use Skipping stones at 120 BPM. Open All repeats, select tap 3 and tap its spacing twice a quarter second apart. The first hit stays at 375 ms, the repeats advance by 250 ms. Go to Bank to bank to see the next generation cross the center. Switch Tap tone between Output only and Each pass on the same strike. Try Line 600 on the actual return to keep the dry source full range. In the listening copy the EQ is upstream of the send, so both dry and repeats change.
 
-Drag a graph dot horizontally to choose frequency, vertically to change its associated amount. End cuts move horizontally. A dot rides the combined curve, so its height can differ from knob gain. Shift slows a drag, Alt holds frequency, Ctrl holds amount. On a phone, slide a knob sideways to turn it. A vertical swipe over the same knob scrolls the editor. The dots have a wider invisible touch target so the curve stays visible. Switch caps advance one stop or go back with Shift. Dropdowns and number boxes give direct entry. The plot reports the linear response including recovery and trim, excluding the color stage, and previews settings even in bypass. It is not a live spectrum. A/B memory and per-model scratch settings last in the current editor. Scenes save the selected unit, its settings and its bypass per track. The individual controls have no modulation addresses yet.
+Drag a graph dot horizontally to choose frequency, vertically to change its associated amount. End cuts move horizontally. A dot rides the combined curve, so its height can differ from knob gain. Shift slows a drag, Alt holds frequency, Ctrl holds amount. On a phone, slide a knob sideways to turn it. A vertical swipe over the same knob scrolls the editor. The dots have a wider invisible touch target so the curve stays visible. Use the number boxes for exact values. The plot reports the linear response including recovery and trim, excluding the color stage, and previews settings even in bypass. It is not a live spectrum. A/B memory and per-model scratch settings last in the current editor. Scenes save the selected unit, its settings and its bypass per track. The individual controls have no modulation addresses yet.
 
 ### Listen without the level cue
 
@@ -108,7 +114,7 @@ The largest discrepancy is deep in the stopband of Line 600's 4 kHz low-pass. At
 
 New EQ+ units start with their circuit enabled. The EX panels label it **Valve** or **Class A + iron**. The last group of knobs shows the active circuit. Use it to vary bias, magnetic behavior on iron-equipped units, component age and left/right spread. Start with spread at zero for exact tracking. Store A, raise Drive, listen for the second strike after a loud hit, then try the same knobs in Clean. Compare with Output adjusted to the same perceived level. A passive test needs Clean, Raw, Output at 0 dB and RMS matching off.
 
-Inside a movable effect open **Vintage**. The initial choice is Velvet with neutral bands. Switch it in for a small change or choose a different model. **Try sound** loads the model's full example. EQ+ and each rack effect have separate choices. The effect stage follows the device's mix output, except Peak where it precedes the ceiling. It switches out on host bypass, zero wet mix or removal. It colors the whole device output at nonzero mix. Removing a device retains its tuning for reinsertion. Remove inside the vintage editor clears just its board. Empty slots cost no audio processors. A first placement uses the existing rack crossfade. Edits crossfade filter states over 16 ms. A circuit change can reset the new stage's magnetic and supply memory.
+Inside another movable effect open **Vintage**. The initial choice is Velvet with neutral bands. Switch it in for a small change or choose a different model. **Try sound** loads the model's full example. EQ+ and each rack effect have separate choices. The effect stage follows the device's mix output, except Peak where it precedes the ceiling. It switches out on host bypass, zero wet mix or removal. It colors the whole device output at nonzero mix. Removing a device retains its tuning for reinsertion. Remove inside the vintage editor clears just its board. Empty slots cost no audio processors. A first placement uses the existing rack crossfade. Edits crossfade filter states over 16 ms. A circuit change can reset the new stage's magnetic and supply memory.
 
 The original thirteen models use four amplifier families with separate parameters for each unit. They use half-band interpolation and decimation. **Oversample** runs the complete Circuit signal path at 2× by default or at 4×. Higher resolution can help a bright, driven strip and takes about twice as much processing. Switching rates also changes the nominal treble response and phase. These are normalized signal models. Manufacturing variation is deterministic. The bias, age, coil and headroom scales are design choices.
 
@@ -241,6 +247,22 @@ ALL=1 STEPS=1 FRAMES=2048 RATES=8000,44100,48000,96000,192000 node tests/audio-r
 4. **Output.** The rack report measures upstream of Master protection. A peak above one here can be correct. The separate Master report follows a left-only tone through the rack, the linked limiter and the fixed output guard. At a −36 dBFS ceiling each protected peak must fit, the note must still carry energy and the right ear must stay silent. These are sample peaks. The check does not certify reconstructed true peaks.
 
 The short buffer stresses edits and block boundaries. Use the room and echo tests for long tails. For a questionable selector, repeat with the relevant mode active, compare the recorded channels separately and check that the next quiet sound survives.
+
+### Measure dial behavior and the Bells route
+
+Run these separately from the fast suite. Each browser test uses muted Chrome and offline buffers.
+
+```sh
+node tests/dial-response.mjs
+node tests/insert-response.mjs
+ALL=1 PAIRS=1 FRAMES=2048 node tests/audio-rack-stress.mjs
+node tests/bells-master.mjs
+```
+
+- **One dial at a time.** Read `.cache/dial-response-48000.json` for UNDERTOW, RIPTIDE, FUMAR0LE and the Master limiter. Each row records the control's help text, the patch used and the measurements at each stop. The test compares both ears, checks peak limits and gain direction, and verifies that inactive controls leave samples unchanged. It exercises the Studio limiter controls in Studio mode, then checks that they have no effect in Classic. Rows marked `meterOnly` must change the reading and preserve every output sample. The input selector checks the drive in dB and the reconstruction selector checks intersample peaks. It also tests all nine RIPTIDE routes with all three filter selections, and both FUMAR0LE routes with both vent shapes and all nine timing choices. Use `RATES=44100,48000,96000,192000` to repeat at other rates.
+- **Other rack effects.** Read `.cache/insert-response-EQ.json` or the corresponding file for another device. Each comparison uses the Falls strip with that device alone. Two copies at minimum measure variation between identical instances. A third copy at maximum must differ by more than twice that variation and more than 0.0000001 in at least one sample. Use `EFFECTS=EQ,Glue` to rerun a subset. This measures responsiveness at the chosen operating point. A failed comparison may need a longer note or a different patch.
+- **Pairs.** For every two controls on the same insert and strip, `PAIRS=1` applies low/low, low/high, high/low and high/high. It repeats the rows with power on and mix at 65% where available. `endpointPairs` counts distinct address pairs, once each. This checks stability during edits. Higher-order interactions, intermediate continuous values and every possible chain order remain outside this sweep.
+- **Bells.** Play Glass Bells and the forge hammer separately. Close all sends, then open just the dry feed, Echo A or Reverb B. Compare the speaker pair with an empty Master rack, a −12 dB EQ trim, a bypassed UNDERTOW and its output fully down. Check the Master level at zero, too. The dry pass also exercises FUMAR0LE's bypass on the strip.
 
 ### Why the trim and limiter paths matter
 

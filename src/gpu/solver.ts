@@ -1,30 +1,34 @@
-import { landedShare } from '../sim/boil-away'
-import { freeMetal } from '../sim/calm-metal'
-import { envelope, MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
-import { sheetWind } from '../sim/decompression'
-import { designerUniforms, dividerUniforms } from '../sim/designer'
-import type { Simulation } from '../sim/dynamics'
-import { riverFlow } from '../sim/environment'
-import { shareOf } from '../sim/liquid-mix'
-import { inBlocks } from '../sim/long-clock'
-import { airTime, fallTime } from '../sim/nappe'
-import { poolTide } from '../sim/orrery'
-import { poolStage } from '../sim/ripples'
-import { spaces } from '../sim/setting-options'
-import type { Settings } from '../sim/settings'
-import { sideSprings } from '../sim/side-springs'
-import { slideBlow } from '../sim/slide-flow'
-import { syrupDrag } from '../sim/syrup'
-import { transportWeight } from '../sim/transit-tube'
-import { STEP, solverSteps, waveSpeed } from '../sim/wave-step'
-import { whirlField } from '../sim/whirlpool'
-import { landingShape } from '../sim/whitewater'
+import { landedShare } from '@waterfallsim/studio/scene/boil-away'
+import { freeMetal } from '@waterfallsim/studio/scene/calm-metal'
+import {
+  envelope,
+  MAX_WAVE_STEPS as MAX_STEPS,
+  poolFeed,
+  poolTravel,
+} from '@waterfallsim/studio/scene/cascade'
+import { sheetWind } from '@waterfallsim/studio/scene/decompression'
+import { designerUniforms, dividerUniforms } from '@waterfallsim/studio/scene/designer'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { riverFlow } from '@waterfallsim/studio/scene/environment'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { inBlocks } from '@waterfallsim/studio/scene/long-clock'
+import { airTime, fallTime } from '@waterfallsim/studio/scene/nappe'
+import { poolTide } from '@waterfallsim/studio/scene/orrery'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
+import { spaces } from '@waterfallsim/studio/scene/setting-options'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { sideSprings } from '@waterfallsim/studio/scene/side-springs'
+import { slideBlow } from '@waterfallsim/studio/scene/slide-flow'
+import { syrupDrag } from '@waterfallsim/studio/scene/syrup'
+import { STEP, solverSteps, waveSpeed } from '@waterfallsim/studio/scene/wave-step'
+import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
+import { landingShape } from '@waterfallsim/studio/scene/whitewater'
 import fallClock from './fall-clock.wgsl'
 import foamState from './foam-state.wgsl'
-import { ImpactSchedule } from './impact-schedule'
+import { ImpactSchedule } from '@waterfallsim/studio/graphics/impact-schedule'
 import landingShader from './landing.wgsl'
-import { RainContacts } from './rain-contacts'
-import { ResourceGroup } from './resources'
+import { RainContacts } from '@waterfallsim/studio/graphics/rain-contacts'
+import { ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 import silver from './silver.wgsl'
 import waveShader from './waves.wgsl'
 
@@ -151,7 +155,8 @@ export class WaveGrid {
     if (written) this.device.queue.writeBuffer(this.hits, 0, this.schedule.data, 0, written)
     const shape = designerUniforms(s)
     const feed = riverFlow(s)
-    const fallback = feed + (sim.transit.profile[15]! - feed) * transportWeight(s)
+    const fallback = poolFeed(s, sim.transit, feed)
+    const travel = poolTravel(s)
     const landed = landedShare(s)
     const flight = fallTime(s)
     const thaw = 1 - s.freeze / 100
@@ -248,7 +253,7 @@ export class WaveGrid {
         this.values[offset + 8] = this.schedule.span(tick)
         // Several integration substeps can share one arrival. Only the
         // current controls are available for an unadvanced/restored scene.
-        flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
+        flow = (sim.transit.discharge(steps - 1 - tick, travel > 1) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
       this.values[offset + 7] =
@@ -259,7 +264,10 @@ export class WaveGrid {
       // projected width and throw on the falling sheet's arrival profile.
       const arrival =
         flow *
-        envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
+        envelope(
+          sim.transit.seconds - (sim.time - time) * s.fallDirection - travel * flight * sim.transit.stretch,
+          s,
+        )
       this.values[offset + 5] = arrival * landed * motion
       this.values[offset + 10] = Math.sqrt(arrival)
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])

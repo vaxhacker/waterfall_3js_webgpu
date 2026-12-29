@@ -1,10 +1,10 @@
-import { draftFrame } from './frames'
-import { dub, keysOf, router, switcher } from './picture-devices'
-import { readBank } from './router-bank'
-import { displayActive, displayPower, philterKeys } from './philter'
-import { rackActive, rackPerformance, rackKeys } from './video-rack'
-import { videoEffectsActive, videoEffectDials } from './video-effects'
-import type { Settings } from './settings'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import { dub, keysOf, router, switcher } from '@waterfallsim/studio/scene/picture-devices'
+import { readBank } from '@waterfallsim/studio/scene/router-bank'
+import { displayActive, displayPower, philterKeys } from '@waterfallsim/studio/scene/philter'
+import { rackActive, rackPerformance, rackKeys } from '@waterfallsim/studio/scene/video-rack'
+import { videoEffectsActive, videoEffectDials } from '@waterfallsim/studio/scene/video-effects'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const sources = ['Camera', 'Bash', 'Rack', 'Dub', 'Filter', 'FX'] as const
 // The first three saved tape codes predate the matrix.

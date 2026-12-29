@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
-import type { RackEffect } from '../sim/effect-chains'
-import type { SweepPattern } from '../sim/sweep'
-import { shipOutline } from './space-display'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { SweepPattern } from '@waterfallsim/studio/scene/sweep'
+import { shipOutline } from '@waterfallsim/studio/ui/space-display'
 
 const drawings = {
   ROT0R: 'M29 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM55 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15 17l8-8m18 0 8 8',
@@ -10,7 +10,9 @@ const drawings = {
   Trails: 'M2 4C23 4 39 21 61 21M2 21C23 21 39 4 61 4',
   Peak: 'M2 22L22 4H62M4 4H15',
   Dotted: 'M5 23V3M18 23V8M31 23V13M44 23V16M57 23V19',
+  Wavefolder: 'M2 13Q9 -9 15 13T28 13T41 13T54 13L62 4',
   Drive: 'M2 20H14C28 20 30 4 44 4H62',
+  'EQ+': 'M3 18C10 18 12 5 19 5S27 19 34 19S41 12 46 12M49 12H61M55 6V18',
   EQ: 'M3 14H12C20 14 18 4 24 4S28 14 35 14S39 21 45 21S49 14 57 14H61',
   Glue: 'M5 22 28 11 58 5M28 11V22M19 22H36',
   Tape: 'M22 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM58 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM14 12h.2M50 12h.2M14 20l9 3h18l9-3M28 18h8',

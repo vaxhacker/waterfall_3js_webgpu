@@ -1,13 +1,13 @@
-import type { LandPart } from '../sim/land-parts'
-import type { FallsLook } from '../sim/real-falls'
-import { orderedPasses } from '../sim/render-priority'
-import { firPasses, xmasPasses } from './christmas/passes'
-import { CoveragePipelines, ordinary, type Variant } from './coverage'
-import type { CoatPlant, CoatSupport } from './moss-coat'
-import { warmMossTiles } from './moss-tiles'
-import { exposePipelines, pipelineCache } from './pipeline-cache'
-import type { SceneProp } from './props'
-import { redwoodPasses } from './redwoods/passes'
+import type { LandPart } from '@waterfallsim/studio/scene/land-parts'
+import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
+import { orderedPasses } from '@waterfallsim/studio/scene/render-priority'
+import { firPasses, xmasPasses } from '@waterfallsim/studio/graphics/christmas/passes'
+import { CoveragePipelines, ordinary, type Variant } from '@waterfallsim/studio/graphics/coverage'
+import type { CoatPlant, CoatSupport } from '@waterfallsim/studio/graphics/moss-coat'
+import { warmMossTiles } from '@waterfallsim/studio/graphics/moss-tiles'
+import { exposePipelines, pipelineCache } from '@waterfallsim/studio/graphics/pipeline-cache'
+import type { SceneProp } from '@waterfallsim/studio/graphics/props'
+import { redwoodPasses } from '@waterfallsim/studio/graphics/redwoods/passes'
 import {
   type BankPass,
   type FallsLayer,
@@ -20,11 +20,16 @@ import {
   type OpeningDetails,
   type StainedPass,
   scenePasses,
-} from './scene-passes'
-import type { Rock } from './shader-library'
+} from '@waterfallsim/studio/graphics/scene-passes'
+import type { Rock } from '@waterfallsim/studio/graphics/shader-library'
 
-export { type BankPass, fallsPass, type LandPass, type OpeningDetails } from './scene-passes'
-export type { Rock } from './shader-library'
+export {
+  type BankPass,
+  fallsPass,
+  type LandPass,
+  type OpeningDetails,
+} from '@waterfallsim/studio/graphics/scene-passes'
+export type { Rock } from '@waterfallsim/studio/graphics/shader-library'
 
 type Effect =
   | 'shadow'

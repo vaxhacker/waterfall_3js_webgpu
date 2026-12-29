@@ -1,9 +1,9 @@
-import { dice } from '../lettering/pen'
-import { follow, grow, patch, spring, step, type Paper } from './brushes'
-import { drawn, even, standIn } from './drawn'
-import { capitals, fitName, safeArea, stand, unitOf } from './layout'
-import type { TitleStyle } from './style'
-import { fontOf } from './type'
+import { dice } from '@waterfallsim/studio/ui/lettering/pen'
+import { follow, grow, patch, spring, step, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { drawn, even, standIn } from '@waterfallsim/studio/ui/titles/drawn'
+import { capitals, fitName, safeArea, stand, unitOf } from '@waterfallsim/studio/ui/titles/layout'
+import type { TitleStyle } from '@waterfallsim/studio/ui/titles/style'
+import { fontOf } from '@waterfallsim/studio/ui/titles/type'
 
 /** A plank with the name cut into it by a router and filled with cream paint. */
 export const trailhead: TitleStyle = {

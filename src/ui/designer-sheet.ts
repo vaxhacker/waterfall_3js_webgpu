@@ -1,7 +1,7 @@
-import { fract } from '../sim/designer-flow'
-import type { filaments, SheetContext } from './designer-filaments'
-import type { Probe } from './designer-survey'
-import { limit, type Projection, type Surface, type Pixel } from './designer-view'
+import { fract } from '@waterfallsim/studio/scene/designer-flow'
+import type { filaments, SheetContext } from '@waterfallsim/studio/ui/designer-filaments'
+import type { Probe } from '@waterfallsim/studio/ui/designer-survey'
+import { limit, type Projection, type Surface, type Pixel } from '@waterfallsim/studio/ui/designer-view'
 
 const seed = (index: number) => fract(Math.sin(751.3 * index + 0.185) * 43758.545)
 

@@ -1,4 +1,4 @@
-import { createTapeDeck, type TapeFrame } from './tape-deck'
+import { createTapeDeck, type TapeFrame } from '@waterfallsim/studio/audio/tape-deck'
 
 /** Peak amplitude of a coherent tone in the final samples of a buffer.
  * Use an integer number of cycles so other harmonics cancel. Project on

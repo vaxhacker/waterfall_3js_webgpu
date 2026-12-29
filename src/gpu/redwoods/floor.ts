@@ -1,8 +1,14 @@
-import type { Settings } from '../../sim/settings'
-import { lakeLand } from '../lake-cliff'
-import type { Draw, Grove, RedwoodPart, Sight } from './parts'
-import { dice, floorBelow, trunkAt, type Land, type Redwood } from './sites'
-import { drawings } from './passes'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { lakeLand } from '@waterfallsim/studio/graphics/lake-cliff'
+import type { Draw, Grove, RedwoodPart, Sight } from '@waterfallsim/studio/graphics/redwoods/parts'
+import {
+  dice,
+  floorBelow,
+  trunkAt,
+  type Land,
+  type Redwood,
+} from '@waterfallsim/studio/graphics/redwoods/sites'
+import { drawings } from '@waterfallsim/studio/graphics/redwoods/passes'
 
 /** The fallen giant: an axis from the end on the bank to the far end. */
 export interface Giant {

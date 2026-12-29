@@ -1,10 +1,10 @@
-import { logger } from '../sim/event-log'
-import { emit } from './events'
-import { exportName } from '../brand'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { exportName } from '@waterfallsim/studio/app/brand'
 import { html, LitElement, nothing } from 'lit'
-import './photo-proof'
-import type { PhotoProof } from '../sim/photo-proof'
-import type { Lab } from '../lab'
+import '@waterfallsim/studio/ui/photo-proof'
+import type { PhotoProof } from '@waterfallsim/studio/scene/photo-proof'
+import type { Lab } from '@waterfallsim/studio/runtime'
 import {
   photoEdges,
   photoSamples,
@@ -15,13 +15,13 @@ import {
   type PhotoOptions,
   type PhotoPlan,
   type PhotoProgress,
-} from '../sim/photo'
-import { foundation } from './foundation'
-import { action } from './shared'
-import { icon } from './icons'
-import { MediaFile } from './media-export'
-import './progress'
-import './file-transfer'
+} from '@waterfallsim/studio/scene/photo'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { action } from '@waterfallsim/studio/ui/shared'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { MediaFile } from '@waterfallsim/studio/ui/media-export'
+import '@waterfallsim/studio/ui/progress'
+import '@waterfallsim/studio/ui/file-transfer'
 import dialogStyles from './styles/dialog.css'
 import photoStyles from './styles/photo.css'
 

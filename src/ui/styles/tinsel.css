@@ -190,7 +190,7 @@ flow-slider, step-slider { color: var(--ink); }
 :is(flow-slider, step-slider)::part(label) { font-size: 12.5px; }
 @media not (forced-colors: active) {
   :is(flow-slider, step-slider)::part(track) {
-    --desk-track: 2px;
+    --slider-track-height: 2px;
     --at: calc(var(--fill) * .93 + 7px);
     --track: linear-gradient(90deg, #b98532, #fbe0a0) 0 / var(--at) 100% no-repeat, #e2b75f3d;
     height: calc(14px + var(--shrink) / 4);

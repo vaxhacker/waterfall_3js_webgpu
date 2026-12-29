@@ -1,6 +1,6 @@
-import { gorgeLand } from '../sim/basalt-gorge'
-import { covers, type Footprint } from './bank-space'
-import type { Settings } from '../sim/settings'
+import { gorgeLand } from '@waterfallsim/studio/scene/basalt-gorge'
+import { covers, type Footprint } from '@waterfallsim/studio/graphics/bank-space'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type Point = [number, number, number]
 type Triangle = (a: Point, b: Point, c: Point, material: number, shade: number) => void

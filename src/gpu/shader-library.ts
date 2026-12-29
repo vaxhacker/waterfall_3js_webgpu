@@ -1,14 +1,14 @@
-import { omitFeature, ShaderSource } from './shader-source'
-import { xmasShaders } from './christmas/passes'
-import { redwoodShaders } from './redwoods/passes'
+import { omitFeature, ShaderSource } from '@waterfallsim/studio/graphics/shader-source'
+import { xmasShaders } from '@waterfallsim/studio/graphics/christmas/passes'
+import { redwoodShaders } from '@waterfallsim/studio/graphics/redwoods/passes'
 import airjetShader from './airjet.wgsl'
-import { altarShader } from './altar-shader'
+import { altarShader } from '@waterfallsim/studio/graphics/altar-shader'
 import aquarium from './aquarium.wgsl'
 import bambooEdgesShader from './bamboo-edges.wgsl'
 import gorgeShader from './basalt-gorge.wgsl'
 import bridgeShader from './benson-bridge.wgsl'
 import gorgeTreeShader from './gorge-trees.wgsl'
-import { courseFiles } from './gorge-water'
+import { courseFiles, gorgeTiming } from '@waterfallsim/studio/graphics/gorge-water'
 import bambooShader from './bamboo.wgsl'
 import bankLightShader from './bank-lightmap.wgsl'
 import boilFalls from './boil-falls.wgsl'
@@ -23,6 +23,7 @@ import debris from './debris.wgsl'
 import deerAntlerShader from './deer-antlers.wgsl'
 import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
+import horseShader from './horse.wgsl'
 import deerShader from './deer.wgsl'
 import desktop from './desktop.wgsl'
 import digital from './digital.wgsl'
@@ -284,6 +285,7 @@ export function shaderLibrary(device: GPUDevice) {
       lakeCliffShader,
       lakeWaterShader,
       poolPaths,
+      ...gorgeTiming,
       pool,
     ),
     grade: shader(
@@ -355,6 +357,7 @@ export function shaderLibrary(device: GPUDevice) {
       lichenShader,
       strandShader,
     ),
+    horses: lazy('Horses', airjetShader, scene, deerHeadShader, horseShader),
     deer: lazy('Deer', airjetShader, scene, deerHeadShader, deerShader, deerCoatShader, deerAntlerShader),
     redwoods: lazy('Redwoods', airjetShader, scene, ...redwoodShaders),
     forestFog: lazy('Forest fog', ...cascade, mistShader, ...redwoodShaders, redwoodAirShader),

@@ -12,8 +12,19 @@ test('paused sound edits skip rendering only when every key belongs to the sound
     keys.filter((key) => key.startsWith('audio')),
   )
   assert.equal(m.isolatedAudioEdit(s, { audioRoar: 44, audioFxTapeAGlueBypass: 0 }), true)
+  assert.equal(m.isolatedAudioEdit(s, { audioTekherLoop: '' }), true)
   for (const patch of [{}, { audioFuture: 1 }, { audioRoar: 70, grain: 12 }, { audioRoar: 40, macro1: 65 }])
     assert.equal(m.isolatedAudioEdit(s, patch), false)
+})
+
+test('paused audio routes are isolated only while every destination belongs to the mixer', () => {
+  const routes = { audioRoar: 1, audioSpray: 2, audioDrops: 4 }
+  const s = { ...m.defaults, routes }
+  const level = { audioLevel: 0 }
+  assert.equal(m.isolatedAudioEdit(s, level), true)
+  for (const target of ['flow', 'mist', 'macro1', 'audioFuture'])
+    assert.equal(m.isolatedAudioEdit({ ...s, routes: { ...routes, [target]: 16 } }, level), false, target)
+  assert.equal(m.isolatedAudioEdit({ ...s, px24: { on: true } }, level), false)
 })
 
 test('a scene route keeps the redraw path, including when a drum or grain lane could drive the image', () => {

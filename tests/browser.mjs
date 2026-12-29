@@ -627,8 +627,14 @@ export async function smokeTest(url) {
         await button('Close Textures').click()
       }
       await showExplorer()
+      for (const width of [811, 1024, 1440, 1490, 1491, 1580]) {
+        await page.setViewportSize({ width, height: 800 })
+        const panel = await page.locator('studio-window#explorer').boundingBox()
+        const readouts = await page.locator('.readouts').boundingBox()
+        assert.ok(panel.y + panel.height <= readouts.y, 'Explorer covers readouts at ' + width)
+      }
       await button('Close Explorer').click()
-      for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440]) {
+      for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440, 1490, 1491, 1579, 1580]) {
         await page.setViewportSize({ width, height: 800 })
         const chooser = await page.locator('.chooser').boundingBox()
         const utilities = await page.locator('.utilities').boundingBox()

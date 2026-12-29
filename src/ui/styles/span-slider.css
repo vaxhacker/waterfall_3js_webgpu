@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
   --grip: 24px;
   --accent: var(--side-b, #ffd295);
 }
@@ -20,7 +21,7 @@ label:last-child {
 }
 input {
   width: 62px;
-  max-width: 19vw;
+  max-width: 19cqi;
   padding: 4px 2px;
   border: var(--ui-stroke);
   background: hsl(var(--tint) 12%);
@@ -28,6 +29,9 @@ input {
   text-align: center;
   color: inherit;
   border-radius: var(--ui-radius);
+}
+@media (forced-colors: none) {
+  input:focus-visible { color: var(--ui-on-accent); background: var(--aqua); }
 }
 .track {
   margin-inline: var(--grip);
@@ -121,4 +125,4 @@ i {
   border-radius: 2px 0 0;
   clip-path: polygon(0 0,100% 0,100% 100%,0 50%);
 }
-:host([compact]) [data-edge]:is(:hover,:focus-visible) { filter: brightness(1.5) drop-shadow(0 1px 2px currentColor); }
+[data-edge]:focus-visible, :host([compact]) [data-edge]:hover { filter: brightness(1.5) drop-shadow(0 1px 2px currentColor); }

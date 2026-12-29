@@ -1,7 +1,7 @@
 import { LitElement, type PropertyDeclarations } from 'lit'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
-import type { SettingChange } from './setting-row'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import type { SettingChange } from '@waterfallsim/studio/ui/setting-row'
 
 /** What many small readouts need to know, without drawing the view around
  * them again. The view publishes and each readout checks its own setting. */

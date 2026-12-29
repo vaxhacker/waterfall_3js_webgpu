@@ -1,5 +1,5 @@
 import type { LitElement, ReactiveController } from 'lit'
-import { watchMeter } from './window-stack'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 
 type Draw = (pen: CanvasRenderingContext2D, width: number, height: number, seconds: number) => void
 

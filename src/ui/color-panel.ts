@@ -1,9 +1,9 @@
 import { css, type LitElement, type PropertyDeclarations } from 'lit'
-import type { Parameter, Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import { GestureAxis } from './gesture-axis'
-import { HeldSettings } from './held-value'
-import { SceneGesture } from './scene-gesture'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 
 export const colorHold = [css`
   [data-manual-hold] {

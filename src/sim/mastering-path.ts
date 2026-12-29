@@ -1,8 +1,8 @@
 import {
   doubleRateOutput, doubleRateSection, masterCoefficients, masterKernel, type MasterSection,
-} from '../audio/mastering'
-import { masteringProcessor, masteringSource } from '../audio/mastering-worklet'
-import { audioModule } from './audio-module'
+} from '@waterfallsim/sdk/audio/mastering'
+import { masteringProcessor, masteringSource } from '@waterfallsim/sdk/audio/mastering-worklet'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 
 const install = audioModule(masteringSource)
 const installed = new WeakSet<BaseAudioContext>()

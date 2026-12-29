@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import { brassDefs, dot, glowDefs, line, spark, times } from './brass-art'
+import { brassDefs, dot, glowDefs, line, spark, times } from '@waterfallsim/studio/ui/brass-art'
 
 /** How a regulator shows its setting. Each one is drawn at the value.
  * lift and drop: a carriage on a rule. fan: two opening leaves. wave: a trace.

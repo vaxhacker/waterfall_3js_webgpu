@@ -1,11 +1,11 @@
-import { riverFlow } from '../sim/discharge'
-import { transportWeight } from '../sim/transit-tube'
-import type { Settings } from '../sim/settings'
-import type { DesignTransit } from '../sim/designer-flow'
-import { paintDesigner, type DesignerJob } from './designer-paint'
-import { designerKeys, type DesignerBank } from './designer-programs'
-import type { DesignerRaster } from './designer-raster'
-import type { Camera, Pixel } from './designer-view'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { transportWeight } from '@waterfallsim/studio/scene/transit-tube'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { DesignTransit } from '@waterfallsim/studio/scene/designer-flow'
+import { paintDesigner, type DesignerJob } from '@waterfallsim/studio/ui/designer-paint'
+import { designerKeys, type DesignerBank } from '@waterfallsim/studio/ui/designer-programs'
+import type { DesignerRaster } from '@waterfallsim/studio/ui/designer-raster'
+import type { Camera, Pixel } from '@waterfallsim/studio/ui/designer-view'
 
 // Both the worker snapshot and change detection follow this same list.
 // Copy the physical controls, never a whole scene with its mixer and routes.

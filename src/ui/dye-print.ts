@@ -1,10 +1,10 @@
-import { stationWidth } from '../sim/channel'
-import { dyeRamp } from '../sim/dye'
-import { DyeFlow, type DyePoint } from '../sim/dye-flow'
-import { airTime, LIP } from '../sim/nappe'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { clamp, MotionPad, tenth } from './motion-pad'
+import { stationWidth } from '@waterfallsim/studio/scene/channel'
+import { dyeRamp } from '@waterfallsim/studio/scene/dye'
+import { DyeFlow, type DyePoint } from '@waterfallsim/studio/scene/dye-flow'
+import { airTime, LIP } from '@waterfallsim/studio/scene/nappe'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, MotionPad, tenth } from '@waterfallsim/studio/ui/motion-pad'
 import styles from './styles/dye-print.css'
 
 function source(station: number, across: number) {

@@ -1,6 +1,6 @@
 import { html } from 'lit'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { requiredElements } from './required-element'
+import { LivePicture, showPicture, type Sheet } from '@waterfallsim/studio/ui/live-picture'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import styles from './styles/tube-sample.css'
 
 /** The same numbers every time, from 0 to 1. */

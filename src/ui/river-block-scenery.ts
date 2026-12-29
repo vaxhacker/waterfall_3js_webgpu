@@ -1,5 +1,5 @@
-import type { Block } from './river-block-map'
-import { type Brush, clamp, mix, noise, type Point, wash } from './plate-brush'
+import type { Block } from '@waterfallsim/studio/ui/river-block-map'
+import { type Brush, clamp, mix, noise, type Point, wash } from '@waterfallsim/studio/ui/plate-brush'
 
 const skyline: readonly (readonly Point[])[] = [
   [[134, 90], [180, 57], [212, 52], [237, 27], [246, 33], [254, 24], [279, 47], [316, 16], [324, 21], [332, 18], [366, 46], [381, 31],

@@ -382,7 +382,7 @@ export async function exerciseMacros(page) {
   const links = page.locator('#macro-links')
   await links.getByRole('button', { name: 'Go to Macro 1 · Flood tide · LFO A' }).waitFor()
   await links.evaluate(view => view.remove())
-  await open('Input')
+  await find.fill('Input trim')
   await explorer.evaluate(el => {
     el.addEventListener('open-input', () => {
       const input = document.createElement('side-chain')
@@ -392,7 +392,7 @@ export async function exerciseMacros(page) {
       document.body.append(input)
     },{once:true})
   })
-  await listed('Open audio input & sidechain').click()
+  await listed('Input › Detector · Input trim').click()
   const input = page.locator('side-chain')
   const connection = input.getByRole('button', { name: 'Edit Macro 1 · Flood tide connection', exact: true })
   await connection.click()

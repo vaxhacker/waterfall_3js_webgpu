@@ -1,20 +1,19 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import { isMacro } from '../sim/macro-dials'
-import { macroLabel } from '../sim/macros'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
-import { advice } from './advice'
-import { settingLabel } from './catalog'
-import { emit, SettingsPanel, type Field } from './fields'
-import { icon } from './icons'
-import { studioBeats, studioValue } from './studio-options'
-import { displayValue } from './parameter-help'
-import { lfoColors, type ParameterRoutes } from './parameter-routes'
-import { appPath, inspectorPath } from './paths'
-import { besideSetting, movedBy, moversOf, shortLabel, type Mover } from './setting-facts'
-import { jumpTo, settingPlace } from './setting-place'
-import type { SettingChange } from './setting-row'
-import './setting-jump'
-import './tag-chips'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { macroLabel } from '@waterfallsim/studio/scene/macros'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { emit, SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { studioBeats, studioValue } from '@waterfallsim/studio/ui/studio-options'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { lfoColors, type ParameterRoutes } from '@waterfallsim/studio/ui/parameter-routes'
+import { appPath, inspectorPath } from '@waterfallsim/studio/ui/paths'
+import { besideSetting, movedBy, moversOf, shortLabel, type Mover } from '@waterfallsim/studio/ui/setting-facts'
+import { jumpTo } from '@waterfallsim/studio/ui/setting-place'
+import type { SettingChange } from '@waterfallsim/studio/ui/setting-row'
+import '@waterfallsim/studio/ui/tag-chips'
 import styles from './styles/setting-about.css'
 
 const nearby = 6
@@ -27,7 +26,6 @@ const nearby = 6
  * @fires reset-setting the field
  * @fires choose-setting another field
  * @fires pick-tag a tag
- * @fires the open events of setting-jump
  */
 export class SettingAbout extends SettingsPanel {
   static override properties: PropertyDeclarations = {
@@ -92,7 +90,6 @@ export class SettingAbout extends SettingsPanel {
       ? studioValue(field, scale?.stepsPerBeat ? reading : Math.round(reading)) : undefined
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
       <header><h3 tabindex="-1">${label}</h3>${super.pin(field, label)}</header>
-      ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>
       ${this.control(field, label)}
       <dl>${live ? html`<dt>Live</dt><dd>${live}</dd>` : nothing}

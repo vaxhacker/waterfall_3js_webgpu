@@ -1,6 +1,6 @@
-import { feetOf } from './deer-pose'
-import { rigOf } from './deer-rig'
-import type { Deer } from './deer-sites'
+import { feetOf } from '@waterfallsim/studio/graphics/deer-pose'
+import { rigOf } from '@waterfallsim/studio/graphics/deer-rig'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
 
 export type Ground = Deer['ground']
 /** Where a hoof stands, and whether the ground there holds it all around. */
@@ -68,6 +68,9 @@ export function squareOf({ animal, size, seed }: Pick<Deer, 'animal' | 'size' | 
     size * (fore + loose * sin(40 * seed + 2.4 * i)),
   ])
 }
+
+/** Slight relaxation of the legs when standing still, in model metres. */
+export const standingRise = (withers: number) => -0.013 * 1.04 * withers
 
 /** How the trunk settles over four hooves at these heights: tipped with the
  * slope, though less than it, and lower where the legs would not reach. One

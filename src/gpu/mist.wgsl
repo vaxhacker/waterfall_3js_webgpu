@@ -1,5 +1,5 @@
 // Mist that belongs to the falls: a veil shed by the lower sheet, a bank
-// along the landing and a column that rises, drifts and dissolves. Its shape
+// at the landing, a rising column and a cloud spilling over a dry lip. Its shape
 // is a function of the point, the settings and the signed flow clock. No
 // frame reads an earlier one, so pause, reverse, scrub and Photo all repeat.
 const MIST_ROWS = 9u;
@@ -44,6 +44,14 @@ struct MistPlume {
   flow: f32, // root of the sheet's feed now, 1 for ordinary falls
 }
 
+struct Mistfall {
+  lip: vec3f,
+  wide: f32,
+  ground: f32,
+  drift: f32, // lateral offset at the landing, in metres
+  bend: vec2f,
+}
+
 // The box low to high holds all of the mist. Feeds are the plume's own past,
 // newest first, and lanes the feet of the narrow side streams.
 struct MistField {
@@ -53,10 +61,11 @@ struct MistField {
   feeds: array<vec4f, 4>,
   lanes: array<vec4f, 4>,
   rows: array<MistRow, 9>,
+  spill: Mistfall,
 }
 
 // The part of the picture the mist can reach, then its nearest depth, the
-// ratio of its farthest to its nearest depth and whether it is in sight.
+// far/near ratio, visibility and the linear depth span (zero for logarithmic slices).
 struct MistView {
   rect: vec4f,
   span: vec4f,
@@ -232,6 +241,191 @@ fn mistBounds(m: MistPlume) {
     );
 }
 
+// Fit a bank of cold air to the brink at full width even if the river is dry.
+// Two end samples retain the sweep of a horseshoe or a sloping sill.
+fn placeMistfall() {
+  let offset = .5 * g.mistfallRoute.x;
+  let a = mistRelease(0u, -.5, 0., 1.);
+  let b = mistRelease(0u, .5, 0., 1.);
+  let lip = mistRelease(0u, offset, 0., 1.) + vec3f(0., .24, 0.);
+  let wide = max(.28, .5 * abs(b.x - a.x)) * g.mistfall.z;
+  // Sample either side of the chosen source. Keep the full width setting
+  // available even when the source sits right at an end of the lip.
+  let left = mistRelease(0u, max(-.5, offset - .5), 0., 1.).z;
+  let right = mistRelease(0u, min(.5, offset + .5), 0., 1.).z;
+  let bend = vec2f(.5 * (right - left), .5 * (left + right) - lip.z);
+  let landing = vec2f(g.mistfallRoute.y, g.mistfallRoute.z);
+  let directed = g.mistfallRoute.w >= .5;
+  let ground = mistGround(lip.xz + vec2f(select(0., landing.x, directed), landing.y));
+  let flight = max(.1, lip.y - ground) / g.mistfall.y;
+  let carried = clamp(mistCarried(.35 * g.physics.y, flight), -4., 4.);
+  let drift = select(carried, landing.x, directed);
+  mistField.spill = Mistfall(lip, wide, ground, drift, bend);
+
+  // The shared volume must cover the path through both turns, including a
+  // pool run that heads back across the direction of the falling curtain.
+  let extent = wide + 1.7 + .36 * g.mistfall.w;
+  let arc = abs(bend.x) + abs(bend.y);
+  let end = drift + g.mistfallPool.x * (.95 + g.mistfall.w);
+  let low = vec3f(lip.x - extent + min(0., min(end, drift)), ground - .35, lip.z - arc - 2.8);
+  let high = lip + vec3f(extent + max(0., max(end, drift)), 1.8, arc + landing.y + 1.85 + g.mistfall.w);
+  if (g.realLand.z + g.realLand.w > 0.) {
+    mistField.low = min(mistField.low, low);
+    mistField.high = max(mistField.high, high);
+  } else {
+    mistField.low = low;
+    mistField.high = high;
+  }
+}
+
+// Unroll the path into metres across, along and normal to the curtain.
+// The upper quarter turn rolls out of the cloud, the lower one spreads
+// over the pool. A wisp follows the same coordinate through both bends.
+fn mistfallPath(p: vec3f, m: Mistfall) -> vec3f {
+  let drop = m.lip.y - p.y;
+  let height = max(.3, m.lip.y - m.ground - .28);
+  let t = sat(drop / height);
+  let foot = min(.82, .4 * height);
+  let reach = g.mistfallRoute.z;
+  let r = min(reach, .45 * height);
+  // A shallow fall leaves less space for the upper bend. Complete the
+  // requested throw over the remaining descent before the lower bend.
+  let z = p.z - m.lip.z - (reach - r) * smoothstep(r, height - foot, drop);
+  // Invert the direction of travel over the pool. Heading is measured from
+  // straight out. Along the central path, one metre always costs one metre
+  // of runout, even when travelling almost parallel to the cliff.
+  let heading = g.mistfallPool.xy;
+  let run = max(0., z - r - foot) * smoothstep(.5 * height, height, drop) / max(.25, heading.y);
+  let x = p.x - m.lip.x - m.drift * t * t - run * heading.x;
+  let u = clamp(x / m.wide, -1., 1.);
+  let outward = z + run * (1. - heading.y) - dot(m.bend, vec2f(u, u * u)) * (1. - .4 * t);
+  var along = drop + .571 * r;
+  var normal = outward - r;
+  if (drop < r) {
+    let q = vec2f(max(0., outward), r - drop);
+    along = min(0., outward) + r * atan2(q.x, q.y);
+    normal = length(q) - r;
+  } else if (drop > height - foot) {
+    let q = vec2f(max(0., foot - normal), drop - height + foot);
+    along = height - foot + .571 * r + max(0., normal - foot) + foot * atan2(q.y, q.x);
+    normal = foot - length(q);
+  }
+  return vec3f(x, along, normal);
+}
+
+fn mistfallBody(q: vec3f, m: Mistfall) -> f32 {
+  // Compensate for the changing length of the upper quarter turn.
+  let limit = .45 * max(.3, m.lip.y - m.ground - .28);
+  let end = m.lip.y - m.ground + .5 + .571 * (min(g.mistfallRoute.z, limit) - min(1.35, limit));
+  let run = max(0., q.y - end);
+  let fade = smoothstep(-2.5, -.3, q.y) * (1. - smoothstep(.25 * g.mistfall.w, .95 + g.mistfall.w, run));
+  let landing = smoothstep(end - 1.7, end + .7, q.y);
+  let rim = 1. - smoothstep(.3, 2.2, q.y);
+  let width = m.wide + .5 * landing + .36 * run;
+  let edge = max(0., abs(q.x) - .83 * width) / (.24 + .18 * width + .28 * landing);
+  let depth = q.z / (.48 + .27 * rim + .38 * landing);
+  return g.mistfall.x * fade * exp(-edge * edge - depth * depth) / (1. + .38 * run);
+}
+
+fn hasBankMist() -> bool {
+  return g.bankMist.x + g.bankMist.y > 0.;
+}
+
+// The river mesh uses channelSection and siteCrest too. When there is no
+// upstream channel, follow the lower pool shoulders instead, with the same
+// widening law as bankScale in planting.ts. Return left, right and waterline.
+fn bankMistSection(d: f32) -> vec3f {
+  if (g.channel.x > 0.) {
+    let section = channelSection(d);
+    let half = section.y + siteCrest(.5, d).x;
+    return vec3f(section.x - half, section.x + half, section.z + g.channel.w * smoothstep(0., 1.55, d));
+  }
+  let scale = 1. + (g.bankPool.x - 1.) * sat((d - g.bankPool.y) / 6.);
+  return vec3f(vec2f(-3.23, 2.2) * scale, poolStage());
+}
+
+fn placeBankMist() {
+  let river = g.channel.x > 0.;
+  let length = select(9., g.channel.x, river);
+  var low = vec3f(1e4);
+  var high = vec3f(-1e4);
+  for (var i = 0; i <= 24; i++) {
+    let d = f32(i) / 24. * length;
+    let s = bankMistSection(d);
+    let z = select(d, BRINK.z - d, river);
+    low = min(low, vec3f(s.x, s.z, z));
+    high = max(high, vec3f(s.y, s.z, z));
+  }
+  low -= vec3f(1.4, .55, .6);
+  high += vec3f(1.4, 1.65 * g.bankMist.w + .42, 2.4);
+  if (g.realLand.z + g.realLand.w + g.mistfall.x > 0.) {
+    low = min(low, mistField.low);
+    high = max(high, mistField.high);
+  }
+  mistField.low = low;
+  mistField.high = high;
+}
+
+fn bankMistBody(p: vec3f) -> f32 {
+  let river = g.channel.x > 0.;
+  var d = select(p.z, BRINK.z - p.z, river);
+  let end = select(9., g.channel.x, river);
+  if (d < -2.4 || d > end + .5) {
+    return 0.;
+  }
+  // Near a curved lip each shore can start at a different world Z.
+  if (river && d < 5.) {
+    let rim = channelZ(p.x, 0.) - BRINK.z;
+    d += rim * (1. - smoothstep(0., min(5., end), d));
+  }
+  let fade = smoothstep(-.18, .55, d) * (1. - smoothstep(end - .95, end + .26, d));
+  let s = bankMistSection(clamp(d, 0., end));
+  let height = (p.y - s.z) / g.bankMist.w;
+  if (height < -.4 || height > 1.6) {
+    return 0.;
+  }
+  let edge = vec2f(p.x - s.x, s.y - p.x);
+  let spread = min(g.bankMist.z, .54 * (s.y - s.x));
+  let near = smoothstep(vec2f(-.83), vec2f(.03), edge);
+  let far = 1. - smoothstep(vec2f(.05 * spread), vec2f(1.42 * spread), edge);
+  return
+    dot(g.bankMist.xy, near * far) * fade * smoothstep(-.4, .02, height) * (1. - smoothstep(.1, 1.6, height));
+}
+
+fn bankMistVelocity() -> vec3f {
+  return vec3f(g.physics.y * .17, .045, .24 + .13 * clamp(g.inlet.z, -1., 3.));
+}
+
+fn bankMistAir(p: vec3f) -> f32 {
+  let body = bankMistBody(p);
+  if (body <= .0001) {
+    return 0.;
+  }
+  let velocity = bankMistVelocity();
+  let roll = mistEddy(p, velocity, vec3f(.42, .86, .36));
+  let curl = mistEddy(p + .25 * (roll.yzw - .5), velocity, vec3f(1., 1.8, .85));
+  let air = smoothstep(.24, .77, .72 * roll.x + .28 * curl.y);
+  return body * (.09 + 2.1 * air * air);
+}
+
+fn mistfallAir(p: vec3f) -> f32 {
+  let m = mistField.spill;
+  let q = mistfallPath(p, m);
+  if (abs(q.z) > 2.4 || abs(q.x) > m.wide + 2. + .4 * g.mistfall.w) {
+    return 0.;
+  }
+  let speed = vec3f(0., g.mistfall.y, 0.);
+  let billow = mistEddy(q, speed, vec3f(.22, .16, .25)) - .5;
+  let fold = q + vec3f(.38, .48, .77) * billow.wyz * g.mistfallPool.z;
+  let body = mistfallBody(fold, m);
+  if (body < .001) {
+    return 0.;
+  }
+  let curl = mistEddy(fold, speed, vec3f(.56, .41, .6)) - .5;
+  let cloud = smoothstep(-.28, .32, (billow.x + .47 * curl.y + .21 * curl.x) * g.mistfallPool.z);
+  return body * (.08 + 2.8 * cloud * cloud);
+}
+
 // Find the travel at which the sheet passes a height, and its outline there.
 fn mistOutline(y: f32, flow: f32) -> MistRow {
   var a = 0.;
@@ -270,6 +464,12 @@ fn mistOwnPlace() {
   let m = mistPlan();
   mistField.plume = m;
   mistBounds(m);
+  if (g.mistfall.x > 0.) {
+    placeMistfall();
+  }
+  if (hasBankMist()) {
+    placeBankMist();
+  }
   for (var k = 0u; k < 16u; k++) {
     mistField.feeds[k / 4u][k % 4u] = sqrt(max(0., mistFeed(m.life * MIST_PAST * f32(k) / 15.)) / 10.5);
   }
@@ -299,8 +499,28 @@ fn mistDistance(z: f32) -> f32 {
   return MIST_NEAR / (1. - z * MIST_CLIP);
 }
 
+// A bank can reach the camera while the thin curtain stays at the far
+// cliff. Logarithmic steps can then miss the whole curtain on Low.
+// Distribute the same slices evenly when Farbank is active.
+fn mistSpan(near: f32, far: f32, visible: bool) -> vec4f {
+  let depth = select(0., max(.01, far - near), g.mistfall.x > 0. || hasBankMist());
+  return vec4f(near, max(1.05, far / near), select(0., 1., visible), depth);
+}
+
 fn mistSlice(s: f32, span: vec4f) -> f32 {
+  if (span.w > 0.) {
+    return span.x + span.w * s;
+  }
   return span.x * pow(span.y, s);
+}
+
+// The depth tests for the scene, spray and leading wisps all need the
+// inverse of the spacing used when the volume was drawn.
+fn mistFraction(w: f32, span: vec4f) -> f32 {
+  if (span.w > 0.) {
+    return sat((w - span.x) / span.w);
+  }
+  return sat(log(max(1., w / span.x)) / log(span.y));
 }
 
 @compute @workgroup_size(1)
@@ -329,8 +549,7 @@ fn mistFit() {
   b = clamp(b + .01, vec2f(0.), vec2f(1.));
   near = max(.25, near);
   mistFrame.rect = vec4f(a, max(vec2f(0.), b - a));
-  mistFrame.span =
-    vec4f(near, max(1.05, far / near), select(0., 1., far > .3 && all(b - a > vec2f(.002))), 0.);
+  mistFrame.span = mistSpan(near, far, far > .3 && all(b - a > vec2f(.002)));
 }
 
 fn mistScatter(view: vec3f) -> vec2f {
@@ -552,6 +771,16 @@ fn mistAir(p: vec3f, burst: f32) -> f32 {
 }
 
 fn mistOwnAir(p: vec3f, burst: f32) -> f32 {
+  var spill = 0.;
+  if (g.mistfall.x > 0.) {
+    spill = mistfallAir(p);
+  }
+  if (hasBankMist()) {
+    spill += bankMistAir(p);
+  }
+  if (g.realLand.w <= 0.) {
+    return spill;
+  }
   let m = mistField.plume;
   let rel = min(1., max(0., p.y - m.ground) / m.top);
   let eddy = mistEddy(p, mistDrift(p, m), vec3f(mix(.62, .27, m.tall)));
@@ -570,7 +799,7 @@ fn mistOwnAir(p: vec3f, burst: f32) -> f32 {
   // Air that left the pool after the water stopped carries nothing.
   let fed = mistSupply(e.age);
   return
-    fed
+    spill + fed
       * pockets
       * (m.dense * (e.bank * burst * mix(.35 + 1.1 * grain, .55 + .75 * grain, m.tall) + .4
         * e.run
@@ -589,11 +818,21 @@ fn mistOwnShadow(p: vec3f, d: vec3f, steps: i32, first: f32) -> f32 {
   var t = 0.;
   var h = first;
   for (var i = 0; i < steps; i++) {
-    let e = mistEnvelope(p + d * (t + .5 * h), 1.);
-    sum +=
-      h
-        * mistSupply(e.age)
-        * (m.dense * (.75 * e.bank + .25 * e.run) + m.thin * (1.2 * e.column + .8 * e.side));
+    let point = p + d * (t + .5 * h);
+    if (g.mistfall.x > 0.) {
+      let spill = mistField.spill;
+      sum += h * mistfallBody(mistfallPath(point, spill), spill);
+    }
+    if (hasBankMist()) {
+      sum += h * .72 * bankMistBody(point);
+    }
+    if (g.realLand.w > 0.) {
+      let e = mistEnvelope(point, 1.);
+      sum +=
+        h
+          * mistSupply(e.age)
+          * (m.dense * (.75 * e.bank + .25 * e.run) + m.thin * (1.2 * e.column + .8 * e.side));
+    }
     t += h;
     h *= 1.7;
   }
@@ -640,7 +879,7 @@ fn mistSettle(@builtin(global_invocation_id) id: vec3u) {
       sprayMap.width = dims.x;
       sprayMap.height = dims.y;
     }
-    var tau = toward * burst;
+    var tau = toward * select(burst, 1., g.mistfall.x > 0. || hasBankMist());
     // The narrow falling veil needs closer samples than the spreading plume.
     if (g.transport.x > 0. && g.transport.y > 0.) {
       for (var i = 0; i < 6; i++) {
@@ -771,9 +1010,7 @@ fn mistBehind(pixel: vec2f, dir: vec3f) -> f32 {
 // The light of the mist between the eye and a view distance, and how much of
 // what lies there still comes through.
 fn mistBefore(uv: vec2f, w: f32, rect: vec4f, span: vec4f) -> vec4f {
-  // Invert w = near × ratio^s. Equal steps in s multiply distance by a fixed
-  // factor, so nearby spray gets finer spacing.
-  return mistSample((uv - rect.xy) / rect.zw, sat(log(max(1., w / span.x)) / log(span.y)));
+  return mistSample((uv - rect.xy) / rect.zw, mistFraction(w, span));
 }
 
 // Spray inside the plume is veiled only by the mist in front of it.
@@ -793,6 +1030,33 @@ fn mistOver(bare: ZonePixel, pos: vec4f, height: f32) -> ZonePixel {
     pixel.color = vec4f(mix(haze, pixel.color.rgb, veil.a), pixel.color.a);
   }
   return pixel;
+}
+
+// Follow the front of a thick bank even when the camera is inside it.
+// Look for the slice that accounts for 45 percent of the visible opacity.
+fn mistFront(q: MistQuad, w: f32, transmission: f32) -> f32 {
+  let at = (q.uv - q.rect.xy) / q.rect.zw;
+  let end = mistFraction(w, q.span);
+  let half = mix(1., transmission, .45);
+  var a = 0.;
+  var b = end;
+  for (var i = 0; i < 5; i++) {
+    let m = .5 * (a + b);
+    if (textureSampleLevel(mistVolume, linear, vec3f(clamp(at, vec2f(.004), vec2f(.996)), m), 0.).a > half) {
+      a = m;
+    } else {
+      b = m;
+    }
+  }
+  return mistSlice(.5 * (a + b), q.span);
+}
+
+fn mistfallDetail(path: vec3f) -> vec4f {
+  let velocity = vec3f(0., g.mistfall.y, 0.);
+  let curl = g.mistfallPool.z;
+  let fold = mistEddy(path, velocity, vec3f(.57, .41, .65)) - .5;
+  let fine = mistEddy(path + .25 * fold.wyz * curl, velocity, vec3f(1.4, 1., 1.5)) + .44 * fold;
+  return mix(vec4f(.5), fine, curl);
 }
 
 @fragment
@@ -818,11 +1082,29 @@ fn mistLayerFS(q: MistQuad) -> ZonePixel {
       toward > 0.,
     );
   let p = eye + ray * clamp(at, q.span.x, max(q.span.x, w));
-  let fine = mistEddy(p, mistDrift(p, m), vec3f(1., .6, 1.) * mix(1.7, .95, m.tall));
+  var fine: vec4f;
+  var falling = 0.;
+  if (g.mistfall.x > 0. || hasBankMist()) {
+    let face = eye + ray * mistFront(q, w, v.a);
+    if (g.mistfall.x > 0.) {
+      let path = mistfallPath(face, mistPlaced.spill);
+      falling = smoothstep(.002, .22, mistfallBody(path, mistPlaced.spill));
+      fine = mistfallDetail(path);
+    }
+    if (hasBankMist()) {
+      let edge = smoothstep(.001, .16, bankMistBody(face));
+      fine = mix(fine, mistEddy(face, bankMistVelocity(), vec3f(1.5, 1.8, 1.)), edge);
+      falling = max(falling, edge);
+    }
+  }
+  if (falling < 1.) {
+    let rising = mistEddy(p, mistDrift(p, m), vec3f(1., .6, 1.) * mix(1.7, .95, m.tall));
+    fine = mix(rising, fine, falling);
+  }
   let wisp = .3 * fine.x + .7 * fine.y - .5;
   // They are torn off at the landing and blur into haze on the way up.
   let crisp = mix(.3, 1.3, exp(-max(0., p.y - m.ground) / (2.2 * m.skirt))) * mix(1., .65, m.tall);
-  let drawn = depth * exp(crisp * wisp);
+  let drawn = depth * exp(mix(crisp, 1.65, falling) * wisp);
   let cover = 1. - exp(-drawn);
   return
     gradeSample(

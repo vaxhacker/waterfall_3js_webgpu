@@ -3,12 +3,12 @@
  * face are that a hand can take. The picture and its handles both read this.
  */
 import { PerspectiveCamera, Vector3, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
-import { faceAlone } from './face-mesh'
-import { orbit } from './mask'
-import { fangUniforms } from './mask-bones'
-import { carving } from './mask-loft'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point } from '@waterfallsim/studio/graphics/architecture'
+import { faceAlone } from '@waterfallsim/studio/graphics/face-mesh'
+import { orbit } from '@waterfallsim/studio/graphics/mask'
+import { fangUniforms } from '@waterfallsim/studio/graphics/mask-bones'
+import { carving } from '@waterfallsim/studio/graphics/mask-loft'
 
 /** The water in the bowl, and the lower edge of the picture. */
 export const bowl = { water: -3.95, x: 0, z: 1.75, radius: 2.05 } as const

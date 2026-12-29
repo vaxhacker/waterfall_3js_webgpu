@@ -112,6 +112,40 @@ export async function checkSensePanel(ui) {
   await tab('Gamepad').click()
 }
 
+export async function checkControllerSlots(ui) {
+  const click = name => ui.getByRole('button', { name, exact:true }).click()
+  const picker = ui.getByLabel('Controller preset', { exact:true })
+  const shared = await picker.inputValue()
+  await click('Add controller slot')
+  await picker.selectOption({ label:'Dam break' })
+  assert.equal(await ui.locator('.output').count(), 3)
+  await click('Haptics & sound')
+  const vibration = ui.getByRole('slider', { name:'Vibration', exact:true })
+  await vibration.press('ArrowDown')
+  assert.equal(await vibration.inputValue(), '77')
+  await click('Remove slot settings')
+  await click('Remove')
+  assert.equal(await picker.inputValue(), shared)
+}
+
+export async function checkHapticStrip(mixer) {
+  const click = name => mixer.getByRole('button', { name, exact:true }).click()
+  const rack = mixer.locator('haptic-chain')
+  await click('Select Haptics channel')
+  await rack.locator('eq-studio').waitFor()
+  assert.equal(await rack.locator('limiter-device').count(), 1)
+  const dials = mixer.locator('.generators mix-strip').first().locator('.sends input')
+  if (await mixer.locator('.generators mix-strip').count()) assert.equal(await dials.count(),3)
+  await click('Remove EQ')
+  await click('Remove Limiter')
+  await rack.getByText(/Empty chain/).waitFor()
+  await click('+ Add Limiter')
+  await click('+ Add EQ')
+  await click('Move EQ up')
+  await click('Reset chain')
+  assert.equal(await rack.locator('article').first().locator('eq-studio').count(),1)
+}
+
 export async function checkBindings(app, page) {
   await app.evaluate(el => {
     el.canvas = el.shadowRoot.querySelector('canvas')
@@ -179,6 +213,8 @@ export async function checkBindings(app, page) {
   const math = app.getByRole('button', { name:'Live math', exact:true })
   await page.keyboard.press('m')
   await mixer.waitFor()
+  await checkHapticStrip(mixer)
+  await app.evaluate(el => el.canvas.focus())
   assert.equal(await math.getAttribute('aria-expanded'), 'false')
   await page.keyboard.press('l')
   await mixer.waitFor({ state:'hidden' })
@@ -256,10 +292,10 @@ export async function checkBindings(app, page) {
   await range('Amount', 64)
   // A listener can embed the same editor. Both views report the same
   // signals and changes. Only hiding the view that began Test ends it.
-  await app.evaluate(el => el.openInstrument('lisp'))
-  const listener = app.locator('studio-window#lisp')
-  const prompt = listener.getByLabel('Lisp', {exact:true})
-  await prompt.fill('(embed "KEYBINDINGZ")')
+  await app.evaluate(el => el.openInstrument('waterfallscript'))
+  const listener = app.locator('studio-window#waterfallscript')
+  const prompt = listener.getByRole('textbox', { name: 'WaterfallScript', exact: true })
+  await prompt.fill('embed("KEYBINDINGZ")')
   await prompt.press('Enter')
   const embedded = listener.locator('bindings-studio')
   await embedded.getByRole('button', {name:'End test', exact:true}).waitFor()
@@ -505,6 +541,7 @@ export async function checkBindings(app, page) {
   await click('Restore defaults')
   await ui.getByText('Saved in this browser', { exact: true }).waitFor()
   await checkSensePanel(ui)
+  await checkControllerSlots(ui)
   const enable = ui.getByRole('checkbox', {name:'Enable gamepads'})
   await enable.uncheck()
   assert.deepEqual((await sample({},[1])).motion, {})

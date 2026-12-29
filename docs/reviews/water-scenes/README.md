@@ -1,5 +1,15 @@
 # Three waterfall openings
 
+**First frame, same river** · *We made the river sit perfectly still for the class photo.*
+
+[![A white curtain of water spills between mossy boulders into a turquoise pool](../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/sanctuary.webp)
+
+Use the paired captures below for a controlled comparison. Focus on the edge of the falling sheet, then the patch where it hits the pool.
+
+[000-before.webp](000-before.webp) · [000-tuned.webp](000-tuned.webp)
+
 Each pair uses the same camera, seed and first frame at 1/30 s. These are
 the app's native WebGPU renders on Dawn with Vulkan llvmpipe, saved as WebP
 at quality 90. The left column is release-next7 at `da5f1e226`. The right
@@ -29,3 +39,7 @@ node tests/gallery-native.mjs --indices=0,135,136 --width=960 --quality=High --f
 
 These stills show the opening view. They do not measure motion or mobile
 frame time.
+
+---
+
+[↑ reviews](../README.md) · [Postcards](../../postcards/README.md) · [WaterfallSim](../../../README.md)

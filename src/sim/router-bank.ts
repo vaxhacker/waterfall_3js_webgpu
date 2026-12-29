@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const memoryNumbers = [1,2,3,4,5,6,7,8] as const
 type Bank = readonly (Partial<Settings> | null)[]

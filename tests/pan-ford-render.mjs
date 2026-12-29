@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.webp': 'dataurl' },
   bundle: true, write: false, minify: true, target: 'es2022',
 })
-const browser = await launchChrome({ channel: 'chrome', headless: true })
+const browser = await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu'] })
 try {
   const page = await browser.newPage()
   const errors = []
@@ -40,6 +40,7 @@ try {
   await checkEndings(page)
   await checkDecks(page)
   await checkMaster(page)
+  await checkSolo(page)
   await checkReturn(page)
   await checkHeadroom(page)
   await checkLimit(page)
@@ -79,14 +80,14 @@ function install() {
     }
     return s
   }
-  window.play = async (seconds, start, plan = [], limit) => {
+  window.play = async (seconds, start, plan = [], limit, renderRate = rate) => {
     // The same noise in every render, so two can be compared.
     let seed = 7
     Math.random = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return seed / 4294967296
     }
-    const ctx = new OfflineAudioContext(2, seconds * rate, rate)
+    const ctx = new OfflineAudioContext(2, seconds * renderRate, renderRate)
     let made = 0, running = 0, busiest = 0
     for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'Delay', 'WaveShaper', 'ConstantSource', 'BufferSource', 'Analyser']) {
       const create = ctx['create' + kind].bind(ctx)
@@ -123,6 +124,7 @@ function install() {
         const [at, action, value, mode, length] = waiting.shift()
         if (action === 'go') move = { at, from: scene, to: value, mode, length }
         else if (action === 'set') scene = { ...scene, ...value }
+        else if (action === 'solo') mixer.eqScope.monitor(value)
         else mixer[action](value, mode, length)
       }
       if (move) {
@@ -144,7 +146,7 @@ function install() {
     await step(0)
     const next = t => {
       if (t >= seconds - 0.01) return
-      ctx.suspend(Math.ceil(t * rate / 128) * 128 / rate).then(async () => {
+      ctx.suspend(Math.ceil(t * renderRate / 128) * 128 / renderRate).then(async () => {
         await step(t)
         next(t + frame)
         ctx.resume()
@@ -341,6 +343,38 @@ async function checkMaster(page) {
     for (const i of [0, 1]) assert.ok(Math.abs(flat[i] - cut[i] - 12) < 0.5, `${flat[i]} dB flat, ${cut[i]} with the EQ`)
 }
 
+/** Listening to Air isolates the top of the spectrum even on a flat EQ.
+ * Compare the low end of the note, its echo alone, and the released echo. */
+async function checkSolo(page) {
+  const rows = await page.evaluate(async () => {
+    const { scenes: { preset }, play, level } = window
+    const start = preset('Far bank', { audioPanFordHarmonics: 0, effectChains: { Master: ['EQ'] } })
+    const listen = [.3, 'solo', { lane: 0, band: 5 }]
+    const stop = [2, 'set', { audioPanFord: 0 }]
+    const run = async (audioEqTrim, solo) => {
+      const { ears } = await play(5, { ...start, audioEqTrim }, solo ? [listen, stop, [3.5, 'solo']] : [stop])
+      // Two 300 Hz low-pass stages on each ear of the 24 kHz render.
+      const k = 1 - Math.exp(-2 * Math.PI * 300 / 24000)
+      for (const ear of ears) {
+        let a = 0, b = 0
+        for (let i = 0; i < ear.length; i++) {
+          a += k * (ear[i] - a)
+          b += k * (a - b)
+          ear[i] = b
+        }
+      }
+      return [level(ears, .7, 1.7), level(ears, 2.6, 3.4), level(ears, 4, 5)]
+    }
+    return { flat: await run(0, false), solo: await run(0, true), trim: await run(-.1, true) }
+  })
+  console.log('PAN•FORD bass during Air audition, echo and release, dB:', JSON.stringify(rows))
+  for (const i of [0, 1]) {
+    assert.ok(rows.flat[i] > -80 && rows.solo[i] < rows.flat[i] - 40, 'Air removes the bass')
+    assert.ok(Math.abs(rows.solo[i] - rows.trim[i]) < 1, 'small trim keeps the same audition')
+  }
+  assert.ok(Math.abs(rows.flat[2] - rows.solo[2]) < .5, 'the last echo returns on release')
+}
+
 /** Tape and EQ move for the bass, and go back once its last echo is over. */
 async function checkReturn(page) {
   const rows = await page.evaluate(async () => {
@@ -368,17 +402,26 @@ async function checkHeadroom(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { preset }, play, level, ford } = window
     const water = { audioRoar: ford.defaults.audioRoar, audioSpray: ford.defaults.audioSpray }
-    const run = async (audioLevel, patch) => (await play(12, preset('Slow ford', { audioPanFord: 80, audioLevel, ...patch }))).ears
+    const run = async (audioLevel, patch, rate) =>
+      (await play(12, preset('Slow ford', { audioPanFord: 80, audioLevel, ...patch }), [], undefined, rate)).ears
     // Count the samples reaching the nonlinear part of the output guard.
-    const clipped = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > ford.guardKnee).length, 0) / ears[0].length / 2
+    const guarded = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > ford.guardKnee).length, 0) / ears[0].length / 2
     const loud = { audioPanFord: 100 }
+    const flood = await run(100, water)
+    const waterOnly = await run(100, { ...water, audioMixPanFordMute: 1 })
+    const difference = flood.map((ear, i) => ear.map((sample, j) => sample - waterOnly[i][j]))
     return {
-      alone: clipped(await run(100)), over: clipped(await run(100, { ...water, audioResponse: 100 })), flood: clipped(await run(100, water)),
+      alone: guarded(await run(100)), over: guarded(await run(100, { ...water, audioResponse: 100 })), flood: guarded(flood),
+      flood44100: guarded(await run(100, water, 44100)), flood48000: guarded(await run(100, water, 48000)),
+      bassDbfs: level(difference, 0, 11),
       usual: level(await run(55, loud), 0, 11) - level(await run(40, loud), 0, 11),
     }
   })
-  console.log('Clipped at Master 100, %, by itself, over the water and over loud water, and Master 55 against 40, dB:', JSON.stringify(rows))
-  assert.ok(rows.alone < 0.05 && rows.over < 0.05 && rows.flood < 1, 'the bass fits')
+  console.log('Master 100 above guard knee (%), audible difference from muted bass (dBFS), Master 55 against 40 (dB)', JSON.stringify(rows))
+  assert.ok(rows.bassDbfs > -30, 'the bass remains audible over the water')
+  assert.ok(rows.alone < 0.05 && rows.over < 0.05, 'the bass fits alone and with water response enabled')
+  for (const [rate, percent] of [[24000, rows.flood], [44100, rows.flood44100], [48000, rows.flood48000]])
+    assert.ok(percent < 1, `${rate} Hz with loud water reached the guard on ${percent}% of samples`)
   assert.ok(Math.abs(rows.usual - 20 * Math.log10(55 / 40)) < 0.05, `Master 55 plays it as it is: ${rows.usual} dB`)
 }
 

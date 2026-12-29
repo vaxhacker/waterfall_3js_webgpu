@@ -1,12 +1,12 @@
-import { opens, type Origin, type Step, type StepKind, type Visit } from '../sim/edit-history'
-import { isMacro } from '../sim/macro-dials'
-import { channels } from '../sim/modulation'
-import { structureChanges } from '../sim/scene-changes'
-import { defaults, presets, type Parameter, type Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import type { Field } from './fields'
-import { describeChanges } from './setting-changes'
-import type { SettingChange } from './setting-row'
+import { opens, type Origin, type Step, type StepKind, type Visit } from '@waterfallsim/studio/scene/edit-history'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { channels } from '@waterfallsim/studio/scene/modulation'
+import { structureChanges } from '@waterfallsim/studio/scene/scene-changes'
+import { defaults, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { describeChanges } from '@waterfallsim/studio/ui/setting-changes'
+import type { SettingChange } from '@waterfallsim/studio/ui/setting-row'
 
 export interface StepWords {
   readonly name: string

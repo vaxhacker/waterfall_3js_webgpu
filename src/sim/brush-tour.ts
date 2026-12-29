@@ -1,5 +1,5 @@
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const paint = shoot(
   {
@@ -343,9 +343,9 @@ export const quietBrush: ReelScene[] = [
       audioGrains: 39,
       audioPlayhead: 46,
       audioPad: 77,
-      audioOrbit: 24,
+      audioMixGrainsTapeA: -13,
       audioBells: 19,
-      audioEcho: 39,
+      audioMixBellsTapeA: -5.5,
       audioBellWidth: 18,
       audioDrift: 48,
     },

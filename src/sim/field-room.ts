@@ -1,9 +1,9 @@
-import { watchMeter } from './worklet-meter'
-import { audioModule, sceneFailure } from './audio-module'
-import { afterFade } from './audio-nodes'
-import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from './field-mic-design'
-import { fieldRoomProcessor, fieldRoomSource } from '../audio/field/room-processor'
-import type { VoiceNodes } from './voice'
+import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { afterFade } from '@waterfallsim/sdk/audio/nodes'
+import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from '@waterfallsim/studio/scene/field-mic-design'
+import { fieldRoomProcessor, fieldRoomSource } from '@waterfallsim/studio/audio/field/room-processor'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 const load = audioModule(fieldRoomSource)
 export type RoomState = 'off' | 'loading' | 'active' | 'unavailable'

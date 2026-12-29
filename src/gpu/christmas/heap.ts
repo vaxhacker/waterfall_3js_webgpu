@@ -1,4 +1,4 @@
-import { dice, type ChristmasTree, type Point3 } from './shape'
+import { dice, type ChristmasTree, type Point3 } from '@waterfallsim/studio/graphics/christmas/shape'
 
 /** Heights over a square around the trunk, in tree space, for many quick looks. */
 export interface Field {

@@ -1,11 +1,19 @@
 import './background.mjs'
 import './vintage-listen.mjs'
+import { addEffect } from './rack-ui.mjs'
+import { eqPlusOrder, eqPlusGeometry } from './eq-plus.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { designerWorker } from '../build/designer-worker.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
+async function setStop(container, key, id) {
+  const picker = container.locator('[data-key="' + key + '"] dial-picker')
+  await picker.getByRole('combobox').click()
+  await picker.locator('[role=option][data-id="' + id + '"]').click()
+}
+
 const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
@@ -45,6 +53,8 @@ try {
   })
   await page.goto(pathToFileURL('.cache/Vintage.html').href)
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  console.log('EQ+ order', await page.evaluate(eqPlusOrder))
+  console.log('EQ+ layout', await page.evaluate(eqPlusGeometry))
   // Keep sending audio after the pads go dark. With a short impulse a
   // disconnected mute control can pass simply because the echoes died.
   const taps = await page.evaluate(async () => {
@@ -354,10 +364,10 @@ try {
   await page.mouse.down()
   await page.mouse.move(centerX + 85, centerY + 40, { steps: 8 })
   await page.mouse.up()
-  assert.ok(+(await page.locator('[data-key="bass"] select').inputValue()) > 60)
+  assert.ok(+(await page.locator('[data-key="bass"] dial-picker').evaluate(el => el.value)) > 60)
   assert.ok(+(await page.locator('[data-key="lift"] input[type="number"]').inputValue()) < 7.9)
   await page.locator('[data-key="recover"] i').click()
-  assert.equal(await page.locator('[data-key="recover"] select').inputValue(), '0')
+  assert.equal(await page.locator('[data-key="recover"] dial-picker').evaluate(el => el.value), '0')
   const sweep = await page.locator('[data-key=lift] input[type=range]').evaluate(async (dial) => {
     const times = []
     for (let i = 0; i < 48; i++) {
@@ -394,25 +404,25 @@ try {
         assert.equal(new Set(rows.slice(2, 5).map(([top]) => top)).size, 1, 'Align the three mid bands')
       }
       if (id === 'programEx' || id === 'classicEx') {
-        assert.ok(await page.locator('dialog .electronics [data-key=oversample] select').isVisible(), id)
+        assert.ok(await page.locator('dialog .electronics [data-key=oversample] dial-picker').isVisible(), id)
       }
       if (id === 'program') {
-        const air = page.locator('[data-key=air] option:checked')
-        assert.equal(await air.textContent(), '10kHz')
-        assert.equal(await air.getAttribute('value'), '10000')
+        const air = page.locator('[data-key=air] dial-picker')
+        assert.equal(await air.getByRole('combobox').innerText(), '10kHz')
+        assert.equal(await air.evaluate(el => el.value), '10000')
       }
       if (id === 'programEx') {
         assert.match(await page.locator('.socket').textContent(), /12AU7.*Idle/s)
-        await page.locator('[data-key=tube] select').selectOption('1')
+        await setStop(page, 'tube', '1')
         assert.match(await page.locator('.socket').textContent(), /12AX7.*Idle/s)
-        await page.locator('[data-key=peakMode] select').selectOption('0')
+        await setStop(page, 'peakMode', '0')
         assert.equal(await page.locator('[data-band=air]').count(), 0)
         await button('Try sound').click()
       }
       if (id === 'classicEx') {
-        await page.locator('[data-key=eq] select').selectOption('0')
+        await setStop(page, 'eq', '0')
         assert.equal(await page.locator('dialog [data-band]').count(), 0)
-        await page.locator('[data-key=eq] select').selectOption('1')
+        await setStop(page, 'eq', '1')
         assert.equal(await page.locator('dialog [data-band]').count(), 5)
       }
       if (['program', 'master', 'tracking', 'programEx', 'classicEx'].includes(id)) {
@@ -534,22 +544,45 @@ try {
     ['Master', 'module'],
   ]) {
     await pick(track)
-    await button('Open vintage equalizers').click({ timeout: 5000 })
-    await select.selectOption(name)
-    await button('Try sound').click()
-    await page.keyboard.press('Escape')
+    assert.equal(await mixer.locator('strip-tone vintage-panel').count(), 0)
+    await addEffect(mixer, 'EQ+')
+    const panel = mixer.locator('rack-device[data-device="EQ+"] vintage-panel')
+    assert.equal(await panel.count(), 1)
+    await panel.getByRole('combobox', { name: 'EQ+ model' }).click()
+    assert.equal(await panel.locator('[role=option] svg polyline').count(), names.length)
+    await panel.locator('[role=option][data-id="' + name + '"]').click()
+    await panel.locator('.actions summary').click()
+    await panel.getByRole('button', { name: 'Try sound' }).click()
   }
   await pick('Drone')
-  await button('Open vintage equalizers').click()
-  assert.equal(await select.inputValue(), 'mid')
-  const stored = await mixer.evaluate((el) => Object.entries(el.base.vintageEQ).map(([k, v]) => [k, v.id, v.on]))
+  const inline = mixer.locator('rack-device[data-device="EQ+"]')
+  assert.equal(await inline.locator('face-picker.model').evaluate(el => el.value), 'mid')
+  const shunt = inline.locator('[data-key=hollow] dial-picker')
+  const popup = shunt.getByRole('combobox')
+  const frequency = () => mixer.evaluate(el => el.base.vintageFX.Drone['EQ+'].values.hollow)
+  const initialFrequency = await frequency()
+  await popup.click()
+  await popup.press('End')
+  assert.equal(await frequency(), initialFrequency)
+  await popup.press('Escape')
+  assert.equal(await frequency(), initialFrequency)
+  assert.equal(await popup.getAttribute('aria-expanded'), 'false')
+  await popup.press('Home')
+  await popup.press('Enter')
+  assert.equal(await frequency(), 200)
+  await popup.click()
+  await shunt.locator('[role=option][data-id="5000"]').click()
+  assert.equal(await frequency(), 5000)
+  await inline.getByRole('slider', { name: 'Position of EQ+' }).press('Home')
+  assert.deepEqual(await mixer.evaluate(el => el.base.effectChains.Drone), ['EQ+', 'EQ', 'Drive'])
+  const stored = await mixer.evaluate((el) => Object.entries(el.base.vintageFX)
+    .map(([k, row]) => [k, row['EQ+'].id, row['EQ+'].on]))
   assert.deepEqual(stored, [
     ['Drone', 'mid', true],
     ['TapeA', 'line', true],
     ['Master', 'module', true],
   ])
-  await page.keyboard.press('Escape')
-  assert.deepEqual(await mixer.evaluate((el) => Object.keys(window.resetMixer(el.base).vintageEQ)), ['Master'])
+  assert.deepEqual(await mixer.evaluate((el) => Object.keys(window.resetMixer(el.base).vintageFX)), ['Master'])
   await button('Vintage stage · Drive').click()
   await select.selectOption('classic')
   await button('Try sound').click()
@@ -586,14 +619,13 @@ try {
   })
   assert.deepEqual(changed, { edits: Array(8).fill('drive'), plots: 0, drive: '9 dB' })
   const center = dialog.locator('[data-key=cHz] input[type=number]')
-  const ten = dialog.locator('[data-key=ten] select')
-  await ten.selectOption('1')
+  await setStop(dialog, 'ten', '1')
   const high = Number(await center.inputValue())
-  await ten.selectOption('0')
+  await setStop(dialog, 'ten', '0')
   assert.equal(Number(await center.inputValue()), high / 10)
-  await ten.selectOption('1')
+  await setStop(dialog, 'ten', '1')
   assert.equal(Number(await center.inputValue()), high)
-  await dialog.locator('[data-key=oversample] select').selectOption('4')
+  await setStop(dialog, 'oversample', '4')
   await page.locator('dialog[open] [data-key=spread] input[type=number]').fill('43')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Escape')
@@ -606,11 +638,11 @@ try {
         v.values.spread,
         v.values.drive,
         v.values.oversample,
-        el.base.vintageEQ.Drone.id,
-        window.resetMixer(el.base).vintageFX,
+        el.base.vintageFX.Drone['EQ+'].id,
+        window.resetMixer(el.base).vintageFX.Drone,
       ]
     }),
-    ['classic', true, 43, 9, 4, 'mid', null],
+    ['classic', true, 43, 9, 4, 'mid', undefined],
   )
   await page.screenshot({ path: '.cache/mixer-vintage.png', fullPage: true })
   // The return stays open when both banks show the same rack. Give A
@@ -649,7 +681,7 @@ async function touchEQ(page) {
   await page.setViewportSize({ width: 360, height: 650 })
   await page.getByLabel('Vintage equalizer', { exact: true }).selectOption('program')
   await editor.getByRole('button', { name: 'Try sound' }).click()
-  await editor.locator('[data-key=oversample] select').selectOption('4')
+  await setStop(editor, 'oversample', '4')
   await editor.evaluate((el) => {
     el.scrollTop = 0
   })
@@ -681,7 +713,7 @@ async function touchEQ(page) {
   }
   try {
     await drag(grip, 34, 0, 10)
-    assert.ok(Number(await editor.locator('[data-key=bass] select').inputValue()) > 60)
+    assert.ok(Number(await editor.locator('[data-key=bass] dial-picker').evaluate(el => el.value)) > 60)
     const lift = editor.locator('[data-key=lift] input[type=range]')
     assert.equal(await lift.inputValue(), '8')
     await drag(lift, -42, 0)
@@ -797,17 +829,17 @@ async function checkAllHosts(page) {
         const k = deviceKeys(track)
         const [power, wet] = deviceControls(name)
         const head = track === 'TapeA' && name === 'Tape'
-        const bypass = head ? 'audioTapeAHeadBypass' : k[power]
+        const bypass = head ? 'audioTapeAHeadBypass' : power && k[power]
         const mix = wet && !head && k[wet]
         const base = {
           ...audioDefaults,
           ...insertDefaults,
-          [bypass]: 0,
+          ...(bypass ? { [bypass]: 0 } : {}),
           [k.audioPeakCeiling]: -18,
           effectChains: { [track]: [name] },
         }
         if (mix) base[mix] = 55
-        const cases = [{}, { [bypass]: 1 }]
+        const cases = [{}, bypass ? { [bypass]: 1 } : {}]
         if (mix) cases.push({ [mix]: 0 })
         const limiter = name === 'Peak'
         const channels = 4 * cases.length + (limiter ? 2 : 0)
@@ -815,22 +847,23 @@ async function checkAllHosts(page) {
         const collect = ctx.createChannelMerger(channels)
         collect.connect(ctx.destination)
         const racks = []
-        function path(input, settings, fitted) {
+        function path(input, settings, fitted, on = true) {
           const src = ctx.createBufferSource()
           src.buffer = ctx.createBuffer(2, length, rate)
           for (const [i, wave] of input.entries()) src.buffer.getChannelData(i).set(wave)
           const split = ctx.createChannelSplitter(2)
           for (let i = 0; i < 2; i++) split.connect(collect, i, 2 * racks.length + i)
           const rack = createInsert(track, src, split)
-          const s = { ...base, ...settings, vintageFX: fitted ? { [track]: { [name]: v } } : null }
+          const circuit = on ? v : { ...v, on: false }
+          const s = { ...base, ...settings, vintageFX: fitted ? { [track]: { [name]: circuit } } : null }
           if (track === 'Master') rack.updateMaster(s, [name])
           else rack.update(s)
           racks.push(rack)
           src.start()
         }
-        for (const patch of cases) {
+        for (const [i, patch] of cases.entries()) {
           path(signal, patch, false)
-          path(signal, patch, true)
+          path(signal, patch, true, name !== 'EQ+' || i === 0)
         }
         // Peak must see the board's output so its ceiling still holds.
         if (limiter) path(process(signal), {}, false)

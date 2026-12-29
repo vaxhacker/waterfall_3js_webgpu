@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { controlField, receivingFocus } from './events'
-import { brand } from '../brand'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { controlField, receivingFocus } from '@waterfallsim/studio/ui/events'
+import { brand } from '@waterfallsim/studio/app/brand'
 import tipStyles from './styles/tip.css'
-import { advice } from './advice'
+import { advice } from '@waterfallsim/studio/ui/advice'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { controls, type Settings } from '../sim/settings'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // Keep the surface separate from the event delegate. A modal dialog makes the
 // rest of the document inert, so its hints must also belong to that dialog.

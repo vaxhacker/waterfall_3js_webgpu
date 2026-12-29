@@ -1,14 +1,14 @@
-import { isMacro } from '../sim/macro-dials'
-import { macroLabel } from '../sim/macros'
-import type { Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import type { Field } from './fields'
-import { inspectorPath, sharedWater } from './paths'
-import { missingInsert } from './setting-availability'
-import { shortLabel } from './setting-facts'
-import { folderTrail, SettingTree, type SettingFolder } from './setting-tree'
-import { folderPieces, type ScenePlace } from './scene-folders'
-import type { TreeNode } from './tree-view'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { macroLabel } from '@waterfallsim/studio/scene/macros'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { inspectorPath, sharedWater } from '@waterfallsim/studio/ui/paths'
+import { missingInsert } from '@waterfallsim/studio/ui/setting-availability'
+import { shortLabel } from '@waterfallsim/studio/ui/setting-facts'
+import { folderTrail, SettingTree, type SettingFolder } from '@waterfallsim/studio/ui/setting-tree'
+import { folderPieces, type ScenePlace } from '@waterfallsim/studio/ui/scene-folders'
+import type { TreeNode } from '@waterfallsim/studio/ui/tree-view'
 
 export type Folder = SettingFolder<ScenePlace>
 
@@ -75,9 +75,9 @@ const nameOf = (scene: Settings, key: Field, name: (key: Field) => string) => is
 
 /** The row with the controls that a folder has besides its settings. */
 export const wholeId = (folder: string) => `${folder}#`
-function wholeLabel({ label, pieces }: Folder) {
+function wholeLabel({ pieces }: Folder) {
   const place = pieces[0]?.place
-  return place === 'Sound' ? `Open ${label}` : place === 'Mix' ? 'Mix controls' : 'All controls together'
+  return place === 'Mix' ? 'Mix controls' : 'All controls together'
 }
 
 /** Thousands of settings have a row, but few are ever opened. A folder makes

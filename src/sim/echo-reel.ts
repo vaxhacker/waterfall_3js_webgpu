@@ -1,5 +1,5 @@
-import type { createTapeDeck, TapeFrame } from '../audio/tape-deck'
-import type { SpaceFrame } from './space-design'
+import type { createTapeDeck, TapeFrame } from '@waterfallsim/studio/audio/tape-deck'
+import type { SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 
 /**
  * One stereo Tape machine inside the delay loop. SPACEDUB owns the motor

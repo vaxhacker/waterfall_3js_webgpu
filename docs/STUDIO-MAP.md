@@ -6,6 +6,10 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
+**Noise Machine** has its own channel in **Soundscape**. The **White**, **Pink** and **Brown** buttons change the noise color while keeping the current level, tone and modulation. Choose **Ocean waves** or **Crosscurrents** from the preset menu to use **Wave period**, which sets the average time between breakers. For the ocean on its own, choose **Ocean waves** in the Mixer’s sound presets.
+
+**LFO A** and **LFO B** run independently of tempo and each other. Pick a shape and a target for each, then raise **Depth**. To hear a slow change in level with a longer stereo drift, try **Crosscurrents**. Set either depth to zero to stop its effect while the other keeps running.
+
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
 **[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Choose their motion and drips on a printed record sleeve, or open Dials for all 79 settings.
@@ -144,7 +148,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 
 | Source | What to adjust first |
 | --- | --- |
-| Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
+| Falls | Move the three faders in the ravine. Tidal swell and Wave period shape the sound of Falls. |
 | Recording | Field recorder offers five stereo recordings, loop markers and edge fades. See also [four-channel sources and listening cues](audio/QUAD-SOURCES.md). |
 | APOLLO | Tune the receiver and choose a mission. |
 | SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
@@ -157,11 +161,11 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
 | Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |
 | Drone | Pad level, drift and detune |
-| Choir | Vowel and level |
+| Choir | Vowel, level, drift and detune |
 | Bells | Strikes, hammer and width |
 | Metal | Resonant noise level |
 | Drums | Breaks and the hollow pulse |
-| Rings | Agate’s Euclidean rhythm, rotation and accents |
+| Rings | Agate’s Euclidean rhythm, rotation and accents. Choosing a beat leaves Rivet, tempo and swing alone. |
 | Chant | Vocal source, vowels and phrasing |
 | Synth | [Tiny Acid](audio/TINY-ACID.md) generates a bass pattern. Adjust slide, accent, rests and filter tone. |
 | Carrier | Divine Moment of Truth’s two pitches and beat offset |

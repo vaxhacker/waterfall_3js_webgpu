@@ -1,7 +1,7 @@
-import { forgeWheel } from './forge'
-import { hearth } from './scene-sounds'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { forgeWheel } from '@waterfallsim/studio/scene/forge'
+import { hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const journey = shoot(
   {
@@ -608,7 +608,9 @@ export const starwood: ReelScene[] = [
       ...hearth('Open furnace', -12),
       audioFlame: 24,
       audioEmbers: 56,
-      audioCutoff: 1570,
+      audioMixFireAirHz: 1650,
+      audioMixFireAir: -8.5,
+      audioToneFallsHigh: -3,
       audioDrift: 37,
       audioMixFireDry: 2.2,
     },

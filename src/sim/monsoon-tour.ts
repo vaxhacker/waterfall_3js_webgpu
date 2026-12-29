@@ -1,5 +1,5 @@
-import type { ReelCue, ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // One storm in five movements. Every key is the dominant of the next one,
 // so the harmony falls by fifths, E A D G C, while the pressure does.
@@ -9,7 +9,7 @@ const front = shoot(
   {
     tempo: 80, audioTempo: 80, audioSwing: 0,
     drift: 0.1, push: 0.03, panArc: 2.4, tiltArc: 0.6,
-    breeze: 1, pulse: 0, foliage: false, audioCutoff: 17000,
+    breeze: 1, pulse: 0, foliage: false,
   },
   ['Opus 5.6', 'The Weather Takes a Bow', 'weather', 'storm'],
 )

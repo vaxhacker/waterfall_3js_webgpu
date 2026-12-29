@@ -1,5 +1,5 @@
-import { cycleKeys } from './forecast-cycle'
-import type { Settings } from './settings'
+import { cycleKeys } from '@waterfallsim/studio/scene/forecast-cycle'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Weather snapshots are patches on existing physical and rendering controls.
  * A scene serializes the result. There is no hidden region, clock or seed. */

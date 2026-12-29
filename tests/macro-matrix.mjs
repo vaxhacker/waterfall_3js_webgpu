@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
+const near = (a, b, key = 'value') => assert.ok(Math.abs(a - b) < 1e-8, `${key}: ${a} vs ${b}`)
 
 // Use the same bundled settings, simulation, share codec and UI catalog as
 // macros.test.mjs. A rack holds at most 12 × 16 distinct destinations.
@@ -25,9 +25,9 @@ export function macroMatrix(m) {
   test('every assignable slider is reachable and distinguishable in the eight-result picker', () => {
     const paths = new Set()
     for (const key of Object.keys(m.defaults)) {
-      const eligible = typeof m.defaults[key] === 'number' && m.assignable(key) && !m.isMacro(key) && !m.legacyColorKey(key)
+      const eligible = typeof m.defaults[key] === 'number' && m.assignable(key) && !m.isMacro(key) && !m.legacyControlKey(key)
       assert.equal(m.availableTarget(key), eligible, key)
-      if (m.legacyColorKey(key)) assert.ok(!m.searchSettings(key).includes(key))
+      if (m.legacyControlKey(key)) assert.ok(!m.searchSettings(key).includes(key))
       if (!eligible) continue
       const label = m.sliderLabel(key)
       const identity = `${m.pathFor(key)} › ${label}`
@@ -49,6 +49,7 @@ export function macroMatrix(m) {
     const logBands = /^audioFx\w+(?:Warm(?:Low|High)|Rip[ABC]|Mist(?:Early|Late))Hz$/
     const logDials = new Set([
       'viscosity', 'magmaViscosity', 'gasPressure', 'skinDepth', 'orreryYear', 'orreryMoonPeriod', 'orreryPlanetPeriod',
+      'audioNoiseMachineTone', 'audioNoiseMachineARate', 'audioNoiseMachineBRate',
       'frontDistance', 'audioConverterWideHz', 'audioWf2080Attack', 'audioWf2080Release', 'audioWf2080Speed',
     ])
     const logInsert = /^audioFx\w+(?:ConverterWideHz|VentHz[AB]|Gate(?:Attack|Hold|Release))$/
@@ -73,7 +74,7 @@ export function macroMatrix(m) {
           assert.ok(next[key] >= min && next[key] <= max, key)
           if (step === 1) assert.equal(next[key], Math.round(expected), key)
           else if (p === 0 || p === 100) assert.equal(next[key], end, key)
-          else near(next[key], expected)
+          else near(next[key], expected, key)
         }
         const recalled = applyPatch(s, m.unpackMacros(m.packMacros(next)))
         assert.deepEqual(recalled, next)

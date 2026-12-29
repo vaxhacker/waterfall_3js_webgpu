@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
-import { controls, defaults, type Parameter } from '../sim/settings'
-import { emit } from './events'
-import { SceneGesture } from './scene-gesture'
+import { controls, defaults, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import focus from './styles/focus.css'
 import styles from './styles/figure-grip.css'
 

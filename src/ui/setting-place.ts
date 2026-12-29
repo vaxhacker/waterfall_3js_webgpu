@@ -1,12 +1,12 @@
-import { appTitles } from '../app-titles'
-import type { Settings } from '../sim/settings'
-import type { AppId } from './app-directory'
-import { emit } from './events'
-import type { Field } from './fields'
-import { instrumentFor, type InstrumentId } from './instrument-catalog'
-import { pathFor, pathWindow } from './paths'
-import { fallbackApps } from './setting-locations'
-import { heldInExplorer, takenOver } from './setting-entry'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { instrumentFor, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
+import { pathFor, pathWindow } from '@waterfallsim/studio/ui/paths'
+import { fallbackApps } from '@waterfallsim/studio/ui/setting-locations'
+import { heldInExplorer, takenOver } from '@waterfallsim/studio/ui/setting-entry'
 
 /** The window a setting has a control in, by the name on that window. */
 export interface SettingPlace {

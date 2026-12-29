@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { clamp, IceBrush, ripple, type Surface } from './ice-brush'
-import type { Tip } from './ice-blades'
-import type { Falls } from './ice-layout'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, IceBrush, ripple, type Surface } from '@waterfallsim/studio/ui/ice-brush'
+import type { Tip } from '@waterfallsim/studio/ui/ice-blades'
+import type { Falls } from '@waterfallsim/studio/ui/ice-layout'
 
 /** The three channels that keep running longest. */
 const channels = [.147, .519, .868] as const

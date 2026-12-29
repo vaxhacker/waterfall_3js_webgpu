@@ -1,9 +1,9 @@
-import { isMacro, macroKeys, type MacroKey } from './macro-dials'
-import { readsPicture } from './octopus'
-import { patchView } from './recipe'
-import { slideHolds } from './rock-slide'
-import { pictureTarget } from './scene-detectors'
-import type { Parameter, Settings } from './settings'
+import { isMacro, macroKeys, type MacroKey } from '@waterfallsim/studio/scene/macro-dials'
+import { pictureMix, readsPicture } from '@waterfallsim/studio/scene/octopus'
+import { patchView } from '@waterfallsim/studio/scene/recipe'
+import { slideHolds } from '@waterfallsim/studio/scene/rock-slide'
+import { pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Who moves a setting. Only one of these does at a time, the strongest first.
  * What a weaker one wanted for it waits.
@@ -78,7 +78,7 @@ export function macroStopPositions(base: Settings, live: Settings, keys: readonl
 // Replay the edit once on press, without another poll of the input.
 function macroPivot(base: Settings, live: Settings, key: Parameter) {
   if (isMacro(key) || !(base.routes?.[key] ||
-    (base.octopus?.targets.some(t => t.key === key) && base.routes[base.octopus.source]))) return live[key]
+    (base.octopus?.targets.some(t => t.key === key) && (base.octopus.mix || base.routes[base.octopus.source])))) return live[key]
   const keys = macroKeys.filter(fader => base.routes[fader])
   return keys.length ? patchView(base, macroStopPositions(base, live, keys))[key] : base[key]
 }
@@ -109,7 +109,8 @@ export class Drivers {
     const source = base.octopus?.source
     const input = cleanInputs.get(live)
     const fromArm = base.octopus?.targets.some(t => t.key === key) &&
-      (input === undefined ? readsPicture(base, source) : input !== live[source])
+      (base.octopus.mix ? pictureMix(base) :
+        input === undefined ? readsPicture(base, source) : input !== live[source])
     const pictured = pictureTarget(key) && (readsPicture(base, key) || fromArm)
     const clean = prior?.beforePicture?.(base) ?? (key === source ? input : undefined) ?? (pictured ? base[key] : at)
     // A second hand can inherit this press after its picture cable is

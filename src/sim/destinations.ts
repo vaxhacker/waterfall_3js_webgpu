@@ -2,18 +2,18 @@
  * Which settings automation can move, and which stay put because the landscape
  * would have to be built again for every picture.
  */
-import { framingKeys } from './framing'
-import { foundryTerrain } from './foundry'
-import { hallTerrain } from './liminal'
-import { resortTerrain } from './resort'
-import { machineTerrain } from './machines'
-import { maskTerrain } from './mask'
-import { palaceTerrain } from './palace'
-import { groupGround } from './setting-groups'
-import { terraceTerrain } from './terraces'
-import { relicTerrain } from './relics'
-import { waterfrontTerrain } from './waterfront'
-import type { Parameter } from './settings'
+import { framingKeys } from '@waterfallsim/studio/scene/framing'
+import { foundryTerrain } from '@waterfallsim/studio/scene/foundry'
+import { hallTerrain } from '@waterfallsim/studio/scene/liminal'
+import { resortTerrain } from '@waterfallsim/studio/scene/resort'
+import { machineTerrain } from '@waterfallsim/studio/scene/machines'
+import { maskTerrain } from '@waterfallsim/studio/scene/mask'
+import { palaceTerrain } from '@waterfallsim/studio/scene/palace'
+import { groupGround } from '@waterfallsim/studio/scene/setting-groups'
+import { terraceTerrain } from '@waterfallsim/studio/scene/terraces'
+import { relicTerrain } from '@waterfallsim/studio/scene/relics'
+import { waterfrontTerrain } from '@waterfallsim/studio/scene/waterfront'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
 
 const terrain = new Set<Parameter>([
   ...framingKeys,

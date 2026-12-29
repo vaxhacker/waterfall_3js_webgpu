@@ -8,7 +8,7 @@
  * material. Where the trees stand is in gorge-places.ts. Small plants take root
  * on the finished rock, so they follow every change of it.
  */
-import { approach, crossing, leaning } from '../sim/basalt-gorge'
+import { approach, crossing, leaning } from '@waterfallsim/studio/scene/basalt-gorge'
 import {
   gorgeShoots,
   gorgeShoreCover,
@@ -16,12 +16,12 @@ import {
   gorgeValley,
   gorgeWoods,
   type TreePlace,
-} from '../sim/gorge-places'
-import { rockNoise } from '../sim/rock-profile'
-import type { Settings } from '../sim/settings'
-import type { Finish } from './architecture'
-import { dice } from './christmas/shape'
-import { OVERHANG } from './lake-cliff'
+} from '@waterfallsim/studio/scene/gorge-places'
+import { rockNoise } from '@waterfallsim/studio/scene/rock-profile'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish } from '@waterfallsim/studio/graphics/architecture'
+import { dice } from '@waterfallsim/studio/graphics/christmas/shape'
+import { OVERHANG } from '@waterfallsim/studio/graphics/lake-cliff'
 
 type Point = [x: number, y: number, z: number]
 type Triangle = (

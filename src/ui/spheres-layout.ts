@@ -1,9 +1,9 @@
-import type { Simulation } from '../sim/dynamics'
-import { dripMoment, hangingDrop } from '../sim/drips'
-import { draftFrame } from '../sim/frames'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../sim/suspended'
-import { sphereBank } from './suspended'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { dripMoment, hangingDrop } from '@waterfallsim/studio/scene/drips'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '@waterfallsim/studio/scene/suspended'
+import { sphereBank } from '@waterfallsim/studio/ui/suspended'
 
 export const sphereKeys = Object.keys(suspension.controls) as (keyof typeof suspension.controls)[]
 export type SphereKey = (typeof sphereKeys)[number]

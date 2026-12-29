@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import { cellSize, clusterSpan, landSpan, stopped } from './foam-settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cellSize, clusterSpan, landSpan, stopped } from '@waterfallsim/studio/ui/foam-settings'
 
 /** Patterns repeat after this many cells, so their numbers stay small. */
 export const repeat = { bubbles: 4096, noise: 256 } as const

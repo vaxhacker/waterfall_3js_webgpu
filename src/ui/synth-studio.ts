@@ -1,18 +1,18 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { accentTitle } from './accent-title'
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { accentTitle } from '@waterfallsim/studio/ui/accent-title'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { synthAdvice, synthPatterns, synthReader, synthTrigger, tinyAcidVoice } from '../sim/sequencer'
-import { bassWaveIndex, bassWaves } from '../sim/bass-waves'
-import { HeldSettings } from './held-value'
-import { channelIndicator } from './channel-indicator'
-import { channelStatus } from './channel-status'
-import { InstrumentPanel } from './instrument-panel'
-import { RotaryDrag } from './rotary'
-import { VisibleMeter } from './visible-meter'
-import { phraseGraphic, stepLights } from './synth-phrase'
+import { synthAdvice, synthPatterns, synthReader, synthTrigger, tinyAcidVoice } from '@waterfallsim/studio/scene/sequencer'
+import { bassWaveIndex, bassWaves } from '@waterfallsim/studio/scene/bass-waves'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { phraseGraphic, stepLights } from '@waterfallsim/studio/ui/synth-phrase'
 import styles from './styles/synth-studio.css'
 
 const panelTitle = accentTitle(appTitles.synth, /^(\S+)/, part => html`<em>${part}</em>`)
@@ -188,7 +188,7 @@ export class SynthStudio extends InstrumentPanel {
                 ${names.map((name, i) => html`<option .selected=${i === Math.round(this.own.audioSynthPattern)}>${name}</option>`)}
               </select>
               ${this.routing('audioSynthPattern', 'Pattern')}
-              <span class="root">${Math.round(s.audioRoot)} Hz root</span>
+              <span class="root">${Math.round(this.tunedHz(s.audioRoot))} Hz root</span>
               <span>${triggered ? 'Scene trigger' : `${Math.round(s.audioTempo)} BPM`}</span>
             </div>
             <div class="plot">

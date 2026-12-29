@@ -1,6 +1,6 @@
-import { paletteFrom } from './color-recipes'
-import { inkDefaults } from './paint-cycle'
-import type { GradeSettings } from './zones'
+import { paletteFrom } from '@waterfallsim/studio/scene/color-recipes'
+import { inkDefaults } from '@waterfallsim/studio/scene/paint-cycle'
+import type { GradeSettings } from '@waterfallsim/studio/scene/zones'
 
 function sheet(colors: readonly string[], ink: Partial<GradeSettings>): Partial<GradeSettings> {
   return {

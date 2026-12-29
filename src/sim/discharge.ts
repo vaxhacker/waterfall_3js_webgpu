@@ -1,7 +1,7 @@
-import { gateDischarge } from './headworks'
-import { worksRunning } from './headworks-design'
-import { riverSupply } from './inflow'
-import type { Settings } from './settings'
+import { gateDischarge } from '@waterfallsim/studio/scene/headworks'
+import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import { riverSupply } from '@waterfallsim/studio/scene/inflow'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export function riverFlow(s: Settings) {
   return worksRunning(s) ? gateDischarge(s) : riverSupply(s)

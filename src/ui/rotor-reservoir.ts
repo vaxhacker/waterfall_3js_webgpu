@@ -1,5 +1,5 @@
-import { InsertPad } from './insert-pad'
-import { clamp } from './motion-pad'
+import { InsertPad } from '@waterfallsim/studio/ui/insert-pad'
+import { clamp } from '@waterfallsim/studio/ui/motion-pad'
 
 // A small two-colour forest print. Keep the grain fixed to the print while
 // the sun moves. The same control can open on two strips at different sizes.

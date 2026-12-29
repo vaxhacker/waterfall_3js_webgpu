@@ -1,13 +1,13 @@
-import { macroKeys, type MacroKey } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
-import { pictureBlocked } from '../sim/octopus'
-import { channels, frequency, type Channel } from '../sim/modulation'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import type { Field } from './fields'
-import { children, display, percent, signalName } from './input-routing'
-import { known } from './setting-finder'
-import { placeOf } from './setting-tree'
+import { macroKeys, type MacroKey } from '@waterfallsim/studio/scene/macro-dials'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { pictureBlocked } from '@waterfallsim/studio/scene/octopus'
+import { channels, frequency, type Channel } from '@waterfallsim/studio/scene/modulation'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { children, display, percent, signalName } from '@waterfallsim/studio/ui/input-routing'
+import { known } from '@waterfallsim/studio/ui/setting-finder'
+import { placeOf } from '@waterfallsim/studio/ui/setting-tree'
 
 /** Something that moves a setting by itself. */
 export type Mover = { readonly name: string; readonly detail: string } & (
@@ -60,16 +60,17 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
   }
   const arm = s.octopus.targets.find(t => t.key === key)
   if (arm) {
-    const source = s.octopus.source
+    const { source, mix } = s.octopus
     const blocked = pictureBlocked(s, key)
-    const by = connected(s, source).filter(name => !blocked || name !== 'Sidechain')
-    for (const [i, slot] of macros(s).entries()) {
+    const by = mix ? mix.sources.map(({ lane }) => typeof lane === 'number' ? signalName(lane) :
+      lane === 'Manual' ? lane : 'LFO ' + lane) : connected(s, source).filter(name => !blocked || name !== 'Sidechain')
+    if (!mix) for (const [i, slot] of macros(s).entries()) {
       if (!slot.targets.some(t => t.key === source)) continue
       const via = connected(s, macroKeys[i]!)
       if (via.length) by.push(via.join(', ') + ' via ' + slot.label)
     }
     const range = display(key, arm.low) + ' to ' + display(key, arm.high)
-    found.push({ kind: 'octopus', key: source, name: 'Octopus · ' + settingLabel(source),
+    found.push({ kind: 'octopus', key: source, name: 'Octopus · ' + (mix ? mix.bypass ? 'Bypassed' : mix.mode : settingLabel(source)),
       detail: [range, by.length ? 'moved by ' + by.join(', ') : '', blocked ? 'Picture input skipped' : '']
         .filter(Boolean).join(' · ') })
   }

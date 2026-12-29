@@ -1,7 +1,7 @@
-import { sceneBase } from './scene-base'
-import { excavated } from './liminal'
-import { machineExcavated } from './machines'
-import type { Settings } from './settings'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import { excavated } from '@waterfallsim/studio/scene/liminal'
+import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const stationDefaults = {
   windowCoverage: 77,

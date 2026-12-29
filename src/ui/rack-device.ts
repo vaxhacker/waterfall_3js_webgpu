@@ -1,9 +1,12 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
-import { emit } from './events'
-import './stereo-meter'
-import { foundation } from './foundation'
+import type { MeterId, MeterReader, MeterStage } from '@waterfallsim/studio/scene/mixer'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/stereo-meter'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { RouteView } from '@waterfallsim/studio/ui/used-routes'
+import routeStyles from './styles/used-routes.css'
 import styles from './styles/rack-device.css'
 
 /** An instrument stays mounted when folded. Only its owner remembers
@@ -16,7 +19,8 @@ export class RackDevice extends LitElement {
     number: { type: Number },
     folded: { type: Boolean, reflect: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, styles, routeStyles]
+  private readonly routeView = new RouteView(this)
   declare offset?: number
   declare length?: number
   declare heading: string
@@ -24,46 +28,109 @@ export class RackDevice extends LitElement {
   declare stage: MeterStage
   declare reader?: MeterReader
 
-  private drag: { pointer: number; from: number; to: number } | undefined
+  private drag?: {
+    pointer: number; from: number; to: number; origin: number; y: number
+    pane: Element | undefined; target?: RackDevice | undefined; frame?: number
+    stopKeys: () => void
+  }
+
   private shift(to: number) {
-    if (this.offset !== undefined && to !== this.offset && to >= 0 && to < (this.length ?? 0))
-      emit(this, 'move-device', to)
+    if (this.offset === undefined || to === this.offset || to < 0 || to >= (this.length ?? 0)) return
+    const focus = this.renderRoot.querySelector<HTMLElement>(':focus')
+    emit(this, 'move-device', to)
+    // Keyed Lit rows may have been detached and reconnected by the move.
+    requestAnimationFrame(() => {
+      if (!this.isConnected) return
+      focus?.focus({ preventScroll: true })
+      this.renderRoot.querySelector('header')?.scrollIntoView({ block: 'nearest' })
+    })
   }
   private begin(e: PointerEvent) {
-    if (e.button !== 0 || this.offset === undefined || (this.length ?? 0) < 2) return
-    if ((e.target as Element).closest('button')) return
-    this.drag = { pointer: e.pointerId, from: this.offset, to: this.offset }
+    if (this.drag || !e.isPrimary || e.button !== 0 || this.offset === undefined || (this.length ?? 0) < 2) return
+    const target = e.target as Element
+    if (target.closest('button') || (e.pointerType === 'touch' && !target.closest('.grip'))) return
+    let pane: Element | undefined = this.parentElement ?? undefined
+    while (pane && (pane.scrollHeight <= pane.clientHeight || !/auto|scroll/.test(getComputedStyle(pane).overflowY))) {
+      const root = pane.getRootNode()
+      pane = pane.assignedSlot ?? pane.parentElement ?? (root instanceof ShadowRoot ? root.host : undefined)
+    }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    const stopKeys = inputDispatcher.register('drag', this.escape)
+    this.drag = { pointer: e.pointerId, from: this.offset, to: this.offset, origin: e.clientY, y: e.clientY, pane, stopKeys }
+    window.addEventListener('blur', this.cancel)
   }
   private over(e: PointerEvent) {
-    if (!this.drag || e.pointerId !== this.drag.pointer) return
-    const rows = this.parentElement?.querySelectorAll<RackDevice>(':scope > rack-device')
-    if (!rows) return
-    let next = this.drag.from
-    for (const row of rows) {
+    const drag = this.drag
+    if (!drag || drag.pointer !== e.pointerId) return
+    drag.y = e.clientY
+    if (!this.hasAttribute('data-dragging') && Math.abs(drag.y - drag.origin) < 4) return
+    this.setAttribute('data-dragging', '')
+    if (!drag.frame) this.place()
+  }
+  private readonly place = () => {
+    const drag = this.drag
+    if (!drag) return
+    delete drag.frame
+    // Snap through the gaps too. A long unfolded unit need only be
+    // entered, never traversed to its midpoint.
+    let distance = Infinity, next: RackDevice | undefined
+    for (const row of this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device')) {
       if (row.offset === undefined) continue
       const { top, bottom } = row.getBoundingClientRect()
-      if (e.clientY >= top && e.clientY <= bottom) next = row.offset
-      row.removeAttribute('data-placement')
+      const d = Math.max(top - drag.y, drag.y - bottom, 0)
+      if (d < distance) {
+        distance = d
+        next = row
+      }
     }
-    const target = Array.from(rows).find((row) => row.offset === next)
-    if (this.drag.from !== next)
-      target?.setAttribute('data-placement', next < this.drag.from ? 'before' : 'after')
-    this.drag.to = next
-    const pane = this.closest('.editor') ?? this.parentElement
+    if (next !== drag.target) {
+      drag.target?.removeAttribute('data-placement')
+      drag.target = next
+      drag.to = next?.offset ?? drag.from
+      if (drag.to !== drag.from) next?.setAttribute('data-placement', drag.to < drag.from ? 'before' : 'after')
+    }
+    const pane = drag.pane
     if (!pane) return
-    const rect = pane.getBoundingClientRect()
-    if (e.clientY < rect.top + 28) pane.scrollTop -= 24
-    else if (e.clientY > rect.bottom - 28) pane.scrollTop += 24
+    const { top, bottom } = pane.getBoundingClientRect()
+    const step = Math.min(0, drag.y - top - 38) || Math.max(0, drag.y - bottom + 38)
+    if (!step) return
+    const previous = pane.scrollTop
+    pane.scrollTop += Math.sign(step) * Math.min(16, Math.ceil(Math.abs(step) / 2))
+    if (pane.scrollTop !== previous) drag.frame = requestAnimationFrame(this.place)
+  }
+  private readonly escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    this.cancel()
+  }
+  private readonly cancel = () => {
+    if (!this.drag) return
+    const { target, frame, pointer, stopKeys } = this.drag
+    delete this.drag
+    if (frame) cancelAnimationFrame(frame)
+    target?.removeAttribute('data-placement')
+    this.removeAttribute('data-dragging')
+    const header = this.renderRoot.querySelector('header')
+    if (header?.hasPointerCapture(pointer)) header.releasePointerCapture(pointer)
+    stopKeys()
+    window.removeEventListener('blur', this.cancel)
   }
   private end(e: PointerEvent) {
     if (!this.drag || e.pointerId !== this.drag.pointer) return
     const { to } = this.drag
-    this.drag = undefined
-    this.parentElement?.querySelectorAll('rack-device[data-placement]').forEach((el) => {
-      el.removeAttribute('data-placement')
-    })
+    this.cancel()
     if (e.type === 'pointerup') this.shift(to)
+  }
+  override disconnectedCallback() {
+    this.cancel()
+    super.disconnectedCallback()
+  }
+  private step(direction: 'up' | 'down') {
+    const to = (this.offset ?? 0) + (direction === 'up' ? -1 : 1)
+    const name = `Move ${this.heading} ${direction}`
+    return html`<button class="step" type="button" title=${name} aria-label=${name}
+      aria-disabled=${to < 0 || to >= (this.length ?? 0)} @click=${() => this.shift(to)}>${icon(direction, 17)}</button>`
   }
   declare number: number
   declare folded: boolean
@@ -95,13 +162,14 @@ export class RackDevice extends LitElement {
         <stereo-meter compact .bus=${this.track} .stage=${this.stage} .reader=${this.reader}
           .label=${point} title=${`${point} · L/R peak in dBFS`}></stereo-meter>
       </div>
-      <div class="tools">${
+      <div class="tools">${this.routeView.button(this.heading)}${
         this.offset === undefined
           ? nothing
           : html`
         ${
           (this.length ?? 0) > 1
-            ? html`<span class="grip" tabindex="0" role="slider"
+            ? html`${this.step('up')}${this.step('down')}
+        <span class="grip" tabindex="0" role="slider"
           aria-label=${'Position of ' + this.heading} aria-valuenow=${this.offset + 1} aria-valuemin="1"
           aria-valuemax=${this.length} aria-orientation="vertical"
           title="Drag to reorder, or use the up and down keys."

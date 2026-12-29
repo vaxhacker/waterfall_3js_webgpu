@@ -51,7 +51,7 @@ async function checkCricketSound(page) {
       ...programs,
       solo: await render(solo), repeat: await render({ ...solo, audioTempo: 160 }),
       muted: await render({ audioCrickets: 0, audioBirdsong: 100 }),
-      distant: await render({ ...solo, audioNatureDistance: 100 }),
+      distant: await render({ ...solo, audioCricketDistance: 100 }),
       dense: await render({ audioCrickets: 100, audioCricketCount: 18, audioCricketRate: 6, audioCricketPulses: 10 }),
     }
   }, `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -104,14 +104,24 @@ export async function checkMushikago(page) {
     assert.equal(await writes(), 0)
     assert.match(await status(), /Audio off or paused/)
     assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
-    assert.match(await host.locator('h3').first().innerText(), /Aviary · Distance 57% · Seed 374/i)
+    assert.match(await host.locator('h3').first().innerText(), /Distance 22% · Seed 271/i)
     await preset.selectOption('One lantern')
     assert.ok(await value('audioCrickets') > 0, 'a chosen sound can be heard')
     assert.equal(await marks.count(), 1)
     await preset.selectOption('Silver reeds')
     const controls = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].map(node =>
       [node.param, node.label, node.shadowRoot.querySelectorAll('[data-bit]').length, !!node.querySelector('.pin')]))
-    assert.equal(new Set(controls.map(([key]) => key)).size, 8)
+    const seed = host.getByRole('textbox', { name: 'Seed', exact: true })
+    const entry = host.locator('.number-entry[data-setting=audioCricketSeed]')
+    assert.equal(await entry.locator('[data-bit]').count(), 5)
+    assert.equal(await entry.locator('.pin').count(), 1)
+    assert.equal(new Set(controls.map(([key]) => key)).size, 9)
+    assert.equal(await seed.getAttribute('data-setting'), 'audioCricketSeed')
+    await seed.fill('4021')
+    await seed.press('Enter')
+    assert.equal(await value('audioCricketSeed'), 4021)
+    assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { audioCricketSeed: 4021 })
+    assert.match(await host.locator('h3').first().innerText(), /Seed 4021/i)
     for (const [key, label, routes, pin] of controls) {
       assert.ok(routes === 5 && pin, key)
       assert.match(await dial(label).getAttribute('aria-description'), /Shift.*reset/)
@@ -186,9 +196,9 @@ export async function checkMushikago(page) {
       assert.equal(await marks.count(), 18)
     }
 
-    // Presets are atomic even with a route, non-default sends and a shared seed.
+    // Presets are atomic even with a route, non-default sends and the colony’s own seed.
     const kept = () => host.evaluate(({ settings: s }) => [
-      s.audioCrickets, s.audioBirdsong, s.audioNatureDistance, s.audioNatureSeed,
+      s.audioCrickets, s.audioCricketDistance, s.audioCricketSeed, s.audioBirdsong, s.audioNatureDistance, s.audioNatureSeed,
       s.audioLevel, s.audioTempo, s.routes, s.audioMixCricketsDry, s.audioMixCricketsTapeB,
     ])
     const fixed = await kept()
@@ -225,7 +235,7 @@ export async function checkMushikago(page) {
         el.theme(theme)
         for (const width of [1080, 900, 765, 650, 610, 490, 390, 365, 320, 270, 245]) {
           el.style.width = `${width}px`
-          for (const n of [el, ...el.shadowRoot.querySelectorAll('header, h3, .preview, .knobs, flow-slider, preset-picker')])
+          for (const n of [el, ...el.shadowRoot.querySelectorAll('header, h3, .preview, .knobs, flow-slider, .number-entry, preset-picker')])
             if (n.scrollWidth > n.clientWidth + 1) issues.push([theme, width, n.param ?? n.localName])
         }
       }
@@ -233,14 +243,14 @@ export async function checkMushikago(page) {
       for (const w of [900, 650, 390, 348, 270, 245]) {
         el.style.width = `${w}px`
         const base = el.settings
-        const bounds = () => [...el.shadowRoot.querySelectorAll('flow-slider,.pull')].map(n => {
+        const bounds = () => [...el.shadowRoot.querySelectorAll('flow-slider,.number-entry,.pull')].map(n => {
           const r = n.getBoundingClientRect()
           return [r.x, r.y, r.width, r.height].join(',')
         }).join('/')
         const initial = bounds()
         el.running = false
         el.settings = { ...base, audioCrickets: 0, audioCricketCount: 18, audioCricketPulses: 10,
-          audioCricketRate: 6, audioCricketSpan: 90, audioNatureSeed: 9999, audioNatureDistance: 100 }
+          audioCricketRate: 6, audioCricketSpan: 90, audioCricketSeed: 9999, audioCricketDistance: 100 }
         await el.updateComplete
         if (bounds() !== initial) issues.push([w, 'controls moved'])
         if (el.shadowRoot.querySelector('.landscape') !== art) issues.push([w, 'art replaced'])

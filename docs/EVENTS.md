@@ -11,7 +11,7 @@
 | Read the details | Click the event. The arrow keys go to the next one |
 | Sort | Click a heading |
 | Resize the window | Drag its bottom right corner. Double-click the corner for the usual size |
-| Read it from a prompt | `(events)` in [WaterfallLISP](LISP.md) |
+| Read it from a prompt | `events()` in [WaterfallScript](WATERFALLSCRIPT.md) |
 | Copy | The button at the top copies every event shown, the one beside an event only that one |
 
 ## What it logs

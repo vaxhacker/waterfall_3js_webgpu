@@ -1,11 +1,11 @@
 import { svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { sputterValve } from '../sim/nozzle'
-import { LIP } from '../sim/nappe'
-import { defaults, type Settings } from '../sim/settings'
-import { designSurface } from '../sim/designer-flow'
-import { designerBanks, designerKeys } from './designer-programs'
-import { home, projection } from './designer-view'
+import { sputterValve } from '@waterfallsim/studio/scene/nozzle'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { designSurface } from '@waterfallsim/studio/scene/designer-flow'
+import { designerBanks, designerKeys } from '@waterfallsim/studio/ui/designer-programs'
+import { home, projection } from '@waterfallsim/studio/ui/designer-view'
 
 export type Diagram = 'Waterfall' | 'Profile' | 'Nozzle' | 'Ribbons' | 'Direction'
 export type DesignPreview = { name: string; patch: Partial<Settings> }

@@ -1,0 +1,22 @@
+/* Deliberately opt in for simple keys. Use a second cue on pressed buttons
+   so a selected option stays distinct when tabbing to its neighbour. */
+@media (forced-colors: none) {
+  button:enabled:focus-visible {
+    background: var(--desk-pick, var(--aqua, #62eed8));
+    color: var(--desk-pick-text, var(--ui-on-accent));
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    transition: none;
+  }
+  button:enabled:focus-visible[aria-pressed='true'] {
+    background: var(--desk-pick-text, var(--ui-on-accent));
+    color: var(--desk-pick, var(--aqua, #62eed8));
+  }
+  button:focus-visible svg {
+    scale: 1.2;
+  }
+}
+@media (forced-colors: active) {
+  /* The group clips an external ring. Keep it inside the button. */
+  [role='group'] button:focus-visible { outline-offset: -3px; }
+}

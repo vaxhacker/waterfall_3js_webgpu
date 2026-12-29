@@ -2,13 +2,31 @@
 
 A gust, a splash or a flash happens in the world. **Sens0R** measures it. You decide which dial that reading moves. An instrument can turn the movement into sound. A visual control can use the same reading with sound off.
 
+To mix up to three readings and drive eight controls together, see [Playing Octopus with a sidechain](OCTOPUS-SC.md).
+
+## Listen to the opening scene
+
+Turn on sound in **Hidden Sanctuary** and drop a cork in the pool. Listen for a plunk when it hits. Try a stronger crosswind, then ease down Flow rate. Open **Apps → Sens0R → Matrix** to see the three connections.
+
+| Reading | Falls control | What you hear |
+| --- | --- | --- |
+| Crest level | Low roar | A deeper wash as more water crosses the lip. |
+| Wind level | Fine spray | A brighter hiss that swells with gusts from either side. |
+| Impact trigger | Bubble density | A plunk on contact with a lighter bubble just after it. Stronger hits sound lower and louder. |
+
+Edit the amount on any row or click **×** to remove it. The plunk uses a positive amount with **Map range** off. For manual **Spray balance** in the automatic Macros panel, remove the **Low roar** and **Fine spray** connections.
+
+To add the connections to another scene, choose **Signals → Route presets → Natural falls → Apply response**. This fills free destinations and keeps existing sidechains and mixer levels. The three readings work with Input disconnected.
+
+[![Hidden Sanctuary’s three sound connections in the Sens0R Matrix](../studio/sensor-falls-after.png)](../studio/sensor-falls-after-phone.png)
+
 ## Map a dial
 
 1. Open **Apps → Sens0R → Signals**. Select **Wind** and **Level**. A check mark shows each selection.
 2. Press **Map Wind level**. Open Explorer and click the **Spray** slider. That click connects it without changing its base setting. Use **Cancel** or Escape to stop before you pick a dial.
 3. In the panel beside Spray, drag the signed amount. A positive amount raises Spray as the wind picks up. A negative amount lowers it. Click the percentage to type an exact amount. Enter saves it and Escape cancels the edit.
 
-Mapping the dial earns **Point to Point** in the Playtest checklist.
+Mapping the dial earns **Point to Point** in **Achievements → Playtesting**.
 
 ![Wind level raises Spray from 75% to 83% at a positive amount of 40%](../studio/sc-wind.png)
 
@@ -63,7 +81,7 @@ On a phone, press **Choose reading** to see the keys above the live meter.
 
 ## When to connect Water
 
-**Water pickup** has two built-in sound controls. **Mix volume** lets weak flow or distance turn down the mix. **Water tone** changes the brightness of the falls and recording. Both work with Input disconnected. The amount on each of these controls sets how strongly it responds.
+**Water pickup** has two built-in sound controls. **Mix volume** lets weak flow or distance turn down the mix. **Water tone** changes the brightness of Falls. Both work with Input disconnected. The amount on each of these controls sets how strongly it responds.
 
 Use **Signals** to map Crest, Impact or Spray individually, even with a microphone connected. To send the whole pickup through the shared input instead, open **Water pickup** or **Contacts** and press **Connect Water**. If another source is active, the button names the source it will replace. Switching releases that source and redirects its input mappings. Reconnecting a device or tab can require permission again.
 

@@ -1,25 +1,26 @@
-import type { DiveAudio } from './dive-audio'
-import type { MonitoredVoice, VoiceId } from './voice'
-import type { EchoTest } from './echo'
-import type {ChannelId, TrackId} from './insert-design'
-import type { TapeId } from './tape-design'
-import type { HammerBlow } from './forge-bell'
-import { audioDefaults } from './audio-design'
-import { choosePlayback, outputFailed, startOutput } from './audio-output'
-import { playbackContext, playbackStats, watchBlends } from './audio-playback'
-import { prepareRooms } from './reverb-tail'
-import { watchPlayback } from './audio-lifecycle'
-import { afterFade } from './audio-timing'
-import type { KeyReader } from './bus-glue'
-import type { EdgeReader } from './scene-sensors'
-import { type Bus, noSignal, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
-import type { SoundScene } from './soundscape'
-import type { AreaResponse } from './environmental-acoustics'
-import { SoundMixer, type Listen } from './sound-morph'
-import type { Settings } from './settings'
-import type { SlideFrame } from './slides'
-import type { Crossfader, SceneSlot, Side } from './crossfader'
-export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
+import { HapticMix } from '@waterfallsim/studio/scene/haptic-mix'
+import type { DiveAudio } from '@waterfallsim/studio/scene/dive-audio'
+import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
+import type { EchoTest } from '@waterfallsim/studio/scene/echo'
+import type {ChannelId, TrackId} from '@waterfallsim/studio/scene/insert-design'
+import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
+import type { HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
+import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+import { choosePlayback, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
+import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
+import { prepareRooms } from '@waterfallsim/studio/scene/reverb-tail'
+import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
+import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
+import { type Bus, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
+import type { Crossfader, SceneSlot, Side } from '@waterfallsim/studio/scene/crossfader'
+export { createStudio, grainPitch, grainShape, joinLoop } from '@waterfallsim/studio/scene/sound-studio'
 
 // A source window can inspect and play its own instrument. Output,
 // capture, device startup and master routing stay with the application.
@@ -27,7 +28,7 @@ export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
   'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
-  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'rotor' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
+  'sampleRate' | 'readImage' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'rotor' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
   }
@@ -35,6 +36,7 @@ export type RackAudio = Pick<FallsAudio,
 // FallsAudio owns the device and pending start. The capture stream stays connected
 // to SoundMixer while individual scene decks come and go.
 export class FallsAudio {
+  readonly haptics = new HapticMix()
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
     private readonly sample?: Listen,
@@ -72,6 +74,7 @@ export class FallsAudio {
     const audio: RackAudio = {
       get sampleRate() { return output.sampleRate },
       get area() { return deck()?.area },
+      readImage: output.readImage,
       get limiter() { return output.limiter },
       get converter() { return output.converter },
       get glue() { return output.glue },
@@ -125,6 +128,7 @@ export class FallsAudio {
   }
   readonly meterLevels: MeterReader = (id, stage) =>
     this.state === 'running' && this.studio ? this.studio.meterLevels(id, stage) : noSignal
+  readonly readImage = () => this.state === 'running' ? this.studio?.readImage() : undefined
   readonly spectrum: SpectrumReader = (id, bins) =>
     this.state === 'running' && !!this.studio?.spectrum(id, bins)
   readonly scopeTap = (id: MeterId) => this.state === 'running' ? this.studio?.scopeTap(id) : undefined
@@ -206,6 +210,9 @@ export class FallsAudio {
   get converter() {
     return this.state === 'running' ? this.studio?.converter : undefined
   }
+  get exportSource() {
+    return this.state === 'running' ? this.studio?.exportSource : undefined
+  }
   get limiter() {
     return this.state === 'running' ? this.studio?.limiter : undefined
   }
@@ -214,6 +221,7 @@ export class FallsAudio {
   }
 
   private stopPlaybackWatch() {
+    this.haptics.stop()
     this.stopWatching?.()
     this.stopWatching = undefined
   }
@@ -315,8 +323,10 @@ export class FallsAudio {
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
-    if (this.studio.ctx.state === 'running')
+    if (this.studio.ctx.state === 'running') {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+      this.haptics.update(this.studio.ctx, this.studio.hapticSources)
+    }
   }
 
   /** Until the next mixer update both decks are still at the old drive.

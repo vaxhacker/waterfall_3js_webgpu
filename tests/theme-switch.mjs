@@ -1,3 +1,4 @@
+import { checkControlStyles, checkInstrumentWindows } from './style-controls.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -12,9 +13,16 @@ export async function themeTest() {
       contents: `
       import './src/ui/settings-explorer'
       import './src/ui/studio-window'
+      import './src/ui/fields'
+      import './src/ui/ab-slider'
+      import './src/ui/choice-keys'
+      import './src/ui/star-rating'
+      import './src/ui/gate-steps'
+      import './src/ui/panel-surface'
       import {updateWindowStyle} from './src/ui/window-theme'
       import {preset,palette} from './src/sim/settings'
-      window.model={updateWindowStyle,preset,palette}
+      import {desktopNames} from './src/sim/desktops'
+      window.model={updateWindowStyle,preset,palette,desktopNames}
       const explorer=document.querySelector('settings-explorer')
       if(explorer)explorer.settings=explorer.base=explorer.origin=preset(0)
     `,
@@ -160,6 +168,9 @@ export async function themeTest() {
     assert.ok(frames.every(frame => frame.clip === 'none'))
     assert.ok(frames[0].opacity > 0 && frames[0].opacity < frames.at(-1).opacity)
     await touch.close()
+    await checkControlStyles(page)
+    await checkInstrumentWindows(page)
+    assert.deepEqual(errors, [])
   } finally {
     await browser.close()
   }

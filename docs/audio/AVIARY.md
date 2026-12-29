@@ -9,8 +9,8 @@ Try **Kiskadee** with Answer at 100% and Spread at 90%. The two banks trade
 different cuts of the same bird recording. Turn Answer down to zero to hear
 each cut on its own. The graph previews the seeded opening phrase. Gold shows
 the reply. Speed changes the gaps for recorded birds, while Pitch changes the
-playback rate. Leave Pitch at zero for the original pitch. Distance darkens
-both birds and crickets.
+playback rate. Leave Pitch at zero for the original pitch. Distance softens and darkens
+the songbirds. Mushikago has its own Distance and Seed for crickets.
 
 ## Selecting recordings
 

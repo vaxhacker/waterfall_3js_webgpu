@@ -1,4 +1,4 @@
-import { achievements, type Achievement } from './catalog'
+import { achievements, type Achievement } from '@waterfallsim/studio/achievements/catalog'
 
 /** What the foreman says. He is a regional manager at a waterfall company:
  * pleased with the numbers and with himself, kind, and brief. A line is

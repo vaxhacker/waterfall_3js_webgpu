@@ -1,7 +1,7 @@
-import { iceThickness } from '../sim/environment'
-import { iceShown } from '../sim/ice-cone'
-import { riverFlow } from '../sim/discharge'
-import type { Settings } from '../sim/settings'
+import { iceThickness } from '@waterfallsim/studio/scene/environment'
+import { iceShown } from '@waterfallsim/studio/scene/ice-cone'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The ice settings, in the order the Ice waterfall folder lists them. */
 export const icicleKeys = [

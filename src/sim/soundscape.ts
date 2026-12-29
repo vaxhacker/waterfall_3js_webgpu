@@ -1,15 +1,14 @@
-import type { NightGlass } from './night-glass'
-import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from './mood-design'
-import { noteOutputs, playableAt } from './note-output'
-import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
-import type { InsertState } from './insert-design'
-import type { SlideWorld } from './rock-slide'
-import type { Settings } from './settings'
+import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import type { InsertState } from '@waterfallsim/studio/scene/insert-design'
+import type { SlideWorld } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
-    | 'boilAway' | 'freeze' | 'fallDirection' | keyof SlideWorld | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'scriptureWords'>>
+    | 'boilAway' | 'freeze' | 'fallDirection' | keyof SlideWorld | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
 
 // Mirror the lateral flight and depth lanes in macaw.wgsl's birdVS.
 export function macawPosition(s: SoundScene, id: number, time: number) {
@@ -90,7 +89,6 @@ export function createSoundscape(
   nodes: ReturnType<typeof audioNodes>,
   inputs: { Birds: AudioNode; Choir: AudioNode; Drums: AudioNode },
   wind: AudioNode,
-  glass?: NightGlass,
 ) {
   const { ctx, set, filter, gain, oscillator, pan } = nodes
   const choir = gain(0)
@@ -216,7 +214,6 @@ export function createSoundscape(
     o.detune.linearRampToValueAtTime(cents - 5, time + length)
     const envelope = gain(0)
     envelope.gain.setValueCurveAtTime(arc, time, length)
-    glass?.play('vowel', envelope, time, chordPitch(s, s.audioRoot * interval) / 131.66, 1.2, 0, length)
     o.connect(envelope).connect(position).connect(throat)
     o.start(time)
     o.stop(time + length)
@@ -282,7 +279,7 @@ export function createSoundscape(
       mood = moodOf(s)
       for (const { ratio, interval } of singing) set(ratio.gain, tuned(s, interval), 0.12)
     }
-    set(motion.frequency, 1.4 / s.audioDrift)
+    set(motion.frequency, 1.4 / s.audioChoirDrift)
     if (vowel !== s.audioVowel) {
       vowel = s.audioVowel
       formants(vowel).forEach((frequency, i) => {
@@ -296,8 +293,8 @@ export function createSoundscape(
   function schedule(s: AudioDesign, now: number, horizon: number) {
     if (s.audioChoir && nextVoice < horizon) {
       const start = Math.max(now, nextVoice)
-      const length = Math.max(4, Math.min(18, s.audioDrift * 0.32))
-      sing(s, start, length, s.audioDetune)
+      const length = Math.max(4, Math.min(18, s.audioChoirDrift * 0.32))
+      sing(s, start, length, s.audioChoirDetune)
       nextVoice = start + length * (0.28 + 0.08 * Math.random())
     }
     if (s.audioCalls && nextCall < horizon) {
@@ -307,36 +304,4 @@ export function createSoundscape(
     }
   }
   return { update, schedule, pulse }
-}
-
-export function createTrails(nodes: ReturnType<typeof audioNodes>, tone: AudioNode, send: AudioNode) {
-  const { ctx, gain, filter, oscillator, set } = nodes
-  // Two unequal, slowly wandering paths cross on each repeat. Both loops
-  // lose energy on every pass regardless of the send or the dotted echo.
-  const trails = gain(0)
-  const split = ctx.createChannelSplitter(2)
-  const merge = ctx.createChannelMerger(2)
-  const input = gain(0)
-  tone.connect(input).connect(filter('highpass', 150)).connect(split)
-  merge.connect(trails).connect(send)
-  const paths = [0.73, 1.19].map((seconds, i) => {
-    const delay = ctx.createDelay(1.5)
-    delay.delayTime.value = seconds
-    oscillator(i ? 0.109 : 0.071)
-      .connect(gain(0.004))
-      .connect(delay.delayTime)
-    split.connect(delay, i)
-    const returnPath = delay.connect(filter('lowpass', i ? 2880 : 3490))
-    returnPath.connect(merge, 0, 1 - i)
-    return { delay, returnPath }
-  })
-  paths.forEach(({ returnPath }, i) => {
-    returnPath.connect(gain(0.56)).connect(paths[1 - i]!.delay)
-  })
-
-  return (s: AudioDesign) => {
-    const amount = s.audioOrbitOff >= .5 ? 0 : s.audioOrbit
-    set(input.gain, amount ? 1 : 0)
-    set(trails.gain, amount * 0.0064, 0.12)
-  }
 }

@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { gridDrive, valveBias, valveModel, valveModels, valveSag } from './valve-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { gridDrive, valveBias, valveModel, valveModels, valveSag } from '@waterfallsim/studio/scene/valve-design'
 
 const shapes = ['Low shelf', 'Bell', 'High shelf'] as const
 export const mistbankOptions = {

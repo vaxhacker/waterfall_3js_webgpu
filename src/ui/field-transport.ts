@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import type { FieldRegion } from '../sim/field-design'
-import type { FieldReading } from '../sim/field-monitor'
-import { chassis, fittings, headBlock } from './field-capsules'
+import type { FieldRegion } from '@waterfallsim/studio/scene/field-design'
+import type { FieldReading } from '@waterfallsim/studio/scene/field-monitor'
+import { chassis, fittings, headBlock } from '@waterfallsim/studio/ui/field-capsules'
 import styles from './styles/field-transport.css'
 
 type Loop = Extract<FieldReading, { state: 'loop' }>

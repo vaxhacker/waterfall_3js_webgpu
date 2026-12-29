@@ -1,13 +1,13 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
-import { channelStatus } from './channel-status'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
 import { html, type PropertyValues } from 'lit'
-import { grainStudies } from '../sim/grain-studies'
-import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
-import { RackConnection } from './rack-audio'
-import { InstrumentPanel } from './instrument-panel'
-import './grain-display'
+import { grainStudies } from '@waterfallsim/studio/scene/grain-studies'
+import { addChainRoutes, suggestedRoutes } from '@waterfallsim/studio/scene/sidechain-presets'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import '@waterfallsim/studio/ui/grain-display'
 import styles from './styles/grain-studio.css'
 
 const plate = html`<svg viewBox="0 0 196 33" aria-hidden="true" fill="currentColor" fill-rule="evenodd">
@@ -143,7 +143,7 @@ export class GrainStudio extends InstrumentPanel {
     return html`<section class="rack" aria-label=${appTitles.grains}>
       <header>
         <h2 aria-label=${appTitles.grains}>${plate}</h2>
-        <span class="scope">Sets Grains, Falls, recording level, tempo, root and effects.</span>
+        <span class="scope">Live studies use the Falls signal before its fader.</span>
         <preset-picker .scene=${this.scene} instant compact subject="Live waterfall studies" .settings=${this.own} .bank=${appBanks.grains}></preset-picker>
       </header>
       <div class="monitor">
@@ -168,7 +168,7 @@ export class GrainStudio extends InstrumentPanel {
           ${this.dial('audioGrainHold', 'Grain plateau')}
         </section>
         <section class="bank pitch">
-          <h3>Pitch &amp; bursts <span>${s.audioResonance ? `Root ${s.audioRoot} Hz` : 'Q affects pads only'}</span></h3>
+          <h3>Pitch &amp; bursts <span>${s.audioResonance ? `Root ${+this.tunedHz(s.audioRoot).toFixed(1)} Hz` : 'Q affects pads only'}</span></h3>
           ${this.dial('audioPitch', 'Transpose')}
           ${this.dial('audioResonance', 'Tuned grains')}
           ${this.dial('audioGrainQ', 'Grain Q')}

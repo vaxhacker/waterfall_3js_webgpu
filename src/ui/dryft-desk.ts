@@ -1,7 +1,7 @@
-import type { Family } from '../sim/mote-air'
-import { airKeys, type MoteLayer, moteLayers } from '../sim/mote-layers'
-import type { Parameter } from '../sim/settings'
-import type { RegulatorForm } from './regulator-art'
+import type { Family } from '@waterfallsim/studio/scene/mote-air'
+import { airKeys, type MoteLayer, moteLayers } from '@waterfallsim/studio/scene/mote-layers'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import type { RegulatorForm } from '@waterfallsim/studio/ui/regulator-art'
 
 /** One page of controls. `axes` are the two settings its grip on the picture
  * moves, across and up. `down` turns the second one over. */

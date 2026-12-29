@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Lost Property: things that have turned up in the wrong place. The words,
 // the sound and the exits are in lost-property-tour.ts.

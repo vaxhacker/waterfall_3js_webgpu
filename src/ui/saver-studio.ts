@@ -1,19 +1,19 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { videoPreview } from './video-preview'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { videoPreview } from '@waterfallsim/studio/ui/video-preview'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import type { VideoFeed } from '../gpu/video-monitor'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 import {
   currentSaver, hasSaver, saverEdited, saverFamilies, saverKeys, saverLevels, saverPower, saverPrograms, saverResets,
   type SaverDial, type SaverProgram,
-} from '../sim/saver-programs'
-import { controls, type Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import { displayValue } from './parameter-help'
-import { matchesRecipe } from './preset-picker'
-import { paintSaverLogo, saverIcon } from './saver-art'
-import { saverLayers as layers } from './saver-layers'
+} from '@waterfallsim/studio/scene/saver-programs'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
+import { paintSaverLogo, saverIcon } from '@waterfallsim/studio/ui/saver-art'
+import { saverLayers as layers } from '@waterfallsim/studio/ui/saver-layers'
 import styles from './styles/saver-studio.css'
 
 type Layer = typeof layers[number]

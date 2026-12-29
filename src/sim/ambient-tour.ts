@@ -1,7 +1,8 @@
-import { once } from './once'
-import { environmentPresets } from './audio-design'
-import { preset, presets, type Settings } from './settings'
-import type { Cue, Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { environmentPresets } from '@waterfallsim/studio/scene/audio-design'
+import { preset, presets, type Settings } from '@waterfallsim/studio/scene/settings'
+import { tidyRoutes } from '@waterfallsim/studio/scene/shoot'
+import type { Cue, Tour } from '@waterfallsim/studio/scene/tours'
 
 // Twelve bars per movement at 64 BPM, including the passage into the next
 // location. The clocks are deliberately independent so a held shot can play
@@ -15,7 +16,8 @@ function movement(
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error(`Missing Environments scene ${scene}`)
   const patch = environmentPresets[mix]
-  const resolved = once((): Settings => ({
+  // This mix replaces the scene's patching, including any sidechain sources.
+  const resolved = once((): Settings => tidyRoutes({
     ...preset(index),
     ...patch,
     intro: 0,
@@ -39,7 +41,7 @@ function movement(
     ...shot,
     routes: {
       audioPlayhead: 10,
-      audioOrbit: 4,
+      audioWidth: 4,
       audioVowel: 8,
       ...shot.routes,
     },
@@ -124,7 +126,7 @@ export const environments: Tour = {
         fireflies: 166,
         mist: 36,
         shafts: 43,
-        routes: { fallGap: 1, shafts: 4, groundFog: 8, audioPulse: 1, audioEcho: 4, audioChoir: 8 },
+        routes: { fallGap: 1, shafts: 4, groundFog: 8, audioPulse: 1, audioEarly: 4, audioChoir: 8 },
         routeAmounts: { groundFog: { 8: -0.58 } },
       },
     ),
@@ -143,8 +145,8 @@ export const environments: Tour = {
         skyDrift: -0.18,
         tintWaterHue: 187,
         tintWaterAmount: 28,
-        routes: { rain: 1, windows: 4, tintWaterAmount: 8, audioNoise: 1, audioBeat: 4, audioEcho: 8 },
-        routeAmounts: { audioNoise: { 1: 0.5 }, audioEcho: { 8: -0.7 } },
+        routes: { rain: 1, windows: 4, tintWaterAmount: 8, audioNoise: 1, audioBeat: 4, audioEarly: 8 },
+        routeAmounts: { audioNoise: { 1: 0.5 }, audioEarly: { 8: -0.7 } },
       },
     ),
     movement(

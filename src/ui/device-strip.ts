@@ -1,9 +1,9 @@
-import { LitElement, html, nothing } from 'lit'
-import type { Settings,Parameter } from '../sim/settings'
-import type { Recipes } from './preset-picker'
-import { foundation } from './foundation'
-import { effectPower } from './device-power'
-import './preset-picker'
+import { LitElement, html, nothing, type TemplateResult } from 'lit'
+import type { Settings,Parameter } from '@waterfallsim/studio/scene/settings'
+import type { Recipes } from '@waterfallsim/studio/ui/preset-picker'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { effectPower } from '@waterfallsim/studio/ui/device-power'
+import '@waterfallsim/studio/ui/preset-picker'
 import styles from './styles/device-strip.css'
 
 /** Power and immediate preset recall apply only to this device.
@@ -11,7 +11,7 @@ import styles from './styles/device-strip.css'
 export class DeviceStrip extends LitElement {
   static override properties = {
     field:{}, label: {}, hint: {}, subject: {}, mix: {},
-    recipes:{attribute:false}, settings:{attribute:false},
+    recipes:{attribute:false}, diagrams:{attribute:false}, settings:{attribute:false},
   }
   static override styles=[...foundation,styles]
   declare field:Parameter
@@ -19,6 +19,7 @@ export class DeviceStrip extends LitElement {
   declare label:string
   declare hint?:string
   declare subject?:string
+  declare diagrams?:Readonly<Record<string, TemplateResult>>
   declare recipes?:Recipes<Settings>
   declare settings:Settings
   protected override render(){
@@ -28,7 +29,7 @@ export class DeviceStrip extends LitElement {
         <slot name="modulation"></slot>
       </div>
       ${this.recipes? html`<preset-picker instant compact .subject=${this.subject || this.label}
-        .recipes=${this.recipes} .settings=${this.settings}></preset-picker>`:nothing}
+        .recipes=${this.recipes} .diagrams=${this.diagrams} .settings=${this.settings}></preset-picker>`:nothing}
       <slot></slot>
     </div>`
   }

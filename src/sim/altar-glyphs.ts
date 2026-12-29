@@ -1,4 +1,4 @@
-import { altarMarks, type AltarMark } from './altar'
+import { altarMarks, type AltarMark } from '@waterfallsim/studio/scene/altar'
 
 // Metres in the stone's front plane, +Y up. The projected preview, picker
 // outlines and WebGPU distance functions take their strokes from this set.

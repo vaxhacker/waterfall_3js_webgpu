@@ -1,8 +1,8 @@
-import { treesOf } from '../gpu/christmas/sites'
-import { herdOf } from '../gpu/deer-sites'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import type { Occupant } from './world'
+import { treesOf } from '@waterfallsim/studio/graphics/christmas/sites'
+import { herdOf } from '@waterfallsim/studio/graphics/deer-sites'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Occupant } from '@waterfallsim/studio/placement/world'
 
 /** Reserve trunks separately from crowns, and include the bends in a walk. */
 export function occupied(s: Settings, terrain: Terrain) {

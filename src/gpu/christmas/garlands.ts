@@ -1,6 +1,6 @@
-import type { XmasGarland, XmasTheme } from '../../sim/christmas'
-import { themeColors, type Color } from './baubles'
-import type { Sight, XmasPart } from './parts'
+import type { XmasGarland, XmasTheme } from '@waterfallsim/studio/scene/christmas'
+import { themeColors, type Color } from '@waterfallsim/studio/graphics/christmas/baubles'
+import type { Sight, XmasPart } from '@waterfallsim/studio/graphics/christmas/parts'
 import {
   boughPoint,
   dice,
@@ -10,8 +10,8 @@ import {
   twigsOf,
   type ChristmasTree,
   type Point3,
-} from './shape'
-import { drawings } from './passes'
+} from '@waterfallsim/studio/graphics/christmas/shape'
+import { drawings } from '@waterfallsim/studio/graphics/christmas/passes'
 
 const gold: Color = [1, 0.7, 0.3],
   silver: Color = [0.78, 0.82, 0.88]

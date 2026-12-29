@@ -1,3 +1,77 @@
+// A first scheduled note can precede the first audible sample by several
+// blocks. Report the frame of each ear once, even if one never starts.
+export const onsetSource = `
+  class Onset extends AudioWorkletProcessor {
+    left = -1
+    right = -1
+    remaining = Math.ceil(sampleRate * .25)
+    process(inputs, outputs) {
+      if (this.remaining <= 0) return false
+      const channels = inputs[0]
+      const frames = outputs[0][0].length
+      for (let i = 0; i < frames; i++) {
+        if (this.left < 0 && Math.abs(channels[0]?.[i]) > 1e-6) this.left = currentFrame + i
+        if (this.right < 0 && Math.abs(channels[1]?.[i]) > 1e-6) this.right = currentFrame + i
+      }
+      this.remaining -= frames
+      if ((this.left < 0 || this.right < 0) && this.remaining > 0) return true
+      this.remaining = 0
+      this.port.postMessage([this.left, this.right])
+      return false
+    }
+  }
+  registerProcessor('onset-probe', Onset)
+`
+
+export function estimatedOutputMs(frame, rate, stamp) {
+  if (!Number.isFinite(frame) || frame < 0 || !Number.isFinite(rate) || rate <= 0) return null
+  if (!Number.isFinite(stamp?.contextTime) || !Number.isFinite(stamp.performanceTime) ||
+    stamp.contextTime <= 0 || stamp.performanceTime <= 0) return null
+  // The paired timestamp already describes output. Adding either browser
+  // latency estimate to it again would count part of the trip twice.
+  return stamp.performanceTime + 1000 * (frame / rate - stamp.contextTime)
+}
+
+// Install after the user gesture. Keep setup time separate from startup
+// and from the first play call. A silent monitor never feeds the recording.
+export async function prepareOnset(output) {
+  const ctx = output.context
+  const url = URL.createObjectURL(new Blob([onsetSource], { type: 'text/javascript' }))
+  try {
+    await ctx.audioWorklet.addModule(url)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+  return () => {
+    const node = new AudioWorkletNode(ctx, 'onset-probe')
+    const started = performance.now()
+    const origin = ctx.currentTime
+    const result = new Promise(resolve => {
+      const finish = (frames, timedOut = false) => {
+        clearTimeout(timer)
+        node.port.onmessage = null
+        output.disconnect(node)
+        node.disconnect()
+        node.port.close()
+        const stamp = ctx.getOutputTimestamp?.()
+        const usable = stamp && Math.abs(performance.now() - stamp.performanceTime) < 500 &&
+          estimatedOutputMs(0, ctx.sampleRate, stamp) !== null
+        const timestamp = usable ? stamp : null
+        const ears = frames.map(frame => {
+          const time = estimatedOutputMs(frame, ctx.sampleRate, timestamp)
+          return { frame, graphMs: frame < 0 ? null : 1000 * (frame / ctx.sampleRate - origin),
+            estimatedMs: time === null ? null : time - started }
+        })
+        resolve({ startMs: started, startSeconds: origin, timedOut, timestamp, ears })
+      }
+      const timer = setTimeout(() => finish([-1, -1], true), 1000)
+      node.port.onmessage = event => finish(event.data)
+    })
+    output.connect(node).connect(ctx.destination)
+    return result
+  }
+}
+
 // Optional long run of the same browser patch as the interruption regression.
 // The tap is silent. A UI analyser cannot see gaps between successive reads.
 const tap = `

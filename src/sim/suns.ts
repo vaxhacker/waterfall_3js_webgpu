@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { distantStar, type OrreryFrame } from './orrery'
-import type { Settings } from './settings'
-import { bowSource } from './water-light'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { distantStar, type OrreryFrame } from '@waterfallsim/studio/scene/orrery'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bowSource } from '@waterfallsim/studio/scene/water-light'
 
 export const suns = defineDials({
   sunBPower: [

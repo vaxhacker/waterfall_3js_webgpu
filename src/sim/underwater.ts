@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // A negative first tick is the historic coupling. Zero must mean no light
 // (or no particles) even in a scene with bright caustics and lots of air.

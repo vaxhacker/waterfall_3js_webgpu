@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
-import { opposite, type Crossfader } from '../sim/crossfader'
-import { videoKeys } from './video-transport'
-import { icon } from './icons'
-import { MixPiece } from './mix-part'
+import { opposite, type Crossfader } from '@waterfallsim/studio/scene/crossfader'
+import { videoKeys } from '@waterfallsim/studio/ui/video-transport'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { MixPiece } from '@waterfallsim/studio/ui/mix-part'
 import actions from './styles/mix-actions.css'
 import button from './styles/mix-button.css'
 

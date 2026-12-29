@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
-import { emit } from './events'
-import { radioPlace } from './radio-keys'
+import { rockMaterialNames, type RockMaterial } from '@waterfallsim/studio/scene/placed-rocks'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { radioPlace } from '@waterfallsim/studio/ui/radio-keys'
 import styles from './styles/stone-chips.css'
 
 /** The twelve stones, each a square cut from it.

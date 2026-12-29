@@ -1,11 +1,11 @@
-import { LIP } from '../sim/nappe'
-import type { Settings } from '../sim/settings'
-import { designSurface, fract, type DesignTransit } from '../sim/designer-flow'
-import { filaments, type SheetContext } from './designer-filaments'
-import { paintSheet, projectSheet } from './designer-sheet'
-import type { DesignerBank } from './designer-programs'
-import { grid, measurements } from './designer-survey'
-import { projection, type Camera, type Projection, type Surface, type Pixel } from './designer-view'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { designSurface, fract, type DesignTransit } from '@waterfallsim/studio/scene/designer-flow'
+import { filaments, type SheetContext } from '@waterfallsim/studio/ui/designer-filaments'
+import { paintSheet, projectSheet } from '@waterfallsim/studio/ui/designer-sheet'
+import type { DesignerBank } from '@waterfallsim/studio/ui/designer-programs'
+import { grid, measurements } from '@waterfallsim/studio/ui/designer-survey'
+import { projection, type Camera, type Projection, type Surface, type Pixel } from '@waterfallsim/studio/ui/designer-view'
 
 export interface DesignerJob {
   settings: Settings

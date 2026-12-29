@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { displayValue } from './parameter-help'
-import { advice } from './advice'
-import { controls, type Parameter } from '../sim/settings'
-import { emit } from './events'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from './styles/focus.css'
 import styles from './styles/thumb-wheel.css'
 

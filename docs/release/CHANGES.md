@@ -2,6 +2,25 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.23.0 · Shape the mix on the Pacific coast
+
+- Open Tours → Where the Falls Meet the Pacific. Follow four imagined waterfalls from the bluffs at Torrey Pines to the shallows at La Jolla Shores. Try changing the swell as the water meets the beach.
+- In Noise Machine, choose white, pink or brown noise. Try Ocean waves or Crosscurrents for breaking surf. Two independent LFOs can move the level, tone and stereo position.
+- Open SPECTRASCOPE → Levels to compare estimated true peaks in dBTP with 300 ms RMS in dBFS for each channel. Loudness shows LUFS and the highest true peak for the pass. Changing the source starts a fresh measurement.
+- Move the Equalizer cursor through a narrow notch. It reads the response at the frequency shown, down to the −120 dB display limit. New curves and older strip edits share the full Q range from 0.05 to 20.
+- Watch filter changes scroll through Equalizer history. Add EQ+ to a rack, compare thirteen circuits and move the board before or after another processor.
+- Use the Master Stereoizer to narrow the mix to mono or widen it to 200%. Reset strips and returns keeps Master effects, levels and bypass settings intact.
+- Set the Master limiter while listening, then choose WAV or MP3 when exporting. The export controls keep their own settings.
+- In Field recorder, move the microphones and solo one to hear its contribution. Keep a placement, compare it with another and restore it without changing the take.
+- Set the distance and seed for Mushikago separately from Aviary. Older scenes start with the distance and seed the birds and crickets shared when you saved them.
+- Mix three envelopes in Octopus and send the result to as many as eight controls. Each arm can also follow its own sidechain.
+- Open Hidden Sanctuary to hear how flow, wind and impacts drive the mix. Inspect the connections in Sens0R or disconnect them to hear the steady waterfall.
+- Use Farbank to steer mist over the river. Visit Multnomah Falls in LENS to follow both drops, then watch where logs and returning droplets meet the water.
+- Look for forked antlers in HUSH and compare coats in FELIS. Open Hey Dude! to visit the horses at the Waterfall Co. Guest Ranch.
+- Save controller layouts for more than one pad. On supported controllers, try speaker cues and adjust feedback in the Haptics channel.
+- Find Entrances in Apps. In Explorer, follow a setting to its editor and use the keyboard focus outline to see which control will move.
+- WaterfallScript replaces WaterfallLISP. Try a TypeScript expression in its console, or build an app from one of the six Studio SDK examples.
+
 ## 1.22.0 · Visit 27 North Carolina waterfalls
 
 - Open Tours → North Carolina Waterfalls. Follow the smooth slab at Sliding Rock, the split above Linville Falls and the last drop at Window Falls. Each stop shows the same water from three angles. Pick a stop in Scenes to edit it.
@@ -71,7 +90,7 @@
 - Give a custom tour an opening title. Turn on Lead-in beside its name in Tour Editor. Choose a look in Style, then rename the tour to change the words.
 - Open KEYBINDINGZ while you fly in PATHFINDER. You can see the pilot controls move as you use the sticks and triggers. The flight leaves the scene controls alone.
 - Cancel an A/B preview and your running fades keep moving. If a tour ends while you hold a slider, it stays under your hand.
-- Star a goal in Achievements to keep it on a sticky note while you play. Click its title to reopen the card. Hide the note without losing the list, or undo Unstar All. Your unlocks stay with you.
+- Star a goal in Achievements to keep it on a sticky note while you play. Click its title to reopen the card. Hide the note without losing the list. Your unlocks stay with you.
 - Resize WF2080, Scripture or Didgeridoo to keep more of the water in view. Their labels and controls fit narrow windows more closely.
 - With a rhythm playing, open Apps and choose BEAT DEVIL in the Sound group. Choose Sun to dip another strip on each hit, Mars for two dips or Salt to turn it off.
 - The TOASTER button is back on the A/B fader. In Tour Editor, choose TOASTER on the outgoing cue, try Moves → Page peel and drag the playhead through the exit. Undo restores the previous transition.
@@ -97,7 +116,7 @@
 - In Glitch & Bash, choose Data bus under the monitor to reveal six more digital effects. Select Signal to go back to the first eight knobs. Both sets can work on the same frame.
 - Open Apps → Rhythm → PX-24 and press Run. Track A pulses the low roar while track B moves the mist. Give each track a different length or use Glide to smooth a step.
 - In Channel mixer, choose Add effect to try SPACEDUB, Comb filter or the new BLKH0LE presets. Hold freezes the reverb while you press it. Changing Drive or filter cutoff on a held note now moves smoothly between settings. Stereo trails and Spectral delay keep playing across delay changes, including a 375 ms repeat.
-- Try the six Bass wave positions in Tiny Acid. Changing the Synth preset keeps your chosen wave and level. In Field recorder, switch Night glass bank to Marsh radio for Legowelt instruments over the water.
+- Try the six Bass wave positions in Tiny Acid. Changing the Synth preset keeps your chosen wave and level.
 - In Aviary, choose Keel toucan to see the shape of its call. Try the Legowelt synth mix, then change Pitch, Speed or Answer to hear how the next phrase changes.
 - Listener volume stays with you when a new scene loads. Moving the A/B fader by hand cancels a waiting sweep. Undo and mixer changes follow the scene you are editing.
 - Play The River Collects Rocks to compare travertine, rose granite, malachite and blue agate from a distance and up close. Where the Tide Turns follows the shadows on rippled sand.
@@ -123,7 +142,7 @@
 - In Chant, drag across the waterfall to change the vowel, or up and down to transpose. A moving control no longer shifts the starting point of your next edit.
 - The gallery now has 534 scenes. Bookmarks for the 50 retired scenes open their replacements. Edited copies keep their settings. Favorites and ratings stay with the original scene. All 92 tours keep their 667 cues.
 - In ALT4R, choose Monolith for a plain black slab. In WRLDS.WRL, open Materials to pick a shape and finish for each model.
-- Open Apps → ACHIEV~1.EXE → Playtest for 35 new challenges. Filter by To do, try one with a friend and keep a local report. PELT is now called MOSS.
+- Achievements gained 35 challenges for trying out the simulator. PELT is now called MOSS.
 - Switch on Hard floor and raise Hydraulic erosion to see fast water pick up sediment and slow water deposit it. Turn up Floating debris to follow wooden crates through the current.
 - Dive beneath the falls to see sun shafts bend at the moving surface. Above water, rain rings drift with the pool, wet rocks dry in the wind and the mist bow moves with gusts.
 - In Performance → Graphics, set Water ray tracing to Auto. Reflections can drop in resolution as the GPU gets busy and recover when it has time to spare. On supported devices, the Performance monitor shows how long each water and lighting pass takes.

@@ -1,9 +1,9 @@
-import { orbitAt } from '../../sim/orrery'
-import { escapeCount, orbitStep, type OrbitShape } from '../../sim/math-figures'
-import type { Settings } from '../../sim/settings'
-import { plotInk, type PlotPen, type Point } from '../plot-pen'
-import { sky } from './light'
-import { show, steps, type MathFigure } from './frame'
+import { orbitAt } from '@waterfallsim/studio/scene/orrery'
+import { escapeCount, orbitStep, type OrbitShape } from '@waterfallsim/studio/scene/math-figures'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { plotInk, type PlotPen, type Point } from '@waterfallsim/studio/ui/plot-pen'
+import { sky } from '@waterfallsim/studio/ui/math-figures/light'
+import { show, steps, type MathFigure } from '@waterfallsim/studio/ui/math-figures/frame'
 
 const ramp = [[7, 22, 28], [20, 72, 110], [51, 140, 237], [190, 225, 250], [255, 214, 120], [231, 102, 36], [60, 20, 40]] as const
 const shades = steps(256).map((i) => {
