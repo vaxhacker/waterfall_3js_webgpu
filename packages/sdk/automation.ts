@@ -100,8 +100,8 @@ function argumentsFor(tool: AppCommand, input: unknown) {
         const spec = Object.hasOwn(schema.properties ?? {}, key) ? schema.properties?.[key] : undefined
         if (unsafe.has(key) || key.length > 128 || (!spec && schema.additionalProperties === false))
           throw Error('Unknown argument for ' + label + ' · ' + key.slice(0, 80))
-        const descriptor = Object.getOwnPropertyDescriptor(value, key)!
-        if (!descriptor.enumerable || !('value' in descriptor)) throw Error('Expected plain data.')
+        const descriptor = Object.getOwnPropertyDescriptor(value, key)
+        if (!descriptor?.enumerable || !('value' in descriptor)) throw Error('Expected plain data.')
         check(descriptor.value, spec ?? {}, key, depth + 1)
       }
     } else if (value !== null && typeof value !== 'boolean') throw Error('Expected JSON arguments.')
@@ -162,8 +162,10 @@ export function scriptCommands(commands: readonly AppCommand[], staged = false) 
         for (const key of values.slice(1)) {
           if (typeof key !== 'string' || !schema.properties || !Object.hasOwn(schema.properties, key))
             throw Error('Use a field listed by help("' + item.name + '").')
+          const field: Schema | undefined = schema.properties[key]
+          if (!field) throw Error('Missing schema for ' + key)
           required = !!schema.required?.includes(key)
-          schema = schema.properties[key]!
+          schema = field
         }
         const fields = Object.keys(schema.properties ?? {})
         const heading = values.length === 1 ? item.description : required ? 'Required.' : 'Optional.'

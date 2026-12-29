@@ -1,4 +1,3 @@
-import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { hardwareField } from '@waterfallsim/studio/scene/hardware'
 /**
  * Every setting of a scene: where it starts, its range, and the scenes that
