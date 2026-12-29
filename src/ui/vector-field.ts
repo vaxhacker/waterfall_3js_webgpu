@@ -97,17 +97,20 @@ export class VectorField extends PadControl {
     const own: FieldPlace = [base[axes[0]] / 100, base[axes[1]] / 100]
     wf33Blend(now[0], now[1], gains)
     const lights = corners.map((id, i) => `--${id}-on:${(gains[i]! ** 2).toFixed(3)}`).join(';')
-    const across = ([right]: FieldPlace) => (50 + 25 * right).toFixed(2)
-    const down = ([, up]: FieldPlace) => (41 - 25 * up).toFixed(2)
-    const track = way.map((place, i) => `${i ? 'L' : 'M'}${across(place)} ${down(place)}`).join('')
-    const x = 25 * now[0], y = -15 - 25 * now[1]
+    const across = ([right]: FieldPlace) => 50 + 25 * right
+    const down = ([, up]: FieldPlace) => 41 - 25 * up
+    const track = way.map((place, i) => `${i ? 'L' : 'M'}${across(place).toFixed(2)} ${down(place).toFixed(2)}`).join('')
+    // The fixed bearing, bezel and shaft share one center. The hand and
+    // its travel stay above that center when the joystick is at rest.
+    const pivot = 53
+    const x = across(now) - 50, y = down(now) - pivot
     // Project a circular grip perpendicular to the rod. Its minor axis
     // shortens with the tilt and its rim extends back toward the pivot.
     const reach = Math.hypot(x, y), bearing = Math.atan2(x, -y)
     const tilt = Math.min(1, reach / 55)
     const shaft = `height:${reach}%;transform:rotate(${bearing}rad)`
     const grip = `--bearing:${bearing}rad;--face:${Math.sqrt(1 - tilt ** 2)};--rim:${tilt * 5}cqi`
-    return html`<div class="well" style=${lights} role="group" tabindex="0" aria-label="Vector control" data-tip=${this.hint || nothing}
+    return html`<div class="well" style=${`${lights};--pivot:${pivot}%`} role="group" tabindex="0" aria-label="Vector control" data-tip=${this.hint || nothing}
         aria-description=${`Left–right ${base[axes[0]]}, down–up ${base[axes[1]]}. Use arrow keys to move the stick. Shift moves ten steps.`}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop} @keydown=${inputDispatcher.focused(this.key)}>
       ${corners.map((id) => html`<i class="light ${id}"></i>`)}
@@ -119,7 +122,7 @@ export class VectorField extends PadControl {
         <i class="own" style=${`left:${across(own)}%;top:${down(own)}%`}></i>` : nothing}
       <i class="shaft" style=${shaft}></i>
       <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%;${grip}`}>
-        <i class="shade"></i><i class="cap" @pointerdown=${this.start}
+        <i class="cap" @pointerdown=${this.start}
           @dblclick=${(event: MouseEvent) => {
             event.stopPropagation()
             const [horizontal, vertical] = this.axes

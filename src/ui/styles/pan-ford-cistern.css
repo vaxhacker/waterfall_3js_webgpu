@@ -1,5 +1,5 @@
 /* The engraved plate starts at the bottom edge of the glass. Keeping it
-   in the last two grid rows lets the scope change height independently. */
+   in the controls row lets the scope change height independently. */
 article { isolation: isolate; }
 article::before {
   content: '';
@@ -9,16 +9,16 @@ article::before {
   z-index: -1;
   pointer-events: none;
   background: var(--cistern) center / 100% 100% no-repeat;
-  opacity: .19;
+  opacity: .24;
 }
 
-/* Focus on the central vault as the controls stack. On phones let the
+/* Focus on the waterfall as the controls stack. On phones let the
    reflection fade into the metal before the drawing gets too tall. */
 @container (width < 1180px) {
   article::before {
     grid-row: 3 / 4;
     background-size: 176% 100%;
-    opacity: .16;
+    opacity: .19;
   }
 }
 @container (width < 820px) {
