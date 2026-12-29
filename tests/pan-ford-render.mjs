@@ -404,14 +404,19 @@ async function checkHeadroom(page) {
     const water = { audioRoar: ford.defaults.audioRoar, audioSpray: ford.defaults.audioSpray }
     const run = async (audioLevel, patch) => (await play(12, preset('Slow ford', { audioPanFord: 80, audioLevel, ...patch }))).ears
     // Count the samples reaching the nonlinear part of the output guard.
-    const clipped = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > ford.guardKnee).length, 0) / ears[0].length / 2
+    const guarded = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > ford.guardKnee).length, 0) / ears[0].length / 2
     const loud = { audioPanFord: 100 }
+    const flood = await run(100, water)
+    const waterOnly = await run(100, { ...water, audioMixPanFordMute: 1 })
+    const difference = flood.map((ear, i) => ear.map((sample, j) => sample - waterOnly[i][j]))
     return {
-      alone: clipped(await run(100)), over: clipped(await run(100, { ...water, audioResponse: 100 })), flood: clipped(await run(100, water)),
+      alone: guarded(await run(100)), over: guarded(await run(100, { ...water, audioResponse: 100 })), flood: guarded(flood),
+      bassDbfs: level(difference, 0, 11),
       usual: level(await run(55, loud), 0, 11) - level(await run(40, loud), 0, 11),
     }
   })
-  console.log('Clipped at Master 100, %, by itself, over the water and over loud water, and Master 55 against 40, dB:', JSON.stringify(rows))
+  console.log('Master 100 above guard knee (%), audible difference from muted bass (dBFS), Master 55 against 40 (dB)', JSON.stringify(rows))
+  assert.ok(rows.bassDbfs > -30, 'the bass remains audible over the water')
   assert.ok(rows.alone < 0.05 && rows.over < 0.05 && rows.flood < 1, 'the bass fits')
   assert.ok(Math.abs(rows.usual - 20 * Math.log10(55 / 40)) < 0.05, `Master 55 plays it as it is: ${rows.usual} dB`)
 }

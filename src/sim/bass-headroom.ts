@@ -76,9 +76,11 @@ function register(kernel: typeof headroomKernel, name: string) {
 const processor = 'bass-headroom'
 const install = audioModule(() => `(${register.toString()})(${headroomKernel.toString()}, '${processor}')`)
 
-/** Up to the default Master the bass plays exactly as it is. Above it, the bass
- * may lose a little more than Master adds, but never goes away under loud water. */
-const floorAt = (level: number) => Math.min(1, audioDefaults.audioLevel / Math.max(1, level)) ** 1.75
+/** Leave the bass untouched through the default Master level. When the
+ * water needs the room, the squared ratio cancels the extra Master gain
+ * and lets the bass yield by the same amount again. At 100 it keeps
+ * 30.25% of its gain even under a sustained peak. */
+const floorAt = (level: number) => Math.min(1, audioDefaults.audioLevel / Math.max(1, level)) ** 2
 
 /** Lets the bass through 5 ms late, and holds it back where a raised Master
  * would drive it into the output guard. Only the bass changes. The delay is
