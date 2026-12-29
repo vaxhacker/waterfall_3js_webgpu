@@ -9,12 +9,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      import { flowIntensity } from './src/sim/deck-level'
+      import { flowSensor } from './src/sim/scene-detectors'
       import { guardKnee } from './src/sim/limiter'
       import { SoundMixer } from './src/sim/sound-morph'
       import { defaults, controls } from './src/sim/settings'
       import { panFordPresets } from './src/sim/pan-ford-design'
       import { fordPhrase } from './src/sim/pan-ford-score'
-      window.ford = { guardKnee, SoundMixer, defaults, controls, panFordPresets, fordPhrase }
+      window.ford = { flowIntensity, flowSensor, guardKnee, SoundMixer, defaults, controls, panFordPresets, fordPhrase }
     `,
   },
   loader: { '.bin': 'binary', '.webp': 'dataurl' },
@@ -407,11 +409,20 @@ async function checkHeadroom(page) {
     // Count the samples reaching the nonlinear part of the output guard.
     const guarded = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > ford.guardKnee).length, 0) / ears[0].length / 2
     const loud = { audioPanFord: 100 }
+    // Feed the resolved Sens0R reading for the original 10 / 10 scene.
+    // The offline mixer's legacy positional arguments no longer supply it.
+    const follow = { ...water, audioResponse: 100 }
+    const linked = {
+      ...follow, audioWaterInput: 100 * ford.flowIntensity(10, 10),
+      routes: { audioWaterInput: 16 }, routeAmounts: { audioWaterInput: { 16: 1 } },
+      chainLanes: { audioWaterInput: ford.flowSensor.level },
+    }
     const flood = await run(100, water)
     const waterOnly = await run(100, { ...water, audioMixPanFordMute: 1 })
     const difference = flood.map((ear, i) => ear.map((sample, j) => sample - waterOnly[i][j]))
     return {
-      alone: guarded(await run(100)), over: guarded(await run(100, { ...water, audioResponse: 100 })), flood: guarded(flood),
+      alone: guarded(await run(100)), over: guarded(await run(100, linked)), flood: guarded(flood),
+      unlinked: guarded(await run(100, follow)),
       flood44100: guarded(await run(100, water, 44100)), flood48000: guarded(await run(100, water, 48000)),
       bassDbfs: level(difference, 0, 11),
       usual: level(await run(55, loud), 0, 11) - level(await run(40, loud), 0, 11),
@@ -420,6 +431,7 @@ async function checkHeadroom(page) {
   console.log('Master 100 above guard knee (%), audible difference from muted bass (dBFS), Master 55 against 40 (dB)', JSON.stringify(rows))
   assert.ok(rows.bassDbfs > -30, 'the bass remains audible over the water')
   assert.ok(rows.alone < 0.05 && rows.over < 0.05, 'the bass fits alone and with water response enabled')
+  assert.ok(rows.unlinked < 1 && rows.unlinked > rows.over, 'without a Flow connection the loud water stays up')
   for (const [rate, percent] of [[24000, rows.flood], [44100, rows.flood44100], [48000, rows.flood48000]])
     assert.ok(percent < 1, `${rate} Hz with loud water reached the guard on ${percent}% of samples`)
   assert.ok(Math.abs(rows.usual - 20 * Math.log10(55 / 40)) < 0.05, `Master 55 plays it as it is: ${rows.usual} dB`)
