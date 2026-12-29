@@ -518,7 +518,9 @@ The wheel remembers up to two minutes. Hold it still to brake. Select **SCRUBZ**
 
 Click the time counter to go live. **↶ Back** returns to the exact sound you left while that moment is still on the tape. The same point is available from Volume and SCRUBZ. It expires when the recording wraps past it or the tape goes to sleep. You can also start a fresh rewind straight away. Arrow keys jump between positions with a short crossfade. Dragging the wheel bends the pitch and very fast searches get quieter. See [how the tape works](audio/TAPE-TRANSPORT.md).
 
-**SCRUBZ** has a second view of the same tape. Flick its wheel and switch between **Direct** for a quick stop, **Studio** for the original feel, and **Glide** for a long coast. **Torque** sets how quickly the tape reaches your hand speed. **Inertia** sets how far it coasts after release. **Brake** sets how quickly a steady finger stops it. Drag a knob up or right, hold Shift for fine changes, or double-click to restore that knob. The three settings stay in this browser when local storage is available. The audio stays in memory and disappears when the sound engine closes.
+**SCRUBZ** has a second view of the same tape. Turn the outer rim counterclockwise to rewind or clockwise to advance. Drag across the hub for the familiar horizontal motion. Double-click the large wheel or press **Reel** or **Vinyl** to change its scale. A reel turn moves six seconds. A vinyl turn moves 1.8 seconds at 33⅓ RPM. The sound continues where you left it when you switch.
+
+Flick the wheel and switch between **Direct** for a quick stop, **Studio** for the original feel, and **Glide** for a long coast. **Torque** sets how quickly the tape reaches your hand speed. **Inertia** sets how far it coasts after release. **Brake** sets how quickly a steady finger stops it. Drag a knob up or right, hold Shift for fine changes, or double-click to restore that knob. The three settings stay in this browser when local storage is available. The audio stays in memory and disappears when the sound engine closes.
 
 ## Score a scene
 

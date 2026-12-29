@@ -484,7 +484,17 @@ export async function checkSpeakerTape(fixture, page) {
     await app.getByRole('button', { name: 'Back to previous tape position' }).click()
     await page.waitForFunction(el => el.position.behind >= .89 && el.position.speed === 1,
       await app.locator('tape-jog').elementHandle())
+    // The centre still accepts the horizontal gesture. The rim is
+    // angular. Changing its scale must not brake the passing tape.
+    const replay = await deck.getAttribute('aria-valuenow')
+    await deck.dblclick()
+    const vinyl = app.getByRole('button', { name: 'Vinyl', exact: true })
+    const reel = app.getByRole('button', { name: 'Reel', exact: true })
+    assert.equal(await vinyl.getAttribute('aria-pressed'), 'true')
+    assert.equal(await deck.getAttribute('aria-valuenow'), replay)
     await app.screenshot({ path: '.cache/scrubz-replay.png' })
+    await reel.click()
+    assert.equal(await deck.getAttribute('aria-valuenow'), replay)
     await app.getByRole('button', { name: 'Return to live sound' }).click()
     await app.getByRole('button', { name: 'Back to previous tape position' }).waitFor()
     await app.screenshot({ path: '.cache/scrubz-live.png' })
@@ -505,7 +515,27 @@ export async function checkSpeakerTape(fixture, page) {
       const box = await item.boundingBox()
       assert.ok(box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box))
     }
+    await reel.tap()
+    await app.screenshot({ path: '.cache/scrubz-reel-320.png' })
+    await vinyl.tap()
+    await app.screenshot({ path: '.cache/scrubz-vinyl-320.png' })
+    const rim = await deck.boundingBox()
+    assert.ok(Math.abs(rim.width - rim.height) < 1)
+    const radial = angle => ({
+      x: rim.x + rim.width * (.5 + .4 * Math.cos(angle)),
+      y: rim.y + rim.height * (.5 + .4 * Math.sin(angle)),
+    })
+    // Cross the angle seam in reverse. A discontinuity here would
+    // spend a whole forward turn at Live and swallow the rewind.
+    await finger('touchStart', radial(3.7))
+    for (const a of [3.5, 3.3, 3.1, 2.9, 2.7, 2.5]) await finger('touchMove', radial(a))
+    await finger('touchEnd')
+    await page.waitForFunction(el => el.position.behind > .12 && el.position.speed === 1,
+      await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
     await app.getByRole('button', { name: 'Glide' }).tap()
+    await app.getByRole('button', { name: 'Glide', pressed: true }).waitFor()
     assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
   } finally {
     await touch.detach()

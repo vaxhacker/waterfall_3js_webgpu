@@ -1709,6 +1709,7 @@
     "./ui/instruments/toxic/toxic": "./ui/instruments/toxic/toxic.ts",
     "./ui/interface-studio": "./ui/interface-studio.ts",
     "./ui/japanese-type": "./ui/japanese-type.ts",
+    "./ui/jog-platter": "./ui/jog-platter.ts",
     "./ui/json-files": "./ui/json-files.ts",
     "./ui/julia-fracter": "./ui/julia-fracter.ts",
     "./ui/jump-line": "./ui/jump-line.ts",

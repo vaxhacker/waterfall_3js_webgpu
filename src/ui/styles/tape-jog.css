@@ -71,10 +71,20 @@ button {
   gap: 10px;
   align-items: center;
 }
-:host([deck]) .well { grid-row: 1; grid-column: 1; }
-:host([deck]) .roller { height: 41px; }
+:host([deck]) .well { grid-area: 1 / 1; min-width:0; background:none; box-shadow:none; padding:0; }
+:host([deck]) .roller {
+  aspect-ratio:1; height:auto; margin:auto; width:min(100%,224px,39dvh);
+  background:radial-gradient(circle,#111 64%,#161615 66%,#41413a 67%,#131412 68%,transparent 70%);
+  border-radius:50%; cursor:grab; box-shadow:none;
+}
+:host([deck]) .roller:active { cursor:grabbing; }
+:host([deck]) .roller:focus-visible { outline:2px solid #ffb25c; outline-offset:1px; filter:none; }
+:host([deck]) .roller::before { content:none; }
+:host([deck]) .speed { background:#18140e; padding:7px 0; color:#ffad53; border:1px solid #50493b; border-radius:3px; }
+:host([deck]) .calibration { color:#d4cbb7; text-align:center; font-size:11px; letter-spacing:.08em; margin-top:8px; }
+
 :host([deck]) .top { grid-column: 2; display: grid; justify-content: stretch; gap: 3px; }
-:host([deck]) .counter { font-size: 14px; }
+:host([deck]) .counter { font-size: 14px; min-height:40px; }
 :host([deck]) .counter:disabled { font-size: 10px; }
 .speed { text-align: center; font: 700 12px/1.4 monospace; letter-spacing: .06em; }
 .adjust:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
