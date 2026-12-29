@@ -107,7 +107,8 @@ button:active { transform: translateY(5px); }
 .commands .fade { --lamp: #f8ca76; }
 button small { color: #372821; font: bold 12px/1.2 Arial,sans-serif; letter-spacing: 0; text-transform: none; }
 button:disabled,input:disabled { opacity: .55; cursor: default; }
-button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+button:focus-visible,summary:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+input[type=range]:focus-visible,select:focus-visible { background-color: #684010; }
 .lever,.strip { display: grid; grid-template-columns: auto minmax(0,1fr) 60px; align-items: center; gap: 10px; }
 .lever { margin-top: 9px; }
 .lever label,.strip h3 { text-transform: none; font: bold 14px/1.2 Arial,sans-serif; letter-spacing: 0; }
