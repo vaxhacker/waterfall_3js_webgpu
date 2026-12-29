@@ -1,5 +1,7 @@
 // The desk owns the clips, transport and device. The SDK owns each EQ.
-import { createEqualizer, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
+import { createEqualizer, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
+import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 
 interface Strip {
   load: number
@@ -12,6 +14,7 @@ interface Strip {
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 const strips = [newStrip(), newStrip()] as const
 let device: AudioContext | undefined
+let cancelEnd: (() => void) | undefined
 let startTime = 0
 let revision = 0
 const voices = new Map<Strip, ReturnType<typeof connect>>()
@@ -29,14 +32,15 @@ function connect(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer) {
   source.connect(eq.input)
   eq.output.connect(pan).connect(fader).connect(ctx.destination)
   return {
-    source,
+    source, seconds: eq.seconds,
     update() {
+      const before = eq.seconds
       eq.update(strip.settings)
       pan.pan.setTargetAtTime(strip.pan, ctx.currentTime, 0.008)
       fader.gain.setTargetAtTime(strip.volume, ctx.currentTime, 0.008)
+      return before !== eq.seconds
     },
     release() {
-      source.onended = null
       source.disconnect()
       eq.disconnect()
       pan.disconnect()
@@ -52,7 +56,7 @@ export function setStrip(track: 0 | 1, settings: OutputEQSettings, level: number
   strip.settings = settings
   strip.volume = volume
   strip.pan = pan
-  voices.get(strip)?.update()
+  return voices.get(strip)?.update()
 }
 
 // The preview is the peak across channels in each time bin, before processing.
@@ -99,6 +103,8 @@ export function elapsed() {
 
 export function stop() {
   revision++
+  cancelEnd?.()
+  cancelEnd = undefined
   for (const voice of voices.values()) {
     voice.source.stop()
     voice.release()
@@ -121,21 +127,20 @@ export async function play(offset: number, ended: () => void) {
     if (revision !== request) return
     for (const strip of strips) {
       if (!strip.buffer || strip.buffer.duration <= offset) continue
-      const voice = connect(ctx, strip, strip.buffer)
-      voices.set(strip, voice)
-      voice.source.onended = () => {
-        if (request !== revision) return
-        voice.release()
-        voices.delete(strip)
-        if (!voices.size) {
-          stop()
-          ended()
-        }
-      }
+      voices.set(strip, connect(ctx, strip, strip.buffer))
     }
-    // Schedule both sources against the same device clock.
-    startTime = ctx.currentTime + 0.05
-    for (const voice of voices.values()) voice.source.start(startTime, offset)
+    // The cursor follows the audible signal. Start slower processors first
+    // and keep them connected until the last sample reaches the output.
+    const tracks = [...voices.values()]
+    startTime = ctx.currentTime + 0.05 + Math.max(...tracks.map(track => track.seconds))
+    for (const track of tracks) track.source.start(startTime - track.seconds, offset)
+    const duration = Math.max(...tracks.map(track => track.source.buffer!.duration))
+    cancelEnd = atAudioTime(ctx, startTime + duration - offset, () => {
+      if (request !== revision) return
+      cancelEnd = undefined
+      stop()
+      ended()
+    })
   } catch (error) {
     if (request !== revision) return
     stop()
@@ -148,20 +153,26 @@ export async function play(offset: number, ended: () => void) {
 export async function mixdown() {
   const frames = Math.max(...strips.map(strip => strip.buffer?.length ?? 0))
   if (!frames) throw Error('Load an audio file first')
-  const ctx = new OfflineAudioContext(2, frames, 48000)
+  // OfflineAudioContext needs its final length before the first node exists.
+  const lead = Math.max(...strips.map(strip => {
+    if (!strip.buffer) return 0
+    const plan = eqPlan('audio', strip.settings)
+    return plan.wet ? masterDelay(48000, plan.engine, plan.oversample) : 0
+  }))
+  const ctx = new OfflineAudioContext(2, frames + lead, 48000)
   const tracks = strips.flatMap(strip => strip.buffer ? [connect(ctx, strip, strip.buffer)] : [])
   try {
-    for (const track of tracks) track.source.start(0)
-    return wave(await ctx.startRendering())
+    for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
+    return wave(await ctx.startRendering(), lead)
   } finally {
     for (const track of tracks) track.release()
   }
 }
 
 // Stereo 16-bit PCM. Keep the levels as mixed, clamping peaks to full scale.
-function wave(buffer: AudioBuffer) {
+function wave(buffer: AudioBuffer, lead: number) {
   let clipped = false
-  const bytes = buffer.length * 4
+  const bytes = (buffer.length - lead) * 4
   const view = new DataView(new ArrayBuffer(44 + bytes))
   function tag(at: number, name: string) {
     for (let i = 0; i < name.length; i++) view.setUint8(at + i, name.charCodeAt(i))
@@ -179,7 +190,7 @@ function wave(buffer: AudioBuffer) {
   tag(36, 'data')
   view.setUint32(40, bytes, true)
   for (const channel of [0, 1]) {
-    const input = buffer.getChannelData(channel)
+    const input = buffer.getChannelData(channel).subarray(lead)
     let offset = 44 + 2 * channel
     for (const value of input) {
       if (value > 1 || value < -1) clipped = true

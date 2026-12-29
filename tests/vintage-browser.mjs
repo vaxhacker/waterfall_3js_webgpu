@@ -73,9 +73,6 @@ try {
     const bank = createMultitap(src, ctx.destination, frame)
     await bank.ready
     try {
-      let port
-      bank.ping(node => { port = node.port; return false })
-      if (!port) throw Error('Return A did not open')
       src.start()
       const edit = ctx.suspend(.33), mute = ctx.suspend(.75)
       const rendering = ctx.startRendering()
@@ -84,14 +81,12 @@ try {
         // Offline rendering can finish before a posted control arrives.
         // A meter read goes through the same port, in order. Wait for its
         // reply with the audio clock stopped before we count samples.
-        await new Promise((resolve, reject) => {
-          const timeout = setTimeout(() => reject(Error('Return A did not answer')), 5000)
-          port.addEventListener('message', () => {
-            clearTimeout(timeout)
-            resolve()
-          }, { once: true })
-          port.postMessage('read')
-        })
+        const previous = bank.read().peaks
+        const end = performance.now() + 5000
+        while (bank.read().peaks === previous) {
+          if (performance.now() > end) throw Error('Return A did not answer')
+          await new Promise(requestAnimationFrame)
+        }
         await ctx.resume()
       }
       await edit
@@ -551,6 +546,8 @@ try {
     await panel.getByRole('combobox', { name: 'EQ+ model' }).click()
     assert.equal(await panel.locator('[role=option] svg polyline').count(), names.length)
     await panel.locator('[role=option][data-id="' + name + '"]').click()
+    assert.equal(await panel.locator('face-picker.model').evaluate(el => el.value), name)
+    assert.deepEqual(errors, [], 'Switching the inline EQ+ model on ' + track)
     assert.ok(await panel.getByRole('button', { name: 'Store A' }).isVisible())
     assert.equal(await panel.locator('[data-key=pre] button').count(), 2)
     assert.equal(await panel.locator('[data-key=color] button').count(), 6)

@@ -42,9 +42,9 @@ export async function checkBriefBlend(page, source) {
         scenes.push(engine.voices.filter(Boolean).length)
         const deck = engine.voices[engine.active]
         if (!updates.has(deck)) {
-          const { update } = deck
+          const { updateScene } = deck
           updates.set(deck, [])
-          deck.update = (...all) => { updates.get(deck).push(now); return update.apply(deck, all) }
+          deck.updateScene = (...all) => { updates.get(deck).push(now); return updateScene.apply(deck, all) }
         }
         return ctx.resume()
       }))
@@ -192,8 +192,8 @@ export async function checkRestoredLevels(page, source) {
       const a = { ...base, audioLevel: level }
       const b = { ...a, audioLevel: low ? 100 : 40, audioCarrier: 0, audioCarrierHz: 170 }
       const mix = { side: 'A', reverse: false, audioProgress: 0, shown: side => ({ settings: side === 'A' ? a : b }) }
-      const ear = dive ? { mix: 1, cutoff: 90 } : undefined
-      const draw = (settings, pair) => engine.update(12, 6, settings, ctx.currentTime, undefined, pair, undefined, ear)
+      if (dive) for (const state of [base, a, b]) Object.assign(state, { audioDiveInput: 100, diveMuffle: 100, diveCutoff: 90 })
+      const draw = (settings, pair) => engine.update(12, 6, settings, ctx.currentTime, undefined, pair)
       draw(base)
       await engine.ready
       const frames = [

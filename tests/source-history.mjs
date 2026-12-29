@@ -219,6 +219,40 @@ export async function checkSourceHistory(app, page) {
     await undo(depth)
     assert.deepEqual(await metal(), [[level, wire], b])
     await checkPitchHistory({ app, page, source, settle, show, bank, read, undo })
+    // Park the mixer on B, then follow a standalone instrument playing on A.
+    // Navigation must neither touch a setting nor leave an edit aimed at B.
+    await bank('B')
+    const before = await metal()
+    await app.evaluate(async el => { await el.showStudio('metal') })
+    const instrument = app.locator('studio-window#metal')
+    const channel = instrument.locator('.channel-name button')
+    await channel.click()
+    await instrument.evaluate(el => { el.folded = true })
+    const chain = instrument.locator('header button.chain')
+    await chain.press('Enter')
+    await settle()
+    assert.equal(await channel.getAttribute('aria-expanded'), 'true')
+    assert.ok(await channel.evaluate(el => el.matches(':focus')))
+    assert.ok(await instrument.locator('mix-strip').isVisible())
+    const add = instrument.locator('rack-add').getByRole('combobox')
+    await add.click()
+    await instrument.locator('rack-add [role="option"]').first().waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await mixer.evaluate(el => el.side), 'B')
+    await instrument.locator('header button.to-mixer').click()
+    await page.waitForFunction(() => {
+      const desk = document.querySelector('toolbar-fixture').shadowRoot.querySelector('#mixer sound-mixer')
+      return desk.side === 'A' && desk.deck === desk.mix.active && desk.track === 'Metal'
+    })
+    await settle()
+    assert.deepEqual(await metal(), before)
+    await app.evaluate(async el => { await el.showStudio('wf33') })
+    const consoleWindow = app.locator('studio-window#wf33')
+    assert.equal(await consoleWindow.locator('.app-chain, .to-mixer').count(), 0)
+    await consoleWindow.locator('header button.chain').click()
+    await page.waitForFunction(() =>
+      document.querySelector('toolbar-fixture').shadowRoot.querySelector('#mixer sound-mixer').track === 'Wf33')
+    assert.deepEqual(await metal(), before)
     assert.deepEqual(await app.evaluate(el => {
       const mix = el.lab.crossfader
       return [mix.side, mix.position, mix.slot('A') !== mix.slot('B'), el.lab.sim.paused]

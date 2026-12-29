@@ -59,6 +59,7 @@ export async function checkRenamedApps(fixture, page) {
     ['heydude', 'heydude-studio article', 'aria-label'],
     ['shroomz', 'shroomz-studio h2', 'aria-label'],
     ['scripture', 'scripture-studio h3'],
+    ['scrubz', 'scrubz-studio header strong'],
     ['tekher', 'tekher-studio preset-picker', 'subject'],
     ['julia', 'julia-fracter h2'],
   ]

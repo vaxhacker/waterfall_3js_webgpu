@@ -14,7 +14,8 @@ import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 import type { SkyFeed } from '@waterfallsim/studio/graphics/sky-monitor'
 import type { PoolFeed } from '@waterfallsim/studio/graphics/pool-monitor'
 import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
-import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { mixKey } from '@waterfallsim/studio/scene/mixer'
 import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
 import { trackName } from '@waterfallsim/studio/scene/insert-design'
 import rackStyles from './styles/app-rack.css'
@@ -183,9 +184,16 @@ export class InstrumentView extends AudioPanel {
   protected override get audioView() {
     return this.spec.bus
   }
-  private async showChannel(track: Bus) {
+  async showChannel(inMixer = false) {
+    const track = this.spec.bus
+    if (!this.standalone || !track) return
+    if (inMixer || this.spec.console) {
+      emit(this, 'open-mixer', mixKey(track, 'Dry'))
+      return
+    }
     this.effects.openStrip(track)
     await this.updateComplete
+    if (!this.isConnected || this.spec.bus !== track || !this.standalone) return
     const heading = this.renderRoot.querySelector<HTMLButtonElement>('.channel-name button')
     heading?.focus({ preventScroll: true })
     heading?.scrollIntoView({ block: 'start', inline: 'nearest' })
@@ -199,7 +207,7 @@ export class InstrumentView extends AudioPanel {
     const track=this.spec.bus
     if (!this.standalone || !track) return this.instrument()
     if (this.spec.console) return html`<div class="console-face">${this.instrument()}</div>`
-    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel(track)}>
+    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel()}>
       <span>${trackName(track)}</span>
       <strong>Channel &amp; FX ↓</strong>
     </button>`
@@ -220,6 +228,9 @@ export class InstrumentView extends AudioPanel {
     let preview = false
     for (const need of needs) {
       switch (need) {
+        case 'jog': inputs.jog = this.standalone ? this.audio?.jog : undefined; break
+        case 'muted': inputs.muted = !this.audible; break
+        case 'paused': inputs.paused = !this.playing; break
         case 'preview': preview = !this.standalone; break
         case 'live': inputs.live = this.settings; break
         case 'running': inputs.running = this.playing; break

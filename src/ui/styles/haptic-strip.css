@@ -3,7 +3,6 @@
   --label: #80ebd4;
   --cap: #6fe5d0;
   justify-items: stretch;
-  align-self: stretch;
   grid-template:
     "name" 25px
     "status" 26px

@@ -73,7 +73,7 @@ Select **Three springs** in modes 5 through 12 to use the [same dispersive paths
 
 [![Minor rain on the six-voice Comb filter](../reviews/spacedub/comb-minor.webp)](../reviews/spacedub/comb-minor.webp)
 
-Pick **Comb filter** separately. Try **Tin roof** on Steel pan or **Minor rain** on Falls. Drag left and right to play MIDI pitches, up and down to change signed feedback. A negative value shifts the peaks to odd multiples of half the tuned frequency. Damping absorbs treble and Spread detunes the two sides in cents. Single uses one note. Open fifths, Minor ninth and Steel cluster excite six pitches in parallel. At 100% Mix the first sound is the delayed tap.
+Pick **Comb filter** separately. Try **Tin roof** on Steel pan or **Minor rain** on Falls. Drag left and right to tune the incoming sound to a MIDI pitch, up and down to change signed feedback. With an empty delay and no input the pad stays silent. A negative value shifts the peaks to odd multiples of half the tuned frequency. Damping absorbs treble and Spread detunes the two sides in cents. Single uses one note. Open fifths, Minor ninth and Steel cluster filter the input at six pitches in parallel. At 100% Mix the first sound is the delayed tap.
 
 The **Voicing** menu compares all four patterns at A3. On the pad, each row of teeth marks one voice’s nominal resonances on a linear frequency scale up to C7. Negative feedback shifts the teeth down by half the fundamental spacing and turns them amber. The diagram omits stereo detune and damping. The pad readout gives the nearest note and its MIDI number.
 

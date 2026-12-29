@@ -1201,6 +1201,24 @@ test('SC history coalesces a gesture, tolerates a copied range and restores only
   assert.deepEqual({ ...undo, ...history.restore(undo, true) }, live)
 })
 
+test('route units exclude display spacing and accept the exact legacy suffix', () => {
+  for (const [key, [, , , , suffix = '']] of Object.entries(controls))
+    assert.equal(routeDestination(key).unit, suffix.trim(), key)
+
+  const key = 'tideDrive'
+  const base = { ...defaults, routes: {}, chainLanes: {}, routeAmounts: {}, routeRanges: {} }
+  for (const bit of [1, 16]) {
+    const units = routeUnits(key, bit)
+    assert.equal(units.unit, 'rpm')
+    const edit = { key, bit, amount: 1, units }
+    const legacy = { ...units, unit: ' rpm' }
+    assert.deepEqual(editRoute(base, { ...edit, units: legacy }), editRoute(base, edit))
+    assert.deepEqual(setConnection(base, key, bit, true, legacy), setConnection(base, key, bit, true, units))
+    for (const unit of ['RPM', 'rpm ', '  rpm', '', undefined])
+      assert.throws(() => editRoute(base, { ...edit, units: { ...units, unit } }), /Incompatible route units/)
+  }
+})
+
 test('route units distinguish full-scale levels, gain and normalized sources before connecting', () => {
   const key = 'audioEqAGain'
   const range = { min: -12, max: -3, scale: 1, curve: 1 }

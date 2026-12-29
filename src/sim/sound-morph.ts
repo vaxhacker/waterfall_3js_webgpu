@@ -1,7 +1,7 @@
 import { processorRoute } from '@waterfallsim/studio/scene/processor-routing'
 import { sameControls } from '@waterfallsim/studio/scene/control-owner'
 import { atDrive, OutputLevels } from '@waterfallsim/studio/scene/output-levels'
-import { blendDive, createDiveFilter, type DiveAudio } from '@waterfallsim/studio/scene/dive-audio'
+import { blendDive, createDiveFilter, diveAudio } from '@waterfallsim/studio/scene/dive-audio'
 import { nextScene } from '@waterfallsim/sdk/audio/module'
 import { afterFade, glideLead, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { atAudioTime, eqSeconds, immediate, mixTiming, rackSeconds, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
@@ -12,8 +12,6 @@ import { createInsert, followEQ, sameOrder } from '@waterfallsim/studio/scene/in
 import { keepBeat } from '@waterfallsim/studio/scene/score-beat'
 import { effectOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
-import type { EchoTest } from '@waterfallsim/studio/scene/echo'
-import type { HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { pcmSource } from '@waterfallsim/studio/scene/pcm-source'
 import { stereoImage } from '@waterfallsim/studio/audio/stereo-image'
@@ -22,8 +20,7 @@ import { createOutputGuard, masterLimiter } from '@waterfallsim/studio/scene/lim
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
 import type { Crossfader, SceneSlot, Side } from '@waterfallsim/studio/scene/crossfader'
-import { riverFlow } from '@waterfallsim/studio/scene/discharge'
-import { areaResponse, needsArea, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { needsArea, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { bankMoves } from '@waterfallsim/studio/scene/macro-dials'
 import type { HapticSources } from '@waterfallsim/studio/scene/haptic-graph'
@@ -36,8 +33,7 @@ import { createStudio, soundLibrary } from '@waterfallsim/studio/scene/sound-stu
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { sameBoards, sameDeckFX } from '@waterfallsim/studio/scene/vintage-effects'
 
-// The renderer owns the two simulations. Read their clocks, listener
-// positions and terrain here without importing a renderer into audio.
+// A deck receives the clock, routed settings and measured acoustics.
 export type Listen = (
   base: Settings,
   other: boolean,
@@ -47,10 +43,7 @@ export type Listen = (
   | {
       settings: Settings
       time: number
-      distance: number
       area: AreaResponse | undefined
-      impact?: HammerBlow | undefined
-      listener?: DiveAudio | undefined
     }
   | undefined
 
@@ -519,9 +512,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   scopeTap(id: MeterId) {
     if (!this.quiet) return id === 'Master' ? this.output : this.lead?.scopeTap(id)
   }
-  ping(test:EchoTest) {
-    return !this.quiet && !!this.lead?.ping(test)
-  }
   monitor(id: Bus) {
     const request = { id }
     this.listening = request
@@ -611,15 +601,15 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     } else if (progress > 0) this.begin(from, to, 'ab', progress, false)
     if (this.passage) this.passage.entered = mix.reverse
   }
-  update(
-    flow: number,
-    distance: number,
+  /** Compatibility for render tools that still pass flow and distance. */
+  update(_flow: number, _distance: number, ...args: Parameters<SoundMixer<C>['updateScene']>) {
+    this.updateScene(...args)
+  }
+  updateScene(
     design: SoundScene,
     time: number,
     area?: AreaResponse,
     mix?: Crossfader,
-    impact?: HammerBlow,
-    listener?: DiveAudio,
     waiting?: boolean,
   ) {
     if (waiting && this.passage?.kind === 'cut') {
@@ -627,7 +617,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       // The old scene plays on until the next one is ready. The cut is for that
       // one, and any mix ended with it.
       this.passage = undefined
-      this.update(flow, distance, design, time, area, undefined, impact, listener)
+      this.updateScene(design, time, area)
       this.passage = next
       return
     }
@@ -704,10 +694,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
         ? rackSeconds(design, masterKeys, this.route.shared, rate, !!this.ctx.audioWorklet) : 0
       for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck, hold)
     }
-    const single = going?.brief && (first ?? second)
-    const ear = going && first && second ? blendDive(first.listener, second.listener, going.progress)
-      : single ? single.listener : listener
-    this.fade.dive.update(ear)
+    const firstEar = first && diveAudio(first.settings)
+    const secondEar = second && diveAudio(second.settings)
+    this.fade.dive.update(going && first && second ? blendDive(firstEar, secondEar, going.progress)
+      : diveAudio((going?.brief && (first ?? second)?.settings) || design))
     const ceiling = this.ceiling?.() ?? 100
     // The picture can stay on A even while the sound crosses to B.
     if (going && !going.brief) {
@@ -726,14 +716,14 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     // The effects see the level at their input, before listener attenuation.
     const bus = atDrive(design, this.levels.bus)
-    const loudness = deckLoudness(bus, flow, distance, this.levels.bus ?? ceiling) / 0.77
+    const loudness = deckLoudness(bus, this.levels.bus ?? ceiling) / 0.77
     this.fade.master.updateMaster(bus, this.route.shared, toShared, area, loudness)
     if (design.audioImageBypass < .5)
       this.fade.image.update(design.audioImageWidth / 100, design.audioImageCreate / 100, 10 ** (design.audioImageTrim / 20))
     else this.fade.image.update(1, 0, 1)
     this.fade.limiter.update(design)
     if (going?.brief) {
-      this.handOver(going, first ?? second, distance, time)
+      this.handOver(going, first ?? second, time)
       return
     }
     this.mix = mix
@@ -747,7 +737,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
       const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
       if (timing) retiring?.align(timing)
-      active.update(flow, distance, design, time, area, impact, timing)
+      active.updateScene(design, time, area, timing)
       this.begins(mix)
       this.view.refresh()
       return
@@ -767,10 +757,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (!live) active.align(timing)
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
-    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing)
+    if (p.kind === 'cut') incoming.updateScene(design, time, area, timing)
     else {
-      if (live) this.render(active, p.from, first, distance, time, timing)
-      this.render(incoming, p.to, second, distance, time, timing, entering ? active : undefined)
+      if (live) this.render(active, p.from, first, time, timing)
+      this.render(incoming, p.to, second, time, timing, entering ? active : undefined)
     }
     if (p.kind === 'ab') this.followPad()
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
@@ -780,17 +770,13 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   private render(
     deck: Deck, base: Settings, stage: ReturnType<Listen> | undefined,
-    distance: number, time: number, timing: MixTiming | undefined, before?: Deck,
+    time: number, timing: MixTiming | undefined, before?: Deck,
   ) {
     const s = stage?.settings ?? base
-    const wet = stage?.area ?? (needsArea(s) ? areaResponse(s) : undefined)
-    deck.update(
-      riverFlow(s) * (1 - s.freeze / 100),
-      stage?.distance ?? (s.frameRadius || distance),
+    deck.updateScene(
       s,
       stage?.time ?? time,
-      wet,
-      stage?.impact,
+      stage?.area,
       timing,
       before?.breakEntry(s),
     )
@@ -824,17 +810,18 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   /** A blend for a computer that loses sound when two scenes play at once. The
    * first plays until the picture is half way, then the second, with a short
    * fade between them. A blend that has already begun keeps the louder one. */
-  private handOver(p: Passage, stage: ReturnType<Listen>, distance: number, time: number) {
+  private handOver(p: Passage, stage: ReturnType<Listen>, time: number) {
     const active = this.open(this.active), base = p.late ? p.to : p.from
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
     const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
     if (timing) retiring.align(timing)
-    this.render(active, base, stage, distance, time, timing)
+    this.render(active, base, stage, time, timing)
     this.begins()
     if (p.complete) this.passage = undefined
     this.view.refresh()
   }
   silence() {
+    this.levels.pause()
     this.releasePads()
     this.eqSolo = undefined
     this.endMonitor()

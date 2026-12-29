@@ -50,12 +50,12 @@ export async function checkSourceBindings(app) {
           throw Error('Wrong transport on ' + tag)
         if (tag === 'field-recorder') {
           if (child.readField !== deck.readField || child.watchVideo) throw Error('Wrong recording input')
-        } else if (tag === 'chant-studio') {
-          // Chant draws the singer from the voice monitor. Only PAN•FORD
-          // in this sequence declares the picture feed and camera.
-          if (child.watchVideo || child.camera || child.readField) throw Error('Unexpected input on Chant')
-        } else if (child.watchVideo !== watchVideo || child.camera !== rig.camera || child.readField)
-          throw Error('Wrong video input on ' + tag)
+        } else if (tag === 'pan-ford-studio') {
+          if (child.watchVideo !== watchVideo || child.camera !== rig.camera || child.readField)
+            throw Error('Wrong video input on ' + tag)
+        } else if (child.watchVideo || child.camera || child.readField) {
+          throw Error('Undeclared video or recording input on ' + tag)
+        }
         return child
       }
       try {

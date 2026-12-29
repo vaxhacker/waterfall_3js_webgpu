@@ -308,8 +308,8 @@ export async function checkSensor(page, browser, source) {
   })
   try {
     const matrix = ui.locator('sensor-screen')
-    assert.equal(await matrix.locator('.channel').count(),10)
-    assert.equal(await matrix.locator('[role=meter]').count(),20)
+    assert.equal(await matrix.locator('.channel').count(),14)
+    assert.equal(await matrix.locator('[role=meter]').count(),28)
     await page.waitForFunction(() => {
       const device = document.querySelector('#sensor-test').shadowRoot.querySelector('sensor-studio')
       const scope = device.shadowRoot.querySelector('sensor-screen')
@@ -330,7 +330,7 @@ export async function checkSensor(page, browser, source) {
     for (const key of ['audioResponse','audioWaterTone','audioWaterMuteLevel','audioWaterMuteTone'])
       assert.ok(await ui.evaluate((el, field) => el.reveal(field), key), key)
     const pickup = name => ui.getByRole('slider', { name: name + ' response amount', exact: true })
-    assert.equal(await pickup('Water tone').inputValue(), await pickup('Mix volume').inputValue())
+    assert.equal(await pickup('Water tone').inputValue(), await pickup('Water volume').inputValue())
     await tab('Contacts')
     sizes.contacts = await measure(page,'contacts')
     assert.equal(await matrix.count(),0)
@@ -369,11 +369,11 @@ export async function checkSensor(page, browser, source) {
     await hit('Redo Add Spray')
     await tab('Water pickup')
     const inherited = await pickup('Water tone').inputValue()
-    await pickup('Mix volume').press('Home')
+    await pickup('Water volume').press('Home')
     assert.equal(await pickup('Water tone').inputValue(), inherited)
     await pickup('Water tone').press('ArrowLeft')
-    assert.equal(await pickup('Mix volume').inputValue(), '0')
-    await hit('Mix volume response')
+    assert.equal(await pickup('Water volume').inputValue(), '0')
+    await hit('Water volume response')
     const response = () => page.evaluate(() => {
       const { audioResponse, audioWaterTone, audioWaterMuteLevel, audioWaterMuteTone } = window.survey.settings
       return [audioResponse, audioWaterTone, audioWaterMuteLevel, audioWaterMuteTone]
@@ -447,7 +447,7 @@ export async function checkSensor(page, browser, source) {
     await hit('Undo Add Spray')
     assert.deepEqual(await route(), original)
     await tab('Signals')
-    assert.equal(await matrix.locator('.channel').count(), 10)
+    assert.equal(await matrix.locator('.channel').count(), 14)
     assert.equal(await page.evaluate(() => window.survey.attempts), 0)
     const threshold = matrix.getByRole('slider', { name: 'Graph trigger threshold' })
     await threshold.press('ArrowUp')
@@ -480,6 +480,7 @@ export async function checkSensor(page, browser, source) {
     await ui.evaluate(el => { el.owner.token = {}; el.requestUpdate() })
     assert.ok(await button(page, 'Undo').isDisabled())
     for (const [name, prefix, key, source, owner, amount] of [
+      ['The Drowned Forge', 'forge', 'audioHammerStrike', 'Forge trigger', 'Belfry', '+100%'],
       ['Green Counterpoint', 'green', 'audioSynth', 'Pattern trigger', 'Tiny Acid', '+24%'],
       ['The Blue Tributary', 'blue', 'audioSpread', 'Pigment trigger', 'Grains', '+22%'],
     ]) {

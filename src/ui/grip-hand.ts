@@ -96,11 +96,6 @@ export class GripHand extends SettingsPanel {
         <div class="stack" ?data-idle=${!s.diveEnabled}>${this.sliders('diveBubbles', 'diveWet')}</div>
         <div ?data-idle=${!s.diveEnabled || !s.diveWet}>${this.slider('diveDry')}</div>
       </div>
-      <div>
-        <h2>Listener</h2>
-        <div ?data-idle=${!s.diveEnabled}>${this.slider('diveMuffle')}</div>
-        <div ?data-idle=${!s.diveEnabled || !s.diveMuffle}>${this.slider('diveCutoff')}</div>
-      </div>
     </section>`
   }
   private replay(s: Settings) {

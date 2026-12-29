@@ -1,8 +1,8 @@
 import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
-// Use deterministic meters for visual checks. For the closed-send case,
-// wire the real button to a studio and inspect its final stereo output.
+// Use deterministic meters for the controls and render a real, isolated
+// studio to catch sound leaking from the return when no sends are open.
 export async function checkMultitapDevice(page, bundle) {
   const previous = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 1500 })
@@ -34,15 +34,9 @@ export async function checkMultitapDevice(page, bundle) {
     host.state = 'active'
     host.peak = 0.57
     host.addEventListener('get-audio', e => e.detail({
-      get area() { return host.area },
-      ping: request => {
-        const { mode, track, area, previewTaps } = request
-        host.ping = [mode, track, area === host.area, previewTaps]
-        return host.deck?.ping(request) ?? true
-      },
       tapMeter: () => {
         host.reads++
-        return { state: host.state, pingAge: host.pingAge, peaks: [0, 0, 0.42, 0, 0, 0.24, 0, 0, 0, 0.09, 0, 0, 0, 0, 0.05, 0, host.peak] }
+        return { state: host.state, peaks: [0, 0, 0.42, 0, 0, 0.24, 0, 0, 0, 0.09, 0, 0, 0, 0, 0.05, 0, host.peak] }
       },
       meterLevels: () => [0.19, 0.13],
     }))
@@ -96,6 +90,13 @@ export async function checkMultitapDevice(page, bundle) {
   try {
     assert.equal(await writes(), 0)
     assert.equal(await field('Echo mode').inputValue(), '0')
+    // The help buttons for sends must leave the strip's bypass mapping intact.
+    const bypass = button('LFO A · Echo bypass')
+    assert.equal(await bypass.count(), 1)
+    await bypass.click()
+    assert.deepEqual(await panel.evaluate(el => el.commands), [
+      ['map-lfo', { key: 'audioReturnEchoBypass', bit: 1 }],
+    ])
     assert.equal(await panel.locator('tap-ruler').count(), 0)
     assert.equal(await button('Apply Return A Echo preset').count(), 0)
     await preset.selectOption({ label: 'Skipping stones' })
@@ -118,23 +119,13 @@ export async function checkMultitapDevice(page, bundle) {
     await page.keyboard.press('End')
     assert.equal(await read('audioReturnEchoGrid'), 2)
     assert.equal(await preset.inputValue(), 'Skipping stones')
-    const beforePing = await writes()
-    for (const measured of [false, true]) {
-      await panel.evaluate((el, active) => {
-        el.area = active ? { taps: [] } : undefined
-        el.ping = undefined
-      }, measured)
-      await button('Ping return').click()
-      assert.deepEqual(await panel.evaluate(el => el.ping), ['mix', 'TapeA', true, true])
-      assert.equal(await writes(), beforePing)
-    }
-    // With every send closed, a preview must not pick and edit a source.
+    const beforeClose = await writes()
+    assert.equal(await button('Ping return').count(), 0)
     await panel.evaluate(async el => {
       el.beforePreview = el.settings
       const quiet = Object.fromEntries(Object.keys(el.settings)
         .filter(key => /^audioMix.*(TapeA|TapeB|Dry)$/.test(key)).map(key => [key, -60]))
       el.settings = el.firstElementChild.settings = { ...el.settings, ...quiet }
-      el.area = el.ping = undefined
       const ctx = new OfflineAudioContext(2, 48000, 48000)
       el.context = ctx
       el.deck = window.model.createStudio(ctx, ctx.destination, {
@@ -147,30 +138,23 @@ export async function checkMultitapDevice(page, bundle) {
       if (el.deck.tapMeter()) throw Error('Expected a dormant return')
     })
     await panel.getByText('No input send', { exact: true }).waitFor()
-    await button('Ping return').click()
-    assert.deepEqual(await panel.evaluate(el => el.ping), ['mix', 'TapeA', true, true])
-    assert.equal(await writes(), beforePing)
+    assert.equal(await button('Ping return').count(), 0)
+    assert.equal(await writes(), beforeClose)
     assert.equal(await read('audioMixFallsTapeA'), -60)
     const heard = await panel.evaluate(async el => {
       try {
         await el.deck.ready
-        const before = el.deck.tapMeter()?.pingAge
+        if ('ping' in el.deck) throw Error('Unexpected effect trigger on studio')
         const pcm = await el.context.startRendering()
-        if (before !== 0 || el.deck.tapMeter()?.pingAge !== 1) throw Error('Ping did not follow studio audio time')
-        return [0, 1].map(channel => {
-          const data = pcm.getChannelData(channel)
-          const peak = (lo, hi) => data.subarray(lo, hi).reduce((p, x) => Math.max(p, Math.abs(x)), 0)
-          return [peak(0, 17800), peak(18000, 22000), peak(36000, 40000)]
-        })
+        if (el.deck.tapMeter()) throw Error('A closed return woke up')
+        return [0, 1].map(channel =>
+          pcm.getChannelData(channel).reduce((peak, x) => Math.max(peak, Math.abs(x)), 0))
       } finally {
         el.deck.close()
         el.deck = el.context = undefined
       }
     })
-    for (const [early, first, second] of heard) {
-      assert.ok(early < 1e-5 && first > .0001 && second > .0001, 'Studio output ' + JSON.stringify(heard))
-    }
-    console.log('Ping return → Skipping stones → studio stereo peaks with no sends', heard)
+    assert.deepEqual(heard, [0, 0], 'Echo with no sends')
     await panel.evaluate(el => { el.firstElementChild.settings = { ...el.settings, audioLevel: 0 } })
     await panel.getByText('Master at zero', { exact: true }).waitFor()
     assert.equal(await button('Ping return').count(), 0)
@@ -197,18 +181,13 @@ export async function checkMultitapDevice(page, bundle) {
     assert.deepEqual(unchanged, [true, 0])
     await panel.evaluate(el => { el.peak = 0.57 })
     await warning.waitFor({ state: 'hidden' })
-    // At 120 BPM a 375 ms strike crosses the third sixteenth on both
-    // plots. The playhead must leave the plot when the preview ends.
-    await panel.evaluate(el => { el.pingAge = .375 })
-    await panel.locator('tap-play .ping-line[x="125"]').waitFor({ state: 'attached' })
+    await grid.getByRole('radio', { name: '4 per beat' }).blur()
+    await page.mouse.move(1100, 900)
     await panel.screenshot({ path: '.cache/ripple.png' })
     await button('Edit taps').click()
-    await panel.locator('tap-ruler .ping-line[x="80"]').waitFor({ state: 'attached' })
     const gridTarget = panel.locator('[data-setting="audioReturnEchoGrid"]')
     assert.equal(await gridTarget.count(), 1)
     assert.ok(await gridTarget.isVisible())
-    await panel.evaluate(el => { el.pingAge = 3 })
-    await panel.locator('tap-ruler .ping-line[x="-8"]').waitFor({ state: 'attached' })
     await panel.evaluate(el => { el.peak = 1.4 })
     await panel.getByText('Over 0 dB · Lower tap levels', { exact: true }).waitFor()
     await panel.evaluate(el => { el.peak = 0.57; el.state = 'unavailable' })
@@ -308,6 +287,7 @@ export async function checkMultitapDevice(page, bundle) {
     await checkSidechain(button('Sidechain · Timing'), 'audioReturnEchoTap6Timing')
     await button('Pin Timing').click()
     assert.deepEqual(await panel.evaluate(el => el.commands), [
+      ['map-lfo', { key: 'audioReturnEchoBypass', bit: 1 }],
       ...[1, 2, 4, 8].map(bit => ['map-lfo', { key: 'audioReturnEchoTap6Timing', bit }]),
       ['pin-setting', 'audioReturnEchoTap6Timing'],
     ])

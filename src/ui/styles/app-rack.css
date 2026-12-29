@@ -10,7 +10,7 @@
 .channel-jump { display: none; }
 @container (width < 600px) {
   .channel-jump {
-    display: flex;
+    display: var(--channel-jump-display, flex);
     align-items: center;
     justify-content: space-between;
     gap: 8px;

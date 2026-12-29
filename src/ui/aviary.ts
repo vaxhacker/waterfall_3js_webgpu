@@ -6,7 +6,7 @@ import { guard } from 'lit/directives/guard.js'
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { arrive, silent } from '@waterfallsim/studio/scene/arrival'
 import { birdRecordings, firstRecording, recordedPhrase, songNames, songPhrase, wildlife } from '@waterfallsim/studio/scene/wildlife'
-import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { StrikePanel } from '@waterfallsim/studio/ui/strike-panel'
 import '@waterfallsim/studio/ui/aviary-pair'
 import styles from './styles/aviary.css'
 
@@ -20,10 +20,10 @@ const plumage = html`<svg viewBox="0 0 56 46" width="49" height="40" fill="curre
   <path d="M2 2Q19 1 29 22Q35 11 44 18L56 19L44 21Q37 29 25 32L9 44L19 32L6 36Q15 30 19 30L29 26Q22 9 2 2" />
   <circle cx="40" cy="18" r="1.1" fill="#123b32"/>
 </svg>`
-const addHint = 'Add three macaws. Keep existing levels and mappings. Start silent, unmapped controls at 44% volume and 65% chance.'
+
 const perches = 'Distance softens the songbirds. Seed changes their perch positions and replies.'
 
-export class AviaryStudio extends InstrumentPanel {
+export class AviaryStudio extends StrikePanel {
   static override styles = [...super.styles, styles]
 
   private status(layers: number) {
@@ -95,24 +95,14 @@ export class AviaryStudio extends InstrumentPanel {
 
   private flybys() {
     const s = this.settings
-    const count = Math.round(s.birds)
-    if (!count) return html`<span>${s.flight ? 'No flock' : 'Flight stopped'}</span><button type="button" class="add" data-tip=${addHint}
-      aria-label="Add three calling macaws to scene" aria-description=${addHint}
-      @click=${() => this.editOwn({
-        birds: 3,
-        ...(!this.own.audioMacaw && !this.modulated('audioMacaw') ? { audioMacaw: 44 } : {}),
-        ...(!this.own.audioMacawChance && !this.modulated('audioMacawChance') ? { audioMacawChance: 65 } : {}),
-      })}>
-      Add 3 to scene</button>`
-    const state = !s.audioMacaw ? 'Raise Macaws' : !s.audioMacawChance ? 'Raise Chance'
-      : !s.flight ? 'Flight stopped' : 'At crossings'
-    return html`<span>${count} ${count === 1 ? 'bird' : 'birds'} · ${state}</span>`
+    return !s.audioMacaw ? 'Raise Macaws' : !s.audioMacawChance ? 'Raise Chance'
+      : s.routes?.audioMacawStrike ? 'Strike mapped' : 'Map Strike'
   }
 
   protected override render() {
     const s = this.settings
     const layers = Number(s.audioBirdsong > 0) + Number(s.audioCalls > 0)
-      + Number(!!(Math.round(s.birds) && s.flight && s.audioMacaw && s.audioMacawChance))
+      + Number(!!(s.routes?.audioMacawStrike && s.audioMacaw && s.audioMacawChance))
     const block = this.status(layers)
     const bird = birdRecordings[Math.round(s.audioSongType) - firstRecording]
     return html`<div class="case">
@@ -151,10 +141,11 @@ export class AviaryStudio extends InstrumentPanel {
           <div class="knobs">${this.dial('audioNatureDistance', 'Distance')}${this.dial('audioNatureSeed', 'Seed')}</div>
         </section>
         <section class="flight" aria-label="Macaw flybys">
-          <h3>Flybys ${this.flybys()}</h3>
+          <h3>Flybys <span>${this.flybys()}</span></h3>
           <div class="knobs">${this.dial('audioMacaw', 'Macaws')}${this.dial('audioMacawChance', 'Chance')}</div>
         </section>
       </div>
+      ${this.strike('audioMacawStrike')}
     </div>`
   }
 }

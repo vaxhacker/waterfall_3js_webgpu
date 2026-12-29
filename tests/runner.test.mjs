@@ -13,6 +13,7 @@ import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { packageMode, recordPackage, verifyPackage } from '../build/test-package.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
 import { cpuLanes, testCpus, workerThreads } from './cores.mjs'
+import { runUI, uiPlans, uiShard } from './ui-shard.mjs'
 import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
@@ -651,6 +652,73 @@ test('smaller worker batches preserve every file, name filter and isolated timin
   }
   for (const size of [0, -1, 2.5, NaN, Infinity])
     await assert.rejects(testPlan(entries[0], 2, size), /CASCADE_TEST_BATCH_SIZE/)
+})
+
+test('UI sharding is explicit, standalone and incompatible with a partial suite or path changes', () => {
+  const file = new URL('./interface.mjs', import.meta.url)
+  const read = (...args) => uiShard(file, ['node', fileURLToPath(file), ...args])
+  assert.equal(read(), undefined)
+  assert.equal(read('--write-paths'), undefined)
+  assert.deepEqual(read('--ui-shard=plan/3'), { suite: 'interface', part: 0, count: 3 })
+  assert.deepEqual(read('--ui-shard=2/3'), { suite: 'interface', part: 2, count: 3 })
+  for (const suffix of ['', '=1/0', '=0/3', '=4/3', '=01/2', '=1/17', '=1/', '=plan/3x', '=all/2', 's=1/3'])
+    assert.throws(() => read(`--ui-shard${suffix}`), /shard/)
+  for (const other of ['--write-paths', '--volume', '--tools', '--release-preflight', '--ui-shard=2/3']) {
+    assert.throws(() => read('--ui-shard=1/3', other), /shard/)
+    assert.throws(() => read(other, '--ui-shard=1/3'), /shard/)
+  }
+  assert.throws(() => uiShard(file, ['node', 'build.mjs', '--ui-shard=1/3']), /shard/)
+})
+
+test('UI shards preserve the real checks, isolated order, GPU checks and new groups exactly once', () => {
+  const make = names => Object.fromEntries(names.map(name => [name, () => name]))
+  const alone = make(['sound', 'performanceStudies'])
+  const sideBySide = make(['moon', 'settings', 'river', 'unseen', 'windows from x to y', 'constructor', '__proto__'])
+  const vulkan = [sideBySide.river]
+  const parts = { alone, sideBySide, vulkan }
+  const every = Object.entries(sideBySide)
+  for (let count = 1; count <= every.length; ++count) {
+    const shard = { suite: 'interface', count }
+    const plans = uiPlans(shard, parts)
+    assert.deepEqual(uiPlans(shard, parts), plans)
+    assert.equal(plans.length, count)
+    assert.deepEqual(plans.flatMap(p => Object.entries(p.alone)), Object.entries(alone))
+    assert.deepEqual(plans[0].alone, alone)
+    assert.deepEqual(plans.flatMap(p => Object.entries(p.sideBySide)).sort(), [...every].sort())
+    for (const plan of plans) assert.equal(plan.vulkan, vulkan)
+  }
+  assert.deepEqual(Object.entries(sideBySide), every)
+  assert.throws(() => uiPlans({ count: 8 }, parts), /independent/)
+  assert.throws(() => uiPlans({ count: 1 }, { ...parts, alone: sideBySide }), /distinct/)
+})
+
+test('a UI plan starts no browser, a failed shard stays failed, and the default runs the entire suite', async () => {
+  const capture = []
+  const log = (...msg) => capture.push(msg)
+  const shard = { suite: 'toolbar', count: 2, part: 0 }
+  const parts = { alone: { sound: 1 }, sideBySide: { appMenu: 2, desktop: 3, other: 4 } }
+  const original = process.env.CASCADE_BROWSER_WORKERS
+  const never = () => assert.fail('Unexpected launch')
+  await runUI(undefined, args => assert.equal(args, parts), parts, log)
+  assert.deepEqual(capture, [])
+  await runUI(shard, never, parts, log)
+  const [[label, data]] = capture
+  assert.equal(label, 'UI shard plan')
+  const { names } = JSON.parse(data)
+  assert.deepEqual(names.flat().sort(), ['appMenu', 'desktop', 'other', 'sound'])
+  const part = { ...shard, part: 2 }
+  await assert.rejects(runUI(part, async () => { throw Error('lost worker') }, parts, log), /lost worker/)
+  assert.equal(capture.length, 2)
+  assert.equal(capture[1][0], 'Running UI shard')
+  assert.equal(process.env.CASCADE_BROWSER_WORKERS, original)
+  await runUI(part, plan => {
+    assert.deepEqual(Object.keys(plan.sideBySide), names[1])
+    assert.deepEqual(plan.alone, {})
+    assert.equal(process.env.CASCADE_BROWSER_WORKERS, original ?? '1')
+  }, parts, log)
+  assert.equal(capture.at(-1)[0], 'Passed UI shard')
+  assert.deepEqual(JSON.parse(capture.at(-1)[1]), { ...part, names: names[1] })
+  assert.equal(process.env.CASCADE_BROWSER_WORKERS, original)
 })
 
 test('CPU shards cover the full schedule once including filtered jobs and isolated tests', async () => {

@@ -305,3 +305,13 @@ test('channel and entrance have separate editors, even with the river off', () =
   assert.ok(!m.findApps('waterway').ids.includes('designer'))
   assert.ok(m.findApps('steps').ids.includes('designer'))
 })
+
+test('SCRUBZ is a Sound design app with device controls outside the scene', () => {
+  const app = m.definedApps.find(x => x.id === 'scrubz')
+  assert.equal(app.title, 'SCRUBZ')
+  assert.equal(app.heading, 'Sound design')
+  assert.deepEqual(app.needs, ['jog', 'muted', 'paused', 'preview'])
+  assert.deepEqual(app.keys, [])
+  for (const term of ['scrubz', 'torque', 'tape jog', 'rewind', 'inertia'])
+    assert.ok(m.findApps(term).ids.includes('scrubz'), term)
+})
