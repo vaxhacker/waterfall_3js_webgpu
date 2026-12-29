@@ -1,13 +1,14 @@
-/* A small grab tab on the inward rim leaves the first and last icons,
-   the width of the scene name and the hit targets on phones intact. */
+/* Keep a full-height grip inside the leading end of the strip. Icon
+   reordering can assign negative order values to the other buttons. */
 button.dock-grip {
-  position: absolute;
-  z-index: 1;
-  width: 48px;
-  opacity: .64;
-  height: 20px;
-  bottom: calc(100% - 4px);
-  left: calc(50% - 24px);
+  order: -1000;
+  align-self: stretch;
+  flex: none;
+  flex-direction: column;
+  width: 22px;
+  min-height: 32px;
+  gap: 2px;
+  padding: 0;
   touch-action: none;
   cursor: grab;
   color: var(--ui-muted);
@@ -15,32 +16,32 @@ button.dock-grip {
 }
 .dock-grip::before {
   content: '';
-  width: 34px;
-  height: 10px;
-  border-radius: 8px;
-  background: radial-gradient(circle, currentColor 1px, transparent 1.2px) center / 5px 4px content-box;
-  padding: 0 4px;
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  background-color: var(--desk-panel-color, #102126ec);
-  box-shadow: 0 1px 5px #0004;
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentColor 1.1px, transparent 1.4px) center / 5px 5px;
 }
-.dock-grip:is(:hover, :focus-visible, :active) { opacity: 1; color: var(--aqua); }
+.readouts > .dock-grip { background: var(--desk-panel-color, #102126bb); }
+button.dock-grip:is(:hover, :focus-visible, :active) {
+  color: var(--aqua);
+  background: var(--ui-hover);
+}
 .dock-grip:active { cursor: grabbing; }
-.dock-grip:is(:hover, :active)::before {
-  border-color: currentColor;
-  box-shadow: 0 0 8px color-mix(in srgb, currentColor 42%, transparent);
+[data-vertical]:not(.preset) > button.dock-grip {
+  flex-direction: row;
+  width: auto;
+  min-width: 32px;
+  min-height: 0;
+  height: 22px;
 }
-:is(.utilities, .preset):not([data-moved]) > .dock-grip,
-[data-below] > .dock-grip {
-  top: calc(100% - 4px);
-  bottom: auto;
+[data-vertical]:not(.preset) > .dock-grip::before { width: 15px; height: 10px; }
+/* Scenes keeps its trigger and menus together inside the chooser. */
+.preset:has(> .dock-grip) .chooser { padding-inline-start: 24px; }
+.preset > button.dock-grip {
+  position: absolute;
+  inset: 0 auto 0 1px;
+  z-index: 1;
+  height: 100%;
 }
-[data-vertical][data-edge]:not(.preset) > .dock-grip {
-  rotate: 90deg;
-  top: calc(50% - 10px);
-  left: calc(100% - 18px);
-}
-[data-vertical][data-edge='right']:not(.preset) > .dock-grip { left: -30px; }
 .dock-menu {
   position: fixed;
   margin: 0;

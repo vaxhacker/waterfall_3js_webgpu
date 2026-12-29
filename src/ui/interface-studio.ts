@@ -7,7 +7,6 @@ import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/studio-window'
 import '@waterfallsim/studio/ui/tip'
-import '@waterfallsim/studio/ui/toolbar-layouts'
 import fields from './styles/select.css'
 import styles from './styles/interface-studio.css'
 
@@ -60,7 +59,6 @@ export class InterfaceStudio extends SettingsPanel {
       ? 'Automation is changing the preview. The saved palette already matches ' + base.theme + '.'
       : 'Restore the eight saved window settings for ' + base.theme + '. Keep mappings, text, effects and tooltips.'
     return html`<div class="layout">
-      <toolbar-layouts></toolbar-layouts>
       <section class="display" aria-labelledby="display">
         <div class="heading">
           <h3 id="display">${desktop?.group === 'Windows' ? 'Display properties' : 'Display'}</h3>

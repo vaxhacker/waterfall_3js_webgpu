@@ -39,15 +39,13 @@ button.bar-pin {
 button.bar-pin:is([data-slot="1"],[data-slot="2"],[data-slot="3"],[data-slot="4"]) { display: flex; }
 button.dock-grip[data-count]::after {
   content: attr(data-count);
-  position: absolute;
-  right: 1px;
   padding-inline: 3px;
   border-radius: 8px;
   color: var(--ui-on-accent);
   background: var(--aqua);
   font: 600 11px/14px system-ui;
 }
-button.dock-grip[data-count] { opacity: 1; }
+
 .dock-menu > button.edit-bar { width: 100%; gap: 6px; }
 @media (max-width: 1380px), (max-height: 700px) {
   .top .bar-pin:is([data-slot="3"],[data-slot="4"]) { display:none; }
@@ -59,10 +57,10 @@ button.dock-grip[data-count] { opacity: 1; }
 }
 @media (max-width: 800px), (max-height: 550px) {
   .readouts .bar-pin:not([data-slot="1"]), .dock .bar-pin:not([data-slot="1"]) { display:none; }
-  .dock[data-vertical]:has(.bar-pin) .tool { height: clamp(20px, calc((100dvh - 251px) / 6), 48px); }
+  .dock[data-vertical]:has(.bar-pin) .tool { height: clamp(20px, calc((100dvh - 273px) / 6), 48px); }
 }
 @media (max-width: 660px) {
-  .dock:not([data-vertical]):has(.bar-pin) .tool-pair { width: clamp(26px, calc((100vw - 207px) / 6), 55px); }
+  .dock:not([data-vertical]):has(.bar-pin) .tool-pair { width: clamp(26px, calc((100vw - 229px) / 6), 55px); }
   .dock:not([data-vertical]):has(.bar-pin) .tool { font-size: 0; gap: 0; }
   .dock:not([data-vertical]):has(.bar-pin) .line { margin: 0 1px; }
   .top:has(.bar-pin) .chooser .scene { gap: 1px; padding-inline: 2px; }

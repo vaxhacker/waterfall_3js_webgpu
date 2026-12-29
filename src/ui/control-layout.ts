@@ -1,34 +1,19 @@
 import { html, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
-import { isPlace, type DockBar, type Edge, type Place } from '@waterfallsim/studio/ui/dock-bar'
+import { DockBar } from '@waterfallsim/studio/ui/dock-bar'
+import { ToolbarConfig, corners, barNames, type BarId, type Corner, type Edge } from '@waterfallsim/studio/ui/toolbar-config'
+import '@waterfallsim/studio/ui/toolbar-layouts'
 import { icon } from '@waterfallsim/studio/ui/icons'
 
-const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const
-export type Corner = typeof corners[number]
-export interface ToolbarLayout {
-  orb?: Corner | undefined
-  bars: Record<string, Place | undefined>
-}
-export function isLayout(value: unknown): value is ToolbarLayout {
-  if (!value || typeof value !== 'object') return false
-  const { orb, bars } = value as ToolbarLayout
-  return (orb === undefined || corners.includes(orb)) && !!bars && typeof bars === 'object' &&
-    !Array.isArray(bars) && Object.values(bars).every(isPlace)
-}
 const labels = ['Top left', 'Top right', 'Bottom left', 'Bottom right']
-const key = 'waterfallsim.orb'
-function readCorner() {
-  try {
-    const saved = localStorage.getItem(key)
-    return corners.find(corner => corner === saved)
-  } catch { return undefined }
-}
 
 /** The actual Apps button stays mounted in Utilities, even in a corner.
  * This keeps the same launcher, focus target, previews and unlock animation. */
 export class ControlLayout {
-  private corner = readCorner()
+  readonly config = new ToolbarConfig()
+  private get corner() { return this.config.current.orb }
+  bar(id: BarId) { return new DockBar(barNames[id], undefined, { config: this.config, id }) }
   private orb: HTMLElement | undefined
   private selected: DockBar | undefined
   private bars: DockBar[] = []
@@ -41,36 +26,25 @@ export class ControlLayout {
   })
 
   private place(corner?: Corner) {
-    this.corner = corner
+    this.config.move({ ...this.config.current, orb: corner })
+    this.fit()
+  }
+  reset() {
+    this.config.reset()
+    this.fit()
+  }
+
+  private readonly fit = () => {
     if (this.orb) {
-      if (corner) this.orb.dataset.orb = corner
+      if (this.corner) this.orb.dataset.orb = this.corner
       else delete this.orb.dataset.orb
     }
-    try {
-      if (corner) localStorage.setItem(key, corner)
-      else localStorage.removeItem(key)
-    } catch { /* Keep the position for this visit. */ }
-    for (const bar of this.bars) if (bar.edge) bar.fit()
-  }
-
-  reset() { this.place() }
-
-  capture(): ToolbarLayout {
-    return { orb: this.corner, bars: Object.fromEntries(this.bars.map(bar => [bar.name, bar.position])) }
-  }
-
-  apply(layout: ToolbarLayout) {
-    // Remove the previous obstacles before fitting the new rails. Do not
-    // change visibility, icon order, shortcuts, themes or the current scene.
-    for (const bar of this.bars) bar.reset()
-    this.place(layout.orb)
-    for (const bar of this.bars) {
-      const position = layout.bars[bar.name]
-      if (position) bar.position = position
-    }
-    // A later toolbar may have vacated another's preferred edge. For
-    // example, Low bar moves the tools out of Utilities' way at the bottom.
-    for (const bar of this.bars) if (bar.edge) bar.fit()
+    // Return automatic and floating controls first so a vacated edge
+    // cannot displace another bar. Refit without saving intermediate states.
+    for (const bar of this.bars) if (!bar.edge) bar.fit()
+    // A second pass lets rails use space vacated by another rail.
+    for (let pass = 0; pass < 2; pass++)
+      for (const bar of this.bars) if (bar.edge) bar.fit()
     this.update()
   }
 
@@ -110,6 +84,7 @@ export class ControlLayout {
     this.bars.forEach((bar, i) => { list.options[i + 1]!.hidden = !bar.visible })
     list.selectedIndex = 0
     popup.showPopover()
+    popup.scrollTop = 0
     list.focus({ preventScroll: true })
   }
   readonly context = (event: MouseEvent) => {
@@ -122,7 +97,7 @@ export class ControlLayout {
     if (event.key === 'Home' && this.corner) {
       event.preventDefault()
       event.stopPropagation()
-      this.reset()
+      this.place()
     } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
       event.preventDefault()
       event.stopPropagation()
@@ -154,6 +129,8 @@ export class ControlLayout {
         <div class="arrange-head"><strong>Arrange controls</strong>
           <button aria-label="Close arrangement" @click=${() => this.choose()}>${icon('close', 16)}</button>
         </div>
+        <toolbar-layouts .config=${this.config} .current=${this.config.current} @layout-change=${this.fit}></toolbar-layouts>
+        <strong>Move one control</strong>
         <select aria-label="Control to move" @change=${(event: Event) => {
           this.selected = bars[(event.currentTarget as HTMLSelectElement).selectedIndex - 1]
           this.update()
@@ -172,7 +149,7 @@ export class ControlLayout {
           this.choose()
           edit(current)
         }}>${icon('plus', 15)} Customize bar</button>` : nothing}
-        <button class="return-control" @click=${() => this.choose(() => current ? current.reset() : this.reset())}>
+        <button class="return-control" @click=${() => this.choose(() => current ? current.reset() : this.place())}>
           ${icon('reset', 15)}${current ? 'Reset position' : 'Return to Utilities'}
         </button>
         <button class="reset-layout" @click=${() => this.choose(this.resetAll)}>Reset all toolbars</button>

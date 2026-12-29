@@ -123,6 +123,7 @@ import {
   sameStops,
   sameTour,
   TourPlayer,
+  tourConfig,
   tours,
   parseTour,
   sceneIndex,
@@ -148,7 +149,6 @@ import { helpOverlay, type HelpSection } from '@waterfallsim/studio/ui/help-over
 import { IconOrder } from '@waterfallsim/studio/ui/icon-order'
 import { ToolbarApps } from '@waterfallsim/studio/ui/toolbar-apps'
 import { ControlLayout } from '@waterfallsim/studio/ui/control-layout'
-import { DockBar } from '@waterfallsim/studio/ui/dock-bar'
 import { hints, toolDock } from '@waterfallsim/studio/ui/tool-dock'
 import { sceneChooser, toolbarBrand } from '@waterfallsim/studio/ui/scene-chooser'
 import '@waterfallsim/studio/ui/identity'
@@ -211,27 +211,26 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   private readonly arrangement = new ControlLayout(() => this.requestUpdate(), () => this.resetToolbars())
   private readonly liftPin = (item: HTMLElement) => this.barApps.lift(item)
   private readonly icons = {
-    scene: new IconOrder('scene', '.bar-pin', undefined, this.liftPin),
-    tools: new IconOrder('tools', ':is(.tool-pair,.bar-pin)', undefined, this.liftPin),
+    scene: new IconOrder('scene', '.bar-pin', undefined, this.liftPin, this.arrangement.config),
+    tools: new IconOrder('tools', ':is(.tool-pair,.bar-pin)', undefined, this.liftPin, this.arrangement.config),
     utilities: new IconOrder('utilities', ':is(.square,studio-launch,instrument-menu,on-air-light,.copy-image,.save-image,.bar-pin), :scope > .studio-actions > button',
-      undefined, item => this.arrangement.lift(item) ?? this.liftPin(item)),
-    readouts: new IconOrder('readouts', ':is(.math-button,.square,flow-action,.bar-pin)', undefined, this.liftPin),
-    corner: new IconOrder('corner', ':is(.square,.bar-pin)', undefined, this.liftPin),
+      undefined, item => this.arrangement.lift(item) ?? this.liftPin(item), this.arrangement.config),
+    readouts: new IconOrder('readouts', ':is(.math-button,.square,flow-action,.bar-pin)', undefined, this.liftPin, this.arrangement.config),
+    corner: new IconOrder('corner', ':is(.square,.bar-pin)', undefined, this.liftPin, this.arrangement.config),
   }
   private readonly bars = {
-    apps: new DockBar('App dock'),
-    scene: new DockBar('Scenes'),
-    utilities: new DockBar('Utilities'),
-    tools: new DockBar('Interaction tools'),
-    readouts: new DockBar('Readouts'),
-    corner: new DockBar('View controls'),
+    apps: this.arrangement.bar('apps'),
+    scene: this.arrangement.bar('scene'),
+    utilities: this.arrangement.bar('utilities'),
+    tools: this.arrangement.bar('tools'),
+    readouts: this.arrangement.bar('readouts'),
+    corner: this.arrangement.bar('corner'),
   }
-  private readonly barApps: ToolbarApps = new ToolbarApps(this, this.bars, this.icons, this.bars.apps,
+  private readonly barApps: ToolbarApps = new ToolbarApps(this, this.bars, this.icons, this.bars.apps, this.arrangement.config,
     id => this.openApp(new CustomEvent('open-app', { detail: id })))
-  private showAppDock = false
+  private get showAppDock() { return this.arrangement.config.docked }
   private toggleAppDock(show: boolean) {
-    this.showAppDock = show
-    try { localStorage.setItem('waterfallsim.app-dock', String(show)) } catch { /* Session only. */ }
+    this.arrangement.config.docked = show
     this.requestUpdate()
   }
   private readonly lab = new Lab()
@@ -2331,7 +2330,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   }
   constructor() {
     super()
-    try { this.showAppDock = localStorage.getItem('waterfallsim.app-dock') === 'true' } catch { /* Default layout. */ }
     try {
       // The choices of LEGEND, an app of version 1.5. Tours have their titles now.
       localStorage.removeItem('cascade.legend.v1')
@@ -3116,7 +3114,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     this.updateLayout()
   }
   // The windows of settings hold the tour as it was written, not as the list has it.
-  private startTour = ({ detail }: CustomEvent<Tour>) => this.playTour(withKeptFollow(tours.find(({ name }) => name === detail.name) ?? detail))
+  private startTour = ({ detail }: CustomEvent<Tour>) => this.playTour(withKeptFollow(tourConfig.named(detail.name) ?? detail))
   private showInstrument = ({ detail }: CustomEvent<InstrumentJump>) =>
     typeof detail === 'string' ? this.openInstrument(detail) : this.openInstrument(detail.app, detail.field)
   private testSplash = () => this.splashAt()
@@ -3739,7 +3737,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   }
   private resetToolbars() {
     this.arrangement.reset()
-    for (const bar of Object.values(this.bars)) bar.reset()
     for (const icons of Object.values(this.icons)) icons.reset()
     this.renderRoot.querySelector<InstrumentMenu>('instrument-menu')?.resetPosition()
     this.menu(null)
@@ -3791,7 +3788,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       .heading=${heading} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${!this.desktop.active && !this.folderWindows.raised && this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
-      @toolbar-layouts=${id === 'interface' ? (e: CustomEvent<(layout: ControlLayout) => void>) => e.detail(this.arrangement) : nothing}
       @pilot-enter=${this.pilot}
       @pilot-stop=${this.releasePath}
       @bindings-change=${({ detail }: CustomEvent<string | null>) => {

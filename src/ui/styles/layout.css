@@ -157,7 +157,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .tool-pair {
     display: flex;
     flex-direction: column;
-    width: clamp(32px, calc((100vw - 175px) / 6), 55px);
+    width: clamp(29px, calc((100vw - 197px) / 6), 55px);
     gap: 1px;
   }
   .tool-pair:has([data-editor="splash"]) {
@@ -254,7 +254,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
     font-size: 10px;
   }
   .tool-pair {
-    width: max(31px, calc((100vw - 144px) / 6));
+    width: max(26px, calc((100vw - 166px) / 6));
   }
   .tool-pair:has([data-editor="splash"]) {
     min-width: 34px;

@@ -367,5 +367,3 @@ tip-surface {
 @media (height <= 420px) {
   .screen { height: 128px; }
 }
-
-toolbar-layouts { grid-column: 1/-1; min-width: 0; }

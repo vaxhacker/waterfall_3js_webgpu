@@ -758,10 +758,12 @@ h3 .stars {
 :host([data-orb]) .trigger { margin: 0; }
 .trigger { touch-action: none; -webkit-touch-callout: none; }
 :host([data-lifting]) .trigger { cursor: grabbing; }
+#launcher .find > label { margin-inline-start: 22px; }
 #launcher > .dock-grip {
-  top: -4px;
-  bottom: auto;
-  left: calc(50% - 24px);
+  position: absolute;
+  top: 12px;
+  left: 8px;
+  height: 40px;
 }
 #launcher[data-moved] {
   max-width: max(min(1140px, 100vw - 16px), 78vw);

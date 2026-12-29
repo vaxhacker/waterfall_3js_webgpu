@@ -1,3 +1,4 @@
+import { ConfigHive } from '@waterfallsim/studio/app/config-hive'
 import { memoryKeys } from '@waterfallsim/studio/scene/video-router'
 import { readBank } from '@waterfallsim/studio/scene/router-bank'
 import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
@@ -212,10 +213,11 @@ const successors = {
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
 // Old scene files, tour cues and short links share the same title migration.
 export const previousTitles = new Map([...renamedScenes, ...removedScenes])
+export const sceneConfig = new ConfigHive('scene', presets, validateSettings)
 export function presetIndex(title: unknown) {
   if (typeof title !== 'string') return -1
   const name = previousTitles.get(title) ?? title
-  return presets.findIndex((p) => p.name === name)
+  return sceneConfig.indexOf(name)
 }
 
 function number(x: unknown, min = -1e6, max = 1e6, field?: string) {

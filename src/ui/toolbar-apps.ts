@@ -1,3 +1,4 @@
+import { barIds, type BarId, type ToolbarConfig } from '@waterfallsim/studio/ui/toolbar-config'
 import { html, nothing, type LitElement } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { guard } from 'lit/directives/guard.js'
@@ -11,7 +12,6 @@ import type { DockBar } from '@waterfallsim/studio/ui/dock-bar'
 import type { IconDrag, IconOrder } from '@waterfallsim/studio/ui/icon-order'
 import { icon } from '@waterfallsim/studio/ui/icons'
 
-const key = 'waterfallsim.bar-apps.v1'
 const title = (id: AppId) => appDirectory[id].title
 const catalog = (Object.keys(appDirectory) as AppId[]).sort((a,b) => title(a).localeCompare(title(b)))
 const color = (id: AppId) => '--family:' + families[familyOf(id)]
@@ -30,19 +30,15 @@ export class ToolbarApps {
   private target: DockBar | undefined
   private readonly bars: DockBar[]
 
-  constructor(private readonly host: LitElement, bars: Record<string, DockBar>,
-    icons: Record<string, IconOrder>, private readonly dock: DockBar,
+  constructor(private readonly host: LitElement, private readonly groups: Record<BarId, DockBar>,
+    icons: Record<string, IconOrder>, private readonly dock: DockBar, private readonly config: ToolbarConfig,
     private readonly launch: (id: AppId) => void) {
-    this.bars = Object.values(bars)
-    for (const [name, bar] of Object.entries(bars)) if (icons[name]) this.orders.set(bar, icons[name])
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? '{}')
-      for (const bar of this.orders.keys()) {
-        const list: unknown = saved?.[bar.name]
-        if (Array.isArray(list)) this.pins.set(bar, [...new Set(list.filter((id): id is AppId =>
-          typeof id === 'string' && Object.hasOwn(appDirectory, id)))])
-      }
-    } catch { /* Start with the built-in buttons. */ }
+    this.bars = Object.values(groups)
+    for (const id of barIds) {
+      const bar = groups[id]
+      if (icons[id]) this.orders.set(bar, icons[id])
+      this.pins.set(bar, config.pins(id).filter((app): app is AppId => Object.hasOwn(appDirectory, app)))
+    }
     host.addEventListener('dragover', this.over)
     host.addEventListener('drop', this.drop)
     host.addEventListener('dragend', () => this.mark())
@@ -91,9 +87,8 @@ export class ToolbarApps {
   }
 
   private save() {
-    try {
-      localStorage.setItem(key, JSON.stringify(Object.fromEntries([...this.pins].map(([bar,list]) => [bar.name,list]))))
-    } catch { this.message = 'Changes will last for this visit.' }
+    this.config.pin(Object.fromEntries(barIds.map(id => [id, this.list(this.groups[id]).slice()])))
+    if (this.config.message) this.message = this.config.message
     this.refresh()
     void this.host.updateComplete.then(() => {
       for (const order of this.orders.values()) order.refresh()

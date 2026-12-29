@@ -1,3 +1,4 @@
+import type { BarId, ToolbarConfig } from '@waterfallsim/studio/ui/toolbar-config'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { ref } from 'lit/directives/ref.js'
 
@@ -9,7 +10,6 @@ export interface IconDrag {
 /** Leave commands and custom elements mounted during a swap. In particular,
  * disconnecting the launcher would discard a live search or a folder draft. */
 export class IconOrder {
-  private readonly key: string
   private order: string[] = []
   private readonly hidden = new Set<number>()
   private bar: HTMLElement | undefined
@@ -17,42 +17,24 @@ export class IconOrder {
   private cancel: (() => void) | undefined
   private dragged = false
 
-  constructor(name: string, private readonly selector: string,
+  constructor(private readonly name: BarId, private readonly selector: string,
     private readonly exchange?: (a: number, b: number) => void,
-    private readonly lift?: (item: HTMLElement) => IconDrag | undefined) {
-    this.key = 'waterfallsim.icons.' + name
-    if (exchange) return
-    try {
-      const order: unknown = JSON.parse(localStorage.getItem(this.key) ?? 'null')
-      if (Array.isArray(order) && order.every(id => typeof id === 'string')) this.order = [...new Set(order)]
-      else {
-        // Earlier drafts saved the rank of each button in two independent
-        // Utilities groups. Keep those ranks when removing the separator.
-        const ranks = (raw: unknown, items: string[]) =>
-          Array.isArray(raw) && raw.length === items.length && raw.every((_, i) => raw.includes(i))
-            ? items.map((_, i) => items[raw.indexOf(i)]!) : items
-        if (name === 'utilities') {
-          const actions: unknown = JSON.parse(localStorage.getItem('waterfallsim.icons.actions') ?? 'null')
-          if (actions || order) this.order = [
-            ...ranks(actions, ['0','1','2','3','4']), ...ranks(order, ['5','6','7','9','10','11']), '8',
-          ]
-        } else if (Array.isArray(order)) this.order = ranks(order, order.map((_, i) => String(i)))
-      }
-      const hidden: unknown = JSON.parse(localStorage.getItem(this.key + '.hidden') ?? '[]')
-      if (Array.isArray(hidden)) for (const index of hidden) if (Number.isInteger(index)) this.hidden.add(index)
-    } catch { /* Use the original order. */ }
+    private readonly lift?: (item: HTMLElement) => IconDrag | undefined,
+    private readonly config?: ToolbarConfig) {
+    const saved = config?.commands(name)
+    if (saved) {
+      this.order = saved.order.slice()
+      for (const index of saved.hidden) this.hidden.add(index)
+    }
   }
 
   reset() {
     this.order = []
     this.hidden.clear()
     this.refresh()
-    try {
-      localStorage.removeItem(this.key)
-      localStorage.removeItem(this.key + '.hidden')
-      if (this.key === 'waterfallsim.icons.utilities') localStorage.removeItem('waterfallsim.icons.actions')
-    } catch { /* Session only. */ }
   }
+
+  private save() { this.config?.order(this.name, this.order, [...this.hidden]) }
 
   private items(bar: Element) {
     return [...bar.querySelectorAll<HTMLElement>(':scope > ' + this.selector)]
@@ -98,7 +80,7 @@ export class IconOrder {
       return [{ name, visible: !this.hidden.has(i), toggle: () => {
         if (!this.hidden.delete(i)) this.hidden.add(i)
         this.refresh()
-        try { localStorage.setItem(this.key + '.hidden', JSON.stringify([...this.hidden])) } catch { /* Session only. */ }
+        this.save()
       } }]
     })
   }
@@ -113,7 +95,7 @@ export class IconOrder {
     this.order[left] = keys[b]!
     this.order[right] = keys[a]!
     this.refresh()
-    try { localStorage.setItem(this.key, JSON.stringify(this.order)) } catch { /* Session only. */ }
+    this.save()
   }
 
   readonly bind = ref(bar => {

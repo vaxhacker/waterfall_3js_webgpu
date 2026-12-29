@@ -5,19 +5,11 @@ import { arrowStep, PressDrag } from '@waterfallsim/studio/ui/press-drag'
 import { clearDock, magneticPosition, neighbors } from '@waterfallsim/studio/ui/dock-layout'
 import { icon } from '@waterfallsim/studio/ui/icons'
 
-export type Edge = 'left' | 'right' | 'top' | 'bottom'
-export interface Place { x: number; y: number; edge?: Edge | undefined }
-const edges: Edge[] = ['left', 'top', 'bottom', 'right']
+import { edges, isPlace, type Edge, type Place, type BarId, type ToolbarConfig } from '@waterfallsim/studio/ui/toolbar-config'
+
 const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
 const inset = 8
 const fraction = (offset: number, room: number) => room > 0 ? clamp((offset - inset) / room, 1) : .5
-
-export function isPlace(value: unknown): value is Place {
-  if (!value || typeof value !== 'object') return false
-  const place = value as Place
-  return Number.isFinite(place.x) && Number.isFinite(place.y) &&
-    (place.edge === undefined || edges.includes(place.edge))
-}
 
 function readPlace(key: string): Place | undefined {
   try {
@@ -30,7 +22,7 @@ function readPlace(key: string): Place | undefined {
  * back to CSS, including the normal breakpoints and presentation mode. */
 export class DockBar {
   private readonly key: string
-  private place: Place | undefined
+  private popup: Place | undefined
   private bar: HTMLElement | undefined
   private readonly drag = new PressDrag()
   private surface?: AbortController
@@ -38,9 +30,10 @@ export class DockBar {
   private moved = false
   private release: (() => void) | undefined
 
-  constructor(readonly name: string, private readonly restore?: () => void) {
+  constructor(readonly name: string, private readonly restore?: () => void,
+    private readonly binding?: { id: BarId; config: ToolbarConfig }) {
     this.key = 'waterfallsim.dock.' + name
-    this.place = readPlace(this.key)
+    if (!binding) this.popup = readPlace(this.key)
   }
 
   private readonly bind = (grip?: Element) => {
@@ -81,19 +74,29 @@ export class DockBar {
   }
 
   get element() { return this.bar }
-  get position() { return this.place }
-  set position(place: Place | undefined) { this.save(place) }
+  private get place() {
+    return this.binding ? this.binding.config.current.bars[this.binding.id] : this.popup
+  }
   get visible() { return !!this.bar?.offsetWidth }
   get edge() { return this.place?.edge }
   dock(edge: Edge, x = .5) { this.save({ x, y: .5, edge }) }
   reset() { this.save() }
 
   private save(place?: Place) {
-    this.place = place
-    try {
-      if (place) localStorage.setItem(this.key, JSON.stringify(place))
-      else localStorage.removeItem(this.key)
-    } catch { /* Still movable for this visit. */ }
+    if (this.binding) {
+      const { id, config } = this.binding
+      const bars = { ...config.current.bars }
+      if (place) bars[id] = place
+      else delete bars[id]
+      config.move({ ...config.current, bars })
+    } else {
+      // The Apps popup is separate from the six toolbars.
+      this.popup = place
+      try {
+        if (place) localStorage.setItem(this.key, JSON.stringify(place))
+        else localStorage.removeItem(this.key)
+      } catch { /* Still movable for this visit. */ }
+    }
     this.fit()
   }
 
@@ -173,14 +176,15 @@ export class DockBar {
         const held = previous?.edge
         const along = held && Math.abs(held === 'left' || held === 'right' ? x - e.clientX : y - e.clientY) <= 24
         const edge = this.restore || event.altKey ? undefined : distances[nearest] <= 36 ? nearest : along ? held : undefined
-        // On turning through a right angle, keep the middle of the new
-        // strip under the pointer. Capture survives the change in geometry.
+        // Keep the same grab point while sliding. When the strip turns,
+        // the leading grip moves from the left end to the top or back.
         const turned = edge === 'left' || edge === 'right'
         const wasVertical = previous?.edge === 'left' || previous?.edge === 'right'
         bar.toggleAttribute('data-vertical', turned)
         bar.setAttribute('data-moved', '')
-        const left = x - (wasVertical || turned ? bar.offsetWidth / 2 : dx)
-        const top = y - (wasVertical || turned ? bar.offsetHeight / 2 : dy)
+        const grip = wasVertical !== turned ? bar.querySelector<HTMLElement>(':scope > .dock-grip') : null
+        const left = x - (grip ? grip.offsetLeft + grip.offsetWidth / 2 : dx)
+        const top = y - (grip ? grip.offsetTop + grip.offsetHeight / 2 : dy)
         const point = event.altKey || this.restore ? { x: left, y: top } :
           magneticPosition(left, top, bar.offsetWidth, bar.offsetHeight, innerWidth, innerHeight, nearby)
         next = this.moveTo(point.x, point.y, edge)
