@@ -44,13 +44,18 @@ export function development(outdir, litStyles) {
 }
 
 // Inline the opening artwork before Lit takes over the status.
-export async function page(version, develop) {
+export async function pageWithStyles(version, develop) {
   const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
   const html = brandPage(await readFile('public/index.html', 'utf8'))
     .replace('{{cover.styles}}', cover.code)
     .replace('{{cover.version}}', version)
     .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
     .replace('<head>', `<head><meta name="app-version" content="${version}">`)
-  return develop ? html.replace('<head>',
+  const content = develop ? html.replace('<head>',
     '<head><meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">') : html
+  return { html: content, cover: cover.code }
+}
+
+export async function page(version, develop) {
+  return (await pageWithStyles(version, develop)).html
 }

@@ -3,7 +3,19 @@ import assert from 'node:assert/strict'
 import { dirname, resolve } from 'node:path'
 import { build } from 'esbuild'
 import { litStyles, stylesForEditions } from '../build/styles.mjs'
+import { page, pageWithStyles } from '../build/host.mjs'
 import { styleReport } from '../build/style-report.mjs'
+
+test('the bundle reports the same minified opening styles it embeds while SDK consumers get the page', async () => {
+  for (const develop of [false, true]) {
+    const { html, cover } = await pageWithStyles('0.0.1', develop)
+    assert.ok(cover.length > 0)
+    assert.equal(html.split(cover).length, 2)
+    assert.equal(html, await page('0.0.1', develop))
+    assert.equal(html.includes('terrain-dev.js'), develop)
+    assert.ok(!html.includes('{{cover.'))
+  }
+})
 
 const root = process.cwd()
 const rules = '@media (forced-colors:none){:focus-visible{outline:none!important}}'

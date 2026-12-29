@@ -1,7 +1,7 @@
 import { isAsset, assetsIn } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
-import { development, page, publicImports } from './build/host.mjs'
+import { development, pageWithStyles, publicImports } from './build/host.mjs'
 import { brand } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { recordStyles } from './build/style-report.mjs'
@@ -26,7 +26,7 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
 // Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
 const { shaderText } = await import('./build/shader-text.mjs')
-const pageHTML = await page(version, develop)
+const { html: pageHTML, cover } = await pageWithStyles(version, develop)
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
 if (!verified) {
   await checkConfig()
@@ -102,7 +102,7 @@ if (verified) {
   const workerCode = worker.outputFiles[0].text
   const workerName = 'terrain-' + createHash('sha256').update(workerCode).digest('hex').slice(0, 12) + '.js'
   await writeFile(destination + '/' + workerName, workerCode)
-  await recordStyles(site.metafile, cover.code, process.argv.includes('--css-report'))
+  await recordStyles(site.metafile, cover, process.argv.includes('--css-report'))
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
   const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
   // Match the source, since field-stage.webp also produces an assets/field- URL.
