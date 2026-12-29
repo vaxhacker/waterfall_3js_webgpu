@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { ProgressController } from '@waterfallsim/studio/achievements/progress'
 import { eventLog, levels, sources, type EventLog, type Level, type LoggedEvent } from '@waterfallsim/studio/scene/event-log'
+import { emit } from '@waterfallsim/studio/ui/events'
 import { eventMark } from '@waterfallsim/studio/ui/event-mark'
 import { clockTime, eventText, findEvents, fullTime, shortTime } from '@waterfallsim/studio/ui/event-words'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -124,7 +125,8 @@ export class EventViewer extends LitElement {
           @select-row=${(e: CustomEvent<string>) => { this.selected = e.detail }}></row-table>`
         : html`<p role="status">${this.nothing()}</p>`}</div>
       ${selected && !preview ? this.details(selected) : nothing}
-      <footer><span>${shown.length === events.length ? `${shown.length} events` : `${shown.length} of ${events.length} events`}</span>${preview ? nothing : html`<size-grip></size-grip>`}</footer>`
+      <footer>${preview ? nothing : html`<button type="button" data-tip="Download this tab’s recent edits, audio state, event counts and frame timings as JSON."
+        @click=${() => emit(this, 'export-debug', undefined)}>Export debug</button>`}<span>${shown.length === events.length ? `${shown.length} events` : `${shown.length} of ${events.length} events`}</span>${preview ? nothing : html`<size-grip></size-grip>`}</footer>`
   }
 }
 customElements.define('event-viewer', EventViewer)

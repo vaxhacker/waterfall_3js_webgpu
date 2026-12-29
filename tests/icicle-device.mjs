@@ -180,7 +180,7 @@ export async function checkIcicle(page) {
     }
     // A jump from Explorer rings one control, with its name and value inside.
     await page.evaluate(() => window.model.ringJump(true))
-    for (const width of [360, 640]) {
+    for (const width of [304, 360, 640]) {
       await page.setViewportSize({ width: width + 60, height: 860 })
       await view.evaluate((el, width) => { el.style.width = `${width}px` }, width)
       await page.waitForTimeout(200)

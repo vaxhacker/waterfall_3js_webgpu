@@ -312,6 +312,6 @@ test('SCRUBZ is a Sound design app with device controls outside the scene', () =
   assert.equal(app.heading, 'Sound design')
   assert.deepEqual(app.needs, ['jog', 'muted', 'paused', 'preview'])
   assert.deepEqual(app.keys, [])
-  for (const term of ['scrubz', 'torque', 'tape jog', 'rewind', 'inertia'])
+  for (const term of ['scrubz', 'torque', 'tape jog', 'jogwheel sensitivity', 'rewind', 'inertia'])
     assert.ok(m.findApps(term).ids.includes('scrubz'), term)
 })

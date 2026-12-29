@@ -4,12 +4,13 @@ export type JogMove =
   | { type: 'release'; inertia: number }
   | { type: 'brake'; strength: number }
   | { type: 'level'; value: number }
-  | { type: 'live' | 'sleep' | 'start' }
+  | { type: 'live' | 'back' | 'sleep' | 'start' | 'scene' }
 
 export interface TapePosition {
   behind: number
   available: number
   speed: number
+  returnDelay?: number
 }
 
 // Self-contained for the audio thread. The head and the writer use absolute
@@ -18,7 +19,10 @@ export function jogKernel(rate: number, seconds = 120) {
   const size = Math.ceil(rate * seconds) + 2
   const left = new Float32Array(size), right = new Float32Array(size)
   let writer = 0, head = 0, speed = 1, pending = 0
-  let targetDelay = 0
+  let targetDelay = 0, bookmark = -1
+  // An exact seek has two normal-speed readers. The outgoing one lives
+  // for one fade, regardless of how far apart the two addresses are.
+  let previous = 0, remaining = 0
   let mode: 'live' | 'step' | 'turn' | 'coast' | 'brake' | 'play' = 'live'
   let blend = 0, level = 1, reference = 1, gain = 1, awake = false
   const ease = 1 - Math.exp(-1 / (.006 * rate))
@@ -28,6 +32,18 @@ export function jogKernel(rate: number, seconds = 120) {
   let drive = ease, coast = 0, brake = ease, contact = 0
   let torque = .5
 
+  function leaveLive() {
+    if (mode !== 'live') return
+    // A new gesture can arrive before Live has faded out the old tape.
+    // Start at the writer even then, without dropping the outgoing signal.
+    if (blend && !remaining) {
+      previous = head
+      remaining = 1
+    }
+    head = writer
+    speed = 1
+  }
+
   function command(move: JogMove) {
     switch (move.type) {
       case 'level':
@@ -36,17 +52,32 @@ export function jogKernel(rate: number, seconds = 120) {
       case 'start':
         awake = true
         return
+      case 'scene':
       case 'sleep':
+        // Drop the address range in constant time. Neither the outgoing fade
+        // nor a queued seek can put old samples on the new scene's tape.
+        if (move.type === 'scene') writer = previous = targetDelay = contact = 0
         // Mute and suspend stop reading the tape immediately. The live
         // feed already owns the speaker fade and may be completely silent.
         awake = false
+        bookmark = -1
+        remaining = 0
         blend = 0
         head = writer
         speed = 1
         mode = 'live'
         break
       case 'live':
+        // Save the actual frame, not a delay that drifts with the writer.
+        if (mode !== 'live' && writer - head >= .05 * rate) bookmark = Math.round(head)
         mode = 'live'
+        speed = 1
+        break
+      case 'back':
+        if (!awake || mode !== 'live' || bookmark < 0 || writer - bookmark > size - 2) return
+        targetDelay = writer - bookmark
+        bookmark = -1
+        mode = 'step'
         break
       case 'step': {
         if (!awake || !writer || !Number.isFinite(move.seconds)) return
@@ -54,7 +85,6 @@ export function jogKernel(rate: number, seconds = 120) {
         // against the destination, even while the previous step is in flight.
         const from = mode === 'step' ? targetDelay : mode === 'live' ? 0 : writer - head
         targetDelay = Math.max(0, Math.min(writer, size - 2, from - move.seconds * rate))
-        if (mode === 'live') head = writer
         mode = 'step'
         break
       }
@@ -63,7 +93,7 @@ export function jogKernel(rate: number, seconds = 120) {
         // Forward travel is spent at the live edge. A later reverse
         // gesture can leave it immediately, even during the crossfade.
         if (mode === 'live' && move.seconds >= 0) return
-        if (mode === 'live' && !blend) head = writer
+        leaveLive()
         if (mode !== 'turn') pending = 0
         // Torque changes the motor's rise time, never the distance requested.
         // The middle setting preserves the original 6 ms response.
@@ -91,7 +121,7 @@ export function jogKernel(rate: number, seconds = 120) {
       case 'brake':
         if (!Number.isFinite(move.strength) || move.strength < 0 || move.strength > 1) return
         if (!awake || !writer) return
-        if (mode === 'live' && !blend) head = writer
+        leaveLive()
         mode = 'brake'
         brake = 1 - Math.exp(-1 / (rate * (.018 + .5 * (1 - move.strength) ** 2)))
         break
@@ -117,6 +147,7 @@ export function jogKernel(rate: number, seconds = 120) {
         right[at] = y * scale
       }
       if (mode === 'live' && !blend) {
+        remaining = 0
         l[i] = x
         r[i] = y
         if (awake) writer++
@@ -132,12 +163,17 @@ export function jogKernel(rate: number, seconds = 120) {
         pending = 0
       }
       if (mode === 'step') {
-        const remaining = writer - head - targetDelay
-        if (Math.abs(remaining) < .5) {
-          head = writer - targetDelay
-          speed = 1
-          mode = targetDelay ? 'play' : 'live'
-        } else speed = 1 + Math.max(-48, Math.min(47, remaining * chase))
+        // Coalesce key repeats during a fade. Scanning every intermediate
+        // frame at up to 48x turned even low notes into a high chirp.
+        if (!remaining) {
+          if (targetDelay) {
+            previous = head
+            remaining = blend ? 1 : 0
+            head = writer - targetDelay
+            mode = 'play'
+          } else mode = 'live'
+        }
+        speed = 1
       } else if (mode === 'turn' || mode === 'coast') {
         const step = Math.max(-48, Math.min(48, pending * chase))
         pending -= step
@@ -162,31 +198,58 @@ export function jogKernel(rate: number, seconds = 120) {
         speed = 1
         mode = 'live'
       }
-      const base = Math.floor(head), t = head - base
+      // A smooth, speed-scaled window reduces folding during a shuttle.
+      // At 1x the radius is one and the original interpolator is exact.
+      // Above that, neighbouring taps enter at zero weight. A shared
+      // stereo window stays inside the written portion of the ring.
+      const travel = Math.abs(speed)
+      const excess = Math.max(0, travel - 1)
+      const radius = 1 + 2 * excess
+      const center = Math.max(oldest, Math.min(head, writer - (radius - 1)))
+      const base = Math.floor(center), t = center - base
       const j = base % size, k = (j + 1) % size
-      // Linear interpolation runs in either direction. At rest the head
-      // must fade to silence rather than emitting one sample as DC.
-      const amplitude = level * Math.min(1, Math.abs(speed) * 16)
-      gain += (amplitude - gain) * ease
-      blend = Math.min(1, Math.max(0, blend + (mode === 'live' ? -fade : fade)))
       let u = interpolate(left, j, k, t)
       let v = interpolate(right, j, k, t)
-      // A fast shuttle skips samples. Average across the head's travel so
-      // the skipped treble does not fold back as a loud low whistle. Keep
-      // fractional speeds continuous and never read before the oldest frame.
-      if (Math.abs(speed) > 1) {
-        const span = Math.min(Math.abs(speed), 1 + base - oldest)
-        let next = j
-        for (let rest = span - 1; rest > 0; rest--) {
-          const last = next
-          next = next ? next - 1 : size - 1
-          const weight = Math.min(1, rest)
-          u += interpolate(left, next, last, t) * weight
-          v += interpolate(right, next, last, t) * weight
+      if (excess) {
+        let low = j, high = j, sum = 1
+        const inverse = 1 / (radius * radius)
+        for (let d = 1; d < radius; d++) {
+          const edge = 1 - d * d * inverse
+          const weight = edge * edge * edge
+          if (base - d >= oldest) {
+            const next = low
+            low = low ? low - 1 : size - 1
+            u += weight * interpolate(left, low, next, t)
+            v += weight * interpolate(right, low, next, t)
+            sum += weight
+          }
+          if (base + d <= writer) {
+            high = high + 1 === size ? 0 : high + 1
+            const next = base + d === writer ? high : (high + 1) % size
+            u += weight * interpolate(left, high, next, t)
+            v += weight * interpolate(right, high, next, t)
+            sum += weight
+          }
         }
-        u /= span
-        v /= span
+        // A genuine pitch-up survives anti-alias filtering. Ease the cue
+        // down at wind speeds, leaving hand motion and playback untouched.
+        const scale = 1 / (sum * (1 + .055 * excess * excess))
+        u *= scale
+        v *= scale
       }
+      if (remaining) {
+        const old = Math.max(oldest, Math.min(previous, writer))
+        const frame = Math.floor(old), first = frame % size, last = (first + 1) % size
+        const weight = remaining * remaining * (3 - 2 * remaining)
+        u += weight * (interpolate(left, first, last, old - frame) - u)
+        v += weight * (interpolate(right, first, last, old - frame) - v)
+        previous++
+        remaining = Math.max(0, remaining - fade)
+      }
+      // A stationary head should never sustain a DC sample.
+      const amplitude = level * Math.min(1, travel * 16)
+      gain += (amplitude - gain) * ease
+      blend = Math.min(1, Math.max(0, blend + (mode === 'live' ? -fade : fade)))
       u *= gain
       v *= gain
       l[i] = x + blend * (Math.max(-.9, Math.min(.9, u)) - x)
@@ -198,7 +261,8 @@ export function jogKernel(rate: number, seconds = 120) {
   function position(): TapePosition {
     const available = Math.min(writer, size - 2) / rate
     const behind = mode === 'live' ? 0 : Math.max(0, Math.min(available, (writer - head) / rate))
-    return { behind, available, speed }
+    const canReturn = mode === 'live' && bookmark >= 0 && writer - bookmark <= size - 2
+    return canReturn ? { behind, available, speed, returnDelay: (writer - bookmark) / rate } : { behind, available, speed }
   }
   return { process, position, command }
 }

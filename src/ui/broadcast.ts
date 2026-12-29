@@ -311,8 +311,12 @@ export class Broadcast extends EventTarget {
   private copy(source: HTMLCanvasElement | HTMLVideoElement, size: { width: number; height: number }, whole = false) {
     if (this.recovering) return
     try {
-      if (this.picture.draw(source, size, whole, this.previewing)) this.missedPicture = undefined
-      else if (this.missedPicture !== undefined) this.refresh()
+      // Wake the monitor once on the first usable frame, never on every paint.
+      const waiting = this.picture.blank
+      if (this.picture.draw(source, size, whole, this.previewing)) {
+        this.missedPicture = undefined
+        if (waiting && !this.picture.blank) this.changed()
+      } else if (this.missedPicture !== undefined) this.refresh()
     } catch {
       this.missed()
     }

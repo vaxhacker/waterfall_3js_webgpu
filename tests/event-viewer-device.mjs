@@ -89,8 +89,10 @@ export async function checkEventViewer(page) {
     await viewer.getByRole('columnheader', { name: 'Level' }).getByRole('button').click()
     assert.match(await first(), /Error/)
 
-    for (const width of [640, 340]) {
+    for (const width of [640, 340, 304]) {
       await page.locator('#event-check').evaluate((el, w) => { el.style.width = `${w}px` }, width)
+      const source = await viewer.getByRole('combobox', { name: 'Source' }).boundingBox()
+      assert.ok(source.width >= 105, 'All sources fits alongside severity counts')
       assert.equal(await viewer.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, `fits in ${width} px`)
     }
     await viewer.getByRole('button', { name: 'Clear', exact: true }).click()
@@ -105,7 +107,7 @@ export async function checkEventViewer(page) {
       document.querySelector('#event-check').remove()
     })
   }
-  console.log('Event Viewer · capture, keys, filters, sorting and 340 px width passed')
+  console.log('Event Viewer · capture, keys, filters, sorting and 304 px width passed')
 }
 
 /** Its window at the smallest size, with an event open: the list, its details

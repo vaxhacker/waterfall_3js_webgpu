@@ -347,6 +347,8 @@ export class SceneMacros extends SettingsPanel {
         @act=${this.act}></macro-preset-picker>`)}</div>
       ${repeat(starts, key, (from, n) => html`<div class="group">
         ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
+        ${!plain && hasSections && (starts[n + 1] ?? slots.length) === from + 1 && slots[from]!.targets.length
+          ? html`<p class="targets">Controls ${slots[from]!.targets.map(t => sliderLabel(t.key)).join(', ')}</p>` : nothing}
       </div>`)}
     </panel-surface>
     ${keyed(visit ?? scene, html`<macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}

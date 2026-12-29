@@ -178,7 +178,7 @@ select {
   .walk output { font-size: 11px; }
   select { font-size: 11px; padding: 3px; }
 }
-@container (width < 310px) {
+@container (width < 385px) {
   .size { top: auto; bottom: 6px; font-size: 10px; }
   .walk { flex-wrap: wrap; }
   .walk label { min-width: 65%; }

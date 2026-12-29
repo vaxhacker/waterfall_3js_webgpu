@@ -14,7 +14,7 @@ void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.)
 /** The printed matter: a lemon sheet, the lavender square and the dark spine.
  * It is drawn once for each size. The orbs read it back. */
 export const paperFragment = `${head}out vec4 o;
-uniform vec2 size; uniform float density,spine,side,cell,quiet; uniform sampler2D letters;
+uniform vec2 size; uniform float density,spine,gridLeft,side,cell,quiet; uniform sampler2D letters;
 ${ink}
 float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -22,10 +22,11 @@ float line(float a,float w){ return smoothstep(w+.5,w-.5,abs(a)); }
 void main(){
   vec2 p=gl_FragCoord.xy/density; float k=cell/63.;
   float pulp=(n(p*.9)-.5)*.028+(n(p*vec2(.11,.5))-.5)*.016+(h(floor(p*2.))-.5)*.022;
-  vec3 c=LEM; vec2 q=p-vec2(spine+side,side);
-  if(max(q.x,q.y)>0.){ float sh=length(max(q-vec2(2.,4.)*k,0.)); c*=1.-.34*exp(-sh/(9.*k))-.10*exp(-sh/(34.*k)); }
+  vec3 c=LEM; vec2 q=p-vec2(gridLeft+side,side);
+  if(p.x<gridLeft){ c=LEM; }
+  else if(max(q.x,q.y)>0.){ float sh=length(max(q-vec2(2.,4.)*k,0.)); c*=1.-.34*exp(-sh/(9.*k))-.10*exp(-sh/(34.*k)); }
   else {
-    c=LAV; vec2 g=p-vec2(spine,0.),a=abs(fract(g/cell+.5)-.5)*cell,id=floor(g/cell);
+    c=LAV; vec2 g=p-vec2(gridLeft,0.),a=abs(fract(g/cell+.5)-.5)*cell,id=floor(g/cell);
     c=mix(c,INK,max(line(a.x,.42),line(a.y,.42))*.62);
     // A coarse printed field, denser towards one corner.
     vec2 r=fract(g/(cell*.25))-.5; float den=smoothstep(.80,.06,length((g/side-vec2(.86,.80))*vec2(.92,1.15)))*quiet, sz=.46*den;

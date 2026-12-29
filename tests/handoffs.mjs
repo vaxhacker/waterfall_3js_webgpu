@@ -414,8 +414,8 @@ async function checkWorksSettings(app) {
   assert.equal(typeof on.bays, 'number')
 }
 
-/** Silencing an automated instrument parks its level and owns the mute
- * only on this visit. Another deck may have the very same preset. */
+/** Silencing an automated instrument parks its level for this visit.
+ * Neither restoring it nor switching decks may touch the channel mute. */
 async function checkSwitchMemory(app) {
   for (const [id, tag, bus] of [
     ['wf33', 'wf33-studio', 'Wf33'], ['wf2080', 'wf2080-studio', 'Wf2080'], ['panford', 'pan-ford-studio', 'PanFord'],
@@ -426,34 +426,29 @@ async function checkSwitchMemory(app) {
       const result = await panel.evaluate(async (el, bus) => {
         const key = 'audio' + bus, mute = 'audioMix' + bus + 'Mute'
         const first = el.scene
-        const settings = { ...el.base, [key]: 73, [mute]: 0, routes: { [key]: 1 } }
+        const settings = { ...el.base, [key]: 73, [mute]: 1, stoppedVoices: null, routes: { [key]: 1 } }
         const set = async (owner, values) => {
           el.scene = owner
           el.base = el.settings = values
           await el.updateComplete
         }
         await set(first, settings)
-        const off = el.switchOff(key, mute)
+        const off = el.switchOff(key)
         const quiet = { ...settings, ...off, routes: {} }
         await set(first, quiet)
-        const read = () => {
-          const level = el.bringBack(key, mute, 24)[key]
-          let unmuted = false
-          const listen = event => {
-            event.stopImmediatePropagation()
-            if (event.detail[mute] === 0) unmuted = true
-          }
-          el.addEventListener('tune', listen, true)
-          el.switchOn({ [key]: 25 }, key, mute)
-          el.removeEventListener('tune', listen, true)
-          return [level, unmuted]
-        }
+        const read = () => el.bringBack(key, 24)
         await set({}, { ...quiet })
         const other = read()
         await set(first, quiet)
-        return { token: !!first, other, original: read() }
+        return { token: !!first, off, other, original: read() }
       }, bus)
-      assert.deepEqual(result, { token: true, other: [24, false], original: [73, true] }, id)
+      const key = 'audio' + bus
+      assert.deepEqual(result, {
+        token: true,
+        off: { [key]: 0, stoppedVoices: [key] },
+        other: { [key]: 24, stoppedVoices: null },
+        original: { [key]: 73, stoppedVoices: null },
+      }, id)
     } finally {
       await app.evaluate((el, id) => el.toggleStudio(id), id)
     }

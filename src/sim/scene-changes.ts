@@ -64,6 +64,7 @@ function octopusChanged(from: Settings, to: Settings) {
 export function structureChanges(from: Settings, to: Settings) {
   const changed: string[] = []
   if (from.fallsOff !== to.fallsOff) changed.push('Falls source power')
+  if (!same(from.stoppedVoices, to.stoppedVoices)) changed.push('instrument power')
   if (!same(from.px24, to.px24)) changed.push('the PX-24 pattern')
   if (!same(from.effectChains, to.effectChains)) changed.push('the order of mixer effects')
   if (!sameVintageFX(from.vintageFX, to.vintageFX)) changed.push('the vintage effect stages')

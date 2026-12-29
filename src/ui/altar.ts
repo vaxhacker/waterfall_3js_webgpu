@@ -237,7 +237,7 @@ export class AltarStudio extends InstrumentPanel {
       <p class="dimensions">${this.settings.slabHeight} × ${this.settings.slabWidth} × ${this.settings.slabDepth} m</p>
       <button class="back" type="button" @click=${() => this.editOwn({
         slabHeight:slabDefaults.slabHeight, slabWidth:slabDefaults.slabWidth, slabDepth:slabDefaults.slabDepth
-      })}>Restore 9 ∶ 4 ∶ 1</button>`
+      })} data-tip="Restore height, width and thickness to 3.6 × 1.6 × 0.4 m. Keep bevel, turn and lift.">Restore proportions</button>`
   }
 
   private slabControls() {
@@ -249,7 +249,7 @@ export class AltarStudio extends InstrumentPanel {
           @click=${() => { this.page = i }}>${name}</button>`)}
       </div>
       ${keys.map(key => this.level(key))}
-      <button type="button" class="back"
+      <button type="button" class="back" data-tip=${`Restore all six ${groups[this.page]} controls. Keep the other pages.`}
         @click=${() => this.editOwn(Object.fromEntries(keys.map(key => [key,slabDefaults[key]])))}>
         Reset ${groups[this.page]}</button>
     </section>`

@@ -147,6 +147,9 @@ footer small {
   flex-grow: 1;
   color: var(--ui-muted);
 }
+.task { display: none; }
+footer button:last-child { margin-inline-start: auto; }
+footer .leaving + button { font-weight: bold; color: #851314; }
 /* One column scrolls as a page. The list keeps a frame of its own. */
 @container achievements (max-width: 640px) {
   header {
@@ -171,6 +174,14 @@ footer small {
     margin: 0 7px 4px;
   }
   footer small { flex-basis: 100%; }
+  .task {
+    display: block;
+    margin: 0;
+    padding: 6px 8px;
+    color: #302a17;
+    background: #fff2aa;
+    font: 13px/1.35 var(--desk-font, system-ui);
+  }
   .spread {
     display: block;
     overflow: auto;

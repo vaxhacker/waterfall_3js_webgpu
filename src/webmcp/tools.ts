@@ -288,25 +288,61 @@ export const agentTools: readonly AgentTool[] = [
   ...logTools,
 ]
 
+/** Ordinary script edits and catalog commands both need a writable scene.
+ * A queued fader move can still have A active when the dial points at B. */
+function requireEditable(host: AgentHost, name?: string, args?: Args) {
+  if (host.blocked) throw Error(host.blocked)
+  if (host.waitingForMix && name !== 'mix_scenes' &&
+      !(name === 'finish_mix' && args?.action !== 'apply') &&
+      !(name === 'do_action' && ['pause', 'resume', 'sound_off'].includes(String(args?.action))))
+    throw Error('The other side of the mix is loading. Wait for get_status to show loading false, or cancel the mix.')
+}
+
+/** Use the same validation for the in-page terminal and WebMCP. A synchronous
+ * read stays synchronous so it can be used in a WaterfallScript expression. */
+function invoke(tool: AgentTool, host: AgentHost, input: unknown, signal?: AbortSignal): unknown {
+  if (signal?.aborted) throw Error('The request was cancelled.')
+  if (input !== undefined && (!input || typeof input !== 'object' ||
+    (Object.getPrototypeOf(input) !== Object.prototype && Object.getPrototypeOf(input) !== null)))
+    throw Error('Provide the tool arguments as an object.')
+  const args = (input ?? {}) as Args
+  if (!tool.annotations.readOnlyHint) requireEditable(host, tool.name, args)
+  const known = Object.keys(tool.inputSchema.properties)
+  const unknown = Object.keys(args).filter((key) => !known.includes(key))
+  if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
+  return tool.run(host, args, signal)
+}
+
+/** Only catalogued operations cross this boundary. Never give a script the
+ * host, a callable from the host, or access to arbitrary object properties. */
+export function simulatorCommands(host: AgentHost, signal?: AbortSignal) {
+  return {
+    beforeEdit() {
+      if (signal?.aborted) throw Error('The request was cancelled.')
+      requireEditable(host)
+    },
+    call(name: string, input: Args) {
+      const tool = agentTools.find(item => item.name === name)
+      if (!tool) throw Error(`Unknown simulator operation ${name}.`)
+      const reply = invoke(tool, host, input, signal)
+      // A device or a closing window may never answer. Let the script queue
+      // settle on disconnect and keep handling any eventual late rejection.
+      if (!signal || !(reply instanceof Promise)) return reply
+      return new Promise<unknown>((resolve, reject) => {
+        const cancel = () => reject(Error('The request was cancelled.'))
+        if (signal.aborted) cancel()
+        else signal.addEventListener('abort', cancel, { once: true })
+        reply.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel))
+      })
+    },
+  }
+}
+
 /** An answer for the agent. Chrome drops the message of an error that a tool
  * throws, so a refusal is an answer too and says what to do instead. */
 export async function runTool(tool: AgentTool, host: AgentHost, input: unknown, signal?: AbortSignal): Promise<unknown> {
   try {
-    if (!tool.annotations.readOnlyHint && host.blocked) throw Error(host.blocked)
-    if (signal?.aborted) throw Error('The request was cancelled.')
-    if (input !== undefined && (!input || typeof input !== 'object' || Array.isArray(input)))
-      throw Error('Provide the tool arguments as an object.')
-    const args = (input ?? {}) as Args
-    const known = Object.keys(tool.inputSchema.properties)
-    const unknown = Object.keys(args).filter((key) => !known.includes(key))
-    if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
-    // A queued fader move still has A active, even when the dial points at B.
-    // Keep navigation and cancellation available without editing the wrong side.
-    if (host.waitingForMix && !tool.annotations.readOnlyHint && tool.name !== 'mix_scenes' &&
-        !(tool.name === 'finish_mix' && args.action !== 'apply') &&
-        !(tool.name === 'do_action' && ['pause', 'resume', 'sound_off'].includes(String(args.action))))
-      throw Error('The other side of the mix is loading. Wait for get_status to show loading false, or cancel the mix.')
-    return await tool.run(host, args, signal)
+    return await invoke(tool, host, input, signal)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }

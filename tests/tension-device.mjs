@@ -40,7 +40,9 @@ export async function checkTensionScene(browser) {
     assert.equal(await hits(), before)
     await tap('Test splash')
     assert.ok(await hits() > before)
-    await tap('Liquid Love ↗')
+    await menu.trigger.tap()
+    await menu.search.fill('Liquid Love')
+    await menu.dialog.locator('[data-app="liquid"]').click()
     const other = app.locator('studio-window#liquid liquid-mixer')
     await other.waitFor()
     const fromMixer = await other.locator('flow-slider').evaluateAll(dials => dials.find(dial => dial.param === 'tension')?.value)
@@ -185,9 +187,9 @@ export async function checkTension(page) {
     assert.ok(await picture() !== water, 'a tap releases the drop')
     assert.deepEqual(await writes(), [], 'a release leaves the scene alone')
     await button('Test splash').click()
-    await button('Liquid Love ↗').click()
+    assert.equal(await button('Liquid Love ↗').count(), 0)
     assert.deepEqual(await host.evaluate(el => el.signals), [
-      ['pin-setting', 'capillaryWaves'], ['test-splash', null], ['open-instrument', 'liquid'],
+      ['pin-setting', 'capillaryWaves'], ['test-splash', null],
     ])
 
     await set({ liquidB: 'Oil', liquidMix: 50 })
@@ -227,6 +229,13 @@ export async function checkTension(page) {
       await wait()
       assert.ok(await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('article, section, .panel, .level, .references')]
         .every(part => part.scrollWidth <= part.clientWidth + 1)), `fits at ${width}`)
+      const view = panel.locator('.change-view')
+      for (let i = 0; i < 2; i++) {
+        const release = await panel.locator('.drop, .disturb').boundingBox()
+        const toggle = await view.boundingBox()
+        assert.ok(toggle.y + toggle.height <= release.y, 'the view button sits clear of the tray')
+        await view.click()
+      }
       await save(`phone-${width}`)
     }
   } finally {

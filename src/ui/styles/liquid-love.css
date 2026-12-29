@@ -166,3 +166,20 @@
   .love pour-scope { position: static; }
   .love flow-slider, .love flow-select { scroll-margin-block-start: 0; }
 }
+
+.balance {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px;
+  margin: 2px 0 8px;
+  color: #99f3e7;
+  font: 12px/1.3 ui-monospace, monospace;
+}
+.balance b + b { text-align: end; color: #ffacc2; }
+.balance span {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 2px;
+  background: linear-gradient(to left, #ffacc2 var(--b), #99f3e7 var(--b));
+}

@@ -61,6 +61,7 @@ wind-vane { position: absolute; right: 36px; top: 20px; z-index: 1; }
 :host([phone]) .corners { left: 6px; gap: 1px; }
 :host([phone]) .expand { right: 6px; }
 :host([phone]) .fill { min-height: 44px; }
+:host([phone]) .mix strong { font-size: 14px; }
 :host([phone]) .cue { display: none; }
 :host([phone]) .brand span { display: none; }
 :host([phone]) .mix:not([data-empty]) { top: 8px; }
@@ -71,12 +72,13 @@ wind-vane { position: absolute; right: 36px; top: 20px; z-index: 1; }
 :host([phone]) .glass:has(.legend) :is(.brand, .mix, wind-vane) { visibility: hidden; }
 :host([phone]) .corner svg { display: none; }
 @container (height < 265px) {
-  .mix[data-empty] { top: 40%; }
-  .mix strong { display: none; }
+  .mix[data-empty] { top: 46%; }
+  .mix strong { font: 600 12px/16px var(--desk-font, sans-serif); margin-bottom: 4px; }
+  .glass:has(.mix[data-empty]) .brand { display: none; }
   .glass .cue { display: none; }
 }
 @container (height < 190px) {
-  .cue, .brand { display: none; }
+  .cue, .brand, .mix strong { display: none; }
   :host([phone]) .fill { min-height: 34px; }
   .mix, .mix[data-empty] { top: 2px; right: 50%; transform: translateX(50%); }
   .mix small { display: inline; margin-left: 6px; }

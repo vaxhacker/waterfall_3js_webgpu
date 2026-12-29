@@ -239,6 +239,8 @@ export async function checkTekher(page) {
     assert.equal(await read('audioTekherA'), 13)
     await field('Clock B destination').selectOption({ label: 'Decay' })
     assert.equal(await read('audioTekherRoute'), 2)
+    assert.equal(await host.locator('.destination').textContent(), 'B → Decay')
+    assert.equal(await read('audioTekherA'), 13)
     const pad = host.getByRole('group', { name: 'FM depth and decay' })
     await drag(pad, 55, -33)
     assert.ok(await read('audioTekherFM') > 60)

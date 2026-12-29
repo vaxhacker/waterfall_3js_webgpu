@@ -205,6 +205,7 @@ export class RainmakerStudio extends InstrumentPanel {
         <div class="tilt">
           <span data-tip=${rainmaker.advice.audioRainmakerTilt}>Tilt</span>
           ${this.rangeReading('audioRainmakerTilt', 'Tilt', saved, n => `${n.toFixed(Number.isInteger(n * 2) ? 1 : 2)}°`)}
+          <button type="button" aria-label="Center Tilt" @click=${() => this.tilt(0)}>Center</button>
           ${this.routing('audioRainmakerTilt', 'Tilt')}
         </div>
         <output class="activity" aria-live="off"></output>
@@ -226,8 +227,8 @@ export class RainmakerStudio extends InstrumentPanel {
         </section>
       </div>
       <p>${!s.audioRainmakerRock ? 'Rock is off. Lower the empty end to play again.'
-        : arc <= Math.abs(angle) ? 'Tilt holds one end down. Double-click the tube to resume rocking.'
-        : `Double-click to center. One cycle takes ${cycle} s at ${s.audioTempo} BPM. Set Rock to zero for a single pour.`}</p>
+        : arc <= Math.abs(angle) ? 'Tilt holds one end down. Press Center to resume rocking.'
+        : `One cycle takes ${cycle} s at ${s.audioTempo} BPM. Set Rock to zero for a single pour.`}</p>
     </div>`
   }
 }

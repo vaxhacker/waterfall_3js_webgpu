@@ -149,8 +149,9 @@ export class CliffzStudio extends SettingsPanel {
   }
   private adjuster(key: typeof formationKeys[number]) {
     const d = this.drag
-    if (d?.key !== key) return this.slider(key)
-    return this.slider(key, controls[key][0], undefined, false, undefined, undefined, d.value)
+    return html`<div class="adjuster" ?data-sketch=${d?.key === key}>
+      ${d?.key === key ? this.slider(key, controls[key][0], undefined, false, undefined, undefined, d.value) : this.slider(key)}
+    </div>`
   }
   protected override render() {
     const s = this.drawing, points = markers(s)

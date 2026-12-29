@@ -63,9 +63,11 @@ function colored(text: string, classes: ReadonlyMap<number, string>, start: numb
 export class CommandPrompt extends LitElement {
   static override styles = styles
   static override properties = {
+    showRun: { type: Boolean },
     prompt: {}, label: {}, value: {}, complete: { attribute: false }, closers: { attribute: false }, pair: { attribute: false }, hint: {}, earlier: { attribute: false }, readonly: { type: Boolean }, menu: { state: true }, caret: { state: true }, back: { state: true },
   }
   declare prompt: string
+  declare showRun: boolean | undefined
   declare label: string
   declare value: string
   /** What can come next at the caret. */
@@ -285,8 +287,8 @@ export class CommandPrompt extends LitElement {
     ${long ? html`<div role="alert">Too long to run. ${value.length} characters exceed the ${inputLimit} limit.</div>` : nothing}
     <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}
       @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>
-    ${this.readonly || !value || !touch() ? nothing : html`<div class="touch">
-      <button type="button" ?disabled=${value.length >= inputLimit} @click=${this.newLine}>New line</button>
+    ${this.readonly || !value || (!touch() && !this.showRun) ? nothing : html`<div class="touch">
+      ${touch() ? html`<button type="button" ?disabled=${value.length >= inputLimit} @click=${this.newLine}>New line</button>` : nothing}
       <button type="button" ?disabled=${long || !value.trim()} @click=${this.enter}>Run</button>
     </div>`}`
   }

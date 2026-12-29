@@ -229,9 +229,9 @@ flow-slider, step-slider { color: var(--ink); }
   .tin { left: 22px; }
   .sel { right: 28px; }
   look-pill { inset: auto 20px 17px; --pill-height: 42px; --pill-step: 42px; --pill-font: italic 600 16.5px/1.2 var(--print); }
-  .land { margin: 15px -2px 0; }
+  .land { display: grid; gap: 10px; margin: 10px -2px 0; }
   tree-map { height: clamp(250px, 70cqi, 400px); }
-  .gold { height: 48px; font-size: 20px; }
+  .gold { order: -1; position: static; transform: none; height: 48px; font-size: 20px; }
   .one { padding: 10px 0 18px; }
   .count { min-height: 48px; margin: 8px 0 0; font-size: 14px; }
   .plain { height: 42px; padding: 0 18px; font-size: 14px; }

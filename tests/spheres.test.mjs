@@ -284,6 +284,10 @@ test('the sleeve leaves room for its controls', () => {
   for (const [width, height] of sizes) {
     const at = m.sleeve(width, height)
     assert.ok(at.spine + at.side < width - 20, `${width}`)
+    if (at.phone) {
+      const left = at.gridLeft - at.spine, right = width - at.gridLeft - at.side
+      assert.ok(Math.abs(left - right) <= 1 && Math.min(left, right) >= 11)
+    }
     assert.ok(height - at.side >= (at.phone ? 240 : 256), `${width} ${height}`)
   }
 })

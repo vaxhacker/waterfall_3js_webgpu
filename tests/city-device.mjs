@@ -141,6 +141,8 @@ export async function checkCity(page) {
     await preset.selectOption('Pink underpass')
     assert.ok(await value('audioCity') > 0, 'a chosen sound can be heard')
     assert.equal(await value('audioCityTraffic'), 24)
+    const traffic = device.locator('h4').filter({ hasText: 'Passing cars' })
+    assert.equal(await traffic.locator('small').textContent(), 'Speed on next car')
     assert.equal(await value('audioPad'), 22)
     const street = device.locator('.street')
     const bounds = await street.boundingBox()

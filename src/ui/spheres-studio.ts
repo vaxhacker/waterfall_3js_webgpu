@@ -598,7 +598,7 @@ export class SpheresStudio extends SettingsPanel {
     const { settings: s, layout, preview, page } = this, { title, fields } = spherePages[page]!
     const empty = this.empty(), dials = this.mode === 'Dials'
     return html`<article aria-label=${appTitles.spheres} ?inert=${preview} ?data-phone=${layout.phone} ?data-empty=${empty} ?data-dials=${dials}
-      style=${`--spine:${layout.spine}px;--side:${layout.side}px;--cell:${layout.cell}px`}
+      style=${`--spine:${layout.spine}px;--grid-left:${layout.gridLeft}px;--side:${layout.side}px;--cell:${layout.cell}px`}
       @focusin=${this.take} @pointerup=${this.take} @tune=${this.take}>
       <record-sleeve .layout=${layout} .settings=${s} .readSpheres=${this.readSpheres} .preview=${!!preview}></record-sleeve>
       <h1>${appTitles.spheres}</h1>

@@ -187,7 +187,7 @@ export async function checkCampfire(page) {
     assert.equal(await read('fire'), false)
     assert.equal(await read('shelter'), 'Rock shelter')
     assert.equal(await read('steam'), 77)
-    await app.locator('summary').filter({ hasText: 'Shape' }).click()
+    await button('Shape').click()
     await role('combobox', 'Fire setting').selectOption('Deep cave')
     assert.equal(await read('shelter'), 'Deep cave')
     assert.equal(await read('fire'), false)
@@ -234,18 +234,23 @@ async function checkBanks(el) {
     const active = root.activeElement
     if ((active?.param ?? active?.field) !== key || !active?.clientWidth) errors.push(`hidden ${key}`)
   }
-  const details = [...root.querySelectorAll('details')]
+  const buttons = [...root.querySelectorAll('.bank-key')]
+  if (buttons.length !== 6) errors.push('missing bank selector')
+  root.querySelector('.bank-key[aria-pressed=true]')?.click()
+  await el.updateComplete
   for (const slider of sliders) if (!slider.rotary) slider.mapping = true
   await Promise.all(sliders.map(slider => slider.updateComplete))
   for (const [width, theme] of [[902, 'Lagoon'], [678, 'Windows 95'], [677, 'Polar'], [548, 'Mac OS X Aqua'],
     [488, 'Lagoon'], [390, 'Windows 10'], [334, 'Windows 3.11'], [286, 'Lagoon'], [245, 'Amiga Workbench']]) {
     el.style.width = `${width}px`
     updateWindowStyle(el.style, { ...el.settings, theme })
-    for (const group of details) {
-      group.open = true
-      const bank = group.querySelector('.bank')
+    for (const button of buttons) {
+      button.click()
+      await el.updateComplete
+      const bank = root.querySelector('.bank:not([hidden])')
+      if (bank.id !== button.textContent || root.querySelectorAll('.bank:not([hidden])').length !== 1) errors.push('wrong bank')
       if (bank.clientWidth < width - 50) errors.push([width, 'bank', bank.clientWidth])
-      for (const node of [el, ...root.querySelectorAll('article,header,summary,.axes,.dials,.bank,.actions'), ...sliders]) {
+      for (const node of [el, ...root.querySelectorAll('article,header,.bank-key,.axes,.dials,.bank,.actions'), ...sliders]) {
         if (!node.clientWidth) continue
         if (node.scrollWidth > node.clientWidth + 1) errors.push([width, node.param ?? node.localName, node.scrollWidth, node.clientWidth])
         if (!node.param) continue
@@ -255,7 +260,9 @@ async function checkBanks(el) {
       }
     }
   }
-  for (const group of details) group.open = false
+  root.querySelector('.bank-key[aria-pressed=true]').click()
+  await el.updateComplete
+  if (root.querySelector('.bank:not([hidden])')) errors.push('bank stayed open')
   for (const slider of sliders) slider.mapping = false
   updateWindowStyle(el.style, el.settings)
   return errors

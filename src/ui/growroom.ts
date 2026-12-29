@@ -103,8 +103,9 @@ export class GrowroomStudio extends InstrumentPanel {
         <section class="hemp" aria-label="Hemp">
           <h3>Hemp appearance ${this.pin('hempForm', 'Hemp appearance')}</h3>
           <face-picker frames setting="hempForm" label="Hemp appearance" .value=${s.hempForm}
-            hint="Change the hemp silhouette and palette. Classic fans have fixed details." .options=${this.forms} .preview=${this.previewForm}
+            hint="Change the hemp silhouette and palette. Choose another form to unlock Leaf and flower controls." .options=${this.forms} .preview=${this.previewForm}
             @choose=${(e: CustomEvent<Form>) => this.choose('hempForm', e.detail)}></face-picker>
+          ${classic ? html`<small>Choose a different shape to edit leaves and flowers.</small>` : nothing}
           ${canopy.map(key => this.level(key))}
           <div class="tone-study" data-tip="Colors from the shaded folds to the backlit tips.">
             <tone-strip label="Leaf" .tones=${tones(ink.leaf)}></tone-strip>

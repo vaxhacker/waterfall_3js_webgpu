@@ -13,7 +13,6 @@ import {
 import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
 import { advice } from '@waterfallsim/studio/ui/advice'
 import '@waterfallsim/studio/ui/company-seal'
-import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import '@waterfallsim/studio/ui/key-rack'
 import type { RackKey } from '@waterfallsim/studio/ui/key-rack'
@@ -24,7 +23,7 @@ import { trimText, type MoonGlass } from '@waterfallsim/studio/ui/moon-glass'
 import { glyph, moonEmblem, moonLogo, type Glyph } from '@waterfallsim/studio/ui/moon-marks'
 import { moonName, opticFor, opticKeys, opticName, trimName, type Optic } from '@waterfallsim/studio/ui/moon-optics'
 import { paintDiagram } from '@waterfallsim/studio/ui/optic-diagram'
-import { pathFor, pathWindow } from '@waterfallsim/studio/ui/paths'
+import { pathFor } from '@waterfallsim/studio/ui/paths'
 import '@waterfallsim/studio/ui/precise-value'
 import type { PreciseValue } from '@waterfallsim/studio/ui/precise-value'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
@@ -157,7 +156,6 @@ export class MoonbeamzStudio extends LivePanel {
   }
   private set(value: number) { this.tune({ [this.param]: value }) }
   private readonly type = () => { void this.renderRoot.querySelector<PreciseValue>('.meter precise-value')?.edit() }
-  private open(field: Field) { emit(this, `open-${pathWindow(pathFor(field)) ?? 'section'}`, field) }
 
   private get preset() { return presets.find(({ patch }) => matchesRecipe(this.settings, patch)) }
   private get presetName() {
@@ -230,10 +228,10 @@ export class MoonbeamzStudio extends LivePanel {
   private get water() { return (moonBlocked(this.shown, this.state) ? 0 : this.state.bounce).toFixed(3) + '×' }
   private linked() {
     return html`<div class="inset data">${this.links().map(([name, value, field]) => {
-      const own = opticFor(field)
-      return html`<button type="button" data-tip=${own ? nothing : `Set in ${pathFor(field)}.`} aria-label=${`${name} · ${value}`}
-        @click=${() => { if (own) void this.reveal(field); else this.open(field) }}><small>${name}</small>${value}</button>`
-    })}</div><button type="button" class="key" @click=${() => this.go('orrery')}>Orrery ↗</button>`
+      if (!opticFor(field)) return html`<span data-tip=${`Set in ${pathFor(field)}.`}><small>${name}</small>${value}</span>`
+      return html`<button type="button" aria-label=${`${name} · ${value}`}
+        @click=${() => this.reveal(field)}><small>${name}</small>${value}</button>`
+    })}</div><button type="button" class="key" @click=${() => this.go('orrery')}>Orbit</button>`
   }
   private orbit() {
     const { state } = this, s = this.shown, orbit = s.orreryEnabled
@@ -245,18 +243,13 @@ export class MoonbeamzStudio extends LivePanel {
       ['Size', degree(state.radius), orbit ? 'orreryMoonRadius' : 'moon'],
       ['Eclipse', state.orbital ? `${(state.eclipse * 100).toFixed(0)}%` : 'None', 'orreryShadow'],
     ]
-    const water: readonly (readonly [string, string, Field, Glyph])[] = [['Flow', s.flow.toFixed(1), 'flow', 'pool'], ['Spray', `${s.spray.toFixed(0)}%`, 'spray', 'spray']]
-    const jump = (list: readonly (readonly [string, string, Field, ...unknown[]])[]) => (e: CustomEvent<string>) => {
-      const field = list.find(([name]) => name === e.detail)?.[2]
-      if (field) this.open(field)
-    }
-    return html`<key-rack class="figures" label="Moon from Orrery" .chosen=${''} @pick=${jump(figures)} .keys=${figures.map(([name, value, field]) => ({
-        id: name, label: name, text: value, away: true, icon: html`<b class="figure">${value}</b>`, hint: `Set in ${pathFor(field)}.`,
-      }))}></key-rack>
+    const reading = ([name, value, field]: readonly [string, string, Field]) =>
+      html`<span data-tip=${`Set in ${pathFor(field)}.`}><small>${name}</small>${value}</span>`
+    return html`<div class="inset figures" role="group" aria-label="Moon from Orrery">${figures.map(reading)}</div>
       <div class="inset orbital" role="status"><b>${orbit ? s.orreryPhaseLock ? 'ORRERY, PHASE BY HAND' : 'ORRERY ORBIT' : 'SET BY HAND'}</b><span>AT WATER ${this.water}</span></div>
-      <key-rack class="water" label="Water under the moon" .chosen=${''} @pick=${jump(water)} .keys=${water.map(([name, value, field, icon]) => ({
-        id: name, label: `${name} ${value}`, away: true, icon: glyph(icon), hint: `Set in ${pathFor(field)}.`,
-      }))}></key-rack>`
+      <div class="inset water" role="group" aria-label="Water under the moon">
+        ${reading(['Flow', s.flow.toFixed(1), 'flow'])}${reading(['Spray', s.spray.toFixed(0) + '%', 'spray'])}
+      </div>`
   }
   private shelf() {
     return html`<preset-strip label="Moonlight presets" .presets=${presets} .settings=${this.settings} .paint=${this.print} .revision=${this.prints}></preset-strip>

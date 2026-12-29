@@ -96,6 +96,9 @@ export async function checkTapePanel(page) {
   assert.equal(await read('audioTapeStock'), 0)
   const left = desk.getByRole('meter', { name: 'Left tape output' })
   await page.waitForFunction(() => window.tapeCheck.rack.read('Tape')?.outputL > 0.001)
+  // Preset and valve changes can leave the meters outside the scrollport.
+  // Hidden meters suspend their sampling clock until visible.
+  await desk.locator('tape-meters').scrollIntoViewIfNeeded()
   await desk.locator('.metering[data-on]').waitFor()
   await desk.locator('[aria-label="Left tape output"]:not([aria-valuenow="-30.0"])').waitFor()
   assert.ok(Number(await left.getAttribute('aria-valuenow')) > -30)
@@ -108,7 +111,19 @@ export async function checkTapePanel(page) {
   assert.equal(await read('audioTapeBypass'), 1)
   await power()
   assert.equal(await read('audioTapeBypass'), 0)
-  await desk.getByLabel('Standard tape speed').selectOption('7.5')
+  const stops = desk.getByRole('group', { name: 'Standard tape speed' })
+  const activeSpeed = stops.getByRole('button', { pressed: true })
+  assert.equal(await stops.getByRole('button').count(), 5)
+  await click('7.5 IPS', stops)
+  assert.equal(await read('audioTapeSpeed'), 7.5)
+  assert.equal(await activeSpeed.textContent(), '7.5')
+  await click('Edit value · Speed')
+  const speed = desk.getByLabel('Exact value · Speed', { exact: true })
+  await speed.fill('8')
+  await speed.press('Enter')
+  assert.equal(await read('audioTapeSpeed'), 8)
+  assert.equal(await activeSpeed.count(), 0)
+  await click('7.5 IPS', stops)
   assert.equal(await read('audioTapeSpeed'), 7.5)
   await knob('Hiss').press('ArrowUp')
   assert.equal(await read('audioTapeHiss'), 0.1)
@@ -118,6 +133,7 @@ export async function checkTapePanel(page) {
   await typed.press('Enter')
   assert.equal(await read('audioTapeTubePre'), 6.125)
   const dial = knob('Warble')
+  await dial.scrollIntoViewIfNeeded()
   const box = await dial.boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
@@ -192,7 +208,7 @@ export async function checkTapePanel(page) {
   for (const width of [1088, 920, 785, 710, 592, 448, 390, 320, 278, 238]) {
     const overflow = await desk.evaluate((el, width) => {
       el.style.width = width + 'px'
-      return [el, ...el.shadowRoot.querySelectorAll('.deck, .head, .tabs, .speed, .row, .valve-bank, .valve-controls, .device-choice, flow-slider')]
+      return [el, ...el.shadowRoot.querySelectorAll('.deck, .head, .tabs, .transport, .stops, .motion, .row, .valve-bank, .valve-controls, .device-choice, flow-slider')]
         .filter((node) => node.scrollWidth > node.clientWidth + 1)
         .map((node) => [node.param || node.className || node.localName, node.clientWidth, node.scrollWidth])
     }, width)

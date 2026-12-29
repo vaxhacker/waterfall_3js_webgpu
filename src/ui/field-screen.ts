@@ -202,35 +202,35 @@ class FieldScreen extends ScenePart {
     const position = loop ? live.start + (live.end - live.start) * loop.position / loop.duration : 0
     return html`<div class="deck">
       ${guard([loop, live.start, live.end], () => html`<field-transport .loop=${loop} .region=${live}></field-transport>`)}
+      <section>
+        <slot name="pick"></slot>
+        <div class="source" role="group" aria-label="Water loop" aria-description=${sourceTip} data-tip=${sourceTip}>
+          <div>
+            <strong>${noise ? 'Filtered noise' : take.name}</strong>
+            <span>${loading ? 'Loading recording' : noise ? 'Recording unavailable' : loop?.unavailable ? 'Take unavailable' : take.credit}</span>
+          </div>
+          ${loop ? html`<div class="position">
+            <strong><b>${loop.position.toFixed(1)}</b><small> / ${loop.duration.toFixed(1)} s</small></strong>
+            <span>Loop</span>
+          </div>` : !noise ? html`<div class="format">${quad ? 'Quad Opus' : index ? 'Stereo MP3' : 'Stereo WAV'}
+            <span>${quad ? '48 kHz · 240k' : mixed ? '32 kHz · 224k' : index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
+        </div>
+        <div class="wave" role="group" aria-label="Loop and fade handles" aria-description=${editTip} data-tip=${editTip}
+          @pointerdown=${this.edit} @pointermove=${this.edit} @pointerup=${this.edit} @pointercancel=${this.edit}
+          @lostpointercapture=${(e: PointerEvent) => { if (e.pointerId === this.drag?.id) this.cancel() }}
+          @focusout=${this.cancel}>
+          ${loop ? guard([loop.peaks], () => waveform(loop.peaks)) :
+            noise ? '' : guard([take.file], () => recordingTrace(take.file))}
+          ${guard([start, end, attack, release], () => this.envelope())}
+          ${loop ? html`<i style=${`transform:translateX(${position}%)`}></i>` : ''}
+        </div>
+        <div class="key"><span>Loop ${start}–${end}%</span><span>Fades ${attack}% · ${release}%</span></div>
+      </section>
       <aside>
         <field-peaks .reader=${this.meterLevels}></field-peaks>
         <slot name="gain"></slot>
       </aside>
-    </div>
-    <section>
-      <slot name="pick"></slot>
-      <div class="source" role="group" aria-label="Water loop" aria-description=${sourceTip} data-tip=${sourceTip}>
-        <div>
-          <strong>${noise ? 'Filtered noise' : take.name}</strong>
-          <span>${loading ? 'Loading recording' : noise ? 'Recording unavailable' : loop?.unavailable ? 'Take unavailable' : take.credit}</span>
-        </div>
-        ${loop ? html`<div class="position">
-          <strong><b>${loop.position.toFixed(1)}</b><small> / ${loop.duration.toFixed(1)} s</small></strong>
-          <span>Loop</span>
-        </div>` : !noise ? html`<div class="format">${quad ? 'Quad Opus' : index ? 'Stereo MP3' : 'Stereo WAV'}
-          <span>${quad ? '48 kHz · 240k' : mixed ? '32 kHz · 224k' : index ? '48 kHz · 224k' : '32 kHz · 16 bit'}</span></div>` : ''}
-      </div>
-      <div class="wave" role="group" aria-label="Loop and fade handles" aria-description=${editTip} data-tip=${editTip}
-        @pointerdown=${this.edit} @pointermove=${this.edit} @pointerup=${this.edit} @pointercancel=${this.edit}
-        @lostpointercapture=${(e: PointerEvent) => { if (e.pointerId === this.drag?.id) this.cancel() }}
-        @focusout=${this.cancel}>
-        ${loop ? guard([loop.peaks], () => waveform(loop.peaks)) :
-          noise ? '' : guard([take.file], () => recordingTrace(take.file))}
-        ${guard([start, end, attack, release], () => this.envelope())}
-        ${loop ? html`<i style=${`transform:translateX(${position}%)`}></i>` : ''}
-      </div>
-      <div class="key"><span>Loop ${start}–${end}%</span><span>Fades ${attack}% · ${release}%</span></div>
-    </section>`
+    </div>`
   }
 }
 customElements.define('field-screen', FieldScreen)

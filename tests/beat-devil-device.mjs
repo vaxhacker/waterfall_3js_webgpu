@@ -33,6 +33,9 @@ export async function checkBeatDevil(page) {
   try {
     const dial = host.getByRole('slider', { name: 'Beat sign', exact: true })
     await dial.waitFor()
+    assert.deepEqual(await host.locator('.sign text').allTextContents(), [
+      'Salt', 'Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Neptune',
+    ])
     const studio = host.locator('beat-devil-studio')
     assert.equal(await studio.getByRole('combobox').count(), 0)
     assert.equal(await studio.locator('article > p, article > h2').count(), 0)

@@ -42,6 +42,7 @@ opium-picture { height: clamp(150px, 31cqi, 300px); }
 /* The slider of Bloom stage lies over the strip and draws nothing itself. */
 .life {
   --life-height: 104px;
+  --life-labels: 18px;
   --life-inset: 12px;
   position: relative;
   isolation: isolate;
@@ -57,7 +58,7 @@ opium-picture { height: clamp(150px, 31cqi, 300px); }
   position: absolute;
   z-index: 1;
   left: 14px;
-  bottom: 24px;
+  bottom: calc(6px + var(--life-labels));
   width: calc(100% - 28px);
   height: var(--life-height);
   margin: 0;
@@ -104,7 +105,7 @@ flow-slider::part(label) { font-size: 12.5px; }
   h2 { flex-basis: 100%; }
   header face-picker { flex: 1; }
   opium-picture { height: 170px; }
-  .life { grid-template-columns: minmax(0, 1fr); }
+  .life { --life-labels: 36px; grid-template-columns: minmax(0, 1fr); }
   .groups { grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) {

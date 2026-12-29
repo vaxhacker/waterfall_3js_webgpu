@@ -25,6 +25,30 @@ the individual part share one implementation. For example, importing
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
 | `dom` | Single module |
+| `script` | Public connection to WaterfallSim |
+
+## WaterfallScript
+
+Use `@waterfallsim/sdk/script` from trusted code on a page hosting WaterfallSim. The running app owns the interpreter and simulator. The client imports only the connection helper and its types. It works without a browser agent or WebMCP.
+
+```ts
+import { connectWaterfallScript } from '@waterfallsim/sdk/script'
+
+await customElements.whenDefined('cascade-lab')
+const sim = connectWaterfallScript(document.querySelector('cascade-lab'))
+const status = await sim.call('get_status')
+console.log(status)
+console.log(sim.commands.find(c => c.name === 'send_surge')?.inputSchema)
+
+const session = sim.session()
+await session.run('const strength = 1.5')
+const result = await session.run('send_surge({ across: -30, size: strength })')
+console.log(result.value, result.lines)
+```
+
+Wait for the scene to finish loading before sending actions. `commands` describes the operations on this instance, including argument schemas and the read-only flag. `call(name, options)` invokes a published operation directly, for example `await sim.call('tap_pool', { x: 0, z: 3 })`. Use this path for large results such as scene JSON. `session().run(source)` runs WaterfallScript in its own environment and returns transcript text and a plain data value when available. Reuse a session to keep variables. Submissions in a session run in order.
+
+The SDK and the terminal share live settings, simulation, history and playback. Graphical panels need the terminal. A programmatic session has no window. An invalid request rejects its promise. Removing the host ends the connection. Run only trusted submissions because scripts can change the scene and saved controller assignments.
 
 ## Controls
 
