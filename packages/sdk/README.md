@@ -22,12 +22,12 @@ the individual part share one implementation. For example, importing
 | `history` | `history/tree` |
 | `parameters` | `parameters/dials` |
 | `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path` |
+| `dom`, `audio/nodes` | These are already single modules |
 
 The EQ also uses the public `audio/mastering`, `audio/mastering-worklet`,
 `audio/module` and `audio/fourier` modules. A saved setup contains all 91
 fields. Earlier 89-field setups open with the Classic engine and oversampling
 off. A file missing just one of those two fields is invalid.
-| `dom`, `audio/nodes` | These are already single modules |
 
 ## Controls
 
