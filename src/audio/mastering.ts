@@ -1,3 +1,4 @@
+import { eqResponseDb } from '@waterfallsim/sdk/audio/decibels'
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 
 export type MasterSection = { type: BiquadFilterType; hz: number; q: number; gain: number }
@@ -257,7 +258,7 @@ export function masterCurve(
   sections: readonly MasterSection[], rate: number, engine: number, oversample: boolean,
   frequencies: readonly number[], wet: number, dry: number,
 ) {
-  const db = (x: number, y: number) => 20 * Math.log10(Math.max(1e-6, Math.hypot(dry + wet * x, wet * y)))
+  const db = (x: number, y: number) => eqResponseDb(Math.hypot(dry + wet * x, wet * y))
   if (!wet || !sections.length) return frequencies.map(() => db(1, 0))
   if (engine >= 2) {
     const item = kernel(sections, rate, engine, oversample)

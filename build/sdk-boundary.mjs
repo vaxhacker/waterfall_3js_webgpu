@@ -9,7 +9,7 @@ const entries = {
   'audio/module': ['src/sim/audio-module.ts'],
   'audio/eq/mastering-path': ['src/sim/mastering-path.ts', ...sdk('audio/mastering'), ...sdk('audio/mastering-worklet'), ...sdk('audio/module')],
   'audio/mastering-worklet': ['src/audio/mastering-worklet.ts'],
-  'audio/mastering': ['src/audio/mastering.ts', ...sdk('audio/fourier')],
+  'audio/mastering': ['src/audio/mastering.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
   'audio/stereo-stats': ['src/audio/stereo-stats.ts'],
   'audio/spectrum': ['src/audio/spectrum.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
   'audio/fourier': ['src/audio/fourier.ts'],

@@ -1,9 +1,11 @@
+import { eqFloorDb } from '@waterfallsim/sdk/audio/decibels'
 import { plotFrequencies, plotX as x } from '@waterfallsim/sdk/audio/eq/plot'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { eqBandGain, hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
 import type { MeterId, SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { formatDb } from '@waterfallsim/studio/ui/level-reading'
 import { wheelStep } from '@waterfallsim/studio/ui/press-drag'
 import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import { shareSpectrum, SignalTraces } from '@waterfallsim/studio/ui/signal-traces'
@@ -287,7 +289,8 @@ class EqPlot extends LitElement {
     }
     const n = start && hz - this.frequencies[start - 1]! < this.frequencies[start]! - hz ? start - 1 : start
     const db = this.curve[n]!
-    const gain = db < -90 ? '−∞' : (db >= 0.05 ? '+' : '') + db.toFixed(1)
+    const prefix = db === eqFloorDb ? '≤' : Number.isFinite(db) && db >= .05 ? '+' : ''
+    const gain = prefix + formatDb(db)
     const name = harmonic > 1 ? 'Overtone ' + (harmonic - 1) : harmonic ? 'Fundamental' : pitch
     node.firstElementChild.textContent = `${Math.round(hz)} Hz · ${name} · ${gain} dB`
     node.style.setProperty('--where', `${limit(u, 4, 96)}%`)

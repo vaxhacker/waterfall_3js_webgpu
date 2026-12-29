@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     contents: `
       import './src/ui/eq-plot'
       export const EqPlot = elements.get('eq-plot')
+      export { toneCurve } from './src/sim/equalizer'
       export { observeSize } from './src/ui/observe-size'
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
@@ -28,8 +29,32 @@ const { outputFiles } = await build({
 })
 const {
   observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, controls, defaults,
-  EqPlot, peakDb, amplitudeDb, busGain,
+  EqPlot, toneCurve, peakDb, amplitudeDb, busGain,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+test('EQ inspection keeps deep finite gain distinct from the curve floor and silence', () => {
+  const hz = 16000
+  const cursor = 4 + 92 * Math.log10(hz / 20) / 3
+  const label = {}
+  const node = { firstElementChild: label, style: { setProperty() {} }, classList: { toggle() {} } }
+  function gain(db) {
+    const plot = { frequencies: [hz], curve: [db], renderRoot: { querySelector: () => node } }
+    EqPlot.prototype.inspect.call(plot, cursor)
+    assert.match(label.textContent, /^16000 Hz · /)
+    return label.textContent.split(' · ').at(-1)
+  }
+  const low = { type: 'lowpass', hz: 80, q: Math.SQRT1_2, gain: 0 }
+  const [cut] = toneCurve([low], [hz], 48000)
+  assert.ok(cut < -90 && cut > -120)
+  assert.equal(gain(cut), cut.toFixed(1) + ' dB')
+  const [floor] = toneCurve([low, low], [hz], 48000)
+  assert.equal(floor, -120)
+  assert.equal(gain(floor), '≤-120.0 dB')
+  assert.equal(gain(-Infinity), '−∞ dB')
+  assert.equal(gain(-.004), '0.0 dB')
+  assert.equal(gain(1.1), '+1.1 dB')
+  assert.equal(gain(NaN), '— dB')
+})
 
 test('EQ plot arrows step from the saved hundredths across Classic and Tideglass', () => {
   const plot = new EqPlot()

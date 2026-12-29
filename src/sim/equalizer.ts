@@ -1,4 +1,4 @@
-import { amplitudeDb, dbAmplitude } from '@waterfallsim/sdk/audio/decibels'
+import { dbAmplitude, eqResponseDb } from '@waterfallsim/sdk/audio/decibels'
 import { masterCurve } from '@waterfallsim/sdk/audio/mastering'
 export { createEqualizer, type EQScope } from '@waterfallsim/sdk/audio/eq/graph'
 export { eqRecipes, eqPresets } from '@waterfallsim/sdk/audio/eq/presets'
@@ -293,7 +293,7 @@ export function eqCurve<B extends EQBus>(
   const channel = plan.lanes[plan.mode ? lane : 0]
   if (plan.engine) {
     const wet = plan.wet * channel.level
-    if (!wet) return frequencies.map(() => amplitudeDb(Math.max(1e-6, plan.dry)))
+    if (!wet) return frequencies.map(() => eqResponseDb(plan.dry))
     return masterCurve([...plan.common, ...channel.filters], rate, plan.engine, plan.oversample, frequencies, wet, plan.dry)
   }
   const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
@@ -348,6 +348,6 @@ function plotSections(
     // phase by 90°. At 50% Mix and zero trim, one gave -3.01 dB at 1.2 kHz. Two
     // put the wet signal 180° from dry, cancelling it down to the graph's -120 dB
     // floor.
-    return amplitudeDb(Math.max(1e-6, Math.hypot(dry + re, im)))
+    return eqResponseDb(Math.hypot(dry + re, im))
   })
 }
