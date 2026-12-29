@@ -15,7 +15,8 @@ button, input {
   gap: 6px;
 }
 input, .saved > button:first-child { flex: 1; justify-content: start; }
-input { background: var(--desk-paper, #0002); }
+input { border: 0; background: var(--desk-paper, #0002); }
+input:focus-visible { background: var(--desk-field-bg, #ffffff16); }
 .choices button { flex-direction: column; min-height: 68px; font-weight: 600; }
 .choices svg { max-width: 100%; }
 button:is(:hover,:focus-visible) { background: var(--desk-pick, var(--aqua)); color: var(--desk-pick-text, var(--ui-on-accent)); }

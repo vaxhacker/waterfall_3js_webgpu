@@ -68,6 +68,9 @@ export class ControlLayout {
       const position = layout.bars[bar.name]
       if (position) bar.position = position
     }
+    // A later toolbar may have vacated another's preferred edge. For
+    // example, Low bar moves the tools out of Utilities' way at the bottom.
+    for (const bar of this.bars) if (bar.edge) bar.fit()
     this.update()
   }
 
