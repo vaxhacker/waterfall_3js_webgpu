@@ -34,6 +34,7 @@ article {
   min-width:0;
 }
 .plate { padding:1px 3px; }
+.plate .field-name { flex: 0 0 auto; }
 .field-name {
   text-transform:uppercase;
   letter-spacing:.19em;
@@ -97,8 +98,8 @@ article h3.trigger-heading { color:#ffba68; border-top:1px solid #92bcc957; padd
 studio-tabs { --tab-height:34px; }
 .response { gap:10px; }
 .response music-response { padding:0 2px; }
-.connection strong { color:#a1f7df; }
 .connection strong {
+  color:#a1f7df;
   font-size:12px;
   display:block;
   min-width:0;
@@ -107,8 +108,7 @@ studio-tabs { --tab-height:34px; }
   overflow:hidden;
   white-space:nowrap;
 }
-.connection small { flex:none; }
-.connection small { font-size:11px; color:#d1e1db; }
+.connection small { flex:none; font-size:11px; color:#d1e1db; }
 .plate button.connect:not(.toggle) {
   background:linear-gradient(#4e6573,#2a424f);
   border-radius:4px;

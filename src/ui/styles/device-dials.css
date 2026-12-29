@@ -1,0 +1,4 @@
+/* Group the five routing sockets under each dial, with room between adjacent banks. */
+.controls { display: grid; grid-template-columns: repeat(var(--dial-columns), minmax(0,1fr)); gap: 7px 2px; }
+flow-slider::part(sockets) { gap: 2px; }
+flow-slider::part(socket) { width: 17px; }

@@ -7,6 +7,7 @@ import '@waterfallsim/studio/ui/device-power'
 import '@waterfallsim/studio/ui/equalizer'
 import '@waterfallsim/studio/ui/mini-device'
 import '@waterfallsim/studio/ui/preset-picker'
+import dials from './styles/device-dials.css'
 import styles from './styles/input-processing.css'
 
 /** The actual analysis graph is fixed in this order. No mixer inserts
@@ -15,7 +16,7 @@ export class InputProcessing extends SettingsPanel {
   static override properties = {
     chain: { attribute: false }, version: { type: Number }, base: { attribute: false },
   }
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, dials, styles]
   declare chain: Sidechain
   declare version: number
   declare base: Settings

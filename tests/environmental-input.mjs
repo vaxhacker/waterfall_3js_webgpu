@@ -408,7 +408,7 @@ export async function checkTabInput() {
       return window.toneContext.close()
     })
     console.log(
-      'Mic, loopback and tab checks passed. Seven simulated screen pickers, zero speaker connections.',
+      'Mic, loopback and tab checks passed. Eight simulated screen pickers, zero speaker connections.',
     )
   } finally {
     await browser.close()

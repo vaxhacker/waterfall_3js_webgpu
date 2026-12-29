@@ -12,13 +12,14 @@ import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import '@waterfallsim/studio/ui/preset-picker'
 import tools from './styles/input-tools.css'
+import dials from './styles/device-dials.css'
 import styles from './styles/input-response.css'
 
 export class InputResponse extends SettingsPanel {
   static override properties = {
     chain: { attribute: false }, version: { type: Number }, base: { attribute: false }, state: { attribute: false },
   }
-  static override styles = [...super.styles, tools, styles]
+  static override styles = [...super.styles, tools, dials, styles]
   declare chain: Sidechain
   declare version: number
   declare base: Settings

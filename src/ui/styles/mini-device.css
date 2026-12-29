@@ -54,7 +54,12 @@ strong {
   padding-bottom: 6px;
   border-bottom: var(--desk-ruler);
 }
-:host([section]) article { padding-bottom: 10px; }
+:host([section]) article {
+  box-sizing: border-box;
+  min-height: 100%;
+  align-content: space-between;
+  padding-bottom: 10px;
+}
 ::slotted(*) { min-width: 0; }
 ::slotted([slot=power]) { min-width: 118px; }
 ::slotted(details) { border-top: var(--desk-ruler); }

@@ -126,7 +126,7 @@ async function checkInputs(page) {
   assert.equal(routes.audioDamping[16], -0.32)
   await response('Split the falls')
   assert.deepEqual(await read('chainLanes'), { crestGlint: 1, ripple: 2, shafts: 3 })
-  assert.equal(await side.locator('pickup-meter meter').count(), 3)
+  assert.equal(await side.locator('pickup-meter').getByRole('meter').count(), 3)
   await button(side,'Edit Spray connection').click()
   await changeSource(side, 2)
   assert.equal((await read('chainLanes')).spray, 2)
