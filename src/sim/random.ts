@@ -111,7 +111,7 @@ const settings = keys(defaults)
 const nested = settings.filter(key => typeof defaults[key] === 'object')
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
-const audio = ['audioTekherLoop' as const, 'fallsOff' as const, ...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
+const audio = ['audioTekherLoop' as const, 'fallsOff' as const, 'stoppedVoices' as const, ...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>

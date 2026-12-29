@@ -53,23 +53,11 @@
 }
 .track input:focus-visible { --lift: 0 0 0 2px #fff1c7, 1px 3px 6px #000c; }
 .readout input:is(:hover, :focus) { background: #fff2; }
-.sparks, .meter {
+.meter {
   grid-area: level;
   justify-self: end;
   align-self: start;
   height: var(--fader-length);
-}
-/* Keep to the sliver between the scale's longest ticks and the meter. */
-.sparks {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: space-evenly;
-  width: clamp(12px, 50% - 32px, 20px);
-  margin-inline-end: 11px;
-}
-.sparks svg:first-child { transform: rotate(12deg) scale(.83); }
-.sparks svg:last-child { transform: rotate(-12deg); }
-.meter {
   position: relative;
   width: 10px;
   border: 2px solid #0a0e0e;

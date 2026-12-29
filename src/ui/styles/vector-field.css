@@ -6,10 +6,11 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  isolation: isolate;
   border-radius: 7px;
   container-type: inline-size;
   background:
-    radial-gradient(circle closest-side, #131518 0 66%, #303334 69%, #070909 72%, #737878 73%, #151819 74% 80%, transparent 81%),
+    radial-gradient(circle 40cqi at 50% var(--pivot), #131518 0 84%, #303334 87%, #070909 90%, #737878 91%, #151819 92% 99%, transparent 100%),
     #181a1b;
   box-shadow: inset 0 3px 14px #000c, inset 0 0 0 1px #0f1020, 0 1px #ffffff52;
   cursor: grab;
@@ -23,14 +24,13 @@
 .well::before {
   content: "";
   position: absolute;
-  inset: 15%;
+  inset: var(--pivot) auto auto 50%;
+  width: 70%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
   border-radius: 50%;
   background:
-    radial-gradient(closest-side, #13171d 22%, #05080c 26%, #4c5158 28%, transparent 30%),
-    radial-gradient(closest-side, transparent 48%, #15181e 59% 61%, #07090c 63%, #40464d 65%, #1b2027 68% 87%, #080a0e 88% 90%, transparent 91%),
-    radial-gradient(closest-side, transparent 98%, #090c12 99%),
-    repeating-radial-gradient(closest-side, #0a0d11 0 4%, #33393e 10%, #50575e 11%, #15191f 14%, #0a0d11 16%)
-      center / 64% 64% no-repeat,
+    radial-gradient(closest-side, #101318 57%, #353b40 60%, #090c0e 62%, #1c2228 64% 87%, #080a0e 88% 90%, transparent 91%),
     repeating-conic-gradient(#d6dfdd 0 1deg, #14171d 1deg 7.5deg);
   box-shadow: 0 0 0 2px #08090b, 0 2px 2px 2px #93989c9c;
 }
@@ -49,6 +49,7 @@
 /* Each lamp fills most of the well, so that they mix in the middle. */
 .light {
   position: absolute;
+  z-index: -1;
   width: 170%;
   height: 170%;
   border-radius: 50%;
@@ -94,14 +95,15 @@ path {
 .way, .own, .stick { grid-area: 2 / 2 / 3 / 3; }
 
 /* Ridges around the thumb rest. */
-.cap::before {
+.grip::before {
   content: "";
   position: absolute;
-  inset: 6% 8% 12%;
+  inset: 8%;
   border-radius: 50%;
   background:
     radial-gradient(closest-side, #2f343b 12%, #141820 35%, #818487 40%, #21252d 46%, transparent 50%),
     repeating-conic-gradient(#0004 0 2deg, #ffffff26 3deg 5deg);
+  transform: rotate(calc(-1 * var(--bearing)));
   box-shadow: inset 0 1px #fff7, 0 2px 1px #090d14;
 }
 
@@ -119,44 +121,72 @@ path {
 }
 
 
-/* A fixed bearing and a shaft that pivots below the grip. */
-.socket, .shaft, .stick, .shade, .cap {
+/* The bellows, metal collar and recessed ball stay fixed in the well. */
+.socket, .shaft, .stick, .cap {
   position: absolute;
   pointer-events: none;
   border-radius: 50%;
 }
 .socket {
-  inset: 35% 29% 23%;
+  left: 50%;
+  top: var(--pivot);
+  width: 42%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
   background:
-    radial-gradient(circle at 43% 38%, #75797b, #25282c 24%, #0a0b0c 35%, transparent 36%),
-    repeating-radial-gradient(closest-side, #07090c 0 5%, #292d31 10%, #505358 12%, #16181a 16%);
-  box-shadow: inset 1px 5px 10px #000b, 0 1px 1px #c9d5e680, 0 0 0 4px #090b0d;
+    linear-gradient(145deg, #ffffff12, #0004),
+    repeating-radial-gradient(closest-side, #0a0d11 0 3%, #333940 10%, #191e23 16%, #06080b 20%);
+  box-shadow: inset 0 0 0 2px #05080b, inset 0 3px 6px #000d;
+}
+.socket::before, .socket::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.socket::before {
+  inset: 29%;
+  background: linear-gradient(145deg, #90979b, #4c5359 32%, #171b1f 70%);
+  box-shadow: 0 0 0 1px #070a0c, inset 0 1px 1px #fffa, 0 2px 3px #000b;
+}
+.socket::after {
+  inset: 34%;
+  background: radial-gradient(circle at 36% 31%, #6c747a, #30363d 39%, #101418 68%);
+  box-shadow: 0 0 0 2px #0b0e11, 0 1px 0 2px #adb8c1;
 }
 .shaft {
-  left: 47%;
-  bottom: 44%;
-  width: 6%;
+  left: 50%;
+  bottom: calc(100% - var(--pivot));
+  translate: -50% 0;
+  width: 5%;
   transform-origin: center bottom;
-  border-radius: 3cqi;
-  background: linear-gradient(90deg,#181a1b,#90979b 17%,#d2d3ca 29%,#777b7b 45%,#25282b 75%,#121314 94%);
-  box-shadow: 3px 4px 5px #000a;
+  border-radius: 2.5cqi / 1.2cqi;
+  background:
+    linear-gradient(0deg, #14191ec9, transparent 4cqi),
+    linear-gradient(90deg, #1c2026, #8e9498 16%, #dedfd7 29%, #909599 44%, #3a4147 73%, #16191d 96%);
+  box-shadow: 0 0 2px #0007;
 }
 .stick { width: 16%; aspect-ratio: 1; translate: -50% -50%; }
-.shade { inset: 0; box-shadow: 4px 15px 11px 4px #000b; }
 .cap {
   inset: 0;
   pointer-events: auto;
-  background:
-    radial-gradient(circle at 48% 39%, #343638 0 22%, #1a1d20 27%, #626466 30%, #2a2d30 33%, transparent 34%),
-    radial-gradient(circle at 48% 39%, transparent 48%, #111316 52%, #53565a 54%, #121416 59%),
-    repeating-conic-gradient(#ffffff28 0deg 2deg, #0002 2deg 5deg),
-    linear-gradient(135deg,#9da2a4, #383a3e 56%, #151719);
-  box-shadow: inset 1px 2px 2px #fffa, inset -2px -3px 4px #0009, 0 1cqi #101114, 0 1.5cqi #323437, 0 2cqi #090b0e;
 }
-.cap::after {
+.grip {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  transform: rotate(var(--bearing)) scaleY(var(--face));
+  background:
+    radial-gradient(circle at center, #343638 0 22%, #1a1d20 27%, #626466 30%, #2a2d30 33%, transparent 34%),
+    radial-gradient(circle at center, transparent 48%, #111316 52%, #53565a 54%, #121416 59%),
+    repeating-conic-gradient(#ffffff28 0deg 2deg, #0002 2deg 5deg),
+    linear-gradient(calc(135deg - var(--bearing)),#9da2a4, #383a3e 56%, #151719);
+  box-shadow: inset 0 0 1px 1px #ffffff6b, 0 calc(var(--rim) * .5) #14161a, 0 calc(var(--rim) * .8) #45494c, 0 var(--rim) #090b0e;
+}
+.grip::after {
   content: "";
   position: absolute;
-  inset: 32% 44% 55%;
+  inset: 43%;
   border-radius: 50%;
   background: var(--aqua);
   box-shadow: 0 0 5px var(--aqua);
@@ -169,5 +199,5 @@ path {
 @media (forced-colors: active) {
   .well::before { border: 1px solid CanvasText; }
   .way path { stroke: CanvasText; }
-  .cap { background: Highlight; forced-color-adjust: none; }
+  .grip { background: Highlight; forced-color-adjust: none; }
 }

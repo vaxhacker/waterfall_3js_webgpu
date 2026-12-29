@@ -23,7 +23,7 @@ article {
   position: relative;
   display: grid;
   /* The picture gives up height first, so every control stays on the page. */
-  grid-template: 76px clamp(160px, 100dvh - 684px, 280px) auto 98px / minmax(0, 1fr);
+  grid-template: 76px clamp(160px, 100dvh - 684px, 280px) auto / minmax(0, 1fr);
   padding: 0 21px 4px;
   overflow: clip;
   background:
@@ -117,8 +117,6 @@ setting-face { flex: none; width: 46px; height: 46px; }
 .key[aria-pressed='true'] { background: #142628; color: #ffb677; box-shadow: inset 0 2px 4px #020a0f, 0 1px #64717b; }
 .lamps { gap: 6px; }
 .lamps .key { flex: 1; min-width: 56px; height: 34px; }
-.strike { width: 130px; height: 40px; padding: 0 8px; font-size: 12px; line-height: 1.2; white-space: normal; }
-.strike[data-linked] { color: #ffb677; }
 .stop { width: 100%; height: 34px; }
 .read { display: grid; gap: 2px; min-width: 0; text-shadow: 0 1px 2px #15202b; }
 .read span { color: #d6e0e5; font-size: 12.5px; line-height: 1.05; text-wrap: balance; }
@@ -154,53 +152,18 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
 .choice key-rack::part(key) { font-size: 13px; }
 .presets::part(key) { padding: 0 6px; font-size: 14px; line-height: 1.1; white-space: normal; }
 
-/* The hand key: as big as its neighbors, warm, and it plays one note. */
-.trigger {
-  flex: none;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 3px;
-  width: 86px;
-  height: 46px;
-  border-radius: 6px;
-  background: linear-gradient(#ffb372, #fa9351 53%, #ee7c3c);
-  box-shadow: inset 0 1px #ffe6ba, inset 0 0 0 1px #ffc189, inset 0 -3px #be582d, 0 3px 6px 1px #090f16, 0 0 0 3px #151c23, 0 1px 0 4px #61707b;
-  color: #2e211e;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-indent: .08em;
-  text-transform: uppercase;
-  text-shadow: 0 1px #ffbb81;
-}
-.trigger svg { width: 34px; height: 14px; }
-.trigger small { font-size: 10px; line-height: 14px; letter-spacing: .02em; }
-.trigger:hover:enabled { filter: brightness(1.1); }
-.trigger:active:enabled { translate: 0 2px; background: #ffd19b; box-shadow: 0 0 20px #ff9b4355, 0 0 0 3px #151c23, 0 1px 0 4px #61707b, inset 0 2px 6px #c36931; }
-.trigger:disabled { opacity: 1; filter: saturate(.45) brightness(.72); }
-
-
-/* One line, always here: what moves the setting in hand. */
-.line { position: relative; display: grid; align-content: center; border-top: 1px solid #0a1418a8; margin: 0 4px; padding: 9px 14px; gap: 6px; }
-.line p { margin: 0; padding-inline: 2px; color: #a4eedc; font: 600 13px/1.2 var(--face); }
-.line .pin { flex: none; width: 26px; min-height: 26px; color: #a6babd; }
-.line .pin:hover, .line .pin[aria-pressed='true'] { color: var(--aqua); }
-.line .pin[aria-pressed='true'] svg { fill: currentColor; }
-
 /* Narrower than its best size, the groups take a row each. */
 @container (width < 1180px) {
-  article { grid-template-rows: auto 288px auto auto; }
+  article { grid-template-rows: auto 288px auto; }
   header { flex-wrap: wrap; padding-block: 12px; row-gap: 12px; }
   .presets { order: 1; flex: 1 1 100%; }
   .groups { grid-template: none; grid-template-areas: none; }
   section.notes, section.tone, section.movement, section.echo, section.output { grid-area: auto; border-left: 0; }
   section + section { border-top: 1px solid #0a1418a8; }
   .cells { justify-content: start; column-gap: 18px; }
-  .line { position: sticky; bottom: 0; z-index: 2; margin: 0 -21px; padding: 9px 21px; background: #2b3640; box-shadow: 0 -5px 12px #0a1218a0; }
 }
 @container (width < 820px) {
-  article { grid-template-rows: auto var(--glass-height, 316px) auto auto; padding-inline: 6px; box-shadow: inset 0 1px #96a2aa; }
+  article { grid-template-rows: auto var(--glass-height, 316px) auto; padding-inline: 6px; box-shadow: inset 0 1px #96a2aa; }
   header { gap: 10px; padding-inline: 7px; }
   .name { width: min(150px, 40cqw); }
   .name p { margin-top: 6px; font-size: 11px; letter-spacing: .145em; }
@@ -215,14 +178,12 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .cell .read { width: auto; }
   .cell.pulse { grid-row: auto; width: auto; }
   .cell.choice, .cell.choice:has(choice-wheel) { width: auto; }
-  .strike, .stop { width: 100%; height: 44px; }
   .lamps .key { height: 44px; }
   choice-wheel { --wheel-height: 44px; --wheel-side: 38px; }
   .choice key-rack, .presets { height: 44px; }
   .presets::part(key) { padding: 0 2px; font-size: 12px; }
   setting-face { width: 50px; height: 50px; }
   .big setting-face { width: 78px; height: 78px; }
-  .line { margin: 0 -6px; padding: 8px 13px; }
 }
 @container (width < 350px) {
   .cell.choice:has(choice-wheel), .cell.pulse { grid-column: span 6; }
