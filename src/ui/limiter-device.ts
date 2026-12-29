@@ -5,6 +5,9 @@ import { peakCurve } from '@waterfallsim/studio/audio/peak-limiter'
 import { limiter, limiterFactors, limiterOptions, limiterPresets, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 import { limiterAhead, limiterKeys } from '@waterfallsim/studio/scene/limiter-processor'
 import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
+import { responseChoices } from '@waterfallsim/studio/ui/response-plot'
+import '@waterfallsim/studio/ui/device-badge'
+import '@waterfallsim/studio/ui/device-snapshots'
 import '@waterfallsim/studio/ui/preset-picker'
 import '@waterfallsim/studio/ui/limiter-gauge'
 import hardware from './styles/rack-hardware.css'
@@ -145,7 +148,7 @@ export class LimiterDevice extends OutputDevice {
             <device-badge aria-hidden="true" .maker=${brand.wordmark} label="Limiter"></device-badge>
             <div class="switches">
               ${this.bypassSwitch('audioLimiterBypass', 'Limiter', this.localDials ? "Bypass the Haptics limiter." : limiter.advice.audioLimiterBypass)}
-              <small ?hidden=${this.localDials} class="guard" data-tip="The fixed output guard protects playback and capture even when the limiter is bypassed.">
+              <small ?hidden=${this.localDials} class="guard" data-tip="Playback and broadcast keep the output guard during bypass. WAV and MP3 exports take the signal before the guard.">
                 Output guard on
               </small>
             </div>
