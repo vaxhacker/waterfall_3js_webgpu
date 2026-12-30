@@ -30,6 +30,7 @@ export const deviceChecks = {
   rushcut: () => import('./rushcut.mjs'),
   spectraveil: () => import('./spectraveil.mjs'),
   breakdeck: () => import('./breakdeck.mjs'),
+  ionbath: () => import('./ionbath.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
