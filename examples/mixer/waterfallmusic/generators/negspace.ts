@@ -144,9 +144,18 @@ export function candidates(p: Patch, length: number): Candidate[] {
 }
 
 export function generate(p: Patch, length: number): Hit[] {
-  return candidates(p, length)
-    .filter(n => n.active)
-    .map(({ at, length, note, velocity }) => ({ at, length, note, velocity }))
+  const hits: Hit[] = []
+  // A held pitch must end before it repeats, or its release cuts the new note.
+  const held = new Map<number, Hit>()
+  for (const { active, at, length: duration, note, velocity } of candidates(p, length)) {
+    if (!active) continue
+    const last = held.get(note)
+    if (last) last.length = Math.min(last.length, at - last.at)
+    const hit = { at, length: duration, note, velocity }
+    hits.push(hit)
+    held.set(note, hit)
+  }
+  return hits
 }
 
 export function toggleGate(p: Patch, n: Candidate): Patch {
