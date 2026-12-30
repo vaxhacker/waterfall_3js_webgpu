@@ -10,12 +10,16 @@ const probes = new WeakMap<BaseAudioContext, AnalyserNode>()
 
 /** Only an already enabled, playing output owns this listener. Never call
  * FallsAudio.resume here. It can create a graph and change the mute switch. */
-export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'output' | 'schedule' | 'settleBlend' | 'retire'>) {
+export function watchPlayback(
+  studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'output' | 'schedule' | 'settleBlend' | 'retire'>,
+  unpausing = false,
+) {
   const { ctx } = studio
   const listeners = new AbortController()
   const { signal } = listeners
   let away = false
-  let pending: symbol | undefined
+  let pending = false
+  let latest = 0
   let attempted = -1
   let cycled = -1
   let lastClock = ctx.currentTime
@@ -39,18 +43,23 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
     if ((stalled ? cycled : attempted) === now) return
     attempted = now
     if (stalled) cycled = now
-    const request = Symbol()
-    pending = request
+    const request = ++latest
+    pending = true
     try {
       // A running context ignores resume(). Cycle it only after repeated
       // evidence of a stopped audio clock, never from a silent signal.
-      if (stalled) await ctx.suspend()
+      if (stalled) {
+        await ctx.suspend()
+        // The state change can arrive first. A wake may have requested
+        // playback again while this suspend was still settling.
+        if (request !== latest || ctx.state === 'running' || outputFailed(ctx)) return
+      }
       if (visible() && ctx.state !== 'closed') await ctx.resume()
     } catch {
       // The browser can require another user gesture. Leave the ordinary
       // Resume control available instead of retrying every display frame.
     } finally {
-      if (pending === request) pending = undefined
+      if (request === latest) pending = false
     }
   }
   // The device failed. Try again on each check, hidden or not, once the last
@@ -134,12 +143,15 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   }
   function leave() {
     away = true
+    // A request from before a freeze can stay unanswered even after the
+    // page returns. Let restore make one fresh attempt at the same clock.
+    pending = false
     sync()
   }
   // After a call or an alarm, iOS can leave resume() unanswered. A new state ends
   // that attempt, so that coming back to the page can ask again.
   function changed() {
-    pending = undefined
+    pending = false
     sync()
   }
   function wake() {
@@ -164,6 +176,8 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   window.addEventListener('pagehide', leave, { signal })
   window.addEventListener('pageshow', restore, { signal })
   window.addEventListener('focus', wake, { signal })
-  sync()
+  // A speaker can return while paused. A fresh start already tried the device.
+  if (unpausing) wake()
+  else sync()
   return stop
 }
