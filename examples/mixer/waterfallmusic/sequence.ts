@@ -1,4 +1,9 @@
-import { checkedGenerator, generators, generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
+import {
+  checkedGenerator,
+  generators,
+  generate,
+  type GeneratorState,
+} from '@waterfallmusic/sdk/generators/bank'
 import {
   applyMidiEffects,
   defaultMidiEffects,
@@ -60,23 +65,32 @@ export class StepSequence extends EventTarget {
     return structuredClone(this.sources[address(track)]!)
   }
   setGenerator(track: number, state: GeneratorState) {
-    const i = address(track), before = this.sources[i]!, next = checkedGenerator(state)
+    const i = address(track),
+      before = this.sources[i]!,
+      next = checkedGenerator(state)
     this.sources[i] = next
     // A preview or face selection cannot invalidate a different playing voice.
-    if (before.active === next.active && !!before.layer === !!next.layer &&
-        JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))) {
+    if (
+      before.active === next.active &&
+      !!before.layer === !!next.layer &&
+      JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))
+    ) {
       this.revision++
       this.dispatchEvent(new Event('generator-patch'))
     } else this.changed()
   }
   advanceGenerators(seconds: number) {
     const tick = this.generatorPosition(seconds)
-    for(const [i,state] of this.sources.entries()){
-      if(!state.active)continue
-      const p=state.patches[state.active]
-      if(!p)continue
-      const delta=generators[state.active]!.advance?.(p,tick)
-      if(delta)this.setGenerator(i+1,{...state,patches:{...state.patches,[state.active]:{...p,...delta}}})
+    for (const [i, state] of this.sources.entries()) {
+      if (!state.active) continue
+      const p = state.patches[state.active]
+      if (!p) continue
+      const delta = generators[state.active]!.advance?.(p, tick)
+      if (delta)
+        this.setGenerator(i + 1, {
+          ...state,
+          patches: { ...state.patches, [state.active]: { ...p, ...delta } },
+        })
     }
   }
   generatorPosition(seconds: number) {

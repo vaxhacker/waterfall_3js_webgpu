@@ -20,38 +20,89 @@ const scales = [
   { name: 'Melodic minor', pitches: [0, 2, 3, 5, 7, 9, 11] },
   { name: 'Harmonic major', pitches: [0, 2, 4, 5, 7, 8, 11] },
   { name: 'Double harmonic', pitches: [0, 1, 4, 5, 7, 8, 11] },
-].flatMap(({ name, pitches }, family) => pitches.map((root, i) => ({
-  name: family === 0 ? rotations[i]! : i ? `${name} · ${i + 1}` : name,
-  pitches: pitches.map((_, k) => mod(pitches[(i + k) % 7]! - root, 12)),
-})))
-scales.push({ name: 'Major pentatonic', pitches: [0, 2, 4, 7, 9] },
-  { name: 'Minor pentatonic', pitches: [0, 3, 5, 7, 10] })
+].flatMap(({ name, pitches }, family) =>
+  pitches.map((root, i) => ({
+    name: family === 0 ? rotations[i]! : i ? `${name} · ${i + 1}` : name,
+    pitches: pitches.map((_, k) => mod(pitches[(i + k) % 7]! - root, 12)),
+  })),
+)
+scales.push(
+  { name: 'Major pentatonic', pitches: [0, 2, 4, 7, 9] },
+  { name: 'Minor pentatonic', pitches: [0, 3, 5, 7, 10] },
+)
 
 // Chord and arpeggio recipes are scale degrees. No accidentals leak through on a key change.
 const chords: Record<string, number[]> = {
-  Triad: [0, 2, 4], Seventh: [0, 2, 4, 6], Ninth: [0, 2, 4, 6, 8], 'Add 9': [0, 2, 4, 8],
-  Sixth: [0, 2, 4, 5], '6/9': [0, 2, 4, 5, 8], 'Sus 2': [0, 1, 4], 'Sus 4': [0, 3, 4],
-  '7 sus 4': [0, 3, 4, 6], 'Open fifth': [0, 4, 7], Fourths: [0, 3, 6, 9],
-  Fifths: [0, 4, 8], Cluster: [0, 1, 2], 'Shell 7': [0, 2, 6], 'Shell 11': [0, 6, 9, 10],
-  'Add 2': [0, 1, 2, 4], 'Add 4': [0, 2, 3, 4], 'Add 11': [0, 2, 4, 10], 'Add 13': [0, 2, 4, 12],
-  '6 no 5': [0, 2, 5], '6/9 no 5': [0, 2, 5, 8], '6 sus 2': [0, 1, 4, 5], '6 sus 4': [0, 3, 4, 5],
-  '7 sus 2': [0, 1, 4, 6], '7 no 3': [0, 4, 6], '7 add 11': [0, 2, 4, 6, 10],
-  '7 add 13': [0, 2, 4, 6, 12], '7 add 4': [0, 2, 3, 4, 6], '7 add 6': [0, 2, 4, 5, 6],
-  '9 no 3': [0, 4, 6, 8], '9 no 5': [0, 2, 6, 8], '9 sus 4': [0, 3, 4, 6, 8],
-  '9 add 13': [0, 2, 4, 6, 8, 12], Eleventh: [0, 2, 4, 6, 8, 10], '11 no 3': [0, 4, 6, 8, 10],
-  '11 no 5': [0, 2, 6, 8, 10], '11 no 3 or 5': [0, 6, 8, 10], Thirteenth: [0, 2, 4, 6, 8, 10, 12],
-  '13 no 3': [0, 4, 6, 8, 10, 12], '13 no 5': [0, 2, 6, 8, 10, 12],
-  '13 no 5 or 11': [0, 2, 6, 8, 12], 'Shell 13': [0, 2, 6, 12], 'Open triad': [0, 4, 9],
-  'Wide seventh': [0, 4, 9, 13], 'Open sus 4': [0, 4, 10], 'Wide sixth': [0, 4, 9, 12],
-  'Fifth dyad': [0, 4], 'Third dyad': [0, 2], 'Fourth dyad': [0, 3], 'Sixth dyad': [0, 5],
-  'Seventh dyad': [0, 6], 'Octave dyad': [0, 7], 'Tenth dyad': [0, 9],
+  Triad: [0, 2, 4],
+  Seventh: [0, 2, 4, 6],
+  Ninth: [0, 2, 4, 6, 8],
+  'Add 9': [0, 2, 4, 8],
+  Sixth: [0, 2, 4, 5],
+  '6/9': [0, 2, 4, 5, 8],
+  'Sus 2': [0, 1, 4],
+  'Sus 4': [0, 3, 4],
+  '7 sus 4': [0, 3, 4, 6],
+  'Open fifth': [0, 4, 7],
+  Fourths: [0, 3, 6, 9],
+  Fifths: [0, 4, 8],
+  Cluster: [0, 1, 2],
+  'Shell 7': [0, 2, 6],
+  'Shell 11': [0, 6, 9, 10],
+  'Add 2': [0, 1, 2, 4],
+  'Add 4': [0, 2, 3, 4],
+  'Add 11': [0, 2, 4, 10],
+  'Add 13': [0, 2, 4, 12],
+  '6 no 5': [0, 2, 5],
+  '6/9 no 5': [0, 2, 5, 8],
+  '6 sus 2': [0, 1, 4, 5],
+  '6 sus 4': [0, 3, 4, 5],
+  '7 sus 2': [0, 1, 4, 6],
+  '7 no 3': [0, 4, 6],
+  '7 add 11': [0, 2, 4, 6, 10],
+  '7 add 13': [0, 2, 4, 6, 12],
+  '7 add 4': [0, 2, 3, 4, 6],
+  '7 add 6': [0, 2, 4, 5, 6],
+  '9 no 3': [0, 4, 6, 8],
+  '9 no 5': [0, 2, 6, 8],
+  '9 sus 4': [0, 3, 4, 6, 8],
+  '9 add 13': [0, 2, 4, 6, 8, 12],
+  Eleventh: [0, 2, 4, 6, 8, 10],
+  '11 no 3': [0, 4, 6, 8, 10],
+  '11 no 5': [0, 2, 6, 8, 10],
+  '11 no 3 or 5': [0, 6, 8, 10],
+  Thirteenth: [0, 2, 4, 6, 8, 10, 12],
+  '13 no 3': [0, 4, 6, 8, 10, 12],
+  '13 no 5': [0, 2, 6, 8, 10, 12],
+  '13 no 5 or 11': [0, 2, 6, 8, 12],
+  'Shell 13': [0, 2, 6, 12],
+  'Open triad': [0, 4, 9],
+  'Wide seventh': [0, 4, 9, 13],
+  'Open sus 4': [0, 4, 10],
+  'Wide sixth': [0, 4, 9, 12],
+  'Fifth dyad': [0, 4],
+  'Third dyad': [0, 2],
+  'Fourth dyad': [0, 3],
+  'Sixth dyad': [0, 5],
+  'Seventh dyad': [0, 6],
+  'Octave dyad': [0, 7],
+  'Tenth dyad': [0, 9],
 }
 const arps: Record<string, number[]> = {
-  Up: [0, 2, 4, 6], Down: [6, 4, 2, 0], Arch: [0, 2, 4, 6, 4, 2], Valley: [6, 4, 2, 0, 2, 4],
-  'Up pairs': [0, 2, 2, 4, 4, 6], 'Down pairs': [6, 4, 4, 2, 2, 0],
-  'Inside out': [2, 4, 0, 6], 'Outside in': [0, 6, 2, 4], 'Low anchor': [0, 2, 0, 4, 0, 6],
-  'High anchor': [6, 4, 6, 2, 6, 0], Skip: [0, 4, 2, 6], Return: [6, 2, 4, 0],
-  Pulse: [0, 0, 2, 2, 4, 4, 6, 6], Weave: [0, 2, 4, 2, 6, 4, 2, 4], Drawn: [0],
+  Up: [0, 2, 4, 6],
+  Down: [6, 4, 2, 0],
+  Arch: [0, 2, 4, 6, 4, 2],
+  Valley: [6, 4, 2, 0, 2, 4],
+  'Up pairs': [0, 2, 2, 4, 4, 6],
+  'Down pairs': [6, 4, 4, 2, 2, 0],
+  'Inside out': [2, 4, 0, 6],
+  'Outside in': [0, 6, 2, 4],
+  'Low anchor': [0, 2, 0, 4, 0, 6],
+  'High anchor': [6, 4, 6, 2, 6, 0],
+  Skip: [0, 4, 2, 6],
+  Return: [6, 2, 4, 0],
+  Pulse: [0, 0, 2, 2, 4, 4, 6, 6],
+  Weave: [0, 2, 4, 2, 6, 4, 2, 4],
+  Drawn: [0],
 }
 const chordShapes = Object.values(chords)
 const arpShapes = Object.values(arps)
@@ -72,8 +123,17 @@ export interface Cell {
 const bases = [15, 15, 15, 15, 2, 3, 127, 101, 100, 4, 24, chordShapes.length]
 const cellMax = bases.reduce((a, b) => a * b, 1) - 1
 export function pack(c: Cell): number {
-  const fields = [...c.pitch, Number(c.pinned), c.trigger, c.velocity - 1, c.chance, c.gate - 1,
-    c.ratchet - 1, c.duration - 1, c.chord]
+  const fields = [
+    ...c.pitch,
+    Number(c.pinned),
+    c.trigger,
+    c.velocity - 1,
+    c.chance,
+    c.gate - 1,
+    c.ratchet - 1,
+    c.duration - 1,
+    c.chord,
+  ]
   return bases.reduce((acc, base, i) => acc * base + fields[i]!, 0)
 }
 
@@ -84,8 +144,15 @@ export function unpack(value: number): Cell {
     value = Math.floor(value / bases[i]!)
   }
   return {
-    pitch: fields.slice(0, 4), pinned: !!fields[4], trigger: fields[5]!, velocity: fields[6]! + 1,
-    chance: fields[7]!, gate: fields[8]! + 1, ratchet: fields[9]! + 1, duration: fields[10]! + 1, chord: fields[11]!,
+    pitch: fields.slice(0, 4),
+    pinned: !!fields[4],
+    trigger: fields[5]!,
+    velocity: fields[6]! + 1,
+    chance: fields[7]!,
+    gate: fields[8]! + 1,
+    ratchet: fields[9]! + 1,
+    duration: fields[10]! + 1,
+    chord: fields[11]!,
   }
 }
 
@@ -107,18 +174,36 @@ function walk(seed: number, line: number, range: number, jump: number) {
 
 function roll(layer: number, pattern: number, seed: number, range = 8, jump = 3): Patch {
   const voices = layers.map(line => walk(seed, line, range, jump))
-  return Object.fromEntries(steps.map(i => [keyOf(layer, pattern, i), pack({
-    pitch: voices.map(v => v[i]!), pinned: !layer && !pattern && (i === 0 || i === 4),
-    trigger: 0, velocity: Math.round((i % 4 ? 76 : 94) + draw(seed, 41 + i) * 14),
-    chance: 100, gate: 84, ratchet: 1, duration: layer === 1 ? 3 : 1, chord: i % 8 ? 0 : 1,
-  })]))
+  return Object.fromEntries(
+    steps.map(i => [
+      keyOf(layer, pattern, i),
+      pack({
+        pitch: voices.map(v => v[i]!),
+        pinned: !layer && !pattern && (i === 0 || i === 4),
+        trigger: 0,
+        velocity: Math.round((i % 4 ? 76 : 94) + draw(seed, 41 + i) * 14),
+        chance: 100,
+        gate: 84,
+        ratchet: 1,
+        duration: layer === 1 ? 3 : 1,
+        chord: i % 8 ? 0 : 1,
+      }),
+    ]),
+  )
 }
 const initial: Patch[] = layers.map(layer => ({
   ...roll(layer, 0, 19 + layer * 73),
   ...roll(layer, 1, 90 + layer * 73),
 }))
-const dial = (key: string, label: string, min: number, max: number, value: number, hidden = true): Dial =>
-  ({ key, label, min, max, step: 1, value, hidden })
+const dial = (key: string, label: string, min: number, max: number, value: number, hidden = true): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  step: 1,
+  value,
+  hidden,
+})
 const globalDials: Dial[] = [
   { ...dial('root', 'Key', 0, 11, 2, false), choices: keys },
   { ...dial('scale', 'Scale', 0, scales.length - 1, 1, false), choices: scales.map(s => s.name) },
@@ -132,7 +217,9 @@ const globalDials: Dial[] = [
   dial('tool', 'Gesture', 0, 3, 0),
   dial('page', 'Editor', 0, 3, 0),
   dial('slot', 'Favourite', 0, 15, 0),
-  ...steps.slice(0, 16).map(i => dial('fav' + i, 'Chord slot ' + (i + 1), 0, chordShapes.length - 1, i % chordShapes.length)),
+  ...steps
+    .slice(0, 16)
+    .map(i => dial('fav' + i, 'Chord slot ' + (i + 1), 0, chordShapes.length - 1, i % chordShapes.length)),
 ]
 const performance = [
   dial('accent', 'Velocity ±', 0, 48, 24),
@@ -147,10 +234,12 @@ const performance = [
 const envelopes = ['Mix', ...performance.map(d => d.label)]
 const pointKey = (lane: number, step: number) => (lane ? performance[lane - 1]!.key + 'Point' : 'mix') + step
 const dataDials = [
-  ...globalDials, ...performance,
+  ...globalDials,
+  ...performance,
   dial('lane', 'Perform envelope', 0, envelopes.length - 1, 0),
-  ...envelopes.flatMap((name, lane) => steps.slice(0, 8).map(i =>
-    dial(pointKey(lane, i), name + ' point ' + (i + 1), 0, 100, 100))),
+  ...envelopes.flatMap((name, lane) =>
+    steps.slice(0, 8).map(i => dial(pointKey(lane, i), name + ' point ' + (i + 1), 0, 100, 100)),
+  ),
   ...layers.flatMap(i => [
     dial('on' + i, 'Enable layer', 0, 1, i < 2 ? 1 : 0),
     dial('mode' + i, 'Voice type', 0, 7, [0, 2, 5, 7][i]!),
@@ -176,9 +265,12 @@ const dataDials = [
 ]
 const historySlots = Array.from({ length: 25 }, (_, i) => i)
 const dials = [
-  ...dataDials, dial('history', 'Last edit', 0, 2, 0),
-  ...historySlots.flatMap(i => [dial('key' + i, 'Undo address', -1, dataDials.length - 1, -1),
-    dial('old' + i, 'Undo value', -7, cellMax, 0)]),
+  ...dataDials,
+  dial('history', 'Last edit', 0, 2, 0),
+  ...historySlots.flatMap(i => [
+    dial('key' + i, 'Undo address', -1, dataDials.length - 1, -1),
+    dial('old' + i, 'Undo value', -7, cellMax, 0),
+  ]),
 ]
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
@@ -222,7 +314,7 @@ function context(p: Patch, layer: number, step: number, editPattern?: number) {
   // The reply inverts the call, with a small step-specific deviation. Drawing overrides it.
   if (mode === 4 && i >= middle && cell.trigger === 0 && !cell.pinned) {
     const ask = unpack(p[keyOf(layer, pattern, i - middle)]!).pitch[0]!
-    pitch[0] = clamp(range - 1 - Math.min(ask, range - 1) + pitch[0]! % 3 - 1, 0, range - 1)
+    pitch[0] = clamp(range - 1 - Math.min(ask, range - 1) + (pitch[0]! % 3) - 1, 0, range - 1)
   }
   return { key, layer, pattern, i, length, cell, active, pitch, mode, range, target: p['target' + layer]! }
 }
@@ -248,14 +340,19 @@ function enabledAt(p: Patch, f: Frame) {
   return !!p['on' + f.layer] && f.active && 100 * draw(f.layer * 7 + f.pattern, f.i) < f.cell.chance
 }
 
-const point = (frame: Frame) => 2 * frame.pitch[0]! / (frame.range - 1) - 1
+const point = (frame: Frame) => (2 * frame.pitch[0]!) / (frame.range - 1) - 1
 
 function lineOffset(p: Patch, f: Frame) {
   const depth = p['depth' + f.layer]!
   const phase = f.i / f.length
   const wave = p['wave' + f.layer]!
-  const value = [Math.sin(phase * Math.PI * 2), 1 - Math.abs(4 * phase - 2),
-    2 * phase - 1, phase < 0.5 ? 1 : -1, point(f)][wave]!
+  const value = [
+    Math.sin(phase * Math.PI * 2),
+    1 - Math.abs(4 * phase - 2),
+    2 * phase - 1,
+    phase < 0.5 ? 1 : -1,
+    point(f),
+  ][wave]!
   return Math.round(depth * value)
 }
 
@@ -279,8 +376,14 @@ function pitches(p: Patch, f: Frame, frames: Frame[], size: number): number[] {
   if (mode === 2) {
     const shape = chordShapes[cell.chord]!
     const open = p['open' + layer]!
-    return shape.map((degree, k) => root + degree + (k < p['invert' + layer]! ? size : 0)
-      + (open === 1 && k % 2 ? size : open === 2 && k === shape.length - 2 ? -size : 0))
+    return shape
+      .map(
+        (degree, k) =>
+          root +
+          degree +
+          (k < p['invert' + layer]! ? size : 0) +
+          (open === 1 && k % 2 ? size : open === 2 && k === shape.length - 2 ? -size : 0),
+      )
       .sort((a, b) => a - b)
   }
   if (mode === 3) {
@@ -294,8 +397,14 @@ function pitches(p: Patch, f: Frame, frames: Frame[], size: number): number[] {
   const interval = lead - (p['octave' + f.target]! + 1) * size
   const center = Math.floor((source.range - 1) / 2)
   const variation = f.pitch[0]! - Math.floor((f.range - 1) / 2)
-  const answer = [interval + 2, interval + 5, 2 * center - interval,
-    2 * center - interval + variation, 0, mod(interval, size)][p['counter' + layer]!]!
+  const answer = [
+    interval + 2,
+    interval + 5,
+    2 * center - interval,
+    2 * center - interval + variation,
+    0,
+    mod(interval, size),
+  ][p['counter' + layer]!]!
   return [base + answer]
 }
 
@@ -312,9 +421,9 @@ export function generate(p: Patch, length: number): Hit[] {
   const previous: Hit[][] = [[], [], [], []]
   for (let step = 0; step < length; step++) {
     const frames = layers.map(layer => context(p, layer, step))
-    const segment = Math.floor(8 * step / length)
-    const mix = p.perform! * p['mix' + segment]! / 10000
-    const amount = (key: string) => mix * p[key]! * p[key + 'Point' + segment]! / 100
+    const segment = Math.floor((8 * step) / length)
+    const mix = (p.perform! * p['mix' + segment]!) / 10000
+    const amount = (key: string) => (mix * p[key]! * p[key + 'Point' + segment]!) / 100
     for (const f of frames) {
       const { layer, mode, cell, i } = f
       if (mode > 5 || !enabledAt(p, f)) continue
@@ -329,8 +438,8 @@ export function generate(p: Patch, length: number): Hit[] {
       const count = unit(5) < amount('rolls') / 100 ? Math.min(4, cell.ratchet * 2) : cell.ratchet
       const velocity = cell.velocity + (2 * unit(6) - 1) * amount('accent')
       const strum = (mode === 2 ? p['strum' + layer]! : 0) + amount('spread')
-      const drift = unit(7) * amount('drift') / 500
-      const gate = cell.gate / 100 * (1 - amount('short') / 100)
+      const drift = (unit(7) * amount('drift')) / 500
+      const gate = (cell.gate / 100) * (1 - amount('short') / 100)
       const duration = count > 1 ? 1 / count : cell.duration
       const boundary = Math.min(length, step + f.length - i)
       // A new onset takes over held notes of this layer without touching another layer's sustain.
@@ -339,10 +448,11 @@ export function generate(p: Patch, length: number): Hit[] {
       group.length = 0
       for (let r = 0; r < count; r++) {
         for (const [voice, degree] of chord.entries()) {
-          const delay = drift + (strum / 320) * voice / chord.length
+          const delay = drift + ((strum / 320) * voice) / chord.length
           const at = step + (r + delay) / count
           const hit = {
-            at, note: noteNumber(p.root!, scale, degree + shift),
+            at,
+            note: noteNumber(p.root!, scale, degree + shift),
             velocity: clamp(Math.round(velocity - r * 6 - voice * 3), 1, 127),
             length: Math.min(duration * gate, boundary - at),
           }
@@ -368,7 +478,7 @@ export function generate(p: Patch, length: number): Hit[] {
     active.set(hit.note, hit)
   }
   if (result.length <= 512) return result
-  return Array.from({ length: 512 }, (_, i) => result[Math.floor(i * result.length / 512)]!)
+  return Array.from({ length: 512 }, (_, i) => result[Math.floor((i * result.length) / 512)]!)
 }
 
 const cream = '#fff0c1'
@@ -385,7 +495,8 @@ const toggleStyle = (on: boolean, color: string = teal) =>
   `flex:1 0 auto;padding:3px 6px;min-height:32px;border:1px solid ${on ? color : '#537575'};
   color:${on ? ink : cream};background:${on ? color : '#233f4b'};font-size:12px;font-weight:bold;
   box-shadow:inset 0 -3px #00101e40,0 2px #07111a;border-radius:5px`
-const selectorStyle = 'color:#fff2c9;background:#142d3b;padding:3px;border:1px solid #678a89;width:100%;font-weight:600'
+const selectorStyle =
+  'color:#fff2c9;background:#142d3b;padding:3px;border:1px solid #678a89;width:100%;font-weight:600'
 const noteText = (n: number) => keys[n % 12]! + (Math.floor(n / 12) - 1)
 
 function sign({ html, svg, tick, notes }: Face, vacant: number) {
@@ -411,8 +522,10 @@ function sign({ html, svg, tick, notes }: Face, vacant: number) {
     <path d="M308 28H465V18L519 52L465 85V74H308Z" fill="#142536" stroke="#8afbdd" stroke-width="4"/>
     <text x="397" y="59" fill="#b0ffe0" font-family="monospace" font-weight="bold" font-size="27" letter-spacing="1" text-anchor="middle">${vacant ? 'VACANCY' : 'FULL'}</text>
     <g transform="translate(242 64)">
-      ${steps.slice(0, 5).map(i => svg`<rect x=${i * 24} y="2" width="21" height="29" rx="3" fill="#142536" stroke="#ffde9f" stroke-width="2"/>
-      <text x=${10 + i * 24} y="24" text-anchor="middle" fill=${i === lamp % 5 ? '#fff' : '#ffb670'} font-size="19" font-family="sans-serif" font-weight="bold">${'MOTEL'[i]}</text>`)}
+      ${steps.slice(0, 5).map(
+        i => svg`<rect x=${i * 24} y="2" width="21" height="29" rx="3" fill="#142536" stroke="#ffde9f" stroke-width="2"/>
+      <text x=${10 + i * 24} y="24" text-anchor="middle" fill=${i === lamp % 5 ? '#fff' : '#ffb670'} font-size="19" font-family="sans-serif" font-weight="bold">${'MOTEL'[i]}</text>`,
+      )}
     </g>
     <g transform="translate(531 20)" fill="#122d38">
       <path d="M8 77Q19 40 0 1Q9 38 -3 77Z"/>
@@ -431,7 +544,8 @@ function editor(p: Patch) {
   const focus = cells[first]!
   const line = focus.mode === 1 ? Math.min(p.line!, p['lines' + layer]! - 1) : 0
   const selection = cells.slice(first, last + 1)
-  const derived = (focus.mode === 5 && p['counter' + layer] !== 3) || (focus.mode === 7 && p['wave' + layer] !== 4)
+  const derived =
+    (focus.mode === 5 && p['counter' + layer] !== 3) || (focus.mode === 7 && p['wave' + layer] !== 4)
   return { layer, pattern, count, cells, first, last, focus, line, selection, derived }
 }
 type Editor = ReturnType<typeof editor>
@@ -464,17 +578,18 @@ function gesture(state: Face, ed: Editor, event: PointerEvent) {
   const current = event.currentTarget as SVGSVGElement
   const surfaces = Array.from(current.closest('[data-sunrise]')!.querySelectorAll('svg[data-start]'))
   const read = (e: PointerEvent) => {
-    const svg = surfaces.find(node => {
-      const b = node.getBoundingClientRect()
-      return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom
-    }) ?? current
+    const svg =
+      surfaces.find(node => {
+        const b = node.getBoundingClientRect()
+        return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom
+      }) ?? current
     const b = svg.getBoundingClientRect()
     const start = Number(svg.getAttribute('data-start'))
     const n = Math.min(8, ed.count - start)
     const range = ed.focus.range
     return {
-      step: start + clamp(Math.floor((e.clientX - b.left) / b.width * n), 0, n - 1),
-      degree: clamp(Math.floor((b.bottom - e.clientY) / b.height * range), 0, range - 1),
+      step: start + clamp(Math.floor(((e.clientX - b.left) / b.width) * n), 0, n - 1),
+      degree: clamp(Math.floor(((b.bottom - e.clientY) / b.height) * range), 0, range - 1),
     }
   }
   const anchor = read(event)
@@ -499,7 +614,8 @@ function gesture(state: Face, ed: Editor, event: PointerEvent) {
         const i = previous.step + Math.sign(step - previous.step) * k
         const f = ed.cells[i]!
         const cell = unpack(p[f.key]!)
-        if (!ed.derived) cell.pitch[ed.line] = Math.round(previous.degree + k / span * (degree - previous.degree))
+        if (!ed.derived)
+          cell.pitch[ed.line] = Math.round(previous.degree + (k / span) * (degree - previous.degree))
         cell.trigger = 1
         drawing[f.key] = pack(cell)
       }
@@ -535,16 +651,27 @@ function keyboard(state: Face, ed: Editor, e: KeyboardEvent) {
   const span = ed.selection.length
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     if (p.tool === 2) change(moveSelection(p, delta, 0))
-    else if (p.tool === 3) change(transaction(p,
-      updateCells(ed.selection, f => ({ ...f.cell, duration: clamp(f.cell.duration + delta, 1, 24) }))))
+    else if (p.tool === 3)
+      change(
+        transaction(
+          p,
+          updateCells(ed.selection, f => ({ ...f.cell, duration: clamp(f.cell.duration + delta, 1, 24) })),
+        ),
+      )
     else if (e.shiftKey) change({ last: clamp(ed.last + delta, ed.first, ed.count - 1) })
     else {
       const next = mod(ed.first + (span > 1 ? 0 : delta), ed.count)
       change({ first: next, last: next })
     }
-  } else if (!ed.derived && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) change(transaction(p, transpose(ed, delta)))
-  else if (e.key === 'Enter' || e.key === 'Delete') change(transaction(p,
-    updateCells(ed.selection, f => ({ ...f.cell, trigger: e.key === 'Delete' ? 2 : 1 }))))
+  } else if (!ed.derived && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))
+    change(transaction(p, transpose(ed, delta)))
+  else if (e.key === 'Enter' || e.key === 'Delete')
+    change(
+      transaction(
+        p,
+        updateCells(ed.selection, f => ({ ...f.cell, trigger: e.key === 'Delete' ? 2 : 1 })),
+      ),
+    )
   else return
   e.preventDefault()
   e.stopPropagation()
@@ -576,12 +703,14 @@ function sunrise(state: Face, ed: Editor) {
   const indicator = now.pattern === pattern && tick >= 0 ? now.i : -1
   const { values, low, rows } = contour(p, ed, tick)
   return html`<div data-sunrise style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr));gap:5px">
-    ${[0, 8, 16].filter(start => start < count).map(start => {
-      const group = cells.slice(start, start + 8)
-      const width = 400 / group.length
-      const height = 150 / rows
-      const y = (degree: number) => 150 - (degree - low + 0.5) * height
-      return html`<div style="min-width:0;background:#0b202b;border:1px solid #6b9086;border-radius:6px;padding:3px">
+    ${[0, 8, 16]
+      .filter(start => start < count)
+      .map(start => {
+        const group = cells.slice(start, start + 8)
+        const width = 400 / group.length
+        const height = 150 / rows
+        const y = (degree: number) => 150 - (degree - low + 0.5) * height
+        return html`<div style="min-width:0;background:#0b202b;border:1px solid #6b9086;border-radius:6px;padding:3px">
         <svg role="application" tabindex="0" aria-label=${`Steps ${start + 1}–${start + group.length}, selected ${first + 1}–${last + 1}`}
           aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter Delete"
           viewBox="0 0 400 150" preserveAspectRatio="none" data-start=${start}
@@ -598,33 +727,46 @@ function sunrise(state: Face, ed: Editor) {
             const selected = f.i >= first && f.i <= last && ed.selection.length !== count
             return svg`<rect x=${width * j} width=${width} height="150" fill=${indicator === f.i ? '#fffdde' : cream}
               fill-opacity=${indicator === f.i ? 0.27 : selected ? 0.16 : 0} stroke=${selected ? cream : '#fff2d5'} stroke-opacity=${selected ? 0.75 : 0.22}/>
-              ${focus.mode < 6 ? svg`<rect x=${width * j + 3} y="145" width=${(width - 6) * f.cell.velocity / 127} height="3" fill=${coral} opacity=${f.active ? 0.9 : 0.25}/>` : null}`
+              ${focus.mode < 6 ? svg`<rect x=${width * j + 3} y="145" width=${((width - 6) * f.cell.velocity) / 127} height="3" fill=${coral} opacity=${f.active ? 0.9 : 0.25}/>` : null}`
           })}
           ${group.map((f, j) => {
             const x = width * j
             const playing = indicator === f.i
             const fill = playing ? '#fff' : f.cell.pinned ? gold : teal
             const value = values[f.i]
-            if (value == null) return svg`<path d=${`M${x + width * 0.35} 75h${width * 0.3}`} stroke=${cream} stroke-width="2"/>`
+            if (value == null)
+              return svg`<path d=${`M${x + width * 0.35} 75h${width * 0.3}`} stroke=${cream} stroke-width="2"/>`
             const cy = y(value)
             const h = Math.min(15, height * 0.78)
             const gate = f.mode < 6 ? f.cell.gate / 100 : 1
             const ratchet = f.mode < 6 ? f.cell.ratchet : 1
             return svg`<g>
-              ${f.mode === 1 ? f.pitch.slice(0, p['lines' + layer]!).map((degree, k) => k !== line ?
-                svg`<rect x=${x + 4} y=${y(degree) - 2} width=${width - 8} height="4" rx="2" fill="#ffd9b2" opacity=".64"/>` : null) : null}
+              ${
+                f.mode === 1
+                  ? f.pitch
+                      .slice(0, p['lines' + layer]!)
+                      .map((degree, k) =>
+                        k !== line
+                          ? svg`<rect x=${x + 4} y=${y(degree) - 2} width=${width - 8} height="4" rx="2" fill="#ffd9b2" opacity=".64"/>`
+                          : null,
+                      )
+                  : null
+              }
               ${f.mode < 6 && f.cell.duration > 1 && f.active && ratchet === 1 ? svg`<path d=${`M${x + 5} ${cy}h${width * f.cell.duration * gate - 5}`} stroke=${fill} stroke-width="4" opacity=".7"/>` : null}
-              ${layers.slice(0, ratchet).map(r => svg`<rect
-                x=${x + 2 + width * r / ratchet} y=${cy - h / 2} width=${Math.max(4, (width / ratchet - 4) * gate)}
+              ${layers.slice(0, ratchet).map(
+                r => svg`<rect
+                x=${x + 2 + (width * r) / ratchet} y=${cy - h / 2} width=${Math.max(4, (width / ratchet - 4) * gate)}
                 height=${h} rx="3" stroke=${f.active ? dark : cream} stroke-width="1.7" stroke-dasharray=${f.active ? 'none' : '3 3'}
-                fill=${f.active ? fill : dark} opacity=${f.active ? 0.55 + f.cell.chance / 220 : 0.52}/>`)}
+                fill=${f.active ? fill : dark} opacity=${f.active ? 0.55 + f.cell.chance / 220 : 0.52}/>`,
+              )}
               ${f.cell.pinned ? svg`<circle cx=${x + 7} cy=${cy} r="2.4" fill=${ink}/>` : null}
               ${playing ? svg`<path d=${`M${x + width / 2 - 6} 0h12l-6 9Z`} fill="#fff"/>` : null}
             </g>`
           })}
         </svg>
         <div style=${`display:grid;grid-template-columns:repeat(${group.length},minmax(0,1fr));gap:2px;margin-top:3px`}>
-          ${group.map(f => html`<button type="button" aria-label=${`Pin step ${f.i + 1}`}
+          ${group.map(
+            f => html`<button type="button" aria-label=${`Pin step ${f.i + 1}`}
             aria-pressed=${f.cell.pinned} title=${`${f.cell.pinned ? 'Unpin' : 'Pin'} step ${f.i + 1}`}
             style=${`padding:3px 0;display:grid;justify-items:center;gap:3px;min-width:0;font:bold 11px monospace;background:${f.cell.pinned ? '#593a2d' : '#1c363f'};color:${f.cell.pinned ? gold : cream};border:1px solid ${f.i === indicator ? cream : '#44606b'}`}
             @click=${() => {
@@ -633,10 +775,11 @@ function sunrise(state: Face, ed: Editor) {
               change(transaction(p, { [f.key]: pack(cell) }))
             }}>
             <span style=${`height:9px;width:9px;border-radius:50%;background:${f.cell.pinned ? '#ffe593' : '#13212e'};box-shadow:${f.cell.pinned ? '0 0 8px 2px #ffad31,inset 2px 2px white' : 'inset 1px 2px #0007,0 1px #7bb4af'}`}></span>
-            ${f.i + 1}</button>`)}
+            ${f.i + 1}</button>`,
+          )}
         </div>
       </div>`
-    })}
+      })}
   </div>`
 }
 
@@ -645,8 +788,13 @@ function controls(state: Face, ed: Editor) {
   const { layer, line, count, selection, focus, derived } = ed
   const { cell, mode, target, range } = focus
   const set = (values: Patch) => change(transaction(p, values))
-  const choose = (label: string, choices: string[], value: number, save: (n: number) => void,
-    disabled: number[] = []) => html`<label style=${labelStyle}>${label}
+  const choose = (
+    label: string,
+    choices: string[],
+    value: number,
+    save: (n: number) => void,
+    disabled: number[] = [],
+  ) => html`<label style=${labelStyle}>${label}
       <select aria-label=${label} style=${selectorStyle}
         @change=${(e: Event) => save(Number((e.currentTarget as HTMLSelectElement).value))}>
         ${choices.map((name, i) => html`<option value=${i} ?selected=${value === i} ?disabled=${disabled.includes(i)}>${name}</option>`)}
@@ -666,28 +814,52 @@ function controls(state: Face, ed: Editor) {
   const choice = (key: string, label: string, names: string[]) =>
     choose(label, names, p[key + layer]!, n => set({ [key + layer]: n }))
   const modify = (fields: Partial<Cell>) => set(updateCells(selection, f => ({ ...f.cell, ...fields })))
-  const note = (key: 'velocity' | 'chance' | 'gate' | 'ratchet' | 'duration', label: string, min: number, max: number) =>
-    numeric(label, min, max, cell[key], n => modify({ [key]: n }))
+  const note = (
+    key: 'velocity' | 'chance' | 'gate' | 'ratchet' | 'duration',
+    label: string,
+    min: number,
+    max: number,
+  ) => numeric(label, min, max, cell[key], n => modify({ [key]: n }))
   const quality = Object.keys(chords)
   const slot = 'fav' + p.slot!
   const notes = () => html`<div style=${rack}>
-      ${derived ? null : numeric(mode >= 5 ? 'Control point' : 'Scale degree', 1, range, focus.pitch[line]! + 1, n =>
-        set(updateCells(selection, f => {
-          f.cell.pitch[line] = n - 1
-          if (mode === 4) f.cell.trigger = 1
-          return f.cell
-        })))}
+      ${
+        derived
+          ? null
+          : numeric(mode >= 5 ? 'Control point' : 'Scale degree', 1, range, focus.pitch[line]! + 1, n =>
+              set(
+                updateCells(selection, f => {
+                  f.cell.pitch[line] = n - 1
+                  if (mode === 4) f.cell.trigger = 1
+                  return f.cell
+                }),
+              ),
+            )
+      }
       ${choose('Timing', ['Euclidean', 'Note', 'Rest'], cell.trigger, trigger => modify({ trigger }))}
       ${note('chance', 'Chance %', 0, 100)}
-      ${mode < 6 ? html`${note('duration', 'Duration', 1, 24)}${note('velocity', 'Velocity', 1, 127)}
-        ${note('gate', 'Gate %', 1, 100)}${note('ratchet', 'Ratchets', 1, 4)}` : null}
+      ${
+        mode < 6
+          ? html`${note('duration', 'Duration', 1, 24)}${note('velocity', 'Velocity', 1, 127)}
+        ${note('gate', 'Gate %', 1, 100)}${note('ratchet', 'Ratchets', 1, 4)}`
+          : null
+      }
       ${mode === 2 ? choose('Chord', quality, cell.chord, chord => modify({ chord })) : null}
     </div>
-    ${mode === 2 ? html`<div style=${rack}>
-      ${choose('Favourite', steps.slice(0, 16).map(i => `${i + 1} · ${quality[p['fav' + i]!]}`), p.slot!, slot => change({ slot }))}
+    ${
+      mode === 2
+        ? html`<div style=${rack}>
+      ${choose(
+        'Favourite',
+        steps.slice(0, 16).map(i => `${i + 1} · ${quality[p['fav' + i]!]}`),
+        p.slot!,
+        slot => change({ slot }),
+      )}
       <button type="button" style=${toggleStyle(false)} @click=${() => set({ [slot]: cell.chord })}>Store chord</button>
       <button type="button" style=${toggleStyle(false)} @click=${() => modify({ chord: p[slot]! })}>Recall chord</button>
-    </div>` : null}`
+    </div>`
+        : null
+    }`
   const invalidTargets = layers.filter(i => i === layer || p['mode' + i]! >= (mode === 5 ? 5 : 6))
   const link = mode >= 5
   const layerPanel = () => html`<div style=${rack}>
@@ -697,17 +869,33 @@ function controls(state: Face, ed: Editor) {
     ${mode < 6 ? property('octave', 'Register', 1, 5) : null}
     ${!derived ? html`${property('range', 'Range · degrees', 2, 15)}${property('jump', 'Reroll leap', 1, 14)}` : null}
     ${mode === 1 ? property('lines', 'Voices', 2, 4) : null}
-    ${mode === 2 ? html`${property('invert', 'Inversion', 0, 2)}
-       ${choice('open', 'Voicing', ['Close', 'Spread', 'Drop 2'])}${property('strum', 'Strum %', 0, 100)}` : null}
+    ${
+      mode === 2
+        ? html`${property('invert', 'Inversion', 0, 2)}
+       ${choice('open', 'Voicing', ['Close', 'Spread', 'Drop 2'])}${property('strum', 'Strum %', 0, 100)}`
+        : null
+    }
     ${mode === 3 ? choice('form', 'Arp form', Object.keys(arps)) : null}
-    ${link ? choose(mode === 5 ? 'Follow' : 'Modulate', layers.map(i => `${i + 1} · ${modes[p['mode' + i]!]}`),
-      target, n => set({ ['target' + layer]: n }), invalidTargets) : null}
+    ${
+      link
+        ? choose(
+            mode === 5 ? 'Follow' : 'Modulate',
+            layers.map(i => `${i + 1} · ${modes[p['mode' + i]!]}`),
+            target,
+            n => set({ ['target' + layer]: n }),
+            invalidTargets,
+          )
+        : null
+    }
     ${mode === 5 ? choice('counter', 'Response', counters) : null}
     ${mode >= 6 ? property('depth', 'Depth ±', -7, 7) : null}
     ${mode === 7 ? choice('wave', 'Curve', waves) : null}
   </div>
-  ${link && (invalidTargets.includes(target) || !p['on' + target]) ?
-    html`<span style="color:${gold}">Layer ${target + 1} · ${invalidTargets.includes(target) ? 'Incompatible' : 'Muted'}</span>` : null}`
+  ${
+    link && (invalidTargets.includes(target) || !p['on' + target])
+      ? html`<span style="color:${gold}">Layer ${target + 1} · ${invalidTargets.includes(target) ? 'Incompatible' : 'Muted'}</span>`
+      : null
+  }`
   const chainPanel = () => html`<div style=${panel}>
     ${layers.map(i => {
       const n = p['steps' + i]!
@@ -716,10 +904,12 @@ function controls(state: Face, ed: Editor) {
         ${numeric('Steps ' + (i + 1), 1, 24, n, v => set({ ['steps' + i]: v }))}
         ${choose('Chain ' + (i + 1), chains, p['chain' + i]!, n => set({ ['chain' + i]: n }))}
         <div style="display:flex;min-width:0;height:30px;border-radius:4px;overflow:hidden;margin-top:18px">
-        ${steps.filter(step => step < length && step % n === 0).map(step => {
-          const letter = chain[Math.floor(step / n) % chain.length]!
-          return html`<span style=${`display:grid;place-items:center;overflow:hidden;flex:${Math.min(n, length - step)} 1 0;min-width:0;color:${ink};font:bold 13px monospace;background:${step <= tick && tick < step + n ? cream : letter === 'A' ? teal : coral};border-right:1px solid ${ink}`}>${n / length > 0.1 ? letter : ''}</span>`
-        })}
+        ${steps
+          .filter(step => step < length && step % n === 0)
+          .map(step => {
+            const letter = chain[Math.floor(step / n) % chain.length]!
+            return html`<span style=${`display:grid;place-items:center;overflow:hidden;flex:${Math.min(n, length - step)} 1 0;min-width:0;color:${ink};font:bold 13px monospace;background:${step <= tick && tick < step + n ? cream : letter === 'A' ? teal : coral};border-right:1px solid ${ink}`}>${n / length > 0.1 ? letter : ''}</span>`
+          })}
         </div>
       </div>`
     })}
@@ -737,7 +927,7 @@ function controls(state: Face, ed: Editor) {
       const key = pointKey(p.lane!, i)
       return html`<label style="display:grid;justify-items:center;font:11px monospace">
       <input type="range" min="0" max="100" step="1" aria-label=${envelopes[p.lane!] + ' point ' + (i + 1)}
-        style=${`width:100%;height:62px;writing-mode:vertical-lr;direction:rtl;accent-color:${Math.floor(8 * tick / length) === i ? cream : coral};margin:0`}
+        style=${`width:100%;height:62px;writing-mode:vertical-lr;direction:rtl;accent-color:${Math.floor((8 * tick) / length) === i ? cream : coral};margin:0`}
         .value=${String(p[key])}
         @input=${(e: Event) => set({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}/>
       ${p[key]}</label>`
@@ -760,11 +950,23 @@ function face(state: Face) {
   const group = first === last ? `Step ${first + 1}` : `Steps ${first + 1}–${last + 1}`
   const playing = !!p['on' + layer]
   const tab = (key: string, names: string[]) => html`<div style=${row}>
-    ${names.map((name, i) => html`<button type="button" style=${toggleStyle(p[key] === i, key === 'tool' ? coral : teal)}
-      aria-pressed=${p[key] === i} @click=${() => change({ [key]: i })}>${name}</button>`)}
+    ${names.map(
+      (
+        name,
+        i,
+      ) => html`<button type="button" style=${toggleStyle(p[key] === i, key === 'tool' ? coral : teal)}
+      aria-pressed=${p[key] === i} @click=${() => change({ [key]: i })}>${name}</button>`,
+    )}
   </div>`
-  const selectLayer = (i: number) => change({ layer: i, first: 0, last: p['steps' + i]! - 1, tool: 0,
-    line: 0, pattern: Number(chains[p['chain' + i]!]![0] === 'B') })
+  const selectLayer = (i: number) =>
+    change({
+      layer: i,
+      first: 0,
+      last: p['steps' + i]! - 1,
+      tool: 0,
+      line: 0,
+      pattern: Number(chains[p['chain' + i]!]![0] === 'B'),
+    })
   const modeSelect = (e: Event) => {
     const next = Number((e.currentTarget as HTMLSelectElement).value)
     const values: Patch = { ['mode' + layer]: next }
@@ -777,11 +979,13 @@ function face(state: Face) {
   return html`<div style=${panel + `padding:7px;background:linear-gradient(125deg,#214650,#112536 70%);color:${cream};border:2px solid #78ada2;box-shadow:inset 0 0 0 2px #0c1725;border-radius:12px;font:12px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums`}>
     ${sign(state, vacant)}
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
-      ${layers.map(i => html`<button type="button" aria-pressed=${i === layer} aria-label=${`Edit layer ${i + 1}, ${modes[p['mode' + i]!]}`}
+      ${layers.map(
+        i => html`<button type="button" aria-pressed=${i === layer} aria-label=${`Edit layer ${i + 1}, ${modes[p['mode' + i]!]}`}
         style=${toggleStyle(i === layer) + ';display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;padding:4px 1px'}
         @click=${() => selectLayer(i)}>
         <span style=${`display:inline-grid;place-items:center;background:#10232f;border-radius:50%;width:17px;height:17px;color:${p['on' + i] ? gold : '#99a3a5'};box-shadow:0 0 0 1px ${p['on' + i] ? gold : '#839a99'}`}>${i + 1}</span>
-        ${p['mode' + i] === 4 ? 'C&R' : modes[p['mode' + i]!]}</button>`)}
+        ${p['mode' + i] === 4 ? 'C&R' : modes[p['mode' + i]!]}</button>`,
+      )}
     </div>
     <div style=${row}>
       <button type="button" style=${toggleStyle(playing, gold)} aria-pressed=${playing}
@@ -793,10 +997,14 @@ function face(state: Face) {
         @change=${(e: Event) => change({ pattern: Number((e.currentTarget as HTMLSelectElement).value) })}>
         ${['A', 'B'].map((letter, i) => html`<option value=${i} ?selected=${i === pattern}>Edit ${letter}</option>`)}
       </select>
-      ${mode === 1 ? html`<select aria-label="Edit voice" style=${selectorStyle + ';flex:1 1 80px'}
+      ${
+        mode === 1
+          ? html`<select aria-label="Edit voice" style=${selectorStyle + ';flex:1 1 80px'}
         @change=${(e: Event) => change({ line: Number((e.currentTarget as HTMLSelectElement).value) })}>
         ${layers.slice(0, p['lines' + layer]!).map(i => html`<option value=${i} ?selected=${line === i}>Voice ${i + 1}</option>`)}
-      </select>` : null}
+      </select>`
+          : null
+      }
     </div>
     <div style=${row + ';justify-content:space-between;font:12px monospace'}>
       <strong style="color:${teal}">${keys[p.root!]} ${scale.name} ${mode < 5 ? `· ${pitch(0)}–${pitch(range - 1)}` : ''}</strong>
@@ -806,12 +1014,15 @@ function face(state: Face) {
     <div style=${row}>
       <strong style="margin-right:auto">${group} · ${vacant} free</strong>
       <button type="button" style=${toggleStyle(false)} @click=${() => change({ first: 0, last: count - 1 })}>All</button>
-      ${derived ? html`<button type="button" style=${toggleStyle(true, gold)}
+      ${
+        derived
+          ? html`<button type="button" style=${toggleStyle(true, gold)}
          @click=${() => change({ ...transaction(p, counter ? { ['counter' + layer]: 3 } : { ['wave' + layer]: 4 }), page: 1 })}>
-         ${counter ? 'Use contrary' : 'Use drawn'}</button>` :
-        html`<button type="button" style=${toggleStyle(!!vacant, gold)} ?disabled=${!vacant}
+         ${counter ? 'Use contrary' : 'Use drawn'}</button>`
+          : html`<button type="button" style=${toggleStyle(!!vacant, gold)} ?disabled=${!vacant}
          @click=${() => change(transaction(p, reroll(p, layer, pattern, line, first, last)))}>
-         ${vacant ? 'Reroll gaps' : 'All pinned'}</button>`}
+         ${vacant ? 'Reroll gaps' : 'All pinned'}</button>`
+      }
       <button type="button" style=${toggleStyle(false) + (p.history ? '' : ';opacity:.62')} ?disabled=${!p.history}
         @click=${() => change(undoEdit(p))}>${p.history === 2 ? 'Redo' : 'Undo'}</button>
     </div>
@@ -830,20 +1041,70 @@ export const generator: Generator = {
   dials,
   presets: [
     { name: 'Desert check-in', patch: { ...defaults } },
-    { name: 'Poolside reply', patch: {
-      ...defaults, scale: 35, root: 5, mode0: 4, steps0: 16, pulses0: 13, last: 15,
-      chain0: 0, on1: 0, on2: 1, counter2: 1, steps2: 7, pulses2: 5, perform: 35,
-      ...roll(0, 0, 203, 8, 2),
-    } },
-    { name: 'Key return', patch: {
-      ...defaults, root: 9, scale: 7, mode0: 3, form0: 8, pulses0: 8, steps0: 7, last: 6,
-      chain0: 3, steps1: 12, pulses1: 3, on3: 1, depth3: -2, wave3: 1, perform: 43,
-      mix0: 0, mix1: 15, mix2: 36, mix3: 58, mix7: 13, ...roll(0, 0, 37, 5, 1),
-    } },
-    { name: 'Courtyard choir', patch: {
-      ...defaults, mode0: 1, lines0: 4, scale: 3, root: 0, pulses0: 4, range0: 11,
-      on1: 0, on3: 1, mode3: 6, depth3: 2, ...roll(0, 0, 901, 11, 2), ...roll(0, 1, 199, 11, 2),
-    } },
+    {
+      name: 'Poolside reply',
+      patch: {
+        ...defaults,
+        scale: 35,
+        root: 5,
+        mode0: 4,
+        steps0: 16,
+        pulses0: 13,
+        last: 15,
+        chain0: 0,
+        on1: 0,
+        on2: 1,
+        counter2: 1,
+        steps2: 7,
+        pulses2: 5,
+        perform: 35,
+        ...roll(0, 0, 203, 8, 2),
+      },
+    },
+    {
+      name: 'Key return',
+      patch: {
+        ...defaults,
+        root: 9,
+        scale: 7,
+        mode0: 3,
+        form0: 8,
+        pulses0: 8,
+        steps0: 7,
+        last: 6,
+        chain0: 3,
+        steps1: 12,
+        pulses1: 3,
+        on3: 1,
+        depth3: -2,
+        wave3: 1,
+        perform: 43,
+        mix0: 0,
+        mix1: 15,
+        mix2: 36,
+        mix3: 58,
+        mix7: 13,
+        ...roll(0, 0, 37, 5, 1),
+      },
+    },
+    {
+      name: 'Courtyard choir',
+      patch: {
+        ...defaults,
+        mode0: 1,
+        lines0: 4,
+        scale: 3,
+        root: 0,
+        pulses0: 4,
+        range0: 11,
+        on1: 0,
+        on3: 1,
+        mode3: 6,
+        depth3: 2,
+        ...roll(0, 0, 901, 11, 2),
+        ...roll(0, 1, 199, 11, 2),
+      },
+    },
   ],
   generate,
   face,

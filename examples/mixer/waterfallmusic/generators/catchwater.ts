@@ -183,7 +183,8 @@ const well = 'background:linear-gradient(#092529,#10373a);box-shadow:inset 0 2px
 const grid = 'display:grid;gap:4px;min-width:0'
 const rim = 'border:1px solid #051a1e;border-radius:8px'
 const row = 'display:flex;align-items:center;justify-content:space-between;gap:4px'
-const keycap = 'border:1px solid #092428;border-radius:6px;padding:3px 4px;box-shadow:inset 0 2px #fff7,0 2px #05181a;color:#092428;font:900 clamp(11px,2.2cqi,13px)/1 system-ui,sans-serif'
+const keycap =
+  'border:1px solid #092428;border-radius:6px;padding:3px 4px;box-shadow:inset 0 2px #fff7,0 2px #05181a;color:#092428;font:900 clamp(11px,2.2cqi,13px)/1 system-ui,sans-serif'
 
 function baitLamp({ svg }: Face, i: number, on: boolean, hot: boolean) {
   const color = lures[i]!.color
@@ -230,14 +231,17 @@ function aquarium({ html, svg, notes, length, tick, patch: p }: Face) {
     <path d="M0 16Q41 10 76 14T151 14T226 14T301 14T376 14T451 14T536 14" stroke="#67f3d1" fill="none" opacity=".67"/>
     <path d="M53 14h30L37 104H2ZM98 14h8l-45 90H44ZM386 14h64l-83 90h-95Z" fill="#9ff9cc" opacity=".045"/>
     <g stroke="#c8fbbb">
-      ${Array.from({ length: length + 1 }, (_, i) =>
-        svg`<path d=${'M' + x(i) + ' 4v' + (i % 4 ? 4 : 8) + 'm0 7V95'} stroke-dasharray="2 4" opacity=${i % 4 ? 0.15 : 0.4}/>`,
+      ${Array.from(
+        { length: length + 1 },
+        (_, i) =>
+          svg`<path d=${'M' + x(i) + ' 4v' + (i % 4 ? 4 : 8) + 'm0 7V95'} stroke-dasharray="2 4" opacity=${i % 4 ? 0.15 : 0.4}/>`,
       )}
       <path d="M0 27H536M0 52H536M0 77H536" opacity=".11" stroke-dasharray="2 3"/>
     </g>
     <path d="M0 93Q23 87 85 98T212 97T341 99T469 98T536 94V104H0Z" fill="#041e22"/>
-    ${[13, 31, 79, 455, 503, 522].map((left, i) =>
-      svg`<g transform=${'translate(' + left + ' 100) scale(' + (0.45 + (i % 4) * 0.24) + ')'}>
+    ${[13, 31, 79, 455, 503, 522].map(
+      (left, i) =>
+        svg`<g transform=${'translate(' + left + ' 100) scale(' + (0.45 + (i % 4) * 0.24) + ')'}>
         <path d="M0 0Q-16-10-12-23L-2-9Q-4-29 4-34L3-10Q8-20 16-21L6 0Z" fill="#14615b" stroke="#072f32"/>
         <circle cx="11" cy="-42" r="3.2" fill="none" stroke="#9affe2" opacity=".27"/>
         <circle cx="5" cy="-53" r="1.6" fill="#96ffc7" opacity=".37"/>
@@ -284,14 +288,21 @@ function face(state: Face) {
     <span style="flex:1;height:7px;background:repeating-linear-gradient(-55deg,#223824 0 3px,transparent 3px 6px)"></span>
     <span>${right}</span>${screw}
   </div>`
-  const choice = (key: string, label: string, min: number, max: number, text: (n: number) => string = String) =>
+  const choice = (
+    key: string,
+    label: string,
+    min: number,
+    max: number,
+    text: (n: number) => string = String,
+  ) =>
     html`<select aria-label=${label} title=${label}
       style="width:100%;height:30px;min-height:30px;padding:0;cursor:pointer;text-align:center;
         appearance:none;border:1px solid #558184;border-bottom:3px solid #446566;border-radius:5px;
         color:#f8ffe6;background:linear-gradient(225deg,#7cc6b0 4px,#193d40 4px);font:bold clamp(13px,2.8cqi,16px) monospace"
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${Array.from({ length: max - min + 1 }, (_, i) =>
-        html`<option value=${min + i} .selected=${min + i === p[key]}>${text(min + i)}</option>`,
+      ${Array.from(
+        { length: max - min + 1 },
+        (_, i) => html`<option value=${min + i} .selected=${min + i === p[key]}>${text(min + i)}</option>`,
       )}
     </select>`
   const weight = (key: string, label: string, color: string) => html`<label
@@ -327,14 +338,16 @@ function face(state: Face) {
     </div>
     ${title('RHYTHM', 'DIVISION + WEIGHT')}
     <div style="${grid};grid-template-columns:repeat(auto-fit,minmax(min(100%,max(70px,30%)),1fr))">
-      ${divisions.map((_, i) => html`<div style="${grid};${well};${rim};padding:4px;gap:2px">
+      ${divisions.map(
+        (_, i) => html`<div style="${grid};${well};${rim};padding:4px;gap:2px">
         <div style="${grid};grid-template-columns:1fr auto 1fr;color:#b6dbc9;font:bold 14px monospace;gap:2px;align-items:center">
           ${choice('top' + i, 'Rhythm ' + (i + 1) + ' numerator', 1, 8)}
           /
           ${choice('bottom' + i, 'Rhythm ' + (i + 1) + ' denominator', 1, 16)}
         </div>
         ${weight('odds' + i, 'Rhythm ' + (i + 1) + ' weight', '#9efae4')}
-      </div>`)}
+      </div>`,
+      )}
     </div>
     <div style="${grid};${rim};${well};margin-top:3px;color:#faffdd;padding:6px;gap:7px">
       <div style="${row};flex-wrap:wrap;font:900 clamp(10px,2cqi,12px)/1.2 system-ui,sans-serif">
@@ -343,9 +356,11 @@ function face(state: Face) {
           <span title="Cast number">#${locked ? p.saved_seed : p.seed}</span>
           <span>${notes.length} hits</span>
         </span>
-        ${p.recall
-          ? html`<span style="line-height:30px;color:#ffbc88">Held · ${p.savedLength} steps</span>`
-          : html`<span style="width:clamp(74px,20cqi,107px)">${choice('span', 'Catch length in steps', 0, 24, n => (n ? n + (n === 1 ? ' step' : ' steps') : 'Loop'))}</span>`}
+        ${
+          p.recall
+            ? html`<span style="line-height:30px;color:#ffbc88">Held · ${p.savedLength} steps</span>`
+            : html`<span style="width:clamp(74px,20cqi,107px)">${choice('span', 'Catch length in steps', 0, 24, n => (n ? n + (n === 1 ? ' step' : ' steps') : 'Loop'))}</span>`
+        }
       </div>
       ${aquarium(state)}
       <div style="${grid};grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -371,8 +386,19 @@ function face(state: Face) {
         <output style="width:4ch;text-align:right">${p.recall}%</output>
       </label>
       <div style="text-align:center;color:#d8ebe4;font:12px/1.3 system-ui,sans-serif">
-        ${!notes.length ? locked ? 'Silent catch' : 'No hits'
-          : locked ? 'Catch locked' : p.layer ? 'Live + catch' : p.recall ? 'Blended' : 'Live'}
+        ${
+          !notes.length
+            ? locked
+              ? 'Silent catch'
+              : 'No hits'
+            : locked
+              ? 'Catch locked'
+              : p.layer
+                ? 'Live + catch'
+                : p.recall
+                  ? 'Blended'
+                  : 'Live'
+        }
       </div>
     </div>
   </div>`
@@ -404,21 +430,48 @@ export const generator: Generator = {
       name: 'Deep trawl',
       patch: {
         ...initial,
-        pitch0: 33, pitch1: 40, pitch2: 45, pitch3: 48,
-        odds0: 13, odds1: 50, odds2: 35,
-        pair: 14, intervalA: 12, intervalB: 19,
-        delay: 0, gate: 94, velocity: 116, vary: -18, seed: 832,
+        pitch0: 33,
+        pitch1: 40,
+        pitch2: 45,
+        pitch3: 48,
+        odds0: 13,
+        odds1: 50,
+        odds2: 35,
+        pair: 14,
+        intervalA: 12,
+        intervalB: 19,
+        delay: 0,
+        gate: 94,
+        velocity: 116,
+        vary: -18,
+        seed: 832,
       },
     },
     {
       name: 'Skitter shrimp',
       patch: {
         ...initial,
-        pitch0: 69, pitch1: 72, pitch2: 76, pitch3: 83,
-        bottom1: 12, odds0: 85, odds1: 26, odds2: 4,
-        scale: 75, pair: 17, intervalA: -5, intervalB: 7,
-        gate: 36, randomGate: 1, delay: 42, randomDelay: 0, dry: 1,
-        velocity: 61, vary: 59, mute: 19, seed: 147,
+        pitch0: 69,
+        pitch1: 72,
+        pitch2: 76,
+        pitch3: 83,
+        bottom1: 12,
+        odds0: 85,
+        odds1: 26,
+        odds2: 4,
+        scale: 75,
+        pair: 17,
+        intervalA: -5,
+        intervalB: 7,
+        gate: 36,
+        randomGate: 1,
+        delay: 42,
+        randomDelay: 0,
+        dry: 1,
+        velocity: 61,
+        vary: 59,
+        mute: 19,
+        seed: 147,
       },
     },
     {
