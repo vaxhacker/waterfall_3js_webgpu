@@ -11,6 +11,7 @@ import { generator as patchcreek } from '@waterfallmusic/sdk/generators/patchcre
 import { generator as lockstep } from '@waterfallmusic/sdk/generators/lockstep'
 import { generator as pebblegrid } from '@waterfallmusic/sdk/generators/pebblegrid'
 import { generator as negspace } from '@waterfallmusic/sdk/generators/negspace'
+import { generator as braided } from '@waterfallmusic/sdk/generators/braided'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {
@@ -27,6 +28,7 @@ export const generators: Record<string, Generator> = {
   lockstep,
   pebblegrid,
   negspace,
+  braided,
 }
 
 export type GeneratorId = string
