@@ -1,3 +1,4 @@
+import { device as pulseforge } from '@waterfallmusic/sdk/devices/pulseforge'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -14,6 +15,7 @@ import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/dev
 
 // Each device owns an independent numeric patch per MIDI channel.
 const installed: Device[] = [
+  pulseforge,
   glassfin,
   rainweir,
   mossgrid,

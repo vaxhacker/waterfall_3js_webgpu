@@ -25,6 +25,7 @@ export function checkRack(StepSequence) {
 
 // Each installed device supplies a focused run with its own assertions.
 export const deviceChecks = {
+  pulseforge: () => import('./pulseforge.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

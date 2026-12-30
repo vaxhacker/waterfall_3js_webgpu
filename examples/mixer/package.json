@@ -46,7 +46,8 @@
 		"./devices/canyonchoir": "./waterfallmusic/devices/canyonchoir.ts",
 		"./devices/rockecho": "./waterfallmusic/devices/rockecho.ts",
 		"./devices/tideglass": "./waterfallmusic/devices/tideglass.ts",
-		"./devices/lightlog": "./waterfallmusic/devices/lightlog.ts"
+		"./devices/lightlog": "./waterfallmusic/devices/lightlog.ts",
+		"./devices/pulseforge": "./waterfallmusic/devices/pulseforge.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -107,7 +108,8 @@
 		"waterfallmusic/devices/canyonchoir.ts",
 		"waterfallmusic/devices/rockecho.ts",
 		"waterfallmusic/devices/tideglass.ts",
-		"waterfallmusic/devices/lightlog.ts"
+		"waterfallmusic/devices/lightlog.ts",
+		"waterfallmusic/devices/pulseforge.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

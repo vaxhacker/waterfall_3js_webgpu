@@ -28,8 +28,9 @@ export const effectNames: Record<RackEffect, string> = {
 }
 
 class RackAdd extends LitElement {
-  static override properties = { choices:{attribute:false}, effects: { attribute: false }, channel: {}, preview: { attribute: false } }
+  static override properties = { caption: {}, choices:{attribute:false}, effects: { attribute: false }, channel: {}, preview: { attribute: false } }
   static override styles = [styles]
+  declare caption?: string
   declare choices?:readonly FaceChoice[]
   declare effects: readonly RackEffect[]
   declare channel: string
@@ -47,7 +48,8 @@ class RackAdd extends LitElement {
       alias: id === 'UNDERTOW' ? 'Ohmicide-style four-band distortion' : id === 'RIPTIDE' ? 'Multiband distortion' : id === 'MISTBANK' ? 'Diffusion reverb'
         : id === 'ROT0R' ? 'Rotary speaker' : id === 'Comb' ? 'Metallic' : id === 'SPACEDUB' ? 'Space Echo' : id === 'Converter' ? 'Converter' : id === 'Glue' ? 'Compressor' : id === 'Peak' ? 'Limiter' : undefined,
     }))
-    return html`<face-picker .label=${`Add effect to ${this.channel}`} placeholder="＋ Add effect"
+    const caption = this.caption ?? 'effect'
+    return html`<face-picker .label=${`Add ${caption} to ${this.channel}`} .placeholder=${'＋ ' + (this.caption ?? 'Add effect')}
       .options=${options} .preview=${this.preview} @choose=${this.choose}></face-picker>`
   }
 }

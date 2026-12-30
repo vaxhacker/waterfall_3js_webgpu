@@ -1,7 +1,7 @@
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
-import { html, nothing, type PropertyValues } from 'lit'
+import { css, html, svg, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
@@ -36,6 +36,32 @@ const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
 const choices = ['Instrument', ...mixerBuses.map(({ name }, i) => digits(i + 1) + ' · ' + name)]
 const devices = Object.keys(midiDevices) as MidiDevice[]
+// Each section uses the audio rack's keyboard and pointer picker. The
+// preview receives an isolated patch and has no connection to transport.
+const sections = [
+  ['Generators', 'generator'],
+  ['Instruments', 'instrument'],
+  ['Audio FX', 'effect'],
+  ['MIDI tools', 'transform'],
+  ['Monitors', 'monitor'],
+] as const
+const previewDevice = (id: string, channel: number, tempo: number, length: number) => {
+  const d = deviceBank.get(id)
+  if (isBasic(id)) {
+    const { name, fields } = midiDevices[id]
+    return html`<section style=${`padding:24px;font:20px/1.5 system-ui;color:white;background:#102832;box-shadow:inset 0 0 0 2px #7dd6bc;${scenes}`}>
+      <h3 style="margin:0;color:#9dffe1">${name}</h3>
+      ${fields.map(key => html`<p>${midiControls[key].tip}</p>`)}
+    </section>`
+  }
+  if (!d) return nothing
+  const patch = defaultsFor(d)
+  const view = Array.from(id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
+  return html`<section style=${`color:white;font:18px/1.4 system-ui;padding:20px;background:${d.surface};--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view});border:2px solid ${d.accent};border-radius:12px;container-type:inline-size;${scenes}`}>
+    <h3 style="margin:0 0 12px;font-size:28px;color:var(--light)">${d.title}</h3>
+    <div class="art">${d.face({ notes: [], controls: [], channel, length, tempo, patch, tick: 0, html, svg, change: () => {}, now: () => -1 })}</div>
+    <p style="margin:12px 0 0">${d.help}</p></section>`
+}
 const data = (n: number, k: MidiDial) =>
   k === 'pan' ? (n === 64 ? 'C' : n < 64 ? 'L' + digits(64 - n) : 'R' + digits(n - 64)) : digits(n, 3)
 
@@ -46,7 +72,17 @@ export class MidiChannelMixer extends SequencePanel {
     transport: { attribute: false },
     input: { attribute: false },
   }
-  static override styles = [styles]
+  static override styles = [
+    styles,
+    css`
+    .deviceMenus {display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+    .deviceMenus rack-add {--desk-field-bg:linear-gradient(#223641,#102730);--desk-field-ink:#c7f7ee;--desk-field:inset 0 1px #ffffff25,0 2px 3px #0007}
+    .deviceMenus rack-add:first-child {--desk-field-ink:#ffd195;}
+    @container (width<590px) {
+      .deviceMenus {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;--ui-label:12px}
+    }
+  `,
+  ]
   declare output?: MidiOutput
   declare transport?: MusicTransport
   declare input?: MidiInputs
@@ -163,7 +199,7 @@ export class MidiChannelMixer extends SequencePanel {
     const active = n === this.selected
     const chain = this.sequence.chain(n)
     return html`<section class="strip" ?data-selected=${active} @focusin=${() => this.select(n)} @pointerdown=${() => this.select(n)}>
-      <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${chain.order.length}</small></button>
+      <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>Rack ${chain.order.length}</small></button>
       ${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
@@ -215,7 +251,7 @@ export class MidiChannelMixer extends SequencePanel {
       .filter(id => !order.includes(id))
       .map(id => {
         const d = deviceBank.get(id)
-        return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'MIDI' }
+        return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'transform' }
       })
     const now = () =>
       this.transport?.playing
@@ -236,17 +272,25 @@ export class MidiChannelMixer extends SequencePanel {
       : []
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
       <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span></h2>
-      <rack-add .channel=${name(n)} .choices=${available}
-        @add-effect=${(e: CustomEvent<MidiDevice>) => {
-          const id = e.detail
-          this.folded.delete(n + id)
-          this.sequence.editChain(n, { add: id })
-          void this.updateComplete.then(async () => {
-            const row = this.renderRoot.querySelector<RackDevice>('rack-device[data-device="' + id + '"]')
-            await row?.updateComplete
-            if (row?.isConnected && this.selected === n) row.reveal()
-          })
-        }}></rack-add></div>
+      <div class="deviceMenus" role="group" aria-label="Add a device">
+      ${sections.map(([caption, group]) => {
+        const list = available.filter(d => d.group === group)
+        if (!list.length) return nothing
+        return html`<rack-add .channel=${name(n)} .caption=${caption}
+          .choices=${list.map(({ id, label }) => ({ id, label }))}
+          .preview=${(id: string) => previewDevice(id, n, this.sequence.tempo, this.sequence.length)}
+          @add-effect=${(e: CustomEvent<MidiDevice>) => {
+            const id = e.detail
+            this.folded.delete(n + id)
+            this.sequence.editChain(n, { add: id })
+            void this.updateComplete.then(async () => {
+              const row = this.renderRoot.querySelector<RackDevice>('rack-device[data-device="' + id + '"]')
+              await row?.updateComplete
+              if (row?.isConnected && this.selected === n) row.reveal()
+            })
+          }}></rack-add>`
+      })}
+      </div></div>
       ${
         order.length
           ? repeat(
@@ -273,7 +317,7 @@ export class MidiChannelMixer extends SequencePanel {
         </rack-device>`
               },
             )
-          : html`<div class="empty">No MIDI effects</div>`
+          : html`<div class="empty">Start with a generator or an instrument. For a MIDI-only generator, add an instrument to hear its notes. Put audio effects after the sound source.</div>`
       }
       ${project ? html`<div class="receivers"><span>Listening</span>${receivers.join(' · ') || 'No instrument'}<span>Audio To</span>${choices[audioDestinations.indexOf(project.audioTo(n))]}</div>` : nothing}
     </section>`

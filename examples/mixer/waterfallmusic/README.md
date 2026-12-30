@@ -114,7 +114,11 @@ Choose the source track in MIDI Effects. After transpose and velocity scaling, i
 
 ## MIDI channel chains
 
-Select a strip in MIDI Mixer and choose Add effect. Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Drag a device by its handle or use the move buttons. Bypass keeps its place. Removing it keeps its settings on that channel for the next insertion.
+Select a strip in MIDI Mixer. Open **Generators** to start a pattern or **Instruments** to play notes from a track. A generator that sends only MIDI needs an instrument on the same channel. Add **Audio FX** below the sound source. Choose **MIDI tools** for note and controller changes or **Monitors** to inspect the score. A category disappears when all of its devices are on the channel.
+
+Try a blank channel with **Generators → Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
+
+Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Drag a device by its handle or use the move buttons. Bypass keeps its place. Removing it keeps its settings on that channel for the next insertion.
 
 Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
 
