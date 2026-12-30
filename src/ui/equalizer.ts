@@ -723,7 +723,7 @@ export class Equalizer extends SettingsPanel {
       ${this.memory.render(this.track, this.base, patch => {
         this.chooseLane(0)
         this.tune(patch)
-      })}
+      }, this.allowsFileImports)}
     </div>`
   }
 

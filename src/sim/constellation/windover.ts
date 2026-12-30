@@ -1,7 +1,7 @@
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallsim/studio/scene/constellation/types'
 
 export const octaves = [10, 5, 4, 2, 1] as const
-export const waveNames = ['Silk', 'Reed', 'Sine', 'File'] as const
+export const waveNames = ['Silk', 'Reed', 'Sine', 'Stored'] as const
 export const knotCount = 8
 export const cycleSize = 128
 const periods = [8, 16, 32, 64] as const
@@ -318,7 +318,7 @@ export const device: Module = {
     dial('loop', 'Fly loop', 0, 1, 1, true),
     dial('slot', 'Knot', 0, knotCount - 1, 1, true),
     dial('wave', 'Waveform', 0, waveNames.length - 1, 1, true),
-    dial('loaded', 'File loaded', 0, 1, 1, true),
+    dial('loaded', 'Cycle stored', 0, 1, 1, true),
     ...Array.from({ length: knotCount }, (_, i) => [
       dial('x' + i, 'Knot ' + (i + 1) + ' swell', 0, 127, 0.01, true),
       dial('y' + i, 'Knot ' + (i + 1) + ' pitch', 0, 127, 0.01, true),

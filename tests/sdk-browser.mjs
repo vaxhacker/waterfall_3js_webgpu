@@ -941,7 +941,11 @@ async function musicControls(page, mobile) {
   await page.evaluate(() => { Reflect.deleteProperty(navigator, 'getGamepads') })
   await page.waitForFunction(() => window.waterfallMusic.mixer.tracks.every(t => t.live.level === 40))
   await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
-  await page.locator('#audio-0').setInputFiles(clip(0, 256, 96000))
+  await page.evaluate(() => {
+    const buffer = new AudioBuffer({ sampleRate: 48000, length: 96000, numberOfChannels: 1 })
+    buffer.getChannelData(0)[256] = .5
+    window.waterfallMusic.mixer.tracks[0].print('Test take', buffer)
+  })
   await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks[0].loaded)
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.waterfallMusic.mixer.playing && window.waterfallMusic.mixer.position > 0)

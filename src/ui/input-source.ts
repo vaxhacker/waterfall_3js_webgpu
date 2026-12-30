@@ -37,8 +37,13 @@ export class InputSourcePicker extends SettingsPanel {
   focusSource() {
     this.renderRoot.querySelector<HTMLSelectElement>('#source')?.focus()
   }
+  private get selectedMode() {
+    const { mode } = this.selection
+    return mode === 'File' && !this.allowsFileImports ? 'Mix' : mode
+  }
   private choose(testOnly: boolean) {
-    const { mode, device } = this.selection
+    const { device } = this.selection
+    const mode = this.selectedMode
     if (mode === 'File') {
       this.selection.testFile = testOnly
       this.renderRoot.querySelector<HTMLInputElement>('input[type=file]')?.click()
@@ -63,7 +68,8 @@ export class InputSourcePicker extends SettingsPanel {
   }
   protected override render() {
     const c = this.chain
-    const mode = this.selection.mode
+    const files = this.allowsFileImports
+    const mode = this.selectedMode
     const [, action, text] = choices[mode]
     const { targets, glue } = consumers(this.base)
     const impact = [...targets.map(key => targetLabel(this.base, key) + ' · ' + signalName(this.base.chainLanes[key] ?? 0, mode)),
@@ -83,16 +89,16 @@ export class InputSourcePicker extends SettingsPanel {
             if (c.error) c.cancel()
             this.requestUpdate()
           }}>
-          ${(Object.keys(choices) as (keyof typeof choices)[]).map(id => html`<option value=${id} .selected=${mode === id}>${choices[id][0]}</option>`)}
+          ${(Object.keys(choices) as (keyof typeof choices)[]).filter(id => files || id !== 'File').map(id => html`<option value=${id} .selected=${mode === id}>${choices[id][0]}</option>`)}
         </select>
       </label>
-      <input type="file" accept="audio/*" hidden
+      ${files ? html`<input type="file" accept="audio/*" hidden
         @change=${(e: Event) => {
           const element = e.currentTarget as HTMLInputElement
           const file = element.files?.[0]
           if (file) void c.connect('File', file, '', this.selection.testFile)
           element.value = ''
-        }}>
+        }}>` : nothing}
       <button class="primary" ?disabled=${blocked || existing} @click=${() => this.choose(false)}
         aria-description=${text}>${label}</button>
     </div>

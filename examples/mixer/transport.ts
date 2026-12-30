@@ -14,7 +14,7 @@ interface Strip {
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 /** Independent playback, EQ and buffers for one project. */
-export function createClipDeck() {
+export function createClipDeck({ allowFileImport = true } = {}) {
   const events = new EventTarget()
   const strips = [newStrip(), newStrip()] as const
   let device: AudioContext | undefined
@@ -158,6 +158,7 @@ export function createClipDeck() {
   }
 
   async function loadClip(track: 0 | 1, file: File) {
+    if (!allowFileImport) throw Error('This deck accepts internal recordings only.')
     const strip = strips[track]
     const request = ++strip.load
     // Decoding a file never opens the output device.
