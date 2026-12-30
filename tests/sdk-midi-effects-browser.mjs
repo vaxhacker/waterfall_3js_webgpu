@@ -162,3 +162,83 @@ export async function channelChainChecks(page) {
   await page.waitForFunction(el=>el.getAttribute('aria-valuenow')==='0',await meter.elementHandle())
   console.log('Passed channel chain ordering, velocity, song recall and shared-strip export',result)
 }
+
+/** Check first launch, instrument listeners, track sends and audio destinations
+ * through the same controls as the installed Music workstation. */
+export async function stripRoutingChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
+  await mixer.waitFor()
+  assert.equal(await page.evaluate(() => window.waterfallMusic.desktop.active), 'midi')
+  const midi = n => mixer.getByLabel('MIDI channel ' + n + ' MIDI To', {exact:true})
+  const audio = n => mixer.getByLabel('MIDI channel ' + n + ' Audio To', {exact:true})
+  const current = el => el.evaluate(select => select.selectedOptions[0].textContent.trim())
+  assert.equal(await mixer.locator('.strip').count(), 16)
+  for (let n = 1; n <= 16; n++) {
+    assert.equal(await current(midi(n)), n === 1 ? 'WF-33' : n === 10 ? 'Sampler' : 'None')
+    assert.equal(await audio(n).inputValue(), String(n))
+  }
+  const inside = el => el.evaluate(select => {
+    const {left,top,right,bottom}=select.getBoundingClientRect()
+    return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight
+  })
+  assert.ok(await inside(midi(1)) && await inside(audio(1)))
+  await midi(3).selectOption('Wf33')
+  await midi(3).selectOption('Rings')
+  assert.equal(await current(midi(1)), 'None')
+  assert.equal(await current(midi(3)), 'WF-33 +1')
+  await midi(3).selectOption('Rings')
+  assert.equal(await current(midi(3)), 'WF-33')
+  await audio(3).selectOption('12')
+  await midi(16).selectOption('Sampler')
+  assert.equal(await current(midi(10)), 'None')
+  assert.equal(await current(midi(16)), 'Sampler')
+  assert.equal(await audio(16).inputValue(), '16')
+  await page.evaluate(() => window.waterfallMusic.desktop.open('generate-catchwater'))
+  const panel = page.locator('music-generator')
+  await panel.getByLabel('Generator track').selectOption('9')
+  await panel.getByLabel('Generator send channel').selectOption('3')
+  const midiTo = panel.getByLabel('Generator MIDI To')
+  const audioTo = panel.getByLabel('Generator Audio To')
+  assert.equal(await current(midiTo), 'WF-33')
+  assert.equal(await audioTo.inputValue(),'12')
+  assert.ok(await inside(midiTo) && await inside(audioTo))
+  assert.equal(await panel.locator('.plate,.casting,.topline strong').count(),0)
+  await audioTo.selectOption('6')
+  await panel.getByRole('button',{name:'Generator',exact:true}).click()
+  const result = await page.evaluate(() => {
+    const {documents,sequence,project,transport} = window.waterfallMusic
+    sequence.editChain(3,{add:'pitch'})
+    sequence.editChain(3,{set:{semitones:1}})
+    sequence.setStep(3,1,{note:60,velocity:91})
+    const snapshot = documents.save()
+    project.receive('Wf33', 1)
+    project.sampler.route({channel:10})
+    project.routeAudio(3,'Synth')
+    sequence.setTrack(9,{channel:4})
+    documents.load(snapshot)
+    const notes = stage => sequence.messages(stage).filter(e=>e.bytes[0]===0x92).map(e=>e.bytes[1])
+    const odd = new sequence.constructor(() => 50)
+    odd.clock(120,1)
+    odd.setGenerator(1,{active:'pebblegrid',patches:{}})
+    return {input:notes('input'), output:notes('output'), saved:documents.save()===snapshot,
+      gate:project.channel('Rings'), receiver:project.channel('Wf33'), sampler:project.sampler.routing.channel,
+      bus:project.audioTo(3), sends:[sequence.track(9).channel,sequence.track(3).channel],
+      armed:transport.midi.describe().armed, odd:odd.messages().every(e=>e.seconds<=odd.seconds)}
+  })
+  assert.ok(result.saved && result.odd && result.input.length > 1)
+  assert.deepEqual(result.output,result.input.map(n=>n+1))
+  assert.deepEqual(result.sends,[3,3])
+  assert.deepEqual(result.armed,[])
+  assert.equal(result.receiver,3)
+  assert.equal(result.sampler,16)
+  assert.equal(result.gate,0)
+  assert.equal(result.bus,'Drone')
+  await page.evaluate(async () => {
+    const {desktop}=window.waterfallMusic
+    desktop.close('generate-catchwater')
+    await desktop.open('generate-catchwater')
+  })
+  assert.equal(await panel.getByLabel('Generator track').inputValue(),'9')
+  assert.equal(await audioTo.inputValue(),'6')
+  console.log('Passed first launch, 16 MIDI and audio selectors, generator send, layered recall and rack processing')
+}

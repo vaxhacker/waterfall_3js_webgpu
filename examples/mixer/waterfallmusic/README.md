@@ -4,9 +4,9 @@ A local consumer of the public Core and Studio packages. Run `npm run test:sdk:s
 
 ## First session
 
-1. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
+1. WaterfallMusic opens on the 16 channel strips of MIDI Mixer. WF-33 listens on channel 1 and Sampler listens on channel 10 in a new song. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
 2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
-3. In MIDI Mixer each of the 16 strips has Program, Pan and Expression knobs, a Volume fader, Mute, Solo and Audio To. Drag a knob or use its arrow keys. Shift gives finer travel. Double-click a knob to reset it. Select a strip to see its MIDI device chain.
+3. In MIDI Mixer each of the 16 strips has Program, Pan and Expression knobs, a Volume fader, Mute, Solo, MIDI To and Audio To. Drag a knob or use its arrow keys. Shift gives finer travel. Double-click a knob to reset it. Select a strip to see its MIDI device chain.
 4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
 5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.
 6. Clips can import two local recordings. The global mix feeds them to the Field and Grains inputs. Clip preview and its stereo export audition only those strips. Print WF-33 to Track 1 creates an optional take for audition. Printing preserves imported files and the global mix never doubles the live instrument with that take. Track 2 also supplies the dry WF-33 sidechain.
@@ -111,6 +111,14 @@ The normal test suite uses generated impulses.
 ## Shape a track with MIDI Effects
 
 Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
+
+## Route a channel
+
+**MIDI To** shows the instruments listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected gate to disconnect it. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
+
+The generator window shows its track, the track’s send channel and both destinations together. Changing Send affects that track only. Changing MIDI To or Audio To affects every track on the displayed channel. Enable selects the generator for that track. Layer steps keeps its original sequence playing alongside it. Export .mid saves the generator preview on the chosen channel before track and channel processing.
+
+Songs store the sampler’s MIDI input alongside the instrument routing. Opening an older file without that field leaves the local sampler input in place. External MIDI requires a separate connection and explicit channel selection.
 
 ## MIDI channel chains
 

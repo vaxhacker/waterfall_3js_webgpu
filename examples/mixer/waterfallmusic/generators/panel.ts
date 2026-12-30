@@ -54,7 +54,7 @@ export class GeneratorPanel extends SequencePanel {
       background:#111e25;
     }
     .generator-strip button {font-weight:600}
-    .generator-strip select {padding-inline:5px;font-size:12px}
+    .generator-strip select {padding-inline:5px 16px;font-size:12px}
     .generator-strip button[aria-pressed=true] {background:#8debd4;color:#0b2824}
     @container (width < 525px) {
       .generator-strip {grid-template-columns:1fr 1fr auto; gap:6px}
@@ -91,7 +91,8 @@ export class GeneratorPanel extends SequencePanel {
     const { sequence, model, transport } = this
     const spec = generators[model]!
     if (!spec || !sequence || !transport) return html``
-    const track = (this.track ??= channelNumbers.find(n => sequence.generator(n).active === model) ?? 1)
+    this.track ??= channelNumbers.find(n => sequence.generator(n).active === model) ?? 1
+    const track = this.track
     const channel = sequence.track(track).channel
     const state = sequence.generator(track)
     const active = state.active === model
@@ -111,7 +112,8 @@ export class GeneratorPanel extends SequencePanel {
           ${indexedSelect(
             { label: 'Generator track' },
             channelNumbers.map(
-              n => 'T' + String(n).padStart(2, '0') + (sequence.generator(n).active === model ? ' •' : ''),
+              n =>
+                'Track ' + String(n).padStart(2, '0') + (sequence.generator(n).active === model ? ' •' : ''),
             ),
             track,
             n => {

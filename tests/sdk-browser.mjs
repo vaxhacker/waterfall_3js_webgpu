@@ -3,7 +3,7 @@ import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
-import { midiEffectsChecks, channelChainChecks } from './sdk-midi-effects-browser.mjs'
+import { midiEffectsChecks, channelChainChecks, stripRoutingChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -1045,6 +1045,8 @@ export async function checkStudioBrowser(folder) {
       await musicControls(page, mobile)
       await open('waterfallmusic')
       await musicInstruments(page,mobile)
+      await open('waterfallmusic')
+      await stripRoutingChecks(page)
       if(!mobile){
         await open('waterfallmusic')
         await checkMusicMapping(page)

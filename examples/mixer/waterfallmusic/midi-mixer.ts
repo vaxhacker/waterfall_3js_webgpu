@@ -249,10 +249,31 @@ export class MidiChannelMixer extends SequencePanel {
       ${project ? html`<div class="receivers"><span>Listening</span>${listeners(project, n).join(' · ') || 'No instrument'}<span>Audio To</span>${audioLabel(project, n)}</div>` : nothing}
     </section>`
   }
+  private page(direction: number) {
+    const bank = this.renderRoot.querySelector('main')!
+    const width = bank.querySelector('.strip')!.getBoundingClientRect().width + 1
+    const count = Math.round((bank.clientWidth + 1) / width)
+    const first = Math.round(bank.scrollLeft / width)
+    const last = channelNumbers.length - count
+    const start =
+      direction > 0
+        ? first >= last
+          ? 0
+          : Math.min(last, first + count)
+        : first <= 0
+          ? last
+          : Math.max(0, first - count)
+    bank.scrollLeft = start * width
+  }
   protected override render() {
     const n = this.selected
     return html`<article>
-      <header><strong>WM<span>16</span></strong> CHANNELS
+      <header><strong>WM<span>16</span></strong><span class="channel-title">CHANNELS</span>
+        <div class="bank">
+          <button aria-label="Previous channels" @click=${() => this.page(-1)}>‹</button>
+          <span>CH 1–16</span>
+          <button aria-label="Next channels" @click=${() => this.page(1)}>›</button>
+        </div>
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
         <small>${this.sequence.tempo} BPM</small></header>
       <main><div class="strips">${channelNumbers.map(i => this.strip(i))}</div></main>

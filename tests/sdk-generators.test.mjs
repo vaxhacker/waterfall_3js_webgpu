@@ -116,6 +116,12 @@ test('preview MIDI file encodes tempo, release before retrigger, and the silent 
     ],
   )
   assert.throws(() => clipBytes([{ ...note, note: 128 }], 4, 120))
+  for (const channel of [0, 1.5, 17]) assert.throws(() => clipBytes([note], 4, 120, channel))
+  for (const channel of [1, 3, 16]) {
+    const clip = clipBytes([note], 4, 120, channel)
+    assert.equal(clip[30], 0x90 | (channel - 1))
+    assert.equal(clip[34], 0x80 | (channel - 1))
+  }
 })
 
 test('A preview can change its patch without interrupting the playing generator', () => {
@@ -124,10 +130,12 @@ test('A preview can change its patch without interrupting the playing generator'
   const s = new StepSequence()
   s.setGenerator(1, { active, patches: {} })
   const before = s.messages()
+  const playing = s.performanceVersion
   let events = 0
   s.addEventListener('change', () => events++)
   s.setGenerator(1, { active, patches: { [idle]: generatorDefaults(generators[idle]) } })
   assert.equal(events, 0)
+  assert.equal(s.performanceVersion, playing)
   assert.deepEqual(s.messages(), before)
 })
 test('A pending generator recall follows transport without opening its panel', () => {
@@ -149,4 +157,32 @@ test('Rhythms round trip and accept only the six named bank positions', () => {
     }
     for (const rhythm of [-1, 1.5, 6, NaN]) assert.throws(() => readRack({ [id]: { ...fresh(id), rhythm } }))
   }
+})
+
+test('generated and layered notes share the receiving channel rack and input meter', () => {
+  const sequence = new StepSequence()
+  const active = Object.keys(generators)[0]
+  if (!active) return
+  sequence.setGenerator(9, { active, patches: {}, layer: true })
+  sequence.setTrack(9, { channel: 3 })
+  sequence.setStep(9, 1, { note: 70, velocity: 77 })
+  sequence.setStep(3, 1, { note: 62, velocity: 90 })
+  sequence.setEffects(9, { highNote: 120 })
+  const wire = stage => sequence.messages(stage).filter(e => e.voice !== undefined)
+  const input = wire('input')
+  const on = input.filter(e => e.bytes[0] === 0x92)
+  assert.ok(on.length > 2)
+  assert.equal(input.length, on.length * 2)
+  assert.equal(new Set(on.map(e => e.voice)).size, on.length)
+  sequence.editChain(3, { add: 'pitch' })
+  sequence.editChain(3, { set: { semitones: 5 } })
+  assert.deepEqual(wire('input'), input)
+  assert.deepEqual(wire('output'), input.map(e => ({
+    ...e, bytes: [e.bytes[0], e.bytes[1] + 5, e.bytes[2]],
+  })))
+  sequence.editChain(3, { bypass: 'pitch', off: true })
+  assert.deepEqual(wire('output'), input)
+  sequence.setChannel(3, {mute:true})
+  assert.deepEqual(wire('input'), input)
+  assert.deepEqual(wire('output'), [])
 })

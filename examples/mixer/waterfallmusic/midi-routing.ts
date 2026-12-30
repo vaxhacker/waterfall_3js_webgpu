@@ -5,6 +5,7 @@ import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/projec
 
 const number = (n: number) => String(n).padStart(2, '0')
 const buses = ['Instrument', ...mixerBuses.map((b, i) => number(i + 1) + ' · ' + b.name)]
+const names = ['Instrument', ...mixerBuses.map(b => b.name)]
 const gates = mixerBuses.filter(b => b.id !== 'Wf33')
 
 export function listeners(project: MusicProject, n: number) {
@@ -51,8 +52,8 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
       </optgroup>
     </select>
   </label>
-  <label class="routing" title=${buses[target]}>Audio To
-    ${indexedSelect({ label: label + ' Audio To' }, buses, target, i => project.routeAudio(n, audioDestinations[i]!))}
+  <label class="routing" title=${buses[target]}><span>Audio To <b>${target ? number(target) : ''}</b></span>
+    ${indexedSelect({ label: label + ' Audio To' }, names, target, i => project.routeAudio(n, audioDestinations[i]!))}
   </label>`
 }
 
@@ -65,20 +66,24 @@ export const routingStyles = css`
     font:600 10px/1.2 system-ui,sans-serif;
     letter-spacing:.03em;
   }
+  .routing span {display:flex;justify-content:space-between}
+  .routing b {color:#f5cb94;font:600 10px/1.2 monospace}
   .routing select {
     width:100%;
     min-width:0;
     min-height:32px;
-    padding:4px 2px;
+    padding:4px 12px 4px 4px;
+    appearance:none;
     text-overflow:ellipsis;
     color:#e0e8ef;
-    background:#122027;
+    background: #122027 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath stroke='%2398b6bf' fill='none' d='m1 1 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 4px center;
     font:600 11px system-ui,sans-serif;
     border:1px solid #4b5c65;
     border-radius:4px;
     color-scheme:dark;
     box-shadow:none;
   }
+  @media (forced-colors:active){.routing select {appearance:auto}}
   .midi-to select {color:#8debd4}
   .routing option,.routing optgroup {color:#e0e8ef;background:#122027;font-size:13px}
   .routing option:disabled {color:#9faeb9}

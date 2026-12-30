@@ -14,9 +14,8 @@
   box-sizing: border-box;
 }
 article {
-  padding: 9px 9px 12px;
+  padding: 8px 8px 12px;
   background: linear-gradient(155deg, #293943, #162127);
-
   font:
     13px / 1.3 system-ui,
     sans-serif;
@@ -105,6 +104,7 @@ input:focus-visible,
 }
 main {
   overflow-x: auto;
+  scroll-snap-type: x mandatory;
   scrollbar-color: #658592 #0f1a1f;
   border-radius: 6px;
   border: 1px solid #0d161b;
@@ -112,15 +112,52 @@ main {
 }
 .strips {
   display: grid;
-  grid-template-columns: repeat(16, minmax(94px, 1fr));
+  --visible: 16;
+  grid-template-columns: repeat(16, calc((100% + 1px) / var(--visible) - 1px));
   gap: 1px;
 }
+@container (width < 1220px) {
+  .strips {
+    --visible: 12;
+  }
+}
+@container (width < 990px) {
+  .strips {
+    --visible: 10;
+  }
+}
+@container (width < 820px) {
+  .strips {
+    --visible: 8;
+  }
+}
+@container (width < 670px) {
+  .strips {
+    --visible: 6;
+  }
+}
+@container (width < 520px) {
+  .strips {
+    --visible: 4;
+  }
+}
+@container (width < 350px) {
+  .strips {
+    --visible: 3;
+  }
+}
+@container (width < 272px) {
+  .strips {
+    --visible: 2;
+  }
+}
 .strip {
+  scroll-snap-align: start;
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-  padding: 5px;
+  padding: 5px 4px;
   background: linear-gradient(#293a44, #232f38);
   border-top: 3px solid transparent;
 }
@@ -130,7 +167,7 @@ main {
 }
 .number {
   justify-content: space-between;
-  padding: 4px 6px;
+  padding: 4px;
   font: 700 16px monospace;
 }
 .number small {
@@ -532,4 +569,33 @@ rack-device {
 }
 .face[data-off] .unit {
   border-top-style: dashed;
+}
+
+.bank {
+  display: none;
+  gap: 5px;
+  align-items: center;
+}
+.bank button {
+  font: 700 16px / 1 monospace;
+  padding: 4px 11px;
+  min-height: 30px;
+  color: var(--lit);
+}
+@container (width < 1220px) {
+  .bank {
+    display: flex;
+  }
+}
+@container (width < 530px) {
+  header strong,
+  .channel-title {
+    display: none;
+  }
+  header {
+    padding: 0 0 6px;
+  }
+  .legend {
+    letter-spacing: 0;
+  }
 }
