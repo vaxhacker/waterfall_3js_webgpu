@@ -116,6 +116,7 @@ export class MapSession extends EventTarget {
   private stroke: Set<number> | undefined
   private preview: Atlas | undefined
   private previous: Atlas
+  private fileRequest = 0
   constructor(readonly project = new MapProject()) {
     super()
     const { kind, columns, rows, seed } = project.state
@@ -125,7 +126,21 @@ export class MapSession extends EventTarget {
     project.addEventListener('change', this.observe)
   }
   dispose() {
+    this.cancelOpen()
     this.project.removeEventListener('change', this.observe)
+  }
+  cancelOpen() {
+    this.fileRequest++
+  }
+  async openFile(file: File) {
+    const request = ++this.fileRequest
+    try {
+      if (file.size > 8 * 1024 * 1024) throw new Error('Map file exceeds 8 MB')
+      const text = await file.text()
+      if (request === this.fileRequest) this.run(() => this.project.load(text))
+    } catch (error) {
+      if (request === this.fileRequest) this.report(error)
+    }
   }
   get atlas() {
     return this.preview ?? this.project.state
@@ -191,6 +206,7 @@ export class MapSession extends EventTarget {
     this.refresh()
   }
   private readonly observe = () => {
+    this.cancelOpen()
     const a = this.project.state
     this.stroke = this.preview = this.motion = undefined
     const old = this.previous
@@ -282,6 +298,7 @@ export class MapSession extends EventTarget {
   }
   touch(tool: Tool, { phase, cells }: TouchMap) {
     if (phase === 'cancel') {
+      if (tool !== 'terrain') return
       this.preview = this.stroke = undefined
       this.refresh()
       return
@@ -290,7 +307,10 @@ export class MapSession extends EventTarget {
       const last = cells.at(-1)
       if (last !== undefined) this.cursors[tool] = last
       if (tool !== 'terrain') return
-      if (phase === 'start') this.stroke = new Set()
+      if (phase === 'start') {
+        this.cancelOpen()
+        this.stroke = new Set()
+      }
       this.extendStroke(cells)
       if (phase === 'finish' && this.stroke) {
         const addresses = [...this.stroke]
@@ -449,6 +469,32 @@ function choose(
   return html`<label>${label}${selectField({ label }, options, apply)}</label>`
 }
 
+// Draft changes do not emit project events. Render the committed number so
+// numberField can compare the next input with the latest value.
+function draftNumber<K extends string>(
+  s: MapSession,
+  label: string,
+  draft: Record<NoInfer<K>, number>,
+  key: K,
+  min: number,
+  max: number,
+  hint: string,
+  integer = false,
+) {
+  return numberField(
+    label,
+    draft[key],
+    min,
+    max,
+    hint,
+    n => {
+      draft[key] = n
+      s.refresh()
+    },
+    integer,
+  )
+}
+
 function charts(s: MapSession) {
   const r = s.recipe
   return html`<div class="charts">
@@ -464,39 +510,9 @@ function charts(s: MapSession) {
     )}
   </div>
   <div class="settings">
-    ${numberField(
-      'Columns',
-      r.columns,
-      6,
-      42,
-      'Spaces across',
-      v => {
-        r.columns = v
-      },
-      true,
-    )}
-    ${numberField(
-      'Rows',
-      r.rows,
-      6,
-      28,
-      'Spaces down',
-      v => {
-        r.rows = v
-      },
-      true,
-    )}
-    ${numberField(
-      'Seed',
-      r.seed,
-      -2147483648,
-      4294967295,
-      'Recreate a landscape',
-      v => {
-        r.seed = v
-      },
-      true,
-    )}
+    ${draftNumber(s, 'Columns', r, 'columns', 6, 42, 'Spaces across', true)}
+    ${draftNumber(s, 'Rows', r, 'rows', 6, 28, 'Spaces down', true)}
+    ${draftNumber(s, 'Seed', r, 'seed', -2147483648, 4294967295, 'Recreate a landscape', true)}
     <button aria-label="Random seed" @click=${() =>
       s.run(() => {
         r.seed = Math.floor(Math.random() * 999999)
@@ -595,25 +611,11 @@ function designer(s: MapSession, unit: boolean) {
             s.unit.symbol = key
           })}>${['▲', '◆', '⚓', '♞'][i]}</button>`,
           )}</div>
-      <div class="row">${numberField('Speed', s.unit.speed, 0.01, 1000, 'Spaces per second', v => {
-        s.unit.speed = v
-      })}
-        ${numberField('Strength', s.unit.strength, 0, 1000000, 'Design value', v => {
-          s.unit.strength = v
-        })}</div>
+      <div class="row">${draftNumber(s, 'Speed', s.unit, 'speed', 0.01, 1000, 'Spaces per second')}
+        ${draftNumber(s, 'Strength', s.unit, 'strength', 0, 1000000, 'Design value')}</div>
       ${stacking(s)}`
         : html`
-      ${numberField(
-        'Population',
-        s.city.population,
-        0,
-        1000000000,
-        'Residents',
-        v => {
-          s.city.population = v
-        },
-        true,
-      )}
+      ${draftNumber(s, 'Population', s.city, 'population', 0, 1000000000, 'Residents', true)}
       ${dialField(
         'Radius',
         s.city.radius,
@@ -703,18 +705,11 @@ function routes(s: MapSession) {
 }
 
 function archive(s: MapSession) {
-  const read = async (e: Event) => {
+  const read = (e: Event) => {
     const input = e.target as HTMLInputElement
     const file = input.files?.[0]
     input.value = ''
-    if (!file) return
-    try {
-      if (file.size > 8 * 1024 * 1024) throw new Error('Map file exceeds 8 MB')
-      const text = await file.text()
-      s.run(() => s.project.load(text))
-    } catch (error) {
-      s.report(error)
-    }
+    if (file) return s.openFile(file)
   }
   const png = async () => {
     try {
@@ -812,6 +807,7 @@ export function mapApps(s: MapSession): DesktopApp[] {
       description: 'Save, open and export PNG',
       width: 350,
       view: () => archive(s),
+      closed: () => s.cancelOpen(),
     },
   ]
   return apps.map(app => ({
