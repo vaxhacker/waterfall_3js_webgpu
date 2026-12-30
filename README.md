@@ -9,9 +9,15 @@
 
 **Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit.
 
+Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+
 [![A white curtain of water spills between mossy boulders into a turquoise pool](docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
 
 *Hidden Sanctuary · The Waterfall Co. proudly offers a pause button for a river. The river’s union negotiated single-frame overtime.*
+
+- **Try it now.** Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), select **Splash** and flick upward across the pool. Press **B** while the drops are in the air to orbit a frozen splash. Press **Space** to resume.
+- **Remix a scene.** [Import the Multnomah scene and tour files](docs/examples/README.md) to see Benson Bridge in three seasons.
+- **Build an app.** [Run the SDK and Studio examples](examples/README.md) to try the controls on their own or add a window to the simulator.
 
 **Choose your first detour.** Click a scene to jump straight in.
 
@@ -21,8 +27,6 @@
 | Four silver streams under Earth. The Moon has no atmosphere. Luckily, it has Return A. | Watch the pink edge reach the pool. Turn on **Audio** in Mixer to hear the low note it plays. |
 
 **[Take the postcard tour](docs/postcards/README.md)** · [Visit the listening room](docs/audio/README.md) · [Follow a splash through the code](src/README.md)
-
-Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
 ## Try WaterfallScript
 
@@ -162,7 +166,7 @@ Look up **Multnomah Falls** in Encascada. For the science behind the drop, open 
 
 [Open the full still](renders/Sanctuary.webp) · [Inspect the whole gallery](renders/Gallery.webp)
 
-1. Press **F** or open **Tours** to browse [89 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse the [tour list](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -350,6 +354,8 @@ npm run play
 Open [127.0.0.1:5173](http://127.0.0.1:5173/). For the self-contained edition, run `npm run build` and open `dist/offline.html` in a WebGPU browser. No remote asset service or sign-in is required. The public build checks for updates while visible. **?** shows the running version.
 
 Some browsers can lose track of the current History when you reload a local file. Look in [Earlier sessions](docs/HISTORY.md#earlier-sessions) for your edits. To keep a separate copy, [export the scene](docs/GUIDE.md#save-and-remix) before reloading.
+
+The [SDK examples](examples/README.md#sdk-examples) build separately and run without WebGPU. In [Gradient Press](examples/controls/README.md), choose **Lagoon** and **Copy CSS**. Paste the gradient into **Ideas** in [Daybook](examples/notes/README.md), then use **Undo** and **Redo** to watch the line disappear and return.
 
 To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
 

@@ -1,15 +1,38 @@
 # WaterfallSim SDK
 
-Local development preview for ES module projects. The main entries and their
-smaller parts ship as JavaScript with declarations. The controls and dot-matrix element use Lit. The EQ uses
-the public audio nodes and mastering modules internally. Larger systems, including the
-scene runtime and render passes, live in the optional Studio package.
-This package is private. Install the archive built by `npm run sdk:pack` in the
-WaterfallSim checkout. The command prints its path. Install from your app
-with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
-if you use controls or the dot-matrix element. Add `@babel/parser@^7.28.6` and `@babel/types@^7.29.20`
-for `automation` and `script/runtime`. The browser registry, EQ, parameters
-and history work without a parser. Bundle the app with an ES2022-compatible bundler.
+Use `@waterfallsim/sdk` for controls, input, document history, EQ or a
+connection to a running WaterfallSim page. It ships ES modules with
+TypeScript declarations. Controls and the dot-matrix element use Lit. To host the
+simulation, render a scene or add desktop windows, use the matching
+`@waterfallsim/studio` package too.
+
+## Install the local archive
+
+Both packages are private development previews. Use Node.js 20 or newer.
+Run these commands at the root of a fresh WaterfallSim checkout.
+
+```sh
+npm ci --ignore-scripts
+npm run sdk:pack
+```
+
+In your app directory, run `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`
+with the path printed after `Packed`. For controls or the dot-matrix element, add `lit@^3.3.3`. For `automation`
+and `script/runtime`, add `@babel/parser@^7.28.6` and `@babel/types@^7.29.20`.
+The browser registry, EQ, parameters and history work without a parser.
+Bundle browser apps for ES2022.
+
+For a quick install check, save the [document history](#document-history)
+example as `check.mjs` in your app and run `node check.mjs`. It prints
+`Draft` without a browser. If Node reports `ERR_PACKAGE_PATH_NOT_EXPORTED`,
+import a public entry such as `@waterfallsim/sdk/history`. The package has
+no root entry and the import paths omit `.js`.
+
+To try the examples from the checkout, run `npm run test:sdk` there.
+Open `.cache/sdk/controls.html` and choose **Lagoon** in Gradient Press.
+The gradient changes to Cobalt and Mint. The same directory contains
+`notes.html` for history, `input.html` for controllers and `mixer.html`
+for audio. Open `CalculatorSimulator.html` for the graphing calculator.
 
 ## Import individual parts
 
@@ -124,15 +147,27 @@ await customElements.whenDefined('cascade-lab')
 const sim = connectWaterfallScript(document.querySelector('cascade-lab'))
 const status = await sim.call('get_status')
 console.log(status)
-console.log(sim.commands.find(c => c.name === 'send_surge')?.inputSchema)
-
 const session = sim.session()
+const report = await session.run('get_status().scene')
+console.log(report.value)
+```
+
+On a steady scene, the second read prints the first result’s `scene` field.
+The element can appear before the simulation starts. Wait for running
+water and `loading: false` from `get_status` before sending actions. To
+try one push of water left of center, continue in the same module.
+
+```ts
+console.log(sim.commands.find(c => c.name === 'send_surge')?.inputSchema)
 await session.run('const strength = 1.5')
 const result = await session.run('send_surge({ across: -30, size: strength })')
 console.log(result.value, result.lines)
 ```
 
-Wait for the scene to finish loading before sending actions. `commands` describes the operations on this instance, including argument schemas and the read-only flag. `call(name, options)` invokes a published operation directly, for example `await sim.call('tap_pool', { x: 0, z: 3 })`. Use this path for large results such as scene JSON. `session().run(source)` runs WaterfallScript in its own environment and returns transcript text and a plain data value when available. Reuse a session to keep variables. Submissions in a session run in order.
+`commands` lists argument schemas and the read-only flag. Use `call(name, options)`
+for a direct operation or a large result such as scene JSON. A session runs
+submissions in order, keeps variables between calls and returns transcript
+lines plus a plain data value when available.
 
 The SDK and the terminal share live settings, simulation, history and playback. Graphical panels need the terminal. A programmatic session has no window. An invalid request rejects its promise. Removing the host ends the connection. Run only trusted submissions because scripts can change the scene and saved controller assignments.
 
@@ -261,10 +296,10 @@ Use one history per document. Supply immutable values. Each group of
 consecutive edits with the same key forms one step. Commit at the end of
 a gesture. Editing after undo replaces the remaining redo path.
 
-```ts
+```js
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 
-const note = new DocumentHistory<string>('')
+const note = new DocumentHistory('')
 note.edit('D', 'typing')
 note.edit('Draft', 'typing')
 note.commit()
@@ -274,7 +309,8 @@ const reopened = DocumentHistory.restore(JSON.parse(saved), value => {
   if (typeof value !== 'string') throw Error('Invalid text')
   return value
 })
-reopened.redo() // reopened.value is 'Draft'
+reopened.redo()
+console.log(reopened.value) // Draft
 ```
 
 The host owns persistence and should use JSON-safe values for JSON files.
@@ -358,11 +394,11 @@ rate. Lane 0 shows the stereo, mid or left response. Lane 1 shows side or
 right in split modes. The plot covers 20 Hz to 20 kHz and clamps the display
 to ±18 dB. Plotting requires no audio device.
 
-Licensed under AGPL-3.0-only. See LICENSE in this archive.
-
 ## Shared audio nodes
 
 Use `@waterfallsim/sdk/audio/nodes` for the Web Audio helpers used by
 the studio mixer and EQ. `audioNodes(context)` creates a set of factories
 bound to a host context. `hold` and `fadeOut` schedule parameter changes.
 The host owns its context, connections and transport.
+
+Licensed under AGPL-3.0-only. See LICENSE in this archive.

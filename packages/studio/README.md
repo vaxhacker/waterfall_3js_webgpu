@@ -6,19 +6,71 @@ TypeScript package for bundlers. Each path in the export map is an entry
 point. Some editors register custom elements on import. The host controls
 startup, permissions, the page, media and worker lifetimes.
 
-The simulator uses the public names in the package export map even between
-Studio modules. Start with `scene/settings` for presets, `scene/dynamics` for
-simulation, `graphics/renderer` for rendering and `controls/input-dispatcher`
-for input routing. Prefix each path with `@waterfallsim/studio/`. The
-smaller controls, document history and EQ live in `@waterfallsim/sdk`.
-Check the export maps when upgrading these experimental packages together.
+Use `@waterfallsim/sdk` on its own for smaller tools such as a note
+editor or an EQ. Studio adds TypeScript source and assets. The application
+shell and worker entry points belong to the host. To see how they fit
+together, build the example host from both installed packages.
 
-Install the matching archives with Lit 3.3.3, Three.js 0.187.0, esbuild,
-TypeScript, @types/three and @webgpu/types. Use TypeScript Bundler resolution
-with JSON modules and include `@webgpu/types` and `@waterfallsim/studio/assets`
-in compilerOptions.types. Import `litStyles` from `@waterfallsim/studio/styles`
-as an esbuild plugin. Load WGSL as text, .bin and .webp as files, and
-.inline.webp as data URLs.
+## Reproduce the development project
+
+Use Node.js 20 or newer. If you set `TMPDIR`, choose a directory outside
+the checkout. Run these commands at the root of a fresh WaterfallSim checkout.
+
+```sh
+npm ci --ignore-scripts
+npm run test:sdk:studio -- --keep
+```
+
+After a successful build, change to the **Consumer project** directory
+printed by the command. It contains `waterfallsim-sdk.tgz`, `waterfallsim-studio.tgz`, a lockfile,
+editable source and the built site. Without `--keep` the check removes the
+temporary project. Serve only its `local/` directory, for example with
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory local`.
+
+Open `http://127.0.0.1:8000/` in a WebGPU browser. Choose **Apps → Daybook**
+to verify that the generated host loaded the extra tools. If Daybook is
+missing, choose **All**, clear the Apps filters and check that you served
+this project's `local/index.html`. The simulator started by `npm run play`
+in the checkout omits these tools.
+
+- `examples/tools.ts` registers Daybook, Pad Check, Signal desk and Duet.
+  They open `notes.html`, `input.html`, `video.html` and `mixer.html` in windows.
+- Apps also includes WaterfallMusic and MapSimulator. Open them directly
+  at `waterfallmusic.html` and `map.html`.
+- `duet.html` has its own desktop, with the mixer, EQ and history.
+- Open `calculator.html` for CalculatorSimulator or `controls.html` for Gradient Press.
+- `waterfall.html` runs the viewer. Check `examples/waterfall/main.ts` for
+  startup, scene changes and the still gallery fallback.
+
+After editing the generated project, run `npm run build` from its root
+in a second terminal and reload the page. Run `npm run check` there to
+check types. Repeating the checkout command creates a new project with
+fresh copies of the examples.
+
+## Use Studio in your own app
+
+Copy `waterfallsim-sdk.tgz` and `waterfallsim-studio.tgz` from the generated project into your app
+directory and install them together. These versions match the example host.
+
+```sh
+npm install ./waterfallsim-sdk.tgz ./waterfallsim-studio.tgz lit@3.3.3 three@0.187.0
+npm install -D esbuild@0.28.2 typescript@7.1.2 @types/three@0.187.0 @webgpu/types@0.1.74
+```
+
+If you only need the archives, run `npm run sdk:pack` and
+`npm run sdk:studio` from the same checkout. Substitute the two printed
+paths for `./waterfallsim-sdk.tgz` and `./waterfallsim-studio.tgz` above.
+
+Use TypeScript Bundler resolution with JSON modules and include
+`@webgpu/types` and `@waterfallsim/studio/assets` in `compilerOptions.types`.
+Follow `build/host.mjs` in the generated project for the esbuild setup.
+Import `litStyles` from `@waterfallsim/studio/styles` as a plugin. Load
+`.wgsl` as text, `.bin` and `.webp` as files, and `.inline.webp` as data URLs.
+
+Use public entries under `@waterfallsim/studio/`, including `scene/settings`
+for presets, `scene/dynamics` for simulation, `graphics/renderer` for rendering
+and `controls/input-dispatcher` for input routing. Check the export maps
+when upgrading the packages together.
 
 ## Offer WaterfallScript and WebMCP
 
@@ -64,7 +116,8 @@ void lab.start(document.querySelector('canvas')!)
 ```
 
 Give the canvas a CSS width and height. Serve the development assets and
-the terrain worker alongside it. The generated viewer demonstrates this.
+terrain worker alongside it over localhost or HTTPS. The generated viewer
+uses `<meta name="terrain-worker" content="terrain-dev.js">` in its head.
 Use one Lab per page. It shares landscape caches and browser preferences.
 An independent offscreen renderer with isolated caches remains future work.
 
@@ -103,7 +156,7 @@ desktop.install({
   id: 'scratchpad', title: 'Scratchpad', width: 400, icon: 'list',
   view: () => html`<textarea aria-label="Text"></textarea>`,
 })
-await desktop.open('scratchpad')
+void desktop.open('scratchpad')
 ```
 
 Each unique ID identifies one movable, resizable window. Opening it again
@@ -179,21 +232,7 @@ one-based ports and channels. The public helpers in `@waterfallsim/sdk/input`
 validate and label these sources. Use `midiSamples` from
 `@waterfallsim/studio/controls/midi-input` for pure decoding.
 
-## Reproduce the development project
-
-In the WaterfallSim checkout run `npm run test:sdk:studio -- --keep`.
-The printed folder has its own package-lock, SDK archives, editable host,
-examples and static files. Run `npm run build` there to rebuild. Serve
-`local/` over localhost or HTTPS. Open index.html for the simulator,
-duet.html for the mixer desktop, waterfallmusic.html for the MIDI workstation,
-map.html for MapSimulator,
-waterfall.html for the viewer or
-video.html for the video controls. The generated simulator also offers
-WaterfallMusic, MapSimulator, Duet, Daybook, Signal desk and Pad Check from Apps.
-Opening an app loads its page in a separate window on demand. The extra
-launchers are installed by the example host alone.
-
-### Keep navigation in Apps
+## Navigation in Apps
 
 The WaterfallMusic host calls `launcherOnly(element, signal)` from
 `@waterfallsim/studio/ui/events` before mounting. Shared editors use

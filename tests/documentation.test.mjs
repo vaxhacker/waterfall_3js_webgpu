@@ -74,7 +74,7 @@ test('documentation images, internal anchors and short links point to the curren
       if (name.endsWith('.md')) files.push(join(directory, name))
     }
   }
-  for (const directory of ['analytics', 'build', 'public', 'renders', 'src', 'tests']) {
+  for (const directory of ['analytics', 'build', 'examples', 'packages', 'public', 'renders', 'src', 'tests']) {
     for (const name of await readdir(directory, { recursive: true })) {
       if (basename(name) === 'README.md') files.push(join(directory, name))
     }
