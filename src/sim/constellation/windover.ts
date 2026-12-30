@@ -62,87 +62,8 @@ export function target(p: Patch, tick: number, root: number, sampleRate: number)
   return { frequency, gain: 0.58 * (x / 127) * (p.volume! / 127) }
 }
 
-/** Choose a rising zero crossing near the loudest excursion. Match it to
- * the next crossing with the most similar surrounding samples. */
-export function extractCycle(samples: Float32Array): Patch {
-  const length = samples.length
-  if (length < 4) throw Error('Choose a longer sound.')
-  let peak = 0
-  for (let i = 1; i < length; i++) {
-    if (Math.abs(samples[i]!) > Math.abs(samples[peak]!)) peak = i
-  }
-  if (!(Math.abs(samples[peak]!) > 1e-6)) throw Error('Choose a sound with a signal.')
-  const crossings: number[] = []
-  for (let i = Math.max(1, peak - 1024); i < Math.min(length, peak + 1024); i++) {
-    if (samples[i - 1]! <= 0 && samples[i]! > 0) crossings.push(i)
-  }
-  // A one-shot or a single cycle may have no useful pair. Keep its peak.
-  let start = Math.max(0, peak - 512)
-  let width = Math.min(1024, length - start)
-  let best = Infinity
-  for (const a of crossings) {
-    if (a > peak) break
-    for (const b of crossings) {
-      if (b <= peak || b - a < 12 || b - a > 1024) continue
-      let error = 0
-      let energy = 0
-      const window = Math.min(48, a, length - b)
-      for (let i = -window; i < window; i += 2) {
-        const u = samples[a + i]!
-        const v = samples[b + i]!
-        error += (u - v) ** 2
-        energy += u ** 2 + v ** 2
-      }
-      // Prefer the shortest accurate match over a multiple of the period.
-      const score = error / (energy + 1e-12) + (b - a) / 8192
-      if (score < best) {
-        start = a
-        width = b - a
-        best = score
-      }
-    }
-  }
-  const table = Array.from({ length: cycleSize }, (_, i) => {
-    const t = i * width / cycleSize
-    const j = Math.floor(t)
-    if (width <= cycleSize) {
-      const a = samples[start + j]!
-      return a + (samples[start + (j + 1) % width]! - a) * (t - j)
-    }
-    // Average the full interval when shrinking a cycle. Narrow transients
-    // would otherwise disappear between sample positions.
-    const end = (i + 1) * width / cycleSize
-    let sum = 0
-    for (let k = j; k < end; k++) {
-      sum += samples[start + k]! * (Math.min(k + 1, end) - Math.max(k, t))
-    }
-    return sum / (end - t)
-  })
-  const mean = table.reduce((sum, x) => sum + x, 0) / cycleSize
-  const scale = Math.max(...table.map(x => Math.abs(x - mean)))
-  if (!(scale > 1e-6) || !Number.isFinite(scale)) throw Error('Choose a sound with a varying waveform.')
-  const data: Patch = { wave: 3, loaded: 1 }
-  table.forEach((v, i) => { data['w' + i] = Math.round((v - mean) * 32767 / scale) })
-  return data
-}
-
-/** Select one channel to avoid cancelling opposite-polarity recordings. */
-export function sampleWave(buffer: AudioBuffer): Patch {
-  const frames = 5 * buffer.sampleRate
-  let clip = buffer.getChannelData(0).subarray(0, frames)
-  let strongest = 0
-  for (let i = 0; i < buffer.numberOfChannels; i++) {
-    const channel = buffer.getChannelData(i).subarray(0, frames)
-    let energy = 0
-    for (const v of channel) energy += v * v
-    if (energy > strongest) {
-      strongest = energy
-      clip = channel
-    }
-  }
-  return extractCycle(clip)
-}
-
+// Existing songs can contain a cycle. Keep their patch shape so readRack
+// accepts them, but new programs use only the three built-in waves.
 export function waveform(p: Patch) {
   return Array.from({ length: cycleSize }, (_, i) => {
     if (p.wave === 3 && p.loaded) return p['w' + i]! / 32767
