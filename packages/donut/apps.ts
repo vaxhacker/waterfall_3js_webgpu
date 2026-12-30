@@ -3,6 +3,7 @@ import { downloadText, readJSON } from '@waterfallsim/studio/ui/json-files'
 import { CameraNavigation } from '@waterfallsim/donut/navigation'
 import { PresetGallery } from '@waterfallsim/donut/preset-browser'
 import { PresetMixer } from '@waterfallsim/donut/mixer'
+import { PinTools } from '@waterfallsim/donut/pin-tools'
 import { SurveyTools } from '@waterfallsim/donut/instruments'
 import { preview as miniature } from '@waterfallsim/donut/preview'
 import { legend } from '@waterfallsim/donut/legend'
@@ -55,6 +56,7 @@ export class DonutApps {
   readonly apps: DonutApp[]
   readonly mixer: PresetMixer
   readonly cameraControl: CameraNavigation
+  readonly pins: PinTools
   private search = ''
   readonly gallery: PresetGallery
   private readonly views: Record<string, Camera> = { line: LOOKS.corner, loop: LOOKS.corner }
@@ -93,6 +95,7 @@ export class DonutApps {
       show?.('mix')
     })
     this.mixer = new PresetMixer(doc, update, () => this.stopRun(), () => this.gallery.saved)
+    this.pins = new PinTools(doc,update,this.edit.bind(this),redo => this.move(redo),show)
     const tools = new SurveyTools(update,this.edit.bind(this))
     const radius = () => fieldView(this.fields.find(f => f.key==='loopSize')!)
     const finish = () => { if (!this.mixer.moving) this.doc.commit() }
@@ -118,6 +121,7 @@ export class DonutApps {
       app('codes', 'Codes', 'calculator', 'Turn waves by their remainders', () => this.codes()),
       app('mix', 'A/B mix', 'swap', 'Morph between presets, sweep and loop', () =>
         this.mixer.view(this.fields, keep ?? (() => this.mixer.stop())),420),
+      app('pins', 'Pins', 'pin', 'Drop colored pins, measure routes, calipers, area, angles and circles', () => this.pins.view(),410),
       app('ruler', 'Ruler', 'meter', 'Distance, surface length and chords', () => tools.ruler(this.s),394),
       app('arc', 'Arc', 'replay', 'Draw a circular arc or sector', () =>
         html`${tools.circle(this.s,false)}${this.controls('arc')}${radius()}`,380),

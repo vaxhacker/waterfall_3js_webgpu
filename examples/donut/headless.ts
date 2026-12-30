@@ -7,7 +7,8 @@ import { gridSurvey } from '@waterfallsim/donut/research'
 import { SweepClock } from '@waterfallsim/sdk/sweep'
 import { measureCurve } from '@waterfallsim/sdk/geometry'
 import { capture, startMix, mixScene } from '@waterfallsim/donut/morph'
-import { ruler } from '@waterfallsim/donut/survey'
+import { dropPin } from '@waterfallsim/donut/math/pins'
+import { measurePins, ruler } from '@waterfallsim/donut/survey'
 
 const scene = opening()
 const sum = calculate('2*cis(90)+cis(270)', scene)
@@ -38,3 +39,9 @@ bank.save('Half turn', capture(presetScene(scene,half)))
 if (bank.list()[0]?.data.shapeId !== 'mobius' || browsePresets().flatMap(g => g.items).length !== 108)
   throw Error('Unexpected preset bank')
 console.log('Preset groups', browsePresets().length, '· saved', bank.list()[0]!.name)
+
+const red = {...scene,...dropPin(scene,{u:0,v:0},'#ff665e','Start')}
+const pair = {...red,...dropPin(red,{u:90,v:0},'#54baff','East')}
+const route = measurePins(pair)
+if (Math.abs(route.length-1.42*Math.PI/2) > 1e-6) throw Error('Unexpected quarter turn')
+console.log('Quarter turn between pins',route.length,'· chord',route.chordSum)

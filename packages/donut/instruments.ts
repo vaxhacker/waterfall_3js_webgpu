@@ -54,15 +54,18 @@ export class SurveyTools {
     const sh = SHAPES[s.shapeId]
     const which:Target[] = protractor ? ['probe','pin','probe2'] : ['probe','probe2']
     const selected = which.includes(this.selected) ? this.selected : 'probe2'
+    const height = sh.family==='sheet' ? 268 : 132
+    const bottom = height+26
     const x = (p:UV) => 26+268*(p.u-sh.u.min)/(sh.u.max-sh.u.min)
-    const y = (p:UV) => 158-132*(p.v-sh.v.min)/(sh.v.max-sh.v.min)
+    const y = (p:UV) => bottom-height*(p.v-sh.v.min)/(sh.v.max-sh.v.min)
     const xy = (p:UV) => x(p)+','+y(p)
     const move = (p:UV) => this.edit({ [selected]:p },selected)
     const drag = (e:PointerEvent) => {
-      const at = location(e,320,184)
+      const at = location(e,320,height+52)
       if (!at) return
-      move({ u:sh.u.min+clamp((at.x-26)/268)*(sh.u.max-sh.u.min),
-        v:sh.v.min+clamp((158-at.y)/132)*(sh.v.max-sh.v.min) })
+      const snap = which.find(key => key!==selected && Math.hypot(at.x-x(s[key]),at.y-y(s[key]))<.75)
+      move(snap ? {...s[snap]} : { u:sh.u.min+clamp((at.x-26)/268)*(sh.u.max-sh.u.min),
+        v:sh.v.min+clamp((bottom-at.y)/height)*(sh.v.max-sh.v.min) })
     }
     const step = (e:KeyboardEvent) => {
       const delta = e.key==='ArrowUp'||e.key==='ArrowRight'?1:e.key==='ArrowDown'||e.key==='ArrowLeft'?-1:0
@@ -75,24 +78,24 @@ export class SurveyTools {
     const path = ruler(s,128).route.points.map(p => wrapPosition(sh,p))
     return html`<div class="buttons">${which.map(key => toggleButton({ text:'Move '+names[key],pressed:selected===key },
       () => { this.selected=key; this.update() }))}</div>
-      <svg viewBox="0 0 320 184" class="plot interactive" role="img" tabindex="0" aria-label="Survey map"
+      <svg viewBox=${'0 0 320 '+(height+52)} class="plot interactive" role="img" tabindex="0" aria-label="Survey map"
         @pointerdown=${drag} @pointermove=${drag} @keydown=${step}>
         <g stroke="#71bbdd29" fill="none">
-          ${Array.from({length:21},(_,i) => svg`<path d=${'M'+(26+13.4*i)+' 26v132'}/>
+          ${Array.from({length:21},(_,i) => svg`<path d=${'M'+(26+13.4*i)+' 26v'+height}/>
             <path stroke="#abcade" d=${'M'+(26+13.4*i)+' 26v-'+(i%5?4:10)}/>`)}
-          ${Array.from({length:11},(_,i) => svg`<path d=${'M26 '+(26+13.2*i)+'h268'}/>
-            <path stroke="#abcade" d=${'M26 '+(26+13.2*i)+'h-'+(i%5?4:10)}/>`)}
-          <rect x="26" y="26" width="268" height="132" stroke="#8fbad4"/>
+          ${Array.from({length:11},(_,i) => svg`<path d=${'M26 '+(26+height*i/10)+'h268'}/>
+            <path stroke="#abcade" d=${'M26 '+(26+height*i/10)+'h-'+(i%5?4:10)}/>`)}
+          <rect x="26" y="26" width="268" height=${height} stroke="#8fbad4"/>
         </g>
         <g font-size="10" fill="#d1e6ff" text-anchor="middle">
           <text x="160" y="13">${sh.u.plain} · ${sh.u.min} → ${sh.u.max}${sh.u.unit}</text>
-          <text x="160" y="176">${sh.v.plain} ↑ · ${sh.v.min} → ${sh.v.max}${sh.v.unit}</text>
+          <text x="160" y=${bottom+18}>${sh.v.plain} ↑ · ${sh.v.min} → ${sh.v.max}${sh.v.unit}</text>
         </g>
         ${protractor ? svg`<path d=${'M'+xy(s.probe)+' L'+xy(s.pin)+' L'+xy(s.probe2)}
           stroke="#ffc890" stroke-width="2" fill="none"/>` :
           svg`<path stroke="#ffce81" stroke-width="2" fill="none" d=${path.map((p,i) => {
             const prev = path[i-1]
-            return (!prev || Math.abs(x(p)-x(prev))>134 || Math.abs(y(p)-y(prev))>66 ? 'M':'L')+xy(p)
+            return (!prev || Math.abs(x(p)-x(prev))>134 || Math.abs(y(p)-y(prev))>height/2 ? 'M':'L')+xy(p)
           }).join(' ')}/>`}
         ${which.map(key => svg`<g transform=${'translate('+xy(s[key])+')'} fill=${colors[key]}>
           <circle r=${selected===key?6:4} stroke="black"/>
@@ -100,7 +103,7 @@ export class SurveyTools {
       </svg>
       <output>${which.map(key => html`<div style=${'color:'+colors[key]}>${names[key]} · ${fmt(s[key].u)}${sh.u.unit}
         , ${fmt(s[key].v)}${sh.v.unit}</div>`)}</output>
-      <small>Drag or use arrows. A is the white dot. B is the second point. Values use the base surface before relief.</small>`
+      <small>Drag or use arrows. ${sh.family==='sheet' ? 'Both axes use the same scale.' : 'This coordinate map can distort distances and angles.'} A is the white dot. B is the second point. Values use the base surface before relief.</small>`
   }
 
   ruler(s: Scene) {
@@ -112,7 +115,7 @@ export class SurveyTools {
         Pair distance ${fmt(reading.separation)}</output>
       <div class="buttons"><button @click=${() => this.edit({ measure:'between',showArc:false,loopT:1 })}>Show path</button>
         <button @click=${() => this.edit({probe:s.probe2,probe2:s.probe})}>Reverse</button>
-        <button @click=${() => this.edit({measure:'off'})}>Hide path</button></div>`
+        <button @click=${() => this.edit({measure:'off',showArc:false})}>Hide path</button></div>`
   }
 
   protractor(s: Scene) {
@@ -140,18 +143,22 @@ export class SurveyTools {
         if (this.handle==='start') this.edit({arcStart:degrees},'arcStart')
         else {
           const sweep = (degrees-s.arcStart+360)%360
-          this.edit({arcSweep:s.arcSweep<0 ? sweep-360 : sweep},'arcSweep')
+          const turn = Math.abs(s.arcSweep)>180 ? 360 : 0
+          const extent = sweep || turn
+          this.edit({arcSweep:s.arcSweep<0 ? (sweep ? sweep-360 : -turn) : extent},'arcSweep')
         }
       }
     }
     return html`${full ? '' : html`<div class="buttons">
       ${(['start','end'] as const).map(k => toggleButton({text:k==='start'?'Move start':'Move end',pressed:k===this.handle},
         () => {this.handle=k;this.update()}))}
-      <button @click=${() => this.edit({arcSweep:-s.arcSweep})}>Reverse sweep</button></div>`}
+      <button @click=${() => this.edit({arcSweep:-s.arcSweep})}>Reverse sweep</button>
+      <button @click=${() => this.edit({arcSweep:s.arcSweep<0 ? -360 : 360})}>Full turn</button></div>`}
       ${rose(s.arcStart,full?360:s.arcSweep,full?s.loopSize*112:68,drag)}
       ${full ? html`<small>Drag radially. This radius also sets the circle in Measure and Arc.</small>
         <div class="buttons"><button @click=${() => this.edit({measure:'loop',loop:'circle',loopT:0,showArc:false})}>Draw circle</button>
           <button @click=${() => this.edit({measure:'off',showArc:false})}>Clear path</button></div>` : ''}
+      ${r.touchesBoundary ? html`<small role="status">This path reaches a coordinate boundary. Clamping at an edge can shorten it.</small>` : ''}
       <output>Radius ${fmt(s.loopSize)} · ${fmt(r.radians)} rad<br>
         Surface path ${fmt(r.length)} · Chord ${fmt(r.chord)}<br>
         Flat ${full?'circumference':'arc'} ${fmt(r.flatLength)} · ${full?'area':'signed sector'} ${fmt(r.flatSector)}<br>

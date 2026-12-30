@@ -2,7 +2,7 @@ import { calculus } from '@waterfallsim/donut/calculus'
 import {
   add, cis, lengthOf, mul, PRESETS, presetTerms, scale, SHAPES, storedPair, ZERO, type Pair, type Term,
 } from '@waterfallsim/donut/math'
-import { arcReading } from '@waterfallsim/donut/survey'
+import { arcReading, ruler } from '@waterfallsim/donut/survey'
 import { opening, position, sample } from '@waterfallsim/donut/scene'
 
 /** Measure the coefficient of k by direct sampling. Shift the sample grid
@@ -121,6 +121,21 @@ export function compassSurvey() {
   }
   return { rows, discrepancy:Math.max(...rows.map(row => row.error)),
     rawError:Math.max(...rows.map(row => row.rawError)) }
+}
+
+/** Mirror 899 paths across the Möbius seam. Compare the same chord and
+ * coordinate interpolation in reverse order. Run on demand for the worksheet. */
+export function seamSurvey(segments = 512) {
+  const s = {...opening(),...position('mobius')}
+  const rows = Array.from({length:899},(_,i) => {
+    const u = (i+1)/10
+    const a = {u,v:.99}, b = {u:360-u,v:.01}
+    const f = ruler({...s,probe:a,probe2:b},segments)
+    const r = ruler({...s,probe:b,probe2:a},segments)
+    return {u1:u,v1:a.v,u2:b.u,v2:b.v,segments,chord:f.chord,forward:f.length,reverse:r.length,
+      discrepancy:Math.abs(f.length-r.length),change:f.change}
+  })
+  return {rows,max:Math.max(...rows.map(row => row.discrepancy))}
 }
 
 export function studyData() {

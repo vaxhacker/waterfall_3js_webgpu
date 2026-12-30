@@ -1,4 +1,5 @@
 import { validSweep, type Sweep } from '@waterfallsim/sdk/sweep'
+import { validateSurveys, type Surveys } from '@waterfallsim/donut/math/pins'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { defineDials, readDialPatch } from '@waterfallsim/sdk/parameters'
 import {
@@ -47,6 +48,7 @@ export interface Mix extends Sweep {
   glideMs: number
 }
 export interface Scene extends Record<keyof typeof dials.defaults, number> {
+  surveys: Surveys
   mix: Mix | null
   showArc: boolean
   shapeId: ShapeId
@@ -92,7 +94,7 @@ export function position(id: ShapeId, probe = SHAPES[id].start, loop = loops(id)
 export function opening(): Scene {
   return {
     ...dials.defaults, ...position('horn'), terms: presetTerms(presetById(OPENING_PRESET)!),
-    mix: null, showArc: false, shelf: [], component: 'y', averaging: 'every', figure: 'paper', dark: true,
+    surveys: {}, mix: null, showArc: false, shelf: [], component: 'y', averaging: 'every', figure: 'paper', dark: true,
     channelX: true, channelY: true, trips: '1',
     paint: 'direction', relief: 'none', reliefSize: 1, spread: 'stripes',
     labels: true, contours: false, paintAll: false, measure: 'off', lineAxis: 'u',
@@ -150,6 +152,7 @@ function valid(ok: boolean): asserts ok {
 }
 
 function validate(s: Scene) {
+  validateSurveys(s.surveys)
   valid(!!s && SHAPE_IDS.includes(s.shapeId) && paints.includes(s.paint) && reliefs.includes(s.relief)
     && [0, 1, 2, 3].includes(s.reliefSize) && SPREADS.some(p => p.id === s.spread)
     && (s.spread === 'stripes' || s.paint !== 'multiplicity') && loops(s.shapeId).includes(s.loop)
@@ -214,7 +217,7 @@ export function encodeScene(scene: Scene) {
 export function decodeScene(json: string): Scene {
   const data = JSON.parse(json)
   valid(data?.format === 'waterfallsim.donut' && data.version === 1)
-  const scene = validate({ panX:0, panY:0, mix: null, showArc: false, arcStart: 0, arcSweep: 90, ...data.scene })
+  const scene = validate({ surveys:{}, panX:0, panY:0, mix: null, showArc: false, arcStart: 0, arcSweep: 90, ...data.scene })
   const fields = Object.keys(opening())
   valid(Object.keys(scene).every(key => fields.includes(key)))
   // File-local identities never collide with rows added after reopening.

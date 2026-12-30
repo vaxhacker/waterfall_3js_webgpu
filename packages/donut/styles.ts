@@ -16,6 +16,28 @@ export const styles = css`
   #stage { position: absolute; inset: 72px 0 44px min(36vw,410px); touch-action: none; cursor: grab; overflow: hidden; user-select: none }
   #stage > * { pointer-events: none }
   #stage[data-pan] { cursor: move }
+  #stage[data-dropping] { cursor: crosshair }
+  .pin-panel { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); font-size:13px }
+  .pin-panel .row { gap:4px }
+  .pin-panel .row label { flex:1; min-width:0 }
+  .pin-panel .row button { padding-inline:8px }
+  .pin-panel .row b { white-space:nowrap }
+  .pin-panel .color-picker { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px }
+  .pin-panel .color-picker > * { min-width:0; padding:2px; height:36px; cursor:pointer }
+  .pin-panel .swatch span, .pin-stops i { display:block; width:1em; height:1em; border-radius:50%;
+    box-shadow:0 0 0 1px #02071580,0 0 0 2px #ffffff4d; font-size:18px }
+  .pin-stops { display:flex; gap:4px; flex-wrap:wrap; max-height:120px; overflow:auto }
+  .pin-stops button { gap:7px; font-size:13px; font-weight:bold }
+  .pin-stops i { font-size:13px }
+  .pin-stats { display:grid; grid-template-columns:.65fr 1fr 1fr; align-items:center;
+    text-align:center; padding:8px 0; background:#96ced410; border-radius:9px; font-variant-numeric:tabular-nums }
+  .pin-stats b { display:block; color:var(--aqua); margin-top:3px }
+  .pin-panel table { width:100%; font-size:12px; text-align:right; font-variant-numeric:tabular-nums; user-select:text }
+  .pin-panel td { padding-block:4px; border-top:1px solid #b8cdf822 }
+  @container (width < 325px) {
+    .pin-panel .row button { font-size:12px; padding-inline:5px }
+    .pin-panel table { font-size:11px }
+  }
   .camera-bar button:first-child { gap: 4px }
   #stage:active, .finder.camera:active { cursor: grabbing }
   #stage:focus-visible { outline: 2px solid var(--aqua); outline-offset: -3px }
@@ -31,7 +53,10 @@ export const styles = css`
     .camera-bar.full { bottom: 44px }
     .camera-bar button { font-size: 12px; padding: 0 7px; min-width: 34px }
   }
-  @media(max-width:360px) { .camera-bar button:first-child svg { display: none } }
+  @media(max-width:360px) {
+    .camera-bar button:first-child svg { display:none }
+    .camera-bar button { padding-inline:5px; min-width:30px }
+  }
   @media(max-height:450px) and (min-width:560px) {
     .camera-bar:not(.full) { left: auto; right: 4px; transform: none; bottom: 4px }
   }
@@ -88,7 +113,7 @@ export const styles = css`
     border: 1px solid #b8cdf822; background: #b1c9ff0c; min-height: 36px; border-radius: 8px; padding: 7px 9px;
   }
   .instrument button:hover, .entry:hover { background: #dfeeff19 }
-  .instrument .primary, .instrument [aria-pressed=true] { color: #081a24; background: var(--aqua); font-weight: bold }
+  .instrument button.primary, .instrument button[aria-pressed=true] { color: #081a24; background: var(--aqua); font-weight: bold }
   .instrument button:disabled { opacity: .55; cursor: not-allowed }
   .keypad { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px }
   .instrument .keypad button { padding-inline: 0; font-size: 14px; min-height: 40px }

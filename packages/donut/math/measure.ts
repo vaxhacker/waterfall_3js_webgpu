@@ -260,9 +260,10 @@ export function shortMove(c: { min: number; max: number; wraps: boolean }, a: nu
   const d = b - a;
   if (!c.wraps) return d;
   const r = c.max - c.min;
-  let m = ((d % r) + r) % r;
-  if (m > r / 2) m -= r;
-  return m;
+  // Preserve the sign of half-turn ties so reversing retraces the same route.
+  let m = d % r;
+  if (Math.abs(m) > r / 2) m -= Math.sign(m) * r;
+  return m || 0;
 }
 
 /** How far to move from a to b in each coordinate: the short way round where a coordinate wraps. On
@@ -271,8 +272,8 @@ export function shortMove(c: { min: number; max: number; wraps: boolean }, a: nu
 export function betweenMove(shape: ShapeInfo, a: UV, b: UV): { du: number; dv: number } {
   const du = shortMove(shape.u, a.u, b.u);
   if (roundFlips(shape)) {
-    const end = a.u + du;
-    const crosses = end < shape.u.min || end >= shape.u.max;
+    // Count turns relative to the supplied endpoint (including its 360° representative).
+    const crosses = Math.round((a.u + du - b.u) / (shape.u.max - shape.u.min)) % 2 !== 0;
     return { du, dv: (crosses ? shape.v.min + shape.v.max - b.v : b.v) - a.v };
   }
   return { du, dv: shortMove(shape.v, a.v, b.v) };

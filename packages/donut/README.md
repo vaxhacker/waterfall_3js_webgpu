@@ -4,6 +4,37 @@
 It follows the WaterfallSim development archive convention. The package is private in npm and its
 public API consists of the named exports in `package.json`. No wildcard path or checkout alias is needed.
 
+## Measure a route
+
+```ts
+import { DonutDocument } from '@waterfallsim/donut/scene'
+import { dropPin, editPin, reorderPin, surveyPatch } from '@waterfallsim/donut/math/pins'
+import { measurePins, surveyCSV } from '@waterfallsim/donut/survey'
+
+const doc = new DonutDocument()
+doc.edit(dropPin(doc.value, {u:0, v:0}, '#ff665e', 'Start'))
+doc.edit(dropPin(doc.value, {u:30, v:15}, '#44edc0'))
+doc.edit(dropPin(doc.value, {u:45, v:0}, '#54baff'))
+doc.edit(editPin(doc.value, 2, {name:'Apex'}))
+doc.edit(reorderPin(doc.value, 1, 2))
+doc.edit(surveyPatch(doc.value, {closed:true}))
+console.log(measurePins(doc.value), surveyCSV(doc.value))
+```
+
+`surveyFor(scene)` returns the current shape’s stops, display and closure.
+IDs stay with the pins after reordering. Use `editPin(scene, id, null)` to
+remove one. Version 1 files without surveys open with empty sets. Each pin
+has a hex RGB color and a name up to 40 characters. Measurements refer to
+the base surface. A chord polygon and an interpolated path are different
+geometries. See **Pin geometry** in the Encyclopedia.
+
+`PinTools` in `@waterfallsim/donut/pin-tools` supplies the grouped view.
+Pass its `current?.id` to `DonutRenderer.draw` and forward the result of
+`renderer.engine.pick(clientX,clientY)` to `place` during an armed tap.
+`CameraNavigation.down` accepts an optional tap callback in client pixels.
+For a custom host, `pinOverlay` generates engine-local annotations and
+`ShapeEngine.setAnnotations` accepts colored dots and paths.
+
 ## Build and install
 
 Run `npm ci --ignore-scripts` in the WaterfallSim repository on Node 22 or 24.
@@ -111,7 +142,7 @@ surface requires WebGL 2. The document and numerical functions work without it.
 
 ## Group tools in a desktop
 
-`DonutApps.apps` provides the 38 tools for custom hosts. The supplied desktop groups them in nine
+`DonutApps.apps` provides the 39 tools for custom hosts. The supplied desktop groups them in nine
 windows with Studio tabs. To build a smaller desktop use the same registry and provide a subset.
 
 ```ts

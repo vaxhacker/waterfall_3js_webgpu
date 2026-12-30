@@ -3,16 +3,17 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'math/fft', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const {
+  dropPin, surveyPatch, editPin, surveyFor, reorderPin, measurePins, surveyCSV, pinLimit,
   browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
   SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
   startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading, moveView, zoomView, homeView, CameraNavigation,
-  pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
+  pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, seamSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the opening field stores 2 cis(u) + cis(3u) and its two amounts can be recovered', () => {
@@ -122,7 +123,7 @@ test('derivatives and integrals agree with independent formulas and flag a cusp'
 
 test('every article catalog is searchable, including the live worked substitution on every surface', () => {
   const all = catalog()
-  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',40]])
+  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',41]])
     assert.equal(searchArticles(all, '', section).length,n,section)
   assert.ok(searchArticles(all, 'geometric sum','Research').length)
   for (const id of SHAPE_IDS) {
@@ -446,4 +447,82 @@ test('both signs of the public Donut FFT preserve unscaled complex coefficients'
     fft(re,im,1)
     for (let i=0;i<n;i++) assert.ok(Math.hypot(re[i]/n-x[i],im[i]/n-y[i])<1e-10)
   }
+})
+
+test('colored surface surveys keep independent coordinates, route order, labels and undo history', () => {
+  const doc = new DonutDocument({...opening(),...position('sheet')})
+  const initial = doc.value
+  for (const [u,v] of [[.1,.2],[.4,.2],[.4,.6]]) doc.edit(dropPin(doc.value,{u,v},'#ef1234'))
+  doc.edit(editPin(doc.value,1,{color:'#abcdef',name:'=ABC,"sample"'}))
+  assert.equal(doc.value.pin,initial.pin)
+  assert.equal(doc.value.probe,initial.probe)
+  const path = measurePins(doc.value)
+  assert.equal(path.legs.length,2)
+  assert.ok(Math.abs(path.length-1.54)<1e-10)
+  assert.equal(path.polygon,null)
+  assert.match(surveyCSV(doc.value),/"'=ABC,""sample"""/)
+  doc.edit(surveyPatch(doc.value,{closed:true}))
+  const loop = measurePins(doc.value)
+  assert.ok(Math.abs(loop.polygon.projectedArea-.2904)<1e-10)
+  assert.ok(Math.abs(loop.length-2.64)<1e-10)
+  assert.equal(loop.legs.at(-1).b.id,1)
+  const saved = doc.save()
+  doc.edit(reorderPin(doc.value,1,2))
+  assert.deepEqual(surveyFor(doc.value).pins.map(p => p.id),[2,3,1])
+  doc.edit(editPin(doc.value,3,null))
+  assert.equal(surveyFor(doc.value).closed,false)
+  doc.undo()
+  doc.undo()
+  assert.equal(doc.save(),saved)
+  doc.edit(position('donut'))
+  assert.equal(surveyFor(doc.value).pins.length,0)
+  doc.edit(dropPin(doc.value,{u:240,v:105},'#112233'))
+  doc.edit(position('sheet'))
+  assert.deepEqual(surveyFor(doc.value),surveyFor(decodeScene(saved)))
+  doc.edit(mixScene(doc.value,startMix(doc.value)))
+  const mix = doc.value.mix
+  doc.edit(dropPin(doc.value,{u:.2,v:.3}))
+  assert.equal(doc.value.mix,mix)
+  assert.deepEqual(decodeScene(doc.save()).surveys,doc.value.surveys)
+})
+
+test('scene reader accepts older files and rejects invalid pin data even on inactive surfaces', () => {
+  const doc = new DonutDocument()
+  const old = JSON.parse(doc.save())
+  delete old.scene.surveys
+  assert.deepEqual(decodeScene(JSON.stringify(old)).surveys,{})
+  for (let i=0; i<pinLimit; i++) doc.edit(dropPin(doc.value,{u:i,v:i}))
+  assert.throws(() => dropPin(doc.value,{u:0,v:0}),RangeError)
+  doc.edit(position('sphere'))
+  const saved = doc.save()
+  for (const bad of [{color:'red'},{name:'x'.repeat(41)},{id:2},{v:361},{u:'0'},{name:null}]) {
+    const failed = JSON.parse(saved)
+    Object.assign(failed.scene.surveys.horn.pins[0],bad)
+    assert.throws(() => doc.open(JSON.stringify(failed)),TypeError)
+    assert.equal(doc.save(),saved)
+  }
+  assert.throws(() => doc.edit({surveys:{constructor:{}}}),TypeError)
+})
+
+test('Möbius ruler retraces a seam crossing, a half-turn and both endpoint representations', () => {
+  const s = {...opening(),...position('mobius')}
+  for (const [u,v] of [[356.4,3.6],[0,360],[360,360],[0,180],[360,180],[20,360]]) {
+    const a = {u,v:.01}, b = {u:v,v:.99}
+    const forward = ruler({...s,probe:a,probe2:b}), back = ruler({...s,probe:b,probe2:a})
+    assert.ok(Math.abs(forward.length-back.length)<1e-10)
+    if (u===356.4) assert.ok(Math.abs(back.length-.1831801099)<1e-8)
+    if (u===0 && v===360) assert.ok(forward.length<1e-10)
+  }
+  const flat = {...s,...position('sheet'),loopSize:.4}
+  assert.equal(arcReading({...flat,probe:{u:0,v:.5}},true).touchesBoundary,true)
+  assert.equal(arcReading({...flat,probe:{u:.5,v:.5}},true).touchesBoundary,false)
+})
+
+test('reversible seam study reproduces the 899-pin-pair experiment', () => {
+  const {rows,max} = seamSurvey()
+  assert.equal(rows.length,899)
+  assert.ok(max<1e-10)
+  assert.equal(rows[35].u1,3.6)
+  assert.ok(Math.abs(rows[35].forward-.1831801099)<1e-8)
+  assert.equal(tableCsv(rows).trim().split('\r\n').length,900)
 })

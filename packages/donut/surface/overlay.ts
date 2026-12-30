@@ -20,7 +20,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
-export interface OverlayDot { u: number; v: number; name: string; big: boolean }
+export interface OverlayDot { u: number; v: number; name: string; big: boolean; color?: string; id?: number }
 export interface OverlayStyle {
   /** The key's words for this kind of line. */
   name: string;
@@ -40,6 +40,7 @@ export interface OverlayData {
   styles: OverlayStyle[];
   /** The key's words for a big dot and a small one. */
   dotNames: [string, string];
+  hideKey?: boolean;
 }
 
 /** A guide's light inside the figure (SPEC.md section 51.2): a ring on the surface, named beside it. */
@@ -91,6 +92,8 @@ export class Overlay {
   private dotEls: HTMLDivElement[] = [];
   private dotPos: THREE.Vector3[] = [];
   private dotSizes: number[] = [];
+  private copies: HTMLDivElement[] = [];
+  private quad = false;
   private key: HTMLDivElement | null = null;
   private keyFor: OverlayData | null = null;
   private shownData: OverlayData | null = null;
@@ -107,9 +110,10 @@ export class Overlay {
    * says the shape or its grid changed), `version` counts moves of the drawn surface, `w` × `h` is
    * the axes in px, `relabel` says the figure is placing its labels on this frame.
    */
-  draw(sm: { shape: { family: string } } | null, version: number, w: number, h: number, relabel: boolean, quad: boolean): void {
+  draw(sm: { shape: { family: string } } | null, version: number, w: number, h: number, relabel: boolean, quad: boolean, local?: OverlayData | null): void {
     this.drawRings(sm, version, w, h, relabel, quad);
-    const d = current && sm && !quad && sm.shape.family === current.family ? current : null;
+    const data = local ?? (quad ? null : current);
+    const d = data && sm && sm.shape.family === data.family ? data : null;
     if (!d) {
       if (this.shownData) this.clear();
       return;
@@ -117,9 +121,13 @@ export class Overlay {
     const linesStale = d.lines !== this.builtLines || d.styles !== this.builtStyles || sm !== this.builtFor || version !== this.builtVersion;
     if (linesStale) this.buildLines(d, sm, version);
     for (const m of this.mats) if (m.resolution.x !== w || m.resolution.y !== h) m.resolution.set(w, h);
-    const newDots = d !== this.shownData;
+    const newDots = d !== this.shownData || this.quad !== quad;
+    this.quad = quad;
     if (newDots) this.buildDots(d);
-    if (!this.keyFor || d.styles !== this.keyFor.styles || d.dotNames !== this.keyFor.dotNames) this.buildKey(d);
+    if (d.hideKey) {
+      this.key?.remove();
+      this.key = this.keyFor = null;
+    } else if (!this.keyFor || d.styles !== this.keyFor.styles || d.dotNames !== this.keyFor.dotNames) this.buildKey(d);
     this.shownData = d;
     if (relabel || newDots || linesStale) this.placeDots(d, w, h);
   }
@@ -241,7 +249,9 @@ export class Overlay {
   private clear(): void {
     this.clearLines();
     for (const el of this.dotEls) el.remove();
+    this.clearCopies();
     this.dotEls = [];
+    this.dotPos = [];
     this.dotPos = [];
     this.key?.remove();
     this.key = null;
@@ -296,8 +306,17 @@ export class Overlay {
     this.builtVersion = version;
   }
 
+  private clearCopies() {
+    for (const el of this.copies) el.remove();
+    this.copies = [];
+  }
+
   private buildDots(d: OverlayData): void {
-    while (this.dotEls.length > d.dots.length) this.dotEls.pop()!.remove();
+    this.clearCopies();
+    while (this.dotEls.length > d.dots.length) {
+      this.dotEls.pop()!.remove();
+      this.dotPos.pop();
+    }
     while (this.dotEls.length < d.dots.length) {
       const el = document.createElement('div');
       el.className = 'lbl ovl-dot';
@@ -311,10 +330,27 @@ export class Overlay {
       const el = this.dotEls[i]!;
       const s = this.dotSizes[i]!;
       el.textContent = p.name;
+      if (p.id !== undefined) el.dataset.pin = String(p.id);
+      else delete el.dataset.pin;
       css(el, `position:absolute;left:0;top:0;width:${s}px;height:${s}px;border-radius:50%;display:grid;place-items:center;`
         + `font:${p.big ? 700 : 500} ${p.big ? 11.5 : 10.5}px/1 var(--font-ui);letter-spacing:-.02em;pointer-events:none;`
         + (p.big ? 'background:var(--st-ink);color:#fff;border:1.5px solid #fff;' : 'background:#fff;color:var(--st-ink);border:1px solid var(--st-dim);')
         + 'visibility:hidden;will-change:transform;');
+      if (p.color) {
+        el.style.backgroundColor = p.color;
+        el.style.color = 'white';
+        el.style.padding = '0';
+        el.style.font = 'bold 12px/1 system-ui';
+        el.style.textShadow = '0 0 2px #000, 0 1px 3px #000, 0 -1px 3px #000, 0 0 4px #000';
+        el.style.border = '2px solid white';
+        el.style.boxShadow = '0 0 0 1px #071320, 0 2px 5px #0008';
+        el.style.zIndex = '2';
+      }
+      if (this.quad) for (let j = 0; j < 3; j++) {
+        const clone = el.cloneNode(true) as HTMLDivElement;
+        this.host.layer.appendChild(clone);
+        this.copies.push(clone);
+      }
     });
   }
 
@@ -332,6 +368,14 @@ export class Overlay {
       el.style.transform = `translate(${(x - s / 2).toFixed(1)}px, ${(y - s / 2).toFixed(1)}px)`;
       el.style.visibility = inside ? 'visible' : 'hidden';
       el.style.opacity = this.host.hidden(at) ? '0.35' : '1';
+      if (this.quad) for (let j = 1; j <= 3; j++) {
+        const clone = this.copies[3*i+j-1]!;
+        clone.style.transform = el.style.transform;
+        clone.style.visibility = el.style.visibility;
+        clone.style.opacity = el.style.opacity;
+        clone.style.left = (j%2)*w+'px';
+        clone.style.top = (j>>1)*h+'px';
+      }
     });
   }
 

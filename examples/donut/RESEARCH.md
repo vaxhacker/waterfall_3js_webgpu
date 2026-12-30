@@ -1,14 +1,34 @@
 # Measuring waves and surface paths
 
-Four reproducible numerical experiments for Donut Simulator. The measurements and local
+Five reproducible numerical experiments for Donut Simulator. The measurements and local
 derivations below are original work for the example. The underlying quadrature and Fourier
 identities are established mathematics. No claim of priority is intended.
 
 The data come from [Math Donuts at 76149d957](https://github.com/vaxhacker/math-donuts/tree/76149d957dde2766475843d794f10cebc6ce7843/src/core).
 The example preserves its authored frequencies and amounts, including their rounding.
-In Encyclopedia open Research to download the four CSV tables or inspect the working diagrams.
+In Encyclopedia open Research to download the five CSV tables or inspect the working diagrams.
 Run `node --test tests/sdk-donut.test.mjs` for the numerical checks. The public
 [research module](../../packages/donut/research.ts) provides the data independently of the UI.
+
+## Can reversing a ruler change its length?
+
+Across the [Möbius half twist](https://mathworld.wolfram.com/MoebiusStrip.html),
+the second coordinate reverses after each turn. I compared each path from
+(u, 0.99) to (360° − u, 0.01) with the path in reverse, using u = 0.1°, 0.2°,
+…, 89.9°. Each length sums 512 chords in model units before relief.
+
+The original sampler differed by over 0.0001 in 360 of the 899 pairs. At
+u = 3.6°, it gave 1.946465 versus 0.183180. The intermediate angle was a
+tiny negative value that wrapped to exactly 360° by rounding. Resetting the
+angle alone applied the transverse flip on the wrong turn. Carrying the turn
+too and computing the flip relative to the stored endpoint restores the same
+length in both directions. The largest observed discrepancy was 1.07 × 10⁻¹⁴.
+
+Use `seamSurvey()` to regenerate the corrected measurements, or choose
+**seam · 899 CSV** in Research. The original comparison used `measurePath`
+at the revision above and summed the Euclidean distances between consecutive
+`shape.point` values, with each coordinate obtained from `pointAt(i/512)`.
+Reversal is a consistency check. It does not show that the route is shortest.
 
 ## Does adding a second sampling grid ever hurt?
 

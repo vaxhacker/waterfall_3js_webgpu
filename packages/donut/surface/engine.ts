@@ -22,7 +22,7 @@ import { makeProfile, fillProfile, profileAt, type Profile } from '@waterfallsim
 import { numbersTexture, pairTarget, PairPass, PUSH_GLSL } from '@waterfallsim/donut/surface/card';
 import { paintInto, wheelBytes, WHEEL_STEPS, PAIR_PAINT_GLSL } from '@waterfallsim/donut/surface/paint';
 import { lastOnWay } from '@waterfallsim/donut/surface/edge';
-import { Overlay } from '@waterfallsim/donut/surface/overlay';
+import { Overlay, type OverlayData } from '@waterfallsim/donut/surface/overlay';
 
 export interface EngineState {
   shapeId: ShapeId;
@@ -3160,6 +3160,14 @@ export class ShapeEngine {
   }
   private inFrame = false;
   private overlay: Overlay | null = null;
+  private annotations: OverlayData | null = null;
+
+  /** Scoped to this engine, including all quadrants. Null restores the shared overlay. */
+  setAnnotations(data: OverlayData | null) {
+    if (this.annotations === data) return;
+    this.annotations = data;
+    this.refresh();
+  }
   /** Frames still to draw whether or not anything changed (after coming back into sight). */
   private redraws = 0;
 
@@ -3320,7 +3328,7 @@ export class ShapeEngine {
       scene: this.scene, camera: this.camera, layer: this.layer, at: (u, v, l, o) => this.surfaceAt(u, v, l, o),
       hidden: (p) => this.hidden(p, 0.06), wake: () => { this.labelsDirty = true; this.invalidate(); },
     })
-    this.overlay.draw(this.sm, this.geomVersion, this.vw, this.vh, this.labelsDirty, !!this.state?.quad);
+    this.overlay.draw(this.sm, this.geomVersion, this.vw, this.vh, this.labelsDirty, !!this.state?.quad, this.annotations);
     this.render();
     this.onFrame?.(this.renderer.domElement)
     if (this.labelsDirty) {

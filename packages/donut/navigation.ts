@@ -33,6 +33,7 @@ export class CameraNavigation {
   private first: Scene | undefined
   private last: Scene | undefined
   private panning = false
+  private tap: ((x:number, y:number) => void) | undefined
   private timer: ReturnType<typeof setTimeout> | undefined
   constructor(readonly doc: DonutDocument, private stop: () => void) {}
 
@@ -50,15 +51,19 @@ export class CameraNavigation {
   reset = () => { this.finishWheel(); this.edit(homeView()) }
   zoom(factor: number) { this.finishWheel(); this.edit(zoomView(this.doc.value,factor)) }
 
-  down = (e: PointerEvent) => {
+  /** A short primary tap may select a surface point. A drag or second
+   * pointer always belongs to the camera, including while a tool is armed. */
+  down = (e: PointerEvent, tap?: (x:number,y:number) => void) => {
     const el = e.currentTarget as HTMLElement
     // Switching tools can remove the mini viewfinder during capture.
     if (this.target && !this.target.isConnected) this.end()
+    if (this.points.size) this.tap = undefined
     if ((this.target && this.target !== el) || this.points.size >= 2 || e.button < 0 || e.button > 2) return
     e.preventDefault()
     if (!this.points.size) {
       this.finishWheel()
       this.target = el
+      this.tap = e.button===0 ? tap : undefined
       this.first = this.last = undefined
       this.panning = e.button === 1 || (e.button === 0 && this.pan && !e.shiftKey)
       el.focus({preventScroll:true})
@@ -72,6 +77,8 @@ export class CameraNavigation {
     if (this.last && this.doc.value !== this.last) { this.end(); return }
     const after = {x:e.clientX,y:e.clientY}
     if (before.x===after.x && before.y===after.y) return
+    if (this.tap && Math.hypot(after.x-before.x,after.y-before.y)<6) return
+    this.tap = undefined
     const rect = this.target.getBoundingClientRect()
     if (!rect.width || !rect.height) { this.end(); return }
     const w = rect.width, h = rect.height
@@ -91,6 +98,7 @@ export class CameraNavigation {
   private end(cancel = false) {
     const element = this.target
     const ids = [...this.points.keys()]
+    this.tap = undefined
     this.points.clear()
     this.target = undefined
     for (const id of ids) if (element?.hasPointerCapture(id)) element.releasePointerCapture(id)
@@ -103,8 +111,11 @@ export class CameraNavigation {
   up = (e: PointerEvent) => {
     if (!this.points.has(e.pointerId)) return
     if (e.type==='pointercancel') { this.end(true); return }
+    const start = this.points.get(e.pointerId)!
+    const tap = this.tap
     this.points.delete(e.pointerId)
     if (!this.points.size) this.end()
+    if (tap && e.type==='pointerup' && Math.hypot(e.clientX-start.x,e.clientY-start.y)<6) tap(e.clientX,e.clientY)
   }
   wheel = (e: WheelEvent) => {
     e.preventDefault()

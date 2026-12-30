@@ -58,6 +58,26 @@ Apply waves commits the mix. Cancel mix returns to the original scene.
 
 ## Take measurements
 
+Choose **Pins** beside Camera. Pick a swatch or the custom color square, then tap
+the surface once per stop. **Auto** cycles through six colors. Drag to orbit and
+choose **Done** to stop dropping. For a hidden point use **Coordinate map**.
+Select a number to change the name or color, type exact coordinates, or choose
+**Move** and tap its destination. **Edit** also sends the selected point to Inspector,
+Compass or Arc.
+
+* **Route** reorders stops, closes the loop, and compares total length with straight
+  chords. Closed loops show projected and triangle fan areas in space. A folded fan
+  can overlap. These values do not give curved surface area.
+* **Calipers** compares any two stops, including slope, azimuth, field difference and
+  phase. **Pin at ½** adds a sample halfway in route coordinates. Scrub the
+  height profile and pin a percentage to mark a point along the route.
+* **3-point** measures the angle at the middle point, triangle and planar circle
+  through three pins, including the arc that goes through the vertex.
+
+Every surface keeps its own set of up to 32 pins. **CSV** exports the current set
+with readings. **Workspace → Files → Save scene** preserves all sets and the A/B mix.
+Switching presets leaves surveys alone. **Clear pins** affects just this surface.
+
 Move the endpoints in Ruler and compare the chord with the route over the surface.
 Move the pin in Protractor to change the vertex. Set the radius with Compass, then
 use Arc to change the starting bearing and sweep. Inspector shows the local surface
@@ -67,7 +87,7 @@ before relief. Try Encyclopedia → Research → Compass experiment to check the
 ## Find a tool
 
 Each of the nine apps has one window. The Presets button always goes to Browse.
-The other apps remember their selected tabs. The launcher searches all 38 tools and
+The other apps remember their selected tabs. The launcher searches all 39 tools and
 the preset names. Selecting a preset there opens it for inspection. For example, searching for Compass goes straight to
 Measure → Compass. Switching tabs leaves the document and running experiments alone.
 
@@ -76,7 +96,7 @@ Measure → Compass. Switching tabs leaves the document and running experiments 
 | Wave Lab | Numbers, Waves, Number Chart, Operations, Codes |
 | Surface | Shape, Camera, Paint, Relief, Spread |
 | Presets | Browse 108, A/B mix |
-| Measure | Ruler, Arc, Compass, Protractor, Path (Measure) |
+| Measure | Pins, Ruler, Arc, Compass, Protractor, Path (Measure) |
 | Inspector | Inspector, Position, Plane (Complex Plane), Working (The Maths) |
 | Graphs | Scope, X-Y, Corkscrew, Path coil (Path Corkscrew), Length (Path Length), Turns (Direction & Count) |
 | Maths | Calculator, Calculus, Read Back, Pull a Number, Research |
@@ -99,7 +119,7 @@ across all nine apps.
 | Desktop and Workspace | Studio desktop, windows, tabs, icons, focus routing and text downloads. Core history, parameters, search and fields | Grouping the tools, ownership of scene values, JSON validation and camera gestures |
 | Wave Lab and Surface | Core dials, ranges, toggles and choices. Studio exact numeric input | Wave rows, phase, shapes, paint, lift, analytic surface coordinates and Three.js rendering |
 | Presets | Core preset storage, search and sweep clock. Studio preset editor, stars, library filters and A/B fader | Original catalogs, scene versus list behavior, preview, point interpolation, wave blending and surface dissolve |
-| Measure and Inspector | Core vector operations, angles and path length. Studio exact numeric input | Parameterization, seam crossing, local basis, arcs and surface measurements |
+| Measure and Inspector | Core vectors, angles, path length, chord polygons, three-point circles and color picker. Studio numeric input and CSV downloads | Parameterization, seam crossing, local basis, arcs and surface measurements |
 | Graphs and Maths | Core Fourier transform, projection vectors and controls. Studio chart keyboard navigation | Complex samples, signed plots, calculus, phase, reconstruction and the calculator |
 | Library | Core search and fields. Studio reader history, toolbar, chart keys, canvas and CSV downloads | Articles, source records, worked formulas, guided steps and research datasets |
 

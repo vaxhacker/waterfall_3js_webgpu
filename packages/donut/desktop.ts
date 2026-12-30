@@ -64,6 +64,11 @@ export class DonutDesktop extends LitElement {
       void this.launch(browse ? 'presets' : 'mix')
       return
     }
+    if (e.key==='Escape' && this.tools.pins.mode!=='off') {
+      e.preventDefault()
+      this.tools.pins.arm('off')
+      return
+    }
     if (e.key === 'Escape' && !this.hiddenApps && this.desktop.active) {
       e.preventDefault()
       this.desktop.close(this.desktop.active)
@@ -129,7 +134,33 @@ export class DonutDesktop extends LitElement {
     row?.querySelector<HTMLElement>('input,select,button')?.focus({ preventScroll: true })
   }
 
+  private get pinView() {
+    return this.desktop.active===this.workspace.owner('pins') && this.workspace.selected('measurement')==='pins'
+  }
+
+  private readonly placePin = (x:number,y:number) => {
+    const s = this.model.value
+    const layers = s.mix && mixLayers(s.mix)
+    const second = layers?.dual && layers.t>=.5 && layers.t<1
+    const renderer = second ? this.secondary : this.surface
+    const pins = this.tools.pins
+    if (pins.mode==='off') return
+    if (pins.mode==='drop') {
+      const dots = this.find(second ? '#second-labels' : '#labels').querySelectorAll<HTMLElement>('[data-pin]')
+      for (const el of dots) {
+        if (el.style.visibility!=='visible' || el.style.opacity!=='1') continue
+        const r = el.getBoundingClientRect()
+        if (Math.hypot(x-r.left-r.width/2,y-r.top-r.height/2)<=r.width/2+2) {
+          pins.choose(Number(el.dataset.pin))
+          return
+        }
+      }
+    }
+    pins.place(sample(s,() => renderer?.engine.pick(x,y) ?? null))
+  }
+
   protected override updated() {
+    if (!this.pinView && this.tools.pins.mode!=='off') this.tools.pins.arm('off')
     if (this.visibleApp !== this.desktop.active) {
       this.visibleApp = this.desktop.active
       this.renderRoot.querySelector('.quick[data-active]')?.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -155,15 +186,16 @@ export class DonutDesktop extends LitElement {
       }
     }
     const layers = s.mix && mixLayers(s.mix)
+    const selected = this.pinView ? this.tools.pins.current?.id : undefined
     const pane = this.find('#second')
     if (layers?.dual && layers.t > 0 && layers.t < 1) {
       this.secondary ??= new DonutRenderer(pane,this.find('#second-labels'))
-      this.surface.draw({ ...s, ...layers.a, labels:s.labels && layers.t < .5 })
-      this.secondary.draw({ ...s, ...layers.b, labels:s.labels && layers.t >= .5 })
+      this.surface.draw({ ...s, ...layers.a, labels:s.labels && layers.t < .5 },layers.t<.5 ? selected : null)
+      this.secondary.draw({ ...s, ...layers.b, labels:s.labels && layers.t >= .5 },layers.t>=.5 ? selected : null)
       pane.style.opacity = String(layers.opacity)
     } else {
       pane.style.opacity = '0'
-      this.surface.draw(s)
+      this.surface.draw(s,selected)
     }
     if (!layers?.dual && this.secondary) {
       this.secondary.dispose()
@@ -203,20 +235,30 @@ export class DonutDesktop extends LitElement {
       }
     }
     const camera = this.tools.cameraControl
-    const setPan = (mode:boolean) => { camera.pan=mode; this.requestUpdate() }
+    const pins = this.tools.pins
+    const placing = pins.mode!=='off'
+    const setPan = (mode:boolean) => { camera.pan=mode; pins.arm('off') }
+    const drop = async () => {
+      if (placing) { pins.arm('off'); return }
+      this.tools.stop()
+      await this.launch('pins')
+      pins.arm('drop')
+    }
     return html`<main id="stage" class=${clear ? 'full' : ''} tabindex="0" aria-label="Surface view"
         aria-description="Drag to orbit, scroll or pinch to zoom. Middle drag or two fingers to pan. Home resets."
-        @pointerdown=${camera.down} @pointermove=${camera.move} @pointerup=${camera.up}
+        @pointerdown=${(e:PointerEvent) => camera.down(e,placing ? this.placePin : undefined)} @pointermove=${camera.move} @pointerup=${camera.up}
         @pointercancel=${camera.up} @lostpointercapture=${camera.up} @wheel=${camera.wheel}
         @keydown=${camera.key} @keyup=${camera.commit} @blur=${camera.commit} @contextmenu=${(e:Event) => e.preventDefault()}
-        @dblclick=${camera.reset} ?data-pan=${camera.pan}>
+        @dblclick=${placing ? undefined : camera.reset} ?data-pan=${camera.pan} ?data-dropping=${placing}>
       <div id="labels"></div><div id="second"><div id="second-labels"></div></div>
       ${s.paintAll ? html`<div class="quad">${['Direction','X','Y','Length'].map(name => html`<b>${name}</b>`)}</div>` : ''}
       </main>
       <div class=${'camera-bar glass'+(clear?' full':'')} role="group" aria-label="Camera controls">
         <button aria-label="Camera settings" title="Camera settings" @click=${() => this.launch('camera')}>${icon('camera',17)} Camera</button>
-        ${toggleButton({text:'Orbit',pressed:!camera.pan}, () => setPan(false))}
-        ${toggleButton({text:'Pan',pressed:camera.pan}, () => setPan(true))}
+        <button title="Drop pins on the surface" aria-label="Pin drops" aria-pressed=${placing} @click=${drop}>
+          ${placing ? 'Done' : 'Pins'}</button>
+        ${toggleButton({text:'Orbit',pressed:!placing && !camera.pan}, () => setPan(false))}
+        ${toggleButton({text:'Pan',pressed:!placing && camera.pan}, () => setPan(true))}
         <button aria-label="Zoom out" title="Zoom out" @click=${() => camera.zoom(.8)}>−</button>
         <button aria-label="Zoom in" title="Zoom in" @click=${() => camera.zoom(1.25)}>+</button>
         <button title="Reset camera" @click=${camera.reset}>Home</button>

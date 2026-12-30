@@ -321,9 +321,10 @@ export function wrapCoord(c: { min: number; max: number; wraps: boolean }, w: nu
 export function wrapPosition(shape: Pick<Shape, 'family' | 'u' | 'v'>, p: { u: number; v: number }): { u: number; v: number } {
   if (shape.family === 'strip') {
     const r = shape.u.max - shape.u.min;
-    const k = Math.floor((p.u - shape.u.min) / r);
+    let k = Math.floor((p.u - shape.u.min) / r);
     let u = p.u - k * r;
-    if (u >= shape.u.max) u = shape.u.min; // rounding at exactly 360°
+    // A tiny negative u can round up to 360 after subtraction. Carry the turn too.
+    if (u >= shape.u.max) { u = shape.u.min; k++; }
     const flip = k % 2 !== 0;
     return { u, v: flip ? shape.v.min + shape.v.max - p.v : p.v };
   }

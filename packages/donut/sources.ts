@@ -9,6 +9,10 @@ export const sources = {
   alias: cite('L. N. Trefethen and J. A. C. Weideman (2014). The Exponentially Convergent Trapezoidal Rule. SIAM Review 56, 385–458.',
     'https://people.maths.ox.ac.uk/trefethen/sirev56-3_385.pdf#page=11',
     '§3, equations 3.7–3.10 and Figure 3.1 explain why a uniform grid retains integer multiples of its sample count. Our studies apply this after turning back by k.'),
+  inscribed: cite('Wolfram MathWorld · Inscribed Angle','https://mathworld.wolfram.com/InscribedAngle.html',
+    'Relates the angle at the middle pin to the central angle of the opposite arc.'),
+  polygon: cite('Wolfram MathWorld · Polygon Area','https://mathworld.wolfram.com/PolygonArea.html',
+    'Signed planar areas of the projections of the chord polygon.'),
   circle: cite('Wolfram MathWorld · Small Circle', 'https://mathworld.wolfram.com/SmallCircle.html',
     'Geometry of the intersection of a sphere with an offset plane. The paired polygon comparison is derived here.'),
   metric: cite('Eric W. Weisstein · First Fundamental Form', 'https://mathworld.wolfram.com/FirstFundamentalForm.html',
@@ -41,6 +45,8 @@ export const sources = {
 export function references(article: Article): Citation[] {
   const { title: t, section } = article
   const s = sources
+  if (t==='Pins' || t==='Pin geometry') return [s.length,s.polygon,s.inscribed,s.sector]
+  if (t==='Reversing a Möbius ruler') return [s.twist,s.length,s.original]
   if (/^(Ruler|Inspector|Protractor|Metric and length)/.test(t)) return [s.metric,s.length,s.original]
   if (/^Compass/.test(t)) return [s.circle,s.length,s.original]
   if (t === 'Arc') return [s.length,s.sector,s.original]

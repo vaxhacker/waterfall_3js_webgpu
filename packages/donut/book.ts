@@ -11,7 +11,7 @@ import { references, sources } from '@waterfallsim/donut/sources'
 import { PRESETS, SHAPES, SHAPE_IDS, presetById, type ShapeId } from '@waterfallsim/donut/math'
 import { preview } from '@waterfallsim/donut/preview'
 import { opening, position, presetScene, type Scene } from '@waterfallsim/donut/scene'
-import { tableCsv } from '@waterfallsim/donut/research'
+import { seamSurvey, tableCsv } from '@waterfallsim/donut/research'
 import { arrows } from '@waterfallsim/donut/plots'
 import { calculusView } from '@waterfallsim/donut/laboratory'
 
@@ -152,9 +152,10 @@ export class DonutBook {
   private data() {
     const d = studies()
     return html`<section><h3>Replicate these studies</h3>
-      <p>Run gridSurvey(), phaseSweep(), cuspSurvey() and compassSurvey() from the public research module. Download the rows computed here. Columns before and after are absolute errors, in units of the wave amount. Offset is in grid spacings. Cusp errors and refinement are means. Compass ratios divide by 2πr or the measured sheet perimeter.</p>
+      <p>Run gridSurvey(), phaseSweep(), cuspSurvey(), compassSurvey() and seamSurvey() from the public research module. Download the rows computed here. Columns before and after are absolute errors, in units of the wave amount. Offset is in grid spacings. Cusp errors and refinement are means. Compass ratios divide by 2πr or the measured sheet perimeter.</p>
       <div class="buttons">${([['grids',d.grid.rows], ['origins',d.phase.rows], ['cusps',d.cusps.rows], ['compass',d.compass.rows]] as const).map(([id,rows]) =>
-        html`<button @click=${() => exportData(id,rows)}>${id} · ${rows.length} CSV</button>`)}</div></section>`
+        html`<button @click=${() => exportData(id,rows)}>${id} · ${rows.length} CSV</button>`)}
+        <button @click=${() => exportData('seam',seamSurvey().rows)}>seam · 899 CSV</button></div></section>`
   }
 
   render(s: Scene, controls: ControlReading[], calculator: () => TemplateResult, research: () => TemplateResult) {

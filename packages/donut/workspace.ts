@@ -15,7 +15,7 @@ export const appGroups: readonly AppGroup[] = [
   { id:'wave-lab', title:'Wave Lab', tools:['numbers','waves','chart','ops','codes'] },
   { id:'gallery', title:'Presets', tools:['presets','mix'] },
   { id:'surface', title:'Surface', tools:['shape','camera','paint','relief','spread'] },
-  { id:'measurement', title:'Measure', tools:['ruler','arc','compass','protractor','measure'] },
+  { id:'measurement', title:'Measure', tools:['pins','ruler','arc','compass','protractor','measure'] },
   { id:'inspection', title:'Inspector', tools:['inspector','probe','arrows','math'] },
   { id:'graphs', title:'Graphs', tools:['scope','xy','corkscrew','loop-coil','length','turns'] },
   { id:'analysis', title:'Maths', tools:['calculator','calculus','spectrum','pull','research'] },
