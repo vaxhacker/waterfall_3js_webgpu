@@ -43,13 +43,7 @@ export class ParameterControl {
   }
   private start = (key: Control, e: PointerEvent) => {
     const input = e.composedPath()[0]
-    if (
-      e.button ||
-      e.ctrlKey ||
-      !(input instanceof HTMLInputElement) ||
-      input.type !== 'range' ||
-      !this.book
-    )
+    if (e.button || e.ctrlKey || !(input instanceof HTMLInputElement) || input.type !== 'range' || !this.book)
       return
     if (this.grip || (this.held && this.aborted?.pointer !== e.pointerId)) {
       e.preventDefault()
