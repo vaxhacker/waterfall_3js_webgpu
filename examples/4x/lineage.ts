@@ -42,6 +42,7 @@ export interface Archive {
   faiths: { name: string; doctrine: (typeof doctrines)[number]; head: number; office: string }[]
   states: number[]
   families: boolean
+  courtship?: 'realm' | 'galaxy'
   illness: boolean
   inheritance: boolean
 }
@@ -385,6 +386,110 @@ export function faithAt(g: Galaxy, p: Planet) {
   const state = a.states[p.owner]!
   return (p.faith ?? state) === state ? a.faiths[state] : undefined
 }
+export function setCourtship(g: Galaxy, mode: 'off' | 'rulers' | 'realm' | 'galaxy') {
+  if (!['off', 'rulers', 'realm', 'galaxy'].includes(mode)) throw Error('Choose a courtship mode.')
+  const a = ensureFamilies(g)
+  a.families = mode !== 'off'
+  if (mode === 'realm' || mode === 'galaxy') a.courtship = mode
+  else delete a.courtship
+}
+
+function arrangeFamilies(g: Galaxy) {
+  const a = g.archive!
+  // Reserve places for pending births, including those arranged by the player.
+  const expecting = new Set<number>()
+  const counts = new Map<number, number>()
+  let room = 100000 - a.people.length
+  for (const [id, p] of a.people.entries()) {
+    if (p.pregnancy) {
+      expecting.add(id).add(p.pregnancy.other)
+      room--
+    }
+    for (const k of new Set([...p.parents, ...p.adopted])) counts.set(k, (counts.get(k) ?? 0) + 1)
+  }
+  const ready = (id: number) => {
+    const p = a.people[id]!
+    return living(p) && !p.ill && !expecting.has(id) && years(g, p) >= 21 && (counts.get(id) ?? 0) < 2
+  }
+  const expect = (id: number, other: number) => {
+    conceive(g, id, other)
+    expecting.add(id).add(other)
+    room--
+  }
+
+  // Hereditary titles retain their own three-year calendar, even in a small court.
+  const rulers = new Set<number>()
+  for (const t of a.titles) {
+    const f = g.factions[t.realm]!
+    const id = t.holder
+    if (f.extinct || !hereditary(f.government) || id < 0 || rulers.has(id)) continue
+    rulers.add(id)
+    if (!ready(id)) continue
+    let other = spouse(a, id)
+    if (other < 0) {
+      if (room < 3 || a.unions.length >= 100000) continue
+      other = citizen(g, a.people[id]!.realm, 27)
+      room -= 3
+      marry(g, id, other)
+    }
+    if (room <= 0 || g.turn % 36 !== 0 || expecting.has(other) || a.people[other]!.ill) continue
+    if (eligible(g, id, other)) expect(id, other)
+  }
+  if (!a.courtship) return
+
+  const married = new Set<number>()
+  const exes = new Set<string>()
+  for (const u of a.unions) {
+    if (u.end === null) married.add(u.a).add(u.b)
+    else if (u.reason === 'Divorce') exes.add(u.a + '/' + u.b).add(u.b + '/' + u.a)
+  }
+  const available = (id: number) => {
+    const p = a.people[id]!
+    return (
+      !rulers.has(id) && !g.factions[p.realm]!.extinct && ready(id) && p.health >= 35 && years(g, p) <= 45
+    )
+  }
+  // Rotate a bounded guest list so a large archive need not compare every pair.
+  const guests: number[] = []
+  const seats = g.factions.map(() => 12)
+  const start = pick(g.seed + g.turn, 0, a.people.length)
+  for (let i = 0; i < a.people.length; i++) {
+    const id = (start + i) % a.people.length
+    const realm = a.people[id]!.realm
+    if (seats[realm]! > 0 && !married.has(id) && available(id)) {
+      guests.push(id)
+      seats[realm] = seats[realm]! - 1
+    }
+  }
+  const matched = new Set<number>()
+  for (const id of guests) {
+    if (a.unions.length >= 100000) break
+    const realm = a.people[id]!.realm
+    if (matched.has(realm)) continue
+    const match = (foreign: boolean) =>
+      guests.find(k => {
+        const other = a.people[k]!.realm
+        if ((realm !== other) !== foreign || matched.has(other) || exes.has(id + '/' + k)) return false
+        return eligible(g, id, k)
+      })
+    const other = (a.courtship === 'galaxy' ? match(true) : undefined) ?? match(false)
+    if (other === undefined) continue
+    marry(g, id, other)
+    matched.add(realm).add(a.people[other]!.realm)
+  }
+
+  const births = new Set<number>()
+  for (const u of a.unions) {
+    if (room <= 0) break
+    if (u.end !== null || Math.floor((g.turn - u.from) / 12) % 3 !== 0) continue
+    const realm = a.people[u.a]!.realm
+    if (a.courtship === 'realm' && a.people[u.b]!.realm !== realm) continue
+    if (births.has(realm) || !available(u.a) || !available(u.b) || !eligible(g, u.a, u.b)) continue
+    expect(u.a, u.b)
+    births.add(realm)
+  }
+}
+
 export function familyTurn(g: Galaxy) {
   const a = g.archive
   if (!a) return
@@ -440,18 +545,7 @@ export function familyTurn(g: Galaxy) {
       }
     }
   }
-  if (!a.families || !annual) return
-  // Only ruling households arrange matches automatically. The designer can
-  // change any union or start a pregnancy anywhere in the registry.
-  for (const t of a.titles) {
-    const f = g.factions[t.realm]!
-    if (f.extinct || !hereditary(f.government) || t.holder < 0) continue
-    const id = t.holder,
-      p = a.people[id]!
-    if (years(g, p) < 21 || p.ill || children(a, id).length >= 2) continue
-    if (spouse(a, id) < 0) marry(g, id, citizen(g, p.realm, 27))
-    if (!p.pregnancy && g.turn % 36 === 0) conceive(g, id, spouse(a, id))
-  }
+  if (a.families && annual) arrangeFamilies(g)
 }
 
 /** One active marriage is enough to link two courts. The benefit never stacks. */

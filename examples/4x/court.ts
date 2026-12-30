@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
-import { note, type Galaxy, type Desk, type Leader } from '@4xsimulator/sdk/model'
+import { date as dates, note, type Galaxy, type Desk, type Leader } from '@4xsimulator/sdk/model'
 import { choose, portrait, text } from '@4xsimulator/sdk/leaders'
 import {
   rule,
@@ -31,7 +31,6 @@ import {
 } from '@4xsimulator/sdk/lineage'
 
 const roles: Leader['role'][] = ['General', 'Scientist', 'Governor', 'Admiral']
-const dates = (n: number) => String(2400 + Math.floor(n / 12)) + ' · ' + String(1 + (n % 12)).padStart(2, '0')
 const name = (a: Archive, k: number) => a.people[k]?.name ?? 'Vacant'
 export const face = (g: Galaxy, k: number, size = 44) => {
   const p = g.archive!.people[k]!
@@ -112,8 +111,10 @@ export function courtApps(d: Desk): DesktopApp[] {
       const p = a.people[k]!
       const all = a.people.flatMap((p, i) => (living(p) ? [i] : []))
       const select = (key: number) => {
+        const selected = d.game.archive?.people[key]
+        if (!selected) return
         d.person = key
-        d.realm = a.people[key]!.realm
+        d.realm = selected.realm
         choice = adoptee = -1
         d.refresh()
       }
@@ -264,10 +265,17 @@ export function courtApps(d: Desk): DesktopApp[] {
             )
               select(n)
           }}>Add courtier and parents</button>
-          ${toggleButton({ text: 'Automatic ruling families', pressed: a.families }, () =>
-            change(x => {
-              x.families = !x.families
-            }, 'Changed family simulation'),
+          ${toggleButton(
+            {
+              text: a.courtship
+                ? 'Automatic families · ' + (a.courtship === 'realm' ? 'Within realms' : 'Across realms')
+                : 'Automatic ruling families',
+              pressed: a.families,
+            },
+            () =>
+              change(x => {
+                x.families = !x.families
+              }, 'Changed family simulation'),
           )}`
       }
       const vitality = () => html`${person}${status}

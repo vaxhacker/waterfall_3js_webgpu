@@ -24,8 +24,20 @@ import {
 import { plans, enqueue, manage, settlePod, loadPod, geology } from '@4xsimulator/sdk/colonies'
 import { moveTo, embark, muster } from '@4xsimulator/sdk/muster'
 import { improve, facilities } from '@4xsimulator/sdk/works'
-import { marry, divorce, adopt, conceive, health, invest } from '@4xsimulator/sdk/lineage'
-import { rule } from '@4xsimulator/sdk/lineage'
+import { kinship } from '@4xsimulator/sdk/kinship'
+import { familyStats } from '@4xsimulator/sdk/pedigree'
+import {
+  marry,
+  divorce,
+  adopt,
+  conceive,
+  health,
+  invest,
+  rule,
+  setCourtship,
+  spouse,
+  years,
+} from '@4xsimulator/sdk/lineage'
 import {
   classPay,
   castes,
@@ -1098,6 +1110,50 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
             a.escort ?? 0,
             contests.indexOf(a.contest ?? contests[0]),
           ),
+      ),
+      tool(
+        read,
+        'get_genealogy',
+        'Trace a family',
+        'Read relatives by id. Defaults to the selected empire’s ruler. Supply other to trace their kinship.',
+        { person, other: person },
+        [],
+        (g, { person, other }) => {
+          const a = g.archive
+          if (!a) throw Error('This galaxy has no family records.')
+          const id = person ?? a.titles.find(t => t.realm === g.player && t.seat < 0)?.holder
+          if (id === undefined || id < 0) throw Error('Vacant office. Supply a person id from get_court.')
+          const p = at(a.people, id, 'person')
+          if (other !== undefined) at(a.people, other, 'person')
+          const stats = familyStats(a, id)
+          return {
+            person: id,
+            name: p.name,
+            house: p.house,
+            realm: p.realm,
+            age: years(g, p),
+            born: p.born,
+            died: p.died,
+            parents: p.parents.slice(),
+            adopted: p.adopted.slice(),
+            spouse: spouse(a, id),
+            children: stats.levels[0] ?? [],
+            siblings: stats.siblings,
+            descendants: stats.descendants.length,
+            generations: stats.generations,
+            courtship: a.families ? (a.courtship ?? 'rulers') : 'off',
+            ...(other !== undefined && { other, kinship: kinship(a, id, other) }),
+          }
+        },
+      ),
+      tool(
+        write,
+        'set_courtship',
+        'Automatic courtship',
+        'Choose automatic family growth for rulers, within realms, across realms or off.',
+        { mode: choice(['off', 'rulers', 'realm', 'galaxy'] as const) },
+        ['mode'],
+        (g, { mode }) => setCourtship(g, mode),
       ),
       tool(
         write,

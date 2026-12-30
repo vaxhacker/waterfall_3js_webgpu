@@ -13,7 +13,7 @@ npm run test:sdk:studio -- --keep --check
 
 Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
-For a direct start, add `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes seven branching scenarios. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
+For a direct start, add `#genealogy`, `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes branching scenarios. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
 
 ## Take a tour
 
@@ -75,6 +75,7 @@ Use `get_experiment({faction:0})` to inspect the bit values, active permissions,
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Galaxy, Camera, Graphics                                   | Generate star charts by seed, edit jump lanes and star positions, fly, rotate the map and adjust image quality.                                      |
 | Realm & Pops                                               | Follow a planet from its population, jobs and supplies to its ruler, heirs, accounts, garrisons and event history.                                   |
+| Genealogy                                                  | Trace relatives, compare two people, inspect a lifetime or simulate generations of court marriages.                                                  |
 | Dynasty, Family Tree, Life & Health, Faiths                | Create noble titles, marry, adopt, choose a succession law, simulate a health crisis or elect a religious leader.                                    |
 | Species Designer, Magic, Traditions, Achievements          | Design a species and climate affinity, study spells and traditions, or view milestones across a simulation branch.                                   |
 | Starships, System Works, Planet Works, Planet Battle       | Place fleets, assign officers, harvest landmark deposits, build habitats and lead planetary landings.                                                |
@@ -111,6 +112,35 @@ Select the capital of the Cinder March and open **Realm & Pops**. Selecting a wo
 - **Realm** shows the title holder, house, next heir, health, faith, levies and recent events. Open a court app from this panel to carry the selection across. A minor, a vacant title, a sick ruler or a recent levy can prevent a muster. **Garrisons** still lets the designer place soldiers directly.
 - **Pops & jobs** divides the local headcount into workers, idle residents and dependents. Adjust population or prioritize an occupation. Training, migration, taxes, hardship, local living conditions and military pressure influence subsequent months. Ordinary residents are counted in groups. Individual family and health records cover named people.
 - **Economy** projects next month’s output and accounts for buildings, local troop costs, private income, payroll tax and public spending. Planets share supplies across their empire. One planet can feed another. Foundry capacity needs both ore and energy. Transit, fleets, trade, refining and interest settle at empire level. **Census** provides the same local balances side by side.
+
+## Follow a family
+
+Open **Apps → Genealogy** or start the standalone page with `#genealogy`. In the companion **Genealogy.html**, Tala Bellmetal already holds the crown of the Cinder March. Select Neri, Tala’s eldest child, and choose **Life & titles** to see the marriage to Lio, the expected birth and Neri’s place in the succession. Use **History** to compare the three outcomes in **07 - House Bellmetal.json**. Neri takes the crown after three years in each one. The next heir depends on whether Neri married abroad, married at home or adopted Kest. The example starts with two trading empires, automated empire decisions off and illness off.
+
+- **Tree** centers on one person. Select a portrait to follow a parent, spouse or child. A double gold line marks a current marriage. Use **Find person** to search by name, house, realm or exact record number such as `#48`. Numbers distinguish people who share a name.
+- **Generations** counts each relative once, including adopted children. A person with two routes back to the same ancestor appears at the nearest generation. The depth measures the longest chain.
+- **Kinship** describes the second person’s relationship to the first. Select **Change comparison** to find someone else. Swap them to read the path in reverse. The path follows known parents or adoption first, then marriage connections. A shared house name alone proves nothing.
+- **Life & titles** uses dated family and title records on the current branch. Adoption affects succession immediately, but the archive has no adoption date. Use **Family Tree** to arrange marriages, start pregnancies, adopt or legitimize a child, and **Dynasty** to change the law.
+
+Set **Automatic courtship** and choose **Advance galaxy**. The button pauses playback and runs the entire galaxy for 1, 5, 25 or 50 years in one undo step. Try **Across realms** for 25 years, inspect Tala’s grandchildren, then undo the run and repeat with **Within realms**. Ordinary population groups remain in Realm & Pops. Genealogy follows named people.
+
+| Automatic courtship | What happens each year                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Off                 | No new automatic marriages or pregnancies. Existing pregnancies still reach their due dates.                                                 |
+| Rulers only         | Hereditary rulers arrange their own families. This is the original setting for new galaxies and older saves with automatic families enabled. |
+| Within realms       | Rulers keep their schedule. Other eligible courtiers marry and start families within their realm.                                            |
+| Across realms       | Courtiers prefer a match from another realm and can marry locally if no foreign match is available.                                          |
+
+The wider modes consider up to twelve singles per active realm each year. Eligible courtiers are unrelated, aged 21–45, free of illness, at 35 health or above, expecting no child and raising fewer than two recorded children, including adoptions. Each realm can join one extra marriage and start one extra pregnancy each year. Couples are considered in the wedding year and every third year thereafter. A birth follows nine months later. Matches can affect alliances, trade and the order of inheritance. Changing the setting leaves existing marriages intact.
+
+WaterfallScript uses the same rules. `get_genealogy()` starts at the selected empire’s ruler. Use `get_court({faction:1})` for IDs. This example changes courtship and traces Neri’s relationship to Tala in the Bellmetal scenario.
+
+```js
+set_courtship({ mode: "galaxy" });
+get_genealogy({ person: 24, other: 48 });
+```
+
+The other modes are `"realm"`, `"rulers"` and `"off"`. **Galaxy Files → Save simulation** preserves the setting and every branch.
 
 ## Houses, faith and ships
 
