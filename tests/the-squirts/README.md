@@ -98,3 +98,21 @@ node tests/the-squirts/masks.mjs .cache/masked 1973
 This creates 24 dry/X/Y trios in 48 kHz, 16-bit stereo. Give listeners only the WAV directory. Keep the adjacent `masked.key.json` private until votes and timestamps are recorded. The first 21 trios compare devices within a family. The last three reverse a seven-device chain. Order is randomized by seed.
 
 The key includes untreated measurements, endpoint warnings, audition gains and identities. Each trio uses a common RMS target with sample peaks at or below 0.7. Only the listening copies get an 80 ms fade. Time effects get 5.5 seconds. Listen at a comfortable level, check attacks and releases, and repeat in mono. A preference at one setting is a reason to investigate. Repeat a suspected glitch with static controls, another rate and the raw output before editing DSP.
+
+## MIDI
+
+Run the Music generator sweep with a new output directory. Use Node from the checkout root. No physical MIDI connection is needed. Leave off `--only` to exercise the entire generator bank.
+
+```sh
+run=$(mktemp -d "$TMPDIR/midi.XXXXXXXX")
+node tests/the-squirts/midi.mjs --out "$run/midi" --only catchwater,fourfalls
+```
+
+For a byte and time comparison against an offline browser render, collect the matching audio trials first. Use the same prepared bank for both commands.
+
+```sh
+node tests/the-squirts/devices.mjs --only catchwater,fourfalls --seed 1983 --out "$run/audio"
+node tests/the-squirts/midi.mjs --only catchwater,fourfalls --audio "$run/audio" --out "$run/paired"
+```
+
+Check `summary.json` for trial counts, exact matches, overlaps and errors. Without an audio reference, matched and exact counts stay at zero. Each generator file contains patch responses, pitch, velocity, gate, note edges in microseconds, channel changes and controller messages. The run decodes format-0 clips and records scheduled messages in a virtual port. Each trial’s `packets` array contains the scheduled time in microseconds followed by the exact MIDI bytes passed to the port. The input listener receives those same packets in order. The input sweep in `input.json` checks the app's control decoder, simulated hot-plug and program, pressure, bend, note and controller messages on all 16 channels. Input replay checks order and levels. The output queue test checks timing. A match between these software paths cannot establish physical latency or how a particular receiver handles repeated unisons.

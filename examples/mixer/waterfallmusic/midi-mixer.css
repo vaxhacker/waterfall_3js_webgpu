@@ -494,3 +494,32 @@ input::-moz-range-thumb {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
+
+.strips[data-routing] {
+  grid-template-columns: 52px repeat(16, minmax(105px, 1fr));
+  width: max-content;
+  min-width: 100%;
+}
+.strips[data-routing] :is(section,aside) {
+  grid-template-rows: 23px 40px 22px 27px 17px 120px 20px 23px;
+}
+.strips[data-routing] .midi-to {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 3px;
+}
+.strips[data-routing] .midi-to span {display:none}
+.strips[data-routing] .midi-to select {
+  font: 600 11px system-ui,sans-serif;
+  color:var(--ink);
+  width: 100%;
+  max-width: 100px;
+  min-width: 0;
+  background: #d6f6ed;
+  border-radius: 3px;
+  border: 1px solid #285660;
+  padding: 3px;
+  text-overflow:ellipsis;
+  min-height: 34px;
+}

@@ -1,3 +1,4 @@
+import { routeReading } from '@waterfallsim/studio/scene/device-routes'
 import { instrumentFor, instruments } from '@waterfallsim/studio/ui/instrument-catalog'
 import { ownerIcon } from '@waterfallsim/studio/ui/app-activity'
 import { html, nothing } from 'lit'
@@ -142,7 +143,7 @@ export class InputTargets extends SettingsPanel {
     const { quiet, peak } = predict(this.base, key, lane, amount, range)
     if (quiet === peak) return 'No travel'
     const [, low, high] = controls[key]
-    const live = this.settings[key]
+    const live = routeReading(this.settings,key)
     if (live <= low || live >= high) return 'At limit'
     return ''
   }
@@ -159,7 +160,7 @@ export class InputTargets extends SettingsPanel {
     const showOwner = owner && !label.startsWith(owner)
     const read = scoreSource(lane) ? level === undefined ? 'Follows pattern' : 'Pattern ' + measured(level)
       : measured(input) + ' → ' + (trigger ? 'Pulse ' : 'Envelope ') + measured(level)
-    const base = display(key,this.base[key]), live = display(key,this.settings[key])
+    const base = display(key,routeReading(this.base,key)), live = display(key,routeReading(this.settings,key))
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode,this.simulation())}</b>

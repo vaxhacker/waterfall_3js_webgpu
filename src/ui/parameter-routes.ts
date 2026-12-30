@@ -28,8 +28,8 @@ export const lfoColors: Record<Channel, string> = {
   D: '#ffe675',
 }
 
-export function routeSockets(s: Settings, key: Parameter, label: string, scene?: object, compact = false, pin: unknown = nothing) {
-  return html`<parameter-routes .compact=${compact} .scene=${scene} .param=${key} .label=${label} .sources=${s}
+export function routeSockets(s: Settings, key: Parameter, label: string, scene?: object, compact = false, pin: unknown = nothing, value?: number) {
+  return html`<parameter-routes .compact=${compact} .value=${value} .scene=${scene} .param=${key} .label=${label} .sources=${s}
     .mask=${s.routes[key] ?? 0} .amounts=${s.routeAmounts?.[key]}
     .ranges=${s.routeRanges?.[key]}>${pin}</parameter-routes>`
 }
@@ -329,7 +329,11 @@ export class ParameterRoutes extends LitElement {
     const sc = bit === 16
     const channel = sc ? undefined : channels[Math.log2(bit)]
     const name = sc ? 'SC' : 'LFO ' + channel
-    const base = this.chain?.base?.() ?? this.sources ?? defaults
+    const settings = this.chain?.base?.() ?? this.sources ?? defaults
+    // An embedded instrument owns its rest value in a nested patch.
+    // Project it only while this editor is open, including SC previews.
+    const base: Settings = this.value !== undefined && this.param.startsWith('audioDevice.')
+      ? Object.assign(Object.create(settings), { [this.param]: this.value }) : settings
     const amount = this.amounts?.[bit] ?? 1
     const depth = channel ? this.sources?.[`depth${channel}`] : undefined
     return keyed(editor, html`<div class="amount route-panel" popover=${this.docked ? nothing : 'manual'} role="group"

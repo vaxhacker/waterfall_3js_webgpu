@@ -36,7 +36,8 @@ export function measure(input, output, rate) {
     high += (x-c)**2 + (y-d)**2
     residual += (x-input.l[i])**2 + (y-input.r[i])**2
   }
-  const rms = (power, length = n) => Math.sqrt(Math.max(0, power) / (2 * length))
+  // A sampler clip can end on its final clock boundary, with no post-roll.
+  const rms = (power, length = n) => length === 0 ? 0 : Math.sqrt(Math.max(0, power) / (2 * length))
   return [peak, rms(ll + rr), Math.max(Math.abs(dcL), Math.abs(dcR)) / n, step, stepFrame, first,
     rms((ll + rr - 2*lr) / 2), ll && rr ? lr / Math.sqrt(ll * rr) : 0, rms(tail, n-stop),
     rms(late, n-end), rms(low), rms(body), rms(high), rms(residual), over].map(rounded)

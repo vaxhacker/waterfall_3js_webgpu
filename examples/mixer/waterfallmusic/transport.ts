@@ -1,3 +1,4 @@
+import { renderDrums } from '@waterfallmusic/sdk/receiver'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
@@ -22,12 +23,13 @@ function clips(
 ) {
   return deck.patchClips(ctx, [input(mix, 'Field'), input(mix, 'Grains')], start, offset, live, cycle)
 }
-/** Render the two note receivers before reading the start clock. An expensive
+/** Render the note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderParts(song: MusicProject, sources = song) {
   return {
     Wf33: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
     Grains: sources.sampler.render(song.sequence),
+    Drums: renderDrums(song.sequence),
     score: song.sequence,
   }
 }
@@ -48,7 +50,7 @@ function startParts(
     active.length = 0
   }
   try {
-    for (const id of ['Wf33', 'Grains'] as const) {
+    for (const id of ['Wf33', 'Grains', 'Drums'] as const) {
       const buffer = parts[id]
       if (!buffer) continue
       const voice = ctx.createBufferSource()
@@ -216,6 +218,7 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
+    this.project.sequence.advanceGenerators(t)
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.voices?.schedule()

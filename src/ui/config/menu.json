@@ -225,6 +225,84 @@
           "interface",
           "bindings"
         ]
+      },
+      {
+        "heading": "Waterfall instruments",
+        "family": "Sound",
+        "ids": [
+          "cinderpool",
+          "trailglass",
+          "gritmill",
+          "sluicebox",
+          "stackshack",
+          "looptavern",
+          "tinharp",
+          "fogparlor",
+          "foreverfalls",
+          "glaciermill",
+          "glasslake",
+          "floodbell",
+          "eightings",
+          "foldwater",
+          "beaconrock",
+          "slatequarry",
+          "facets",
+          "windover",
+          "mouthriver",
+          "murmur",
+          "confluence",
+          "ripplewell",
+          "undertide",
+          "watershed"
+        ]
+      },
+      {
+        "heading": "Waterfall effects",
+        "family": "Sound",
+        "ids": [
+          "mangrove",
+          "cavern",
+          "threeweirs",
+          "opalfall",
+          "spillway",
+          "shoal",
+          "ferry",
+          "fourotters",
+          "wildrice",
+          "millwheel",
+          "bentreed",
+          "icesieve",
+          "chophouse",
+          "highmist",
+          "sprayglass",
+          "prismist",
+          "bloomtap",
+          "frosthold",
+          "sluice"
+        ]
+      },
+      {
+        "heading": "Waterfall modulators",
+        "family": "Sound",
+        "ids": [
+          "knobcreek",
+          "spincycle",
+          "eddyfield",
+          "compassrose",
+          "wavebuoys",
+          "headwater",
+          "loadeddice",
+          "sounding",
+          "fourshores",
+          "tracefossil",
+          "manymouths",
+          "longrapids",
+          "cairn",
+          "bendbank",
+          "gyre",
+          "spawning",
+          "cascade8"
+        ]
       }
     ]
   ]

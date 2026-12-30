@@ -1,3 +1,4 @@
+import { routeReading } from '@waterfallsim/studio/scene/device-routes'
 import { guard } from 'lit/directives/guard.js'
 import lcd from './styles/route-display.css'
 import { css, html, LitElement, nothing } from 'lit'
@@ -122,7 +123,7 @@ export class SidechainFields extends LitElement {
     const a = position(quiet), b = position(peak)
     return html`<div class="travel" aria-hidden="true" data-tip="White mark is the base. Gold follows the live value. The band shows this route alone.">
       <span style=${'left:' + Math.min(a,b) + '%;width:' + Math.abs(a-b) + '%'}></span>
-      <i style=${'left:' + position(this.base[this.param]) + '%'}></i>
+      <i style=${'left:' + position(routeReading(this.base,this.param)) + '%'}></i>
       <i style=${'left:' + position(live) + '%'}></i>
     </div>`
   }
@@ -172,7 +173,7 @@ export class SidechainFields extends LitElement {
       ${this.active ? html`
         ${this.inline ? nothing : html`<div class="readout">
           ${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}
-          <br>Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
+          <br>Base ${display(key,routeReading(base,key))}${live === undefined ? '' : ' → Live ' + display(key,live)}
           ${live === undefined ? nothing : this.travel(quiet,peak,live)}
         </div>
         <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
@@ -185,7 +186,7 @@ export class SidechainFields extends LitElement {
         ${available ? this.envelope(lane) : html`<small>Change source to use this mapping here.</small>`}
         <route-range mic .param=${key} .range=${range} .depth=${depth} .level=${level} .source=${source}
           @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}>
-            ${range ? guard([key, label, base[key], amount, depth, range.min, range.max, range.scale, range.curve, range.sourceMin, range.sourceMax], () => {
+            ${range ? guard([key, label, routeReading(base,key), amount, depth, range.min, range.max, range.scale, range.curve, range.sourceMin, range.sourceMax], () => {
               const [, min, max] = controls[key]
               const position = logarithmicDial(key)
                 ? (x: number) => Math.log(project(x) / min) / Math.log(max / min)

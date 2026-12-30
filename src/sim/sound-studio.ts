@@ -1,3 +1,5 @@
+import { createRack } from '@waterfallsim/studio/scene/constellation/host'
+import { rackRoot, rackNotes, type RackPlayback } from '@waterfallsim/studio/scene/constellation/types'
 import { isOutputStage } from '@waterfallsim/studio/scene/master-output'
 import { rivetTape, rivetKits } from '@waterfallsim/studio/scene/rivet-kits'
 import { noteOutputs } from '@waterfallsim/studio/scene/note-output'
@@ -39,7 +41,7 @@ import { tapeRack } from '@waterfallsim/studio/scene/tape'
 import { createMixer, type MeterReader, noSignal } from '@waterfallsim/studio/scene/mixer'
 import { deckLoudness, mixResponse } from '@waterfallsim/studio/scene/deck-level'
 import { waterTone } from '@waterfallsim/studio/scene/water-response'
-import { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
+import { PulseClock, swungSpan } from '@waterfallsim/studio/scene/pulse-clock'
 import { createPercussion } from '@waterfallsim/studio/scene/percussion'
 import { birdShelf, wildlifeVoices } from '@waterfallsim/studio/scene/wildlife'
 import { createFire } from '@waterfallsim/studio/scene/fire-sound'
@@ -208,6 +210,7 @@ export function createStudio(
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
+  const rack = createRack(ctx, inputs, (id, pre) => pre ? mixer.strip(id).balance : mixer.strip(id).output)
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
   // The Master tone and peak guard that the other strips share would bend
@@ -396,7 +399,7 @@ export function createStudio(
   }
   const harmony = moodScore()
   let room: AreaResponse | undefined
-  let written: SoundScene = audioDefaults
+  let written: SoundScene & RackPlayback = audioDefaults
   let currentBar = 0
   let design = audioDefaults
   let wildlife: ReturnType<typeof wildlifeVoices> | undefined
@@ -425,6 +428,7 @@ export function createStudio(
     const s = pulseDesign(step, swing)
     const j = step % 16
     if (!j) padEntry.downbeat(time)
+    rack.pulse(step, time, tick, written[rackRoot] ?? s.audioRoot)
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
@@ -460,11 +464,12 @@ export function createStudio(
     parts.run('Chant', () => chant?.schedule(s, now, horizon))
     instruments.schedule(s, now, horizon)
     if (stopRefill === undefined) {
-      // Restore only the voice rack's queued strikes and pending Strata
-      // entrance. Other strips keep their scheduled nodes across a pause.
+      // Both racks released their queued strikes on pause. Other strips
+      // retain scheduled nodes, so replay only the racks and Strata entry.
       for (const p of timeline.resume(clock, origin ?? now)) {
         if (p.step % 16 === 0) padEntry.downbeat(p.time)
         const score = pulseDesign(p.step, p.swing)
+        rack.pulse(p.step, p.swung, p.seconds, written[rackRoot] ?? score.audioRoot)
         instruments.pulse(score, p.step, p.swung, p.seconds)
         if (score.audioBeatDevil) rememberBeat(beats, score, p.step, instruments.lastTekher)
       }
@@ -504,6 +509,7 @@ export function createStudio(
     // Stop the notes and close the output before anything that can fail.
     const playing = stopRefill !== undefined
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
+    rack.stop()
     stopRefill?.()
     stopRefill = undefined
     set(output.gain, 0, 0.018)
@@ -522,8 +528,17 @@ export function createStudio(
       mixer.silence()
     })
   }
+  // Between the straight and delayed odd onset the previous step is still
+  // sounding. Interpolate back from the delayed onset using the longer span.
+  function rackTick(now: number) {
+    const p = timeline.beat(now)
+    if (!p || now < p.time) return 0
+    const step = now < p.swung ? p.step - 1 : p.step
+    const span = swungSpan(step, p.seconds, p.swing)
+    return p.step + Math.min(1, (now - p.swung) / span)
+  }
   function updateScene(
-    scene: SoundScene,
+    scene: SoundScene & RackPlayback,
     sceneTime: number,
     area?: AreaResponse,
     timing?: MixTiming,
@@ -534,6 +549,7 @@ export function createStudio(
     const mix = sharedLevel?.()
     const s = atDrive(harmony(scene, currentBar), mix)
     design = s
+    rack.update(scene.constellation, rackTick(ctx.currentTime), written[rackRoot] ?? s.audioRoot, s.audioTempo, written[rackNotes])
     kits.update(s.audioBeat ? s.audioBreakKit : 0)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     room = area

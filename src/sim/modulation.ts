@@ -1,3 +1,4 @@
+import { devicePathKey, deviceRest, writeDevice } from '@waterfallsim/studio/scene/device-routes'
 import { pathValue, perlin, probabilityGate } from '@waterfallsim/studio/scene/generative-wave'
 import { checkRouteUnits, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
 import { applyPattern, position, retimePattern, valueAt, type Pattern } from '@waterfallsim/studio/scene/px24'
@@ -187,7 +188,10 @@ function apply(
     const mask = base.routes[key]!
     const amounts = base.routeAmounts[key]
     const ranges = base.routeRanges[key]
-    const source = stepValue ?? (linked?.has(key) ? out[key] : base[key])
+    const path = devicePathKey(key)
+    const source = stepValue ?? (path ? deviceRest(base, path) : linked?.has(key) ? out[key] : base[key])
+    // MIDI keys exist only on the step being scheduled for their own track.
+    if (source === undefined) continue
     let delta = 0,
       mapped = 0,
       weight = 0,
@@ -218,7 +222,9 @@ function apply(
       mapped += target * Math.abs(amount)
       weight += Math.abs(amount)
     }
-    out[key] = combineRoutes(key, source, mapped, weight, delta, rangeMoves)
+    const value = combineRoutes(key, source, mapped, weight, delta, rangeMoves)
+    if (path) writeDevice(base, out, path, value)
+    else out[key] = value
   }
   return beforePicture
 }
@@ -517,6 +523,14 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
   }
   if (slideHolds('lip', base)) out.lip = base.lip
   return respectSourcePower(base, out)
+}
+
+// An event scheduler needs successive readings of the same routes. Use
+// the playback plan and a sparse frame per step, without caching audio.
+export function deviceClock(base: Settings, input: ChainSignal) {
+  const keys = Object.keys(base.routes) as Parameter[]
+  const plan = routesFor(base, keys)
+  return (t: number) => sample(base, t, plan, input, draftFrame(base))
 }
 
 export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {

@@ -21,3 +21,45 @@ export * from '@waterfallmusic/sdk/gates'
 export * from '@waterfallmusic/sdk/host'
 export * from '@waterfallmusic/sdk/automation'
 export * from '@waterfallmusic/sdk/clip-automation'
+
+export {
+  checkedGenerator,
+  generate,
+  generators,
+  generatorIds,
+  generatorDefaults,
+  type GeneratorState,
+} from '@waterfallmusic/sdk/generators/bank'
+export { generatorPanel, generatorApps } from '@waterfallmusic/sdk/generators/panel'
+export { clipBytes } from '@waterfallmusic/sdk/generators/clip'
+export {
+  devices,
+  fresh,
+  readRack,
+  routed,
+  destinations,
+  rhythms,
+  panelDials,
+  type Rack,
+  type Slot,
+} from '@waterfallsim/studio/scene/constellation/bank'
+export {
+  devicePath,
+  deviceAddress,
+  deviceParameter,
+  routeReading,
+} from '@waterfallsim/studio/scene/device-routes'
+export { createRack } from '@waterfallsim/studio/scene/constellation/host'
+export { devicePanel } from '@waterfallsim/studio/ui/constellation/host'
+export {
+  deviceDefaults,
+  deviceProgram,
+  readDevicePatch,
+  type DeviceDial,
+  type DevicePatch,
+  type DeviceDefinition,
+} from '@waterfallsim/sdk/parameters'
+export type {
+  Processor,
+  Module as DeviceModule,
+} from '@waterfallsim/studio/scene/constellation/types'

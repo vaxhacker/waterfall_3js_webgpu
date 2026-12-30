@@ -85,6 +85,7 @@ function samePatch(a: Settings, b: Settings) {
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
       sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
+      a.constellation === b.constellation &&
       a.audioTekherLoop === b.audioTekherLoop && a.scriptureWords === b.scriptureWords &&
       deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
       dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))

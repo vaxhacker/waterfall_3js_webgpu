@@ -10,7 +10,10 @@ export interface DialBank<K extends string> {
 
 /** Feed rangeField or rangeInput the authored value, with edits owned by the host. */
 export function dialOptions<K extends string>(
-  bank: DialBank<K>, key: K, value: number, change: (next: number) => void,
+  bank: DialBank<K>,
+  key: K,
+  value: number,
+  change: (next: number) => void,
 ) {
   const [label, min, max, step, unit] = bank.controls[key]
   return { label, min, max, step, unit, tip: bank.advice[key], value, change }
@@ -18,7 +21,8 @@ export function dialOptions<K extends string>(
 
 /** Check a partial edit atomically. Preserve valid values between UI steps. */
 export function readDialPatch<K extends string>(bank: DialBank<K>, input: unknown) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Expected a dial patch')
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new TypeError('Expected a dial patch')
   const patch: Partial<Record<K, number>> = {}
   for (const key of Reflect.ownKeys(input)) {
     if (typeof key !== 'string' || !Object.hasOwn(bank.controls, key)) throw new TypeError('Unknown dial')
@@ -29,4 +33,111 @@ export function readDialPatch<K extends string>(bank: DialBank<K>, input: unknow
     patch[key as K] = value
   }
   return patch
+}
+
+/** A device patch is a complete, portable snapshot. Hidden fields can hold
+ * sequencer data and have the same validation rules as visible controls. */
+export type DevicePatch = Record<string, number>
+export interface DeviceDial {
+  key: string
+  label: string
+  min: number
+  max: number
+  step: number
+  value: number
+  unit?: string
+  display?: (value: number) => string
+  choices?: string[]
+  /** Mount beside the input or track, ahead of the performance controls. */
+  sourceMenu?: boolean
+  hidden?: boolean
+  /** Consumed when editing or creating a patch, outside the playback clock. */
+  actionOnly?: boolean
+  /** Value to restore when reading a patch predating this control. */
+  legacyValue?: number
+}
+export interface DeviceDefinition {
+  id: string
+  dials: readonly DeviceDial[]
+  presets: readonly { name: string; patch: DevicePatch }[]
+}
+
+export function deviceDefaults(spec: DeviceDefinition): DevicePatch {
+  return Object.fromEntries(spec.dials.map(d => [d.key, d.value]))
+}
+
+/** Take a defensive copy without invoking getters. Fractional automation can
+ * land between UI ticks. Choice indexes and integer fields stay discrete. */
+export function readDevicePatch(spec: DeviceDefinition, input: unknown): DevicePatch {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    Reflect.ownKeys(input).length !==
+      spec.dials.length -
+        spec.dials.filter(d => d.legacyValue !== undefined && !Object.hasOwn(input, d.key)).length
+  )
+    throw TypeError('Incomplete ' + spec.id)
+  const checked: DevicePatch = {}
+  for (const d of spec.dials) {
+    const descriptor = Object.getOwnPropertyDescriptor(input, d.key)
+    const value = descriptor ? descriptor.value : d.legacyValue
+    if (
+      !Number.isFinite(value) ||
+      value < d.min ||
+      value > d.max ||
+      (Number.isInteger(d.step) && !Number.isInteger(value))
+    )
+      throw RangeError('Invalid ' + spec.id + ' control ' + d.label)
+    Object.defineProperty(checked, d.key, { value, writable: true, configurable: true, enumerable: true })
+  }
+  return checked
+}
+
+/** Resolve partial factory programs against defaults, never the last program. */
+export function deviceProgram(spec: DeviceDefinition, index: number): DevicePatch {
+  if (!Number.isInteger(index) || index < 0 || index >= spec.presets.length)
+    throw RangeError('Unknown program')
+  return readDevicePatch(spec, { ...deviceDefaults(spec), ...spec.presets[index]!.patch })
+}
+
+// Optional local kit names are compile-time metadata. The sequencer can run
+// headlessly without importing the audio engine or the private recordings.
+declare const WATERFALL_KIT_NAMES: string[]
+const kitNames: string[] = typeof WATERFALL_KIT_NAMES === 'undefined' ? [] : WATERFALL_KIT_NAMES
+export function kitDials(original: string): DeviceDial[] {
+  return kitNames.length
+    ? [
+        {
+          key: 'voiceKit',
+          sourceMenu: true,
+          label: 'Drum kit',
+          min: 0,
+          max: kitNames.length,
+          value: 1,
+          step: 1,
+          choices: [original, ...kitNames],
+          legacyValue: 0,
+        },
+      ]
+    : []
+}
+/** Bind each factory groove to a local kit without changing the supplied patches. */
+export function kitPrograms<T extends { name: string; patch: Record<string, number> }>(programs: T[]) {
+  return programs.map((program, i) =>
+    kitNames.length
+      ? { ...program, patch: { ...program.patch, voiceKit: 1 + (i % kitNames.length) } }
+      : program,
+  )
+}
+
+
+/** Metadata only. A step generator can select the host's pitched one-shot
+ * receiver while remaining usable as a headless MIDI source. */
+declare const WATERFALL_REEL_NAMES: string[]
+export function pitchedDials(): DeviceDial[] {
+  const choices = typeof WATERFALL_REEL_NAMES === 'undefined' ? [] : WATERFALL_REEL_NAMES
+  if (!choices.length) return []
+  return [{ key:'pitchedSource', label:'Voice', sourceMenu:true, min:0, max:choices.length,
+    step:1, choices:['Track MIDI',...choices], value:1, legacyValue:0 }]
 }

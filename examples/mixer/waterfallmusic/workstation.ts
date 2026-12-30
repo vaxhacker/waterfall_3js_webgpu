@@ -1,3 +1,7 @@
+import { routeReading } from '@waterfallsim/studio/scene/device-routes'
+import { devicePanel } from '@waterfallsim/studio/ui/constellation/host'
+import { ids as moduleIds } from '@waterfallsim/studio/scene/constellation/bank'
+import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
@@ -129,7 +133,7 @@ export function createWorkstation(
   const sound = createRef<SoundMixer>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
-  shell.initialApp = 'steps'
+  shell.initialApp = 'midi'
   shell.shortcuts = ['steps', 'midi', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
   const available = new Set<AppId>(['mixer', 'input', 'bindings', ...musicInstruments])
   shell.artworkFor = id =>
@@ -174,6 +178,13 @@ export function createWorkstation(
         ? html`<img class="backdrop" style="filter:blur(4px) brightness(.75);transform:scale(1.03)" alt="" src=${pictures[backdrop]}>`
         : html``
   const panel = (id: InstrumentId) => {
+    if (moduleIds.includes(id))
+      return devicePanel(id, {
+        settings: project.settings,
+        running: transport.playing,
+        readTick: audio.readTick,
+        editor: true,
+      })
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     if (id === 'sensor')
@@ -192,6 +203,7 @@ export function createWorkstation(
   desktop.install(
     samplerApp(project.sampler, sequence),
     midiEffectsApp(sequence),
+    ...generatorApps(sequence, transport),
     documentsApp(documents),
     musicScriptApp(script, () => shell.requestUpdate()),
     {
@@ -200,7 +212,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1010,
       view: () =>
-        html`<midi-channel-mixer .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer .project=${project} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -284,7 +296,7 @@ export function createWorkstation(
   listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
   listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))
   listen<(read: (key: Parameter) => number) => void>('read-destination', receive =>
-    receive(key => project.live[key]),
+    receive(key => routeReading(project.live, key)),
   )
   listen<Partial<Settings>>('tune', patch => project.tune(patch))
   listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) =>

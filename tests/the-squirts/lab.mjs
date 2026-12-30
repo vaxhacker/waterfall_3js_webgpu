@@ -63,8 +63,17 @@ export function* plan(banks, suite, seed) {
 // and one active processor have to be resident at once. No normalization,
 // gating or clipping between stages. Always monitor the raw interstage peak.
 export function render(bench, trial, patches = {}, retain = false) {
+  return renderSignal(bench, trial, source(trial), patches, retain)
+}
+
+// Process actual device output through the existing model rack. The two
+// scratch buffers swap roles after each stage, so own the input planes.
+export function renderSignal(bench, trial, input, patches = {}, retain = false) {
   const { rate, chain, seed, motion, probe } = trial
-  let input = source(trial)
+  if (input.l.length !== input.r.length || input.l.length % block || input.stop >= input.l.length)
+    throw RangeError('Expected complete stereo blocks with a tail')
+  if (trial.feed && input.l.length !== Math.ceil(rate * trial.seconds / block) * block)
+    throw RangeError('Dry feed and signal lengths disagree')
   const dry = trial.feed ? source(trial) : null
   let output = { l: new Float32Array(input.l.length), r: new Float32Array(input.l.length), stop: input.stop }
   const rows = []

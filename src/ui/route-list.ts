@@ -1,3 +1,4 @@
+import { routeReading } from '@waterfallsim/studio/scene/device-routes'
 import { appLinks } from '@waterfallsim/studio/ui/events'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing } from 'lit'
@@ -53,7 +54,7 @@ export class RouteList extends LitElement {
           const [, , , step, unit] = controls[key]
           const digits = Math.max(0, Math.min(3, String(step).split('.')[1]?.length ?? 0))
           if (this.sidechain && !this.allowAppLinks()) return html`<span class="route-readout">
-            ${label} · ${this.live ? this.live[key].toFixed(digits) + unit : amount}
+            ${label} · ${this.live ? routeReading(this.live,key).toFixed(digits) + unit : amount}
           </span>`
           return html`<button
             type="button"
@@ -67,7 +68,7 @@ export class RouteList extends LitElement {
             ${this.sidechain ? label : name + ' → ' + label}
             ${
               this.live
-                ? html`<span aria-hidden="true">${this.live[key].toFixed(digits)}${unit}</span>`
+                ? html`<span aria-hidden="true">${routeReading(this.live,key).toFixed(digits)}${unit}</span>`
                 : this.amounts
                   ? html`<span>${amount}</span>`
                   : nothing

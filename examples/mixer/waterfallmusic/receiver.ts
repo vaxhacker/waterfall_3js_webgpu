@@ -1,3 +1,4 @@
+import { addDrum, preparedSample } from '@waterfallsim/studio/scene/legowelt'
 import { MusicWindow as DetectorWindow } from '@waterfallsim/studio/scene/music-follow'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { standardA, lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -17,7 +18,7 @@ import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
 const block = 32
-type Note = { start: number; note: number; velocity: number; duration: number }
+type Note = { pitchedSource?: number; start: number; note: number; velocity: number; duration: number }
 export function decodePart(channel: number, events: readonly MidiEvent[]) {
   let volume = 100,
     expression = 127,
@@ -29,8 +30,10 @@ export function decodePart(channel: number, events: readonly MidiEvent[]) {
     seconds,
     bytes: [status, key, value],
     voice,
+    drum,
+    pitchedSource,
   } of events) {
-    if ((status & 15) !== channel - 1) continue
+    if (drum || (status & 15) !== channel - 1) continue
     switch (status >> 4) {
       case 12:
         program = key
@@ -41,7 +44,13 @@ export function decodePart(channel: number, events: readonly MidiEvent[]) {
         if (key === 10) pan = value!
         break
       case 9: {
-        const hit = { start: seconds, note: key, velocity: value!, duration: 0 }
+        const hit = {
+          ...(pitchedSource ? { pitchedSource } : {}),
+          start: seconds,
+          note: key,
+          velocity: value!,
+          duration: 0,
+        }
         down.set(voice!, hit)
         notes.push(hit)
         break
@@ -54,6 +63,39 @@ export function decodePart(channel: number, events: readonly MidiEvent[]) {
     }
   }
   return { volume, expression, pan, program, notes }
+}
+
+/** Dedicated Drums strip. Channel CCs and per-track effects have the same
+ * semantics as the note receivers. Generator notes keep their own pad map. */
+export function renderDrums(score: StepSequence) {
+  const hits = score.messages().filter(e => e.drum)
+  if (!hits.length) return
+  const length = Math.ceil((score.seconds + 1) * rate)
+  const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
+  for (const { seconds, bytes, drum } of hits) {
+    const channel = score.channel((bytes[0] & 15) + 1)
+    const strength = (bytes[2]! * channel.volume * channel.expression) / 127 ** 3
+    const pan = (channel.pan - 64) / (channel.pan < 64 ? 64 : 63)
+    const at = Math.round(seconds * rate)
+    for (const ear of [0, 1]) {
+      const balance = Math.min(1, 1 + (ear ? pan : -pan))
+      addDrum(
+        buffer.getChannelData(ear),
+        rate,
+        at,
+        drum!.kit,
+        drum!.pad,
+        strength * balance,
+        0,
+        drum!.duration,
+      )
+    }
+  }
+  for (const ear of [0, 1]) {
+    const signal = buffer.getChannelData(ear)
+    for (let i = 0; i < length; i++) signal[i] = Math.tanh(signal[i]!)
+  }
+  return buffer
 }
 
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
@@ -196,6 +238,7 @@ export class Wf33Receiver extends EventTarget {
       },
       lane: id => ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100,
     }
+    const cards = notes.some(n => n.pitchedSource) ? new Float32Array(length) : undefined
     let next = 0
     const gain = (volume * expression) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
@@ -229,13 +272,30 @@ export class Wf33Receiver extends EventTarget {
       }
       while (next < notes.length && Math.round((notes[next]!.start * rate) / block) * block <= i) {
         const hit = notes[next++]!
-        synth.notes([[hit.note - 69, hit.velocity / 127, hit.duration / sixteenth]], sixteenth)
+        if (hit.pitchedSource && cards) {
+          const { signal, rate: hz, root } = preparedSample(hit.pitchedSource - 1)
+          const stride = (hz / rate) * (last.root / 440) * 2 ** ((hit.note - root) / 12)
+          const start = Math.round(hit.start * rate)
+          const end = Math.min(
+            length - start,
+            Math.ceil((signal.length - 1) / stride),
+            Math.round(hit.duration * rate),
+          )
+          for (let a = 0; a < end; a++) {
+            const pos = a * stride,
+              b = Math.floor(pos)
+            const sample = signal[b]! + (signal[b + 1]! - signal[b]!) * (pos - b)
+            cards[start + a] =
+              cards[start + a]! + sample * (hit.velocity / 127) * Math.min(1, a / 48, (end - 1 - a) / 240)
+          }
+        } else synth.notes([[hit.note - 69, hit.velocity / 127, hit.duration / sixteenth]], sixteenth)
       }
       synth.process(left.subarray(i, i + block), right.subarray(i, i + block))
       for (let j = i; j < i + block; j++) {
         const fade = Math.min(1, (length - 1 - j) / 480)
-        left[j] = left[j]! * level * gain * fade * Math.min(1, 1 - balance)
-        right[j] = right[j]! * level * gain * fade * Math.min(1, 1 + balance)
+        const local = cards ? Math.tanh(cards[j]!) : 0
+        left[j] = (left[j]! + local) * level * gain * fade * Math.min(1, 1 - balance)
+        right[j] = (right[j]! + local) * level * gain * fade * Math.min(1, 1 + balance)
       }
     }
     return buffer

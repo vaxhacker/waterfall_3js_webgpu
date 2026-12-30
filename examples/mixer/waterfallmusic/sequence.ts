@@ -1,4 +1,11 @@
 import {
+  checkedGenerator,
+  generatorDefaults,
+  generators,
+  generate,
+  type GeneratorState,
+} from '@waterfallmusic/sdk/generators/bank'
+import {
   applyMidiEffects,
   defaultMidiEffects,
   editMidiEffects,
@@ -30,8 +37,18 @@ export interface MidiEvent {
   bytes: [number, number] | [number, number, number]
   /** Match the release to the right voice even when two tracks hit the same key. */
   voice?: number
+  /** Local rendering only. Wire MIDI and file exports retain the original bytes. */
+  drum?: { kit: number; pad: number; duration: number }
+  pitchedSource?: number
 }
 export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
+// Slots follow the WaterfallMusic pad maps. GM percussion uses the same roles.
+const gm = [36, 38, 39, 37, 42, 46, 82, 49, 45, 50, 64, 56, 35, 40, 75, 51]
+function drumPad(note: number, linear = false) {
+  const slot = linear ? note - 36 : gm.indexOf(note)
+  return slot >= 0 && slot < 16 ? slot : (((note - 36) % 16) + 16) % 16
+}
+
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
 function integer(n: number, lo: number, hi: number) {
@@ -54,6 +71,82 @@ export class StepSequence extends EventTarget {
     mute: false,
     solo: false,
   }))
+  private sources = channelNumbers.map((): GeneratorState => ({ active: null, patches: {} }))
+  private gestures = new Set<{ track: number; model: string; values: Record<string, number> }>()
+  /** A performance gesture lives only until its own release or a document swap. */
+  holdGenerator(track: number, model: string, values: Record<string, number>) {
+    const patch = this.playingPatch(track, model)
+    const validated = checkedGenerator({ active: model, patches: { [model]: { ...patch, ...values } } })
+    const gesture = {
+      track,
+      model,
+      values: Object.fromEntries(Object.keys(values).map(k => [k, validated.patches[model]![k]!])),
+    }
+    const notify = () => {
+      this.holds++
+      this.dispatchEvent(new Event('change'))
+    }
+    this.gestures.add(gesture)
+    notify()
+    return () => {
+      if (this.gestures.delete(gesture)) notify()
+    }
+  }
+  playingPatch(track: number, model: string) {
+    const source = this.sources[address(track)]!
+    if (!Object.hasOwn(generators, model)) throw RangeError('Unknown generator')
+    const patch = { ...(source.patches[model] ?? generatorDefaults(generators[model]!)) }
+    for (const g of this.gestures) if (g.track === track && g.model === model) Object.assign(patch, g.values)
+    return patch
+  }
+  generator(track: number) {
+    return structuredClone(this.sources[address(track)]!)
+  }
+  setGenerator(track: number, state: GeneratorState) {
+    const i = address(track),
+      before = this.sources[i]!,
+      next = checkedGenerator(state)
+    this.sources[i] = next
+    const timbre = (g: GeneratorState, key: string) =>
+      g.active
+        ? (g.patches[g.active]?.[key] ?? generators[g.active]?.dials.find(d => d.key === key)?.value)
+        : undefined
+    // A live source change has to rebuild the render even for identical notes.
+    // A preview or face selection cannot invalidate a different playing voice.
+    if (
+      before.active === next.active &&
+      timbre(before, 'voiceKit') === timbre(next, 'voiceKit') &&
+      timbre(before, 'pitchedSource') === timbre(next, 'pitchedSource') &&
+      !!before.layer === !!next.layer &&
+      JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))
+    ) {
+      this.revision++
+      this.dispatchEvent(new Event('generator-patch'))
+    } else this.changed()
+  }
+  generated(_track: number, state: GeneratorState) {
+    return generate(state, this.length)
+  }
+  advanceGenerators(seconds: number) {
+    const tick = this.generatorPosition(seconds)
+    for (const [i, state] of this.sources.entries()) {
+      if (!state.active) continue
+      const p = state.patches[state.active]
+      if (!p) continue
+      const delta = generators[state.active]!.advance?.(p, tick)
+      if (delta)
+        this.setGenerator(i + 1, {
+          ...state,
+          patches: { ...state.patches, [state.active]: { ...p, ...delta } },
+        })
+    }
+  }
+  generatorPosition(seconds: number) {
+    return (this.patternTime(seconds) * this.tempo) / 15
+  }
+  protected generatorOnset(t: number) {
+    return t
+  }
   private racks = channelNumbers.map(() => defaultMidiEffects())
   private outputs = channelNumbers.map(channel => ({
     channel,
@@ -108,10 +201,12 @@ export class StepSequence extends EventTarget {
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
     this.racks = structuredClone(source.racks)
+    this.sources = structuredClone(source.sources)
     this.cells = structuredClone(source.cells)
     this.bpm = source.bpm
     this.span = source.span
     this.held.clear()
+    this.gestures.clear()
     this.changed()
   }
   clock(tempo: number, length = this.span) {
@@ -186,7 +281,12 @@ export class StepSequence extends EventTarget {
       seconds: this.seconds,
       parameters: midiDials,
       channels: channelNumbers.map(n => this.channel(n)),
-      tracks: channelNumbers.map(n => ({ ...this.track(n), effects: this.effects(n), steps: this.steps(n) })),
+      tracks: channelNumbers.map(n => ({
+        ...this.track(n),
+        generator: this.generator(n),
+        effects: this.effects(n),
+        steps: this.steps(n),
+      })),
     }
   }
   enabled(n: number) {
@@ -211,15 +311,78 @@ export class StepSequence extends EventTarget {
     for (const n of channelNumbers) {
       const channel = n - 1
       const part = this.channel(n)
-      if (part.mute || (solo && !part.solo)) continue
-      const status = 0xb0 | channel
-      events.push({ seconds: 0, bytes: [0xc0 | channel, part.program] })
-      for (const key of midiFields) {
-        const cc = midiDials[key][1]
-        if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
+      const active = !part.mute && (!solo || part.solo)
+      if (active) {
+        const status = 0xb0 | channel
+        events.push({ seconds: 0, bytes: [0xc0 | channel, part.program] })
+        for (const key of midiFields) {
+          const cc = midiDials[key][1]
+          if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
+        }
       }
       this.outputs.forEach((track, i) => {
-        if (track.channel !== n || !this.enabled(i + 1)) return
+        if (track.channel !== n || track.mute || (this.outputs.some(t => t.solo) && !track.solo)) return
+        const source = this.sources[i]!
+        if (source.active) {
+          // A generator temporarily takes the place of the cells. The cells
+          // survive every edit and reappear untouched when Steps is selected.
+          const spec = generators[source.active]!
+          const preset = source.patches[source.active]
+          const drumMenu = spec.dials.find(d => d.key === 'voiceKit')
+          const kit = preset?.voiceKit ?? drumMenu?.value
+          const pitchedSource =
+            preset?.pitchedSource ?? spec.dials.find(d => d.key === 'pitchedSource')?.value
+          const linear = !!spec.linearPads && (!preset || spec.linearPads(preset))
+          const playing = this.gestures.size
+            ? { active: source.active, patches: { [source.active]: this.playingPatch(i + 1, source.active) } }
+            : source
+          this.generated(i + 1, playing).forEach((hit, event) => {
+            const dest = hit.channelOverride ?? n
+            const addressed = this.channel(dest)
+            if (addressed.mute || (solo && !addressed.solo)) return
+            const note = hit.note + track.transpose
+            const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
+            if (!velocity || note < 0 || note > 127) return
+            const played = applyMidiEffects(
+              this.racks[i]!,
+              {
+                velocity,
+                note,
+                start: this.generatorOnset(hit.at) * tick,
+                end: this.generatorOnset(hit.at + hit.length) * tick,
+              },
+              this.seconds,
+            )
+            if (!played) return
+            const voice = 1024 + i * 512 + event
+            const pad = hit.padOverride ?? drumPad(played.note, linear)
+            const bank = hit.kitOverride ?? kit
+            if (
+              kit &&
+              (!Number.isInteger(pad) ||
+                pad < 0 ||
+                pad >= 16 ||
+                !Number.isInteger(bank) ||
+                !bank ||
+                bank < 1 ||
+                bank > (drumMenu?.max ?? 0))
+            )
+              throw RangeError('Invalid drum override')
+            const local = kit && bank ? { drum: { kit: bank, pad, duration: played.end - played.start } } : {}
+            events.push(
+              {
+                seconds: played.start,
+                voice,
+                ...local,
+                ...(pitchedSource ? { pitchedSource } : {}),
+                bytes: [0x90 | (dest - 1), played.note, played.velocity],
+              },
+              { seconds: played.end, voice, bytes: [0x80 | (dest - 1), played.note, 0] },
+            )
+          })
+          if (!source.layer) return
+        }
+        if (!active) return
         // The fastest PX rate is eight notes per beat. Revisit the lane when
         // its clock wraps before the song loop, and truncate at the boundary.
         for (let j = 0; j < this.length * 2; j++) {
