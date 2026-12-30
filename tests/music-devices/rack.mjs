@@ -71,6 +71,7 @@ export const deviceChecks = {
   skyladder: () => import('./skyladder.mjs'),
   conduit: () => import('./conduit.mjs'),
   reedgate: () => import('./reedgate.mjs'),
+  cliffshift: () => import('./cliffshift.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

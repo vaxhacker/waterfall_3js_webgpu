@@ -92,7 +92,8 @@
 		"./devices/millwheel": "./waterfallmusic/devices/millwheel.ts",
 		"./devices/skyladder": "./waterfallmusic/devices/skyladder.ts",
 		"./devices/conduit": "./waterfallmusic/devices/conduit.ts",
-		"./devices/reedgate": "./waterfallmusic/devices/reedgate.ts"
+		"./devices/reedgate": "./waterfallmusic/devices/reedgate.ts",
+		"./devices/cliffshift": "./waterfallmusic/devices/cliffshift.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -199,7 +200,8 @@
 		"waterfallmusic/devices/millwheel.ts",
 		"waterfallmusic/devices/skyladder.ts",
 		"waterfallmusic/devices/conduit.ts",
-		"waterfallmusic/devices/reedgate.ts"
+		"waterfallmusic/devices/reedgate.ts",
+		"waterfallmusic/devices/cliffshift.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
