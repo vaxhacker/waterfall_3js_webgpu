@@ -867,6 +867,7 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
   const {MusicProject} = await studioSdk()
   const project = new MusicProject()
   try {
+    assert.equal(project.audio.haptics,undefined)
     assert.equal(project.receiver.channel,0)
     assert.equal(project.sampler.routing.channel,0)
     assert.deepEqual(project.routedStrips(),[])

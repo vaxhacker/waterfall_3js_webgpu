@@ -231,6 +231,7 @@ export class SoundMixer extends AudioPanel {
     }
 
     if (this.audioStrips) {
+      this.haptic = false
       if (this.chooseInitial) {
         this.chooseInitial = false
         this.track = sourceIds.find(id => this.audioStrips?.get(id)?.input) ?? sourceIds[0]!
@@ -534,9 +535,9 @@ export class SoundMixer extends AudioPanel {
             </div>` : nothing}
           </div>
           ${tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
-          <haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
+          ${this.audioStrips ? nothing : html`<haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
             .mix=${this.audio?.haptics} .paused=${this.paused} .selected=${!!this.haptic}
-            @select-haptics=${this.showHaptics}></haptic-strip>
+            @select-haptics=${this.showHaptics}></haptic-strip>`}
         </div>
         ${this.strip('Master')}
       </div>

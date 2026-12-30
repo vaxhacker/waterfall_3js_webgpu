@@ -31,9 +31,9 @@ export class PadOutput {
   private generation = 0
   failed = false
   get mode() { return this.failed ? undefined : modeFor(this.motor) }
-  constructor(readonly id: string, pad: Gamepad) {
+  constructor(readonly id: string, pad?: Gamepad) {
     this.model = identify(id)
-    this.motor = actuator(pad)
+    if (pad) this.motor = actuator(pad)
   }
   refresh(pad: Gamepad) {
     const next = actuator(pad)

@@ -208,9 +208,9 @@ export class MixStrip extends SettingsPanel {
         .sampleRate=${this.sampleRate}></strip-tone>`) : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         (strip?feeds:returns).map(mode=>this.fader(mode))}
-        ${strip ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
+        ${strip && !this.audioStrip ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
         : strip ? html`<div class="sends">${this.send(strip, 'TapeA')}${this.send(strip, 'TapeB')}
-          <haptic-send compact .bus=${strip.id}></haptic-send></div>` : nothing}
+          ${this.audioStrip ? nothing : html`<haptic-send compact .bus=${strip.id}></haptic-send>`}</div>` : nothing}
       ${this.horizontal || id!=='Master' ? html`<span class="status" title=${this.audioStrip?.input || status}>${this.otherScene && status === 'Source off' ? 'Off here' : status}${this.light(name)}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}

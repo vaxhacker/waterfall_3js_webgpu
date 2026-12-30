@@ -34,14 +34,18 @@ export type RackAudio = Pick<FallsAudio,
 // to SoundMixer while individual scene decks come and go.
 export class FallsAudio {
   patchSources?: import('@waterfallsim/studio/scene/sound-studio').SourcePatch
-  readonly haptics = new HapticMix()
+  readonly haptics: HapticMix | undefined
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
     private readonly sample?: Listen,
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
     private readonly editing?: () => SceneSlot | undefined,
-  ) {}
+    options?: { haptics?: boolean },
+  ) {
+    // Only a host with a haptic output may read the listener's stored sends.
+    if (options?.haptics !== false) this.haptics = new HapticMix()
+  }
   private starting: AbortController | undefined
   private stopWatching: (() => void) | undefined
   private held = false
@@ -247,7 +251,7 @@ export class FallsAudio {
   }
 
   private stopPlaybackWatch() {
-    this.haptics.stop()
+    this.haptics?.stop()
     this.stopWatching?.()
     this.stopWatching = undefined
   }
@@ -371,7 +375,7 @@ export class FallsAudio {
     if (this.studio.ctx.state === 'running') {
       this.studio.updateScene(design, sceneTime, area, mix, waiting, origin)
       if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()
-      this.haptics.update(this.studio.ctx, this.studio.hapticSources)
+      this.haptics?.update(this.studio.ctx, this.studio.hapticSources)
     }
   }
 
