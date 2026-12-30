@@ -2561,6 +2561,7 @@
     "./scene/constellation/fourshores": "./sim/constellation/fourshores.ts",
     "./scene/constellation/tracefossil": "./sim/constellation/tracefossil.ts",
     "./scene/constellation/manymouths": "./sim/constellation/manymouths.ts",
+    "./scene/constellation/longrapids": "./sim/constellation/longrapids.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2594,7 +2595,8 @@
     "./ui/constellation/sounding": "./ui/constellation/sounding.ts",
     "./ui/constellation/fourshores": "./ui/constellation/fourshores.ts",
     "./ui/constellation/tracefossil": "./ui/constellation/tracefossil.ts",
-    "./ui/constellation/manymouths": "./ui/constellation/manymouths.ts"
+    "./ui/constellation/manymouths": "./ui/constellation/manymouths.ts",
+    "./ui/constellation/longrapids": "./ui/constellation/longrapids.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",

@@ -1681,5 +1681,16 @@
     ],
     "use": "Send one drawn sequence to several dials with different lengths and offsets.",
     "lore": "Each booth gets a different order from the same kitchen."
+  },
+  "longrapids": {
+    "words": "waterfall modulator stretch individual steps modulation sequence while keeping whole loop time",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "modulator",
+      "longrapids"
+    ],
+    "use": "Stretch individual steps of a modulation sequence while keeping the whole loop in time.",
+    "lore": "The guide takes the long way through a short rapid."
   }
 }

@@ -177,6 +177,11 @@ export const soundApps = [
     active: s => s.constellation?.manymouths?.on ? 'Many Mouths Diner' : '',
   }),
   defineApp({
+    id: 'longrapids', group: 'Sound', element: 'longrapids-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.longrapids?.on ? 'Rapids Stretch-O-Matic' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

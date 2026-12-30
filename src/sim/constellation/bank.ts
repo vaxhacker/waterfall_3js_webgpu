@@ -32,6 +32,7 @@ import { device as sounding } from '@waterfallsim/studio/scene/constellation/sou
 import { device as fourshores } from '@waterfallsim/studio/scene/constellation/fourshores'
 import { device as tracefossil } from '@waterfallsim/studio/scene/constellation/tracefossil'
 import { device as manymouths } from '@waterfallsim/studio/scene/constellation/manymouths'
+import { device as longrapids } from '@waterfallsim/studio/scene/constellation/longrapids'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -69,6 +70,7 @@ export const devices: Record<string, Module> = {
   fourshores,
   tracefossil,
   manymouths,
+  longrapids,
 }
 
 export type Id = string
