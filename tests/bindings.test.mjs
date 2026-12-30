@@ -1234,10 +1234,12 @@ test('Haptics starts with editable 48 dB/oct cuts and a limiter, then remembers 
   assert.equal(copy.settings.audioEqAHz,45)
 })
 
-function musicHost(){
+function musicHost({ title, tip, touch, move } = {}){
   const command='@play', dial='@level'
   const defaults={'key:j':[route(command)], 'pad:b0':[route(command)]}
-  const preset={...controllerPresets()[0],routes:{'pad:b0':[route(command)]},zone:.23}
+  const [classic]=controllerPresets()
+  const preset={...classic,routes:{'pad:b0':[route(command)]},zone:.23,title:title??classic.title,tip:tip??classic.tip,
+    sense:{...classic.sense,touch:touch??classic.sense.touch},tune:{...classic.tune,move:move??classic.tune.move}}
   let level=30, fired=0, held=0
   const devices=new Devices({namespace:'sequencer',commands:{[command]:'Play'},
     dials:{[dial]:{title:'Level',min:0,max:127,step:1,unit:''}},defaults,presets:[preset],
@@ -1248,6 +1250,36 @@ function musicHost(){
   const tick=()=>{devices.pollMidi(); devices.advanceHost(.02)}
   return {devices, tick, level:()=>level, count:()=>fired, held:()=>held}
 }
+
+test('a scripted layout reset keeps the recorded automation and the first preset of its host', () => {
+  const record = take => {
+    take.record()
+    take.perform(new Map([['flow', .5]]), new Map(), .5)
+    take.stop()
+    assert.ok(take.duration > 0)
+  }
+  const d = new Devices(() => {})
+  record(d.take)
+  d.editBindings([{ action:'reset' }])
+  assert.ok(d.take.duration > 0)
+  d.reset()
+  assert.equal(d.take.duration, 0, 'the editor asks before its reset')
+  const { devices } = musicHost({ title:'Two hands', tip:'A plays', touch:'Off', move:180 })
+  const seen = () => { const { title, tip, tune, sense, zone } = devices.program(); return [title, tip, tune.move, sense.touch, zone] }
+  const first = ['Two hands', 'A plays', 180, 'Off', .23]
+  assert.deepEqual(seen(), first)
+  record(devices.take)
+  devices.book.base.tune.move = 40
+  devices.sense.touch = 'Camera'
+  devices.editBindings([{ action:'reset' }])
+  assert.deepEqual(seen(), first)
+  assert.ok(devices.take.duration > 0)
+  devices.editBindings([{ action:'reset' }, { action:'gamepads', deadZone:30 }])
+  assert.deepEqual(seen(), first.with(4, .3))
+  devices.reset()
+  assert.deepEqual(seen(), first)
+  assert.equal(devices.take.duration, 0)
+})
 
 test('a public controller host uses one atomic, revision-guarded catalog', () => {
   const {devices:d}=musicHost()

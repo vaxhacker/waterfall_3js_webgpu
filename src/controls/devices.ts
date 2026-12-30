@@ -455,12 +455,16 @@ export class Devices extends Router {
     for (const [name, p] of this.book.saved) next.saved.set(name, p)
     this.book = next
     void this.triggers.disconnect()
-    this.sense = sensePreferences()
-    this.triggers.setStrength(this.sense.resistance)
-    this.take.clear()
+    if (this.host) next.base = this.initialProgram(this.host)
+    else {
+      this.sense = sensePreferences()
+      this.triggers.setStrength(this.sense.resistance)
+    }
   }
   reset() {
     this.resetControllers()
+    // Only the editor asks first. A script that resets the layout keeps the recorded automation.
+    this.take.clear()
     this.effects.clear()
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
@@ -468,7 +472,6 @@ export class Devices extends Router {
     this.apps.restore(undefined)
     const profile = defaultProfile()
     if (this.host) {
-      this.book.base = this.initialProgram(this.host)
       this.install({ ...profile, deadZone: this.deadZone, routes: readRoutes(this.host.defaults, false, this.host)! })
     } else this.install(profile)
   }

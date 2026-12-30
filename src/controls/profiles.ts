@@ -101,14 +101,21 @@ export const batchLimit = 64
 
 /** Copy on write. Only the changed groups get new identities, so another
  * open editor can keep its draft when a different input changes. */
-export function editProfile(profile: Profile, edit: unknown, targets?: ControllerTargets & { defaults: Routes }): Profile {
+export function editProfile(
+  profile: Profile, edit: unknown,
+  targets?: ControllerTargets & { defaults: Routes; presets?: readonly { zone: number }[] },
+): Profile {
   if (!edit || typeof edit !== 'object' || Array.isArray(edit)) throw Error('Each binding edit needs an action.')
   const data = edit as Record<string, unknown>
   const { action } = data
   if (typeof action !== 'string' || !Object.hasOwn(bindingFields, action)) throw Error(`Choose an action from ${actions.join(', ')}.`)
   const keys: readonly string[] = bindingFields[action as keyof typeof bindingFields]
   for (const key of Object.keys(data)) if (key !== 'action' && !keys.includes(key)) throw Error(`${action} does not take ${key}.`)
-  if (action === 'reset') return { ...defaultProfile(), ...(targets && { routes: { ...targets.defaults } }), resetControllers: true }
+  if (action === 'reset') {
+    const profile = defaultProfile()
+    return { ...profile, resetControllers: true, ...(targets && {
+      routes: { ...targets.defaults }, deadZone: targets.presets?.[0]?.zone ?? profile.deadZone }) }
+  }
   const { enabled, deadZone, routes: current, resetControllers = false } = profile
   if (action === 'gamepads') {
     if (!('enabled' in data || 'deadZone' in data)) throw Error('Supply enabled or deadZone in percent.')
