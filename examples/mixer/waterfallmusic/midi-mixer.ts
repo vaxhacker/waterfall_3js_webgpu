@@ -266,11 +266,12 @@ export class MidiChannelMixer extends SequencePanel {
       const { active, layer } = song.generator(track)
       const title = active ? generators[active]!.title + (layer ? ' + Steps' : '') : 'Steps'
       const label = 'T' + digits(track) + ' · ' + title
-      return { track, label, channel: song.track(track).channel }
+      return { track, label, channel: song.track(track).channel, layers: song.layerChannels(track) }
     })
     return html`<section class="network" aria-label="MIDI routing network">
       ${channelNumbers.map(n => {
-        const tracks = sources.filter(source => source.channel === n)
+        const tracks = sources.filter(s => s.channel === n || s.layers.includes(n))
+        const available = sources.filter(s => s.channel !== n && !s.layers.includes(n))
         const chain = song.chain(n)
         const devices = chain.order
           .filter(id => !chain.bypassed.includes(id))
@@ -279,15 +280,38 @@ export class MidiChannelMixer extends SequencePanel {
         return html`<section class="path" aria-label=${name(n) + ' routing'}>
           <b>CH ${digits(n)}${armed.includes(n) ? html`<small>MIDI OUT</small>` : nothing}</b>
           <div class="sources">
-            ${tracks.map(({ track, label }) => html`<span>${label}${song.enabled(track) ? '' : ' · Muted'}</span>`)}
-            <select aria-label=${'Send track to ' + name(n)} @change=${(e: Event) => {
+            ${tracks.map(
+              ({ track, label, channel, layers }) => html`<span>
+              ${label}${song.enabled(track, false, n) ? '' : ' · Muted'}
+              ${
+                channel === n
+                  ? nothing
+                  : html`<button aria-label=${'Remove track ' + track + ' layer from ' + name(n)}
+                @click=${() =>
+                  song.setLayers(
+                    track,
+                    layers.filter(ch => ch !== n),
+                  )}>Layer ×</button>`
+              }
+            </span>`,
+            )}
+            <select aria-label=${'Send track to ' + name(n)} ?disabled=${!available.length} @change=${(
+              e: Event,
+            ) => {
               const select = e.currentTarget as HTMLSelectElement
-              const track = Number(select.value)
+              const layer = select.value.startsWith('layer:')
+              const track = Number(layer ? select.value.slice(6) : select.value)
               select.value = ''
-              if (track) song.setTrack(track, { channel: n })
+              if (layer) song.setLayers(track, [...song.layerChannels(track), n])
+              else if (track) song.setTrack(track, { channel: n })
             }}>
-              <option value="" selected disabled>${tracks.length ? 'Add track…' : 'No tracks · Add…'}</option>
-              ${sources.filter(s => s.channel !== n).map(s => html`<option value=${s.track}>${s.label} · move from CH ${digits(s.channel)}</option>`)}
+              <option value="" selected disabled>${!available.length ? 'All tracks' : tracks.length ? 'Move or layer…' : 'No tracks · Add…'}</option>
+              <optgroup label="Move primary send">
+                ${available.map(s => html`<option value=${s.track}>${s.label} · move from CH ${digits(s.channel)}</option>`)}
+              </optgroup>
+              <optgroup label="Layer after track effects">
+                ${available.map(s => html`<option value=${'layer:' + s.track}>${s.label} · keep CH ${digits(s.channel)}</option>`)}
+              </optgroup>
             </select>
           </div>
           <div class="connections">

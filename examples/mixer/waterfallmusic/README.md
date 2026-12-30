@@ -114,7 +114,7 @@ Choose the source track in MIDI Effects. After transpose and velocity scaling, i
 
 ## Route a channel
 
-In MIDI Mixer, **Routing** shows the tracks and generators feeding each channel, its active devices, its listeners and its audio destination. A MIDI OUT label identifies a channel armed for a physical port. Pick a track in the receiving channel’s menu to move its send. The same assignment appears in the generator and sequencer. **Strips** returns to the faders.
+In MIDI Mixer, **Routing** shows the tracks and generators feeding each channel, its active devices, its listeners and its audio destination. A MIDI OUT label identifies a channel armed for a physical port. In the receiving channel’s menu, **Move primary send** changes the track’s main destination. **Layer after track effects** sends a copy through this channel’s chain while keeping the original send. Use **Layer ×** to remove just that copy. Each channel has independent effects, mute, solo and instrument choices. Songs store the layers. A generator’s individual MIDI clip remains a single source phrase. The same assignment appears in the generator and sequencer. **Strips** returns to the faders.
 
 **MIDI To** shows the instruments listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected gate to disconnect it. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
 

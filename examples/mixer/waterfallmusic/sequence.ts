@@ -155,6 +155,9 @@ export class StepSequence extends EventTarget {
   }
   private chains = channelNumbers.map(() => emptyMidiChain())
   private racks = channelNumbers.map(() => defaultMidiEffects())
+  // Extra sends are parallel to the primary send. Channels never feed tracks,
+  // so even a fully connected patch has just one pass through each chain.
+  private layers = channelNumbers.map((): number[] => [])
   private outputs = channelNumbers.map(channel => ({
     channel,
     transpose: 0,
@@ -208,6 +211,7 @@ export class StepSequence extends EventTarget {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
+    this.layers = structuredClone(source.layers)
     this.racks = structuredClone(source.racks)
     this.sources = structuredClone(source.sources)
     this.chains = structuredClone(source.chains)
@@ -262,6 +266,22 @@ export class StepSequence extends EventTarget {
   track(n: number) {
     return { ...this.outputs[address(n)]! }
   }
+  layerChannels(track: number) {
+    return this.layers[address(track)]!.slice()
+  }
+  setLayers(track: number, channels: readonly number[]) {
+    const i = address(track)
+    if (!Array.isArray(channels) || channels.length >= channelNumbers.length)
+      throw RangeError('Invalid MIDI layers')
+    const seen = new Set([this.outputs[i]!.channel])
+    for (const channel of channels) {
+      address(channel)
+      if (seen.has(channel)) throw RangeError('Duplicate MIDI destination')
+      seen.add(channel)
+    }
+    this.layers[i] = [...channels]
+    this.changed()
+  }
   steps(n: number) {
     return this.cells[address(n)]!.map(s => ({ ...s }))
   }
@@ -280,6 +300,8 @@ export class StepSequence extends EventTarget {
       throw TypeError('Expected track switches')
     integer(next.transpose, -48, 48)
     integer(next.velocityScale, 0, 200)
+    // Moving the primary to an existing layer must never double a note.
+    this.layers[n - 1] = this.layers[n - 1]!.filter(ch => ch !== next.channel)
     this.outputs[n - 1] = next
     this.changed()
   }
@@ -304,20 +326,27 @@ export class StepSequence extends EventTarget {
       chains: channelNumbers.map(n => this.chain(n)),
       tracks: channelNumbers.map(n => ({
         ...this.track(n),
+        layers: this.layerChannels(n),
         generator: this.generator(n),
         effects: this.effects(n),
         steps: this.steps(n),
       })),
     }
   }
-  enabled(n: number, input = false) {
-    const output = this.track(n)
-    const part = this.channel(output.channel)
-    return (
-      !output.mute &&
-      (!this.outputs.some(t => t.solo) || output.solo) &&
-      (input || (!part.mute && (!this.parts.some(p => p.solo) || part.solo)))
-    )
+  enabled(n: number, input = false, destination?: number) {
+    const index = address(n)
+    const output = this.outputs[index]!
+    const layers = this.layers[index]!
+    if (destination !== undefined && output.channel !== destination && !layers.includes(destination))
+      return false
+    if (output.mute || (!output.solo && this.outputs.some(t => t.solo))) return false
+    if (input) return true
+    const solo = this.parts.some(p => p.solo)
+    const audible = (ch: number) => {
+      const part = this.parts[ch - 1]!
+      return !part.mute && (!solo || part.solo)
+    }
+    return destination === undefined ? audible(output.channel) || layers.some(audible) : audible(destination)
   }
   protected onset(_track: number, step: number) {
     return step
@@ -350,6 +379,7 @@ export class StepSequence extends EventTarget {
   messages(stage: 'input' | 'output' = 'output') {
     const input = stage === 'input'
     const events: MidiEvent[] = []
+    const generated = new Map<number, ReturnType<typeof generate>>()
     const solo = this.parts.some(p => p.solo)
     const tick = 15 / this.tempo
     for (const n of channelNumbers) {
@@ -368,7 +398,10 @@ export class StepSequence extends EventTarget {
       }
       // Both lanes feed the same track rack, then the channel chain. Stateful
       // devices need a single score, including tracks that share this channel.
-      const send = (i: number, voice: number, source: MidiHit) => {
+      // Channel is part of the voice identity. Removing a parallel send
+      // releases only that copy, even for the same note, track and beat.
+      const send = (i: number, sourceVoice: number, source: MidiHit) => {
+        const voice = sourceVoice * channelNumbers.length + channel
         const played = applyMidiEffects(this.racks[i]!, source, this.seconds)
         if (!played) return
         if (grouped) {
@@ -388,10 +421,12 @@ export class StepSequence extends EventTarget {
         )
       }
       this.outputs.forEach((track, i) => {
-        if (track.channel !== n || !this.enabled(i + 1, input)) return
+        if (!this.enabled(i + 1, input, n)) return
         const source = this.sources[i]!
         if (source.active) {
-          generate(source, this.length).forEach((hit, event) => {
+          const phrase = generated.get(i) ?? generate(source, this.length)
+          generated.set(i, phrase)
+          phrase.forEach((hit, event) => {
             const note = hit.note + track.transpose
             const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
             if (!velocity || note < 0 || note > 127) return
@@ -428,7 +463,7 @@ export class StepSequence extends EventTarget {
           controls: [],
         })
         result.notes.forEach((hit, i) => {
-          const voice = 1024 + 512 * (channelNumbers.length + channel) + i
+          const voice = (1024 + 512 * channelNumbers.length + i) * channelNumbers.length + channel
           events.push(
             { seconds: hit.at * tick, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
             {
