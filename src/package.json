@@ -507,6 +507,7 @@
     "./scene/city-design": "./sim/city-design.ts",
     "./scene/city-traffic": "./sim/city-traffic.ts",
     "./scene/close-focus": "./sim/close-focus.ts",
+    "./scene/coastal-water": "./sim/coastal-water.ts",
     "./scene/coat-tour": "./sim/coat-tour.ts",
     "./scene/coating-design": "./sim/coating-design.ts",
     "./scene/collections": "./sim/collections/index.ts",

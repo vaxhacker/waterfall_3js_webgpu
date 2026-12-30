@@ -73,6 +73,32 @@ function facing(a: Point, b: Point, c: Point, d: Point): Point {
   return [x / n, y / n, z / n]
 }
 
+/** Follow gentle bends along each bed. At a joint of 45 degrees or more
+ * each side keeps its own normal, as it does where the other side ends. */
+function sharedNormal(a: Point, b: Point): Point | undefined {
+  const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  if (dot <= Math.SQRT1_2) return
+  const n = Math.sqrt(2 + 2 * dot)
+  return [(a[0] + b[0]) / n, (a[1] + b[1]) / n, (a[2] + b[2]) / n]
+}
+
+/** A twisted patch can fold so far that one triangle faces away from a
+ * shared normal. Give just that triangle its own direction. */
+function foldedNormal(a: Point, b: Point, c: Point, l: Point, r: Point): Point | undefined {
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    uz = b[2] - a[2]
+  const vx = c[0] - a[0],
+    vy = c[1] - a[1],
+    vz = c[2] - a[2]
+  const x = uy * vz - uz * vy,
+    y = uz * vx - ux * vz,
+    z = ux * vy - uy * vx
+  if (x * l[0] + y * l[1] + z * l[2] > 0 && x * r[0] + y * r[1] + z * r[2] > 0) return
+  const n = Math.sqrt(x * x + y * y + z * z)
+  if (n) return [x / n, y / n, z / n]
+}
+
 /** Close together in front of the falls, farther apart where the shore recedes. */
 function columns(form: CliffForm, preview: boolean) {
   const near = preview ? 0.2 : 0.1
@@ -155,20 +181,22 @@ export function lakeCliffMesh(scene: Settings, tri: Triangle, preview = false) {
     column.push([end[0], -s.depth - 0.3, end[2]])
     return column
   })
-  // Rounded along the shore, with a crisp edge above and below every ledge.
-  const normals = face.map((column, i) => {
-    const l = face[Math.max(0, i - 1)]!,
+  // Start with the actual patch. Spanning both neighbours misses a narrow
+  // block entirely when the cap drops away on both sides of it.
+  const normals = (i: number) => {
+    const column = face[i]!,
+      l = face[Math.max(0, i - 1)]!,
       r = face[Math.min(face.length - 1, i + 1)]!
-    return column
-      .slice(1)
-      .map((p, j) =>
-        j >= rim && j < rim + back.length
-          ? level(form, p[0], p[2])
-          : facing(l[j]!, r[j]!, r[j + 1]!, l[j + 1]!),
-      )
-  })
+    return column.slice(1).map((p, j) => {
+      if (j < rim) return facing(column[j]!, r[j]!, r[j + 1]!, p)
+      if (j < rim + back.length) return level(form, p[0], p[2])
+      return facing(l[j]!, r[j]!, r[j + 1]!, l[j + 1]!)
+    })
+  }
   const same = (p: Point, q: Point) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2]
-  let before: number[] = []
+  const shared: (Point | undefined)[] = []
+  let before: number[] = [],
+    right = normals(0)
   for (let i = 1; i < across.length; i++) {
     const l = face[i - 1]!,
       r = face[i]!,
@@ -179,15 +207,28 @@ export function lakeCliffMesh(scene: Settings, tri: Triangle, preview = false) {
     const kl = i > 1 ? before : kinds(l, across[0]!),
       kr = kinds(r, across[i]!)
     before = kr
+    const left = right
+    right = normals(i)
     for (let j = 1; j < l.length; j++) {
       const a = l[j - 1]!,
         b = r[j - 1]!,
         c = r[j]!,
         d = l[j]!,
-        nl = normals[i - 1]![j - 1]!,
-        nr = normals[i]![j - 1]!
-      if (!same(b, c)) tri(a, b, c, [kl[j - 1]!, kr[j - 1]!, kr[j]!], [u, v, v], nl, nr, nr)
-      if (!same(a, d)) tri(a, c, d, [kl[j - 1]!, kr[j]!, kl[j]!], [u, v, u], nl, nr, nl)
+        patch = left[j - 1]!,
+        next = right[j - 1]!
+      // Keep the ledges sharp vertically. Each bed shares just the edge
+      // with the next patch along the shore.
+      const nl = shared[j] ?? patch
+      if (j <= rim) shared[j] = sharedNormal(patch, next)
+      const nr = j <= rim ? (shared[j] ?? patch) : next
+      if (!same(b, c)) {
+        const flat = j <= rim ? foldedNormal(a, b, c, nl, nr) : undefined
+        tri(a, b, c, [kl[j - 1]!, kr[j - 1]!, kr[j]!], [u, v, v], flat ?? nl, flat ?? nr, flat ?? nr)
+      }
+      if (!same(a, d)) {
+        const flat = j <= rim ? foldedNormal(a, c, d, nl, nr) : undefined
+        tri(a, c, d, [kl[j - 1]!, kr[j]!, kl[j]!], [u, v, u], flat ?? nl, flat ?? nr, flat ?? nl)
+      }
     }
   }
   // Close both far ends.
@@ -345,7 +386,15 @@ function core(s: Settings, form: CliffForm, tri: Triangle) {
         high = levels[i + 1] ?? Math.max(y, lip),
         n = Math.ceil((high - low) / 0.1)
       let d = form.out(along, y)
-      if (i) for (let k = 0; k <= n; k++) d = Math.min(d, form.out(along, low + ((high - low) * k) / n))
+      // The throat of a narrow cave can pass between two columns. Sample
+      // half a step ahead here. The next column also sees it via prior.
+      const cave = s.cliffCaves > 0 && y >= 0 && low < 1.7
+      if (i)
+        for (let k = 0; k <= n; k++) {
+          const h = low + ((high - low) * k) / n
+          d = Math.min(d, form.out(along, h))
+          if (cave && h < 1.7) d = Math.min(d, form.out(along + pitch / 2, h))
+        }
       return d - 0.09
     })
   let here = deepest(-reach - pitch),
