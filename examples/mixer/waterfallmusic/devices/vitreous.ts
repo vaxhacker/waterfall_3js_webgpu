@@ -1,0 +1,477 @@
+import {
+  createDeck,
+  loadPattern,
+  loadSnapshot,
+  loadSounds,
+  type LoopLibrary,
+} from '@waterfallmusic/sdk/devices/octaslice'
+import type { Device, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+
+const rate = 44100
+const span = 5292
+const total = 16 * span
+const tau = 2 * Math.PI
+const families = ['Bass', 'Pluck', 'Chime', 'Chord', 'Thump', 'Skin', 'Shaker', 'Dust']
+const colors = ['#f8b67b', '#ffcda1', '#fff5b8', '#bdfbd4', '#9fe8ee', '#abc5ff', '#dab9ff', '#ffb2bf']
+const names = ['Umber', 'Tidal', 'Frost', 'Hushed', 'Satin', 'Amber', 'Opal', 'Blue', 'Bright', 'Silver']
+const places = ['Pier', 'Garden', 'Ledge', 'Tunnel', 'Dunes', 'Canopy', 'Island', 'Mirror', 'Harbour', 'Reef']
+const channels = Array.from({ length: 8 }, (_, i) => i)
+const rows = Array.from({ length: 16 }, (_, i) => i)
+const snapshots = Array.from(
+  { length: 100 },
+  (_, i) => String(i + 1).padStart(3, '0') + '  ' + names[Math.floor(i / 10)]! + ' ' + places[i % 10]!,
+)
+const label = (index: number) => families[index >> 4]! + ' ' + String((index & 15) + 1).padStart(2, '0')
+const cache = new Map<number, Source>()
+
+function stream(seed: number) {
+  let value = seed + 171951
+  return () => {
+    value ^= value << 13
+    value ^= value >>> 17
+    value ^= value << 5
+    return (value >>> 0) / 4294967296
+  }
+}
+
+// Alternate two independent masks in each pair. Rotation precedes the veto,
+// so changing a sound never changes which sixteenths are already occupied.
+function turn(mask: number, distance: number) {
+  return ((mask << distance) | (mask >>> (16 - distance))) & 65535
+}
+function weave(candidates: number, occupied: number, shift: number, density: number, seed: number) {
+  const allowed = turn(candidates, shift) & ~occupied
+  const random = stream(seed)
+  let mask = 0
+  for (const i of rows) if (random() < density && allowed & (1 << i)) mask |= 1 << i
+  return mask
+}
+const anchors = [
+  [0x0307, 0x3113, 0x1047, 0x3301, 0x4831, 0x0187, 0x2c13, 0x3801, 0x4407, 0x121d],
+  [0x0814, 0x2402, 0x4280, 0x0105, 0x4060, 0x4044, 0x1180, 0x0812, 0x800c, 0x2202],
+  [0x1141, 0x0509, 0x4101, 0x1111, 0x4901, 0x0149, 0x4301, 0x0411, 0x0541, 0x4115],
+  [0x4444, 0x888a, 0x2a2a, 0x4464, 0x2246, 0x440c, 0x8882, 0xaaaa, 0x888c, 0xa224],
+]
+const responses = [0xfeda, 0xffff, 0x9010, 0x9312]
+function start(snapshot: number, lane: number) {
+  const group = lane >> 1,
+    order = snapshot % 10,
+    color = Math.floor(snapshot / 10)
+  const anchor = anchors[group]![(order + color * group) % 10]!
+  const shape = group === 2 ? anchor : turn(anchor, (color * (group + 1)) % 16)
+  let gates = shape
+  if (lane % 2) {
+    const width = group === 1 ? 1 : 0.7 + (color % 4) * 0.09
+    gates = weave(responses[group]!, shape, group === 2 ? 0 : order, width, snapshot * 391 + lane * 173)
+    if (!gates) gates = ~shape & (shape + 1) & 65535
+  }
+  const take = (snapshot * (2 * lane + 3) + lane * 7 + Math.floor(snapshot / 16) * (lane + 1)) & 15
+  return { loop: lane * 16 + take, gates }
+}
+
+// The eight voices are printed as one-bar sources. The player can move the
+// gates freely afterwards, including across tails that wrap around step 16.
+function printLoop(index: number): Source {
+  const part = index >> 4,
+    take = index & 15
+  const next = stream(73 + index * 19831)
+  const left = new Float32Array(total),
+    right = new Float32Array(total)
+  // Decaying complex resonators. Each partial has a separate stereo position,
+  // attack and loss, without a sample-rate oscillator allocation.
+  function mode(
+    step: number,
+    frequency: number,
+    gain: number,
+    loss: number,
+    pan: number,
+    rise = 24,
+    rotation = 0,
+  ) {
+    const omega = (tau * frequency) / rate
+    const radius = Math.exp(-loss / rate)
+    const c = radius * Math.cos(omega),
+      s = radius * Math.sin(omega)
+    const l = 1 - pan,
+      r = 1 + pan
+    let x = gain * Math.cos(rotation),
+      y = gain * Math.sin(rotation)
+    let pos = Math.round(step * span) % total
+    const length = Math.min(total, Math.ceil((7 * rate) / loss))
+    for (let n = 0; n < length; n++) {
+      const a = Math.min(1, n / rise, (length - n) / 140) * y
+      left[pos] = left[pos]! + l * a
+      right[pos] = right[pos]! + r * a
+      const old = x
+      x = c * x - s * y
+      y = s * old + c * y
+      if (++pos === total) pos = 0
+    }
+  }
+  function brush(step: number, gain: number, loss: number, color: number, pan: number) {
+    let pos = Math.round(step * span) % total
+    const length = Math.min(total, Math.ceil((rate * 6) / loss))
+    const decay = Math.exp(-loss / rate)
+    let body = 0,
+      bass = 0
+    for (let n = 0; n < length; n++) {
+      body += color * (next() * 2 - 1 - body)
+      bass += color * 0.45 * (body - bass)
+      const sample = gain * (body - bass) * Math.min(1, n / 30)
+      left[pos] = left[pos]! + sample * (1 - pan)
+      right[pos] = right[pos]! + sample * (1 + pan)
+      gain *= decay
+      if (++pos === total) pos = 0
+    }
+  }
+  const pitches = [0, 3, 5, 7, 10, 12, 15, 19]
+  const cluster = [1, 1.5, 2.3784, 3.5636, 4.4949]
+  const damp = 0.7 + 0.055 * take
+  for (const i of rows) {
+    const accent = (i % 4 === 0 ? 1 : 0.62) * (0.78 + next() * 0.22)
+    const side = (2 * next() - 1) * 0.56
+    const pitch = pitches[(i * 3 + take * 5 + Math.floor(4 * next())) % pitches.length]!
+    const ratio = 2 ** (pitch / 12)
+    if (part === 0) {
+      // A stable first attack makes the bass a useful pitch reference.
+      const degree = i % 4 ? [0, 7, 10, 12][(take + i + (i >> 2)) % 4]! : 0
+      const f = (take % 4 === 3 ? 41.25 : 55) * 2 ** (degree / 12)
+      mode(i, f, accent, 18 * damp, 0, 95)
+      mode(i, f * 2, accent * (0.09 + take / 78), 25 * damp, side * 0.2, 70)
+      mode(i, f * (3 + (take % 3)), accent * 0.15, 44 * damp, -side * 0.2)
+    } else if (part === 1) {
+      const f = 110 * ratio * (take % 3 === 2 ? 2 : 1)
+      const length = 10 + 7 * next()
+      for (let k = 1; k <= 5; k++) {
+        const tension = 1 + k ** 2 * (take + 1) * 0.000013
+        const level = Math.sin((0.22 + 0.038 * take) * k) / k
+        mode(i, f * k * tension, accent * level, length * damp * Math.sqrt(k), side / k)
+      }
+      brush(i, 0.24, 440, 0.69, side)
+    } else if (part === 2) {
+      const f = 220 * ratio
+      const levels = [1, 2.006, 3.013 + take * 0.03, 4.8 + take * 0.15]
+      for (const [j, level] of levels.entries()) {
+        mode(i, f * level, accent / (j + 1), (6 + j * 3) * damp, j % 2 ? side : -side, 77, next())
+      }
+    } else if (part === 3) {
+      if (i % 4) continue
+      const f = i % 12 === 0 ? 110 : take % 2 ? 82.5 : 146.833
+      for (const [j, value] of cluster.entries()) {
+        const center = f * value * (j === 2 && take >= 8 ? 1.05946 : 1)
+        const pan = (j % 2 ? 1 : -1) * (0.24 + take / 56)
+        mode(i, center, 0.43 / Math.sqrt(1 + j), 3.7, pan, 1200 + 80 * take)
+        mode(i, center * (1.001 + take * 0.00024), 0.37 / Math.sqrt(1 + j), 4.1, -pan, 2800, next())
+      }
+    } else if (part === 4) {
+      let pos = i * span
+      let phase = 0,
+        pitchDrop = 2.6 + take / 7,
+        amp = i % 4 ? 0.7 : 1
+      const loss = Math.exp(-(16 + take * 0.63) / rate),
+        curve = Math.exp(-(64 + 4 * take) / rate)
+      const base = (tau * (44 + 1.18 * take + 4 * next())) / rate
+      for (let n = 0; n < span * 2; n++) {
+        phase += base * (1 + pitchDrop)
+        pitchDrop *= curve
+        const thud = Math.sin(phase) * amp * Math.min(1, n / 22, (2 * span - n) / 150)
+        left[pos] = left[pos]! + thud
+        right[pos] = right[pos]! + thud
+        amp *= loss
+        if (++pos === total) pos = 0
+      }
+      brush(i, 0.45, 360, 0.73, side)
+    } else if (part === 5) {
+      mode(i, 166 + 5 * take, 0.4, 36, side * 0.28)
+      mode(i, 277 + take * 8, 0.31, 45, -side)
+      brush(i, 1.8, damp * 32, 0.54, side * 0.6)
+      brush(i + 0.071, 1.1, 58, 0.85, -side)
+      if (take % 2) brush(i + 0.14, 1.2, 90, 0.7, side)
+    } else if (part === 6) {
+      const loss = ((i + take) % 4 === 2 ? 22 : 85) * damp
+      brush(i, accent, loss, 0.97, side)
+      mode(i, 6170 + take * 97, accent * 0.18, loss, -side)
+      mode(i, 8690 - take * 68, accent * 0.1, loss * 2, side)
+      if ((i * 5 + take) % 7 === 2) brush(i + 0.49, 0.52, 120, 0.82, -side)
+    } else {
+      for (let j = 0; j < 2 + (take % 4); j++) {
+        const at = i + next() * 0.91
+        const pan = next() * 1.5 - 0.75
+        const loss = 28 + next() * 134
+        mode(at, 440 * ratio * (1 + 2 * next()), 0.22, loss, pan, 67)
+        brush(at, 1.5, loss, 0.19 + next() * 0.41, -pan)
+      }
+    }
+  }
+  // Set per-family peak ceilings and taper the seam on both ends.
+  let peak = 0
+  for (let i = 0; i < total; i++) peak = Math.max(peak, Math.abs(left[i]!), Math.abs(right[i]!))
+  const gain = [0.76, 0.65, 0.55, 0.44, 0.83, 0.74, 0.64, 0.43][part]! / Math.max(1e-6, peak)
+  for (let i = 0; i < total; i++) {
+    const scale = gain * Math.min(1, i / 62, (total - 1 - i) / 62)
+    left[i] = Math.round(32768 * left[i]! * scale) / 32768
+    right[i] = Math.round(32768 * right[i]! * scale) / 32768
+  }
+  return { id: 'vitreous-' + index, rate, left, right }
+}
+
+function loop(index: number): Source {
+  if (!Number.isInteger(index) || index < 0 || index >= 128) throw new RangeError('Unknown Vitreous source')
+  const file = cache.get(index) ?? printLoop(index)
+  cache.delete(index)
+  cache.set(index, file)
+  if (cache.size > 16) cache.delete(cache.keys().next().value!)
+  return file
+}
+
+function swap(p: Patch, index: number, part: number) {
+  const loader = part === 1 ? loadSounds : part === 2 ? loadPattern : loadSnapshot
+  const changes = loader(library, index)
+  for (const i of channels) {
+    if (!p['lock' + i]) continue
+    delete changes['loop' + i]
+    delete changes['gates' + i]
+  }
+  return changes
+}
+
+function rotatePool(p: Patch) {
+  const open = channels.filter(i => !p['lock' + i] && !p['pad' + i])
+  const changes: Patch = {}
+  open.forEach((i, k) => {
+    changes['loop' + i] = p['loop' + open[(k + 1) % open.length]!]!
+  })
+  return changes
+}
+
+function reply(p: Patch, amount: number) {
+  const out: Patch = { seed: (p.seed! + 1) & 65535 }
+  for (const i of [1, 3, 5, 7]) {
+    if (p['lock' + i]) continue
+    const shape = amount === 1 ? 65535 : responses[i >> 1]!
+    out['gates' + i] = weave(shape, p['gates' + (i - 1)]!, p.seed! % 16, amount, p.seed! + 283 * i)
+  }
+  return out
+}
+
+// A small chart of the actual source, independent of the gate sequence.
+// Open-pad overrides display the pad number without a fictitious waveform.
+function overview(file: Source) {
+  const width = 42
+  const y = Array.from({ length: width }, (_, i) => {
+    let peak = 0
+    const start = Math.floor((i * total) / width)
+    for (let k = start; k < ((i + 1) * total) / width; k += 37) {
+      peak = Math.max(peak, Math.abs(file.left[k]!), Math.abs(file.right[k]!))
+    }
+    return Math.round(2 + 23 * Math.sqrt(peak))
+  })
+  const top = y.map((v, i) => (i ? 'L' : 'M') + (i * 2 + 1) + ' ' + (27 - v)).join('')
+  const bottom = y
+    .reverse()
+    .map((v, i) => 'L' + (83 - i * 2) + ' ' + (28 + v))
+    .join('')
+  return top + bottom + 'Z'
+}
+
+function panel({ html, svg, patch: p, change, tick }: Face) {
+  const current = p.snapshot!
+  const apply = (e: Event, id: number) => {
+    const owner = (e.currentTarget as HTMLElement).closest('.vt-body')
+    const part = Number(owner?.querySelector<HTMLSelectElement>('.vt-load')?.value ?? 0)
+    change(swap(p, id, part))
+  }
+  const slice = (i: number) => {
+    const source = p['loop' + i]!
+    const pad = p['pad' + i]!
+    const locked = !!p['lock' + i]
+    const title = pad ? 'Pad ' + pad : label(source)
+    const changeTake = () => {
+      if (locked || pad) return
+      change({ ['loop' + i]: (source & 112) + ((source + 1) & 15), lane: i })
+    }
+    return html`<button type="button" class="vt-pane" style=${`--vt-hue:${colors[source >> 4]}`}
+        ?disabled=${locked || !!pad} title=${locked ? 'Lane locked' : pad ? 'Pad override' : 'Next take of ' + families[source >> 4]}
+        aria-label=${'Lane ' + (i + 1) + ' ' + title + (locked ? ', locked' : pad ? ', pad override' : ', next take')}
+        @click=${changeTake}>
+      <span class="vt-ordinal">${locked ? 'LOCK' : String(i + 1).padStart(2, '0')}</span>
+      <svg viewBox="0 0 84 56" preserveAspectRatio="none" aria-hidden="true">
+        ${
+          pad
+            ? null
+            : svg`<path d=${overview(loop(source))} stroke="currentColor" stroke-width=".7" fill="currentColor" fill-opacity=".74"/>
+          <path d="M1 27.5H83" stroke="white" opacity=".7"/>
+          <path d=${`M${Math.max(0, tick % 16) * 5.25} 1v54`} stroke="#fff6d9" stroke-width="1.7"/>`
+        }
+      </svg>
+      <span class="vt-caption">${title}</span>
+    </button>`
+  }
+  return html`<style>
+    .vt-body {
+      container-type:inline-size;
+      position:relative;
+      isolation:isolate;
+      padding:clamp(6px,1cqi,12px);
+      background:
+        linear-gradient(112deg,#fff5da30,transparent 33%,#fff9e019 66%,transparent),
+        repeating-linear-gradient(0deg,#ffffff17 0 1px,#0001 1px 3px),
+        linear-gradient(175deg,#e4e0c8,#aba294 54%,#d8d6c8 55%,#bfb7a9);
+      color:#25282c;
+      font:700 12px/1.2 system-ui,sans-serif;
+      border:1px solid #141917;
+      border-radius:13px 13px 5px 5px;
+      box-shadow:inset 0 2px 1px #fff9df,inset 0 -3px 3px #443b30,0 4px 8px #0008;
+      margin-bottom:5px;
+    }
+    .vt-body * {box-sizing:border-box;min-width:0}
+    .vt-body select,.vt-body button {
+      color:#221f1e;cursor:pointer;min-height:34px;max-width:100%;padding:4px 8px;
+      border:1px solid #524d43;border-radius:5px;
+      font:700 12px/1.2 system-ui,sans-serif;
+      background:linear-gradient(#fffefa,#cbc4b7 49%,#b0aa9d 51%,#e5dcce);
+      box-shadow:0 1px 1px #fff8da,inset 0 1px #fff,inset 0 -1px 1px #605d50
+    }
+    .vt-body select {
+      background:linear-gradient(#151f29,#243643);
+      border:1px solid #8b8574;color:#ffedc4;
+      box-shadow:inset 0 2px 4px #050d13,0 1px #f5ebd5
+    }
+    .vt-body option {color:#fff4d6;background:#14232d}
+    .vt-body button:hover {border-color:#9f5429}
+    .vt-body button:active {box-shadow:inset 0 1px 3px #14313d99}
+    .vt-body button:focus-visible,.vt-body select:focus-visible {outline:3px solid #933d11;outline-offset:1px}
+    .vt-title {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding-bottom:8px}
+    .vt-title label,.vt-lower label {display:flex;align-items:center;gap:6px}
+    .vt-title strong {
+      display:flex;align-items:center;gap:6px;
+      font:italic 900 18px/1.1 Arial,sans-serif;letter-spacing:-.035em;
+      color:#313433;text-shadow:0 1px #fffcec
+    }
+    .vt-title strong::before {
+      content:"";display:block;flex:0 0 22px;height:22px;
+      clip-path:polygon(0% 45%,40% 0%,100% 17%,75% 100%);
+      background:conic-gradient(from 36deg,#9f5650,#fea680,#5c434e,#497483,#9a5851)
+    }
+    .vt-browser {display:grid;gap:4px;grid-template-columns:36px minmax(0,1fr) 36px}
+    .vt-browser select {font:700 14px/1.1 monospace}
+    .vt-browser button {font-size:18px}
+    .vt-body .vt-wall {
+      padding:5px;gap:3px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+      border-radius:8px;border:1px solid #504933;
+      box-shadow:inset 0 0 8px #090d15,0 1px #fafff0;
+      background:linear-gradient(90deg,#13192cb5,#0a1c3330 42%,#10223095),var(--cascade) center 45%/cover
+    }
+    .vt-body button.vt-pane {
+      padding:5px 3px 0;
+      display:grid;grid-template-rows:auto 1fr auto;
+      position:relative;
+      isolation:isolate;
+      background:
+        linear-gradient(110deg,#151d30c9,#15233540 47%,#d8f6ff25 48%,#14213340 78%),
+        linear-gradient(0deg,#0e1a27ba,transparent 55%,#0b131e83);
+      border:1px solid color-mix(in srgb,var(--vt-hue),#27333b 45%);
+      border-radius:3px 3px 12px 12px;
+      color:var(--vt-hue);
+      box-shadow:inset 0 2px 1px #ffffff75,inset 0 -3px 2px #0a1119,0 1px 2px #03090f;
+    }
+    .vt-body button.vt-pane::before {
+      position:absolute;inset:0;content:"";z-index:-1;pointer-events:none;
+      clip-path:polygon(0 0,100% 36%,55% 100%,16% 80%);
+      background:linear-gradient(160deg,#fff4,transparent 35%,var(--vt-hue));opacity:.42
+    }
+    .vt-body button.vt-pane:hover {border-color:#fff;box-shadow:inset 0 1px 8px var(--vt-hue)}
+    .vt-body button.vt-pane:disabled {filter:saturate(.45);cursor:default}
+    .vt-pane svg {width:100%;height:clamp(45px,8cqi,76px);filter:drop-shadow(0 1px 3px #030912)}
+    .vt-ordinal {display:block;text-align:left;font:700 11px monospace;letter-spacing:.08em;text-shadow:0 1px 2px #030b11}
+    .vt-caption {
+      padding:5px 0;margin:0 -3px;
+      text-align:center;align-self:stretch;border-top:1px solid #ffffee4d;
+      border-radius:0 0 10px 10px;font:700 11px/1.2 system-ui,sans-serif;
+      background:#13202de8;
+    }
+    .vt-lower {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+    .vt-lower label {margin-left:auto}
+    .vt-lower .vt-matrix {flex:1;display:flex;align-items:center;min-width:120px;gap:6px}
+    .vt-lower .vt-matrix select {flex:1}
+    .vt-body .vt-action {background:linear-gradient(#ffdeaa,#ec994f 49%,#db8649 51%,#ffc286)}
+    .unit[data-model="vitreous"] .octaslice {
+      background:linear-gradient(112deg,#5f625c22,#2e3345cc),linear-gradient(#253843,#141f2a);
+      border-color:#968875;
+    }
+    .unit[data-model="vitreous"] .octaslice .octa-head {border:1px solid #bcb398;background:#101d28}
+    .unit[data-model="vitreous"] .octaslice .octa-row {border-radius:4px}
+    @container (width < 640px) {
+      .vt-title {grid-template-columns:1fr auto}
+      .vt-browser {grid-area:2 / 1 / 3 / 3}
+      .vt-body .vt-wall {grid-template-columns:repeat(4,minmax(0,1fr))}
+      .vt-caption {font-size:11px}
+      .vt-lower label {margin-left:0;flex:1 1 140px}
+      .vt-lower select {flex:1}
+      .vt-lower button {flex:1 1 96px}
+    }
+    @container (width < 395px) {
+      .vt-title strong {font-size:15px}
+      .vt-title strong::before {display:none}
+      .vt-title label,.vt-lower label {font-size:11px;gap:3px}
+      .vt-title .vt-load {padding-inline:3px}
+      .vt-caption {font-size:10px;min-height:34px;display:grid;align-content:center}
+      .vt-body .vt-wall {padding:3px;gap:2px}
+      .vt-lower .vt-matrix {flex:1 1 100%}
+    }
+    @container (width < 226px) {
+      .vt-body .vt-wall {grid-template-columns:repeat(2,minmax(0,1fr))}
+      .vt-title strong {display:none}
+      .vt-title label {grid-column:1/-1}
+      .vt-title select {flex:1}
+    }
+  </style>
+  <div class="vt-body">
+    <div class="vt-title">
+      <strong>PRISM</strong>
+      <div class="vt-browser">
+        <button type="button" aria-label="Previous Vitreous snapshot" @click=${(e: Event) => apply(e, current - 1)}>−</button>
+        <select aria-label="Vitreous snapshot" @change=${(e: Event) => apply(e, Number((e.currentTarget as HTMLSelectElement).value))}>
+          ${snapshots.map((name, i) => html`<option value=${i} .selected=${current === i}>${name}</option>`)}
+        </select>
+        <button type="button" aria-label="Next Vitreous snapshot" @click=${(e: Event) => apply(e, current + 1)}>+</button>
+      </div>
+      <label>Load <select class="vt-load" aria-label="Vitreous snapshot contents">
+        <option value="0">Both</option><option value="1">Sounds</option><option value="2">Pattern</option>
+      </select></label>
+    </div>
+    <div class="vt-wall">${channels.map(slice)}</div>
+    <div class="vt-lower">
+      <button type="button" @click=${(e: Event) => apply(e, current)}>Recall</button>
+      <button type="button" @click=${() => change(rotatePool(p))}>Rotate sounds</button>
+      <label class="vt-matrix">Replies
+        <select aria-label="Reply density">
+          <option value="0.54">Sparse</option><option value="0.84">Busy</option>
+          <option value="1">All gaps</option><option value="0">Silent</option>
+        </select>
+      </label>
+      <button class="vt-action" type="button" aria-label="Rewrite even lanes in odd lane gaps"
+        @click=${(e: Event) => {
+          const root = (e.currentTarget as HTMLElement).closest('.vt-lower')
+          const amount = Number(root?.querySelector<HTMLSelectElement>('select')?.value ?? 0.54)
+          change(reply(p, amount))
+        }}>Weave</button>
+    </div>
+  </div>`
+}
+
+export const library: LoopLibrary = {
+  id: 'vitreous',
+  title: 'Vitreous',
+  accent: '#ffd9a1',
+  surface: '#1e2c3a',
+  help: 'Tap a waveform for another take. Load sounds or patterns independently. Weave places even lanes in gaps left by their odd partners.',
+  snapshots: 100,
+  loop,
+  label,
+  start,
+  panel,
+}
+
+export const device: Device = createDeck(library)
+for (const preset of device.presets) preset.name = snapshots[preset.patch.snapshot!]!

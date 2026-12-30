@@ -13,6 +13,7 @@ import { device as orbitloom } from '@waterfallmusic/sdk/devices/orbitloom'
 import { device as octaslice } from '@waterfallmusic/sdk/devices/octaslice'
 import { device as bufferbend } from '@waterfallmusic/sdk/devices/bufferbend'
 import { device as strataforge } from '@waterfallmusic/sdk/devices/strataforge'
+import { device as vitreous } from '@waterfallmusic/sdk/devices/vitreous'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -44,6 +45,7 @@ const installed: Device[] = [
   octaslice,
   bufferbend,
   strataforge,
+  vitreous,
   glassfin,
   rainweir,
   mossgrid,

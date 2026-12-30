@@ -40,6 +40,7 @@ export const deviceChecks = {
   octaslice: () => import('./octaslice.mjs'),
   bufferbend: () => import('./bufferbend.mjs'),
   strataforge: () => import('./strataforge.mjs'),
+  vitreous: () => import('./vitreous.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
