@@ -185,7 +185,14 @@ function arm(stack: Gate[], event: Gate) {
 // changes the boundaries of source cells. Within each cell pitch stays fixed.
 function player(p: Patch, frame: AudioFrame, beat: number) {
   const { left, right, rate, sources } = frame
-  const src = p.source === 2 ? sources[p.pad! - 1] : undefined
+  // Sampler slots can have gaps. Keep positional access for SDK sources without pad IDs.
+  const src =
+    p.source !== 2
+      ? undefined
+      : sources.some(clip => /^pad-\d+$/.test(clip.id))
+        ? sources.find(clip => clip.id === `pad-${p.pad}`)
+        : sources[p.pad! - 1]
+  const frames = src ? Math.min(src.left.length, src.right.length) : 0
   const cell = beat * (src ? src.rate / rate : 1) * 2 ** (1 - p.correction!)
   const ratio = src ? src.rate / rate : 1
   // A linked peak follower excites the drum voice from the insert. It
@@ -193,16 +200,17 @@ function player(p: Patch, frame: AudioFrame, beat: number) {
   const decay = Math.exp(-1 / (rate * 0.175))
   let level = 0,
     seed = 381
-  for (let i = 0; i < left.length; i++) {
+  const size = Math.min(left.length, right.length)
+  for (let i = 0; i < size; i++) {
     const step = (Math.floor(i / beat) % p.length!) + p.start!
     const pos = step * cell + (((i % beat) * ratio) % cell)
     if (p.source === 2) {
-      if (!src || !src.left.length) {
+      if (!src || !frames || !(src.rate > 0) || !Number.isFinite(src.rate)) {
         left[i] = right[i] = 0
         continue
       }
-      const index = Math.floor(pos) % src.left.length,
-        next = (index + 1) % src.left.length
+      const index = Math.floor(pos) % frames,
+        next = (index + 1) % frames
       const f = pos % 1
       left[i] = src.left[index]! * (1 - f) + src.left[next]! * f
       right[i] = src.right[index]! * (1 - f) + src.right[next]! * f
@@ -405,6 +413,10 @@ function render(patch: Patch, frame: AudioFrame) {
   const beat = (15 * rate) / tempo
   if (p.source) player(p, frame, beat)
   const mix = p.amount! / 100
+  if (!p.source && !p.mode && !mix) return
+  const size = Math.min(left.length, right.length)
+  left.fill(0, size)
+  right.fill(0, size)
   if (!p.mode && !mix) return
   const events = gates(p, frame)
   const stages = blocks.map((_, id) =>
@@ -413,7 +425,7 @@ function render(patch: Patch, frame: AudioFrame) {
   const active: Gate[] = []
   const edge = Math.max(1, Math.round(0.002 * rate))
   let next = 0
-  for (let i = 0; i < left.length; i++) {
+  for (let i = 0; i < size; i++) {
     const tick = (i + 0.5) / beat
     for (let j = active.length - 1; j >= 0; j--) if (active[j]!.end <= tick) active.splice(j, 1)
     while (next < events.length && events[next]!.start <= tick) {
@@ -534,14 +546,14 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   }
   const active = playing(tick)
   const time = () => Math.max(0, now?.() ?? tick)
-  const gateStep = Math.floor(tick / divisions[p.stepRate!]!) % p.bars!
+  const gateStep = tick < 0 ? -1 : Math.floor(tick / divisions[p.stepRate!]!) % p.bars!
   const clock = (key: string, at: number) => {
     const current = playing(at).find(e => e.id === id)
     const step = Math.floor((at - (current?.start ?? 0)) / divisions[p[key + 'Rate']!]!)
     const count = p[key + 'Length']!
     return p[key + 'Loop'] ? step % count : Math.min(count - 1, step)
   }
-  const playIndex = clock(k, tick)
+  const playIndex = clock(k, Math.max(0, tick))
   function toggle(key: string, caption: string) {
     return html`<button type="button" aria-pressed=${!!p[key]} @click=${() => change({ [key]: p[key] ? 0 : 1 })}>${caption}</button>`
   }
