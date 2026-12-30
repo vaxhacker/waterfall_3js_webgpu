@@ -1,14 +1,12 @@
 import type { Control, Device, Dial, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { stripControllers } from '@waterfallmusic/sdk/devices/types'
 const sockets = 'ABCDEFGHIJKLM'
 const names: Record<number, string> = {
   1: 'Wheel',
   2: 'Breath',
   4: 'Foot',
   5: 'Slide',
-  7: 'Volume',
   8: 'Balance',
-  10: 'Pan',
-  11: 'Expression',
   12: 'Effect 1',
   13: 'Effect 2',
   64: 'Sustain',
@@ -39,7 +37,10 @@ const choice = (key: string, label: string, choices: string[], value = 0): Dial 
   ...dial(key, label, 0, choices.length - 1, value),
   choices,
 })
-const address = (p: Patch, id: string) => Math.round(p['address' + id]!)
+const address = (p: Patch, id: string) => {
+  const cc = Math.round(p['address' + id]!)
+  return stripControllers.includes(cc) ? -1 : cc
+}
 const read = (p: Patch, id: string) => (id === 'A' ? (p.toggle ? p.high! : p.low!) : p['value' + id]!)
 
 function packets(p: Patch) {
@@ -117,9 +118,12 @@ export const device: Device = {
     choice('toggle', 'A switch', ['Low', 'High']),
     dial('low', 'A low', 0, 127, 0),
     dial('high', 'A high', 0, 127, 127),
-    dial('addressA', 'A destination', -1, 119, -1, 'CC'),
+    { ...dial('addressA', 'A destination', -1, 119, -1, 'CC'), reserved: stripControllers },
     ...[...sockets.slice(1)].flatMap((id, i) => [
-      dial('address' + id, id + ' destination', -1, 119, [74, 71][i] ?? -1, 'CC'),
+      {
+        ...dial('address' + id, id + ' destination', -1, 119, [74, 71][i] ?? -1, 'CC'),
+        reserved: stripControllers,
+      },
       dial('value' + id, id + ' value', 0, 127, [84, 30][i] ?? 64),
     ]),
   ],
@@ -147,8 +151,7 @@ export const device: Device = {
         pressure: 43,
         addressB: 2,
         valueB: 64,
-        addressC: 11,
-        valueC: 92,
+        addressC: -1,
         addressD: 74,
         valueD: 36,
       },
@@ -160,7 +163,9 @@ export const device: Device = {
   ],
   process,
   face({ html, svg, patch: p, controls, tick, length, change, now }) {
-    const history = controls.filter(c => valid(c, length)).sort((a, b) => a.at - b.at)
+    const history = controls
+      .filter(c => valid(c, length) && !stripControllers.includes(c.cc))
+      .sort((a, b) => a.at - b.at)
     const last = history.filter(c => c.at <= tick).at(-1) ?? history.at(-1)
     const size = packets(p).size
     // A screen update can fall anywhere inside a scheduled sixteenth.
