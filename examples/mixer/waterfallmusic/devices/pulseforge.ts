@@ -73,7 +73,7 @@ for (const [i, name] of voices.entries()) {
 }
 mode('kick', 'Kick logic', ops)
 mode('snare', 'Snare logic', ops)
-mode('logic', 'Pitch logic', ['Dual', ...ops])
+mode('logic', 'Pitch logic', ['Dual', ...ops, 'Swap'])
 param('open', 'Closed / open', -100, 100, -55, true, '%')
 param('burst', 'Kick strikes', 1, 3, 1)
 param('seed', 'Seed', 1, 9999, 518)
@@ -83,7 +83,8 @@ param('drift', 'Split bias', -100, 100, 18, true, '%')
 param('couple', 'Cross FM', 0, 100, 32, true, '%')
 param('accent', 'Accent', 0, 100, 37, false, '%')
 param('tone', 'Metal', 0, 100, 51, false, '%')
-param('thump', 'Kick drop', 0, 100, 57, false, '%')
+const neutralDrop = 57
+param('thump', 'Kick drop', 0, 100, neutralDrop, false, '%')
 param('wire', 'Snare wire', 0, 100, 62, false, '%')
 for (const i of [0, 1]) {
   const name = buses[6 + i]!
@@ -124,6 +125,16 @@ function voltage(p: Patch, t: number, port: number) {
 function logic(a: boolean, b: boolean, op: number) {
   return [a || b, a !== b, a && b, a && !b, b && !a, a, b][op]!
 }
+// Dual keeps the sources separate. A and B fan one source out to both
+// splitters. The two difference modes retain the opposing gate on Bell.
+function pitchGates(a: boolean, b: boolean, mode: number): [boolean, boolean] {
+  if (mode === 0) return [a, b]
+  if (mode === 6) return [a, a]
+  if (mode === 7) return [b, b]
+  if (mode === 8) return [b, a]
+  return [logic(a, b, mode - 1), logic(b, a, mode - 1)]
+}
+
 function pitch(p: Patch, i: number, t: number, index: number, cv: number, other: number) {
   const mask = p['mask' + i]!
   const phase = mod((p.down! ? -1 : 1) * index, 8)
@@ -188,8 +199,9 @@ function play(p: Patch, s: Score) {
     const style = split(8, hat === 1)
     const a = route(6, div[4]!, k === 2, div[0]!)
     const b = route(7, div[5]!, n === 2, div[2]!)
-    const arc = split(6, p.logic! ? logic(a, b, p.logic! - 1) : a)
-    const bell = split(7, p.logic! ? logic(b, a, p.logic! - 1) : b)
+    const [arcGate, bellGate] = pitchGates(a, b, p.logic!)
+    const arc = split(6, arcGate)
+    const bell = split(7, bellGate)
     const clave = split(5, route(5, clap === 2 || crash === 2, div[5]!, arc === 2 || bell === 2))
     const gates = [kick, snare, clap === 1, crash === 1, style !== 0, clave === 1, arc === 1, bell === 1]
     for (let i = 0; i < 8; i++) {
@@ -239,10 +251,37 @@ function play(p: Patch, s: Score) {
       1,
     )
   }
-  // Reserve the core first when a very dense patch exhausts the host budget.
+  // Preserve the kick and snare, including grouped hits. Apportion the
+  // remaining slots across secondary lanes before thinning each full pass.
   if (out.length > 512) {
-    out.sort((a, b) => Number(a.lane! > 1) - Number(b.lane! > 1) || a.at - b.at)
-    out.length = 512
+    const core = out.filter(h => h.lane! < 2)
+    const groups = range(7)
+      .map(i => out.filter(h => h.lane === i + 2))
+      .filter(group => group.length)
+    const reserve = 512 - core.length >= groups.length ? 1 : 0
+    let remaining = 512 - core.length - groups.length * reserve
+    let total = out.length - core.length - groups.length * reserve
+    out.length = 0
+    out.push(...core)
+    for (const group of groups) {
+      const lane = group[0]!.lane!
+      const available = group.length - reserve
+      const share = total ? Math.round((remaining * available) / total) : 0
+      remaining -= share
+      total -= available
+      const quota = share + reserve
+      // Stagger equal-rate voices so the retained notes interleave.
+      const offset = (lane - 1.5) / 7
+      let kept = 0
+      for (const [index, hit] of group.entries()) {
+        if (kept < quota && index === Math.floor(((kept + offset) * group.length) / quota)) {
+          out.push(hit)
+          kept++
+        } else {
+          rows[Math.round(hit.at * subdivision)]!.fired[lane] = false
+        }
+      }
+    }
   }
   return { notes: out.sort((a, b) => a.at - b.at), rows }
 }
@@ -330,7 +369,9 @@ function render(p: Patch, f: AudioFrame) {
     const cutoff = clamp(((4 + edge * 7 + cv * 1.5) * ratio * 360) / rate, 0.012, 0.22)
     const wire = p.wire! * 0.01
     const membrane = hz(33) * ratio * r
-    const punch = p.thump! * 0.01
+    // Snare, clave and both resonators use this decay for their transients.
+    // Only the kick sweeps its membrane with the adjustable drop control.
+    const punch = (id === 0 ? p.thump! : neutralDrop) * 0.01
     const sweep = Math.exp(-1 / (rate * (0.009 + punch * 0.021)))
     const snap = Math.exp(-1 / (rate * 0.005))
     const tap = Math.round(rate * 0.0107)
@@ -740,7 +781,7 @@ function face(f: Face) {
       @change=${(e: Event) => set(key, Number((e.target as HTMLSelectElement).value))}>
       ${range(field.max - field.min + 1).map(j => {
         const v = j + field.min
-        return html`<option value=${v} ?selected=${p[key] === v}>${field.choices?.[j] ?? v}</option>`
+        return html`<option value=${v} .selected=${p[key] === v}>${field.choices?.[j] ?? v}</option>`
       })}</select></label>`
   }
   function encoder(key: string, label: string) {

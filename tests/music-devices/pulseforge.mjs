@@ -246,3 +246,69 @@ test('Scheduled silence stays exactly zero through an asymmetric folder with a l
     }
   }
 })
+
+test('Kick drop only affects the kick. Other eight lanes null exactly in stereo',()=>{
+  for(const [id,key] of [36,38,39,49,42,75,48,72,46].entries()){
+    const input=[pulse(id,key)]
+    const a=sound({thump:0},input)
+    const b=sound({thump:100},input)
+    for(const channel of ['left','right']){
+      assert.equal(a[channel].every((value,i)=>value===b[channel][i]),id!==0,`lane ${id} ${channel}`)
+    }
+  }
+})
+
+test('Pitch logic separates direct, shared, directional and swapped pairs before the probability stage',()=>{
+  const p={...init,div4:2,div5:3,shift4:0,shift5:1,prob6:-100,prob7:-100}
+  const a=[0,2,4,6,8,10,12,14]
+  const b=[1,4,7,10,13]
+  const union=[0,1,2,4,6,7,8,10,12,13,14]
+  const xor=[0,1,2,6,7,8,12,13,14]
+  const and=[4,10]
+  const aOnly=[0,2,6,8,12,14]
+  const bOnly=[1,7,13]
+  const pairs=[[a,b],[union,union],[xor,xor],[and,and],[aOnly,bOnly],[bOnly,aOnly],[a,a],[b,b],[b,a]]
+  for(const [logic,pair] of pairs.entries()){
+    const q={...p,logic}
+    assert.deepEqual([times(6,q),times(7,q)],pair,`pitch logic ${logic}`)
+    assert.deepEqual(times(6,{...q,prob7:100}),pair[0])
+    assert.deepEqual(times(7,{...q,prob6:100}),pair[1])
+  }
+  // The secondary kick branch can still supply both pings through route A.
+  const route={...p,logic:6,route6:1,prob0:100}
+  assert.deepEqual(times(7,route),[2,5,8,11,14])
+  assert.deepEqual(times(7,{...route,prob0:-100}),[])
+})
+
+test('At the hit ceiling, all active lanes retain material through the last quarter',()=>{
+  const p={...init,division:3,burst:3,div0:24,div1:1,div2:1,div3:1,div4:1,div5:1,
+    prob0:-100,prob2:-100,prob3:-100,prob4:-100,prob5:-100,prob6:-100,prob7:-100,route2:2,route5:1,open:-100}
+  const notes=events(p,24)
+  assert.equal(notes.length,512)
+  assert.deepEqual(notes,events(p,24))
+  assert.equal(notes.filter(h=>h.lane===0).length,210)
+  assert.equal(notes.filter(h=>h.lane===1).length,72)
+  for(let id=2;id<=7;id++){
+    const hits=notes.filter(h=>h.lane===id)
+    const quarters=[0,6,12,18].map(at=>hits.filter(h=>h.at>=at&&h.at<at+6).length)
+    assert(quarters.every(n=>n>0),`lane ${id} across the loop: ${quarters}`)
+    assert(Math.max(...quarters)-Math.min(...quarters)<=2)
+  }
+  const mixed=events({...p,open:0},24)
+  assert.equal(mixed.length,512)
+  for(let id=2;id<=8;id++)assert(mixed.some(h=>h.lane===id&&h.at>=18))
+})
+
+test('Face menus restore the selected property for each pitch logic and divider value',()=>{
+  for(const logic of [0,6,7,8,3]){
+    const {nodes,operate}=panel({logic,div4:logic+1})
+    for(const [key,selected] of [['Pitch logic',logic],['Divider 5',logic+1]]){
+      const select=nodes.find(n=>n.values.includes(key)&&n.strings.some(s=>s.includes('<select')))
+      const choices=select.values.find(Array.isArray)
+      const checked=choices.filter(o=>o.values[o.strings.findIndex(s=>s.endsWith('.selected='))])
+      assert.equal(checked.length,1)
+      assert.equal(checked[0].values[0],selected)
+    }
+    assert.deepEqual(operate('Pitch logic',{target:{value:'8'}}),{logic:8})
+  }
+})
