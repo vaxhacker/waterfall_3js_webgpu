@@ -876,6 +876,21 @@ test('an update waits for a flight that is recording or not yet saved', async t 
   }
 })
 
+test('an update waits for Control automation, which a reload would lose', () => {
+  const { shell } = controller()
+  const template = shell.render()
+  const [busy, drafts] = ['.busy=', '.drafts='].map(name => template.values[template.strings.findIndex(s => s.endsWith(name))])
+  const { take } = shell.devices
+  assert.deepEqual([busy(), drafts()], [false, false])
+  take.record()
+  assert.equal(busy(), true, 'not even a click may end a recording')
+  take.perform(new Map([['flow', .5]]), new Map(), .5)
+  take.stop()
+  assert.deepEqual([busy(), drafts()], [false, true], 'a kept take asks first')
+  take.clear()
+  assert.deepEqual([busy(), drafts()], [false, false])
+})
+
 test('an update waits for the frame that collects a flight stopped after five minutes', async t => {
   const { commit, settle } = slowPaths(t)
   const { shell, lab } = controller()

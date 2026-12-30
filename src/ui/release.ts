@@ -242,7 +242,7 @@ export class ReleaseNotice extends LitElement {
     const discardDrafts = this.unsent
     const busy = this.editing
     const message = this.blocked ? 'Update ready. Save your scene before reloading.'
-      : discardDrafts ? 'Update paused. Finish or clear your WaterfallScript drafts to continue.'
+      : discardDrafts ? 'Update paused. Finish or clear your WaterfallScript drafts and Control automation to continue.'
       : busy ? 'Update ready. Finish editing to resume the countdown.'
       : 'New version ready. Restoring your scene after reload in ' + this.seconds + ' s.'
     return html`<section>

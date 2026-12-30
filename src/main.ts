@@ -4124,8 +4124,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       <release-notice
         .broadcast=${this.broadcast}
         .snapshot=${this.session}
-        .drafts=${this.scriptDrafts}
+        .drafts=${() => this.scriptDrafts() || this.devices.take.duration > 0}
         .busy=${() =>
+          this.devices.take.recording ||
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
           this.recorder.busy || this.replay.busy || this.sharing.holding || this.dialogOpen ||
