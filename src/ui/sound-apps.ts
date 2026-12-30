@@ -102,6 +102,11 @@ export const soundApps = [
     active: s => s.constellation?.wildrice?.on ? 'Wild Rice Cooker' : '',
   }),
   defineApp({
+    id: 'millwheel', group: 'Sound', element: 'millwheel-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.millwheel?.on ? 'Millwheel Meltdown' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

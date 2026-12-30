@@ -1516,5 +1516,16 @@
     ],
     "use": "Freeze a rolling buffer and give each grain its own pitch envelope.",
     "lore": "A spoonful of frozen grains begins to sing."
+  },
+  "millwheel": {
+    "words": "waterfall effect sequence filter cutoff resonance separate rows",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "effect",
+      "millwheel"
+    ],
+    "use": "Sequence filter cutoff and resonance in two separate rows.",
+    "lore": "The old wooden wheel turns two machines at once."
   }
 }
