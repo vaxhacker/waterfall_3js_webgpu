@@ -371,7 +371,8 @@ function process(p: Patch, score: Score) {
   for (let i = 0; i < count; i++) {
     const h = notes[i]!,
       s = select(p, h)
-    const end = notes[i + 1]?.at ?? score.length
+    // Only input triggers delimit lanes. Appended MIDI sends start at notes[count].
+    const end = i + 1 < count ? notes[i + 1]!.at : score.length
     if (!lanes.has(s))
       lanes.set(
         s,
