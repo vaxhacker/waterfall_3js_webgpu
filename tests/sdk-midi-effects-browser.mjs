@@ -348,7 +348,9 @@ export async function instrumentGateChecks(page) {
   const embedded = agate.locator('mix-strip#strip')
   assert.equal(await embedded.evaluate(strip => strip.haptics),false)
   assert.equal(await embedded.locator('haptic-send').count(),0)
-  assert.equal(await embedded.locator('pad-dial.TapeA, pad-dial.TapeB').count(),2)
+  assert.deepEqual(await embedded.locator('.feeds audio-fader').evaluateAll(
+    controls => controls.map(control => control.mode),
+  ), ['Pan','TapeA','TapeB'])
   await agate.evaluate((view, value) => { view.chainOpen = value },expanded)
   const gate = page.locator('#desktop-agate').getByLabel('Receive channel',{exact:true})
   assert.equal(await gate.count(),0)
