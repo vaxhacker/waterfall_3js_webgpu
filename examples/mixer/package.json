@@ -72,7 +72,8 @@
 		"./devices/cirrusbay": "./waterfallmusic/devices/cirrusbay.ts",
 		"./devices/brackish": "./waterfallmusic/devices/brackish.ts",
 		"./devices/orbitrain": "./waterfallmusic/devices/orbitrain.ts",
-		"./devices/turnstile": "./waterfallmusic/devices/turnstile.ts"
+		"./devices/turnstile": "./waterfallmusic/devices/turnstile.ts",
+		"./devices/talus": "./waterfallmusic/devices/talus.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -159,7 +160,8 @@
 		"waterfallmusic/devices/cirrusbay.ts",
 		"waterfallmusic/devices/brackish.ts",
 		"waterfallmusic/devices/orbitrain.ts",
-		"waterfallmusic/devices/turnstile.ts"
+		"waterfallmusic/devices/turnstile.ts",
+		"waterfallmusic/devices/talus.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
