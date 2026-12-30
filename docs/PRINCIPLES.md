@@ -22,7 +22,7 @@ Give the whole face a distinctive, coherent theme or use the system look through
 
 Respond while the player moves. Explain a blocked control beside it. If someone wants haze around a frozen waterfall, [DRYFT](DRYFT.md) can tell them “Mist needs falling water. Fog works on ice.” They can reach for the fog tube without leaving the app or thawing the falls.
 
-Never add an app-to-app shortcut. Keep the task in the current window. Let players find other instruments through Apps, search and Explorer. Browsing leaves the scene alone. One gesture gets one undo. Make good accidents easy to save.
+Keep app navigation in the desktop and shared window frame. Keep the task in the current window. Let players find other instruments through Apps, search and Explorer. Browsing leaves the scene alone. One gesture gets one undo. Make good accidents easy to save.
 
 ## 4. A setting lives once
 
@@ -36,6 +36,8 @@ LFOs, sidechains (SC), Sens0R, [Octopus](audio/OCTOPUS-SC.md), macros and contro
 
 Let a kick clear the mist and lift the spray together. Give the snare a little extra spray. Disconnect the snare and the kick should still do both jobs.
 
+In [PX-24](reviews/ui-atlas/rhythm.md), paint a lane of bars, map a destination and switch Layer on. The player should be able to hear or see the modulation, switch it off and find the original pattern and destination intact.
+
 ## 6. The graphics engine never plays a note
 
 Graphics and simulation must never reach into WaterfallAudio. [Sens0R](audio/SENSOR.md) measures the world. Only a visible, editable, removable connection can send that reading to a specific audio input. This includes continuous changes to pitch, filters, gain, pan and effects.
@@ -47,6 +49,8 @@ A hammer can swing in silence. Patch its strike to Belfry and the bell rings. Be
 Meet professional DAW standards for timing, fidelity, headroom, metering, routing, recall and export. Aim to beat the best DAWs at performing a living world. Compare the same musical task at matched listening levels and watch where musicians lose time or control.
 
 Each instrument owns its sound. Mixer owns the mix. Орбита owns tempo, swing and reference pitch. Respect zero and mute. A slow frame or a hidden editor must never steal the beat or cut off a reverb tail.
+
+Keep monitor controls distinct from edits to the mix. [SCRUBZ and the Volume wheel](audio/TAPE-TRANSPORT.md) share the listener’s recent audio. Rewind, switch to Live, then try Back while the earlier moment is still available. The recorded mix and automation should keep moving forward.
 
 ## 8. Give every scene a moment worth playing again
 
