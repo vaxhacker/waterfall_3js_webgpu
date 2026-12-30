@@ -27,7 +27,7 @@ const studies = [
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
-  'bells-master', 'dial-response', 'insert-response',
+  'guitar-bench', 'guitar-preview', 'bells-master', 'dial-response', 'insert-response',
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loading-priority-native', 'loupe-gpu',

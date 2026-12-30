@@ -1,0 +1,80 @@
+import type { html } from 'lit'
+import {
+  cabinetRails,
+  capsuleNames,
+  guitarRig,
+  rigFields,
+  rigDials,
+  rigOptions,
+  rigPrograms,
+} from '@waterfallmusic/sdk/guitar/design'
+import { renderEffect, type StereoFrame } from '@waterfallmusic/sdk/guitar/kernel'
+
+type Patch = Record<string, number>
+type Face = { html: typeof html; patch: Patch; change: (values: Patch) => void }
+const identity = {
+  Pedal: {
+    id: 'pedal',
+    accent: '#96f4d9',
+    surface: '#163d38',
+    help: 'Sweep the band driving a feedback pair, shunt pair or biased fuzz stage.',
+  },
+  Amp: {
+    id: 'amp',
+    accent: '#ffbf75',
+    surface: '#543b2f',
+    help: 'Compare the original preamp with four vintage circuits. Gain drives the first grid. Master drives the output tubes.',
+  },
+  Cabinet: {
+    id: 'cabinet',
+    accent: '#ffda91',
+    surface: '#473625',
+    help: 'Place up to eight Field Recorder mics on a modeled speaker, use a studio pair or blend two measured cabinets.',
+  },
+} as const
+
+/** Music rack devices share immutable descriptions. Each render owns its
+ * channels, electrical histories, transformer state and convolution buffers. */
+export const guitarDevices = guitarRig.map(title => ({
+  ...identity[title],
+  title,
+  kind: 'effect' as const,
+  dials: rigFields[title].map(key => {
+    const [value, label, min, max, step, unit] = rigDials[key]
+    const choices = key.endsWith('Model')
+      ? capsuleNames
+      : key.endsWith('Rail')
+        ? cabinetRails
+        : rigOptions[key as keyof typeof rigOptions]
+    return {
+      key,
+      value,
+      label,
+      min,
+      max,
+      step,
+      unit,
+      advanced: true,
+      ...(choices ? { choices: [...choices] } : {}),
+    }
+  }),
+  presets: Object.entries(rigPrograms[title]).map(([name, patch]) => ({
+    name,
+    patch: { ...patch } as Patch,
+  })),
+  render: (patch: Patch, frame: StereoFrame) => renderEffect(title, patch, frame),
+  // The UI registers the face. Reading a score or rendering audio never
+  // needs Lit, a document or a custom element registry.
+  face: ({ html, patch, change }: Face) =>
+    html`<music-guitar .effect=${title} .patch=${patch} .change=${change}></music-guitar>`,
+}))
+
+/** Return a single ordered edit. Never save a shortcut ID or replace a
+ * device already on the channel. The owning host validates each insertion. */
+export function addGuitarRig<T extends { order: readonly string[] }>(
+  chain: T,
+  edit: (value: T, action: { add: string }) => T,
+) {
+  if (guitarDevices.some(d => chain.order.includes(d.id))) return
+  return guitarDevices.reduce((value, d) => edit(value, { add: d.id }), chain)
+}
