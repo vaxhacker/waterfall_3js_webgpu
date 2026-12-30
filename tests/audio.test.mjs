@@ -32,7 +32,7 @@ const { outputFiles, metafile } = await build({
       export { processorSource } from './src/sim/glue-processor'
       export { watchMeter } from './src/sim/worklet-meter'
       export { PulseClock } from './src/sim/pulse-clock'
-      export { moveFader, SoundMixer } from './src/sim/sound-morph'
+      export { faderCurves, moveFader, SoundMixer } from './src/sim/sound-morph'
       export { createRainmaker } from './src/sim/rainmaker'
       export { createSankyoku } from './src/sim/sankyoku'
       export * from './src/sim/audio-nodes'
@@ -550,6 +550,30 @@ test('matching A/B decks inspect assigned routes and split on the first audio ed
   desk.scrub(mix)
   assert.equal(desk.passage?.kind, 'ab')
   assert.equal(insertReads, 1, 'the route and instrument edits each skip the insert scan')
+})
+
+test('a failed volume refresh on an outgoing scene leaves the cut queued for retry', () => {
+  const desk = Object.create(model.SoundMixer.prototype)
+  Object.assign(desk, {
+    active: 0, ctx: { currentTime: 3 }, changes: [], beginnings: new Map(), heldPads: new Map(),
+    strained() { throw Error('stalled device') },
+  })
+  const target = { ...sceneDefaults, audioRoar: sceneDefaults.audioRoar + 1 }
+  desk.jump(sceneDefaults, target)
+  assert.equal(desk.changingScene, true)
+  assert.throws(() => desk.updateScene({ ...sceneDefaults, audioLevel: 12 }, 3, undefined, undefined, true), /stalled device/)
+  assert.equal(desk.changingScene, true)
+  assert.equal(desk.passage.to, target)
+})
+
+test('the mixer builds both crossfade curves with one quarter sine and preserves every weight', t => {
+  const expected = [true, false].map(reverse => Float32Array.from({ length: 2049 }, (_, i) => {
+    const p = Math.max(0, i / 1024 - 1)
+    return Math.sin((reverse ? 1 - p : p) * Math.PI / 2)
+  }))
+  const sin = t.mock.method(Math, 'sin')
+  assert.deepEqual(model.faderCurves(), expected)
+  assert.equal(sin.mock.callCount(), 1025)
 })
 
 test('a blend glides its crossfader and only a cut restarts it', () => {
@@ -1980,7 +2004,9 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           audio.mute()
           await pending
           const prevented = !audio.enabled && audio.readStep() === -1
+          const weights = audio.studio.fade.weights
           audio.close()
+          if (weights.some(weight => weight.curve !== null)) throw Error('A closed mixer retained a crossfade curve')
 
           // Render each generator in isolation so a ringing room or drone
           // from an earlier preset cannot hide a broken voice.

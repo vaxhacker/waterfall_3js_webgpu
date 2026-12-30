@@ -128,7 +128,7 @@ test('bypassing a pending strip cancels only its activation and keeps the shared
     if (original === undefined) delete globalThis.AudioWorkletNode
     else globalThis.AudioWorkletNode = original
   })
-  const starts = [], markers = [], messages = [], gains = []
+  const starts = [], markers = [], messages = [], gains = [], edits = []
   let loads = 0, clockReads = 0
   class Wire {
     gain = { setTargetAtTime(value) { this.value = value } }
@@ -155,6 +155,10 @@ test('bypassing a pending strip cancels only its activation and keeps the shared
   }
   const create = stripWorklet({
     processor: 'test', source: () => '', readings: 1, heard: frame => frame.level > 0,
+    message(before, next) {
+      edits.push([before.level, next.level])
+      return { level: next.level }
+    },
   })
   const a = create({ context }), b = create({ context })
   const [, dry, wet] = gains
@@ -162,8 +166,25 @@ test('bypassing a pending strip cancels only its activation and keeps the shared
   b.update({ level: 2 }, true)
   const pending = a.ready
   a.update({ level: 0 }, true)
+  // Automation can cross bypass many times during one slow module install.
+  const waiting = new Set([pending])
+  for (let i = 1; i <= 256; i++) {
+    a.update({ level: i }, true)
+    waiting.add(a.ready)
+    a.update({ level: 0 }, true)
+  }
+  const reactivated = b.ready
+  b.silence()
+  assert.equal(b.ready, undefined)
   b.update({ level: 3 }, true)
-  await Promise.all([pending, b.ready])
+  assert.equal(b.ready, reactivated)
+  const removed = create({ context })
+  removed.update({ level: 6 }, true)
+  const closing = removed.ready
+  removed.close()
+  await Promise.all([pending, b.ready, closing])
+  assert.equal(removed.ready, undefined)
+  assert.equal(waiting.size, 1, 'one pending activation per strip until the module loads')
   assert.deepEqual(starts, [3], 'only the still active strip starts, with its latest frame')
   assert.equal(markers.length, 0)
   assert.equal(a.ready, undefined)
@@ -182,6 +203,7 @@ test('bypassing a pending strip cancels only its activation and keeps the shared
   }
   assert.equal(clockReads, 0, 'a stable route needs no gain scheduling')
   a.update({ level: 5 }, true)
+  assert.deepEqual(edits, [[4, 5]], 'build a delta only when a control changes')
   assert.deepEqual(messages, [{ level: 5 }])
   a.silence()
   assert.equal(a.running, true, 'an active strip still fades')
