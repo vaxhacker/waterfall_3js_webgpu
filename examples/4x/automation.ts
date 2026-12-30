@@ -1,3 +1,9 @@
+import { draftCouncil, seatCouncil, priorities as councilGoals } from '@4xsimulator/sdk/cabinet'
+import { signEstates } from '@4xsimulator/sdk/baronies'
+import { adopt as adoptFaith, adoptions } from '@4xsimulator/sdk/creed'
+import { learnPath } from '@4xsimulator/sdk/grimoires'
+import { launchArmada, orders as armadaOrders, perWing } from '@4xsimulator/sdk/armada'
+import { queueWorks, projects as publicProjects } from '@4xsimulator/sdk/publicworks'
 import { replaceGalaxy } from '@4xsimulator/sdk/actions'
 import { causes, terms, declare, peace, warScore, grantFief, appease } from '@4xsimulator/sdk/fealty'
 import {
@@ -25,7 +31,7 @@ import { plans, enqueue, manage, settlePod, loadPod, geology } from '@4xsimulato
 import { moveTo, embark, muster } from '@4xsimulator/sdk/muster'
 import { improve, facilities } from '@4xsimulator/sdk/works'
 import { marry, divorce, adopt, conceive, health, invest } from '@4xsimulator/sdk/lineage'
-import { rule } from '@4xsimulator/sdk/lineage'
+import { rule, doctrines } from '@4xsimulator/sdk/lineage'
 import {
   classPay,
   castes,
@@ -1330,6 +1336,106 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         { faction, target: faction, person, mission: choice(missions) },
         ['faction', 'target', 'person', 'mission'],
         (g, a) => scheme(g, a.faction, a.target, a.person, missions.indexOf(a.mission)),
+      ),
+      tool(
+        write,
+        'seat_council',
+        'Seat a council',
+        'Draft and appoint a full council. An optional house name gives its eligible members preference.',
+        { faction, priority: choice(councilGoals), house: text },
+        ['faction'],
+        (g, a) => {
+          activeFaction(g, a.faction)
+          const ids = draftCouncil(g, a.faction, a.priority, a.house)
+          seatCouncil(g, a.faction, ids)
+          return { people: ids }
+        },
+      ),
+      tool(
+        write,
+        'distribute_fiefs',
+        'Distribute estates',
+        'Grant every settled world in a realm under the same terms. Omit person to rotate through the court.',
+        { faction, person, tax: integer(100, 'Tax percentage.'), levy: integer(100, 'Levy percentage.') },
+        ['faction', 'tax', 'levy'],
+        (g, a) => signEstates(g, a.faction, { estate: '', person: a.person ?? -1, tax: a.tax, levy: a.levy }),
+      ),
+      tool(
+        write,
+        'adopt_faith',
+        'Adopt a faith',
+        'Enter an existing faith index or found a new faith with name, doctrine and office. By default local exceptions remain.',
+        {
+          faction,
+          faith: integer(255, 'Existing faith index from the archive.'),
+          name: text,
+          doctrine: choice(doctrines),
+          office: text,
+          adoption: choice(adoptions),
+        },
+        ['faction'],
+        (g, a) => {
+          const mode = a.adoption ?? adoptions[0]
+          if (a.faith !== undefined) {
+            if (a.name || a.office || a.doctrine)
+              throw Error('Choose an existing faith or provide a new foundation.')
+            adoptFaith(g, a.faction, a.faith, mode)
+          } else {
+            if (!a.name || !a.doctrine || !a.office)
+              throw Error('A new faith needs a name, doctrine and office.')
+            adoptFaith(g, a.faction, { name: a.name, doctrine: a.doctrine, office: a.office }, mode)
+          }
+          return { faith: g.archive!.states[a.faction] }
+        },
+      ),
+      tool(
+        write,
+        'learn_path',
+        'Learn an entire path',
+        'Complete a discovery and its missing prerequisites. Pay the realm cost unless grant is true.',
+        {
+          faction,
+          branch: choice(topics),
+          node: integer(paths[0].length - 1, 'Destination index from get_paths.'),
+          grant: flag,
+        },
+        ['faction', 'branch', 'node'],
+        (g, a) => learnPath(g, a.faction, a.branch === 'magic' ? 0 : 1, a.node, a.grant ? 'grant' : 'realm'),
+      ),
+      tool(
+        write,
+        'launch_armada',
+        'Launch an armada',
+        'Place fleet stacks and civilian ships at an owned colony. Available officers take command unless orders are vacant. Normal upkeep applies.',
+        {
+          faction,
+          ...world,
+          wings: integer(512, 'Combat fleet count.'),
+          ships: integer(perWing, 'Warships per wing.', 1),
+          science: integer(512, 'Science ship count.'),
+          miners: integer(512, 'Mining ship count.'),
+          orders: choice(armadaOrders),
+        },
+        ['faction', 'system', 'planet'],
+        (g, a) =>
+          launchArmada(g, a.faction, {
+            system: a.system,
+            planet: a.planet,
+            wings: a.wings ?? 0,
+            ships: a.ships ?? 1,
+            science: a.science ?? 0,
+            miners: a.miners ?? 0,
+            orders: a.orders ?? 'hold',
+          }),
+      ),
+      tool(
+        write,
+        'queue_works',
+        'Order public works',
+        'Queue a project and optional second project on eligible colonies across one empire. Existing queues are kept.',
+        { faction, project: choice(publicProjects), second: choice(publicProjects) },
+        ['faction', 'project'],
+        (g, a) => queueWorks(g, a.faction, a.second ? [a.project, a.second] : [a.project]),
       ),
       tool(
         read,

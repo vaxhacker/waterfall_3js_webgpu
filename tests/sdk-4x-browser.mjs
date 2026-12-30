@@ -402,8 +402,9 @@ async function designerChecks(page) {
   await studio.getByLabel('Design empire', { exact: true }).selectOption(String(subject))
   await panel.locator('[data-tool="0"]').click()
   const select = studio.getByLabel('Design tool', { exact: true })
-  assert.equal(await select.locator('option').count(), 11)
-  for (let i = 0; i < 11; i++) {
+  const names = await select.locator('option').allTextContents()
+  assert.equal(names.length, 17)
+  for (let i = 0; i < names.length; i++) {
     await select.selectOption(String(i))
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 2), 'Designer overflow in ' + i)
     if (i === 0) {
@@ -415,7 +416,24 @@ async function designerChecks(page) {
       assert.notDeepEqual(created.factions[subject], start.factions[subject])
       await button(page, 'Undo').click()
     }
-    if (i === 8) {
+    if (names[i] === 'Royal council') {
+      const seat = studio.getByLabel('Specialty · Governor', { exact: true })
+      await seat.selectOption((await seat.inputValue()) === '0' ? '1' : '0')
+    }
+    if (names[i] === 'Fiefs') await button(studio, 'Revenue').click()
+    if (names[i] === 'Faith') await button(studio, 'Found a faith').click()
+    if (['Royal council', 'Fiefs', 'Faith', 'Arcana', 'Armada', 'Public works'].includes(names[i])) {
+      assert.deepEqual((await desk(page)).game, start)
+      if (names[i] === 'Arcana') await button(studio, 'Grant path free · Designer').click()
+      else await studio.locator('button.primary').click()
+      const applied = (await desk(page)).game
+      assert.notDeepEqual(applied, start)
+      assert.equal(applied.player, start.player)
+      assert.equal(applied.turn, start.turn)
+      await button(page, 'Undo').click()
+      assert.deepEqual((await desk(page)).game, start)
+    }
+    if (names[i] === 'Templates') {
       await button(studio, 'Capture template').click()
       const value = await studio.locator('textarea').inputValue()
       assert.equal(JSON.parse(value).name, start.factions[subject].name)

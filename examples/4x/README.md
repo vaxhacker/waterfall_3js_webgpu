@@ -13,7 +13,7 @@ npm run test:sdk:studio -- --keep --check
 
 Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
-For a direct start, add `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes seven branching scenarios. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
+For a direct start, add `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes eight branching scenarios and three editable designs. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
 
 ## Take a tour
 
@@ -34,6 +34,29 @@ Choose **Design** on the top bar. Select any empire in the galaxy, or choose **N
 5. Open **Trends** to reconcile the cash balance, then **Futures** to compare the current budget with a trial over one, three or five years. Compare any month before adopting an ending. The whole galaxy advances together. **Templates** can carry your edited empire design into a different galaxy without moving the local court, titles, balances or fleets.
 
 With focus on the galaxy, **Space** toggles playback, **.** advances one month and **[** or **]** changes the target speed. Large galaxies may run slower. A hidden tab suspends playback. Focusing a text or number field in Empire Designer pauses playback so you can edit or copy the current values. The one-, ten- and hundred-year buttons run to a fixed date. The separate **Run until** button checks the selected condition at the end of each month, including during fast-forward. Pause cancels an active stop. Editing pauses playback and starts a separate history step.
+
+### Govern and build
+
+In **Empire Designer**, choose the realm once. The six tools in **Govern and build** share that choice. Opening a plan leaves the simulation untouched. Each applied plan is one History step.
+
+| Tool          | Experiment                                                                                                                        | WaterfallScript command |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Royal council | Favor a house or a specialty. Swap nominees and compare bonuses across all four offices.                                          | `seat_council`          |
+| Fiefs         | Keep the incumbents, rotate grants or name a lord. Compare taxes, levies and likely refusals after a year.                        | `distribute_fiefs`      |
+| Faith         | Adopt an existing faith or found one. Convert the capital, all colonies or preserve local beliefs. Check the doctrine bonus.      | `adopt_faith`           |
+| Arcana        | Pick a destination on either web. See every missing prerequisite and its cost. Study, pay the realm cost or grant the whole path. | `learn_path`            |
+| Armada        | Mix combat wings, surveyors and miners. Ships are free to place. Officers and monthly upkeep still matter.                        | `launch_armada`         |
+| Public works  | Choose projects in order. Compare available sites, blockers, costs, completion dates and upkeep before adding to local queues.    | `queue_works`           |
+
+Open `08 - Three futures for First Harbour.json` in **Galaxy Files**. In **History**, compare the observatory, guild port and fortified capital after twelve months. Each design changes all six parts of the same realm. The three runs illustrate combined effects. Change one setting in a branch to isolate its impact.
+
+| First Harbour after twelve months | Credits | Ore |
+| --------------------------------- | ------: | --: |
+| Observatory                       |     436 | 279 |
+| Guild port                        |     618 | 292 |
+| Fortified capital                 |     263 | 138 |
+
+For the editable versions, open **JSON Configuration**, select **Command batch** and use **Open JSON** to pick a file from `Designs`. Inspect or edit the commands, then choose **Run batch**. Each file generates a fresh copy of the same galaxy before issuing orders. The new galaxy and orders form a single undoable change. A failed command discards the batch.
 
 ### Play the same year three ways
 
@@ -313,7 +336,7 @@ Positive scores favor the attacker. The score tracks relative military strength 
 
 ## Design references
 
-[Designer feedback and research](DESIGN-REVIEW.md) collects twelve simulated reviewer perspectives and the design sources behind the new tools.
+[Designer feedback and research](DESIGN-REVIEW.md) collects eighteen simulated reviewer perspectives and the design sources behind the new tools.
 
 These are the design questions behind the controls. The setting, artwork, scoring and numeric rules in 4XSimulator are original.
 
