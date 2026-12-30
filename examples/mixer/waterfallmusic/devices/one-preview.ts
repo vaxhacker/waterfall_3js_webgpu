@@ -48,6 +48,8 @@ export class WavePreview {
   private revision = 0
   private count = 0
 
+  constructor(private readonly onPosition?: (position: number) => void) {}
+
   get active(): number {
     return this.count
   }
@@ -121,6 +123,7 @@ export class WavePreview {
     if (!this.node || !this.source) return
     this.needsTable = false
     this.count = 0
+    this.onPosition?.(-1)
     const { audio, s, concertA } = this.source
     this.mix(s, true)
     // Compute on the main thread. Trim edits reuse the processor's copy of
@@ -178,8 +181,12 @@ export class WavePreview {
       if (!this.node) {
         const node = new AudioWorkletNode(context, 'one-wave', { numberOfInputs: 0, outputChannelCount: [2] })
         this.node = node
-        node.port.onmessage = ({ data }: MessageEvent<{ revision: number; count: number }>) => {
-          if (node === this.node && data.revision === this.revision) this.count = data.count
+        node.port.onmessage = ({
+          data,
+        }: MessageEvent<{ revision: number; count: number; position: number }>) => {
+          if (node !== this.node || data.revision !== this.revision) return
+          this.count = data.count
+          this.onPosition?.(data.position)
         }
         node.onprocessorerror = () => {
           if (node === this.node) this.fail(new Error('One Wave processor stopped.'))
@@ -212,6 +219,7 @@ export class WavePreview {
     this.pending.clear()
     this.needsTable = false
     this.count = 0
+    this.onPosition?.(-1)
     this.opening = false
     this.node?.port.close()
     this.node?.disconnect()

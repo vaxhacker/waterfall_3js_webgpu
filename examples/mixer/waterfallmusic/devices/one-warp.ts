@@ -23,7 +23,52 @@ export function beatFrames(p: Patch, rate: number, tempo: number) {
   return Math.max(1, Math.round((rate * 60 * p.warpBeats!) / tempo))
 }
 
-/** Two overlapping grains travel at the instantaneous pitch. A separate
+// A single fixed-size pool for all the creative algorithms. The first
+// grain starts at its peak. Every later grain enters and exits at zero.
+// All positions are shared by L and R, including the randomized offsets.
+class Windows {
+  readonly position = new Float64Array(8)
+  readonly pitch = new Float64Array(8)
+  readonly age = new Int32Array(8).fill(-1)
+  readonly hop: number
+  readonly count: number
+  readonly gate: number
+  readonly repeats: number
+  readonly spray: number
+  readonly drift: number
+  readonly mix: number
+  offset = 0
+  slice = 0
+  index = 0
+  private seed = 263167
+
+  constructor(p: Patch, rate: number, sourceRate: number) {
+    this.count = p.warpStyle === 4 ? p.warpDensity! : 2
+    this.hop = Math.max(1, Math.round((rate * p.grainMs!) / (1000 * this.count)))
+    this.gate = p.warpGate! / 100
+    this.repeats = p.warpRepeats!
+    this.spray = (sourceRate * p.warpSpray!) / 1000
+    this.drift = p.warpDrift! / 1200
+    this.mix = p.warpReverse! / 100
+  }
+
+  resume(old: Windows) {
+    this.position.set(old.position)
+    this.pitch.set(old.pitch)
+    this.age.set(old.age)
+    this.offset = old.offset
+    this.slice = old.slice
+    this.index = old.index
+    this.seed = old.seed
+  }
+
+  random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
+    return this.seed / 2147483648 - 1
+  }
+}
+
+/** Overlapping grains travel at the instantaneous pitch. A separate
  * output clock places the peaks of their windows along the source. Keeping
  * that clock in output frames avoids drift at marker and loop boundaries. */
 export class WarpReader {
@@ -59,6 +104,12 @@ export class WarpReader {
   private onsetTime = -Infinity
   private floor = 0
   private readonly guard: number
+  private readonly sensitivity: number
+  private readonly quality: number
+  private readonly windows: Windows | undefined
+  private previous: WarpReader | undefined
+  private fade = 0
+  private readonly fadeLength: number
 
   constructor(
     v: Cursor,
@@ -76,12 +127,19 @@ export class WarpReader {
     this.direction = v.reverse ? -1 : 1
     this.len = v.len
     this.frames =
-      p.warp === 1 ? Math.max(1, Math.round((v.len * rate) / sourceRate)) : beatFrames(p, rate, tempo)
+      p.warp === 1 || p.warp === 4
+        ? Math.max(1, Math.round((v.len * rate * (p.warp === 4 ? p.warpRatio! / 100 : 1)) / sourceRate))
+        : beatFrames(p, rate, tempo)
     this.marker = (v.len * p.warpAnchor!) / 100
     this.target = (this.frames * p.warpTarget!) / 100
     this.style = p.warpStyle!
     this.period = sourceRate / sourceHz
-    this.guard = Math.round(sourceRate * (this.style === 2 ? 0.008 : 0.004))
+    this.windows = this.style >= 3 ? new Windows(p, rate, sourceRate) : undefined
+    this.quality = p.warpQuality!
+    const protection = p.warpProtect! / 50
+    this.sensitivity = protection ? 8 / protection ** 2 : Infinity
+    this.guard = Math.round(sourceRate * (this.style === 2 ? 0.008 : 0.004) * protection)
+    this.fadeLength = Math.max(1, Math.round(rate * 0.005))
     this.window = (rate * p.grainMs!) / 2000
     this.ramp = Math.min(0.002 * rate, 0.3 * this.frames)
     this.looping = v.mode === 'loop'
@@ -98,12 +156,31 @@ export class WarpReader {
     const previous = v.warp
     if (previous && this.looping === previous.looping && this.ping === previous.ping) {
       this.time = this.timeAt(previous.distance(previous.time))
+      // A clock edit must not re-trigger a pulse or re-seed the cloud.
+      const old = previous.windows
+      if (
+        this.windows &&
+        old &&
+        this.style === previous.style &&
+        this.windows.hop === old.hop &&
+        this.windows.count === old.count
+      ) {
+        this.windows.resume(old)
+      }
+      // Crossfade engine changes and fresh window schedules at the same
+      // source position. Never retain an unbounded chain on a slider drag.
+      if (this.windows || previous.windows) {
+        previous.previous = undefined
+        this.previous = previous
+        this.fade = this.fadeLength
+        return
+      }
       this.a = previous.a
       this.b = previous.b
       this.age = previous.age
       this.hop = previous.hop
       this.period = previous.period
-      this.floor = previous.floor
+      this.floor = this.guard ? previous.floor : 0
       if (this.hop > 0) this.detect(this.hop * v.speed)
     }
   }
@@ -278,7 +355,8 @@ export class WarpReader {
     let best = periodMatch
     let score = best >= 0 && best <= end - width - 1 ? this.difference(a, best, step) : Infinity
     if (score < 0.002) return best
-    const stride = Math.max(1, Math.floor((hi - lo) / 48))
+    const probes = this.quality === 2 ? 128 : 48
+    const stride = Math.max(1, Math.floor((hi - lo) / probes))
     for (let pos = lo; pos <= hi; pos += stride) {
       const value = this.difference(a, pos, step) + 0.003 * ((pos - exact) / radius) ** 2
       if (value < score) {
@@ -310,8 +388,8 @@ export class WarpReader {
       Math.ceil(Math.max(there, this.a + travel, this.b + travel)) + margin,
     )
     this.onsetTime = -Infinity
-    if (begin >= end || this.len < 32 || (this.looping && this.span < 64)) return
-    const budget = Math.min(8192, Math.max(32, this.hop * 8))
+    if (!this.guard || begin >= end || this.len < 32 || (this.looping && this.span < 64)) return
+    const budget = Math.min(8192, Math.max(32, this.hop * (4 << this.quality)))
     const stride = Math.max(1, Math.ceil((end - begin) / budget))
     let envelope = 0
     let distance = Infinity
@@ -320,7 +398,7 @@ export class WarpReader {
     for (let n = Math.max(0, begin - 96); n < end; n += stride) {
       const i = this.origin + Math.floor(this.fold(n)) * this.direction
       const peak = Math.max(Math.abs(this.l[i]!), Math.abs(this.r[i]!))
-      if (n >= begin && n >= this.floor && peak > 0.004 && peak > envelope * 8) {
+      if (n >= begin && n >= this.floor && peak > 0.004 && peak > envelope * this.sensitivity) {
         const time = Math.round(this.timeAt(n) - this.time) + this.time
         const d = Math.abs(time - (this.time + this.hop * 0.5))
         if (d < distance && time >= this.time) {
@@ -351,8 +429,8 @@ export class WarpReader {
       return
     }
     const max = this.looping ? Infinity : Math.max(this.floor, this.len - 2 * travel)
-    if (this.time >= this.analyseAt) this.analyse()
-    this.b = this.align(ideal, max, travel)
+    if (this.quality && this.time >= this.analyseAt) this.analyse()
+    this.b = this.quality ? this.align(ideal, max, travel) : clamp(ideal, this.floor, max)
     this.detect(travel)
   }
 
@@ -363,12 +441,83 @@ export class WarpReader {
     } else this.read(x)
   }
 
-  process(v: Cursor) {
-    if (this.looping && v.mode !== 'loop') {
-      this.looping = false
-      this.seek(v)
+  // An extreme pitch or a very short trim can exhaust the source inside
+  // one window. Reflect the overshoot instead of holding a DC end sample.
+  private windowRead(x: number) {
+    const last = this.len - 1
+    if (!this.looping && last > 0 && (x < 0 || x > last))
+      x = last - Math.abs(last - (Math.abs(x) % (2 * last)))
+    this.read(x)
+  }
+
+  // Retrig holds one source slice for N pulses, then catches up with
+  // the clock. Taper both edges of the gate to avoid switching clicks.
+  private retrig(w: Windows, speed: number) {
+    if (!w.offset) {
+      if (w.index % w.repeats === 0) w.slice = this.distance(this.time)
+      w.position[0] = w.slice
+      w.index++
     }
-    if (this.age === this.hop) this.splice(v.speed)
+    const open = w.hop * 2 * w.gate
+    const edge = Math.min(open / 2, this.fadeLength / 4)
+    const gain = clamp(Math.min(w.offset, open - w.offset) / edge, 0, 1)
+    this.windowRead(w.position[0]!)
+    this.left *= gain
+    this.right *= gain
+    w.position[0] = w.position[0]! + speed
+    w.offset = (w.offset + 1) % (2 * w.hop)
+  }
+
+  // Cloud scatters overlapping grains in time and pitch. Mirror plays
+  // each centered window in both directions and blends the two paths.
+  private overlap(w: Windows, speed: number) {
+    const mirror = this.style === 5
+    const size = w.hop * w.count
+    const half = Math.floor(size / 2)
+    if (!w.offset) {
+      const slot = w.index % w.count
+      const lead = w.index ? half : 0
+      const pitch = mirror || !w.index ? 1 : 2 ** (w.random() * w.drift)
+      const spread = mirror || !w.index ? 0 : w.random() * w.spray
+      const center = this.distance(this.time + lead) + spread
+      const start = center - lead * speed * pitch
+      w.position[slot] = this.looping
+        ? Math.max(0, start)
+        : clamp(start, 0, Math.max(0, this.len - (half + lead) * speed * pitch))
+      w.pitch[slot] = pitch
+      w.age[slot] = half - lead
+      w.index++
+    }
+    w.offset = (w.offset + 1) % w.hop
+    let left = 0,
+      right = 0,
+      sum = 0
+    for (let i = 0; i < w.count; i++) {
+      const age = w.age[i]!
+      if (age < 0 || age >= size) continue
+      const u = 1 - Math.abs((2 * age) / size - 1)
+      const weight = u * u * (3 - 2 * u)
+      const pos = w.position[i]!
+      this.windowRead(pos)
+      if (mirror) {
+        const l = this.left,
+          r = this.right
+        this.windowRead(pos + (size - 2 * age) * speed)
+        this.left = l + (this.left - l) * w.mix
+        this.right = r + (this.right - r) * w.mix
+      }
+      left += this.left * weight
+      right += this.right * weight
+      sum += weight
+      w.position[i] = pos + speed * w.pitch[i]!
+      w.age[i] = age + 1
+    }
+    this.left = left / Math.max(1e-8, sum)
+    this.right = right / Math.max(1e-8, sum)
+  }
+
+  private classic(speed: number) {
+    if (this.age === this.hop) this.splice(speed)
     if (this.time === this.onsetTime) {
       // Play the edge directly at the requested pitch, then allow new
       // grains to revisit the body without duplicating the transient.
@@ -387,15 +536,37 @@ export class WarpReader {
       this.right = b + (this.right - b) * f
     }
 
+    this.a += speed
+    this.b += speed
+    this.age++
+  }
+
+  private tick(speed: number) {
+    if (!this.windows) this.classic(speed)
+    else if (this.style === 3) this.retrig(this.windows, speed)
+    else this.overlap(this.windows, speed)
     if (!this.looping && this.time > this.frames - this.ramp) {
-      const edge = (this.frames - this.time) / this.ramp
+      const edge = Math.max(0, (this.frames - this.time) / this.ramp)
       this.left *= edge
       this.right *= edge
     }
-    this.a += v.speed
-    this.b += v.speed
-    this.age++
-    const next = this.distance(++this.time)
+    this.time++
+  }
+
+  process(v: Cursor) {
+    if (this.looping && v.mode !== 'loop') {
+      this.looping = false
+      this.seek(v)
+    }
+    this.tick(v.speed)
+    if (this.previous) {
+      this.previous.tick(v.speed)
+      const mix = this.fade / this.fadeLength
+      this.left += (this.previous.left - this.left) * mix
+      this.right += (this.previous.right - this.right) * mix
+      if (!--this.fade) this.previous = undefined
+    }
+    const next = this.distance(this.time)
     v.pos = this.fold(next)
     v.returning =
       this.looping && this.ping && next >= this.end && (next - this.end) % (2 * this.span) < this.span

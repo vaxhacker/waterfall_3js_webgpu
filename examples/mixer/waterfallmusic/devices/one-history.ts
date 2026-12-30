@@ -1,4 +1,5 @@
 import {
+  classicWaveKeys,
   idFor,
   initialWave,
   normalizeWave,
@@ -42,6 +43,7 @@ export class WaveHistory {
       group === 'mode' ||
       group === 'warp' ||
       group === 'warpStyle' ||
+      group === 'warpQuality' ||
       switches.has(group ?? '')
     )
       group = undefined
@@ -113,7 +115,7 @@ function read(key: string, maxChars: number): unknown {
 }
 
 // Restore complete older edits with the defaults for newly introduced controls.
-const legacySchemas = [new Set(originalWaveKeys), new Set(preWarpWaveKeys)]
+const legacySchemas = [new Set(originalWaveKeys), new Set(preWarpWaveKeys), new Set(classicWaveKeys)]
 
 function checked(value: unknown): Patch | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return

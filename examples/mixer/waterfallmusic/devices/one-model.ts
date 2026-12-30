@@ -136,11 +136,11 @@ const preWarpDials: Dial[] = [
 // Saved songs include every dial available when written. Keep the pre-Warp
 // set intact so incomplete current patches cannot pass as older songs.
 export const preWarpWaveKeys: readonly string[] = preWarpDials.map(d => d.key)
-export const waveDials: Dial[] = [
+const classicDials: Dial[] = [
   ...preWarpDials,
-  field('warp', 'Warp', 0, 3, 0),
+  field('warp', 'Warp', 0, 4, 0),
   field('warpBeats', 'Warp beats', 0.0625, 256, 4, 0.0625),
-  field('warpStyle', 'Warp style', 0, 2, 0),
+  field('warpStyle', 'Warp style', 0, 5, 0),
   field('grainMs', 'Grain size', 8, 120, 45),
   field('warpAnchor', 'Source marker', 5, 95, 50, 0.1),
   field('warpTarget', 'Output marker', 5, 95, 50, 0.1),
@@ -149,6 +149,19 @@ export const waveDials: Dial[] = [
   field('pitchEnd', 'Pitch end', 0, 100, 0),
   field('pitchLoop', 'Pitch loop', 0, 1, 0),
 ]
+export const classicWaveKeys: readonly string[] = classicDials.map(d => d.key)
+export const stretchDials = [
+  field('warpRatio', 'Stretch', 25, 800, 100, 0.1),
+  field('warpQuality', 'Alignment quality', 0, 2, 1),
+  field('warpProtect', 'Attack protection', 0, 100, 50),
+  field('warpRepeats', 'Repeats', 1, 8, 3),
+  field('warpGate', 'Slice gate', 10, 100, 76),
+  field('warpDensity', 'Density', 2, 8, 4),
+  field('warpSpray', 'Spray', 0, 200, 40),
+  field('warpDrift', 'Pitch drift', 0, 100, 12),
+  field('warpReverse', 'Reverse mix', 0, 100, 85),
+]
+export const waveDials: Dial[] = [...classicDials, ...stretchDials]
 export const originalWaveKeys: readonly string[] = [
   'assetHi',
   'assetLo',

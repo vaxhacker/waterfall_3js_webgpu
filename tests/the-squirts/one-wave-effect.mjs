@@ -49,6 +49,11 @@ function scene(key) {
   if (key === 'gate') return { mode: 0 }
   if (/^(position|handoff|motion|unison|width|detune)$/.test(key))
     return { mode: 2, handoff: 0, unison: 3, detune: 19, width: 55 }
+  if (key === 'warpRatio') return { mode: 0, warp: 4 }
+  if (key === 'warpProtect') return { mode: 0, warp: 2, warpBeats: 0.5, warpStyle: 2, warpTarget: 72 }
+  if (/^warp(Repeats|Gate)$/.test(key)) return { mode: 0, warp: 4, warpStyle: 3 }
+  if (/^warp(Spray|Drift|Density)$/.test(key)) return { mode: 0, warp: 4, warpStyle: 4 }
+  if (key === 'warpReverse') return { mode: 0, warp: 4, warpStyle: 5 }
   if (/^(warp|grainMs)/.test(key)) return { mode: 0, warp: 2, warpBeats: 0.5, warpAnchor: 35, warpTarget: 55 }
   if (key === 'fmHz') return { fmFixed: 1 }
   if (/Division$/.test(key)) return { [key.slice(0, 4) + 'Sync']: 1 }
