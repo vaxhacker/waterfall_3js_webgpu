@@ -788,3 +788,29 @@ test('Stop, disarm and device removal release sustain and restore strip volume',
     assert.equal(cc(7), score.channel(1).volume, action)
   }
 })
+
+test('PX-24XXL gives a channel device the same notes in every bar of a long cycle',()=>{
+  const perBar=(device,bar)=>{
+    const s=new StepSequence()
+    for(let step=1;step<=16;step++)s.setStep(1,step,{velocity:100})
+    s.editChain(1,{add:device})
+    s.setStep(9,1,{velocity:100,bar})
+    const counts=Array(s.bars).fill(0)
+    for(const e of notes(s))if(e.bytes[0]===0x90)counts[Math.floor(e.seconds/(s.seconds/s.bars)+1e-9)]++
+    return counts
+  }
+  // Another track's Bar setting lengthens the score each device receives.
+  for(const device of ['cleave','canyonchoir','rockecho']){
+    const [alone]=perBar(device,1)
+    const long=perBar(device,16)
+    assert.equal(long.length,16)
+    assert.ok(long.every(n=>n>=alone),device+' '+alone+' alone, '+long)
+  }
+})
+
+test('PX-24XXL plays a note delayed past the end of the cycle in the next pass',()=>{
+  const s=new StepSequence()
+  s.setStep(1,16,{velocity:100,delayMs:300})
+  const wire=notes(s)
+  assert.deepEqual(wire.map(e=>[Math.round(e.seconds*1000),e.bytes[0]]),[[175,0x90],[281,0x80]])
+})

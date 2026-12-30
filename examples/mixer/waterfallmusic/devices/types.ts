@@ -38,6 +38,9 @@ export interface Score {
   channel: number
   controls: readonly Control[]
 }
+/** A device handles this many notes per 24 steps. A longer PX-24XXL cycle gets
+ * proportionally more, so its last bars are not dropped. */
+export const noteLimit = (score: Pick<Score, 'length'>) => 512 * Math.max(1, Math.ceil(score.length / 24))
 export interface Source {
   id: string
   rate: number
