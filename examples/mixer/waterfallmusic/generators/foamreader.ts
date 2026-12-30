@@ -490,7 +490,7 @@ function scope(state: Face, scans: Pulse[][]) {
   const order = [...lanes.map((_, i) => i).filter(i => i !== selected), selected]
   return html`<div style="display:grid;gap:7px;align-content:center;min-width:0">
     <svg viewBox="-136 -136 272 272" tabindex="0" role="group"
-      aria-label=${`Beam ${lane}. Drag or use arrows to move. Shift or Aim uses left and right for angle, up and down for reach.`}
+      aria-label=${`Beam ${lane}, ${arm ? 'angle and reach' : 'position'}`} aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
       style="display:block;width:100%;max-width:302px;margin:auto;touch-action:none;user-select:none;cursor:crosshair;border-radius:50%;background:linear-gradient(156deg,#f8efc8,#888e73 47%,#293c36 79%,#acaf86);box-shadow:0 3px 3px #17262297"
       @pointerdown=${steer} @pointermove=${steer} @keydown=${nudge}>
       <circle r="131" fill="#172924" stroke="#0d1918" stroke-width="2"/>
@@ -520,7 +520,7 @@ function scope(state: Face, scans: Pulse[][]) {
     </svg>
     <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:5px">
       ${['Move', 'Aim'].map((name, i) => html`<button type="button" style=${keyStyle(p.aim === i, colors[selected])}
-        aria-pressed=${p.aim === i} title=${i ? 'Drag to rotate and resize' : 'Drag to position the centre'}
+        aria-pressed=${p.aim === i} title=${i ? 'Angle and reach' : 'Beam position'}
         @click=${() => change({ aim: i })}>${name} ${lane}</button>`)}
       <button type="button" style=${keyStyle()} title="Next seeded texture"
         @click=${() => change({ seed: (p.seed! % 999) + 1 })}>New map</button>
@@ -537,7 +537,7 @@ function strip(state: Face, i: number, pulses: Pulse[]) {
   const line = laneAt(p, i)(tick / length)
   const note = noteName(tune(line.note!, line.tonic!, line.scale!))
   const hits = articulate(p, i, length, pulses)
-  const direction = ['→', '←', '↔', '?'][line.dir!]
+  const direction = ['Fwd', 'Rev', 'Bounce', 'Random'][line.dir!]
   const width = 260 / length
   const hot = hits.some(h => h.at <= tick && h.at + h.length > tick)
   return html`<div style="display:grid;grid-template-columns:minmax(0,1fr) 49px;gap:6px">
@@ -585,7 +585,7 @@ function edit(state: Face, d: Dial, prefix: string) {
       @change=${read}>
       ${d.choices.map((name, j) => html`<option value=${j} .selected=${j === value}>${name}</option>`)}
     </select>` : html`<input aria-label=${label} type="range" min=${d.min} max=${maximum}
-      ?disabled=${maximum === d.min} title=${maximum === d.min ? 'Add a second step to shift the pulse' : label}
+      ?disabled=${maximum === d.min} title=${maximum === d.min ? 'Two steps required' : label}
       step="1" .value=${String(value)} aria-valuetext=${shown} @input=${read}
       style="margin:0;height:31px;width:100%;min-width:0;accent-color:#f7c964"/>`}
   </label>`
@@ -619,13 +619,7 @@ const pages = [
   ['note', 'spray', 'scale', 'tonic', 'velocity', 'scatter', 'gate', 'jitter'],
   ['burst', 'taps', 'division', 'vary', 'bend', 'depth', 'up', 'tail'],
 ]
-const info = [
-  'Morph turns even pulses into foam hits. Group grid spaces nearby hits inside one cell.',
-  'Reach sets how far both ends extend toward the rim. The LFO moves the beam around your settings.',
-  'Spray scatters pitches before tuning. Gate sets note length as a percentage of a base step.',
-  'Bursts repeat before each beat. Bend uses chromatic steps. Start high sets the chance of descending.',
-  'Each LFO runs from the start of the loop and can move two settings. Depth can go either way.',
-]
+
 function editor(state: Face) {
   const { html, patch: p, change } = state
   const lane = lanes[p.lane!]!
@@ -658,7 +652,6 @@ function editor(state: Face) {
       <div style=${editorGrid}>
         ${pages[selected]!.map(key => edit(state, controls.find(d => d.key === key)!, lane))}
       </div>`}
-    <span style="font:12px/1.35 system-ui;color:#bbd6c3">${info[selected]}</span>
   </div>`
 }
 
@@ -673,7 +666,7 @@ export function face(state: Face) {
         @click=${() => change(snapshot(p, slot, true))}>Store ${slot}</button>
       <button type="button" style=${keyStyle(stored) + ';flex:1' + (stored ? '' : ';opacity:.65;cursor:default')}
         aria-label=${'Recall sound and LFOs from memory ' + slot}
-        ?disabled=${!stored} title=${stored ? 'Recall sound and LFOs' : 'Store a sound here first'}
+        ?disabled=${!stored} title=${stored ? 'Recall sound and LFOs' : 'Empty memory'}
         @click=${() => change(snapshot(p, slot, false))}>Recall ${slot}</button>
     </div>`
   }
@@ -697,18 +690,15 @@ export function face(state: Face) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(228px,100%),1fr));align-items:center;gap:9px">
       ${scope(state, scans)}
       <div style=${`${inset};display:grid;gap:6px;padding:7px;min-width:0`}>
-        <span style="color:#d3dfba;letter-spacing:1.3px;font-size:11px">SELECT BEAM</span>
+        <span style="color:#d3dfba;letter-spacing:1.3px;font-size:11px">BEAMS</span>
         ${scans.map((pulse, i) => strip(state, i, pulse))}
-        <span style="font:12px/1.3 system-ui;color:#dce6c9">
-          ${p.aim ? 'Drag on the glass to turn and stretch the beam.' : 'Drag on the glass to move the beam. Aim turns and stretches it.'}
-        </span>
       </div>
     </div>
     ${editor(state)}
     <div style=${`${rack};gap:7px`}>
       <span>Memory + LFOs</span>${slots.map(memory)}
     </div>
-    <small style="font:600 11px/1.25 system-ui;padding-bottom:3px">Loading a program or pressing Reset clears both memories.</small>
+    <small style="font:600 11px/1.25 system-ui;padding-bottom:3px">Memories clear on program change or reset.</small>
   </section>`
 }
 

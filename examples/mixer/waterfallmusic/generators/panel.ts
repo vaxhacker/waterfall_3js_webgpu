@@ -54,9 +54,11 @@ export class GeneratorPanel extends SequencePanel {
   private clockChange = () => this.requestUpdate()
   override connectedCallback() {
     super.connectedCallback()
+    this.sequence?.addEventListener('generator-patch', this.clockChange)
     this.transport?.addEventListener('change', this.clockChange)
   }
   override disconnectedCallback() {
+    this.sequence?.removeEventListener('generator-patch', this.clockChange)
     this.transport?.removeEventListener('change', this.clockChange)
     super.disconnectedCallback()
   }
@@ -68,12 +70,13 @@ export class GeneratorPanel extends SequencePanel {
     const active = state.active === model
     const patch = state.patches[model] ?? generatorDefaults(spec)
     const notes = spec.generate(patch, sequence.length)
-    const tick = sequence.generatorPosition(transport.position)
+    const tick = active && transport.playing ? sequence.generatorPosition(transport.position) : 0
     const label = state.active ? generators[state.active]!.title : 'Steps'
     const change = (edits: Patch) => {
       const current = sequence.generator(track)
       current.patches[model] = { ...(current.patches[model] ?? generatorDefaults(spec)), ...edits }
       sequence.setGenerator(track, current)
+      this.requestUpdate()
     }
     return html`<article style=${'--accent:' + spec.accent}>
       ${makerPlate}
@@ -81,9 +84,8 @@ export class GeneratorPanel extends SequencePanel {
         <span class="model">MIDI generator</span><strong>${spec.title}</strong>
         <button aria-pressed=${active}
           @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
-          ${active ? 'Use steps' : 'Use generator'}</button>
+          Generator</button>
       </div>
-      <p class="guide">${spec.help}</p>
       <div class="switches">
         <select aria-label="Generator track" @change=${(e: Event) => {
           this.track = Number((e.currentTarget as HTMLSelectElement).value)
@@ -91,21 +93,21 @@ export class GeneratorPanel extends SequencePanel {
         }}>
           ${channelNumbers.map(
             n => html`<option value=${n} ?selected=${n === track}>
-            Track ${n} → CH ${sequence.track(n).channel} ${sequence.generator(n).active === model ? ' · ' + spec.title : ''}
+            Track ${n} · CH ${sequence.track(n).channel} ${sequence.generator(n).active === model ? ' · ' + spec.title : ''}
           </option>`,
           )}
         </select>
-        <span>Source · ${label}</span>
+        <span>CH ${sequence.track(track).channel} · ${label}</span>
       </div>
       <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
         !active
           ? 'Preview only'
-          : !sequence.enabled(track)
+          : !sequence.enabled(track) || !sequence.track(track).velocityScale
             ? 'Muted'
             : transport.playing
               ? 'Playing'
-              : 'Ready · press Play'
+              : 'Ready'
       } · ${sequence.tempo} BPM
         <span>${notes.length} notes / ${sequence.length} steps</span>
       </div>
@@ -113,10 +115,9 @@ export class GeneratorPanel extends SequencePanel {
       <div class="parameters">${parameters(spec.dials, patch, change)}</div>
       ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
       <div class="switches">
-        <button aria-pressed=${!!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
+        <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
         <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo)}>Export .mid</button>
       </div>
-      <p class="guide">Layer steps keeps the original beat playing underneath. Export saves the preview before track effects.</p>
     </article>`
   }
 }
@@ -125,7 +126,7 @@ export function generatorApps(sequence: StepSequence, transport: MusicTransport)
   return generatorIds.map(id => ({
     id: 'generate-' + id,
     title: generators[id]!.title,
-    description: generators[id]!.help,
+    description: 'MIDI generator',
     icon: 'sliders',
     width: 690,
     view: () =>

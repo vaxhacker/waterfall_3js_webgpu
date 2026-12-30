@@ -36,5 +36,11 @@ export interface Module {
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */
   /** Read a rolling mono window from the selected strip. */
   sense?: boolean
-  modulate?: (patch: Patch, tick: number, index: number, samples?: Float32Array) => number
+  /** Use the read-only rhythm face in the simulator. */
+  patterns?: boolean
+  /** Tone-only controls alongside the simulator's fixed rhythms. */
+  tone?: readonly string[]
+  /** Sampling instruments explicitly arm their own tap. */
+  capture?: (patch: Patch) => boolean
+  modulate?: (patch: Patch, tick: number, index: number, samples?: Float32Array, target?: number) => number
 }
