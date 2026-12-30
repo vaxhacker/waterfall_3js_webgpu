@@ -3,9 +3,10 @@
 import { build } from 'esbuild'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { litStyles } from '../build/styles.mjs'
 import { studioExports } from './guitar-source.mjs'
 
-function audition({ html, render, guitarDevices, addGuitarRig }) {
+function audition({ html, render, frequencyMenu, guitarDevices, addGuitarRig }) {
   const root = document.querySelector('main')
   const { order } = addGuitarRig({ order: [] }, (chain, { add }) => ({
     order: [...chain.order, add],
@@ -17,7 +18,7 @@ function audition({ html, render, guitarDevices, addGuitarRig }) {
       ...d.presets.find((p) => p.name === names[i]).patch,
     }))
   const patches = [
-    factory(['Copper wire', 'Narrow panel', 'Green pair']),
+    factory(['Copper wire', 'Narrow panel', 'Field session']),
     factory(['Copper wire', 'Brass edge', 'Studio twelve']),
   ]
   let slot = 0,
@@ -149,14 +150,10 @@ function audition({ html, render, guitarDevices, addGuitarRig }) {
           </div>
         </header>
         <div class="listen">
-          <select
-            aria-label="Test frequency"
-            @change=${(e) => {
-              pitch = +e.target.value
-            }}
-          >
-            ${[55, 110, 220, 440].map((f) => html`<option value=${f} .selected=${f === pitch}>${f} Hz</option>`)}
-          </select>
+          ${frequencyMenu(pitch, (number) => {
+            pitch = number
+            draw()
+          })}
           <button @click=${() => play(true)}>Dry</button>
           <button class="play" @click=${() => play(false)}>▶ Play rack</button>
           <button
@@ -219,9 +216,10 @@ const { outputFiles } = await build({
     import {html,render} from 'lit'
     import {guitarDevices, addGuitarRig} from '@waterfallmusic/sdk/guitar'
     import '@waterfallmusic/sdk/guitar/face'
-    (${audition})({html,render,guitarDevices,addGuitarRig})`,
+    import {frequencyMenu} from '@waterfallmusic/sdk/guitar/art'
+    (${audition})({html,render,frequencyMenu,guitarDevices,addGuitarRig})`,
   },
-  plugins: [studioExports],
+  plugins: [studioExports, litStyles],
   bundle: true,
   minify: true,
   write: false,
@@ -237,8 +235,9 @@ header,.compare,.listen{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 header{justify-content:space-between;padding-bottom:14px}
 small{color:#a5c7b7;letter-spacing:.14em;font-size:10px;font-weight:700}
 h1{font:italic 700 38px/1.25 Georgia,serif;margin:2px 0 0}
-button,select{border-radius:6px;border:1px solid #55625e;background:#202a28;color:inherit;cursor:pointer;padding:9px 14px;font:600 13px system-ui}
-button:hover,select:hover{background:#30403a}
+face-picker{--desk-field-bg:#202a28;--desk-field-ink:#f6f3dc;--silver-ink:#fcf0d8;--aqua:#9fe6cd;--menu-picture-width:40px;width:136px}
+button{border-radius:6px;border:1px solid #55625e;background:#202a28;color:inherit;cursor:pointer;padding:9px 14px;font:600 13px system-ui}
+button:hover{background:#30403a}
 .play,.compare button[aria-pressed=true]{background:#a0e7c5;color:#0f3023}
 label{margin-left:auto;display:flex;gap:5px;align-items:center}
 input{accent-color:#a0e7c5}
@@ -254,7 +253,7 @@ main{width:calc(100% - 12px);padding:14px 0}
 h1{font-size:30px}
 header,.listen,output,footer{margin-inline:6px}
 .compare,.listen{gap:5px}
-button,select,nav button{padding:8px;font-size:12px}
+button,nav button{padding:8px;font-size:12px}
 nav span{font-size:14px}
 label{margin:3px}
 }
@@ -309,12 +308,81 @@ if (process.argv.includes('--check')) {
         else await ui.locator('.chassis').screenshot({ path })
       }
     }
-    const select = (label) => ui.getByRole('combobox', { name: label, exact: true })
-    const program = (id, label) => select(id + ' preset').selectOption({ label })
+    const select = (label) => page.getByRole('combobox', { name: label, exact: true })
+
+    const read = (label) => select(label).evaluate((e) => e.getRootNode().host.value)
+    async function openMenu(label) {
+      const trigger = select(label)
+      if ((await read(label)) !== undefined) {
+        assert.equal(await trigger.locator(':scope > svg').count(), 2, label + ' thumbnail and arrow')
+      }
+      await trigger.click()
+      const list = page.getByRole('listbox', { name: label, exact: true })
+      await list.getByRole('option').first().waitFor()
+      const missing = await list
+        .getByRole('option')
+        .evaluateAll((els) =>
+          els
+            .filter((e) => e.querySelectorAll(':scope > svg').length < 2)
+            .map((e) => e.getAttribute('aria-label')),
+        )
+      assert.deepEqual(missing, [], label + ' illustrations')
+      return list
+    }
+    async function choose(label, value) {
+      const list = await openMenu(label)
+      const item =
+        typeof value === 'number'
+          ? list.locator('[data-id="' + value + '"]')
+          : list.getByRole('option', { name: value, exact: true })
+      const id = await item.getAttribute('data-id')
+      await item.click()
+      await list.waitFor({ state: 'hidden' })
+      assert.equal(await read(label), id, label)
+    }
+    async function browse(label, name) {
+      const trigger = select(label)
+      const original = await read(label)
+      await trigger.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      const list = await openMenu(label)
+      await page.mouse.move(0, 0)
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      const labels = await list
+        .getByRole('option')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+      const fits = await list.evaluate((e) => {
+        const r = e.getBoundingClientRect()
+        return (
+          r.left >= -1 &&
+          r.right <= innerWidth + 1 &&
+          r.top >= -1 &&
+          r.bottom <= innerHeight + 1 &&
+          e.scrollWidth <= e.clientWidth + 1
+        )
+      })
+      assert.ok(fits, name + ' menu fits the viewport')
+      if (name === 'menu-all-capsules') {
+        assert.ok(await list.evaluate((e) => e.scrollHeight <= e.clientHeight + 1))
+        if (pictures) await list.screenshot({ path: root + name + '.png' })
+      } else if (pictures)
+        await page.screenshot({ path: root + name + '.png', fullPage: page.viewportSize().width > 400 })
+      await trigger.press('ArrowDown')
+      await trigger.press('Escape')
+      await list.waitFor({ state: 'hidden' })
+      assert.equal(await read(label), original, label + ' cancels browsing')
+      return labels
+    }
+    const program = (id, label) => choose(id + ' preset', label)
     await ui.locator('.Amp').waitFor()
     await shot('studio-a', true)
+    await browse('Test frequency', 'menu-frequency')
+    await browse('Circuit', 'menu-circuits')
+    await browse('V1', 'menu-v1')
+    await browse('Power tubes', 'menu-power')
+    await browse('Preamp', 'menu-preamp')
     await button('B').click()
     await shot('studio-b', true)
+    await browse('Voice', 'menu-voice')
     await button('A').click()
     const tone = ui.getByRole('slider', { name: 'Cascade', exact: true })
     const before = Number(await tone.inputValue())
@@ -323,26 +391,38 @@ if (process.argv.includes('--check')) {
     await button('Copy → B').click()
     await button('B').click()
     assert.equal(+(await tone.inputValue()), before - 1)
-    await select('Power tubes').selectOption({ label: 'EL34' })
-    assert.equal(await select('Power tubes').inputValue(), '4')
-    await select('Preamp').selectOption({ label: 'Studio pair' })
-    await select('V2').selectOption({ label: '12AU7' })
+    const power = select('Power tubes')
+    await power.press('Enter')
+    await power.press('End')
+    await power.press('Enter')
+    assert.equal(await read('Power tubes'), '4')
+    await choose('Preamp', 'Studio pair')
+    await choose('V2', '12AU7')
     await shot('studio-pair')
+    await browse('V2', 'menu-studio')
     await button('A').click()
-    assert.equal(await select('Power tubes').inputValue(), '0')
-    assert.equal(await select('Preamp').inputValue(), '0')
+    assert.equal(await read('Power tubes'), '0')
+    assert.equal(await read('Preamp'), '0')
     await page.reload()
     for (const id of ['Pedal', 'Amp', 'Cabinet']) {
       await device(id)
-      const pick = select(id + ' preset')
-      const options = await pick.locator('option:not([disabled])').allTextContents()
+      const options = await browse(id + ' preset', 'menu-' + id.toLowerCase())
       assert.equal(options.length, { Pedal: 4, Amp: 8, Cabinet: 11 }[id])
       for (const option of options) {
         await program(id, option)
-        assert.equal(await pick.inputValue(), option)
+        assert.equal(await read(id + ' preset'), option)
         await shot(option.toLowerCase().replaceAll(' ', '-'))
       }
       await program(id, { Pedal: 'Switchback', Amp: 'Copper chime', Cabinet: 'Green pair' }[id])
+      if (id === 'Pedal') {
+        await browse('Circuit', 'menu-pedals')
+        await browse('Input tube', 'menu-input')
+        await browse('Mid band', 'menu-mid')
+      }
+      if (id === 'Cabinet') {
+        await browse('Mic setup', 'menu-capture')
+        await browse('Mic B', 'menu-mic-b')
+      }
       const bypass = ui.getByRole('switch', { name: id, exact: true })
       await bypass.click()
       assert.equal(await bypass.getAttribute('aria-checked'), 'false')
@@ -351,35 +431,45 @@ if (process.argv.includes('--check')) {
       for (const width of [750, 520, 390, 320]) {
         await page.setViewportSize({ width, height: 860 })
         await shot(id.toLowerCase() + '-' + width, width === 390)
+        if (id === 'Amp' && width === 390) await browse('Power tubes', 'menu-power-390')
       }
       await page.setViewportSize({ width: 1050, height: 960 })
     }
-    await select('Mic setup').selectOption({ label: 'Field Recorder' })
+    await choose('Mic setup', 'Studio pair')
+    await browse('Mic', 'menu-mic')
+    await browse('Placement', 'menu-placement')
+    await choose('Mic setup', 'Field Recorder')
+    await browse('Speaker', 'menu-speaker')
+    await browse('Mic layout', 'menu-layout')
     for (const [label, name, count] of [
       ['Across the gorge', 'field-gorge', 1],
       ['Full circle', 'field-circle', 1],
       ['Under stone', 'field-stone', 2],
       ['Warsaw garden', 'field-garden', 4],
     ]) {
-      await select('Mic layout').selectOption({ label })
-      await ui.locator('.pin').nth(count - 1).waitFor()
+      await choose('Mic layout', label)
+      await ui
+        .locator('.pin')
+        .nth(count - 1)
+        .waitFor()
       assert.equal(await ui.locator('.pin').count(), count)
       await shot(name)
     }
-    await select('Mic layout').selectOption({ label: 'Eight stands' })
+    await choose('Mic layout', 'Eight stands')
     assert.equal(await ui.locator('.pin').count(), 8)
     await shot('field-eight')
     await button('Edit stand 8').click()
-    const capsule = select('Capsule')
-    assert.equal(await capsule.locator('option').count(), 14)
-    for (let i = 0; i <= 13; i++) {
-      await capsule.selectOption(String(i))
-      assert.equal(await capsule.inputValue(), String(i))
-    }
-    await select('Listen').selectOption('8')
+    assert.equal((await browse('Capsule', 'menu-capsule')).length, 14)
+    await page.setViewportSize({ width: 1050, height: 2050 })
+    await browse('Capsule', 'menu-all-capsules')
+    await page.setViewportSize({ width: 1050, height: 960 })
+    await browse('Rail', 'menu-rail')
+    await browse('Listen', 'menu-listen')
+    for (let i = 0; i <= 13; i++) await choose('Capsule', i)
+    await choose('Listen', 8)
     await shot('field-dish')
-    await select('Mic layout').selectOption({ label: 'Close ribbon' })
-    assert.equal(await select('Listen').inputValue(), '0')
+    await choose('Mic layout', 'Close ribbon')
+    assert.equal(await read('Listen'), '0')
     const pin = ui.locator('.pin')
     const across = ui.getByRole('slider', {
       name: 'Mic 1 Across',
@@ -398,10 +488,14 @@ if (process.argv.includes('--check')) {
     for (const width of [750, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 860 })
       await shot('field-' + width, width === 390)
+      if (width === 390) {
+        await browse('Capsule', 'menu-capsule-390')
+        await browse('Mic layout', 'menu-layout-390')
+      }
       const wide = await ui
         .locator('music-mics')
         .evaluate((el) =>
-          [...el.shadowRoot.querySelectorAll('.top,.stands,.selectors,.faders,label,button:not(.pin)')]
+          [...el.shadowRoot.querySelectorAll('.top,.stands,.selectors,.faders,.field,label,button:not(.pin)')]
             .filter((x) => x.scrollWidth > x.clientWidth + 1)
             .map((x) => x.className + ' ' + x.scrollWidth + '/' + x.clientWidth),
         )
@@ -417,7 +511,7 @@ if (process.argv.includes('--check')) {
     assert.deepEqual(errors, [])
     assert.deepEqual(overflows, [])
     console.log(
-      '23 programs, field mic placement, 13 capsules, 8 stands, studio preamp, rotary keyboard, power, A/B isolation, stereo playback controls and responsive layout passed.',
+      'Illustrated Studio pickers, 23 programs, field mic placement, 13 capsules, 8 stands, studio preamp, rotary keyboard, power, A/B isolation, stereo playback controls and responsive layout passed.',
     )
   } finally {
     await browser.close()

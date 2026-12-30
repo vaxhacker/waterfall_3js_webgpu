@@ -1,7 +1,7 @@
 import '@waterfallmusic/sdk/guitar/placement'
 import { LitElement, html, svg, nothing, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { indexedSelect, selectField } from '@waterfallsim/sdk/controls/select'
+import { modelMenu, presetMenu } from '@waterfallmusic/sdk/guitar/art'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import {
@@ -84,7 +84,10 @@ const styles = html`<style>
   .models { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); align-items:end; gap:10px; }
   .models .picker {grid-template-columns:1fr;gap:4px;}
   .picker { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
-  select, button {
+  face-picker { display:flex;width:100%;--desk-field-bg:#151c20;--desk-field-ink:#fff4df;--silver-ink:#fff6e1;--aqua:var(--light);--menu-picture-width:52px; }
+  face-picker::part(trigger){border-color:#161210;min-height:49px}
+  face-picker::part(trigger):is(:hover,:focus-visible,[aria-expanded=true]){border-color:var(--light);box-shadow:0 0 0 1px var(--light)}
+  button {
     width: 100%; min-height: 38px;
     padding: 6px 9px;
     border: 1px solid #100f0e;
@@ -99,8 +102,8 @@ const styles = html`<style>
     background: linear-gradient(#393b3d, #25272a);
     box-shadow: inset 0 1px #fff2, 0 2px 2px #08090999;
   }
-  select { background: #10181f; color: #fff3da; }
-  button:enabled:hover, select:hover { border-color: var(--light); }
+
+  button:enabled:hover { border-color: var(--light); }
   button:disabled { opacity: .6; cursor: default; }
   button[aria-pressed=true] { background: var(--light); color: #171615; box-shadow: inset 0 -3px #40280880; }
   button[role=switch]::before {
@@ -163,12 +166,13 @@ const styles = html`<style>
   }
   input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
   input[type=number]:hover, input[type=number]:focus { background: #101417; border-color: currentColor; }
-  button:focus-visible, select:focus-visible, .pot:focus-within, input[type=number]:focus-visible {
+  button:focus-visible, .pot:focus-within, input[type=number]:focus-visible {
     outline: 2px solid #fff; outline-offset: 2px;
   }
   p { margin: 0; font-size: 12px; font-weight: 450; color: #f5e4ce; text-align: center; text-wrap: balance; }
   @container (width < 760px) {
     .pair { grid-template-columns: 1fr; }
+    .picker{grid-template-columns:1fr;gap:4px;}
     .row { grid-template-columns: 1fr auto; }
     .row > :first-child { grid-column: 1/-1; }
   }
@@ -179,7 +183,7 @@ const styles = html`<style>
     .legend small { font-size: 9px; letter-spacing: .1em; }
     .legend span { font-size: 11px; }
     button { padding-inline: 5px; font-size: 12px; }
-    select { font-size: 12px; }
+    face-picker { --menu-picture-width: 44px; }
     .dial { font-size: 12px; }
     .value { font-size: 11px; }
     .four { grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -189,7 +193,7 @@ const styles = html`<style>
     .plate, .row { grid-template-columns: 1fr; }
     .plate svg { height: 67px; }
   }
-  @media (pointer: coarse) { button, select { min-height: 44px; } }
+  @media (pointer: coarse) { button { min-height: 44px; } }
   @media (forced-colors: active) {
     button[aria-pressed=true], button[aria-checked=true] { outline: 2px solid Highlight; }
     .pot i::after { forced-color-adjust: none; background: ButtonText; }
@@ -343,16 +347,11 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
       data-setting=${power} title=${advice[power]} @click=${() => edit(power)(Number(!bypassed))}>
       ${effect} · ${bypassed ? 'Off' : 'On'}
     </button>
-    <label class="picker">Preset
-      ${selectField(
-        { label: effect + ' preset', hint: 'Keeps the current bypass, mix and stereo settings.' },
-        html`<option disabled .selected=${!chosen}>Custom</option>
-          ${names.map(name => html`<option .selected=${name === chosen}>${name}</option>`)}`,
-        name => {
-          if (programs[name]) change({ ...programs[name] })
-        },
-      )}
-    </label>
+    <div class="picker">Preset
+      ${presetMenu(effect, chosen, name => {
+        if (programs[name]) change({ ...programs[name] })
+      })}
+    </div>
   </header>`
 
   function plate() {
@@ -397,26 +396,11 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
     </div>`
   }
 
-  function picker(k: Choice) {
-    if (k === 'audioAmpPreamp' && !circuit)
-      return html`<label class="picker" title=${advice[k]}>Preamp
-     ${selectField({ label: 'Preamp', hint: advice[k], setting: k }, html`<option value="0" .selected=${!pair}>Studio single</option><option value="2" .selected=${pair}>Studio pair</option>`, value => edit(k)(Number(value)))}</label>`
-    if (k === 'audioCabCapture')
-      return html`<label class="picker" title=${advice[k]}>Mic setup
-     ${selectField(
-       { label: 'Mic setup', hint: advice[k], setting: k },
-       html`
-      <optgroup label="Modeled speaker">
-        <option value=${fieldCapture} .selected=${field}>Field Recorder</option>
-        <option value="0" .selected=${!index(k)}>Studio pair</option>
-      </optgroup>
-      <optgroup label="Measured cabinets">${captures.map((c, i) => html`<option value=${i + 1} .selected=${index(k) === i + 1}>${c.name}</option>`)}</optgroup>`,
-       value => edit(k)(Number(value)),
-     )}</label>`
+  function picker(k: Exclude<Choice, 'audioCabSolo'>) {
     const label = controls[k][0]
-    return html`<label class="picker" title=${advice[k]}>${label}
-      ${indexedSelect({ label, hint: advice[k], setting: k }, rigOptions[k], index(k), edit(k))}
-    </label>`
+    return html`<div class="picker" title=${advice[k]}>${label}
+      ${modelMenu(k, index, edit(k))}
+    </div>`
   }
 
   function toggle(k: RigKey) {

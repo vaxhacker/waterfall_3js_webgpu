@@ -6,15 +6,20 @@ Pedal, Amp and Cabinet are three stereo audio effects. Start with a source that 
 
 Run `node tests/guitar-preview.mjs` from the repository root. Open the printed local HTML file. This builds a self-contained Music component preview. It plays only when you press Dry or Play rack. No external audio, MIDI, microphone or downloads are required.
 
-1. Start on **A** with Narrow panel and Green pair. Play the test note, then choose **B** to hear Brass edge and the synthetic Studio twelve. Both use the same input. Match level uses energy over the test and caps the peak, so a very sharp transient can make one pass quieter.
+The menus use WaterfallSim’s illustrated pickers. Click a picture or its name, then browse with the arrow keys or type a name. Enter applies a choice. Escape keeps the previous setting. The drawings stay on the controls when you close the menu. Cabinet shows the measured impulse responses beside their names. The capsule menu shows the pickup pattern beside each mic. These plots show relative sensitivity, so both lobes on a ribbon are positive in the drawing even though they have opposite polarity in the audio.
+
+1. Start on **A** with Narrow panel and Field session. Play the test note, then choose **B** to hear Brass edge and the synthetic Studio twelve. Both use the same input. Match level uses energy over the test and caps the peak, so a very sharp transient can make one pass quieter.
 2. For a closer comparison, **Copy → B** from A. Switch to B and change just Power tubes or Iron. Play again. A and B retain their settings until you reload. Edits apply on the next playback. Each render starts with cold coils, idle tubes and fresh magnetic state.
 3. To hear the preamp, raise Gain and Cascade while keeping Master low. To hear the power pair, bring Gain down and Master up. Use Trim to reduce the final level without changing the drive. Try 55 Hz for transformer saturation and 440 Hz for changes in attack.
 4. On Cabinet, open **Mic setup** and compare Greenback · SM57 with Greenback · e606 at zero Room, Motion and Second mic. Try 50% Second mic and move Offset a fraction of a millisecond. These are two real captures of the same driver. The microphones may also differ in placement.
-
-5. For movable mics, choose **Cabinet → Field session**, or switch **Mic setup** to **Field Recorder**. Choose a layout, select one of the eight numbered stands and pick its capsule. Drag the mic on the stage, click a spot or use the arrow keys. Try the Close ribbon layout and turn Aim while replaying the same signal. Select **Listen** to solo an installed mic. Return to **All stands** to hear the mix.
+5. For movable mics, choose **Cabinet → Field session**, or switch **Mic setup** to **Field Recorder**. Open **Layout** and choose **Eight stands**. Select a numbered stand and open the menu beside **Mic 1** (or the selected number) to pick its capsule. Drag the mic on the stage, click a spot or use the arrow keys. Try the Close ribbon layout and turn Aim while replaying the same signal. Select **Listen** to solo an installed mic. Return to **All stands** to hear the mix.
 6. To try the shared tube solver, choose **Amp → Preamp → Studio pair**. Change V2 from Match V1 to 12AU7. On Pedal, try **Input tube** before raising the drive.
 
 The preview uses the SDK effects below. The shared 1.28 Music rack has its own release integration. This branch leaves the simulator device list, settings and saves intact.
+
+## Reuse the controls
+
+Import `illustratedChoice` and `illustratedMenu` from `@waterfallmusic/sdk/illustrated` in a Lit face. Each option takes a stable ID, name, illustration and sample. It can also supply a group and a compact thumbnail. Pass the options and current value to the menu on each render. The callback receives the selected ID as a string only on commit. Keep the option list stable when only the current value changes. Studio’s `face-picker` handles keyboard navigation, the popover, positioning and focus. Bundle Studio styles as in `tests/guitar-preview.mjs`. Audio-only consumers can import `@waterfallmusic/sdk/guitar` without loading Lit or the menu artwork.
 
 ## Signal paths
 
