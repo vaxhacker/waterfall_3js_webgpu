@@ -83,6 +83,7 @@ import { stillTime } from '@waterfallsim/studio/scene/still-time'
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
+const photoChanged = 'The scene changed before the photo was drawn. Take it again.'
 
 // All milestones are elapsed from the same selection. Terrain and pipelines
 // overlap, so adding their durations would count part of the wait twice.
@@ -1559,12 +1560,16 @@ export class Lab {
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     // The dialog releases held controls. Keep the picture as it was when
     // the shutter opened, across every tile and retry, without editing JSON.
-    const { staging, sim } = this, { time, signalTime } = sim
+    const { staging } = this, settings = copySettings(this.live)
+    // The camera, bodies and clocks as a file would keep them. An edit to
+    // the settings since then does not reach the held picture.
+    const stage = () => sceneJSON(settings, this.camera, this.sim, 0)
+    const held = stage()
     this.photoFrame = {
-      settings: copySettings(this.live),
+      settings,
       shown: this.shown ?? [this.canvas.clientWidth, this.canvas.clientHeight],
       json: this.json(),
-      current: () => staging === this.staging && sim === this.sim && time === sim.time && signalTime === sim.signalTime,
+      current: () => staging === this.staging && stage() === held,
     }
     this.photoControls = this.controlFrame.active ? this.controlFrame.snapshot() : undefined
     this.photoOpen = true
@@ -1589,10 +1594,11 @@ export class Lab {
     this.exposure?.abort()
   }
   async expose(options: PhotoOptions, detail: Exposure['detail'], report: ProgressListener, review?: (proof: PhotoProof) => void) {
-    if (!this.photoOpen || this.disposed || !this.device || this.exposure) throw Error('No frozen picture available.')
+    const { photoFrame } = this
+    if (!this.photoOpen || !photoFrame || this.disposed || !this.device || this.exposure) throw Error('No frozen picture available.')
+    if (!photoFrame.current()) throw Error(photoChanged)
     const plan = this.photoPlan(options)
-    const live = this.live
-    const json = this.json()
+    const { settings: live, json } = photoFrame
     this.exposure = new AbortController()
     const { signal } = this.exposure
     const device = this.device
@@ -2010,7 +2016,7 @@ export class Lab {
     // controls, fades, the camera, the cue clock or either simulation.
     if (this.capture?.frozen && !this.capture.frozen.current()) {
       // The held camera and water are gone. Neither scene could be saved whole.
-      this.capture.cancel('The scene changed before the photo was drawn. Take it again.')
+      this.capture.cancel(photoChanged)
       this.capture = undefined
     }
     if (this.capture?.frozen) {

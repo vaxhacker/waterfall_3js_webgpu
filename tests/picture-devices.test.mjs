@@ -123,8 +123,8 @@ test('photo preparation, cancellation and printing preserve live video returns a
   const stage = Object.assign(new m.Stage(), { renderer, camera: rig, sim })
   const held = { ...s, dubFreeze: 1, dubReverse: 1 }
   const lab = Object.assign(Object.create(m.Lab.prototype), {
-    device, stage, geometry: new m.GeometryBudget(), photoOpen: true, photoFrame: { settings: held },
-    canvas: { width: 128, height: 72 }, json: () => '{}',
+    device, stage, geometry: new m.GeometryBudget(), photoOpen: true, photoFrame: { settings: held, json: '{}', current: () => true },
+    canvas: { width: 128, height: 72 },
   })
   Object.assign(device.limits, {
     maxTextureDimension2D: 8192, maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 28,
