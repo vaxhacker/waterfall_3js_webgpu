@@ -1,3 +1,4 @@
+import { decreeTurn } from '@4xsimulator/sdk/decrees'
 import { feudalTurn } from '@4xsimulator/sdk/fealty'
 import { syncDomains } from '@4xsimulator/sdk/domains'
 import { buildTurn } from '@4xsimulator/sdk/colonies'
@@ -44,6 +45,7 @@ export function advance(g: Galaxy, steps: number) {
   for (let i = 0; i < steps; i++) {
     if (g.turn >= Number.MAX_SAFE_INTEGER - 1) throw Error('End of calendar.')
     g.turn++
+    decreeTurn(g)
     leadersTurn(g)
     economyTurn(g)
     buildTurn(g)

@@ -13,15 +13,61 @@ npm run test:sdk:studio -- --keep --check
 
 Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
-For a direct start, add `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes six branching scenarios. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
+For a direct start, add `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes seven branching scenarios. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
 
 ## Take a tour
 
 1. Click the ringed planet at the top for **Apps**. Search by name or purpose. You can drag, stack, hide and reopen windows. The lower clock opens **Simulation**.
 2. Click a star or its name on the wallpaper. In **Star System**, select a planet tile and choose **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
-3. Choose **Simulation** and run at 1, 3 or 8 months per second. All four starting empires can act while you watch. Time starts paused. **Event Viewer** shows the decisions and their consequences alongside desktop events and errors.
+3. Choose **Simulation** and run at 1, 3, 8, 24 or 120 months per second. All four starting empires can act while you watch. Time starts paused. **Event Viewer** shows the decisions and their consequences alongside desktop events and errors.
 4. Open **Garrisons** and station 10,000 soldiers on the selected planet. Read the projections, apply the change and advance a month. A force this large costs 2,500 credits and 1,000 ore a month. The planet gains defence. Local demand grows until the population limit, and an oversized force puts pressure on growth. The deploying empire pays upkeep even on a foreign planet. Deficits appear in red.
 5. Open **History**, rewind, deploy a smaller force and compare the outcomes. Each edit, script submission or uninterrupted period of playback is one undo step. An edit in the past keeps the other future available. Saving includes the starting galaxy, every branch, the selected step and the redo path. Loading joins the saved history to the current one. Event Viewer retains a separate audit trail during the session.
+
+## Make an empire and watch it change
+
+Choose **Design** on the top bar. Select any empire in the galaxy, or choose **New empire** and give it a name and an unclaimed capital. Its founding species starts adapted to that world. The realm gets a court, one fleet, twelve residents, 300 credits and 200 ore. You keep your current observer or command role. To split an occupied planet from its empire, use **Empires**.
+
+1. In **Identity**, try a charter. Compare costs, defenses and succession before sealing it. Open **Ruling house** to install a dynasty, choose its heirs and see whether the next reign will need a regent.
+2. Plan a border in **Territory**. Check climate, resources and harvests in **Habitat**, then redistribute the same settlers across the new worlds in **Population**. **Neighbors** previews trade and conflicts with other courts.
+3. Set **Autonomy** to decide which orders the council can issue. The master AI setting still applies. **Decrees** schedules one-time interventions up to 1,200 months ahead. A decree targets the same realm through changes of name, capital or ruler. A dissolved empire skips its orders when they fall due.
+4. Open **Time controls**. Tap the date on the galaxy to reopen them at any time. Try **Treasury below** with zero credits as the threshold and a ten-year limit. Time stops at the first monthly settlement below zero or at the deadline. You can also watch population, the start or end of a war, colony changes, discoveries, succession, tournament results and completed buildings.
+5. Open **Trends** to reconcile the cash balance, then **Futures** to compare the current budget with a trial over one, three or five years. Compare any month before adopting an ending. The whole galaxy advances together. **Templates** can carry your edited empire design into a different galaxy without moving the local court, titles, balances or fleets.
+
+With focus on the galaxy, **Space** toggles playback, **.** advances one month and **[** or **]** changes the target speed. Large galaxies may run slower. A hidden tab suspends playback. Focusing a text or number field in Empire Designer pauses playback so you can edit or copy the current values. The one-, ten- and hundred-year buttons run to a fixed date. The separate **Run until** button checks the selected condition at the end of each month, including during fast-forward. Pause cancels an active stop. Editing pauses playback and starts a separate history step.
+
+### Play the same year three ways
+
+Load `07 - The three decrees of House Meridian.json` in **Galaxy Files**. The crown keeps the council from placing orders. The other empires remain autonomous. Each branch issues one decree in month six.
+
+| Intervention at First Harbour | Credits after one year |
+| ----------------------------- | ---------------------: |
+| Station 1,000 guards          |                 −1,171 |
+| Welcome 120 settlers          |                    797 |
+| Grant 250 science             |                    594 |
+
+The file opens just before the first run. Set a **Treasury below** watch at zero, then inspect **Event Viewer** when the clock stops. The guards put the treasury 51 credits into debt in month seven. Use **History** to revisit the other decrees. In any branch, change the order in **Decrees** and run a new experiment. The previous futures stay in History.
+
+### Automate a timed intervention
+
+In a starting galaxy, run the following in **WaterfallScript**. It allows only construction and settlement orders for the first empire, schedules arrivals and checks population after each month.
+
+```js
+set_autonomy({ faction: 0, mask: 12 });
+schedule_decree({
+	faction: 0,
+	after: 5,
+	kind: "Migration to capital",
+	amount: 120,
+});
+advance_until({
+	faction: 0,
+	signal: "Population reaches",
+	threshold: 100,
+	steps: 12,
+});
+```
+
+Use `get_experiment({faction:0})` to inspect the bit values, active permissions, pending orders and available event names. Cancel a future order with `cancel_decree({faction:0,index:0})`. The script and JSON batch limits are twelve simulated months per submission, shared by `advance` and `advance_until`. Scheduled orders can extend beyond the current submission. Full saves preserve orders and permissions. Active playback and watches are local controls.
 
 ## Apps
 
@@ -38,6 +84,7 @@ For a direct start, add `#tournaments`, `#feudal` or `#wars` to the standalone a
 | Council, Court Travel, Space Tournaments                   | Set a capital, choose officers, visit a court, host a contest and inspect the standings.                                                             |
 | Surveys & Mining                                           | Map deposits with a scientist, deploy a mining ship and sell luxury goods.                                                                           |
 | JSON Configuration                                         | Edit a galaxy snapshot or execute a JSON batch through WaterfallScript.                                                                              |
+| Empire Designer                                            | Found a realm, plan its population and dynasty, schedule decrees, export templates and compare futures.                                              |
 | Empires, Diplomacy                                         | Found, design, dissolve or restore an empire. Set government, species, policies, automation, trade pacts and wars.                                   |
 | Leaders, Academy                                           | Design and appoint governors, generals, scientists and admirals. Traits, skills, experience, age and succession affect each empire.                  |
 | Tech Ages, Technology, Research                            | Assign an era or explore 30 discoveries in drives, weapons and habitats. Each six advances change the age.                                           |
@@ -271,6 +318,8 @@ Positive scores favor the attacker. The score tracks relative military strength 
 **Enforce demands** requires a score of at least 40 after adding one third of fatigue, rounded down. For **White peace** or **Keep occupations**, the absolute score must be at most 20 plus fatigue. At 30 fatigue, either side can lead by 50 points. White peace returns the objective if the attacker holds it. Keeping occupations leaves ownership unchanged. **Attacker concedes** always succeeds and pays the defender 60 credits. Peace lifts mutual sieges and starts the agreed truce of 0 to 240 months.
 
 ## Design references
+
+[Designer feedback and research](DESIGN-REVIEW.md) collects twelve simulated reviewer perspectives and the design sources behind the new tools.
 
 These are the design questions behind the controls. The setting, artwork, scoring and numeric rules in 4XSimulator are original.
 

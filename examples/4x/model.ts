@@ -91,6 +91,8 @@ export interface Leader {
   active: boolean
 }
 export interface Faction {
+  autonomy?: number
+  decrees?: { turn: number; kind: number; amount: number }[]
   capital?: [number, number]
   ministers?: number[]
   luxuries?: number[]
@@ -189,8 +191,27 @@ export interface Desk {
   select(system: number, planet?: number): void // no window effect
   inspect(planet: number): void // opens planet orbital app for current system
 }
+// A busy month can exceed the save's 100 entries. Keep the full stream
+// outside the save until its enclosing action successfully commits. A cloned
+// forecast has a different identity and cannot leak events to its parent.
+const sinks = new WeakMap<Galaxy, (line: string) => void>()
+export function collectNotes<T>(g: Galaxy, events: string[], run: () => T): T {
+  const parent = sinks.get(g)
+  sinks.set(g, line => {
+    events.push(line)
+    parent?.(line)
+  })
+  try {
+    return run()
+  } finally {
+    if (parent) sinks.set(g, parent)
+    else sinks.delete(g)
+  }
+}
 export function note(g: Galaxy, text: string) {
-  g.log.unshift('T' + g.turn + ' · ' + text)
+  const line = 'T' + g.turn + ' · ' + text
+  sinks.get(g)?.(line)
+  g.log.unshift(line)
   g.log.length = Math.min(g.log.length, 100)
 }
 export function owner(s: System) {

@@ -26,13 +26,17 @@ import { experimentsApp } from '@4xsimulator/sdk/experiments'
 import { Timeline } from '@4xsimulator/sdk/timeline'
 import { forcesApps } from '@4xsimulator/sdk/forces'
 import { technologyApps, age } from '@4xsimulator/sdk/technology'
-import { leadersApps } from '@4xsimulator/sdk/leaders'
+import { designerApp, designerStyles } from '@4xsimulator/sdk/designer'
+import { rates, target, interval, deadline, monthLabel, type Target } from '@4xsimulator/sdk/chronometer'
+import { signals, observed } from '@4xsimulator/sdk/watches'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { choose, leadersApps } from '@4xsimulator/sdk/leaders'
 import { selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { Desktop, type DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/instrument-menu'
-import { type Galaxy, type Desk, date } from '@4xsimulator/sdk/model'
+import { collectNotes, type Galaxy, type Desk, date } from '@4xsimulator/sdk/model'
 import { generate } from '@4xsimulator/sdk/genesis'
 import { advance, standings } from '@4xsimulator/sdk/campaign'
 import { Graphics } from '@4xsimulator/sdk/graphics'
@@ -121,6 +125,18 @@ const styles = css`
 footer{z-index:4;bottom:0;height:var(--foot);padding-bottom:env(safe-area-inset-bottom);
   border-top:1px solid #8bbde43b;box-shadow:0 -4px 25px #02082061}
 .dock .clock{white-space:nowrap;font:650 14px ui-monospace,monospace;gap:10px;border:1px solid #7698c138;background:#030b1c99;padding-inline:13px}
+.bar .design-pin button{background:#f4c67b1f;border:1px solid #f4c67b68;color:#ffdeaa}
+.bar .design-pin button svg{color:#ffdc95}
+.bar .design-pin button span{display:none}
+.bar .design-pin button::after{content:"Design"}
+.dock button.transport{background:#6ad3c51a;color:var(--aqua);min-width:34px}
+.dock button.transport svg{color:var(--aqua)}
+.dock .pace{font-variant-numeric:tabular-nums;font-weight:670}
+.instrument .clock-speeds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+.instrument .clock-speeds button{padding:4px 0;font-size:13px}
+.instrument .run-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.instrument .run-fields :is(input,select){max-width:100%;width:100%;min-width:0}
+.instrument progress{width:100%;accent-color:var(--aqua)}
 .clock em{font:600 12px system-ui,sans-serif;color:#ffda93}
 .clock[data-running] em{color:var(--aqua)}
 footer .orders,.toast{position:fixed;z-index:9;bottom:calc(var(--foot) + 12px);left:50%;transform:translateX(-50%);max-width:min(500px,90vw);background:#102537fa;border:1px solid #83f3df80;border-radius:9px;padding:9px 14px;overflow-wrap:anywhere;box-shadow:0 4px 18px #01061780}
@@ -197,18 +213,20 @@ event-viewer{height:min(520px,100dvh - 145px)}
 .timeline button[data-off]{opacity:.73}
 .changes{margin:0;white-space:pre-wrap;max-height:130px;overflow:auto;scrollbar-width:thin}
 @container(max-width:315px){.instrument .rank{grid-template-columns:minmax(0,1fr) repeat(3,43px);font-size:12px}}
-@media(max-width:1310px){
+@media(max-width:1370px){
   .bar,.pins,.dock{gap:2px}
   .pins button,.dock button{padding-inline:7px}
   .brand{font-size:17px;gap:5px}
-}
-@media(max-width:1210px){
   .pins button{width:auto;min-width:62px;font-size:11px;flex-direction:column;gap:3px;min-height:48px}
   .pins button span{white-space:nowrap}
   .pins button svg{width:19px;height:19px}
   .dock>button span{display:none}
 }
-@media(max-width:990px){
+@media(max-width:1120px) and (min-width:761px){
+  .brand>span{display:none}
+  .dock .clock em{display:none}
+}
+@media(max-width:1010px){
   .bar,footer{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
   .bar{grid-template-columns:auto 1fr auto}
   .pins{justify-content:center}
@@ -227,6 +245,7 @@ event-viewer{height:min(520px,100dvh - 145px)}
   .dock .clock svg{display:none}
   .dock .clock{font-size:13px}
 }
+@media(max-width:702px) and (min-width:576px), (max-width:441px){.brand>span{display:none}}
 @media(max-width:575px){
   .bar{display:flex;justify-content:space-between}
   .bar .history>button{width:34px}
@@ -235,6 +254,16 @@ event-viewer{height:min(520px,100dvh - 145px)}
   .instrument :is(input,select){font-size:16px}
   desktop-window:not([floating]){--offset:8px}
 }
+@media(max-width:560px){
+  .dock .clock em,.dock .line{display:none}
+  .dock .pace{font-size:12px;padding:0 3px}
+  .dock .clock{padding:0 5px;font-size:12px}
+}
+@media(max-width:435px){
+  .dock button.single-step{display:none}
+  footer button{min-width:31px;padding-inline:4px}
+}
+@media(max-width:385px){.dock .pace{display:none}}
 @media(max-width:415px){
   footer button{padding-inline:4px;min-width:31px}
   .history>.line{display:none}
@@ -242,9 +271,10 @@ event-viewer{height:min(520px,100dvh - 145px)}
 }
 @media(max-width:360px){
   .bar .history>button{width:31px}
-  .bar,.brand{gap:0}
+  .bar{gap:0}
+  .brand{gap:4px}
   .brand{font-size:14px}
-  .brand b{margin-right:1px}
+  .design-pin button{padding-inline:6px}
   .dock .clock{padding-inline:4px;gap:4px;font-size:11px}
   footer button{min-width:29px;padding-inline:3px}
   .clock em{font-size:11px}
@@ -277,6 +307,7 @@ export class FourXDesktop extends LitElement implements Desk {
     styles,
     financeStyles,
     instrumentStyles,
+    designerStyles,
     mapStyles,
     overviewStyles,
     windowStyles,
@@ -319,6 +350,10 @@ export class FourXDesktop extends LitElement implements Desk {
   private masked = false
   private clock = 0
   private rate = 0
+  private pace: number = 3
+  private goal: Target | undefined
+  private stopping = ''
+  private watchRealm = -1
   private message = ''
   private error = false
   private timeout = 0
@@ -333,11 +368,6 @@ export class FourXDesktop extends LitElement implements Desk {
     this.system = home(initial)
     this.app.info('4XSimulator ready', initial.systems.length + ' systems · Seed ' + initial.seed)
     this.record(initial)
-    this.addEventListener('size-window', e => {
-      // A manual resize releases a previous tile's height cap.
-      if ((e as CustomEvent).detail && e.target instanceof HTMLElement)
-        e.target.closest('desktop-window')?.style.removeProperty('--arranged-height')
-    })
     this.addEventListener('keydown', e => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return
       const target = e.composedPath()[0]
@@ -354,6 +384,9 @@ export class FourXDesktop extends LitElement implements Desk {
     this.desktop.artwork = emblem
     const consolePanel = scriptPanel(this.automation, 'get_status()')
     const apps: DesktopApp[] = [
+      designerApp(this, id => {
+        this.watchRealm = id
+      }),
       ...orbitApps(this, this.graphics),
       ...operations(this),
       this.graphics.app(),
@@ -455,7 +488,13 @@ export class FourXDesktop extends LitElement implements Desk {
   }
   set speed(value: number) {
     clearInterval(this.clock)
-    this.history.commit()
+    if (!value) {
+      this.history.commit()
+      this.goal = undefined
+    } else {
+      if (!this.goal) this.pace = value
+      this.stopping = ''
+    }
     if (this.rate !== value)
       this.app.info(
         value ? 'Simulation running at ' + value + '×' : 'Simulation paused',
@@ -463,11 +502,76 @@ export class FourXDesktop extends LitElement implements Desk {
       )
     this.rate = value
     if (value && this.isConnected) {
-      this.clock = window.setInterval(() => {
-        if (!document.hidden) this.commit(g => advance(g, 1), '', 'playback')
-      }, 1000 / value)
+      const size = Math.max(1, Math.ceil(value / 10))
+      this.clock = window.setInterval(
+        () => {
+          if (document.hidden) return
+          const events: string[] = []
+          let reason = ''
+          const ok = this.commit(
+            g => {
+              const result = interval(g, size, this.goal, 25)
+              reason = result.reason
+              events.push(...result.events)
+            },
+            '',
+            'playback',
+            events,
+          )
+          if (ok && reason) {
+            this.speed = 0
+            this.stopping = reason
+            this.events.info(reason, date(this.game.turn))
+            this.inform(reason)
+          }
+        },
+        (1000 * size) / value,
+      )
     }
     this.refresh()
+  }
+  private stepMonth() {
+    this.speed = 0
+    this.edit(g => advance(g, 1), 'Advanced one month')
+  }
+  private changePace(by: number) {
+    const current = rates.findIndex(n => n === (this.speed || this.pace))
+    const value = rates[(current + by + rates.length) % rates.length]!
+    if (this.speed) this.speed = value
+    else {
+      this.pace = value
+      this.refresh()
+    }
+  }
+  private clockKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return
+    switch (e.key) {
+      case ' ':
+        this.speed = this.speed ? 0 : this.pace
+        break
+      case '.':
+        this.stepMonth()
+        break
+      case '[':
+        this.changePace(-1)
+        break
+      case ']':
+        this.changePace(1)
+        break
+      default:
+        return
+    }
+    e.preventDefault()
+  }
+  private jump(length: number, id: number, signal = 0, threshold = 0) {
+    try {
+      const goal = target(this.game, id, length, signal, threshold)
+      this.speed = 0
+      this.goal = goal
+      this.speed = 120
+    } catch (e) {
+      this.inform(e instanceof Error ? e.message : 'Check the time limit.', true)
+    }
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -493,6 +597,11 @@ export class FourXDesktop extends LitElement implements Desk {
     this.automation.close()
   }
   protected override firstUpdated() {
+    // Listen inside the desktop so the event target is the grip, even after tiling.
+    this.renderRoot.addEventListener('size-window', e => {
+      if (e.target instanceof HTMLElement)
+        e.target.closest<HTMLElement>('desktop-window')?.style.removeProperty('--arranged-height')
+    })
     this.bind()
   }
   private bind() {
@@ -563,7 +672,7 @@ export class FourXDesktop extends LitElement implements Desk {
       if (other.offsetLeft + other.offsetWidth / 2 > this.clientWidth / 2) right++
       else left++
     }
-    const onRight = id === 'system' || (id !== 'orbit' && left > right)
+    const onRight = id === 'system' || id === 'designer' || (id !== 'orbit' && id !== 'time' && left > right)
     target.dataset.side = onRight ? 'right' : 'left'
     target.style.setProperty('--offset', 12 + ((onRight ? right : left) % 5) * 26 + 'px')
   }
@@ -601,6 +710,8 @@ export class FourXDesktop extends LitElement implements Desk {
     this.refresh()
   }
   edit(action: (draft: Galaxy) => void, message = '', batch?: readonly string[]) {
+    if (this.speed) this.speed = 0
+    this.stopping = ''
     return this.commit(action, message, undefined, batch)
   }
   private commit(
@@ -612,13 +723,21 @@ export class FourXDesktop extends LitElement implements Desk {
     const old = this.game
     try {
       const next = structuredClone(old)
-      action(next)
-      syncDomains(next)
-      reconcileWars(next)
-      review(next)
+      const emitted: string[] = []
+      if (batch) action(next)
+      else collectNotes(next, emitted, () => action(next))
+      const events = batch ? [...batch] : emitted
+      const complete = () => {
+        syncDomains(next)
+        reconcileWars(next)
+        review(next)
+      }
+      // For imports and snapshot replacements use the ordinary log diff.
+      if (batch || events.length) collectNotes(next, events, complete)
+      else complete()
       const step = this.history.edit(next, message, group === 'playback')
       if (!step) return true
-      this.record(next, old, batch)
+      this.record(next, old, events.length ? events : undefined)
       if (!group) this.events.info('#' + step.id + ' · ' + step.title, step.detail)
       this.changed(old)
       if (message) this.inform(message)
@@ -631,6 +750,7 @@ export class FourXDesktop extends LitElement implements Desk {
   }
   private travel(direction: 'undo' | 'redo' | number) {
     this.speed = 0
+    this.stopping = ''
     const old = this.game
     if (typeof direction === 'number') this.history.go(direction)
     else this.history[direction]()
@@ -729,28 +849,106 @@ export class FourXDesktop extends LitElement implements Desk {
     }
   }
   private timeApp(): DesktopApp {
+    let signal = 0,
+      threshold = 0,
+      months = 120
+    const calendar = (turn: number) => date(turn).replace(' · ', '-')
     return {
       id: 'time',
       title: 'Simulation',
       icon: 'clock',
-      width: 435,
-      description: 'Run, pause or step through time and watch empires interact.',
+      width: 466,
+      description: 'Play, step or stop at a future date or a change in any empire.',
       view: () => {
         const g = this.game
-        const n = monthlyIncome(g)
+        const id = g.factions[this.watchRealm] ? this.watchRealm : g.player
+        const n = monthlyIncome(g, id)
+        const goal = this.goal
         return html`<section class="instrument" data-panel="time">
-     <div class="row"><h2 class="mono">${date(g.turn)}</h2><strong>${this.rate ? this.rate + ' months / second' : 'Paused'}</strong></div>
-     <div class="row">
-      ${[0, 1, 3, 8].map(rate =>
+     <div class="row"><h2 class="mono">${date(g.turn)}</h2><strong>${this.rate ? 'Up to ' + this.rate + ' mo / sec' : 'Paused'}</strong></div>
+     <div class="clock-speeds">
+      ${[0, ...rates].map(rate =>
         toggleButton({ text: rate ? rate + '×' : 'Pause', pressed: rate === this.speed }, () => {
           this.speed = rate
         }),
       )}
      </div>
-     <button class="primary" @click=${() => {
-       this.speed = 0
-       this.edit(g => advance(g, 1), 'Advanced one month')
-     }}>Advance one month ${icon('end', 16)}</button>
+     <button @click=${() => this.stepMonth()}>Advance one month ${icon('end', 16)}</button>
+     ${this.stopping ? html`<div role="status" class="card"><strong>${this.stopping}</strong><small>Paused at ${date(g.turn)}. Undo to rewind the run.</small></div>` : null}
+     ${
+       goal
+         ? html`<div class="card"><strong>${g.factions[goal.id]!.name} · ${date(goal.end)}</strong>
+       <progress max=${goal.end - goal.start} value=${g.turn - goal.start} aria-label="Simulation progress"></progress>
+       <small>${monthLabel(goal.end - g.turn)} remaining · ${signals[goal.signal]} ${goal.signal === 1 || goal.signal === 2 ? goal.threshold : ''}</small>
+       <span>${observed(g, goal.id, goal.signal)}</span>
+       <button class="primary" @click=${() => {
+         this.speed = 0
+       }}>Stop here</button></div>`
+         : html`
+     <h3>Fast forward</h3>
+     <div class="row">${[12, 120, 1200].map(n => html`<button @click=${() => this.jump(n, id)}>${icon('play', 13)} ${monthLabel(n)}</button>`)}</div>
+     <div class="card">
+     <h3>Run an experiment</h3>
+     ${choose(
+       'Watch empire',
+       g.factions.map(f => f.name),
+       id,
+       k => {
+         this.watchRealm = k
+         this.refresh()
+       },
+     )}
+     ${choose('Pause when', signals, signal, k => {
+       signal = k
+       threshold = k === 2 ? 100 : 0
+       this.refresh()
+     })}
+     ${
+       signal === 1 || signal === 2
+         ? numberField(
+             signal === 1 ? 'Credits below' : 'Population target',
+             threshold,
+             signal === 1 ? -1e9 : 1,
+             1e9,
+             'Check after each month.',
+             n => {
+               threshold = n
+               this.refresh()
+             },
+             true,
+           )
+         : null
+     }
+     ${signal ? html`<small>Now · ${observed(g, id, signal)}</small>` : null}
+     <div class="run-fields">
+     ${numberField(
+       'Months ahead',
+       months,
+       1,
+       1200,
+       'From one month to 100 years.',
+       n => {
+         months = n
+         this.refresh()
+       },
+       true,
+     )}
+     <label>Stop by<input type="month" .value=${calendar(g.turn + months)} min=${calendar(g.turn + 1)} max=${calendar(g.turn + 1200)}
+       @change=${(e: Event) => {
+         const input = e.currentTarget as HTMLInputElement
+         const [year, month] = input.value.split('-')
+         try {
+           months = deadline(g.turn, Number(year), Number(month))
+           this.refresh()
+         } catch {
+           input.value = calendar(g.turn + months)
+           this.inform('Choose a future month within 100 years.', true)
+         }
+       }}></label></div>
+     <button class="primary" @click=${() => this.jump(months, id, signal, threshold)}>${icon('play', 15)} Run until ${date(g.turn + months)}</button>
+     <small>Each month is simulated. Editing pauses the clock. Undo rewinds a whole run.</small>
+     </div>`
+     }
      <div class="stack">
       <h3>${g.observer ? 'Observing all empires' : 'Directing ' + g.factions[g.player]!.name}</h3>
       <div class="rank muted"><span>Faction</span><span>Stars</span><span>Tech</span><span>Fleet</span></div>
@@ -762,10 +960,10 @@ export class FourXDesktop extends LitElement implements Desk {
       <p>Stars count systems held exclusively. Tech sums the three research fields. Fleet shows total hull power.</p>
      </div>
      <div class="card">
-      <strong>${g.factions[g.player]!.name} · Monthly forecast</strong>
+      <strong>${g.factions[id]!.name} · Monthly forecast</strong>
       <div class="row mono"><span>${signed(n.credits)} cr</span><span>${signed(n.ore)} ore</span><span>${signed(n.science)} science</span></div>
       <small>Includes ${n.taxes} tax and ${n.tickets - n.running} transit profit, before new orders.</small>
-      <strong>Try a deployment</strong>
+      <strong>Map shortcuts</strong><p>Focus the map. Space plays or pauses, period steps a month, and [ or ] changes speed.</p>
       <p>Pick a world and station soldiers in Garrisons. Advance time and watch the treasury. Rewind in History and try a smaller force.</p>
       <p>Every empire can act independently. Edit their designs, resolve a crisis or leave the simulation running. Event Viewer records what happens.</p>
      </div>
@@ -871,6 +1069,8 @@ export class FourXDesktop extends LitElement implements Desk {
         } else {
           const timeline = Timeline.read(text)
           this.history.attach(timeline)
+          this.stopping = ''
+          this.watchRealm = -1
           if (!this.game.archive) {
             const model = structuredClone(this.game)
             ensureFamilies(model)
@@ -921,19 +1121,20 @@ export class FourXDesktop extends LitElement implements Desk {
   protected override render() {
     const ship = this.game.fleets.find(v => v.id === this.ship)
     const touch = matchMedia('(pointer:coarse)').matches
-    return html`<canvas id="wallpaper" tabindex="0" aria-label="Galaxy map. Drag to pan, right-drag to tilt, click a star or ship, Enter to inspect."></canvas>
+    return html`<canvas id="wallpaper" tabindex="0" @keydown=${(e: KeyboardEvent) => this.clockKey(e)} aria-label="Galaxy map. Drag to pan, right-drag to tilt, click a star or ship, Enter to inspect."></canvas>
   <canvas id="chart-ink" aria-hidden="true"></canvas>
   <nav class="bar" aria-label="Galaxy apps">
    <div class="brand"><instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
-   <span><b>4X</b>Simulator</span></div>
+   <span><b>4X</b>Simulator</span>
+        <div class="design-pin">${this.pin('designer')}</div></div>
    <div class="pins">${['factions', 'galaxy', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>
     <button title="Redo" aria-label="Redo" ?disabled=${!this.history.canRedo} @click=${() => this.travel('redo')}>${icon('redo', 17)}</button>
     <i class="line"></i>
-    ${windowSwitcher(this, this.desktop, id => this.open(id), this.masked)}
+    ${windowSwitcher(this, this.renderRoot, this.desktop, id => this.open(id), this.masked)}
     <button title="Hide or restore windows" aria-label="Desktop" aria-pressed=${this.masked} @click=${() => {
       this.masked = !this.masked
       this.app.info(this.masked ? 'Hid desktop windows' : 'Restored desktop windows')
@@ -948,9 +1149,14 @@ export class FourXDesktop extends LitElement implements Desk {
    ${ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : nothing}
    <div class="dock">
     ${this.pin('bridge')}${this.pin('graphics')}<i class="line"></i>
+    <button class="transport" aria-label=${this.speed ? 'Pause simulation' : 'Play simulation'} title="Play or pause · Space on map" @click=${() => {
+      this.speed = this.speed ? 0 : this.pace
+    }}>${icon(this.speed ? 'pause' : 'play', 16)}</button>
+    <button class="single-step" aria-label="Step one month" title="Step one month · Period on map" @click=${() => this.stepMonth()}>${icon('end', 15)}</button>
+    <button class="pace" aria-label="Cycle simulation speed" title="Cycle simulation speed · [ and ] on map" @click=${() => this.changePace(1)}>${this.speed || this.pace}×</button>
     <button class="clock" ?data-running=${!!this.speed} ?data-open=${this.desktop.isOpen('time')}
      aria-label="Simulation" title="Simulation · Advance or pause time" @click=${() => this.open('time')}>
-     ${icon('clock', 16)} ${date(this.game.turn)} <em>${this.speed ? this.speed + '×' : 'Paused'}</em></button>
+     ${icon('clock', 16)} ${date(this.game.turn)} <em>${this.goal ? 'Until ' + date(this.goal.end) : this.speed ? 'Running' : 'Paused'}</em></button>
     <i class="line"></i>${this.pin('starships')}${this.pin('system')}
    </div>
    ${mapTools(this, this.bridge)}

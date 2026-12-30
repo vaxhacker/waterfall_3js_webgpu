@@ -1,3 +1,4 @@
+import { checkDecrees } from '@4xsimulator/sdk/decrees'
 import { plans, cost } from '@4xsimulator/sdk/colonies'
 import { readCodex } from '@4xsimulator/sdk/culture'
 import { hereditary, laws, doctrines } from '@4xsimulator/sdk/lineage'
@@ -303,8 +304,22 @@ export function readGalaxy(json: string): Galaxy {
     record(
       f,
       'name species government color emblem policy credits ore science tech project ai extinct design leaders finance',
-      ['codex', 'capital', 'luxuries', 'ministers', 'visits', 'contacts', 'laurels', 'games', 'liege'],
+      [
+        'codex',
+        'capital',
+        'luxuries',
+        'ministers',
+        'visits',
+        'contacts',
+        'laurels',
+        'games',
+        'liege',
+        'autonomy',
+        'decrees',
+      ],
     )
+    if (f.autonomy !== undefined) check(integer(f.autonomy, 0, 63), 'autonomy permissions')
+    checkDecrees(g, i)
     if (f.liege !== undefined) {
       const seen = new Set([i])
       let current: number | undefined = f.liege

@@ -198,6 +198,7 @@ export async function fourXChecks(page, mobile) {
   await medievalChecks(page,mobile)
   await realmChecks(page)
   await courtAndWarChecks(page)
+  await designerChecks(page)
   console.log(
     '4XSimulator',
     mobile ? 'phone' : 'desktop',
@@ -228,7 +229,14 @@ async function medievalChecks(page,mobile){
  await drag('right',45,-25)
  await page.waitForFunction(()=>window.fourXSimulator.bridge.map.angle>0)
  await page.keyboard.press('Home')
- await page.waitForFunction(()=>window.fourXSimulator.bridge.map.angle===0)
+ // Home updates the camera immediately. Wait for the capped renderer to
+ // reproject the stars and their fleet targets before reading click coordinates.
+ await page.waitForFunction(()=>{
+   const {bridge,game}=window.fourXSimulator
+   const point=bridge.map.project(game.systems[0])
+   const visible=bridge.position(0)
+   return bridge.map.angle===0&&visible?.x===point.x&&visible.y===point.y
+ })
  const mark=await page.evaluate(()=>{
    const d=window.fourXSimulator
    const first=d.game.fleets.find(f=>f.owner===0)
@@ -415,6 +423,12 @@ export async function workspaceChecks(page) {
   const a = await garrisons.boundingBox()
   const b = await graphics.boundingBox()
   assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, 'tiled windows should be separate')
+  const grip = graphics.locator('size-grip')
+  const heightLimit = () => graphics.evaluate(el => el.style.getPropertyValue('--arranged-height'))
+  assert.ok(await heightLimit())
+  await grip.press('Shift+ArrowDown')
+  assert.equal(await heightLimit(), '', 'manual resizing releases the tile height')
+  await grip.press('Home')
   await arrange('Cascade')
   await arrange('Reset')
   await button(page, 'Desktop').click()
@@ -428,4 +442,104 @@ export async function workspaceChecks(page) {
   await button(menu,'Close Garrisons window').click()
   assert.ok(await garrisons.count() === 0 && await graphics.count() === 0)
   assert.deepEqual(await desk(page), initial)
+}
+
+async function designerChecks(page) {
+  const start = (await desk(page)).game
+  const subject = start.factions.findIndex((f, i) => !f.extinct && i !== start.player)
+  assert.ok(subject >= 0)
+  await button(page, 'Empire Designer').click()
+  const studio = page.locator('#desktop-designer')
+  const panel = studio.locator('[data-panel="designer"]')
+  if (start.factions.length < 12) {
+    await button(studio, 'New empire').click()
+    await studio.getByLabel('New empire name').fill('Lantern Court')
+    assert.deepEqual((await desk(page)).game, start)
+    await button(studio, 'Found empire').click()
+    await button(studio, 'Seal charter').waitFor()
+    const founded = (await desk(page)).game
+    assert.equal(founded.factions.at(-1).name, 'Lantern Court')
+    assert.equal(founded.player, start.player)
+    assert.equal(founded.factions.length, start.factions.length + 1)
+    await button(page, 'Undo').click()
+    assert.deepEqual((await desk(page)).game, start)
+  }
+  await studio.getByLabel('Design empire', { exact: true }).selectOption(String(subject))
+  await panel.locator('[data-tool="0"]').click()
+  const select = studio.getByLabel('Design tool', { exact: true })
+  assert.equal(await select.locator('option').count(), 11)
+  for (let i = 0; i < 11; i++) {
+    await select.selectOption(String(i))
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 2), 'Designer overflow in ' + i)
+    if (i === 0) {
+      await button(studio, 'Reroll name & arms').click()
+      assert.deepEqual((await desk(page)).game, start)
+      await button(studio, 'Seal charter').click()
+      const created = (await desk(page)).game
+      assert.equal(created.player, start.player)
+      assert.notDeepEqual(created.factions[subject], start.factions[subject])
+      await button(page, 'Undo').click()
+    }
+    if (i === 8) {
+      await button(studio, 'Capture template').click()
+      const value = await studio.locator('textarea').inputValue()
+      assert.equal(JSON.parse(value).name, start.factions[subject].name)
+      const realm = studio.getByLabel('Design empire', { exact: true })
+      await realm.selectOption(String(start.player))
+      assert.equal(await studio.locator('textarea').inputValue(), value)
+      await realm.selectOption(String(subject))
+    }
+  }
+  assert.deepEqual((await desk(page)).game, start)
+  await button(studio, 'Compare futures').click()
+  await button(studio, 'Adopt trial').waitFor()
+  assert.deepEqual((await desk(page)).game, start)
+  await button(studio, 'Adopt trial').click()
+  assert.equal((await desk(page)).game.turn, start.turn + 12)
+  await button(page, 'Undo').click()
+  assert.deepEqual((await desk(page)).game, start)
+  await button(studio, 'Overview').click()
+  await button(studio, 'Time controls').click()
+  const clock = page.locator('#desktop-time')
+  assert.equal(await clock.getByLabel('Watch empire', { exact: true }).inputValue(), String(subject))
+  await button(clock, '1 year').click()
+  await clock.getByRole('status').waitFor()
+  assert.equal((await desk(page)).game.turn, start.turn + 12)
+  await button(page, 'Undo').click()
+  await clock.getByLabel('Pause when', { exact: true }).selectOption('1')
+  await clock.getByLabel('Credits below').fill('1000000000')
+  await clock.getByLabel('Credits below').press('Tab')
+  await clock.getByRole('button', { name: /Run until/ }).click()
+  await clock.getByRole('status').waitFor()
+  assert.equal((await desk(page)).game.turn, start.turn + 1)
+  await button(clock, 'Close Simulation').click()
+  await button(studio, 'Close Empire Designer').click()
+  await button(page, 'Undo').click()
+  assert.deepEqual((await desk(page)).game, start)
+  await page.locator('canvas#wallpaper').focus()
+  await page.keyboard.press('.')
+  assert.equal((await desk(page)).game.turn, start.turn + 1)
+  await button(page, 'Undo').click()
+  await button(page, 'Play simulation').click()
+  await page.waitForFunction(n => window.fourXSimulator.game.turn > n, start.turn)
+  await button(page, 'Pause simulation').click()
+  await button(page, 'Undo').click()
+  assert.deepEqual((await desk(page)).game, start)
+
+  await button(page, 'Empire Designer').click()
+  await button(studio, 'Templates').click()
+  await button(studio, 'Capture template').click()
+  const editor = studio.locator('textarea')
+  await page.evaluate(() => {
+    window.fourXSimulator.speed = 1
+  })
+  await editor.focus()
+  await page.waitForFunction(() => window.fourXSimulator.speed === 0)
+  await editor.selectText()
+  await page.evaluate(() => window.fourXSimulator.refresh())
+  await page.evaluate(() => window.fourXSimulator.updateComplete)
+  assert.ok(
+    await editor.evaluate(e => e.selectionEnd - e.selectionStart === e.value.length && e.value.length > 0),
+  )
+  await button(studio, 'Close Empire Designer').click()
 }

@@ -50,8 +50,8 @@ function room(host: LitElement) {
 
 // Change only the mounted frames. The grip's size-window-end event belongs to
 // the user's manual resizes, so an arrangement never overwrites saved sizes.
-function arrange(host: LitElement, layout: Layout) {
-  const panels = Array.from(host.renderRoot.querySelectorAll<DesktopWindow>('desktop-window.desktop-app'))
+function arrange(host: LitElement, view: ParentNode, layout: Layout) {
+  const panels = Array.from(view.querySelectorAll<DesktopWindow>('desktop-window.desktop-app'))
   const { columns, capacity, height } = room(host)
   if (!panels.length || (layout === 'tile' && panels.length > capacity)) return
   const tile = layout === 'tile'
@@ -88,14 +88,15 @@ function arrange(host: LitElement, layout: Layout) {
 
 export function windowSwitcher(
   host: LitElement,
+  view: ParentNode,
   desktop: Desktop,
   open: (id: string) => void,
   masked: boolean,
 ): TemplateResult {
   const apps = desktop.apps.filter(app => desktop.isOpen(app.id))
   const count = apps.length
-  const trigger = () => host.renderRoot.querySelector<HTMLButtonElement>('.window-toggle')!
-  const popup = () => host.renderRoot.querySelector<HTMLElement>('#window-switcher')!
+  const trigger = () => view.querySelector<HTMLButtonElement>('.window-toggle')!
+  const popup = () => view.querySelector<HTMLElement>('#window-switcher')!
   const place = (e: ToggleEvent) => {
     if (e.newState !== 'open') return
     const rect = trigger().getBoundingClientRect()
@@ -123,7 +124,7 @@ export function windowSwitcher(
     popup().hidePopover()
     if (masked) open(active)
     await host.updateComplete
-    arrange(host, kind)
+    arrange(host, view, kind)
   }
   const capacity = room(host).capacity
   return html`<button class="window-toggle" aria-label="Windows" aria-description=${count + ' open'}
