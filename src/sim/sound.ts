@@ -202,7 +202,7 @@ export class FallsAudio {
     if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
     this.studio.levels.playbackWindow(start, end)
   }
-  private paths: Submix = {}
+  private paths?: Submix
   private sends = legacySends
   private feeds: StripFeeds = {}
   submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}) {
@@ -304,7 +304,7 @@ export class FallsAudio {
       // mixer available in this gesture so it can accept the first note.
       opening = startOutput(ctx, start.signal)
       this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx), this.patchSources)
-      this.studio.submix(this.paths, this.sends, this.feeds)
+      if (this.paths) this.studio.submix(this.paths, this.sends, this.feeds)
       return opening
     } catch (error) {
       start.abort()

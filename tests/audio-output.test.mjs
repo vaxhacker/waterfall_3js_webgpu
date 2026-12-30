@@ -15,6 +15,7 @@ const stubs = {
       this.ctx = ctx
       this.output = { context: ctx, connect() {}, disconnect() {} }
     }
+    submix(...routing) { this.ctx.routing = routing }
     schedule() {} settleBlend() {} retire() {} silence() {} updateScene() {} cancelTransition() {} close() {}
   }`,
 }
@@ -26,7 +27,7 @@ const { outputFiles } = await build({
 })
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)) }
 
-function world(rate = 48000) {
+function world(rate = 48000, options) {
   const device = { there: true }, timers = new Set(), made = []
   const win = new EventTarget(), doc = new EventTarget()
   doc.hidden = false
@@ -85,7 +86,7 @@ function world(rate = 48000) {
     window: win, document: doc, AbortController, AudioContext, EventTarget, Event,
     navigator: { hardwareConcurrency: 8 }, clearInterval: id => timers.delete(id), clearTimeout,
   })
-  const audio = new FallsAudio(), frame = paused => audio.update(1, 1, !!paused)
+  const audio = new FallsAudio(undefined, undefined, undefined, undefined, options), frame = paused => audio.update(1, 1, !!paused)
   const ctx = () => made.find(c => c.state !== 'closed')
   return {
     audio, made, device, frame, ctx, doc, win,
@@ -109,12 +110,25 @@ function world(rate = 48000) {
   }
 }
 
+test('an explicit submix survives cold start without a haptic mix', async () => {
+  const w = world(48000, { haptics:false })
+  assert.equal(w.audio.haptics, undefined)
+  w.audio.submix({ Falls:'Field' })
+  await w.on()
+  assert.equal(w.ctx().routing[0].Falls, 'Field')
+  w.audio.submix({})
+  assert.deepEqual(Object.keys(w.ctx().routing[0]), [])
+  w.audio.close()
+})
+
 test('a cold start requests the output before building the mixer in the same gesture', async () => {
   const w = world()
+  assert.ok(w.audio.haptics)
   const requests = []
   w.device.buildMixer = ctx => requests.push(ctx.counts.resume)
   const start = w.audio.resume()
   assert.deepEqual(requests, [1])
+  assert.equal(w.ctx().routing, undefined, 'the default mixer keeps its native routing')
   assert.equal(w.audio.output.context, w.ctx(), 'the first note can already find the mixer')
   assert.equal(w.audio.state, 'starting')
   await start
