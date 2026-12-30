@@ -301,14 +301,20 @@ export async function checkDocks(root, page) {
 async function checkLayoutClearance(root, page) {
   const initial = page.viewportSize()
   const issues = []
-  for (const [width, height] of [[1440, 900], [820, 556], [320, 568], [390, 844], [844, 390]]) {
+  const sizes = [[1440, 900], [820, 556], [912, 682], [320, 568], [390, 568], [390, 844],
+    [844, 390], [844, 531], [667, 375], [740, 360]]
+  for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
     const conflicts = await root.evaluate(async el => {
       const seen = []
       const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const { arrangement } = el
+      const originalPause = el.lab.sim.paused
       const selectors = '.preset, .utilities, .readouts, .corner, .dock, .app-dock, instrument-menu[data-orb]'
-      for (const dock of [false, true]) {
+      // Pausing adds a Step button to the transport and can widen a side rail.
+      for (const [dock, paused] of [[false, false], [false, true], [true, false], [true, true]]) {
+        el.lab.sim.paused = paused
+        el.requestUpdate()
         el.toggleAppDock(dock)
         await el.updateComplete
         await settle()
@@ -324,13 +330,15 @@ async function checkLayoutClearance(root, page) {
               const b = boxes[j]
               const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
               const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
-              if (w * h > 1) seen.push([innerWidth, innerHeight, dock, name, elements[i].className, elements[j].className])
+              if (w * h > 1) seen.push([innerWidth, innerHeight, dock, paused, name, elements[i].className, elements[j].className])
             }
           }
         }
       }
       arrangement.config.choose('Original')
       arrangement.fit()
+      el.lab.sim.paused = originalPause
+      el.requestUpdate()
       el.toggleAppDock(false)
       await el.updateComplete
       return seen

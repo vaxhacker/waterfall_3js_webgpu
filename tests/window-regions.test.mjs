@@ -262,3 +262,8 @@ test('a second toolbar can share an edge, stack, or use its chosen spot if no ro
   assert.deepEqual(clearDock(120, 8, 350, 35, 600, 400, top), { x: 120, y: 78 })
   assert.deepEqual(clearDock(8, 8, 350, 350, 400, 400, top), { x: 8, y: 8 })
 })
+
+test('a short side rail can clear both the header and a corner orb', () => {
+  const obstacles = [box(8, 12, 52, 55), box(89, 12, 578, 55), box(8, 319, 52, 367), box(560, 73, 659, 346)]
+  assert.deepEqual(clearDock(8, 48, 44, 279, 667, 375, obstacles), { x: 60, y: 63 })
+})

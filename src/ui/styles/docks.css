@@ -53,7 +53,7 @@
 .dock[data-vertical] .speed { padding: 0; }
 .dock[data-vertical] .speed button { min-width: 44px; }
 .dock[data-vertical] .speed svg { display: none; }
-@media (max-height: 530px) {
+@media (max-height: 550px) {
   .dock[data-vertical] .tool { font-size: 0; gap: 0; }
   .dock[data-vertical] :is(.transport, .history) { flex-direction: row; }
   .dock[data-vertical] .tool { height: clamp(22px, calc((100dvh - 226px) / 6), 36px); }
@@ -91,6 +91,7 @@ scene-probe:is([sampling], [compact]) ~ .app-dock { visibility: hidden; }
 /* Leave space beside a left-hand rail for the compact Readouts row. */
 @media (max-height: 550px) and (min-width: 600px) {
   .info:has(~ :is(.dock, .app-dock)[data-edge=left]) { left: calc(var(--edge) + 116px); }
+  .info:has(~ .dock[data-edge=left] .transport .square) { left: calc(var(--edge) + 144px); }
 }
 
 /* Recover the width of the grip so Performance stays outside a centered
@@ -106,10 +107,18 @@ scene-probe:is([sampling], [compact]) ~ .app-dock { visibility: hidden; }
   .info:has(~ :is(.dock, .app-dock)[data-edge=left]) { left: calc(var(--edge) + 96px); }
   :is(.dock, .app-dock)[data-edge=right] ~ .corner:not([data-moved]) { right: calc(var(--edge) + 96px); }
 }
-@media (min-width: 811px) and (min-height: 551px) and (max-height: 680px) {
+@media (min-width: 811px) and (min-height: 551px) and (max-height: 740px) {
   .dock[data-vertical] .history { flex-direction: row; }
   .dock[data-vertical] .tool { height: clamp(34px, calc((100dvh - 352px) / 6), 56px); gap: 1px; }
 }
 @media (max-height: 420px) {
   .app-dock[data-vertical] { --app-size: 26px; }
+}
+
+/* On a short portrait screen leave room under Readouts when Step appears. */
+@media (max-width: 810px) and (min-height: 551px) and (max-height: 650px) {
+  .dock[data-vertical]:has(.transport .square) .tool {
+    height: clamp(32px, calc((100dvh - 344px) / 6), 56px);
+    gap: 1px;
+  }
 }

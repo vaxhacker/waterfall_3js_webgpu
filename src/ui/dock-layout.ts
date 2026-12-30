@@ -47,9 +47,9 @@ export function clearDock(x: number, y: number, width: number, height: number,
     top >= box.bottom + 4 || top + height <= box.top - 4)
   if (free(x, y)) return { x, y }
   let best = { x, y }, distance = Infinity
-  const tryAt = (left: number, top: number) => {
-    if (left !== x && (left < 16 || left + width > viewWidth - 16)) return
-    if (top !== y && (top < 16 || top + height > viewHeight - 16)) return
+  const tryAt = (left: number, top: number, inset = 16) => {
+    if (left !== x && (left < inset || left + width > viewWidth - inset)) return
+    if (top !== y && (top < inset || top + height > viewHeight - inset)) return
     const next = (left - x) ** 2 + (top - y) ** 2
     if (next < distance && free(left, top)) {
       best = { x: left, y: top }
@@ -61,6 +61,16 @@ export function clearDock(x: number, y: number, width: number, height: number,
     tryAt(x, box.top - height - 18)
     tryAt(box.right + 18, y)
     tryAt(box.left - width - 18, y)
+  }
+  // On a short screen a side rail may need both a tighter gap and
+  // a small shift past an orb. Only search corners if no row was free.
+  if (distance === Infinity) {
+    const xs = [x], ys = [y]
+    for (const box of bars) {
+      xs.push(box.right + 8, box.left - width - 8)
+      ys.push(box.bottom + 8, box.top - height - 8)
+    }
+    for (const left of xs) for (const top of ys) tryAt(left, top, 8)
   }
   return best
 }
