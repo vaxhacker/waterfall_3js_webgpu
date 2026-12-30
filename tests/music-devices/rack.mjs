@@ -32,6 +32,7 @@ export const deviceChecks = {
   breakdeck: () => import('./breakdeck.mjs'),
   ionbath: () => import('./ionbath.mjs'),
   shardpad: () => import('./shardpad.mjs'),
+  cellarium: () => import('./cellarium.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
