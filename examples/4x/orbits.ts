@@ -1,5 +1,5 @@
 import { stellarMass as mass } from '@4xsimulator/sdk/atmosphere'
-import { texture } from '@4xsimulator/sdk/pigments'
+import { luminous, texture } from '@4xsimulator/sdk/pigments'
 import { environment, visibleSurface, type SurfaceMap } from '@4xsimulator/sdk/surface'
 import { colonyPanel, governor } from '@4xsimulator/sdk/colony-ui'
 import { localSummary } from '@4xsimulator/sdk/realm'
@@ -29,6 +29,10 @@ const palettes = {
   Forest: ['#052f39', '#135641', '#589645', '#8ac462', '#fcffc5'],
   Tundra: ['#273e48', '#4b5a55', '#829a92', '#bacccc', '#fffaff'],
   Crystal: ['#301061', '#5c298e', '#9359d7', '#d48dff', '#bcffff'],
+  Gaia: ['#063d65', '#0f9597', '#29efc7', '#76d958', '#fdffba'],
+  Tomb: ['#302331', '#583635', '#805345', '#c79259', '#c4fc7a'],
+  Machine: ['#07152a', '#123857', '#177393', '#24d8ed', '#adffff'],
+  Ecumenopolis: ['#241738', '#614465', '#9c5e6a', '#ffa352', '#fff3af'],
   Toxic: ['#331934', '#61404e', '#9c844a', '#bfcd41', '#edee9b'],
   Ocean: ['#021630', '#063362', '#155e92', '#1ea4bc', '#a9fbea'],
   Desert: ['#44202b', '#904039', '#c56136', '#eea24f', '#fff0ba'],
@@ -168,7 +172,7 @@ function surface(map: SurfaceMap, inhabited: boolean) {
       ? 0
       : cell.ocean
         ? 180
-        : map.env.climate === 'Volcanic' && data[4 * i]! > 210
+        : luminous(cell) || (map.env.climate === 'Volcanic' && data[4 * i]! > 210)
           ? 230
           : inhabited && cell.fertility > 30 && cell.height < 1200 && light % 100 < 6
             ? 255

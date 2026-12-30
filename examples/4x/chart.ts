@@ -2,7 +2,7 @@ import { capital as seatOf, territorialTitle } from '@4xsimulator/sdk/domains'
 import { scanned } from '@4xsimulator/sdk/voyages'
 import { shipCount, commander } from '@4xsimulator/sdk/fleet'
 import { liveable } from '@4xsimulator/sdk/works'
-import { neighbours, owner, type Galaxy, type System } from '@4xsimulator/sdk/model'
+import { specialColors, neighbours, owner, type Galaxy, type System } from '@4xsimulator/sdk/model'
 
 type Context = CanvasRenderingContext2D
 type Point = { x: number; y: number }
@@ -579,6 +579,7 @@ function quickView(
       Forest: '#6bca6a',
       Tundra: '#a1c6d0',
       Crystal: '#c086fe',
+      ...specialColors,
       Toxic: '#c5dc67',
       Garden: '#8ed095',
       Ocean: '#61b8ff',

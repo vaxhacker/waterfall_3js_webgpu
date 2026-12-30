@@ -118,6 +118,19 @@ Expand **Terrain seed** to generate another landscape or enter a seed. Populatio
 
 On the focused canvas, Enter inspects the center. Arrow keys move the sample by one cell or ten with Shift. M switches between globe and map. Use 1–5 for layers, + and − for zoom, and Home to reset the camera. Inspecting and rotating never advance time or edit the campaign.
 
+### Four rare worlds
+
+Use **Visit** above the globe to jump to a rare world without editing it. Click again to cycle through others of that class. New galaxies place them outside the starting systems when space permits. Existing saves keep their original planets. To transform a planet in any campaign, use **World class**. The new class resets the climate controls and thermal history. The planet keeps its orbit, terrain seed, population, structures and any custom resource grades. **Undo** restores the prior state.
+
+| World class  | Surface                                                 | Colony rules                                                                                                                                             |
+| ------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gaia         | Warm reefs, ancient canopies and flowering meadows      | All species can settle. Base habitability is 100% before stellar exposure. Rich soil, water and higher birth rates support organic colonies.             |
+| Tomb         | Fallout craters, shattered cities and contaminated seas | A colony salvages three extra ore per month. There is no natural farmland. Non-native populations need a habitat to grow.                                |
+| Machine      | Reactor cores, power lines and fabricator arrays        | Machine economies and native species can settle without a habitat. Staffed foundries double their refining capacity but still need ore and energy.       |
+| Ecumenopolis | A planet-wide city of spires, arcologies and railways   | Housing doubles up to 1,000 residents. Logistics jobs increase. The city has no natural farmland, so organic residents depend on imports or stored food. |
+
+For a quick comparison, change First Harbour to **Gaia**, advance one year and check the population. Undo both steps, try **Ecumenopolis** instead and inspect the food balance in **Realm & Pops**. The game records both futures in **History**.
+
 ### What changes each month
 
 The globe, atlas and **Planet Orbit** share seeded relief. Water moves the shoreline immediately. Mountains cast rain shadows, rivers drain toward the sea and local cold can freeze them. The map measures fertile land as the fraction of the whole planet with fertility of at least 50%. The ice figure includes frozen land and sea. Gas giants have bands and moving storms. They show cloud temperature and have no ocean control or surface growth effect.
@@ -160,7 +173,7 @@ Select **Hexes** in **Star System**. **Hex grid** and **Rings** are independent 
 
 In **Surveys & Mining**, hollow dots still need a mineral survey. Place a science ship and assign a scientist, then advance one month. Auto survey will continue along open starpaths. Place a mining ship and choose a planet or asteroid belt. Each different luxury in storage adds one credit per colony. Three varieties add one growth, six add two. A unit of each is consumed each year. Sell locally or to a trade partner for a direct treasury transfer.
 
-Load a colony pod onto a fleet at a friendly colony. Travel to another system, open an empty planet and land the prepaid pod. You can also buy one on the spot. A sealed habitat adds 60 credits and 40 ore to the cost on an incompatible world. **Worlds** offers two terrain variants for each of eleven climates. A settled planet can clear a blocker for another site and ten housing. **Planet Works** charges for each project when queued. Cancel returns the unused portion. **First** changes the order and **Finish** completes it immediately.
+Load a colony pod onto a fleet at a friendly colony. Travel to another system, open an empty planet and land the prepaid pod. You can also buy one on the spot. A sealed habitat adds 60 credits and 40 ore to the cost on an incompatible world. **Worlds** offers two terrain variants for each of fifteen climates. A settled planet can clear a blocker for another site and ten housing. **Planet Works** charges for each project when queued. Cancel returns the unused portion. **First** changes the order and **Finish** completes it immediately.
 
 ## From the capital to the lists
 

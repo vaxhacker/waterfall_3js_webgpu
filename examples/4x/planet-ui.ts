@@ -5,7 +5,16 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { almanac } from '@4xsimulator/sdk/almanac'
 import { advance } from '@4xsimulator/sdk/campaign'
 import { planetAccount } from '@4xsimulator/sdk/economy'
-import { date, starTypes, type Desk } from '@4xsimulator/sdk/model'
+import { climateStatus } from '@4xsimulator/sdk/works'
+import {
+  climates,
+  specialWorlds,
+  specialColors,
+  date,
+  starTypes,
+  type Desk,
+  type Planet,
+} from '@4xsimulator/sdk/model'
 import {
   environment,
   setTerrainSeed,
@@ -22,6 +31,18 @@ export const planetStyles = css`
   .planet-lab{--mark:#93f0d9;--plate:#133445;font-variant-numeric:tabular-nums}
   .planet-lab .head,.planet-lab .columns{display:grid;align-items:start;gap:14px;grid-template-columns:minmax(0,1.65fr) minmax(305px,1fr)}
   .planet-lab .head{align-items:end}
+  .planet-lab .target{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .planet-lab .visit{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .planet-lab .visit button{flex:auto;padding:4px 7px;min-height:33px}
+  @media(pointer:coarse){.planet-lab .visit button{min-height:44px}}
+  .planet-lab .visit i{width:10px;height:10px;border-radius:50%;background:var(--world);box-shadow:0 0 8px color-mix(in srgb,var(--world) 45%,transparent)}
+  .planet-lab .visit small{margin-right:3px}
+  @container(max-width:480px){
+    .planet-lab .target{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .planet-lab .target label:last-child{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;gap:12px}
+    .planet-lab .visit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .planet-lab .visit small{grid-column:1/-1}
+  }
   .planet-lab .clock-row{display:flex;align-items:center;gap:5px}
   .planet-lab .clock-row span{margin-right:auto;font-size:13px;font-weight:650}
   .planet-lab .clock-row button{padding-inline:9px}
@@ -73,6 +94,33 @@ function coverage(map: SurfaceMap) {
   return result
 }
 
+const description: Partial<Record<Planet['climate'], string>> = {
+  Gaia: 'All species can settle here. Rich soil and aquifers support faster organic growth.',
+  Tomb: 'No natural farmland. Salvage adds 3 ore per month. Non-native settlers need a habitat.',
+  Machine:
+    'Foundries have double capacity. Machine economies and native species can settle without a habitat.',
+  Ecumenopolis: 'City districts double housing and add trade jobs. Organic residents rely on imported food.',
+}
+
+// Jump to existing systems without changing the campaign. Repeat to visit
+// the next world of the same class in larger galaxies.
+function destinations(d: Desk) {
+  const sites = d.game.systems.flatMap((s, i) =>
+    s.planets.map((p, j) => ({ i, j, climate: p.climate, name: s.name + ' · ' + p.name })),
+  )
+  const current = sites.findIndex(v => v.i === d.system && v.j === d.planet)
+  const ordered = sites.slice(current + 1).concat(sites.slice(0, current + 1))
+  const buttons = specialWorlds.map(kind => {
+    const dest = ordered.find(v => v.climate === kind)
+    if (!dest) return null
+    return html`<button title=${'Visit ' + dest.name} style=${'--world:' + specialColors[kind]}
+      aria-pressed=${sites[current]?.climate === kind} @click=${() => d.select(dest.i, dest.j)}><i></i>${kind}</button>`
+  })
+  return buttons.some(Boolean)
+    ? html`<div class="visit" role="group" aria-label="Visit a rare world"><small>Visit</small>${buttons}</div>`
+    : null
+}
+
 export function planetApp(d: Desk): DesktopApp {
   return {
     id: 'planet',
@@ -102,18 +150,38 @@ export function planetApp(d: Desk): DesktopApp {
       const flux = Number(env.flux.toPrecision(3))
       return html`<section class="instrument planet-lab" data-panel="planet">
         <div class="head">
-          <div class="grid">
+          <div class="grid target">
             <label>Star system${indexedSelect(
               { label: 'Star system' },
               g.systems.map(s => s.name),
               i,
               k => d.select(k),
             )}</label>
-            <label>Planet · ${p.climate}${indexedSelect(
+            <label>Planet${indexedSelect(
               { label: 'Planet' },
               system.planets.map(q => q.name),
               j,
               k => d.select(i, k),
+            )}</label>
+            <label>World class${indexedSelect(
+              {
+                label: 'World class',
+                hint: 'Change this planet and restore the new class defaults. Undo restores your previous settings.',
+              },
+              climates,
+              climates.indexOf(p.climate),
+              k => {
+                const next = climates[k]!
+                if (next === p.climate) return
+                d.edit(
+                  galaxy => {
+                    const target = galaxy.systems[i]!.planets[j]!
+                    target.climate = next
+                    delete target.surface
+                  },
+                  p.name + ' · ' + p.climate + ' → ' + next,
+                )
+              },
             )}</label>
           </div>
           <div class="clock-row" role="group" aria-label="Galaxy clock">
@@ -127,6 +195,7 @@ export function planetApp(d: Desk): DesktopApp {
         </div>
         <div class="columns">
           <div class="stack">
+            ${destinations(d)}
             ${surfaceView(map)}
             <div class="stats">
               ${metric(gas ? 'Cloud deck' : 'Global mean', env.temperature.toFixed(1) + ' °C')}
@@ -139,6 +208,7 @@ export function planetApp(d: Desk): DesktopApp {
                 <strong>${g.factions[p.owner]?.name ?? 'Unclaimed'}</strong>
                 <b>${account ? p.population.toLocaleString() + ' residents · ' + signed(account.growth) + ' next month' : 'No settlement'}</b>
               </div>
+              ${description[p.climate] ? html`<small><strong>${p.climate}</strong> · ${climateStatus(p, g.factions[p.owner] ?? g.factions[g.player], system)}<br>${description[p.climate]}</small>` : null}
               <small>${
                 gas
                   ? 'Cloud conditions have no effect on colony growth.'
@@ -168,7 +238,7 @@ export function planetApp(d: Desk): DesktopApp {
                   : html`<p>Fertile land counts areas with fertility of at least 50% as a share of the planet. Ice cover includes both land and ocean. These maps show modeled conditions. Growth uses global settings and temperature.</p>
               <p>Edited climates can add two residents per month. Temperatures outside 8–28 °C, water outside 20–85%, pressure outside 60–160 kPa and tilt over 60° reduce the bonus, down to a penalty of three. Housing, supplies and migration still affect the final count.</p>`
               }
-              <p>Restore natural climate removes the adjustment and returns this planet to equilibrium. Changing the world’s climate class also clears the adjustment.</p>
+              <p>Restore natural climate removes the adjustment and returns this planet to equilibrium. Changing World class also clears the adjustment. The Visit buttons take you to other planets without editing them.</p>
             </details>
           </div>
           <div class="stack">

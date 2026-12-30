@@ -203,6 +203,10 @@ const geology: Record<Planet['climate'], [number, number, number, number]> = {
   Tundra: [1, 4, 2, 1],
   Crystal: [0, 1, 3, 5],
   Toxic: [0, 0, 5, 2],
+  Gaia: [5, 5, 4, 2],
+  Tomb: [0, 1, 2, 4],
+  Machine: [0, 0, 5, 4],
+  Ecumenopolis: [0, 1, 4, 2],
 }
 export function deposits(p: Planet): Deposits {
   if (p.resources) return { ...p.resources }
@@ -266,7 +270,7 @@ export function workforce(p: Planet, f: Faction, focus = p.focus) {
   caps.push(
     scale + (focus === 'Industry' ? scale : 0),
     scale + (focus === 'Research' ? scale : 0),
-    scale + (focus === 'Trade' ? scale : 0),
+    scale + (focus === 'Trade' ? scale : 0) + (p.climate === 'Ecumenopolis' ? scale : 0),
     1 + p.level + Math.floor(p.size / 3),
     1 + Math.floor(p.level / 2) + (focus === 'Research' ? 2 : 0),
   )
@@ -315,7 +319,7 @@ export function workforce(p: Planet, f: Faction, focus = p.focus) {
   const output = (i: number, coefficient: number) =>
     Math.ceil((filled[i]! * coefficient * r.productivity * rules.factor) / 100)
   const power = output(2, res.Power / 2)
-  const capacity = output(5, r.system === 'Planned' ? 1.5 : 1)
+  const capacity = output(5, (r.system === 'Planned' ? 1.5 : 1) * (p.climate === 'Machine' ? 2 : 1))
   const made = {
     Food: output(0, res.Soil / 2),
     Water: output(1, res.Aquifers / 2),
@@ -367,7 +371,11 @@ function district(p: Planet, system: number, planet: number, f: Faction, comfort
   return { p, system, planet, comfort, work: workforce(p, f), migration: 0, change: 0 }
 }
 export const housingSpace = (p: Planet, f: Faction) =>
-  30 + p.size * 30 + p.level * 20 + f.tech.Habitats * 25 + (p.cleared?.length ?? 0) * 10
+  Math.min(
+    1000,
+    (30 + p.size * 30 + p.level * 20 + f.tech.Habitats * 25 + (p.cleared?.length ?? 0) * 10) *
+      (p.climate === 'Ecumenopolis' ? 2 : 1),
+  )
 
 /** Plan all withdrawals against the same opening stocks. Colonies share freight
  * inside an empire. Household power has priority over industrial smelting. */

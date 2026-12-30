@@ -4,6 +4,9 @@ import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import type { Codex } from '@4xsimulator/sdk/culture'
 import type { Archive } from '@4xsimulator/sdk/lineage'
 import { type Finance } from '@4xsimulator/sdk/finance'
+export const specialWorlds = ['Gaia', 'Tomb', 'Machine', 'Ecumenopolis'] as const
+export const specialColors = { Gaia: '#59f2a5', Tomb: '#cb9168', Machine: '#50d9f5', Ecumenopolis: '#ffba5e' }
+// Species affinity is saved as a position in this list. Append new classes.
 export const climates = [
   'Ocean',
   'Desert',
@@ -16,6 +19,7 @@ export const climates = [
   'Tundra',
   'Crystal',
   'Toxic',
+  ...specialWorlds,
 ] as const
 export const starTypes = {
   Gold: 'Yellow dwarf',

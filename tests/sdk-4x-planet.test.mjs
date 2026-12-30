@@ -10,7 +10,11 @@ const { outputFiles } = await build({
       export { generate } from '@4xsimulator/sdk/genesis'
       export { advance } from '@4xsimulator/sdk/campaign'
       export { readGalaxy } from '@4xsimulator/sdk/exchange'
-      export { growth, housing, planetAccount, monthlyIncome } from '@4xsimulator/sdk/economy'
+      export { climates, specialWorlds } from '@4xsimulator/sdk/model'
+      export { geology } from '@4xsimulator/sdk/colonies'
+      export { workforce, configure, deposits } from '@4xsimulator/sdk/society'
+      export { liveable, habitability } from '@4xsimulator/sdk/works'
+      export { production, growth, housing, planetAccount, monthlyIncome } from '@4xsimulator/sdk/economy'
       export { Timeline } from '@4xsimulator/sdk/timeline'
       export { environment, setSurface, surfaceGrowth, setTerrainSeed, terrainSeed } from '@4xsimulator/sdk/surface'
     `,
@@ -28,6 +32,7 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=4x-planet.js' },
 })
 const {
+  climates, specialWorlds, geology, workforce, configure, deposits, liveable, habitability, production,
   automation, generate, advance, readGalaxy, growth, housing, planetAccount, monthlyIncome,
   Timeline, environment, setSurface, surfaceGrowth, setTerrainSeed, terrainSeed,
 } =
@@ -225,6 +230,12 @@ test('surface script transactions validate the whole edit, advance and reset thr
     assert.equal(api.run(read + '.modified'), 'false')
     assert.equal(api.run(read + '.water'), '0')
     assert.throws(() => api.run('set_surface({' + args + ',water:25})'))
+    for (const climate of specialWorlds) {
+      api.run('edit_planet({' + args + ',climate:"' + climate + '"})')
+      assert.equal(JSON.parse(api.run(read)).climate, climate)
+      api.run('set_surface({' + args + ',tilt:35})')
+      assert.equal(JSON.parse(api.run(read)).tilt, 35)
+    }
     assert.deepEqual(Timeline.read(h.save()).value, h.value)
   } finally {
     api.close()
@@ -250,4 +261,74 @@ test('terrain can be regenerated independently of climate, colonies and the cale
   assert.deepEqual(environment(g,home,0),first)
   p.terrainSeed=4294967296
   assert.throws(()=>readGalaxy(JSON.stringify(g)))
+})
+
+test('new galaxies place rare worlds outside the capitals and preserve every saved climate index', () => {
+  assert.deepEqual(climates.slice(0, 11), [
+    'Ocean', 'Desert', 'Garden', 'Ice', 'Volcanic', 'Gas giant', 'Barren', 'Forest', 'Tundra', 'Crystal', 'Toxic',
+  ])
+  assert.deepEqual(specialWorlds, ['Gaia', 'Tomb', 'Machine', 'Ecumenopolis'])
+  for (const seed of [1, 7329, 89270]) {
+    const g = generate(seed)
+    assert.deepEqual(generate(seed), g)
+    const worlds = g.systems.flatMap(s => s.planets)
+    for (const kind of specialWorlds) {
+      const world = worlds.find(p => p.climate === kind)
+      assert.equal(world.owner, -1)
+      for (const subtype of [0, 1]) {
+        const grid = geology({ ...world, subtype })
+        assert.ok(grid.name && grid.cells.every(c => c.name))
+        assert.equal(grid.cells.length, 7)
+      }
+      g.factions[0].codex.climate = climates.indexOf(kind)
+      const saved = readGalaxy(JSON.stringify(g))
+      assert.equal(climates[saved.factions[0].codex.climate], kind)
+    }
+    advance(g, 12)
+    assert.deepEqual(readGalaxy(JSON.stringify(g)), JSON.parse(JSON.stringify(g)))
+  }
+})
+
+test('Gaia feeds all species and Tomb salvage comes with a habitat requirement', () => {
+  const { g, p } = campaign()
+  const f = g.factions[p.owner]
+  const gaia = { ...p, climate: 'Gaia' }
+  assert.equal(habitability(gaia, f), 100)
+  assert.ok(liveable(gaia, f))
+  assert.equal(deposits(gaia).Aquifers, 5)
+  assert.ok(growth(gaia, f) > growth(p, f))
+  const tomb = { ...p, climate: 'Tomb' }
+  assert.equal(liveable(tomb, f), false)
+  assert.equal(growth(tomb, f), 0)
+  assert.equal(habitability(tomb, f), 10)
+  assert.equal(deposits(tomb).Soil, 0)
+  const work = workforce(tomb, f)
+  const plain = { ...tomb, climate: 'Barren' }
+  assert.equal(production(tomb, f, p.focus, undefined, work).ore,
+    production(plain, f, p.focus, undefined, work).ore + 3)
+  assert.ok(liveable({ ...tomb, works: [{ kind: 'Habitat', owner: p.owner }] }, f))
+  f.codex.climate = climates.indexOf('Tomb')
+  assert.ok(liveable(tomb, f))
+})
+
+test('machine assembly and city housing respect labor, deposits and the campaign limit', () => {
+  const { g, p } = campaign()
+  const f = g.factions[p.owner]
+  const city = { ...p, climate: 'Ecumenopolis', population: 80 }
+  assert.ok(liveable(city, f))
+  assert.equal(housing(city, f), 2 * housing(p, f))
+  assert.equal(housing({ ...city, size: 10, level: 10 }, f), 1000)
+  assert.equal(workforce(city, f).made.Food, 0)
+  assert.ok(workforce(city, f).caps[7] > workforce(p, f).caps[7])
+  const machine = { ...city, climate: 'Machine', priority: 'Foundries' }
+  assert.equal(liveable(machine, f), false)
+  configure(g, { system: 'Machine' })
+  assert.ok(liveable(machine, f))
+  assert.equal(habitability(machine, f), 100)
+  const work = workforce(machine, f)
+  assert.equal(work.needs.Food, 0)
+  assert.ok(work.made.Alloys > 0)
+  const comparison = workforce({ ...machine, climate: 'Barren', resources: deposits(machine) }, f)
+  assert.equal(work.filled[5], comparison.filled[5])
+  assert.ok(Math.abs(work.made.Alloys - 2 * comparison.made.Alloys) <= 1)
 })

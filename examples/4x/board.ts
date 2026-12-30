@@ -8,12 +8,13 @@ import { choose } from '@4xsimulator/sdk/leaders'
 import { siteOf, defence, shipCount } from '@4xsimulator/sdk/fleet'
 import { levy, muster, moveTo, embark, stances } from '@4xsimulator/sdk/muster'
 import { climateStatus, grades, landmarks, improve } from '@4xsimulator/sdk/works'
-import { note, type Desk, type Planet } from '@4xsimulator/sdk/model'
+import { specialColors, note, type Desk, type Planet } from '@4xsimulator/sdk/model'
 
 const palette = {
   Forest: '#6bca6a',
   Tundra: '#a1c6d0',
   Crystal: '#c086fe',
+  ...specialColors,
   Toxic: '#c5dc67',
   Garden: '#64c09c',
   Ocean: '#519de8',

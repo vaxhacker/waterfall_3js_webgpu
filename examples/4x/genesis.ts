@@ -1,6 +1,6 @@
 import { isName } from '@4xsimulator/sdk/institutions'
 import { syncDomains } from '@4xsimulator/sdk/domains'
-import { temperateRadius, climates } from '@4xsimulator/sdk/model'
+import { temperateRadius, climates, specialWorlds } from '@4xsimulator/sdk/model'
 import { change } from '@4xsimulator/sdk/culture'
 import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { newFinance } from '@4xsimulator/sdk/finance'
@@ -102,6 +102,33 @@ export function addPlanet(g: Galaxy, system: number): void {
     troops: g.factions.map(() => 0),
     level: 0,
   })
+}
+
+// Seed a few rare worlds without consuming the chart's random stream or
+// changing capital systems. Only machines can thrive far from the warm belt.
+function placeSpecialWorlds(g: Galaxy) {
+  const choose = random(g.seed ^ 0x6d569337)
+  const sites = g.systems.flatMap(s =>
+    s.planets.some(p => p.owner >= 0)
+      ? []
+      : s.planets
+          .filter(p => p.climate !== 'Gas giant')
+          .map(p => ({
+            p,
+            distance: Math.abs(Math.log2(p.orbit / temperateRadius[s.star])),
+            order: choose(),
+          })),
+  )
+  const copies = Math.max(1, Math.round(sites.length / 180))
+  for (let n = 0; n < copies; n++) {
+    for (const climate of specialWorlds) {
+      if (!sites.length) return
+      const score = (site: (typeof sites)[number]) => site.order + (climate === 'Machine' ? 0 : site.distance)
+      const best = sites.reduce((a, b) => (score(a) <= score(b) ? a : b))
+      sites.splice(sites.indexOf(best), 1)
+      best.p.climate = climate
+    }
+  }
 }
 
 /** Place a new polity without moving the camera or taking command away from the player. */
@@ -272,6 +299,7 @@ export function populate(map: MapProject, count: number): Galaxy {
     rim.size = 10
     addFaction(galaxy, id, 0)
   }
+  placeSpecialWorlds(galaxy)
   syncDomains(galaxy)
   return galaxy
 }

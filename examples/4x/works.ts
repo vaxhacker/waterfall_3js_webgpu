@@ -50,12 +50,15 @@ export const facilities = [
   { kind: 'Bastion', system: true, credits: 0, ore: 0, science: 0, cost: 6, defence: 12 },
 ]
 export function habitable(p: Planet) {
-  return ['Garden', 'Ocean', 'Desert', 'Forest', 'Tundra'].includes(p.climate)
+  return ['Garden', 'Ocean', 'Desert', 'Forest', 'Tundra', 'Gaia', 'Ecumenopolis'].includes(p.climate)
+}
+function automated(p: Planet, f?: Faction) {
+  return p.climate === 'Machine' && f?.finance?.society.rules.system === 'Machine'
 }
 export function liveable(p: Planet, f?: Faction) {
   if (f && (climates[f.codex?.climate ?? 2] === p.climate || (p.climate === 'Ice' && spell(f, 6))))
     return true
-  return habitable(p) || !!p.works?.some(w => w.kind === 'Habitat')
+  return automated(p, f) || habitable(p) || !!p.works?.some(w => w.kind === 'Habitat')
 }
 export function habitability(p: Planet, f?: Faction, s?: System) {
   const match = climates[f?.codex?.climate ?? 2] === p.climate
@@ -66,15 +69,20 @@ export function habitability(p: Planet, f?: Faction, s?: System) {
           (s.star === 'Pulsar' ? 10 : 0),
       )
     : 0
-  const base = match
-    ? 100
-    : habitable(p)
-      ? p.climate === 'Garden'
-        ? 84
-        : 69
-      : p.climate === 'Gas giant'
-        ? 0
-        : 21
+  const base =
+    match || p.climate === 'Gaia' || automated(p, f)
+      ? 100
+      : p.climate === 'Ecumenopolis'
+        ? 90
+        : habitable(p)
+          ? p.climate === 'Garden'
+            ? 84
+            : 69
+          : p.climate === 'Gas giant' || p.climate === 'Machine'
+            ? 0
+            : p.climate === 'Tomb'
+              ? 10
+              : 21
   const floor = p.works?.some(w => w.kind === 'Habitat')
     ? 70
     : p.climate === 'Ice' && f && spell(f, 6)
@@ -87,11 +95,13 @@ export function climateStatus(p: Planet, f?: Faction, s?: System) {
     ? 'Needs habitat'
     : climates[f?.codex?.climate ?? 2] === p.climate
       ? 'Native'
-      : habitable(p)
-        ? 'Habitable'
-        : p.works?.some(w => w.kind === 'Habitat')
-          ? 'Habitat'
-          : 'Adapted'
+      : automated(p, f)
+        ? 'Automated'
+        : habitable(p)
+          ? 'Habitable'
+          : p.works?.some(w => w.kind === 'Habitat')
+            ? 'Habitat'
+            : 'Adapted'
   return habitability(p, f, s) + '% · ' + status
 }
 export function fortification(site: Planet | System | undefined, id: number) {
