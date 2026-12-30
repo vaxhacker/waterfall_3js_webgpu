@@ -450,12 +450,12 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
           <option value="1">All gaps</option><option value="0">Silent</option>
         </select>
       </label>
-      <button class="vt-action" type="button" aria-label="Rewrite even lanes in odd lane gaps"
+      <button class="vt-action" type="button" aria-label="Weave Gates 09. Rewrite even lanes in odd lane gaps"
         @click=${(e: Event) => {
           const root = (e.currentTarget as HTMLElement).closest('.vt-lower')
           const amount = Number(root?.querySelector<HTMLSelectElement>('select')?.value ?? 0.54)
           change(reply(p, amount))
-        }}>Weave</button>
+        }}>Weave Gates 09</button>
     </div>
   </div>`
 }
@@ -465,7 +465,7 @@ export const library: LoopLibrary = {
   title: 'Vitreous',
   accent: '#ffd9a1',
   surface: '#1e2c3a',
-  help: 'Tap a waveform for another take. Load sounds or patterns independently. Weave places even lanes in gaps left by their odd partners.',
+  help: 'Tap a waveform for another take. Load sounds or patterns independently. Weave edits Gates 09 and places even lanes in gaps left by their odd partners.',
   snapshots: 100,
   loop,
   label,
