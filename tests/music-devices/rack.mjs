@@ -62,6 +62,7 @@ export const deviceChecks = {
   rucksack: () => import('./rucksack.mjs'),
   tidegate: () => import('./tidegate.mjs'),
   fingerpier: () => import('./fingerpier.mjs'),
+  sandclock: () => import('./sandclock.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

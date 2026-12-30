@@ -83,7 +83,8 @@
 		"./devices/plumbline": "./waterfallmusic/devices/plumbline.ts",
 		"./devices/rucksack": "./waterfallmusic/devices/rucksack.ts",
 		"./devices/tidegate": "./waterfallmusic/devices/tidegate.ts",
-		"./devices/fingerpier": "./waterfallmusic/devices/fingerpier.ts"
+		"./devices/fingerpier": "./waterfallmusic/devices/fingerpier.ts",
+		"./devices/sandclock": "./waterfallmusic/devices/sandclock.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -181,7 +182,8 @@
 		"waterfallmusic/devices/plumbline.ts",
 		"waterfallmusic/devices/rucksack.ts",
 		"waterfallmusic/devices/tidegate.ts",
-		"waterfallmusic/devices/fingerpier.ts"
+		"waterfallmusic/devices/fingerpier.ts",
+		"waterfallmusic/devices/sandclock.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
