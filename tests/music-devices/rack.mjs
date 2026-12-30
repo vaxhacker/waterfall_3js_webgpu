@@ -52,6 +52,7 @@ export const deviceChecks = {
   orbitrain: () => import('./orbitrain.mjs'),
   turnstile: () => import('./turnstile.mjs'),
   talus: () => import('./talus.mjs'),
+  inkreef: () => import('./inkreef.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
