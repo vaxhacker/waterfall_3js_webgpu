@@ -1648,5 +1648,16 @@
     ],
     "use": "Sample a waveform at intervals and turn the readings into control values.",
     "lore": "A sinker dips below the surface."
+  },
+  "fourshores": {
+    "words": "waterfall modulator place preset each corner glide between four",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "modulator",
+      "fourshores"
+    ],
+    "use": "Place a preset at each corner and glide between all four on an XY pad.",
+    "lore": "Four docks ring a little lake."
   }
 }

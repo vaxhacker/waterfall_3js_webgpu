@@ -29,6 +29,7 @@ import { device as wavebuoys } from '@waterfallsim/studio/scene/constellation/wa
 import { device as headwater } from '@waterfallsim/studio/scene/constellation/headwater'
 import { device as loadeddice } from '@waterfallsim/studio/scene/constellation/loadeddice'
 import { device as sounding } from '@waterfallsim/studio/scene/constellation/sounding'
+import { device as fourshores } from '@waterfallsim/studio/scene/constellation/fourshores'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -63,6 +64,7 @@ export const devices: Record<string, Module> = {
   headwater,
   loadeddice,
   sounding,
+  fourshores,
 }
 
 export type Id = string

@@ -162,6 +162,11 @@ export const soundApps = [
     active: s => s.constellation?.sounding?.on ? 'Sounding Line Bait Co.' : '',
   }),
   defineApp({
+    id: 'fourshores', group: 'Sound', element: 'fourshores-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.fourshores?.on ? 'Four Shores Resort' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
