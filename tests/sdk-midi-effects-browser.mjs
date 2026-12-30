@@ -286,3 +286,35 @@ export async function instrumentGateChecks(page) {
   assert.ok(result.closed===0 && result.open>0 && result.muted===0 && result.moved>0,JSON.stringify(result))
   console.log('Passed device MIDI gate, shared strip, recall, mute and reroute',result)
 }
+
+/** Renderable channel devices are MIDI destinations. Selecting one twice
+ * bypasses it without deleting the program or changing another channel. */
+export async function channelDeviceChecks(page) {
+  const mixer=page.locator('midi-channel-mixer')
+  const route=mixer.getByLabel('MIDI channel 3 MIDI To',{exact:true})
+  const current=()=>route.evaluate(el=>el.selectedOptions[0].textContent.trim())
+  const chain=()=>page.evaluate(()=>window.waterfallMusic.sequence.chain(3))
+  await mixer.getByRole('button',{name:'Select MIDI channel 3',exact:true}).click()
+  await route.selectOption('device:glassfin')
+  assert.equal(await current(),'Glassfin')
+  const face=mixer.locator('[data-model="glassfin"]')
+  const program=face.getByLabel('Glassfin program')
+  await program.selectOption('2')
+  const active=await chain()
+  await route.selectOption('device:glassfin')
+  assert.equal(await current(),'None')
+  assert.deepEqual((await chain()).patches,active.patches)
+  await face.getByRole('button',{name:'Bypass Glassfin'}).click()
+  assert.equal(await current(),'Glassfin')
+  assert.deepEqual(await chain(),active)
+  const next=await page.evaluate(()=>{
+    const {sequence,documents,project}=window.waterfallMusic
+    const before=documents.save()
+    sequence.editChain(3,{remove:'glassfin'})
+    documents.load(before)
+    return [sequence.chain(3),sequence.chain(4).order,project.routedStrips().includes(project.audioTo(3))]
+  })
+  assert.deepEqual(next,[active,[],true])
+  assert.ok(await face.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && Math.abs(el.getBoundingClientRect().width-el.parentElement.getBoundingClientRect().width)<1))
+  console.log('Passed instrument selection, bypass, patch recall and device width')
+}

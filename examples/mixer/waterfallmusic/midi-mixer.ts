@@ -229,6 +229,10 @@ export class MidiChannelMixer extends SequencePanel {
                 const plugin = deviceBank.get(id)
                 const spec = isBasic(id) ? midiDevices[id] : { name: plugin!.title, fields: [] }
                 const off = chain.bypassed.includes(id)
+                const bypass = toggleButton(
+                  { text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off },
+                  () => this.sequence.editChain(n, { bypass: id, off: !off }),
+                )
                 return html`<rack-device role="region" data-device=${id} aria-label=${name(n) + ' · ' + spec.name}
           .heading=${spec.name} .number=${index + 1} .offset=${index} .length=${order.length} .folded=${this.folded.has(n + id)}
           @fold-device=${(e: CustomEvent<boolean>) => {
@@ -239,9 +243,9 @@ export class MidiChannelMixer extends SequencePanel {
           @remove-device=${() => this.sequence.editChain(n, { remove: id })}
           @move-device=${(e: CustomEvent<number>) => this.sequence.editChain(n, { move: id, to: e.detail })}>
           <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
-          <div class="face" ?data-off=${off}>
-          ${toggleButton({ text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off }, () => this.sequence.editChain(n, { bypass: id, off: !off }))}
-          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now) : spec.fields.map(field => this.control(n, chain, field))}
+          <div class="face" ?data-panel=${!!plugin} ?data-off=${off}>
+          ${plugin ? nothing : bypass}
+          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, bypass) : spec.fields.map(field => this.control(n, chain, field))}
           </div>
         </rack-device>`
               },

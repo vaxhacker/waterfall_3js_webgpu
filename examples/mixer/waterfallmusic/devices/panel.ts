@@ -1,4 +1,4 @@
-import { html, svg } from 'lit'
+import { html, svg, type TemplateResult } from 'lit'
 import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
 import { defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -13,6 +13,7 @@ export function devicePanel(
   tick: number,
   patch: Patch,
   now: () => number,
+  bypass?: TemplateResult,
 ) {
   const change = (values: Patch, expected?: Patch) => {
     const chain = sequence.chain(n)
@@ -34,7 +35,7 @@ export function devicePanel(
       })}</div>`
   const before = sequence.score(n, d.id)
   return html`<div class="unit" data-model=${d.id} style=${'--light:' + d.accent + ';--surface:' + d.surface}>
-    <div class="identity"><div><small>${d.kind}</small></div>
+    <div class="identity">${bypass ?? html`<small>${d.kind}</small>`}
       <label>Program ${indexedSelect(
         { label: d.title + ' program' },
         ['Custom', ...d.presets.map(p => p.name)],
@@ -45,9 +46,9 @@ export function devicePanel(
       )}</label>
       <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
     </div>
-    <p>${d.help}</p>
     <div class="art">${d.face({ ...before, html, svg, patch, tick, change, now })}</div>
     ${controls(false)}
+    <details><summary>How it works</summary><p>${d.help}</p></details>
     ${d.dials.some(f => f.advanced) ? html`<details><summary>Advanced values</summary>${controls(true)}</details>` : null}
   </div>`
 }

@@ -492,6 +492,9 @@ rack-device {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
+.face[data-panel] {
+  padding: 0;
+}
 .unit {
   border-top: 2px solid var(--light);
   padding: clamp(8px, 1.4cqi, 17px);
@@ -509,8 +512,23 @@ rack-device {
   align-items: center;
   gap: 10px;
 }
-.unit .identity > div {
-  margin-right: auto;
+.unit .identity label {
+  display: flex;
+  flex: 1 1 145px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.unit .identity select {
+  flex: 1;
+  min-width: 0;
+}
+.unit .identity button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.unit .identity {
+  margin-bottom: 8px;
 }
 .unit .identity small {
   font: 600 10px monospace;
