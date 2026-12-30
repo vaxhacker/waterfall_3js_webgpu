@@ -53,7 +53,12 @@ const controls = [
   dial('span', 'Reach', 94, 8, 100, '%'),
   dial('note', 'Pitch', 48, 0, 127),
   dial('spray', 'Spray', 0, 0, 24, ' st'),
-  choice('scale', 'Scale', 5, modes.map(m => m[0])),
+  choice(
+    'scale',
+    'Scale',
+    5,
+    modes.map(m => m[0]),
+  ),
   choice('tonic', 'Tonic', 0, keys),
   dial('velocity', 'Velocity', 108, 1, 127),
   dial('scatter', 'Vel. spray', 8, 0, 64),
@@ -72,11 +77,39 @@ const controls = [
 const starts: Patch[] = [
   {},
   { steps: 12, density: 19, offset: 3, angle: 64, x: 24, y: -18, note: 55, velocity: 94, dir: 1, span: 87 },
-  { steps: 8, density: 34, offset: 2, angle: 158, x: 5, y: 29, note: 63, spray: 5, velocity: 86, dir: 2, gate: 62 },
-  { steps: 7, density: 26, offset: 1, angle: 235, x: -39, y: 2, note: 72, velocity: 73, spray: 7, speed: 1, burst: 36 },
+  {
+    steps: 8,
+    density: 34,
+    offset: 2,
+    angle: 158,
+    x: 5,
+    y: 29,
+    note: 63,
+    spray: 5,
+    velocity: 86,
+    dir: 2,
+    gate: 62,
+  },
+  {
+    steps: 7,
+    density: 26,
+    offset: 1,
+    angle: 235,
+    x: -39,
+    y: 2,
+    note: 72,
+    velocity: 73,
+    spray: 7,
+    speed: 1,
+    burst: 36,
+  },
 ]
-const targets = controls.filter(d => ['x', 'y', 'angle', 'span', 'density', 'morph', 'note', 'velocity'].includes(d.key))
-const destinations = lanes.flatMap((lane, i) => targets.map(d => ({ ...d, lane: i, label: lane + ' · ' + d.label })))
+const targets = controls.filter(d =>
+  ['x', 'y', 'angle', 'span', 'density', 'morph', 'note', 'velocity'].includes(d.key),
+)
+const destinations = lanes.flatMap((lane, i) =>
+  targets.map(d => ({ ...d, lane: i, label: lane + ' · ' + d.label })),
+)
 const routes = ['Off', ...destinations.map(d => d.label)]
 const lfoControls = [
   choice('wave', 'Wave', 0, ['Sine', 'Triangle', 'Ramp', 'Square', 'Smooth noise', 'Hold']),
@@ -93,7 +126,12 @@ const oscillators: Patch[] = [
   { wave: 4, cycles: 3, route1: route(1, 'x'), route2: route(3, 'morph') },
 ]
 function bank(defs: Dial[], prefix: string, start: Patch): Dial[] {
-  return defs.map(d => ({ ...d, key: prefix + d.key, label: prefix + ' ' + d.label, value: start[d.key] ?? d.value }))
+  return defs.map(d => ({
+    ...d,
+    key: prefix + d.key,
+    label: prefix + ' ' + d.label,
+    value: start[d.key] ?? d.value,
+  }))
 }
 const sound = [
   ...field,
@@ -150,7 +188,8 @@ export function foam(p: Patch, x: number, y: number): number {
   const n = noise(p.seed!, u, v)
   const grain = noise(p.seed! + 13, u * 2.8, v * 2.8)
   if (p.texture === 1) return (0.5 + 0.5 * Math.cos(u * 4 + v * 2 + 5 * n)) * (0.55 + 0.45 * grain)
-  if (p.texture === 2) return 0.5 + 0.35 * Math.sin(Math.hypot(u, v) * 4 + 3 * Math.atan2(v, u) + n * 3) + 0.3 * (grain - 0.5)
+  if (p.texture === 2)
+    return 0.5 + 0.35 * Math.sin(Math.hypot(u, v) * 4 + 3 * Math.atan2(v, u) + n * 3) + 0.3 * (grain - 0.5)
   return clamp(1.42 * (n * 0.72 + grain * 0.28) - 0.22, 0, 1)
 }
 
@@ -162,28 +201,40 @@ export function lfo(p: Patch, i: number, position: number): number {
   const j = Math.floor(4 * t)
   const sample = (index: number) => 2 * random(p.seed!, i + 7, index % (cycles * 4)) - 1
   switch (p[k + 'wave']) {
-    case 1: return 1 - 4 * Math.abs(f - 0.5)
-    case 2: return f * 2 - 1
-    case 3: return f < 0.5 ? 1 : -1
-    case 4: return mix(sample(j), sample(j + 1), ease((4 * t) % 1))
-    case 5: return sample(j)
-    default: return Math.sin(f * tau)
+    case 1:
+      return 1 - 4 * Math.abs(f - 0.5)
+    case 2:
+      return f * 2 - 1
+    case 3:
+      return f < 0.5 ? 1 : -1
+    case 4:
+      return mix(sample(j), sample(j + 1), ease((4 * t) % 1))
+    case 5:
+      return sample(j)
+    default:
+      return Math.sin(f * tau)
   }
 }
 
 function laneAt(p: Patch, i: number) {
   const saved: Patch = Object.fromEntries(controls.map(d => [d.key, p[lanes[i]! + d.key]!]))
-  const links = oscillators.flatMap((_, index) => [1, 2].flatMap(output => {
-    const key = 'L' + index
-    const destination = destinations[p[key + 'route' + output]! - 1]
-    if (!destination || destination.lane !== i) return []
-    const depth = p[key + 'amount' + output]! / 100
-    return [{ index, destination, gain: depth * (destination.max - destination.min) / 2 }]
-  }))
+  const links = oscillators.flatMap((_, index) =>
+    [1, 2].flatMap(output => {
+      const key = 'L' + index
+      const destination = destinations[p[key + 'route' + output]! - 1]
+      if (!destination || destination.lane !== i) return []
+      const depth = p[key + 'amount' + output]! / 100
+      return [{ index, destination, gain: (depth * (destination.max - destination.min)) / 2 }]
+    }),
+  )
   return (position: number) => {
     if (!links.length) return saved
     const applied = { ...saved }
-    for (const { index, destination: { key, min, max }, gain } of links) {
+    for (const {
+      index,
+      destination: { key, min, max },
+      gain,
+    } of links) {
       const v = applied[key]! + gain * lfo(p, index, position)
       applied[key] = key === 'angle' ? mod(v, 360) : clamp(v, min, max)
     }
@@ -197,13 +248,13 @@ function centre(x: number, y: number) {
 }
 function beam(line: Patch) {
   const { x, y } = centre(line.x! / 100, line.y! / 100)
-  const a = line.angle! * tau / 360
+  const a = (line.angle! * tau) / 360
   const cosine = Math.cos(a)
   const sine = Math.sin(a)
   const dot = Math.abs(x * cosine + y * sine)
   // Both tips stay inside the glass even while a modulation changes the angle.
   const room = Math.sqrt(1 - x * x - y * y + dot * dot) - dot
-  const radius = room * line.span! / 100
+  const radius = (room * line.span!) / 100
   return { x, y, room, dx: cosine * radius, dy: sine * radius }
 }
 
@@ -232,7 +283,7 @@ export function groupHits<T extends { at: number }>(input: readonly T[], grid: n
     group.push(hit)
   }
   return Array.from(buckets).flatMap(([anchor, group]) =>
-    group.map((hit, i) => ({ ...hit, at: anchor + Math.min(grid, length - anchor) * i / group.length })),
+    group.map((hit, i) => ({ ...hit, at: anchor + (Math.min(grid, length - anchor) * i) / group.length })),
   )
 }
 
@@ -252,8 +303,8 @@ export function scan(p: Patch, i: number, length: number): Pulse[] {
   const { magnification, count, interval, period } = timing(line)
   const pulses: Pulse[] = []
   for (let cycle = 0; cycle * period < length - 1e-8; cycle++) {
-    const backwards = line.dir === 1 || (line.dir === 2 && cycle % 2) ||
-      (line.dir === 3 && random(p.seed!, i, cycle) < 0.5)
+    const backwards =
+      line.dir === 1 || (line.dir === 2 && cycle % 2) || (line.dir === 3 && random(p.seed!, i, cycle) < 0.5)
     let distance = 0
     let prev = 0
     for (let j = 0; j < count; j++) {
@@ -261,9 +312,9 @@ export function scan(p: Patch, i: number, length: number): Pulse[] {
       const at = cycle * period + step * interval
       const now = read(at / length)
       const { x, y, dx, dy } = beam(now)
-      const fraction = count === 1 ? 0 : j * 2 / (count - 1) - 1
+      const fraction = count === 1 ? 0 : (j * 2) / (count - 1) - 1
       const light = foam(p, x + fraction * dx, y + fraction * dy)
-      const density = now.density! <= 0 ? 0 : Math.max(1, Math.round(now.steps! * now.density! / 100))
+      const density = now.density! <= 0 ? 0 : Math.max(1, Math.round((now.steps! * now.density!) / 100))
       const contour = (0.32 + 1.36 * light * light) / count + Math.abs(light - prev) * 0.36
       prev = light
       // At zero morph this accumulator gives an even Euclidean pattern, anchored on the first step.
@@ -299,7 +350,7 @@ export function steppedBend(hit: Hit, semitones: number, duration: number, budge
   for (let j = 0; j <= count; j++) {
     const amount = 1 - j / count
     const note = clamp(hit.note + Math.round(semitones * amount), 0, 127)
-    const at = hit.at + hit.length * duration * j / count
+    const at = hit.at + (hit.length * duration * j) / count
     const last = segments.at(-1)
     if (last?.note === note) continue
     if (last) last.length = at - last.at
@@ -313,16 +364,15 @@ export function steppedBend(hit: Hit, semitones: number, duration: number, budge
 function articulate(p: Patch, i: number, length: number, raw: Pulse[]) {
   const line = laneAt(p, i)(0)
   const period = 1 / speeds[line.speed!]!
-  const pulses = raw.length > 128
-    ? Array.from({ length: 128 }, (_, j) => raw[Math.floor(j * raw.length / 128)]!)
-    : raw
+  const pulses =
+    raw.length > 128 ? Array.from({ length: 128 }, (_, j) => raw[Math.floor((j * raw.length) / 128)]!) : raw
   const hits: Hit[] = []
   pulses.forEach((pulse, j) => {
     const roll = (salt: number) => random(p.seed! + 101 * i, j, salt)
     const spray = (salt: number) => 2 * roll(salt) - 1
     const pitch = tune(pulse.pitch + line.spray! * spray(1), line.tonic!, line.scale!)
     const velocity = pulse.velocity + line.scatter! * spray(2)
-    const gate = Math.max(5, line.gate! + line.jitter! * spray(3)) * period / 100
+    const gate = (Math.max(5, line.gate! + line.jitter! * spray(3)) * period) / 100
     const next = pulses[j + 1]?.at ?? length
     const edge = Math.min(length, 4 * (1 + Math.floor(pulse.at / 4)))
     const rate = roll(4) * 100 < line.vary! ? Math.floor(roll(5) * rolls.length) : line.division!
@@ -364,38 +414,136 @@ export function generate(p: Patch, length: number): Hit[] {
 }
 
 const showers: Patch = {
-  ...base, texture: 1, seed: 44, detail: 30, east: -12,
-  Anote: 36, Amorph: 0, Avelocity: 120, Agate: 55,
-  Bnote: 38, Bsteps: 16, Boffset: 4, Bmorph: 0, Bdensity: 13, Bdir: 0,
-  Cnote: 42, Cspray: 0, Cdensity: 50, Cburst: 62, Cgate: 27, Cmorph: 35, Cquant: 2,
-  Dnote: 46, Dspray: 0, Dsteps: 8, Dgate: 48, Dspeed: 3, Ddensity: 13,
-  Ascale: 0, Bscale: 0, Cscale: 0, Dscale: 0, L0route1: route(2, 'angle'),
+  ...base,
+  texture: 1,
+  seed: 44,
+  detail: 30,
+  east: -12,
+  Anote: 36,
+  Amorph: 0,
+  Avelocity: 120,
+  Agate: 55,
+  Bnote: 38,
+  Bsteps: 16,
+  Boffset: 4,
+  Bmorph: 0,
+  Bdensity: 13,
+  Bdir: 0,
+  Cnote: 42,
+  Cspray: 0,
+  Cdensity: 50,
+  Cburst: 62,
+  Cgate: 27,
+  Cmorph: 35,
+  Cquant: 2,
+  Dnote: 46,
+  Dspray: 0,
+  Dsteps: 8,
+  Dgate: 48,
+  Dspeed: 3,
+  Ddensity: 13,
+  Ascale: 0,
+  Bscale: 0,
+  Cscale: 0,
+  Dscale: 0,
+  L0route1: route(2, 'angle'),
 }
 const sirens: Patch = {
-  ...base, texture: 2, seed: 77, detail: 22, south: -8,
-  Anote: 43, Agate: 158, Aspeed: 1, Adensity: 28, Asteps: 8, Amag: 2,
-  Bnote: 58, Bsteps: 9, Bspeed: 2, Bspray: 6, Bquant: 3, Bbend: 65, Bdepth: 5,
-  Cnote: 65, Csteps: 10, Cgate: 120, Cspeed: 1, Cspray: 8, Cdir: 0,
-  Dnote: 79, Dspeed: 4, Dspray: 12, Dburst: 76, Dvary: 65, Dbend: 30, Ddepth: 2,
-  L0wave: 2, L0amount1: 100, L1wave: 1, L1route2: route(2, 'note'), L1amount2: -12,
+  ...base,
+  texture: 2,
+  seed: 77,
+  detail: 22,
+  south: -8,
+  Anote: 43,
+  Agate: 158,
+  Aspeed: 1,
+  Adensity: 28,
+  Asteps: 8,
+  Amag: 2,
+  Bnote: 58,
+  Bsteps: 9,
+  Bspeed: 2,
+  Bspray: 6,
+  Bquant: 3,
+  Bbend: 65,
+  Bdepth: 5,
+  Cnote: 65,
+  Csteps: 10,
+  Cgate: 120,
+  Cspeed: 1,
+  Cspray: 8,
+  Cdir: 0,
+  Dnote: 79,
+  Dspeed: 4,
+  Dspray: 12,
+  Dburst: 76,
+  Dvary: 65,
+  Dbend: 30,
+  Ddepth: 2,
+  L0wave: 2,
+  L0amount1: 100,
+  L1wave: 1,
+  L1route2: route(2, 'note'),
+  L1amount2: -12,
 }
 const squall: Patch = {
-  ...base, texture: 0, seed: 58, east: 22, south: 34, detail: 74,
-  Asteps: 12, Aspeed: 2, Amag: 3, Amorph: 98, Aoffset: 1, Adensity: 22, Aquant: 2,
-  Bsteps: 7, Bspeed: 4, Bdir: 3, Bmorph: 100, Bquant: 3, Bspray: 7, Bburst: 55,
-  Csteps: 5, Cdir: 1, Cquant: 0, Cspeed: 3, Cspray: 12, Cvelocity: 60,
-  Dsteps: 9, Ddir: 2, Dspeed: 2, Dquant: 1, Dburst: 86, Ddivision: 1,
-  L0wave: 1, L0cycles: 2, L1wave: 5, L1cycles: 4, L1amount1: 68,
+  ...base,
+  texture: 0,
+  seed: 58,
+  east: 22,
+  south: 34,
+  detail: 74,
+  Asteps: 12,
+  Aspeed: 2,
+  Amag: 3,
+  Amorph: 98,
+  Aoffset: 1,
+  Adensity: 22,
+  Aquant: 2,
+  Bsteps: 7,
+  Bspeed: 4,
+  Bdir: 3,
+  Bmorph: 100,
+  Bquant: 3,
+  Bspray: 7,
+  Bburst: 55,
+  Csteps: 5,
+  Cdir: 1,
+  Cquant: 0,
+  Cspeed: 3,
+  Cspray: 12,
+  Cvelocity: 60,
+  Dsteps: 9,
+  Ddir: 2,
+  Dspeed: 2,
+  Dquant: 1,
+  Dburst: 86,
+  Ddivision: 1,
+  L0wave: 1,
+  L0cycles: 2,
+  L1wave: 5,
+  L1cycles: 4,
+  L1amount1: 68,
 }
 
 // The phosphor map uses a path per colour, not an element per sample.
-const phosphors = ['#071e1c', '#092f27', '#0b4536', '#0a5e45', '#087759', '#18a86b', '#64cc6a', '#b4da56', '#f0b342']
+const phosphors = [
+  '#071e1c',
+  '#092f27',
+  '#0b4536',
+  '#0a5e45',
+  '#087759',
+  '#18a86b',
+  '#64cc6a',
+  '#b4da56',
+  '#f0b342',
+]
 const glass = 108
 function radarMap(p: Patch) {
   const bands = phosphors.map(() => '')
   for (let y = -glass; y < glass; y += 3) {
     const v = (y + 1.5) / glass
-    const width = Math.round(Math.sqrt(1 - v * v) * glass / 3) * 3
+    const width = Math.round((Math.sqrt(1 - v * v) * glass) / 3) * 3
     let start = -width
     let last = -1
     for (let x = -width; x <= width; x += 3) {
@@ -412,7 +560,8 @@ function radarMap(p: Patch) {
 
 const mono = 'font:600 12px/1.25 ui-monospace,monospace;font-variant-numeric:tabular-nums'
 const rack = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0'
-const inset = 'background:#142927;border:1px solid #27342c;border-radius:7px;box-shadow:0 1px 0 #fff9,inset 0 2px 5px #0009'
+const inset =
+  'background:#142927;border:1px solid #27342c;border-radius:7px;box-shadow:0 1px 0 #fff9,inset 0 2px 5px #0009'
 const keyStyle = (lit = false, color = '#ffdf69') =>
   `${mono};min-height:32px;min-width:0;padding:4px 5px;cursor:pointer;border:1px solid #1b322f;border-radius:5px;box-shadow:inset 0 1px #ffffff70,0 2px #102920;color:${lit ? '#142927' : '#fff2ce'};background:${lit ? color : 'linear-gradient(#446560,#25443e)'}`
 
@@ -439,11 +588,15 @@ function drawBeam(state: Face, i: number, pulses: Pulse[]) {
       return svg`<circle cx=${cx} cy=${cy} r=${active ? 5.8 : 2.4 + 1.4 * hit.light}
         stroke=${active ? ink : '#03231f'} stroke-width=${active ? 2.7 : 1.2} fill=${active ? '#fff' : ink}/>`
     })}
-    ${selected ? svg`<g stroke="#102621" stroke-width="1.4" fill=${ink}>
+    ${
+      selected
+        ? svg`<g stroke="#102621" stroke-width="1.4" fill=${ink}>
       <circle cx=${glass * x} cy=${glass * y} r="5.6"/>
       <path transform=${`translate(${end.join(' ')}) rotate(${line.angle})`} d="M7 0 -5 -6 -3 0 -5 6Z"/>
       <circle cx=${glass * x} cy=${glass * y} r="2" fill="#182d2c"/>
-    </g>` : null}
+    </g>`
+        : null
+    }
   </g>`
 }
 
@@ -456,9 +609,11 @@ function scope(state: Face, scans: Pulse[][]) {
     const c = centre(clamp(x, -0.75, 0.75), clamp(y, -0.75, 0.75))
     change({ [lane + 'x']: Math.round(c.x * 100), [lane + 'y']: Math.round(c.y * 100) })
   }
-  const aim = (angle: number, span: number) => change({
-    [lane + 'angle']: mod(Math.round(angle), 360), [lane + 'span']: clamp(Math.round(span), 8, 100),
-  })
+  const aim = (angle: number, span: number) =>
+    change({
+      [lane + 'angle']: mod(Math.round(angle), 360),
+      [lane + 'span']: clamp(Math.round(span), 8, 100),
+    })
   const steer = (event: PointerEvent) => {
     const radar = event.currentTarget as SVGSVGElement
     const matrix = radar.getScreenCTM()
@@ -472,9 +627,9 @@ function scope(state: Face, scans: Pulse[][]) {
     const v = cursor.y / glass
     if (!arm && !event.shiftKey) return move(u, v)
     const { x, y } = beam(line)
-    const angle = Math.atan2(v - y, u - x) * 360 / tau
+    const angle = (Math.atan2(v - y, u - x) * 360) / tau
     const { room } = beam({ ...line, angle })
-    aim(angle, 100 * Math.hypot(u - x, v - y) / room)
+    aim(angle, (100 * Math.hypot(u - x, v - y)) / room)
   }
   const nudge = (e: KeyboardEvent) => {
     const h = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
@@ -485,7 +640,7 @@ function scope(state: Face, scans: Pulse[][]) {
     if (arm || e.shiftKey) aim(p[lane + 'angle']! + 3 * h, p[lane + 'span']! - 2 * v)
     else move((p[lane + 'x']! + 2 * h) / 100, (p[lane + 'y']! + 2 * v) / 100)
   }
-  const degree = 360 * tick / length - 57
+  const degree = (360 * tick) / length - 57
   const selected = p.lane!
   const order = [...lanes.map((_, i) => i).filter(i => i !== selected), selected]
   return html`<div style="display:grid;gap:7px;align-content:center;min-width:0">
@@ -495,21 +650,27 @@ function scope(state: Face, scans: Pulse[][]) {
       @pointerdown=${steer} @pointermove=${steer} @keydown=${nudge}>
       <circle r="131" fill="#172924" stroke="#0d1918" stroke-width="2"/>
       <circle r="111" fill=${phosphors[0]} stroke="#6d8a6d" stroke-width="1"/>
-      ${radarMap(p).map((d, i) => d ? svg`<path fill=${phosphors[i]} d=${d} shape-rendering="crispEdges"/>` : null)}
+      ${radarMap(p).map((d, i) => (d ? svg`<path fill=${phosphors[i]} d=${d} shape-rendering="crispEdges"/>` : null))}
       <g fill="none" stroke="#c7ffcd">
         ${[27, 54, 81, 108].map(r => svg`<circle r=${r} opacity=".46" stroke-width=".8"/>`)}
         <path d="M-108 0H108M0-108V108M-76-76L76 76M-76 76L76-76" opacity=".41" stroke-width=".8"/>
-        ${Array.from({ length: 72 }, (_, j) => j % 18 === 0 ? null :
-          svg`<path d=${j % 6 ? 'M0 -114v4' : 'M0 -122v12'} transform=${'rotate(' + 5 * j + ')'}
-            stroke-width=${j % 6 ? 0.7 : 1.6} opacity=${j % 6 ? 0.58 : 0.9}/>`)}
+        ${Array.from({ length: 72 }, (_, j) =>
+          j % 18 === 0
+            ? null
+            : svg`<path d=${j % 6 ? 'M0 -114v4' : 'M0 -122v12'} transform=${'rotate(' + 5 * j + ')'}
+            stroke-width=${j % 6 ? 0.7 : 1.6} opacity=${j % 6 ? 0.58 : 0.9}/>`,
+        )}
       </g>
       <g font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle" fill="#e2edb7">
         <text y="-116">N</text><text x="120" y="4">E</text>
         <text y="124">S</text><text x="-120" y="4">W</text>
       </g>
       <g transform=${'rotate(' + degree + ')'}>
-        ${Array.from({length: 16}, (_, j) => svg`<path d="M0 0 107.8 -7A108 108 0 0 1 108 0Z"
-          transform=${'rotate(' + -3.5 * j + ')'} fill="#beffae" opacity=${0.44 * (1 - j / 16) ** 1.7}/>`)}
+        ${Array.from(
+          { length: 16 },
+          (_, j) => svg`<path d="M0 0 107.8 -7A108 108 0 0 1 108 0Z"
+          transform=${'rotate(' + -3.5 * j + ')'} fill="#beffae" opacity=${0.44 * (1 - j / 16) ** 1.7}/>`,
+        )}
         <path d="M0 0h108" stroke="#8bff6f" stroke-width="6" opacity=".24"/>
         <path d="M0 0h108" stroke="#e3ffd2" stroke-width="1.9"/>
       </g>
@@ -519,9 +680,11 @@ function scope(state: Face, scans: Pulse[][]) {
       <path d="M-79 -66A101 101 0 0 1 -45 -92" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".4"/>
     </svg>
     <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:5px">
-      ${['Move', 'Aim'].map((name, i) => html`<button type="button" style=${keyStyle(p.aim === i, colors[selected])}
+      ${['Move', 'Aim'].map(
+        (name, i) => html`<button type="button" style=${keyStyle(p.aim === i, colors[selected])}
         aria-pressed=${p.aim === i} title=${i ? 'Angle and reach' : 'Beam position'}
-        @click=${() => change({ aim: i })}>${name} ${lane}</button>`)}
+        @click=${() => change({ aim: i })}>${name} ${lane}</button>`,
+      )}
       <button type="button" style=${keyStyle()} title="Next seeded texture"
         @click=${() => change({ seed: (p.seed! % 999) + 1 })}>New map</button>
     </div>
@@ -551,9 +714,11 @@ function strip(state: Face, i: number, pulses: Pulse[]) {
         </span>
         <svg viewBox="0 0 260 21" preserveAspectRatio="none" aria-hidden="true" style="width:100%;display:block;height:22px;background:#031611">
           ${Array.from({ length }, (_, j) => svg`<path d=${`M${j * width} 0v21`} stroke="#cde3be" opacity=${j % 4 ? 0.12 : 0.34}/>`)}
-          ${hits.map(h => svg`<rect x=${h.at * width} y=${20 - h.velocity * 0.15}
+          ${hits.map(
+            h => svg`<rect x=${h.at * width} y=${20 - h.velocity * 0.15}
             width=${Math.max(2.5, h.length * width)} height=${h.velocity * 0.15} fill="currentColor" rx="1"
-            opacity=${h.at <= tick && h.at + h.length > tick ? 1 : 0.76}/>`)}
+            opacity=${h.at <= tick && h.at + h.length > tick ? 1 : 0.76}/>`,
+          )}
           <path d=${`M${tick * width} 0v21`} stroke="#f2ffed" stroke-width="2"/>
         </svg>
       </span>
@@ -581,13 +746,17 @@ function edit(state: Face, d: Dial, prefix: string) {
     <span style="display:flex;justify-content:space-between;gap:2px;flex-wrap:wrap">
       ${d.label}${!d.choices ? html`<span style="color:#ffdf87">${shown}</span>` : null}
     </span>
-    ${d.choices ? html`<select aria-label=${label} style="background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade"
+    ${
+      d.choices
+        ? html`<select aria-label=${label} style="background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade"
       @change=${read}>
       ${d.choices.map((name, j) => html`<option value=${j} .selected=${j === value}>${name}</option>`)}
-    </select>` : html`<input aria-label=${label} type="range" min=${d.min} max=${maximum}
+    </select>`
+        : html`<input aria-label=${label} type="range" min=${d.min} max=${maximum}
       ?disabled=${maximum === d.min} title=${maximum === d.min ? 'Two steps required' : label}
       step="1" .value=${String(value)} aria-valuetext=${shown} @input=${read}
-      style="margin:0;height:31px;width:100%;min-width:0;accent-color:#f7c964"/>`}
+      style="margin:0;height:31px;width:100%;min-width:0;accent-color:#f7c964"/>`
+    }
   </label>`
 }
 
@@ -612,7 +781,8 @@ function modulation(state: Face) {
     <div style=${editorGrid}>${lfoControls.map(d => edit(state, d, 'L' + current))}</div>`
 }
 
-const editorGrid = 'display:grid;min-width:0;grid-template-columns:repeat(auto-fit,minmax(max(calc(25% - 6px),min(96px,100%)),1fr));gap:8px'
+const editorGrid =
+  'display:grid;min-width:0;grid-template-columns:repeat(auto-fit,minmax(max(calc(25% - 6px),min(96px,100%)),1fr));gap:8px'
 const pages = [
   ['steps', 'density', 'morph', 'offset', 'dir', 'speed', 'mag', 'quant'],
   ['x', 'y', 'angle', 'span'],
@@ -631,19 +801,31 @@ function editor(state: Face) {
     const roll = (n: number, range: number) => Math.floor(random(seed, p.lane!, n) * range)
     const steps = 5 + roll(0, 12)
     change({
-      [lane + 'steps']: steps, [lane + 'density']: 15 + roll(1, 39), [lane + 'morph']: 34 + roll(2, 67),
-      [lane + 'offset']: roll(3, steps), [lane + 'dir']: roll(4, 4), [lane + 'speed']: 1 + roll(5, 5),
-      [lane + 'angle']: roll(6, 360), [lane + 'x']: roll(7, 101) - 50, [lane + 'y']: roll(8, 101) - 50,
-      [lane + 'span']: 45 + roll(9, 56), [lane + 'mag']: roll(10, 4),
+      [lane + 'steps']: steps,
+      [lane + 'density']: 15 + roll(1, 39),
+      [lane + 'morph']: 34 + roll(2, 67),
+      [lane + 'offset']: roll(3, steps),
+      [lane + 'dir']: roll(4, 4),
+      [lane + 'speed']: 1 + roll(5, 5),
+      [lane + 'angle']: roll(6, 360),
+      [lane + 'x']: roll(7, 101) - 50,
+      [lane + 'y']: roll(8, 101) - 50,
+      [lane + 'span']: 45 + roll(9, 56),
+      [lane + 'mag']: roll(10, 4),
     })
   }
   return html`<div style=${`${inset};display:grid;min-width:0;gap:9px;padding:8px;color:#edf1d2`}>
     <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px">
-      ${tabs.map((name, i) => html`<button type="button" aria-pressed=${selected === i}
+      ${tabs.map(
+        (name, i) => html`<button type="button" aria-pressed=${selected === i}
         style=${keyStyle(selected === i, color) + ';padding:3px 1px'}
-        @click=${() => change({ tab: i })}>${name}</button>`)}
+        @click=${() => change({ tab: i })}>${name}</button>`,
+      )}
     </div>
-    ${selected === 4 ? modulation(state) : html`
+    ${
+      selected === 4
+        ? modulation(state)
+        : html`
       <div style=${`${rack};justify-content:space-between;color:${color}`}>
         <b>${lane} · ${count} scans / ${Number(period.toFixed(2))} steps</b>
         <button type="button" style=${keyStyle()} title="Randomize this lane’s pulse and beam"
@@ -651,7 +833,8 @@ function editor(state: Face) {
       </div>
       <div style=${editorGrid}>
         ${pages[selected]!.map(key => edit(state, controls.find(d => d.key === key)!, lane))}
-      </div>`}
+      </div>`
+    }
   </div>`
 }
 
