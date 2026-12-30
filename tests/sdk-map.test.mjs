@@ -448,7 +448,9 @@ test('map draft fields accept a change back to the originally displayed value', 
   function* fields(template) {
     for (const child of template.values) {
       if (!child?.strings) continue
-      if (child.strings.some(part => part.includes('type="number"'))) yield child
+      // The shared field is a label around its number input.
+      const input = child.values.find(value => value?.strings?.some(part => part.includes('type="number"')))
+      if (input && typeof child.values[0] === 'string') yield [child.values[0], input]
       else yield* fields(child)
     }
   }
@@ -464,8 +466,8 @@ test('map draft fields accept a change back to the originally displayed value', 
     for (const name of names) {
       const start = draft[name]
       for (const n of [start + 1, start]) {
-        const field = [...fields(view)].find(t => t.values[0].toLowerCase() === name)
-        handler(field, 'change')({currentTarget: {valueAsNumber: n, checkValidity: () => true}})
+        const field = [...fields(view)].find(([label]) => label.toLowerCase() === name)
+        handler(field[1], 'change')({currentTarget: {valueAsNumber: n, checkValidity: () => true}})
         assert.equal(draft[name], n, name)
       }
     }
