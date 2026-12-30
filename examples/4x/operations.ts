@@ -2,7 +2,7 @@ import { html } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import type { Desk } from '@4xsimulator/sdk/model'
-import { climateStatus, facilities, improve } from '@4xsimulator/sdk/works'
+import { grades, landmarks, climateStatus, facilities, improve } from '@4xsimulator/sdk/works'
 import {
   assignCommand,
   commander,
@@ -60,22 +60,30 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
                 k => d.select(d.system, k),
               )
         }
-        ${system ? null : html`<strong>${climateStatus(p)}</strong><small>Garden, Ocean and Desert worlds support colonies. Elsewhere a habitat enables settlement and growth. Existing colonies survive removal.</small>`}
+        ${system ? null : html`<strong>${climateStatus(p, f, s)}</strong><small>Native or temperate climates allow settlement. Habitats enable colonies on hostile worlds. Existing colonies survive removal.</small>`}
         <div class="row"><strong>${f.name}</strong><button @click=${() => d.open?.('factions')}>Change empire</button></div>
         <small>Place instantly. The named empire receives production and pays monthly upkeep, even on unclaimed worlds.</small>
         ${facilities
           .filter(v => v.system === system)
           .map(item => {
             const built = site.works?.find(w => w.kind === item.kind)
-            const effect = item.defence
-              ? '+' + item.defence + ' defence per friendly colony'
-              : item.science
-                ? '+' + item.science + ' science'
-                : item.ore
-                  ? '+' + item.ore + ' ore'
-                  : item.credits
-                    ? '+' + item.credits + ' credits'
-                    : 'Life support'
+            const source = landmarks.findIndex(v => v.work === item.kind)
+            const effect =
+              source > 0
+                ? '+' +
+                  2 * grades(s)[source]! +
+                  ' ' +
+                  landmarks[source]!.resource +
+                  (item.credits ? ' · +' + item.credits + ' credits' : '')
+                : item.defence
+                  ? '+' + item.defence + ' defence per friendly colony'
+                  : item.science
+                    ? '+' + item.science + ' science'
+                    : item.ore
+                      ? '+' + item.ore + ' ore'
+                      : item.credits
+                        ? '+' + item.credits + ' credits'
+                        : 'Life support'
             return html`<div class="card">
             <div class="row"><strong>${item.kind}</strong>
               <button aria-label=${(built ? 'Remove ' : 'Install ') + item.kind} ?disabled=${!built && f.extinct}

@@ -30,7 +30,12 @@ export async function fourXChecks(page, mobile) {
   }
   await choose(start.point.x, start.point.y)
   const system = page.locator('#desktop-system')
+  await system.locator('[data-site="0"]').waitFor()
+  await button(system,'4 × 4').click()
+  await button(system,'Slots').click()
+  await button(system,'Orbits').click()
   await system.locator('canvas').waitFor()
+  await button(system,'Hexes').click()
   await system.locator('[data-planet="1"]').click()
   const orbit = page.locator('#desktop-orbit')
   await orbit.locator('canvas').waitFor()

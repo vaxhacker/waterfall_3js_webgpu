@@ -242,7 +242,7 @@ function govern(g: Galaxy, edges: number[][]) {
   const vacant = g.systems.map(s =>
     s.planets.reduce(
       (best, p, i) =>
-        p.owner < 0 && liveable(p) && (best < 0 || p.richness > s.planets[best]!.richness) ? i : best,
+        p.owner < 0 && liveable(p, f) && (best < 0 || p.richness > s.planets[best]!.richness) ? i : best,
       -1,
     ),
   )

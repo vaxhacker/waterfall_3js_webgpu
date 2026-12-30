@@ -1,5 +1,5 @@
 import { shipCount, commander } from '@4xsimulator/sdk/fleet'
-import { habitable } from '@4xsimulator/sdk/works'
+import { liveable } from '@4xsimulator/sdk/works'
 import { neighbours, owner, type Galaxy, type System } from '@4xsimulator/sdk/model'
 
 type Context = CanvasRenderingContext2D
@@ -8,7 +8,15 @@ export type ShipMark = Point & { id: number }
 type Projection = Point & { scale: number; plane?: Point }
 type Box = Point & { halfWidth: number; halfHeight: number }
 const tau = Math.PI * 2
-const light = { Gold: '#ffbb51', Red: '#ff704d', Blue: '#4bbaff', White: '#c1bcff' }
+const light = {
+  Amber: '#ff9636',
+  Pulsar: '#70fbfc',
+  Binary: '#fff594',
+  Gold: '#ffbb51',
+  Red: '#ff704d',
+  Blue: '#4bbaff',
+  White: '#c1bcff',
+}
 
 // Cut the influence of each settlement at the halfway line to the next
 // star. The radius cap keeps frontier systems from owning the entire sky.
@@ -516,13 +524,17 @@ function quickView(
       n +
         (n === 1 ? ' world' : ' worlds') +
         ' · ' +
-        s.planets.filter(habitable).length +
+        s.planets.filter(p => liveable(p, g.factions[g.player])).length +
         ' habitable · ' +
         population +
         ' pop.',
       82,
     )
     const palette = {
+      Forest: '#6bca6a',
+      Tundra: '#a1c6d0',
+      Crystal: '#c086fe',
+      Toxic: '#c5dc67',
       Garden: '#8ed095',
       Ocean: '#61b8ff',
       Desert: '#eead6a',
@@ -547,7 +559,7 @@ function quickView(
     })
     row(
       g.fleets.filter(v => v.at === i).length +
-        ' formations · ' +
+        (g.fleets.filter(v => v.at === i).length === 1 ? ' formation · ' : ' formations · ') +
         (s.works?.length ?? 0) +
         ' system facilities',
       127,

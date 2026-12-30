@@ -35,6 +35,9 @@ function changes(a: unknown, b: unknown, path: Path = [], result: Change[] = [])
       result.push([path, b])
       return result
     }
+    if (!path.length)
+      for (const key of ['archive', 'awards'])
+        if (Object.hasOwn(a, key) && !Object.hasOwn(b, key)) result.push([[key], null])
     for (const [key, v] of Object.entries(b))
       changes((a as Record<string, unknown>)[key], v, [...path, key], result)
   } else result.push([path, b])
@@ -47,6 +50,12 @@ function check(condition: unknown) {
 function apply(target: Galaxy, list: Change[]) {
   for (const [path, value] of list) {
     check(Array.isArray(path) && path.length > 0 && path.length < 12)
+    const field = path[0]
+    if (path.length === 1 && (field === 'archive' || field === 'awards')) {
+      if (value === null) delete target[field]
+      else Object.assign(target, { [field]: structuredClone(value) })
+      continue
+    }
     let obj: unknown = target
     for (const [i, key] of path.entries()) {
       check(
@@ -186,8 +195,18 @@ export class Timeline {
       if (parent !== previous) last = history.state(parent)
       const detail = describe(last, changes)
       apply(last, changes)
-      readGalaxy(JSON.stringify(last))
-      history.steps.set(id, { id, parent, title, at, turn: last.turn, changes, detail })
+      const validated = readGalaxy(JSON.stringify(last))
+      // Older edits can replace entire factions. Include the normalized
+      // financial records on replay as well as when validating the import.
+      const normalized = changes.slice()
+      last.factions.forEach((f, i) => {
+        if (!f.finance?.society) {
+          const faction = validated.factions[i]!
+          normalized.push([['factions', i], structuredClone(faction)])
+          last.factions[i] = faction
+        }
+      })
+      history.steps.set(id, { id, parent, title, at, turn: last.turn, changes: normalized, detail })
       previous = id
     }
     check((file.tip === 0 || history.steps.has(file.tip)) && history.steps.trail(file.tip).includes(file.at))

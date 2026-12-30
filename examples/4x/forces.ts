@@ -94,7 +94,7 @@ function preview(d: Desk, id: number, p: Planet, count: number) {
       ${
         host
           ? html`${comparison('Trade / mo', troopTrade(p), troopTrade(changed))}
-        ${comparison('Defence', defence(p,star), defence(changed,star))}
+        ${comparison('Defence', defence(p, star), defence(changed, star))}
         ${comparison('Growth / mo', growth(p, host, colony), growth(changed, host, colony))}`
           : nothing
       }

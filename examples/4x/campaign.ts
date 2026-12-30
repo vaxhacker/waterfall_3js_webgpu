@@ -1,3 +1,7 @@
+import { review } from '@4xsimulator/sdk/honours'
+import { cultureTurn } from '@4xsimulator/sdk/culture'
+import { siegeTurn } from '@4xsimulator/sdk/muster'
+import { familyTurn } from '@4xsimulator/sdk/lineage'
 import { books, setBudget, statements } from '@4xsimulator/sdk/finance'
 import { leadersTurn } from '@4xsimulator/sdk/leaders'
 import { research, type Galaxy } from '@4xsimulator/sdk/model'
@@ -39,6 +43,10 @@ export function advance(g: Galaxy, steps: number) {
     economyTurn(g)
     aiTurn(g)
     fleetTurn(g)
+    siegeTurn(g)
+    familyTurn(g)
+    cultureTurn(g)
+    review(g)
   }
 }
 

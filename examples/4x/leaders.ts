@@ -1,3 +1,4 @@
+import { register, death } from '@4xsimulator/sdk/lineage'
 import { html, svg } from 'lit'
 import { selectField } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -151,14 +152,15 @@ function automated(g: Galaxy, index: number) {
 
 /** One month per turn. Birthdays and retirement fall on the campaign's yearly boundary.
  * A manual appointment can recall a retiree until the next annual review. */
-export function leadersTurn(g: Galaxy): void {
+export function leadersTurn(g: Galaxy, preview = false): void {
   for (const [i, f] of g.factions.entries()) {
     if (f.extinct) continue
     if (g.turn > 0 && g.turn % 12 === 0) {
       f.leaders = f.leaders.filter(l => {
         l.age = Math.min(200, l.age + 1)
-        if (l.age >= expiry(l)) {
-          note(g, l.name + ' of ' + f.name + ' died at age ' + l.age + '.')
+        if (l.age >= expiry(l) + (f.codex?.trait === 1 ? 20 : 0)) {
+          if (!preview && g.archive && l.person !== undefined) death(g, l.person)
+          else note(g, l.name + ' of ' + f.name + ' died at age ' + l.age + '.')
           return false
         }
         if ((l.active || l.command !== undefined) && l.age >= retirement(l)) {
@@ -178,6 +180,7 @@ export function leadersTurn(g: Galaxy): void {
         )[0]
         if (!next && f.leaders.length < capacity) {
           next = applicant(f, role, g.seed + g.turn * 37 + i * 13 + roles.indexOf(role))
+          if (g.archive && !preview) register(g, i, next)
           f.leaders.push(next)
         }
         if (next) {
@@ -212,7 +215,7 @@ const pigments = [
   ['#65ebe9', '#134861'],
   ['#cde16d', '#405335'],
 ] as const
-function portrait(l: Leader, color: string, size: number) {
+export function portrait(l: Pick<Leader, 'role' | 'portrait'>, color: string, size: number) {
   const [skin, shadow] = pigments[l.portrait]!
   const kind = l.portrait % 6
   const badge = {
@@ -282,7 +285,12 @@ function portrait(l: Leader, color: string, size: number) {
   </svg>`
 }
 
-function choose(label: string, labels: readonly string[], value: number, set: (value: number) => void) {
+export function choose(
+  label: string,
+  labels: readonly string[],
+  value: number,
+  set: (value: number) => void,
+) {
   return html`<label>${label}${selectField(
     { label },
     labels.map(
@@ -305,7 +313,7 @@ function number(label: string, value: number, min: number, max: number, set: (va
   </label>`
 }
 
-function text(label: string, value: string, set: (name: string) => void) {
+export function text(label: string, value: string, set: (name: string) => void) {
   return html`<label>${label}
     <input maxlength="48" .value=${value}
       @keydown=${(e: KeyboardEvent) => {
@@ -419,6 +427,16 @@ function roster(d: Desk): DesktopApp {
             )}
           </div>`
         })}
+        <div class="card"><h3>Family records</h3>
+        ${f.leaders.map(
+          l =>
+            html`<button @click=${() => {
+              d.person = l.person ?? -1
+              d.realm = i
+              d.open?.('family')
+            }}>${l.name} · Family tree</button>`,
+        )}
+        </div>
         <div class="card"><h3>Field commands</h3>
         ${f.leaders.filter(l => l.role === 'General' || l.command !== undefined).map(l => html`<p>${l.role} ${l.name} · ${l.skill}/10 · ${d.game.fleets.find(v => v.id === l.command)?.name ?? 'Reserve'}</p>`)}
         <button @click=${() => d.open?.('starships')}>Assign commands</button></div>
@@ -456,14 +474,18 @@ function academy(d: Desk): DesktopApp {
       )
       const edit = (action: (leader: Leader) => void) =>
         d.edit(draft => {
-          action(draft.factions[i]!.leaders[at]!)
+          const v = draft.factions[i]!.leaders[at]!
+          action(v)
+          if (draft.archive) register(draft, i, v)
         })
       const hire = () => {
         if (
           d.edit(draft => {
             const empire = draft.factions[i]!
             if (empire.leaders.length >= capacity) throw Error('All 24 roster slots are in use.')
-            empire.leaders.push({ ...candidate })
+            const recruit = { ...candidate }
+            if (draft.archive) register(draft, i, recruit)
+            empire.leaders.push(recruit)
             note(
               draft,
               empire.name + ' recruited ' + candidate.name + ' as a reserve ' + candidate.role + '.',
@@ -529,6 +551,16 @@ function academy(d: Desk): DesktopApp {
                 })}>Max skill</button>
             </div>
           </div>
+          <div class="row"><button @click=${() => {
+            d.person = l.person ?? -1
+            d.realm = i
+            d.open?.('family')
+          }}>Family tree</button>
+          <button @click=${() => {
+            d.person = l.person ?? -1
+            d.realm = i
+            d.open?.('health')
+          }}>Life & health</button></div>
           <h3>Design leader</h3>
           <div class="grid">
             ${text('Name', l.name, name =>

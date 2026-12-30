@@ -1,4 +1,4 @@
-import { liveable } from '@4xsimulator/sdk/works'
+import { grades, landmarks, liveable, habitability } from '@4xsimulator/sdk/works'
 import { note, type Faction, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
 
 export const goods = ['Food', 'Water', 'Energy', 'Crystals', 'Alloys'] as const
@@ -186,6 +186,10 @@ const geology: Record<Planet['climate'], [number, number, number, number]> = {
   Volcanic: [0, 0, 5, 4],
   'Gas giant': [0, 2, 5, 1],
   Barren: [0, 0, 3, 3],
+  Forest: [5, 3, 2, 1],
+  Tundra: [1, 4, 2, 1],
+  Crystal: [0, 1, 3, 5],
+  Toxic: [0, 0, 5, 2],
 }
 export function deposits(p: Planet): Deposits {
   if (p.resources) return { ...p.resources }
@@ -319,6 +323,7 @@ export function workforce(p: Planet, f: Faction, focus = p.focus) {
 
 type Work = ReturnType<typeof workforce>
 export interface Colony {
+  comfort: number
   system: number
   planet: number
   p: Planet
@@ -326,18 +331,18 @@ export interface Colony {
   migration: number
   change: number
 }
-function district(p: Planet, system: number, planet: number, f: Faction): Colony {
-  return { p, system, planet, work: workforce(p, f), migration: 0, change: 0 }
+function district(p: Planet, system: number, planet: number, f: Faction, comfort: number): Colony {
+  return { p, system, planet, comfort, work: workforce(p, f), migration: 0, change: 0 }
 }
 export const housingSpace = (p: Planet, f: Faction) => 30 + p.size * 30 + p.level * 20 + f.tech.Habitats * 25
 
 /** Plan all withdrawals against the same opening stocks. Colonies share freight
  * inside an empire. Household power has priority over industrial smelting. */
-function distribute(f: Faction, colonies: Colony[], ships: number) {
+function distribute(f: Faction, colonies: Colony[], ships: number, extracted: Basket) {
   const data = society(f)
   const { rules: r, stores } = data
   const machine = r.system === 'Machine'
-  const made = basket(),
+  const made = extracted,
     needs = basket(),
     closing = basket(),
     used = basket(),
@@ -423,7 +428,7 @@ function distribute(f: Faction, colonies: Colony[], ships: number) {
     const donor = colonies.reduce((a, b) => (score(b) > score(a) ? b : a))
     const room = (c: Colony) =>
       Math.min(housingSpace(c.p, f) - c.p.population - 16, c.work.caps.reduce((n, v) => n + v, 0) - c.work.n)
-    const targets = colonies.filter(c => c !== donor && liveable(c.p) && !c.work.idle && room(c) > 0)
+    const targets = colonies.filter(c => c !== donor && liveable(c.p, f) && !c.work.idle && room(c) > 0)
     const to = targets.sort((a, b) => room(b) - room(a))[0]
     if (to) {
       migrants = Math.max(0, Math.min(r.migration, room(to), score(donor), donor.p.population - 12))
@@ -454,11 +459,22 @@ export function supplyPlans(g: Galaxy): Plan[] {
   for (const [system, s] of g.systems.entries())
     for (const [planet, p] of s.planets.entries()) {
       if (p.owner >= 0 && !g.factions[p.owner]!.extinct)
-        rows[p.owner]!.push(district(p, system, planet, g.factions[p.owner]!))
+        rows[p.owner]!.push(
+          district(p, system, planet, g.factions[p.owner]!, habitability(p, g.factions[p.owner], s)),
+        )
+    }
+  const gathered = g.factions.map(() => basket())
+  for (const s of g.systems)
+    for (const [i, item] of landmarks.entries()) {
+      const w = s.works?.find(v => v.kind === item.work)
+      if (w && item.resource && item.resource !== 'Ore')
+        gathered[w.owner]![item.resource] += grades(s)[i]! * 2
     }
   const tonnage = g.factions.map(() => 0)
   for (const ship of g.fleets) tonnage[ship.owner] = tonnage[ship.owner]! + ship.power
-  return g.factions.map((f, i) => distribute(f, rows[i]!, f.extinct ? 0 : Math.ceil(tonnage[i]! / 60)))
+  return g.factions.map((f, i) =>
+    distribute(f, rows[i]!, f.extinct ? 0 : Math.ceil(tonnage[i]! / 60), gathered[i]!),
+  )
 }
 export function commitSupply(g: Galaxy, id: number, plan: Plan, asks: Basket) {
   const f = g.factions[id]!

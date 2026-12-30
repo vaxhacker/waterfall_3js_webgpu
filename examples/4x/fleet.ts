@@ -1,17 +1,21 @@
+import { spell, tradition, rig } from '@4xsimulator/sdk/culture'
 import { post } from '@4xsimulator/sdk/finance'
-import { fortification } from '@4xsimulator/sdk/works'
+import { landmarks, fortification } from '@4xsimulator/sdk/works'
 import { leadership, train } from '@4xsimulator/sdk/leaders'
 import { note, type Faction, type Fleet, type Galaxy, type Planet, type System } from '@4xsimulator/sdk/model'
 
 export const buildCost = { credits: 60, ore: 40, power: 24 } as const
 export function jumps(f: Faction) {
-  return f.design.drive + Math.floor(f.tech.Drives / 4)
+  return f.design.drive + spell(f, 1) + rig(f, 1) + Math.floor(f.tech.Drives / 4)
 }
 
 export function firepower(f: Faction) {
   return (
     100 +
     10 * f.tech.Weapons +
+    25 * spell(f, 4) +
+    10 * tradition(f, 1) +
+    15 * rig(f, 2) +
     15 * (f.design.weapons - 1) +
     4 * leadership(f, 'Admiral') +
     (f.policy === 'Warlord' ? 20 : 0)
@@ -19,7 +23,7 @@ export function firepower(f: Faction) {
 }
 
 export function armour(f: Faction) {
-  return 100 + 20 * (f.design.hull - 1)
+  return 100 + 20 * (f.design.hull - 1 + spell(f, 2) + tradition(f, 4) + rig(f, 3))
 }
 
 export function attrition(f: Faction, power: number) {
@@ -166,9 +170,10 @@ function groups(fleets: Fleet[], key: 'owner' | 'at') {
 
 // Calculate simultaneous losses before changing strength. A faction divides
 // its fire between hostile sides, leaving uninvolved visitors untouched.
-function encounter(g: Galaxy, at: number, visitors: Fleet[]) {
+function encounter(g: Galaxy, at: number, visitors: Fleet[], site: number) {
   const s = g.systems[at]!
   const power = (ships: Fleet[]) => ships.reduce((n, f) => n + strength(g, f), 0)
+  const location = s.planets[site]?.name ?? landmarks[-site - 1]?.name ?? 'Gate'
   const sides = groups(visitors, 'owner')
   const fire = new Map<number, number>()
   for (const [id, fleets] of sides) {
@@ -181,18 +186,20 @@ function encounter(g: Galaxy, at: number, visitors: Fleet[]) {
     const fleets = sides.get(id)!
     const loss = Math.ceil((hits * 100) / armour(g.factions[id]!))
     damage(fleets, loss)
+    if (loss)
+      note(g, g.factions[id]!.name + ' lost ' + loss + ' hull in battle at ' + location + ' · ' + s.name)
     if (!fleets.some(f => f.power)) {
       sides.delete(id)
       note(g, g.factions[id]!.name + ' lost its fleet presence at ' + s.name)
     }
   }
-  for (const p of s.planets) {
-    if (p.owner < 0) continue
+  for (const [slot, p] of s.planets.entries()) {
+    if (slot !== site || p.owner < 0 || p.siege) continue
     // Only a side with no remaining hostile fleet in orbit can land.
     const invaders = [...sides].filter(
       ([id, fleets]) =>
         g.treaties[id]![p.owner] === 'War' &&
-        fleets.some(f => !f.science && f.power) &&
+        fleets.some(f => !f.science && f.power && f.site === undefined) &&
         ![...sides.keys()].some(other => g.treaties[id]![other] === 'War'),
     )
     if (!invaders.length) continue
@@ -213,6 +220,16 @@ function encounter(g: Galaxy, at: number, visitors: Fleet[]) {
   }
 }
 
+export function siteOf(g: Galaxy, f: Fleet) {
+  if (f.site !== undefined) return f.site
+  const s = g.systems[f.at]!
+  const at = s.planets.findIndex(p => p.owner === f.owner)
+  if (at >= 0) return at
+  return Math.max(
+    0,
+    s.planets.findIndex(p => g.treaties[f.owner]![p.owner] === 'War'),
+  )
+}
 export function fleetTurn(g: Galaxy) {
   // One logistics adjustment per month, independent of drive speed.
   for (const fleet of g.fleets) {
@@ -244,6 +261,7 @@ export function fleetTurn(g: Galaxy) {
           fleet.path = []
           note(g, fleet.name + ' halted at a closed lane.')
         } else {
+          if (fleet.site !== undefined) fleet.site = -1
           fleet.at = next
           fleet.path.shift()
           arriving.add(next)
@@ -253,7 +271,8 @@ export function fleetTurn(g: Galaxy) {
       if (!s.surveyed.includes(fleet.owner)) {
         s.surveyed.push(fleet.owner)
         const officer = commander(g, fleet)
-        const gain = fleet.science && officer ? 8 + 3 * officer.skill : 0
+        const gain =
+          fleet.science && officer ? 8 + 3 * officer.skill + 10 * spell(g.factions[fleet.owner]!, 5) : 0
         if (gain && officer) {
           const empire = g.factions[fleet.owner]!
           empire.science = Math.min(1e9, empire.science + gain)
@@ -265,15 +284,24 @@ export function fleetTurn(g: Galaxy) {
     const occupied = groups(g.fleets, 'at')
     for (const [at, visitors] of occupied) {
       if (step && !arriving.has(at)) continue
-      const local = new Set([...visitors.map(f => f.owner), ...g.systems[at]!.planets.map(p => p.owner)])
-      let contested = false
-      for (const fleet of visitors) {
-        if ([...local].some(id => g.treaties[fleet.owner]![id] === 'War')) {
-          contested = true
-          fleet.path = []
-        }
+      const sites = new Map<number, Fleet[]>()
+      for (const f of visitors) {
+        const k = siteOf(g, f)
+        const ships = sites.get(k) ?? []
+        ships.push(f)
+        sites.set(k, ships)
       }
-      if (contested) encounter(g, at, visitors)
+      for (const [site, ships] of sites) {
+        const local = new Set([...ships.map(f => f.owner), g.systems[at]!.planets[site]?.owner ?? -1])
+        let contested = false
+        for (const fleet of ships) {
+          if ([...local].some(id => g.treaties[fleet.owner]![id] === 'War')) {
+            contested = true
+            fleet.path = []
+          }
+        }
+        if (contested) encounter(g, at, ships, site)
+      }
     }
     g.fleets = g.fleets.filter(f => f.power > 0)
     if (!arriving.size) break
@@ -348,7 +376,15 @@ export function splitStack(g: Galaxy, id: number) {
   const power = Math.floor(shipCount(f) / 2) * hull
   f.power -= power
   const name = 'Wing ' + g.nextFleet
-  g.fleets.push({ id: g.nextFleet++, at: f.at, owner: f.owner, name, power, path: [] })
+  g.fleets.push({
+    id: g.nextFleet++,
+    at: f.at,
+    owner: f.owner,
+    name,
+    power,
+    path: [],
+    ...(f.site !== undefined ? { site: f.site } : {}),
+  })
   note(g, name + ' detached from ' + f.name)
 }
 export function mergeStack(g: Galaxy, id: number, other: number) {
@@ -356,6 +392,8 @@ export function mergeStack(g: Galaxy, id: number, other: number) {
     b = vessel(g, other)
   if (a === b || a.owner !== b.owner || a.at !== b.at || a.science || b.science || a.power + b.power > 9999)
     throw Error('Choose two friendly fleets at one star.')
+  if (siteOf(g, a) !== siteOf(g, b)) throw Error('Move the two fleets to the same site first.')
+  a.marines = (a.marines ?? 0) + (b.marines ?? 0)
   a.power += b.power
   retireShip(g, b.id)
   note(g, b.name + ' joined ' + a.name + ' · ' + a.power + ' hull')

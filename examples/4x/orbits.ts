@@ -1,4 +1,6 @@
+import { tabletop } from '@4xsimulator/sdk/board'
 import { type Graphics, resolution } from '@4xsimulator/sdk/graphics'
+import { starTypes } from '@4xsimulator/sdk/model'
 import { climateStatus } from '@4xsimulator/sdk/works'
 import { css, html, LitElement } from 'lit'
 import { rangeInput, selectField, toggleButton } from '@waterfallsim/sdk/controls'
@@ -9,9 +11,21 @@ import { defence } from '@4xsimulator/sdk/fleet'
 
 type Context = CanvasRenderingContext2D
 const tau = 2 * Math.PI
-const starColors = { Gold: '#ffd881', Blue: '#72caff', Red: '#ff7255', White: '#e1ecff' }
-const mass = { Gold: 1, Blue: 4, Red: 0.4, White: 1.6 }
+const starColors = {
+  Amber: '#fe7238',
+  Pulsar: '#72fbff',
+  Binary: '#fff095',
+  Gold: '#ffd881',
+  Blue: '#72caff',
+  Red: '#ff7255',
+  White: '#e1ecff',
+}
+const mass = { Amber: 2.6, Pulsar: 1.4, Binary: 2, Gold: 1, Blue: 4, Red: 0.4, White: 1.6 }
 const palettes = {
+  Forest: ['#052f39', '#135641', '#589645', '#8ac462', '#fcffc5'],
+  Tundra: ['#273e48', '#4b5a55', '#829a92', '#bacccc', '#fffaff'],
+  Crystal: ['#301061', '#5c298e', '#9359d7', '#d48dff', '#bcffff'],
+  Toxic: ['#331934', '#61404e', '#9c844a', '#bfcd41', '#edee9b'],
   Ocean: ['#021630', '#063362', '#155e92', '#1ea4bc', '#a9fbea'],
   Desert: ['#44202b', '#904039', '#c56136', '#eea24f', '#fff0ba'],
   Garden: ['#092041', '#145b91', '#14989a', '#34825f', '#b9c98a'],
@@ -563,6 +577,7 @@ function instrumentation(d: Desk, detail: boolean, graphics: Graphics) {
 
 export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
   const diagram = instrumentation(d, false, graphics)
+  const board = tabletop(d, diagram)
   const camera = instrumentation(d, true, graphics)
   return [
     {
@@ -577,14 +592,14 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
         return html`<section class="instrument" data-panel="system" style="--mark:#9ae1ff;--plate:#142c49">
           <div>
             <h2>${s.name}</h2>
-            <p>${s.star} star · ${s.planets.length} ${s.planets.length === 1 ? 'planet' : 'planets'} · ${surveyed ? 'Surveyed' : 'Unsurveyed'}</p>
+            <p>${starTypes[s.star]} · ${s.planets.length} ${s.planets.length === 1 ? 'planet' : 'planets'} · ${surveyed ? 'Surveyed' : 'Unsurveyed'}</p>
           </div>
           <div class="row"><button @click=${() => d.open?.('system-works')}>System Works · ${s.works?.length ?? 0}</button>
           <button @click=${() => {
             d.ship = d.game.fleets.find(v => v.at === d.system)?.id ?? -1
             d.open?.('starships')
           }}>Starships · ${d.game.fleets.filter(v => v.at === d.system).length}</button><small>Height ${Math.round(s.z * 100)}</small></div>
-          ${diagram()}
+          ${board()}
           <h3>Select a planet to enter orbit</h3>
           <div class="grid">
             ${s.planets.map(
@@ -594,7 +609,7 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
                 @click=${() => d.inspect(i)}>
                 <span><strong>${i + 1}</strong> · ${p.name}</span>
                 <small>${p.climate} · ${+p.orbit.toFixed(4)} AU</small>
-                <small>${climateStatus(p)} · ${p.works?.length ?? 0} buildings</small>
+                <small>${climateStatus(p, d.game.factions[d.game.player], s)} · ${p.works?.length ?? 0} buildings</small>
                 <small>${d.game.factions[p.owner]?.name ?? 'Unclaimed'}</small>
                 ${p.troops.some(Boolean) ? html`<small>Soldiers · ${p.troops.reduce((n, v) => n + v, 0).toLocaleString()}</small>` : null}
               </button>`,
@@ -624,7 +639,7 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
               value => d.select(d.system, Number(value)),
             )}
           </label>
-          <div class="row"><button @click=${() => d.open?.('planet-works')}>Planet Works · ${p.works?.length ?? 0}</button>${climateStatus(p)}</div>
+          <div class="row"><button @click=${() => d.open?.('planet-works')}>Planet Works · ${p.works?.length ?? 0}</button>${climateStatus(p, d.game.factions[d.game.player], s)}</div>
           ${camera()}
           <small>Drag to rotate. Release Sun lock to fly over the night side.</small>
           <div class="card">

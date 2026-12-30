@@ -1,4 +1,6 @@
-import { facilities, liveable } from '@4xsimulator/sdk/works'
+import { trait, spell, tradition, rig } from '@4xsimulator/sdk/culture'
+import { faithAt } from '@4xsimulator/sdk/lineage'
+import { grades, facilities, liveable } from '@4xsimulator/sdk/works'
 import {
   basket,
   commitSupply,
@@ -41,7 +43,7 @@ export function troopCost(n: number) {
 export function fleetCost(f: Faction, power: number) {
   const { hull, weapons, drive } = f.design
   return {
-    credits: Math.ceil((power * (hull + weapons + drive)) / 36),
+    credits: Math.ceil((power * (hull + weapons + drive + Number(!rig(f, 0)))) / 36),
     ore: Math.ceil((power * (2 * hull + weapons + drive)) / 72),
   }
 }
@@ -65,10 +67,17 @@ export function growth(p: Planet, f: Faction, colony?: Colony) {
     system === 'Machine'
       ? 0
       : Math.max(0, (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2) + levy + services / 2)
-  const rate = natural + (colony?.change ?? (system === 'Machine' ? 1 : 0))
+  const rate =
+    Math.round((natural * (colony?.comfort ?? 100)) / 100) +
+    spell(f, 3) +
+    trait(f, 2) +
+    (colony?.change ?? (system === 'Machine' ? 1 : 0))
   const shortage = f.credits < 0 || f.ore < 0
   const pressure = Math.min(3, Math.ceil(Math.max(0, stationed(p) - p.population) / 8))
-  const change = Math.min(space, shortage || !liveable(p) ? Math.min(0, rate) : rate) - pressure + (colony?.migration ?? 0)
+  const change =
+    Math.min(space, shortage || !liveable(p, f) ? Math.min(0, rate) : rate) -
+    pressure +
+    (colony?.migration ?? 0)
   return Math.max(-p.population, change)
 }
 
@@ -154,10 +163,11 @@ function accounts(g: Galaxy, plans: Plan[]) {
         const total = funds[work.owner]!
         total.facilityCost += item.cost
         total.facilityCredits += item.credits
-        total.facilityOre += item.ore
+        const minerals = work.kind === 'Asteroid refinery' ? 2 * grades(star)[2]! : item.ore
+        total.facilityOre += minerals
         total.facilityScience += item.science
         total.credits += item.credits
-        total.ore += item.ore
+        total.ore += minerals
         total.science += item.science
       }
   for (const star of g.systems)
@@ -183,6 +193,14 @@ function accounts(g: Galaxy, plans: Plan[]) {
     for (const colony of plan.colonies) {
       const { p, work } = colony
       const income = production(p, f, p.focus, plan, work)
+      const worship = faithAt(g, p)?.doctrine
+      if (worship === 'Stewardship') total.ore += 2
+      if (worship === 'Inquiry') total.science += 2
+      if (worship === 'Pilgrimage') total.credits += 2
+      if (worship === 'Martial order' && p.troops[id]) total.credits += 2
+      total.credits += tradition(f, 0) + 2 * tradition(f, 2) + 4 * tradition(f, 9)
+      total.science += spell(f, 0) + 4 * spell(f, 9) + 2 * tradition(f, 6) + 2 * trait(f, 4)
+      total.ore += 3 * spell(f, 7) + tradition(f, 5) + 2 * trait(f, 3)
       total.colonies++
       total.taxes += tax(p, f, work.payroll)
       total.population += p.population
@@ -201,6 +219,9 @@ function accounts(g: Galaxy, plans: Plan[]) {
     if (f.extinct) continue
     const cost = fleetCost(f, fleet.power)
     const total = funds[fleet.owner]!
+    const transported = troopCost(fleet.marines ?? 0)
+    total.troopCredits += transported.credits
+    total.troopOre += transported.ore
     total.fleetCredits += cost.credits
     total.fleetOre += cost.ore
   }
@@ -226,7 +247,7 @@ export function forecast(g: Galaxy) {
     log: [],
     factions: g.factions.map(f => ({ ...f, leaders: f.leaders.map(l => ({ ...l })) })),
   }
-  leadersTurn(next)
+  leadersTurn(next, true)
   const plans = supplyPlans(next)
   return { factions: next.factions, accounts: accounts(next, plans), plans }
 }
@@ -287,7 +308,7 @@ function target(g: Galaxy, system: number, planet: number) {
 export function settlementIssue(g: Galaxy, system: number, planet: number) {
   const p = target(g, system, planet)
   if (p.owner !== -1) return 'A colony already occupies this planet.'
-  if (!liveable(p)) return 'This world needs a Habitat. Install one in Planet Works.'
+  if (!liveable(p, g.factions[g.player])) return 'This world needs a Habitat. Install one in Planet Works.'
   if (g.factions[g.player]!.extinct) return 'Choose an active empire to establish a colony.'
   return ''
 }

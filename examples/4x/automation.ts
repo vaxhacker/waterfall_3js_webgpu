@@ -520,7 +520,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         {
           system,
           name: text,
-          star: choice(['Gold', 'Blue', 'Red', 'White']),
+          star: choice(['Gold', 'Blue', 'Red', 'White', 'Amber', 'Pulsar', 'Binary']),
         },
         ['system'],
         (g, { system, ...values }) => patch(at(g.systems, system, 'system'), values).name,

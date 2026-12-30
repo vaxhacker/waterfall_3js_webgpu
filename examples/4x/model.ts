@@ -1,6 +1,38 @@
 import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
+import type { Codex } from '@4xsimulator/sdk/culture'
+import type { Archive } from '@4xsimulator/sdk/lineage'
 import { type Finance } from '@4xsimulator/sdk/finance'
-export const climates = ['Ocean', 'Desert', 'Garden', 'Ice', 'Volcanic', 'Gas giant', 'Barren'] as const
+export const climates = [
+  'Ocean',
+  'Desert',
+  'Garden',
+  'Ice',
+  'Volcanic',
+  'Gas giant',
+  'Barren',
+  'Forest',
+  'Tundra',
+  'Crystal',
+  'Toxic',
+] as const
+export const starTypes = {
+  Gold: 'Yellow dwarf',
+  Blue: 'Blue giant',
+  White: 'White main sequence',
+  Red: 'Red dwarf',
+  Amber: 'Red giant',
+  Pulsar: 'Neutron star',
+  Binary: 'Twin suns',
+} as const
+export const temperateRadius = {
+  Gold: 1,
+  Blue: 11.3,
+  Red: 0.2,
+  White: 2.28,
+  Amber: 7,
+  Pulsar: 0.12,
+  Binary: 1.9,
+}
 export const economies = ['Industry', 'Research', 'Trade'] as const
 export const policies = ['Pioneer', 'Scholar', 'Warlord', 'Merchant'] as const
 export const research = ['Drives', 'Weapons', 'Habitats'] as const
@@ -10,6 +42,9 @@ export interface Work {
   owner: number
 }
 export interface Planet {
+  levied?: number
+  siege?: { attacker: number; progress: number; stance: number; round: number }
+  faith?: number
   works?: Work[]
   resources?: Deposits
   priority?: Priority
@@ -27,16 +62,18 @@ export interface Planet {
   level: number // infrastructure 0..10
 }
 export interface System {
+  deposits?: number[]
   works?: Work[]
   name: string
   x: number
   y: number // normalized MapSimulator coordinates
   z: number // depth -1..1
-  star: 'Gold' | 'Blue' | 'Red' | 'White'
+  star: keyof typeof starTypes
   planets: Planet[] // 1..8
   surveyed: number[] // faction indices
 }
 export interface Leader {
+  person?: number
   name: string
   role: 'Governor' | 'Scientist' | 'Admiral' | 'General'
   command?: number
@@ -48,6 +85,7 @@ export interface Leader {
   active: boolean
 }
 export interface Faction {
+  codex?: Codex
   finance?: Finance
   extinct: boolean
   leaders: Leader[]
@@ -66,6 +104,9 @@ export interface Faction {
   ai: boolean
 }
 export interface Fleet {
+  site?: number
+  marines?: number
+  banner?: string
   science?: boolean
   explore?: boolean
   id: number
@@ -76,6 +117,8 @@ export interface Fleet {
   power: number // 1..9999
 }
 export interface Galaxy {
+  awards?: number[]
+  archive?: Archive
   version: 1
   seed: number
   columns: number
@@ -93,6 +136,8 @@ export interface Galaxy {
 }
 export interface Desk {
   readonly game: Galaxy
+  person?: number
+  realm?: number
   ship?: number
   open?(app: string): unknown
   system: number // selected system index

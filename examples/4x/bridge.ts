@@ -37,6 +37,7 @@ export class Bridge {
   private events = new AbortController()
 
   home() {
+    this.hover(-1)
     this.map.reset()
     this.eye = { x: 0, y: 0, z: 0 }
     this.yaw = this.pitch = 0
@@ -158,6 +159,10 @@ export class Bridge {
       const [a, b] = this.touches.values()
       return a && b ? { centre: midpoint(a, b), span: distance(a, b) } : undefined
     }
+    let peek = 0,
+      held = false
+    const clearPeek = () => window.clearTimeout(peek)
+    signal.addEventListener('abort', clearPeek, { once: true })
     const height = (p: Point) => d.game.systems[this.nearest(p, true)]?.z ?? 0
     on('contextmenu', e => e.preventDefault())
     on('pointerdown', e => {
@@ -167,6 +172,19 @@ export class Bridge {
       canvas.setPointerCapture(e.pointerId)
       const p = point(e)
       this.origin = this.touches.size ? undefined : p
+      clearPeek()
+      held = false
+      if (this.origin && e.pointerType === 'touch') {
+        this.hover(-1)
+        peek = window.setTimeout(() => {
+          if (!this.origin) return
+          const vessel = this.shipAt(p, true)
+          const star = vessel === -1 ? this.nearest(p, true) : -1
+          if (star < 0 && vessel < 0) return
+          held = true
+          this.hover(star, vessel)
+        }, 400)
+      }
       this.dragButton = e.button
       this.touches.set(e.pointerId, p)
       this.altitude = height(pinch()?.centre ?? p)
@@ -204,6 +222,11 @@ export class Bridge {
     on('pointerup', e => {
       if (!this.touches.delete(e.pointerId)) return
       const p = point(e)
+      clearPeek()
+      if (held) {
+        this.origin = undefined
+        return
+      }
       if (this.origin && distance(p, this.origin) < 6) {
         const touch = e.pointerType === 'touch'
         const id = this.nearest(p, touch),
@@ -224,7 +247,9 @@ export class Bridge {
     }
     on('lostpointercapture', cancel)
     on('pointercancel', cancel)
-    on('pointerleave', () => this.hover(-1))
+    on('pointerleave', e => {
+      if (!held || e.pointerType !== 'touch') this.hover(-1)
+    })
     on('wheel', e => {
       e.preventDefault()
       const p = point(e)
@@ -284,7 +309,10 @@ export class Bridge {
       const height = width / 1.64
       const x = this.flight ? this.yaw * 0.075 : (camera.x - 0.5) * 0.14
       const y = this.flight ? this.pitch * 0.09 : (camera.y - 0.5) * 0.14
+      c.fillStyle = '#050b1b'
+      c.fillRect(0, 0, w, h)
       c.drawImage(this.sky, (w - width) * 0.5 - x * w, (h - height) * 0.5 - y * h, width, height)
+      if (this.hovered >= d.game.systems.length) this.hover(-1)
       this.points = d.game.systems.map(s => (this.flight ? this.fly(s, w, h) : camera.project(s)))
       c.save()
       this.ships = chart(

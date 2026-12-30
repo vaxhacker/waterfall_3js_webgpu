@@ -1,3 +1,4 @@
+import { codex, change, rigs } from '@4xsimulator/sdk/culture'
 import { html, nothing, svg } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { selectField, indexedSelect } from '@waterfallsim/sdk/controls'
@@ -164,6 +165,7 @@ function navigation(d: Desk, fleet: Fleet) {
       <button @click=${() =>
         d.edit(draft => {
           const moving = draft.fleets.find(v => v.id === fleet.id)!
+          delete moving.site
           moving.at = d.system
           moving.path = []
           const target = draft.systems[d.system]!
@@ -342,6 +344,11 @@ function blueprint(f: Faction) {
       <path d="M7 75H349M178 7V143" stroke="#c1f9fc" stroke-opacity=".7" stroke-dasharray="4 6"/>
     </g>
     <g transform="translate(0 75)" stroke-linejoin="round">
+    ${[-1, 1].map(
+      sign => svg`<g transform=${'scale(1 ' + sign + ')'}><path d="M121 4L136 73L263 33L264 5Z" fill=${f.color} opacity=".35" stroke="#ffe8a6"/><path d="M136 73L132 6M215 48L206 4" stroke="#debe73" stroke-width="3"/>
+     ${Array.from({ length: codex(f).rig + 1 }, (_, i) => svg`<path d=${'M' + (139 + i * 23) + ' 68l10 -38l8 31Z'} fill="#ffe1a4" opacity=".85"/>`)}
+    </g>`,
+    )}
       ${[-1, 1].map(
         sign => svg`<g transform=${'scale(1 ' + sign + ')'}>
         <path d="M92 0 68 53 89 65 149 49 234 23 307 0Z" fill="#2b485a" stroke="#7c9ead"/>
@@ -429,6 +436,13 @@ function shipsApp(d: Desk): DesktopApp {
             },
           )}
         </label>
+        <label>Spelljammer rig${indexedSelect({ label: 'Spelljammer rig' }, [...rigs], codex(f).rig, n =>
+          d.edit(g => {
+            change(g.factions[id]!).rig = n
+            note(g, f.name + ' equipped ' + rigs[n])
+          }),
+        )}</label>
+        <small>${['Standard upkeep', '+1 jump', '+15% firepower', '+20% armour'][codex(f).rig]} · Special rigs increase monthly upkeep.</small>
         ${blueprint(f)}
         <div class="card">
           <h3>Fleet standard · ${fleet.length} in service</h3>

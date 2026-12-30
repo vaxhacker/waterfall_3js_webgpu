@@ -1,3 +1,5 @@
+import { starTypes } from '@4xsimulator/sdk/model'
+import { climateStatus } from '@4xsimulator/sdk/works'
 import { html, nothing, svg } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -64,7 +66,15 @@ function planetPicker(d: Desk, label: string) {
   )
 }
 
-const starColors = { Gold: '#ffcc78', White: '#edffff', Blue: '#74cfff', Red: '#ff8f78' }
+const starColors = {
+  Amber: '#ff892b',
+  Pulsar: '#6cf8ff',
+  Binary: '#fff095',
+  Gold: '#ffcc78',
+  White: '#edffff',
+  Blue: '#74cfff',
+  Red: '#ff8f78',
+}
 const stars = Object.keys(starColors) as System['star'][]
 
 function worlds(d: Desk) {
@@ -95,6 +105,15 @@ function worlds(d: Desk) {
           const planets = g.systems[i]!.planets
           if (planets.length === 1) throw Error('Keep one planet in every system.')
           planets.splice(j, 1)
+          for (const t of g.archive?.titles ?? [])
+            if (t.seat === i) {
+              if (t.world === j) {
+                t.seat = -1
+                t.world = -1
+              } else if (t.world > j) t.world--
+            }
+          for (const v of g.fleets)
+            if (v.at === i && v.site !== undefined && v.site >= j) v.site = v.site === j ? 0 : v.site - 1
         },
         planet.name + ' removed from ' + system.name,
       )
@@ -108,11 +127,16 @@ function worlds(d: Desk) {
       <h3>Primary star</h3><small>${system.planets.length} of 8 orbits</small></div>
       <div class="grid">
         ${field('System name', system.name, name => setStar({ name }))}
-        ${choice('Starlight', stars, stars.indexOf(system.star), n => setStar({ star: stars[n]! }))}
+        ${choice(
+          'Star type',
+          stars.map(k => starTypes[k]),
+          stars.indexOf(system.star),
+          n => setStar({ star: stars[n]! }),
+        )}
       </div>
       <button ?disabled=${system.planets.length >= 8} @click=${add}>Add planet</button>
     </div>
-    <h3>World · ${j + 1}</h3>
+    <h3>World · ${j + 1} · ${climateStatus(planet, d.game.factions[d.game.player], system)}</h3>
     <div class="grid">
       ${field('Planet name', planet.name, name => setWorld({ name }))}
       ${choice('Climate', climates, climates.indexOf(planet.climate), n => setWorld({ climate: climates[n]! }))}
@@ -195,6 +219,7 @@ export function dissolveEmpire(g: Galaxy, id: number) {
       if (site.works) site.works = site.works.filter(w => w.owner !== id)
     system.surveyed = system.surveyed.filter(i => i !== id)
     for (const p of system.planets) {
+      if (p.siege?.attacker === id || p.owner === id) delete p.siege
       p.troops[id] = 0
       if (p.owner !== id) continue
       p.owner = -1
@@ -394,6 +419,14 @@ function factions(d: Desk): DesktopApp {
           <label>Banner color<input type="color" style="padding:3px" .value=${f.color}
             @change=${(e: Event) => set({ color: (e.currentTarget as HTMLInputElement).value })}></label>
         </div>
+        <div class="row"><button @click=${() => {
+          d.realm = i
+          d.open?.('dynasty')
+        }}>Dynasty & titles</button>
+        <button @click=${() => {
+          d.realm = i
+          d.open?.('faiths')
+        }}>Faiths</button></div>
         <p><strong>${f.policy}</strong> · ${benefits[f.policy]}</p>
         ${g.factions.some((v, k) => k !== i && !v.extinct && v.color.toLowerCase() === f.color.toLowerCase()) ? html`<small class="danger">Another empire uses this color. MapSimulator imports will combine them.</small>` : nothing}
         <div class="row">${['✦', '◈', '☄', '♜', 'Ψ', 'Ω'].map(emblem => toggleButton({ text: emblem, label: 'Use emblem ' + emblem, pressed: f.emblem === emblem }, () => set({ emblem })))}</div>
@@ -629,6 +662,10 @@ const colors: Record<Planet['climate'], string> = {
   Volcanic: '#ff784c',
   Ocean: '#39afd6',
   Barren: '#bda797',
+  Forest: '#88df89',
+  Tundra: '#aad8dd',
+  Crystal: '#d397fc',
+  Toxic: '#d6db61',
   Desert: '#ffcf81',
   'Gas giant': '#ed97c3',
 }

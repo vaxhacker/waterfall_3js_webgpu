@@ -1,3 +1,7 @@
+import { review } from '@4xsimulator/sdk/honours'
+import { orderApps, achievementApp } from '@4xsimulator/sdk/orders'
+import { landingApp } from '@4xsimulator/sdk/board'
+import { courtApps } from '@4xsimulator/sdk/court'
 import { societyApps } from '@4xsimulator/sdk/society-ui'
 import { financeApps, financeStyles, signed } from '@4xsimulator/sdk/finance-ui'
 import { monthlyIncome } from '@4xsimulator/sdk/economy'
@@ -105,6 +109,24 @@ desktop-window:not([floating]){
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .row>*{flex:1 1 auto}
 .instrument :is(.card,.stack,.grid,.row)>*,.instrument label{min-width:0}
+.portrait-picker,.instrument .kin{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:9px;text-align:left}
+.kin span{min-width:0;overflow-wrap:anywhere}
+.kin small{display:block}
+.pedigree{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;background:linear-gradient(#d9bd73aa,#d9bd73aa) center/1px 100% no-repeat}
+.pedigree .card,.pedigree .kin{background:#141b2d}
+.pedigree .grid{position:relative}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:radial-gradient(ellipse at 45% 25%,#254863,#061122);padding:7px;border-radius:12px}
+.instrument .tiles button{min-width:0;font-size:11px;display:flex;flex-direction:column;padding:6px 2px;gap:2px;background:linear-gradient(130deg,color-mix(in srgb,var(--faction) 20%,#11233a),#08132a);border-color:color-mix(in srgb,var(--faction) 35%,transparent)}
+.tiles b,.tiles small{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tiles small{font-size:10px}
+.instrument .tiles button[aria-pressed=true]{background:linear-gradient(#665232,#594136);color:#ffecbc}
+.hexes{padding-right:8%}
+.instrument .hexes button{clip-path:polygon(50% 0,100% 20%,100% 80%,50% 100%,0 80%,0 20%);padding:10px 3px 16px;border:none}
+.hexes button:nth-child(6n+4),.hexes button:nth-child(6n+5),.hexes button:nth-child(6n+6){transform:translateX(21%)}
+.squares{grid-template-columns:repeat(4,minmax(0,1fr))}
+.squares i{border:1px dashed #a0d8ff24;border-radius:8px}
+.slots{grid-template-columns:1fr}
+.instrument .slots button{display:grid;grid-template-columns:46px minmax(0,1fr) auto;justify-content:start;text-align:left;padding:2px 9px}
 .mono{font:13px/1.45 ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .instrument summary{cursor:pointer;min-height:32px;color:var(--mark)}
 .rank{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,54px);font-size:13px;gap:4px;text-align:right}
@@ -169,6 +191,8 @@ export class FourXDesktop extends LitElement implements Desk {
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
   readonly bridge = new Bridge()
+  realm = -1
+  person = -1
   ship = -1
   readonly graphics = new Graphics(event => {
     if (event) {
@@ -237,6 +261,10 @@ export class FourXDesktop extends LitElement implements Desk {
       ...economyApps(this),
       ...financeApps(this),
       ...societyApps(this),
+      ...courtApps(this),
+      landingApp(this),
+      ...orderApps(this),
+      achievementApp(this),
       ...councilApps(this),
       ...leadersApps(this),
       ...technologyApps(this),
@@ -451,6 +479,7 @@ export class FourXDesktop extends LitElement implements Desk {
     try {
       const next = structuredClone(old)
       action(next)
+      review(next)
       const step = this.history.edit(next, message, group === 'playback')
       if (!step) return true
       this.record(next, old, batch)
@@ -751,7 +780,7 @@ export class FourXDesktop extends LitElement implements Desk {
    <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span class="brand"><b>4X</b>Simulator</span>
-   <div class="pins">${['factions', 'galaxy', 'worlds', 'leaders', 'garrisons', 'economy', 'treasury', 'events'].map(id => this.pin(id))}</div>
+   <div class="pins">${['factions', 'galaxy', 'dynasty', 'leaders', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>
@@ -766,7 +795,7 @@ export class FourXDesktop extends LitElement implements Desk {
    </div>
   </nav>
   <footer>
-   ${ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : touch ? 'Tap stars and ships · Drag to pan · Pinch to zoom' : 'Hover for quick view · Drag to pan · Right-drag to tilt · Scroll to zoom'}</span>`}
+   ${ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : touch ? 'Hold for quick view · Drag to pan · Pinch to zoom' : 'Hover for quick view · Drag to pan · Right-drag to tilt · Scroll to zoom'}</span>`}
    <div class="glass dock">
     ${this.pin('bridge')}${this.pin('graphics')}<i class="line"></i>
     <button class="clock" ?data-running=${!!this.speed} ?data-open=${this.desktop.isOpen('time')}

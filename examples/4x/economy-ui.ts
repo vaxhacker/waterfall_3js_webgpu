@@ -1,3 +1,4 @@
+import { climateStatus } from '@4xsimulator/sdk/works'
 import { deposits, society, supplyPlans } from '@4xsimulator/sdk/society'
 import { books, setReserves, tax } from '@4xsimulator/sdk/finance'
 import { html, nothing } from 'lit'
@@ -97,6 +98,7 @@ function frontier(d: Desk, p: Planet) {
   const y = production({ ...p, population: Math.max(12, p.population) }, after)
   return html`<div class="card">
     <h3>Settlement forecast · ${p.focus}</h3>
+    <strong>${f.species} · ${climateStatus(p, f, g.systems[system])}</strong>
     <p>+${y.credits} credits · +${y.ore} ore · +${y.science} science per month</p>
     <p>Housing ${housing(p, f)} · Settle immediately, even without a fleet or funds.</p>
     <button class="primary" ?disabled=${!!issue}
@@ -295,8 +297,8 @@ function ledger(d: Desk): DesktopApp {
         <div class="card">
           <div style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:6px;font-size:13px">
             <h3>Monthly</h3><small style="text-align:right">Credits</small><small style="text-align:right">Ore</small>
-            ${row('Colonies', y.sales - y.localTrade - y.governance-y.facilityCredits, y.ore + y.upkeepOre + 2 * y.refined-y.facilityOre)}
-            ${row('Facilities',y.facilityCredits,y.facilityOre)}
+            ${row('Colonies', y.sales - y.localTrade - y.governance - y.facilityCredits, y.ore + y.upkeepOre + 2 * y.refined - y.facilityOre)}
+            ${row('Facilities', y.facilityCredits, y.facilityOre)}
             ${row('Governor', y.governance, 0)}
             ${row('Local trade', y.localTrade, 0)}
             ${row('Trade pacts', y.trade, 0)}

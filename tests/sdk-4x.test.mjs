@@ -8,6 +8,11 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * as labor from '@4xsimulator/sdk/society'
+      export * as court from '@4xsimulator/sdk/lineage'
+      export * as arcana from '@4xsimulator/sdk/culture'
+      export * as military from '@4xsimulator/sdk/muster'
+      export {grades,habitability} from '@4xsimulator/sdk/works'
+      export {supplyPlans} from '@4xsimulator/sdk/society'
       export * as fleetOps from '@4xsimulator/sdk/fleet'
       export {improve,liveable} from '@4xsimulator/sdk/works'
       export {MapCamera} from '@4xsimulator/sdk/navigation'
@@ -41,6 +46,7 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=4x-campaign.js' },
 })
 const {
+  court, military, arcana, grades,habitability, supplyPlans,
   fleetOps, improve, liveable, MapCamera,
   Experiment,
   automation,
@@ -1115,5 +1121,167 @@ test('command assignments are exclusive and splitting, merging and losing stacks
  fleetOps.fleetTurn(g)
  assert.equal(f.leaders[general].command,undefined)
  reload(g)
+})
+
+
+test('a family keeps marriages, birth status and legal descent across divorce and inheritance',()=>{
+ const g=sandbox(),a=g.archive,t=a.titles.find(t=>t.realm===1)
+ const k=t.holder,spouse=court.spouse(a,k)
+ a.families=false;a.illness=false
+ assert.ok(spouse>=0)
+ assert.equal(court.line(a,t).length>=2,true)
+ const heir=court.line(a,t)[0]
+ court.conceive(g,k,spouse)
+ court.divorce(g,k)
+ advance(g,8)
+ assert.equal(a.people[k].pregnancy.due,g.turn+1)
+ const copy=reload(g)
+ advance(g,1)
+ advance(copy,1)
+ assert.deepEqual(g,copy)
+ const child=a.people.at(-1)
+ assert.deepEqual(child.parents,[k,spouse])
+ assert.ok(child.legitimate)
+ assert.equal(a.unions.find(u=>u.a===k).reason,'Divorce')
+ assert.equal(court.spouse(a,k),-1)
+ assert.throws(()=>court.marry(g,k,heir))
+ court.conceive(g,k,spouse)
+ advance(g,9)
+ const born=a.people.length-1
+ assert.ok(!a.people[born].legitimate)
+ assert.ok(!court.line(a,t).includes(born))
+ court.adopt(g,k,born)
+ assert.ok(court.line(a,t).includes(born))
+ court.health(g,k,0)
+ assert.equal(t.holder,heir)
+ assert.equal(t.reigns.length,2)
+ assert.ok(!g.factions[1].leaders.some(l=>l.person===k))
+ assert.ok(a.people[k].died!==null)
+ reload(g)
+ const broken=structuredClone(g)
+ broken.archive.people[k].parents=[born]
+ assert.throws(()=>reload(broken),/ancestry/)
+})
+
+test('cross-realm marriages, office succession and leader replacement retain stable ancestry',()=>{
+ const g=sandbox(),a=g.archive
+ const pope=a.faiths[0]
+ const old=pope.head
+ const l=g.factions[0].leaders[1]
+ const k=l.person
+ const q=court.citizen(g,1)
+ court.marry(g,k,q)
+ assert.equal(court.spouse(a,q),k)
+ court.death(g,k)
+ assert.equal(court.spouse(a,q),-1)
+ assert.equal(a.unions.at(-1).reason,'Widowed')
+ court.death(g,old)
+ assert.notEqual(pope.head,old)
+ assert.ok(a.people[pope.head].faith===0)
+ g.factions[0].ai=true
+ advance(g,12)
+ for(const f of g.factions)for(const member of f.leaders)assert.ok(a.people[member.person].parents.length)
+ reload(g)
+})
+
+test('only a fit ruler can raise levies, armies cost upkeep in transit and land in stages',()=>{
+ const g=sandbox(),ship=g.fleets[0],home=ship.at,world=g.systems[home].planets[0]
+ const lord=military.levy(g,home,0).ruler
+ lord.ill=true
+ assert.throws(()=>military.muster(g,home,0),/unfit/)
+ lord.ill=false
+ military.muster(g,home,0)
+ assert.throws(()=>military.muster(g,home,0),/Next levy/)
+ world.troops[0]=100
+ const bill=monthlyIncome(g).troopCredits
+ military.embark(g,ship.id,home,0,100)
+ assert.equal(monthlyIncome(g).troopCredits,bill)
+ const target=g.fleets[1].at
+ const colony=g.systems[target].planets[0]
+ military.moveTo(g,g.fleets[1].id,target,-2)
+ ship.at=target
+ military.moveTo(g,ship.id,target,0)
+ assert.throws(()=>military.embark(g,ship.id,target,0,-100),/Declare war/)
+ treaty(g,1,'War')
+ military.embark(g,ship.id,target,0,-100,2)
+ advance(g,1)
+ assert.ok(colony.siege.progress>0)
+ assert.equal(colony.owner,1)
+ const resumed=reload(g)
+ advance(resumed,2)
+ assert.equal(resumed.systems[target].planets[0].owner,0)
+ assert.equal(resumed.systems[target].planets[0].siege,undefined)
+ reload(resumed)
+})
+
+test('battles require a shared site, and deposits feed extraction at specific landmarks',()=>{
+ const g=sandbox(),a=g.fleets[0],b=g.fleets[1],at=a.at,s=g.systems[at]
+ b.at=at
+ a.power=b.power=50
+ military.moveTo(g,a.id,at,-2)
+ military.moveTo(g,b.id,at,-3)
+ treaty(g,1,'War')
+ advance(g,1)
+ assert.equal(a.power,50)
+ assert.equal(b.power,50)
+ s.deposits=[0,4,5,3,2]
+ const before=supplyPlans(g)[0].report.made
+ const ore=monthlyIncome(g).facilityOre
+ improve(g,at,undefined,'Ice harvester')
+ improve(g,at,undefined,'Asteroid refinery')
+ improve(g,at,undefined,'Reliquary')
+ assert.equal(supplyPlans(g)[0].report.made.Water,before.Water+6)
+ assert.equal(supplyPlans(g)[0].report.made.Crystals,before.Crystals+8)
+ assert.equal(monthlyIncome(g).facilityOre,ore+10)
+ military.moveTo(g,b.id,at,-2)
+ advance(g,1)
+ assert.ok(a.power<50||b.power<50)
+ reload(g)
+})
+
+test('species match starting capitals, prefer native orbits, and can adapt through the magic web',()=>{
+ const g=sandbox(),f=g.factions[0],s=g.systems[g.fleets[0].at],p=s.planets[0]
+ for(const [i,nation] of g.factions.entries()){
+   const star=g.systems[g.fleets[i].at]
+   assert.ok(liveable(star.planets[0],nation))
+   assert.ok(habitability(star.planets[0],nation,star)>=90)
+ }
+ const start=habitability(p,f,s)
+ p.orbit=98
+ assert.ok(habitability(p,f,s)<start)
+ p.climate='Ice'
+ assert.ok(!liveable(p,f))
+ assert.throws(()=>arcana.study(g,0,0,6))
+ for(const n of [0,3])arcana.study(g,0,0,n,true)
+ arcana.study(g,0,0,6)
+ advance(g,10)
+ assert.ok(liveable(p,f))
+ assert.ok(habitability(p,f,s)>=60)
+ const power=fleetOps.firepower(f)
+ arcana.study(g,0,1,1,true)
+ assert.ok(fleetOps.firepower(f)>power)
+ reload(g)
+})
+
+test('subterfuge resolves deterministically and awards rewind on the same history branch',()=>{
+ const start=sandbox(),g=structuredClone(start),history=new Timeline(start)
+ const agent=g.factions[0].leaders[0].person
+ arcana.scheme(g,0,1,agent,1)
+ advance(g,2)
+ const resumed=reload(g)
+ advance(g,1)
+ advance(resumed,1)
+ assert.deepEqual(g,resumed)
+ assert.equal(g.factions[0].codex.scheme,null)
+ g.fleets[0].power=300
+ advance(g,1)
+ history.edit(g,'Armada')
+ assert.ok(g.awards.includes(4))
+ const h=Timeline.read(history.save())
+ assert.deepEqual(h.value,g)
+ h.undo()
+ assert.deepEqual(h.value,start)
+ h.redo()
+ assert.deepEqual(h.value,g)
 })
 

@@ -1,3 +1,5 @@
+import { readCodex } from '@4xsimulator/sdk/culture'
+import { laws, doctrines } from '@4xsimulator/sdk/lineage'
 import { facilities } from '@4xsimulator/sdk/works'
 import type { Work } from '@4xsimulator/sdk/model'
 import {
@@ -80,7 +82,7 @@ function roster(leaders: Leader[]) {
   list(leaders, 0, 24, 'leaders')
   const active = new Set<Leader['role']>()
   for (const leader of leaders) {
-    record(leader, 'name role age skill experience trait portrait active', ['command'])
+    record(leader, 'name role age skill experience trait portrait active', ['command', 'person'])
     name(leader.name)
     name(leader.trait)
     check(
@@ -217,7 +219,15 @@ export function readGalaxy(json: string): Galaxy {
   record(
     g,
     'version seed columns rows systems links factions treaties fleets nextFleet turn log player observer',
+    ['archive', 'awards'],
   )
+  if (g.awards !== undefined) {
+    list(g.awards, 0, 64, 'achievements')
+    check(
+      g.awards.every(n => integer(n, -1, g.turn)),
+      'earned date',
+    )
+  }
   check(g.version === 1, 'version')
   check(integer(g.seed, -2147483648, 4294967295), 'seed')
   check(integer(g.turn, 0, Number.MAX_SAFE_INTEGER - 1), 'turn')
@@ -238,7 +248,9 @@ export function readGalaxy(json: string): Galaxy {
     record(
       f,
       'name species government color emblem policy credits ore science tech project ai extinct design leaders finance',
+      ['codex'],
     )
+    if (f.codex !== undefined) readCodex(g, i, f.codex)
     checkFinance(f.finance!, g.turn)
     for (const value of [f.name, f.species, f.government, f.emblem]) name(value)
     check(typeof f.color === 'string' && /^#[0-9a-f]{6}$/i.test(f.color), 'faction colour')
@@ -268,12 +280,19 @@ export function readGalaxy(json: string): Galaxy {
   list(g.systems, n, n, 'systems')
   const centers = new Set<string>()
   for (const s of g.systems) {
-    record(s, 'name x y z star planets surveyed', ['works'])
+    record(s, 'name x y z star planets surveyed', ['works', 'deposits'])
+    if (s.deposits !== undefined) {
+      list(s.deposits, 5, 5, 'system resources')
+      check(
+        s.deposits.every(n => integer(n, 0, 5)),
+        'system grade',
+      )
+    }
     checkWorks(s.works, true, g)
     name(s.name)
     check(between(s.x, 0, 1) && between(s.y, 0, 1) && between(s.z, -1, 1), 'star position')
     centers.add(s.x + ',' + s.y)
-    check(['Gold', 'Blue', 'Red', 'White'].includes(s.star), 'star class')
+    check(['Gold', 'Blue', 'Red', 'White', 'Amber', 'Pulsar', 'Binary'].includes(s.star), 'star class')
     list(s.surveyed, 0, count, 'surveys')
     check(
       s.surveyed.every(i => integer(i, 0, count - 1)) && new Set(s.surveyed).size === s.surveyed.length,
@@ -306,8 +325,23 @@ export function readGalaxy(json: string): Galaxy {
           'class membership',
         )
       }
-      record(p, fields,['works'])
-      checkWorks(p.works,false,g)
+      record(p, fields, ['works', 'faith', 'levied', 'siege'])
+      if (p.siege !== undefined) {
+        record(p.siege, 'attacker progress stance round')
+        const { attacker, progress, stance, round } = p.siege
+        check(
+          integer(attacker, 0, count - 1) &&
+            integer(progress, 0, 99) &&
+            integer(stance, 0, 2) &&
+            integer(round, 0, g.turn),
+          'siege',
+        )
+      }
+
+      if (p.levied !== undefined) check(integer(p.levied, 0, g.turn), 'levy month')
+      if (p.faith !== undefined)
+        check(integer(p.faith, 0, (g.archive?.faiths.length ?? 0) - 1), 'planetary faith')
+      checkWorks(p.works, false, g)
       name(p.name)
       list(p.troops, count, count, 'garrisons')
       check(
@@ -346,7 +380,7 @@ export function readGalaxy(json: string): Galaxy {
   check(integer(g.nextFleet, 1, Number.MAX_SAFE_INTEGER - 1), 'next fleet ID')
   const ids = new Set<number>()
   for (const f of g.fleets) {
-    record(f, 'id name owner at path power', ['science', 'explore'])
+    record(f, 'id name owner at path power', ['science', 'explore', 'site', 'marines', 'banner'])
     check(
       (f.science === undefined || f.science === true) &&
         (f.explore === undefined || (!!f.science && typeof f.explore === 'boolean')),
@@ -357,6 +391,10 @@ export function readGalaxy(json: string): Galaxy {
     ids.add(f.id)
     check(integer(f.owner, 0, count - 1) && integer(f.power, 1, 9999), 'fleet')
     check(integer(f.at, 0, n - 1), 'fleet location')
+    if (f.site !== undefined)
+      check(integer(f.site, -5, g.systems[f.at]!.planets.length - 1), 'fleet location')
+    if (f.marines !== undefined) check(integer(f.marines, 0, 1e9), 'troop transport')
+    if (f.banner !== undefined) name(f.banner)
     list(f.path, 0, n - 1, 'route')
     check(new Set([f.at, ...f.path]).size === f.path.length + 1, 'cyclic route')
     let at = f.at
@@ -376,10 +414,19 @@ export function readGalaxy(json: string): Galaxy {
       )
       assigned.add(l.command)
     }
+  if (g.archive !== undefined) checkArchive(g)
   return g
 }
 
-const terrain = { Gold: 'sand', Blue: 'ocean', Red: 'rock', White: 'snow' }
+const terrain = {
+  Amber: 'rock',
+  Pulsar: 'ocean',
+  Binary: 'sand',
+  Gold: 'sand',
+  Blue: 'ocean',
+  Red: 'rock',
+  White: 'snow',
+}
 
 /** MapSimulator has one city per cell. Display the first settlement and every ship.
  * Campaign-only data stays in the full 4XSimulator save. */
@@ -487,4 +534,123 @@ export function fromMap(json: string): Galaxy {
   }
   note(g, 'MapSimulator chart imported · ' + g.systems.length + ' systems and ' + g.links.length + ' lanes.')
   return readGalaxy(JSON.stringify(g))
+}
+
+function checkArchive(g: Galaxy) {
+  const a = g.archive!
+  record(a, 'people unions titles states faiths illness inheritance families')
+  const valid = (id: number) => integer(id, 0, a.people.length - 1)
+  const realm = (id: number) => integer(id, 0, g.factions.length - 1)
+  const turn = (n: number) => integer(n, 0, g.turn)
+  const faith = (id: number) => integer(id, 0, a.faiths.length - 1)
+  const flag = (b: boolean) => typeof b === 'boolean'
+  check([a.families, a.illness, a.inheritance].every(flag), 'dynasty options')
+  list(a.people, 1, 100000, 'family records')
+  list(a.states, g.factions.length, g.factions.length, 'state faiths')
+  list(a.faiths, 1, 256, 'religions')
+  check(a.states.every(faith), 'state religion')
+  for (const item of a.faiths) {
+    record(item, 'name doctrine head office')
+    name(item.name)
+    name(item.office)
+    check(doctrines.includes(item.doctrine) && (item.head === -1 || valid(item.head)), 'faith')
+  }
+  for (const [id, p] of a.people.entries()) {
+    record(p, 'name house realm born died portrait faith parents adopted legitimate health ill pregnancy')
+    name(p.name)
+    name(p.house)
+    check(
+      realm(p.realm) &&
+        integer(p.born, -100000, g.turn) &&
+        (p.died === null || integer(p.died, p.born, g.turn)) &&
+        integer(p.portrait, 0, 11) &&
+        faith(p.faith) &&
+        flag(p.legitimate) &&
+        flag(p.ill) &&
+        integer(p.health, 0, 100) &&
+        (p.died === null) === p.health > 0,
+      'person',
+    )
+    for (const pair of [p.parents, p.adopted]) {
+      list(pair, 0, 2, 'parents')
+      check(new Set(pair).size === pair.length && pair.every(n => valid(n) && n !== id), 'family ties')
+    }
+    const b = p.pregnancy
+    if (b !== null) {
+      record(b, 'other due legitimate')
+      check(
+        p.died === null &&
+          valid(b.other) &&
+          b.other !== id &&
+          flag(b.legitimate) &&
+          integer(b.due, g.turn + 1, g.turn + 9),
+        'pregnancy',
+      )
+    }
+  }
+  const visited = new Set<number>(),
+    path = new Set<number>()
+  function visit(k: number) {
+    if (visited.has(k)) return
+    check(!path.has(k) && path.size < 512, 'ancestry cycle')
+    path.add(k)
+    const p = a.people[k]!
+    for (const i of [...p.parents, ...p.adopted]) visit(i)
+    path.delete(k)
+    visited.add(k)
+  }
+  for (const i of a.people.keys()) visit(i)
+  const roster = new Set<number>()
+  g.factions.forEach((f, i) => {
+    for (const l of f.leaders) {
+      const k = l.person
+      check(
+        k !== undefined &&
+          valid(k) &&
+          !roster.has(k) &&
+          a.people[k]!.realm === i &&
+          a.people[k]!.died === null,
+        'officer identity',
+      )
+      roster.add(k!)
+    }
+  })
+  const married = new Set<number>()
+  list(a.unions, 0, 100000, 'marriages')
+  for (const u of a.unions) {
+    record(u, 'a b from end reason')
+    check(
+      valid(u.a) &&
+        valid(u.b) &&
+        u.a !== u.b &&
+        turn(u.from) &&
+        (u.end === null
+          ? u.reason === ''
+          : turn(u.end) && u.end >= u.from && ['Divorce', 'Widowed'].includes(u.reason)),
+      'marriage',
+    )
+    if (u.end === null)
+      for (const id of [u.a, u.b]) {
+        check(!married.has(id) && a.people[id]!.died === null, 'spouse')
+        married.add(id)
+      }
+  }
+  list(a.titles, 0, 10000, 'titles')
+  for (const t of a.titles) {
+    record(t, 'name realm holder law seat world reigns')
+    name(t.name)
+    check(
+      realm(t.realm) &&
+        laws.includes(t.law) &&
+        (t.holder === -1 || (valid(t.holder) && a.people[t.holder]!.died === null)) &&
+        (t.seat === -1 ? t.world === -1 : !!g.systems[t.seat]?.planets[t.world]),
+      'title',
+    )
+    list(t.reigns, 1, 100000, 'reigns')
+    for (const r of t.reigns) {
+      record(r, 'person turn')
+      check((r.person === -1 || valid(r.person)) && turn(r.turn), 'reign')
+    }
+    check(t.reigns.at(-1)!.person === t.holder, 'last ruler')
+  }
 }

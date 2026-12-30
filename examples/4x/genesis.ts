@@ -1,3 +1,6 @@
+import { temperateRadius, climates } from '@4xsimulator/sdk/model'
+import { change } from '@4xsimulator/sdk/culture'
+import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { newFinance } from '@4xsimulator/sdk/finance'
 import { MapProject, type Cell } from '@mapsimulator/sdk/model'
 import { initialLeaders } from '@4xsimulator/sdk/leaders'
@@ -6,9 +9,9 @@ import { economies, note, type Faction, type Galaxy, type Planet, type System } 
 // Name, species, government, colour, seal, policy and the capital of a new campaign.
 const founders = [
   ['Tideward Union', 'Nerai', 'Island assembly', '#63f5da', '◈', 'Pioneer', 'First Harbour'],
-  ['Cinder March', 'Vask', 'Marshalate', '#ff8365', '▲', 'Warlord', 'Kiln'],
+  ['Cinder March', 'Vask', 'Hereditary marshalate', '#ff8365', '▲', 'Warlord', 'Kiln'],
   ['Prism Archive', 'Iri', 'Peer council', '#bc9cff', '✦', 'Scholar', 'Mirrorlake'],
-  ['Golden Flotilla', 'Solaen', 'Chartered guild', '#ffcd64', '❖', 'Merchant', 'Crosswind'],
+  ['Golden Flotilla', 'Solaen', 'Merchant principality', '#ffcd64', '❖', 'Merchant', 'Crosswind'],
   ['Cloud Pact', 'Aurel', 'Aerie republic', '#7bbfff', '◇', 'Pioneer', 'High Water'],
   ['Moss Cantons', 'Luun', 'Root network', '#a2e06a', '✳', 'Scholar', 'Bramble'],
   ['Orchid Houses', 'Zethi', 'Elective monarchy', '#ff92d1', '♢', 'Merchant', 'Arbour'],
@@ -41,13 +44,12 @@ function names(roll: () => number) {
 }
 
 const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']
-const inner = ['Volcanic', 'Barren', 'Desert'] as const
-const temperate = ['Ocean', 'Garden', 'Desert'] as const
-const outer = ['Ice', 'Gas giant', 'Barren', 'Gas giant'] as const
+const inner = ['Volcanic', 'Toxic', 'Barren', 'Desert'] as const
+const temperate = ['Ocean', 'Garden', 'Desert', 'Forest', 'Tundra'] as const
+const outer = ['Ice', 'Gas giant', 'Barren', 'Gas giant', 'Crystal', 'Tundra'] as const
 
 // Approximate Earth-like irradiation radii in AU for the four stellar masses.
 // These seed the climates. An authored climate stays put when an orbit changes.
-const temperateRadius = { Gold: 1, Blue: 11.3, Red: 0.2, White: 2.28 }
 
 function nextOrbit(planets: Planet[], radius: number, roll: () => number) {
   const edge = Math.max(0, ...planets.map(p => p.orbit))
@@ -130,7 +132,10 @@ export function addFaction(g: Galaxy, system: number, planet: number): void {
     leaders: initialLeaders(index),
     design: { hull: 1, weapons: 1, drive: 1 },
   }
+  change(faction).climate = climates.indexOf(world.climate)
+  change(faction).portrait = index % 12
   g.factions.push(faction)
+  ensureFamilies(g)
   // Every planet keeps a garrison slot per empire, including dissolved empires.
   for (const star of g.systems) for (const p of star.planets) p.troops.push(0)
   for (const row of g.treaties) row.push('Peace')
@@ -244,6 +249,7 @@ export function populate(map: MapProject, count: number): Galaxy {
   const homes = capitals(galaxy, count)
   for (const [i, s] of systems.entries()) {
     const capital = homes.includes(i)
+    if (!capital && i % 7 === 0) s.star = (['Binary', 'Amber', 'Pulsar'] as const)[i % 3]!
     const length = Math.max(capital ? 4 : 3, 3 + Math.floor(roll() * 5))
     addPlanet(galaxy, i)
     if (capital) s.planets[0]!.orbit = temperateRadius[s.star]
@@ -253,7 +259,7 @@ export function populate(map: MapProject, count: number): Galaxy {
     const s = systems[id]!
     const home = s.planets[0]!
     home.name = founders[index]![6]
-    home.climate = 'Garden'
+    home.climate = climates[[2, 4, 9, 0, 3, 7, 10, 6, 8, 1, 5, 2][index]!]!
     home.size = 7
     home.richness = 4
     home.focus = 'Industry'
