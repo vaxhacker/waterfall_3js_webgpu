@@ -141,7 +141,9 @@ test('the packaged room carries both ears across silent partitions and drains af
     at = end
   }
   const expected = ears(out[0].length, () => 0)
-  expected.forEach((ear, i) => ear.set(input[i], delay))
+  expected.forEach((ear, i) => {
+    ear.set(input[i], delay)
+  })
   assert.ok(worst(out, expected) < 1e-6)
   assert.ok(out.every(ear => ear.subarray(delay + 2 * m.roomSlice).every(v => v === 0)))
 })
