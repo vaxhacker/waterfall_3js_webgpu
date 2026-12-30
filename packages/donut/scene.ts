@@ -8,7 +8,6 @@ import {
   ringCentre, setSpreadNow, SHAPES, SHAPE_IDS, spreadNow, storedPair,
   type ShapeInfo, type Preset, type ShapeId, type Spread, type Term, type UV,
 } from '@waterfallsim/donut/math'
-import { cyclesAlong } from '@waterfallsim/donut/math/analyse'
 import { amountPlusOne } from '@waterfallsim/donut/math/row'
 import { SPREADS } from '@waterfallsim/donut/math/spreads'
 
@@ -157,11 +156,7 @@ export function transition(m: Mix | null) {
 export function sceneShape(s:Scene):ShapeInfo {
   const m = transition(s.mix)
   if (!m) return SHAPES[s.shapeId]
-  const [a,b] = ([[m.source,m.a],[m.target,m.b]] as const).map(([id,deck]) => sample(deck,() => ({
-    u:cyclesAlong(SHAPES[id],deck.terms,'u'),v:cyclesAlong(SHAPES[id],deck.terms,'v') }))) as [UV,UV]
-  const swap = m.style.match==='Swap axes'
-  return {...transitionChart(m),fieldAt:(u,v)=>readPoint(s,{u,v}),
-    cycles:{u:Math.max(a.u,swap?b.v:b.u),v:Math.max(a.v,swap?b.u:b.v)}}
+  return {...transitionChart(m),fieldAt:(u,v)=>readPoint(s,{u,v})}
 }
 
 /** Complete native readings and their local weights at a material point. */

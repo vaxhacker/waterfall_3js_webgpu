@@ -109,40 +109,6 @@ export function morphPoint(m:ShapeTransition,p:UV):[number,number,number] {
   return deformXYZ(style,unit.u,unit.v,localMix(style,t,unit.u,unit.v),...a,...b)
 }
 
-/** The most waves a morph can put over the whole of each coordinate. A front counts for the places it
- * sets off and arrives. How steep it is there is left to the measuring, which halves its steps. */
-function waviness(style:MorphStyle) {
-  const [u,v] = {
-    Together:[0,0],'Along U':[2,0],'Along V':[0,2],Diagonal:[1,1],'From center':[2,2],'From edges':[2,2],
-    Wave:[2*style.waves,0],
-  }[style.front] as [number,number]
-  return {u:3+(style.ripple?style.waves:0)+u,v:3+Math.abs(style.twist)/360+v}
-}
-
-/** A front can turn round between three places on a line, and leave a narrow band that none of them is in.
- * Where it turns is known. The answer is how far the mix there is from any mix the three have. */
-function hiddenFront(m:ShapeTransition) {
-  const {style,t,source} = m
-  if (style.delay===0 || !['Wave','From center','From edges'].includes(style.front)) return
-  return (from:UV,half:UV,to:UV) => {
-    const [a,b,c] = [from,half,to].map(p => unitUV(source,p)) as [UV,UV,UV]
-    // Paths run on past the end of a coordinate that wraps.
-    const turn = Math.floor(b.u), du = c.u-a.u, dv = c.v-a.v
-    const mix = (p:UV) => localMix(style,t,p.u-turn,p.v)
-    let bend:UV|undefined
-    if (style.front==='Wave') {
-      const next = Math.ceil(Math.min(a.u,c.u)*2*style.waves)/(2*style.waves)
-      if (next<Math.max(a.u,c.u)) bend = {u:next,v:b.v}
-    } else {
-      const along = -((a.u-turn-.5)*du+(a.v-.5)*dv)/(du*du+dv*dv)
-      if (along>0 && along<1) bend = {u:a.u+along*du,v:a.v+along*dv}
-    }
-    if (!bend) return 0
-    const x = mix(bend), seen = [mix(a),mix(b),mix(c)]
-    return Math.max(0,x-Math.max(...seen),Math.min(...seen)-x)
-  }
-}
-
 /** Only identify edges when both surfaces and the deformation agree.
  * An opening seam remains two distinct edges for picking and measuring. */
 export function transitionChart(m:ShapeTransition): ShapeInfo {
@@ -156,5 +122,5 @@ export function transitionChart(m:ShapeTransition): ShapeInfo {
   const wrapsU = a.u.wraps && (swap?b.v:b.u).wraps && !alongU && (!strip || mirror)
   const wrapsV = a.v.wraps && (swap?b.u:b.v).wraps && !alongV && !style.twist && !strip
   return {...a, family:a.family==='strip' && !wrapsU?'tube':a.family,
-    u:{...a.u,wraps:wrapsU},v:{...a.v,wraps:wrapsV},detail:waviness(style),hidden:hiddenFront(m),point:(u,v)=>morphPoint(m,{u,v})}
+    u:{...a.u,wraps:wrapsU},v:{...a.v,wraps:wrapsV},point:(u,v)=>morphPoint(m,{u,v})}
 }
