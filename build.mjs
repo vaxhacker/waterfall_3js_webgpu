@@ -123,11 +123,11 @@ if (verified) {
   // The app can prepare its own pipelines if the early script is late.
   const startup = [
     `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
-    `<script>${opening}</script>`,
+    // The loader consumes one real response. A second fetch preload can
+    // lose the atlas body on an immediate retry in Chrome.
+    `<script data-starter="${starter}">${opening}</script>`,
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
-    // Let the material loader fetch the atlas itself. Chrome can lose the
-    // body of a preloaded atlas on an immediate retry after a network error.
     `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${geometry}">`,
     `<script type="module" src="${script}"></script>`,
   ].join('')
@@ -194,7 +194,7 @@ if (verified) {
     standalone.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script><script>${opening}</script>${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   // Share the CI browser build with the Pages check. Local browser suites

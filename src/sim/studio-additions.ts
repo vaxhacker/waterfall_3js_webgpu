@@ -9,7 +9,7 @@ import { warmStation } from '@waterfallsim/studio/scene/audiowarmer-catalog'
 import { flightStation } from '@waterfallsim/studio/scene/flight-design'
 import { glue, glueStation } from '@waterfallsim/studio/scene/glue-design'
 import { converter, converterStation } from '@waterfallsim/studio/scene/converter-design'
-import { insertDefaults, insertOwners } from '@waterfallsim/studio/scene/insert-design'
+import { insertDefaults, insertKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
 import { tape, tapeIds, tapeKey, tapeStation } from '@waterfallsim/studio/scene/tape-design'
 
 // A new dial on an existing effect produces one address per strip. Keep each
@@ -18,36 +18,47 @@ import { tape, tapeIds, tapeKey, tapeStation } from '@waterfallsim/studio/scene/
 const tapeFields = Object.keys(tapeStation) as (keyof typeof tapeStation)[]
 const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults, ...glue.defaults }
 export const studioAdditions = new Map<string, number>()
-function register(keys: readonly string[]) {
-  const fields = new Set(keys)
-  for (const [key, value] of Object.entries(direct)) if (fields.has(key)) studioAdditions.set(key, value)
-  for (const [key, value] of Object.entries(insertDefaults)) {
+const firstBank = register()
+
+// Walk the rack once. Each group keeps the direct addresses first, then
+// the per-strip addresses in their original order, regardless of field order.
+function register() {
+  type Group = [string, number][]
+  const byField = new Map<string, Group>()
+  function group(keys: readonly string[]) {
+    const entries: Group = []
+    for (const key of keys) if (!byField.has(key)) byField.set(key, entries)
+    return entries
+  }
+  const initial = [
+    group(tapeIds.flatMap(id => tapeFields.map(key => tapeKey(id, key)))),
+    group(Object.keys(converterStation)),
+    group(Object.keys(flightStation)),
+  ]
+  const effects = [
+    group(Object.keys(warmStation)),
+    group(Object.keys(vintageRoom.defaults)),
+    group(Object.keys(echoReel.defaults)),
+    group(riptideFields),
+    group(mistbankFields),
+    group(undertowFields),
+    group(Object.keys(glueStation)),
+    group(tapeIds.flatMap(id => serviceKeys.map(key => tapeKey(id, key)))),
+    group(Object.keys(physicalHeads.defaults)),
+    group(rotorFields),
+  ]
+  for (const [key, value] of Object.entries(direct)) byField.get(key)?.push([key, value])
+  for (const key of insertKeys) {
     const owner = insertOwners.get(key)
     if (!owner) throw new Error(`Missing insert owner for ${key}`)
     // Later strips save their whole rack together, after these banks.
-    if (owner.id !== 'NoiseMachine' && fields.has(owner.key)) studioAdditions.set(key, value)
+    if (owner.id !== 'NoiseMachine') byField.get(owner.key)?.push([key, insertDefaults[key]])
   }
+  for (const entries of initial) for (const [key, value] of entries) studioAdditions.set(key, value)
+  const boundary = studioAdditions.size
+  for (const entries of effects) for (const [key, value] of entries) studioAdditions.set(key, value)
+  return boundary
 }
-
-register(tapeIds.flatMap(id => tapeFields.map(key => tapeKey(id, key))))
-register(Object.keys(converterStation))
-register(Object.keys(flightStation))
-const firstBank = studioAdditions.size
-register(Object.keys(warmStation))
-register(Object.keys(vintageRoom.defaults))
-register(Object.keys(echoReel.defaults))
-register(riptideFields)
-register(mistbankFields)
-register(undertowFields)
-
-// Glue already has a place in each rack. Append only its two new controls
-// after all earlier insert banks, never beside the original Glue settings.
-register(Object.keys(glueStation))
-
-// A separate pass preserves every existing per-strip address.
-register(tapeIds.flatMap(id => serviceKeys.map(key => tapeKey(id, key))))
-register(Object.keys(physicalHeads.defaults))
-register(rotorFields)
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

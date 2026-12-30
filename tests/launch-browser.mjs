@@ -293,9 +293,14 @@ export async function checkOfflineLaunch(browser) {
     })
     // Hold the first frame so the cover remains visible on a fast GPU.
     await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => new Promise(() => {}) } })
+      window.offlineRequests = []
+      Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => {
+        window.offlineRequests.push(document.getElementById('cascade-museum') ? 'after archive' : 'before archive')
+        return new Promise(() => {})
+      } } })
     })
     await page.goto(url, { timeout: 60000 })
+    assert.deepEqual(await page.evaluate(() => window.offlineRequests), ['before archive'])
     const cover = page.locator('launch-status')
     const video = cover.locator('video')
     await video.waitFor({ state: 'attached' })

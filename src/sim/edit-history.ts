@@ -5,7 +5,7 @@ import { formerScene, presetIndex } from '@waterfallsim/studio/scene/config'
 import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
 import { depthDefaults, fittedLandscape } from '@waterfallsim/studio/scene/later-settings'
 import { realFalls } from '@waterfallsim/studio/scene/real-falls'
-import { defaults, preset, presets, presetView, type Settings } from '@waterfallsim/studio/scene/settings'
+import { defaults, settingNames, preset, presets, presetView, type Settings } from '@waterfallsim/studio/scene/settings'
 import { surgeChoices, surgeShape } from '@waterfallsim/studio/scene/surge-kinds'
 
 export type Values = { readonly [K in keyof Settings]?: Settings[K] | undefined }
@@ -78,7 +78,7 @@ export interface Line extends HistoryCursor {
 // The display keeps these when another scene opens, and the oscillators
 // rewrite their clock to stay in phase. None of them is an edit.
 const outside = new Set<string>(['lfoClock', 'size', 'quality', 'hdr'])
-const keys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) => !outside.has(key))
+const keys = settingNames.filter((key) => !outside.has(key))
 /** What a scene sets itself. The display keeps its own. */
 const own = (index: number): Values => {
   const scene = presetView(index)

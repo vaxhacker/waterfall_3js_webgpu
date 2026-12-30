@@ -323,6 +323,41 @@ test('no phone, tablet or software adapter starts compiling before the app asks'
   }
 })
 
+test('only the matching atlas can claim an early download, including a failed one', async t => {
+  const original = new Map()
+  const set = (name, value) => {
+    original.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+  }
+  t.after(() => {
+    for (const [name, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete globalThis[name]
+    }
+  })
+  const adapter = { features: new Set(), limits: { maxTextureDimension2D: 8192 }, requestDevice: async () => ({}) }
+  set('navigator', { gpu: { requestAdapter: async () => adapter } })
+  set('waterfallOpening', undefined)
+  set('Worker', undefined)
+  set('location', { protocol: 'https:' })
+  set('document', { baseURI: 'https://example.test/nested/', addEventListener() {} })
+  const requests = []
+  set('fetch', async (url, options) => {
+    requests.push([url, options.priority])
+    if (requests.length === 1) throw Error('Connection lost')
+    return new Response('atlas')
+  })
+  m.startOpening('assets/start.webp')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(m.takeStarter('assets/other.webp'), undefined)
+  await assert.rejects(m.takeStarter('./assets/start.webp'), /Connection lost/)
+  assert.equal(m.takeStarter('assets/start.webp'), undefined)
+  m.startOpening('assets/start.webp')
+  assert.equal(await (await m.takeStarter('./assets/start.webp')).text(), 'atlas')
+  assert.equal(m.takeStarter('assets/start.webp'), undefined)
+  assert.deepEqual(requests, Array(2).fill(['https://example.test/nested/assets/start.webp', 'low']))
+})
+
 test('a computer asks twice for its graphics before it gives up, and a phone once', async t => {
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   t.after(() => { if (before) Object.defineProperty(globalThis, 'navigator', before); else delete globalThis.navigator })

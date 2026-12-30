@@ -167,6 +167,7 @@ import { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
 import type { SentSurge } from '@waterfallsim/studio/ui/lip-launcher'
 import type { PoolTap } from '@waterfallsim/studio/ui/pool-basin'
 import { prepareBehindOpening } from '@waterfallsim/studio/ui/behind-opening'
+import { once } from '@waterfallsim/studio/scene/once'
 import { warmFonts } from '@waterfallsim/studio/ui/warm-fonts'
 import { handheldScreen } from '@waterfallsim/studio/graphics/first-device'
 import '@waterfallsim/studio/ui/instrument-menu'
@@ -2453,14 +2454,17 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.lab.invalidate()
     })
     const launch = this.querySelector<LaunchStatus>('launch-status')
+    // Leave the connection and main thread to the first picture. Opening
+    // an editor directly still requests it immediately.
+    const prepareEditors = once(prepareBehindOpening)
     let revealed = 0
     this.lab.onStats = () => {
       if (this.tour && !this.broadcast.active) this.keepScene()
       if (!revealed && this.lab.ready) {
         revealed = performance.now()
         report('ready', revealed)
-        // Phones and tablets keep the opening's memory for the first picture.
-        if (handheldScreen()) prepareBehindOpening()
+        // Mobile devices and visits without a live preview start here.
+        prepareEditors()
         const shown = launch?.reveal(!this.lab.pacer.software)
         if (openingNotice) void Promise.resolve(shown).then(() => {
           // A newer warning takes precedence. The restore was already logged.
@@ -2479,6 +2483,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.requestUpdate()
     }
     this.lab.onLoadingView = (visible, finished) => {
+      if (visible && !revealed && !handheldScreen()) prepareEditors()
       // A superseded opening has no full picture behind it yet.
       if (!revealed && !finished) launch?.toggleAttribute('live', visible)
       this.loadingView = visible
@@ -2546,7 +2551,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (this.isConnected) await this.lab.start(this.canvas)
     }
     void startup().catch((error) => this.lab.onError(String(error), error))
-    if (!handheldScreen()) prepareBehindOpening()
     this.connectInputs()
     window.addEventListener('resize', this.updateLayout)
     document.addEventListener('fullscreenchange', this.updateLayout)
