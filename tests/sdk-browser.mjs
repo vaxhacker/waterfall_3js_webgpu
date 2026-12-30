@@ -1084,7 +1084,7 @@ export async function checkStudioBrowser(folder) {
       await open('map')
       await mapChecks(page, mobile)
       // A narrow viewport alone cannot dispatch taps. Keep touch emulation
-      // local to this launcher so the shared desktop keeps its mouse input.
+      // local to these launchers so the shared desktop keeps its mouse input.
       const demoPage = await browser.newPage({
         offline: true, hasTouch: mobile, viewport: page.viewportSize(), serviceWorkers: 'block',
       })
@@ -1092,12 +1092,12 @@ export async function checkStudioBrowser(folder) {
         demoPage.on('pageerror', error => errors.push(error.message))
         await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
         await calaChecks(demoPage, mobile)
+        await demoPage.goto(pathToFileURL(resolve(folder, 'local', '4x.html')).href)
+        await fourXChecks(demoPage, mobile)
       } finally {
         await demoPage.close()
       }
       console.log('Passed installed MapSimulator on', mobile ? 'phone' : 'desktop')
-      await open('4x')
-      await fourXChecks(page, mobile)
     }
     await page.setViewportSize({ width: 1152, height: 768 })
     await open('waterfall')

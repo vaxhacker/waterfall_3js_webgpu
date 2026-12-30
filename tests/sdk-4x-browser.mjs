@@ -20,6 +20,12 @@ async function open(page, title) {
   await page.getByRole('region', { name: title, exact: true }).waitFor()
 }
 
+async function openDesigner(page) {
+  // The narrow toolbar drops the Design pin. Apps still exposes the full editor.
+  if (page.viewportSize().width <= 365) await open(page, 'Empire Designer')
+  else await button(page, 'Empire Designer').click()
+}
+
 export async function fourXChecks(page, mobile) {
   await page.waitForFunction(() => window.fourXSimulator?.bridge.position(0))
   await workspaceChecks(page)
@@ -59,7 +65,7 @@ export async function fourXChecks(page, mobile) {
   const winter = await desk(page)
   assert.equal(winter.game.turn, start.game.turn + 1)
   assert.ok(world(winter).surface.temperature < world(cooling).surface.temperature)
-  await button(page, 'Empire Designer').click()
+  await openDesigner(page)
   const habitat = page.locator('#desktop-designer')
   await habitat.getByLabel('Design empire', { exact: true }).selectOption(String(world(winter).owner))
   await habitat.locator('[data-tool="3"]').click()
@@ -534,7 +540,7 @@ async function designerChecks(page) {
   const start = (await desk(page)).game
   const subject = start.factions.findIndex((f, i) => !f.extinct && i !== start.player)
   assert.ok(subject >= 0)
-  await button(page, 'Empire Designer').click()
+  await openDesigner(page)
   const studio = page.locator('#desktop-designer')
   const panel = studio.locator('[data-panel="designer"]')
   if (start.factions.length < 12) {
@@ -630,7 +636,7 @@ async function designerChecks(page) {
   await button(page, 'Undo').click()
   assert.deepEqual((await desk(page)).game, start)
 
-  await button(page, 'Empire Designer').click()
+  await openDesigner(page)
   await button(studio, 'Templates').click()
   await button(studio, 'Capture template').click()
   const editor = studio.locator('textarea')
