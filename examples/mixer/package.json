@@ -62,7 +62,8 @@
 		"./devices/octaslice": "./waterfallmusic/devices/octaslice.ts",
 		"./devices/bufferbend": "./waterfallmusic/devices/bufferbend.ts",
 		"./devices/strataforge": "./waterfallmusic/devices/strataforge.ts",
-		"./devices/vitreous": "./waterfallmusic/devices/vitreous.ts"
+		"./devices/vitreous": "./waterfallmusic/devices/vitreous.ts",
+		"./devices/cracklebank": "./waterfallmusic/devices/cracklebank.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -139,7 +140,8 @@
 		"waterfallmusic/devices/octaslice.ts",
 		"waterfallmusic/devices/bufferbend.ts",
 		"waterfallmusic/devices/strataforge.ts",
-		"waterfallmusic/devices/vitreous.ts"
+		"waterfallmusic/devices/vitreous.ts",
+		"waterfallmusic/devices/cracklebank.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

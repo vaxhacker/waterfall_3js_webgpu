@@ -41,6 +41,7 @@ export const deviceChecks = {
   bufferbend: () => import('./bufferbend.mjs'),
   strataforge: () => import('./strataforge.mjs'),
   vitreous: () => import('./vitreous.mjs'),
+  cracklebank: () => import('./cracklebank.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
