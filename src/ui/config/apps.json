@@ -1351,5 +1351,16 @@
     ],
     "use": "Build a voice by tuning and mixing eight partials.",
     "lore": "Eight painted pipes warm in the desert sun."
+  },
+  "foldwater": {
+    "words": "waterfall instrument bend fold sine wave while watching shape change",
+    "glyph": "M2 12l4-7 4 14 4-14 4 14 4-7M2 2h20M2 22h20",
+    "tags": [
+      "audio",
+      "instrument",
+      "foldwater"
+    ],
+    "use": "Bend and fold a sine wave while watching its shape change.",
+    "lore": "Saltwater candy stretches under the boardwalk."
   }
 }
