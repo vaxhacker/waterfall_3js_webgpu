@@ -38,7 +38,7 @@ const dials: Dial[] = [
   dial('bend', 'Pitch bend', -100, 100, '%'),
   dial('range', 'Bend range', 2, 12, ' st'),
   dial('wheel', 'Mod wheel', 0, 100, '%'),
-  dial('depth', 'Wheel → 2', -100, 100, '%'),
+  dial('depth', 'Partial 2 wheel depth', -100, 100, '%'),
   dial('selected', 'Edit partial', 1, 8, '', true),
   dial('solo', 'Solo selection', 0, 1, '', true),
   ...springs.map(n => dial('level' + n, 'Level ' + n, 0, 127, '', true)),
