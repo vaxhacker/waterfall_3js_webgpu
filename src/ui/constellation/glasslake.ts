@@ -102,7 +102,6 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
     const point = { slot: selected, height: amount }
     change(stroke(pitch, point, point))
   }
-  const instructions = 'Drag across the glass to draw. Left and right select a sine. Up and down adjust it.'
   return html`<div style="display:flex;background:#0c2430;border-block:2px solid #091517;box-shadow:0 1px #b2d6bd77">
     <div style="width:36px;flex:none;position:relative;color:#b5dcd4;font:10px monospace" aria-hidden="true">
       ${marks.map(mark => html`<span style=${`position:absolute;right:4px;top:${100 * guide(mark) / 128}%;transform:translateY(-50%)`}>${mark}</span>`)}
@@ -110,7 +109,7 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
     <div tabindex="0" role="slider" aria-label=${`${label} contour, sine ${selected}`} aria-orientation="vertical"
       aria-valuemin=${pitch ? lowHz : 0} aria-valuemax=${pitch ? highHz : 1} aria-valuenow=${current}
       aria-valuetext=${pitch ? `${current} hertz at A2` : `${current} amplitude`}
-      aria-description=${instructions} title=${instructions}
+      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
       style="flex:1;min-width:0;touch-action:none;user-select:none;cursor:crosshair;outline-offset:-3px"
       @pointerdown=${start} @keydown=${keys}>
       <svg viewBox="0 0 512 128" preserveAspectRatio="none" aria-hidden="true"
@@ -177,7 +176,7 @@ function pane(state: Face, pitch: boolean) {
   const tune = (hz: number) => change({ [`hz${selected}`]: tuneHz(hz), tuneSlot: selected })
   return html`<section aria-label=${label}>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));align-items:center;gap:6px 12px;padding:7px 8px;background:linear-gradient(#345152,#1e363c);border-top:1px solid #7d9283">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px">
         <span style="display:flex;align-items:center;gap:5px;font:600 13px Georgia,serif;letter-spacing:.4px;color:#ffe3a4">
           <svg width="20" height="24" viewBox="0 0 20 24" aria-hidden="true">
             <path d="M10 1L19 12 10 23 1 12Z" fill="#123544" stroke="#edcc89"/>

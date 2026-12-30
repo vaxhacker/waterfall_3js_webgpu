@@ -163,6 +163,7 @@ export function createBank(context: BaseAudioContext, output: AudioNode): Proces
 }
 
 export const device: Module = {
+  tone: ['count', 'spread', 'glide', 'volume'],
   id: 'glasslake',
   title: 'Lake-O-Phone',
   kind: 'instrument',
