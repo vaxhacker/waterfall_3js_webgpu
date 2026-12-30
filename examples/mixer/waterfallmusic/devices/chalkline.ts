@@ -551,7 +551,7 @@ export const device: Device = {
   kind: 'instrument',
   surface: '#412724',
   accent: '#ffcb80',
-  help: 'Hold notes to play the path. Drag to set a slice and repeat count. Trace draws across unpinned cells. Slate has eight sounds. Empty pads rest.',
+  help: 'Hold notes to play the path. Drag to set a slice and repeat count. Trace draws across unpinned cells. Slate has eight sounds.',
   dials,
   presets: [
     { name: 'Mineral dust', patch: {} },
