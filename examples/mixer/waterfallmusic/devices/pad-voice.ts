@@ -167,7 +167,8 @@ export type PadStart = {
   frames?: number
 }
 export type PadMessage =
-  | { type: 'up' | 'stop' }
+  | { type: 'up' }
+  | { type: 'stop' }
   | { type: 'update'; patch: Patch; tempo: number }
   | { type: 'expression'; wheel: number; pressure: number; bend: number }
 // The full sampler enforces a 1% minimum trim. A chop can be much
