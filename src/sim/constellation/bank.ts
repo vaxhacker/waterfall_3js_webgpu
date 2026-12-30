@@ -26,6 +26,7 @@ import { device as sprayglass } from '@waterfallsim/studio/scene/constellation/s
 import { device as eddyfield } from '@waterfallsim/studio/scene/constellation/eddyfield'
 import { device as compassrose } from '@waterfallsim/studio/scene/constellation/compassrose'
 import { device as wavebuoys } from '@waterfallsim/studio/scene/constellation/wavebuoys'
+import { device as headwater } from '@waterfallsim/studio/scene/constellation/headwater'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -57,6 +58,7 @@ export const devices: Record<string, Module> = {
   eddyfield,
   compassrose,
   wavebuoys,
+  headwater,
 }
 
 export type Id = string

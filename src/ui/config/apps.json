@@ -1615,5 +1615,16 @@
     ],
     "use": "Sample different points on one moving wave and hold selected outputs.",
     "lore": "Mooring lines pull the band into time."
+  },
+  "headwater": {
+    "words": "waterfall modulator slow oscillator dial capture motion automation",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "modulator",
+      "headwater"
+    ],
+    "use": "Map a slow oscillator to a dial and capture the motion as automation.",
+    "lore": "A moving pencil marks a strip of paper."
   }
 }

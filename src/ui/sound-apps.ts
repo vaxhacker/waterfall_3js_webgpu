@@ -147,6 +147,11 @@ export const soundApps = [
     active: s => s.constellation?.wavebuoys?.on ? 'Buoy Band' : '',
   }),
   defineApp({
+    id: 'headwater', group: 'Sound', element: 'headwater-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.headwater?.on ? 'Headwater Hi-Fi' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
