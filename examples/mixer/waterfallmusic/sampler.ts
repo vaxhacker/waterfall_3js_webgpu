@@ -5,8 +5,7 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
-import { SampleLibrary, decodeSample, type SampleMatch } from '@waterfallmusic/sdk/library'
-import '@waterfallmusic/sdk/sample-shelf'
+import { SampleLibrary, type SampleMatch } from '@waterfallmusic/sdk/library'
 import { legoweltBanks } from '@waterfallmusic/sdk/legowelt'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
@@ -163,8 +162,14 @@ export class MidiSampler extends EventTarget {
 
   /** Snapshot linked sources once for an instrument render. Keep file names,
    * handles and writable references out of device patches. */
+  private pool?: {
+    pads: Bank['pads']
+    sources: { id: string; rate: number; left: Float32Array; right: Float32Array }[]
+  }
   instrumentSources() {
-    return padNumbers.flatMap(n => {
+    const { pads } = this.history.value
+    if (this.pool?.pads === pads) return this.pool.sources
+    const sources = padNumbers.flatMap(n => {
       const slot = this.slot(n)
       if (!slot) return []
       const { source } = slot
@@ -172,6 +177,8 @@ export class MidiSampler extends EventTarget {
       const right = source.channels[1]?.slice() ?? left
       return [{ id: 'pad-' + n, rate: source.sampleRate, left, right }]
     })
+    this.pool = { pads, sources }
+    return sources
   }
   waveform(pad: number): readonly number[] {
     return this.slot(pad)?.source.peaks ?? []
@@ -418,10 +425,14 @@ type Trim = Pick<SampleSettings, 'start' | 'end'>
 
 /** Selection and unfinished trim gestures belong to the view, never to the bank. */
 export class SamplerPanel extends SequencePanel {
-  static override properties = { ...SequencePanel.properties, sampler: { attribute: false } }
+  static override properties = {
+    ...SequencePanel.properties,
+    sampler: { attribute: false },
+    capture: { attribute: false },
+  }
   declare sampler: MidiSampler
   private selected = 1
-  private request = 0
+  declare capture: (() => AudioBuffer) | undefined
   private message = ''
   private dragging?: { id: number; edge: keyof Trim; frames: number; trim: Trim }
   private dialing = false
@@ -437,13 +448,7 @@ export class SamplerPanel extends SequencePanel {
     }
   }
 
-  private loadPreset = (bank: string) => {
-    this.sampler.loadBank(bank)
-    this.select(1)
-  }
-  private loadSound = (pad: number, bank: string, slot: number) => this.sampler.loadSound(pad, bank, slot)
   private refreshBank = () => {
-    this.request++
     this.message = ''
     this.cancelTrim()
     this.requestUpdate()
@@ -480,22 +485,12 @@ export class SamplerPanel extends SequencePanel {
     this.refreshBank()
   }
 
-  private load = async (e: Event) => {
-    const picker = e.currentTarget as HTMLInputElement
-    const file = picker.files?.item(0)
-    if (!file) return
-    picker.value = ''
-    const pad = this.selected
-    const request = ++this.request
-    this.message = 'Decoding audio…'
-    this.requestUpdate()
+  private capturePad = () => {
+    if (!this.capture) return
     try {
-      const buffer = await decodeSample(file)
-      // A later choice, edit, undo or closing this window supersedes a pending decode.
-      if (request === this.request) this.sampler.loadBuffer(pad, buffer)
+      this.sampler.loadBuffer(this.selected, this.capture())
     } catch (error) {
-      if (request !== this.request) return
-      this.message = error instanceof RangeError ? error.message : 'Could not decode audio. Try a WAV file.'
+      this.message = error instanceof Error ? error.message : 'Could not sample WF-33.'
       this.requestUpdate()
     }
   }
@@ -582,7 +577,7 @@ export class SamplerPanel extends SequencePanel {
     if (!pad)
       return html`<div class="empty">
       <strong>Pad ${digits(n)} is empty</strong>
-      <span>Load audio to trim and tune this pad.</span>
+      <span>${this.capture ? 'Sample a pattern from WF-33, then trim and tune it.' : 'No take on this pad.'}</span>
       <span>Mono or stereo · up to ${maxSeconds} seconds · session only</span>
     </div>`
     const origin = bank.origin(n)
@@ -667,16 +662,18 @@ export class SamplerPanel extends SequencePanel {
           <button ?disabled=${!bank.canRedo} @click=${() => bank.redo()}>Redo</button>
         </div>
       </div>
-      <sample-shelf .library=${bank.library} .pad=${pad} .onBank=${this.loadPreset} .onSound=${this.loadSound}></sample-shelf>
       <div role="status">${this.message}</div>
       <div class="deck">
         <section>${this.pads()}<footer>● Loaded · ○ Empty · × Hits per cycle</footer></section>
         <section class="editor">
           <div class="tools">
             <b>Pad ${digits(pad)} · ${route}</b>
-            <input type="file" accept="audio/*" hidden @change=${this.load}>
-            <button class="load" @click=${() => this.renderRoot.querySelector<HTMLInputElement>('.tools input')?.click()}>
-              ${loaded ? 'Replace audio' : 'Load audio'}</button>
+            ${
+              this.capture
+                ? html`<button class="load" @click=${this.capturePad}
+              title="Copy the current WF-33 pattern to this pad. Undo restores the previous take.">Sample WF-33</button>`
+                : null
+            }
             <button ?disabled=${!loaded} aria-pressed=${this.sampler.auditioning} @click=${this.auditionPad}>${this.sampler.auditioning ? 'Stop preview' : 'Preview'}</button>
             <button ?disabled=${!loaded} @click=${() => bank.clear(pad)}>Clear</button>
           </div>
@@ -764,13 +761,18 @@ export class SamplerPanel extends SequencePanel {
 
 if (!customElements.get('midi-sampler')) customElements.define('midi-sampler', SamplerPanel)
 
-export function samplerApp(sampler: MidiSampler, sequence: StepSequence): DesktopApp {
+export function samplerApp(
+  sampler: MidiSampler,
+  sequence: StepSequence,
+  capture?: () => AudioBuffer,
+): DesktopApp {
   return {
     id: 'sampler',
     title: 'Sampler',
     description: 'Trim a sample, build a 16-pad kit or play one pad across the MIDI range.',
     icon: 'sound',
     width: 820,
-    view: () => html`<midi-sampler .sampler=${sampler} .sequence=${sequence}></midi-sampler>`,
+    view: () =>
+      html`<midi-sampler .sampler=${sampler} .sequence=${sequence} .capture=${capture}></midi-sampler>`,
   }
 }

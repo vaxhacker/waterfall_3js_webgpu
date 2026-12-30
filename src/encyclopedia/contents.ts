@@ -1,6 +1,7 @@
 import { isFall, regions, subjects, type Entry, type Region, type Subject } from '@waterfallsim/studio/encyclopedia/entry'
 import { entries } from '@waterfallsim/studio/encyclopedia'
 import { lava } from '@waterfallsim/studio/encyclopedia/lava'
+import { modeling } from '@waterfallsim/studio/encyclopedia/modeling'
 import { rivers } from '@waterfallsim/studio/encyclopedia/rivers'
 import { rock } from '@waterfallsim/studio/encyclopedia/rock'
 import { find, fold, type Filters } from '@waterfallsim/studio/encyclopedia/search'
@@ -13,11 +14,12 @@ export interface Chapter {
   articles: readonly Entry[]
 }
 
-export const topics: readonly Subject[] = ['water', 'rivers', 'rock', 'lava', 'falls']
+export const topics: readonly Subject[] = ['water', 'rivers', 'modeling', 'rock', 'lava', 'falls']
 export const places = Object.keys(regions) as Region[]
 const sections: readonly Chapter[] = [
   { title: subjects.water.title, articles: water },
   { title: subjects.rivers.title, articles: rivers },
+  { title: subjects.modeling.title, articles: modeling },
   { title: subjects.rock.title, articles: rock },
   { title: subjects.lava.title, articles: lava },
   ...places.map((region) => ({

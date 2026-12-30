@@ -4,6 +4,7 @@ import * as bow from '@waterfallsim/studio/ui/encascada/pictures/bow'
 import * as channel from '@waterfallsim/studio/ui/encascada/pictures/channel'
 import * as columns from '@waterfallsim/studio/ui/encascada/pictures/columns'
 import * as falling from '@waterfallsim/studio/ui/encascada/pictures/falling'
+import * as miniature from '@waterfallsim/studio/ui/encascada/pictures/miniature'
 import { beds, broadFall, columnWall, dapple, melt } from '@waterfallsim/studio/ui/encascada/pictures/montage'
 import * as pool from '@waterfallsim/studio/ui/encascada/pictures/pool'
 import * as power from '@waterfallsim/studio/ui/encascada/pictures/power'
@@ -24,6 +25,7 @@ export const diagramPictures: Record<Diagram, PaintKey> = {
   retreat: plate(retreat.size, (c) => retreat.paintRetreat(c, { cut: 10715, cap: 30, strength: 1, account: 'beam' }, 4), 1.1, [0.7, 0.7]),
   falling: plate(falling.size, (c) => falling.paintFalling(c, { height: 51, drop: 3, time: 2.4 }, 4), 1.05, [0.4, 0.6]),
   channel: plate(channel.size, (c) => channel.paintChannel(c, { width: 14, depth: 1.6, speed: 2.2 }, 4)),
+  miniature: plate(miniature.size, (c) => miniature.paintMiniature(c, miniature.example, 4)),
   pool: plate(pool.size, (c) => pool.paintPool(c, { height: 51, perMeter: 3.8, depth: 14, stone: 1.4 }, 4)),
   bow: plate(bow.size, (c) => bow.paintBowView(c, 24, 0.9, 4), 1.1, [0.4, 0.4]),
   columns: plate(columns.size, (c) => columns.paintColumns(c, { across: 1, down: 5.7, up: 2.9, thick: 14 }, 4), 1.1),

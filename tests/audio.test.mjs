@@ -25,13 +25,14 @@ const { outputFiles, metafile } = await build({
   stdin: {
     contents: `
       export * from './src/sim/sound'
+      export { soundLibrary } from './src/sim/sound-studio'
       export * from './src/sim/audio-design'
       export * from './src/sim/audio-playback'
       export { tapeSource } from './src/sim/tape-processor'
       export { processorSource } from './src/sim/glue-processor'
       export { watchMeter } from './src/sim/worklet-meter'
       export { PulseClock } from './src/sim/pulse-clock'
-      export { moveFader, SoundMixer } from './src/sim/sound-morph'
+      export { faderCurves, moveFader, SoundMixer } from './src/sim/sound-morph'
       export { createRainmaker } from './src/sim/rainmaker'
       export { createSankyoku } from './src/sim/sankyoku'
       export * from './src/sim/audio-nodes'
@@ -556,6 +557,64 @@ test('listening to one channel lasts through a blend of two scenes with the same
   assert.deepEqual(desk.changes, [{ time: 3, action: 'ab', active: 0, progress: .4 }])
 })
 
+test('matching A/B decks inspect assigned routes and split on the first audio edit', () => {
+  const desk = Object.create(model.SoundMixer.prototype)
+  Object.assign(desk, { active: 0, ctx: { currentTime: 3 }, changes: [] })
+  let emptyRoutes = 0, insertReads = 0
+  const a = { ...sceneDefaults }
+  const routes = { hue: 1, audioFxMasterPredelay: 1, audioFxBirdsReverbMix: 0 }
+  const b = { ...a, routes: new Proxy(routes, {
+    get(target, key) {
+      if (key.startsWith('audioFx') && !(key in target)) emptyRoutes++
+      return target[key]
+    },
+  }) }
+  Object.defineProperty(b, 'audioFxBirdsReverbMix', {
+    get() { insertReads++; return a.audioFxBirdsReverbMix },
+  })
+  const mix = {
+    side: 'A', reverse: false, audioProgress: .4,
+    shown: side => ({ settings: side === 'A' ? a : b }),
+  }
+  desk.scrub(mix)
+  assert.equal(desk.passage, undefined, 'picture and shared Master routes keep one deck')
+  assert.equal(emptyRoutes, 0)
+  assert.equal(insertReads, 1)
+  routes.audioFxBirdsReverbMix = 16
+  desk.scrub(mix)
+  assert.equal(desk.passage?.kind, 'ab')
+  desk.cancelTransition()
+  routes.audioFxBirdsReverbMix = 0
+  b.audioRoar++
+  desk.scrub(mix)
+  assert.equal(desk.passage?.kind, 'ab')
+  assert.equal(insertReads, 1, 'the route and instrument edits each skip the insert scan')
+})
+
+test('a failed volume refresh on an outgoing scene leaves the cut queued for retry', () => {
+  const desk = Object.create(model.SoundMixer.prototype)
+  Object.assign(desk, {
+    active: 0, ctx: { currentTime: 3 }, changes: [], beginnings: new Map(), heldPads: new Map(),
+    strained() { throw Error('stalled device') },
+  })
+  const target = { ...sceneDefaults, audioRoar: sceneDefaults.audioRoar + 1 }
+  desk.jump(sceneDefaults, target)
+  assert.equal(desk.changingScene, true)
+  assert.throws(() => desk.updateScene({ ...sceneDefaults, audioLevel: 12 }, 3, undefined, undefined, true), /stalled device/)
+  assert.equal(desk.changingScene, true)
+  assert.equal(desk.passage.to, target)
+})
+
+test('the mixer builds both crossfade curves with one quarter sine and preserves every weight', t => {
+  const expected = [true, false].map(reverse => Float32Array.from({ length: 2049 }, (_, i) => {
+    const p = Math.max(0, i / 1024 - 1)
+    return Math.sin((reverse ? 1 - p : p) * Math.PI / 2)
+  }))
+  const sin = t.mock.method(Math, 'sin')
+  assert.deepEqual(model.faderCurves(), expected)
+  assert.equal(sin.mock.callCount(), 1025)
+})
+
 test('a blend glides its crossfader and only a cut restarts it', () => {
   const calls = []
   const position = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) })
@@ -739,6 +798,66 @@ test('the loop crossfade joins both channels without a full-scale jump', () => {
   })
   assert.equal(start, 0.35)
   for (const samples of tracks) assert.ok(Math.abs(samples.at(-1) - samples[350]) < 0.01)
+})
+
+test('closing the shared sound library skips late decodes and loop assembly', async t => {
+  const old = globalThis.document
+  globalThis.document = { getElementById: () => undefined }
+  t.after(() => {
+    if (old === undefined) delete globalThis.document
+    else globalThis.document = old
+  })
+  let bytes
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, arrayBuffer: () => bytes }))
+  for (const phase of ['read', 'decode', 'playing']) {
+    let calls = 0, joins = 0, finish
+    const wait = new Promise(resolve => { finish = resolve })
+    bytes = phase === 'read' ? wait : Promise.resolve(new ArrayBuffer(8))
+    const ctx = {
+      sampleRate: 8000,
+      createBuffer(numberOfChannels, length, sampleRate) {
+        const tracks = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+        return { numberOfChannels, length, sampleRate, getChannelData: i => tracks[i] }
+      },
+      async decodeAudioData() {
+        calls++
+        if (phase === 'decode') await wait
+        const buffer = ctx.createBuffer(2, 16000, 8000), get = buffer.getChannelData
+        buffer.getChannelData = i => { joins++; return get(i) }
+        return buffer
+      },
+    }
+    const library = model.soundLibrary(ctx)
+    const result = library.recording
+    await new Promise(resolve => setImmediate(resolve))
+    if (phase !== 'playing') library.close()
+    finish(new ArrayBuffer(8))
+    const clip = await result
+    assert.equal(calls, phase === 'read' ? 0 : 1)
+    assert.equal(joins, phase === 'playing' ? 2 : 0)
+    assert.equal(!!clip, phase === 'playing')
+    if (phase === 'playing') library.close()
+  }
+})
+
+test('a short quad recording computes the loop fade once per frame and preserves each channel', t => {
+  const tracks = Array.from({ length: 4 }, (_, c) =>
+    Float32Array.from({ length: 33 }, (_, i) => (i - 10 * c) / 32))
+  const expected = tracks.map(samples => {
+    const copy = samples.slice()
+    for (let i = 0; i < 8; i++) {
+      const theta = i * Math.PI / 16
+      copy[25 + i] = samples[25 + i] * Math.cos(theta) + samples[i] * Math.sin(theta)
+    }
+    return copy
+  })
+  const cos = t.mock.method(Math, 'cos')
+  const sin = t.mock.method(Math, 'sin')
+  const start = joinLoop({ length: 33, sampleRate: 48000, numberOfChannels: 4, getChannelData: c => tracks[c] })
+  assert.equal(start, 8 / 48000)
+  assert.deepEqual(tracks, expected)
+  assert.equal(cos.mock.callCount(), 8)
+  assert.equal(sin.mock.callCount(), 8)
 })
 
 const files = [...rooms.map(({ file }) => file).filter(Boolean), 'audio/water.wav']
@@ -1924,7 +2043,9 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           audio.mute()
           await pending
           const prevented = !audio.enabled && audio.readStep() === -1
+          const weights = audio.studio.fade.weights
           audio.close()
+          if (weights.some(weight => weight.curve !== null)) throw Error('A closed mixer retained a crossfade curve')
 
           // Render each generator in isolation so a ringing room or drone
           // from an earlier preset cannot hide a broken voice.

@@ -1,11 +1,14 @@
+import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { mountWaterfallMusic } from '@waterfallmusic/sdk/host'
 
-declare const MUSIC_WALLPAPERS: Record<string, string>
+const catalog = document.getElementById('desktop-pictures')
+const pictures: DesktopPictures = JSON.parse(catalog?.textContent || '{}')
+catalog?.remove()
 export const waterfallMusic = Object.assign(
   mountWaterfallMusic(requiredElements(document)('#waterfallmusic'), {
     page: true,
-    pictures: typeof MUSIC_WALLPAPERS === 'undefined' ? {} : MUSIC_WALLPAPERS,
+    pictures,
   }),
   { mount: mountWaterfallMusic },
 )

@@ -62,6 +62,40 @@ test('the tail of a room matches plain convolution for any block size, with sile
     assert.ok(worst(play(player(room), sound, sizes), expected) < 1e-5, `${sizes}`)
 })
 
+test('a long room keeps each transform in its own callback even across a slice boundary', () => {
+  // Scale 4096 frames down to 64, keeping the 32 callbacks and 81 partitions
+  // of a seven-second room at 48 kHz. Count work without timing the machine.
+  const slices = 81, width = 4 * (slice + 1), quantum = slice / 32
+  const transform = m.fourier(2 * slice)
+  let transforms = 0, products = 0
+  const dsp = m.roomKernel(slices, slice, (re, im) => {
+    transforms++
+    transform(re, im)
+  }, m.separate)
+  const response = new Float32Array(slices * width)
+  dsp.load(response)
+  play(dsp, ears(slice * slices, () => .125), [slice])
+  dsp.load(new Proxy(response, { get(data, key) {
+    if (Number(key) % width === 0) products++
+    return data[key]
+  } }))
+  // Shorten a single callback so the following slice starts mid-block.
+  for (const first of [quantum, quantum - 1, quantum]) {
+    let count = 0, total = 0
+    for (let i = 0; i < 32; i++) {
+      transforms = products = 0
+      const n = i ? quantum : first
+      dsp.process(...ears(n, () => .125), ...ears(n, () => 0))
+      assert.ok(transforms <= 1)
+      assert.ok(transforms ? products === 0 : products <= 3)
+      count += transforms
+      total += products
+    }
+    assert.equal(count, 2)
+    assert.equal(total, slices)
+  }
+})
+
 test('a bad sample does not stay in the room, and a silent room is exactly silent', () => {
   const room = ears(head + 5 * slice, () => noise() * 0.1), dsp = player(room)
   const sound = ears(4000, noise)
@@ -118,6 +152,34 @@ test('the packaged room places a mono tap at the start of the tail with a distin
   expected[0][m.roomHead + 17] = 0.5
   expected[1][m.roomHead + 17] = -0.25
   assert.ok(worst(out, expected) < 1e-6)
+})
+
+test('the packaged room carries both ears across silent partitions and drains after disconnect', () => {
+  const { port, node } = worklet(3)
+  const width = 4 * (m.roomSlice + 1)
+  // Only the final partition has a reflection. Its first sample is a unit tap.
+  const response = new Float32Array(3 * width)
+  for (let i = 2 * width; i < response.length; i += 4)
+    response[i] = response[i + 2] = 1 / (2 * m.roomSlice)
+  port.onmessage({ data: response })
+  const delay = m.roomHead + 2 * m.roomSlice
+  const input = ears(m.roomSlice, () => 0)
+  input[0][m.roomSlice - 1] = .5
+  input[1][1] = -.25
+  const out = ears(delay + 3 * m.roomSlice, () => 0)
+  // Disconnect right at the slice boundary, then straddle output boundaries.
+  for (let at = 0; at < out[0].length;) {
+    const end = at ? at + 191 : m.roomSlice
+    const block = out.map(ear => ear.subarray(at, end))
+    assert.equal(node.process([at ? [] : input], [block]), true)
+    at = end
+  }
+  const expected = ears(out[0].length, () => 0)
+  expected.forEach((ear, i) => {
+    ear.set(input[i], delay)
+  })
+  assert.ok(worst(out, expected) < 1e-6)
+  assert.ok(out.every(ear => ear.subarray(delay + 2 * m.roomSlice).every(v => v === 0)))
 })
 
 // Instantiate the minified AudioWorklet source, with the browser's two

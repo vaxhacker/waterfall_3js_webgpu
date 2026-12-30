@@ -291,7 +291,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       send({
         plan: circuit(p, ctx.sampleRate),
         clear: !!previous && p.clear !== previous.clear,
-        tap: !!previous && !!p.tap && p.tap !== previous.tap,
+        // A program, an undo or another scene restores its saved counter silently.
+        tap: !!previous && p.tap! > previous.tap! &&
+          dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === previous![d.key]),
       })
       previous = { ...p }
     },

@@ -104,12 +104,19 @@ export function numbered(n: number, name: string) {
 export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
-const generatorBase = Math.max(1024, channelNumbers.length * voiceCount * 2)
-const takeBase = generatorBase + 512 * channelNumbers.length
+const takeBase = Math.max(1024, channelNumbers.length * voiceCount * 2)
 const feedBase = takeBase + 512 * channelNumbers.length
-const groupBase = feedBase + 512 * channelNumbers.length
-const groupSize = (512 + 2 * voiceCount) * channelNumbers.length
-const sendBase = groupBase + groupSize * channelNumbers.length
+const sendBase = feedBase + 512 * channelNumbers.length
+const generatedBase = sendBase + 512 * channelNumbers.length
+
+// Keep generated notes stable across edits to earlier steps. Each lane has
+// room for 24 steps at 480 ticks per step, above the grid, takes and routes.
+function voiceAddress(used: Set<number>, lane: number, at: number, pitch: number) {
+  let id = generatedBase + (lane * 16384 + Math.round(at * 480)) * 128 + pitch
+  while (used.has(id)) id += 2 ** 32
+  used.add(id)
+  return id
+}
 const origin = Symbol('lane voice')
 type OwnedHit = Hit & { [origin]?: number }
 type Voiced = TapNote & { voice: number }
@@ -176,6 +183,12 @@ export class StepSequence extends EventTarget {
       JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))
     ) {
       this.previewEdits++
+      // A queued recall (or its cancellation) changes the upcoming lap even
+      // while this lap is identical. Refill pending messages immediately.
+      if (next.active && generators[next.active]!.advance) {
+        this.recallEdits++
+        this.dispatchEvent(new Event('generator-recall'))
+      }
       this.dispatchEvent(new Event('generator-patch'))
     } else this.changed()
   }
@@ -191,6 +204,34 @@ export class StepSequence extends EventTarget {
           ...state,
           patches: { ...state.patches, [state.active]: { ...p, ...delta } },
         })
+    }
+  }
+  /** Read the score of the lap after this one. A recall queued now lands on that
+   * downbeat, before a transport callback can run. Undefined when nothing is due. */
+  nextLap<T>(read: () => T): T | undefined {
+    const current = this.sources
+    const next = current.map(state => {
+      const p = state.active ? state.patches[state.active] : undefined
+      const delta = p && generators[state.active!]!.advance?.(p, 0)
+      return delta ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...delta } } } : state
+    })
+    if (next.every((state, i) => state === current[i])) return
+    // A queued recall changes the score without advancing the live revision.
+    // Never reuse this lap's notes for lookahead, or vice versa.
+    const plan = this.eventPlan
+    const feeds = this.feedSlots
+    const sends = this.sendSlots
+    this.feedSlots = feeds.map(slots => new Map(slots))
+    this.sendSlots = sends.map(slots => new Map(slots))
+    this.sources = next
+    this.eventPlan = undefined
+    try {
+      return read()
+    } finally {
+      this.sources = current
+      this.eventPlan = plan
+      this.feedSlots = feeds
+      this.sendSlots = sends
     }
   }
   generatorPosition(seconds: number) {
@@ -334,6 +375,10 @@ export class StepSequence extends EventTarget {
   private span = 16
   private revision = 0
   private previewEdits = 0
+  private recallEdits = 0
+  get scheduleVersion() {
+    return this.performanceVersion + this.recallEdits
+  }
   private holds = 0
   /** Includes transient controller holds. The saved document revision excludes them. */
   get performanceVersion() {
@@ -576,9 +621,10 @@ export class StepSequence extends EventTarget {
     }
     const source = this.sources[i]!
     if (source.active) {
-      generate(source, this.length).forEach((hit, j) => {
+      const used = new Set<number>()
+      generate(source, this.length).forEach(hit => {
         add(
-          generatorBase + i * 512 + j,
+          voiceAddress(used, i, hit.at, hit.note),
           hit.note,
           hit.velocity,
           this.generatorOnset(hit.at) * tick,
@@ -706,12 +752,14 @@ export class StepSequence extends EventTarget {
       score = processChain(chain, this.scoreInput(n, input))
       const tick = 15 / this.tempo
       const assigned = new Set<number>()
-      score.notes.forEach((hit: OwnedHit, j) => {
+      score.notes.forEach((hit: OwnedHit) => {
         // A passthrough keeps its source owner, even when another contributor
         // disappears. A generated note or extra child gets its own paired ID.
         const parent = hit[origin]
         const voice =
-          parent !== undefined && !assigned.has(parent) ? parent : groupBase + index * groupSize + j
+          parent !== undefined && !assigned.has(parent)
+            ? parent
+            : voiceAddress(assigned, channelNumbers.length + index, hit.at, hit.note)
         assigned.add(voice)
         const start = hit.at * tick,
           end = Math.min(this.seconds, (hit.at + hit.length) * tick)

@@ -51,11 +51,65 @@ function bounds() {
   return issues
 }
 
+// Keep the animated water and selection outline out of this measurement.
+// The sheet itself must only paint inside the squares that are turning.
+async function watchTiles(sheet, columns, rows) {
+  const snapshot = await sheet.locator('canvas').evaluateHandle((canvas, { columns, rows }) => {
+    const { width, height } = canvas
+    const pixels = () => new Uint32Array(canvas.getContext('2d').getImageData(0, 0, width, height).data.buffer)
+    const before = pixels()
+    const touched = new Set()
+    function sample() {
+      if (width !== canvas.width || height !== canvas.height) throw Error('Tile sheet resized during turn')
+      const after = pixels()
+      const changed = new Set()
+      for (let i = 0; i < before.length; i++) {
+        if (before[i] === after[i]) continue
+        const x = Math.floor(((i % width) * columns) / width)
+        const y = Math.floor((Math.floor(i / width) * rows) / height)
+        changed.add('ABCDEFGHIJKL'[x] + (y + 1))
+      }
+      for (const name of changed) touched.add(name)
+      return [...changed].sort()
+    }
+    let frame
+    function tick() {
+      sample()
+      frame = requestAnimationFrame(tick)
+    }
+    tick()
+    return {
+      async settled() {
+        // Sample every frame, including intermediate angles, for longer
+        // than the 164 ms lift. A slow browser can skip frames entirely.
+        const start = performance.now()
+        do {
+          await new Promise(done => requestAnimationFrame(done))
+        } while (performance.now() - start < 210)
+        return { final: sample(), touched: [...touched].sort() }
+      },
+      stop: () => cancelAnimationFrame(frame),
+    }
+  }, { columns, rows })
+  return {
+    async expect(final, touched = final) {
+      const actual = await snapshot.evaluate(watch => watch.settled())
+      assert.deepEqual(actual.final, final.slice().sort(), 'Tiles changed after the turn settled')
+      assert.deepEqual(actual.touched, touched.slice().sort(), 'Tiles changed during the turn')
+    },
+    async dispose() {
+      await snapshot.evaluate(watch => watch.stop())
+      await snapshot.dispose()
+    },
+  }
+}
+
 /** Exercise the installed app. Read the public state, make edits through actual controls. */
 export async function calaChecks(page, mobile) {
   const bench = app(page, 'bench')
   await bench.waitFor()
   const first = await design(page)
+  const small = await watchTiles(bench.locator('.bench cala-sheet'), 4, 4)
   assert.equal(first.turns[9], 3)
   const tile = bench.locator('[data-n="9"]')
   if (mobile) await tile.tap()
@@ -65,8 +119,11 @@ export async function calaChecks(page, mobile) {
   }
   assert.equal((await design(page)).turns[9], 0)
   assert.equal(await revision(page), 1)
+  await small.expect(['B3'])
   await button(page, 'Undo').click()
   assert.deepEqual(await design(page), first)
+  await small.expect([], ['B3'])
+  await small.dispose()
   await button(page, 'Try a route').click()
   await button(page, 'Hint').click()
   const hint = bench.locator('[data-hint]')
@@ -78,6 +135,13 @@ export async function calaChecks(page, mobile) {
 
   await activate(page, 'Wall', mobile)
   const wall = app(page, 'wall')
+  const large = await watchTiles(wall.locator('.rim cala-sheet'), 12, 8)
+  await page.evaluate(() => window.waterfallAutomation.call('cala_turn', { position: 10 }))
+  const positions = ['B3', 'F3', 'J3', 'B7', 'F7', 'J7']
+  await large.expect(positions)
+  await button(page, 'Undo').click()
+  await large.expect([], positions)
+  await large.dispose()
   await button(wall, 'Show coordinates').click()
   const copies = await wall.locator('.coordinates [data-highlight]').allTextContents()
   assert.equal(copies.length, 6)

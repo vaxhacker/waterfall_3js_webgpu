@@ -88,6 +88,56 @@ test('steel modes exchange energy, hardness colors contact, ring controls decay 
   assert.ok(partial(higher, 330) > 8 * partial(higher, 220))
 })
 
+test('overlapping identical strikes share only their samples and release them with the last source', () => {
+  const sources = []
+  let renders = 0
+  const node = () => ({
+    connect(next) { this.next = next; return next },
+    gain: { setTargetAtTime() {} }, stop() {}, start(at) { this.at = at },
+  })
+  const ctx = {
+    currentTime: 1, sampleRate: 48000, createWaveShaper: node,
+    createBufferSource() {
+      const source = node()
+      sources.push(source)
+      return source
+    },
+    createBuffer(_channels, length) {
+      renders++
+      const samples = new Float32Array(length)
+      return { length, getChannelData: () => samples }
+    },
+  }
+  const pan = m.createSteelPan({ ctx, lead: 0, gain: node, pan: node, set() {} }, node())
+  const settings = { ...m.defaults, audioSteel: 50, audioSteelHits: 0, audioMood: 0 }
+  pan.update(settings, 0)
+  pan.play(0, 1)
+  pan.play(7, 1)
+  ctx.currentTime += .02
+  pan.play(0, 1.2)
+  const [first, other, again] = sources
+  assert.equal(renders, 2)
+  assert.equal(again.buffer, first.buffer)
+  assert.notEqual(other.buffer, first.buffer)
+  assert.notEqual(again, first)
+  assert.notEqual(again.next, first.next)
+  assert.equal(again.at, ctx.currentTime + .004)
+  pan.play(0, .7)
+  assert.notEqual(sources.at(-1).buffer, first.buffer)
+  for (const key of ['audioSteelMallet', 'audioSteelBloom', 'audioSteelRing', 'audioRoot']) {
+    settings[key] += .1
+    pan.update(settings, 0)
+    pan.play(0, 1)
+    assert.notEqual(sources.at(-1).buffer, first.buffer, key)
+    settings[key] -= .1
+  }
+  for (const source of sources) source.onended()
+  pan.play(0, 1)
+  assert.equal(renders, 8)
+  assert.notEqual(sources.at(-1).buffer, first.buffer)
+  assert.deepEqual(sources.at(-1).buffer.getChannelData(0), first.buffer.getChannelData(0))
+})
+
 test('full-force steel remains finite, bounded and reproducible at the ends of the pitch range', () => {
   for (const rate of [32000, 44100, 48000, 96000]) {
     for (const hz of [110, 2640]) {

@@ -3,6 +3,7 @@ import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
+import { musicAppearanceChecks } from './sdk-music-appearance.mjs'
 import { routingChecks } from './sdk-routing-browser.mjs'
 import { timedCCChecks } from './sdk-cc-browser.mjs'
 import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
@@ -13,6 +14,7 @@ import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiO
 import { calaChecks } from './sdk-cala-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
 import { checkPhosphor } from './sdk-phosphor.mjs'
+import { fourXChecks } from './sdk-4x-browser.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -953,7 +955,11 @@ async function musicControls(page, mobile) {
   await page.evaluate(() => { Reflect.deleteProperty(navigator, 'getGamepads') })
   await page.waitForFunction(() => window.waterfallMusic.mixer.tracks.every(t => t.live.level === 40))
   await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
-  await page.locator('#audio-0').setInputFiles(clip(0, 256, 96000))
+  await page.evaluate(() => {
+    const buffer = new AudioBuffer({ sampleRate: 48000, length: 96000, numberOfChannels: 1 })
+    buffer.getChannelData(0)[256] = .5
+    window.waterfallMusic.mixer.tracks[0].print('Test take', buffer)
+  })
   await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks[0].loaded)
   await page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
   await page.keyboard.press('Space')
@@ -1023,6 +1029,7 @@ export async function checkStudioBrowser(folder) {
     const tools = [
       ['duet', '#play'], ['phosphor', '#stage'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor'],
       ['waterfallmusic', 'music-toolbar'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
+      ['fourxsimulator', 'four-x-desktop canvas#wallpaper'],
     ]
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), tools.map(([id]) => id))
     assert.equal(await page.locator('desktop-window iframe').count(), 0)
@@ -1064,6 +1071,8 @@ export async function checkStudioBrowser(folder) {
       await stripRoutingChecks(page)
       await open('waterfallmusic')
       await networkChecks(page)
+      await open('waterfallmusic')
+      await musicAppearanceChecks(page)
       await open('waterfallmusic')
       await channelDeviceChecks(page)
       await open('waterfallmusic')
@@ -1114,7 +1123,7 @@ export async function checkStudioBrowser(folder) {
       await open('map')
       await mapChecks(page, mobile)
       // A narrow viewport alone cannot dispatch taps. Keep touch emulation
-      // local to this launcher so the shared desktop keeps its mouse input.
+      // local to these launchers so the shared desktop keeps its mouse input.
       const demoPage = await browser.newPage({
         offline: true, hasTouch: mobile, viewport: page.viewportSize(), serviceWorkers: 'block',
       })
@@ -1122,6 +1131,8 @@ export async function checkStudioBrowser(folder) {
         demoPage.on('pageerror', error => errors.push(error.message))
         await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
         await calaChecks(demoPage, mobile)
+        await demoPage.goto(pathToFileURL(resolve(folder, 'local', '4x.html')).href)
+        await fourXChecks(demoPage, mobile)
       } finally {
         await demoPage.close()
       }
@@ -1251,6 +1262,7 @@ export async function checkHostedMusic(browser, folder) {
   const pages = new Map([
     ['/examples/waterfallmusic/', 'waterfallmusic-hosted.html'],
     ['/examples/mapsimulator/', 'map.html'],
+    ['/examples/4xsimulator/', '4x.html'],
     ['/examples/duet/', 'duet.html'],
     ['/examples/phosphor/', 'phosphor.html'],
   ])
@@ -1260,7 +1272,7 @@ export async function checkHostedMusic(browser, folder) {
     if (url.origin === host) {
       const name = pages.get(url.pathname)
       if (name) return route.fulfill({ path: resolve(files, name) })
-      if (/^\/(?:preview\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
+      if (/^\/(?:preview\.webp|wallpapers\/[a-z-]+\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
         assets.push(url.pathname)
         return route.fulfill({ path: resolve(files, url.pathname.slice(1)) })
       }
@@ -1276,13 +1288,29 @@ export async function checkHostedMusic(browser, folder) {
     await page.goto(host + '/examples/mapsimulator/')
     await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))
     await page.getByRole('button', { name: 'Apps', exact: true }).waitFor()
+    await page.goto(host + '/examples/4xsimulator/')
+    await page.waitForFunction(() => window.fourXSimulator?.bridge.position(0))
     await page.goto(host + '/examples/duet/')
     await page.getByLabel('Track 1 Level', { exact: true }).waitFor({ state: 'attached' })
-    assert.deepEqual(assets, [], 'The map and clip editors must be self-contained')
+    assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
     await page.goto(host + '/examples/waterfallmusic/')
     await page.locator('music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))
+    const fullSize = () => assets.filter(name => name.startsWith('/wallpapers/') && !name.endsWith('-small.webp'))
+    await page.locator('img.backdrop').evaluate(img => img.decode())
+    assert.deepEqual(fullSize(), ['/wallpapers/hidden-sanctuary.webp'])
+    await page.getByRole('button', {name:'Desktop pictures', exact:true}).click()
+    const thumbs = page.locator('.wallpapers img')
+    await thumbs.first().waitFor()
+    assert.equal(await thumbs.evaluateAll(async images => {
+      await Promise.all(images.map(img => img.decode()))
+      return images.filter(img => img.naturalWidth === 480).length
+    }), 15)
+    assert.equal(fullSize().length, 1)
+    await page.locator('.wallpapers').getByRole('button', {name:'Dusk', exact:true}).click()
+    await page.locator('img.backdrop').evaluate(img => img.decode())
+    assert.deepEqual(fullSize(), ['/wallpapers/hidden-sanctuary.webp','/wallpapers/golden-hour.webp'])
     assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
     assert.equal(assets.filter(path => path.startsWith('/audio/')).length, 0)
     await checkHostedTransport(page)

@@ -122,6 +122,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     function drag(event: DragEvent) {
       if (!event.dataTransfer?.types.includes('Files')) return
       event.preventDefault()
+      if (music) return
       const target = event.currentTarget as HTMLElement
       if (event.type === 'dragover') {
         event.dataTransfer.dropEffect = loading ? 'none' : 'copy'
@@ -136,7 +137,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     }
 
     async function openFile(file: File, isClip: boolean) {
-      if (closed) return
+      if (closed || music) return
       const request = ++revision
       if (isClip) {
         loading = true
@@ -255,11 +256,15 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       const channel = html`
       <div class="row track-heading">
         <h2>${title}</h2>
-        <button class="pick" ?disabled=${loading} @click=${() => picker('audio')}>${clip ? 'Replace audio' : 'Add audio'}</button>
+        ${
+          music
+            ? null
+            : html`<button class="pick" ?disabled=${loading} @click=${() => picker('audio')}>${clip ? 'Replace audio' : 'Add audio'}</button>
+        <input class="audio" id="audio-${track}" type="file" hidden accept="audio/*" @change=${(e: Event) => choose(e, true)}>`
+        }
         ${clip ? html`<button class="clear" ?disabled=${loading} aria-label=${'Remove audio from ' + title} title="Remove audio" @click=${remove}>×</button>` : ''}
-        <input class="audio" id="audio-${track}" type="file" hidden accept="audio/*" @change=${(e: Event) => choose(e, true)}>
       </div>
-      <p class="clip" title=${clip}>${clip || 'Drop audio or an EQ file here'}</p>
+      <p class="clip" title=${clip}>${clip || (music ? 'No take' : 'Drop audio or an EQ file here')}</p>
       <div class="row level">
         ${rangeField({ ...dialOptions(mixBank, 'level', level, level => edit({ level }, 'level')), name: title + ' Level' })}
         ${toggleButton({ text: 'Mute', label: title + ' Mute', setting: 'mute', pressed: muted }, () => edit({ muted: !muted }))}
@@ -311,8 +316,12 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
         ${
           part === 'channel'
             ? null
-            : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
-        <input class="setup" id="setup-${track}" type="file" accept=".json,application/json" hidden @change=${(e: Event) => choose(e, false)}>
+            : html`${
+                music
+                  ? null
+                  : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
+        <input class="setup" id="setup-${track}" type="file" accept=".json,application/json" hidden @change=${(e: Event) => choose(e, false)}>`
+              }
         <button class="save" @click=${save}>Save EQ</button>`
         }
       </footer>
@@ -510,7 +519,9 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
           ? 'Paused'
           : ready
             ? 'Ready'
-            : 'Add a local audio file to play.'
+            : music
+              ? 'Print a take from WF-33 to preview it here.'
+              : 'Add a local audio file to play.'
     render(
       html`
     <header>
@@ -571,7 +582,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       )
       render(
         html`${strips.map(strip => strip.timeline())}
-      <p>Choose a step to return to it. A new edit replaces later steps. Audio files stay in place.</p>
+      <p>Choose a step to return to it. A new edit replaces later steps. Audio stays in place.</p>
     `,
         historyPanel,
       )

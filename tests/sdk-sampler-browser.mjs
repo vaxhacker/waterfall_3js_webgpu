@@ -234,93 +234,6 @@ async function linkedBanks(page) {
   assert.deepEqual(report.steps, await page.evaluate(() => window.waterfallMusic.sequence.describe()))
 }
 
-// Optional local acceptance run. CI exercises the same public APIs with the
-// impulse fixture above and never downloads, records or redistributes audio.
-async function verifySamplePacks(page, folder) {
-  await page.evaluate(() => window.waterfallMusic.desktop.open('sampler'))
-  const host = page.locator('midi-sampler')
-  const [picker] = await Promise.all([
-    page.waitForEvent('filechooser'),
-    host.getByRole('button', { name: 'Link folder' }).click(),
-  ])
-  await picker.setFiles(folder, { timeout: 120000 })
-  await host
-    .locator('sample-shelf')
-    .getByRole('status')
-    .filter({ hasText: /ready|matches|Could not/ })
-    .waitFor({ timeout: 90000 })
-  const banks = await page.evaluate(() => window.waterfallMusic.project.sampler.library.describe())
-  assert.equal(
-    banks.reduce((n, b) => n + b.linked, 0),
-    80,
-    'Use all 19 packs with the original WAVs',
-  )
-  await host.getByRole('button', { name: 'Load bank', exact: true }).click()
-  assert.equal(await host.getByRole('button', { name: 'Preview', exact: true }).count(), 1)
-  const counts = await page.evaluate(async () => {
-    const { project, script, automation, sequence, encode } = window.waterfallMusic
-    const s = project.sampler
-    s.route({channel:10})
-    const check = (ok, m) => {
-      if (!ok) throw Error(m)
-    }
-    const run = (name, args = {}) => automation.waterfallScript.call(name, args)
-    const banks = await run('sample_banks')
-    const peak = data => data.reduce((n, x) => Math.max(n, Math.abs(x)), 0)
-    let count = 0,
-      minimum = 2
-    sequence.clock(120, 16)
-    for (const row of banks) {
-      const { id: bank, total } = row
-      script.run('load_bank({bank:"' + bank + '"})')
-      check(s.origin(1)?.bank === bank, 'Wrong bank loaded')
-      check(s.describe().pads.filter(Boolean).length === total, 'Count')
-      script.run('bank_sounds({bank:"' + bank + '"})')
-      const items = await run('bank_sounds', { bank })
-      for (const item of items) {
-        const pad = item.slot
-        check(s.origin(pad).role === item.role, 'Missing role')
-        sequence.setStep(10, 1, { note: 35 + pad, velocity: 127, gate: 100 })
-        const buffer = s.render(sequence)
-        const volume = Math.max(peak(buffer.getChannelData(0)), peak(buffer.getChannelData(1)))
-        check(volume > 0.0001, 'Silent ' + bank + ' ' + pad)
-        minimum = Math.min(volume, minimum)
-        check(s.preview(pad).duration > 0, 'No preview')
-        ++count
-      }
-    }
-    await run('load_bank', { bank: 'dust-circuit' })
-    const before = JSON.stringify(s.describe())
-    script.run('load_sound({bank:"bass",slot:1,pad:16})')
-    check((await run('pad_source', { pad: 16 })).preset.bank === 'bass', 'Wrong swap')
-    s.undo()
-    check(before === JSON.stringify(s.describe()), 'Undo mismatch')
-    sequence.setStep(10, 1, { note: 41, velocity: 127 })
-    check(peak(s.render(sequence).getChannelData(0).subarray(6000)) > 0.0001, 'Open hat must ring past step two')
-    sequence.setStep(10, 2, { note: 40, velocity: 127 })
-    const closed = s.render(sequence).getChannelData(0)
-    sequence.setStep(10, 1, { velocity: 0 })
-    const justHat = s.render(sequence).getChannelData(0)
-    check(
-      closed.slice(6000).every((x, i) => x === justHat[i + 6000]),
-      'Hats not choking',
-    )
-    sequence.setStep(10, 1, { note: 36, velocity: 127 })
-    const { blob } = await encode()
-    const mix = peak(new Int16Array(await blob.arrayBuffer(), 44))
-    check(mix > 0, 'No bank in export')
-    check(project.audioTo(10)==='Drums','Missing matching strip')
-    project.routeAudio(10,'Grains')
-    check(s.routing.channel===10,'Audio To changed MIDI input')
-    project.tune({ audioMixGrainsMute: 1 })
-    const out = await encode()
-    check(peak(new Int16Array(await out.blob.arrayBuffer(), 44)) === 0, 'Grains not muted')
-    return { count, minimum, mix }
-  })
-  assert.equal(counts.count, 80)
-  console.log('Passed local sample bank render, preview, choke, Grains and WAV checks', counts)
-}
-
 export async function samplerChecks(page) {
   await linkedBanks(page)
   const host = page.locator('midi-sampler')
@@ -352,8 +265,13 @@ export async function samplerChecks(page) {
   assert.equal(original.pads.length, 16)
   assert.ok(original.pads.every(slot => slot === null))
   await open()
-  await button('Load audio').waitFor()
+  await button('Sample WF-33').waitFor()
   assert.equal(await host.locator('.pad').count(), 16)
+  await page.evaluate(() => {
+    const {project, sequence} = window.waterfallMusic
+    project.receive('Wf33', 1)
+    sequence.setStep(1,1,{note:60,velocity:100,gate:75})
+  })
   const sequence = () => page.evaluate(() => window.waterfallMusic.sequence.describe())
   const score = await sequence()
   await pad(16).click()
@@ -361,23 +279,34 @@ export async function samplerChecks(page) {
   assert.deepEqual(await state(), original)
   assert.deepEqual(await sequence(), score)
   assert.equal(await button('Undo').isEnabled(), false)
-  assert.equal(await host.locator('.tools input[type=file]').count(), 1)
-  const folder = host.locator('input[webkitdirectory]')
-  assert.equal(await folder.count(), 1)
-  assert.equal(await folder.evaluate(element => element.multiple && element.webkitdirectory), true)
-  assert.equal(await button('Load bank').isEnabled(), false)
-  assert.equal(await host.getByRole('combobox', { name:'Sample bank' }).locator('option').count(), 6)
-  await host.getByRole('combobox', { name:'Sample bank' }).selectOption('5')
-  assert.deepEqual(await state(), original)
-  const [picker] = await Promise.all([page.waitForEvent('filechooser'), button('Load audio').click()])
-  assert.equal(picker.isMultiple(), false)
-  await picker.setFiles({name: 'test-impulse.wav', mimeType: 'audio/wav', buffer: impulseWav()})
-  await button('Replace audio').waitFor()
+  assert.equal(await host.locator('input[type=file],sample-shelf').count(), 0)
+  assert.equal(await page.locator('duet-desktop[data-music] input[type=file]').count(), 0)
+  const blocked = await page.evaluate(async () => {
+    const { project } = window.waterfallMusic
+    const external = new File(['unused'], 'test.wav')
+    let reads = 0
+    external.arrayBuffer = async () => { reads++; throw Error('File read') }
+    const denied = await Promise.allSettled([
+      project.clips.loadClip(0, external), project.sampler.library.link([external]),
+    ])
+    return { rejected: denied.every(r => r.status === 'rejected'), reads }
+  })
+  assert.deepEqual(blocked, { rejected: true, reads: 0 })
+  const drop = await page.locator('duet-desktop[data-music]').evaluate(el => {
+    const target = el.querySelector('[data-track]')
+    return ['outside.wav','bank.json','curve.csv'].map(name => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['invalid'],name))
+      return target.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true,composed:true}))
+    })
+  })
+  assert.deepEqual(drop, [false,false,false])
+  await button('Sample WF-33').click()
+  await host.locator('.wave').waitFor()
   const loaded = await state()
-  assert.equal(loaded.pads[15].frames, 480)
-  assert.equal(loaded.pads[15].channels, 1)
-  assert.ok(!JSON.stringify(loaded).includes('test-impulse'))
-  assert.equal(await host.locator('.tools input[type=file]').inputValue(), '')
+  assert.ok(loaded.pads[15].frames > 480)
+  assert.equal(loaded.pads[15].channels, 2)
+  assert.ok(await page.evaluate(() => window.waterfallMusic.project.sampler.waveform(16).some(n => n !== 0)))
   assert.equal(await page.evaluate(() => !!window.waterfallMusic.project.audio.context), false)
 
   assert.equal(await button('Preview').count(), 1, 'Loading a pad must not start audio')
@@ -402,7 +331,7 @@ export async function samplerChecks(page) {
   await page.mouse.down()
   await move(0.25)
   await page.mouse.up()
-  assert.ok(Math.abs((await state()).pads[15].start - 120) < 4)
+  assert.ok(Math.abs((await state()).pads[15].start / loaded.pads[15].frames - .25) < .01)
   await button('Undo').click()
   assert.deepEqual(await state(), loaded)
 
@@ -426,24 +355,19 @@ export async function samplerChecks(page) {
   assert.deepEqual(edited.pads[15], {
     ...loaded.pads[15], start: 10, end: 230, level: 80, root: 69, cents: -700, gate: true, reverse: true,
   })
-  await host.locator('.tools input[type=file]').setInputFiles({
-    name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('invalid PCM'),
-  })
-  await host.getByRole('status').filter({hasText:/Could not decode audio/}).waitFor()
-  assert.deepEqual(await state(), edited)
   await button('Clear').click()
   assert.equal((await state()).pads[15], null)
   await button('Undo').click()
   assert.deepEqual(await state(), edited)
   await pad(2).click()
-  await button('Load audio').waitFor()
+  await button('Sample WF-33').waitFor()
   assert.deepEqual(await state(), edited)
   assert.deepEqual(await sequence(), score)
   await close()
   await host.waitFor({state:'detached'})
   await open()
   await pad(16).click()
-  await button('Replace audio').waitFor()
+  await button('Sample WF-33').waitFor()
   assert.deepEqual(await state(), edited)
 
   if (viewport) {
@@ -457,6 +381,17 @@ export async function samplerChecks(page) {
     }
   }
   await close()
+  for (const [id, tag] of [['input', 'input-source'], ['tracefossil', 'tracefossil-studio'], ['windover', 'windover-studio']]) {
+    await page.evaluate(id => window.waterfallMusic.desktop.open(id), id)
+    const panel = page.locator(tag).first()
+    await panel.waitFor({state:'attached'})
+    assert.equal(await panel.locator('input[type=file]').count(), 0, id)
+    if (id === 'input') {
+      await panel.locator('#source').waitFor({state:'attached'})
+      assert.equal(await panel.locator('option[value=File]').count(), 0)
+    }
+    await page.evaluate(id => window.waterfallMusic.desktop.close(id), id)
+  }
   await page.reload()
   assert.deepEqual(await state(), original)
   await checkInstrument(page)
@@ -479,9 +414,5 @@ export async function samplerChecks(page) {
   assert.ok(mix.live > 0, 'Expected a sampler impulse in WAV export')
   assert.equal(mix.muted, 0, 'Sampler bypassed its default strip mute')
   await page.reload()
-  if(process.env.WATERFALLMUSIC_LEGOWELT) {
-    await verifySamplePacks(page,process.env.WATERFALLMUSIC_LEGOWELT)
-    await page.reload()
-  }
-  console.log('Passed public sampler, import, trim, pad mapping, MIDI gates, resampling, PCM and undo checks')
+  console.log('Passed public sampler, internal capture, trim, pad mapping, MIDI gates, resampling, PCM and undo checks')
 }

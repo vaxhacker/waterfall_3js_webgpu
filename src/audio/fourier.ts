@@ -1,8 +1,12 @@
 /** An in-place complex Fourier transform, shared with the audio thread. */
 export function fourier(size: number) {
   const half = size >> 1, bits = Math.log2(size)
-  const cos = Float64Array.from({ length: half }, (_, i) => Math.cos((2 * Math.PI * i) / size))
-  const sin = Float64Array.from({ length: half }, (_, i) => -Math.sin((2 * Math.PI * i) / size))
+  const cos = new Float64Array(half), sin = new Float64Array(half)
+  for (let i = 0; i < half; i++) {
+    const angle = 2 * Math.PI * i / size
+    cos[i] = Math.cos(angle)
+    sin[i] = -Math.sin(angle)
+  }
   // Bit-reverse the input indices once for this power-of-two transform. The inner loops
   // can then combine adjacent blocks of length 1, 2, 4 and so on without allocating
   // scratch arrays per transform.
@@ -25,11 +29,31 @@ export function fourier(size: number) {
       re[i] = re[i]! + x
       im[i] = im[i]! + y
     }
+    // On small meter windows the whole signal fits in cache. Reuse each
+    // pair of coefficients across all blocks before moving to the next.
+    if (size <= 2048) {
+      for (let span = 2, step = half >> 1; span < size; span *= 2, step >>= 1) {
+        for (let k = 0, t = 0; k < span; k++, t += step) {
+          const c = cos[t]!, s = sin[t]!
+          for (let i = k; i < size; i += 2 * span) {
+            const j = i + span
+            const x = re[j]! * c - im[j]! * s, y = re[j]! * s + im[j]! * c
+            re[j] = re[i]! - x
+            im[j] = im[i]! - y
+            re[i] = re[i]! + x
+            im[i] = im[i]! + y
+          }
+        }
+      }
+      return
+    }
+    // Visit the two halves of each block in order. Jumping between blocks
+    // for each angle repeatedly evicts the room and linear EQ buffers.
     for (let span = 2, step = half >> 1; span < size; span *= 2, step >>= 1) {
-      for (let k = 0, t = 0; k < span; k++, t += step) {
-        const c = cos[t]!, s = sin[t]!
-        for (let i = k; i < size; i += 2 * span) {
-          const j = i + span
+      for (let base = 0; base < size; base += 2 * span) {
+        const end = base + span
+        for (let i = base, t = 0; i < end; i++, t += step) {
+          const j = i + span, c = cos[t]!, s = sin[t]!
           const x = re[j]! * c - im[j]! * s, y = re[j]! * s + im[j]! * c
           re[j] = re[i]! - x
           im[j] = im[i]! - y

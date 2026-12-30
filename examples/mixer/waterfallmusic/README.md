@@ -2,6 +2,14 @@
 
 A local consumer of the public Core and Studio packages. Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open `local/waterfallmusic.html` in the reported consumer directory. The page contains its own CSS, UI, controller library and synth. It starts silent. The Studio archive must resolve every import through its export map.
 
+## Set up the desktop
+
+Open **UI Settings** on the top bar or in **Apps**. Choose a WaterfallSim theme and lettering, then adjust the glass, window edges and tooltips. Classic themes add desktop effects. **Restore palette** returns the eight window controls to the selected theme while keeping your lettering, effects and hints.
+
+Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 3840 × 2160 or the live **SPECTRASCOPE**. Use **Show desktop** to see the picture without the windows and **Restore windows** to bring them back. The standalone file includes every picture. The hosted example fetches full-resolution pictures as you select them.
+
+The page remembers these preferences in browser storage when available. They stay out of song files. Each embedded desk has its own session preferences. Its host can pass `pictures` as a map from labels to URLs or to `{ src, preview }` pairs. Read `desk.wallpaper.choices` and `desk.wallpaper.current`, or select a picture with `desk.wallpaper.show(name)`.
+
 ## First session
 
 1. A new song opens on 16 empty channels in MIDI Mixer. On channel 1 choose **Instrument → WF-33** and **Audio To → Audio 06**. Open PX-24M, send track 1 to channel 1 and add a note. A velocity of zero is a rest.
@@ -9,8 +17,8 @@ A local consumer of the public Core and Studio packages. Run `npm run test:sdk:s
 3. Select the channel number in MIDI Mixer. **Audio 06 · Audio FX** opens the receiving strip in Audio Mixer. Add an EQ there. Move the MIDI channel's Audio To setting to Audio 03. The instrument moves and the EQ stays on Audio 06.
 4. **Instrument** adds instruments to the MIDI channel. For WF-33 and Sampler, choose the connected instrument again to remove it or select it elsewhere to move it. Each listens on one channel at a time. Clocked Studio instruments keep their own tuning and use notes as gates. A source without a MIDI assignment stays silent in a new song.
 5. **Audio Mixer** has 31 numbered strips, two returns and a master. Each strip starts empty. An incoming signal goes through that strip’s tone controls, inserts, fader and sends. The input label shows the feeding channel. Select the strip to see its instruments. If two instruments share the strip, both pass through its effects.
-6. Clips can import two local recordings. Assign their outputs independently under Audio Mixer → Print audio. Only loaded recordings feed the chosen strips. While stopped, use Preview clips in Clips to hear just those tracks. Export WAV in Clips renders those tracks. Print WF-33 to Track 1 creates an optional take for audition. Printing preserves imported files and the global mix never doubles the live instrument with that take. Track 2 also supplies the dry WF-33 sidechain.
-7. Choose **Instrument → Sampler** on channel 10. Open Sampler and load a short recording onto pad 1. Send note 36 from PX-24M track 10 to play it. Use Audio To to give the sampler its own audio effects or share a strip with another part.
+6. **Print WF-33 to Track 1** creates an internal take. Assign each recording under Audio Mixer → Print audio.
+7. Choose **Instrument → Sampler** on channel 10. Open Sampler and choose pad 1. Press **Sample WF-33** to capture the pattern. Send note 36 from PX-24M to trigger it. Choose an audio destination for the sampler.
 8. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Clips, sampler buffers and pad settings, device choices and controller bindings stay on the local desk. Bring the media along separately when moving between computers.
 9. Use Export WAV on the bottom toolbar for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
 
@@ -47,66 +55,13 @@ out.disconnect();
 
 For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port.
 
-## Play the Legowelt banks
+## Sample the current pattern
 
-Choose **Apps → Sampler → Link folder** and select a folder of unpacked
-WAVs from [Legowelt's sample packs](https://www.legowelt.org/samples/).
-The JV-2080 sounds credit Legowelt and Elektrovolt. The public SDK ships
-mappings for 80 sounds across 19 packs. You supply the audio. The browser
-checks candidate sizes and SHA-256 locally. Renaming a WAV is fine.
-Editing or re-encoding its contents changes the match. Use HTTPS, localhost
-or the standalone file. Link more folders to add sounds during this session.
+Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session.
 
-| Bank            | ID              | Slots | Examples                                           |
-| --------------- | --------------- | ----: | -------------------------------------------------- |
-| Dust Circuit    | `dust-circuit`  |    16 | Rounded kick, papery snare, shaker, bell and sweep |
-| Neon Punch      | `neon-punch`    |    16 | Electro drums, tambourine, clave and laser         |
-| Bass            | `bass`          |    12 | Sub, PWM, acid and plucked bass                    |
-| Leads & Keys    | `leads-keys`    |    12 | Harp, electric piano, organ, brass and sync lead   |
-| Bells & plucks  | `bells-plucks`  |    12 | FM chime, gong, koto and metal tine                |
-| Pads & textures | `pads-textures` |    12 | Strings, choir, drone, glass and rain              |
+WaterfallMusic uses its own instruments, internal captures and built-in programs. It rejects file drops and offers no external audio, sample folders, CSV tables, score codes, EQ setups or preset bank imports. **Song Files** reads a complete WaterfallMusic song. A song cannot supply a file path, an audio buffer or a MIDI permission. WAV and MIDI export remain available.
 
-Each count shows how many sounds are ready. **Load bank** needs a complete
-bank. It replaces the 16 pads, clears unused slots, keeps the MIDI channel
-and starts at note 36. Undo recalls the previous pads and mapping together.
-If you linked only part of a bank, select any linked sound and press **To pad**.
-For a chromatic instrument, choose **Keys** for that pad. Root and cents are
-editable pitch estimates. In pads mode, notes 40 and 41 are the closed and
-open hats in both kits. Each cuts the previous hat short.
-
-**Preview** plays just the edited pad at its root outside the transport.
-Sequence a note in PX-24M to hear the selected audio strip, effects and master.
-Muting that strip silences the sampler in the mix and WAV export. Song files and
-remote commands never receive local filenames, file handles or PCM.
-
-An embedded desk can pass a user-selected `FileList` to
-`await desk.project.sampler.library.link(files)`. Another host can supply its
-own mappings with `new MidiSampler(new SampleLibrary(banks))`. Read the
-catalog without mounting the UI through `@waterfallmusic/sdk/legowelt`.
-The library decodes matched sounds serially with a 64 MiB limit. Clearing
-the library releases its cache. Loaded pads and their bounded undo history
-keep their own copies.
-
-Import `@waterfallmusic/sdk/sample-shelf` to register `<sample-shelf>` in a
-Lit host. Bind `.library` and a one-based `.pad` number. The `.onBank(id)`
-and `.onSound(pad, id, slot)` callbacks let the host own mapping and undo.
-
-Run these WaterfallScript submissions separately after linking the packs.
-
-```js
-sample_banks();
-bank_sounds({ bank: "dust-circuit" });
-load_bank({ bank: "dust-circuit" });
-load_sound({ bank: "bass", slot: 1, pad: 16 });
-pad_source({ pad: 16 });
-step(10, 1, { note: 36, velocity: 104, gate: 80 });
-```
-
-To test the real banks locally, set `WATERFALLMUSIC_LEGOWELT` to the absolute
-path of the unpacked packs when running `npm run test:sdk:studio -- --browser`.
-This optional test needs all 80 WAVs. It opens the folder picker, renders
-each slot, checks the hats and prints a WAV before and after routing to a muted strip.
-The normal test suite uses generated impulses.
+The separate Duet example and standalone SDK consumers can still implement their own file workflows.
 
 ## Shape a track with MIDI Effects
 
@@ -183,7 +138,7 @@ project.routeAudio(1, "Bells");
 
 Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly. Open **Advanced values** to inspect their encoded numbers.
 
-The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
+The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
 
 Timed controller changes repeat with the pattern. For an armed MIDI 1.0 output, slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends. An external receiver must support those messages.
 
@@ -258,6 +213,7 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `renderTap`, `exportSong`                                                                  |
 | `@waterfallmusic/sdk/clips`                                        | `mountClips`, `download`                                                                                                   |
 | `@waterfallmusic/sdk/clip-transport`                               | `createClipDeck`, `wave`                                                                                                   |
+| `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
@@ -312,8 +268,7 @@ if (edit.error) throw Error(edit.error);
 | Score          | `get_track`, `set_track`, `set_step`, `set_pattern`, `set_lane`, `set_effects`      |
 | MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`                |
 | KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`              |
-| Library        | `sample_banks`, `bank_sounds`, `load_bank`, `load_sound`, `pad_source`              |
-| Pads           | `sampler_bank`, `route_sampler`, `edit_pad`, `sampler_history`                      |
+| Pads           | `sampler_bank`, `route_sampler`, `edit_pad`, `sampler_history`, `pad_source`        |
 | Clips          | `clips`, `mix_clip`, `clip_eq`, `eq_presets`, `apply_eq`, `tune_eq`, `clip_history` |
 | Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                            |
 

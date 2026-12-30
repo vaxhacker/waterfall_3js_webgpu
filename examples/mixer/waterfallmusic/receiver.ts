@@ -34,8 +34,11 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
     seconds,
     bytes: [status, key, value],
     voice,
+    automation,
   } of events) {
-    if ((status & 15) !== channel - 1) continue
+    // These four values hold for the whole pass. A timed controller would
+    // overwrite them with whatever it sent last.
+    if (automation || (status & 15) !== channel - 1) continue
     switch (status >> 4) {
       case 12:
         program = key

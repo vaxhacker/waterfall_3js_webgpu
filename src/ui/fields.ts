@@ -327,6 +327,17 @@ customElements.define('flow-select', FlowSelect)
 // Keep the controls in the owning panel's shadow root so layout, focus and
 // composed tune/map-lfo events work the same in standalone and nested panels.
 export abstract class SettingsPanel extends LitElement {
+  /** Shared Studio panels may be several shadow roots below their owning desk. */
+  protected get allowsFileImports() {
+    let node: Element | null = this
+    while (node) {
+      if (node.closest('[data-internal-sources]')) return false
+      const root: Node = node.getRootNode()
+      node = root instanceof ShadowRoot ? root.host : null
+    }
+    return true
+  }
+
   static override properties: PropertyDeclarations = {
     settings: { attribute: false },
     editVisit: { attribute: false },

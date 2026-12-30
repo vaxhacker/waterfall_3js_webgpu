@@ -254,7 +254,7 @@ function renderRange(p: Patch, start: number, stop: number, notes: Hit[]) {
     for (const [j, cell] of cells.entries()) {
       const { i, at: local, end } = cell
       const at = base + local
-      if (at >= stop - 1e-10 || notes.length >= 512) return
+      if (at >= stop - 1e-10) return
       if (at < start || draw(p.seed!, lap * cells.length + j) * 100 >= p['chance' + i]!) continue
       const length = (p.hold ? stop : Math.min(stop, base + end)) - at
       if (length <= 0) continue
@@ -272,7 +272,9 @@ export function generate(p: Patch, length: number): Hit[] {
   renderRange(p, 0, cut, notes)
   // Schedule an in-loop switch ahead of time, even if the next paint is late.
   if (p.cue && cut < length) renderRange({ ...p, ...recall(p, p.cue, cut) }, cut, length, notes)
-  return notes
+  if (notes.length <= 512) return notes
+  // The host plays 512 notes. Thin a denser phrase evenly so it still fills the loop.
+  return Array.from({ length: 512 }, (_, i) => notes[Math.floor((i * notes.length) / 512)]!)
 }
 
 const ink = '#152937'

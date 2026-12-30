@@ -134,28 +134,41 @@ export function jogKernel(rate: number, seconds = 120) {
     return a + ((channel[k] ?? a) - a) * fraction
   }
 
+  function record(at: number, x: number, y: number, volume: number) {
+    // Remember the level after the fader so the current volume still
+    // works when listening to history. Keep following it during sleep.
+    volume += (level - volume) * follow
+    if (!awake) return volume
+    const scale = 1 / Math.max(.025, volume)
+    left[at] = x * scale
+    right[at] = y * scale
+    return volume
+  }
+
   function process(a: Float32Array | undefined, b: Float32Array | undefined, l: Float32Array, r: Float32Array) {
     for (let i = 0; i < l.length; i++) {
-      const x = a?.[i] ?? 0, y = b?.[i] ?? x
-      // The signal has already passed the fader. Remember its reference
-      // level so the current volume still works when listening to history.
-      reference += (level - reference) * follow
-      if (awake) {
-        const at = writer % size
-        const scale = 1 / Math.max(.025, reference)
-        left[at] = x * scale
-        right[at] = y * scale
-      }
       if (mode === 'live' && !blend) {
+        // Commands arrive between blocks. Once the fade ends, the rest
+        // of this block can run straight through, even across a wrap.
+        let at = writer % size, volume = reference
+        const count = l.length - i
+        for (; i < l.length; i++) {
+          const x = a?.[i] ?? 0, y = b?.[i] ?? x
+          volume = record(at, x, y, volume)
+          if (++at === size) at = 0
+          l[i] = x
+          r[i] = y
+        }
+        reference = volume
+        if (awake) writer += count
         remaining = 0
-        l[i] = x
-        r[i] = y
-        if (awake) writer++
         head = writer
         speed = 1
         gain = level
-        continue
+        return
       }
+      const x = a?.[i] ?? 0, y = b?.[i] ?? x
+      reference = record(writer % size, x, y, reference)
       // Pointer capture does not report a stationary hand. After two or
       // three quiet display frames the brake takes over from the last drag.
       if (mode === 'turn' && --contact <= 0) {

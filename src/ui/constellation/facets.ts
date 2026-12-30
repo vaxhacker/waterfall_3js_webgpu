@@ -33,7 +33,7 @@ function choose({ patch, change }: Face, key: string, caption: string) {
     ${caption}
     <select aria-label=${d.label} style=${selectStyle}
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${d.choices!.map((name, i) => html`<option value=${i} ?selected=${patch[key] === i}>${name}</option>`)}
+      ${d.choices!.map((name, i) => html`<option value=${i} .selected=${patch[key] === i}>${name}</option>`)}
     </select>
   </label>`
 }

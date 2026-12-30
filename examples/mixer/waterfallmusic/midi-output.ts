@@ -24,6 +24,7 @@ function apply(state: State, { key, bytes }: Packet) {
 function release(key: string, bytes: Bytes): Packet {
   return { key, bytes: [bytes[0] - 16, bytes[1], 0] }
 }
+const timed = (e: MidiEvent) => e.voice !== undefined || !!e.automation
 function packet(event: MidiEvent, lap: number): Packet {
   const { voice, bytes } = event
   // Two identical pitches can belong to separate tracks. Include the lap
@@ -98,17 +99,27 @@ export class MidiQueue {
     this.planned = new Map(this.heard)
     this.lastTime = now
   }
-  private silence(key: string, bytes: Bytes) {
-    const type = bytes[0] >> 4
-    if (type === 9) this.port.send(release(key, bytes).bytes)
-    if (type === 11 && bytes[1] === 64 && bytes[2]! >= 64) this.port.send([bytes[0], 64, 0])
-    if (type === 14 && (bytes[1] !== 0 || bytes[2] !== 64)) this.port.send([bytes[0], 0, 64])
-    if (type === 13 && bytes[1]) this.port.send([bytes[0], 0])
+  /** The message that undoes one we sent. Channel setup returns to its fader. */
+  private neutral(bytes: Bytes): Bytes | undefined {
+    const [status, data, value] = bytes
+    const type = status >> 4
+    if (type === 9) return [status - 16, data, 0]
+    if (type === 14) return data !== 0 || value !== 64 ? [status, 0, 64] : undefined
+    if (type === 13) return data ? [status, 0] : undefined
+    if (type !== 11) return
+    const part = this.score.channel((status & 15) + 1)
+    const rest =
+      data === 7 ? part.volume : data === 10 ? part.pan : data === 11 ? part.expression : data === 74 ? 64 : 0
+    return value === rest ? undefined : [status, data, rest]
+  }
+  private silence(bytes: Bytes) {
+    const message = this.neutral(bytes)
+    if (message) this.port.send(message)
   }
   /** Cancel pending attacks and release just the notes owned by this performance. */
   stop(now = performance.now()) {
     this.cancel(now)
-    for (const [key, bytes] of this.heard) this.silence(key, bytes)
+    for (const bytes of this.heard.values()) this.silence(bytes)
     this.heard.clear()
     this.planned.clear()
     this.through = -Infinity
@@ -131,10 +142,13 @@ export class MidiQueue {
     this.events = this.events.filter(event => !matches(event.bytes))
     for (const [key, bytes] of this.heard) {
       if (!matches(bytes)) continue
-      this.silence(key, bytes)
+      this.silence(bytes)
       this.heard.delete(key)
     }
     for (const [key, bytes] of this.planned) if (matches(bytes)) this.planned.delete(key)
+  }
+  private wire() {
+    return this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1))
   }
   schedule(seconds: number, now = performance.now()) {
     const { start, end, origin } = this.clock
@@ -153,11 +167,11 @@ export class MidiQueue {
       if (at <= now) apply(this.heard, message)
       else this.future.push({ at, message })
     }
-    if (this.through + epsilon < seconds || this.revision !== this.score.performanceVersion) {
+    if (this.through + epsilon < seconds || this.revision !== this.score.scheduleVersion) {
       this.cancel(now)
-      this.revision = this.score.performanceVersion
-      const messages = this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1))
-      this.events = messages.filter(e => e.voice !== undefined || e.automation)
+      this.revision = this.score.scheduleVersion
+      const messages = this.wire()
+      this.events = messages.filter(timed)
       this.through = Math.max(start, seconds)
       const phase = this.score.patternTime(this.through - origin)
       const lap = Math.round((this.through - origin - phase) / span)
@@ -172,10 +186,10 @@ export class MidiQueue {
         const next = desired.get(key)
         if (bytes[0] >> 4 === 9 && (!next || next[0] !== bytes[0] || next[1] !== bytes[1]))
           send(release(key, bytes), this.through)
-        else if (!next && bytes[0] >> 4 === 11 && bytes[1] === 64 && bytes[2]! >= 64)
-          send({ key, bytes: [bytes[0], 64, 0] }, this.through)
-        else if (!next && bytes[0] >> 4 === 14) send({ key, bytes: [bytes[0], 0, 64] }, this.through)
-        else if (!next && bytes[0] >> 4 === 13) send({ key, bytes: [bytes[0], 0] }, this.through)
+        else if (!next && bytes[0] >> 4 !== 9) {
+          const rest = this.neutral(bytes)
+          if (rest) send({ key, bytes: rest }, this.through)
+        }
       }
       for (const [key, bytes] of desired) {
         const old = this.planned.get(key)
@@ -188,9 +202,12 @@ export class MidiQueue {
     // release before a new lap's downbeat, even in a one-cell pattern.
     const first = Math.floor((this.through - origin + epsilon) / span)
     if (!Number.isSafeInteger(first)) throw RangeError('MIDI time out of range')
+    const current = Math.floor((Math.max(start, seconds) - origin + epsilon) / span)
     for (let lap = first; origin + lap * span <= until + epsilon; lap++) {
       const base = origin + lap * span
-      for (const event of this.events) {
+      // Lookahead past the loop end already belongs to a recall queued for it.
+      const next = lap > current ? this.score.nextLap(() => this.wire().filter(timed)) : undefined
+      for (const event of next ?? this.events) {
         const time = base + Math.min(span, event.seconds)
         if (time <= this.through + epsilon) continue
         if (time > until + epsilon || time >= end - epsilon) break

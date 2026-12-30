@@ -255,8 +255,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     }
     if (previous && p.bend !== previous.bend) for (const v of voices) v.bend(p.bend!, now)
-    if (previous && p.tap && p.tap !== previous.tap) play(p, readCell(p, p.cursor!), root, now, 0.5)
-    previous = { wheel: p.wheel!, resonance: p.resonance!, bend: p.bend!, tap: p.tap! }
+    // Only a press raises the counter and leaves the panel alone. A program,
+    // an undo or another scene restores its saved counter silently.
+    const before = previous
+    if (before && p.tap! > before.tap! &&
+      device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])) {
+      play(p, readCell(p, p.cursor!), root, now, 0.5)
+    }
+    previous = { ...p }
   }
 
   return {

@@ -8,6 +8,80 @@ struct LakeStone {
   rough: f32,
 }
 
+struct CliffFinish {
+  color: vec3f,
+  rough: f32,
+  height: f32,
+}
+
+// Red carries the stone's value and occlusion, green the surveyed height,
+// blue the outline of the lichen. Keep vertical splits upright on both walls
+// and blend onto the top of each shelf instead of stretching over the turn.
+fn cliffSample(q: vec3f, w: vec3f, lod: f32) -> vec3f {
+  return
+    textureSampleLevel(geologyMap, linear, q.zy, lod).rgb * w.x
+      + textureSampleLevel(geologyMap, linear, q.xz, lod).rgb * w.y
+      + textureSampleLevel(geologyMap, linear, q.xy, lod).rgb * w.z;
+}
+
+fn cliffFinish(
+  p: vec3f,
+  face: vec3f,
+  color: vec3f,
+  rough: f32,
+  wet: f32,
+  soaked: f32,
+  fine: f32,
+  broad: f32,
+  pixel: f32,
+) -> CliffFinish {
+  let visible = smoothstep(-.25, .16, p.y) * (1. - smoothstep(.065, .22, pixel));
+  let grain = visible * g.cliffSurface.y;
+  let growth = visible * g.cliffSurface.z;
+  if (max(grain, growth) <= 0.) {
+    return CliffFinish(color, rough, 0.);
+  }
+  // Slow changes in the angle of the beds break the repeat across a headland.
+  // While the map is in flight the same patches have procedural grain.
+  let outcrop = noise(vec2f(.35 * p.x + .26 * p.z, .48 * p.y + 7.));
+  let weather = noise(vec2f(.84 * p.x + .53 * p.z, p.y * 1.14 + .3 * outcrop));
+  let near = 1. - smoothstep(.016, .095, pixel);
+  var stone = vec3f(.70 + .8 * (fine - .5), broad, fine);
+  var fleck = fine;
+  if (g.geometry.w < 0.) {
+    let axis = rockWeights(face);
+    let rate = .24 * g.style.z;
+    let q =
+      p * vec3f(rate, -rate, rate) + vec3f(.17, .39, .71) + .15 * (outcrop - .5) + .034 * (weather - .5);
+    let lod = log2(max(1., rate * f32(textureDimensions(geologyMap).x) * pixel));
+    let wall = cliffSample(q, axis, lod);
+    let chip = cliffSample(q * 2.67 + vec3f(.25, .67, .13), axis, lod + 1.42);
+    stone = mix(wall, chip, .15 + .42 * smoothstep(.27, .76, outcrop));
+    fleck = chip.b;
+  }
+  // Retain the chosen bed and its mineral stains under weathered, warmer
+  // plates. A fresh split is darker at its base than a rain-washed edge.
+  let split = 1. - smoothstep(.31, .69, stone.r);
+  let open = split * (.38 + .62 * g.cliffSurface.x);
+  let tone = clamp(1. + 1.65 * (stone.r - .70) + .42 * (stone.g - .47) + .72 * (weather - .5), .24, 1.46);
+  let oxide = smoothstep(.42, .85, outcrop + .33 * (broad - .5)) * (1. - soaked);
+  let dry = mix(vec3f(.96, .96, .98), vec3f(1.18, .92, .71), oxide);
+  var base = color * mix(vec3f(1.), dry * tone * (1. - .43 * open), grain);
+  // Small pale colonies gather on rough shoulders. Water scours a clean
+  // path below the lip and darkens the adjacent, intermittently wet stone.
+  let perch = smoothstep(-.55, .13, face.y) * (1. - smoothstep(.77, .99, face.y) * smoothstep(5.9, 6.5, p.y));
+  let clean = (1. - sat(soaked)) * (1. - .78 * sat(wet));
+  let damp = smoothstep(.3, .75, .52 * weather + .48 * broad + .18 * face.y);
+  let edge = .87 - .56 * growth;
+  let moss = smoothstep(edge - .09, edge + .09, .43 * stone.b + .35 * damp + .22 * fleck + .18 * (fine - .5));
+  let cover = sat(2.4 * growth) * perch * clean * moss;
+  let crust = mix(vec3f(.054, .072, .025), vec3f(.225, .247, .164), sat(.74 * fleck + .4 * fine));
+  base = mix(base, crust * (.68 + .52 * stone.r), .86 * cover);
+  let matte = mix(rough, max(rough, .72), .52 * grain * clean);
+  let relief = .065 * stone.g + .022 * stone.r;
+  return CliffFinish(base, mix(matte, .85, cover), g.finishDetail.x * near * (grain * relief + .004 * cover));
+}
+
 // Fine wind ripples break up the dry beach. The tide, a receding wave and
 // the existing wet film leave progressively darker and smoother sand.
 fn beachSand(p: vec3f, face: vec3f, fine: f32, pixel: f32, film: f32) -> LakeStone {
@@ -505,6 +579,6 @@ fn lakeSun(light: f32, l: f32, bounce: f32, up: f32) -> vec3f {
   let shade = dot(lightColor(), w) * mix(vec3f(1.), sky / max(.05, dot(sky, w)), .4);
   return
     lightColor() * (light * l * .2)
-      + shade * (.03 + .05 * up)
+      + shade * (.03 + .05 * up + .085 * max(0., -up))
       + bounce * (mix(shade * .2, lightColor() * .16, l) - lightColor() * .38);
 }

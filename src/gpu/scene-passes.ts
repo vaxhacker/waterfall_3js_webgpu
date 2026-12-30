@@ -784,7 +784,11 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
   const landSpec = (pass: LandPass, parts: readonly LandPart[]) => () =>
     parts.reduce((spec, part) => {
       const features: ShaderPart[] = [part, 'water', 'lighting']
-      if (part === 'objects' && !parts.includes('gorge')) features.push('regionalObjects')
+      // A lake or gorge can have an altar. The station, pyramids and
+      // bamboo each require a different region (see landParts).
+      if (part === 'objects' && !parts.includes('gorge') && !parts.includes('lake')) {
+        features.push('regionalObjects')
+      }
       return withFeatures(spec, features, landNames[part])
     }, baseLand(pass))
   const detailed = (pass: FirstPass) => () =>

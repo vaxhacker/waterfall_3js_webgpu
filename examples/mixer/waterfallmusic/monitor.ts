@@ -308,11 +308,11 @@ export class MusicToolbar extends ClockPanel {
  .fields{grid-area:fields;gap:10px}
  button,input{font:600 13px system-ui;color:#c4dfdd}
  button{background:#06171ad9;border:1px solid #b9eee34c;min-width:40px;height:40px;padding-inline:10px}
- button:hover{background:#183d40}
+ button:hover{background:#183d40;color:white}
  button[aria-pressed=true],button.play{background:#92ebc4;color:#052421}
  button:focus-visible{background:#ffe195;color:#06171a}
  input[type=number]:focus-visible{background:#153a3c;color:white}
- label{color:#dbf2ef;font:600 12px system-ui;white-space:nowrap}
+ label{color:var(--desk-face,#dbf2ef);font:600 12px system-ui;white-space:nowrap}
  input[type=number]{width:62px;min-height:38px;border:1px solid #b9eee333;background:#07171cd9;border-radius:5px;padding:4px;text-align:center}
  input[type=number][min="400"]{width:78px}
  input[type=range]{grid-area:seek;accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}

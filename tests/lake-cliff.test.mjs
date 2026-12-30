@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { instrumentEntry } from './src/ui/instrument-entry'
       export { pairedMorph } from './src/sim/slides'
       export { liveSettings } from './src/sim/modulation'
-      export { cliffForm, cliffVeer, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
+      export { cliffForm, cliffSurface, cliffVeer, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
       export { rockOut } from './src/sim/rock-profile'
       export { slideFront } from './src/sim/rock-slide'
       export { SlideDrag } from './src/sim/slide-drag'
@@ -36,7 +36,7 @@ const { outputFiles } = await build({
       export { restorePatch, readTourPatch } from './src/sim/config'
       export { macros } from './src/sim/macros'
       export { settingLocations } from './src/ui/setting-locations'
-      export { preset, presets } from './src/sim/settings'
+      export { controls, preset, presets, settingNames } from './src/sim/settings'
       export { randomScene, restoreScene, sceneJSON, validateSettings } from './src/sim/config'
       export { shuffleDefaults } from './src/sim/random'
       export { readShare, shareURL } from './src/sim/share'
@@ -50,7 +50,8 @@ const { outputFiles } = await build({
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const lake = { ...m.preset(0), region: 'Lake cliff', foliage: false, riverEnabled: false }
-const cliffs = m.lakeCliffBank.recipes.map(({ name, patch }) => [name, { ...lake, ...patch }])
+const cliffs = m.lakeCliffBank.recipes.map(({ name, patch }) => [name, { ...lake, ...m.lakeCliffBank.base, ...patch }])
+const cliffDefaults = { ...m.lakeCliff.defaults, ...m.cliffSurface.defaults }
 // Falls whose crest is wider than their lip, the ends of a horseshoe also stand out.
 const horseshoe = { ...lake, waterfallShape: 'Horseshoe', fallStrength: 100, lip: 1.7, riverEnabled: true, riverWidth: 8, riverLength: 20 }
 const crests = [['a horseshoe', horseshoe], ['a horseshoe without a river', { ...horseshoe, riverEnabled: false, cliffShore: 100, cliffBelly: -80 }],
@@ -143,6 +144,24 @@ test('Pacific tour scenes use ordinary settings and retain edited and zeroed coa
       assert.equal(settings.audioFieldTake, s.audioFieldTake)
       assert.deepEqual([settings.beachWidth, settings.oceanSwell], [beachWidth, oceanSwell])
     }
+  }
+})
+
+test('fractures reshape the cliff while grain and lichen stay live', () => {
+  assert.deepEqual(m.cliffSurface.defaults, { cliffFracture: 46, cliffGrain: 65, cliffLichen: 25 })
+  const keys = Object.keys(m.cliffSurface.defaults)
+  for (const order of [m.settingNames, Object.keys(m.controls)]) {
+    const start = order.indexOf('orbMorphHz') + 1
+    assert.ok(start > 0)
+    assert.deepEqual(order.slice(start, start + keys.length), keys)
+  }
+  const plain = m.preset(0)
+  for (const key of keys) {
+    assert.deepEqual(m.controls[key].slice(1), [0, 100, 1, '%'])
+    assert.equal(m.assignable(key), key !== 'cliffFracture')
+    assert.equal(m.fieldKey({ ...plain, [key]: 100 }), m.fieldKey(plain))
+    assert.equal(m.fieldKey({ ...lake, [key]: 100 }) !== m.fieldKey(lake), key === 'cliffFracture')
+    assert.equal(m.bedKey({ ...lake, [key]: 100 }) !== m.bedKey(lake), key === 'cliffFracture')
   }
 })
 
@@ -272,6 +291,46 @@ test('the falls have air behind them and deep water below', () => {
 test('beside the stream it is the shared front, so water laid on that lies on the stone', () => {
   const s = { ...lake, cliffBelly: 0 }, form = m.cliffForm(s), front = m.lakeCliffProfile(s)
   for (const y of [6.2, 6]) assert.ok(Math.abs(form.out(0, y) - (m.rockOut(front, -0.72, y) + 3.26)) < 0.05)
+})
+
+test('fractures interrupt exposed beds and leave the channel, caves and cap in place', () => {
+  const s = { ...lake, terrainSeed: 3, lip: 1, slideRun: 0, cliffBelly: 0, cliffShore: 0, cliffLedges: 50 }
+  const plain = m.cliffForm({ ...s, cliffFracture: 0 }), split = m.cliffForm({ ...s, cliffFracture: 100 })
+  let joints = 0, proud = 0, recessed = 0
+  for (let i = -110; i <= 110; i++) {
+    const x = i * 0.1
+    for (const y of [0, 0.6, 1.6, 5.7, 7]) assert.equal(split.out(x, y), plain.out(x, y))
+    for (let bed = 16; bed <= 34; bed++) {
+      const y = plain.bedLine(x, bed) + 0.01, d = split.out(x, y), shift = d - plain.out(x, y)
+      if (Math.abs(x) <= 1.95 * s.lip) assert.equal(shift, 0)
+      if (Math.abs(x) < 5.6) continue
+      // A joint cuts into a bed relative to its neighbours one mesh column away.
+      if ((split.out(x - 0.1, y) + split.out(x + 0.1, y)) / 2 - d > 0.04) joints++
+      if (shift > 0.08) proud++
+      if (shift < -0.08) recessed++
+    }
+  }
+  assert.ok(joints > 50 && proud > 200 && recessed > 200, JSON.stringify({ joints, proud, recessed }))
+})
+
+test('the normals on a fractured wall face out even when one corner folds back', () => {
+  const s = { ...lake, cliffFracture: 100, cliffCaves: 100, cliffBelly: -90, cliffShore: 45 }
+  for (const preview of [true, false]) {
+    let checked = 0
+    m.lakeCliffMesh(s, (a, b, c, kind, shade, na, nb, nc) => {
+      if (!Array.isArray(kind) || !kind.every(m.overhangs) || a[1] < 0 || a[1] > 5.4) return
+      const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2]
+      const u = c[0] - a[0], v = c[1] - a[1], w = c[2] - a[2]
+      const nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u
+      if (!nx && !ny && !nz) return
+      for (const n of [na, nb, nc]) {
+        assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-6)
+        assert.ok(nx * n[0] + ny * n[1] + nz * n[2] > 0)
+      }
+      checked++
+    }, preview)
+    assert.ok(checked > 1000)
+  }
 })
 
 test('the land is built once while the falls and the river move over it', () => {
@@ -472,29 +531,37 @@ test('random scenes leave the cliff and its settings alone', () => {
     // A roll that starts from a scene on the cliff keeps what it finds there.
     if (m.preset(index).region === 'Lake cliff') continue
     assert.notEqual(settings.region, 'Lake cliff')
-    for (const [key, value] of Object.entries(m.lakeCliff.defaults)) assert.equal(settings[key], value, key)
+    for (const [key, value] of Object.entries(cliffDefaults)) assert.equal(settings[key], value, key)
   }
 })
 
-test('people find all eight settings in one place', () => {
-  const keys = Object.keys(m.lakeCliff.defaults)
-  assert.equal(keys.length, 8)
+test('Explorer and the Lake cliff recipes share one set of controls', () => {
+  const keys = Object.keys(cliffDefaults)
   assert.deepEqual(m.settingLocations['World › Lake cliff'].split(' '), keys)
   assert.deepEqual([...m.lakeCliffBank.fields], keys)
+  assert.deepEqual(m.lakeCliffBank.base, { ...cliffDefaults, region: 'Lake cliff' })
+  const plain = m.preset(0)
+  for (const key of keys) {
+    assert.equal(m.settingEntry(key, plain).focus, 'region')
+    assert.equal(m.settingEntry(key, { ...lake, cityBasin: 1 }).focus, 'cityBasin')
+    assert.equal(m.settingEntry(key, lake).focus, key)
+  }
+  for (const { name, patch } of m.lakeCliffBank.recipes) {
+    const scene = m.applyPatch(plain, { ...m.lakeCliffBank.base, ...patch })
+    assert.deepEqual(m.validateSettings(scene), scene, name)
+  }
 })
 
 test('older scenes write the same link, and a lake cliff comes back from one', async () => {
-  const keys = Object.keys(m.lakeCliff.defaults), rig = new m.CameraRig()
+  const keys = Object.keys(cliffDefaults), rig = new m.CameraRig()
   for (let i = 0; i < m.presets.length; i += 9) {
-    // Scenes that stand on the cliff do write it.
-    if (m.preset(i).region === 'Lake cliff') continue
     // Scenes that stand on the cliff do write it.
     if (m.preset(i).region === 'Lake cliff') continue
     rig.frame(m.preset(i))
     const { settings } = JSON.parse(m.sceneJSON(m.preset(i), rig, new m.Simulation(), i))
     for (const key of keys) assert.ok(!(key in settings), `${m.presets[i].name} writes ${key}`)
   }
-  const s = { ...m.preset(0), region: 'Lake cliff', cliffBelly: -40, cliffShallows: 9.5 }
+  const s = { ...lake, cliffBelly: -40, cliffShallows: 9.5, cliffFracture: 0, cliffGrain: 100, cliffLichen: 41 }
   rig.frame(s)
   const file = m.sceneJSON(s, rig, new m.Simulation(), 0)
   const opened = await m.readShare(new URL(await m.shareURL(file, 'https://example.org/')).hash)

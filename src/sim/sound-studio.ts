@@ -55,21 +55,23 @@ import { createNoiseMachine } from '@waterfallsim/studio/scene/noise-machine'
 // A short overlap removes the field recording's loop seam. Playback starts
 // just after the head that was folded into the tail, including on wraparound.
 export function joinLoop(buffer: AudioBuffer) {
-  const n = Math.min(Math.floor(buffer.sampleRate * 0.35), Math.floor(buffer.length / 4))
-  for (let c = 0; c < buffer.numberOfChannels; c++) {
-    const samples = buffer.getChannelData(c)
-    for (let i = 0; i < n; i++) {
-      // cos²θ + sin²θ = 1 keeps the expected power steady for unrelated samples.
-      // At the seam's midpoint, matching crests add to √2 times one crest and
-      // opposite crests cancel.
-      const theta = (i * Math.PI) / (2 * n)
-      const j = samples.length - n + i
-      samples[j] = samples[j]! * Math.cos(theta) + samples[i]! * Math.sin(theta)
+  const { sampleRate, length, numberOfChannels } = buffer
+  const n = Math.min(Math.floor(sampleRate * 0.35), Math.floor(length / 4))
+  const channels = Array.from({ length: numberOfChannels }, (_, c) => buffer.getChannelData(c))
+  for (let i = 0; i < n; i++) {
+    // Stereo and quad share the weights for each frame. cos²θ + sin²θ = 1
+    // keeps the expected power steady for unrelated head and tail samples.
+    const theta = (i * Math.PI) / (2 * n)
+    const tail = Math.cos(theta), head = Math.sin(theta)
+    const j = length - n + i
+    for (let c = 0; c < channels.length; c++) {
+      const samples = channels[c]!
+      samples[j] = samples[j]! * tail + samples[i]! * head
     }
   }
   // The loop start skips the head now mixed into the tail. AudioBufferSourceNode takes
   // this offset in seconds, while n counts sample frames.
-  return n / buffer.sampleRate
+  return n / sampleRate
 }
 
 let embedded: Record<string, string> | undefined
@@ -83,7 +85,13 @@ async function readSound(ctx: BaseAudioContext, file: string, signal: AbortSigna
   if (!url) throw Error('Missing audio file')
   const response = await fetch(url, { signal })
   if (!response.ok) throw Error(file)
-  return ctx.decodeAudioData(await response.arrayBuffer())
+  const bytes = await response.arrayBuffer()
+  signal.throwIfAborted()
+  // Decoding has no abort signal. A closed mixer must not assemble
+  // the loop or populate the room cache when its result arrives.
+  const buffer = await ctx.decodeAudioData(bytes)
+  signal.throwIfAborted()
+  return buffer
 }
 
 function reverseSample(ctx: BaseAudioContext, sample: AudioBuffer) {

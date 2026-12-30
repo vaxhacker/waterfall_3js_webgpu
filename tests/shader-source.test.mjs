@@ -268,7 +268,7 @@ test('only the land that shows them compiles the code of a lake cliff, a gorge a
   ]) {
     const found = { plain: 0, own: 0 }
     for (const { label, vertex, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
-      if (/ in a gorge with objects$/.test(label)) {
+      if (/ (?:in a gorge|at a lake) with objects$/.test(label)) {
         assert.match(fragment.module.code, /fn altar/)
         assert.doesNotMatch(fragment.module.code, /fn (?:station|pyramid|bamboo)\w*\(/)
       }

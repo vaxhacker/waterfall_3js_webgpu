@@ -13,6 +13,7 @@ export const libraries = {
   },
   phosphor: { name: '@phosphor/sdk', hosts: ['main.ts', 'index.html', 'afterglow.mp3'] },
   cala: { name: '@calastudio/sdk', slug: 'cala', hosts: ['main.ts', 'index.html'] },
+  '4x': { name: '@4xsimulator/sdk', hosts: ['main.ts', 'index.html'] },
   map: { name: '@mapsimulator/sdk', hosts: ['main.ts', 'index.html'] },
 }
 

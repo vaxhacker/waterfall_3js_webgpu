@@ -6,6 +6,7 @@ import {
   type InputId,
 } from '@waterfallmusic/sdk/gates'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { SampleLibrary } from '@waterfallmusic/sdk/library'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
@@ -388,7 +389,7 @@ export class MusicProject extends EventTarget {
   }
   readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24M(() => this.settings.audioSwing)
-  readonly sampler = new MidiSampler(undefined, 0)
+  readonly sampler = new MidiSampler(new SampleLibrary([]), 0)
   readonly receiver = new Wf33Receiver(this.sequence, 0)
   readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))
   readonly chain: Sidechain = new Sidechain(
@@ -413,7 +414,7 @@ export class MusicProject extends EventTarget {
     this.offsets = { ...offsets }
     this.changed()
   }
-  constructor(readonly clips = createClipDeck()) {
+  constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
     super()
     this.audio.patchSources = this.instruments.patch
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }

@@ -6,6 +6,11 @@ import { emit } from '@waterfallsim/studio/ui/events'
 const mint = latheKnob()
 const amber = latheKnob({ glow:'#ffae52', lit:'#ffdc7e', scale:'#899399' })
 
+// The Mixer has three sends per strip, usually resting at the same few
+// positions. Share their pictures so a drag over the Mixer doesn't have to
+// composite a separate canvas and overlapping text for every send.
+const faces = new Map<string, string>()
+
 /** A native range owns focus, limits and keyboard steps. The face is the
  * same lathed hardware as the mixer, independent of scene parameters. */
 export class PadDial extends LitElement {
@@ -17,7 +22,7 @@ export class PadDial extends LitElement {
     :host { display:block; min-width:0; }
     label { display:grid; justify-items:center; gap:1px; font:600 11px/1.3 system-ui; color:#dce6e3; cursor:ns-resize; }
     div { width:min(100%,60px); aspect-ratio:1; position:relative; border-radius:50%; }
-    canvas, input { width:100%; height:100%; position:absolute; inset:0; }
+    canvas, img, input { width:100%; height:100%; position:absolute; inset:0; }
     input { margin:0; opacity:0; touch-action:none; cursor:ns-resize; }
     div:has(:focus-visible) { outline:2px solid #c4f4ff; }
     output { color:var(--mint); font:600 11px/1.3 ui-monospace,monospace; }
@@ -48,21 +53,42 @@ export class PadDial extends LitElement {
     this.drag.end()
     super.disconnectedCallback()
   }
-  protected override updated() {
-    const ctx = this.renderRoot.querySelector('canvas')?.getContext('2d')
-    if (!ctx) return
+  private get share() { return (this.value - this.min) / (this.max - this.min) }
+  private draw(canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return false
     ctx.setTransform(2,0,0,2,0,0)
     ctx.clearRect(0,0,72,72)
-    const share = (this.value - this.min) / (this.max - this.min)
     const paint = this.warm ? amber : mint
-    paint(ctx, { width:72, height:72, share, value:this.value })
+    paint(ctx, { width:72, height:72, share:this.share, value:this.value })
+    return true
+  }
+  private restingFace() {
+    // Never encode arbitrary values while a knob is turning.
+    if (this.value !== this.min && this.value !== this.initial) return
+    const key = `${!!this.warm}/${this.share}`
+    const found = faces.get(key)
+    if (found) return found
+    if (faces.size >= 12) return
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 144
+    if (!this.draw(canvas)) return
+    const picture = canvas.toDataURL()
+    faces.set(key, picture)
+    return picture
+  }
+  protected override updated() {
+    const canvas = this.renderRoot.querySelector('canvas')
+    if (canvas) this.draw(canvas)
   }
   protected override render() {
     const db = this.unit === ' dB'
     const display = db && this.value <= this.min ? 'Off' : String(this.value) + (this.unit ?? '%')
     const reading = db && this.value > this.min ? this.value.toFixed(1).replace(/\.0$/, '') : display
+    const picture = db && this.restingFace()
     return html`<label title=${`${this.hint} · ${display}`}><span class="caption">${this.caption ?? this.label}</span>
-      <div><canvas width="144" height="144" aria-hidden="true"></canvas>
+      <div>${picture ? html`<img alt="" draggable="false" src=${picture}>`
+        : html`<canvas width="144" height="144" aria-hidden="true"></canvas>`}
         <input aria-label=${this.label} type="range" min=${this.min} max=${this.max} step=${this.step ?? 1}
           aria-valuetext=${display} .value=${String(this.value)}
           @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
