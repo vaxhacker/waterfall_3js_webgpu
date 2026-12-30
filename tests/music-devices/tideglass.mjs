@@ -168,3 +168,132 @@ assert.deepEqual(
 	[{ at: 0, cc: 119, value: 99 }],
 );
 console.log("Tide Glass OK", run().length, many.length);
+
+// Tap coordinates use the complete envelope extent, including hold and release.
+function tap(at, level, patch = {}, width = 304, height = 112) {
+	const panel = ui(patch);
+	const p = { ...defaults, ...patch };
+	const end = Math.max(
+		0.0625,
+		(p.attack + p.decay + p.release) * p.stretch + p.gate,
+	);
+	const pointer = plot(panel, { left: 12, top: 20, width, height });
+	const pos = {
+		clientX: 12 + (width * (8 + (at / end) * 288)) / 304,
+		clientY: 20 + (height * (99 - (86 * level) / 100)) / 112,
+	};
+	pointer.send("pointerdown", pos);
+	pointer.send("pointerup", pos);
+	return panel.changed();
+}
+const late = run({}, { length: 16, notes: [{ ...hit, at: 14 }] });
+const retrigger = {
+	repeat: 1,
+	gate: 0,
+	attack: 0.25,
+	decay: 0.25,
+	release: 0.25,
+	interval: 2,
+};
+const held = { notes: [{ ...hit, length: 8 }] };
+assert.deepEqual(
+	{
+		tap: tap(0.5, 37),
+		last: late.at(-1).value,
+		peaks: [0, 2, 4, 6].map((start) => value(start + 0.25, retrigger, held)),
+	},
+	{
+		tap: { attack: 0.5, decay: 0.5, sustain: 37 },
+		last: 18,
+		peaks: [122, 122, 122, 122],
+	},
+);
+assert.deepEqual(tap(1, 86, { stretch: 2 }, 742, 188), {
+	attack: 0.5,
+	decay: 0.5,
+	sustain: 86,
+});
+assert.deepEqual(tap(1.5, 17), { sustain: 17 });
+assert.deepEqual(tap(2.5, 90), { sustain: 90 });
+assert.deepEqual(tap(0.125, 55, { attack: 0.125, decay: 0.25 }), {
+	attack: 0.125,
+	decay: 0.25,
+	sustain: 55,
+});
+assert.deepEqual(tap(0.1, 50, { attack: 0, decay: 0 }), { sustain: 50 });
+assert.ok(late.at(-1).at >= 15.98 && late.at(-1).at < 16);
+const terminating = run(
+	{ ...all, mode: 2, floor: 96, ceiling: 12 },
+	{ length: 16, notes: [{ ...hit, at: 14 }] },
+);
+for (let cc = 0; cc < 8; cc++)
+	assert.equal(terminating.filter((e) => e.cc === cc).at(-1).value, 96);
+
+const nudge = ui();
+nudge.handler("keydown")({ key: "ArrowRight", preventDefault() {} });
+assert.deepEqual(nudge.changed(), {
+	attack: 0.3125,
+	decay: 0.6875,
+	sustain: 48,
+});
+
+// Only a primary press that this plot captured can commit an edit.
+function plot(panel, rect = { left: 0, top: 0, width: 320, height: 160 }) {
+	const captured = new Set();
+	const surface = {
+		dataset: {},
+		getBoundingClientRect: () => rect,
+		querySelector: () => null,
+		setPointerCapture: (id) => captured.add(id),
+		hasPointerCapture: (id) => captured.has(id),
+	};
+	return {
+		captured,
+		send(type, properties = {}) {
+			const event = {
+				type,
+				pointerId: 9,
+				button: 0,
+				isPrimary: true,
+				currentTarget: surface,
+				clientX: 45,
+				clientY: 25,
+				...properties,
+			};
+			panel.handler(type)(event);
+			if (
+				type === "pointerup" ||
+				type === "pointercancel" ||
+				type === "lostpointercapture"
+			)
+				captured.delete(event.pointerId);
+		},
+	};
+}
+for (const ignored of [{ button: 2 }, { button: 1 }, { isPrimary: false }]) {
+	const panel = ui();
+	const pointer = plot(panel);
+	pointer.send("pointerdown", ignored);
+	assert.equal(pointer.captured.size, 0);
+	pointer.send("pointerup", ignored);
+	assert.equal(panel.changed(), undefined);
+}
+for (const cancel of ["pointercancel", "lostpointercapture"]) {
+	const panel = ui();
+	const pointer = plot(panel);
+	pointer.send("pointerup");
+	assert.equal(panel.changed(), undefined);
+	pointer.send("pointerdown");
+	pointer.captured.add(10);
+	pointer.send("pointerup", { pointerId: 10 });
+	assert.equal(panel.changed(), undefined);
+	pointer.send(cancel);
+	pointer.captured.add(9);
+	pointer.send("pointerup");
+	assert.equal(panel.changed(), undefined);
+}
+const secondaryFinish = ui();
+const interrupted = plot(secondaryFinish);
+interrupted.send("pointerdown");
+interrupted.send("pointerup", { button: 2 });
+assert.equal(secondaryFinish.changed(), undefined);

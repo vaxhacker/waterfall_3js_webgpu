@@ -17,7 +17,7 @@ const menu = (key: string, label: string, choices: string[], value = 0): Dial =>
 const targets = ['Off', ...Array.from({ length: 120 }, (_, i) => 'CC ' + i)]
 const dials: Dial[] = [
   menu('align', 'Start', ['Note', 'Next grid']),
-  menu('repeat', 'Repeat', ['Once', 'Held', 'Echo']),
+  { ...menu('repeat', 'Repeat', ['Once', 'Held', 'Echo']), advanced: true },
   field('interval', 'Grid', 2, 0.25, 16, 'steps', 0.25),
   field('feedback', 'Echo return', 56, 0, 95, '%'),
   field('attack', 'Rise', 0.25, 0, 8, 'steps', 0.0625),
@@ -65,14 +65,20 @@ function routes(p: Patch) {
     }
   return map
 }
+function aligned(p: Patch, at: number) {
+  return p.align ? Math.ceil(at / p.interval!) * p.interval! : at
+}
 function data(p: Patch, score: Score) {
   const env = contour(p),
     interval = p.interval!
   const notes = score.notes
     .slice(0, 512)
     .map(h => {
-      const start = p.align ? Math.ceil(h.at / interval) * interval : h.at
-      return { start, hold: p.gate ? h.length : env.a + env.d, velocity: p.velocity ? h.velocity / 127 : 1 }
+      const start = aligned(p, h.at)
+      const pulses = p.repeat === 1 ? Math.ceil(h.length / interval) : p.repeat === 2 ? 9 : 1
+      const holdAt = (index: number) =>
+        p.gate ? h.length - (p.repeat === 1 ? index * interval : 0) : env.a + env.d
+      return { start, pulses, holdAt, velocity: p.velocity ? h.velocity / 127 : 1 }
     })
     .filter(h => h.start >= 0 && h.start < score.length)
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
@@ -81,11 +87,10 @@ function data(p: Patch, score: Score) {
     if (at >= 0 && at < score.length) marks.add(at)
   }
   for (const h of notes) {
-    const count = p.repeat === 1 && p.gate ? Math.ceil(h.hold / interval) : p.repeat === 2 ? 9 : 1
-    for (let n = 0; n < count && n < 96; n++) {
+    for (let n = 0; n < h.pulses && n < 96; n++) {
       const a = h.start + n * interval
       if (a >= score.length) break
-      const hold = p.repeat === 1 ? h.hold - n * interval : h.hold
+      const hold = h.holdAt(n)
       put(a)
       put(a + Math.min(env.a, hold))
       put(a + Math.min(env.a + env.d, hold))
@@ -98,14 +103,13 @@ function data(p: Patch, score: Score) {
     for (const h of notes) {
       const t = at - h.start
       if (t < 0) continue
-      if (p.repeat === 1 && p.gate) {
-        const offset =
-          Math.min(Math.floor(t / interval), Math.max(0, Math.ceil(h.hold / interval) - 1)) * interval
-        y = Math.max(y, h.velocity * env.read(t - offset, h.hold - offset))
+      if (p.repeat === 1) {
+        const pulse = Math.min(h.pulses - 1, Math.floor(t / interval))
+        y = Math.max(y, h.velocity * env.read(t - pulse * interval, h.holdAt(pulse)))
       } else {
         let amount = h.velocity
-        for (let n = 0; n <= (p.repeat === 2 ? 8 : 0) && t >= n * interval; n++) {
-          y = Math.max(y, amount * env.read(t - n * interval, h.hold))
+        for (let n = 0; n < h.pulses && t >= n * interval; n++) {
+          y = Math.max(y, amount * env.read(t - n * interval, h.holdAt(n)))
           amount *= p.feedback! * 0.01
         }
       }
@@ -136,18 +140,29 @@ function process(p: Patch, score: Score) {
   if (!env.notes.length) return { notes, controls: original }
   const begin = Math.min(...env.notes.map(n => n.start))
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
-  const limit = Math.floor((1024 - pass.length) / map.size)
-  if (limit < 2) return { notes, controls: original }
+  // Reserve one event per destination for an envelope cut by the loop.
+  const limit = Math.floor((1024 - pass.length) / map.size) - 1
+  if (limit < 1) return { notes, controls: original }
   for (const e of original) if (map.has(e.cc) && e.at >= begin) env.marks.add(e.at)
   const times = [...env.marks].sort((a, b) => a - b)
   const available = Math.min(Math.ceil((score.length - begin) * 16), Math.max(0, limit - times.length))
   for (let i = 1; i < available; i++) env.marks.add(begin + ((score.length - begin) * i) / available)
   // Coalesce dense passages over the entire pass instead of dropping the last beats.
   const points =
-    times.length > limit
-      ? Array.from({ length: limit }, (_, i) => times[Math.round((i * (times.length - 1)) / (limit - 1))]!)
-      : [...env.marks].sort((a, b) => a - b)
+    limit === 1
+      ? [begin]
+      : times.length > limit
+        ? Array.from({ length: limit }, (_, i) => times[Math.round((i * (times.length - 1)) / (limit - 1))]!)
+        : [...env.marks].sort((a, b) => a - b)
   const values = points.map(env.sample)
+  const end = points.at(-1)!
+  const rest = score.length - Math.min(1 / 64, (score.length - end) / 2)
+  // Resolve the final resting level through the same range, polarity and
+  // upstream CC path as all earlier points. Repeated values are coalesced.
+  if (rest < score.length) {
+    points.push(rest)
+    values.push(0)
+  }
   const controls: Control[] = [...pass]
   for (const [cc, gain] of map) {
     const prior = original.filter(e => e.cc === cc).sort((a, b) => a.at - b.at)
@@ -175,54 +190,178 @@ function process(p: Patch, score: Score) {
 
 function face(f: Face) {
   const { html, svg, patch: p, change, tick } = f
-  const { a, d, r, read } = contour(p)
-  const hold = a + d + (p.gate ? 1 : 0),
-    end = Math.max(0.0625, hold + r)
-  const curve = Array.from({ length: 145 }, (_, i) =>
-    [8 + 2 * i, 99 - 86 * read((end * i) / 144, hold)].join(','),
-  ).join(' ')
+  const { a, d, r, s, read } = contour(p)
+  const hold = a + d + (p.gate ? 1 : 0)
+  const end = Math.max(0.0625, hold + r)
+  const x = (t: number) => 8 + (288 * t) / end
+  const y = (level: number) => 99 - 86 * level
+  const path = Array.from({ length: 145 }, (_, i) => {
+    const t = (end * i) / 144
+    return x(t) + ',' + y(read(t, hold))
+  }).join(' ')
   const map = routes(p)
   const assigned = new Set(slots.map(i => p['route' + i]! - 1))
-  const current = process(p, f).controls
   const values = new Map<number, number>()
-  for (const c of current) if (c.at <= tick) values.set(c.cc, c.value)
-  const x = (t: number) => 8 + (288 * t) / end
-  const adjust = (event: PointerEvent) => {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    const u = Math.max(0, Math.min(1, (((event.clientX - box.left) / box.width) * 304 - 8) / 288))
-    const v = Math.max(0, Math.min(1, (99 - (112 * (event.clientY - box.top)) / box.height) / 86))
-    const total = Math.max(1, p.attack! + p.decay!)
-    const attack = Math.min(8, Math.round(total * u * 16) / 16)
-    change({ attack, decay: Math.min(8, total - attack), sustain: Math.round(v * 100) })
+  for (const c of process(p, f).controls) if (c.at <= tick) values.set(c.cc, c.value)
+  const latest = f.notes.slice(0, 512).reduce((most, note) => {
+    const at = aligned(p, note.at)
+    return at <= tick ? Math.max(at, most) : most
+  }, -1)
+  const elapsed = tick - latest
+  const peak = (position: number, sustain: number) => {
+    const span = p.attack! + p.decay!
+    // X covers the entire stretched trace. Only the rising and falling
+    // parts can move the peak. The plateau and tail edit level alone.
+    if (position > span + 1e-8 || !span) return change({ sustain })
+    const attack = Math.min(8, Math.max(0, span - 8, Math.round(position * 16) / 16))
+    change({ attack, decay: span - attack, sustain })
   }
-  return html`<section class="tideglass">
- <style>
- .tideglass{border:1px solid #38647c;border-radius:12px;padding:10px;background:linear-gradient(#133247,#061b2d);color:#e3f5fa;font:12px ui-monospace,monospace;container-type:inline-size}
- .tideglass header{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
- .tideglass strong{font:italic 20px Georgia,serif;color:#a1fff8}
- .tideglass svg{display:block;width:100%;height:auto;cursor:crosshair;margin:8px 0;touch-action:manipulation;background:#071926;border-radius:6px}
- .tideglass nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
- .tideglass button{font:600 11px ui-monospace,monospace;border-radius:6px;min-height:45px;min-width:0;background:#0d2a3e;color:#b2d3df;border:1px solid #426579;padding:3px}
- .tideglass button[aria-pressed=true]{color:#a1fff8;border-color:#7bf7e3;background:#05444c}
- .tideglass button:focus-visible{outline:2px solid #ffd788;outline-offset:1px}
- .tideglass button b{display:block;font-size:14px;color:#ffdb91}
- @container(min-width:530px){.tideglass nav{grid-template-columns:repeat(8,minmax(0,1fr))}}
- </style>
- <header><strong>Tide Glass</strong><span>${map.size} / 8 • ${p.amount}%</span>
- <button type="button" @click=${() => change({ repeat: (p.repeat! + 1) % 3 })}>${['Once', 'Held', 'Echo'][p.repeat!]}</button></header>
- <svg viewBox="0 0 304 112" role="img" aria-label="Envelope preview. Change attack, decay and sustain on the panel." @pointerup=${adjust}>
- ${[13, 34.5, 56, 77.5, 99].map(y => svg`<path d=${'M8 ' + y + 'h288'} stroke="#356177" stroke-dasharray="2 4"/>`)}
- <polygon points=${'8,99 ' + curve + ' 296,99'} fill="#147f87" opacity=".42"/>
- <polyline points=${curve} stroke="#82fbe9" stroke-width="2" fill="none"/>
- ${[a, a + d, hold].map(t => svg`<path d=${'M' + x(t) + ' 99V' + (99 - 86 * read(t, hold))} stroke="#779bac"/><circle cx=${x(t)} cy=${99 - 86 * read(t, hold)} r="3.8" fill="#ffe292"/>`)}
- </svg>
- <nav aria-label="Controller routes">${slots.map(i => {
-   const key = 'route' + i,
-     cc = p[key]! - 1,
-     on = cc >= 0
-   const next = Array.from({ length: 120 }, (_, j) => (19 + i + j) % 120).find(k => !assigned.has(k))!
-   return html`<button type="button" aria-pressed=${on} aria-label=${'Output ' + i + (on ? ' remove CC ' + cc : ' add CC ' + next)} @click=${() => change({ [key]: on ? 0 : next + 1 })}>${on ? 'CC ' + cc : 'Add ' + i}<b>${on ? (values.get(cc) ?? '–') : '+'}</b></button>`
- })}</nav></section>`
+  // Lit can replace the listeners on a transport refresh while the same
+  // SVG keeps capture. Keep the initiating pointer on that element.
+  const endDrag = (e: PointerEvent) => {
+    const el = e.currentTarget as SVGSVGElement
+    if (el.dataset.dragPointer !== String(e.pointerId)) return
+    delete el.dataset.dragPointer
+    el.querySelector('.tg-cursor')?.setAttribute('transform', 'translate(-400 -400)')
+  }
+  const adjust = (e: PointerEvent) => {
+    const el = e.currentTarget as SVGSVGElement
+    const pointer = String(e.pointerId)
+    if (e.type === 'pointerdown') {
+      if (!e.isPrimary || e.button !== 0 || el.dataset.dragPointer !== undefined) return
+      el.setPointerCapture(e.pointerId)
+      el.dataset.dragPointer = pointer
+    }
+    if (el.dataset.dragPointer !== pointer || !el.hasPointerCapture(e.pointerId)) return
+    if (e.type === 'pointerup') {
+      endDrag(e)
+      if (!e.isPrimary || e.button !== 0) return
+    }
+    const box = el.getBoundingClientRect()
+    const u = Math.min(1, Math.max(0, (((e.clientX - box.left) * 304) / box.width - 8) / 288))
+    const v = Math.min(1, Math.max(0, (99 - ((e.clientY - box.top) * 112) / box.height) / 86))
+    if (e.type === 'pointerdown' || e.type === 'pointermove')
+      el.querySelector('.tg-cursor')?.setAttribute('transform', `translate(${x(u * end)} ${y(v)})`)
+    else peak((u * end) / p.stretch!, Math.round(v * 100))
+  }
+  const nudge = (e: KeyboardEvent) => {
+    const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+    const dy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
+    if (!dx && !dy) return
+    e.preventDefault()
+    peak(Math.min(p.attack! + p.decay!, p.attack! + dx / 16), Math.max(0, Math.min(100, p.sustain! + dy)))
+  }
+  const stages = [
+    ['Rise', a],
+    ['Fall', d],
+    ['Hold', s * 100],
+    ['Release', r],
+  ] as const
+  return html`<section class="tideglass" aria-label="Envelope and controller outputs">
+    <style>
+      .tideglass {font:700 12px/1.3 Arial,sans-serif;color:#dbf8f7;border:1px solid #07171f;
+        padding:clamp(8px,1.4cqi,15px);border-radius:9px;
+        background:repeating-linear-gradient(0deg,#05212e13 0 1px,#ffffff08 1px 2px,transparent 2px 4px),
+          linear-gradient(116deg,#193b51,#34627a 24%,#1c485d 61%,#183346);
+        box-shadow:inset 0 2px 1px #b7e7f590,inset 0 -3px #102532,0 3px 6px #0007}
+      .tideglass * {box-sizing:border-box;min-width:0}
+      .tideglass .tg-head,.tideglass .tg-scale {display:flex;align-items:center;gap:7px;justify-content:space-between;flex-wrap:wrap}
+      .tideglass .tg-head {margin:0 0 8px;letter-spacing:.08em;font-weight:700}
+      .tideglass .tg-head strong {color:#d8fdff;font:italic 700 15px/1.2 Arial,sans-serif;text-shadow:0 1px 2px #0a1e2b}
+      .tideglass .tg-head strong:before {content:"";display:inline-block;width:18px;height:12px;margin-right:7px;
+        background:repeating-linear-gradient(-58deg,#aff7e8 0 3px,transparent 3px 5px)}
+      .tideglass .tg-head span {margin-left:auto;font:700 11px monospace;color:#fbebbb;letter-spacing:0}
+      .tideglass button {padding:5px 8px;border-radius:5px;color:#d3e9ed;min-height:35px;cursor:pointer;
+        font:700 12px/1.2 Arial,sans-serif;box-shadow:inset 0 1px #fff4,inset 0 -2px #02111c,0 1px 2px #86b6c680;
+        border:1px solid #0e232f;background:linear-gradient(#48616d,#243d4a 59%,#18323f)}
+      .tideglass button:hover {filter:brightness(1.18);border-color:#75fff2}
+      .tideglass button:focus-visible,.tideglass .tg-trace:focus-visible {outline:2px solid #ffdf87;outline-offset:1px}
+      .tideglass .tg-head button {min-width:64px;color:#153443;background:linear-gradient(#f0fffd,#8dbfc5);
+        box-shadow:inset 0 -3px #678b96,0 1px #111a}
+      .tideglass .tg-glass {background:#06181f;border:3px solid #101e2a;border-radius:7px;
+        box-shadow:0 -2px 2px #051b28,0 2px #91c0c6a6,inset 0 0 5px #000}
+      .tideglass .tg-field {isolation:isolate;position:relative;background:linear-gradient(100deg,#0c3139,#095367 72%,#153346)}
+      .tideglass .tg-field:before {content:"";position:absolute;inset:0;z-index:-1;
+        background:linear-gradient(96deg,#081526bd,#08152655 66%,#061a27b8),var(--cascade) center 55%/cover;
+        filter:grayscale(1) contrast(1.26);mix-blend-mode:luminosity;opacity:.64}
+      .tideglass .tg-field:after {content:"";position:absolute;inset:0;pointer-events:none;
+        background:repeating-linear-gradient(0deg,#040b131e 0 1px,transparent 1px 3px);
+        box-shadow:inset 0 0 14px #061721bf}
+      .tideglass .tg-trace {display:block;cursor:crosshair;touch-action:none;width:100%;height:clamp(137px,26cqi,215px)}
+      .tideglass .tg-scale {font:700 11px/1.2 monospace;color:#97d8d5;padding:5px 8px;letter-spacing:.06em}
+      .tideglass .tg-scale b {color:#fadc9d}
+      .tideglass .tg-data,.tideglass nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+      .tideglass .tg-data {padding:6px 4px 1px;margin-bottom:8px;font:700 11px/1.4 monospace;color:#b9d9e5}
+      .tideglass .tg-data span {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;gap:2px}
+      .tideglass .tg-data b {font-size:13px;color:#fff0bd;letter-spacing:.02em}
+      .tideglass nav {grid-template-columns:repeat(8,minmax(0,1fr));border-top:1px solid #aed0de5e;padding-top:8px}
+      .tideglass nav button {min-height:54px;padding:5px 3px}
+      .tideglass nav button[aria-pressed=true] {background:linear-gradient(#315961,#19454d);color:#a1ffdd;
+        border-color:#091f29;box-shadow:inset 0 2px 3px #001320b3,0 1px #c6f8fb9c}
+      .tideglass nav b {display:block;font:700 15px/1.4 monospace;color:#ffe5aa}
+      .tideglass nav i {display:block;height:5px;margin:1px 3px 2px;background:
+        repeating-linear-gradient(to right,transparent 0 calc(10% - 1px),#112633 calc(10% - 1px) 10%),
+        linear-gradient(to right,#6dffdc var(--tg-level),#102c37 var(--tg-level));box-shadow:0 1px #fff3}
+      @container (width < 580px) {
+        .tideglass nav {grid-template-columns:repeat(4,minmax(0,1fr))}
+        .tideglass .tg-data span {flex-direction:column}
+        .tideglass .tg-head strong {font-size:13px}
+        .tideglass .tg-head {gap:4px}
+      }
+      @container (width < 344px) {
+        .tideglass .tg-head strong {width:100%}
+        .tideglass .tg-head span {margin:0}
+        .tideglass .tg-data {grid-template-columns:repeat(2,minmax(0,1fr))}
+        .tideglass .tg-data span {flex-direction:row}
+      }
+    </style>
+    <div class="tg-head">
+      <strong>ENV / 08</strong><span>${map.size} ACTIVE · ${p.amount}%</span>
+      <button type="button" aria-label=${'Repeat · ' + ['Once', 'Held', 'Echo'][p.repeat!]}
+        @click=${() => change({ repeat: (p.repeat! + 1) % 3 })}>${['Once', 'Held', 'Echo'][p.repeat!]}</button>
+    </div>
+    <div class="tg-glass">
+      <div class="tg-field">
+        <svg class="tg-trace" viewBox="0 0 304 112" preserveAspectRatio="none" role="group" tabindex="0"
+          aria-label="Envelope. Left and right move the peak, up and down set the hold level."
+          @pointerdown=${adjust} @pointermove=${adjust} @pointerup=${adjust} @keydown=${nudge}
+          @pointercancel=${endDrag} @lostpointercapture=${endDrag}>
+          ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(
+            i => svg`<path d=${`M8 ${13 + i * 10.75}h288M${8 + i * 36} 13v86`}
+            stroke="#aff5fc" stroke-opacity=${i % 2 ? 0.19 : 0.4} stroke-width=".5" stroke-dasharray="1 2"/>`,
+          )}
+          <path d=${`M8 13H${x(a + d)}V99H8Z`} fill="#87efe8" opacity=".08"/>
+          <polygon points=${`8,99 ${path} 296,99`} fill="#20cfbe" opacity=".32"/>
+          ${latest >= 0 && elapsed < end ? svg`<path d=${`M${x(elapsed)} 8v96`} stroke="#ffb665" stroke-width="1.2"/>` : null}
+          <polyline points=${path} stroke="#0a3335" stroke-width="4" fill="none"/>
+          <polyline points=${path} stroke="#7cffe4" stroke-width="1.75" fill="none"/>
+          ${[a, a + d, hold].map(
+            (
+              t,
+              i,
+            ) => svg`<path d=${`M${x(t)} 99V${y(i === 0 ? 1 : s)}`} stroke="#c2fffa" stroke-width=".8" stroke-dasharray="2 2"/>
+            <circle cx=${x(t)} cy=${y(i === 0 ? 1 : s)} r="3.9" fill="#ffdc87" stroke="#153343" stroke-width="1.5"/>`,
+          )}
+          <path class="tg-cursor" transform="translate(-400 -400)" d="M-304 0H304M0 -112V112" stroke="#fff" stroke-dasharray="2 1"/>
+        </svg>
+      </div>
+      <div class="tg-scale"><span>0</span><b>${p.stretch}×</b><span>${Number(end.toFixed(3))} STEPS</span></div>
+    </div>
+    <div class="tg-data">${stages.map(([label, v], i) => html`<span>${label}<b>${Number(v.toFixed(3))}${i === 2 ? '%' : ''}</b></span>`)}</div>
+    <nav aria-label="Controller routes">${slots.map(i => {
+      const key = 'route' + i,
+        cc = p[key]! - 1,
+        on = cc >= 0
+      const next = Array.from({ length: 120 }, (_, j) => (19 + i + j) % 120).find(k => !assigned.has(k))!
+      const value = values.get(cc)
+      const level = (100 * (value ?? 0)) / 127
+      return html`<button type="button" aria-pressed=${on}
+        aria-label=${'Output ' + i + (on ? ' remove CC ' + cc : ' add CC ' + next)}
+        @click=${() => change({ [key]: on ? 0 : next + 1 })}>
+        ${on ? 'CC ' + cc : 'Add ' + i}<b>${on ? (value ?? '–') : '+'}</b><i style=${`--tg-level:${level}%`}></i>
+      </button>`
+    })}</nav>
+  </section>`
 }
 export const device: Device = {
   id: 'tideglass',
