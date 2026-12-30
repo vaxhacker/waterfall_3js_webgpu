@@ -978,7 +978,7 @@ export class Simulation {
     const tide = poolStage(s, this.time)
     if (s.debrisRate) this.releaseDebris(s, tide)
     this.floodMemory.step(s, tide, STEP)
-    if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
+    if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain, floor)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)
     if (stone) {
       const { x, z, heading, speed } = stone
@@ -1126,7 +1126,7 @@ export class Simulation {
             }
           } else if (material && !floor) {
             // Share the same impact jet, eddies and whirlpool as the map.
-            debrisCurrent ??= poolFlow(s, this.transit, this.time)
+            debrisCurrent ??= poolFlow(s, this.transit, this.time, this.terrain)
             const flow = debrisCurrent.velocity(p.x, p.z), response = 1 - Math.exp(-resistance)
             v.x += flow.vx * response
             v.z += flow.vz * response

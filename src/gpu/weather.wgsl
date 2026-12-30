@@ -9,6 +9,10 @@ fn rainDrift(xz: vec2f, age: f32) -> vec2f {
   let q = landing(xz, g.jetFlight.x, impact, g.ice.x, g.impactSpan, g.impactAxis);
   let span = vec2f(landingRadius(impact, g.ice.x, g.impactSpan), g.impactAxis.z);
   let flow = max(0., arrivalFlow(1.) / 10.5) * (1. - g.ice.x) * min(1.5, abs(g.cascadePhase.z));
+  // Interpolate at the contact's midpoint, up to 280 ms ago.
+  let lookback = clamp(age * (.5 / .07), 0., 4.);
+  let i = min(u32(lookback), 3u);
+  let motion = mix(g.labEddies[i], g.labEddies[i + 1u], lookback - f32(i));
   let speed =
     foamCurrent(
       xz,
@@ -22,6 +26,8 @@ fn rainDrift(xz: vec2f, age: f32) -> vec2f {
       g.whirl,
       g.funnel.y,
       g.bubbleSkin.x,
+      motion,
+      g.labWake,
     );
   return age * speed * (1. - g.ice.x) * g.syrup.x;
 }

@@ -19,6 +19,7 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
+  'lab-live', 'lab-capture', 'lab-capture-stats', 'lab-lapis', 'lab-review', 'lab-compare-browser',
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'the-squirts/run', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release', 'the-squirts/jog-listen',
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',

@@ -5,7 +5,7 @@ import { sheetWind } from '@waterfallsim/studio/scene/decompression'
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 import { besideScale, designerUniforms } from '@waterfallsim/studio/scene/designer'
 import { outfallContacts } from '@waterfallsim/studio/scene/foundry'
-import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { landingShape } from '@waterfallsim/studio/scene/landing-shape'
 import { envelope, type CascadeTransit } from '@waterfallsim/studio/scene/cascade'
 import { riverFlow } from '@waterfallsim/studio/scene/discharge'
 import { fallTime, LIP } from '@waterfallsim/studio/scene/nappe'
@@ -173,6 +173,53 @@ export class HardFloor {
     const b = c[k + N * 4]! + (c[k + N * 4 + 4]! - c[k + N * 4]!) * (u - i)
     return a + (b - a) * (v - j)
   }
+  // A marker may move only through the connected wet part of the physical
+  // field. displayField extends water into rock for drawing, so never use it
+  // for transport. Keep stranded pigment in place until the film returns.
+  private wet(i: number, j: number) {
+    if (i < 0 || j < 0 || i >= N || j >= N) return false
+    const k = j * N + i
+    return !this.wall[k] && this.cells[4 * k + 1]! > 0.0001
+  }
+
+  moveMarker(p: { x: number; z: number }, seconds: number) {
+    if (!(seconds > 0 && this.dx > 0)) return
+    // At 120 Hz with drift up to 3, even the fastest flow travels at most
+    // half a cell. Preserve the same bound for longer calls.
+    const steps = Math.max(1, Math.ceil(2 * seconds * maxSpeed / this.dx))
+    const c = this.cells
+    for (let n = 0; n < steps; n++) {
+      const u = p.x / this.dx + N / 2, v = (p.z + 12) / this.dx
+      const i = Math.floor(u), j = Math.floor(v)
+      if (!this.wet(i, j)) return
+      const dx = u - i - .5, dz = v - j - .5
+      const ix = i + Math.sign(dx), jz = j + Math.sign(dz)
+      const a = Math.abs(dx), b = Math.abs(dz)
+      // Interpolate discharge and depth together before division. Do not
+      // draw velocity diagonally across a dry or blocked corner.
+      const k = 4 * (j * N + i), kx = 4 * (j * N + ix), kz = 4 * (jz * N + i)
+      const kd = 4 * (jz * N + ix)
+      const w = (1 - a) * (1 - b)
+      const wx = this.wet(ix, j) ? a * (1 - b) : 0
+      const wz = this.wet(i, jz) ? (1 - a) * b : 0
+      const wd = wx && wz && this.wet(ix, jz) ? a * b : 0
+      const sample = (channel: number) => w * c[k + channel]!
+        + (wx ? wx * c[kx + channel]! : 0) + (wz ? wz * c[kz + channel]! : 0)
+        + (wd ? wd * c[kd + channel]! : 0)
+      const scale = seconds / (steps * sample(1))
+      const x = Math.fround(p.x + scale * sample(2))
+      const z = Math.fround(p.z + scale * sample(3))
+      const nextI = Math.floor(x / this.dx + N / 2), nextJ = Math.floor((z + 12) / this.dx)
+      const openX = this.wet(nextI, j) && (this.terrain?.at(x, p.z) ?? 0) <= 0
+      const openZ = this.wet(i, nextJ) && (this.terrain?.at(p.x, z) ?? 0) <= 0
+      if (openX && openZ && this.wet(nextI, nextJ) && (this.terrain?.at(x, z) ?? 0) <= 0) {
+        p.x = x
+        p.z = z
+      } else if (openX && (!openZ || Math.abs(x - p.x) >= Math.abs(z - p.z))) p.x = x
+      else if (openZ) p.z = z
+    }
+  }
+
   level(x: number, z: number) {
     return this.sample(x, z, 0) + this.sample(x, z, 1)
   }

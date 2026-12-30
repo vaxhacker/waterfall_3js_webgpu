@@ -1,0 +1,21 @@
+:host {
+  display:block; height:100%; min-height:0; color-scheme:dark;
+  background:#0c1d27; color:#f5f2df; container:stokes / inline-size;
+  --aqua:#67ebcf; --ui-muted:#a5bdc9; --desk-mid:#bcd6d8; --desk-field-bg:#172d39;
+  --desk-field-ink:#f5f2df; --slider-track-height:4px; --slider-thumb-shadow:0 0 0 2px #0c1d27;
+}
+article { display:flex; flex-direction:column; height:100%; min-height:0 }
+header { flex:none; position:relative; background:radial-gradient(ellipse at 80% 50%, #143c50, #081321 72%); border-bottom:1px solid #39525f }
+canvas { display:block; width:100%; height:clamp(110px,33cqw,202px); mask-image:linear-gradient(90deg,transparent 16%,black 55%) }
+.plate { position:absolute; inset:0; padding:0 5%; display:flex; flex-direction:column; justify-content:center; gap:7px; pointer-events:none }
+h2 { flex:none; font:italic 600 clamp(30px,7.6cqw,49px)/1.06 Georgia,serif; letter-spacing:-.05em; margin:0; text-shadow:0 2px 6px #06111b }
+.plate span, h3 { font:600 11px/1.4 ui-monospace,monospace; letter-spacing:.13em; text-transform:uppercase; color:#70f2e0 }
+.plate b { font:500 13px/1.4 system-ui,sans-serif; color:#ffd374 }
+.page { flex:1; overflow:auto; min-height:0; padding:12px 16px 20px; overscroll-behavior:contain; scrollbar-width:thin }
+.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:0 22px }
+section,.rail { position:relative; min-width:0 }
+section { display:grid; gap:12px; align-content:start }
+h3 { margin:16px 0 0; border-bottom:1px solid #34505f; padding-bottom:5px }
+.rail[data-idle] { opacity:.7 }
+.rail output { position:absolute; right:0; top:100%; font:11px/1 monospace; color:#ffd374 }
+:host([preview]) { height:auto }

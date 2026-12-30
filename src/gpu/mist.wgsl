@@ -763,7 +763,24 @@ fn mistDrift(p: vec3f, m: MistPlume) -> vec3f {
   let lift = MIST_SLOW / MIST_CLIMB * m.top / m.life * (1. - MIST_CLIMB * rel);
   let near = exp(-y / (1.2 * m.skirt));
   let push = (.35 + .6 * m.tall) * (m.axis * s + front * .6) * (.2 + .8 * near);
-  return vec3f(push.x + m.wind * (1. - near), lift * (1. - .6 * near), push.y);
+  let air = vec3f(push.x + m.wind * (1. - near), lift * (1. - .6 * near), push.y);
+  let speed = g.mistfallPool.w;
+  if (speed <= 0. || m.flow <= 0. || m.dense <= 0. || p.y < m.ground || dot(m.axis, m.axis) < .9999) {
+    return air;
+  }
+
+  // Lab roll around the landing. In a vertical slice through the falls
+  // the stream function is y * cloud. Its curl pushes forward near the
+  // pool, rises in front and turns back above. The added vertical speed
+  // vanishes at the waterline. The plume keeps its original lifetime.
+  let lengthScale = .75 + .65 * m.tall + .2 * m.reach;
+  let heightScale = clamp(.85 * m.skirt, .25, .9 * lengthScale);
+  let along = dot(q, m.axis) / (m.wide + .55 * m.reach);
+  let forward = (dot(q, front) - m.bow * (1. - min(1., s * s))) / lengthScale;
+  let up = y / heightScale;
+  let cloud = speed * min(1.2, m.flow) * exp(-along * along - forward * forward - up * up);
+  let outflow = front * (1. - 2. * up * up);
+  return air + cloud * vec3f(outflow.x, 2. * forward * y / lengthScale, outflow.y);
 }
 
 fn mistAir(p: vec3f, burst: f32) -> f32 {

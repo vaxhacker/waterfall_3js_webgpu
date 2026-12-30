@@ -11,6 +11,8 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   'moteSeed', 'toastSeed', 'tubeSeed', 'pineSeed', 'pondSeed', 'patternSeed', 'orbSeed', 'glitchSeed', 'rackSeed',
   'audioNatureSeed', 'audioCricketSeed', 'audioTekherSeed', 'audioSankyokuSeed', 'audioBrinSeed', 'audioSynthSeed', 'audioBreakSeed',
   // Water
+  // Each scene keeps its own driver. A blend from periodic to five modes must not select seeded drift.
+  'labEddy',
   'fallBands', 'pourJets', 'metalCords', 'skipBurst', 'neonStreams', 'ventCount',
   // Plants and animals
   'pines', 'pineBranches', 'mangroves', 'palms', 'palmFronds', 'palmRibs', 'palmFruit', 'poppyCuts',

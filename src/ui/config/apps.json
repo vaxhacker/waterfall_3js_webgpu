@@ -1099,6 +1099,17 @@
     "use": "Shape the bright attack and ringing notes of a steel pan.",
     "lore": "A dented oil drum turned up in the orchestra pit."
   },
+  "stokes": {
+    "words": "mr stokes mister stokes navier stokes fluid dynamics eddies currents shallow dye rock wake whitewater mist glow bioluminescence",
+    "glyph": "M2 8c3-5 8-5 10 0s-2 10-6 8-2-7 1-6q2 1 0 3M22 16c-3 5-8 5-10 0s2-10 6-8 2 7-1 6q-2-1 0-3",
+    "tags": [
+      "water",
+      "eddies",
+      "wake"
+    ],
+    "use": "Move the return currents, carry dye through shallow water and light the edges of a wake.",
+    "lore": "He signed the surface with two curls. The current took the pen."
+  },
   "suno": {
     "words": "suno sun solar sunlight lighting lightmap light map shafts beams god rays volumetric columns shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights",
     "glyph": "M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16",

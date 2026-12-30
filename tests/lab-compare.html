@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mr. Stokes · Big A/B</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f4f3ec;
+        --teal: #6ff5d2;
+        --amber: #ffb578;
+        --line: #2c3b3d;
+        --shade: #121d20;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.35 system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: #090f12;
+      }
+      main {
+        height: 100dvh;
+        display: grid;
+        grid-template-rows: auto minmax(220px, 1fr) auto;
+        min-height: 500px;
+      }
+      header,
+      .brand,
+      .group,
+      .bar,
+      footer,
+      .transport,
+      #vote,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+        padding: 12px 1.5vw;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font-size: 19px;
+        letter-spacing: -0.04em;
+      }
+      .brand svg {
+        color: var(--teal);
+      }
+      .brand span,
+      small,
+      output {
+        font:
+          12px/1.35 ui-monospace,
+          monospace;
+        letter-spacing: 0.06em;
+        color: #b2c3c5;
+      }
+      button,
+      select,
+      a {
+        font: inherit;
+        border: 1px solid #344345;
+        border-radius: 7px;
+        background: var(--shade);
+        color: inherit;
+        cursor: pointer;
+        min-height: 37px;
+        padding: 7px 13px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      button:hover,
+      a:hover,
+      select:hover {
+        border-color: #98b4ae;
+        background: #213035;
+      }
+      button[aria-pressed='true'],
+      #blind,
+      #again {
+        background: var(--teal);
+        border-color: var(--teal);
+        color: #09201d;
+        font-weight: 650;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      a:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--amber);
+        outline-offset: 3px;
+      }
+      .group {
+        gap: 5px;
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        padding: 6px 9px;
+      }
+      .icon svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #viewer {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 0;
+        overflow: hidden;
+        background: #020609;
+      }
+      #stage {
+        position: relative;
+        overflow: hidden;
+        max-height: 100%;
+        max-width: 100%;
+        touch-action: none;
+        isolation: isolate;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #slider {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: ew-resize;
+        opacity: 0;
+        margin: 0;
+      }
+      #stage:focus-within {
+        outline: 1px solid #84f0d5;
+        outline-offset: -2px;
+      }
+      #rule {
+        pointer-events: none;
+        position: absolute;
+        left: 50%;
+        height: 100%;
+        width: 2px;
+        top: 0;
+        transform: translateX(-50%);
+        background: #fcf8e9;
+        box-shadow: 0 0 6px #0306098a;
+      }
+      #rule b {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 39px;
+        height: 39px;
+        background: #071517ce;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 23px;
+        line-height: 1;
+      }
+      .tag {
+        position: absolute;
+        top: 16px;
+        max-width: 43%;
+        background: #061419d9;
+        backdrop-filter: blur(10px);
+        padding: 7px 11px;
+        border: 1px solid #fff3;
+        border-radius: 7px;
+        pointer-events: none;
+        font-weight: 570;
+      }
+      .tag b {
+        font:
+          600 14px ui-monospace,
+          monospace;
+        color: var(--amber);
+      }
+      .tag span:not(:empty) {
+        margin-left: 9px;
+      }
+      #left {
+        left: 16px;
+      }
+      #right {
+        right: 16px;
+      }
+      #right b {
+        color: var(--teal);
+      }
+      #load {
+        position: absolute;
+        pointer-events: none;
+        background: #0c181bf2;
+        padding: 9px 14px;
+        border-radius: 8px;
+      }
+      #base {
+        border-top: 1px solid var(--line);
+      }
+      .bar {
+        padding: 10px 1.5vw;
+        border-bottom: 1px solid var(--line);
+      }
+      #track {
+        flex: 1;
+        min-width: 40px;
+        margin: 0 6px;
+        accent-color: var(--teal);
+        cursor: pointer;
+      }
+      #play {
+        width: 76px;
+      }
+      footer {
+        align-items: center;
+        padding-block: 11px 14px;
+      }
+      #caption {
+        flex: 1;
+        color: #c8d4d4;
+        font-size: 14px;
+        min-width: 190px;
+      }
+      #vote {
+        justify-content: center;
+        padding: 11px;
+        background: #17282b;
+        flex-wrap: wrap;
+      }
+      #vote button {
+        min-width: 93px;
+      }
+      #vote button:hover {
+        background: var(--ink);
+        color: #132027;
+      }
+      #pickA,
+      #pickB {
+        font-weight: 640;
+      }
+      #pickA {
+        color: var(--amber);
+      }
+      #pickB {
+        color: var(--teal);
+      }
+      #select {
+        max-width: 280px;
+        font-weight: 610;
+      }
+      #reveal {
+        border: 1px solid #435960;
+        border-radius: 17px;
+        padding: 23px;
+        background: #0d191c;
+        color: var(--ink);
+        width: min(600px, 94vw);
+        max-height: 92dvh;
+        overflow: auto;
+      }
+      dialog::backdrop {
+        background: #020609d9;
+        backdrop-filter: blur(7px);
+      }
+      h1 {
+        font:
+          38px/1.2 Georgia,
+          serif;
+        margin: 2px 0 8px;
+      }
+      #results {
+        border-block: 1px solid #35474e;
+        margin: 16px 0;
+      }
+      .row {
+        padding: 6px 0;
+        justify-content: space-between;
+      }
+      .row button {
+        min-height: 26px;
+        border: none;
+        padding: 3px 7px;
+      }
+      .row strong {
+        font-size: 13px;
+        font-weight: 560;
+        text-align: right;
+      }
+      .win {
+        color: var(--teal);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #help {
+        margin-left: auto;
+      }
+      #finish {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+      }
+      @media (max-width: 1060px) {
+        #help,
+        .brand span,
+        #resolution {
+          display: none;
+        }
+        header,
+        footer {
+          gap: 8px;
+        }
+        button,
+        select,
+        a {
+          font-size: 14px;
+          padding: 7px 9px;
+        }
+        .brand {
+          font-size: 17px;
+        }
+      }
+      @media (max-width: 830px) {
+        .brand {
+          display: none;
+        }
+        header,
+        footer,
+        .bar {
+          padding: 8px;
+          justify-content: center;
+        }
+        #caption {
+          min-width: 100%;
+          text-align: center;
+          font-size: 13px;
+        }
+        .bar {
+          flex-wrap: wrap;
+        }
+        .group {
+          gap: 4px;
+        }
+        #clock {
+          font-size: 11px;
+        }
+        .tag {
+          font-size: 12px;
+          top: 7px;
+          padding: 6px;
+        }
+        #left {
+          left: 6px;
+        }
+        #right {
+          right: 6px;
+        }
+        #track {
+          order: -1;
+          flex-basis: 100%;
+        }
+        #vote {
+          padding: 7px;
+          gap: 6px;
+        }
+        #vote span {
+          font-size: 12px;
+        }
+        #vote button {
+          min-width: 70px;
+        }
+      }
+      @media (max-height: 580px) {
+        main {
+          min-height: 350px;
+        }
+        #caption,
+        .brand,
+        .transport small {
+          display: none;
+        }
+        #base {
+          display: flex;
+          justify-content: space-around;
+          align-items: center;
+          flex-wrap: wrap;
+        }
+        .bar {
+          flex: 1;
+          min-width: 260px;
+          border: 0;
+          padding: 5px;
+          gap: 4px;
+        }
+        footer,
+        header {
+          padding: 4px;
+          gap: 4px;
+        }
+        button,
+        select,
+        a {
+          padding: 4px 7px;
+          min-height: 32px;
+        }
+        #vote {
+          width: 100%;
+        }
+      }
+      #stage.stack #right {
+        left: 7px;
+        right: auto;
+        top: calc(50% + 7px);
+      }
+      #stage.stack .tag {
+        max-width: 86%;
+      }
+      :fullscreen.quiet header,
+      :fullscreen.quiet #base {
+        display: none;
+      }
+      :fullscreen.quiet main {
+        grid-template-rows: 1fr;
+        min-height: 0;
+      }
+      :fullscreen.quiet #stage {
+        cursor: none;
+      }
+      @media (max-width: 520px) {
+        .bar {
+          gap: 5px;
+        }
+        .bar button {
+          font-size: 13px;
+          padding: 6px 7px;
+        }
+        #play {
+          width: 57px;
+        }
+        #select {
+          max-width: 210px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg aria-hidden="true"
+            width="31"
+            height="30"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+            stroke-linecap="round"
+          >
+            <path
+              d="M2 8c3-5 8-5 10 0s-2 10-6 8-2-7 1-6q2 1 0 3M22 16c-3 5-8 5-10 0s2-10 6-8 2 7-1 6q-2-1 0-3"
+            /></svg
+          ><strong>Mr. Stokes</strong><span> / BIG A/B</span>
+        </div>
+        <div class="group">
+          <button type="button" id="prev" class="icon" aria-label="Previous pair">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <select id="select" aria-label="Comparison"></select>
+          <button type="button" id="next" class="icon" aria-label="Next pair">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+          </button>
+        </div>
+        <div class="group" id="modes">
+          <button type="button" data-mode="a">A</button><button type="button" data-mode="wipe">Wipe</button
+          ><button type="button" data-mode="pair">Side by side</button><button type="button" data-mode="b">B</button>
+        </div>
+        <div class="group">
+          <button type="button" id="blind">Blind test</button
+          ><button type="button" id="full" class="icon" aria-label="Fullscreen" title="Fullscreen (F)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
+          </button>
+        </div>
+      </header>
+      <div id="viewer">
+        <div id="stage">
+          <canvas aria-label="Matched waterfall comparison" width="1280" height="720"></canvas>
+          <div id="rule"><b>↔</b></div>
+          <input aria-label="Wipe position" id="slider" type="range" min="0" max="1000" value="500" />
+          <div class="tag" id="left"><b>A</b><span></span></div>
+          <div class="tag" id="right"><b>B</b><span></span></div>
+        </div>
+        <span id="load">Loading the pair…</span>
+      </div>
+      <div id="base">
+        <div class="bar">
+          <button type="button" id="play">Pause</button><button type="button" id="rate" aria-label="Playback speed">1×</button>
+          <input type="range" id="track" min="0" step="1" value="0" aria-label="Frame" />
+          <output id="clock"></output>
+          <button type="button" id="hd">Still frame</button><button type="button" id="zoom">2× detail</button>
+        </div>
+        <div id="vote" hidden>
+          <span id="progress"></span><button type="button" id="pickA">Pick A</button><button type="button" id="tie">Tie</button
+          ><button type="button" id="pickB">Pick B</button>
+        </div>
+        <footer>
+          <div id="caption"></div>
+          <small id="help">A / B · W to wipe · Space to pause · F to fill</small>
+          <div class="transport">
+            <small id="resolution"></small><a href="Mr.%20Stokes.html" id="lab">Open live ↗</a>
+          </div>
+        </footer>
+      </div>
+    </main>
+    <dialog id="reveal">
+      <small>MR. STOKES / YOUR PICKS</small>
+      <h1 id="score">Your results</h1>
+      <div id="recap"></div>
+      <div id="results"></div>
+      <div id="finish">
+        <button type="button" id="review">Review pairs</button><button type="button" id="download">Save votes</button
+        ><button type="button" id="again">Go again</button>
+      </div>
+    </dialog>
+    <video hidden muted playsinline loop id="film" preload="auto"></video>
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const notes = {
+        scene: {
+          cold: ['Cold fire', 'Follow the blue forks under the landing ridge.'],
+          lagoon: ['Lapis Pool', 'Follow the gold tips as the two return currents turn.'],
+          coral: ['Coral tide', 'Watch the pink and turquoise filaments below the foam.'],
+          ember: ['Ember run', 'Watch the gold band follow the shallow flow.'],
+          shoal: ['Rock garden', 'Follow the pocket of foam behind the boulder.'],
+          veil: ['Silver veil', 'Look for moving whitewater and a rolling plume at the foot.'],
+        },
+        isolate: {
+          cold: ['Cold fire · light', 'Look where the fast foam reaches the slow pool.', 'Wake light 15%'],
+          lagoon: ['Lapis Pool · eddies', 'Only the return currents change. Follow the gold tips.', 'Five modes'],
+          sheet: ['Sheet · close', 'Watch the bright patches between the falling folds.', 'Traveling whitewater'],
+          ember: ['Ember run · depth', 'Watch where the color stops on dry ground.', 'Shallow dye'],
+          shoal: ['Rock garden · wake', 'Watch how the foam bends just downstream of the stone.', 'Rock wake 40%'],
+          veil: ['Silver veil · mist', 'Follow the fine mist just above the waterline.', 'Mist roll'],
+        },
+      }
+      const cards = LAB_CARDS.map(card => {
+        const [title, note, effect] = notes[card.group][card.id]
+        return { ...card, title, note, a: effect ? 'Off' : 'Original', b: effect ?? 'Mr. Stokes' }
+      })
+      const ctx = document.querySelector('canvas').getContext('2d', { alpha: false }),
+        can = ctx.canvas
+      const v = $('film'),
+        stage = $('stage'),
+        range = $('slider'),
+        track = $('track')
+      const digits = (n) => String(n).padStart(2, '0')
+      let order = cards.map((_, i) => i),
+        flips = [],
+        votes = [],
+        blind = false,
+        index = 0,
+        card,
+        mode = 'wipe',
+        zoom = 1
+      let running = !matchMedia('(prefers-reduced-motion: reduce)').matches,
+        still = false,
+        ready = false,
+        version = 0
+      let pictures = [],
+        w = 0,
+        h = 0,
+        n = 1,
+        fps = 30,
+        rate = 2,
+        focusX = 0.5,
+        focusY = 0.5
+      const ids = () => order[index]
+      const flip = () => blind && flips[ids()]
+      function fit() {
+        const box = $('viewer').getBoundingClientRect()
+        const narrow = box.width < box.height
+        const stack = narrow && mode === 'pair'
+        document.querySelector('[data-mode=pair]').textContent = narrow ? 'Stack' : 'Side by side'
+        const resized = stage.classList.contains('stack') !== stack
+        stage.classList.toggle('stack', stack)
+        const aspect = ((mode === 'pair' ? (stack ? 0.5 : 2) : 1) * 16) / 9
+        const width = Math.min(box.width, box.height * aspect)
+        stage.style.width = width + 'px'
+        stage.style.height = width / aspect + 'px'
+        if (resized) paint()
+      }
+      new ResizeObserver(fit).observe($('viewer'))
+      function paint() {
+        if (!ready || (!still && v.readyState < 2)) return
+        const both = mode === 'pair',
+          cut = mode === 'a' ? 1 : mode === 'b' ? 0 : range.valueAsNumber / 1000
+        const stack = both && stage.classList.contains('stack')
+        const width = w * (both && !stack ? 2 : 1),
+          height = h * (stack ? 2 : 1)
+        if (can.width !== width || can.height !== height) {
+          can.width = width
+          can.height = height
+        }
+        for (let side = 0; side < 2; side++) {
+          const source = flip() ? 1 - side : side
+          const first = both ? 0 : side === 0 ? 0 : Math.round(w * cut)
+          const length = both ? w : side === 0 ? Math.round(w * cut) : w - first
+          if (length <= 0) continue
+          const y = still ? 0 : source * h
+          const ax = w * Math.max(0, Math.min(1 - 1 / zoom, focusX - 0.5 / zoom))
+          const ay = h * Math.max(0, Math.min(1 - 1 / zoom, focusY - 0.5 / zoom))
+          ctx.drawImage(
+            still ? pictures[source] : v,
+            ax + first / zoom,
+            y + ay,
+            length / zoom,
+            h / zoom,
+            (both && !stack ? side * w : 0) + first,
+            stack ? side * h : 0,
+            length,
+            h,
+          )
+        }
+        $('left').hidden = !both && cut < 0.14
+        $('right').hidden = !both && cut > 0.86
+        $('rule').style.left = 100 * cut + '%'
+        const frame = still ? 0 : Math.min(n - 1, Math.floor(v.currentTime * fps + 0.0001))
+        if (!still && !v.seeking) track.value = frame
+        $('clock').textContent = still
+          ? 'Frame ' + card.frame
+          : String(frame + 1).padStart(3, '0') + ' / ' + n
+      }
+      function refreshControls() {
+        $('play').textContent = v.paused ? 'Play' : 'Pause'
+        $('play').hidden = $('rate').hidden = track.hidden = still
+        $('hd').textContent = still ? 'Motion' : 'Still frame'
+        $('rate').textContent = Number(((rate * fps) / 60).toFixed(2)) + '×'
+        $('zoom').setAttribute('aria-pressed', zoom === 2)
+        $('resolution').textContent = w + ' × ' + h
+        $('resolution').style.visibility = ready ? 'visible' : 'hidden'
+      }
+      function play() {
+        if (still || !ready) return
+        running = true
+        v.play().catch(() => {
+          if (v.paused) refreshControls()
+        })
+      }
+      function pause() {
+        running = false
+        v.pause()
+      }
+      function toggle() {
+        if (!still) {
+          if (v.paused) play()
+          else pause()
+        }
+      }
+      function setMode(m) {
+        mode = m
+        $('rule').hidden = range.hidden = mode !== 'wipe'
+        document
+          .querySelectorAll('[data-mode]')
+          .forEach((b) => {
+            b.setAttribute('aria-pressed', b.dataset.mode === m)
+          })
+        fit()
+        paint()
+      }
+      function options() {
+        $('select').replaceChildren(
+          ...order.map((k, i) => new Option(digits(i + 1) + '  /  ' + (blind ? 'Pair' : cards[k].title), i)),
+        )
+        $('blind').textContent = blind ? 'Exit test' : 'Blind test'
+        $('vote').hidden = !blind
+        $('lab').hidden = blind
+        $('help').hidden = blind
+      }
+      function load(i, photo = false) {
+        const serial = ++version
+        ready = false
+        index = (i + order.length) % order.length
+        card = cards[ids()]
+        $('select').value = index
+        $('caption').textContent = blind ? 'Choose the version you prefer. Sides are randomized.' : card.note
+        $('progress').textContent = votes.filter(Boolean).length + ' / ' + cards.length + ' saved this round'
+        $('left').querySelector('span').textContent = blind ? '' : card.a
+        $('right').querySelector('span').textContent = blind ? '' : card.b
+        $('lab').href = 'Mr.%20Stokes.html#' + card.id
+        $('lab').hidden = blind || card.id === 'sheet'
+        $('load').hidden = false
+        $('load').textContent = 'Loading the pair…'
+        stage.style.visibility = 'hidden'
+        v.onloadeddata = v.onerror = null
+        v.pause()
+        v.removeAttribute('src')
+        v.load()
+        pictures = []
+        still = photo
+        focusX = 0.5
+        focusY = 0.5
+        range.value = 500
+        const show = () => {
+          ready = true
+          stage.style.visibility = 'visible'
+          $('load').hidden = true
+          refreshControls()
+          setMode(mode)
+          if (running && !still) play()
+        }
+        refreshControls()
+        if (still) {
+          const files = card.files
+          Promise.all(
+            files.map((src) => {
+              const img = new Image()
+              img.src = src
+              return img.decode().then(() => img)
+            }),
+          )
+            .then((images) => {
+              if (serial !== version) return
+              pictures = images
+              w = images[0].naturalWidth
+              h = images[0].naturalHeight
+              show()
+            })
+            .catch(() => {
+              if (serial === version)
+                $('load').textContent = 'Could not load this frame. Keep both capture folders beside this viewer.'
+            })
+        } else {
+          v.onloadeddata = () => {
+            if (serial !== version || v.readyState < 2) return
+            n = Math.round(v.duration * fps)
+            track.max = n - 1
+            track.value = 0
+            w = v.videoWidth
+            h = v.videoHeight / 2
+            show()
+          }
+          v.onerror = () => {
+            if (serial === version) $('load').textContent = 'Could not play ' + card.src
+          }
+          v.src = card.src
+          v.load()
+          v.playbackRate = rate
+          v.muted = true
+        }
+      }
+      function seek(f) {
+        if (still || !ready) return
+        pause()
+        v.currentTime = (Math.max(0, Math.min(n - 1, f)) + 0.1) / fps
+      }
+      function vote(value) {
+        if (!blind || !ready) return
+        votes[ids()] = {
+          value,
+          flipped: flip(),
+          speed: (rate * fps) / 60,
+          winner: value === 'Tie' ? 'Tie' : (value === 'B') !== flip() ? 'B' : 'A',
+        }
+        for (let next = 1; next <= order.length; next++) {
+          const i = (index + next) % order.length
+          if (!votes[order[i]]) {
+            load(i)
+            return
+          }
+        }
+        reveal()
+      }
+      let report
+      function reveal() {
+        pause()
+        const winners = votes.filter((v) => v.winner === 'B').length,
+          ties = votes.filter((v) => v.winner === 'Tie').length
+        $('score').textContent = 'Active effect chosen in ' + winners + ' of ' + cards.length
+        $('recap').textContent =
+          'The reference won ' +
+          (cards.length - winners - ties) +
+          ' times. Ties accounted for ' +
+          ties +
+          '. B in the results is the active effect.'
+        $('results').replaceChildren()
+        report = cards.map((c, i) => {
+          const vote = votes[i],
+            row = document.createElement('div'),
+            name = document.createElement('button'),
+            label = document.createElement('strong')
+          row.className = 'row'
+          name.type = 'button'
+          name.textContent = c.title + ' ↗'
+          name.onclick = () => {
+            $('reveal').close()
+            load(i)
+          }
+          label.textContent =
+            vote.winner === 'Tie' ? 'Tie' : vote.winner + ' · ' + (vote.winner === 'B' ? c.b : c.a)
+          if (vote.winner === 'B') label.className = 'win'
+          row.append(name, label)
+          $('results').append(row)
+          return {
+            position: order.indexOf(i) + 1,
+            scene: c.title,
+            shownA: vote.flipped ? c.b : c.a,
+            shownB: vote.flipped ? c.a : c.b,
+            pick: vote.value,
+            speed: vote.speed,
+            preferred: label.textContent,
+          }
+        })
+        start(false)
+        $('reveal').showModal()
+      }
+      function start(test) {
+        blind = test
+        votes = []
+        flips = cards.map(() => Math.random() < 0.5)
+        order = cards.map((_, i) => i)
+        if (test)
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1))
+            ;[order[i], order[j]] = [order[j], order[i]]
+          }
+        zoom = 1
+        options()
+        setMode(innerWidth < innerHeight ? 'pair' : 'wipe')
+        load(0)
+      }
+      let hide
+      function showControls() {
+        clearTimeout(hide)
+        document.documentElement.classList.remove('quiet')
+        if (document.fullscreenElement && !blind)
+          hide = setTimeout(() => {
+            if (document.fullscreenElement && !blind && ready && !v.paused)
+              document.documentElement.classList.add('quiet')
+          }, 2400)
+      }
+      for (const type of ['fullscreenchange', 'pointermove', 'pointerdown', 'keydown'])
+        document.addEventListener(type, showControls, { passive: true })
+      function full() {
+        if (document.fullscreenElement) document.exitFullscreen()
+        else if (document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(() => {})
+      }
+      $('full').onclick = full
+      $('full').hidden = !document.fullscreenEnabled
+      $('prev').onclick = () => load(index - 1)
+      $('next').onclick = () => load(index + 1)
+      $('select').onchange = (e) => load(+e.target.value)
+      $('blind').onclick = () => start(!blind)
+      $('hd').onclick = () => load(index, !still)
+      $('zoom').onclick = () => {
+        zoom = zoom === 1 ? 2 : 1
+        refreshControls()
+        paint()
+      }
+      stage.addEventListener('pointermove', (e) => {
+        if (zoom !== 2 || e.buttons || e.pointerType === 'touch') return
+        const r = stage.getBoundingClientRect()
+        const stack = stage.classList.contains('stack')
+        focusX = (((e.clientX - r.left) / r.width) * (mode === 'pair' && !stack ? 2 : 1)) % 1
+        focusY = (((e.clientY - r.top) / r.height) * (stack ? 2 : 1)) % 1
+        paint()
+      })
+      $('play').onclick = toggle
+      $('rate').onclick = () => {
+        rate = rate === 1 ? 2 : rate === 2 ? 0.5 : 1
+        v.playbackRate = rate
+        refreshControls()
+      }
+      $('pickA').onclick = () => vote('A')
+      $('pickB').onclick = () => vote('B')
+      $('tie').onclick = () => vote('Tie')
+      $('review').onclick = () => $('reveal').close()
+      $('again').onclick = () => {
+        $('reveal').close()
+        running = !matchMedia('(prefers-reduced-motion: reduce)').matches
+        start(true)
+      }
+      $('download').onclick = () => {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }))
+        a.download = 'Mr Stokes - blind test.json'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+      }
+      for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => setMode(b.dataset.mode)
+      range.oninput = paint
+      track.oninput = () => seek(track.valueAsNumber)
+      v.onpause = v.onplay = refreshControls
+      v.onseeked = paint
+      function draw() {
+        if (!still && !v.paused && !v.seeking) paint()
+        requestAnimationFrame(draw)
+      }
+      addEventListener('keydown', (e) => {
+        if ($('reveal').open || e.altKey || e.ctrlKey || e.metaKey || e.target.matches('select')) return
+        const k = e.key.toLowerCase()
+        if (k === ' ' && !e.target.matches('button,input,a')) {
+          e.preventDefault()
+          toggle()
+        }
+        if (k === 'a' || k === 'b') setMode(k)
+        if (k === 'w') setMode('wipe')
+        if (k === 's') setMode('pair')
+        if (k === 'f') full()
+        if (k === 'z') $('zoom').click()
+        if (!e.target.matches('input') && (k === 'arrowright' || k === 'arrowleft'))
+          seek(track.valueAsNumber + (k === 'arrowright' ? 1 : -1))
+      })
+      if (innerWidth < innerHeight) mode = 'pair'
+      options()
+      load(0)
+      draw()
+    </script>
+  </body>
+</html>

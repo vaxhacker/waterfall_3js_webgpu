@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mr. Stokes · WaterfallSim</title>
+<style>
+:root{color-scheme:dark;--accent:#ffaf73;--line:#33413e}
+*{box-sizing:border-box}body{background:#0b1010;color:#f7f6f1;font:15px/1.44 system-ui,sans-serif;margin:0}
+main{max-width:1500px;width:94%;margin:auto;padding:20px 0}
+header,footer,.actions,.name,label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid var(--line);padding-bottom:16px;flex-wrap:wrap}
+strong{font-size:19px;letter-spacing:-.6px}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+small,output{font:12px/1.4 ui-monospace,monospace;color:#b2c3bd;letter-spacing:.04em}
+h1{font:400 clamp(31px,4vw,48px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:0}
+.name{padding:19px 0;flex-wrap:wrap}
+select,button{color:inherit;font:inherit;border-radius:6px;background:#182321;border:1px solid #42504d;cursor:pointer;padding:8px 15px}
+button:hover,select:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent)}
+#toggle[aria-pressed=true]{color:#171b17;background:var(--accent);border-color:var(--accent);font-weight:600}
+.actions{gap:7px;flex-wrap:wrap;justify-content:flex-start}
+figure.ink{cursor:crosshair;touch-action:none;user-select:none}figure.ink #still{pointer-events:none}
+figure{align-self:start;margin:0;position:relative}canvas,#still{display:block;aspect-ratio:16/9;width:100%;border-radius:8px;background:#172521}
+#still{position:absolute;inset:0}#status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:15%;border-radius:8px;background:#11201eee;overflow-wrap:anywhere}
+#studio{display:grid;grid-template-columns:1fr 246px;gap:24px}
+aside{display:flex;flex-direction:column;gap:17px;justify-content:center}
+label{font-weight:550;flex-wrap:wrap;gap:6px}
+input{width:100%;margin:0;accent-color:var(--accent);cursor:pointer}
+aside select{width:100%}
+#time{font-variant-numeric:tabular-nums}
+footer{color:#a9bab5;margin-top:13px;border-top:1px solid var(--line);padding:14px 0;font-size:14px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:980px){#studio{display:block}aside{display:grid;grid-template-columns:1fr 1fr;margin:20px 0;gap:15px}select,button{padding:7px 10px;font-size:14px}}
+@media(max-width:480px){main{padding:12px 0}.actions{gap:5px}button{padding:6px 9px}small{font-size:10px}label{font-size:13px}}
+</style></head><body>
+<main>
+<header><div><strong style="display:inline-flex;align-items:center;gap:9px;vertical-align:middle"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#63ead4" stroke-linecap="round" stroke-width="1.6" aria-hidden="true"><path d="M2 8c3-5 8-5 10 0s-2 10-6 8-2-7 1-6q2 1 0 3M22 16c-3 5-8 5-10 0s2-10 6-8 2 7-1 6q-2-1 0-3"/></svg>Mr. Stokes</strong> &nbsp; <small>WATERFALLSIM</small></div></header>
+<div class="name"><h1 id="title">Ember run</h1>
+<div class="actions"><select id="scene" aria-label="Scene"><option value="ember">Ember run</option><option value="coral">Coral tide</option><option value="lagoon">Lapis Pool</option><option value="shoal">Rock garden</option><option value="veil">Silver veil</option><option value="cold">Cold fire</option></select>
+<button type="button" id="toggle" aria-pressed="true">Experiment on</button><button type="button" id="pause">Pause</button><button type="button" id="reset">Reset</button><button type="button" id="undo" hidden>Undo stroke</button><button type="button" id="save" hidden>Save PNG</button></div></div>
+<div id="studio"><figure><canvas width="1280" height="720" aria-label="Live WebGPU waterfall"></canvas><img hidden alt="Paused simulation frame" id="still"><div id="status" role="status">Preparing water and terrain…</div></figure>
+<aside>
+<label>Water flow <output id="flowOut"></output><input id="flow" type="range" min="2" max="20" step=".1"></label>
+<label>Dye curls <output id="dyeCurlsOut"></output><input id="dyeCurls" type="range" min="0" max="100" step="1"></label>
+<label id="drift">Eddy motion<select id="eddy"><option value="0">Periodic</option><option value="1">Seeded cubic</option><option value="2">Five modes</option></select></label>
+<label>Rock wake <output id="labWakeOut"></output><input id="labWake" type="range" min="0" max="1" step=".01"></label>
+<label>Rolling mist <output id="labMistOut"></output><input id="labMist" type="range" min="0" max="1" step=".01"></label>
+<label>Moving whitewater <output id="labSheetOut"></output><input id="labSheet" type="range" min="0" max="1" step=".01"></label>
+<label>Wake light <output id="stokesLightOut"></output><input id="stokesLight" type="range" min="0" max="100" step="1"></label>
+<label>Render quality<select id="quality"><option>High</option><option>Low</option></select></label>
+</aside></div>
+<footer><span id="hint"></span><small id="time"></small></footer>
+</main><script>/* PLAYER */</script></body></html>

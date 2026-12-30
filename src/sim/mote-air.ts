@@ -6,7 +6,7 @@ import { slides } from '@waterfallsim/studio/scene/rock-slide'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { besideFalls } from '@waterfallsim/studio/scene/side-springs'
 import type { Quench } from '@waterfallsim/studio/scene/steam'
-import { primaryOnly } from '@waterfallsim/studio/scene/whitewater'
+import { primaryOnly } from '@waterfallsim/studio/scene/landing-shape'
 
 /** Families in the order motes.wgsl numbers them. */
 export const families = ['fog', 'mist', 'ash', 'pollen', 'fireAsh', 'embers', 'flies', 'glitter'] as const

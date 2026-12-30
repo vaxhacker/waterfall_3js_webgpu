@@ -43,7 +43,8 @@ import falls from './falls.wgsl'
 import floatingSurface from './floating-surface.wgsl'
 import foamDetail from './foam-detail.wgsl'
 import foamLace from './foam-lace.wgsl'
-import foamState from './foam-state.wgsl'
+import foamShader from './foam-state.wgsl'
+import wakeShader from './lab-wake.wgsl'
 import forgeShader from './forge.wgsl'
 import foundryShader from './foundry.wgsl'
 import frogShader from './frog.wgsl'
@@ -131,6 +132,8 @@ import webLight from './web-light.wgsl'
 import archiveShader from './web-worlds.wgsl'
 import whiteWater from './white-water.wgsl'
 import zonesShader from './zones.wgsl'
+
+const foamState = wakeShader + foamShader
 
 /** What stands under the sheet of water. The sheet, its spray and the mist
  * all need the same description of the rocks that intercept it. */

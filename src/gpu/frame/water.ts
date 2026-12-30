@@ -120,8 +120,15 @@ export function writeMistfall(u: FrameWriter, { s }: FrameScene, visible: boolea
     s.mistfallBankWidth,
     s.mistfallBankHeight,
   )
-  u.row('bankPool', s.opening, s.bankStart, 0, 0)
-  u.row('mistfallPool', Math.sin(heading), Math.cos(heading), s.mistfallCurl, 0)
+  u.row('bankPool', s.opening, s.bankStart, (s.stokesLight ?? 0) / 100, 0)
+  // The lab roll belongs to the impact plume. The independent falling fog
+  // may be hidden even when the impact plume is in view.
+  const strength = s.labMist ?? 0
+  const roll =
+    strength > 0 && s.realPlume > 0 && s.mist > 0 && !s.hardFloor
+      ? 1.3 * Math.min(1, strength) * s.realPuffs * (1 - s.freeze / 100)
+      : 0
+  u.row('mistfallPool', Math.sin(heading), Math.cos(heading), s.mistfallCurl, roll)
 }
 
 interface Banks {

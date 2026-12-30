@@ -1,3 +1,4 @@
+import { stokesPresets } from '@waterfallsim/studio/scene/stokes'
 import { dubLooks, penLooks } from '@waterfallsim/studio/scene/picture-devices'
 import { apolloGenesis, apolloPresets } from '@waterfallsim/studio/scene/apollo-design'
 import { aviaryPresets } from '@waterfallsim/studio/scene/aviary'
@@ -152,6 +153,7 @@ function instrumentPatch(keys: readonly string[], arrangement: Partial<Settings>
 /** App-owned setting recipes only. Whole scenes and actions like saving a
  * custom program never belong in the list of things a click can recall. */
 export const appBanks = {
+  stokes: { recipes: stokesPresets },
   hydro: { recipes: whirlChoices },
   underwater: { recipes: waterLooks },
   stacks: { recipes: namedFalls.map(({ name }) => ({

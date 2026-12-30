@@ -1,3 +1,4 @@
+import { stokesSettings } from '@waterfallsim/studio/scene/stokes'
 import { pictureGroups } from '@waterfallsim/studio/scene/picture-devices'
 /**
  * The list of all setting groups, and the tables that the rest of the app
@@ -83,6 +84,7 @@ export const settingGroups = [
   horseSettings,
   coastSettings,
   sphereShapes,
+  stokesSettings,
 ] as const
 
 type Groups = typeof settingGroups

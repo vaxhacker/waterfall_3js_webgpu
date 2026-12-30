@@ -12,7 +12,7 @@ import { slideBlow } from '@waterfallsim/studio/scene/slide-flow'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { whirlAt, whirlField } from '@waterfallsim/studio/scene/whirlpool'
-import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { landingShape } from '@waterfallsim/studio/scene/landing-shape'
 import { AirborneSpray } from '@waterfallsim/studio/scene/airborne-spray'
 
 export const sensors = [

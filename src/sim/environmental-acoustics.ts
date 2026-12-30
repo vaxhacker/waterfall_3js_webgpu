@@ -9,7 +9,7 @@ import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-desi
 import { reverbDelay, type ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
-import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { landingShape } from '@waterfallsim/studio/scene/landing-shape'
 
 type Ground = Pick<Terrain, 'at'>
 export type AreaListener = {
