@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import {
   avenueDefaults,
   avenueDials,
@@ -29,10 +29,13 @@ export class AvenueStudio extends LitElement {
     settings: { attribute: false },
     running: { type: Boolean },
     avenueMeter: { attribute: false },
+    scene: { attribute: false },
   }
   declare settings: { avenue: AvenueRack | null }
   declare running?: boolean
   declare avenueMeter?: (track: TrackId) => StripReading | undefined
+  /** Stands for the scene that was opened last. */
+  declare scene?: object
   private track: TrackId = 'Master'
   private meterTrack: TrackId = 'Master'
   private expanded: Stage | undefined
@@ -50,6 +53,13 @@ export class AvenueStudio extends LitElement {
   constructor() {
     super()
     new VisibleMeter(this, 50, () => !!this.running && !!this.avenueMeter)
+  }
+  // Undo and the A and B slots belong to the scene they were made in.
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!changed.get('scene')) return
+    this.histories.clear()
+    this.bank = 0
+    this.message = ''
   }
   private get unit(): AvenueTrack {
     return this.settings?.avenue?.[this.track] ?? { name: this.track, patch: this.original }
@@ -97,7 +107,8 @@ export class AvenueStudio extends LitElement {
     h.other = this.unit
     h.bank = b
     this.bank = b
-    this.send(v, false)
+    // Compare the settings, never Avenue with its own bypass.
+    this.send({ ...v, patch: { ...v.patch, power: this.p.power! } }, false)
   }
   private readonly change = (key: string, value: number, group = '') => {
     if (!Number.isFinite(value)) return
@@ -261,7 +272,7 @@ export class AvenueStudio extends LitElement {
        this.bank = this.history.bank
        this.requestUpdate()
      }}>
-     ${avenueTracks.map(k => html`<option value=${k} ?selected=${k === id}>${k}${this.settings?.avenue?.[k]?.patch.power ? ' •' : ''}</option>`)}</select>
+     ${avenueTracks.map(k => html`<option value=${k} .selected=${k === id}>${k}${this.settings?.avenue?.[k]?.patch.power ? ' •' : ''}</option>`)}</select>
      <select aria-label="Avenue program" @change=${(e: Event) => {
        const select = e.target as HTMLSelectElement
        this.send({ ...this.unit, patch: { ...avenueProgram(select.value), power: p.power! } })
@@ -286,7 +297,7 @@ export class AvenueStudio extends LitElement {
        this.zoom = Number((e.target as HTMLSelectElement).value)
        this.requestUpdate()
      }}>
-     ${[75, 90, 100, 110, 125].map(v => html`<option ?selected=${v === this.zoom} value=${v}>${v}%</option>`)}</select>
+     ${[75, 90, 100, 110, 125].map(v => html`<option .selected=${v === this.zoom} value=${v}>${v}%</option>`)}</select>
     </div>
     ${
       this.bridge

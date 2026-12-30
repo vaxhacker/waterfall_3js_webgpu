@@ -1,4 +1,5 @@
 import { html, svg, nothing } from 'lit'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { avenueDials, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
 
 export type AvenueChange = (key: string, next: number, group?: string) => void
@@ -64,7 +65,7 @@ export function avenueKnob(
   return html`<div class="knob ${color}">
    <div role="slider" tabindex="0" class="rotor" aria-label=${full} aria-valuetext=${text} aria-valuenow=${v} aria-valuemin=${d.min} aria-valuemax=${d.max}
      title=${full}
-     @pointerdown=${down} @keydown=${press} @dblclick=${() => change(key, d.initial, group)}>
+     @pointerdown=${down} @keydown=${inputDispatcher.focused(press)} @dblclick=${() => change(key, d.initial, group)}>
      <svg viewBox="0 0 104 91" aria-hidden="true">${Array.from({ length: count + 1 }, (_, i) => mark(i))}</svg>
      <i class="handle" style=${'transform:translate(-50%,-50%) rotate(' + angle(v) + 'deg)'}><i></i></i>
    </div>
@@ -72,7 +73,7 @@ export function avenueKnob(
     ${
       d.choices
         ? html`<select aria-label=${full + ' selector'} @change=${(e: Event) => change(key, Number((e.currentTarget as HTMLSelectElement).value), group)}>
-      ${d.choices.map((name, i) => html`<option value=${i} ?selected=${i === v}>${name}</option>`)}
+      ${d.choices.map((name, i) => html`<option value=${i} .selected=${i === v}>${name}</option>`)}
      </select>`
         : html`<span><input type="number" min=${d.min} max=${d.max} step=${d.step} aria-label=${full + ' value'} .value=${String(v)}
       @change=${(e: Event) => {

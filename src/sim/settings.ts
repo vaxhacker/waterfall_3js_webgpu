@@ -777,10 +777,10 @@ export const defaults: Settings = {
     audioSynthWave,
     ...spaceDefaults,
     ...videoDefaults,
-    avenue: null,
     px24: null,
     audioBeatDevil,
   }),
+  avenue: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

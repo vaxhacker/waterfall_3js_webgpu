@@ -8,7 +8,7 @@ import { puremoodsApp } from '@waterfallsim/studio/ui/puremoods-app'
 export const soundApps = [
   defineApp({
     id: 'avenue', group: 'Sound', element: 'avenue-studio', opaque: true, windowLayout: 'flush',
-    keys: [], needs: ['running', 'avenueMeter'],
+    keys: [], needs: ['running', 'avenueMeter', 'scene'],
     active: s => Object.values(s.avenue ?? {}).some(track => track?.patch.power) ? 'Waterfall Avenue' : '',
   }),
   defineApp({

@@ -15,7 +15,7 @@ function needle(label: string, t: number, read: string, scale: string[]) {
     return svg`<path d=${'M' + (100 + 88 * x) + ' ' + (125 + 88 * y) + 'l' + (i % 5 ? 5 : 10) * x + ' ' + (i % 5 ? 5 : 10) * y} stroke=${i > 24 ? '#ab3628' : '#293435'}/>
       ${i % 5 ? null : svg`<text x=${100 + 108 * x} y=${128 + 108 * y}>${scale[i / 5]}</text>`}`
   })}
-  <text x="100" y="65" style="font:bold 13px Georgia">${label}</text>
+  <text x="100" y="65" style="font:bold 13px Georgia,serif">${label}</text>
   <text x="100" y="82">${read}</text>
   <path transform=${'rotate(' + angle(t) + ' 100 125)'} d="M100 125L100 32" stroke="#bb361d" stroke-width="2"/>
   <circle cx="100" cy="117" r="19" fill="#22262a"/>
@@ -74,7 +74,7 @@ export class AvenueBridge extends LitElement {
       )
     return html`<header><strong>WATERFALL  /  METER BRIDGE</strong>
    <select aria-label="Meter track" @change=${(e: Event) => this.dispatchEvent(new CustomEvent('meter-track', { detail: (e.currentTarget as HTMLSelectElement).value }))}>
-    ${avenueTracks.map(id => html`<option ?selected=${this.track === id} value=${id}>${this.names?.[id] || id}</option>`)}</select>
+    ${avenueTracks.map(id => html`<option .selected=${this.track === id} value=${id}>${this.names?.[id] || id}</option>`)}</select>
    ${['IN', 'GR', 'OUT'].map(
      (name, i) =>
        html`<button aria-pressed=${offset === 5 * i} @click=${() => {
