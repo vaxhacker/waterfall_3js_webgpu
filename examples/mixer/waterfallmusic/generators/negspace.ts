@@ -299,7 +299,7 @@ function keyboard(state: Face) {
           @click=${() => change({ auto: Number(!auto) })}
           style=${`${keycap};background:${auto ? '#ccadff' : '#2d233d'};color:${auto ? '#21132e' : text};border-color:#725888`}>
           Auto on draw</button>
-        <button type="button" title="Draw a new sequence and keep the gate edits"
+        <button type="button" title="Shuffle notes · Gates preserved"
           @click=${() => change(shuffle(p))}
           style=${keycap + ';color:#271737;background:linear-gradient(#f2d8ff,#cf9aff);border-color:#f3cbff;box-shadow:inset 0 -3px #8247af4d,0 1px 3px #0b0516'}>
           <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="vertical-align:-1px">
@@ -308,7 +308,7 @@ function keyboard(state: Face) {
           Shuffle</button>
       </div>
     </div>
-    <div role="group" aria-label="Draw pitches" @pointerdown=${(e: PointerEvent) => drawKeys(e, state)}
+    <div role="group" aria-label="Pitch pool" @pointerdown=${(e: PointerEvent) => drawKeys(e, state)}
       style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,193px),1fr));gap:6px;touch-action:none;user-select:none">
       ${[0, 6].map(
         start => html`<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px">
@@ -375,7 +375,7 @@ function gates(state: Face, slots: Candidate[]) {
         edited
           ? html`<button type="button" style=${keycap}
         @click=${() => change({ open: 0, closed: 0 })}>Clear gate edits</button>`
-          : html`<span style="color:#c9bbd9;font-size:11px">${slots.length ? 'Tap to mute or restore' : 'Draw a pitch to begin'}</span>`
+          : slots.length ? null : html`<span style="color:#c9bbd9;font-size:11px">Pitch pool empty</span>`
       }
     </div>
     <div role="group" aria-label="Rest gates"

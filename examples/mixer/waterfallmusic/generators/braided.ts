@@ -328,27 +328,27 @@ function scoreTransfer({ html, patch, change }: Face) {
     const input = form.elements.namedItem('score') as HTMLInputElement
     const data = readScore(input.value)
     if (!data) {
-      input.setCustomValidity('Paste a complete Barbershop Bay score beginning with BB1.')
+      input.setCustomValidity('Invalid score · BB1 format required.')
       input.reportValidity()
       return
     }
     form.reset()
     change(data)
   }
-  return html`<details style="padding:6px 8px;font-size:12px">
-    <summary style="cursor:pointer;color:#fdd081">Split voices across tracks</summary>
-    <p>Copy this score. Choose another generator track, paste the score there and load it.
-      Set Track output to a different voice on each track. Copies play together but edits stay local.</p>
-    <input aria-label="Current score to copy" readonly style="width:100%;padding:6px;font:12px monospace"
-      .value=${scoreCode(patch)} @focus=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}
-      @click=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}/>
-    <form @submit=${load} style="display:flex;gap:4px;margin-top:5px">
-      <input name="score" aria-label="Score to load on this track" placeholder="Paste score"
-        style="flex:1;padding:5px" maxlength="512" required autocomplete="off" spellcheck="false"
+  return html`<section aria-label="Track score" style="display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:6px 8px;font-size:12px">
+    <label style="display:grid;min-width:0;gap:3px;color:${brass}">
+      <span style=${caption}>Current score</span>
+      <input aria-label="Current score" readonly style="${optionStyle};min-width:0;font:12px monospace;cursor:text"
+        .value=${scoreCode(patch)} @focus=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}
+        @click=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}/>
+    </label>
+    <form @submit=${load} style="display:flex;flex-wrap:wrap;gap:5px">
+      <input name="score" aria-label="New score" placeholder="New score"
+        style="${optionStyle};min-width:0;flex:1 1 120px;font:12px monospace;cursor:text" maxlength="512" required autocomplete="off" spellcheck="false"
         @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}/>
-      <button type="submit">Load score</button>
+      <button style="${darkKey};width:auto;flex:1 1 80px" type="submit">Load score</button>
     </form>
-  </details>`
+  </section>`
 }
 
 function face(state: Face) {
@@ -376,7 +376,7 @@ function face(state: Face) {
       <div style=${field}>
         <span style=${caption}>Steps ${p.page ? '9–16' : '1–8'}</span>
         <button style=${darkKey} @click=${() => change({ page: 1 - p.page! })}>
-          ${p.page ? '‹ Show 1–8' : 'Show 9–16 ›'}</button>
+          ${p.page ? 'Show 1–8' : 'Show 9–16'}</button>
       </div>
       <div style=${field}>
         <span style=${caption}>Pattern</span>
