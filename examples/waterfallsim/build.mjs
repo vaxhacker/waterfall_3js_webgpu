@@ -79,12 +79,18 @@ for (const name of [
   'waterfallmusic',
   'phosphor',
   'map',
+  '4x',
   'cala',
 ]) {
   const music = name === 'waterfallmusic'
-  const standalone = { map: '@mapsimulator', cala: '@calastudio' }[name]
+  const scopes = {
+    map: ['@mapsimulator'],
+    '4x': ['@mapsimulator', '@4xsimulator'],
+    cala: ['@calastudio'],
+  }[name]
+  const standalone = !!scopes
   const phosphor = name === 'phosphor'
-  const desktop = name === 'duet' || music || !!standalone || phosphor
+  const desktop = name === 'duet' || music || standalone || phosphor
   const entry = music
     ? 'examples/mixer/waterfallmusic/main.ts'
     : standalone || phosphor
@@ -120,9 +126,13 @@ for (const name of [
       continue
     }
     assert.ok(path.startsWith('node_modules/'), path)
-    if (standalone) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
-    for (const scope of ['@mapsimulator', '@calastudio']) {
-      if (standalone !== scope) assert.ok(!path.startsWith('node_modules/' + scope + '/'), path)
+    // Auto fit reads the public adapter and mobile helpers. The scene renderer stays out.
+    const fit =
+      name === '4x' &&
+      /^node_modules\/@waterfallsim\/studio\/src\/gpu\/(?:first-device|mobile-start)\.ts$/.test(path)
+    if (standalone && !fit) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
+    for (const scope of ['@mapsimulator', '@4xsimulator', '@calastudio']) {
+      if (!scopes?.includes(scope)) assert.ok(!path.startsWith('node_modules/' + scope + '/'), path)
     }
     if (!music && name !== 'mixer' && name !== 'duet')
       assert.ok(!path.startsWith('node_modules/@waterfallmusic/'), path)
@@ -138,7 +148,7 @@ for (const name of [
   for (const id of phosphor
     ? ['@phosphor']
     : standalone
-      ? [standalone]
+      ? scopes
       : music || name === 'duet' || name === 'mixer'
         ? ['@waterfallmusic']
         : []) {

@@ -30,7 +30,8 @@
   gap: 10px;
 }
 .standalone svg { color: var(--aqua); flex: none; }
-.standalone small { display: block; color: var(--ui-muted); margin-top: 3px; }
+.standalone button span { min-width: 0; overflow-wrap: anywhere; }
+.standalone small { display: block; white-space: normal; color: var(--ui-muted); margin-top: 3px; }
 #launcher {
   /* Hover feedback follows the pointer, including in the folder and shortcut controls. */
   --button-fade: 0s;

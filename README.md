@@ -361,7 +361,7 @@ To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). 
 
 ## Try the SDK examples
 
-Serve `dist/` after `npm run build` and open `/examples/`. Choose CalculatorSimulator, WaterfallMusic or MapSimulator, or explore the smaller examples. Each app has its own address, such as `/examples/calculatorsimulator/`. The [SDK guide](docs/architecture/SDK-PLAN.md#supply-a-release) lists the routes.
+Serve `dist/` after `npm run build` and open `/examples/`. Choose CalculatorSimulator, WaterfallMusic, MapSimulator or 4XSimulator, or explore the smaller examples. Each app has its own address, such as `/examples/calculatorsimulator/`. The [SDK guide](docs/architecture/SDK-PLAN.md#supply-a-release) lists the routes.
 
 Run `npm run test:pages` to open every example using only the files in `dist/site.json`. The examples stay separate from `dist/offline.html`.
 

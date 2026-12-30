@@ -1,0 +1,69 @@
+[
+	{
+		"command": "generate",
+		"args": {
+			"seed": 30417
+		}
+	},
+	{
+		"command": "set_autonomy",
+		"args": {
+			"faction": 0,
+			"mask": 0
+		}
+	},
+	{
+		"command": "seat_council",
+		"args": {
+			"faction": 0,
+			"priority": "Science"
+		}
+	},
+	{
+		"command": "distribute_fiefs",
+		"args": {
+			"faction": 0,
+			"tax": 20,
+			"levy": 20
+		}
+	},
+	{
+		"command": "adopt_faith",
+		"args": {
+			"faction": 0,
+			"name": "Order of the Blue Sun",
+			"office": "Voice of the stars",
+			"doctrine": "Inquiry",
+			"adoption": "All worlds"
+		}
+	},
+	{
+		"command": "learn_path",
+		"args": {
+			"faction": 0,
+			"branch": "magic",
+			"node": 5,
+			"grant": true
+		}
+	},
+	{
+		"command": "launch_armada",
+		"args": {
+			"faction": 0,
+			"system": 24,
+			"planet": 0,
+			"wings": 0,
+			"ships": 1,
+			"science": 2,
+			"miners": 0,
+			"orders": "survey"
+		}
+	},
+	{
+		"command": "queue_works",
+		"args": {
+			"faction": 0,
+			"project": "Laboratory"
+		}
+	}
+]

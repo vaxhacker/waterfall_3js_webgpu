@@ -73,6 +73,11 @@ try {
         const status = await page.evaluate(() => window.waterfallAutomation.call('cala_get_status'))
         assert.equal(typeof status.title, 'string')
       }
+      if (slug === '4xsimulator') {
+        await page.waitForFunction(() => window.fourXSimulator?.bridge.position(0))
+        await page.locator('four-x-desktop canvas#wallpaper').waitFor({ state: 'visible' })
+        assert.equal(await page.evaluate(() => new URL('.', document.baseURI).href), url)
+      }
       if (slug === 'mapsimulator') {
         await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))
       }
