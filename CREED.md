@@ -50,9 +50,15 @@ Test the rendered panel at desktop and phone widths. Check for editable duplicat
 
 Reuse the existing Lit controls, mapping gesture, destination search and keyboard behavior. Label the action and the setting it changes. Remove duplicate modes. Before adding a control, trace its owner, the path a change takes, what is saved and what happens to other open apps.
 
-A button must say what the next press does. Put a mapping destination beside its sockets. Never label a selector as if it plays a note or changes the sound. Verify the visible result and the events emitted by one press before testing a longer sequence.
+Let the layout, familiar controls and visible state make the next move intuitive. Keep labels short and stable. A lit switch can show what is on. A fader beside its meter shows what it changes. Keep mapping destinations beside their sockets.
 
 Waterfall Simulator and its dedicated apps handle time of day, saving and export. Keep Day/Night switches, Save As buttons and duplicate export controls out of other apps, including their previews. Store edits such as horse placements in the scene so the normal save includes them.
+
+## No accordions or signposting
+
+**Do not use accordions.** Keep related controls together and in view. On a narrow screen, reflow the controls or give distinct tasks their own tabs. Keep the current result visible.
+
+Leave out step numbers, guiding arrows and instructions that narrate the controls. If a panel needs a walkthrough, change the layout. Keep accessible names, units and meaningful feedback. Test whether someone can make a change, see the result and get back without coaching.
 
 ## Protect the picture and the user's work
 
