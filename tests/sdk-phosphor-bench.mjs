@@ -1,7 +1,7 @@
 // Usage: node tests/sdk-phosphor-bench.mjs before.html after.html > frames.jsonl
 // Output is JSON lines, including raw intervals. Requires hardware Chrome.
 // Nothing is read from the listener's profile, tab, files or audio device.
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -213,7 +213,7 @@ async function open(unlimited) {
       ...flags,
       ...(unlimited ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
     ]
-    const browser = await chromium.launch({
+    const browser = await launchChrome({
       channel: 'chrome',
       headless: true,
       ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],

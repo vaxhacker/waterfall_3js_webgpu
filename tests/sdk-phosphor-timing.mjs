@@ -1,7 +1,7 @@
 // Usage: node tests/sdk-phosphor-timing.mjs after.html > timers.jsonl
 // Timed apart from the throughput run. Do not include time spent reading
 // back a frame in the shader queries or compare those queries to rAF fps.
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 const file = resolve(process.argv[2])
 const hash = createHash('sha256').update(readFileSync(file)).digest('hex')
-const browser = await chromium.launch({
+const browser = await launchChrome({
   channel: 'chrome',
   headless: true,
   ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
