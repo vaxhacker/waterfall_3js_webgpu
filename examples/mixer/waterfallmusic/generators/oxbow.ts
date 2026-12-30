@@ -289,7 +289,7 @@ const octet = 'display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2p
 const strip = 'display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap'
 const caption = 'font:700 11px/1.3 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase'
 const selectStyle =
-  'background:#271f1d;color:#ffe8bd;border:1px solid #704937;padding:2px 3px;min-height:32px;width:100%'
+  'background:#271f1d;color:#ffe8bd;border:1px solid #704937;padding:2px 3px;min-width:0;min-height:32px;width:100%'
 const well =
   'box-shadow:inset 0 2px 3px #0009,0 1px #ffddaa4a;background:#201b1b;padding:7px;border-radius:7px;min-width:0'
 
@@ -350,7 +350,7 @@ function sourceEditor({ html, patch: p, change }: Face, now: OxbowFrame) {
             <div style="text-align:center;min-width:0">
               <div role="slider" tabindex="0" aria-orientation="vertical" aria-label=${`Source pitch ${i + 1}`}
                 aria-valuemin="0" aria-valuemax="11" aria-valuenow=${value} aria-valuetext=${note}
-                title=${`Source ${i + 1} · ${note} · drag or use arrow keys`}
+                title=${`Source ${i + 1} · ${note}`}
                 @pointerdown=${pointer} @pointermove=${pointer} @keydown=${keyboard}
                 style="height:96px;position:relative;touch-action:none;cursor:ns-resize;
                   background:repeating-linear-gradient(to top,#392f2d 0 1px,transparent 1px 8px),
@@ -406,12 +406,11 @@ function taps({ html, patch: p, change }: Face) {
       ${items.map((option, i) => html`<option value=${i + offset} ?selected=${p[key] === i + offset}>${option}</option>`)}
     </select>`
   return html`
-    <details style="${well};padding:2px 9px">
-      <summary style="line-height:34px;color:${cream};cursor:pointer">
+    <section aria-label="Extra taps" style="${well};padding:2px 9px">
+      <div style="line-height:34px;color:${cream}">
         <span style=${caption}>Extra taps</span> · ${active} of 3 on
-      </summary>
-      <div style="margin:2px 0 8px;line-height:1.4">Echo a tape cell on the same track. T sets a triplet.</div>
-      <div style="display:grid;grid-template-columns:16px 1.25fr 1fr 1fr;gap:5px 3px;align-items:center;padding-bottom:6px">
+      </div>
+      <div style="display:grid;grid-template-columns:16px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:5px 3px;align-items:center;padding-bottom:6px">
         <span></span><b>Spacing</b><b>Cell</b><b>Octave</b>
         ${heads.map(
           h => html`
@@ -427,7 +426,7 @@ function taps({ html, patch: p, change }: Face) {
         `,
         )}
       </div>
-    </details>`
+    </section>`
 }
 
 export function face(state: Face) {
@@ -456,9 +455,9 @@ export function face(state: Face) {
         ${cartridge(state, now, phase, locked)}
         <div style="${strip};${caption};margin:6px 2px">
           <span style="color:${mint}">Size ${p.size}</span>
-          <span>Newest → Oldest</span>
+          <span>Newest first</span>
         </div>
-        <div role="group" aria-label="Choose Size by tapping a tape cell" style=${octet}>
+        <div role="group" aria-label="Tape size" style=${octet}>
           ${now.register.map((note, i) => {
             const read = i + 1 === p.size
             const color = read ? ink : i === 0 ? orange : cream
@@ -478,7 +477,7 @@ export function face(state: Face) {
       </div>
       <div style="display:grid;gap:4px;grid-template-columns:1fr 1.23fr 1fr;padding-bottom:4px">
         <button type="button" style="${key(canRewind ? cream : '#bca586')};cursor:${canRewind ? 'pointer' : 'default'}"
-          ?disabled=${!canRewind} title=${canRewind ? 'Clear the tape and start from the source' : 'At the start of the tape'}
+          ?disabled=${!canRewind} title=${canRewind ? 'Reset tape to source' : 'At the start of the tape'}
           @click=${() => change(rewind())}>Rewind</button>
         <button type="button" style=${key(locked ? mint : orange)}
           aria-pressed=${String(locked)} title=${locked ? 'Resume weighted writes' : `Hold the last ${p.size} pitches`}

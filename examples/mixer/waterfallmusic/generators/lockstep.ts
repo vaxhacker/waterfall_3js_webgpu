@@ -279,7 +279,7 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
     <label style="min-width:0;display:grid;gap:3px;opacity:${disabled ? 0.65 : 1}">
       ${label}
       <select aria-label=${'Stage ' + n + ' ' + label} style=${selector} ?disabled=${disabled}
-        title=${disabled ? 'Choose Repeat to set the pulse interval' : label}
+        title=${disabled ? 'Repeat mode only' : label}
         @change=${(e: Event) => change({ [key + n]: numberFrom(e) })}>
         ${values.map((v, i) => html`<option value=${i + min} ?selected=${p[key + n] === i + min}>${v}</option>`)}
       </select>
@@ -311,7 +311,7 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
     <div style="display:grid;gap:5px;padding:7px 8px;background:linear-gradient(100deg,#163a34,#122320);
       border:1px solid #d5ae70;border-radius:6px;box-shadow:inset 0 1px 5px #0b100b">
       <div style="display:flex;align-items:center;gap:2px 6px;justify-content:space-between;flex-wrap:wrap">
-        <strong style="font:bold 13px monospace;color:${brass}">EDIT ${pad(n)}</strong>
+        <strong style="font:bold 13px monospace;color:${brass}">STAGE ${pad(n)}</strong>
         <span style="color:${selected ? mint : '#ffb085'};font-size:12px">${detail}</span>
       </div>
       <div style="display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));align-items:center">
@@ -345,14 +345,14 @@ function memory({ html, patch: p, change }: Face) {
         </option>`)}
       </select>
       <button type="button" style="${keycap};opacity:${same ? 0.65 : 1}" ?disabled=${same}
-        title=${same ? 'This card already matches' : 'Store the current settings on card ' + slot}
+        title=${same ? 'Card matches' : 'Store on card ' + slot}
         @click=${() => change(storePhrase(p, slot))}>${stored ? 'Replace' : 'Store'}</button>
       <button type="button" style="${keycap};opacity:${same || !stored ? 0.65 : 1}" ?disabled=${same || !stored}
-        title=${same ? 'This card already matches' : stored ? 'Recall card ' + slot : 'Store a phrase first'}
+        title=${same ? 'Card matches' : stored ? 'Recall card ' + slot : 'Empty card'}
         @click=${() => stored && change(stored)}>Recall</button>
     </div>
     <span style="font-size:12px;padding:0 2px;text-shadow:0 1px #211108">
-      Cards stay in this patch. Reset or a factory patch clears them.
+      Cards clear on reset or factory patch change.
     </span>
   `
 }
@@ -380,7 +380,7 @@ function face(state: Face) {
           <span style="color:${mint}">MIDI ${hit?.note ?? '–'}</span>
         </div>
       </div>
-      <div role="group" aria-label="Choose a stage to edit"
+      <div role="group" aria-label="Stage selection"
         style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(34%,218px)),1fr));gap:5px">
         ${[0, 4, 8, 12].map(start => html`
           <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
