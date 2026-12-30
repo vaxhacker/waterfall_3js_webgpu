@@ -8,9 +8,6 @@ export interface SamplePreset {
   readonly root: number
   readonly cents: number
   readonly choke?: string
-  /** Optional initial pad trim in milliseconds and gain in percent. */
-  readonly startMs?: number
-  readonly level?: number
 }
 
 export interface SampleBank {
@@ -88,10 +85,7 @@ export class SampleLibrary extends EventTarget {
             s.root < 0 ||
             s.root > 127 ||
             !Number.isInteger(s.cents) ||
-            Math.abs(s.cents) > 2400 ||
-            (s.startMs !== undefined &&
-              (!Number.isFinite(s.startMs) || s.startMs < 0 || s.startMs >= 30000)) ||
-            (s.level !== undefined && (!Number.isInteger(s.level) || s.level < 0 || s.level > 100))
+            Math.abs(s.cents) > 2400
           )
             throw new RangeError('Invalid sample preset in ' + name)
           let hashes = this.candidates.get(s.bytes)

@@ -2,7 +2,7 @@ import { appAutomation, command, type AppCommand } from '@waterfallsim/sdk/autom
 import { type HostKey, shapes } from '@waterfallsim/studio/controls/bindings'
 import { batchLimit } from '@waterfallsim/studio/controls/profiles'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
-import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import { divisions, target } from '@waterfallsim/studio/scene/px24'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Desktop } from '@waterfallsim/studio/ui/desktop'
@@ -31,7 +31,7 @@ const read = { readOnly: true }
 const track = integer(1, 16, 'PX-24M track, numbered from one.')
 const channel = integer(1, 16, 'MIDI channel, numbered from one.')
 const byte = integer(0, 127)
-const bus = pick(mixerBuses.map(b => b.id))
+const bus = pick(musicInputs.map(b => b.id))
 const paging = { search: { type: 'string', maxLength: 100 }, offset: integer(0, 100000) }
 const identifiers = new Set<string>(musicParameters)
 const fx = Object.fromEntries(
@@ -191,7 +191,7 @@ export function musicCommands(
     pattern: sequence.pattern(n),
   })
   const inputs = () =>
-    mixerBuses.map(({ id, name }) => ({
+    musicInputs.map(({ id, name }) => ({
       id,
       name,
       channel: project.channel(id),
@@ -403,8 +403,8 @@ export function musicCommands(
       { bus, channel: integer(0, 16) },
       ['bus', 'channel'],
       args => {
-        project.receive(args.bus as Bus, Number(args.channel))
-        return { bus: args.bus, channel: project.channel(args.bus as Bus) }
+        project.receive(args.bus as InputId, Number(args.channel))
+        return { bus: args.bus, channel: project.channel(args.bus as InputId) }
       },
     ),
     command(

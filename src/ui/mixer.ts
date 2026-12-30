@@ -62,6 +62,7 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
+  declare routedSources?: readonly Bus[]
   static override properties = {
     deck: { attribute: false }, mix: { attribute: false }, side: {}, otherSettings: { attribute: false },
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
@@ -69,6 +70,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
+    routedSources: {attribute: false},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -223,6 +225,7 @@ export class SoundMixer extends AudioPanel {
     const s = this.settings
     const base = this.base ?? s
     const count = this.activeSources.size
+    for (const id of this.routedSources ?? []) this.activeSources.add(id)
     for (const { id, sources } of mixerBuses) {
       if (!this.activeSources.has(id) && sources.some(key => base[key] > 0 || s[key] > 0 || (this.otherSettings?.[key] ?? 0) > 0))
         this.activeSources.add(id)

@@ -388,7 +388,7 @@ test('the running mixer and its voices cannot read scene controls behind Sens0R'
   t.after(() => mixer.close())
   // Check every setting read, including computed keys and reads in helpers.
   // The legacy Dive filter dials belong to audio. The camera and immersion do not.
-  const musical = new Set(['diveMuffle', 'diveCutoff', 'scriptureWords', 'effectChains', 'vintageEQ', 'vintageFX',
+  const musical = new Set(['diveMuffle', 'diveCutoff', 'scriptureWords', 'constellation', 'effectChains', 'vintageEQ', 'vintageFX',
     'routes', 'chainLanes', 'routeAmounts', 'routeRanges', 'sceneDepth'])
   const violations = new Set()
   const visited = new Set()

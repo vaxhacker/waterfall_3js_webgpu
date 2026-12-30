@@ -225,6 +225,59 @@
           "interface",
           "bindings"
         ]
+      },
+      {
+        "heading": "Waterfall instruments",
+        "family": "Sound",
+        "ids": [
+          "glaciermill",
+          "glasslake",
+          "floodbell",
+          "eightings",
+          "foldwater",
+          "beaconrock",
+          "slatequarry",
+          "facets",
+          "windover",
+          "mouthriver"
+        ]
+      },
+      {
+        "heading": "Waterfall effects",
+        "family": "Sound",
+        "ids": [
+          "mangrove",
+          "cavern",
+          "threeweirs",
+          "opalfall",
+          "spillway",
+          "shoal",
+          "ferry",
+          "fourotters",
+          "wildrice",
+          "millwheel",
+          "bentreed",
+          "icesieve",
+          "chophouse",
+          "highmist",
+          "sprayglass"
+        ]
+      },
+      {
+        "heading": "Waterfall modulators",
+        "family": "Sound",
+        "ids": [
+          "eddyfield",
+          "compassrose",
+          "wavebuoys",
+          "headwater",
+          "loadeddice",
+          "sounding",
+          "fourshores",
+          "tracefossil",
+          "manymouths",
+          "longrapids"
+        ]
       }
     ]
   ]

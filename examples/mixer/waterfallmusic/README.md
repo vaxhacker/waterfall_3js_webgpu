@@ -4,13 +4,13 @@ A local consumer of the public Core and Studio packages. Run `npm run test:sdk:s
 
 ## First session
 
-1. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
+1. WaterfallMusic opens on the 16 channel strips of MIDI Mixer. WF-33 listens on channel 1 and Sampler listens on channel 10 in a new song. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
 2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
-3. In MIDI Mixer choose one of the 16 part keys, then Volume, Pan, Expression or Program. Drag LCD faders or move the wheel vertically. Shift gives finer travel. Arrow keys, Page Up, Page Down, Home and End also work. Double-click the wheel to restore its default.
+3. In MIDI Mixer each of the 16 strips has Program, Pan and Expression knobs, a Volume fader, Mute, Solo, MIDI To and Audio To. Drag a knob or use its arrow keys. Shift gives finer travel. Double-click a knob to reset it. Select a strip to see its MIDI device chain. MIDI To moves a receiver here or adds an independent gate for a clocked instrument. Select that gate again to remove it. The instrument’s Power control stays independent. Audio To sets the destination for all listeners on this channel. A gate on a recording controls that recording without silencing another instrument on the same audio strip.
 4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
 5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.
 6. Clips can import two local recordings. The global mix feeds them to the Field and Grains inputs. Clip preview and its stereo export audition only those strips. Print WF-33 to Track 1 creates an optional take for audition. Printing preserves imported files and the global mix never doubles the live instrument with that take. Track 2 also supplies the dry WF-33 sidechain.
-7. Open Sampler. Load a short recording onto pad 1. PX-24M track 10 sends to channel 10 by default. Use note 36 to trigger the first pad, or choose one pad to play chromatically around its root. The waveform editor trims a recording in frames. Undo and redo preserve the source. The sampler shares the Grains strip and its inserts with the second clip.
+7. Open Sampler. Load a short recording onto pad 1. PX-24M track 10 sends to channel 10 by default. Use note 36 to trigger the first pad, or choose one pad to play chromatically around its root. The waveform editor trims a recording in frames. Undo and redo preserve the source. By default the sampler feeds strip 10, Drums. Change Audio To to share another strip and its inserts.
 8. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Clips, sampler buffers and pad settings, device choices and controller bindings stay on the local desk. Bring the media along separately when moving between computers.
 9. Use the toolbar export for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
 
@@ -52,22 +52,19 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 Choose **Apps → Sampler → Link folder** and select a folder of unpacked
 WAVs from [Legowelt's sample packs](https://www.legowelt.org/samples/).
 The JV-2080 sounds credit Legowelt and Elektrovolt. The public SDK ships
-mappings for 128 sounds across 19 packs. You supply the audio. The browser
+mappings for 80 sounds across 19 packs. You supply the audio. The browser
 checks candidate sizes and SHA-256 locally. Renaming a WAV is fine.
 Editing or re-encoding its contents changes the match. Use HTTPS, localhost
 or the standalone file. Link more folders to add sounds during this session.
 
-| Bank            | ID               | Slots | Examples                                           |
-| --------------- | ---------------- | ----: | -------------------------------------------------- |
-| Dust Circuit    | `dust-circuit`   |    16 | Rounded kick, papery snare, shaker, bell and sweep |
-| Neon Punch      | `neon-punch`     |    16 | Electro drums, tambourine, clave and laser         |
-| Bass            | `bass`           |    12 | Sub, PWM, acid and plucked bass                    |
-| Leads & Keys    | `leads-keys`     |    12 | Harp, electric piano, organ, brass and sync lead   |
-| Bells & plucks  | `bells-plucks`   |    12 | FM chime, gong, koto and metal tine                |
-| Pads & textures | `pads-textures`  |    12 | Strings, choir, drone, glass and rain              |
-| Ruby Dub        | `lw-ruby-dub`    |    16 | Drumnibus kick, rim, tape kick and sonar           |
-| Miami Laser     | `lw-miami-laser` |    16 | Korg ER-1 whip snare, climbing toms and laser      |
-| FM Arcade       | `lw-fm-arcade`   |    16 | DX200 ride, scratch and stab, Drum Wizardry clap   |
+| Bank            | ID              | Slots | Examples                                           |
+| --------------- | --------------- | ----: | -------------------------------------------------- |
+| Dust Circuit    | `dust-circuit`  |    16 | Rounded kick, papery snare, shaker, bell and sweep |
+| Neon Punch      | `neon-punch`    |    16 | Electro drums, tambourine, clave and laser         |
+| Bass            | `bass`          |    12 | Sub, PWM, acid and plucked bass                    |
+| Leads & Keys    | `leads-keys`    |    12 | Harp, electric piano, organ, brass and sync lead   |
+| Bells & plucks  | `bells-plucks`  |    12 | FM chime, gong, koto and metal tine                |
+| Pads & textures | `pads-textures` |    12 | Strings, choir, drone, glass and rain              |
 
 Each count shows how many sounds are ready. **Load bank** needs a complete
 bank. It replaces the 16 pads, clears unused slots, keeps the MIDI channel
@@ -75,22 +72,11 @@ and starts at note 36. Undo recalls the previous pads and mapping together.
 If you linked only part of a bank, select any linked sound and press **To pad**.
 For a chromatic instrument, choose **Keys** for that pad. Root and cents are
 editable pitch estimates. In pads mode, notes 40 and 41 are the closed and
-open hats in all five drum kits. Each cuts the previous hat short.
-
-Ruby Dub needs Drumnibus. Miami Laser needs the Electribe ER-1 pack.
-FM Arcade uses the Yamaha DX200 pack and clap 031 from Drum Wizardry.
-Link the original WAVs. The last three kits start with editable levels and
-attack trims. The source recordings stay intact. Play notes 36–39 for the
-main hits and 48–51 for alternate hits and effects. Keep note 36 on the
-same track while swapping banks to compare the kicks.
-
-For MPC, SFZ and a standalone pad player, see the
-[local kit builder](../../../tools/legowelt-kits/README.md). The builder uses
-the four original packs above and writes a separate copy of each hit.
+open hats in both kits. Each cuts the previous hat short.
 
 **Preview** plays just the edited pad at its root outside the transport.
-Sequence a note in PX-24M to hear the Grains strip, effects and master.
-Muting Grains silences the sampler in the mix and WAV export. Song files and
+Sequence a note in PX-24M to hear the selected audio strip, effects and master.
+Muting that strip silences the sampler in the mix and WAV export. Song files and
 remote commands never receive local filenames, file handles or PCM.
 
 An embedded desk can pass a user-selected `FileList` to
@@ -118,13 +104,43 @@ step(10, 1, { note: 36, velocity: 104, gate: 80 });
 
 To test the real banks locally, set `WATERFALLMUSIC_LEGOWELT` to the absolute
 path of the unpacked packs when running `npm run test:sdk:studio -- --browser`.
-This optional test needs all 128 WAVs. It opens the folder picker, renders
-each slot, checks the hats and prints a WAV with Grains active and muted.
+This optional test needs all 80 WAVs. It opens the folder picker, renders
+each slot, checks the hats and prints a WAV before and after routing to a muted strip.
 The normal test suite uses generated impulses.
 
 ## Shape a track with MIDI Effects
 
 Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
+
+## Route a channel
+
+**MIDI To** shows the instruments listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected gate to disconnect it. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
+
+The generator window shows its track, the track’s send channel and both destinations together. Changing Send affects that track only. Changing MIDI To or Audio To affects every track on the displayed channel. Enable selects the generator for that track. Layer steps keeps its original sequence playing alongside it. Export .mid saves the generator preview on the chosen channel before track and channel processing.
+
+Songs store the sampler’s MIDI input alongside the instrument routing. Opening an older file without that field leaves the local sampler input in place. External MIDI requires a separate connection and explicit channel selection.
+
+## MIDI channel chains
+
+Select a strip in MIDI Mixer and choose Add effect. Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Drag a device by its handle or use the move buttons. Bypass keeps its place. Removing it keeps its settings on that channel for the next insertion.
+
+Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
+
+Audio To sends instrument audio through the chosen audio strip's inserts, fader, sends and mute. Each MIDI channel starts on the same numbered source strip. The Instrument choice keeps the original strip per receiver, as when importing older songs. Multiple channels can share one strip. Output selection leaves note channel numbers, external MIDI sends and clip inputs alone. Song files save channel devices and audio destinations.
+
+```ts
+sequence.editChain(1, { add: "pitch" });
+sequence.editChain(1, { set: { semitones: 7 } });
+project.routeAudio(1, "Bells");
+```
+
+### Device programs and routing
+
+Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly. Open **Advanced values** to inspect their encoded numbers.
+
+The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
+
+Timed controller changes repeat with the pattern. For an armed MIDI 1.0 output, slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends. An external receiver must support those messages.
 
 ## Map a PX-24M lane
 
@@ -151,10 +167,9 @@ Web MIDI input → MidiInputs → normalized source and level ┐
 Gamepad sample → slot calibration → source and level      ├→ Devices → Router → ControllerHost
 Keyboard → source and level                               ┘       ↳ Learn / Test / saved routes
 
-PX-24M → track FX → channel messages → WF-33 kernel → WF-33 audio strip ┐
-                         ├→ Sampler → Grains input                      │
-                         └→ gate and CC → other instrument strips       ├→ Studio mixer → WAV
-Clips → EQ → Field and Grains inputs ────────────────────────────────────┘
+PX-24M → track FX → channel chain ┬→ MIDI Monitor and armed MIDI outputs
+                                 └→ WF-33, Sampler or gated source → Audio To ┐
+Clips → EQ → Field and Grains inputs ──────────────────────────────────────────┴→ Studio mixer → WAV
    └→ Track 2 dry signal → WF-33 sidechain
 ```
 

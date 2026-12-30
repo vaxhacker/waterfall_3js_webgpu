@@ -95,20 +95,10 @@ function copySource(buffer: AudioBuffer): Source {
 function librarySlot(bank: string, slot: number, { preset, buffer }: SampleMatch): Slot {
   const { role, pack, credit, choke, root, cents } = preset
   const source = copySource(buffer)
-  const start = Math.round(((preset.startMs ?? 0) * source.sampleRate) / 1000)
-  integer('Sample start', start, 0, source.frames - 1)
   return {
     origin: { bank, slot, role, pack, credit, choke: choke ?? '' },
     source,
-    settings: {
-      start,
-      end: source.frames,
-      root,
-      cents,
-      level: preset.level ?? 100,
-      gate: false,
-      reverse: false,
-    },
+    settings: { start: 0, end: source.frames, root, cents, level: 100, gate: false, reverse: false },
   }
 }
 
@@ -167,6 +157,18 @@ export class MidiSampler extends EventTarget {
     }
   }
 
+  /** Snapshot linked sources once for an instrument render. Keep file names,
+   * handles and writable references out of device patches. */
+  instrumentSources() {
+    return padNumbers.flatMap(n => {
+      const slot = this.slot(n)
+      if (!slot) return []
+      const { source } = slot
+      const left = source.channels[0]!.slice()
+      const right = source.channels[1]?.slice() ?? left
+      return [{ id: 'pad-' + n, rate: source.sampleRate, left, right }]
+    })
+  }
   waveform(pad: number): readonly number[] {
     return this.slot(pad)?.source.peaks ?? []
   }

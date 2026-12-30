@@ -1,3 +1,4 @@
+import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
@@ -5,7 +6,7 @@ import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { type ClipDeck, wave } from '@waterfallmusic/sdk/clip-transport'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 
-type PatchBay = { input(bus: Bus): AudioNode | undefined }
+type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
   const node = mix.input(bus)
   if (!node) throw Error('No input on ' + bus)
@@ -14,22 +15,35 @@ function input(mix: PatchBay, bus: Bus) {
 function clips(
   mix: PatchBay,
   ctx: BaseAudioContext,
+  inputs: MusicProject['instruments'],
   deck: ClipDeck,
   start: number,
   offset: number,
   live: boolean,
   cycle = 0,
 ) {
-  return deck.patchClips(ctx, [input(mix, 'Field'), input(mix, 'Grains')], start, offset, live, cycle)
+  return deck.patchClips(
+    ctx,
+    [inputs.source(input(mix, 'Field')), inputs.source(input(mix, 'Grains'))],
+    start,
+    offset,
+    live,
+    cycle,
+  )
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderParts(song: MusicProject, sources = song) {
-  return {
-    Wf33: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
-    Grains: sources.sampler.render(song.sequence),
-    score: song.sequence,
-  }
+  const rendered: RenderedPart[] = [
+    {
+      source: 'Wf33',
+      channel: song.receiver.channel,
+      buffer: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
+    },
+  ]
+  const sampler = sources.sampler.render(song.sequence)
+  if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
+  return { song, score: song.sequence, voices: renderDevices(song, sources, rendered) }
 }
 function startParts(
   mix: PatchBay,
@@ -40,7 +54,20 @@ function startParts(
   stop: number,
 ) {
   const active: AudioBufferSourceNode[] = []
+  const routes = new Map<AudioBufferSourceNode, { source: Bus; channel: number; target: AudioNode }>()
+  const route = () => {
+    for (const [voice, path] of routes) {
+      const next = input(mix, parts.song.destination(path.channel, path.source))
+      if (next !== path.target) {
+        voice.disconnect(path.target)
+        voice.connect(next)
+        path.target = next
+      }
+    }
+  }
   const release = () => {
+    parts.song.removeEventListener('audio-route', route)
+    routes.clear()
     for (const voice of active) {
       voice.stop()
       voice.disconnect()
@@ -48,19 +75,20 @@ function startParts(
     active.length = 0
   }
   try {
-    for (const id of ['Wf33', 'Grains'] as const) {
-      const buffer = parts[id]
-      if (!buffer) continue
+    for (const { source: id, channel, buffer } of parts.voices) {
       const voice = ctx.createBufferSource()
       voice.buffer = buffer
       voice.loop = true
       voice.loopEnd = parts.score.seconds
-      voice.connect(input(mix, id))
+      const target = input(mix, parts.song.destination(channel, id))
+      voice.connect(target)
+      routes.set(voice, { source: id, channel, target })
       const when = Math.max(start, ctx.currentTime)
       voice.start(when, parts.score.patternTime(when - origin))
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
+    parts.song.addEventListener('audio-route', route)
     return release
   } catch (error) {
     release()
@@ -257,6 +285,7 @@ export class MusicTransport extends EventTarget {
       this.voices = clips(
         audio,
         ctx,
+        this.project.instruments,
         this.project.clips,
         this.start,
         this.offset,
@@ -328,13 +357,22 @@ export class MusicTransport extends EventTarget {
 export async function renderSong(project: MusicProject, seconds = project.sequence.seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
-  const mix = new SoundMixer(ctx)
   const song = new MusicProject()
+  const mix = new SoundMixer(
+    ctx,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    song.instruments.patch,
+  )
   const { sequence, receiver } = song
   const data = project.describe()
   sequence.replaceFrom(project.sequence)
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)
+  for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
@@ -350,7 +388,7 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     update()
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
     releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
-    release = clips(mix, ctx, project.clips, 0, 0, false)
+    release = clips(mix, ctx, song.instruments, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.

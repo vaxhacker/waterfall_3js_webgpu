@@ -33,6 +33,7 @@ export type RackAudio = Pick<FallsAudio,
 // FallsAudio owns the device and pending start. The capture stream stays connected
 // to SoundMixer while individual scene decks come and go.
 export class FallsAudio {
+  patchSources?: import('@waterfallsim/studio/scene/sound-studio').SourcePatch
   readonly haptics = new HapticMix()
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
@@ -259,7 +260,7 @@ export class FallsAudio {
       const ctx = playbackContext()
       prepareRooms(ctx)
       try {
-        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx))
+        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx), this.patchSources)
       } catch (error) {
         void ctx.close()
         throw error

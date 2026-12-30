@@ -90,8 +90,11 @@ async function roundTrip(page) {
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'settings', 'tempo', 'tracks', 'version',
+    'audioTo', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'samplerChannel', 'settings', 'tempo', 'tracks', 'version',
   ])
+  assert.equal(data.chains.length, 16)
+  assert.equal(data.audioTo.length, 16)
+  assert.equal(data.audioTo[15], 'Steel')
   assert.equal(data.format, 'WaterfallMusic')
   assert.equal(data.version, 1)
   assert.equal(data.inputs.Apollo, 7)
@@ -144,6 +147,8 @@ async function invalidFiles(page, song) {
     reject('prototype', text.replace('"settings":{', '"settings":{"__proto__":{"unsafe":true},'))
     reject('constructor', text.replace('"pattern":{', '"pattern":{"constructor":{"prototype":{}},'))
     const corrupt = {
+      route: s => { s.audioTo[1] = 'invalid' },
+      chain: s => { s.chains[1].order = ['range','range'] },
       format: s => { s.format = 'wrong' },
       version: s => { s.version = 2 },
       device: s => { s.device = 'other' },
@@ -153,6 +158,8 @@ async function invalidFiles(page, song) {
       tuning: s => { s.concertA = 481 },
       missingBus: s => { delete s.inputs.Drums },
       unknownBus: s => { s.inputs.Unknown = 4 },
+      badSampler: s => { s.samplerChannel = 17 },
+      badOutput: s => { s.audioTo[1] = 'BadBus' },
       badChannel: s => { s.inputs.Apollo = 1.5 },
       wf33Off: s => { s.inputs.Wf33 = 0 },
       tooFew: s => { s.channels.pop() },

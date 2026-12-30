@@ -1,0 +1,97 @@
+import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
+import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
+import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
+import { device as soundings } from '@waterfallmusic/sdk/devices/soundings'
+import { device as frostmill } from '@waterfallmusic/sdk/devices/frostmill'
+import { device as stairwell } from '@waterfallmusic/sdk/devices/stairwell'
+import { device as cleave } from '@waterfallmusic/sdk/devices/cleave'
+import { device as jetsteps } from '@waterfallmusic/sdk/devices/jetsteps'
+import { device as canyonchoir } from '@waterfallmusic/sdk/devices/canyonchoir'
+import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
+import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
+import { device as lightlog } from '@waterfallmusic/sdk/devices/lightlog'
+import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
+
+// Each device owns an independent numeric patch per MIDI channel.
+const installed: Device[] = [
+  glassfin,
+  rainweir,
+  mossgrid,
+  soundings,
+  frostmill,
+  stairwell,
+  cleave,
+  jetsteps,
+  canyonchoir,
+  rockecho,
+  tideglass,
+  lightlog,
+]
+export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
+if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
+
+export function defaultsFor(d: Device): Patch {
+  return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
+}
+export function patchFor(d: Device, values: Patch): Patch {
+  if (!values || typeof values !== 'object' || Array.isArray(values))
+    throw TypeError('Expected a device patch')
+  const full = defaultsFor(d)
+  for (const [key, value] of Object.entries(values)) {
+    const field = d.dials.find(f => f.key === key)
+    if (
+      !field ||
+      !Number.isFinite(value) ||
+      ((field.choices || field.step === 1) && !Number.isInteger(value)) ||
+      value < field.min ||
+      value > field.max
+    )
+      throw RangeError(d.title + ' · ' + key)
+    full[key] = value
+  }
+  return full
+}
+export function processDevice(d: Device, patch: Patch, score: Score): Score {
+  if (!d.process) return score
+  const events = d.process(patch, score)
+  const notes: Hit[] = []
+  const controls: Control[] = []
+  for (const hit of events.notes) {
+    if (notes.length >= 512) break
+    if (
+      !Number.isFinite(hit.at) ||
+      !Number.isFinite(hit.length) ||
+      hit.at < 0 ||
+      hit.at >= score.length ||
+      hit.length <= 0 ||
+      !Number.isInteger(hit.note) ||
+      hit.note < 0 ||
+      hit.note > 127 ||
+      !Number.isInteger(hit.velocity) ||
+      hit.velocity < 1 ||
+      hit.velocity > 127
+    )
+      continue
+    notes.push({ ...hit, length: Math.min(score.length - hit.at, hit.length) })
+  }
+  for (const c of events.controls ?? score.controls) {
+    if (controls.length >= 1024) break
+    if (
+      Number.isFinite(c.at) &&
+      c.at >= 0 &&
+      c.at < score.length &&
+      Number.isInteger(c.cc) &&
+      c.cc >= 0 &&
+      c.cc < 120 &&
+      Number.isInteger(c.value) &&
+      c.value >= 0 &&
+      c.value <= 127
+    )
+      controls.push({ ...c })
+  }
+  return {
+    ...score,
+    notes: notes.sort((a, b) => a.at - b.at),
+    controls: controls.sort((a, b) => a.at - b.at),
+  }
+}

@@ -1,7 +1,22 @@
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { devices, ids } from '@waterfallsim/studio/scene/constellation/bank'
+
+export type InputId = Bus | `rack:${string}`
+export const rackInstruments = ids
+  .filter(id => devices[id]!.kind === 'instrument')
+  .map(id => ({
+    id: `rack:${id}` as const,
+    model: id,
+    name: devices[id]!.title,
+  }))
+export const musicInputs = [...mixerBuses, ...rackInstruments]
+export function isInstrument(id: InputId): id is `rack:${string}` {
+  return id.startsWith('rack:')
+}
+export const nativeBus = (id: InputId): Bus => (isInstrument(id) ? 'Synth' : id)
 
 interface Edge {
   seconds: number
@@ -36,10 +51,65 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
   return edges
 }
 
+/** Independent source taps keep a gate upstream of the destination's
+ * inserts. Two senders can share a destination without gating one another. */
+export class InstrumentInputs {
+  private paths = new WeakMap<GainNode, { source: GainNode; destination: GainNode; pan?: StereoPannerNode }>()
+  private racks = new WeakMap<GainNode, Map<InputId, GainNode>>()
+  readonly patch = (strips: Record<Bus, GainNode>) => {
+    const rackInputs = new Map<string, GainNode>()
+    const sources = { ...strips, rackInputs }
+    const rack = new Map<InputId, GainNode>()
+    this.racks.set(strips.Synth, rack)
+    const tap = (key: GainNode, destination: GainNode) => {
+      const source = destination.context.createGain()
+      source.connect(destination)
+      this.paths.set(key, { source, destination })
+      return source
+    }
+    for (const id of Object.keys(strips) as Bus[]) sources[id] = tap(strips[id], strips[id])
+    // Each add-on gets its own envelope before the mix. Gates must never
+    // attenuate the sum of other rack instruments or a wet return.
+    for (const { id, model } of rackInstruments) {
+      const source = strips.Synth.context.createGain()
+      source.connect(strips.Synth)
+      this.paths.set(source, { source, destination: strips.Synth })
+      rack.set(id, source)
+      rackInputs.set(model, source)
+    }
+    return sources
+  }
+  /** Clip playback shares its native source gate. Signals routed to the same
+   * audio destination by another channel bypass that gate. */
+  source(strip: GainNode) {
+    const path = this.paths.get(strip)
+    if (!path) throw Error('Missing clip input')
+    return path.source
+  }
+  connect(strip: GainNode, destination: GainNode, pan?: number, id?: InputId) {
+    const key = id && isInstrument(id) ? this.racks.get(strip)?.get(id) : strip
+    const path = key && this.paths.get(key)
+    if (!path) throw Error('Missing instrument input')
+    if (path.destination !== destination || !!path.pan !== (pan !== undefined)) {
+      path.source.disconnect()
+      path.pan?.disconnect()
+      delete path.pan
+      path.destination = destination
+      if (pan !== undefined) {
+        path.pan = strip.context.createStereoPanner()
+        path.source.connect(path.pan).connect(destination)
+      } else path.source.connect(destination)
+    }
+    if (path.pan && pan !== undefined) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
+    return path.source.gain
+  }
+}
+
 /** Sample-accurate strip gates, shared by online and offline playback.
  * Schedule short notes on the Web Audio clock. Frame updates only refill
  * lookahead and never decide whether an individual note will sound. */
 export class MidiGates {
+  private routed = new Set<InputId>()
   private strips = new Map<AudioParam, Edge[]>()
   private until = 0
   private dirty = true
@@ -73,12 +143,20 @@ export class MidiGates {
       this.dirty = false
       this.until = 0
       const routes = this.project.gateRouting()
+      for (const bus of this.routed) {
+        if (routes.has(bus)) continue
+        const strip = this.mixer.input(nativeBus(bus))!
+        this.project.instruments.connect(strip, strip, undefined, bus)
+      }
+      this.routed = new Set(routes.keys())
       if (!routes.size) return
       const messages = sequence.messages()
       const cache = new Map<number, Edge[]>()
       for (const [id, ch] of routes) {
-        const gain = this.mixer.input(id)?.gain
-        if (!gain) throw Error('No input on ' + id)
+        const strip = this.mixer.input(nativeBus(id))
+        const destination = this.mixer.input(this.project.destination(ch, nativeBus(id)))
+        if (!strip || !destination) throw Error('No input on ' + id)
+        const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan, id)
         const edges = cache.get(ch) ?? gateEnvelope(ch, messages)
         cache.set(ch, edges)
         this.strips.set(gain, edges)
@@ -112,5 +190,10 @@ export class MidiGates {
     this.project.sequence.removeEventListener('change', this.invalidate)
     this.project.removeEventListener('gate-change', this.invalidate)
     this.release()
+    for (const bus of this.routed) {
+      const strip = this.mixer.input(nativeBus(bus))
+      if (strip) this.project.instruments.connect(strip, strip, undefined, bus)
+    }
+    this.routed.clear()
   }
 }

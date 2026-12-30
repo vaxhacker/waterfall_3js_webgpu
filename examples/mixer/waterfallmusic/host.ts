@@ -8,7 +8,7 @@ import clipStyles from '../clips.css'
 export interface MusicHostOptions {
   /** Opt in to full-page layout and Studio's single page-wide controller dispatcher. */
   page?: boolean
-  /** Embedded desks leave focus where it was. Page mode starts with PX-24M. */
+  /** Embedded desks leave focus where it was. Page mode starts with MIDI Mixer. */
   initialApp?: string | false
   /** Explicit labels and URLs for the wallpaper picker. */
   pictures?: Record<string, string>

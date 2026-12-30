@@ -19,7 +19,9 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
   for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
-  assert.equal(Object.keys(result.metafile.inputs).length,3)
+  const wireFiles = Object.keys(result.metafile.inputs)
+  assert.ok(wireFiles.every(path => path === '<stdin>' || /^examples\/mixer\/waterfallmusic\/(?:sequence|midi-effects|(?:generators|devices)\/[a-z0-9-]+)\.ts$/.test(path)),
+    'A wire consumer must not import Lit, the desktop or Web Audio: ' + wireFiles.join(', '))
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
   assert.deepEqual(notes(new StepSequence()),[])
 })
@@ -182,22 +184,20 @@ async function sampleModules() {
   return import('data:text/javascript;base64,' + Buffer.from(lib.outputFiles[0].contents).toString('base64'))
 }
 
-test('the nine Legowelt banks identify 128 individual sounds from 19 packs without audio or local paths', async () => {
+test('the six Legowelt banks identify 80 individual sounds from 19 packs without audio or local paths', async () => {
   const { legoweltBanks, SampleLibrary } = await sampleModules()
   const library = new SampleLibrary(legoweltBanks)
   assert.deepEqual(
     library.describe().map(b => b.total),
-    [16, 16, 12, 12, 12, 12, 16, 16, 16],
+    [16, 16, 12, 12, 12, 12],
   )
   assert.ok(library.describe().every(b => b.linked === 0))
   const all = library.banks.flatMap(b => b.sounds)
   assert.equal(new Set(all.map(s => s.pack)).size, 19)
-  assert.equal(new Set(all.map(s => s.sha256)).size, 128)
+  assert.equal(new Set(all.map(s => s.sha256)).size, 80)
   assert.equal(all.filter(s => s.credit === 'Legowelt and Elektrovolt' && s.pack === 'jv2080').length, 2)
   assert.doesNotMatch(JSON.stringify(library.banks), /\.wav|file:|data:|[/\\]/i)
-  assert.deepEqual(library.banks.slice(6).map(b => b.id), ['lw-ruby-dub', 'lw-miami-laser', 'lw-fm-arcade'])
-  for (const bank of library.banks.filter(b => b.sounds.length === 16)) {
-    assert.deepEqual(bank.sounds.slice(4, 6).map(s => s.choke), ['hats', 'hats'])
+  for (const bank of library.banks.slice(0, 2)) {
     assert.deepEqual(
       bank.sounds.filter(s => s.choke).map(s => s.role),
       ['Closed hat', 'Open hat'],
@@ -233,11 +233,6 @@ test('a local library rejects unusable mappings before requesting a decoder', as
     { root: 1.2 },
     { cents: 2500 },
     { sha256: 'bad' },
-    { startMs: -1 },
-    { startMs: NaN },
-    { startMs: 30000 },
-    { level: 101 },
-    { level: 1.5 },
   ])
     assert.throws(() => new SampleLibrary([{ ...first, sounds: [{ ...first.sounds[0], ...wrong }] }]), RangeError)
   const library = new SampleLibrary([first])
@@ -496,4 +491,48 @@ test('a release and the next downbeat share a window across 924 tempo, length, s
       }
     }
   }
+})
+
+test('MIDI queue repeats timed CC changes and recenters expression after seek and stop',()=>{
+  const score=new StepSequence()
+  score.clock(120,2)
+  const first=score.messages.bind(score)
+  score.messages=()=>[
+    ...first(),
+    {seconds:.025,automation:true,bytes:[0xb0,74,35]},
+    {seconds:.08,automation:true,bytes:[0xb0,74,73]},
+    {seconds:.09,automation:true,bytes:[0xe0,20,83]},
+    {seconds:.1,automation:true,bytes:[0xd0,98]},
+  ]
+  const port=midiPort()
+  const queue=new MidiQueue(port,score,{origin:0,start:0,end:1},new Set([1]))
+  for(let ms=0;ms<400;ms+=20) {
+    port.advance(ms)
+    queue.schedule(ms/1000,ms)
+  }
+  const changes=port.sent.filter(e=>e.bytes[1]===74)
+  assert.deepEqual(changes.map(e=>[Math.round(e.at),e.bytes[2]]),[[25,35],[80,73],[275,35],[330,73]])
+  queue.stop(400)
+  assert.deepEqual(port.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
+  assert.equal(port.queued.length,0)
+  const chase=midiPort()
+  const next=new MidiQueue(chase,score,{origin:0,start:.15,end:1},new Set([1]))
+  next.schedule(.15,0)
+  assert.deepEqual(chase.sent.filter(e=>e.bytes[1]===74).map(e=>e.bytes[2]),[73])
+  next.disarm(1,0)
+  assert.deepEqual(chase.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
+  next.stop(0)
+})
+
+test('channel score pairs different gates without reordering simultaneous attacks',()=>{
+  const s=new StepSequence()
+  s.clock(137,4)
+  s.setTrack(6,{channel:4})
+  s.setStep(4,1,{note:64,gate:84,velocity:96})
+  s.setStep(6,1,{note:48,gate:25,velocity:77})
+  assert.deepEqual(s.score(4).notes.map(h=>[h.note,Math.round(h.length*100)]),[[64,84],[48,25]])
+  s.editChain(4,{add:'pitch'})
+  s.editChain(4,{set:{semitones:7}})
+  assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
+  assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
 })

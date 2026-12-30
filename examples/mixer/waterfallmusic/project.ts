@@ -1,3 +1,11 @@
+import {
+  InstrumentInputs,
+  musicInputs,
+  nativeBus,
+  isInstrument,
+  type InputId,
+} from '@waterfallmusic/sdk/gates'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
@@ -9,6 +17,9 @@ import {
 } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
+import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
+import { rackRoot, type RackPlayback } from '@waterfallsim/studio/scene/constellation/types'
+import { inMood } from '@waterfallsim/studio/scene/mood-design'
 import { applyPatch } from '@waterfallsim/studio/scene/recipe'
 import {
   modulate,
@@ -95,6 +106,17 @@ export class Px24M extends StepSequence {
       ) % this.length
     )
   }
+  override generatorPosition(seconds: number) {
+    const t = this.patternTime(seconds)
+    return position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing()) % this.length
+  }
+  protected override generatorOnset(t: number) {
+    // An odd loop has no partner for its last sixteenth. Swinging
+    // that step would collapse late notes and their releases onto the seam.
+    if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
+    const phase = t % 2
+    return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
+  }
   protected override onset(track: number, step: number) {
     const p = this.patterns[track - 1]!
     // At eight steps per beat, split each swung sixteenth in half.
@@ -119,7 +141,45 @@ export class Px24M extends StepSequence {
   }
 }
 
+export type AudioDestination = Bus | 'source'
+export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id)]
+export function checkDestination(id: AudioDestination) {
+  if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
+  return id
+}
 export class MusicProject extends EventTarget {
+  private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
+  audioTo(n: number) {
+    this.sequence.channel(n)
+    return this.destinations[n - 1]!
+  }
+  routeAudio(n: number, id: AudioDestination) {
+    if (this.audioTo(n) === checkDestination(id)) return
+    this.destinations[n - 1] = id
+    this.dispatchEvent(new Event('audio-route'))
+    this.dispatchEvent(new Event('gate-change'))
+    this.changed()
+  }
+  destination(n: number, source: Bus): Bus {
+    const id = this.audioTo(n)
+    return id === 'source' ? source : id
+  }
+  /** Keep externally driven strips visible in the audio mixer's active view. */
+  routedStrips(): Bus[] {
+    return [
+      ...new Set([
+        this.destination(this.receiver.channel, 'Wf33'),
+        this.destination(this.sampler.routing.channel, 'Grains'),
+        ...[...this.inputs].map(([id, ch]) => this.destination(ch, nativeBus(id))),
+        ...channelNumbers.flatMap(ch => {
+          const chain = this.sequence.chain(ch)
+          const ready = chain.order.some(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
+          return ready ? [this.destination(ch, 'Synth')] : []
+        }),
+      ]),
+    ]
+  }
+  readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24M(() => this.settings.audioSwing)
   readonly sampler = new MidiSampler()
   readonly receiver = new Wf33Receiver(this.sequence)
@@ -132,7 +192,7 @@ export class MusicProject extends EventTarget {
     this.audio.readPulse,
   )
   readonly scene = {}
-  private inputs = new Map<Bus, number>()
+  private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
@@ -148,6 +208,7 @@ export class MusicProject extends EventTarget {
   }
   constructor(readonly clips = createClipDeck()) {
     super()
+    this.audio.patchSources = this.instruments.patch
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.
     for (const strip of mixerBuses) if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
@@ -211,11 +272,11 @@ export class MusicProject extends EventTarget {
   gateRouting() {
     return new Map(this.inputs)
   }
-  channel(bus: Bus) {
+  channel(bus: InputId) {
     return bus === 'Wf33' ? this.receiver.channel : (this.inputs.get(bus) ?? 0)
   }
-  receive(bus: Bus, channel: number) {
-    if (!mixerBuses.some(b => b.id === bus)) throw RangeError('Unknown bus')
+  receive(bus: InputId, channel: number) {
+    if (!musicInputs.some(b => b.id === bus)) throw RangeError('Unknown bus')
     if (bus === 'Wf33') return this.receiver.receive(channel)
     if (channel === 0) this.inputs.delete(bus)
     else {
@@ -237,6 +298,7 @@ export class MusicProject extends EventTarget {
       // reserves gain for the audio clock and keeps native pulses alive.
       const messages = scheduled ? undefined : this.sequence.messages()
       for (const [bus, ch] of this.inputs) {
+        if (isInstrument(bus)) continue
         const { pan } = this.sequence.channel(ch)
         if (messages) {
           const { notes, volume, expression } = decodePart(ch, messages)
@@ -248,6 +310,7 @@ export class MusicProject extends EventTarget {
           const gain = (velocity * volume * expression) / 127 ** 3
           for (const key of mixerBuses.find(b => b.id === bus)!.sources) out[key] *= gain
         }
+        if (scheduled) continue
         const key = mixKey(bus, 'Pan')
         const shift = Math.round(((pan - 64) * 100) / (pan < 64 ? 64 : 63))
         out[key] = Math.max(-100, Math.min(100, out[key] + shift))
@@ -256,7 +319,9 @@ export class MusicProject extends EventTarget {
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
     this.liveFrame = out
-    return { ...out, audioWf33: 0 }
+    const frame: Settings & RackPlayback = { ...out, audioWf33: 0 }
+    if (out.constellation) frame[rackRoot] = inMood(out).audioRoot * (this.receiver.tuning / standardA)
+    return frame
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds
@@ -276,10 +341,11 @@ export class MusicProject extends EventTarget {
   describe() {
     return {
       sequence: this.sequence.describe(),
+      audioTo: this.destinations.slice(),
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
       settings: structuredClone(this.settings),
-      inputs: mixerBuses.map(({ id, name }) => ({
+      inputs: musicInputs.map(({ id, name }) => ({
         id,
         name,
         channel: this.channel(id),

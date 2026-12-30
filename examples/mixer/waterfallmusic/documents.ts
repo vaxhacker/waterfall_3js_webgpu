@@ -1,4 +1,11 @@
-import { type MidiEffects, defaultMidiEffects } from '@waterfallmusic/sdk/midi-effects'
+import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
+import { checkDestination, type AudioDestination } from '@waterfallmusic/sdk/project'
+import {
+  type MidiChain,
+  emptyMidiChain,
+  type MidiEffects,
+  defaultMidiEffects,
+} from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { download } from '@waterfallmusic/sdk/clips'
@@ -7,7 +14,7 @@ import { channelNumbers, type MidiChannel, type MidiTrack, type Step } from '@wa
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
-import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { musicInputs, rackInstruments, type InputId } from '@waterfallmusic/sdk/gates'
 import { readPattern, steps, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { defaults, settingNames, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -25,13 +32,21 @@ export interface MusicSong {
   loop: boolean
   concertA: number
   channels: MidiChannel[]
-  tracks: (MidiTrack & { steps: Step[]; pattern: Pattern; effects?: MidiEffects })[]
-  inputs: Record<Bus, number>
+  chains?: MidiChain[]
+  audioTo?: AudioDestination[]
+  samplerChannel?: number
+  tracks: (MidiTrack & {
+    steps: Step[]
+    pattern: Pattern
+    effects?: MidiEffects
+    generator?: GeneratorState
+  })[]
+  inputs: Record<InputId, number>
   settings: Partial<Settings>
 }
 
 const limit = 8 * 1024 * 1024
-const buses = mixerBuses.map(strip => strip.id)
+const buses = musicInputs.map(strip => strip.id)
 // The sequencer owns both clocks, including the tempos outside Studio's dial range.
 const patchKeys = settingNames.filter(key => key !== 'tempo' && key !== 'audioTempo')
 const allowed = new Set<string>(patchKeys)
@@ -58,17 +73,22 @@ function same(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]))
 }
 
+function savedGenerator(generator: GeneratorState) {
+  return generator.active || Object.keys(generator.patches).length ? { generator } : {}
+}
 function score(sequence: Px24M) {
   return {
     tempo: sequence.tempo,
     length: sequence.length,
     channels: channelNumbers.map(n => sequence.channel(n, false)),
+    chains: channelNumbers.map(n => sequence.chain(n)),
     // A fresh pattern and a reloaded one have different property order.
     // Emit both through Studio's reader to keep repeated saves byte-stable.
     tracks: channelNumbers.map(n => ({
       ...sequence.track(n),
       steps: sequence.steps(n),
       effects: sequence.effects(n),
+      ...savedGenerator(sequence.generator(n)),
       pattern: readPattern(sequence.pattern(n))!,
     })),
   }
@@ -87,6 +107,12 @@ function checkedPatch(patch: Partial<Settings>) {
   return clean
 }
 
+function inputChannel(song: MusicSong, id: InputId): number {
+  const channel = song.inputs[id]
+  if (typeof channel !== 'number') throw TypeError('Missing MIDI channel for ' + id)
+  return channel
+}
+
 function readSong(text: string) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
@@ -99,8 +125,14 @@ function readSong(text: string) {
       throw TypeError('Invalid song data.')
     return value
   })
+  // Older files mixed each receiver on its instrument strip.
+  if (object(song) && !Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
+  if (object(song) && !Object.hasOwn(song, 'audioTo')) song.audioTo = channelNumbers.map(() => 'source')
   if (
     !fields(song, [
+      ...(object(song) && Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
+      'chains',
+      'audioTo',
       'format',
       'version',
       'tempo',
@@ -123,8 +155,16 @@ function readSong(text: string) {
     song.concertA > highestA
   )
     throw RangeError('Invalid loop or tuning.')
+  // Earlier songs had native bus inputs only. New rack instruments start unpatched.
+  if (object(song.inputs)) {
+    for (const { id } of rackInstruments) if (!Object.hasOwn(song.inputs, id)) song.inputs[id] = 0
+  }
   if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
   if (
+    !Array.isArray(song.chains) ||
+    song.chains.length !== channelNumbers.length ||
+    !Array.isArray(song.audioTo) ||
+    song.audioTo.length !== channelNumbers.length ||
     !Array.isArray(song.channels) ||
     song.channels.length !== channelNumbers.length ||
     !Array.isArray(song.tracks) ||
@@ -135,17 +175,21 @@ function readSong(text: string) {
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24M()
+  if (song.samplerChannel !== undefined) sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
   for (const id of buses) {
-    const channel = song.inputs[id]
+    const channel = inputChannel(song, id)
     if (channel !== 0 || id === 'Wf33') sequence.channel(channel)
   }
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
+    sequence.setChain(n, song.chains[n - 1]!)
+    checkDestination(song.audioTo[n - 1]!)
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
     if (!Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
-    const { steps: cells, pattern, effects, ...track } = saved
+    const { steps: cells, pattern, effects, generator, ...track } = saved
+    if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
     sequence.setEffects(n, effects)
     if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
@@ -157,20 +201,29 @@ function readSong(text: string) {
     for (const [index, cell] of cells.entries()) sequence.setStep(n, index + 1, cell)
   }
   const checked = score(sequence)
-  if (!same(checked.channels, song.channels) || !same(checked.tracks, song.tracks))
+  if (
+    !same(checked.chains, song.chains) ||
+    !same(checked.channels, song.channels) ||
+    !same(checked.tracks, song.tracks)
+  )
     throw TypeError('Incomplete or unexpected MIDI or PX-24M fields.')
   song.settings = checkedPatch(song.settings)
   return { song, sequence }
 }
 
 function summary(sequence: Px24M, loop: boolean, concertA: number, receiver: number) {
-  const hits = channelNumbers.map(
-    n =>
+  const hits = channelNumbers.map(n => {
+    const source = sequence.generator(n)
+    const count = source.active ? generate(source, sequence.length).length : 0
+    if (source.active && !source.layer) return count
+    return (
+      count +
       sequence
         .steps(n)
         .slice(0, sequence.length)
-        .filter(s => s.velocity > 0).length,
-  )
+        .filter(s => s.velocity > 0).length
+    )
+  })
   return { tempo: sequence.tempo, length: sequence.length, loop, concertA, receiver, hits }
 }
 
@@ -205,9 +258,11 @@ export class MusicDocuments extends EventTarget {
       format: 'WaterfallMusic',
       version: 1,
       ...score(sequence),
+      samplerChannel: this.project.sampler.routing.channel,
+      audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
       concertA: receiver.tuning,
-      inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as Record<Bus, number>,
+      inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as Record<InputId, number>,
       settings: checkedPatch(Object.fromEntries(changes.map(key => [key, patch[key]]))),
     }
   }
@@ -231,8 +286,12 @@ export class MusicDocuments extends EventTarget {
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {
-        if (project.channel(bus) !== song.inputs[bus]) project.receive(bus, song.inputs[bus])
+        const channel = inputChannel(song, bus)
+        if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
+      // Older files left the sampler's routing on the local desk.
+      if (song.samplerChannel !== undefined) project.sampler.route({ channel: song.samplerChannel })
+      for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
     })

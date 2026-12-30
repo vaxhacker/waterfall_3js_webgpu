@@ -1,3 +1,8 @@
+import '@waterfallsim/studio/ui/constellation/host'
+import { ids as moduleIds } from '@waterfallsim/studio/scene/constellation/bank'
+import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
+import { rackInstruments } from '@waterfallmusic/sdk/gates'
+import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
@@ -129,8 +134,8 @@ export function createWorkstation(
   const sound = createRef<SoundMixer>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
-  shell.initialApp = 'steps'
-  shell.shortcuts = ['steps', 'midi', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
+  shell.initialApp = 'midi'
+  shell.shortcuts = ['midi', 'steps', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
   const available = new Set<AppId>(['mixer', 'input', 'bindings', ...musicInstruments])
   shell.artworkFor = id =>
     id === 'steps' ? appIcon('px24', 18) : available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined
@@ -174,6 +179,17 @@ export function createWorkstation(
         ? html`<img class="backdrop" style="filter:blur(4px) brightness(.75);transform:scale(1.03)" alt="" src=${pictures[backdrop]}>`
         : html``
   const panel = (id: InstrumentId) => {
+    if (moduleIds.includes(id)) {
+      const tag = unsafeStatic(id + '-studio')
+      const instrument = rackInstruments.find(i => i.model === id)
+      const ch = instrument ? project.channel(instrument.id) : 0
+      return fixedTag`<${tag} .settings=${project.settings} .running=${transport.playing}
+        .gateChannel=${ch} .outputStrip=${ch ? project.destination(ch, 'Synth') : 'Synth'}
+        @receive-midi=${(e: CustomEvent<number>) => {
+          if (instrument) project.receive(instrument.id, e.detail)
+        }}
+        .readTick=${audio.readTick} .inputStrip=${project.destination(receiver.channel, 'Wf33')} .editor=${true}></${tag}>`
+    }
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     if (id === 'sensor')
@@ -192,15 +208,16 @@ export function createWorkstation(
   desktop.install(
     samplerApp(project.sampler, sequence),
     midiEffectsApp(sequence),
+    ...generatorApps(sequence, transport),
     documentsApp(documents),
     musicScriptApp(script, () => shell.requestUpdate()),
     {
       id: 'midi',
       title: 'MIDI Mixer',
       icon: 'sliders',
-      width: 1010,
+      width: 1530,
       view: () =>
-        html`<midi-channel-mixer .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -224,7 +241,7 @@ export function createWorkstation(
       width: 1180,
       view: () => {
         const s = project.settings
-        return html`<sound-mixer ${ref(sound)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        return html`<sound-mixer ${ref(sound)} .routedSources=${project.routedStrips()} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
       },
     },
