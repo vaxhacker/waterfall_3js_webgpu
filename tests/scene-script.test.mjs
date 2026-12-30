@@ -96,8 +96,11 @@ test('apps open and close by name, together with the rest of the line', () => {
   for (const [line, id] of [['open("event viewer")', 'events'], ['open("Event")', 'events'], ['open("waterfallscript")', 'waterfallscript'], ['open("infinity")', 'infinity'], ['open("∞")', 'infinity'], ['open("undo redo")', 'history']])
     assert.deepEqual(windows(line), [[id, true]], line)
   for (const [id, { title }] of Object.entries(m.appDirectory)) assert.deepEqual(windows(`open(${JSON.stringify(title)})`), [[id, true]], title)
-  const some = repl.run('flow(3); open("ice")', m.defaults)
+  // Ice Sieve Fizz now wins the whole word over the substring in Wild Rice Cooker.
+  assert.deepEqual(windows('open("ice")'), [['icesieve', true]])
+  const some = repl.run('flow(3); open("room")', m.defaults)
   assert.ok(some.lines.length > 2 && some.lines[1].fill.startsWith('open("'))
+  for (const id of ['darkroom', 'growroom']) assert.ok(some.lines.some(line => line.fill === `open("${id}")`))
   assert.deepEqual([some.patch, some.windows.size], [{}, 0])
   assert.match(first(repl.run('open("zzqq")', m.defaults)), /No app is called/)
   // Only an open one can close.

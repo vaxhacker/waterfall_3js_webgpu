@@ -2,7 +2,7 @@ import type { TargetMapping } from '@waterfallsim/studio/ui/click-mapping'
 import { routeSockets } from '@waterfallsim/studio/ui/parameter-routes'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { divisions, initialPattern, position, stepSwing, steps, target, valueAt, type Lane, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { loadProgram, matchesProgram, px24Presets, type Program } from '@waterfallsim/studio/scene/px24-presets'
@@ -37,7 +37,7 @@ const starter = initialPattern()
 class PX24Studio extends LitElement {
   static override styles = styles
   static override properties = {
-    model: { type: String }, subtitle: { type: String },
+    model: { type: String }, subtitle: { type: String }, externalTransport: { type: Boolean },
     editVisit: { attribute: false },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
     kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
@@ -46,6 +46,7 @@ class PX24Studio extends LitElement {
   // over Rate and a partly turned wheel belong to the outgoing pattern.
   declare model?: string
   declare subtitle?: string
+  declare externalTransport?: boolean
   declare editVisit?: object
   declare settings: Settings
   declare readTime?: () => number
@@ -317,11 +318,11 @@ class PX24Studio extends LitElement {
       <header>
         <div class="model"><h2>${this.model ?? appTitles.px24}</h2><span>${this.subtitle ?? 'Parameter Sequencer'}</span></div>
         <div class="clock">
-          <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
-            ${p.on ? 'Stop' : 'Run'}</button>
-          <button aria-label="Restart at step one" ?disabled=${!p.on || p.sync}
+          <button class="run" aria-label=${this.externalTransport ? 'Enable automation lanes' : nothing} aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
+            ${this.externalTransport ? 'Lanes' : p.on ? 'Stop' : 'Run'}</button>
+          <button aria-label=${this.externalTransport ? 'Reset automation lanes' : 'Restart at step one'} ?disabled=${!p.on || p.sync}
             @click=${() => this.patch({ start: this.time, offset: 0 })}>Reset</button>
-          <button aria-pressed=${p.sync} title="Follow the audio transport. With sound off, follow scene time."
+          <button aria-pressed=${p.sync} title=${this.externalTransport ? 'Sync automation lanes to the song' : 'Follow the audio transport. With sound off, follow scene time.'}
             @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
         </div>
         <beat-strip class="rate" label="Rate" .scene=${this.editVisit} .scale=${rates} .value=${divisions.findIndex(n => n === p.division)}

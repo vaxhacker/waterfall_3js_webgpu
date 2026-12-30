@@ -147,13 +147,71 @@ export class MidiMonitor extends ClockPanel {
 }
 customElements.define('midi-note-monitor', MidiMonitor)
 
+/** Keep a capture visible and revocable even with MIDI Mixer and Input closed. */
+class MusicInputStatus extends ClockPanel {
+  static override styles = [
+    ...foundation,
+    css`
+ :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);z-index:10}
+ button{height:40px;padding-inline:10px;font:600 13px system-ui}
+ .source{display:flex;align-items:center;background:#10262bf5;color:#ecfff9;justify-content:space-between;gap:8px;max-width:100%;width:max-content;margin:0 auto 5px;border:1px solid #80d6c6;border-radius:9px;padding:4px 5px 4px 10px;font:600 12px/1.3 system-ui}
+ .source span::before{content:'●';color:#ffbc84;margin-right:6px}
+ .source button{flex:none;background:#ffddbc;color:#392818}
+ .source button:hover{background:#fff3de}
+ `,
+  ]
+  // A wrapped input notice may occupy several rows. Reserve exactly its measured
+  // space so the lowest control in a floating editor remains accessible.
+  private readonly size = new ResizeObserver(() => {
+    this.dispatchEvent(
+      new CustomEvent('input-status-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
+    )
+  })
+  override connectedCallback() {
+    super.connectedCallback()
+    this.size.observe(this)
+  }
+  override disconnectedCallback() {
+    this.size.disconnect()
+    super.disconnectedCallback()
+  }
+  protected paint() {}
+  protected override render() {
+    const chain = this.transport.project.chain
+    // A pending capture can outlive the Input window. Show only the kind of
+    // source here. Device labels, file names and tab titles stay out of the bar.
+    const source = {
+      Mic: 'Microphone',
+      Tab: 'Tab',
+      Mix: 'Mixer output',
+      File: 'File',
+      Water: 'Water',
+      Example: 'Example',
+    }
+    const badge = [
+      chain.mode && source[chain.mode],
+      chain.testing && chain.testing !== chain.mode && 'Testing ' + source[chain.testing],
+      chain.pending && 'Connecting ' + source[chain.pending],
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    if (!badge) return null
+    return html`<div class="source">
+      <span role="status">Sidechain · ${badge}</span>
+      <button aria-label="Disconnect sidechain" title="Release the active source and cancel pending input"
+        @click=${() => chain.disconnect()}>Disconnect</button>
+    </div>`
+  }
+}
+customElements.define('music-input-status', MusicInputStatus)
+
 export class MusicToolbar extends ClockPanel {
   static override styles = [
     ...foundation,
     css`
- :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(1200px,100vw - 24px);z-index:10;container-type:inline-size}
- section{display:grid;align-items:center;gap:8px;padding:8px;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
- .keys,.fields,label,.source{display:flex;align-items:center;gap:5px}
+ :host{display:block;min-width:0;margin-bottom:10px;container-type:inline-size}
+ section{display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
+ .keys,.fields,label{display:flex;align-items:center;gap:5px}
  .keys{grid-area:keys}
  .fields{grid-area:fields;gap:10px}
  button,input{font:600 13px system-ui;color:#c4dfdd}
@@ -168,10 +226,6 @@ export class MusicToolbar extends ClockPanel {
  input[type=range]{grid-area:seek;accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
  output{grid-area:read;font:600 14px monospace;background:#06252a;color:#aaffdc;border:1px solid #83ebcb44;border-radius:5px;padding:8px;text-align:center;white-space:nowrap}
  .export{grid-area:export}
- .source{background:#10262bf5;color:#ecfff9;justify-content:space-between;gap:8px;max-width:100%;width:max-content;margin:0 auto 5px;border:1px solid #80d6c6;border-radius:9px;padding:4px 5px 4px 10px;font:600 12px/1.3 system-ui}
- .source span::before{content:'●';color:#ffbc84;margin-right:6px}
- .source button{flex:none;background:#ffddbc;color:#392818}
- .source button:hover{background:#fff3de}
  p{background:#10191f;color:#ffd1a9;margin:0;padding:5px}
  @container(max-width:1160px){
    section{grid-template-areas:"keys seek read" "fields fields export";grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
@@ -183,7 +237,7 @@ export class MusicToolbar extends ClockPanel {
    input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
  }
  @container(max-width:540px){
-   section{grid-template-areas:"keys read" "seek export" "fields fields";grid-template-columns:auto minmax(0,1fr);gap:4px 6px;padding:5px}
+   section{grid-template-areas:"keys read" "seek export" "fields fields";grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:5px}
    .keys{gap:3px}
    .keys button{width:38px;min-width:38px;padding-inline:3px}
    .fields{gap:4px}
@@ -193,28 +247,14 @@ export class MusicToolbar extends ClockPanel {
    input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
  }
  @container(max-width:330px){
-   .keys button{width:35px;min-width:35px}
+   .keys button{width:32px;min-width:32px}
    output{font-size:10px}
    label{font-size:10px}
+   input[type=number]{padding-inline:1px;font-size:12px}
    .export{padding-inline:3px;font-size:12px}
  }
  `,
   ]
-  // A wrapped toolbar may occupy several rows. Reserve exactly its measured
-  // space so the lowest control in a floating editor remains accessible.
-  private readonly size = new ResizeObserver(() => {
-    this.dispatchEvent(
-      new CustomEvent('transport-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
-    )
-  })
-  override connectedCallback() {
-    super.connectedCallback()
-    this.size.observe(this)
-  }
-  override disconnectedCallback() {
-    this.size.disconnect()
-    super.disconnectedCallback()
-  }
   private busy = false
   private status = ''
   declare save: (blob: Blob) => void
@@ -258,38 +298,8 @@ export class MusicToolbar extends ClockPanel {
     const t = this.transport,
       s = t.project.sequence
     const playing = t.playing || t.starting
-    const chain = t.project.chain
-    // A pending capture can outlive the Input window. Show only the kind of
-    // source here. Device labels, file names and tab titles stay out of the bar.
-    const source = {
-      Mic: 'Microphone',
-      Tab: 'Tab',
-      Mix: 'Mixer output',
-      File: 'File',
-      Water: 'Water',
-      Example: 'Example',
-    }
-    const badge = [
-      chain.mode && source[chain.mode],
-      chain.testing && chain.testing !== chain.mode && 'Testing ' + source[chain.testing],
-      chain.pending && 'Connecting ' + source[chain.pending],
-    ]
-      .filter(Boolean)
-      .join(' · ')
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
-   ${
-     badge
-       ? html`<div class="source">
-     <span role="status">Sidechain · ${badge}</span>
-     <button aria-label="Disconnect sidechain" title="Release the active source and cancel pending input"
-       @click=${() => {
-         chain.disconnect()
-         this.renderRoot.querySelector<HTMLButtonElement>('.play')?.focus({ preventScroll: true })
-       }}>Disconnect</button>
-   </div>`
-       : null
-   }
-   <section class="glass" role="toolbar" aria-label="Transport">
+   <section role="toolbar" aria-label="Transport">
    <div class="keys">
      <button aria-label="Rewind" title="Return to the first step" @click=${() => t.seek(0)}>│◀</button>
      <button class="play" aria-label=${playing ? 'Pause mix' : 'Play mix'} title="Play / pause · Space" @click=${t.togglePlayback}>${playing ? 'Ⅱ' : '▶'}</button>

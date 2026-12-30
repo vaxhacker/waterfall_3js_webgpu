@@ -182,7 +182,7 @@ function readSong(text: string) {
     !Array.isArray(song.tracks) ||
     song.tracks.length !== channelNumbers.length
   )
-    throw TypeError('Expected 16 tracks and 16 MIDI channels.')
+    throw TypeError('Expected 16 MIDI channels and their sources.')
 
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
@@ -204,7 +204,7 @@ function readSong(text: string) {
     if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
     sequence.setEffects(n, effects)
-    if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
+    if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per pattern.')
     sequence.setTrack(n, track)
     sequence.setPattern(n, pattern)
     // readPattern has already validated the retired field. Ignore only that
@@ -237,18 +237,20 @@ function readSong(text: string) {
 }
 
 function summary(sequence: Px24XXL, loop: boolean, concertA: number, receiver: number) {
-  const hits = channelNumbers.map(n => {
+  const hits = channelNumbers.map(() => 0)
+  for (const n of channelNumbers) {
     const source = sequence.generator(n)
     const count = source.active ? generate(source, sequence.length).length : 0
-    if (source.active && !source.layer) return count
-    return (
-      count +
-      sequence
-        .steps(n)
-        .slice(0, sequence.length)
-        .filter(s => s.velocity > 0).length
-    )
-  })
+    const channel = sequence.track(n).channel
+    const steps =
+      source.active && !source.layer
+        ? 0
+        : sequence
+            .steps(n)
+            .slice(0, sequence.length)
+            .filter(s => s.velocity > 0).length
+    hits[channel - 1] = hits[channel - 1]! + count + steps
+  }
   return { tempo: sequence.tempo, length: sequence.length, loop, concertA, receiver, hits }
 }
 
@@ -338,18 +340,18 @@ type Summary = ReturnType<MusicDocuments['describe']>
 
 function meter(label: string, song: Summary) {
   const notes = song.hits.reduce((sum, n) => sum + n, 0)
-  const tracks = song.hits.filter(n => n > 0).length
+  const channels = song.hits.filter(n => n > 0).length
   return html`<section aria-label=${label}>
     <header><b>${label}</b><span>${song.tempo} BPM</span><span>${song.length} steps</span>
       <span>${song.loop ? 'Loop' : 'One pass'}</span></header>
     <div class="meter" aria-hidden="true">
       ${song.hits.map(
-        (n, i) => html`<div title=${`Track ${i + 1} · ${n} notes`}>
+        (n, i) => html`<div title=${`MIDI channel ${i + 1} · ${n} notes`}>
         <i style=${'height:' + (100 * n) / song.length + '%'}></i>${String(i + 1).padStart(2, '0')}
       </div>`,
       )}
     </div>
-    <footer>${notes} notes · ${tracks} tracks · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
+    <footer>${notes} notes · ${channels} channels · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
   </section>`
 }
 
@@ -475,7 +477,7 @@ export class SongFiles extends LitElement {
     const staged = this.pending
     return html`
       ${meter('Current', this.documents.describe())}
-      <p>Song files include all 16 PX-24XXL tracks, automation, MIDI channels, inputs, instruments,
+      <p>Song files include PX-24XXL patterns, automation, MIDI channels, inputs, instruments,
         Scripture selections, mixer effects, routing, tuning and timing.</p>
       <p class="detail">Clips, sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>

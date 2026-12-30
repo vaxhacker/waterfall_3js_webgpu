@@ -149,6 +149,25 @@ function gcd(a: number, b: number): number {
 }
 
 export class StepSequence extends EventTarget {
+  // Mixer focus is UI state. Switching channels must not invalidate the MIDI
+  // queue, restart a voice, rewrite a saved route or dirty a song.
+  private focus = 1
+  get selectedChannel() {
+    return this.focus
+  }
+  selectChannel(channel: number) {
+    address(channel)
+    if (channel === this.focus) return
+    this.focus = channel
+    this.dispatchEvent(new Event('channel-select'))
+  }
+  // Older songs and SDK hosts can explicitly reroute a source. Never write
+  // to a different channel just because its old array index matches.
+  get editorSource() {
+    const n = this.selectedChannel
+    if (this.outputs[n - 1]!.channel === n) return n
+    return channelNumbers.find(i => this.outputs[i - 1]!.channel === n)
+  }
   private parts: MidiChannel[] = channelNumbers.map(() => ({
     volume: 100,
     pan: 64,

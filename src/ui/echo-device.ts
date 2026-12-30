@@ -20,8 +20,9 @@ const ticks = divisions.map(i => svg`<path d=${`M${25 + i * 44} 7v78`} />`)
  * and tape. The separate level meter reads the actual post-fader audio. */
 export class EchoDevice extends OutputDevice {
   static override styles = [...super.styles, styles]
-  static override properties = { ...super.properties, live: { attribute: false } }
+  static override properties = { ...super.properties, live: { attribute: false }, externalTransport: { type: Boolean } }
   declare live?: Settings
+  declare externalTransport?: boolean
   private readonly outputs = new PanelOutput(this, () => this.live ?? this.settings)
   private tap: TapNumber = 3
   private lane: TapField = 'Level'
@@ -122,7 +123,7 @@ export class EchoDevice extends OutputDevice {
     const send = (reason === 'No open sends' || reason === 'Sources off') && bus
       ? html`<button @click=${() => tune({ [mixKey(bus.id, 'TapeA')]: -12 })}>Send ${bus.name} to A · −12 dB</button>`
       : nothing
-    return html`${this.running ? nothing
+    return html`${this.running || this.externalTransport ? nothing
       : html`<button @click=${() => emit(this, 'toggle-audio', null)}>Enable sound</button>`}${send}`
   }
   private multitap() {

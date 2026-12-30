@@ -28,7 +28,7 @@ const text = { type: 'string', minLength: 1, maxLength: 160 }
 const flag = { type: 'boolean' }
 const pick = (values: readonly string[]) => ({ type: 'string', enum: values })
 const read = { readOnly: true }
-const track = integer(1, 16, 'PX-24XXL track, numbered from one.')
+const track = integer(1, 16, 'One-based source index in the saved song.')
 const channel = integer(1, 16, 'MIDI channel, numbered from one.')
 const byte = integer(0, 127)
 const bus = pick(musicInputs.map(b => b.id))
@@ -333,7 +333,7 @@ export function musicCommands(
     command(
       'launch_pattern',
       'Launch a PX-24XXL pattern',
-      'Switch one MIDI track to a note pattern without changing its routing or automation.',
+      'Switch this source to a note pattern without changing its routing or automation.',
       { track, slot: integer(0, 16) },
       ['track', 'slot'],
       ({ track, slot }) => {

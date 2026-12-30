@@ -5,7 +5,7 @@ export async function midiEffectsChecks(page) {
   const viewport = page.viewportSize()
   const rack = page.locator('midi-effects-panel')
   const button = name => rack.getByRole('button', { name, exact: true })
-  const track = n => button('Effects track ' + n)
+  const select = n => page.evaluate(n=>window.waterfallMusic.sequence.selectChannel(n),n)
   const number = name => rack.getByRole('spinbutton', { name, exact:true })
   const slider = name => rack.getByRole('slider', { name, exact:true })
   const set = async (name, value) => {
@@ -18,13 +18,13 @@ export async function midiEffectsChecks(page) {
   const wire = () => page.evaluate(() => window.waterfallMusic.sequence.messages().filter(e => e.voice !== undefined))
   const snapshot = () => page.evaluate(() => {
     const { project, sequence, transport } = window.waterfallMusic
-    return { cells: sequence.steps(16), output: sequence.track(16), part: sequence.channel(3),
+    return { cells: sequence.steps(16), output: sequence.track(16), part: sequence.channel(16),
       other: sequence.effects(1), mix: project.settings.audioLevel, playing: transport.playing }
   })
   await page.evaluate(() => {
     const {sequence} = window.waterfallMusic
     sequence.clock(120,4)
-    sequence.setTrack(16,{channel:3})
+    sequence.selectChannel(16)
     sequence.setStep(16,2,{note:60,velocity:64,gate:100})
   })
   const pristine = await read(16)
@@ -33,11 +33,8 @@ export async function midiEffectsChecks(page) {
   const revision = () => page.evaluate(() => window.waterfallMusic.sequence.version)
   const beforeOpen = await revision()
   await open()
-  await track(1).waitFor()
-  assert.equal(await rack.getByRole('button',{name:/^Effects track /}).count(), 16)
-  await track(16).click()
-  assert.equal(await track(16).getAttribute('aria-pressed'), 'true')
-  assert.match(await rack.getByRole('status').innerText(), /Track 16 → CH 03/)
+  assert.equal(await rack.getByRole('button',{name:/^Effects track /}).count(),0)
+  assert.match(await rack.getByRole('status').innerText(), /MIDI CH 16/)
   assert.equal(await revision(),beforeOpen)
   assert.deepEqual(await wire(),dry)
 
@@ -53,7 +50,7 @@ export async function midiEffectsChecks(page) {
   const edited = { ...pristine, lowNote:60, highNote:60, curve:100, gateScale:50, offsetMs:25 }
   assert.deepEqual(await read(16),edited)
   const processed = await wire()
-  assert.deepEqual(processed.map(e => e.bytes),[[0x92,60,90],[0x82,60,0]])
+  assert.deepEqual(processed.map(e => e.bytes),[[0x9f,60,90],[0x8f,60,0]])
   assert.equal(processed[0].voice,processed[1].voice)
   assert.ok(Math.abs(processed[0].seconds-0.15)<1e-10)
   assert.ok(Math.abs(processed[1].seconds-0.2125)<1e-10)
@@ -63,17 +60,17 @@ export async function midiEffectsChecks(page) {
   assert.equal(await bypass.getAttribute('aria-pressed'),'true')
   assert.deepEqual(await wire(),dry)
   assert.deepEqual(await read(16),{...edited,bypass:true})
-  await track(1).click()
+  await select(1)
   assert.deepEqual(await read(1),pristine)
   assert.equal(await number('Offset ms').inputValue(),'0')
-  await track(16).click()
+  await select(16)
   assert.equal(await number('Offset ms').inputValue(),'25')
   await bypass.click()
   assert.deepEqual(await wire(),processed)
   await close()
   await rack.waitFor({state:'detached'})
   await open()
-  await track(16).click()
+  await select(16)
   assert.deepEqual(await read(16),edited)
   assert.deepEqual(await wire(),processed)
 
@@ -85,17 +82,17 @@ export async function midiEffectsChecks(page) {
   if (viewport) {
     try {
       await page.setViewportSize({width:360,height:780})
-      await track(16).scrollIntoViewIfNeeded()
+      await rack.scrollIntoViewIfNeeded()
       assert.ok(await rack.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'MIDI rack overflow on phone')
-      await track(1).click()
-      await track(16).click()
+      await select(1)
+      await select(16)
       await slider('Curve').press('ArrowLeft')
       assert.equal((await read(16)).curve,99)
     } finally {
       await page.setViewportSize(viewport)
     }
   }
-  await button('Reset track effects').click()
+  await button('Reset channel effects').click()
   assert.deepEqual(await read(16),pristine)
   assert.deepEqual(await wire(),dry)
   assert.deepEqual(await snapshot(),original)
@@ -193,18 +190,15 @@ export async function stripRoutingChecks(page) {
   assert.equal(await current(midi(10)), 'None')
   assert.equal(await current(midi(16)), 'Sampler')
   assert.equal(await audio(16).inputValue(), '16')
+  await mixer.getByRole('button',{name:'Select MIDI channel 3',exact:true}).click()
+  await audio(3).selectOption('6')
   await page.evaluate(() => window.waterfallMusic.desktop.open('generate-catchwater'))
   const panel = page.locator('music-generator')
-  await panel.getByLabel('Generator track').selectOption('9')
-  await panel.getByLabel('Generator send channel').selectOption('3')
-  const midiTo = panel.getByLabel('Generator MIDI To')
-  const audioTo = panel.getByLabel('Generator Audio To')
-  assert.equal(await current(midiTo), 'WF-33')
-  assert.equal(await audioTo.inputValue(),'12')
-  assert.ok(await inside(midiTo) && await inside(audioTo))
+  await panel.getByText('MIDI CH 03',{exact:true}).waitFor()
+  assert.equal(await panel.getByLabel(/Generator track|Generator send channel|Generator MIDI To|Generator Audio To/).count(),0)
   assert.equal(await panel.locator('.plate,.casting,.topline strong').count(),0)
-  await audioTo.selectOption('6')
   await panel.getByRole('button',{name:'Generator',exact:true}).click()
+  await panel.getByRole('button',{name:'Layer steps',exact:true}).click()
   const result = await page.evaluate(() => {
     const {documents,sequence,project,transport} = window.waterfallMusic
     sequence.editChain(3,{add:'pitch'})
@@ -214,7 +208,7 @@ export async function stripRoutingChecks(page) {
     project.receive('Wf33', 1)
     project.sampler.route({channel:10})
     project.routeAudio(3,'Synth')
-    sequence.setTrack(9,{channel:4})
+    sequence.setGenerator(3,{active:null,patches:{}})
     documents.load(snapshot)
     const notes = stage => sequence.messages(stage).filter(e=>e.bytes[0]===0x92).map(e=>e.bytes[1])
     const odd = new sequence.constructor(() => 50)
@@ -222,12 +216,12 @@ export async function stripRoutingChecks(page) {
     odd.setGenerator(1,{active:'pebblegrid',patches:{}})
     return {input:notes('input'), output:notes('output'), saved:documents.save()===snapshot,
       gate:project.channel('Rings'), receiver:project.channel('Wf33'), sampler:project.sampler.routing.channel,
-      bus:project.audioTo(3), sends:[sequence.track(9).channel,sequence.track(3).channel],
+      bus:project.audioTo(3), generator:sequence.generator(3).active,
       armed:transport.midi.describe().armed, odd:odd.messages().every(e=>e.seconds<=odd.seconds)}
   })
   assert.ok(result.saved && result.odd && result.input.length > 1)
   assert.deepEqual(result.output,result.input.map(n=>n+1))
-  assert.deepEqual(result.sends,[3,3])
+  assert.equal(result.generator,'catchwater')
   assert.deepEqual(result.armed,[])
   assert.equal(result.receiver,3)
   assert.equal(result.sampler,16)
@@ -238,8 +232,8 @@ export async function stripRoutingChecks(page) {
     desktop.close('generate-catchwater')
     await desktop.open('generate-catchwater')
   })
-  assert.equal(await panel.getByLabel('Generator track').inputValue(),'9')
-  assert.equal(await audioTo.inputValue(),'6')
+  await panel.getByText('MIDI CH 03',{exact:true}).waitFor()
+  assert.equal(await audio(3).inputValue(),'6')
   console.log('Passed first launch, 16 MIDI and audio selectors, generator send, layered recall and rack processing')
 }
 /** The ten clocked instruments each have their own gate before the shared bus. */

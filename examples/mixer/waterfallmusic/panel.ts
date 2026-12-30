@@ -11,9 +11,11 @@ export abstract class SequencePanel extends LitElement {
     if (this.listening === this.sequence) return
     this.listening?.removeEventListener('change', this.refresh)
     this.listening?.removeEventListener('pattern-edit', this.refresh)
+    this.listening?.removeEventListener('channel-select', this.refresh)
     this.listening = this.sequence
     this.listening?.addEventListener('change', this.refresh)
     this.listening?.addEventListener('pattern-edit', this.refresh)
+    this.listening?.addEventListener('channel-select', this.refresh)
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -25,6 +27,7 @@ export abstract class SequencePanel extends LitElement {
   override disconnectedCallback() {
     this.listening?.removeEventListener('change', this.refresh)
     this.listening?.removeEventListener('pattern-edit', this.refresh)
+    this.listening?.removeEventListener('channel-select', this.refresh)
     delete this.listening
     super.disconnectedCallback()
   }
