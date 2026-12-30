@@ -134,13 +134,16 @@ export function createBank(context: BaseAudioContext, output: AudioNode): Proces
   function apply(p: Patch, root: number, time: number) {
     const tones = cloud(p, root, context.sampleRate)
     for (const [i, tone] of tones.entries()) {
-      const channel = voices[i] ??= voice(context, output, tone.frequency, time)
+      voices[i] ??= voice(context, output, tone.frequency, time)
+      const channel = voices[i]
       channel.pitch(tone.frequency, time, p.glide! / 1000)
     }
     // Retarget unfinished fades as a group. The sum of two safe mixes interpolated
     // with identical weights stays bounded, even when the count changes mid-fade.
     if (tones.length !== previous.length || tones.some((tone, i) => tone.gain !== previous[i]!.gain)) {
-      voices.forEach((channel, i) => channel.level(tones[i]?.gain ?? 0, time, 0.014, true))
+      voices.forEach((channel, i) => {
+        channel.level(tones[i]?.gain ?? 0, time, 0.014, true)
+      })
     }
     previous = tones
   }
