@@ -1,3 +1,4 @@
+import { planetApp, planetStyles } from '@4xsimulator/sdk/planet-ui'
 import { feudalApps } from '@4xsimulator/sdk/fealty-ui'
 import { reconcileWars } from '@4xsimulator/sdk/fealty'
 import { configurations, replaceGalaxy } from '@4xsimulator/sdk/actions'
@@ -134,7 +135,7 @@ desktop-window:not([floating]){
 #desktop-system:not([floating]){left:max(8px,100vw - var(--window-width) - 18px)}
 #desktop-orbit:not([floating]){left:14px}
 @media(min-width:671px) and (min-height:570px){
- #desktop-designer:not([floating]),#desktop-time:not([floating]){--window-height:calc(100dvh - 151px)}
+ #desktop-designer:not([floating]),#desktop-time:not([floating]),#desktop-planet:not([floating]){--window-height:calc(100dvh - 151px)}
  #desktop-time:not([floating]){left:14px}
  #desktop-designer:not([floating]){left:max(8px,100vw - var(--window-width) - 18px)}
 }
@@ -200,11 +201,13 @@ event-viewer{height:min(520px,100dvh - 145px)}
 .timeline button[data-off]{opacity:.73}
 .changes{margin:0;white-space:pre-wrap;max-height:130px;overflow:auto;scrollbar-width:thin}
 @container(max-width:315px){.instrument .rank{grid-template-columns:minmax(0,1fr) repeat(3,43px);font-size:12px}}
-@media(max-width:1320px){
+@media(max-width:1440px){
  .bar button{padding:0 6px}
  .bar .brand{font-size:17px}
  .pins button span{display:none}
  .pins button{width:38px}
+ .pins button[aria-label="Planet Simulator"]{width:auto}
+ .pins button[aria-label="Planet Simulator"]::after{content:"Planet"}
 }
 @media(max-width:930px){
  .bar{width:calc(100vw - 20px);justify-content:space-between;gap:5px}
@@ -251,7 +254,7 @@ function home(g: Galaxy) {
 }
 
 export class FourXDesktop extends LitElement implements Desk {
-  static override styles = [...foundation, styles, financeStyles, designerStyles]
+  static override styles = [...foundation, styles, financeStyles, designerStyles, planetStyles]
   readonly desktop = new Desktop(this, () =>
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
@@ -328,6 +331,7 @@ export class FourXDesktop extends LitElement implements Desk {
         this.watchRealm = id
       }),
       ...orbitApps(this, this.graphics),
+      planetApp(this),
       ...operations(this),
       this.graphics.app(),
       ...designApps(this),
@@ -1044,7 +1048,7 @@ export class FourXDesktop extends LitElement implements Desk {
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span class="brand"><b>4X</b>Simulator</span>
    <div class="design-pin">${this.pin('designer')}</div>
-   <div class="pins">${['factions', 'galaxy', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
+   <div class="pins">${['factions', 'galaxy', 'planet', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>

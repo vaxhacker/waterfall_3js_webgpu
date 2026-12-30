@@ -20,7 +20,7 @@ window.addEventListener('pagehide', () => {
 
 // Local bookmarks can open an inspector without replacing the wallpaper.
 function openBookmark() {
-  const app = location.hash.slice(1)
+  const app = location.hash.slice(1) || document.body.dataset.startApp
   if (app && fourXSimulator.desktop.apps.some(v => v.id === app)) void fourXSimulator.open(app)
 }
 void fourXSimulator.updateComplete.then(openBookmark)

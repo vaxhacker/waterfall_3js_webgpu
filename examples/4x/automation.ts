@@ -82,6 +82,7 @@ import {
   type Galaxy,
 } from '@4xsimulator/sdk/model'
 import { addFaction, addPlanet, generate } from '@4xsimulator/sdk/genesis'
+import { environment, setSurface, surfaceGrowth } from '@4xsimulator/sdk/surface'
 import {
   colonize,
   upgrade,
@@ -154,6 +155,18 @@ function station(g: Galaxy, faction: number, system: number, planet: number, tro
   activeFaction(g, faction)
   const target = at(at(g.systems, system, 'system').planets, planet, 'planet')
   target.troops[faction] = troops
+}
+
+function surfaceReport(g: Galaxy, system: number, planet: number) {
+  const p = at(at(g.systems, system, 'system').planets, planet, 'planet')
+  return {
+    system,
+    planet,
+    name: p.name,
+    modified: !!p.surface,
+    growthModifier: surfaceGrowth(p),
+    ...environment(g, system, planet),
+  }
 }
 
 /** A detached sample stays valid after the next simulated month. */
@@ -293,6 +306,46 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           ...at(g.systems, system, 'system'),
           neighbours: neighbours(g, system),
         }),
+      ),
+      tool(
+        read,
+        'get_surface',
+        'Inspect planetary climate',
+        'Read mean and target temperature (°C), solar declination (° north), orbital period (months), and the colony growth modifier before limits.',
+        world,
+        ['system', 'planet'],
+        (g, a) => surfaceReport(g, a.system, a.planet),
+      ),
+      tool(
+        write,
+        'set_surface',
+        'Adjust planetary climate',
+        'Change at least one setting. Temperature approaches its target each month. Use reset_surface to restore natural conditions.',
+        {
+          ...world,
+          water: integer(100, 'Water coverage in percent, including ice. Gas giants have zero.'),
+          tilt: integer(90, 'Axial tilt in degrees.'),
+          pressure: integer(500, 'Atmospheric pressure in kPa.'),
+          forcing: integer(80, 'Additional heating or cooling in °C.', -80),
+        },
+        ['system', 'planet'],
+        (g, { system, planet, ...values }) => {
+          if (!Object.keys(values).length) throw Error('Supply water, tilt, pressure or forcing.')
+          setSurface(g, system, planet, values)
+          return surfaceReport(g, system, planet)
+        },
+      ),
+      tool(
+        write,
+        'reset_surface',
+        'Restore natural climate',
+        'Remove all planetary climate adjustments and immediately restore natural temperature.',
+        world,
+        ['system', 'planet'],
+        (g, { system, planet }) => {
+          setSurface(g, system, planet, null)
+          return surfaceReport(g, system, planet)
+        },
       ),
       tool(
         read,
@@ -689,7 +742,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         write,
         'edit_planet',
         'Design planet',
-        'Edit any world, including its orbit in AU and initial angle in radians.',
+        'Edit any world, including its orbit in AU and initial angle in radians. Changing climate class resets surface adjustments.',
         {
           ...world,
           name: text,
@@ -709,7 +762,9 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           const planets = star.planets
           if (planets.some((p, i) => i !== planet && p.orbit === values.orbit))
             throw Error('Another planet has that orbit.')
-          const p = patch(at(planets, planet, 'planet'), values)
+          const p = at(planets, planet, 'planet')
+          if (values.climate && values.climate !== p.climate) delete p.surface
+          patch(p, values)
           if (p.owner < 0 && values.population !== undefined) throw Error('Set an owner for this population.')
           if (values.owner === -1) {
             delete p.construction

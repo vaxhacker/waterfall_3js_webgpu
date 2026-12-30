@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { automation } from '@4xsimulator/sdk/automation'
+      export { generate } from '@4xsimulator/sdk/genesis'
+      export { advance } from '@4xsimulator/sdk/campaign'
+      export { readGalaxy } from '@4xsimulator/sdk/exchange'
+      export { growth, housing, planetAccount, monthlyIncome } from '@4xsimulator/sdk/economy'
+      export { Timeline } from '@4xsimulator/sdk/timeline'
+      export { environment, setSurface, surfaceGrowth, setTerrainSeed, terrainSeed } from '@4xsimulator/sdk/surface'
+    `,
+    resolveDir: resolve('examples/4x'),
+  },
+  alias: {
+    '@mapsimulator/sdk': resolve('examples/map'),
+    '@4xsimulator/sdk': resolve('examples/4x'),
+    '@waterfallsim/studio': resolve('src'),
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  write: false,
+  footer: { js: '//# sourceURL=4x-planet.js' },
+})
+const {
+  automation, generate, advance, readGalaxy, growth, housing, planetAccount, monthlyIncome,
+  Timeline, environment, setSurface, surfaceGrowth, setTerrainSeed, terrainSeed,
+} =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+function campaign() {
+  const g = generate(1729, 6, 6, 2)
+  for (const f of g.factions) f.ai = false
+  const home = g.fleets[0].at
+  return { g, home, p: g.systems[home].planets[0] }
+}
+
+test('inspecting a version 1 galaxy preserves natural worlds and the campaign', () => {
+  const { g } = campaign()
+  const saved = JSON.stringify(g)
+  const loaded = Timeline.read(saved).value
+  for (const [i, star] of loaded.systems.entries()) {
+    for (const [j, planet] of star.planets.entries()) {
+      const env = environment(loaded, i, j)
+      assert.equal(env.temperature, env.target)
+      assert.equal(surfaceGrowth(planet), 0)
+      assert.ok(!Object.hasOwn(planet, 'surface'))
+    }
+  }
+  assert.deepEqual(loaded, JSON.parse(saved))
+  advance(loaded, 2)
+  assert.ok(loaded.systems.every(s => s.planets.every(p => !Object.hasOwn(p, 'surface'))))
+})
+
+test('heat accumulates monthly, survives a mid-run save and responds to new forcing', () => {
+  const { g, home } = campaign()
+  const original = environment(g, home, 0)
+  setSurface(g, home, 0, { forcing: 60, tilt: 45 })
+  const warm = environment(g, home, 0)
+  assert.equal(warm.temperature, original.temperature)
+  assert.ok(warm.target > original.temperature)
+  advance(g, 1)
+  const first = environment(g, home, 0)
+  assert.ok(first.temperature > original.temperature && first.temperature < warm.target)
+  assert.equal(first.seed, original.seed)
+
+  const resumed = readGalaxy(JSON.stringify(g))
+  assert.deepEqual(environment(resumed, home, 0), first)
+  advance(g, 5)
+  for (let n = 0; n < 5; n++) advance(resumed, 1)
+  assert.deepEqual(environment(resumed, home, 0), environment(g, home, 0))
+  const peak = environment(g, home, 0).temperature
+  assert.ok(peak > first.temperature && peak <= warm.target)
+  setSurface(g, home, 0, { forcing: -60 })
+  const cooling = environment(g, home, 0)
+  assert.equal(cooling.tilt, 45)
+  assert.equal(cooling.temperature, peak)
+  advance(g, 1)
+  assert.ok(environment(g, home, 0).temperature < peak)
+  assert.ok(g.systems[home].planets.slice(1).every(p => !p.surface))
+})
+
+test('failed edits leave the current world, date and event log intact', () => {
+  const { g, home } = campaign()
+  setSurface(g, home, 0, { water: 0, tilt: 90, pressure: 500, forcing: -80 })
+  const before = structuredClone(g)
+  for (const patch of [
+    { water: 55, pressure: -1 }, { tilt: 0.5 }, { pressure: NaN }, { forcing: 81 },
+    { water: '20' }, { water: 101 }, { temperature: 5 }, { clouds: 1 },
+  ]) {
+    assert.throws(() => setSurface(g, home, 0, patch))
+  }
+  assert.throws(() => setSurface(g, home, -1, { forcing: 10 }))
+  assert.throws(() => setSurface(g, g.systems.length, 0, null))
+  assert.deepEqual(g, before)
+  assert.deepEqual(readGalaxy(JSON.stringify(g)), JSON.parse(JSON.stringify(before)))
+})
+
+test('strict galaxy imports reject incomplete, extra and out-of-range surface data', () => {
+  const { g, home, p } = campaign()
+  setSurface(g, home, 0, { pressure: 0, water: 100, tilt: 0, forcing: 80 })
+  const valid = p.surface
+  assert.deepEqual(readGalaxy(JSON.stringify(g)).systems[home].planets[0].surface, valid)
+  for (const invalid of [
+    null, [], {}, { ...valid, temperature: undefined }, { ...valid, target: 30 },
+    { ...valid, water: -1 }, { ...valid, pressure: 501 }, { ...valid, tilt: 91 },
+    { ...valid, forcing: -81 }, { ...valid, temperature: -241 }, { ...valid, temperature: 501 },
+    { ...valid, temperature: null }, { ...valid, tilt: 4.25 },
+  ]) {
+    p.surface = invalid
+    assert.throws(() => readGalaxy(JSON.stringify(g)), JSON.stringify(invalid))
+  }
+})
+
+test('an unclaimed gas giant can change temperature without acquiring oceans or growth', () => {
+  const { g, home } = campaign()
+  const j = g.systems[home].planets.length - 1
+  const giant = g.systems[home].planets[j]
+  assert.equal(giant.climate, 'Gas giant')
+  setSurface(g, home, j, { forcing: 30 })
+  const start = environment(g, home, j)
+  advance(g, 1)
+  assert.ok(environment(g, home, j).temperature > start.temperature)
+  assert.equal(giant.surface.water, 0)
+  assert.equal(surfaceGrowth(giant), 0)
+  assert.equal(giant.population, 0)
+  assert.throws(() => setSurface(g, home, j, { water: 1 }))
+  giant.surface.water = 1
+  assert.throws(() => readGalaxy(JSON.stringify(g)))
+})
+
+test('surface stress enters the colony and empire forecasts once before monthly settlement', () => {
+  const { g, home, p } = campaign()
+  const base = planetAccount(g, home, 0).growth
+  setSurface(g, home, 0, { water: 0, pressure: 0, forcing: 80 })
+  const effect = surfaceGrowth(p)
+  assert.ok(effect < 0)
+  const local = planetAccount(g, home, 0).growth
+  assert.equal(local, base + effect)
+  assert.equal(monthlyIncome(g).growth, local)
+  const opening = p.population
+  advance(g, 1)
+  assert.equal(p.population, opening + local)
+})
+
+test('a favorable surface cannot override housing or debt limits', () => {
+  const { g, home, p } = campaign()
+  const f = g.factions[p.owner]
+  const base = growth(p, f)
+  setSurface(g, home, 0, { water: 60, tilt: 20, pressure: 100 })
+  assert.ok(surfaceGrowth(p) > 0)
+  assert.equal(growth(p, f), base + surfaceGrowth(p))
+  p.population = housing(p, f) - 1
+  assert.equal(growth(p, f), 1)
+  f.credits = -1
+  assert.equal(growth(p, f), 0)
+})
+
+test('history restores thermal lag across reset, undo, redo and alternate futures', () => {
+  const { g, home } = campaign()
+  const history = new Timeline(g)
+  const edited = structuredClone(g)
+  setSurface(edited, home, 0, { forcing: -40 })
+  history.edit(edited, 'Cool the capital')
+  const winter = structuredClone(edited)
+  advance(winter, 2)
+  const branch = history.edit(winter, 'Two months').id
+  history.undo()
+  const reset = structuredClone(history.value)
+  setSurface(reset, home, 0, null)
+  history.edit(reset, 'Restore natural climate')
+  assert.deepEqual(environment(reset, home, 0), environment(g, home, 0))
+  assert.ok(!Object.hasOwn(reset.systems[home].planets[0], 'surface'))
+  history.undo()
+  const saved = history.save()
+  const loaded = Timeline.read(saved)
+  assert.deepEqual(loaded.value, edited)
+  loaded.redo()
+  assert.deepEqual(loaded.value, reset)
+  loaded.go(branch)
+  assert.deepEqual(loaded.value, winter)
+
+  const damaged = JSON.parse(saved)
+  const abandoned = damaged.steps.find(step => step.id === branch)
+  abandoned.changes.push([['systems', home, 'planets', 0, 'surface', 'temperature'], 501])
+  assert.throws(() => Timeline.read(JSON.stringify(damaged)))
+})
+
+test('surface script transactions validate the whole edit, advance and reset through the shared clock', () => {
+  const { g, home } = campaign()
+  const h = new Timeline(g)
+  const api = automation({
+    system: home, planet: 0,
+    get game() { return h.value },
+    edit(fn) {
+      const draft = structuredClone(h.value)
+      fn(draft)
+      h.edit(draft, 'Climate experiment')
+      return true
+    },
+  }, advance)
+  const args = 'system:' + home + ',planet:0'
+  const read = 'get_surface({' + args + '})'
+  try {
+    assert.equal(api.run(read + '.modified'), 'false')
+    assert.throws(() => api.run('set_surface({' + args + '})'))
+    assert.throws(() => api.run('set_surface({' + args + ',tilt:80});set_surface({' + args + ',forcing:81})'))
+    assert.equal(h.steps.size, 0)
+    const launch = 'set_surface({' + args + ',tilt:45,forcing:-40});advance({steps:12});'
+    const report = JSON.parse(api.run(launch + read))
+    assert.equal(report.turn, 12)
+    assert.equal(report.tilt, 45)
+    assert.equal(report.modified, true)
+    assert.ok(report.temperature < environment(g, home, 0).temperature)
+    assert.equal(h.steps.size, 1)
+    assert.equal(api.run('reset_surface({' + args + '}).modified'), 'false')
+    h.undo()
+    assert.deepEqual(JSON.parse(api.run(read)), report)
+    api.run('edit_planet({' + args + ',climate:"Gas giant"})')
+    assert.equal(api.run(read + '.modified'), 'false')
+    assert.equal(api.run(read + '.water'), '0')
+    assert.throws(() => api.run('set_surface({' + args + ',water:25})'))
+    assert.deepEqual(Timeline.read(h.save()).value, h.value)
+  } finally {
+    api.close()
+  }
+})
+
+
+test('terrain can be regenerated independently of climate, colonies and the calendar', () => {
+  const {g,home,p} = campaign()
+  setSurface(g,home,0,{forcing:10})
+  const original = structuredClone(p)
+  const first = environment(g,home,0)
+  const base = terrainSeed(g,home,0)
+  setTerrainSeed(g,home,0,123)
+  assert.notEqual(environment(g,home,0).seed,first.seed)
+  assert.deepEqual(p,{...original,terrainSeed:123})
+  const loaded=readGalaxy(JSON.stringify(g))
+  assert.equal(terrainSeed(loaded,home,0),123)
+  assert.throws(()=>setTerrainSeed(g,home,0,-1))
+  assert.throws(()=>setTerrainSeed(g,home,0,1.5))
+  assert.throws(()=>setTerrainSeed(g,home,0,4294967296))
+  setTerrainSeed(g,home,0,base)
+  assert.deepEqual(environment(g,home,0),first)
+  p.terrainSeed=4294967296
+  assert.throws(()=>readGalaxy(JSON.stringify(g)))
+})
