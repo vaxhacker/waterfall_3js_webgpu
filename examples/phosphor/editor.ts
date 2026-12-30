@@ -18,14 +18,14 @@ import { bands, triggers } from '@phosphor/sdk/music'
 import { fractals } from '@phosphor/sdk/programs'
 import { thumbnail } from '@phosphor/sdk/light'
 
-const releases = ['pointerup', 'pointercancel', 'keydown']
-
 export class Editor {
   private samples = forms.map((_, form) => thumbnail({ ...dials.defaults, form }))
   private lenses: string[] = []
   private page = 0
   private contact: { id: number; target: HTMLElement; pad: boolean } | undefined
-  private dropped: HTMLInputElement | undefined
+  /** Sliders whose drag was cancelled while the pointer is still down. */
+  private readonly dropped = new Map<number, HTMLInputElement>()
+  private watching: AbortController | undefined
 
   constructor(
     private picture: Picture,
@@ -37,7 +37,7 @@ export class Editor {
   ) {}
 
   private begin = (event: PointerEvent) => {
-    this.dropped = undefined
+    this.release(event.pointerId)
     if (this.contact || event.button !== 0 || !event.isPrimary) return
     const target = event.target as HTMLElement
     const pad = target.id === 'lens'
@@ -65,27 +65,47 @@ export class Editor {
     const grab = this.contact
     this.contact = undefined
     this.picture.finish(cancel)
-    if (cancel && grab && !grab.pad) this.drop(grab.target as HTMLInputElement)
+    if (cancel && grab && !grab.pad) this.drop(grab.id, grab.target as HTMLInputElement)
     if (grab?.target.hasPointerCapture(grab.id)) grab.target.releasePointerCapture(grab.id)
   }
-  /** The browser keeps moving a held slider after a cancel. Ignore it until the release. */
-  private drop(slider: HTMLInputElement) {
-    this.dropped = slider
-    const over = (event: Event) => {
-      if (event.type === 'keydown' && (event as KeyboardEvent).key === 'Escape') return
-      for (const type of releases) document.removeEventListener(type, over, true)
-      if (this.dropped !== slider) return
-      this.dropped = undefined
-      this.restore(slider)
+  /** The document is going away, and the release with it. */
+  close() {
+    this.finish()
+    for (const id of [...this.dropped.keys()]) this.release(id)
+  }
+  /** The browser keeps moving a held slider after a cancel. Ignore it until
+   * that pointer lets go, whatever other keys and pointers do meanwhile. */
+  private drop(id: number, slider: HTMLInputElement) {
+    this.dropped.set(id, slider)
+    if (this.watching) return
+    this.watching = new AbortController()
+    const { signal } = this.watching
+    const over = (event: PointerEvent) => {
+      // A move with no button down means the release went elsewhere.
+      if (event.type !== 'pointermove' || !event.buttons) this.release(event.pointerId)
     }
-    for (const type of releases) document.addEventListener(type, over, true)
+    for (const type of ['pointerup', 'pointercancel', 'pointermove'] as const)
+      document.addEventListener(type, over, { capture: true, signal })
+  }
+  private release(id: number) {
+    const slider = this.dropped.get(id)
+    if (!slider) return
+    this.dropped.delete(id)
+    this.restore(slider)
+    if (this.dropped.size) return
+    this.watching?.abort()
+    this.watching = undefined
   }
   private set(key: Key, n: number) {
-    if (this.dropped) this.restore(this.dropped)
+    const held = [...this.dropped.values()].find(slider => this.keyOf(slider) === key)
+    if (held) this.restore(held)
     else this.picture.edit({ [key]: n })
   }
+  private keyOf(slider: HTMLInputElement) {
+    return slider.closest<HTMLElement>('[data-key]')?.dataset.key as Key | undefined
+  }
   private restore(slider: HTMLInputElement) {
-    const key = slider.closest<HTMLElement>('[data-key]')?.dataset.key as Key | undefined
+    const key = this.keyOf(slider)
     if (key) slider.value = String(this.picture.value[key])
   }
   private nudge = (e: KeyboardEvent) => {
