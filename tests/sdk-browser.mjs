@@ -3,7 +3,7 @@ import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
-import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
+import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -531,7 +531,9 @@ async function musicInstruments(page, mobile) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.audioTo(16)),'Steel')
   // A print, file input or second device here would conceal broken live playback.
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
-  await button('Play mix').click()
+  assert.equal(await page.locator('music-toolbar').count(),0)
+  await button('MIDI Mixer').click()
+  await midi.getByRole('button',{name:'Play mix'}).click()
   await page.waitForFunction(()=>{
     const {project,transport}=window.waterfallMusic
     return transport.playing && project.audio.meterLevels(project.destination(16,'Wf33')).some(x=>x>.0001) &&
@@ -546,6 +548,7 @@ async function musicInstruments(page, mobile) {
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await button('Stop mix').click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
+  await button('Close MIDI Mixer').click()
   if(!mobile){
     await button('MIDI Monitor').click()
     await page.locator('midi-note-monitor rect[data-note^="CH 16"]').waitFor()
@@ -943,6 +946,7 @@ async function musicControls(page, mobile) {
   await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
   await page.locator('#audio-0').setInputFiles(clip(0, 256, 96000))
   await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks[0].loaded)
+  await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.waterfallMusic.mixer.playing && window.waterfallMusic.mixer.position > 0)
   await page.keyboard.press('s')
@@ -1048,6 +1052,8 @@ export async function checkStudioBrowser(folder) {
       await musicInstruments(page,mobile)
       await open('waterfallmusic')
       await stripRoutingChecks(page)
+      await open('waterfallmusic')
+      await networkChecks(page)
       await open('waterfallmusic')
       await channelDeviceChecks(page)
       if(!mobile){
