@@ -602,9 +602,16 @@ rack-device {
   gap: 5px;
   align-items: center;
 }
-.track-controls { display: flex; gap: 5px; align-items: center; }
-.bank[hidden] { display: none; }
-.track-controls button, .bank button {
+.track-controls {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.bank[hidden] {
+  display: none;
+}
+.track-controls button,
+.bank button {
   font: 700 16px / 1 monospace;
   padding: 4px 11px;
   min-height: 30px;
