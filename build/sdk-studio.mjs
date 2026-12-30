@@ -38,9 +38,16 @@ export async function studioPlan() {
       }
     }
   }
+  // Core can also serve standalone example hosts. Studio still ships only
+  // modules reachable from the product and never includes the examples.
+  const exampleCore = new Set()
+  for (const [source, edges] of graph) {
+    if (!source.startsWith('examples/')) continue
+    for (const { id } of edges) if (rules.core.has(id)) exampleCore.add(id)
+  }
   const exports = {}
   for (const [id, file] of rules.targets) {
-    if (!reachable.has(file)) throw Error('WaterfallSim does not use ' + id)
+    if (!reachable.has(file) && !exampleCore.has(id)) throw Error('WaterfallSim does not use ' + id)
     if (!rules.core.has(id)) exports['.' + id.slice(manifest.name.length)] = './' + file
   }
   return { files, imports, manifest: {

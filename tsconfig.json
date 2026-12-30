@@ -107,6 +107,15 @@
       ],
       "@waterfallsim/sdk/script": [
         "./packages/sdk/script.ts"
+      ],
+      "@waterfallsim/sdk/dot-matrix": [
+        "./packages/sdk/dot-matrix.ts"
+      ],
+      "@waterfallsim/sdk/dot-matrix/frame": [
+        "./packages/sdk/dot-frame.ts"
+      ],
+      "@waterfallsim/sdk/dot-matrix/controls": [
+        "./packages/sdk/dot-controls.ts"
       ]
     },
     "resolveJsonModule": true,

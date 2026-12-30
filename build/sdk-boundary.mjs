@@ -6,6 +6,9 @@ const sdk = (...ids) => ids.map(id => prefix + id)
 // One source per public entry. A package build must leave sibling imports
 // public so importing a part and its parent never creates two instances.
 const entries = {
+  'dot-matrix/controls': ['packages/sdk/dot-controls.ts', 'lit', ...sdk('dot-matrix/frame', 'controls/range', 'controls/select')],
+  'dot-matrix': ['packages/sdk/dot-matrix.ts', 'lit', ...sdk('dot-matrix/frame')],
+  'dot-matrix/frame': ['packages/sdk/dot-frame.ts'],
   automation: ['packages/sdk/automation.ts', ...sdk('webmcp', 'script/runtime')],
   webmcp: ['packages/sdk/webmcp.ts'],
   'script/runtime': ['src/sim/waterfall-script.ts', '@babel/parser', '@babel/types'],

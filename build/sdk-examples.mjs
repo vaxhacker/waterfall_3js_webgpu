@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 // One table drives the source check, package install and host file allowlist.
 // A consumer receives the launchers and page resources, never the library source.
 export const libraries = {
+  calculator: { name: '@calculatorsimulator/sdk', hosts: ['main.ts', 'index.html'] },
   mixer: {
     name: '@waterfallmusic/sdk',
     hosts: ['main.ts', 'duet.ts', 'waterfallmusic/main.ts', 'index.html', 'desktop.css', 'clips.css'],

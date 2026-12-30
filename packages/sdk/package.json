@@ -138,6 +138,18 @@
     "./script": {
       "types": "./types/script.d.ts",
       "import": "./script.js"
+    },
+    "./dot-matrix": {
+      "types": "./types/dot-matrix.d.ts",
+      "import": "./dot-matrix.js"
+    },
+    "./dot-matrix/frame": {
+      "types": "./types/dot-matrix/frame.d.ts",
+      "import": "./dot-matrix/frame.js"
+    },
+    "./dot-matrix/controls": {
+      "types": "./types/dot-matrix/controls.d.ts",
+      "import": "./dot-matrix/controls.js"
     }
   },
   "peerDependencies": {
