@@ -1,5 +1,5 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 
 /** Native validation and identical keyboard behaviour for numeric mapping
  * fields. The value is committed once, so undoing a draft is always safe. */
@@ -14,15 +14,30 @@ export function numberField(
   validate?: (value: number) => string,
   retainFocus = false,
 ) {
+  return html`<label>${label}${numberInput({ value, min, max, tip, change, integer, validate, retainFocus })}</label>`
+}
+
+/** The same editor without a visible label, for an exact value beside a dial.
+ * Callers supply either a wrapping label or a standalone accessible name. */
+export function numberInput({ name, value, min, max, tip, change, integer, validate, retainFocus }: {
+  name?: string
+  value: number
+  min: number
+  max: number
+  tip: string
+  change: (value: number) => void
+  integer?: boolean
+  validate?: ((value: number) => string) | undefined
+  retainFocus?: boolean
+}) {
   // Generated ranges can land a couple of floating point steps away from
   // a short decimal. Keep the stored endpoint and any meaningful extra digits.
   const compact = Number(value.toPrecision(12))
   const near = Math.abs(compact - value) <= 2 * Number.EPSILON * Math.abs(value)
   const shown = near && compact >= min && compact <= max ? compact : value
   const text = String(shown)
-  return html`<label
-    >${label}
-    <input
+  return html`<input
+      aria-label=${name ?? nothing}
       type="number"
       required
       .value=${text}
@@ -54,6 +69,5 @@ export function numberField(
           } else input.blur()
         }
       })}
-    />
-  </label>`
+    />`
 }

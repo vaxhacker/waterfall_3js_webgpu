@@ -71,6 +71,10 @@
       "types": "./types/controls.d.ts",
       "import": "./controls.js"
     },
+    "./controls/color": {
+      "types": "./types/controls/color.d.ts",
+      "import": "./controls/color.js"
+    },
     "./controls/duration": {
       "types": "./types/controls/duration.d.ts",
       "import": "./controls/duration.js"
@@ -90,6 +94,10 @@
     "./dom": {
       "types": "./types/dom.d.ts",
       "import": "./dom.js"
+    },
+    "./geometry": {
+      "types": "./types/geometry.d.ts",
+      "import": "./geometry.js"
     },
     "./history": {
       "types": "./types/history.d.ts",
@@ -123,16 +131,60 @@
       "types": "./types/parameters/dials.d.ts",
       "import": "./parameters/dials.js"
     },
+    "./presets": {
+      "types": "./types/presets.d.ts",
+      "import": "./presets.js"
+    },
+    "./search": {
+      "types": "./types/search.d.ts",
+      "import": "./search.js"
+    },
+    "./sweep": {
+      "types": "./types/sweep.d.ts",
+      "import": "./sweep.js"
+    },
+    "./automation": {
+      "types": "./types/automation.d.ts",
+      "import": "./automation.js"
+    },
+    "./script/runtime": {
+      "types": "./types/script/runtime.d.ts",
+      "import": "./script/runtime.js"
+    },
+    "./webmcp": {
+      "types": "./types/webmcp.d.ts",
+      "import": "./webmcp.js"
+    },
     "./script": {
       "types": "./types/script.d.ts",
       "import": "./script.js"
+    },
+    "./dot-matrix": {
+      "types": "./types/dot-matrix.d.ts",
+      "import": "./dot-matrix.js"
+    },
+    "./dot-matrix/frame": {
+      "types": "./types/dot-matrix/frame.d.ts",
+      "import": "./dot-matrix/frame.js"
+    },
+    "./dot-matrix/controls": {
+      "types": "./types/dot-matrix/controls.d.ts",
+      "import": "./dot-matrix/controls.js"
     }
   },
   "peerDependencies": {
-    "lit": "^3.3.3"
+    "lit": "^3.3.3",
+    "@babel/parser": "^7.28.6",
+    "@babel/types": "^7.29.20"
   },
   "peerDependenciesMeta": {
     "lit": {
+      "optional": true
+    },
+    "@babel/parser": {
+      "optional": true
+    },
+    "@babel/types": {
       "optional": true
     }
   }

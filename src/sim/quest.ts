@@ -162,7 +162,7 @@ export const questScenes: QuestScene[] = [
   {
     name: 'Seven Bats at Dusk',
     description: 'Moonrise · Stone sentries',
-    note: 'Seven bats leave the towers at dusk. The smallest knows a way into the mountain.',
+    note: 'Seven bats circle in front of the pyramids at dusk. The smallest knows a way into the mountain.',
     scene: 'The Belfry',
     options: {
       ...guild,

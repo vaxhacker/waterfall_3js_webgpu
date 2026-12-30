@@ -1,4 +1,4 @@
-import type { DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
+import type { DeviceLimits } from '@waterfallsim/studio/scene/display'
 
 export const materialSides = [2048, 1024, 512] as const
 export type MaterialSide = (typeof materialSides)[number]
@@ -20,3 +20,31 @@ export function materialSide(touch: boolean, limits?: DeviceLimits, dynamicHardw
   if (limits?.quality === 'Ultra' && !limits.edge) return 2048
   return touch ? 1024 : 2048
 }
+
+type Client = Pick<Navigator, 'maxTouchPoints' | 'platform' | 'userAgent'>
+
+/** iPadOS can ask for the desktop site and report a fine pointer when a
+ * trackpad is connected. A MacBook trackpad reports no screen contacts. */
+export function appleMobile(client: Client | undefined = globalThis.navigator): boolean {
+  if (!client) return false
+  const { platform, userAgent, maxTouchPoints } = client
+  return (
+    /iPhone|iPad|iPod/i.test(userAgent) ||
+    (maxTouchPoints > 1 && (/^Mac/.test(platform) || /Macintosh/i.test(userAgent)))
+  )
+}
+
+/** Software adapters compile and draw on the processor, one thing at a time. */
+export function softwareAdapter({ info }: GPUAdapter) {
+  const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
+  return !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
+}
+
+export const handheldScreen = () =>
+  appleMobile() ||
+  touchScreen(
+    screen.width,
+    screen.height,
+    matchMedia('(pointer: coarse)').matches,
+    matchMedia('(hover: hover)').matches,
+  )

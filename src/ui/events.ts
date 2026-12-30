@@ -1,3 +1,32 @@
+import type { ReactiveControllerHost } from 'lit'
+
+/** Use for a host where only the launcher may switch apps. Install before
+ * mounting the view. The current desktop never affects a neighbour. */
+export function launcherOnly(host: HTMLElement, signal: AbortSignal) {
+  host.addEventListener('check-app-links', event => event.preventDefault(), { signal })
+}
+
+/** Ask the enclosing host once per attachment, across shadow roots.
+ * A meter tick or control repaint must not repeat the query. */
+export function hostCapability(host: ReactiveControllerHost & HTMLElement, event: string) {
+  let allowed = true
+  host.addController({
+    hostConnected() {
+      const next = host.dispatchEvent(new Event(event, { bubbles: true, composed: true, cancelable: true }))
+      if (next === allowed) return
+      allowed = next
+      host.requestUpdate()
+    },
+  })
+  return () => allowed
+}
+
+/** Shared editors replace cross-app actions with status text when the
+ * embedding desktop reserves navigation for the launcher. */
+export function appLinks(host: ReactiveControllerHost & HTMLElement) {
+  return hostCapability(host, 'check-app-links')
+}
+
 // Moving focus into a window keeps its keyboard shortcuts reachable.
 // The programmatic focus event must not cover its controls with a tooltip.
 let handoff: HTMLElement | undefined

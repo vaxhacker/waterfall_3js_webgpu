@@ -70,6 +70,7 @@ fieldset > small { margin-top: 4px; display: block; }
 .scaling {
   grid-template-columns: 84px minmax(0, .8fr) minmax(0, 1fr);
 }
+.scaling:not(:has(.sharpness)) > label { grid-column-end: -1; grid-column-start: span 2; }
 .output {
   grid-column: 2 / -1;
   font-variant-numeric: tabular-nums;
@@ -182,6 +183,7 @@ input:disabled { cursor: default; }
 }
 @container (max-width: 304px) {
   .limits, .scaling, .reflections, .effects { grid-template-columns: minmax(0, 1fr); }
+  .scaling:not(:has(.sharpness)) > label { grid-column: 1 / -1; }
   .policy { min-height: 4.25em; }
   .policy button { padding: 5px; }
   .effects label { min-height: 34px; }

@@ -57,6 +57,9 @@
       "@waterfallsim/sdk/controls": [
         "./packages/sdk/controls.ts"
       ],
+      "@waterfallsim/sdk/controls/color": [
+        "./src/ui/color-picker.ts"
+      ],
       "@waterfallsim/sdk/controls/duration": [
         "./src/ui/duration-input.ts"
       ],
@@ -71,6 +74,9 @@
       ],
       "@waterfallsim/sdk/dom": [
         "./src/ui/required-element.ts"
+      ],
+      "@waterfallsim/sdk/geometry": [
+        "./packages/sdk/geometry.ts"
       ],
       "@waterfallsim/sdk/history": [
         "./packages/sdk/history.ts"
@@ -96,8 +102,35 @@
       "@waterfallsim/sdk/parameters/dials": [
         "./src/sim/dials.ts"
       ],
+      "@waterfallsim/sdk/presets": [
+        "./packages/sdk/presets.ts"
+      ],
+      "@waterfallsim/sdk/search": [
+        "./packages/sdk/search.ts"
+      ],
+      "@waterfallsim/sdk/sweep": [
+        "./packages/sdk/sweep.ts"
+      ],
+      "@waterfallsim/sdk/automation": [
+        "./packages/sdk/automation.ts"
+      ],
+      "@waterfallsim/sdk/script/runtime": [
+        "./src/sim/waterfall-script.ts"
+      ],
+      "@waterfallsim/sdk/webmcp": [
+        "./packages/sdk/webmcp.ts"
+      ],
       "@waterfallsim/sdk/script": [
         "./packages/sdk/script.ts"
+      ],
+      "@waterfallsim/sdk/dot-matrix": [
+        "./packages/sdk/dot-matrix.ts"
+      ],
+      "@waterfallsim/sdk/dot-matrix/frame": [
+        "./packages/sdk/dot-frame.ts"
+      ],
+      "@waterfallsim/sdk/dot-matrix/controls": [
+        "./packages/sdk/dot-controls.ts"
       ]
     },
     "resolveJsonModule": true,

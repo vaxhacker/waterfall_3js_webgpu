@@ -27,13 +27,13 @@ Two white runs part around the upper stone. Look down into the turn before the n
 
 ## 03 · Rainbow Falls
 
-The low sun catches the spray. Watch the far edge of the plume as the view crosses the river.
+The low sun catches the spray. Orbit across the river and watch the color change at the far edge of the plume.
 
 ![Three Designer projections of Rainbow Falls](../media/carolina/03.webp)
 
 ## 04 · Looking Glass Falls
 
-Start at the flat brink. The side view opens a narrow shadow behind the curtain.
+Start at the flat brink. The tour’s second shot reveals a narrow shadow behind the curtain.
 
 ![Three Designer projections of Looking Glass Falls](../media/carolina/04.webp)
 
@@ -117,7 +117,7 @@ Silver streaks run down a steep dark face. Watch how little foam survives beyond
 
 ## 18 · Juney Whank Falls
 
-Two steep runs meet on a short shelf. The middle view looks across that join from bridge height.
+Two steep runs meet on a short shelf. The second shot in the tour looks across that shelf from bridge height.
 
 ![Three Designer projections of Juney Whank Falls](../media/carolina/18.webp)
 

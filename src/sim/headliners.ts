@@ -289,7 +289,7 @@ export const headliners: Headliner[] = [
     name: 'Keeper of the Coals',
     category: 'Headliners',
     description: 'Fire study · Cobalt dusk',
-    note: 'Watch sparks climb out of the logs. Heat the stick, then dip it in the blue pool for steam.',
+    note: 'Choose Drop → Stick. Use Toss into fire, then Pull out and Quench for a burst of steam.',
     options: {
       ...hearth('Pine logs', -12),
       audioRoar: 29,

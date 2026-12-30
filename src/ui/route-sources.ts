@@ -4,7 +4,7 @@ import { drumLanes } from '@waterfallsim/studio/scene/break-score'
 import { isPictureLane, isTrigger, pictureTarget, sceneSensors, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import type { ChainLane, Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
-import { signalName } from '@waterfallsim/studio/ui/input-routing'
+import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import panel from './styles/route-panel.css'
 import { sensorMarks } from '@waterfallsim/studio/ui/sensor-marks'
@@ -18,7 +18,13 @@ function bankFor(id: number): Bank {
 
 /** Browsing never changes a connection. Matrix choices set the next Map
  * source. In a socket the last row explicitly names what will be attached. */
-class RouteSources extends LitElement {
+export class RouteSources extends LitElement {
+  /** A socket can focus this control without knowing its shadow layout. */
+  override focus(options?: FocusOptions) {
+    const selected = this.renderRoot.querySelector<HTMLButtonElement>('button[aria-pressed=true]')
+    const button = selected ?? this.renderRoot.querySelector<HTMLButtonElement>('button:not(:disabled)')
+    button?.focus(options)
+  }
   static override properties = {
     pickOnly: { type: Boolean }, lane: { type: Number }, mode: {}, destination: {}, bank: { state: true }, trigger: { state: true },
     inputOnly: { type: Boolean, attribute:'input-only' },
@@ -31,11 +37,18 @@ class RouteSources extends LitElement {
   declare pickOnly: boolean
   declare private bank: Bank
   declare private trigger: boolean
+  private readonly simulation = simulationSources(this)
   static override styles = [...foundation, panel, styles]
+  private available(bank: Bank) {
+    if (bank === 'Scene' || bank === 'Synesthesia') return this.simulation()
+    if (bank === 'Input') return !!this.mode && (this.mode !== 'Water' || this.simulation())
+    return true
+  }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (!this.bank || changes.has('lane') || changes.has('mode')) {
+    if (!this.bank || changes.has('lane') || changes.has('mode') || !this.available(this.bank)) {
       const selected = bankFor(this.lane ?? 4)
-      this.bank = selected === 'Input' && !this.mode ? 'Scene' : selected
+      this.bank = this.available(selected) ? selected : this.simulation() ? 'Scene'
+        : this.available('Input') ? 'Input' : 'Drums & grains'
       this.trigger = isTrigger(this.lane ?? 4)
     }
   }
@@ -62,7 +75,7 @@ class RouteSources extends LitElement {
   protected override render() {
     const picture = this.bank === 'Synesthesia'
     const scene = picture || this.bank === 'Scene'
-    const available = banks.filter(bank => (bank !== 'Input' || this.mode)
+    const available = banks.filter(bank => this.available(bank)
       && (bank !== 'Synesthesia' || !this.destination || pictureTarget(this.destination)))
     const response = scene ? html`<div class="group" role="group" aria-label="Response">
       <span class="caption">Response</span>

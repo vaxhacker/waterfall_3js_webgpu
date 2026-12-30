@@ -1,3 +1,4 @@
+import type { ToolDescription } from '@waterfallsim/studio/automation/app'
 import type { BindingHost } from '@waterfallsim/studio/controls/profiles'
 import type { Reading } from '@waterfallsim/studio/graphics/probe'
 import type { EditHistory } from '@waterfallsim/studio/scene/edit-history'
@@ -115,11 +116,6 @@ export interface AgentHost {
   act(action: SceneAction, x?: number, z?: number): Promise<string | undefined>
 }
 export type Args = Record<string, unknown>
-export interface AgentTool {
-  name: string
-  title: string
-  description: string
-  inputSchema: { type: 'object'; properties: Record<string, object>; required?: readonly string[]; additionalProperties: false }
-  annotations: { readOnlyHint?: boolean; untrustedContentHint?: boolean }
+export interface AgentTool extends ToolDescription {
   run(host: AgentHost, args: Args, signal?: AbortSignal): unknown
 }

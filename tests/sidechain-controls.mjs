@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // A socket reveals its own destination. Only choosing a source can connect it.
-export async function openSidechain(socket, key, action = 'click') {
+export async function openSidechain(socket, key, action = 'click', bank = 'Scene') {
   assert.equal(await socket.getAttribute('data-bit'), '16')
   assert.match(await socket.getAttribute('aria-description'), /sidechain/)
   const pressed = await socket.getAttribute('aria-pressed')
@@ -19,7 +19,7 @@ export async function openSidechain(socket, key, action = 'click') {
     await panel.getByRole('button', { name: 'Disconnect', exact: true }).waitFor()
   } else {
     await fields.getByText('No sidechain attached', { exact: true }).waitFor()
-    assert.equal(await fields.getByRole('button', { name: 'Scene', exact: true }).getAttribute('aria-pressed'), 'true')
+    assert.equal(await fields.getByRole('button', { name: bank, exact: true }).getAttribute('aria-pressed'), 'true')
   }
   return panel
 }
@@ -31,12 +31,13 @@ export async function checkSidechain(socket, key, action) {
   assert.equal(await socket.getAttribute('aria-expanded'), 'false')
 }
 
-export async function toggleSidechain(socket, key) {
-  const panel = await openSidechain(socket, key)
+export async function toggleSidechain(socket, key, source) {
+  const panel = await openSidechain(socket, key, 'click', source?.bank)
   if (await socket.getAttribute('aria-pressed') === 'true') {
     await panel.getByRole('button', { name: 'Disconnect', exact: true }).click()
   } else {
-    await panel.locator('button[data-lane="8"]').click()
+    if (source) await panel.getByRole('button', { name: source.name, exact: true }).click()
+    else await panel.locator('button[data-lane="8"]').click()
     await panel.locator('route-amount').getByRole('slider').press('Escape')
   }
   await panel.waitFor({ state: 'hidden' })

@@ -19,11 +19,15 @@ interface Grab {
 export class WindowMotion implements ReactiveController {
   static readonly styles = styles
   private grab: Grab | undefined
-  private readonly observer = new ResizeObserver(() => this.fit())
+  private readonly observer = new ResizeObserver(changes => {
+    if (this.bounds && changes.some(change => change.target === this.bounds)) this.follow()
+    else this.fit()
+  })
   private readonly host: WindowHost
   private readonly stripes: ReturnType<typeof titleStripes>
 
   private panel: HTMLElement | undefined
+  private bounds: HTMLElement | undefined
   /** The top to go back to on expanding, while a folded window is held
    * below the Apps button. */
   private held: string | undefined
@@ -53,7 +57,30 @@ export class WindowMotion implements ReactiveController {
     this.observer.disconnect()
     this.grab = undefined
     this.panel = panel
+    // Ordinary fixed windows use the viewport. An embedded desktop can
+    // position its windows absolutely inside a local containing block.
+    // A pinned probe keeps its own viewport-based positioning contract.
+    const parent = this.panelSelector ? null : panel?.offsetParent
+    this.bounds = parent instanceof HTMLElement && parent !== document.body && parent !== document.documentElement
+      ? parent : undefined
     if (panel) this.observer.observe(panel, { box: 'border-box' })
+    if (this.bounds) this.observer.observe(this.bounds)
+  }
+  private get width() {
+    return this.bounds?.clientWidth ?? innerWidth
+  }
+  private get height() {
+    return this.bounds?.clientHeight ?? innerHeight
+  }
+  /** Translate a viewport measurement once, before calculating a drag
+   * offset. Pointer moves can then keep using cached local limits. */
+  private local(rect: DOMRect) {
+    const parent = this.bounds
+    if (!parent) return rect
+    const frame = parent.getBoundingClientRect()
+    const x = frame.left + parent.clientLeft - parent.scrollLeft
+    const y = frame.top + parent.clientTop - parent.scrollTop
+    return { left: rect.left - x, right: rect.right - x, top: rect.top - y, bottom: rect.bottom - y }
   }
   hostUpdated() {
     if (this.panelSelector)
@@ -78,8 +105,8 @@ export class WindowMotion implements ReactiveController {
     // Reading offsetWidth after every pointer move forces layout between
     // consecutive samples even when the browser hasn't painted yet.
     const limits = grab?.limits ?? {
-      right: innerWidth - host.offsetWidth - space,
-      bottom: innerHeight - host.offsetHeight - space,
+      right: this.width - host.offsetWidth - space,
+      bottom: this.height - host.offsetHeight - space,
     }
     if (grab) grab.limits = limits
     const { right, bottom } = limits
@@ -95,8 +122,9 @@ export class WindowMotion implements ReactiveController {
     const host = this.panel
     if (!host || this.panelSelector || !this.host.folded) return
     const root = host.getRootNode()
-    const button = root instanceof ShadowRoot ? root.querySelector('.utilities instrument-menu')?.getBoundingClientRect() : undefined
-    if (!button?.width) return
+    const rect = root instanceof ShadowRoot ? root.querySelector('.utilities instrument-menu')?.getBoundingClientRect() : undefined
+    if (!rect?.width) return
+    const button = this.local(rect)
     if (left >= button.right || left + host.offsetWidth <= button.left) return
     if (top >= button.bottom || top + host.offsetHeight <= button.top) return
     return Math.ceil(button.bottom) + 8
@@ -123,7 +151,7 @@ export class WindowMotion implements ReactiveController {
     else if (!this.panelSelector) {
       // An automatic dock follows the viewport and CSS breakpoints. Never
       // pin the left edge just because a child changed its content height.
-      const ceiling = innerHeight - host.offsetHeight - 8
+      const ceiling = this.height - host.offsetHeight - 8
       const y = host.offsetTop
       if (y > ceiling) host.style.top = Math.max(8, ceiling) + 'px'
       const clear = this.belowApps(host.offsetLeft, Math.min(y, Math.max(8, ceiling)))
@@ -150,7 +178,7 @@ export class WindowMotion implements ReactiveController {
   }
   restorePosition(x: number, y: number) {
     const panel = this.panel
-    if (panel) this.float(x * (innerWidth - panel.offsetWidth), y * (innerHeight - panel.offsetHeight))
+    if (panel) this.float(x * (this.width - panel.offsetWidth), y * (this.height - panel.offsetHeight))
   }
   private float(x: number, y: number, grab?: Grab) {
     const host = this.panel
@@ -168,17 +196,20 @@ export class WindowMotion implements ReactiveController {
       !width || left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top
     if (!host || clear(host.getBoundingClientRect())) return
     // A window that is wider where it stands alone gives that width back.
-    const gap = 8, right = innerWidth - other.right
-    const after = right >= other.left
-    host.style.setProperty('--beside-room', Math.floor(Math.max(right, other.left) - 2 * gap) + 'px')
+    const neighbor = this.local(other)
+    const gap = 8, right = this.width - neighbor.right
+    const after = right >= neighbor.left
+    host.style.setProperty('--beside-room', Math.floor(Math.max(right, neighbor.left) - 2 * gap) + 'px')
     host.setAttribute('beside', '')
-    const box = host.getBoundingClientRect(), { top, width } = box
+    const box = host.getBoundingClientRect()
     if (clear(box)) return
-    this.float(after ? Math.min(other.right + gap, innerWidth - width - gap) : Math.max(gap, other.left - width - gap), top)
+    const left = after ? Math.min(neighbor.right + gap, this.width - box.width - gap)
+      : Math.max(gap, neighbor.left - box.width - gap)
+    this.float(left, this.local(box).top)
   }
   private readonly begin = (event: PointerEvent) => {
     if (this.grab || !this.panel || !event.isPrimary || event.button !== 0) return
-    const { left, top } = this.panel.getBoundingClientRect()
+    const { left, top } = this.local(this.panel.getBoundingClientRect())
     const element = event.currentTarget as HTMLElement
     element.setPointerCapture(event.pointerId)
     this.grab = {
@@ -210,7 +241,7 @@ export class WindowMotion implements ReactiveController {
     const px = event.shiftKey ? 48 : 8
     const host = this.panel
     if (!host) return
-    const { left, top } = host.getBoundingClientRect()
+    const { left, top } = this.local(host.getBoundingClientRect())
     this.float(left + step[0] * px, top + step[1] * px)
   }
   readonly toggle = (event?: MouseEvent) => {

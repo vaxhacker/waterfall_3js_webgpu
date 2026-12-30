@@ -74,6 +74,7 @@ export class InputDispatcher {
   disconnect(host: InputHost) {
     if (this.host !== host) return
     this.reset()
+    host.devices.midi?.disconnect()
     this.host = undefined
     window.removeEventListener('pointerdown', this.pointer, { capture: true })
     window.removeEventListener('blur', this.reset)
@@ -347,19 +348,51 @@ export class InputDispatcher {
     if (this.appModal || mode && host.blocked()) return host.clear()
     const owner = exclusive ? mode.controls.device : devices
     const pads = devices.enabled ? owner.gamepads() : undefined
-    if (!mode && !devices.busy && !host.busy() && !devices.hasPad && !pads?.some(Boolean)) return
+    if (!mode && !devices.midi?.waiting && !devices.busy && !host.busy() && !devices.hasPad && !pads?.some(Boolean)) return
     if (!mode && host.blocked()) return host.clear()
     if (exclusive) {
+      devices.midi?.clear()
       devices.syncOutputs(pads ?? [])
       return mode.update(dt, pads ?? [], devices.enabled, devices.deadZone)
     }
     mode?.suspend()
-    if (pads) {
-      const app = !devices.testing && !devices.learn && devices.apps.hasPad() && this.focusedApp()
-      devices.poll(pads, app && devices.apps.hasPad(app.scope) ? app : undefined)
-    }
+    const app = !devices.testing && !devices.learn && devices.apps.hasPad() && this.focusedApp()
+    const focus = app && devices.apps.hasPad(app.scope) ? app : undefined
+    if (pads) devices.poll(pads, focus)
+    if (devices.midi?.waiting) devices.pollMidi(focus)
     host.advance(dt)
   }
 }
 
 export const inputDispatcher = new InputDispatcher()
+
+/** Connect a standalone keyboard/controller host to the same dispatch,
+ * release, focus, Learn and Test path used by WaterfallSim. One per page. */
+export function connectControllers(devices: Devices, options: Partial<Pick<InputHost,
+  'blocked' | 'modal' | 'popup' | 'history' | 'escape' | 'help'>> = {}) {
+  if (!devices.host) throw Error('Use a Devices instance with a controller host')
+  const noop = () => {}
+  const host: InputHost = {
+    devices, clear: () => devices.clear(),
+    blocked: () => document.hidden || !document.hasFocus(), busy: () => devices.controllerBusy,
+    advance: dt => devices.advanceHost(dt), modal: () => false, popup: () => null,
+    copy: () => false, history: noop, escape: noop, help: noop, probe: () => undefined,
+    cues: () => undefined, hold: noop, jump: noop, step: noop, browse: () => false, ...options,
+  }
+  let last = performance.now()
+  let frame = 0
+  const tick = (now: number) => {
+    frame = requestAnimationFrame(tick)
+    const dt = Math.max(0, Math.min(.1, (now - last) / 1000))
+    last = now
+    inputDispatcher.frame(host, dt)
+  }
+  inputDispatcher.connect(host)
+  frame = requestAnimationFrame(tick)
+  return () => {
+    cancelAnimationFrame(frame)
+    inputDispatcher.disconnect(host)
+    devices.ports.sync([])
+    void devices.triggers.disconnect()
+  }
+}

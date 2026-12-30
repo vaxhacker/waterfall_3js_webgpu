@@ -44,13 +44,36 @@ export class OutputLevels {
   private listening = 1
   private sending = 1
 
-  constructor(ctx: BaseAudioContext, source: AudioNode, private readonly clear?: () => number) {
+  private windowGain?: GainNode
+  constructor(ctx: BaseAudioContext, private readonly source: AudioNode, private readonly clear?: () => number) {
     this.trims = [ctx.createGain(), ctx.createGain()]
     this.speakers = ctx.createGain()
     this.stream = ctx.createGain()
     source.connect(this.speakers).connect(ctx.destination)
     source.connect(this.stream)
     this.jog = new SpeakerJog(this.speakers)
+  }
+  /** Bound a cued performance in device seconds. Keep this envelope separate
+   * from both faders so edits, including a stream split, cannot reopen it.
+   * The ordinary simulator path keeps its original graph. */
+  playbackWindow(start: number, end = Infinity) {
+    if (!Number.isFinite(start) || start < 0 || !(end > start)) throw RangeError('Invalid playback window')
+    const { source, speakers, stream } = this
+    const ctx = speakers.context
+    if (!this.windowGain) {
+      const gate = ctx.createGain()
+      source.disconnect(speakers)
+      source.disconnect(stream)
+      source.connect(gate)
+      gate.connect(speakers)
+      gate.connect(stream)
+      this.windowGain = gate
+    }
+    const param = this.windowGain.gain, now = ctx.currentTime
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(start <= now && now < end ? 1 : 0, now)
+    if (start > now) param.setValueAtTime(1, start)
+    if (Number.isFinite(end) && end > now) param.setValueAtTime(0, end)
   }
   private updateJog() {
     this.jog.listen(this.muted ? 0 : this.local / 100, this.awake && !this.muted)
@@ -208,6 +231,7 @@ export class OutputLevels {
   }
   close() {
     this.jog.close()
+    this.windowGain?.disconnect()
     for (const trim of this.trims) trim.disconnect()
     this.speakers.disconnect()
     this.stream.disconnect()

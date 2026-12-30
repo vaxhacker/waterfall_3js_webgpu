@@ -365,6 +365,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const p = this.passage
     return this.voices[p?.opened && p.progress > 0.5 ? this.other : this.active]
   }
+  /** External players join the active deck before inserts, sends and mute.
+   * Acquire after update, and reacquire when the host switches decks. */
+  input(bus: Bus): GainNode | undefined {
+    return this.lead?.inputs[bus]
+  }
   readonly readBeat = () => this.lead?.readBeat()
   private mix: Crossfader | undefined
   private first: SceneSlot | undefined
@@ -663,6 +668,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     area?: AreaResponse,
     mix?: Crossfader,
     waiting?: boolean,
+    origin?: number,
   ) {
     if (waiting && this.passage?.kind === 'cut') {
       const next = this.passage
@@ -789,7 +795,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
       const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
       if (timing) retiring?.align(timing)
-      active.updateScene(design, time, area, timing)
+      active.updateScene(design, time, area, timing, origin)
       // A volume edit can replay the old frame during a load. It must
       // leave a new press for the first frame of the requested scene.
       if (!waiting) this.begins(mix)

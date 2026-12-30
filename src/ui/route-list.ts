@@ -1,3 +1,4 @@
+import { appLinks } from '@waterfallsim/studio/ui/events'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -13,6 +14,7 @@ const sidechain = [{ name: 'Sidechain', bit: 16, color: '#fa91bc' }]
 
 /** List each active connection once, including parameters driven by several sources. */
 export class RouteList extends LitElement {
+  private readonly allowAppLinks = appLinks(this)
   static override properties = {
     routes: { attribute: false },
     macroMap: { attribute: false },
@@ -50,6 +52,9 @@ export class RouteList extends LitElement {
           const amount = (percent > 0 ? '+' : '') + percent + '%'
           const [, , , step, unit] = controls[key]
           const digits = Math.max(0, Math.min(3, String(step).split('.')[1]?.length ?? 0))
+          if (this.sidechain && !this.allowAppLinks()) return html`<span class="route-readout">
+            ${label} · ${this.live ? this.live[key].toFixed(digits) + unit : amount}
+          </span>`
           return html`<button
             type="button"
             class=${this.live ? 'active' : ''}

@@ -20,8 +20,40 @@ export const movement = {
   pitchUp: 'Pitch up', pitchDown: 'Pitch down',
   closer: 'Zoom in', farther: 'Zoom out',
 }
+/** A second host supplies its own target vocabulary. IDs stay stable when
+ * labels change and are scoped to one Devices instance and storage key. */
+export type HostKey = `@${string}`
+export interface ControllerDial {
+  title: string
+  min: number
+  max: number
+  step: number
+  unit?: string
+}
+export interface ControllerTargets {
+  commands: Readonly<Record<HostKey, string>>
+  dials: Readonly<Record<HostKey, ControllerDial>>
+}
+export function hostKeys<T>(items: Readonly<Record<HostKey, T>>) {
+  return Object.keys(items) as HostKey[]
+}
+export function hostDial(id: string): HostKey | undefined {
+  return /^[+-]@/.test(id) ? id.slice(1) as HostKey : undefined
+}
+export function hostCommand(id: string): id is HostKey { return id.startsWith('@') }
+export function hostTarget(id: string, targets: ControllerTargets): id is Target {
+  const key = hostDial(id)
+  return key ? Object.hasOwn(targets.dials, key) : hostCommand(id) && Object.hasOwn(targets.commands, id)
+}
+export function hostName(target: Target, targets: ControllerTargets) {
+  const key = hostDial(target)
+  if (key) return (target.startsWith('+') ? 'Increase ' : 'Decrease ') + targets.dials[key]!.title
+  if (hostCommand(target)) return targets.commands[target]!
+  throw Error('Expected a host target')
+}
+
 export type Command = keyof typeof commands
-export type Target = Command | keyof typeof movement | `+${Parameter}` | `-${Parameter}`
+export type Target = HostKey | `+${HostKey}` | `-${HostKey}` | Command | keyof typeof movement | `+${Parameter}` | `-${Parameter}`
 const singles: Record<string, Target> = {
   'pad:a0-': 'left', 'pad:a0+': 'right', 'pad:a1-': 'forward', 'pad:a1+': 'back',
   'pad:a2-': 'west', 'pad:a2+': 'east', 'pad:a3-': 'north', 'pad:a3+': 'south',
@@ -67,13 +99,14 @@ export interface Route {
   /** Full-scale travel times in milliseconds, independent of the simulation clock. */
   attack: number
   release: number
-  mode: 'Hold' | 'Adjust'
+  mode: 'Hold' | 'Adjust' | 'Absolute'
 }
 export type Routes = Record<string, readonly Route[]>
 export const isCommand = (id: Target): id is Command => Object.hasOwn(commands, id)
 
+export const isTrigger = (id: Target) => isCommand(id) || hostCommand(id)
 export function route(target: Target, options: Partial<Omit<Route, 'target'>> = {}): Route {
-  const amount = isCommand(target) ? 55 : slider(target) ? 25 : 100
+  const amount = isTrigger(target) ? 55 : hostDial(target) || slider(target) ? 25 : 100
   return { target, amount, shape: 'Linear', attack: 0, release: 0, mode: 'Hold', ...options }
 }
 export const defaults: Routes = Object.fromEntries(Object.entries(singles).map(([id, target]) => [id, [route(target)]]))
@@ -95,14 +128,13 @@ export function response(shape: Shape, x: number) {
 }
 export function output(link: Route, input: number) {
   const value = response(link.shape, input)
-  return isCommand(link.target) ? Number(value >= link.amount / 100) : value * link.amount / 100
+  return isTrigger(link.target) ? Number(value >= link.amount / 100) : value * link.amount / 100
 }
 function slew(previous: number, input: number, milliseconds: number, dt: number) {
   if (!milliseconds) return input
   const travel = dt * 1000 / milliseconds
   return previous + Math.max(-travel, Math.min(travel, input - previous))
 }
-type Signals = Map<Parameter, number>
 
 /** Adapters report channels in [0,1]. Every connection owns its trigger or
  * envelope, including during release. Editing an input replaces its routes
@@ -112,18 +144,22 @@ export class Router {
   readonly levels = new Map<string, number>()
   private readonly latched = new Set<Route>()
   private readonly envelopes = new Map<Route, number>()
+  // Absolute inputs write once per movement. A stationary fader must not undo
+  // later mouse edits, and unplugging must not send the fader to zero.
+  private readonly direct = new Map<Route, number>()
   private readonly active = new Set<string>()
-  private readonly remainder: Signals = new Map()
+  private readonly remainder = new Map<Parameter | HostKey, number>()
   private audition: { id: string; value: number } | undefined
   last = ''
   sequence = 0
   testing = false
   offsets: ReadonlyMap<Parameter, number> = new Map()
 
-  constructor(private readonly fire: (action: Command) => void) {}
+  constructor(private readonly fire: (action: Command) => void,
+    private readonly invoke?: (action: HostKey) => void) {}
 
   links(source: string) { return this.routes[source] }
-  get busy() { return this.active.size > 0 }
+  get busy() { return this.active.size > 0 || this.direct.size > 0 }
   /** Includes the tail of a released envelope until it reaches zero. */
   activeInputs() { return this.active.values() }
   level(source: string) {
@@ -149,12 +185,18 @@ export class Router {
   }
   envelope(link: Route) { return this.envelopes.get(link) ?? 0 }
   signal(link: Route) {
-    return isCommand(link.target) ? Number(this.latched.has(link)) : output(link, this.envelope(link))
+    return isTrigger(link.target) ? Number(this.latched.has(link)) : output(link, this.envelope(link))
   }
   protected repeatStep(id: string) {
     if (!this.testing && this.routes[id]?.some(link => link.target === 'step')) this.fire('step')
   }
   sample(source: string, level: number) {
+    if (!Number.isFinite(level)) return
+    level = Math.max(0, Math.min(1, level))
+    if (!this.testing && this.levels.get(source) !== level) {
+      for (const link of this.links(source) ?? []) if (link.mode === 'Absolute' && !isTrigger(link.target))
+        this.direct.set(link, level)
+    }
     if (level > 0) {
       if (!this.levels.has(source)) {
         this.last = source
@@ -169,18 +211,24 @@ export class Router {
    * long release. The next frame still clears its contribution to the mix. */
   disconnect(source: string) {
     this.sample(source, 0)
-    if (!this.level(source)) for (const link of this.links(source) ?? []) this.envelopes.delete(link)
+    if (!this.level(source)) for (const link of this.links(source) ?? []) {
+      this.envelopes.delete(link)
+      this.direct.delete(link)
+    }
   }
   private commands(source: string) {
     const level = this.level(source)
     for (const link of this.links(source) ?? []) {
-      if (!isCommand(link.target)) continue
+      if (!isCommand(link.target) && !hostCommand(link.target)) continue
       const value = response(link.shape, level)
       const threshold = link.amount / 100
       if (value < threshold * .55) this.latched.delete(link)
       if (value < threshold || this.latched.has(link)) continue
       this.latched.add(link)
-      if (!this.testing) this.fire(link.target)
+      if (!this.testing) {
+        if (hostCommand(link.target)) this.invoke?.(link.target)
+        else this.fire(link.target)
+      }
       // Opening a modal can cancel the whole chord.
       if (!this.active.has(source)) break
     }
@@ -189,6 +237,7 @@ export class Router {
     this.levels.clear()
     this.latched.clear()
     this.envelopes.clear()
+    this.direct.clear()
     this.active.clear()
     this.remainder.clear()
     this.audition = undefined
@@ -203,14 +252,55 @@ export class Router {
   advance(dt: number, base: Settings, motion: Map<string, number>) {
     motion.clear()
     if (!this.busy) return
-    const rates: Signals = new Map()
-    const offsets: Signals = new Map()
+    const { offsets, rates } = this.collect(dt, slider, motion)
+    if (offsets.size || this.offsets.size) this.offsets = offsets
+    const values = this.adjust(rates, dt, key => base[key], key => {
+      const [, min, max, step] = controls[key]
+      return { min, max, step }
+    })
+    this.absolute(values, slider, key => {
+      const [, min, max, step] = controls[key]
+      return { min, max, step }
+    })
+    if (values.size) return Object.fromEntries(values) as Partial<Settings>
+  }
+
+  /** Advance a non-scene host. Adjust changes the document. Offsets are
+   * fractions of each range and expire on release, including the last frame. */
+  advanceControls(dt: number, targets: ControllerTargets, read: (id: HostKey) => number) {
+    const { offsets, rates } = this.collect(dt, hostDial)
+    const changes = this.adjust(rates, dt, read, key => targets.dials[key]!)
+    this.absolute(changes, hostDial, key => targets.dials[key]!)
+    return { offsets, changes }
+  }
+
+  private absolute<K extends Parameter | HostKey>(patch: Map<K, number>, dial: (id: Target) => K | undefined,
+    limits: (key: K) => { min: number; max: number; step: number }) {
+    for (const [link, level] of this.direct) {
+      const key = dial(link.target)
+      if (!key) continue
+      const { min, max, step } = limits(key)
+      const value = output(link, level)
+      const fraction = link.target.startsWith('-') ? 1 - value : value
+      patch.set(key, Math.min(max, +(min + step * Math.round(fraction * (max - min) / step)).toFixed(8)))
+    }
+    this.direct.clear()
+  }
+
+  private collect<K extends Parameter | HostKey>(dt: number, dial: (id: Target) => K | undefined, motion?: Map<string, number>) {
+    const rates = new Map<K, number>()
+    const offsets = new Map<K, number>()
     for (const source of this.active) {
       const level = this.level(source)
       let ringing = false
       for (const link of this.links(source) ?? []) {
         const { target } = link
-        if (isCommand(target)) continue
+        if (isTrigger(target)) continue
+        if (link.mode === 'Absolute') {
+          if (level) this.envelopes.set(link, level)
+          else this.envelopes.delete(link)
+          continue
+        }
         const prior = this.envelope(link)
         const input = slew(prior, level, prior < level ? link.attack : link.release, dt)
         if (!input) {
@@ -222,8 +312,8 @@ export class Router {
         if (this.testing) continue
         const strength = output(link, input)
         if (!strength) continue
-        const key = slider(target)
-        if (!key) motion.set(target, Math.max(motion.get(target) ?? 0, strength))
+        const key = dial(target)
+        if (!key) motion?.set(target, Math.max(motion.get(target) ?? 0, strength))
         else {
           const bank = link.mode === 'Hold' ? offsets : rates
           const sum = (bank.get(key) ?? 0) + (target[0] === '+' ? strength : -strength)
@@ -233,26 +323,24 @@ export class Router {
       }
       if (!level && !ringing) this.active.delete(source)
     }
-    if (offsets.size || this.offsets.size) this.offsets = offsets
-    return this.adjust(rates, dt, base)
+    return { offsets, rates }
   }
 
   /** A full throw traverses a slider in three seconds. Preserve fractional
    * travel between frames, even for coarse sliders. */
-  private adjust(rates: Signals, dt: number, base: Settings) {
-    for (const key of this.remainder.keys()) if (!rates.get(key)) this.remainder.delete(key)
-    let patch: Partial<Settings> | undefined
+  private adjust<K extends Parameter | HostKey>(rates: Map<K, number>, dt: number, read: (key: K) => number,
+    limits: (key: K) => { min: number; max: number; step: number }) {
+    for (const key of this.remainder.keys()) if (!rates.get(key as K)) this.remainder.delete(key)
+    const patch = new Map<K, number>()
     for (const [key, rate] of rates) {
       if (!rate) continue
-      const [, min, max, step] = controls[key]
+      const { min, max, step } = limits(key)
+      const base = read(key)
       const travel = (this.remainder.get(key) ?? 0) + Math.max(-1, Math.min(1, rate)) * (max - min) * dt / 3
       const delta = Math.trunc(travel / step) * step
-      const value = Math.max(min, Math.min(max, +(base[key] + delta).toFixed(8)))
+      const value = Math.max(min, Math.min(max, +(base + delta).toFixed(8)))
       this.remainder.set(key, value === min && travel < 0 || value === max && travel > 0 ? 0 : travel - delta)
-      if (delta && value !== base[key]) {
-        patch ??= {}
-        patch[key] = value
-      }
+      if (delta && value !== base) patch.set(key, value)
     }
     return patch
   }

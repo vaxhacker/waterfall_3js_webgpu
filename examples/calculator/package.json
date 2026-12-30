@@ -1,0 +1,44 @@
+{
+	"name": "@calculatorsimulator/sdk",
+	"version": "0.1.0-dev.0",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"exports": {
+		"./app": "./app.ts",
+		"./keys": "./keys.ts",
+		"./math": "./math.ts",
+		"./plot": "./plot.ts",
+		"./model": "./model.ts",
+		"./script": "./script.ts",
+		"./style": "./style.ts",
+		"./icons": "./icons.ts",
+		"./tools": "./tools.ts",
+		"./automation": "./automation.ts",
+		"./graph": "./graph.ts",
+		"./home": "./home.ts"
+	},
+	"files": [
+		"app.ts",
+		"keys.ts",
+		"math.ts",
+		"plot.ts",
+		"model.ts",
+		"script.ts",
+		"style.ts",
+		"icons.ts",
+		"tools.ts",
+		"automation.ts",
+		"graph.ts",
+		"home.ts"
+	],
+	"peerDependencies": {
+		"@waterfallsim/sdk": "0.1.0-dev.0",
+		"lit": "^3.3.3"
+	},
+	"peerDependenciesMeta": {
+		"lit": {
+			"optional": true
+		}
+	}
+}

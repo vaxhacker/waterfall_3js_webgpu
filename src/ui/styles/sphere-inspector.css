@@ -1,0 +1,70 @@
+:host {
+  position: absolute;
+  inset: 0 0 42px var(--spine);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  --one: #ff6294;
+  --two: #75e9f7;
+  --three: var(--lemon);
+}
+section {
+  pointer-events: auto;
+  position: absolute;
+  inset: calc(var(--side) + 8px) 18px 0;
+  display: grid;
+  grid-template-rows: 42px 38px 46px 1fr;
+}
+header, .views, .values { display: flex; align-items: center; }
+header { gap: 5px; justify-content: center; }
+header b { min-width: 60px; text-align: center; font-size: 17px; }
+button {
+  cursor: pointer;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  background: transparent;
+  height: 36px;
+  font: 700 14px var(--desk-font);
+}
+header button { min-width: 40px; font-size: 24px; }
+.views button, .values div { flex: 1; text-align: center; }
+button:disabled { cursor: default; opacity: .5; }
+button[aria-pressed=true] { color: var(--lemon); background: var(--ink); }
+.views button + button { border-left: 0; }
+button:enabled:hover { background: var(--lavender); color: var(--ink); }
+button:enabled:focus-visible { color: white; background: #8d0738; text-decoration: underline; }
+@media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+.values, .scope { color: white; background: var(--ink); font-size: 13px; }
+.values { margin-top: -1px; }
+.values output { display: block; font: bold 16px var(--desk-font); font-variant-numeric: tabular-nums; }
+.values div:nth-child(1) { color: var(--one); }
+.values div:nth-child(2) { color: var(--two); }
+.values div:nth-child(3) { color: var(--three); }
+.scope { position: relative; font-size: 12px; }
+.scope svg {
+  position: absolute;
+  left: 45px;
+  top: 4px;
+  width: calc(100% - 56px);
+  height: calc(100% - 24px);
+  border: 1px solid #9f91bb;
+  background-image: linear-gradient(to right, #544875 1px, transparent 1px), linear-gradient(#544875 1px, transparent 1px);
+  background-size: calc(100% / 6) 25%;
+}
+.scope span, .scope small { position: absolute; font-size: 11px; }
+.scope span { right: calc(100% - 40px); top: 2px; }
+.scope span + span { top: auto; bottom: 17px; }
+.scope small { bottom: 2px; left: 45px; }
+.scope small + small { left: auto; right: 10px; }
+.scope :is(polyline, path) { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.scope path { stroke-width: 5; stroke-linecap: round; }
+.scope g:nth-child(1) { stroke: var(--one); }
+.scope g:nth-child(2) { stroke: var(--two); }
+.scope g:nth-child(3) { stroke: var(--three); }
+@container (max-width: 569px) {
+  :host { bottom: 84px; }
+  section { inset: calc(var(--side) + 5px) 11px 0; }
+  button, .values { font-size: 12px; }
+  .values output { font-size: 14px; }
+}

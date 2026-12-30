@@ -20,6 +20,7 @@ import { tinselKeys } from '@waterfallsim/studio/ui/tinsel-settings'
 import { worldKeys, modelIds, modelKeys } from '@waterfallsim/studio/ui/wrlds-settings'
 import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 import { opiumApp } from '@waterfallsim/studio/ui/opium-app'
+import { pineKeys } from '@waterfallsim/studio/ui/treez-settings'
 import { frondzApp } from '@waterfallsim/studio/ui/frondz-app'
 import { openWideApp } from '@waterfallsim/studio/ui/open-wide-app'
 import { shroomzApp } from '@waterfallsim/studio/ui/shroomz-app'
@@ -43,6 +44,16 @@ export const sceneApps = [
   }),
   opiumApp,
   frondzApp,
+  defineApp({
+    id: 'treez',
+    group: 'World',
+    element: 'treez-studio',
+    windowLayout: 'illustrated',
+    opaque: true,
+    keys: pineKeys,
+    needs: ['live', 'watchVideo', 'preview'],
+    active: (s) => s.foliage && s.pines && s.palms < 16 ? 'Pines' : '',
+  }),
   openWideApp,
   shroomzApp,
   cliffzApp,
