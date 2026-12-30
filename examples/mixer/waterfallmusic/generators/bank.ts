@@ -93,7 +93,7 @@ export function generate(state: GeneratorState, length: number): Hit[] {
   if (!state.active) return []
   const g = generators[state.active]!
   const patch = state.patches[state.active] ?? generatorDefaults(g)
-  return g
+  const hits = g
     .generate({ ...patch }, length)
     .filter(
       n =>
@@ -114,4 +114,13 @@ export function generate(state: GeneratorState, length: number): Hit[] {
       velocity: Math.min(127, Math.max(1, Math.round(n.velocity))),
       length: Math.min(length - n.at, n.length),
     }))
+  // A MIDI release names only the pitch. End a held note before it repeats.
+  const held = new Map<number, Hit>()
+  for (const hit of [...hits].sort((a, b) => a.at - b.at)) {
+    const key = (hit.channelOverride ?? 0) * 128 + hit.note
+    const last = held.get(key)
+    if (last && last.at < hit.at) last.length = Math.min(last.length, hit.at - last.at)
+    held.set(key, hit)
+  }
+  return hits
 }

@@ -153,6 +153,9 @@ export class Px24M extends StepSequence {
     return hits.slice(0, 512)
   }
   protected override generatorOnset(t: number) {
+    // An odd loop has no partner for its last sixteenth. Swinging
+    // that step would collapse late notes and their releases onto the seam.
+    if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
     const phase = t % 2
     return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
   }
@@ -179,6 +182,10 @@ export class Px24M extends StepSequence {
     return { ...super.describe(), patterns: channelNumbers.map(n => this.pattern(n)) }
   }
 }
+
+/** A route into a generator dial changes notes that are already queued. */
+const modulated = (s: Settings) =>
+  Object.keys(s.routes).some(key => s.routes[key as Parameter] && deviceAddress(key)?.track)
 
 export class MusicProject extends EventTarget {
   readonly sequence: Px24M = new Px24M(
@@ -266,7 +273,8 @@ export class MusicProject extends EventTarget {
       if (patch.audioWf33Sound === undefined) next.audioWf33Sound = this.receiver.authoredSound
       this.receiver.setScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
-      else if (next.audioSwing !== s.audioSwing) this.sequence.timingChanged()
+      else if (next.audioSwing !== s.audioSwing || modulated(s) || modulated(next))
+        this.sequence.timingChanged()
       if (updateProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
@@ -305,9 +313,13 @@ export class MusicProject extends EventTarget {
       const [status, note, velocity] = event.bytes
       if (status >> 4 !== 9 || !velocity) continue
       const ch = (status & 15) + 1
+      // Instruments take notes only, so the channel level has to scale the velocity.
+      const { volume, expression } = score.channel(ch)
+      const level = Math.round((velocity * volume * expression) / 127 ** 2)
+      if (!level) continue
       const row = channels.get(ch) ?? []
       const pos = score.generatorPosition(event.seconds)
-      row.push({ note, velocity, at: Math.abs(pos - Math.round(pos)) < 1e-8 ? Math.round(pos) : pos })
+      row.push({ note, velocity: level, at: Math.abs(pos - Math.round(pos)) < 1e-8 ? Math.round(pos) : pos })
       channels.set(ch, row)
     }
     this.noteGrid = { version: score.performanceVersion, length: score.length, channels }
