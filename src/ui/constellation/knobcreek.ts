@@ -210,7 +210,7 @@ function select({ patch, change }: Face, name: string, text: string, options: st
     <span style="overflow-wrap:anywhere">${text}</span>
     <select style="width:100%;min-height:36px;padding:3px;background:#080f16;text-overflow:ellipsis" aria-label=${text}
       @change=${(e: Event) => change({ [name]: value(e) })}>
-      ${options.map((title, i) => html`<option value=${i} ?selected=${patch[name] === i}>${title}</option>`)}
+      ${options.map((title, i) => html`<option value=${i} .selected=${patch[name] === i}>${title}</option>`)}
     </select>
   </label>`
 }

@@ -226,7 +226,7 @@ export const face: Draw = state => {
       <label style="display:flex;align-items:center;gap:5px">Length
         <select aria-label="Grab length" style="padding:3px"
           @change=${(e: Event) => change({ seconds: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${[2, 4, 8, 16].map(n => html`<option value=${n} ?selected=${p.seconds === n}>${n} s</option>`)}
+          ${[2, 4, 8, 16].map(n => html`<option value=${n} .selected=${p.seconds === n}>${n} s</option>`)}
         </select>
       </label>
       <span role="status" style="color:#a5d4da;margin-right:auto">${status}</span>

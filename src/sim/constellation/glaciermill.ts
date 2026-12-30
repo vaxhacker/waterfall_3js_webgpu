@@ -151,7 +151,7 @@ export function hopper(rate: number) {
     }
     return { left: a, right: b, rate }
   }
-  return { push, grab, available: () => filled / rate }
+  return { push, grab, clear: () => { filled = 0 }, available: () => filled / rate }
 }
 
 function sample(channel: Float32Array, pos: number) {
@@ -259,6 +259,10 @@ export function readHopper(patch: Patch) {
   return request.possible.length === 1 ? request.possible[0] : undefined
 }
 
+// Pausing and powering off close the processor. Hand an unkept take to the next
+// one in this context, so the patch that still names it can go on playing it.
+const parked = new WeakMap<BaseAudioContext, { take: number; ice: Ice }>()
+
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createChannelSplitter(2)
   const taps = [ctx.createAnalyser(), ctx.createAnalyser()] as const
@@ -292,14 +296,21 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   function update(p: Patch) {
     if (closed) return
     const frame = Math.round(ctx.currentTime * ctx.sampleRate)
-    if (!p.take || p.kept) lastFrame=frame
+    if (!p.take || p.kept) {
+      lastFrame = frame
+      history.clear()
+    }
     if (frame > lastFrame) {
       taps[0].getFloatTimeDomainData(left)
       taps[1].getFloatTimeDomainData(right)
       history.push(left, right, frame - lastFrame)
       lastFrame = frame
     }
-    if (current?.take !== p.take || current?.kept !== p.kept) {
+    const saved = current ? undefined : parked.get(ctx)
+    if (saved && p.take === saved.take && !p.kept) {
+      frozen = saved.ice
+      view = reading(frozen, true)
+    } else if (current?.take !== p.take || current?.kept !== p.kept) {
       const version = ++revision
       const keepCurrent = !!p.kept && current?.take === p.take && frozen && identity(frozen) === p.kept
       pending = wait = 0
@@ -317,8 +328,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       } else if (keepCurrent && frozen) view = reading(frozen, false)
       else if (p.take) {
         pending = p.seconds!
-        // A grab armed before playback waits for a complete first pass.
-        if (history.available() < 0.05) wait = frame + pending * ctx.sampleRate
+        // A grab that has only just armed the input waits for a complete first pass.
+        if (!current?.take || current.kept || history.available() < 0.05) wait = frame + pending * ctx.sampleRate
       }
     }
     current = p
@@ -379,6 +390,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       input.disconnect()
       for (const tap of taps) tap.disconnect()
       limiter.disconnect()
+      if (frozen && current?.take && !current.kept) parked.set(ctx, { take: current.take, ice: frozen })
+      else parked.delete(ctx)
       frozen = view = current = undefined
     },
   }

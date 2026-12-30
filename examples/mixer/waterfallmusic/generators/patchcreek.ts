@@ -408,7 +408,21 @@ export function runJunction(p: Patch, length: number, through = length) {
 }
 
 export function generate(p: Patch, length: number): Hit[] {
-  return runJunction(p, length).hits
+  // One MIDI output. Join identical attacks and release a held pitch before it repeats.
+  const result: Hit[] = []
+  const held = new Map<number, Hit>()
+  for (const hit of runJunction(p, length).hits) {
+    const last = held.get(hit.note)
+    if (last?.at === hit.at) {
+      last.velocity = Math.max(last.velocity, hit.velocity)
+      last.length = Math.max(last.length, hit.length)
+      continue
+    }
+    if (last) last.length = Math.min(last.length, hit.at - last.at)
+    result.push(hit)
+    held.set(hit.note, hit)
+  }
+  return result
 }
 
 const navy = '#173346'

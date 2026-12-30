@@ -418,7 +418,7 @@ function editor(state: Face) {
             const size = Number((e.currentTarget as HTMLSelectElement).value)
             change({ ['count' + row]: size, slot: Math.min(slot, size - 1) })
           }}>
-          ${positions.map(j => html`<option value=${j + 1} ?selected=${count === j + 1}>${j + 1}</option>`)}
+          ${positions.map(j => html`<option value=${j + 1} .selected=${count === j + 1}>${j + 1}</option>`)}
         </select>
       </label>
       ${toggle(state, 'rotate' + row, 'Rotate')}
@@ -446,7 +446,7 @@ function editor(state: Face) {
         style="width:100%;height:36px;background:#152f33;padding:4px;font:700 13px monospace">
         ${Array.from(
           { length: 128 },
-          (_, n) => html`<option value=${n} ?selected=${n === note}
+          (_, n) => html`<option value=${n} .selected=${n === note}
           ?disabled=${!available(p, row, slot, n)}>${n} · ${keyName(n)}</option>`,
         )}
       </select>

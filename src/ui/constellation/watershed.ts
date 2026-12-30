@@ -168,7 +168,7 @@ function matrixEditor(state: Face) {
   const select = (key: string, name: string, options: string[], fallback: number) =>
     html`<select aria-label=${label + name} style="width:100%;min-width:0;min-height:36px;padding:3px;color:#f2f3f4;background:#25343c"
       @change=${(event: Event) => change({ [key]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-      ${options.map((option, i) => html`<option value=${i} ?selected=${(p[key] ?? fallback) === i}>${option}</option>`)}
+      ${options.map((option, i) => html`<option value=${i} .selected=${(p[key] ?? fallback) === i}>${option}</option>`)}
     </select>`
   const slider = (key: string, name: string, min: number, max: number, fallback: number, vertical = false) => {
     const value = p[key] ?? fallback

@@ -190,7 +190,7 @@ function playingArea(state: Face, point: Point) {
 
 function waveStrip({ patch: p, change }: Face) {
   const options = (start: number, end: number) => waveNames.slice(start, end).map((name, i) =>
-    html`<option value=${start + i} ?selected=${p.wave === start + i}>${name}</option>`)
+    html`<option value=${start + i} .selected=${p.wave === start + i}>${name}</option>`)
   const trace = waveform(p).map((v, i) => i + ',' + (18 - 14 * v)).join(' ')
   return html`
     <div style="display:grid;grid-template-columns:minmax(38px,1fr) minmax(0,auto);gap:6px;align-items:center;background:${ink};padding:6px">
@@ -233,7 +233,7 @@ export const face: Draw = state => {
               const slot = Number((e.currentTarget as HTMLSelectElement).value)
               change({ ...hold(knot(p, slot)), slot })
             }}>
-            ${knots.map(i => html`<option value=${i} ?selected=${p.slot === i}>Knot ${i + 1}</option>`)}
+            ${knots.map(i => html`<option value=${i} .selected=${p.slot === i}>Knot ${i + 1}</option>`)}
           </select>
           <button type="button" title="Store the current pitch and swell here, then select the next knot"
             style="${button}background:${ink}" @click=${() => change(pin(p.slot!, point))}>Pin here</button>

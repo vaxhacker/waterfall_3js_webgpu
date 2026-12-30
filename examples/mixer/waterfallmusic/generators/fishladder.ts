@@ -366,7 +366,7 @@ function header({ html, patch: p, change, sockets }: Face, lane: Lane, color: st
     const tip = label(lane) + ' loop ' + (end === 'From' ? 'start' : 'end')
     return html`<select style="padding:2px;font:600 13px monospace;background:#173539;color:${color};border-color:#427070"
       title=${tip} aria-label=${tip} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${cells.map(i => html`<option ?selected=${p[key] === i} value=${i}>${i}</option>`)}
+      ${cells.map(i => html`<option .selected=${p[key] === i} value=${i}>${i}</option>`)}
     </select>`
   }
   return html`<div style="display:grid;grid-template-columns:minmax(0,1fr) 44px 10px 44px auto;align-items:center;gap:3px;color:${color};padding:6px 0 3px">
@@ -375,7 +375,7 @@ function header({ html, patch: p, change, sockets }: Face, lane: Lane, color: st
         ? html`<strong style="padding-left:4px;font:800 13px system-ui">Notes</strong>`
         : html`<select aria-label="Lower lane" style="background:#173539;border-color:#427070;color:${color};font-weight:700;padding:3px"
         @change=${(e: Event) => change({ edit: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${tracks.slice(1).map((l, i) => html`<option value=${i + 1} ?selected=${l === lane}>${laneTitle(p, l)}</option>`)}
+        ${tracks.slice(1).map((l, i) => html`<option value=${i + 1} .selected=${l === lane}>${laneTitle(p, l)}</option>`)}
       </select>`
     }
     ${endpoint('From')}<span aria-hidden="true" style="text-align:center">–</span>${endpoint('To')}
@@ -579,7 +579,7 @@ function laneControls({ html, patch: p, change, tick, sockets }: Face, lane: Lan
     ${label(lane)} · Destination
     <select aria-label=${label(lane) + ' destination'} style="flex:1 1 100px;min-width:0"
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${targets.map((t, i) => html`<option value=${i} ?selected=${p[key] === i}>${t}</option>`)}
+      ${targets.map((t, i) => html`<option value=${i} .selected=${p[key] === i}>${t}</option>`)}
     </select>
     <span style="font:700 12px monospace">${Math.round(mappedValue(p, lane, step))}%</span>
   </div>

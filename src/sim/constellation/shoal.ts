@@ -77,6 +77,24 @@ export function phase(p: Patch, lane: number, tick: number, seconds: number) {
   return memory(travel(p, lane, tick, seconds) + p['phase' + lane]!)
 }
 
+/** A free-running lane keeps its position when the host changes tempo. Feed every
+ * tick in order. The result is the cycles to add to each lane in Hz mode. */
+export function carry() {
+  let shift = lanes.map(() => 0), last = 0
+  return (p: Patch, tick: number, seconds: number) => {
+    if (last && last !== seconds) {
+      shift = shift.map((n, i) => n + travel(p, i, tick, last) - travel(p, i, tick, seconds))
+    }
+    last = seconds
+    return shift
+  }
+}
+export function shifted(p: Patch, shift: readonly number[]) {
+  const values: Patch = {}
+  for (const i of lanes) if (p['mode' + i] && shift[i]) values['phase' + i] = memory(p['phase' + i]! + shift[i]!)
+  return { ...p, ...values }
+}
+
 /** Preserve all four positions through a rate edit, reversal, freeze or thaw. */
 export function retime(p: Patch, edit: Patch, tick: number, seconds: number) {
   const next = { ...p, ...edit }
@@ -209,7 +227,8 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
   })
 
   // Retain only the scheduler's lookahead so a hand edit replaces already queued targets.
-  const queue: Frame[] = []
+  const queue: (Frame & { shift: readonly number[] })[] = []
+  const follow = carry()
   let previous: Patch | undefined
   const paint = (p: Patch, time: number, tick: number, seconds: number) => {
     const gains = levels(p, tick, seconds)
@@ -262,14 +281,14 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
       const point = queue[0]
       const seconds = point?.seconds ?? 15 / tempo
       const tick = point ? Math.max(0, point.step + (now - point.time) / seconds) : 0
-      paint(p, now, tick, seconds)
-      if (!p.freeze) for (const frame of queue) trace(p, frame, now)
+      paint(point ? shifted(p, point.shift) : p, now, tick, seconds)
+      if (!p.freeze) for (const frame of queue) trace(shifted(p, frame.shift), frame, now)
     },
     pulse(p, frame) {
       prune()
-      const point = { ...frame }
+      const point = { ...frame, shift: follow(p, frame.step, frame.seconds) }
       queue.push(point)
-      if (!p.freeze) trace(p, point, ctx.currentTime)
+      if (!p.freeze) trace(shifted(p, point.shift), point, ctx.currentTime)
     },
     close() {
       queue.length = 0

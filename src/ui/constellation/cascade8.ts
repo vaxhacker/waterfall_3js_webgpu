@@ -36,15 +36,15 @@ function triggerStrip({ patch: p, change, sockets }: Face) {
       <label style="display:grid;gap:3px;min-width:0;color:${source ? cyan : amber}">Trigger source
         <select aria-label="Trigger source" style="width:100%;min-height:36px;color:#ebf0ef"
           @change=${(e: Event) => change({ noteSource: value(e), manual: 0 })}>
-          <option value="0" ?selected=${!source}>Clock</option>
-          <option value="1" ?selected=${!!source}>MIDI</option>
+          <option value="0" .selected=${!source}>Clock</option>
+          <option value="1" .selected=${!!source}>MIDI</option>
         </select>
       </label>
       ${source ? html`<label style="display:grid;gap:3px;min-width:0">Trigger note
         <select aria-label="Trigger note" style="width:100%;min-height:36px"
           @change=${(e: Event) => change({ noteFilter: value(e) })}>
-          <option value="-1" ?selected=${note < 0}>Any note</option>
-          ${noteLabels.map((label, i) => html`<option value=${i} ?selected=${i === note}>${label}</option>`)}
+          <option value="-1" .selected=${note < 0}>Any note</option>
+          ${noteLabels.map((label, i) => html`<option value=${i} .selected=${i === note}>${label}</option>`)}
         </select>
       </label>` : null}
     </div>

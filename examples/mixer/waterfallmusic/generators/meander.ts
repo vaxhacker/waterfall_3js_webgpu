@@ -114,7 +114,7 @@ function face({ html, svg, patch: p, change, tick, length, notes }: Face) {
     <label style="display:grid;gap:4px;min-width:0">${title}
       <select aria-label=${label + ' ' + title} style="width:100%;min-height:36px;padding-inline:4px;background:#192229;color:${color};border:1px solid #455057;border-radius:5px"
         @change=${(e: Event) => change({ [key + field]: (e.target as HTMLSelectElement).selectedIndex })}>
-        ${values.map((value, i) => html`<option ?selected=${i === p[key + field]}>${value}</option>`)}
+        ${values.map((value, i) => html`<option .selected=${i === p[key + field]}>${value}</option>`)}
       </select>
     </label>`
   const range = (field: string, title: string, low: number, high: number, text: string) => html`

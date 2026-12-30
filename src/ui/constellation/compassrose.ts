@@ -151,7 +151,7 @@ function select({ patch: p, tick, change }: Face, key: string) {
   const d = dial(key)
   return html`<select style=${choice} aria-label=${d.label}
     @change=${(e: Event) => change(retime(p, tick, { [key]: Number((e.currentTarget as HTMLSelectElement).value) }))}>
-    ${d.choices!.map((s, i) => html`<option value=${i} ?selected=${p[key] === i}>${s}</option>`)}
+    ${d.choices!.map((s, i) => html`<option value=${i} .selected=${p[key] === i}>${s}</option>`)}
   </select>`
 }
 
@@ -321,7 +321,7 @@ function sockets({ patch: p, change, targets }: Face, field: Field) {
             const source = field.sources[j]
             const suffix = source === undefined || dest === j ? ''
               : ' · Replaces lane ' + (source + 1) + (p['a' + source] === j ? ' A' : ' B')
-            return html`<option value=${j} ?selected=${dest === j}>${label + suffix}</option>`
+            return html`<option value=${j} .selected=${dest === j}>${label + suffix}</option>`
           })}
         </select>
         ${selected ? html`<span style="overflow-wrap:anywhere;color:#b6ded4;font-size:12px">${selected}</span>` : null}

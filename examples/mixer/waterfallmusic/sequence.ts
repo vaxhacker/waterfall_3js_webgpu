@@ -336,13 +336,14 @@ export class StepSequence extends EventTarget {
           const playing = this.gestures.size
             ? { active: source.active, patches: { [source.active]: this.playingPatch(i + 1, source.active) } }
             : source
-          this.generated(i + 1, playing).forEach((hit, event) => {
+          const used = new Set<number>()
+          for (const hit of this.generated(i + 1, playing)) {
             const dest = hit.channelOverride ?? n
             const addressed = this.channel(dest)
-            if (addressed.mute || (solo && !addressed.solo)) return
+            if (addressed.mute || (solo && !addressed.solo)) continue
             const note = hit.note + track.transpose
             const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
-            if (!velocity || note < 0 || note > 127) return
+            if (!velocity || note < 0 || note > 127) continue
             const played = applyMidiEffects(
               this.racks[i]!,
               {
@@ -353,8 +354,12 @@ export class StepSequence extends EventTarget {
               },
               this.seconds,
             )
-            if (!played) return
-            const voice = 1024 + i * 512 + event
+            if (!played) continue
+            // Address a voice by its time and pitch. A list index would move when
+            // another step is edited and attack every sounding note again.
+            let voice = 1024 + (i * 16384 + Math.round(hit.at * 480)) * 128 + hit.note
+            while (used.has(voice)) voice += 2 ** 32
+            used.add(voice)
             const pad = hit.padOverride ?? drumPad(played.note, linear)
             const bank = hit.kitOverride ?? kit
             if (
@@ -379,7 +384,7 @@ export class StepSequence extends EventTarget {
               },
               { seconds: played.end, voice, bytes: [0x80 | (dest - 1), played.note, 0] },
             )
-          })
+          }
           if (!source.layer) return
         }
         if (!active) return

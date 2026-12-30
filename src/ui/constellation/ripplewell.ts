@@ -65,7 +65,7 @@ function surface(state: Face, well: Well, phase: number) {
     <label style="display:grid;gap:3px;min-width:0;font-size:12px;color:#bfcdd8">${label}
       <select aria-label=${`${name} ${label}`} style="width:100%;padding:4px;color:#f2f3f4"
         @change=${(event: Event) => change({ [key]: Number((event.target as HTMLSelectElement).value) })}>
-        ${choices.map((option, i) => html`<option value=${i} ?selected=${patch[key] === i}>${option}</option>`)}
+        ${choices.map((option, i) => html`<option value=${i} .selected=${patch[key] === i}>${option}</option>`)}
       </select>
     </label>`
 

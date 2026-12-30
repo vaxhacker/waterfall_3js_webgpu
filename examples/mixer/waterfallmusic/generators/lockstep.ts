@@ -322,7 +322,7 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
       <select aria-label=${'Stage ' + n + ' ' + label} style=${selector} ?disabled=${disabled}
         title=${disabled ? 'Repeat mode only' : label}
         @change=${(e: Event) => change({ [key + n]: numberFrom(e) })}>
-        ${values.map((v, i) => html`<option value=${i + min} ?selected=${p[key + n] === i + min}>${v}</option>`)}
+        ${values.map((v, i) => html`<option value=${i + min} .selected=${p[key + n] === i + min}>${v}</option>`)}
       </select>
     </label>
   `
@@ -394,7 +394,7 @@ function memory({ html, patch: p, change }: Face) {
       <select style="${selector};flex:1 1 96px" aria-label="Phrase memory"
         @change=${(e: Event) => change({ slot: numberFrom(e) })}>
         ${slots.map(
-          i => html`<option value=${i} ?selected=${slot === i}>
+          i => html`<option value=${i} .selected=${slot === i}>
           Card ${i} · ${p[cardKey(i, 0)] ? 'saved' : 'empty'}
         </option>`,
         )}

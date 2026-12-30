@@ -128,7 +128,7 @@ function plate(state: Face, field: Current, position: number) {
         @click=${() => toggle('sync')}>Sync</button>
       <select aria-label="Division" style=${key + 'color-scheme:light;padding:2px'}
         @change=${(e: Event) => change(retime(p, tick, { division: (e.currentTarget as HTMLSelectElement).selectedIndex }))}>
-        ${divisions.map((name, i) => html`<option ?selected=${p.division === i}>${name}</option>`)}
+        ${divisions.map((name, i) => html`<option .selected=${p.division === i}>${name}</option>`)}
       </select>
     </div>
   </div>`
@@ -167,7 +167,7 @@ function output(state: Face, field: Current, i: number) {
       <select aria-label=${name + ' current'} style=${`background:#fffcf0;border:1px solid ${ink};padding:0 4px;
         text-align:center;color:${ink};font:bold 16px Georgia,serif`}
         @change=${(e: Event) => change({ [mode]: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
-        ${modes.map((letter, j) => html`<option ?selected=${p[mode] === j}>${letter}</option>`)}
+        ${modes.map((letter, j) => html`<option .selected=${p[mode] === j}>${letter}</option>`)}
       </select>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 37px;align-items:center;gap:2px 5px">
         ${target && target !== 'Unassigned' ? html`<span style="grid-column:1 / -1;margin-left:6px;

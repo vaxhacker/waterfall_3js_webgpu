@@ -376,14 +376,11 @@ function pitches(p: Patch, f: Frame, frames: Frame[], size: number): number[] {
   if (mode === 2) {
     const shape = chordShapes[cell.chord]!
     const open = p['open' + layer]!
+    // Invert first. Spread and Drop 2 count voices from the inverted chord.
     return shape
-      .map(
-        (degree, k) =>
-          root +
-          degree +
-          (k < p['invert' + layer]! ? size : 0) +
-          (open === 1 && k % 2 ? size : open === 2 && k === shape.length - 2 ? -size : 0),
-      )
+      .map((degree, k) => root + (degree === 7 ? size : degree) + (k < p['invert' + layer]! ? size : 0))
+      .sort((a, b) => a - b)
+      .map((n, k) => n + (open === 1 && k % 2 ? size : open === 2 && k === shape.length - 2 ? -size : 0))
       .sort((a, b) => a - b)
   }
   if (mode === 3) {
@@ -800,7 +797,7 @@ function controls(state: Face, ed: Editor) {
   ) => html`<label style=${labelStyle}>${label}
       <select aria-label=${label} style=${selectorStyle}
         @change=${(e: Event) => save(Number((e.currentTarget as HTMLSelectElement).value))}>
-        ${choices.map((name, i) => html`<option value=${i} ?selected=${value === i} ?disabled=${disabled.includes(i)}>${name}</option>`)}
+        ${choices.map((name, i) => html`<option value=${i} .selected=${value === i} ?disabled=${disabled.includes(i)}>${name}</option>`)}
       </select></label>`
   const numeric = (label: string, min: number, max: number, n: number, save: (value: number) => void) =>
     html`<label style=${labelStyle}>${label}
@@ -932,7 +929,12 @@ function controls(state: Face, ed: Editor) {
       <input type="range" min="0" max="100" step="1" aria-label=${envelopes[p.lane!] + ' point ' + (i + 1)}
         style=${`width:100%;height:62px;writing-mode:vertical-lr;direction:rtl;accent-color:${Math.floor((8 * tick) / length) === i ? cream : coral};margin:0`}
         .value=${String(p[key])}
-        @input=${(e: Event) => set({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}/>
+        @input=${(e: Event) => {
+          const edit = { [key]: (e.currentTarget as HTMLInputElement).valueAsNumber }
+          // A drag sends one input per tick. Keep the undo value from before its first step.
+          const dragging = p.history === 1 && p.key1 === -1 && dataDials[p.key0!]?.key === key
+          change(dragging ? edit : transaction(p, edit))
+        }}/>
       ${p[key]}</label>`
     })}
   </div><div style=${rack}>${performance.map(d => numeric(d.label, d.min, d.max, p[d.key]!, n => set({ [d.key]: n })))}</div>`
@@ -994,17 +996,17 @@ function face(state: Face) {
       <button type="button" style=${toggleStyle(playing, gold)} aria-pressed=${playing}
         @click=${() => change(transaction(p, { ['on' + layer]: Number(!playing) }))}>${playing ? 'Mute' : 'Enable'} ${layer + 1}</button>
       <select aria-label="Layer type" style=${selectorStyle + ';flex:2 1 99px'} @change=${modeSelect}>
-        ${modes.map((m, i) => html`<option value=${i} ?selected=${i === mode}>${m}</option>`)}
+        ${modes.map((m, i) => html`<option value=${i} .selected=${i === mode}>${m}</option>`)}
       </select>
       <select aria-label="Edit pattern" style=${selectorStyle + ';flex:1 1 68px'}
         @change=${(e: Event) => change({ pattern: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${['A', 'B'].map((letter, i) => html`<option value=${i} ?selected=${i === pattern}>Edit ${letter}</option>`)}
+        ${['A', 'B'].map((letter, i) => html`<option value=${i} .selected=${i === pattern}>Edit ${letter}</option>`)}
       </select>
       ${
         mode === 1
           ? html`<select aria-label="Edit voice" style=${selectorStyle + ';flex:1 1 80px'}
         @change=${(e: Event) => change({ line: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${layers.slice(0, p['lines' + layer]!).map(i => html`<option value=${i} ?selected=${line === i}>Voice ${i + 1}</option>`)}
+        ${layers.slice(0, p['lines' + layer]!).map(i => html`<option value=${i} .selected=${line === i}>Voice ${i + 1}</option>`)}
       </select>`
           : null
       }

@@ -272,7 +272,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   bus.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.8 * Math.tanh((i - 512) / 410))
   bus.connect(output)
   const active = new Set<AudioBufferSourceNode>()
-  let lastTap: number | undefined
+  let last: Patch | undefined
   let lastStep = 0
   let closed = false
 
@@ -305,13 +305,16 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       }
     },
     update(p, root, tempo) {
-      // A restored patch primes the edge detector without firing either key.
-      if (!closed && lastTap !== undefined && p.tap && lastTap !== p.tap) {
-        const dash = p.tap % 2 === 0
+      // Only a press raises the counter and leaves the panel alone. A program,
+      // an undo or another scene primes the detector without firing either key.
+      const before = last
+      if (!closed && before && p.tap! > before.tap! &&
+        dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])) {
+        const dash = p.tap! % 2 === 0
         play(p, { step: lastStep, voice: dash ? 'b' : 'a', velocity: 116, length: dash ? 300 : 100, late: 0 },
           context.currentTime, root, 15 / tempo)
       }
-      lastTap = p.tap
+      last = { ...p }
     },
     close() {
       closed = true

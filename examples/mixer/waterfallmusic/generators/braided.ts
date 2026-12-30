@@ -437,7 +437,7 @@ function face(state: Face) {
       <span style=${caption}>${name}</span>
       <select style=${optionStyle} aria-label=${name}
         @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${choices.map((label, i) => html`<option value=${start + i} ?selected=${start + i === p[key]}>${label}</option>`)}
+        ${choices.map((label, i) => html`<option value=${start + i} .selected=${start + i === p[key]}>${label}</option>`)}
       </select>
     </label>`
   const rail = `background:linear-gradient(115deg,#e2bf7e,#fff0cd 26%,#fff4d8 67%,#d9ad68);color:${ink};

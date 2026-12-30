@@ -455,7 +455,7 @@ function controls({ html, patch: p, change }: Face) {
       <span style=${line}>Draw from <b style="color:${mint}">${list.length} ${list.length === 1 ? 'match' : 'matches'}</b></span>
       <select aria-label="Pad category" style=${control}
         @change=${(e: Event) => change({ [group]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${groups.map((g, n) => html`<option value=${n} ?selected=${n === category}>${g} · ${options[n]!.length}</option>`)}
+        ${groups.map((g, n) => html`<option value=${n} .selected=${n === category}>${g} · ${options[n]!.length}</option>`)}
       </select>
     </label>
     ${

@@ -369,7 +369,7 @@ function face(state: Face) {
       <label style=${mono}>Division
         <select style="display:block;width:100%;min-height:34px;padding-inline:3px;background:#202932;color:#fff"
           @change=${(e: Event) => change({ [`rate${row}`]: read(e) })}>
-          ${divisions.map((d, j) => html`<option value=${j} ?selected=${j === p[`rate${row}`]}>${d}</option>`)}
+          ${divisions.map((d, j) => html`<option value=${j} .selected=${j === p[`rate${row}`]}>${d}</option>`)}
         </select>
       </label>
     </div>

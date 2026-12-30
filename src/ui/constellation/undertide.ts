@@ -29,7 +29,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })
   const select = (key: string, label: string, options: string[]) =>
     html` <select style="flex:1;font-size:12px;padding:5px" aria-label=${label} @change=${set(key)}>
-      ${options.map((name, i) => html`<option value=${i} ?selected=${p[key] === i}>${name}</option>`)}
+      ${options.map((name, i) => html`<option value=${i} .selected=${p[key] === i}>${name}</option>`)}
     </select>`
   const slider = (field: string, label: string, min: number, max: number, unit: string, disabled = false) => {
     const key = field + edit

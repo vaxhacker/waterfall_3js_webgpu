@@ -20,7 +20,7 @@ function button(active: boolean, color: string) {
 function pick(label: string, choices: string[], value: number, edit: (v: number) => void) {
   return html`<select aria-label=${label} style=${selector}
     @change=${(e: Event) => edit(Number((e.currentTarget as HTMLSelectElement).value))}>
-    ${choices.map((name, i) => html`<option value=${i} ?selected=${value === i}>${name}</option>`)}
+    ${choices.map((name, i) => html`<option value=${i} .selected=${value === i}>${name}</option>`)}
   </select>`
 }
 

@@ -94,7 +94,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         <span style="font:12px system-ui">${label}</span>
         <select aria-label=${`${label} source`} style="width:100%;min-height:36px;color:#f3f4f5;background:#2d3640;border:1px solid #52606b;border-radius:4px;font:12px system-ui"
           @change=${(e: Event) => change({ [key]: Number((e.target as HTMLSelectElement).value) })}>
-          ${sensors.map((name, i) => html`<option value=${i} ?selected=${p[key] === i}>${name}</option>`)}
+          ${sensors.map((name, i) => html`<option value=${i} .selected=${p[key] === i}>${name}</option>`)}
         </select>
         <svg viewBox="0 0 140 20" width="100%" height="22" preserveAspectRatio="none" aria-hidden="true">
           ${birds.map((b, i) => {

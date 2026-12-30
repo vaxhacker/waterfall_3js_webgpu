@@ -100,7 +100,7 @@ function output({ patch: p, tick, change, targets }: Face, i: number) {
   const choose = (key: string, options: string[]) => html`
     <select aria-label=${`Output ${number}${key === 'path' ? ' signal' : ' shape'}`} style=${choice}
       @change=${(e: Event) => change({ [key + i]: value(e) })}>
-      ${options.map((option, index) => html`<option value=${index} ?selected=${index === p[key + i]}>${option}</option>`)}
+      ${options.map((option, index) => html`<option value=${index} .selected=${index === p[key + i]}>${option}</option>`)}
     </select>`
   const line = Array.from({ length: 97 }, (_, n) =>
     `${n * 2},${(27 - signal(p, tick + n / 6 - 16, i) * 24).toFixed(1)}`).join(' ')

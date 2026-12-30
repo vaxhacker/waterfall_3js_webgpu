@@ -197,7 +197,7 @@ function sizeControls({ patch: p, change }: Face) {
     }
     return html`<label style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;justify-content:center">
       ${label}<select aria-label=${label} @change=${edit} style="${keycap()};color-scheme:light;padding:3px">
-        ${Array.from({ length: max }, (_, i) => html`<option ?selected=${p[key] === i + 1} value=${i + 1}>${i + 1}</option>`)}
+        ${Array.from({ length: max }, (_, i) => html`<option .selected=${p[key] === i + 1} value=${i + 1}>${i + 1}</option>`)}
       </select>
     </label>`
   }
