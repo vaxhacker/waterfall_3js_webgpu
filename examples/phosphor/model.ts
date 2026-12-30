@@ -170,13 +170,16 @@ export class Picture {
     }
   }
   /** Another tab may have pinned or unpinned a look since this one last saved.
-   * Start from its list and repeat only the changes that never got stored. */
-  private refresh() {
+   * Start from its list and repeat only the changes that never got stored.
+   * Returns the picture stored with them. */
+  private refresh(): unknown {
     try {
-      const pins = JSON.parse(localStorage.getItem(storageKey) ?? 'null')?.pins
-      if (!Array.isArray(pins)) return
-      this.collect(pins)
-      for (const change of this.changes) this.apply(change)
+      const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+      if (Array.isArray(stored?.pins)) {
+        this.collect(stored.pins)
+        for (const change of this.changes) this.apply(change)
+      }
+      return stored?.scene
     } catch {
       /* Keep the pins this tab has. */
     }
@@ -221,10 +224,12 @@ export class Picture {
   pin() {
     const pinned = this.match < looks.length
     const free = !this.full
-    this.refresh()
+    const scene = this.refresh()
     // Another tab may have done the same already. Then its picture stays too.
     if (pinned ? this.match >= 0 || !free : this.match < looks.length) {
-      this.update()
+      // It may also have left a slot for a pin that waits here.
+      if (scene && this.changes.some(change => this.pinned.includes(change.look))) this.save(scene)
+      else this.update()
       return
     }
     const look: Partial<Scene> = Object.fromEntries(visual.map(key => [key, this.value[key]]))
@@ -234,20 +239,20 @@ export class Picture {
     this.apply(change)
     this.save()
   }
-  private save() {
+  private save(scene: unknown = this.history.value) {
     this.refresh()
     try {
       localStorage.setItem(
         storageKey,
         JSON.stringify({
-          scene: this.history.value,
+          scene,
           pins: [...this.pinned, ...this.unread],
           classic: this.classic,
         }),
       )
       this.changes = this.changes.filter(change => this.waiting.includes(change.look))
       this.warning = this.waiting.length
-        ? 'Every pin slot is taken. The latest pin lasts until this tab closes. Unpin a look to keep it.'
+        ? 'Every pin slot is taken. New pins last until this tab closes. Unpin a look to make room.'
         : ''
     } catch {
       this.warning = 'Storage unavailable. Edits last until this tab closes.'

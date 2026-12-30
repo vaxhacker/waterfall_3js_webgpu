@@ -733,7 +733,8 @@ const originals = new WeakMap()
 function stub(t, globals) {
   let kept = originals.get(t)
   if (!kept) {
-    originals.set(t, (kept = new Map()))
+    kept = new Map()
+    originals.set(t, kept)
     t.after(() => {
       for (const [name, before] of kept) {
         if (before) Object.defineProperty(globalThis, name, before)
@@ -844,6 +845,28 @@ test('a late pin never makes the stored list longer than released versions accep
   assert.ok(store.pins().some(p => p.twist === 55), 'a free slot takes it')
   assert.ok(kept())
   assert.equal(two.warning, '')
+})
+
+test('unpinning a look that is already gone stores the pin that waited for its slot', t => {
+  const good = looks[0].values
+  const store = storage(t, { scene: { ...good, model: 0, strength: 80 }, classic: [80, 65, 75],
+    pins: Array.from({ length: 10 }, (_, i) => ({ ...good, twist: i })) })
+  const one = new Picture(() => {}), two = new Picture(() => {})
+  const pin = (book, twist) => { book.edit({ twist }); book.pin() }
+  store.full = true
+  pin(two, 55)
+  pin(two, 56)
+  store.full = false
+  pin(one, 43)
+  pin(one, 44)
+  two.edit(one.value)
+  assert.match(two.warning, /New pins last until this tab closes/)
+  one.pin()
+  one.edit({ twist: 77 })
+  two.pin()
+  assert.deepEqual(store.pins().slice(-2).map(p => p.twist), [43, 55])
+  assert.equal(store.scene().twist, 77, 'without its own picture')
+  assert.match(two.warning, /slot is taken/)
 })
 
 test('a pin that is already there leaves the other tab’s picture alone', t => {
@@ -1074,16 +1097,21 @@ test('Undo works from sliders, lists and the page, and leaves nothing behind', a
   press(host, range)
   press(target, target)
   assert.equal(store.scene().twist, 14)
-  const escape = () => host.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape', composedPath: () => [range, host] }))
+  const cancel = () => host.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape', composedPath: () => [range, host] }))
   const { trail } = picture.value
+  hold(host.editor, 'trail', 1).move(40)
+  assert.equal(picture.value.trail, 40)
+  cancel()
+  assert.deepEqual([picture.dragging, picture.value.trail], [false, trail])
+  target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }))
   host.showVolume = true
   hold(host.editor, 'trail', 1).move(50)
   assert.equal(picture.value.trail, 50)
-  escape()
+  cancel()
   assert.equal(picture.dragging, false)
   assert.equal(picture.value.trail, trail)
   assert.equal(host.showVolume, true, 'the drag comes before the open menu')
-  escape()
+  cancel()
   assert.equal(host.showVolume, false)
   target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }))
   // Only a picture that stops moving is drawn afresh.
