@@ -1,5 +1,11 @@
 import {
   applyMidiEffects,
+  editMidiChain,
+  emptyMidiChain,
+  midiProcessor,
+  readMidiChain,
+  type MidiChain,
+  type MidiChainEdit,
   defaultMidiEffects,
   editMidiEffects,
   type MidiEffects,
@@ -54,6 +60,7 @@ export class StepSequence extends EventTarget {
     mute: false,
     solo: false,
   }))
+  private chains = channelNumbers.map(() => emptyMidiChain())
   private racks = channelNumbers.map(() => defaultMidiEffects())
   private outputs = channelNumbers.map(channel => ({
     channel,
@@ -108,6 +115,7 @@ export class StepSequence extends EventTarget {
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
     this.racks = structuredClone(source.racks)
+    this.chains = structuredClone(source.chains)
     this.cells = structuredClone(source.cells)
     this.bpm = source.bpm
     this.span = source.span
@@ -135,6 +143,18 @@ export class StepSequence extends EventTarget {
     this.held = next
     this.holds++
     this.dispatchEvent(new Event('change'))
+  }
+  chain(n: number): MidiChain {
+    return structuredClone(this.chains[address(n)]!)
+  }
+  setChain(n: number, chain: MidiChain) {
+    this.chains[address(n)] = readMidiChain(chain)
+    this.changed()
+  }
+  editChain(n: number, edit: MidiChainEdit) {
+    const i = address(n)
+    this.chains[i] = editMidiChain(this.chains[i]!, edit)
+    this.changed()
   }
   effects(n: number): MidiEffects {
     return { ...this.racks[address(n)]! }
@@ -186,17 +206,17 @@ export class StepSequence extends EventTarget {
       seconds: this.seconds,
       parameters: midiDials,
       channels: channelNumbers.map(n => this.channel(n)),
+      chains: channelNumbers.map(n => this.chain(n)),
       tracks: channelNumbers.map(n => ({ ...this.track(n), effects: this.effects(n), steps: this.steps(n) })),
     }
   }
-  enabled(n: number) {
+  enabled(n: number, input = false) {
     const output = this.track(n)
     const part = this.channel(output.channel)
     return (
       !output.mute &&
       (!this.outputs.some(t => t.solo) || output.solo) &&
-      !part.mute &&
-      (!this.parts.some(p => p.solo) || part.solo)
+      (input || (!part.mute && (!this.parts.some(p => p.solo) || part.solo)))
     )
   }
   protected onset(_track: number, step: number) {
@@ -204,14 +224,16 @@ export class StepSequence extends EventTarget {
   }
   /** MIDI 1.0 wire channels are zero based. FX run before tracks join the channel.
    * Insertion order sends setup before notes and releases before retriggers. */
-  messages() {
+  messages(stage: 'input' | 'output' = 'output') {
+    const input = stage === 'input'
     const events: MidiEvent[] = []
     const solo = this.parts.some(p => p.solo)
     const tick = 15 / this.tempo
     for (const n of channelNumbers) {
       const channel = n - 1
       const part = this.channel(n)
-      if (part.mute || (solo && !part.solo)) continue
+      if (!input && (part.mute || (solo && !part.solo))) continue
+      const process = midiProcessor(this.chains[n - 1]!, this.seconds)
       const status = 0xb0 | channel
       events.push({ seconds: 0, bytes: [0xc0 | channel, part.program] })
       for (const key of midiFields) {
@@ -219,7 +241,7 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       this.outputs.forEach((track, i) => {
-        if (track.channel !== n || !this.enabled(i + 1)) return
+        if (track.channel !== n || !this.enabled(i + 1, input)) return
         // The fastest PX rate is eight notes per beat. Revisit the lane when
         // its clock wraps before the song loop, and truncate at the boundary.
         for (let j = 0; j < this.length * 2; j++) {
@@ -231,7 +253,7 @@ export class StepSequence extends EventTarget {
           if (!velocity || note < 0 || note > 127) continue
           const voice = i * voiceCount * 2 + j
           const end = Math.min(this.length, this.onset(i + 1, j + 1))
-          const hit = applyMidiEffects(
+          const source = applyMidiEffects(
             this.racks[i]!,
             {
               note,
@@ -241,6 +263,7 @@ export class StepSequence extends EventTarget {
             },
             this.seconds,
           )
+          const hit = input ? source : process(source)
           if (!hit) continue
           events.push(
             { seconds: hit.start, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },

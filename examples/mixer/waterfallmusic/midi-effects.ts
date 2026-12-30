@@ -158,3 +158,113 @@ export function applyMidiEffects(
   if (end <= start) return
   return { note: hit.note, velocity, start, end }
 }
+
+/** One instance of each processor per part, like audio inserts. The order
+ * controls processing. Removing a device parks its controls for reinsertion. */
+export const midiDevices = {
+  pitch: { name: 'Transpose', fields: ['semitones'] },
+  range: { name: 'Note range', fields: ['lowNote', 'highNote'] },
+  velocity: { name: 'Velocity', fields: ['curve'] },
+  length: { name: 'Note length', fields: ['gateScale'] },
+  timing: { name: 'Timing', fields: ['offsetMs'] },
+} as const
+export type MidiDevice = keyof typeof midiDevices
+export type MidiControl = MidiEffectField | 'semitones'
+export const midiControls = {
+  ...midiEffectFields,
+  semitones: {
+    label: 'Pitch',
+    min: -48,
+    max: 48,
+    unit: 'st',
+    tip: 'Move notes by semitones. Out-of-range notes are dropped.',
+  },
+}
+export interface MidiChain {
+  order: MidiDevice[]
+  bypassed: MidiDevice[]
+  values: Record<MidiControl, number>
+}
+export type MidiChainEdit =
+  | { add: MidiDevice }
+  | { remove: MidiDevice }
+  | { move: MidiDevice; to: number }
+  | { bypass: MidiDevice; off: boolean }
+  | { set: Partial<MidiChain['values']> }
+
+export function emptyMidiChain(): MidiChain {
+  const { bypass: _, ...values } = defaultMidiEffects()
+  return { order: [], bypassed: [], values: { ...values, semitones: 0 } }
+}
+
+function checkedList(keys: MidiDevice[]) {
+  if (
+    !Array.isArray(keys) ||
+    keys.length > Object.keys(midiDevices).length ||
+    new Set(keys).size !== keys.length ||
+    keys.some(key => typeof key !== 'string' || !Object.hasOwn(midiDevices, key))
+  )
+    throw RangeError('Invalid MIDI devices')
+  return keys.slice()
+}
+export function readMidiChain(chain: MidiChain): MidiChain {
+  const { semitones, ...other } = chain.values
+  integer('Pitch', semitones, -48, 48)
+  if (
+    Object.keys(chain).length !== 3 ||
+    Object.hasOwn(other, 'bypass') ||
+    Object.keys(other).length !== keys.length
+  )
+    throw TypeError('Invalid MIDI device controls')
+  const { bypass: _, ...values } = editMidiEffects(defaultMidiEffects(), other)
+  const order = checkedList(chain.order),
+    bypassed = checkedList(chain.bypassed)
+  if (bypassed.some(key => !order.includes(key))) throw RangeError('Bypassed device is missing')
+  return { order, bypassed, values: { ...values, semitones } }
+}
+
+export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
+  const next = readMidiChain(chain)
+  const { order, bypassed } = next
+  if ('add' in edit) order.push(edit.add)
+  else if ('set' in edit) Object.assign(next.values, edit.set)
+  else if ('remove' in edit) {
+    if (!order.includes(edit.remove)) throw RangeError('Missing device')
+    next.order = order.filter(id => id !== edit.remove)
+    next.bypassed = bypassed.filter(id => id !== edit.remove)
+  } else if ('move' in edit) {
+    const from = order.indexOf(edit.move)
+    integer('From', from, 0, order.length - 1)
+    integer('To', edit.to, 0, order.length - 1)
+    order.splice(from, 1)
+    order.splice(edit.to, 0, edit.move)
+  } else {
+    if (!order.includes(edit.bypass) || typeof edit.off !== 'boolean') throw RangeError('Invalid bypass')
+    next.bypassed = order.filter(id => (id === edit.bypass ? edit.off : bypassed.includes(id)))
+  }
+  return readMidiChain(next)
+}
+
+/** Compile once per channel per score pass. Pairing survives all processors. */
+export function midiProcessor(chain: MidiChain, seconds: number) {
+  const v = chain.values
+  const stages = chain.order
+    .filter(key => !chain.bypassed.includes(key))
+    .map(key => {
+      if (key === 'pitch')
+        return (hit: MidiHit) => {
+          const note = hit.note + v.semitones
+          return note < 0 || note > 127 ? undefined : { ...hit, note }
+        }
+      const effect = defaultMidiEffects()
+      for (const field of midiDevices[key].fields) effect[field] = v[field]
+      return (hit: MidiHit) => applyMidiEffects(effect, hit, seconds)
+    })
+  return (hit: MidiHit | undefined) => {
+    for (const stage of stages) {
+      if (!hit) break
+      hit = stage(hit)
+    }
+    return hit
+  }
+}

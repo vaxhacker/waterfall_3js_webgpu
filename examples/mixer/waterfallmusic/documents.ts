@@ -1,4 +1,10 @@
-import { type MidiEffects, defaultMidiEffects } from '@waterfallmusic/sdk/midi-effects'
+import { checkDestination, type AudioDestination } from '@waterfallmusic/sdk/project'
+import {
+  type MidiChain,
+  emptyMidiChain,
+  type MidiEffects,
+  defaultMidiEffects,
+} from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { download } from '@waterfallmusic/sdk/clips'
@@ -25,6 +31,8 @@ export interface MusicSong {
   loop: boolean
   concertA: number
   channels: MidiChannel[]
+  chains?: MidiChain[]
+  audioTo?: AudioDestination[]
   tracks: (MidiTrack & { steps: Step[]; pattern: Pattern; effects?: MidiEffects })[]
   inputs: Record<Bus, number>
   settings: Partial<Settings>
@@ -63,6 +71,7 @@ function score(sequence: Px24M) {
     tempo: sequence.tempo,
     length: sequence.length,
     channels: channelNumbers.map(n => sequence.channel(n, false)),
+    chains: channelNumbers.map(n => sequence.chain(n)),
     // A fresh pattern and a reloaded one have different property order.
     // Emit both through Studio's reader to keep repeated saves byte-stable.
     tracks: channelNumbers.map(n => ({
@@ -99,8 +108,13 @@ function readSong(text: string) {
       throw TypeError('Invalid song data.')
     return value
   })
+  // Older files mixed each receiver on its instrument strip.
+  if (object(song) && !Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
+  if (object(song) && !Object.hasOwn(song, 'audioTo')) song.audioTo = channelNumbers.map(() => 'source')
   if (
     !fields(song, [
+      'chains',
+      'audioTo',
       'format',
       'version',
       'tempo',
@@ -125,6 +139,10 @@ function readSong(text: string) {
     throw RangeError('Invalid loop or tuning.')
   if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
   if (
+    !Array.isArray(song.chains) ||
+    song.chains.length !== channelNumbers.length ||
+    !Array.isArray(song.audioTo) ||
+    song.audioTo.length !== channelNumbers.length ||
     !Array.isArray(song.channels) ||
     song.channels.length !== channelNumbers.length ||
     !Array.isArray(song.tracks) ||
@@ -142,6 +160,8 @@ function readSong(text: string) {
   }
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
+    sequence.setChain(n, song.chains[n - 1]!)
+    checkDestination(song.audioTo[n - 1]!)
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
     if (!Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
@@ -157,7 +177,11 @@ function readSong(text: string) {
     for (const [index, cell] of cells.entries()) sequence.setStep(n, index + 1, cell)
   }
   const checked = score(sequence)
-  if (!same(checked.channels, song.channels) || !same(checked.tracks, song.tracks))
+  if (
+    !same(checked.chains, song.chains) ||
+    !same(checked.channels, song.channels) ||
+    !same(checked.tracks, song.tracks)
+  )
     throw TypeError('Incomplete or unexpected MIDI or PX-24M fields.')
   song.settings = checkedPatch(song.settings)
   return { song, sequence }
@@ -205,6 +229,7 @@ export class MusicDocuments extends EventTarget {
       format: 'WaterfallMusic',
       version: 1,
       ...score(sequence),
+      audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
       concertA: receiver.tuning,
       inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as Record<Bus, number>,
@@ -233,6 +258,7 @@ export class MusicDocuments extends EventTarget {
       for (const bus of buses) {
         if (project.channel(bus) !== song.inputs[bus]) project.receive(bus, song.inputs[bus])
       }
+      for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
     })

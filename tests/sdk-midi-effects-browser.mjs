@@ -103,3 +103,62 @@ export async function midiEffectsChecks(page) {
   await page.reload()
   console.log('Passed MIDI Effects rack, shared controls, bypass, filtering, score isolation and phone layout')
 }
+
+/** A channel processor and an audio destination are independent edits. */
+export async function channelChainChecks(page) {
+  await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
+  const mixer = page.locator('midi-channel-mixer')
+  const control = (role,name) => mixer.getByRole(role,{name,exact:true})
+  for (let i=1;i<=16;i++)
+    assert.equal(await control('combobox','MIDI channel '+i+' Audio To').inputValue(),String(i))
+  for (const title of ['Transpose','Note range']) {
+    await control('combobox','Add effect to MIDI channel 1').click()
+    await control('option',title).click()
+  }
+  await control('slider','MIDI channel 1 Pitch').press('ArrowRight')
+  await control('button','Move Note range up').click()
+  await control('button','Bypass Note range').click()
+  await control('combobox','MIDI channel 1 Audio To').selectOption('12')
+  const result=await page.evaluate(async()=>{
+    const {documents,sequence,controls,project,encode,transport}=window.waterfallMusic
+    sequence.clock(120,4)
+    sequence.setStep(1,1,{note:63,velocity:96})
+    const save=documents.save()
+    const old=JSON.parse(save)
+    delete old.audioTo
+    delete old.chains
+    documents.load(JSON.stringify(old))
+    const legacy=project.audioTo(1)==='source'&&!sequence.chain(1).order.length
+    documents.revert()
+    const restored=documents.save()===save
+    const order=sequence.chain(1).order
+    const notes=sequence.messages().filter(e=>e.bytes[0]===144).map(e=>e.bytes[1])
+    const peak=async()=>{
+      const {blob}=await encode()
+      return new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
+    }
+    const active=await peak()
+    project.tune({audioMixChantMute:1})
+    const silent=await peak()
+    project.routeAudio(1,'Falls')
+    const redirected=await peak()
+    // Gate a second instrument on a silent channel into the SAME strip.
+    // Its closed gate must not silence the first channel or an unrelated clip.
+    project.routeAudio(2,'Falls')
+    project.receive('Rings',2)
+    const shared=await peak()
+    project.receive('Rings',0)
+    const before=transport.midi.describe().armed
+    controls.devices.midi.enqueue(1,[144,36,120])
+    return {legacy,restored,order,notes,active,silent,redirected,shared,before}
+  })
+  assert.ok(result.legacy&&result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
+  assert.deepEqual(result.order,['range','pitch'])
+  assert.deepEqual(result.notes,[64])
+  assert.deepEqual(result.before,[])
+  const meter=control('meter','MIDI channel 1 input velocity')
+  await page.waitForFunction(el=>el.getAttribute('aria-valuenow')==='120',await meter.elementHandle())
+  await page.evaluate(()=>window.waterfallMusic.controls.devices.midi.enqueue(1,[128,36,0]))
+  await page.waitForFunction(el=>el.getAttribute('aria-valuenow')==='0',await meter.elementHandle())
+  console.log('Passed channel chain ordering, velocity, song recall and shared-strip export',result)
+}

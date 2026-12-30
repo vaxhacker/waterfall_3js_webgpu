@@ -26,6 +26,8 @@ function clips(
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderParts(song: MusicProject, sources = song) {
   return {
+    song,
+    samplerChannel: sources.sampler.routing.channel,
     Wf33: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
     Grains: sources.sampler.render(song.sequence),
     score: song.sequence,
@@ -40,7 +42,20 @@ function startParts(
   stop: number,
 ) {
   const active: AudioBufferSourceNode[] = []
+  const routes = new Map<AudioBufferSourceNode, { source: Bus; channel: number; target: AudioNode }>()
+  const route = () => {
+    for (const [voice, path] of routes) {
+      const next = input(mix, parts.song.destination(path.channel, path.source))
+      if (next !== path.target) {
+        voice.disconnect(path.target)
+        voice.connect(next)
+        path.target = next
+      }
+    }
+  }
   const release = () => {
+    parts.song.removeEventListener('audio-route', route)
+    routes.clear()
     for (const voice of active) {
       voice.stop()
       voice.disconnect()
@@ -55,12 +70,16 @@ function startParts(
       voice.buffer = buffer
       voice.loop = true
       voice.loopEnd = parts.score.seconds
-      voice.connect(input(mix, id))
+      const channel = id === 'Wf33' ? parts.song.receiver.channel : parts.samplerChannel
+      const target = input(mix, parts.song.destination(channel, id))
+      voice.connect(target)
+      routes.set(voice, { source: id, channel, target })
       const when = Math.max(start, ctx.currentTime)
       voice.start(when, parts.score.patternTime(when - origin))
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
+    parts.song.addEventListener('audio-route', route)
     return release
   } catch (error) {
     release()
@@ -328,13 +347,22 @@ export class MusicTransport extends EventTarget {
 export async function renderSong(project: MusicProject, seconds = project.sequence.seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
-  const mix = new SoundMixer(ctx)
   const song = new MusicProject()
+  const mix = new SoundMixer(
+    ctx,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    song.instruments.patch,
+  )
   const { sequence, receiver } = song
   const data = project.describe()
   sequence.replaceFrom(project.sequence)
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)
+  for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)

@@ -24,8 +24,8 @@ export class RackDevice extends LitElement {
   declare offset?: number
   declare length?: number
   declare heading: string
-  declare track: MeterId
-  declare stage: MeterStage
+  declare track?: MeterId
+  declare stage?: MeterStage
   declare reader?: MeterReader
 
   private drag?: {
@@ -135,6 +135,11 @@ export class RackDevice extends LitElement {
   declare number: number
   declare folded: boolean
 
+  reveal(block: ScrollLogicalPosition = 'nearest') {
+    this.scrollIntoView({ block, inline: 'nearest', behavior: 'instant' })
+    this.renderRoot.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }
+
   private toggle() {
     emit(this, 'fold-device', !this.folded)
   }
@@ -159,10 +164,10 @@ export class RackDevice extends LitElement {
       <span>${String(this.number).padStart(2, '0')}</span>
       <div class="heading">
         <h3>${this.heading}</h3><small class="role">${this.offset === undefined ? 'Fixed' : 'Insert'}</small>
-        <stereo-meter compact .bus=${this.track} .stage=${this.stage} .reader=${this.reader}
-          .label=${point} title=${`${point} · L/R peak in dBFS`}></stereo-meter>
+        ${this.track===undefined ?html`<slot name="status"></slot>`:html`<stereo-meter compact .bus=${this.track} .stage=${this.stage} .reader=${this.reader}
+          .label=${point} title=${`${point} · L/R peak in dBFS`}></stereo-meter>`}
       </div>
-      <div class="tools">${this.routeView.button(this.heading)}${
+      <div class="tools">${this.track===undefined?nothing:this.routeView.button(this.heading)}${
         this.offset === undefined
           ? nothing
           : html`
