@@ -21,6 +21,7 @@ async function open(page, title) {
 
 export async function fourXChecks(page, mobile) {
   await page.waitForFunction(() => window.fourXSimulator?.bridge.position(0))
+  await workspaceChecks(page)
   const start = await desk(page)
   assert.ok(start.game.observer)
   const wallpaper = page.locator('canvas#wallpaper')
@@ -369,4 +370,62 @@ async function courtAndWarChecks(page){
   await button(page,'Undo').click()
   assert.deepEqual((await desk(page)).game,before)
   console.log('Tournament, contracts, treaties and JSON batches passed')
+}
+
+// The map and workspace should never mutate a timeline, even while a form
+// is partially filled in and windows are rearranged on a touch screen.
+export async function workspaceChecks(page) {
+  const initial = await desk(page)
+  const layers = page.getByRole('dialog', { name: 'Map layers' })
+  await button(page, 'Map layers').click()
+  for (const name of ['Territories', 'Jump lanes', 'Fleets', 'Off']) await button(layers, name).click()
+  await page.waitForFunction(() => {
+    const d = window.fourXSimulator
+    return !d.bridge.shipPosition(d.game.fleets[0].id)
+  })
+  await button(layers, 'Reset layers').click()
+  await page.keyboard.press('Escape')
+  await layers.waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => {
+    const d = window.fourXSimulator
+    return d.bridge.shipPosition(d.game.fleets[0].id)
+  })
+  await button(page, 'Galaxy overview').click()
+  const overview = page.locator('#overview')
+  const box = await overview.boundingBox()
+  assert.ok(box)
+  await overview.click({ position: { x: box.width * 0.75, y: box.height * 0.4 } })
+  await page.waitForFunction(() => window.fourXSimulator.bridge.map.x > 0.7)
+  await overview.press('Home')
+  await button(page, 'Galaxy overview').click()
+  await page.waitForFunction(x => window.fourXSimulator.bridge.position(window.fourXSimulator.system).x === x, initial.point.x)
+  await open(page, 'Garrisons')
+  const garrisons = page.locator('#desktop-garrisons')
+  const draft = garrisons.getByLabel('Proposed soldiers')
+  await draft.fill('777')
+  await button(page, 'Graphics').click()
+  const graphics = page.locator('#desktop-graphics')
+  const menu = page.getByRole('dialog', { name: 'Open windows' })
+  const arrange = async name => {
+    await button(page, 'Windows').click()
+    await button(menu, name).click()
+    await menu.waitFor({ state: 'hidden' })
+  }
+  await arrange('Tile')
+  const a = await garrisons.boundingBox()
+  const b = await graphics.boundingBox()
+  assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, 'tiled windows should be separate')
+  await arrange('Cascade')
+  await arrange('Reset')
+  await button(page, 'Desktop').click()
+  assert.ok(await garrisons.isHidden())
+  await arrange('Show Garrisons')
+  assert.equal(await page.evaluate(() => window.fourXSimulator.desktop.active), 'garrisons')
+  assert.equal(await draft.inputValue(), '777')
+  assert.ok(await graphics.isVisible())
+  await button(page,'Windows').click()
+  await button(menu,'Close Graphics window').click()
+  await button(menu,'Close Garrisons window').click()
+  assert.ok(await garrisons.count() === 0 && await graphics.count() === 0)
+  assert.deepEqual(await desk(page), initial)
 }

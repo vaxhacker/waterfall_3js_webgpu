@@ -1,3 +1,7 @@
+import { shortcut, mapStyles, selection, mapTools } from '@4xsimulator/sdk/map-tools'
+import { overviewStyles } from '@4xsimulator/sdk/navigator'
+import { windowStyles, windowSwitcher } from '@4xsimulator/sdk/windows'
+import { instrumentStyles } from '@4xsimulator/sdk/instruments'
 import { feudalApps } from '@4xsimulator/sdk/fealty-ui'
 import { reconcileWars } from '@4xsimulator/sdk/fealty'
 import { configurations, replaceGalaxy } from '@4xsimulator/sdk/actions'
@@ -71,7 +75,7 @@ customElements.define('royal-chronicle', RoyalChronicle)
 const emblem = {
   glass:
     'data:image/svg+xml,' +
-    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-7 -8 114 116">
   <defs><radialGradient id="body" cx=".26" cy=".22" r=".83"><stop stop-color="#b2fff5"/><stop offset=".36" stop-color="#2babb4"/><stop offset=".74" stop-color="#104664"/><stop offset="1" stop-color="#061427"/></radialGradient></defs>
   <g transform="rotate(-30 50 50)" stroke="#ffe5ad"><ellipse cx="50" cy="50" rx="48" ry="16" fill="none" stroke-width="4"/>
   <circle cx="50" cy="50" r="34" fill="url(#body)" stroke="#c2fff7" stroke-width="2"/>
@@ -81,41 +85,57 @@ const emblem = {
 
 const styles = css`
 :host{
-  --tint:211 46%;--opacity:.94;--blur:15px;--radius:13px;--rim:.26;--sheen:.18;
-  --aqua:#83f3df;--ui-muted:#b0c6d7;--accent:var(--aqua);--dial-size:54px;
-  display:block;height:100dvh;font:14px/1.4 system-ui,sans-serif;color:#edf8ff;
+  --tint:212 48%;--opacity:.96;--blur:16px;--radius:12px;--rim:.28;--sheen:.1;
+  --aqua:#86f8de;--ui-muted:#b0c6d7;--accent:var(--aqua);--dial-size:54px;
+  --head:calc(62px + env(safe-area-inset-top));--foot:calc(60px + env(safe-area-inset-bottom));
+  display:block;position:fixed;inset:var(--head) 0 var(--foot);
+  font:14px/1.4 system-ui,sans-serif;color:#edf8ff;
 }
-#wallpaper{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#chart-ink{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#wallpaper{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #wallpaper:active{cursor:grabbing!important}
 #wallpaper:focus-visible{box-shadow:inset 0 0 0 2px #8adff6}
-.bar,footer,.pins,.history,.dock{display:flex;align-items:center;gap:4px}
-.bar{position:fixed;z-index:7;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));width:max-content;max-width:calc(100vw - 24px);padding:4px 8px;min-height:48px;gap:9px}
-.bar instrument-menu::after{content:"APPS";pointer-events:none;display:block;text-align:center;font-size:9px;font-weight:720;letter-spacing:.13em;color:#a8efe6;line-height:11px;margin-top:-6px}
-.bar .brand{font-size:19px;font-weight:710;letter-spacing:-.65px;white-space:nowrap;margin-right:4px}
-.brand b{color:var(--aqua);font-style:italic;margin-right:1px}
-.pins,.history{border-left:1px solid #99cfec40;padding-left:8px}
-.bar button,footer button{padding:0 9px;font-size:13px;gap:6px;min-height:37px;font-weight:540}
+.bar,footer{
+  position:fixed;left:0;right:0;display:grid;align-items:center;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:10px;padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right));
+  background:linear-gradient(96deg,#0c1d31fa,#081327f5 46%,#0b1b2cfa);
+  box-shadow:0 5px 24px #03081866;font-variant-numeric:tabular-nums
+}
+.bar{z-index:7;top:0;height:var(--head);padding-top:env(safe-area-inset-top);border-bottom:1px solid #8bbde43b}
+.brand,.pins,.history,.dock{display:flex;align-items:center;gap:4px}
+.brand{gap:10px;width:max-content;font-size:18px;font-weight:620;letter-spacing:-.55px}
+.brand b{color:var(--aqua);font-weight:850;margin-right:3px;letter-spacing:-1px;font-style:italic}
+.bar instrument-menu::after{content:"APPS";pointer-events:none;display:block;text-align:center;font-size:9px;font-weight:750;letter-spacing:.16em;color:#a8efe6;line-height:11px;margin-top:-9px}
+.history{justify-self:end;gap:1px}
+.bar button,footer button{padding:0 9px;font-size:13px;gap:7px;min-height:39px;font-weight:550;color:#dbe8f5;border-radius:7px;cursor:pointer}
+.bar button:disabled,footer button:disabled{opacity:.42;cursor:default}
 .bar button svg,.dock button svg{color:#a3cadd}
 .bar button[data-open],footer button[data-open]{box-shadow:inset 0 -2px var(--aqua)}
-.bar button[data-active],footer button[data-active]{background:#77e9df20;color:var(--aqua)}
-.bar button:disabled{opacity:.4}
-footer{position:fixed;z-index:2;bottom:max(11px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-direction:column;max-width:97vw;width:max-content;gap:8px;pointer-events:none}
-footer .tip{background:#04101ee6;border-radius:12px;padding:2px 10px;color:#d7ebf8;text-align:center;font-size:12px;letter-spacing:.035em;text-shadow:0 1px 4px #000,0 1px 8px #000}
-.dock{padding:4px 7px;pointer-events:auto}
-.dock .clock{font:600 14px ui-monospace,monospace;gap:12px}
-.clock span{font:550 13px system-ui,sans-serif}
+.bar button[data-active],footer button[data-active],.bar button[aria-pressed=true]{background:#77e9df20;color:var(--aqua)}
+.bar button:enabled:hover,footer button:enabled:hover{background-color:#9bd9ff1b;color:#fff}
+.bar button:focus-visible,footer button:focus-visible{box-shadow:inset 0 0 0 2px var(--aqua)}
+.bar .history>button{width:38px;padding:0;position:relative}
+.history>button span{display:none}
+.line{width:1px;height:23px;background:#9dc4e433;display:block;margin:0 5px}
+footer{z-index:4;bottom:0;height:var(--foot);padding-bottom:env(safe-area-inset-bottom);
+  border-top:1px solid #8bbde43b;box-shadow:0 -4px 25px #02082061}
+.dock .clock{white-space:nowrap;font:650 14px ui-monospace,monospace;gap:10px;border:1px solid #7698c138;background:#030b1c99;padding-inline:13px}
 .clock em{font:600 12px system-ui,sans-serif;color:#ffda93}
 .clock[data-running] em{color:var(--aqua)}
-.dock .line{margin:0 3px}
-.toast{position:fixed;z-index:9;bottom:87px;left:50%;transform:translateX(-50%);pointer-events:none;max-width:min(500px,90vw);background:#102537ef;border:1px solid #83f3df80;border-radius:9px;padding:10px 15px;overflow-wrap:anywhere}
+footer .orders,.toast{position:fixed;z-index:9;bottom:calc(var(--foot) + 12px);left:50%;transform:translateX(-50%);max-width:min(500px,90vw);background:#102537fa;border:1px solid #83f3df80;border-radius:9px;padding:9px 14px;overflow-wrap:anywhere;box-shadow:0 4px 18px #01061780}
+footer .orders{color:var(--aqua);min-height:32px}
+.toast{pointer-events:none}
 .toast.error{border-color:#ffb697;color:#ffd1bd}
-desktop-window:not([floating]){
- top:max(74px,env(safe-area-inset-top) + 60px);
- left:clamp(8px,14px + var(--desktop-slot)*14px,100vw - var(--window-width) - 8px);
- --window-height:calc(100dvh - 90px)
+/* The desktop itself bounds drag and resize. Both toolbars stay in reach. */
+desktop-window{
+  position:absolute;
+  --window-height:min(var(--arranged-height,100dvh),100dvh - var(--head) - var(--foot) - 16px)!important;
+  border-radius:var(--radius);box-shadow:0 10px 32px #0007;
 }
-#desktop-system:not([floating]){left:max(8px,100vw - var(--window-width) - 18px)}
-#desktop-orbit:not([floating]){left:14px}
+desktop-window[front]{box-shadow:0 16px 48px #0009,0 0 0 1px #a0f4ed67;--rim:.36}
+desktop-window:not([floating]){top:8px;left:clamp(8px,var(--offset,14px),100vw - var(--window-width) - 8px)}
+desktop-window[data-side=right]:not([floating]){left:max(8px,100vw - var(--window-width) - var(--offset,14px))}
 .instrument{
   --mark:#86f8de;--plate:#10283d;container-type:inline-size;display:grid;
   grid-template-columns:minmax(0,1fr);align-content:start;gap:11px;padding:14px;
@@ -171,42 +191,69 @@ desktop-window:not([floating]){
 .rank{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,54px);font-size:13px;gap:4px;text-align:right}
 .rank span:first-child{text-align:left}
 event-viewer{height:min(520px,100dvh - 145px)}
-.history button span{display:none}
 .timeline{overflow:auto;max-height:40dvh;scrollbar-width:thin}
 .timeline button{display:grid;justify-items:start;justify-content:stretch;text-align:left;gap:3px}
 .timeline button[data-current]{border-left:4px solid var(--mark)}
 .timeline button[data-off]{opacity:.73}
 .changes{margin:0;white-space:pre-wrap;max-height:130px;overflow:auto;scrollbar-width:thin}
 @container(max-width:315px){.instrument .rank{grid-template-columns:minmax(0,1fr) repeat(3,43px);font-size:12px}}
-@media(max-width:1170px){
- .bar button{padding:0 6px}
- .bar .brand{font-size:17px}
- .pins button span{display:none}
- .pins button{width:38px}
+@media(max-width:1310px){
+  .bar,.pins,.dock{gap:2px}
+  .pins button,.dock button{padding-inline:7px}
+  .brand{font-size:17px;gap:5px}
 }
-@media(max-width:810px){
- .bar{width:calc(100vw - 20px);justify-content:space-between;gap:5px}
- .pins button:nth-child(n+5),.bar .wide{display:none}
- .dock button{padding:0 7px}
+@media(max-width:1210px){
+  .pins button{width:auto;min-width:62px;font-size:11px;flex-direction:column;gap:3px;min-height:48px}
+  .pins button span{white-space:nowrap}
+  .pins button svg{width:19px;height:19px}
+  .dock>button span{display:none}
 }
-footer .orders{pointer-events:auto;color:#9df5dc;overflow-wrap:anywhere;min-height:27px}
-@media(max-width:730px){.dock button span{display:none}.dock{gap:2px}.dock .clock{gap:5px}}
+@media(max-width:990px){
+  .bar,footer{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+  .bar{grid-template-columns:auto 1fr auto}
+  .pins{justify-content:center}
+  .pins button{min-width:38px;padding-inline:6px}
+  .pins button span{display:none}
+  footer button{padding-inline:6px}
+  .dock,.map-tools{gap:1px}
+  .dock .clock{padding-inline:8px;gap:6px}
+  .line{margin-inline:3px}
+}
+@media(max-width:760px){
+  .pins button:nth-child(n+5){display:none}
+  footer{display:flex;justify-content:space-evenly;gap:4px}
+  .dock{flex:1;justify-content:space-between}
+  .dock>.line{display:none}
+  .dock .clock svg{display:none}
+  .dock .clock{font-size:13px}
+}
 @media(max-width:575px){
- .pins{display:none}
- .bar .brand{font-size:19px;margin-right:auto}
- .history{gap:0}
- .history button{width:36px}
- .dock{gap:1px}
- .dock button{min-height:40px}
- footer .tip{font-size:11px;letter-spacing:0}
- .dock button span{display:none}
- .dock .clock{gap:6px;font-size:13px}
- .instrument{padding:11px}
- .instrument :is(input,select){font-size:16px}
- desktop-window:not([floating]),#desktop-orbit:not([floating]),#desktop-system:not([floating]){left:8px;top:68px;--window-height:calc(100dvh - 78px)}
+  .bar{display:flex;justify-content:space-between}
+  .bar .history>button{width:34px}
+  .pins{display:none}
+  .instrument{padding:11px}
+  .instrument :is(input,select){font-size:16px}
+  desktop-window:not([floating]){--offset:8px}
 }
-@media(max-width:370px){.bar .brand{font-size:16px}.history button{width:30px}.dock button{padding:0 4px}.dock .clock svg{display:none}.dock .line{display:none}}
-@media(max-height:510px){.bar{top:4px;min-height:42px}footer .tip{display:none}footer{bottom:3px}desktop-window:not([floating]){top:55px;--window-height:calc(100dvh - 62px)}}
+@media(max-width:415px){
+  footer button{padding-inline:4px;min-width:31px}
+  .history>.line{display:none}
+  .brand{font-size:16px}
+}
+@media(max-width:360px){
+  .bar .history>button{width:31px}
+  .bar,.brand{gap:0}
+  .brand{font-size:14px}
+  .brand b{margin-right:1px}
+  .dock .clock{padding-inline:4px;gap:4px;font-size:11px}
+  footer button{min-width:29px;padding-inline:3px}
+  .clock em{font-size:11px}
+  .bar,footer{padding-inline:5px}
+}
+@media(max-height:510px){
+  :host{--head:calc(48px + env(safe-area-inset-top));--foot:calc(46px + env(safe-area-inset-bottom))}
+  .bar instrument-menu::after{display:none}
+}
 @media(pointer:coarse){.instrument :is(button,select){min-height:44px}}
 `
 
@@ -225,7 +272,15 @@ function home(g: Galaxy) {
 }
 
 export class FourXDesktop extends LitElement implements Desk {
-  static override styles = [...foundation, styles, financeStyles]
+  static override styles = [
+    ...foundation,
+    styles,
+    financeStyles,
+    instrumentStyles,
+    mapStyles,
+    overviewStyles,
+    windowStyles,
+  ]
   readonly desktop = new Desktop(this, () =>
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
@@ -278,6 +333,11 @@ export class FourXDesktop extends LitElement implements Desk {
     this.system = home(initial)
     this.app.info('4XSimulator ready', initial.systems.length + ' systems · Seed ' + initial.seed)
     this.record(initial)
+    this.addEventListener('size-window', e => {
+      // A manual resize releases a previous tile's height cap.
+      if ((e as CustomEvent).detail && e.target instanceof HTMLElement)
+        e.target.closest('desktop-window')?.style.removeProperty('--arranged-height')
+    })
     this.addEventListener('keydown', e => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return
       const target = e.composedPath()[0]
@@ -484,10 +544,28 @@ export class FourXDesktop extends LitElement implements Desk {
     void this.open('orbit')
   }
   async open(id: string) {
+    const isNew = !this.desktop.isOpen(id)
     this.masked = false
     this.requestUpdate()
     await this.desktop.open(id)
+    if (isNew) this.positionWindow(id)
     this.app.info('Opened ' + (this.desktop.apps.find(a => a.id === id)?.title ?? id))
+  }
+  // Open the next inspector on the less crowded side. Keep the two orbit
+  // inspectors opposite each other and never relocate a window on focus.
+  private positionWindow(id: string) {
+    const target = this.renderRoot.querySelector<HTMLElement>('#desktop-' + id)
+    if (!target) return
+    let right = 0,
+      left = 0
+    for (const other of this.renderRoot.querySelectorAll<HTMLElement>('desktop-window')) {
+      if (other === target) continue
+      if (other.offsetLeft + other.offsetWidth / 2 > this.clientWidth / 2) right++
+      else left++
+    }
+    const onRight = id === 'system' || (id !== 'orbit' && left > right)
+    target.dataset.side = onRight ? 'right' : 'left'
+    target.style.setProperty('--offset', 12 + ((onRight ? right : left) % 5) * 26 + 'px')
   }
   private inform(message: string, error = false) {
     clearTimeout(this.timeout)
@@ -838,21 +916,24 @@ export class FourXDesktop extends LitElement implements Desk {
     const app = this.desktop.apps.find(a => a.id === id)!
     return html`<button title=${app.title} aria-label=${app.title} ?data-open=${this.desktop.isOpen(id)}
     ?data-active=${!this.masked && this.desktop.active === id} @click=${() => this.open(id)}>
-    ${icon(app.icon, 17)}<span>${app.title}</span></button>`
+    ${shortcut(id) ?? icon(app.icon, 17)}<span>${app.title}</span></button>`
   }
   protected override render() {
     const ship = this.game.fleets.find(v => v.id === this.ship)
     const touch = matchMedia('(pointer:coarse)').matches
     return html`<canvas id="wallpaper" tabindex="0" aria-label="Galaxy map. Drag to pan, right-drag to tilt, click a star or ship, Enter to inspect."></canvas>
-  <nav class="glass bar" aria-label="Galaxy apps">
-   <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
+  <canvas id="chart-ink" aria-hidden="true"></canvas>
+  <nav class="bar" aria-label="Galaxy apps">
+   <div class="brand"><instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
-   <span class="brand"><b>4X</b>Simulator</span>
+   <span><b>4X</b>Simulator</span></div>
    <div class="pins">${['factions', 'galaxy', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>
     <button title="Redo" aria-label="Redo" ?disabled=${!this.history.canRedo} @click=${() => this.travel('redo')}>${icon('redo', 17)}</button>
+    <i class="line"></i>
+    ${windowSwitcher(this, this.desktop, id => this.open(id), this.masked)}
     <button title="Hide or restore windows" aria-label="Desktop" aria-pressed=${this.masked} @click=${() => {
       this.masked = !this.masked
       this.app.info(this.masked ? 'Hid desktop windows' : 'Restored desktop windows')
@@ -863,14 +944,16 @@ export class FourXDesktop extends LitElement implements Desk {
    </div>
   </nav>
   <footer>
-   ${ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : touch ? 'Hold for quick view · Drag to pan · Pinch to zoom' : 'Hover for quick view · Drag to pan · Right-drag to tilt · Scroll to zoom'}</span>`}
-   <div class="glass dock">
+   ${selection(this, this.bridge)}
+   ${ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : nothing}
+   <div class="dock">
     ${this.pin('bridge')}${this.pin('graphics')}<i class="line"></i>
     <button class="clock" ?data-running=${!!this.speed} ?data-open=${this.desktop.isOpen('time')}
      aria-label="Simulation" title="Simulation · Advance or pause time" @click=${() => this.open('time')}>
-     ${icon('clock', 16)}<span>Simulation</span> ${date(this.game.turn)} <em>${this.speed ? this.speed + '×' : 'Paused'}</em></button>
+     ${icon('clock', 16)} ${date(this.game.turn)} <em>${this.speed ? this.speed + '×' : 'Paused'}</em></button>
     <i class="line"></i>${this.pin('starships')}${this.pin('system')}
    </div>
+   ${mapTools(this, this.bridge)}
   </footer>
   ${this.desktop.windows(this.masked)}
   ${this.message ? html`<div class=${this.error ? 'toast error' : 'toast'} role="status">${this.message}</div>` : nothing}`

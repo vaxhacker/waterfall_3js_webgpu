@@ -53,7 +53,17 @@
 		"./institutions-ui": "./institutions-ui.ts",
 		"./society": "./society.ts",
 		"./finance": "./finance.ts",
-		"./finance-ui": "./finance-ui.ts"
+		"./finance-ui": "./finance-ui.ts",
+		"./chart-ink": "./chart-ink.ts",
+		"./stellar": "./stellar.ts",
+		"./borders": "./borders.ts",
+		"./lettering": "./lettering.ts",
+		"./routes": "./routes.ts",
+		"./peek": "./peek.ts",
+		"./navigator": "./navigator.ts",
+		"./windows": "./windows.ts",
+		"./instruments": "./instruments.ts",
+		"./map-tools": "./map-tools.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -112,6 +122,16 @@
 		"institutions-ui.ts",
 		"society.ts",
 		"finance.ts",
-		"finance-ui.ts"
+		"finance-ui.ts",
+		"chart-ink.ts",
+		"stellar.ts",
+		"borders.ts",
+		"lettering.ts",
+		"routes.ts",
+		"peek.ts",
+		"navigator.ts",
+		"windows.ts",
+		"instruments.ts",
+		"map-tools.ts"
 	]
 }
