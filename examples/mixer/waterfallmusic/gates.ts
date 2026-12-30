@@ -110,7 +110,7 @@ export class InstrumentInputs {
  * lookahead and never decide whether an individual note will sound. */
 export class MidiGates {
   private routed = new Set<InputId>()
-  private strips = new Map<AudioParam, Edge[]>()
+  private strips = new Map<AudioParam, { current: Edge[]; next?: Edge[] }>()
   private until = 0
   private dirty = true
   private invalidate = () => {
@@ -125,6 +125,7 @@ export class MidiGates {
     readonly stop = Infinity,
   ) {
     project.sequence.addEventListener('change', this.invalidate)
+    project.sequence.addEventListener('generator-recall', this.invalidate)
     project.addEventListener('gate-change', this.invalidate)
     this.schedule()
   }
@@ -151,13 +152,17 @@ export class MidiGates {
       this.routed = new Set(routes.keys())
       if (!routes.size) return
       const messages = sequence.messages()
-      const cache = new Map<number, Edge[]>()
+      const upcoming = sequence.nextLap(() => sequence.messages())
+      const cache = new Map<number, { current: Edge[]; next?: Edge[] }>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(nativeBus(id))
         const destination = this.mixer.input(this.project.destination(ch, nativeBus(id)))
         if (!strip || !destination) throw Error('No input on ' + id)
         const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan, id)
-        const edges = cache.get(ch) ?? gateEnvelope(ch, messages)
+        const edges = cache.get(ch) ?? {
+          current: gateEnvelope(ch, messages),
+          next: upcoming && gateEnvelope(ch, upcoming),
+        }
         cache.set(ch, edges)
         this.strips.set(gain, edges)
         gain.setValueAtTime(0, now)
@@ -169,9 +174,11 @@ export class MidiGates {
     if (from >= end) return
     const span = sequence.seconds
     const first = Math.floor((from - this.origin) / span)
-    for (const [gain, edges] of this.strips) {
+    const lap = Math.floor((Math.max(this.start, now) - this.origin) / span)
+    for (const [gain, envelope] of this.strips) {
       for (let i = first; this.origin + i * span < end; i++) {
         const start = this.origin + i * span
+        const edges = i > lap && envelope.next ? envelope.next : envelope.current
         let current = 0
         for (const { seconds, level } of edges) {
           const at = start + seconds
@@ -188,6 +195,7 @@ export class MidiGates {
   }
   close() {
     this.project.sequence.removeEventListener('change', this.invalidate)
+    this.project.sequence.removeEventListener('generator-recall', this.invalidate)
     this.project.removeEventListener('gate-change', this.invalidate)
     this.release()
     for (const bus of this.routed) {

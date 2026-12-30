@@ -33,7 +33,7 @@ function clips(
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
-function renderParts(song: MusicProject, sources = song) {
+function renderParts(song: MusicProject, sources: MusicProject, loop: boolean) {
   const rendered: RenderedPart[] = [
     {
       source: 'Wf33',
@@ -43,7 +43,7 @@ function renderParts(song: MusicProject, sources = song) {
   ]
   const sampler = sources.sampler.render(song.sequence)
   if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
-  return { song, score: song.sequence, voices: renderDevices(song, sources, rendered) }
+  return { song, score: song.sequence, voices: renderDevices(song, sources, rendered, loop) }
 }
 function startParts(
   mix: PatchBay,
@@ -115,6 +115,12 @@ export class MusicTransport extends EventTarget {
   private readonly invalidateNotes = () => {
     this.activePatch = undefined
   }
+  private readonly recallEdited = () => {
+    const ctx = this.project.audio.context
+    if (!this.playing || !ctx || !this.clock) return
+    this.midi.schedule(this.clock, ctx.currentTime)
+    this.gates?.schedule()
+  }
   private stopVoice: (() => void) | undefined
   private voices: ReturnType<typeof clips> | undefined
   private span: number
@@ -136,6 +142,7 @@ export class MusicTransport extends EventTarget {
     project.clips.events.addEventListener('preview', this.beforePreview)
     project.clips.events.addEventListener('clips-change', this.clipsChanged)
     project.sequence.addEventListener('change', this.invalidateNotes)
+    project.sequence.addEventListener('generator-recall', this.recallEdited)
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
   }
@@ -217,7 +224,7 @@ export class MusicTransport extends EventTarget {
       const patch = this.project.receiver.staticPatch(this.project.performance)
       if (patch !== undefined && this.activePatch === patch) return
       this.activePatch = patch
-      const parts = renderParts(this.project)
+      const parts = renderParts(this.project, this.project, this.repeat || this.duration > this.span)
       const refresh = startParts(
         this.project.audio,
         ctx,
@@ -244,6 +251,7 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
+    this.project.sequence.advanceGenerators(t)
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.voices?.schedule()
@@ -268,8 +276,9 @@ export class MusicTransport extends EventTarget {
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
+      this.project.sequence.advanceGenerators(this.offset)
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
-      const parts = renderParts(this.project)
+      const parts = renderParts(this.project, this.project, this.repeat || this.duration > this.span)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055
       const origin = this.start - this.offset
@@ -347,6 +356,7 @@ export class MusicTransport extends EventTarget {
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
+    this.project.sequence.removeEventListener('generator-recall', this.recallEdited)
     this.project.sampler.removeEventListener('change', this.invalidateNotes)
     this.project.removeEventListener('change', this.edited)
   }
@@ -387,7 +397,14 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   try {
     update()
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
-    releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
+    releaseParts = startParts(
+      mix,
+      ctx,
+      renderParts(song, project, seconds > song.sequence.seconds),
+      0,
+      0,
+      seconds,
+    )
     release = clips(mix, ctx, song.instruments, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can

@@ -210,7 +210,7 @@ function render(values: Patch, f: AudioFrame) {
     const turn = (Math.sin((tau * hit.at) / (span * p.tide!)) * p.motion!) / 100
     const duration = ((0.06 + 0.047 * read(p.decay!, lane)) * p.sustain!) / 100
     const voiceFrames = Math.ceil(rate * duration + step * hit.length * 0.34)
-    const body = Math.min(size - start, voiceFrames)
+    const body = Math.min(f.loop ? size : size - start, voiceFrames)
     const fade = Math.exp(-5 / Math.max(1, voiceFrames))
     const width = Math.min(body, Math.round(rate * (0.011 + 0.018 * read(p.window!, lane))))
     const send = p.dry! & (1 << lane) ? 0 : read(p.send!, lane) / 3
@@ -230,7 +230,7 @@ function render(values: Patch, f: AudioFrame) {
       const tone = Math.sin(phase + fm * partial * (0.15 * env + 1.7 * bend)) * (1 - ring + ring * partial)
       const value = tone * drive
       const sound = (attack * env * value) / Math.sqrt(1 + value * value)
-      const t = start + k
+      const t = (start + k) % size
       left[t] = left[t]! + sound * dryL
       right[t] = right[t]! + sound * dryR
       if (k < width) grain[k] = sound
@@ -247,18 +247,18 @@ function render(values: Patch, f: AudioFrame) {
     let gain = wet * trim
     for (let echo = 1; echo <= 4 && gain > 0.0001; echo++) {
       const origin = start + lag * echo
-      if (origin >= size) break
+      if ((f.loop ? lag * echo : origin) >= size) break
       const side = echo % 2 ? 1 - pan : pan
       const gainL = Math.sqrt(1 - side) * gain,
         gainR = Math.sqrt(side) * gain
       let lp = 0
-      for (let j = 0; j < grainFrames && origin + j < size; j++) {
+      for (let j = 0; j < grainFrames && (f.loop || origin + j < size); j++) {
         const index = j * speed
         const a = Math.min(width - 2, Math.floor(index))
         const sample = grain[a]! + (grain[a + 1]! - grain[a]!) * (index - a)
         lp += alpha * (sample - lp)
         const value = lp * Math.min(1, ((grainFrames - j - 1) * 6) / grainFrames)
-        const t = origin + j
+        const t = (origin + j) % size
         left[t] = left[t]! + value * gainL
         right[t] = right[t]! + value * gainR
       }
@@ -266,7 +266,8 @@ function render(values: Patch, f: AudioFrame) {
     }
   }
   for (let i = 0; i < size; i++) {
-    const gain = Math.min(1, ((size - 1 - i) * 350) / rate) / Math.sqrt(1 + left[i]! ** 2 + right[i]! ** 2)
+    const edge = f.loop ? 1 : Math.min(1, ((size - 1 - i) * 350) / rate)
+    const gain = edge / Math.sqrt(1 + left[i]! ** 2 + right[i]! ** 2)
     left[i] = left[i]! * gain
     right[i] = right[i]! * gain
   }
@@ -452,7 +453,7 @@ export const device: Device = {
   kind: 'generator',
   surface: '#10241f',
   accent: '#c7ec7f',
-  help: 'Leaves seed eight percussion voices. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
+  help: 'Replaces this channel’s step notes. Leaves seed eight percussion voices. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
   dials,
   presets: [
     { name: 'Woodland', patch: { ...garden } },

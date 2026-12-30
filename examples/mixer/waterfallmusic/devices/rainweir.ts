@@ -113,7 +113,7 @@ function sound(p: Patch, frame: AudioFrame) {
     const motion = pitched && p.wander ? offsets[snare ? 1 : 0] : undefined
     const start = Math.round((hit.at * rate * 15) / frame.tempo)
     const duration = p.tail! * 0.001 * (pitched ? 1.35 : reply ? (snare ? 0.33 : 0.64) : snare ? 0.78 : 1)
-    const count = Math.min(frames - start, Math.ceil(duration * rate))
+    const count = Math.min(frame.loop ? frames : frames - start, Math.ceil(duration * rate))
     const base = root * 2 ** ((hit.note - 69) / 12)
     const hz = Math.min(rate * 0.18, base * (kick ? 0.8 : pitched ? 1 : reply ? 2.8 : 2.25))
     const pan = (snare ? 1 : -1) * (reply ? 0.43 : 0.08)
@@ -160,8 +160,10 @@ function sound(p: Patch, frame: AudioFrame) {
         const burst = t < 0.028 ? 0.55 + 0.45 * Math.cos(t * tau * 88) : 0.42
         sample = (2.3 * grit + 0.25 * skin) * burst
       }
-      left[start + i] = left[start + i]! + sample * envelope * leftGain
-      right[start + i] = right[start + i]! + sample * envelope * rightGain
+      // While the pass repeats, a tail that crosses the end rings on over the first beats.
+      const to = (start + i) % frames
+      left[to] = left[to]! + sample * envelope * leftGain
+      right[to] = right[to]! + sample * envelope * rightGain
     }
   }
   // A rounded bend mixes in at the sum, with a fixed ceiling for coincident hits.
@@ -298,7 +300,7 @@ export const device: Device = {
   kind: 'generator',
   surface: '#0a1926',
   accent: '#75f4e1',
-  help: 'The outer ring holds the kick and the inner ring holds the snare. Shift the accents around each pulse. Higher splits favor replies. Set Snare period to zero to mute it. Tap notes to make a custom bell scale. Wander shifts the bells every Hold interval and Slew smooths each shift.',
+  help: 'Replaces this channel’s step notes. The outer ring holds the kick and the inner ring holds the snare. Shift the accents around each pulse. Higher splits favor replies. Set Snare period to zero to mute it. Tap notes to make a custom bell scale. Wander shifts the bells every Hold interval and Slew smooths each shift.',
   dials: [
     { key: 'pulse', label: 'Kick period', min: 1, max: 16, step: 1, value: 4, unit: 'steps' },
     { key: 'kickOrbit', label: 'Kick spacing', min: 1, max: 16, step: 1, value: 7, unit: 'steps' },

@@ -141,7 +141,7 @@ function process(p: Patch, score: Score) {
   if (!env.notes.length) return { notes, controls: original }
   const begin = Math.min(...env.notes.map(n => n.start))
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
-  // One place per output is kept for the resting value at the end of the pass.
+  // Reserve the last controller event of each route for its resting value.
   const limit = Math.floor((1024 - pass.length) / map.size) - 1
   if (limit < 2) return { notes, controls: original }
   for (const e of original) if (map.has(e.cc) && e.at >= begin) env.marks.add(e.at)
@@ -160,6 +160,7 @@ function process(p: Patch, score: Score) {
     let current = p.base!,
       index = 0,
       last = -1
+
     const depth = p.amount! * 0.01 * gain
     const level = (v: number) => {
       const wave = p.mode === 1 ? 2 * v - 1 : v
@@ -176,7 +177,6 @@ function process(p: Patch, score: Score) {
       if (last !== value) controls.push({ at, cc, value })
       last = value
     }
-    // The loop can cut a release short. Rest before the next pass rather than hold that value.
     if (last !== level(0))
       controls.push({ at: Math.max(score.length - 1 / 64, points.at(-1)!), cc, value: level(0) })
   }

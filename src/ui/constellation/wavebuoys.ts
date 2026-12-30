@@ -140,7 +140,7 @@ function choice(state: Face, key: string, label: string, options: string[]) {
     const edit = { [key]: Number((e.currentTarget as HTMLSelectElement).value) }
     change(key === 'wave' ? retime(p, tick, edit) : edit)
   }}>
-    ${options.map((text, i) => html`<option value=${i} ?selected=${p[key] === i}>${text}</option>`)}
+    ${options.map((text, i) => html`<option value=${i} .selected=${p[key] === i}>${text}</option>`)}
   </select>`
 }
 
@@ -172,7 +172,7 @@ function socket(state: Face, i: number) {
       <output style="min-width:32px;text-align:right;font:12px monospace">${v}%</output>
       <select aria-label=${name + ' source'} style=${select}
         @change=${(e: Event) => change({ ['source' + i]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${buoys.map(n => html`<option value=${n + 1} ?selected=${source === n + 1}>Buoy ${n + 1}</option>`)}
+        ${buoys.map(n => html`<option value=${n + 1} .selected=${source === n + 1}>Buoy ${n + 1}</option>`)}
       </select>
     </div>
     <div style="display:flex;gap:11px;min-width:0">

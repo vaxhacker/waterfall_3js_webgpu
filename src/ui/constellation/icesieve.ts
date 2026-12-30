@@ -183,7 +183,7 @@ function switches({ patch: p, change }: Face) {
       <select aria-label="FFT size" style="padding:3px;font-weight:700;outline-color:#a13c54;color:#0b365a;background:#edfffb;
         box-shadow:0 2px 1px #08265166;border-radius:7px;border-color:#165583;min-height:35px"
         @change=${(e: Event) => change(resizeBins(p, (e.currentTarget as HTMLSelectElement).selectedIndex))}>
-        ${windows.map((n, i) => html`<option ?selected=${i === p.size}>${n}</option>`)}
+        ${windows.map((n, i) => html`<option .selected=${i === p.size}>${n}</option>`)}
       </select>
     </label>
     <button type="button" style=${key(!!p.delta)} aria-pressed=${!!p.delta}
