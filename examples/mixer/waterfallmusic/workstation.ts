@@ -50,6 +50,7 @@ import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/con
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
+import '@waterfallmusic/sdk/piano-roll'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
@@ -127,6 +128,7 @@ export function createWorkstation(
   shell.shortcuts = [
     'midi',
     'steps',
+    'piano-roll',
     'mixer',
     'wf33',
     'agate',
@@ -150,7 +152,7 @@ export function createWorkstation(
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
-    html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}${appearance.tips()}`
+    html`<music-input-status .transport=${transport}></music-input-status>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
     ?projection=${projection} class=${projection ? 'backdrop' : ''} ?inert=${projection}
@@ -195,7 +197,9 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
+          <music-toolbar slot="transport" .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
+        </midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -204,6 +208,13 @@ export function createWorkstation(
       width: 1034,
       view: () => html`<midi-step-editor .sequence=${sequence} .project=${project}
       .receiver=${receiver} .transport=${transport} .print=${print}></midi-step-editor>`,
+    },
+    {
+      id: 'piano-roll',
+      title: 'Piano Roll',
+      icon: 'gallery',
+      width: 870,
+      view: () => html`<piano-roll .transport=${transport}></piano-roll>`,
     },
     {
       id: 'notes',

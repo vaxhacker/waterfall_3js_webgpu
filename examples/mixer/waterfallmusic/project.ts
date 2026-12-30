@@ -61,6 +61,9 @@ export class Px24M extends StepSequence {
   constructor(private readonly readSwing: () => number = () => 0) {
     super()
   }
+  override get rollSwing() {
+    return this.readSwing()
+  }
   private readonly transportGrid = { ...initialPattern(), sync: true }
   sixteenth(seconds: number) {
     const t = this.patternTime(seconds)

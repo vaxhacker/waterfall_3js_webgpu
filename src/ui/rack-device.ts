@@ -137,7 +137,8 @@ export class RackDevice extends LitElement {
 
   reveal(block: ScrollLogicalPosition = 'nearest') {
     this.scrollIntoView({ block, inline: 'nearest', behavior: 'instant' })
-    this.renderRoot.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    const controls = this.track === undefined ? this : this.renderRoot
+    controls.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
   }
 
   private toggle() {
@@ -145,14 +146,15 @@ export class RackDevice extends LitElement {
   }
 
   protected override render() {
+    const audio = this.track !== undefined
     const point = `${this.heading} output${this.track === 'Master' ? '' : ' before fader'}`
     return html`<header ?data-fixed=${this.offset === undefined} ?data-movable=${(this.length ?? 0) > 1} @pointerdown=${this.begin} @pointermove=${this.over}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end} @dblclick=${(
         event: MouseEvent,
       ) => {
-        if (!(event.target as Element).closest('button')) this.toggle()
+        if (audio && !(event.target as Element).closest('button')) this.toggle()
       }}>
-      <button type="button" aria-controls="face" aria-expanded=${!this.folded}
+      ${audio ? html`<button type="button" aria-controls="face" aria-expanded=${!this.folded}
         aria-label=${(this.folded ? 'Expand ' : 'Fold ') + this.heading}
         @click=${(event: MouseEvent) => {
           if (event.detail <= 1) this.toggle()
@@ -161,9 +163,9 @@ export class RackDevice extends LitElement {
           <path d="m3 5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7"/>
         </svg>
       </button>
-      <span>${String(this.number).padStart(2, '0')}</span>
+      <span>${String(this.number).padStart(2, '0')}</span>` : nothing}
       <div class="heading">
-        <h3>${this.heading}</h3><small class="role">${this.offset === undefined ? 'Fixed' : 'Insert'}</small>
+        <h3>${this.heading}</h3>${audio ? html`<small class="role">${this.offset === undefined ? 'Fixed' : 'Insert'}</small>` : nothing}
         ${this.track===undefined ?html`<slot name="status"></slot>`:html`<stereo-meter compact .bus=${this.track} .stage=${this.stage} .reader=${this.reader}
           .label=${point} title=${`${point} · L/R peak in dBFS`}></stereo-meter>`}
       </div>
@@ -198,7 +200,7 @@ export class RackDevice extends LitElement {
           @click=${() => emit(this, 'remove-device', this.heading)}>−</button>`
       }</div>
     </header>
-    <div id="face" ?hidden=${this.folded}><slot></slot></div>`
+    <div id="face" ?hidden=${audio && this.folded}><slot></slot></div>`
   }
 }
 customElements.define('rack-device', RackDevice)

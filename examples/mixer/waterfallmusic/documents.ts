@@ -22,11 +22,11 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { readJSON } from '@waterfallsim/studio/ui/json-files'
 
-/** File version 1. Arrays start at track/channel 1. Keep all 24 cells, including
+/** Version 2 adds installed or parked Piano Rolls. Keep all 24 cells, including
  * rests and steps outside the current loop. Inputs are bus IDs, never port IDs. */
 export interface MusicSong {
   format: 'WaterfallMusic'
-  version: 1
+  version: 1 | 2
   tempo: number
   length: number
   loop: boolean
@@ -94,6 +94,10 @@ function score(sequence: Px24M) {
   }
 }
 
+function songVersion(chains: readonly MidiChain[]): MusicSong['version'] {
+  return chains.some(chain => chain.order.includes('piano-roll') || chain.roll !== undefined) ? 2 : 1
+}
+
 function checkSize(text: string) {
   if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
     throw RangeError('Choose a WaterfallMusic file up to 8 MB.')
@@ -125,12 +129,16 @@ function readSong(text: string) {
       throw TypeError('Invalid song data.')
     return value
   })
-  // Older files mixed each receiver on its instrument strip.
-  if (object(song) && !Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
-  if (object(song) && !Object.hasOwn(song, 'audioTo')) song.audioTo = channelNumbers.map(() => 'source')
+  if (!object(song) || song.format !== 'WaterfallMusic' || (song.version !== 1 && song.version !== 2))
+    throw TypeError('Choose a WaterfallMusic version 1 or 2 song.')
+  // Migrate missing routing only for older desks. A v2 file must include all
+  // routing explicitly so no channel inherits state from the previous song.
+  const legacy = song.version === 1
+  if (legacy && !Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
+  if (legacy && !Object.hasOwn(song, 'audioTo')) song.audioTo = channelNumbers.map(() => 'source')
   if (
     !fields(song, [
-      ...(object(song) && Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
+      ...(!legacy || Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
       'chains',
       'audioTo',
       'format',
@@ -143,11 +151,9 @@ function readSong(text: string) {
       'tracks',
       'inputs',
       'settings',
-    ]) ||
-    song.format !== 'WaterfallMusic' ||
-    song.version !== 1
+    ])
   )
-    throw TypeError('Choose a WaterfallMusic version 1 song.')
+    throw TypeError('Incomplete or unexpected WaterfallMusic fields.')
   if (
     typeof song.loop !== 'boolean' ||
     !Number.isFinite(song.concertA) ||
@@ -156,7 +162,7 @@ function readSong(text: string) {
   )
     throw RangeError('Invalid loop or tuning.')
   // Earlier songs had native bus inputs only. New rack instruments start unpatched.
-  if (object(song.inputs)) {
+  if (legacy && object(song.inputs)) {
     for (const { id } of rackInstruments) if (!Object.hasOwn(song.inputs, id)) song.inputs[id] = 0
   }
   if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
@@ -187,7 +193,7 @@ function readSong(text: string) {
     checkDestination(song.audioTo[n - 1]!)
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
-    if (!Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
+    if (legacy && !Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
     const { steps: cells, pattern, effects, generator, ...track } = saved
     if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
@@ -197,10 +203,12 @@ function readSong(text: string) {
     sequence.setPattern(n, pattern)
     // readPattern has already validated the retired field. Ignore only that
     // field when comparing the original v1 save with the canonical score.
-    if ('swing' in pattern) delete pattern.swing
+    if (legacy && 'swing' in pattern) delete pattern.swing
     for (const [index, cell] of cells.entries()) sequence.setStep(n, index + 1, cell)
   }
   const checked = score(sequence)
+  if (song.version !== songVersion(checked.chains))
+    throw TypeError('Song version does not match the Piano Roll data.')
   if (
     !same(checked.chains, song.chains) ||
     !same(checked.channels, song.channels) ||
@@ -252,12 +260,13 @@ export class MusicDocuments extends EventTarget {
 
   private snapshot(): MusicSong {
     const { sequence, receiver } = this.project
+    const saved = score(sequence)
     const patch = receiver.authored
     const changes = patchKeys.filter(key => !same(patch[key], defaults[key]))
     return {
       format: 'WaterfallMusic',
-      version: 1,
-      ...score(sequence),
+      version: songVersion(saved.chains),
+      ...saved,
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
@@ -421,7 +430,8 @@ export class SongFiles extends LitElement {
       this.notice = file.name
       this.requestUpdate()
     } catch {
-      if (!signal.aborted) this.reset('Could not open this file. Choose a WaterfallMusic v1 song up to 8 MB.')
+      if (!signal.aborted)
+        this.reset('Could not open file. Choose a WaterfallMusic v1 or v2 song up to 8 MB.')
     }
   }
 
@@ -450,9 +460,10 @@ export class SongFiles extends LitElement {
     const staged = this.pending
     return html`
       ${meter('Current', this.documents.describe())}
-      <p>Song files include all 16 PX-24M tracks, automation, MIDI channels, inputs, instruments,
-        Scripture selections, mixer effects, routing, tuning and timing.</p>
-      <p class="detail">Clips, sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
+      <p>Song files include all 16 PX-24M tracks, automation, Piano Roll takes, MIDI channels, inputs,
+        instruments, Scripture selections, mixer effects, routing, tuning and timing.</p>
+      <p class="detail">Clips, sampler pads, audio recordings, controller bindings and device choices
+        stay on this desk.</p>
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>
       <p role="status">${this.notice}</p>
       ${
