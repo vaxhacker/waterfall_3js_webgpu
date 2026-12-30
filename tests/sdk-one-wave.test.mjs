@@ -17,7 +17,7 @@ const result = await build({
   platform: 'node',
   format: 'esm',
 })
-const { Reader, buildTable, settingsFor, renderWave, WaveHistory, idFor, initialWave, normalizeWave } =
+const { Reader, buildTable, settingsFor, renderWave, WaveHistory, idFor, initialWave, normalizeWave, classicWaveKeys, saveEdits, readEdits } =
   await import(
     'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
   )
@@ -974,7 +974,7 @@ test('Warp leaves ordinary playback and the wavetable attack and sustain unchang
   const p = { transpose: 7, reverse: 1 }
   assert.deepEqual(score({ ...p, ...controls, warp: 0 }), score(p))
   const held = score({ ...p, mode: 2 })
-  for (const warp of [1, 2, 3]) assert.deepEqual(score({ ...p, ...controls, mode: 2, warp }), held)
+  for (const warp of [1, 2, 3, 4]) assert.deepEqual(score({ ...p, ...controls, mode: 2, warp }), held)
 })
 
 test('Warp loops the marked body on beat, excludes the tail and fades at key-up', () => {
@@ -1002,7 +1002,7 @@ test('Warp loops the marked body on beat, excludes the tail and fades at key-up'
 test('Warp output is independent of render block boundaries, with audible style and grain changes', () => {
   const audio = stereo(12000, (i, c) => 0.2 * sine(180 + i / 64, i) + (i % 1301 < 40 ? (c ? 0.4 : -0.4) : 0))
   const p = { warp: 2, warpBeats: 1, grainMs: 32, transpose: -3 }
-  const out = [0, 1, 2].map((warpStyle) => {
+  const out = [0, 1, 2, 3, 4, 5].map((warpStyle) => {
     const config = { ...p, warpStyle }
     const ref = score(config, audio)
     assert.deepEqual(read(begin(config, audio), 24000, 113), ref)
@@ -1010,12 +1010,9 @@ test('Warp output is independent of render block boundaries, with audible style 
     return ref[0]
   })
   const difference = (a, b) => rms(a.map((x, i) => x - b[i]))
-  for (const [i, j] of [
-    [0, 1],
-    [0, 2],
-    [1, 2],
-  ])
-    assert.ok(difference(out[i], out[j]) > 0.001)
+  for (let i = 0; i < out.length; ++i)
+    for (let j = 0; j < i; ++j)
+      assert.ok(difference(out[i], out[j]) > 0.001, 'Indistinguishable algorithms ' + i + ' and ' + j)
   const longer = score({ ...p, warpStyle: 1, grainMs: 84 }, audio)[0]
   assert.ok(difference(out[1], longer) > 0.001)
 })
@@ -1287,4 +1284,79 @@ test('An index well beyond safe integer precision replays exactly', () => {
   assert.equal(a.b72, 1)
   assert.equal(a.b0, -1)
   assert.deepEqual(b, { ...a, b0: 1 })
+})
+
+test('Free stretch uses the trim duration at any tempo and does not detune a transposed note', () => {
+  for (const [warpRatio, transpose] of [[25, 12], [73.5, 0], [225, -12], [800, 7]]) {
+    const p = { warp: 4, warpRatio, transpose, start: 10, end: 90 }
+    const frames = Math.round(19200 * warpRatio / 100)
+    const out = score(p, pure, [hit], 440, 120, frames + 512)
+    warpSpan(out[0], frames, 'Stretch ' + warpRatio)
+    const hz = 220 * 2 ** (transpose / 12)
+    near(pitch(out[0].subarray(0.15 * frames, 0.85 * frames)), hz, hz * 0.01)
+    assert.deepEqual(read(begin(p, pure), frames + 512, 137), out)
+    const changed = begin(p, pure)
+    changed.receive({ type: 'set', s: settingsFor(changed.s.patch, 203) })
+    assert.deepEqual(read(changed, frames + 512), out)
+  }
+})
+
+test('A held key survives every stretch algorithm, marker and length change at three output rates', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const r = begin({ mode: 1, warp: 4, pingPong: 1, reverse: 1, grainMs: 21 }, pure, 57, 127, rate)
+    const voice = r.voices[0]
+    read(r, Math.round(rate * 0.47))
+    for (const warpStyle of [0, 3, 4, 5, 2, 1, 4]) {
+      const prior = voice.pos
+      const elapsed = voice.time
+      const s = settingsFor({
+        ...r.s.patch, warpStyle, warpRatio: 47 + warpStyle * 73, warpAnchor: 23,
+        warpTarget: 88 - warpStyle * 11, warpDensity: 8, warpDrift: 100, warpSpray: 200,
+      })
+      r.receive({ type: 'set', s })
+      assert.equal(r.voices.length, 1)
+      assert.equal(r.voices[0], voice)
+      assert.equal(voice.time, elapsed)
+      near(voice.pos, prior)
+      const [l, right] = read(r, 8192, 97)
+      assert.ok(rms(l) > 0.005)
+      for (let i = 0; i < l.length; i += 17) near(l[i], right[i] * 2, 1e-6)
+      assert.equal(voice.time, elapsed + 8192)
+    }
+    lift(r)
+    read(r, 1024)
+    assert.equal(r.voices.length, 0)
+  }
+})
+
+test('Creative windows cannot read beyond a reversed short trim or into an excluded loop tail', () => {
+  for (const warpStyle of [3, 4, 5]) {
+    for (const reverse of [0, 1]) {
+      for (const mode of [0, 1]) {
+        const p = { mode, warp: 4, warpStyle, start: 25, end: 75, warpRatio: 800,
+          loopStart: 10, loopEnd: 50, reverse, grainMs: 120, warpSpray: 200, transpose: 24 }
+        const outside = stereo(400, i =>
+          (i < 100 || i >= 300 || (mode && (reverse ? i < 200 : i >= 200))) ? 0.8 : 0)
+        assert.ok(read(begin(p, outside), 16000).every(silent))
+        const inside = stereo(400, i => 0.2 * sine(700, i))
+        const [l] = read(begin(p, inside), 1600)
+        assert.ok(rms(l) > 0.01)
+      }
+    }
+  }
+})
+
+test('Complete classic edits migrate with neutral stretch defaults and partial edits fail closed', () => {
+  const classic = Object.fromEntries(classicWaveKeys.map(k => [k, initialWave[k]]))
+  Object.assign(classic, { warp: 2, warpStyle: 1, warpAnchor: 19.3, grainMs: 25 })
+  const id = idFor(classic)
+  saveEdits(classic)
+  assert.deepEqual(readEdits(id), { ...initialWave, ...classic })
+  const updated = { ...initialWave, ...classic, warp: 4, warpStyle: 4, warpDrift: 71, warpRatio: 321.5 }
+  saveEdits(updated)
+  saveEdits({ ...classic, warpDrift: 0 })
+  const incomplete = { ...updated }
+  delete incomplete.warpRatio
+  saveEdits(incomplete)
+  assert.deepEqual(readEdits(id), updated)
 })

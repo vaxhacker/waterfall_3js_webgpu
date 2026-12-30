@@ -5,6 +5,7 @@ import { Programs } from '@waterfallmusic/sdk/devices/one-programs'
 import { faceStyles } from '@waterfallmusic/sdk/devices/one-face'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveControls, waveStyles } from '@waterfallmusic/sdk/devices/one-controls'
+import { mapTime } from '@waterfallmusic/sdk/devices/one-time'
 import { WavePreview } from '@waterfallmusic/sdk/devices/one-preview'
 import { type WaveRow } from '@waterfallmusic/sdk/devices/one-model'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -103,7 +104,16 @@ class OneWavePanel extends LitElement {
     }
   }
   private state: WaveState | undefined
-  private readonly preview = new WavePreview()
+  private readonly preview = new WavePreview(position => {
+    const head = this.renderRoot?.querySelector<HTMLElement>('.wt-head')
+    if (!head) return
+    head.hidden = !(position >= 0)
+    if (head.hidden || !this.state) return
+    const { warpAnchor = 50, warpTarget = 50 } = this.state.patch
+    const mapped = mapTime(100 * position, warpAnchor, warpTarget)
+    head.style.setProperty('--source', `${100 * position}%`)
+    head.style.setProperty('--output', `${mapped}%`)
+  })
   private readonly pressed = new Set<string>()
   private readonly stop = () => {
     this.programs.cancel()

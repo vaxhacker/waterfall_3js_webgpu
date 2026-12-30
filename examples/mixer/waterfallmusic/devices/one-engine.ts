@@ -1,6 +1,6 @@
 import { VoiceFilter } from '@waterfallmusic/sdk/devices/one-filter'
 import { curve, VoiceMod } from '@waterfallmusic/sdk/devices/one-mod'
-import { normalizeWave, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
+import { normalizeWave, stretchDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import { beatFrames, WarpReader } from '@waterfallmusic/sdk/devices/one-warp'
 import type { AudioFrame, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 
@@ -282,9 +282,10 @@ export class Reader {
         next = m.s.patch
       const changeWarp =
         (prior.warp || next.warp) &&
-        ((next.warp! > 1 && m.s.tempo !== this.s.tempo) ||
+        (((next.warp === 2 || next.warp === 3) && m.s.tempo !== this.s.tempo) ||
           prior.warp !== next.warp ||
           prior.warpStyle !== next.warpStyle ||
+          stretchDials.some(d => prior[d.key] !== next[d.key]) ||
           prior.warpBeats !== next.warpBeats ||
           prior.grainMs !== next.grainMs ||
           prior.warpAnchor !== next.warpAnchor ||

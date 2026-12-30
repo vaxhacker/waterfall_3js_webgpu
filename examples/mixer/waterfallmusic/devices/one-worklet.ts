@@ -12,6 +12,7 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
     private reader: Reader | undefined
     private revision = 0
     private count = 0
+    private untilMeter = 0
 
     constructor() {
       super()
@@ -36,9 +37,15 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       const [left, right] = outputs[0]
       this.reader.render(left, right)
       const count = this.reader.voices.length
-      if (count !== this.count) {
+      // Report the newest key's actual clock, including return trips and
+      // releases. Meter traffic stops when no stretch head is moving.
+      const voice = this.reader.voices.at(-1)
+      this.untilMeter -= left.length
+      if (count !== this.count || (voice?.warp && this.untilMeter <= 0)) {
         this.count = count
-        this.port.postMessage({ revision: this.revision, count })
+        this.untilMeter = sampleRate / 24
+        const position = voice?.warp ? voice.pos / voice.len : -1
+        this.port.postMessage({ revision: this.revision, count, position })
       }
       return true
     }

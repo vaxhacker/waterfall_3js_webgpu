@@ -203,6 +203,34 @@ export async function journey(page) {
   assert.deepEqual(await snapshot(), patch, 'Viewing the recording changed it')
   await choice('warp', 2, byName('Warp mode'))
   await choice('warpStyle', 1, byName('Warp style'))
+  await choice('warpQuality', 1, byName('Alignment quality'))
+  await range('warpProtect')
+  await byName('Warp mode').selectOption('4')
+  await range('warpRatio')
+  for (const [style, fields] of [
+    [3, ['warpRepeats', 'warpGate']],
+    [4, ['warpDensity', 'warpSpray', 'warpDrift']],
+    [5, ['warpReverse']],
+  ]) {
+    await byName('Warp style').selectOption(String(style))
+    for (const field of fields) await range(field)
+  }
+  await byName('Double stretch').click()
+  assert.equal((await snapshot()).warpRatio, 200)
+  await byName('Halve stretch').click()
+  assert.equal((await snapshot()).warpRatio, 100)
+  await byName('Halve stretch').click()
+  await byName('Original duration').click()
+  assert.equal((await snapshot()).warpRatio, 100)
+  const beforeMaterial = await snapshot()
+  await byName('Stretch material').selectOption({ label: 'Mist' })
+  assert.deepEqual(await snapshot(), {
+    ...beforeMaterial, warpStyle: 4, grainMs: 102, warpDensity: 7, warpSpray: 112, warpDrift: 8,
+  })
+  await panel.getByRole('button', {name: 'Undo', exact: true}).click()
+  assert.deepEqual(await snapshot(), beforeMaterial)
+  await byName('Warp mode').selectOption('2')
+  await byName('Warp style').selectOption('1')
   await number('warpBeats', byName('Warp beats'))
   for (const key of ['grainMs', 'warpAnchor', 'warpTarget']) await range(key)
   await choice('warpBeats', 4, byName('Musical length'))

@@ -1,4 +1,9 @@
-import { initialWave, originalWaveKeys, preWarpWaveKeys } from '@waterfallmusic/sdk/devices/one-model'
+import {
+  classicWaveKeys,
+  initialWave,
+  originalWaveKeys,
+  preWarpWaveKeys,
+} from '@waterfallmusic/sdk/devices/one-model'
 import { checkDestination, type AudioDestination } from '@waterfallmusic/sdk/project'
 import {
   type MidiChain,
@@ -162,10 +167,13 @@ function readSong(text: string) {
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
     const chain = song.chains[n - 1]!
-    // Upgrade only complete patches from before Warp or the version ending at pan,
+    // Upgrade only complete patches from prior One Wave versions,
     // leaving strict validation in place for every other shape.
     const wave = chain?.patches?.onewave
-    if (wave && (fields(wave, originalWaveKeys) || fields(wave, preWarpWaveKeys)))
+    if (
+      wave &&
+      (fields(wave, originalWaveKeys) || fields(wave, preWarpWaveKeys) || fields(wave, classicWaveKeys))
+    )
       Object.assign(wave, { ...initialWave, ...wave })
     sequence.setChain(n, chain)
     checkDestination(song.audioTo[n - 1]!)
