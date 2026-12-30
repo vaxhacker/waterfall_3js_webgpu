@@ -65,7 +65,7 @@ export class SoundMixer extends AudioPanel {
   declare routedSources?: readonly Bus[]
   declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
-  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string; routing?: () => TemplateResult }>
+  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string; routing?: () => TemplateResult; dryStart?: boolean }>
   private stripInfo(id: TrackId) {
     return id === 'Master' || isReturn(id) ? undefined : this.audioStrips?.get(id)
   }
@@ -399,7 +399,11 @@ export class SoundMixer extends AudioPanel {
     this.tune(patch)
   }
   private restoreChannel() {
-    if (this.track !== 'Master') this.utility(resetChannels(this.base ?? this.settings, this.track))
+    const id = this.track
+    if (id === 'Master') return
+    const patch = resetChannels(this.base ?? this.settings, id)
+    if (!isReturn(id) && this.stripInfo(id)?.dryStart) patch[mixKey(id,'TapeB')] = -60
+    this.utility(patch)
   }
   private utilities(){
     const id=this.track

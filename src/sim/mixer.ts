@@ -50,6 +50,41 @@ export function checkedSubmix(value: Submix): Submix {
   return Object.freeze(copy)
 }
 
+// A strip can listen to one other strip without moving that strip's direct
+// output. Keep these edges in the same graph as the dry paths for validation.
+export type StripFeeds = Readonly<Partial<Record<Bus, Readonly<{ bus: Bus; stage: StripTapStage }>>>>
+export function stripReaches(paths: Submix, feeds: StripFeeds, start: Bus, target: Bus) {
+  const stack = [start]
+  const seen = new Set<Bus>()
+  const receivers = Object.keys(feeds) as Bus[]
+  while (stack.length) {
+    const id = stack.pop()!
+    if (id === target) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    const output = paths[id]
+    if (output && output !== 'sends') stack.push(output)
+    for (const to of receivers) if (feeds[to]!.bus === id) stack.push(to)
+  }
+  return false
+}
+
+export function checkedStripFeeds(value: StripFeeds, paths: Submix): StripFeeds {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw TypeError('Invalid strip inputs')
+  const result: Partial<Record<Bus, NonNullable<StripFeeds[Bus]>>> = {}
+  const valid = (id: Bus) => mixerBuses.some(bus => bus.id === id)
+  for (const to of Object.keys(value) as Bus[]) {
+    const feed = value[to]
+    if (!valid(to) || !feed || typeof feed !== 'object' || Object.keys(feed).length !== 2 ||
+        !valid(feed.bus) || !['pre', 'post', 'mixer'].includes(feed.stage))
+      throw TypeError('Invalid strip input or tap')
+    if (paths[feed.bus] === to) throw RangeError('Strip already receives this output')
+    if (stripReaches(paths, result, to, feed.bus)) throw RangeError('Audio routing cycle')
+    result[to] = Object.freeze({ bus: feed.bus, stage: feed.stage })
+  }
+  return Object.freeze(result)
+}
+
 export type MeterId = Bus | TapeReturn | 'Master'
 export type MeterStage = InsertStage | OutputStage
 export type StripTapStage = 'pre' | 'post' | 'mixer'
@@ -443,16 +478,26 @@ export function createMixer(
   function destination(to: Submix[Bus], main: AudioNode) {
     return !to ? main : to === 'sends' ? undefined : inputs[to]
   }
-  function submix(value: Submix, sends = legacySends) {
+  let feeds: StripFeeds = {}
+  const readers = new Map<Bus, () => void>()
+  function submix(value: Submix, sends = legacySends, listen: StripFeeds = {}) {
     const next = checkedSubmix(value)
+    const nextFeeds = checkedStripFeeds(listen, next)
+    if (!stripOutputs && Object.keys(nextFeeds).length) throw RangeError('Strip inputs require strip outputs')
     const nextModes = checkedSends(sends)
     if (!stripOutputs && (nextModes.TapeA === 'pre' || nextModes.TapeB === 'pre'))
       throw RangeError('Pre sends require strip outputs')
     // Detach all changed edges first. Reversing a valid route must never
     // briefly form a Web Audio feedback loop or remove independent taps.
     const changed = strips.filter(({ id }) => paths[id] !== next[id])
-    if (!changed.length && nextModes.TapeA === modes.TapeA && nextModes.TapeB === modes.TapeB) return
+    const moved = strips.filter(({ id }) =>
+      feeds[id]?.bus !== nextFeeds[id]?.bus || feeds[id]?.stage !== nextFeeds[id]?.stage)
+    if (!changed.length && !moved.length && nextModes.TapeA === modes.TapeA && nextModes.TapeB === modes.TapeB) return
     modes = nextModes
+    for (const { id } of moved) {
+      readers.get(id)?.()
+      readers.delete(id)
+    }
     for (const { id, output, main } of changed) {
       const previous = destination(paths[id], main)
       if (previous) output.disconnect(previous)
@@ -461,6 +506,11 @@ export function createMixer(
       const target = destination(next[id], main)
       if (target) output.connect(target)
     }
+    for (const { id } of moved) {
+      const feed = nextFeeds[id]
+      if (feed) readers.set(id, connectTap(feed.bus, feed.stage, inputs[id])!)
+    }
+    feeds = nextFeeds
     paths = next
     routed = Object.keys(next).length > 0
     refresh()
@@ -565,6 +615,8 @@ export function createMixer(
       for (const strip of strips) strip.insert.silence()
     },
     close(){
+      for (const release of readers.values()) release()
+      readers.clear()
       meters.clear()
       for(const strip of strips)strip.insert.close()
       dryTime.close()

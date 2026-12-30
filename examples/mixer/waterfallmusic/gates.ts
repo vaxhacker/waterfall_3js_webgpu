@@ -71,7 +71,7 @@ export class InstrumentInputs {
   private racks = new WeakMap<GainNode, Map<InputId, GainNode>>()
   readonly patch = (strips: Record<Bus, GainNode>) => {
     const rackInputs = new Map<string, GainNode>()
-    const sources = { ...strips, rackInputs }
+    const sources = { ...strips, rackInputs, genericStrips: !this.legacy }
     const rack = new Map<InputId, GainNode>()
     this.racks.set(strips.Synth, rack)
     const tap = (key: GainNode, destination: GainNode) => {

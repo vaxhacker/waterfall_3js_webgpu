@@ -3,6 +3,8 @@ import {
   checkedSends,
   legacySends,
   type SendModes,
+  checkedStripFeeds,
+  type StripFeeds,
   checkedSubmix,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
@@ -71,6 +73,7 @@ type SongVersion =
       routing: TrackRouting[]
       submix?: Submix
       sendModes?: SendModes
+      stripFeeds?: StripFeeds
       clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
     }
@@ -178,6 +181,7 @@ function readSong(text: string) {
     !fields(song, [
       ...(Object.hasOwn(song, 'mixer') ? ['mixer'] : []),
       ...(song.version === 3 ? ['clipOutputs', 'legacySources'] : []),
+      ...(song.version === 3 && Object.hasOwn(song, 'stripFeeds') ? ['stripFeeds'] : []),
       ...(song.version !== 1 ? ['routing'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
@@ -295,6 +299,10 @@ function readSong(text: string) {
       song.submix = checkedSubmix(song.submix)
       if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
     }
+    if (song.version === 3 && song.stripFeeds !== undefined) {
+      song.stripFeeds = checkedStripFeeds(song.stripFeeds, song.submix ?? {})
+      if (!Object.keys(song.stripFeeds).length) throw TypeError('Expected nonempty strip inputs.')
+    }
     if (song.sendModes !== undefined) {
       song.sendModes = checkedSends(song.sendModes)
       if (same(song.sendModes, legacySends)) throw TypeError('Expected an edited send mode.')
@@ -317,7 +325,9 @@ function summary(
   receiver: number,
   submix: Submix = {},
   sends = legacySends,
+  feeds: StripFeeds = {},
 ) {
+  const paths = Object.keys(submix).length + Object.keys(feeds).length
   const { routing } = savedRouting(sequence)
   const hits = channelNumbers.map(n => {
     const take = routing?.[n - 1]?.take
@@ -346,9 +356,7 @@ function summary(
     receiver,
     hits,
     ...(routes ? { routes } : {}),
-    ...(Object.keys(submix).length || !same(sends, legacySends)
-      ? { audio: { paths: Object.keys(submix).length, ...sends } }
-      : {}),
+    ...(paths || !same(sends, legacySends) ? { audio: { paths, ...sends } } : {}),
   }
 }
 
@@ -374,12 +382,21 @@ export class MusicDocuments extends EventTarget {
       receiver.channel,
       this.project.submix,
       this.project.sendModes,
+      this.project.stripFeeds,
     )
   }
 
   inspect(json: string) {
     const { song, sequence } = readSong(json)
-    return summary(sequence, song.loop, song.concertA, song.inputs.Wf33, song.submix, song.sendModes)
+    return summary(
+      sequence,
+      song.loop,
+      song.concertA,
+      song.inputs.Wf33,
+      song.submix,
+      song.sendModes,
+      song.version === 3 ? song.stripFeeds : undefined,
+    )
   }
 
   private snapshot(): MusicSong {
@@ -400,6 +417,7 @@ export class MusicDocuments extends EventTarget {
       ...routes,
       version: 3,
       legacySources: this.project.instruments.legacy,
+      ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
       ...score(sequence),
@@ -442,7 +460,12 @@ export class MusicDocuments extends EventTarget {
       project.sampler.route({ channel: song.samplerChannel ?? (project.sampler.routing.channel || 10) })
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
       project.clearInputUndo()
-      project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends)
+      project.replaceSubmix(
+        song.submix ?? {},
+        false,
+        song.sendModes ?? legacySends,
+        song.version === 3 ? (song.stripFeeds ?? {}) : {},
+      )
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
     })

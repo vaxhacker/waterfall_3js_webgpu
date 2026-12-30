@@ -145,13 +145,22 @@ When two or more inputs are armed, **Print all armed inputs** captures the same 
 
 ## Route and print audio
 
-**Audio To** on a MIDI channel selects the strip that receives its instrument audio. In **MIDI Mixer → Routing → Audio routing**, select a strip and set its **Output** to Main, another strip, or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its own instruments and clips. Use an empty strip for a dedicated submix.
+**Audio To** on a MIDI channel selects the strip that receives its instrument audio. Choose **No Output** to disconnect the whole channel while keeping its notes and instruments. For a label, edit the name on either mixer. Enter or leaving the field saves the name. Escape discards the edit. Channel numbers and paths stay fixed.
+
+In **Audio Mixer**, select a numbered strip. Its **Audio From** menu offers two ways to connect it.
+
+- **Move** changes a MIDI channel, recording or upstream strip’s output. Move several to the same destination to mix them together through one set of effects. Remove a MIDI or recording input with ×. Removing a grouped strip returns its direct output to Main.
+- **Listen to strip** keeps the source’s output and takes an additional copy. Pick **Pre FX**, **Post FX** or **Post Mixer** in **Listen at**. A receiving strip can listen to one strip this way and can still receive multiple direct outputs. Selecting another source replaces just the listen connection. To process a parallel copy, keep the original dry and make the effect on the receiving strip fully wet. Two dry paths to Main will add together.
+
+Use **Undo input** for the last instrument or recording move. **Undo strip routing** covers the last group, listen or return mode edit. Feedback paths are disabled. Reset strip restores the mix and keeps the route. New numbered strips start with both sends off.
+
+Set **Audio To** in Audio Mixer to route the selected strip. In **MIDI Mixer → Routing → Audio routing**, select a strip and set its **Output** to Main, another strip, or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its other inputs. Use an empty strip for a dedicated submix.
 
 Choose a send mode independently for returns A and B. The choice applies to every strip feeding that return. Existing songs use **Legacy**, after pan but before Dry, with mute closing the send. **Pre** uses the insert output before pan, mute and Dry. **Post** follows pan, mute and Dry. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
 
 In **Print audio**, choose Main for the mastered mix with returns or a strip for its stereo sum. **Pre FX** reads the input, **Post FX** reads the inserts before pan and **Post Mixer** includes pan, Dry and mute. A strip print excludes separate return outputs. Choose WAV file for a stereo 48 kHz, 16-bit file. To audition a print in Clips, stop playback and choose an empty slot. A preview copy stays outside the running mix and the song JSON. An occupied clip is protected. A print covers one pattern and trims longer tails. Choose Export WAV on the bottom toolbar for the whole song.
 
-New saves use version 3. They preserve empty instrument inputs, both recording outputs, the MIDI and audio routes, takes and send modes. Older builds cannot read version 3. Loading a version 1 or 2 song retains its original source connections, including the legacy instrument output where used. Save a separate copy if an older build still needs the original. MIDI hardware permissions, audio buffers and clip prints stay local.
+New saves use version 3. They preserve empty instrument inputs, names, both recording outputs, MIDI and audio routes, listening taps, takes and send modes. Older builds cannot read version 3. Loading a version 1 or 2 song retains its original source connections, including the legacy instrument output where used. Save a separate copy if an older build still needs the original. MIDI hardware permissions, audio buffers and clip prints stay local.
 
 ## MIDI channel chains
 

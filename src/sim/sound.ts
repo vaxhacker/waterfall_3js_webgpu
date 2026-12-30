@@ -10,7 +10,7 @@ import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
-import { checkedSends, legacySends, checkedSubmix, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { checkedSends, legacySends, checkedSubmix, checkedStripFeeds, type StripFeeds, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
@@ -199,11 +199,14 @@ export class FallsAudio {
   }
   private paths: Submix = {}
   private sends = legacySends
-  submix(value: Submix, sends = legacySends) {
+  private feeds: StripFeeds = {}
+  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}) {
     const next = checkedSubmix(value)
+    const nextFeeds = checkedStripFeeds(feeds, next)
     this.sends = checkedSends(sends)
+    this.feeds = nextFeeds
     this.paths = next
-    this.studio?.submix(this.paths, this.sends)
+    this.studio?.submix(this.paths, this.sends, this.feeds)
   }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
   tap(bus: Bus, stage: StripTapStage) {
@@ -272,7 +275,7 @@ export class FallsAudio {
       prepareRooms(ctx)
       try {
         this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx), this.patchSources)
-        this.studio.submix(this.paths, this.sends)
+        this.studio.submix(this.paths, this.sends, this.feeds)
       } catch (error) {
         void ctx.close()
         throw error

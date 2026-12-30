@@ -186,7 +186,7 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
 
 /** Optional per-deck patch point for hosts that route native generators
  * independently from clips and external players sharing the same inserts. */
-type SourceInputs = Record<Bus, GainNode> & { rackInputs?: ReadonlyMap<string, GainNode> }
+type SourceInputs = Record<Bus, GainNode> & { rackInputs?: ReadonlyMap<string, GainNode>; genericStrips?: boolean }
 export type SourcePatch = (strips: Record<Bus, GainNode>) => SourceInputs
 
 export function createStudio(
@@ -230,7 +230,8 @@ export function createStudio(
   // water softens the first note.
   const bass = gain(0)
   let bassFirst = true
-  mixer.setMainPath('PanFord', bass)
+  // A numbered music strip must traverse the same master chain as its peers.
+  if (!inputs.genericStrips) mixer.setMainPath('PanFord', bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
   const beats: BeatStep[] = []
   const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
@@ -615,7 +616,7 @@ export function createStudio(
     bassFirst = false
     parts.run('PanFord', () => {
       headroom.update(s.audioPanFord > 0, level)
-      tail.update(s, instruments.echo('PanFord'))
+      if (!inputs.genericStrips) tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, response * s.audioSwell * 0.005)

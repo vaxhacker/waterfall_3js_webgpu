@@ -389,7 +389,6 @@ export class MidiChannelMixer extends SequencePanel {
         ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
         : -1
     const tick = Math.max(0, now())
-    const project = this.transport?.project
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
       <div class="rackbar"><h2>${this.sequence.channelLabel(n)} <span>Device chain</span>
         <small>${feeders.length ? 'PX ' + feeders.map(i => digits(i)).join(', ') : 'No PX tracks'}</small>
@@ -436,15 +435,6 @@ export class MidiChannelMixer extends SequencePanel {
               },
             )
           : html`<div class="empty">No MIDI effects</div>`
-      }
-      ${
-        project
-          ? html`<div class="receivers"><span>Instrument</span>${listeners(project, n).join(' · ') || 'Choose an instrument in MIDI To'}
-      <button type="button" ?disabled=${project.audioTo(n) === 'source' || project.audioTo(n) === 'off'}
-        @click=${() => this.dispatchEvent(new CustomEvent('open-audio-strip', { detail: project.audioTo(n) }))}>
-        ${audioLabel(project, n)} · Audio FX
-      </button></div>`
-          : nothing
       }
     </section>`
   }
@@ -540,6 +530,7 @@ export class MidiChannelMixer extends SequencePanel {
     const n = this.selected
     const project = this.transport?.project
     const network = this.routing && project
+    const attached = project && !network ? listeners(project, n).join(' + ') : ''
     return html`<article>
       <header><strong>WM<span>16</span></strong>
         ${
@@ -563,6 +554,20 @@ export class MidiChannelMixer extends SequencePanel {
           <span>CH 1–16</span>
           <button aria-label="Next channels" @click=${() => this.page(1)}>›</button>
         </div>
+        ${
+          project
+            ? html`<div class="receivers">
+          <span title=${this.sequence.channelLabel(n)}>${this.sequence.channelLabel(n)}</span>
+          <b title=${attached || 'Choose an instrument in MIDI To'}>${attached || 'No instrument'}</b>
+          <i aria-hidden="true">→</i>
+          <button type="button" ?disabled=${project.audioTo(n) === 'source' || project.audioTo(n) === 'off'}
+            title=${audioLabel(project, n) + ' · Audio FX'}
+            @click=${() => this.dispatchEvent(new CustomEvent('open-audio-strip', { detail: project.audioTo(n) }))}>
+            ${audioLabel(project, n)} · Audio FX
+          </button>
+        </div>`
+            : nothing
+        }
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>`
         }
       </header>

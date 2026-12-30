@@ -4,13 +4,63 @@ import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { type ClipDeck, wave } from '@waterfallmusic/sdk/clip-transport'
-import { MusicProject } from '@waterfallmusic/sdk/project'
+import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
   const node = mix.input(bus)
   if (!node) throw Error('No input on ' + bus)
   return node
+}
+/** Fade the output, never the player. A quick A → B → A move reuses the
+ * still-fading edge. Retired edges are detached only after the audio clock
+ * passes their ramp, and transport cleanup closes them synchronously. */
+function routedOutput(source: AudioNode, initial?: GainNode) {
+  const ctx = source.context
+  const edges = new Map<GainNode, GainNode>()
+  let target = initial
+  let timer: number | undefined
+  const attach = (destination: GainNode, level: number) => {
+    const edge = ctx.createGain()
+    edge.gain.value = level
+    source.connect(edge).connect(destination)
+    edges.set(destination, edge)
+  }
+  if (initial) attach(initial, 1)
+  const remove = (bus: GainNode, edge: GainNode) => {
+    source.disconnect(edge)
+    edge.disconnect()
+    edges.delete(bus)
+  }
+  return {
+    move(next?: GainNode) {
+      if (target === next) return
+      target = next
+      const now = ctx.currentTime
+      const end = now + 0.006
+      if (next && !edges.has(next)) attach(next, 0)
+      for (const [bus, edge] of edges) {
+        const gain = edge.gain
+        const held = gain.value
+        gain.cancelScheduledValues(now)
+        gain.setValueAtTime(held, now)
+        gain.linearRampToValueAtTime(bus === next ? 1 : 0, end)
+      }
+      window.clearTimeout(timer)
+      const retire = () => {
+        if (ctx.state !== 'closed' && ctx.currentTime < end) {
+          timer = window.setTimeout(retire, 40)
+          return
+        }
+        for (const [bus, edge] of edges) if (bus !== target) remove(bus, edge)
+      }
+      timer = window.setTimeout(retire, 20)
+    },
+    close() {
+      window.clearTimeout(timer)
+      for (const [bus, edge] of edges) remove(bus, edge)
+    },
+  }
 }
 function clips(
   mix: PatchBay,
@@ -33,14 +83,14 @@ function clips(
     )
   }
   const sends: [GainNode, GainNode] = [ctx.createGain(), ctx.createGain()]
-  const route = () => {
-    for (const index of [0, 1] as const) {
-      sends[index].disconnect()
-      const bus = song.clipTo(index)
-      if (bus !== 'off') sends[index].connect(input(mix, bus))
-    }
+  const target = (index: 0 | 1) => {
+    const bus = song.clipTo(index)
+    return bus === 'off' ? undefined : input(mix, bus)
   }
-  route()
+  const outputs = ([0, 1] as const).map(index => routedOutput(sends[index], target(index)))
+  const route = () => {
+    for (const index of [0, 1] as const) outputs[index]!.move(target(index))
+  }
   const voices = deck.patchClips(ctx, sends, start, offset, live, cycle)
   if (live) song.addEventListener('clip-route', route)
   return {
@@ -48,7 +98,7 @@ function clips(
     close() {
       song.removeEventListener('clip-route', route)
       voices.close()
-      for (const send of sends) send.disconnect()
+      for (const output of outputs) output.close()
     },
   }
 }
@@ -76,27 +126,14 @@ function startParts(
   stop: number,
 ) {
   const active: AudioBufferSourceNode[] = []
-  const routes = new Map<
-    AudioBufferSourceNode,
-    { source: Bus; channel: number; target: AudioNode | undefined }
-  >()
-  const targetFor = (channel: number, source: Bus) => {
-    const bus = parts.song.destination(channel, source)
-    return bus && input(mix, bus)
-  }
+  const routes: { update(): void; close(): void }[] = []
   const route = () => {
-    for (const [voice, path] of routes) {
-      const next = targetFor(path.channel, path.source)
-      if (next !== path.target) {
-        if (path.target) voice.disconnect(path.target)
-        if (next) voice.connect(next)
-        path.target = next
-      }
-    }
+    for (const path of routes) path.update()
   }
   const release = () => {
     parts.song.removeEventListener('audio-route', route)
-    routes.clear()
+    for (const path of routes) path.close()
+    routes.length = 0
     for (const voice of active) {
       voice.stop()
       voice.disconnect()
@@ -109,9 +146,12 @@ function startParts(
       voice.buffer = buffer
       voice.loop = true
       voice.loopEnd = parts.score.seconds
-      const target = targetFor(channel, id)
-      if (target) voice.connect(target)
-      routes.set(voice, { source: id, channel, target })
+      const target = () => {
+        const bus = parts.song.destination(channel, id)
+        return bus && input(mix, bus)
+      }
+      const output = routedOutput(voice, target())
+      routes.push({ update: () => output.move(target()), close: output.close })
       const when = Math.max(start, ctx.currentTime)
       voice.start(when, parts.score.patternTime(when - origin))
       active.push(voice)
@@ -226,7 +266,8 @@ export class MusicTransport extends EventTarget {
   private notify() {
     this.dispatchEvent(new Event('change'))
   }
-  private edited = () => {
+  private edited = (event: Event) => {
+    if (event instanceof AudioRoutingChange) return
     const tempo = this.project.sequence.tempo
     if (this.tempo !== tempo || this.span !== this.project.sequence.seconds) {
       this.span = this.project.sequence.seconds
@@ -415,7 +456,7 @@ export async function renderSong(
   )
   const { sequence, receiver } = song
   const data = project.describe()
-  mix.submix(data.submix, data.sendModes)
+  mix.submix(data.submix, data.sendModes, data.stripFeeds)
   sequence.replaceFrom(project.sequence)
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)

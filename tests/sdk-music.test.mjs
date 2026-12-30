@@ -852,6 +852,8 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.equal(project.receiver.channel,0)
     assert.equal(project.sampler.routing.channel,0)
     assert.deepEqual(project.routedStrips(),[])
+    assert.equal(project.settings.audioMixWf33TapeB,-60)
+    assert.equal(project.settings.audioMixWf2080TapeB,-60)
     project.sequence.setStep(3,1,{note:62,velocity:100})
     project.tune({audioRoar:90})
     assert.equal(project.audioInputs().size,0)
@@ -868,6 +870,14 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     project.undoInput()
     assert.equal(project.audioTo(3),'Drone')
     assert.equal(project.canUndoInput,false)
+    project.listenTo('Birds','Drone','pre')
+    assert.equal(project.canRouteStrip('Birds','Drone'),false)
+    assert.equal(project.canRouteStrip('Drone','Birds'),false)
+    assert.deepEqual(project.audioInputs().get('Birds'),['Audio 06 · Pre FX'])
+    assert.throws(()=>project.routeStrip('Birds','Drone'),/cycle/)
+    assert.throws(()=>project.listenTo('Drone','Birds'),/cycle/)
+    project.undoSubmix()
+    assert.deepEqual(project.stripFeeds,{})
     project.routeStrip('Field','Birds')
     project.routeStrip('Birds','Drone')
     assert.equal(project.canRouteStrip('Drone','Field'),false)
@@ -891,6 +901,17 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.equal(project.clipTo(0),'Drums')
     assert.throws(()=>project.routeClip(1,'unknown'))
     assert.equal(project.audioInputs().size,0,'A recording output alone is not an input')
+    const clipBuffer = project.clips.clipBuffer
+    try {
+      project.clips.clipBuffer = slot => slot === 0 ? {} : undefined
+      assert.deepEqual(project.routedStrips(),['Drums'])
+      project.routeClip(0,'off')
+      assert.deepEqual(project.routedStrips(),[],'No Output must not appear as a receiver')
+      project.undoInput()
+      assert.deepEqual(project.audioInputs().get('Drums'),['Clip 1'])
+    } finally {
+      project.clips.clipBuffer = clipBuffer
+    }
   } finally {
     project.close()
   }

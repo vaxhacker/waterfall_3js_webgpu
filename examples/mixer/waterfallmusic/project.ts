@@ -32,6 +32,10 @@ import {
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
 import {
   checkedSubmix,
+  checkedStripFeeds,
+  stripReaches,
+  type StripFeeds,
+  type StripTapStage,
   type Submix,
   checkedSends,
   legacySends,
@@ -162,6 +166,13 @@ export function checkDestination(id: AudioDestination) {
   if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
   return id
 }
+/** The graph has already been repatched. Update views and invalidate
+ * exports without synthesizing a new attack on a playing instrument. */
+export class AudioRoutingChange extends Event {
+  constructor() {
+    super('change')
+  }
+}
 export class MusicProject extends EventTarget {
   private names = mixerBuses.map(() => '')
   get audioNames(): readonly string[] {
@@ -185,7 +196,18 @@ export class MusicProject extends EventTarget {
 
   private paths: Submix = Object.freeze({})
   private modes = legacySends
-  private lastPaths: { paths: Submix; modes: SendModes } | undefined
+  private feeds: StripFeeds = Object.freeze({})
+  private lastPaths: { paths: Submix; modes: SendModes; feeds: StripFeeds } | undefined
+  get stripFeeds() {
+    return this.feeds
+  }
+  listenTo(to: Bus, bus?: Bus, stage: StripTapStage = 'post') {
+    if (!mixerBuses.some(strip => strip.id === to)) throw RangeError('Unknown audio strip')
+    const next = { ...this.feeds }
+    if (bus === undefined) delete next[to]
+    else next[to] = { bus, stage }
+    this.replaceSubmix(this.paths, true, this.modes, next)
+  }
   get sendModes() {
     return this.modes
   }
@@ -199,27 +221,25 @@ export class MusicProject extends EventTarget {
   get canUndoSubmix() {
     return !!this.lastPaths
   }
-  replaceSubmix(value: Submix, remember = false, sends = this.modes) {
+  replaceSubmix(value: Submix, remember = false, sends = this.modes, feeds = this.feeds) {
     const next = checkedSubmix(value)
     const modes = checkedSends(sends)
-    this.audio.submix(next, modes)
-    this.lastPaths = remember ? { paths: this.paths, modes: this.modes } : undefined
+    const inputs = checkedStripFeeds(feeds, next)
+    this.audio.submix(next, modes, inputs)
+    this.lastPaths = remember ? { paths: this.paths, modes: this.modes, feeds: this.feeds } : undefined
+    this.feeds = inputs
     this.modes = modes
     this.paths = next
-    this.changed()
+    this.routingChanged()
   }
   undoSubmix() {
-    if (this.lastPaths) this.replaceSubmix(this.lastPaths.paths, false, this.lastPaths.modes)
+    if (this.lastPaths)
+      this.replaceSubmix(this.lastPaths.paths, false, this.lastPaths.modes, this.lastPaths.feeds)
   }
   // Existing paths are acyclic. Reject a destination that already feeds
   // this source, directly or through another group.
   canRouteStrip(from: Bus, to: Bus) {
-    let next: Bus | 'sends' | undefined = to
-    while (next && next !== 'sends') {
-      if (next === from) return false
-      next = this.paths[next]
-    }
-    return true
+    return this.feeds[to]?.bus !== from && !stripReaches(this.paths, this.feeds, to, from)
   }
   routeStrip(from: Bus, to: Bus | 'main' | 'sends') {
     if (!mixerBuses.some(bus => bus.id === from)) throw RangeError('Unknown audio strip')
@@ -258,7 +278,7 @@ export class MusicProject extends EventTarget {
     this.destinations[n - 1] = id
     this.dispatchEvent(new Event('audio-route'))
     this.dispatchEvent(new Event('gate-change'))
-    this.changed()
+    this.routingChanged()
   }
   destination(n: number, source: Bus): Bus | undefined {
     const id = this.audioTo(n)
@@ -277,17 +297,22 @@ export class MusicProject extends EventTarget {
     this.previousInput = remember ? { clip: index, to: this.clipOutputs[index] } : undefined
     this.clipOutputs[index] = bus
     this.dispatchEvent(new Event('clip-route'))
-    this.changed()
+    this.routingChanged()
   }
   audioInputs() {
     const inputs = new Map<Bus, string[]>()
-    const feed = (bus: Bus | undefined, title: string) => {
-      if (!bus) return
+    const feed = (bus: ClipDestination | undefined, title: string) => {
+      if (!bus || bus === 'off') return
       const names = inputs.get(bus) ?? []
       names.push(title)
       inputs.set(bus, names)
     }
     for (const { id } of mixerBuses) {
+      const input = this.feeds[id]
+      if (input) {
+        const stage = input.stage === 'pre' ? 'Pre FX' : input.stage === 'post' ? 'Post FX' : 'Post Mixer'
+        feed(id, this.audioLabel(input.bus) + ' · ' + stage)
+      }
       const to = this.paths[id]
       if (to && to !== 'sends') feed(to, this.audioLabel(id))
     }
@@ -360,7 +385,12 @@ export class MusicProject extends EventTarget {
     this.audio.patchSources = this.instruments.patch
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.
-    for (const strip of mixerBuses) if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
+    for (const strip of mixerBuses) {
+      if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
+      // The simulator's room sends are voiced for particular instruments.
+      // A generic audio channel starts dry on both returns.
+      clean[mixKey(strip.id, 'TapeB')] = -60
+    }
     this.receiver.setScene(clean)
     this.sequence.addEventListener('change', this.changed)
     this.sampler.addEventListener('change', this.changed)
@@ -387,6 +417,10 @@ export class MusicProject extends EventTarget {
       this.depth--
       if (!this.depth && this.pendingChange) this.changed()
     }
+  }
+  private routingChanged() {
+    if (this.depth) this.pendingChange = true
+    else this.dispatchEvent(new AudioRoutingChange())
   }
   private changed = () => {
     this.cached = undefined
@@ -495,6 +529,7 @@ export class MusicProject extends EventTarget {
       legacySources: this.instruments.legacy,
       audioNames: this.audioNames,
       submix: { ...this.paths },
+      stripFeeds: this.feeds,
       sendModes: this.modes,
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),

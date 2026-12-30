@@ -252,6 +252,7 @@ export function createWorkstation(
             {
               name: project.audioLabel(id),
               routing: () => audioStripRouting(project, id),
+              dryStart: !project.instruments.legacy,
               input: inputs.get(id)?.join(' + ') ?? '',
             },
           ]),

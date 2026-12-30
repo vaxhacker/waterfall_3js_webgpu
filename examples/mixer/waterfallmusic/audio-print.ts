@@ -7,15 +7,15 @@ import { wave } from '@waterfallmusic/sdk/clip-transport'
 import { download } from '@waterfallmusic/sdk/clips'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
-
 import { audioLabel, listeners } from '@waterfallmusic/sdk/midi-routing'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
-/** Audio From edits the same edge as the source's Audio To. Several sources
- * can sum at one strip. Moving one leaves the other's path and all inserts intact. */
+/** Move edits the source's Audio To. Listen adds a parallel tap and
+ * leaves the source's dry output and other listeners intact. */
 export function audioStripRouting(project: MusicProject, bus: Bus) {
   const here = project.audioLabel(bus)
+  const feed = project.stripFeeds[bus]
   const current = project.submix[bus] ?? 'main'
   const output = (id: Bus) => project.submix[id] ?? 'main'
   const label = (id: Bus | 'main' | 'sends' | 'off') =>
@@ -42,16 +42,18 @@ export function audioStripRouting(project: MusicProject, bus: Bus) {
     const channel = channels.find(row => value === 'midi:' + row.n)
     const clip = clips.find(slot => value === 'clip:' + slot)
     const strip = mixerBuses.find(row => value === 'strip:' + row.id)
+    const tap = mixerBuses.find(row => value === 'tap:' + row.id)
     if (channel) project.routeAudio(channel.n, bus)
     else if (clip !== undefined) project.routeClip(clip, bus)
     else if (strip && project.canRouteStrip(strip.id, bus)) project.routeStrip(strip.id, bus)
+    else if (tap && project.canRouteStrip(tap.id, bus)) project.listenTo(bus, tap.id, feed?.stage)
   }
   const disconnect = (title: string, action: () => void, verb = 'Disconnect ') =>
     html`<button type="button" title=${verb + title} aria-label=${verb + title} @click=${action}>${title} ×</button>`
   return html`<div class="audio-routing" role="group" aria-label=${here + ' routing'}>
     <label>Audio From<select aria-label=${here + ' Audio From'} @change=${move}>
-      <option value="" selected disabled>Move input here…</option>
-      <optgroup label="MIDI instruments">
+      <option value="" selected disabled>Choose input…</option>
+      <optgroup label="Move MIDI instrument output">
         ${
           channels.length
             ? channels.map(
@@ -63,7 +65,7 @@ export function audioStripRouting(project: MusicProject, bus: Bus) {
       </optgroup>
       ${
         clips.length
-          ? html`<optgroup label="Recordings">
+          ? html`<optgroup label="Move recording output">
         ${clips.map(
           slot => html`<option value=${'clip:' + slot} ?disabled=${project.clipTo(slot) === bus}>
           Clip ${slot + 1} → ${label(project.clipTo(slot))}</option>`,
@@ -71,13 +73,27 @@ export function audioStripRouting(project: MusicProject, bus: Bus) {
       </optgroup>`
           : null
       }
-      <optgroup label="Audio strips · Post Mixer">
+      <optgroup label="Move strip output · Post Mixer">
         ${mixerBuses.map(
           ({ id }) => html`<option value=${'strip:' + id}
           ?disabled=${output(id) === bus || !project.canRouteStrip(id, bus)}>${label(id)} → ${label(output(id))}</option>`,
         )}
       </optgroup>
+      <optgroup label=${feed ? 'Replace listen source · keep original output' : 'Listen to strip · keep original output'}>
+        ${mixerBuses.map(
+          ({ id }) => html`<option value=${'tap:' + id}
+          ?disabled=${output(id) === bus || !project.canRouteStrip(id, bus)}>${label(id)}</option>`,
+        )}
+      </optgroup>
     </select></label>
+    ${
+      feed
+        ? html`<label>Listen at
+      ${indexedSelect({ label: here + ' tap' }, taps, stages.indexOf(feed.stage), i => project.listenTo(bus, feed.bus, stages[i]!))}
+    </label>
+    ${disconnect(label(feed.bus), () => project.listenTo(bus), 'Stop listening to ')}`
+        : null
+    }
     <label>Audio To<select aria-label=${here + ' Audio To'}
       @change=${(event: Event) => project.routeStrip(bus, (event.currentTarget as HTMLSelectElement).value as Bus | 'main' | 'sends')}>
       <option value="main" .selected=${live(current === 'main')}>Main</option>
