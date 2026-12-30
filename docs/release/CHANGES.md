@@ -2,6 +2,17 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.26.0 · Twist a sphere, route video and try ten SDK examples
+
+- Open Apps → Spheres → Shape and choose Torus, Möbius or Spikes. Raise Morph amount to watch the shape change. Turn on Loop to keep it moving after you close the window.
+- Video Router puts the effects beside the preview or below it on a phone. Set Recording source to Original to save clean video while you watch the effects. Same as screen follows your live changes.
+- SCRUBZ has a walnut cabinet, a brushed dial plate and amber keys. All four knobs fit on a phone.
+- At Upper Whitewater Falls the stream clears the rock at the first drop. In Soft Landing the reflection follows the falling metal into the copper pool.
+- Gallery cards wait for the deer to appear. Search results distinguish visible subjects from controls that have no effect in the scene.
+- Eight Ways to Say No keeps the stone in frame through each dissolve. In Rinse Until Blue the macaws fly past on the beat. Count Until It Lands gives the sixth echo more time to answer.
+- Open /examples/ on the website to try ten standalone apps. Plot a curve in CalculatorSimulator, sequence a pattern in WaterfallMusic or plan a route in MapSimulator.
+- The examples use the public SDK and expose commands through WebMCP and WaterfallScript. WaterfallMusic can send armed tracks to a MIDI output you choose.
+
 ## 1.25.0 · Scrub the tape, switch scenes and keep your mix
 
 - Turn Sensitivity in SCRUBZ to set how far a drag moves the tape. The rim, hub and Volume wheel share a range of 0.25× to 4×. Double-click to reset to 1×.
