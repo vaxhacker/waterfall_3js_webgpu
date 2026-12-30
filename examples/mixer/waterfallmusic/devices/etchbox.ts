@@ -580,7 +580,7 @@ function face(f: Face) {
           ? 'Input'
           : scale === 100
             ? (value / 100).toFixed(2) + ' Hz'
-            : value + (d.unit === 'pulses' ? '' : d.unit)
+            : value + (d.unit === 'pulses' ? '' : (d.unit ?? ''))
     return html`<label class="ebField ebEdit">${label ?? d.label}
       <output>${text}</output>
       <input type="range" class=${vert ? 'vert' : ''} aria-label=${d.label} aria-valuetext=${text}
