@@ -3,10 +3,31 @@ import source from './light-grid.wgsl'
 import { MeshSurvey, type Support } from '@waterfallsim/studio/graphics/mesh-survey'
 
 const pipelines = new WeakMap<GPUDevice, GPUComputePipeline>()
+const preparing = new WeakSet<GPUDevice>()
+const gridPass = (device: GPUDevice): GPUComputePipelineDescriptor => ({
+  label: 'Water light geometry',
+  layout: 'auto',
+  compute: { module: device.createShaderModule({ code: source }), entryPoint: 'fillLightGrid' },
+})
 
 /** The camera is deliberately absent from the key. Rock moves, landscape
  * replacement and a change of grid spacing require a new survey. */
 export class LightGrid {
+  /** Prepare the program without allocating a survey. A photo or manual
+   * override may still install the synchronous version before it resolves. */
+  static async warm(device: GPUDevice) {
+    if (pipelines.has(device) || preparing.has(device) || !device.createComputePipelineAsync) return
+    preparing.add(device)
+    try {
+      const pipeline = await device.createComputePipelineAsync(gridPass(device))
+      if (!pipelines.has(device)) pipelines.set(device, pipeline)
+    } catch {
+      // The first draw can still request it normally.
+    } finally {
+      preparing.delete(device)
+    }
+  }
+
   readonly cells: GPUBuffer
   private readonly survey = new MeshSurvey()
   constructor(
@@ -24,11 +45,7 @@ export class LightGrid {
     this.survey.record(device, key, { side, span }, meshes, records => {
       let pipeline = pipelines.get(device)
       if (!pipeline) {
-        pipeline = device.createComputePipeline({
-          label: 'Water light geometry',
-          layout: 'auto',
-          compute: { module: device.createShaderModule({ code: source }), entryPoint: 'fillLightGrid' },
-        })
+        pipeline = device.createComputePipeline(gridPass(device))
         pipelines.set(device, pipeline)
       }
       const layout = pipeline.getBindGroupLayout(0)

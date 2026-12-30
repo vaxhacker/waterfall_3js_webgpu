@@ -8,7 +8,7 @@ Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [La
 
 ### Checking 1.27 against 1.26.1
 
-[Opening, scene changes and frame timing](reviews/PERFORMANCE-127.md) compares both releases with the local performance changes. Use `node tests/load-bytes.mjs dist` to measure the download and `node tests/load-profile.mjs dist --cuts --resume` to time a hardware browser. The browser check needs an available WebGPU adapter.
+[Opening, scene changes and frame timing](reviews/PERFORMANCE-127.md) compares both releases with the local performance changes. Use `node tests/load-bytes.mjs dist` to measure the download and `node tests/load-profile.mjs dist --cuts --resume` to time a hardware browser. The browser check needs an available WebGPU adapter. Use `--sustain --pipelines` to measure 600 frame intervals after reload and compare stalls with background shader requests. Use `--browse` on the desktop build to exercise Previous and Next.
 
 ## Open windows
 

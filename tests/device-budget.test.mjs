@@ -585,6 +585,26 @@ test('the water ray preference survives profiles and rejects unknown storage val
   assert.equal(fresh.rays.level, 0)
 })
 
+test('only an approaching automatic Ultra survey gives an early hint, without advancing the upgrade', () => {
+  const { rays } = new DeviceBudget()
+  const sample = (eligible = true) => {
+    rays.sample(60, 4, 60, eligible)
+    return [rays.approachingUltra, rays.level]
+  }
+  assert.deepEqual(sample(), [false, 2])
+  assert.deepEqual(sample(), [false, 2])
+  assert.deepEqual(sample(false), [false, 2])
+  for (let n = 1; n <= 6; n++) assert.deepEqual(sample(), [n === 3, n < 6 ? 2 : 3])
+  for (let n = 1; n <= 6; n++) assert.deepEqual(sample(), [false, 3])
+  rays.reset()
+  rays.sample(49, 16, 60, true)
+  rays.sample(49, 16, 60, true)
+  assert.equal(rays.scale, 0.75)
+  for (let n = 1; n <= 6; n++) assert.deepEqual(sample(), [false, 2])
+  rays.mode = 'High'
+  for (let n = 1; n <= 6; n++) assert.deepEqual(sample(), [false, 2])
+})
+
 test('slow display updates alone do not discard rays while the GPU is idle', () => {
   const { rays } = new DeviceBudget()
   const tick = (windows, gpuMs, idle) => {

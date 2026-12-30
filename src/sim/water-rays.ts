@@ -17,6 +17,11 @@ export class WaterRays {
     if (this.mode !== 'Auto') return 1
     return this.adaptive <= 1 ? .6 : this.reduced ? .75 : 1
   }
+  // Halfway through the six good windows required for a High to Ultra
+  // upgrade. Recovering a reduced mirror does not start a survey.
+  get approachingUltra() {
+    return this.mode === 'Auto' && this.adaptive === 2 && !this.reduced && this.streak === 3
+  }
   get level() {
     return this.mode === 'Auto' ? this.adaptive : rayModes.indexOf(this.mode)
   }

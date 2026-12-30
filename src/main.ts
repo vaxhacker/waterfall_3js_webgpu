@@ -1582,8 +1582,19 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
   /** Nobody is watching. Viewers of a stream still are when the tab is hidden. */
   private get away() { return document.hidden && !this.broadcast.active }
+  private stepTimer: number | undefined
+  private readonly hintStep = (direction?: -1 | 1) => {
+    clearTimeout(this.stepTimer)
+    if (!direction || this.popup || this.tour || this.destination !== null) return
+    const from = this.index
+    this.stepTimer = window.setTimeout(() => {
+      if (this.isConnected && from === this.index && !this.popup && !this.tour && this.destination === null)
+        this.lab.prepareStep(direction)
+    }, 120)
+  }
   /** Step through the scenes, from the one a morph is heading for. */
   private stepScene(direction: -1 | 1) {
+    clearTimeout(this.stepTimer)
     if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction, 'browse')
     const { length } = presets
     const target = ((this.afterMorph ?? this.destination) + direction + length) % length
@@ -2427,6 +2438,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     // Viewers cannot see the library, so the falls keep running behind it.
     this.lab.obscured = () => this.replay.reviewing ||
       !this.broadcast.showingScene && (this.popup === 'presets' || this.popup === 'tours')
+    this.lab.hasNextCue = () => !!this.tour || this.randomScenes.after(this.lab.index) !== undefined
     const adjacent = this.lab.suggestedScene
     this.lab.suggestedScene = () => {
       if (this.lab.crossfader || this.track.active) return
@@ -2592,6 +2604,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.removeEventListener('scene-picture', this.requestPicture)
     this.pictures.dispose()
     this.lab.dispose()
+    clearTimeout(this.stepTimer)
     clearTimeout(this.timer)
     this.disconnectInputs()
     window.removeEventListener('resize', this.updateLayout)
@@ -3679,7 +3692,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         loading: this.waiting && this.lab.switching,
         macrosOpen: this.macrosOpen, toggleMacros: this.toggleMacros, openMix: () => this.openMix(),
         random: this.presenting ? nothing : this.randomButton(),
-        stepScene: direction => this.stepScene(direction), stepCue: this.stepCue, jumpToCue: this.jumpToCue,
+        hintStep: this.hintStep, stepScene: direction => this.stepScene(direction), stepCue: this.stepCue, jumpToCue: this.jumpToCue,
         menu: (name, event) => this.menu(name, event),
         holdTour: this.holdTour, followTour: next => this.followTour(next), stopTour: this.stopTour,
       })}

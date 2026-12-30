@@ -49,6 +49,57 @@ test('Auto, fixed captures and mirror resizing never reuse a different reflectio
   }
 })
 
+test('the first Ultra frame reuses all four survey passes without allocating the grid during High', async () => {
+  const { renderer, s, sim, device, output, rig, maps } = setup({
+    quality: 'High', model: 'Physical', trace: true, reflection: 1, orbCount: 0, sheetLocal: 0,
+  })
+  const fresh = [], synchronous = []
+  const passes = ['fillLightGrid', 'filterFace', 'probePoolFS', 'recordFace']
+  try {
+    renderer.rayLevel = 2
+    renderer.render(output, rig, sim, s, 1)
+    await renderer.looks.pending
+    for (const kind of ['Compute', 'Render']) {
+      const key = 'create' + kind + 'Pipeline'
+      const make = device[key].bind(device)
+      const name = spec => spec.compute?.entryPoint ?? spec.fragment?.entryPoint
+      device[key] = spec => { synchronous.push(name(spec)); return make(spec) }
+      device[key + 'Async'] = async spec => { fresh.push(name(spec)); return make(spec) }
+    }
+    const live = device.log.live
+    renderer.prepareWaterSurvey()
+    renderer.prepareWaterSurvey()
+    await new Promise(setImmediate)
+    renderer.prepareWaterSurvey()
+    assert.deepEqual(fresh.sort(), passes)
+    assert.equal(device.log.live, live)
+    assert.equal(renderer.lightGrid, undefined)
+    renderer.rayLevel = 3
+    sim.tick(s)
+    renderer.render(output, rig, sim, s, 1)
+    assert.ok(device.log.dispatches.some(([name]) => name === 'fillLightGrid'))
+    assert.deepEqual(synchronous.filter(name => passes.includes(name)), [])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+    assert.equal(device.log.live, 0)
+  }
+})
+
+test('a failed survey hint releases its slot and can be retried', async () => {
+  const device = deviceForAudit()
+  let calls = 0
+  device.createComputePipelineAsync = async spec => {
+    if (++calls === 1) throw Error('unavailable')
+    return device.createComputePipeline(spec)
+  }
+  await m.LightGrid.warm(device)
+  await m.LightGrid.warm(device)
+  await m.LightGrid.warm(device)
+  assert.equal(calls, 2)
+})
+
 test('water redraws clear only the writing bank, including at reduced pitch and stamp wrap', () => {
   const history = new m.WaterHistory(deviceForAudit(), 3841, 2161)
   const camera = { elements: Array.from({ length: 16 }, (_, i) => +(i % 5 === 0)) }

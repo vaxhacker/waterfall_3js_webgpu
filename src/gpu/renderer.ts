@@ -604,6 +604,15 @@ export class Renderer {
     })
   }
 
+  /** Ultra samples a local cube and a light grid even on scenes without
+   * spheres. Compile the passes before the first survey fills the queue. */
+  prepareWaterSurvey() {
+    if (this.miniature || this.p.oneByOne || !this.device.createRenderPipelineAsync) return
+    void this.p.warm('probePool')
+    void LocalReflection.warm(this.device)
+    void LightGrid.warm(this.device)
+  }
+
   // Compile the active geometry's optional attachments without requesting
   // assets, allocating maps, changing settings or waiting for the GPU.
   prepareWaterReveal(s: Settings) {

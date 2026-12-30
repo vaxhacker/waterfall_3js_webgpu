@@ -115,6 +115,79 @@ async function started(from = plain) {
   return app
 }
 const soft = { mode: 'Soft morph', hold: 0, out: 0.3, in: 0.3 }
+test('the first moving frame defers speculation but a planned cue can start immediately', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  lab.fit = undefined
+  const guesses = [], compiles = []
+  let planned = false
+  lab.suggestedScene = () => { guesses.push(planned); return lab.settings }
+  t.mock.method(landscapes, 'prefetch', () => {})
+  t.mock.method(lab.renderer, 'compileScene', () => { compiles.push(planned) })
+  lab.hasNextCue = () => planned
+  const report = (calm) => {
+    lab.governor.calm = calm
+    lab.advance(lab.report + 410)
+  }
+  lab.lastPrefetch = ''
+  report(0)
+  report(1)
+  assert.deepEqual(guesses, [])
+  planned = true
+  report(0)
+  assert.deepEqual(guesses, [true])
+  planned = false
+  report(2)
+  report(3)
+  assert.deepEqual(guesses, [true, false])
+  assert.deepEqual(compiles, [true])
+  await beat()
+})
+
+test('previous and next prepare the wrapped destination without switching or preempting a selected cut', async t => {
+  const app = await started(0)
+  t.after(app.end)
+  const { lab } = app
+  const meshes = [], passes = []
+  t.mock.method(landscapes, 'prefetch', s => { meshes.push(s) })
+  t.mock.method(lab.renderer, 'prefetch', (_, mode) => { passes.push(mode) })
+  const current = lab.settings
+  const last = lab.prepareStep(-1)
+  assert.deepEqual(last, preset(presets.length - 1, current))
+  lab.waitingForScene = () => true
+  assert.equal(lab.prepareStep(1), undefined)
+  lab.waitingForScene = undefined
+  lab.handheld = true
+  assert.equal(lab.prepareStep(1), undefined)
+  lab.handheld = false
+  const next = lab.prepareStep(1)
+  assert.deepEqual(next, preset(1, current))
+  assert.equal(lab.index, 0)
+  assert.equal(lab.settings, current)
+  assert.deepEqual(meshes, [last, next])
+  assert.deepEqual(passes, ['cut', 'cut'])
+})
+
+test('a cut reports how long a cached landscape waits for its own effects', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  const entry = { start: performance.now() - 1200 }
+  lab.sceneLoad = entry
+  let compiling = true
+  t.mock.method(landscapes, 'lookup', () => () => true)
+  t.mock.method(landscapes, 'request', () => () => compiling)
+  const waiting = lab.sceneWait({ matches: () => false, prefetch() {} }, lab.settings, true)
+  assert.equal(waiting(), true)
+  assert.equal(entry.terrainReadyMs, 0)
+  assert.equal(entry.effectsReadyMs, 0)
+  assert.equal(entry.terrainEffectsReadyMs, undefined)
+  compiling = false
+  assert.equal(waiting(), false)
+  assert.ok(entry.terrainEffectsReadyMs >= 1200)
+})
+
 test('a single picker result prepares the full cut before selection and logs a slow frame once', async t => {
   const app = await started(), { lab, shell, jobs, ahead, late } = app
   t.after(app.end)
@@ -138,8 +211,14 @@ test('a single picker result prepares the full cut before selection and logs a s
   ahead.length = 0
   shell.popup = 'presets'
   shell.choosePreset(to)
-  lab.sceneLoad.start -= 1100
   lab.awaitingCamera = () => true
+  // Let the cached land's shader promises settle before simulating a
+  // second spent waiting on the camera alone.
+  await beat()
+  await app.frame()
+  const terrainEffects = lab.sceneLoad.terrainEffectsReadyMs
+  assert.ok(terrainEffects >= 0)
+  lab.sceneLoad.start -= 1100
   await app.frame()
   await app.frame()
   assert.deepEqual(pending, [{ scene:name, source:'picker', terrain:'cached', pending:['camera path'] }])
@@ -155,6 +234,7 @@ test('a single picker result prepares the full cut before selection and logs a s
   assert.equal(entry.source, 'picker')
   assert.equal(entry.terrain, 'cached')
   assert.equal(entry.terrainReadyMs, 0)
+  assert.equal(entry.terrainEffectsReadyMs, terrainEffects)
   assert.ok(entry.firstFrameMs >= entry.submittedMs && entry.submittedMs >= entry.preparedMs && entry.preparedMs >= 500)
 })
 const tour = (mode, ...scenes) => ({ name: 'Trial', loop: false, cues: scenes.map((i) => ({ scene: presets[i].name, mode, hold: 1, out: 0.3, in: 0.3 })) })

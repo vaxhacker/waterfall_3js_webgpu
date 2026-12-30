@@ -1,4 +1,4 @@
-// node tests/load-profile.mjs dist [other/dist ...] [--phone] [--offline] [--cuts] [--cadence] [--resume] [--pipelines] [--materials]
+// node tests/load-profile.mjs dist [other/dist ...] [--phone] [--offline] [--cuts] [--cadence] [--sustain] [--survey] [--browse] [--resume] [--pipelines] [--materials]
 // One clean Chrome profile per directory. Alternate the order between runs.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -11,6 +11,8 @@ import { measure, serveBuild, throttle, waitForStartup } from './startup-transfe
 const args = process.argv.slice(2)
 const phone = args.includes('--phone')
 const offline = args.includes('--offline')
+const survey = args.includes('--survey')
+const trace = survey || args.includes('--pipelines')
 const viewport = phone ? { width: 390, height: 844 } : { width: 1280, height: 720 }
 
 // Diagnostic only. Overlapping pipeline requests include queue time and
@@ -18,7 +20,7 @@ const viewport = phone ? { width: 390, height: 844 } : { width: 1280, height: 72
 function tracePipelines() {
   const records = []
   window.tracePipelines = records
-  for (const method of ['createRenderPipelineAsync', 'createComputePipelineAsync']) {
+  for (const method of ['createRenderPipelineAsync', 'createComputePipelineAsync', 'createRenderPipeline', 'createComputePipeline']) {
     const original = GPUDevice.prototype[method]
     if (!original) continue
     GPUDevice.prototype[method] = function (spec) {
@@ -28,6 +30,11 @@ function tracePipelines() {
       }
       records.push(row)
       const result = original.call(this, spec)
+      if (!method.endsWith('Async')) {
+        row.sync = true
+        row.end = Math.round(performance.now())
+        return result
+      }
       result.then(() => { row.end = Math.round(performance.now()) }, () => { row.failed = true })
       return result
     }
@@ -69,29 +76,135 @@ async function switches(indices) {
 
 // Sample actual simulator submissions, not browser animation callbacks.
 // Retain the output size so a drop in automatic quality is visible.
-async function cadence() {
+async function cadence(sustain = false) {
   const { lab } = document.querySelector('cascade-lab')
   const original = lab.submitted
   const submissions = []
+  const size = () => [lab.canvas.width, lab.canvas.height]
+  let initial
+  const start = window.tracePipelines?.length
+  const tasks = [], sizes = [], rayLevels = []
+  const observer = sustain && start !== undefined ? new PerformanceObserver(list => {
+    for (const task of list.getEntries()) tasks.push([Math.round(task.startTime), Math.round(task.duration)])
+  }) : undefined
+  observer?.observe({ type: 'longtask' })
+  // A gap between GPU submissions may also be a gap in browser callbacks.
+  const frameGaps = [], fullQueue = []
+  let animation, last = performance.now()
+  const tick = () => {
+    const now = performance.now()
+    if (now - last > 50) frameGaps.push([Math.round(now), Math.round(now - last)])
+    // Track consecutive display ticks with the maximum work in flight.
+    const { pacer } = lab
+    if (pacer.pending >= pacer.capacity(true)) {
+      const previous = fullQueue.at(-1)
+      if (previous && previous[1] === Math.round(last)) previous[1] = Math.round(now)
+      else fullQueue.push([Math.round(now), Math.round(now), pacer.pending])
+    }
+    last = now
+    animation = requestAnimationFrame(tick)
+  }
+  if (observer) animation = requestAnimationFrame(tick)
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(Error('Frame timeout')), 60000)
       lab.submitted = function (...args) {
         original.apply(this, args)
         submissions.push(performance.now())
-        if (submissions.length === 151) {
+        if (observer) {
+          const level = lab.budget.rays.level
+          if (rayLevels.at(-1)?.[1] !== level) rayLevels.push([Math.round(submissions.at(-1)), level])
+          const previous = sizes.at(-1)
+          if (!previous || previous[1] !== lab.canvas.width || previous[2] !== lab.canvas.height)
+            sizes.push([Math.round(submissions.at(-1)), ...size()])
+        }
+        if (submissions.length === 151) initial = size()
+        if (submissions.length === (sustain ? 631 : 151)) {
           clearTimeout(timer)
           resolve()
         }
       }
     })
-    const gaps = submissions.slice(31).map((t, i) => t - submissions[i + 30]).sort((a, b) => a - b)
-    return {
-      count: gaps.length, median: gaps[59], p95: gaps[113], max: gaps.at(-1),
-      over50: gaps.filter(ms => ms > 50).length, size: [lab.canvas.width, lab.canvas.height],
+    const gaps = submissions.slice(31).map((t, i) => t - submissions[i + 30])
+    const stats = (sample, dimensions) => {
+      sample.sort((a, b) => a - b)
+      return {
+        count: sample.length, median: sample[sample.length / 2 - 1], p95: sample[sample.length * 0.95 - 1],
+        max: sample.at(-1), over50: sample.filter(ms => ms > 50).length, size: dimensions,
+      }
     }
+    const result = stats(gaps.slice(0, 120), initial)
+    if (sustain) {
+      result.later = stats(gaps.slice(120), size())
+      if (start !== undefined) {
+        result.background = window.tracePipelines.slice(start)
+        result.frameGaps = frameGaps
+        result.fullQueue = fullQueue.filter(([from, to]) => to - from > 50)
+        result.tasks = tasks
+        result.sizes = sizes
+        result.rayLevels = rayLevels
+        result.marks = performance.getEntriesByType('mark').filter(m => m.startTime >= submissions[0])
+          .map(m => [Math.round(m.startTime), m.name])
+        result.stalls = submissions.slice(31).flatMap((end, i) =>
+          end - submissions[i + 30] > 50 ? [[Math.round(end), Math.round(end - submissions[i + 30])]] : [])
+      }
+    }
+    return result
   } finally {
+    if (observer) cancelAnimationFrame(animation)
+    observer?.disconnect()
     lab.submitted = original
+  }
+}
+
+// Use the real toolbar. A pointer crossing a button should do no work.
+// A sustained hover prepares a cut without advancing the scene.
+async function browse(page) {
+  const app = page.locator('cascade-lab')
+  const previous = app.getByRole('button', { name: 'Previous preset', exact: true })
+  const next = app.getByRole('button', { name: 'Next preset', exact: true })
+  const from = await app.evaluate(({ lab }) => {
+    const prepare = lab.prepareStep
+    window.browseHints = []
+    lab.prepareStep = function (direction) {
+      const at = performance.now()
+      const result = prepare.call(this, direction)
+      if (result) window.browseHints.push({ direction, at })
+      return result
+    }
+    window.restoreStep = () => { lab.prepareStep = prepare }
+    return lab.index
+  })
+  try {
+    await previous.evaluate(async button => {
+      for (const type of ['pointerenter', 'pointerleave']) button.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }))
+      button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }))
+      // Let the full dwell period elapse before another button can
+      // cancel an incorrectly armed timer.
+      await new Promise(resolve => setTimeout(resolve, 200))
+    })
+    assert.deepEqual(await page.evaluate(() => window.browseHints), [])
+    await next.hover()
+    await page.waitForFunction(() => window.browseHints.length)
+    assert.equal(await app.evaluate(el => el.lab.index), from)
+    const hints = await page.evaluate(() => window.browseHints)
+    assert.deepEqual(hints.map(h => h.direction), [1])
+    await next.click()
+    await page.waitForFunction(index => {
+      const { lab } = document.querySelector('cascade-lab')
+      return lab.index === index + 1 && !lab.switching && !lab.loadingView
+    }, from, { timeout: 180000 })
+    await previous.hover()
+    await page.waitForFunction(() => window.browseHints.length === 2)
+    assert.deepEqual(await page.evaluate(() => window.browseHints.map(h => h.direction)), [1, -1])
+    await previous.click()
+    await page.waitForFunction(index => {
+      const { lab } = document.querySelector('cascade-lab')
+      return lab.index === index && !lab.switching && !lab.loadingView
+    }, from, { timeout: 180000 })
+    return await page.evaluate(() => window.browseHints)
+  } finally {
+    await page.evaluate(() => window.restoreStep())
   }
 }
 
@@ -129,7 +242,7 @@ async function run(root) {
     const issues = startupRequests(page, url)
     page.on('pageerror', e => errors.push(e.message))
     await page.addInitScript(measure)
-    if (args.includes('--pipelines')) await page.addInitScript(tracePipelines)
+    if (trace) await page.addInitScript(tracePipelines)
     await page.addInitScript(observeStartupFrames)
     if (!offline) await throttle(page, 24)
     for (const visit of offline ? ['offline'] : ['cold', 'repeat']) {
@@ -154,16 +267,44 @@ async function run(root) {
       assert.deepEqual(errors, [])
       console.log(JSON.stringify({ build, chrome: browser.version(), viewport, visit, ...data }))
     }
-    if (args.includes('--cadence') || args.includes('--cuts')) {
-      const steady = await page.evaluate(cadence)
+    if (survey || args.includes('--cadence') || args.includes('--cuts') || args.includes('--sustain')) {
+      // Exercise the automatic High to Ultra transition even on a busy host.
+      // Hold the opening size and profile so a resize cannot reset the
+      // ray streak or turn off tracing. Measure the actual frames.
+      if (survey) await page.evaluate(() => {
+        const { lab } = document.querySelector('cascade-lab')
+        const { fit, governor, budget } = lab
+        if (!budget.render(lab.settings).trace) throw Error('Survey requires water tracing')
+        const { rays } = budget, sample = rays.sample
+        lab.fit = undefined
+        governor.sample = () => governor.scale
+        rays.reset()
+        rays.sample = () => sample.call(rays, 60, 4, 60, true)
+        window.restoreSurvey = () => {
+          delete rays.sample
+          delete governor.sample
+          lab.fit = fit
+        }
+      })
+      const steady = await page.evaluate(cadence, survey || args.includes('--sustain'))
       const report = { build, viewport, steady }
+      if (survey) {
+        await page.evaluate(() => window.restoreSurvey())
+        report.controlledSurvey = true
+        assert.deepEqual(steady.rayLevels.map(([, level]) => level), [2, 3])
+      }
       if (args.includes('--cuts')) {
         report.cuts = await page.evaluate(switches, [86, 283, 278, 283, 142, 333, 0, 445])
         report.cliff = await page.evaluate(cadence)
-        if (args.includes('--pipelines')) report.pipelines = await page.evaluate(() => window.tracePipelines)
+        if (trace) report.pipelines = await page.evaluate(() => window.tracePipelines)
       }
       assert.deepEqual(errors, [])
       console.log(JSON.stringify(report))
+    }
+    if (args.includes('--browse')) {
+      const hints = await browse(page)
+      assert.deepEqual(errors, [])
+      console.log(JSON.stringify({ build, viewport, hints }))
     }
     if (!offline && args.includes('--resume')) {
       await page.evaluate(switches, [86])

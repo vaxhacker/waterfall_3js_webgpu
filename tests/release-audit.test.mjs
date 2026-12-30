@@ -252,6 +252,32 @@ test('one long gap between otherwise regular frames stops background preparation
   assert.deepEqual(asked, [false])
 })
 
+test('classifying the shader queue can stop after any scene and resume in the same order', () => {
+  const from = m.presets.length - 2
+  const queue = m.preparationQueue(from)
+  assert.equal(queue.quick.length + queue.slow.length, 0)
+  for (let i = 0; i < m.presets.length; i++) {
+    assert.equal(queue.scan(), true)
+    assert.equal(queue.quick.length + queue.slow.length, i + 1)
+    const last = (from + i) % m.presets.length
+    assert.ok(queue.quick.at(-1) === last || queue.slow.at(-1) === last)
+  }
+  assert.equal(queue.scan(), false)
+  assert.deepEqual({ slow: queue.slow, quick: queue.quick }, m.scenesToPrepare(from))
+})
+
+test('a prediction pass spends its frame budget on discovery too', t => {
+  const { lab, asked } = preparing()
+  let now = 100, tick = 0.51
+  t.mock.method(performance, 'now', () => now += tick)
+  lab.lookAhead()
+  assert.equal(asked.length, 0)
+  assert.equal(lab.ahead.quick.length + lab.ahead.slow.length, 1)
+  tick = 0
+  lab.lookAhead()
+  assert.equal(asked.length, 1)
+})
+
 test('a scene whose land has shaders of its own is prepared with the slow ones', () => {
   const { slow, quick } = m.scenesToPrepare(3), own = (i) => m.landParts(m.preset(i)).join()
   assert.deepEqual([...slow, ...quick].sort((a, b) => a - b), [...m.presets.keys()])

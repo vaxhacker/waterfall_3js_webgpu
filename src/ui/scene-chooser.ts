@@ -6,7 +6,6 @@ import { presets, type Settings } from '@waterfallsim/studio/scene/settings'
 import { tours, withFollow, type Follow, type Tour, type TourPlayer } from '@waterfallsim/studio/scene/tours'
 import { icon, logo } from '@waterfallsim/studio/ui/icons'
 import { sequenceSteps } from '@waterfallsim/studio/ui/sequence-controls'
-import { action } from '@waterfallsim/studio/ui/shared'
 import { cueChooser, tourHold } from '@waterfallsim/studio/ui/tours'
 
 export function toolbarBrand(openHelp: () => void) {
@@ -42,6 +41,7 @@ interface SceneChooser {
   loading: boolean
   live: Settings
   random: TemplateResult | typeof nothing
+  hintStep(direction?: -1 | 1): void
   stepScene(direction: -1 | 1): void
   stepCue(direction: -1 | 1): void
   jumpToCue(index: number): void
@@ -51,6 +51,17 @@ interface SceneChooser {
   holdTour(): void
   followTour(tour: Tour): void
   stopTour(): void
+}
+
+function browse(state: SceneChooser, direction: -1 | 1) {
+  const label = direction < 0 ? 'Previous preset' : 'Next preset'
+  return html`<button class="square" aria-label=${label} aria-description="" data-tip=${label}
+    @pointerenter=${(event: PointerEvent) => { if (event.pointerType !== 'touch') state.hintStep(direction) }}
+    @pointerleave=${() => state.hintStep()}
+    @focus=${(event: FocusEvent) => { if ((event.currentTarget as HTMLElement).matches(':focus-visible')) state.hintStep(direction) }}
+    @blur=${() => state.hintStep()}
+    @click=${() => state.stepScene(direction)}
+  >${icon(direction < 0 ? 'left' : 'right', 17)}</button>`
 }
 
 export function sceneChooser(state: SceneChooser) {
@@ -67,7 +78,7 @@ export function sceneChooser(state: SceneChooser) {
                 previousTitle: 'Previous cue (←)', nextTitle: 'Next cue (→) · Press again to move on sooner',
                 step: state.stepCue,
               }, cueChooser(tour, state.jumpToCue))
-            : html`${action('left', 'Previous preset', () => state.stepScene(-1), 17)}
+            : html`${browse(state, -1)}
                 <button
                   class="scene"
                   aria-expanded=${state.popup === 'presets'}
@@ -77,7 +88,7 @@ export function sceneChooser(state: SceneChooser) {
                   ><small>${String(state.index + 1).padStart(2, '0')} / ${presets.length}</small
                   >${icon(state.popup === 'presets' ? 'up' : 'down', 15)}
                 </button>
-                ${action('right', 'Next preset', () => state.stepScene(1), 17)}`
+                ${browse(state, 1)}`
         }
         ${state.random}
         ${

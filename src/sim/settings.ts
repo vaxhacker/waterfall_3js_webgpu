@@ -959,17 +959,26 @@ export function preset(index: number, current: Settings = defaults): Settings {
 }
 
 const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const
-/** Every scene, from this one on, by how long its effects compile. Falls that
- * strike rock or follow a real one take seconds, and so does stone with more
- * in it than most land has. */
-export function scenesToPrepare(from: number) {
+/** Classify one candidate at a time. Resolving the entire catalog at the
+ * start of a frame can cost more than the background shader budget. */
+export function preparationQueue(from: number) {
   const slow: number[] = [], quick: number[] = []
-  for (let i = 0; i < presets.length; i++) {
-    const scene = (from + i) % presets.length
+  let offset = 0
+  function scan() {
+    if (offset >= presets.length) return false
+    const scene = (from + offset++) % presets.length
     const { options } = presets[scene]!
     const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts(presetView(scene)).length > 0
     ;(heavy ? slow : quick).push(scene)
+    return true
   }
+  return { slow, quick, scan }
+}
+
+/** Complete order for callers outside the frame loop. */
+export function scenesToPrepare(from: number) {
+  const { slow, quick, scan } = preparationQueue(from)
+  while (scan()) { /* collect both lists */ }
   return { slow, quick }
 }
 
