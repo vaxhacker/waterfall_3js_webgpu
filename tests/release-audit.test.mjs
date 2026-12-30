@@ -609,12 +609,6 @@ test('canvas throws stay with the scene the finger touched', () => {
     hand.up(2)
     assert.equal(lab.sim.bodies.length, 1)
   }
-  const tour = watching(short), hand = touchTool(tour.lab)
-  hand.down(1)
-  tour.run(2.1)
-  assert.equal(tour.lab.index, 1)
-  hand.up(1)
-  assert.equal(tour.lab.sim.bodies.length, 0)
 })
 
 test('a held pour stops only when its A/B deck loses the picture', () => {
@@ -1611,6 +1605,15 @@ function watching(tour, next) {
     get now() { return [shell.tour?.tour.name, shell.tour?.position, shell.tour?.follow?.tour.name] },
   }
 }
+
+test('canvas throws stay with their original scene when a tour advances', () => {
+  const tour = watching(short), hand = touchTool(tour.lab)
+  hand.down(1)
+  tour.run(2.1)
+  assert.equal(tour.lab.index, 1)
+  hand.up(1)
+  assert.equal(tour.lab.sim.bodies.length, 0)
+})
 
 test('a waiting tour follows the last scene as if both were one tour, with Loop on or off', () => {
   for (const loop of [true, false]) {
