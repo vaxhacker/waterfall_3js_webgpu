@@ -1,5 +1,5 @@
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
-import { preparedSample, sampleDial } from '@waterfallsim/studio/scene/legowelt'
+import { preparedSample, sampleDial, samplePitch } from '@waterfallsim/studio/scene/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallsim/studio/scene/constellation/types'
 
 export type Point = { x: number; y: number }
@@ -298,9 +298,8 @@ function makeReader(ctx: BaseAudioContext) {
   function read(p: Patch, n: number, points: Point[], motion: Launch, seconds: number, root: number) {
     const { rate, signal, root: recorded } = preparedSample(p.sourceCard!)
     const length = Math.max(1, Math.round(seconds * rate))
-    // The root is A2, MIDI note 45. The cards are recorded at other notes.
-    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100 + 45 - recorded
-    const pitch = clamp((root / 110) * 2 ** (shift / 12), 1 / 8, 8)
+    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100
+    const pitch = clamp(samplePitch(recorded, root) * 2 ** (shift / 12), 1 / 8, 8)
     const mode = p['mode' + n]!,
       width = p['grain' + n]!
     const slot = 2 * n + Number(motion.reverse)

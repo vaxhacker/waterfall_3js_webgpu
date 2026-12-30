@@ -136,6 +136,11 @@ export function preparedSample(index: number) {
   samples.set(index, sample)
   return sample
 }
+/** Playback ratio from a card's recorded MIDI note to a target in Hz. */
+export function samplePitch(recorded: number, hz: number) {
+  return (hz / 440) * 2 ** ((69 - recorded) / 12)
+}
+
 /** Add one tuned attack without looping. Frequency is in Hz, gate in seconds. */
 export function addPitchedSample(
   out: Float32Array,
@@ -148,7 +153,7 @@ export function addPitchedSample(
 ) {
   if (!level || !Number.isInteger(start) || start < 0 || start >= out.length || !(gate > 0)) return
   const sample = preparedSample(index)
-  const stride = (sample.rate / rate) * (hz / 440) * 2 ** ((69 - sample.root) / 12)
+  const stride = (sample.rate / rate) * samplePitch(sample.root, hz)
   if (!(stride > 0) || !Number.isFinite(stride)) return
   const signal = sample.signal
   const end = Math.min(out.length - start, Math.ceil((signal.length - 1) / stride), Math.round(gate * rate))

@@ -192,6 +192,10 @@ const modulated = (s: Settings) =>
   Object.keys(s.routes).some(key => s.routes[key as Parameter] && deviceAddress(key)?.track)
 
 export class MusicProject extends EventTarget {
+  private channelPan(channel: number) {
+    const { pan } = this.sequence.channel(channel)
+    return (pan - 64) / (pan < 64 ? 64 : 63)
+  }
   readonly sequence: Px24M = new Px24M(
     () => this.settings.audioSwing,
     () => ({ base: this.settings, chain: this.chain }),
@@ -326,7 +330,8 @@ export class MusicProject extends EventTarget {
       row.push({ note, velocity: level, at: Math.abs(pos - Math.round(pos)) < 1e-8 ? Math.round(pos) : pos })
       channels.set(ch, row)
     }
-    this.noteGrid = { version: score.performanceVersion, length: score.length, channels }
+    const pan = new Map(channelNumbers.map(ch => [ch, this.channelPan(ch)] as const))
+    this.noteGrid = { version: score.performanceVersion, length: score.length, channels, pan }
     return this.noteGrid
   }
   frame(seconds: number, offline = false, scheduled = false) {
@@ -339,7 +344,6 @@ export class MusicProject extends EventTarget {
       // reserves gain for the audio clock and keeps native pulses alive.
       const messages = scheduled ? undefined : this.sequence.messages()
       for (const [bus, ch] of this.inputs) {
-        const { pan } = this.sequence.channel(ch)
         if (messages) {
           const { notes, volume, expression } = decodePart(ch, messages)
           const phase = this.sequence.patternTime(seconds)
@@ -351,7 +355,7 @@ export class MusicProject extends EventTarget {
           for (const key of mixerBuses.find(b => b.id === bus)!.sources) out[key] *= gain
         }
         const key = mixKey(bus, 'Pan')
-        const shift = Math.round(((pan - 64) * 100) / (pan < 64 ? 64 : 63))
+        const shift = Math.round(this.channelPan(ch) * 100)
         out[key] = Math.max(-100, Math.min(100, out[key] + shift))
       }
     }

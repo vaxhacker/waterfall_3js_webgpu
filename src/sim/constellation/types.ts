@@ -3,7 +3,12 @@
 export const rackRoot = Symbol('rackRoot')
 export const rackNotes = Symbol('rackNotes')
 export type Attack = { note: number; velocity: number; at: number }
-export type NoteGrid = { length: number; channels: ReadonlyMap<number, readonly Attack[]> }
+export type NoteGrid = {
+  length: number
+  channels: ReadonlyMap<number, readonly Attack[]>
+  /** CC10 normalized to stereo position, independent of note attacks. */
+  pan?: ReadonlyMap<number, number>
+}
 export type RackPlayback = { [rackRoot]?: number; [rackNotes]?: NoteGrid }
 
 import type { DevicePatch as Patch, DeviceDial as Dial } from '@waterfallsim/sdk/parameters'

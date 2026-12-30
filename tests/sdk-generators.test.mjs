@@ -237,7 +237,10 @@ const native = await api(
    export { modulate } from '@waterfallsim/studio/scene/modulation'
    export { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
    export { readAppPatch } from '@waterfallsim/studio/scene/config'
-   export { Px24M } from '@waterfallmusic/sdk/project'
+   export { Px24M, MusicProject } from '@waterfallmusic/sdk/project'
+   export { createRack } from '@waterfallsim/studio/scene/constellation/host'
+   export { rackNotes } from '@waterfallsim/studio/scene/constellation/types'
+   export { samplePitch, preparedSample } from '@waterfallsim/studio/scene/legowelt'
    export { fresh, devices } from '@waterfallsim/studio/scene/constellation/bank'
    export { restoreTake } from '@waterfallsim/studio/scene/constellation/threeweirs'`,
 )
@@ -611,4 +614,57 @@ test('the sparse input fixture distinguishes grid advance from attack count and 
   assert.notDeepEqual(...both)
   inputSteps(s,initial,true)
   assert.deepEqual(s.inputHits(1),[])
+})
+
+test('Cinder Pool and Trail Glass tune each recorded card to the same scene frequency', () => {
+  for (let i = 0; i < 8; i++) {
+    const { root } = native.preparedSample(i)
+    const hz = 440 * 2 ** ((root - 69) / 12)
+    for (const target of [55, 110, 220, 432])
+      assert.ok(Math.abs(hz * native.samplePitch(root, target) - target) < 1e-9)
+  }
+  assert.ok(Math.abs(native.samplePitch(48, 110) - 2 ** (-3/12)) < 1e-9)
+  assert.ok(Math.abs(native.samplePitch(60, 110) - 2 ** (-15/12)) < 1e-9)
+})
+
+test('MIDI pan follows each receiver independently, even between attacks, then resets on disconnect', t => {
+  const project = new native.MusicProject()
+  const pans = []
+  const node = () => ({
+    connect(to) { return to }, disconnect() { this.closed = true },
+    gain: { setTargetAtTime() {} },
+  })
+  const ctx = {
+    currentTime: 0, createGain: node,
+    createStereoPanner() {
+      const out = { ...node(), pan: { value: 0, setTargetAtTime(value) { this.value = value } } }
+      pans.push(out)
+      return out
+    },
+  }
+  const rack = native.createRack(ctx, { Synth: node() })
+  t.after(() => { rack.stop(); project.close() })
+  const slots = {}
+  for (const [id, channel] of [['stackshack', 2], ['tinharp', 16]]) {
+    t.mock.method(native.devices[id], 'create', () => ({ update() {}, close() {} }))
+    slots[id] = { ...native.fresh(id), on: true, channel }
+  }
+  project.tune({ constellation: slots })
+  const apply = (offline = false) => {
+    const frame = project.frame(0, offline)
+    rack.update(frame.constellation, 0, 110, 120, frame[native.rackNotes])
+    return pans.map(p => p.pan.value)
+  }
+  assert.deepEqual(apply(), [])
+  project.sequence.setChannel(2, { pan: 0 })
+  project.sequence.setChannel(16, { pan: 127 })
+  assert.deepEqual(apply(), [-1, 1])
+  project.sequence.setChannel(2, { pan: 96 })
+  assert.deepEqual(apply(true), [32 / 63, 1])
+  project.tune({ constellation: { ...slots, tinharp: { ...slots.tinharp, channel: 0 } } })
+  assert.deepEqual(apply(), [32 / 63, 0])
+  project.sequence.setChannel(2, { pan: 64 })
+  assert.deepEqual(apply(), [0, 0])
+  rack.stop()
+  assert.ok(pans.every(p => p.closed))
 })

@@ -21,6 +21,8 @@ export function createRack(
     connected: boolean
     envelope: GainNode
     output: GainNode
+    balance?: StereoPannerNode
+    pan?: number
     unit: Processor
     source: Slot['source']
   }
@@ -58,6 +60,7 @@ export function createRack(
     if (voice.connected && voice.unit.input) fromStrip(voice.source).disconnect(voice.unit.input)
     voice.envelope.disconnect()
     voice.output.disconnect()
+    voice.balance?.disconnect()
     voice.unit.close()
   }
   function update(
@@ -105,6 +108,21 @@ export function createRack(
           else fromStrip(voice.source).disconnect(voice.unit.input)
           voice.connected = armed
         }
+      }
+      // Pan the individual receiver before voices meet at Synth. Keep the
+      // native signal path until a channel actually moves away from centre.
+      const pan = spec.midi && slot.channel ? (grid?.pan?.get(slot.channel) ?? 0) : 0
+      if (pan && !voice.balance) {
+        voice.balance = ctx.createStereoPanner()
+        voice.balance.channelCountMode = 'explicit'
+        voice.balance.pan.value = pan
+        voice.pan = pan
+        voice.envelope.disconnect(voice.output)
+        voice.envelope.connect(voice.balance).connect(voice.output)
+      }
+      if (voice.balance && voice.pan !== pan) {
+        voice.balance.pan.setTargetAtTime(pan, ctx.currentTime, 0.012)
+        voice.pan = pan
       }
       const gain = voice.output.gain
       gain.setTargetAtTime(slot.level / 100, ctx.currentTime, 0.012)

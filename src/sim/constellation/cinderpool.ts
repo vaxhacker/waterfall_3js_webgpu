@@ -1,4 +1,4 @@
-import { preparedSample, sampleDial, sampleNames } from '@waterfallsim/studio/scene/legowelt'
+import { preparedSample, sampleDial, sampleNames, samplePitch } from '@waterfallsim/studio/scene/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallsim/studio/scene/constellation/types'
 
 export const cardLabel = (index: number) => sampleNames[index]!
@@ -170,7 +170,7 @@ export function readPool(p: Patch) {
   return request.value
 }
 
-// Cards are recorded at different notes. Keep the frequency with each window.
+// Cards are recorded at different notes. Keep the recorded note with each window.
 const pitches = new WeakMap<AudioBuffer, number>()
 
 /** Mirror each selected window once. A long grain can cross either edge
@@ -180,7 +180,7 @@ function windowFor(ctx: BaseAudioContext, index: number, fraction: number) {
   const n = Math.min(signal.length, Math.round(rate * 6))
   const first = Math.floor((signal.length - n + 1) * fraction)
   const buffer = ctx.createBuffer(1, n * 2, rate)
-  pitches.set(buffer, 440 * 2 ** ((root - 69) / 12))
+  pitches.set(buffer, root)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < n; i++) {
     data[i] = signal[first + i]!
@@ -375,7 +375,7 @@ export function createPool(ctx: BaseAudioContext, output: AudioNode): Processor 
     const source = ctx.createBufferSource()
     source.buffer = v.buffer
     source.loop = true
-    source.playbackRate.value = (p.pitch! * root) / pitches.get(v.buffer)!
+    source.playbackRate.value = p.pitch! * samplePitch(pitches.get(v.buffer)!, root)
     const env = ctx.createGain()
     const level = v.amount / Math.sqrt(Math.max(1, p.size! * p.density!))
     env.gain.setValueAtTime(0, at)
