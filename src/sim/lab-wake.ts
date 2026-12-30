@@ -1,4 +1,4 @@
-import { rocksPlaced } from '@waterfallsim/studio/scene/placed-rocks'
+import { rocksPlaced } from '@waterfallsim/studio/scene/rock-placement'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 

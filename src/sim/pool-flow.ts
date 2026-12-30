@@ -5,7 +5,7 @@ import { poolPatterns, waterLayers } from '@waterfallsim/studio/scene/layer-cloc
 import { fallTime } from '@waterfallsim/studio/scene/nappe'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
-import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { landingShape } from '@waterfallsim/studio/scene/landing-shape'
 
 /** The current that the pool gives everything on it, in metres a second, and
  * where the falls land in it. It is the current of the dye and the foam. How

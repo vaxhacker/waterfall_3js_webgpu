@@ -11,7 +11,7 @@ import { fallTime } from '@waterfallsim/studio/scene/nappe'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { syrupDrag, syrupFoot, syrupSwing } from '@waterfallsim/studio/scene/syrup'
 import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
-import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { landingShape } from '@waterfallsim/studio/scene/landing-shape'
 
 const tau = 2 * Math.PI
 const signed = (x: number) => Math.max(-1, Math.min(1, x))

@@ -1,6 +1,6 @@
 import type { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
 import { riverPoint } from '@waterfallsim/studio/scene/channel'
-import { primaryOnly } from '@waterfallsim/studio/scene/whitewater'
+import { primaryOnly } from '@waterfallsim/studio/scene/landing-shape'
 import { dyeCurrent, dyeTravel } from '@waterfallsim/studio/scene/dye-current'
 import type { DyeFlow, DyePoint } from '@waterfallsim/studio/scene/dye-flow'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
