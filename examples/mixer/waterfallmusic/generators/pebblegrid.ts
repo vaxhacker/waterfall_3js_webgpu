@@ -514,7 +514,7 @@ function stroke(
 }
 
 const field = `background:${cream};color:${plum};font:bold 12px system-ui;border:1px solid ${plum};
-  border-radius:8px;padding:4px;box-shadow:inset 0 -2px #8b526733;min-height:32px;color-scheme:light`
+  border-radius:8px;padding:4px;box-shadow:inset 0 -2px #8b526733;min-height:32px;min-width:0;max-width:100%;color-scheme:light`
 const flex = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap'
 const rack =
   'display:grid;grid-template-columns:clamp(57px,16cqi,102px) minmax(0,1fr);gap:4px;align-items:center'
@@ -630,8 +630,7 @@ function paint(state: Face, r: number) {
     </span>
     <button type="button" style=${chip(false)} title="Clear this row in the current loop"
       @click=${() => change(fillRow(p, r, length, 0))}>Clear row</button>
-  </div>
-  <div>Drag across to paint or erase. Drag vertically or use ↑ ↓ for velocity.${grids.includes(null) ? ' Clash blocks merged hits.' : ''}</div>`
+  </div>`
 }
 
 function roll(state: Face, r: number, index: number) {
@@ -661,8 +660,7 @@ function roll(state: Face, r: number, index: number) {
       )}
     </span>
   </div>
-  <div style=${flex}>${level('Velocity', 'first')}${cell.count > 1 ? level('End velocity', 'last') : null}</div>
-  <div>Select a step, then set its strikes. End velocity shapes the ramp.</div>`
+  <div style=${flex}>${level('Velocity', 'first')}${cell.count > 1 ? level('End velocity', 'last') : null}</div>`
 }
 
 function sounds(state: Face, r: number) {
@@ -685,11 +683,10 @@ function sounds(state: Face, r: number) {
     </select>
     <button type="button" aria-pressed=${locked} style=${chip(locked, tints[r % 4])}
       @click=${() => change({ [`lock${r}`]: Number(!locked) })}>${locked ? 'Unlock' : 'Lock'}</button>
-    <button type="button" style=${chip(false)} ?disabled=${free < 2}
+    <button type="button" style=${chip(false)} ?disabled=${free < 2} title=${free < 2 ? 'Two unlocked pads required' : 'Shuffle unlocked pads'}
       @click=${() => change(rerollSounds(p))}>Reroll ${free} unlocked</button>
   </div>
-  <div>${maps[p.map!]} · ${free < 2 ? 'Unlock two pads to swap.' : 'Swap names or lock favorites.'}
-    The receiver supplies the sounds.</div>`
+  <div>${maps[p.map!]} · ${free} / ${rows.length} unlocked</div>`
 }
 
 function split(state: Face, r: number) {
@@ -700,7 +697,7 @@ function split(state: Face, r: number) {
     const input = (event.currentTarget as HTMLFormElement).querySelector('input')!
     const edits = takePart(p, input.value)
     if (!edits) {
-      input.setCustomValidity('Paste a nonempty part from the same kit map.')
+      input.setCustomValidity('Empty row, invalid code or different kit map.')
       input.reportValidity()
       return
     }
@@ -715,15 +712,14 @@ function split(state: Face, r: number) {
     )}
     ${
       hasPart
-        ? html`<input style="${field};flex:1 1 100px" readonly aria-label="Row code to copy"
+        ? html`<label style="${flex};min-width:0;flex:1 1 175px">Row code<input style="${field};flex:1 1 100px" readonly aria-label="Current row code"
       .value=${partCode(p, r)} @click=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}
-      @focus=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}/>`
+      @focus=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}/></label>`
         : 'Empty row'
     }
   </div>
-  <div>Copy this row’s code. Choose Omit row. On another track with the same kit map, paste below to replace the matching row and gate, then hear that part alone.</div>
   <form style=${flex} @submit=${submit}>
-    <input type="text" required maxlength="400" placeholder="Paste row code" aria-label="Paste row code"
+    <input type="text" required maxlength="400" placeholder="New row code" aria-label="New row code"
       style="${field};flex:1 1 100px" @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}/>
     <button style=${chip(false)} type="submit">Replace &amp; isolate</button>
   </form>`
@@ -835,7 +831,7 @@ function face(state: Face) {
           : null
       }
       ${[() => paint(state, r), () => roll(state, r, i), () => sounds(state, r), () => split(state, r)][p.mode!]!()}
-      ${notes.length === 512 ? html`<div>At the 512-hit limit. Dense rolls may be thinned.</div>` : null}
+      ${notes.length === 512 ? html`<div>512-hit limit · Dense rolls may be thinned</div>` : null}
     </div>
   </section>`
 }

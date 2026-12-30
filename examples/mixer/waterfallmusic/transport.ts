@@ -216,6 +216,7 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
+    this.project.sequence.advanceGenerators(t)
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.voices?.schedule()
