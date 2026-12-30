@@ -6,7 +6,7 @@ export function neighbors(panel: HTMLElement, barsOnly = false): Bounds[] {
   const root = panel.getRootNode()
   if (!(root instanceof ShadowRoot)) return []
   const bars = '.top > .preset, .top > .utilities, .info > .readouts, .app-dock, .dock, .corner'
-  const fixed = bars + ', .top instrument-menu[data-orb], .top > .mobile-help, .top > .brand'
+  const fixed = bars + ', .top [data-orb], .top > .mobile-help, .top > .brand'
   const panels = root.querySelectorAll(barsOnly ? fixed : fixed + ', studio-window')
   return [...panels].filter(other => other !== panel).map(other => other.getBoundingClientRect())
     .filter(box => box.width && box.height)

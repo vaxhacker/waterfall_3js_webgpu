@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
 import { launcher } from './app-launcher.mjs'
 
 const middle = async node => {
@@ -308,14 +310,14 @@ async function checkLayoutClearance(root, page) {
     const conflicts = await root.evaluate(async el => {
       const seen = []
       const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      const { arrangement } = el
+      const arrangement = el.toolbars.layout
       const originalPause = el.lab.sim.paused
       const selectors = '.preset, .utilities, .readouts, .corner, .dock, .app-dock, instrument-menu[data-orb]'
       // Pausing adds a Step button to the transport and can widen a side rail.
       for (const [dock, paused] of [[false, false], [false, true], [true, false], [true, true]]) {
         el.lab.sim.paused = paused
         el.requestUpdate()
-        el.toggleAppDock(dock)
+        el.toolbars.setDocked(dock)
         await el.updateComplete
         await settle()
         for (const name of ['Original', 'Tools left', 'Tools right', 'Low bar']) {
@@ -339,7 +341,7 @@ async function checkLayoutClearance(root, page) {
       arrangement.fit()
       el.lab.sim.paused = originalPause
       el.requestUpdate()
-      el.toggleAppDock(false)
+      el.toolbars.setDocked(false)
       await el.updateComplete
       return seen
     })
@@ -586,4 +588,91 @@ export async function checkToolbarApps(root, page) {
   assert.equal(await tools.getAttribute('data-edge'), 'right')
   assert.equal(await skip(tools).count(), 1)
   assert.equal(await launcher(root).host.getAttribute('data-orb'),'top-right')
+  await checkIndependentHosts(page)
+}
+
+async function checkIndependentHosts(page) {
+  // A fresh document catches implicit dependencies on the simulator's
+  // element registrations, global styles or initialization.
+  const bundle = await build({
+    entryPoints: ['tests/toolbar-host.mjs'], plugins: [litStyles],
+    bundle: true, write: false, metafile: true, target: 'es2022',
+    loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
+  })
+  assert.ok(!Object.hasOwn(bundle.metafile.inputs, 'src/main.ts'))
+  await page.reload()
+  await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  await page.setViewportSize({ width: 900, height: 620 })
+  await page.evaluate(() => {
+    for (const id of ['work-a', 'work-b']) {
+      const host = document.createElement('toolbar-host')
+      host.id = id
+      document.body.append(host)
+    }
+  })
+  const a = page.locator('#work-a'), b = page.locator('#work-b')
+  const button = (scope, name) => scope.getByRole('button', { name, exact: true })
+  const open = async host => {
+    await button(host, 'Arrange').click()
+    return host.getByRole('dialog', { name: 'Arrange controls' })
+  }
+  const arrange = await open(a)
+  const move = arrange.getByLabel('Control to move')
+  assert.deepEqual(await move.locator('option').allTextContents(), ['Apps orb', 'Utilities'])
+  await move.selectOption({ label: 'Utilities' })
+  await button(arrange, 'Customize bar').click()
+  const editor = a.getByRole('dialog', { name: 'Customize bar' })
+  const field = editor.getByLabel('Find an app to pin')
+  await field.waitFor()
+  const renders = () => a.evaluate(el => el.updates)
+  const before = await renders()
+  await field.fill('UI Settings')
+  await button(editor, 'Pin UI Settings').waitFor()
+  assert.equal(await editor.locator('.pin-list button').count(), 1)
+  assert.equal(await renders(), before, 'search only renders the editor')
+  await button(editor, 'Pin UI Settings').click()
+  await editor.locator('summary').click()
+  await button(editor, 'Record').click()
+  await button(editor, 'Done').click()
+  assert.ok(!await a.locator('.record').isVisible())
+  assert.ok(await b.locator('.record').isVisible())
+  await a.locator('.bar-pin').click()
+  assert.deepEqual(await a.evaluate(el => el.launches), ['interface'])
+  assert.equal(await b.locator('.bar-pin').count(), 0)
+
+  await open(a)
+  await move.selectOption({ label: 'Utilities' })
+  await button(arrange, 'Dock right').click()
+  await open(a)
+  const picker = host => host.getByRole('combobox', { name: 'Toolbar layout' })
+  assert.equal(await picker(a).innerText(), 'Custom', 'a direct move refreshes the preset label')
+  await arrange.getByLabel('Layout name').fill('Focus')
+  await button(arrange, 'Save layout').click()
+  assert.equal(await picker(a).innerText(), 'Focus')
+  await button(arrange, 'Close arrangement').click()
+  await open(b)
+  assert.equal(await picker(b).innerText(), 'Original')
+  await button(b, 'Close arrangement').click()
+  assert.equal(await b.evaluate(el => localStorage.getItem(el.id)), null)
+  await open(b)
+  await button(b, 'Bottom left').click()
+  const launcher = button(b, 'Arrange')
+  assert.equal(await launcher.getAttribute('data-orb'), 'bottom-left')
+  assert.equal(await launcher.evaluate(el => getComputedStyle(el).position), 'fixed')
+  assert.equal(await button(a, 'Arrange').getAttribute('data-orb'), null)
+  await a.evaluate(el => el.replaceWith(el.cloneNode()))
+  await a.locator('.bar-pin').waitFor()
+  assert.equal(await a.locator('.utilities').getAttribute('data-edge'), 'right')
+  assert.ok(!await a.locator('.record').isVisible())
+  await open(a)
+  assert.equal(await picker(a).innerText(), 'Focus')
+  await button(arrange, 'Close arrangement').click()
+  await a.locator('.bar-pin').press('F2')
+  await field.fill('test')
+  await a.evaluate(el => { el.remove(); document.body.append(el) })
+  await a.locator('.bar-pin').press('F2')
+  assert.equal(await field.inputValue(), '')
+  await button(editor, 'Done').click()
+  await a.locator('.bar-pin').click()
+  assert.deepEqual(await a.evaluate(el => el.launches), ['interface'])
 }

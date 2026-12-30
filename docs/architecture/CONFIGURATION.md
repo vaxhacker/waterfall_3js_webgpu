@@ -35,6 +35,14 @@ The arrows show how values reach a consumer. A cue can open a visit on either de
 
 A new catalog can reuse the typed lookup and supply its own reader. Supporting two different scene *schemas* in one process would also require isolating the field order in `frames.ts`, defaults and recipe caches in `settings.ts`, and title migrations and validation in `config.ts`. Bind URLs, A/B restores and cue resolution to the same catalog before offering alternative scene packs. A useful acceptance test is two catalogs with the same title and different defaults, both surviving a save and reload.
 
+## Mounting the controls in another Lit host
+
+[ToolbarWorkspace](../../src/ui/toolbar-workspace.ts) connects the mounted bars, launcher, pins and app dock. Create one per host and pass its callbacks and a [ToolbarConfig](../../src/ui/toolbar-config.ts). Use a distinct storage key for each independent workspace. The existing eight Start here shortcuts still belong to the browser's shared launcher.
+
+The [one-bar example](../../tests/toolbar-host.mjs) uses a plain launcher button and a custom Record command. It imports the foundation styles and [toolbarStyles](../../src/ui/toolbar-styles.ts) directly. To reuse that pattern in a Lit template, bind `workspace.layout.bind` to the launcher and `workspace.icons.utilities.bind` to its bar. Render `workspace.controls('utilities', openApps)` inside the bar and `workspace.panels()` once in the same render root. The launcher and built-in buttons stay mounted through a drag. The scene chooser can place `grip` and `pins` separately.
+
+The [placement menu](../../src/ui/toolbar-arranger.ts) accepts targets with a name, visibility, dock and reset operations. The [editor](../../src/ui/toolbar-editor.ts) accepts a typed catalog, commands and callbacks. Both are Lit elements with their own styles. Search and slot selection stay inside the editor. [ToolbarApps](../../src/ui/toolbar-apps.ts) adapts the WaterfallSim catalog, handles transfers, and releases host listeners on disconnect. The [layout picker](../../src/ui/toolbar-layouts.ts) also works on its own with a supplied configuration.
+
 ## Evidence behind the split
 
 The review used a disposable store and the real readers at `e9e138ebc`. These counts describe that revision.

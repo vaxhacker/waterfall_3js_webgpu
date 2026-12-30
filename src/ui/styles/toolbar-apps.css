@@ -77,58 +77,6 @@ button.dock-grip[data-count]::after {
   .dock:not([data-vertical]):has(.bar-pin) .tool-pair { width: 25px; min-width: 0; }
   .readouts:has(.bar-pin) { gap: 2px; }
 }
-.bar-editor {
-  width: min(378px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  padding: 14px;
-  overflow: auto;
-  color: var(--desk-face, #eef8f7);
-  background: var(--desk-panel-color, #0d2024fa);
-  font-size: var(--ui-label);
-  border-radius: var(--desk-round, 17px);
-  cursor: auto;
-}
-.bar-editor:popover-open { display:grid; grid-template-columns:minmax(0,1fr); gap: 10px; }
-.bar-editor header { display:flex; justify-content:space-between; align-items:center; }
-.bar-editor strong { font-size:16px; padding-left:4px; }
-.bar-editor :is(button,select,input) {
-  border-radius: var(--ui-radius);
-  font: inherit;
-  color: inherit;
-  min-width: 0;
-  gap: 8px;
-  padding-inline: 9px;
-  min-height: 37px;
-}
-.bar-editor :is(input,select) {
-  border: var(--ui-stroke);
-  width:100%;
-  background: var(--desk-paper, #0002);
-  color: var(--desk-field-ink, inherit);
-  min-height: 42px;
-}
-.bar-editor select { font-weight:600; }
-.bar-editor summary { cursor:pointer; padding: 6px 4px; }
-.bar-editor .builtins, .bar-editor .pin-list, .bar-editor .pinned {
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  max-height: min(30dvh, 220px);
-  overflow-y:auto;
-  overscroll-behavior:contain;
-  scrollbar-width: thin;
-  gap: 3px;
-}
-.bar-editor .pinned, .bar-editor .builtins { max-height: 126px; }
-.pinned > div { display:flex; background: var(--ui-hover); border-radius:var(--ui-radius); }
-.pinned button:first-child, .bar-editor span { flex:1; min-width:0; }
-.bar-editor span { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.bar-editor button svg { flex:none; }
-.bar-editor button svg:first-child { color:var(--desk-text,var(--family, currentColor)); }
-.bar-editor button[aria-pressed=true] { color:var(--aqua); background:color-mix(in srgb,var(--aqua) 9%,transparent); }
-.bar-editor button:is(:hover,:focus-visible) { color:var(--ui-on-accent); background:var(--aqua); }
-.bar-editor button:is(:hover,:focus-visible) svg { color: inherit; }
-.bar-editor :is(input,select,summary):focus-visible { background:var(--ui-hover); }
-.bar-editor small { color: var(--ui-muted); font-size: var(--ui-detail); }
 
 /* Pausing adds a single-frame step beside Play. Keep the speed display
    reachable even on the narrowest phones and the shortest side rails. */

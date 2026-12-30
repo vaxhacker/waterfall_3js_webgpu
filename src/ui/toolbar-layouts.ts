@@ -14,7 +14,7 @@ const marks: Record<BarId, [number, number, number, string]> = {
   readouts: [11, 0, 1, '#e3f4f7'], corner: [9, 1, 1, '#e3f4f7'],
 }
 
-function miniature({ bars, orb }: ToolbarLayout) {
+export function toolbarMiniature({ bars, orb }: ToolbarLayout) {
   const box = (id: BarId) => {
     const [length, x, y, fill] = marks[id]
     const place = bars[id], edge = place?.edge
@@ -42,7 +42,7 @@ function miniature({ bars, orb }: ToolbarLayout) {
 }
 
 /** This view shares the shell's workspace. Opening it never edits a scene. */
-class ToolbarLayouts extends LitElement {
+export class ToolbarLayouts extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = { config: { attribute: false }, current: { attribute: false } }
   declare config: ToolbarConfig
@@ -68,6 +68,7 @@ class ToolbarLayouts extends LitElement {
 
   protected override render() {
     const config = this.config
+    if (!config) return nothing
     const selected = config.selected
     if (this.catalog !== config.catalog) {
       // Saving or removing a layout replaces the catalog. Selecting,
@@ -75,7 +76,7 @@ class ToolbarLayouts extends LitElement {
       const saved = new Set(config.personal)
       this.catalog = config.catalog
       this.options = config.catalog.presets.map(p => {
-        const image = miniature(p.layout)
+        const image = toolbarMiniature(p.layout)
         return { id: p.name, label: p.name, diagram: image, thumbnail: image,
           group: saved.has(p) ? 'Saved layouts' : '' }
       })
@@ -89,7 +90,7 @@ class ToolbarLayouts extends LitElement {
       </header>
       <div class="row">
         <face-picker label="Toolbar layout" .value=${selected?.name} placeholder="Custom"
-          .placeholderImage=${selected ? undefined : miniature(this.current)}
+          .placeholderImage=${selected ? undefined : toolbarMiniature(config.current)}
           .options=${this.options} @choose=${(event: CustomEvent<string>) => {
             event.stopPropagation()
             config.choose(event.detail)

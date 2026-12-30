@@ -1,24 +1,20 @@
-import { html, nothing } from 'lit'
+import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { DockBar } from '@waterfallsim/studio/ui/dock-bar'
-import { ToolbarConfig, corners, barNames, type BarId, type Corner, type Edge } from '@waterfallsim/studio/ui/toolbar-config'
-import '@waterfallsim/studio/ui/toolbar-layouts'
-import { icon } from '@waterfallsim/studio/ui/icons'
-
-const labels = ['Top left', 'Top right', 'Bottom left', 'Bottom right']
+import { ToolbarConfig, corners, barNames, type BarId, type Corner } from '@waterfallsim/studio/ui/toolbar-config'
+import { cornerLabel, type ToolbarArranger } from '@waterfallsim/studio/ui/toolbar-arranger'
 
 /** The actual Apps button stays mounted in Utilities, even in a corner.
  * This keeps the same launcher, focus target, previews and unlock animation. */
 export class ControlLayout {
-  readonly config = new ToolbarConfig()
   private get corner() { return this.config.current.orb }
   bar(id: BarId) { return new DockBar(barNames[id], undefined, { config: this.config, id }) }
   private orb: HTMLElement | undefined
-  private selected: DockBar | undefined
-  private bars: DockBar[] = []
-  private readonly menu = createRef<HTMLDivElement>()
-  constructor(private readonly update: () => void, private readonly resetAll: () => void) {}
+  private readonly targets = createRef<HTMLElement>()
+  private bars: readonly DockBar[] = []
+  private readonly menu = createRef<ToolbarArranger>()
+  constructor(private readonly update: () => void, private readonly resetAll: () => void,
+    readonly config = new ToolbarConfig()) {}
 
   readonly bind = ref(element => {
     this.orb = element instanceof HTMLElement ? element : undefined
@@ -34,7 +30,7 @@ export class ControlLayout {
     this.fit()
   }
 
-  private readonly fit = () => {
+  readonly fit = () => {
     if (this.orb) {
       if (this.corner) this.orb.dataset.orb = this.corner
       else delete this.orb.dataset.orb
@@ -55,7 +51,8 @@ export class ControlLayout {
     if (item !== this.orb) return
     const utilities = item.parentElement!
     const home = utilities.getBoundingClientRect()
-    const targets = utilities.parentElement!.querySelector<HTMLElement>('.orb-targets')!
+    const targets = this.targets.value
+    if (!targets) return
     let next: Corner | undefined
     targets.hidden = false
     return {
@@ -78,17 +75,7 @@ export class ControlLayout {
     }
   }
 
-  readonly open = () => {
-    const popup = this.menu.value!
-    this.selected = undefined
-    this.update()
-    const list = popup.querySelector('select')!
-    this.bars.forEach((bar, i) => { list.options[i + 1]!.hidden = !bar.visible })
-    list.selectedIndex = 0
-    popup.showPopover()
-    popup.scrollTop = 0
-    list.focus({ preventScroll: true })
-  }
+  readonly open = () => { void this.menu.value?.show(this.bars) }
   readonly context = (event: MouseEvent) => {
     if (event.composedPath().some(node => node instanceof HTMLElement && node.matches('[popover]'))) return
     event.preventDefault()
@@ -106,55 +93,16 @@ export class ControlLayout {
       this.open()
     }
   }
-  private choose(run?: () => void) {
-    this.menu.value!.hidePopover()
-    run?.()
-    this.orb?.focus({ preventScroll: true })
-  }
-  private move(corner: Corner) {
-    if (this.selected) this.selected.dock(corner.startsWith('top') ? 'top' : 'bottom', corner.endsWith('left') ? 0 : 1)
-    else this.place(corner)
-  }
 
-  panel(bars: DockBar[], edit: (bar: DockBar) => void) {
+  panel(bars: readonly DockBar[], edit: (bar: DockBar) => void) {
     this.bars = bars
-    const current = this.selected
-    const side = (edge: Edge) => html`<button aria-label=${'Dock ' + edge} title=${'Dock ' + edge}
-      @click=${() => this.choose(() => current!.dock(edge))}>
-      ${icon(edge === 'top' ? 'up' : edge === 'bottom' ? 'down' : edge, 16)}</button>`
     return html`
-      <div class="orb-targets" aria-hidden="true" hidden>
-        ${corners.map((c, i) => html`<span class=${c}>${labels[i]}</span>`)}
+      <div class="orb-targets" aria-hidden="true" hidden ${ref(this.targets)}>
+        ${corners.map(c => html`<span class=${c}>${cornerLabel(c)}</span>`)}
       </div>
-      <div ${ref(this.menu)} class="glass arrange-panel" popover="auto" role="dialog" aria-label="Arrange controls"
-        @keydown=${inputDispatcher.focused((event: KeyboardEvent) => event.stopPropagation())}>
-        <div class="arrange-head"><strong>Arrange controls</strong>
-          <button aria-label="Close arrangement" @click=${() => this.choose()}>${icon('close', 16)}</button>
-        </div>
-        <toolbar-layouts .config=${this.config} .current=${this.config.current} @layout-change=${this.fit}></toolbar-layouts>
-        <strong>Move one control</strong>
-        <select aria-label="Control to move" @change=${(event: Event) => {
-          this.selected = bars[(event.currentTarget as HTMLSelectElement).selectedIndex - 1]
-          this.update()
-        }}>
-          <option ?selected=${!current}>Apps orb</option>
-          ${bars.map(bar => html`<option ?selected=${bar === current}>${bar.name}</option>`)}
-        </select>
-        <div class="corner-options">
-          ${corners.map((corner, index) => html`<button class=${corner}
-            aria-pressed=${!current && this.corner === corner}
-            @click=${() => this.choose(() => this.move(corner))}>
-            ${icon('open', 18)}${labels[index]}</button>`)}
-        </div>
-        ${current ? html`<div class="edge-options">${side('left')}${side('top')}${side('bottom')}${side('right')}</div>` : nothing}
-        ${current ? html`<button class="return-control" @click=${() => {
-          this.choose()
-          edit(current)
-        }}>${icon('plus', 15)} Customize bar</button>` : nothing}
-        <button class="return-control" @click=${() => this.choose(() => current ? current.reset() : this.place())}>
-          ${icon('reset', 15)}${current ? 'Reset position' : 'Return to Utilities'}
-        </button>
-        <button class="reset-layout" @click=${() => this.choose(this.resetAll)}>Reset all toolbars</button>
-      </div>`
+      <toolbar-arranger ${ref(this.menu)} .config=${this.config} .current=${this.config.current}
+        @layout-change=${this.fit} @place-orb=${(e: CustomEvent<Corner | undefined>) => this.place(e.detail ?? undefined)}
+        @reset-toolbars=${this.resetAll} @customize-bar=${(e: CustomEvent<DockBar>) => edit(e.detail)}
+        @arrange-close=${() => this.orb?.focus({ preventScroll: true })}></toolbar-arranger>`
   }
 }
