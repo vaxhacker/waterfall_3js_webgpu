@@ -107,6 +107,12 @@ function checkedPatch(patch: Partial<Settings>) {
   return clean
 }
 
+function inputChannel(song: MusicSong, id: InputId): number {
+  const channel = song.inputs[id]
+  if (typeof channel !== 'number') throw TypeError('Missing MIDI channel for ' + id)
+  return channel
+}
+
 function readSong(text: string) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
@@ -172,7 +178,7 @@ function readSong(text: string) {
   if (song.samplerChannel !== undefined) sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
   for (const id of buses) {
-    const channel = song.inputs[id]
+    const channel = inputChannel(song, id)
     if (channel !== 0 || id === 'Wf33') sequence.channel(channel)
   }
   for (const n of channelNumbers) {
@@ -280,7 +286,8 @@ export class MusicDocuments extends EventTarget {
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {
-        if (project.channel(bus) !== song.inputs[bus]) project.receive(bus, song.inputs[bus])
+        const channel = inputChannel(song, bus)
+        if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
       // Older files left the sampler's routing on the local desk.
       if (song.samplerChannel !== undefined) project.sampler.route({ channel: song.samplerChannel })
