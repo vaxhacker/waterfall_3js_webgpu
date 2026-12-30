@@ -73,7 +73,17 @@
 		"./pedigree": "./pedigree.ts",
 		"./chronicle": "./chronicle.ts",
 		"./kinship": "./kinship.ts",
-		"./title-claims": "./title-claims.ts"
+		"./title-claims": "./title-claims.ts",
+		"./chart-ink": "./chart-ink.ts",
+		"./stellar": "./stellar.ts",
+		"./borders": "./borders.ts",
+		"./lettering": "./lettering.ts",
+		"./routes": "./routes.ts",
+		"./peek": "./peek.ts",
+		"./navigator": "./navigator.ts",
+		"./windows": "./windows.ts",
+		"./instruments": "./instruments.ts",
+		"./map-tools": "./map-tools.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -153,6 +163,16 @@
 		"pedigree.ts",
 		"chronicle.ts",
 		"kinship.ts",
-		"title-claims.ts"
+		"title-claims.ts",
+		"chart-ink.ts",
+		"stellar.ts",
+		"borders.ts",
+		"lettering.ts",
+		"routes.ts",
+		"peek.ts",
+		"navigator.ts",
+		"windows.ts",
+		"instruments.ts",
+		"map-tools.ts"
 	]
 }

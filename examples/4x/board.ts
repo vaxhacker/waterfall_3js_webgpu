@@ -25,27 +25,70 @@ const palette = {
 }
 export function token(p: Pick<Planet, 'climate'> | undefined, j: number, size = 42) {
   const color = p ? palette[p.climate] : ['#efc36f', '#b39cf2', '#c69e8a', '#97e5fa', '#ffb74f'][-j - 1]
-  return svg`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 48 48" style="flex:none;filter:drop-shadow(0 2px 4px #0009)">
+  if (p) {
+    // Keep the light and clipping definitions local to each image. Several
+    // windows can show the same world and the full climate picker at once.
+    const giant = p.climate === 'Gas giant'
+    const surface = {
+      Forest:
+        '<path fill="#146f63" d="M6 14l15 3 3 6-8 3 3 8-8 2zM35 9l-8 5 3 7 8 1-6 7 9 6 3-21z"/><path fill="#cce679" d="M9 11l11 3 5 6 5 3-8 2-6-5zM20 30l9-4-5 11z"/>',
+      Tundra:
+        '<path fill="#757560" d="M4 20l9-5 10 6 6-6 11 3-6 9-8-3-8 8-10-2z"/><path fill="#eff9ff" d="M6 15l7 3 8-4 8 3 11-6V4H6zM6 36l10-7 5 5 4-4 15 2v10H6z"/>',
+      Crystal:
+        '<path fill="#6940bb" d="M5 24L22 6l4 17 15-9-8 28-17-10z"/><path fill="#f7d9ff" d="M6 24L20 9l-5 15 8-5-5 16zM27 18l7-8-4 15z"/><path fill="#c998ff" d="M18 35l8-12 6 8-4 9z"/>',
+      Toxic:
+        '<path fill="#799029" d="M4 26Q11 7 32 16T46 4v14Q40 30 25 23T4 26M5 32Q15 23 24 30T42 21v23H5z"/><path fill="#f8ff98" d="M4 29Q17 18 26 25T46 17Q40 36 26 29T4 29"/>',
+      Garden:
+        '<path fill="#2671b4" d="M3 16l12-3-1 6 6 2 3-4 5 4-7 5 3 3-8 13H5zM32 10l-5 2 4 6-3 7 7-1-3 8-6 4 3 9 17-4V10z"/><path fill="#cddc80" d="M8 11l12-2 6 6-6-1-4 4zM24 28l6-2-5 8z"/>',
+      Ocean:
+        '<path fill="#1663b2" d="M4 22Q13 32 25 22T46 12v35H4z"/><path fill="#76e2dc" d="M4 17l8-6 8 1-9 4 7 3-8 3zM31 20l9-4-8 8-7 1zM16 32l7-4-2 4-6 2z"/>',
+      Desert:
+        '<path fill="#ac5338" d="M6 23Q17 15 28 19T42 11Q41 24 28 22T8 32M13 38Q28 22 41 27L29 44Z"/><path fill="#ffe494" d="M7 20Q15 10 39 14Q19 14 7 20M9 33Q19 21 41 24Q20 26 9 33"/>',
+      Ice: '<path fill="#4d9dcd" d="M5 14l17 7-6 5 16 16-11-16 4-4 11-8-12 5zM35 21l-4 7 9 6-5-6 6-10z"/><path fill="#fff" d="M10 18l10 6-8 7zM26 23l11-11-12 3-10-6z"/>',
+      Barren:
+        '<g fill="#594f64" stroke="#d2c5c2"><circle cx="16" cy="19" r="5"/><circle cx="29" cy="13" r="3"/><circle cx="33" cy="29" r="7"/><circle cx="19" cy="31" r="2.5"/></g>',
+      Volcanic:
+        '<path fill="#4c2937" d="M7 9l14 7-3 8-9 4zM25 6l-3 12 5 7 15-7V7zM9 31l12-4 8 8 9-14 7 22H8z"/><path stroke="#ffdc69" fill="none" stroke-width="1.6" d="M9 28l11-4 1-7-10-7M20 24l9 7 5-9 8-3"/>',
+      'Gas giant':
+        '<path fill="none" stroke="#95574f" stroke-width="4" d="M4 11Q23 21 45 12M3 24Q23 34 45 24M3 31Q23 41 45 31"/><path fill="none" stroke="#ffdaa7" stroke-width="3" d="M4 17Q23 27 45 18M4 28Q23 38 45 28"/><ellipse cx="27" cy="28" rx="6" ry="3" fill="#c85d37" stroke="#ffdfaf"/>',
+    }[p.climate]
+    const clouds = ['Forest', 'Garden', 'Ocean'].includes(p.climate)
+      ? '<path fill="#fff" opacity=".76" d="M7 13Q12 11 17 14T33 12Q25 19 18 16T7 17M7 28Q10 24 20 26T35 23Q30 30 20 28T9 32M18 38Q27 33 36 35L29 42Z"/>'
+      : ''
+    const art = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+      <defs>
+        <clipPath id="limb"><circle cx="24" cy="24" r="17"/></clipPath>
+        <radialGradient id="light" cx=".33" cy=".28" r=".74">
+          <stop stop-color="#fff" stop-opacity=".38"/><stop offset=".32" stop-color="#fff" stop-opacity="0"/>
+          <stop offset=".55" stop-color="#0c1630" stop-opacity=".13"/><stop offset=".76" stop-color="#070d21" stop-opacity=".89"/>
+          <stop offset=".9" stop-color="#050b1e" stop-opacity=".98"/><stop offset="1" stop-color="${color}" stop-opacity=".74"/>
+        </radialGradient>
+      </defs>
+      <g clip-path="url(#limb)">
+        <rect width="48" height="48" fill="${color}"/>
+        <g transform="rotate(${giant ? -18 : (j % 4) * 13 - 15} 24 24)">${surface}${clouds}</g>
+        <circle cx="24" cy="24" r="17" fill="url(#light)" stroke="${color}" stroke-width="1.5"/>
+      </g>
+      <path d="M7 24A17 17 0 0 1 25 7" fill="none" stroke="#fff" stroke-opacity=".78" stroke-width="1.1"/>
+      ${giant ? '<g transform="rotate(-18 24 24)" fill="none"><path d="M8 20A23 6 0 1 0 40 20" stroke="#d8a170" stroke-width="3"/><path d="M8 20A23 6 0 1 0 40 20" stroke="#fff3c8" stroke-width="1.1"/></g>' : ''}
+    </svg>`
+    return svg`<svg aria-hidden="true" width=${size} height=${size} style="flex:none">
+      <image width=${size} height=${size} href=${'data:image/svg+xml,' + encodeURIComponent(art)}/>
+    </svg>`
+  }
+  return svg`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 48 48" style="flex:none;filter:drop-shadow(0 2px 3px #0009)">
     <g fill=${color} stroke=${color} stroke-linejoin="round">
     ${
-      p
-        ? svg`<circle cx="24" cy="24" r="17"/>
-      ${
-        p.climate === 'Gas giant'
-          ? svg`<path fill="none" stroke="#fff9" stroke-width="4" d="M11 16Q26 22 39 16M8 24Q26 31 40 24"/>
-        <ellipse transform="rotate(-19 24 24)" cx="24" cy="24" rx="24" ry="5" fill="none" stroke-width="2" stroke="#ffdeb6"/>`
-          : svg`<path d="M10 17L15 11L25 10L24 16L29 20L23 27L20 37L16 28L10 24Z M36 15L40 21L35 29L31 25Z" fill="#fff5" stroke="none"/>`
-      }
-      <path fill="#07112780" stroke="none" d="M28 7A17 17 0 1 1 8 30Q36 32 28 7Z"/>`
-        : j === -1
-          ? svg`<circle fill="none" cx="24" cy="24" r="17" stroke-width="3"/><path d="M10 38L24 4L38 38L24 27Z"/>`
-          : j === -2
-            ? svg`<path d="M5 39L9 17L14 26L24 4L34 26L39 17L43 39Z"/><path stroke="#241541" stroke-width="4" d="M24 22V39M16 29H32"/>`
-            : j === -3
-              ? svg`<path d="M4 19L11 9L26 13L29 28L15 37L5 31Z M32 24L40 19L46 32L37 40L30 35Z M28 9L39 4L35 15Z"/><path d="M4 19L23 23L15 37Z" fill="#0005"/>`
-              : j === -4
-                ? svg`<path d="M7 26L39 4L28 24L46 13L21 40Z"/><circle cx="15" cy="32" r="10" fill="#dbffff"/>`
-                : svg`<path d="M4 30L16 20L11 7L25 15L32 4L34 19L46 25L32 33L29 44L19 35L5 40Z"/><circle cx="24" cy="24" r="10" fill="#fffbaa"/>`
+      j === -1
+        ? svg`<circle fill="#07182b" cx="24" cy="24" r="18" stroke-width="3" stroke-dasharray="24 4.27"/>
+          <circle fill="none" cx="24" cy="24" r="14"/><path d="M12 36L24 4L36 36L24 27Z"/><path fill="#fffbcd" d="M12 36L24 4V27Z"/>`
+        : j === -2
+          ? svg`<path d="M5 39L9 17L14 26L24 4L34 26L39 17L43 39Z"/><path fill="#eadfff" d="M9 17L14 26L24 4V39H10Z"/><path stroke="#241541" stroke-width="4" d="M24 22V39M16 29H32"/>`
+          : j === -3
+            ? svg`<path d="M4 19L11 9L26 13L29 28L15 37L5 31Z M32 24L40 19L46 32L37 40L30 35Z M28 9L39 4L35 15Z"/><path d="M4 19L23 23L15 37Z M32 24L46 32L37 40Z" fill="#543f43"/><path d="M4 19L11 9L26 13L15 19Z" fill="#f9ddbf"/>`
+            : j === -4
+              ? svg`<path d="M7 26L39 4L28 24L46 13L21 40Z"/><circle cx="15" cy="32" r="11" fill="#419ee3"/><circle cx="14" cy="31" r="8" fill="#dbffff"/>`
+              : svg`<path d="M4 30L16 20L11 7L25 15L32 4L34 19L46 25L32 33L29 44L19 35L5 40Z"/><circle cx="24" cy="24" r="10" fill="#fffbaa"/>`
     }
     </g>
  </svg>`

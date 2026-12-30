@@ -3,6 +3,7 @@ import { localSummary } from '@4xsimulator/sdk/realm'
 import { tabletop } from '@4xsimulator/sdk/board'
 import { type Graphics, resolution } from '@4xsimulator/sdk/graphics'
 import { starTypes } from '@4xsimulator/sdk/model'
+import { reticle, star } from '@4xsimulator/sdk/stellar'
 import { climateStatus } from '@4xsimulator/sdk/works'
 import { css, html, LitElement } from 'lit'
 import { rangeInput, selectField, toggleButton } from '@waterfallsim/sdk/controls'
@@ -43,20 +44,12 @@ function clamp(v: number, lo = 0, hi = 1) {
   return Math.max(lo, Math.min(v, hi))
 }
 
-function glow(c: Context, x: number, y: number, r: number, color: string) {
-  const halo = c.createRadialGradient(x, y, 0, x, y, r)
-  halo.addColorStop(0, color)
-  halo.addColorStop(0.35, color + '68')
-  halo.addColorStop(1, color + '00')
-  c.fillStyle = halo
-  c.fillRect(x - r, y - r, 2 * r, 2 * r)
-}
-
 function stars(c: Context, w: number, h: number, seed: number) {
-  const background = c.createLinearGradient(0, 0, 0.2 * w, h)
-  background.addColorStop(0, '#091b31')
-  background.addColorStop(0.66, '#05111e')
-  background.addColorStop(1, '#050817')
+  const background = c.createLinearGradient(0, 0, 0.28 * w, h)
+  background.addColorStop(0, '#071329')
+  background.addColorStop(0.32, '#10253c')
+  background.addColorStop(0.55, '#0c1229')
+  background.addColorStop(1, '#030714')
   c.fillStyle = background
   c.fillRect(0, 0, w, h)
   const next = () => {
@@ -64,9 +57,16 @@ function stars(c: Context, w: number, h: number, seed: number) {
     return seed / 4294967296
   }
   for (let i = 0; i < 235; i++) {
-    const size = next() ** 4 * 1.3 + 0.35
-    c.fillStyle = i % 8 === 0 ? '#fff3c6ad' : '#c9edff77'
-    c.fillRect(next() * w, next() * h, size, size)
+    const size = next() ** 5 * 1.35 + 0.4
+    const x = next() * w,
+      y = next() * h
+    c.fillStyle = i % 8 === 0 ? '#ffe2b5ac' : '#c9edff86'
+    c.fillRect(x, y, size, size)
+    if (size > 1.65) {
+      c.fillStyle = '#95ceff47'
+      c.fillRect(x - 2, y + 0.5, 6, 0.65)
+      c.fillRect(x + 0.5, y - 2, 0.65, 6)
+    }
   }
 }
 
@@ -74,17 +74,57 @@ interface Target {
   x: number
   y: number
   index: number
+  label?: { x: number; y: number }
 }
 
-function solar(c: Context, w: number, h: number, d: Desk, years: number, tilt: number) {
+// Light each world from the star. The signed depth of the orbit controls the
+// terminator ellipse, from the far side's full disc to a near-side crescent.
+function satellite(c: Context, p: Planet, r: number, angle: number, depth: number) {
+  const shades = palettes[p.climate]
+  const ring = (start: number) => {
+    if (p.climate !== 'Gas giant') return
+    c.beginPath()
+    c.ellipse(0, 0, 1.6 * r, 0.32 * r, -0.3, start, start + Math.PI)
+    c.strokeStyle = start ? '#977b70' : '#ffd9ad'
+    c.lineWidth = 2
+    c.stroke()
+  }
+  ring(Math.PI)
+  c.save()
+  c.rotate(angle)
+  const surface = c.createRadialGradient(r * 0.48, 0, 0, 0, 0, r)
+  surface.addColorStop(0, shades[4]!)
+  surface.addColorStop(0.43, shades[3]!)
+  surface.addColorStop(0.88, shades[1]!)
+  surface.addColorStop(1, shades[2]!)
+  c.fillStyle = surface
+  c.beginPath()
+  c.arc(0, 0, r, 0, tau)
+  c.fill()
+  c.beginPath()
+  c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, true)
+  c.ellipse(0, 0, r * Math.abs(depth) * 0.78, r, 0, Math.PI / 2, -Math.PI / 2, depth >= 0)
+  c.fillStyle = '#02071bc9'
+  c.fill()
+  c.beginPath()
+  c.arc(0, 0, r, -1.4, 1.4)
+  c.strokeStyle = shades[4]!
+  c.lineWidth = 1
+  c.stroke()
+  c.restore()
+  ring(0)
+}
+
+function solar(c: Context, w: number, h: number, d: Desk, years: number, tilt: number, glow: boolean) {
   const s = d.game.systems[d.system]!
   const color = starColors[s.star]
   const cx = w * 0.5,
     cy = h * 0.5
   const topDown = Math.sin((tilt * Math.PI) / 180)
-  const radius = Math.min(w * 0.435, (h * 0.5 - 27) / topDown)
+  const toward = Math.cos((tilt * Math.PI) / 180)
+  const radius = Math.max(1, Math.min(w * 0.435, w * 0.5 - 22, (h * 0.5 - 27) / topDown))
   const axis = s.planets.map(p => Math.sqrt(p.orbit)).sort((a, b) => a - b)
-  const targets: Target[] = []
+  const targets: (Target & { depth: number })[] = []
   s.planets.forEach((p, i) => {
     // Compress astronomical distances while preserving the order and equal radii.
     const distance = Math.sqrt(p.orbit)
@@ -92,74 +132,101 @@ function solar(c: Context, w: number, h: number, d: Desk, years: number, tilt: n
     const r = radius * (0.15 + 0.85 * (spacing * 0.72 + (0.28 * distance) / axis.at(-1)!))
     c.beginPath()
     c.ellipse(cx, cy, r, r * topDown, 0, 0, tau)
-    c.strokeStyle = i === d.planet ? '#9bfcdfaa' : '#8bbce54d'
-    c.lineWidth = i === d.planet ? 1.4 : 1
+    const selected = i === d.planet
+    const track = c.createLinearGradient(0, cy - r * topDown, 0, cy + r * topDown)
+    track.addColorStop(0, selected ? '#86f8de69' : '#92bce535')
+    track.addColorStop(1, selected ? '#86f8ded2' : '#92bce586')
+    c.strokeStyle = track
+    c.lineWidth = selected ? 1.5 : 1
     c.stroke()
     const phase = (p.phase + (years * tau) / period(s, p)) % tau
     // Show up to one month of travel behind each planet.
-    c.lineWidth = 2
-    c.strokeStyle = palettes[p.climate][3] + '85'
+    const start = phase - Math.min(1.4, tau / (12 * period(s, p)))
+    const x = cx + Math.cos(phase) * r,
+      y = cy + Math.sin(phase) * r * topDown
+    const trail = c.createLinearGradient(cx + Math.cos(start) * r, cy + Math.sin(start) * r * topDown, x, y)
+    const ink = selected ? '#baffee' : palettes[p.climate][3]!
+    trail.addColorStop(0, ink + '00')
+    trail.addColorStop(1, ink)
+    c.lineWidth = selected ? 3 : 2
+    c.strokeStyle = trail
     c.beginPath()
-    c.ellipse(cx, cy, r, r * topDown, 0, phase - Math.min(1.4, tau / (12 * period(s, p))), phase)
+    c.ellipse(cx, cy, r, r * topDown, 0, start, phase)
     c.stroke()
-    targets.push({ x: cx + Math.cos(phase) * r, y: cy + Math.sin(phase) * r * topDown, index: i })
+    targets.push({ x, y, index: i, depth: Math.sin(phase) * toward })
   })
-  glow(c, cx, cy, 66, color)
-  c.fillStyle = '#fff9e9'
-  c.beginPath()
-  c.arc(cx, cy, 10, 0, tau)
-  c.fill()
-  const flare = c.createLinearGradient(cx - 70, 0, cx + 70, 0)
-  flare.addColorStop(0, color + '00')
-  flare.addColorStop(0.5, '#fffffff0')
-  flare.addColorStop(1, color + '00')
-  c.fillStyle = flare
-  c.fillRect(cx - 70, cy - 0.75, 140, 1.5)
-  c.font = 'bold 11px ui-monospace, monospace'
-  c.textAlign = 'center'
-  for (const { x, y, index } of targets.sort((a, b) => a.y - b.y)) {
-    const p = s.planets[index]!
-    const shades = palettes[p.climate]
-    const r = 5 + p.size * 0.65
-    const k = (0.48 * r) / Math.max(1, Math.hypot(x - cx, y - cy))
-    const surface = c.createRadialGradient(x + (cx - x) * k, y + (cy - y) * k, 0, x, y, r)
-    surface.addColorStop(0, '#fff')
-    surface.addColorStop(0.35, shades[3]!)
-    surface.addColorStop(0.87, shades[0]!)
-    surface.addColorStop(1, shades[2]!)
+  const size = Math.min(radius * 0.43, 95)
+  if (glow) c.drawImage(star(s.star), cx - size, cy - size, size * 2, size * 2)
+  else {
     c.beginPath()
-    c.arc(x, y, r, 0, tau)
-    c.fillStyle = surface
+    c.arc(cx, cy, size / 9, 0, tau)
+    c.fillStyle = color
     c.fill()
-    if (p.climate === 'Gas giant') {
-      c.beginPath()
-      c.ellipse(x, y, 1.55 * r, 0.3 * r, -0.3, 0, Math.PI)
-      c.strokeStyle = '#ffddb5'
-      c.lineWidth = 2
-      c.stroke()
-    }
-    const selected = index === d.planet
-    if (selected || p.owner !== -1) {
-      c.strokeStyle = d.game.factions[p.owner]?.color ?? '#8dffe5'
+  }
+  const rings = s.planets.map(p => 5 + p.size * 0.65)
+  for (const { x, y, index, depth } of targets.sort((a, b) => a.depth - b.depth)) {
+    const p = s.planets[index]!
+    const r = rings[index]!
+    c.save()
+    c.translate(x, y)
+    satellite(c, p, r, Math.atan2(cy - y, cx - x), depth)
+    c.restore()
+    if (p.owner >= 0) {
+      c.strokeStyle = d.game.factions[p.owner]!.color
       c.beginPath()
       c.arc(x, y, r + 3, 0, tau)
-      c.lineWidth = selected ? 2 : 1
+      c.lineWidth = 1.5
       c.stroke()
     }
-    const label = String(index + 1)
-    c.lineWidth = 3
-    c.strokeStyle = '#05131f'
-    c.strokeText(label, x, y - r - 5)
-    c.fillStyle = selected ? '#9affdf' : '#d2e9ff'
-    c.fillText(label, x, y - r - 5)
   }
+  const active = targets.find(t => t.index === d.planet)
+  if (active) reticle(c, active, rings[d.planet]! + 7, false, 0)
+  c.font = 'bold 12px ui-monospace, monospace'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  const occupied = targets.map(({ x, y, index }) => ({
+    x,
+    y,
+    r: rings[index]! + (index === d.planet ? 8 : 2),
+  }))
+  occupied.push({ x: cx, y: cy, r: size / 6 })
+  for (const target of targets) {
+    const { x, y, index } = target
+    const selected = index === d.planet
+    const offset = rings[index]! + (selected ? 18 : 12)
+    const where = [
+      { x, y: y - offset },
+      { x, y: y + offset },
+      { x: x + offset, y },
+      { x: x - offset, y },
+    ].find(
+      q =>
+        q.x > 6 &&
+        q.y > 7 &&
+        q.x < w - 6 &&
+        q.y < h - 7 &&
+        !occupied.some(o => Math.hypot(o.x - q.x, o.y - q.y) < o.r + 7),
+    ) ?? { x, y: Math.max(8, y - offset) }
+    target.label = where
+    occupied.push({ ...where, r: 7 })
+    const label = String(index + 1)
+    c.lineWidth = 4
+    c.strokeStyle = '#05131f'
+    c.strokeText(label, where.x, where.y)
+    c.fillStyle = selected ? '#9affdf' : '#d2e9ff'
+    c.fillText(label, where.x, where.y)
+  }
+  c.textBaseline = 'alphabetic'
   return targets
 }
 
-// A periodic equirectangular terrain field. Sampling both ends of every octave
-// from the same lattice lets the camera fly around the entire world.
+// Each camera row has a fixed latitude. Bake it directly at that latitude so
+// the equator retains full detail and the poles do not stretch into stripes.
 const width = 512
-function surface(p: Planet, seed: number) {
+const water = 180,
+  lava = 230,
+  settlement = 255
+function surface(p: Planet, seed: number, size: number) {
   const noise = new Float32Array(256 * 256)
   for (let n = 0; n < noise.length; n++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -184,9 +251,11 @@ function surface(p: Planet, seed: number) {
     )
   }
   const colors = palettes[p.climate].map(hex => Number.parseInt(hex.slice(1), 16))
-  const data = new Uint8ClampedArray(((width * width) / 2) * 4)
-  for (let row = 0; row < width / 2; row++) {
-    const lat = (2 * row) / width - 0.5
+  const data = new Uint8ClampedArray(width * size * 4)
+  const storm = noise[21]!
+  const stormLat = noise[22]! * 0.36 - 0.18
+  for (let row = 0; row < size; row++) {
+    const lat = Math.asin((2 * row + 1) / size - 1) / Math.PI
     for (let col = 0; col < width; col++) {
       const i = 4 * (row * width + col)
       const u = col / width
@@ -202,21 +271,38 @@ function surface(p: Planet, seed: number) {
         field(x, y, 256) * 0.03
       const turbulence =
         field(x + 0.2 * h, y + 3, 32) * 0.48 + field(x, y + 3, 64) * 0.3 + field(x, y + 3, 128) * 0.22
-      let a = clamp((h - 0.24) * 2)
+      const ridge = 1 - Math.abs(turbulence * 2 - 1)
+      let a = (h - 0.24) * 2 + 0.17 * (ridge - 0.8)
       let cloud = 0
       if (p.climate === 'Gas giant') {
-        const bend = lat * 95 + (h - 0.5) * 6 + (turbulence - 0.5) * 0.9
+        // A storm displaces the cloud belts on each side of its eye.
+        const dx = (((u - storm + 1.5) % 1) - 0.5) * 19
+        const dy = (lat - stormLat) * 22
+        const eye = dx * dx + dy * dy + 0.24 * (turbulence - 0.5)
+        const bend = lat * 95 + (h - 0.5) * 6 + (turbulence - 0.5) * 0.9 - dy * 4 * clamp(1 - eye / 2)
         a = 0.52 + 0.24 * Math.sin(bend) + 0.15 * Math.cos(bend * 2.7) + 0.09 * Math.cos(bend * 7.1)
-      } else if (p.climate === 'Garden' || p.climate === 'Ocean') {
-        const sea = p.climate === 'Ocean' ? 0.65 : 0.52
-        a = h < sea ? clamp((h - sea) * 1.55 + 0.43) : clamp(0.66 + (h - sea) * 1.7)
-        cloud = clamp((turbulence - 0.52) * 4) + clamp((Math.abs(lat) - 0.38 + h * 0.08) * 13)
-        if (h < sea) data[i + 3] = 180
-        else if (p.population && turbulence < 0.39 && h < sea + 0.06 && (h * 190) % 1 < 0.13)
-          data[i + 3] = 255
+        if (eye < 1) a += (0.36 + 0.42 * eye + 0.11 * Math.cos(eye * 21) - a) * clamp((1 - eye) * 5)
+      } else if (p.climate === 'Garden' || p.climate === 'Ocean' || p.climate === 'Forest') {
+        const sea = p.climate === 'Ocean' ? 0.65 : p.climate === 'Garden' ? 0.52 : 0.41
+        const coast = h - sea
+        a =
+          coast < 0
+            ? 0.29 + coast * 1.25 + 0.25 * clamp(1 + coast * 21)
+            : (p.climate === 'Forest' ? 0.31 : 0.71) + coast * 1.25 + (ridge - 0.8) * 0.22
+        const bank = turbulence + 0.13 * Math.sin(lat * 30 + h * 9)
+        cloud = clamp((bank - 0.54) * 3.7) + clamp((Math.abs(lat) - 0.41 + h * 0.08) * 15)
+        if (coast < 0 && cloud < 0.55) data[i + 3] = water
+        else if (p.population && coast >= 0 && coast < 0.09 && bank < 0.5 && (h * 190) % 1 < 0.13)
+          data[i + 3] = settlement
       } else if (p.climate === 'Volcanic') {
-        a = 0.13 + h * 0.47 + 0.75 * clamp(1 - Math.abs(h - 0.5) * 80) * turbulence
-        if (a > 0.6) data[i + 3] = 230
+        a = 0.13 + h * 0.47 + 0.87 * clamp(1 - Math.abs(h - 0.5) * 69) * (turbulence + 0.15)
+        if (a > 0.6) data[i + 3] = lava
+      } else if (p.climate === 'Desert') {
+        a += Math.sin((y + 0.1 * h) * 510) * 0.048
+      } else if (p.climate === 'Ice' || p.climate === 'Tundra') {
+        cloud = clamp((Math.abs(lat) - 0.39 + h * 0.24) * 9)
+      } else if (p.climate === 'Crystal') {
+        a += 0.36 * clamp(1 - Math.abs(h * 13 - Math.round(h * 13)) * 10)
       }
       const band = clamp(a) * 3.999
       const low = colors[Math.floor(band)]!,
@@ -232,21 +318,37 @@ function surface(p: Planet, seed: number) {
   if (p.climate === 'Barren') {
     for (let n = 0; n < 205; n++) {
       const centerX = noise[n + 10]! * width,
-        centerY = noise[n + 300]! * width * 0.5
+        centerY = noise[n + 300]! * size
       const radius = 2 + noise[n + 520]! ** 5 * 12
-      for (let y = Math.floor(centerY - radius); y < centerY + radius; y++) {
-        if (y < 0 || y >= width / 2) continue
+      const aspect = Math.max(0.1, ((size * Math.PI) / width) * (1 - ((2 * centerY) / size - 1) ** 2))
+      for (let y = Math.floor(centerY - radius * aspect); y < centerY + radius * aspect; y++) {
+        if (y < 0 || y >= size) continue
         for (let x = Math.floor(centerX - radius); x < centerX + radius; x++) {
-          const r = Math.hypot(x - centerX, y - centerY) / radius
+          const dy = (y - centerY) / aspect
+          const r = Math.hypot(x - centerX, dy) / radius
           if (r > 1) continue
           const j = 4 * (y * width + (x & (width - 1)))
-          const relief = ((x - centerX + y - centerY) / radius) * (r > 0.8 ? -40 : 28)
+          const relief = ((x - centerX + dy) / radius) * (r > 0.8 ? -40 : 28)
           for (let k = 0; k < 3; k++) data[j + k] = data[j + k]! + relief
         }
       }
     }
   }
   return data
+}
+
+const air = {
+  Garden: '#6dc7ff',
+  Ocean: '#67d4ff',
+  Forest: '#95deff',
+  Tundra: '#8cc2ff',
+  'Gas giant': '#ffcf99',
+  Volcanic: '#ff7744',
+  Desert: '#ffb672',
+  Toxic: '#deff73',
+  Ice: '#a8f2ff',
+  Crystal: '#cf8dff',
+  Barren: '#887c83',
 }
 
 // Cache inverse projection and normals. Flying changes both the sampled
@@ -261,6 +363,7 @@ class Globe {
   private readonly rim: Float32Array
   private readonly pixels: ImageData
   private readonly land: Uint8ClampedArray
+  private readonly tint: number
   constructor(p: Planet, seed: number, size: number) {
     this.size = size
     this.pixels = new ImageData(size, size)
@@ -269,47 +372,62 @@ class Globe {
     this.ny = new Float32Array(size ** 2)
     this.nz = new Float32Array(size ** 2)
     this.rim = new Float32Array(size ** 2)
-    this.land = surface(p, seed + (p.subtype ?? 0) * 3821)
+    this.land = surface(p, seed + (p.subtype ?? 0) * 3821, size)
+    this.tint = Number.parseInt(air[p.climate].slice(1), 16)
     this.image.width = this.image.height = this.size
     for (let i = 0; i < this.size ** 2; i++) {
       const x = (2 * ((i % this.size) + 0.5)) / this.size - 1
       const y = (2 * (Math.floor(i / this.size) + 0.5)) / this.size - 1
-      const z = Math.sqrt(1 - x * x - y * y)
-      if (!Number.isFinite(z)) continue
+      const distance = 1 - x * x - y * y
+      const coverage = clamp(0.5 + (distance * size) / 4)
+      if (!coverage) continue
+      const z = Math.sqrt(Math.max(0, distance))
       this.nx[i] = x
       this.ny[i] = y
       this.nz[i] = z
-      this.rim[i] = (1 - z) ** 3
-      const lat = Math.floor((0.25 + Math.asin(y) / tau) * width)
-      this.uv[i] = lat * width + Math.floor((0.5 + Math.atan2(x, z) / tau) * width)
-      this.pixels.data[4 * i + 3] = 255
+      this.rim[i] = (1 - z) ** 3 * (p.climate === 'Barren' ? 0.25 : 1)
+      // Keep eight fractional bits of longitude, including at zero speed.
+      const row = Math.floor(i / size)
+      this.uv[i] = (row + 0.5 + Math.atan2(x, z) / tau) * width * 256
+      this.pixels.data[4 * i + 3] = 255 * coverage
     }
   }
 
   draw(longitude: number, sunAngle: number) {
-    const offset = (width * longitude) / tau,
-      step = Math.floor(offset)
-    const blend = offset - step
+    const offset = Math.floor((width * 256 * longitude) / tau)
     const sx = 0.925 * Math.sin(sunAngle),
       sz = 0.925 * Math.cos(sunAngle)
     const pixels = this.pixels.data
+    const red = this.tint >> 16,
+      green = (this.tint >> 8) & 255,
+      blue = this.tint & 255
     for (let i = 0; i < this.uv.length; i++) {
       if (!pixels[4 * i + 3]) continue
       const uv = this.uv[i]!
-      const j = 4 * ((uv & -width) + ((uv + step) & (width - 1)))
-      const k = 4 * ((uv & -width) + ((uv + step + 1) & (width - 1)))
-      const material = this.land[j + 3]!
-      const lit = sx * this.nx[i]! - 0.38 * this.ny[i]! + sz * this.nz[i]!
-      const light = 0.072 + 1.1 * Math.sqrt(Math.max(0, lit))
-      const level = material === 230 ? Math.max(0.9, light) : light
-      const edge = this.rim[i]! * (0.35 + 0.65 * light)
-      const gleam = material === 180 && lit > 0 ? Math.max(0, 2 * lit * this.nz[i]! - sz) ** 32 * 130 : 0
-      const city = material === 255 && light < 0.1 ? 1 : 0
-      const a = level * (1 - blend),
-        b = level * blend
-      pixels[4 * i] = this.land[j]! * a + this.land[k]! * b + edge * 98 + gleam + city * 245
-      pixels[4 * i + 1] = this.land[j + 1]! * a + this.land[k + 1]! * b + edge * 185 + gleam + city * 180
-      pixels[4 * i + 2] = this.land[j + 2]! * a + this.land[k + 2]! * b + edge * 260 + gleam + city * 53 + 6
+      const row = (uv >>> 8) & -width,
+        col = (uv + offset) >>> 8
+      const j = 4 * (row + (col & (width - 1)))
+      const k = 4 * (row + ((col + 1) & (width - 1)))
+      const blend = ((uv + offset) & 255) / 256
+      const left = this.land[j + 3]!,
+        right = this.land[k + 3]!
+      const z = this.nz[i]!
+      const lit = sx * this.nx[i]! - 0.38 * this.ny[i]! + sz * z
+      const day = Math.sqrt(Math.max(0, lit))
+      const light = 0.063 + 1.08 * day
+      const edge = this.rim[i]! * (0.14 + 0.98 * day)
+      const sunset = Math.max(0, 1 - Math.abs(lit) * 8) * (1 - z * 0.75)
+      const reflection = 2 * lit * z - sz
+      const gleam =
+        (blend < 0.5 ? left : right) === water && lit > 0 && reflection > 0.82 ? reflection ** 32 * 135 : 0
+      const city =
+        ((left === settlement ? 1 - blend : 0) + (right === settlement ? blend : 0)) * clamp(-lit * 9)
+      const a = (left === lava ? Math.max(0.95, light) : light) * (1 - blend),
+        b = (right === lava ? Math.max(0.95, light) : light) * blend
+      pixels[4 * i] = this.land[j]! * a + this.land[k]! * b + edge * red + gleam + city * 245 + sunset * 39
+      pixels[4 * i + 1] =
+        this.land[j + 1]! * a + this.land[k + 1]! * b + edge * green + gleam + city * 180 + sunset * 16
+      pixels[4 * i + 2] = this.land[j + 2]! * a + this.land[k + 2]! * b + edge * blue + gleam + city * 61 + 6
     }
     this.image.getContext('2d')!.putImageData(this.pixels, 0, 0)
     return this.image
@@ -330,26 +448,50 @@ function planet(
   c.save()
   c.translate(0.5 * w, 0.5 * h)
   c.rotate(-0.27)
+  const sunX = Math.sin(sunAngle)
+  if (p.climate !== 'Barren') {
+    const color = air[p.climate]
+    const halo = c.createRadialGradient(0, 0, r * 0.93, sunX * r * 0.23, -0.09 * r, r * 1.3)
+    halo.addColorStop(0, color + 'b0')
+    halo.addColorStop(0.18, color + '42')
+    halo.addColorStop(0.36, color + '20')
+    halo.addColorStop(1, color + '00')
+    c.fillStyle = halo
+    c.fillRect(-1.6 * r, -1.6 * r, 3.2 * r, 3.2 * r)
+  }
   const ring = (start: number) => {
     if (p.climate !== 'Gas giant') return
+    const light = c.createLinearGradient(-r * 1.84, 0, r * 1.84, 0)
+    light.addColorStop(0, '#f8d4b2')
+    const shadow = 0.5 - sunX * 0.2
+    light.addColorStop(shadow - 0.12, '#997e73')
+    light.addColorStop(shadow, '#423547')
+    light.addColorStop(shadow + 0.12, '#80626c')
+    light.addColorStop(1, '#fff1c6')
+    c.strokeStyle = light
     for (let j = 0; j < 28; j++) {
+      if (j === 18 || j === 19) continue
       const outer = r * (1.19 + j * 0.024)
       c.beginPath()
       c.ellipse(0, 0, outer, outer * 0.28, 0, start, start + Math.PI)
-      c.strokeStyle = j === 18 || j === 19 ? '#1f192f60' : j % 4 === 0 ? '#ffdab580' : '#e9bf8cba'
-      c.lineWidth = 0.013 * r
+      c.globalAlpha = j % 4 === 0 ? 0.46 : j < 5 || j > 24 ? 0.54 : 0.88
+      c.lineWidth = (j % 3 === 0 ? 0.012 : 0.023) * r
       c.stroke()
     }
+    c.globalAlpha = 1
   }
-  glow(c, 0, 0, r * 1.36, palettes[p.climate][3]!)
   ring(Math.PI)
   c.drawImage(globe.draw(angle, sunAngle), -r, -r, 2 * r, 2 * r)
   ring(0)
   c.restore()
-  c.fillStyle = '#b6e2ec'
+  c.fillStyle = '#d0f3ff'
   c.font = '11px ui-monospace, monospace'
   c.textAlign = 'left'
-  c.fillText('LON  ' + (((((angle / tau) * 360) % 360) + 360) % 360).toFixed(1) + '°', 12, h - 13)
+  const longitude = 'LON  ' + (((((angle / tau) * 360) % 360) + 360) % 360).toFixed(1) + '°'
+  c.lineWidth = 3
+  c.strokeStyle = '#030917bf'
+  c.strokeText(longitude, 12, h - 13)
+  c.fillText(longitude, 12, h - 13)
 }
 
 type Optics = {
@@ -443,7 +585,7 @@ class OrbitView extends LitElement {
       const travel = (optics.offset * tau) / 360
       planet(c, w, h, p, this.globe, p.phase + travel, view, optics.sunLock ? -1.05 : -1.05 - travel)
     } else {
-      this.targets = solar(c, w, h, d, d.game.turn / 12 + optics.offset / 365.25, view)
+      this.targets = solar(c, w, h, d, d.game.turn / 12 + optics.offset / 365.25, view, graphics.glow)
       c.fillStyle = '#aad7ea'
       c.font = '11px ui-monospace, monospace'
       c.textAlign = 'left'
@@ -459,7 +601,11 @@ class OrbitView extends LitElement {
     let best = 22,
       index = -1
     for (const t of this.targets) {
-      const distance = Math.hypot(t.x - x, t.y - y)
+      const label = t.label && Math.hypot(t.label.x - x, t.label.y - y)
+      const distance = Math.min(
+        Math.hypot(t.x - x, t.y - y),
+        label !== undefined && label < 9 ? label : Infinity,
+      )
       if (distance < best) {
         best = distance
         index = t.index

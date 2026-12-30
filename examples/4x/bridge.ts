@@ -1,5 +1,7 @@
 import { createSky } from '@4xsimulator/sdk/sky'
-import { chart, type ShipMark } from '@4xsimulator/sdk/chart'
+import type { LabelHit } from '@4xsimulator/sdk/chart-ink'
+import { paintOverview } from '@4xsimulator/sdk/navigator'
+import { chart, defaultLayers, type ShipMark } from '@4xsimulator/sdk/chart'
 import { MapCamera, type Point } from '@4xsimulator/sdk/navigation'
 import { resolution, type Graphics } from '@4xsimulator/sdk/graphics'
 import type { Desk, System } from '@4xsimulator/sdk/model'
@@ -13,7 +15,12 @@ const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) /
 export class Bridge {
   readonly map = new MapCamera()
   flight = false
-  guides = true
+  guides = false
+  readonly layers = { ...defaultLayers }
+  overview = false
+  get zoomPercent() {
+    return Math.round((this.flight ? this.zoom : this.map.zoom) * 100)
+  }
   private eye = { x: 0, y: 0, z: 0 }
   private yaw = 0
   private pitch = 0
@@ -24,6 +31,8 @@ export class Bridge {
   private dragButton = 0
   private altitude = 0
   private points: (Point & { scale: number })[] = []
+  private readonly labels: LabelHit[] = []
+  private labelHover: LabelHit | undefined
   private ships: ShipMark[] = []
   private sky: HTMLCanvasElement | undefined
   private seed: number | undefined
@@ -46,6 +55,7 @@ export class Bridge {
     this.dirty = true
   }
   focus(target: System) {
+    this.hover(-1)
     this.flight = false
     this.map.focus(target)
     this.dirty = true
@@ -93,6 +103,16 @@ export class Bridge {
     })
     return id
   }
+  // Retain the original hit area while the hover preview is up. A longer
+  // name or an extra line of text can displace the label under the pointer.
+  private target(p: Point, touch = false) {
+    const contains = (r: LabelHit) =>
+      Math.abs(r.x - p.x) <= r.halfWidth && Math.abs(r.y - p.y) <= r.halfHeight
+    const star = this.nearest(p, touch)
+    if (star >= 0 && distance(p, this.points[star]!) < 10) this.labelHover = undefined
+    else if (!this.labelHover || !contains(this.labelHover)) this.labelHover = this.labels.find(contains)
+    return this.labelHover?.system ?? star
+  }
   private shipAt(p: Point, touch = false) {
     const star = this.nearest(p, touch)
     let best = Math.min(touch ? 18 : 11, star < 0 ? Infinity : distance(p, this.points[star]!))
@@ -114,6 +134,7 @@ export class Bridge {
     return this.ships.find(mark => mark.id === id)
   }
   private hover(id: number, vessel = -1) {
+    if (id < 0) this.labelHover = undefined
     if (id === this.hovered && vessel === this.vessel) return
     this.hovered = id
     this.vessel = vessel
@@ -179,7 +200,7 @@ export class Bridge {
         peek = window.setTimeout(() => {
           if (!this.origin) return
           const vessel = this.shipAt(p, true)
-          const star = vessel === -1 ? this.nearest(p, true) : -1
+          const star = vessel === -1 ? this.target(p, true) : -1
           if (star < 0 && vessel < 0) return
           held = true
           this.hover(star, vessel)
@@ -194,7 +215,7 @@ export class Bridge {
         prev = this.touches.get(e.pointerId)
       if (!prev) {
         const ship = this.shipAt(p)
-        this.hover(ship < 0 ? this.nearest(p) : -1, ship)
+        this.hover(ship < 0 ? this.target(p) : -1, ship)
         return
       }
       const before = pinch()
@@ -229,7 +250,7 @@ export class Bridge {
       }
       if (this.origin && distance(p, this.origin) < 6) {
         const touch = e.pointerType === 'touch'
-        const id = this.nearest(p, touch),
+        const id = this.target(p, touch),
           v = this.shipAt(p, touch)
         if (this.dragButton === 2 && id >= 0) send(id)
         else if (this.dragButton === 0) {
@@ -279,6 +300,12 @@ export class Bridge {
     on('blur', () => this.pressed.clear())
     window.addEventListener('blur', () => this.pressed.clear(), { signal })
     const c = canvas.getContext('2d', { alpha: false })!
+    const root = canvas.getRootNode() as ShadowRoot
+    // Keep small lettering crisp even on low render scales. The chart's
+    // animated reticles and marching orders do not invalidate this layer.
+    const ink = root.querySelector<HTMLCanvasElement>('#chart-ink')?.getContext('2d')
+    const zoomLabel = root.querySelector<HTMLElement>('#zoom-level')
+    let lastZoom = 0
     const draw = (now: number) => {
       this.frame = requestAnimationFrame(draw)
       const w = canvas.clientWidth,
@@ -290,6 +317,17 @@ export class Bridge {
         canvas.height = pixels.height
         this.dirty = true
       }
+      if (ink) {
+        const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(8_000_000 / (w * h)))
+        const cols = Math.round(w * ratio),
+          rows = Math.round(h * ratio)
+        if (ink.canvas.width !== cols || ink.canvas.height !== rows) {
+          ink.canvas.width = cols
+          ink.canvas.height = rows
+          ink.setTransform(cols / w, 0, 0, rows / h, 0, 0)
+          this.dirty = true
+        }
+      }
       const interval = graphics.interval
       if (now + 1 < this.next && this.next - now < 45) return
       if (!this.dirty && !this.pressed.size && !graphics.animated) return
@@ -298,6 +336,8 @@ export class Bridge {
       this.map.resize(w, h)
       if (this.pressed.size) this.step(Math.min(0.05, (now - this.last) / 1000))
       this.last = now
+      const refreshLabels = this.dirty || this.pressed.size > 0
+      if (refreshLabels) ink?.clearRect(0, 0, w, h)
       this.dirty = false
       c.setTransform(pixels.width / w, 0, 0, pixels.height / h, 0, 0)
       if (!this.sky || this.seed !== d.game.seed || this.sky.width !== graphics.skySize * 2) {
@@ -314,7 +354,23 @@ export class Bridge {
       c.drawImage(this.sky, (w - width) * 0.5 - x * w, (h - height) * 0.5 - y * h, width, height)
       if (this.hovered >= d.game.systems.length) this.hover(-1)
       this.points = d.game.systems.map(s => (this.flight ? this.fly(s, w, h) : camera.project(s)))
-      c.save()
+      const mini = this.overview && !this.flight ? root.querySelector<HTMLCanvasElement>('#overview') : null
+      const reserved = []
+      if (mini) {
+        const rect = mini.getBoundingClientRect()
+        const area = canvas.getBoundingClientRect()
+        reserved.push({
+          x: rect.x - area.x + rect.width / 2,
+          y: rect.y - area.y + rect.height / 2,
+          halfWidth: rect.width / 2 + 7,
+          halfHeight: rect.height / 2 + 7,
+        })
+        paintOverview(mini, d.game, d.system, camera, w, h)
+      }
+      if (zoomLabel && lastZoom !== this.zoomPercent) {
+        lastZoom = this.zoomPercent
+        zoomLabel.textContent = lastZoom + '%'
+      }
       this.ships = chart(
         c,
         w,
@@ -328,20 +384,26 @@ export class Bridge {
         graphics.glow,
         d.ship ?? -1,
         this.vessel,
+        this.layers,
+        reserved,
+        !ink ? c : refreshLabels ? ink : null,
+        this.labels,
       )
-      c.restore()
       graphics.sample(now, canvas)
     }
     this.dirty = true
     this.frame = requestAnimationFrame(draw)
   }
   invalidate() {
+    this.labelHover = undefined
     this.dirty = true
   }
   disconnect() {
     this.events.abort()
     this.pressed.clear()
     this.touches.clear()
+    this.labels.length = 0
+    this.labelHover = undefined
     this.canvas = undefined
     cancelAnimationFrame(this.frame)
   }

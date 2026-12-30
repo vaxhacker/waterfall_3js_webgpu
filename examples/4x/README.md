@@ -18,7 +18,7 @@ For a direct start, add `#genealogy`, `#designer`, `#time`, `#tournaments`, `#fe
 ## Take a tour
 
 1. Click the ringed planet at the top for **Apps**. Search by name or purpose. You can drag, stack, hide and reopen windows. The lower clock opens **Simulation**.
-2. Click a star on the wallpaper. In **Star System**, select a planet tile and choose **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
+2. Click a star or its name on the wallpaper. In **Star System**, select a planet tile and choose **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
 3. Choose **Simulation** and run at 1, 3, 8, 24 or 120 months per second. All four starting empires can act while you watch. Time starts paused. **Event Viewer** shows the decisions and their consequences alongside desktop events and errors.
 4. Open **Garrisons** and station 10,000 soldiers on the selected planet. Read the projections, apply the change and advance a month. A force this large costs 2,500 credits and 1,000 ore a month. The planet gains defence. Local demand grows until the population limit, and an oversized force puts pressure on growth. The deploying empire pays upkeep even on a foreign planet. Deficits appear in red.
 5. Open **History**, rewind, deploy a smaller force and compare the outcomes. Each edit, script submission or uninterrupted period of playback is one undo step. An edit in the past keeps the other future available. Saving includes the starting galaxy, every branch, the selected step and the redo path. Loading joins the saved history to the current one. Event Viewer retains a separate audit trail during the session.
@@ -103,7 +103,13 @@ Use `get_experiment({faction:0})` to inspect the bit values, active permissions,
 
 Drag the wallpaper to pan and right-drag to rotate and tilt. Drag vertically through the overhead view to see the reverse slope. Stars have individual elevations. Scroll or pinch to zoom, hover or hold for a quick look, and Shift-click to select without opening another window. **Camera** can center a star by name or switch to flight. With the map focused, use WASD, the arrow keys, + and −, Home to reset and Enter to inspect. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
 
-**Graphics** uses Waterfall device detection and Auto fit. Profiles control the render scale, frame limit, sky resolution and planet detail. Adjust the custom settings to suit your display. The chart and orbital views use canvas and work with software rendering.
+**Map layers** on the bottom bar controls territory borders, jump lanes, fleets and height guides. Choose **Auto** to see more names as you zoom, **Colonies** to keep settled and selected systems, or **Off** to see the chart without names. The lanes from the current star stay highlighted. Your map choices leave the simulation and its history alone.
+
+Use the folded map beside Layers to show the **Galaxy overview**. It stays north-up while you turn the main chart. The gold outline shows the visible area when zoomed in, and the mint ring follows your selection. Click or drag to move the camera. With the overview focused, use the arrow keys to pan, Enter to center your selection or Home to reset. On wide screens, click the zoom percentage to reset the view or the crosshair beside the system name to find it again.
+
+**Windows** on the top bar lists open tools, including folded and hidden ones. Pick a title to bring it forward or close it with the adjoining ×. **Tile** fits windows side by side or in rows when space permits. **Cascade** staggers them and **Reset** restores the default sizes and positions. Drag a title to move a window, double-click it to fold it, or drag the lower corner to resize. The eye button hides or restores the whole workspace.
+
+**Graphics** uses Waterfall device detection and Auto fit. Profiles control the render scale, frame limit, sky resolution and planet detail. Adjust the custom settings to suit your display. Map names and quick views keep a separate text layer so they remain sharp at low render scales. The chart and orbital views use canvas and work with software rendering.
 
 ## Follow a planet
 

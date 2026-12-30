@@ -20,7 +20,7 @@ export class MapCamera {
 
   resize(w: number, h: number) {
     const top = Math.max(72, h * 0.12)
-    const bottom = h - Math.min(h * 0.2, 140)
+    const bottom = h - (w <= 760 && h >= 600 ? Math.max(132, Math.min(h * 0.2, 160)) : Math.min(h * 0.2, 140))
     this.width = w * 0.82
     this.height = Math.max(120, bottom - top)
     this.cx = w / 2
@@ -68,6 +68,15 @@ export class MapCamera {
     const c = Math.cos(this.angle),
       s = Math.sin(this.angle)
     return { x: (x * c + y * s) / this.width, y: (y * c - x * s) / this.height }
+  }
+  /** Map overview and gestures share the same inverse camera transform. */
+  unproject(p: Point, z = 0): Point {
+    const delta = this.offset(p, z)
+    return { x: this.x + delta.x, y: this.y + delta.y }
+  }
+  center(p: Point) {
+    this.x = clamp(p.x, 0, 1)
+    this.y = clamp(p.y, 0, 1)
   }
   private shift(from: Point, to: Point) {
     const margin = 0.12 / this.zoom
