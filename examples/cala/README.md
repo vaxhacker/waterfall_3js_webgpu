@@ -1,4 +1,3 @@
-
 # Cala
 
 Turn ceramic tiles to guide water across a seaside courtyard. Paint a motif, change the glazes, and keep a pattern as an editable project, a print, a postcard or a moving SVG.
@@ -16,15 +15,15 @@ Open the single HTML file in a current desktop browser. The app works offline. I
 
 ## Controls
 
-| Window | Use it for |
-| --- | --- |
-| Tile Bench | Turn a square, choose a layout, shuffle or solve a route. The four-by-four repeat appears three times across and twice down. |
-| Wall | Choose an inlet, inspect the route and reveal coordinates. Flat hides the current in this preview. A1 labels all 96 positions and marks the six copies of the selected square. |
-| Pump | Pause or play. Drag either dial vertically, use arrows or type an exact value. Speed counts bends per second. Set Glow to zero for a dry installation. |
-| Glazes | Pick a palette, edit a pigment with the system color chooser or set the grout width in percent. |
-| Painter | Draw, place dots or set both ends of a line. Fourfold rotates the next mark around the center. Choose Plain for a bare surface. The tile holds 24 marks. |
-| Light | Preview Noon, Apricot or Twilight. Adjust how far the canopy shades the wall. Flat artwork always uses the unlit pigments. |
-| Folio | Name the design, keep up to 12 pins, recall a copy, open a chosen file or export artwork. |
+| Window     | Use it for                                                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tile Bench | Turn a square, choose a layout, shuffle or solve a route. The four-by-four repeat appears three times across and twice down.                                                   |
+| Wall       | Choose an inlet, inspect the route and reveal coordinates. Flat hides the current in this preview. A1 labels all 96 positions and marks the six copies of the selected square. |
+| Pump       | Pause or play. Drag either dial vertically, use arrows or type an exact value. Speed counts bends per second. Set Glow to zero for a dry installation.                         |
+| Glazes     | Pick a palette, edit a pigment with the system color chooser or set the grout width in percent.                                                                                |
+| Painter    | Draw, place dots or set both ends of a line. Fourfold rotates the next mark around the center. Choose Plain for a bare surface. The tile holds 24 marks.                       |
+| Light      | Preview Noon, Apricot or Twilight. Adjust how far the canopy shades the wall. Flat artwork always uses the unlit pigments.                                                     |
+| Folio      | Name the design, keep up to 12 pins, recall a copy, open a chosen file or export artwork.                                                                                      |
 
 The orb opens Studio's native Apps menu. Search by window title. Turn off the favorites filter to see the desktop tools. Drag a title to move, fold a window with its title-bar control, or resize from the lower right. Focus a title or handle and use arrows to adjust it. Home restores the original placement or size. Closing a tool keeps the design.
 
@@ -34,13 +33,13 @@ Use Ctrl or Command with Z to undo, Shift + Z to redo and S to save a project. I
 
 ## Files
 
-| Choice | What travels with it |
-| --- | --- |
-| Project | One design as JSON, including the name, motif, strokes, repeat, colors, inlet, speed, glow, light and shade. |
-| Folio | The current design and up to 12 pinned copies as JSON. |
-| Wall or repeat | Flat SVG or PNG. Wall PNG is 2400 × 1600 pixels. Repeat PNG is 800 × 800. |
-| Postcard | A 1920 × 1200 landscape or 1200 × 1920 portrait PNG of the courtyard at the start of the loop. |
-| Loop SVG | A flat vector wall with a travelling highlight. Viewers with SVG animation play it independently of the preview transport. Set Glow above zero before export. |
+| Choice         | What travels with it                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project        | One design as JSON, including the name, motif, strokes, repeat, colors, inlet, speed, glow, light and shade.                                                  |
+| Folio          | The current design and up to 12 pinned copies as JSON.                                                                                                        |
+| Wall or repeat | Flat SVG or PNG. Wall PNG is 2400 × 1600 pixels. Repeat PNG is 800 × 800.                                                                                     |
+| Postcard       | A 1920 × 1200 landscape or 1200 × 1920 portrait PNG of the courtyard at the start of the loop.                                                                |
+| Loop SVG       | A flat vector wall with a travelling highlight. Viewers with SVG animation play it independently of the preview transport. Set Glow above zero before export. |
 
 Choose a file explicitly when opening. Cala accepts its own versioned JSON, up to 16 KiB per project or 256 KiB per folio. A malformed file leaves the design intact. The native Studio tools can read their menu preferences, window sizes and achievement settings from browser storage. They can save changed window sizes. The editor does not depend on that storage. While an export is running, the animation waits for the browser to encode the file. The project name, artwork, pins, window positions, challenge progress, viewing mode, clock position, pause state and undo history belong to the session. Printed artwork contains no editable history.
 
@@ -51,31 +50,31 @@ The launcher imports one public entry. The package exposes individual modules, i
 A headless consumer can trace a route, change the design and write the flat artwork without installing the desktop.
 
 ```ts
-import { opening, Workshop, writeDesign } from '@calastudio/sdk/document'
-import { portName, trace } from '@calastudio/sdk/flow'
-import { vector } from '@calastudio/sdk/art'
+import { opening, Workshop, writeDesign } from "@calastudio/sdk/document";
+import { portName, trace } from "@calastudio/sdk/flow";
+import { vector } from "@calastudio/sdk/art";
 
-const book = new Workshop(opening)
-book.turn(9)
-const { turns, inlet } = book.design
-const result = trace(turns, inlet)
-console.log(portName(result.outlet), result.bends.length)
-const artwork = vector(book.design)
-const project = writeDesign(book.design)
-book.undo()
+const book = new Workshop(opening);
+book.turn(9);
+const { turns, inlet } = book.design;
+const result = trace(turns, inlet);
+console.log(portName(result.outlet), result.bends.length);
+const artwork = vector(book.design);
+const project = writeDesign(book.design);
+book.undo();
 ```
 
 For a single picture, size your canvas in physical pixels and call `drawCourtyard`. For repeated edits reuse a `CourtyardPainter` and call `clear()` when finished.
 
 ```ts
-import { opening } from '@calastudio/sdk/document'
-import { drawCourtyard } from '@calastudio/sdk/room'
+import { opening } from "@calastudio/sdk/document";
+import { drawCourtyard } from "@calastudio/sdk/room";
 
-const canvas = document.createElement('canvas')
-canvas.width = 1200
-canvas.height = 750
-drawCourtyard(canvas, opening)
-document.body.append(canvas)
+const canvas = document.createElement("canvas");
+canvas.width = 1200;
+canvas.height = 750;
+drawCourtyard(canvas, opening);
+document.body.append(canvas);
 ```
 
 Mount the full desktop with `openStudio(document.body)` from `@calastudio/sdk/desktop`. Optional settings include an initial design, pins, a paused transport and a callback to receive exported files. Call `dispose()` on the returned element for permanent teardown.
@@ -84,15 +83,15 @@ To host just the tools, create a `StudioState` from `/state` and pass `...studio
 
 ### Public modules
 
-| Area | Subpaths |
-| --- | --- |
-| Immutable design, bounded project files and edits | `/document`, `/parameters`, `/grid`, `/ink`, `/files` |
-| Channel geometry, shortest hints and time | `/flow`, `/targets`, `/clock`, `/wave` |
-| Flat vector, moving SVG and tile rasters | `/art`, `/moving`, `/paint` |
-| Courtyard, lighting, current and postcards | `/frame`, `/coast`, `/garden`, `/current`, `/water`, `/room`, `/postcards` |
-| Presenter and shared interactions | `/state`, `/controls`, `/keys` |
-| Reusable Lit views and tool templates | `/sheet`, `/overlay`, `/backdrop`, `/bench`, `/wall`, `/painter`, `/folio`, `/tools` |
-| Complete Studio host and its artwork | `/desktop`, `/orb` |
+| Area                                              | Subpaths                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Immutable design, bounded project files and edits | `/document`, `/parameters`, `/grid`, `/ink`, `/files`                                |
+| Channel geometry, shortest hints and time         | `/flow`, `/targets`, `/clock`, `/wave`                                               |
+| Flat vector, moving SVG and tile rasters          | `/art`, `/moving`, `/paint`                                                          |
+| Courtyard, lighting, current and postcards        | `/frame`, `/coast`, `/garden`, `/current`, `/water`, `/room`, `/postcards`           |
+| Presenter and shared interactions                 | `/state`, `/controls`, `/keys`                                                       |
+| Reusable Lit views and tool templates             | `/sheet`, `/overlay`, `/backdrop`, `/bench`, `/wall`, `/painter`, `/folio`, `/tools` |
+| Complete Studio host and its artwork              | `/desktop`, `/orb`                                                                   |
 
 ### How the stream works
 
@@ -107,10 +106,10 @@ The current integrates the dial setting over elapsed time. The small basin uses 
 Open Apps and choose WaterfallScript. Run the following lines together with Ctrl+Enter or ⌘+Enter. Undo removes the whole change in one step.
 
 ```js
-let oldTitle = get_status().title
-set_project({title:"Study"})
-turn({position:1})
-get_status().title
+let oldTitle = get_status().title;
+set_project({ title: "Study" });
+turn({ position: 1 });
+get_status().title;
 ```
 
 Run `help()` to see the document commands. Try `help("set_project")` and `help("set_project", "title")` to inspect individual fields. Positions and entry indices start at one. The current session holds local variables until you reset them or leave the page. A failed submission rolls back the entire edit. Use the normal file controls to save before leaving.
@@ -118,20 +117,20 @@ Run `help()` to see the document commands. Try `help("set_project")` and `help("
 ### Use the same commands from another app
 
 ```js
-import { Workshop } from '@calastudio/sdk/document'
-import { projectAutomation } from '@calastudio/sdk/automation'
+import { Workshop } from "@calastudio/sdk/document";
+import { projectAutomation } from "@calastudio/sdk/automation";
 
-const model = new Workshop()
-const api = projectAutomation(model)
+const model = new Workshop();
+const api = projectAutomation(model);
 try {
-  const { waterfallScript } = api
-  const reply = await waterfallScript.call('get_status')
-  const script = waterfallScript.session()
-  const { value } = await script.run('get_status().title')
-  console.log(reply, value)
+	const { waterfallScript } = api;
+	const reply = await waterfallScript.call("get_status");
+	const script = waterfallScript.session();
+	const { value } = await script.run("get_status().title");
+	console.log(reply, value);
 } finally {
-  api.close()
-  model.dispose()
+	api.close();
+	model.dispose();
 }
 ```
 

@@ -157,7 +157,9 @@ desktop-window {
   overflow: hidden;
 }
 @media (1250px <= width < 1360px) {
-  .utilities .link { padding-inline: 9px; }
+  .utilities .link {
+    padding-inline: 9px;
+  }
 }
 @media (width < 1250px) {
   .link span {
