@@ -45,7 +45,7 @@ export function patchFor(d: Device, values: Patch): Patch {
       value > field.max
     )
       throw RangeError(d.title + ' · ' + key)
-    full[key] = value
+    full[key] = field.reserved?.includes(value) ? field.min : value
   }
   return full
 }
