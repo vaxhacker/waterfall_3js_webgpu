@@ -358,3 +358,52 @@ console.log({
 	liveTail,
 	baseRms: rms(base.left),
 });
+
+// A sustained, periodic input has no discontinuity of its own. Inspect both
+// ends of the rendered pass and the samples immediately before wrap.
+const seamProbe = (hz) => (i) => 0.5 * Math.sin(2 * Math.PI * hz * i / 48000)
+const seams = []
+for (const program of d.presets) {
+  const stereo = run(program.patch, seamProbe(220), seamProbe(307), {
+    rate:48000,length:16,tempo:120
+  })
+  for (const [side, signal] of Object.entries(stereo)) {
+    const edge = Math.abs(signal[0]-signal.at(-1))
+    const slope = Math.abs(signal.at(-1)-signal.at(-2))
+    let interior = 0
+    for(let i = 9600; i < signal.length - 240; i++) {
+      interior = Math.max(interior, Math.abs(signal[i]-signal[i-1]))
+    }
+    assert(interior>0)
+    assert(rms(signal.slice(-4800,-240)) > 0.001)
+    seams.push({name:program.name,side,edge,slope,interior})
+  }
+}
+console.table(seams)
+for (const {name,side,edge,slope,interior} of seams) {
+  assert(edge<1e-6,name+' '+side+' wrap')
+  assert(slope<interior*.02,name+' '+side+' outgoing slope')
+}
+
+
+function edits(view, attribute) {
+  if (Array.isArray(view)) return view.flatMap(child => edits(child,attribute))
+  if (!view?.strings) return []
+  return view.values.flatMap((value,i) =>
+    view.strings[i].endsWith('@'+attribute+'=') ? [value] : edits(value,attribute))
+}
+for (const [index,region] of Array.from('ABCDEFGH').entries()) {
+  let update
+  const panel = d.face({
+    html:template, svg:template, length:16, tick:0,
+    notes:[], controls:[], patch:{...defaults,hold:index+1},
+    change:values=>{update=values}
+  })
+  const sliders = edits(panel,'input')
+  assert.equal(sliders.length,6)
+  for (const [i, key] of ['position','grain','dwell','shift','gain','recycle'].entries()){
+    const value = [51,70,11,-2,63,18][i]
+    sliders[i]({currentTarget:{dataset:{},value:String(value)}})
+    assert.deepEqual(update,{hold:index+1,[key+region]:value})
+  }
+}

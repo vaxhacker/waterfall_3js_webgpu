@@ -209,14 +209,24 @@ const render: NonNullable<Device['render']> = (p, f) => {
     left[i] = Math.tanh(a.echo(l, i))
     right[i] = Math.tanh(b.echo(r, i))
   }
+
+  // The next pass starts with empty capture and echo memories. Release
+  // only the audible return to that zero boundary, after all feedback.
+  const release = Math.max(1, Math.min(Math.floor(n / 4), Math.round(rate * 0.004)))
+  for (let j = 0; j < release; j++) {
+    const i = n - 1 - j
+    const gain = ramp(j / release)
+    left[i] = left[i]! * gain
+    right[i] = right[i]! * gain
+  }
 }
 
 const dials: Dial[] = [
-  menu('freeze', 'Capture mode', 0, 'Rolling', 'Freeze'),
+  { ...menu('freeze', 'Capture mode', 0, 'Rolling', 'Freeze'), advanced: true },
   dial('capture', 'Freeze after', 25, 1, 100, '%'),
   dial('memory', 'History', 8, 1, 24, 'steps'),
   dial('count', 'Regions', 4, 1, 8),
-  menu('hold', 'Read region', 0, 'Cycle', ...letters),
+  { ...menu('hold', 'Read region', 0, 'Cycle', ...letters), advanced: true },
   dial('density', 'Overlap', 4, 1, 8, 'grains'),
   dial('scatter', 'Scatter', 5, 0, 50, '%'),
   dial('sweep', 'Scan ramp', 4, 0, 50, '%'),
@@ -251,7 +261,7 @@ const dials: Dial[] = [
       dial('shift' + name, name + ' shift', r[3]!, -24, 24, 'st'),
       dial('gain' + name, name + ' level', r[4]!, 0, 100, '%'),
       dial('recycle' + name, name + ' feedback', r[5]!, 0, 75, '%'),
-    ]
+    ].map(field => ({ ...field, advanced: true }))
   }),
 ]
 
@@ -259,9 +269,9 @@ export const device: Device = {
   id: 'frostmill',
   title: 'Frost Mill',
   kind: 'effect',
-  surface: '#0a2135',
-  accent: '#88f9de',
-  help: 'Freeze stops recording at the chosen percentage of each pass. Drag across history and up for longer grains. Cycle follows the track. MIDI selection overrides Hold.',
+  surface: '#252849',
+  accent: '#b5ddff',
+  help: 'Drag across history and up for longer grains. Freeze ends capture at a set point in each pass. A–H hold a region unless MIDI selects another.',
   dials,
   render,
   presets: [
@@ -399,49 +409,122 @@ export const device: Device = {
       const py = y + Math.cos(angle) * radius * (8 + p.waver! * 2)
       return svg`<path transform="translate(${px} ${py}) rotate(${i * 53})" d="M0 -3 1.5 0 0 3 -1.5 0Z" fill="#cafff5" opacity="${1 - radius * 0.65}"/>`
     })
+    const knobs = [
+      ['position', 'History'],
+      ['grain', 'Grain'],
+      ['dwell', 'Dwell'],
+      ['shift', 'Shift'],
+      ['gain', 'Level'],
+      ['recycle', 'Return'],
+    ] as const
+    const adjust = (key: string, label: string) => {
+      const field = dials.find(item => item.key === key + letter)!
+      const set = (e: Event) => {
+        const input = e.currentTarget as HTMLInputElement
+        const region = input.dataset.region ?? letter
+        change({ [key + region]: Number(input.value), hold: letters.indexOf(region) + 1 })
+      }
+      return html`<label>
+        <span>${label}</span><output>${p[field.key]} ${field.unit}</output>
+        <input type="range" aria-label=${field.label} min=${field.min} max=${field.max}
+          .value=${String(p[field.key])} @input=${set}
+          @pointerdown=${(e: PointerEvent) => {
+            const input = e.currentTarget as HTMLInputElement
+            input.dataset.region = letter
+          }}
+          @pointerup=${(e: PointerEvent) => {
+            delete (e.currentTarget as HTMLInputElement).dataset.region
+          }}
+          @pointercancel=${(e: PointerEvent) => {
+            delete (e.currentTarget as HTMLInputElement).dataset.region
+          }}/>
+      </label>`
+    }
     return html`
     <style>
-     .frostmill{container-type:inline-size;color:#defbff;font:600 12px/1.35 ui-monospace,monospace;font-variant-numeric:tabular-nums;background:linear-gradient(148deg,#183e54,#081e34 62%);border:1px solid #437589;border-radius:12px;padding:10px;min-width:0}
+     .frostmill{
+       container-type:inline-size;color:#171d34;font:700 12px/1.25 Arial,sans-serif;
+       font-variant-numeric:tabular-nums;border:1px solid #070d22;border-radius:13px;min-width:0;
+       padding:clamp(7px,1.3cqi,13px);display:grid;gap:9px;
+       background:linear-gradient(110deg,#fff5,transparent 27% 64%,#fff3),
+        repeating-linear-gradient(0deg,#ffffff13 0 1px,#ffffff00 1px 3px),
+        linear-gradient(160deg,#f7faff,#acbfda 28%,#adb5d0 67%,#8e9bbc);
+       box-shadow:inset 0 2px white,inset 0 -3px #323c61,0 3px 8px #0105187d
+     }
+     .frostmill *{min-width:0;box-sizing:border-box}
      .frostmill .fm-line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-     .frostmill .fm-status{color:#a9c9e1;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-     .frostmill .fm-title{font:italic 700 19px/1.25 Georgia,serif;color:#c0fff0}
-     .frostmill button{font:inherit;cursor:pointer;color:#cdf0ff;min-width:0;min-height:44px;padding:3px 5px;background:#14364c;border:1px solid #50768c;border-radius:5px}
-     .frostmill button:hover{background:#27576c}
-     .frostmill button[aria-pressed=true]{color:#0b2335;background:#8af6df;border-color:#c9ffef;box-shadow:inset 0 -3px #53c8b1}
-     .frostmill :focus-visible{outline:2px solid #ffcc88;outline-offset:2px}
-     .frostmill .fm-map{display:block;background:#07192e;width:100%;height:clamp(116px,39cqi,200px);touch-action:none;cursor:crosshair;border-radius:7px;margin:8px 0}
-     .frostmill .fm-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
-     .frostmill .fm-row button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px}
-     .frostmill .fm-row button[aria-current=true]{border-color:#ffd59d;box-shadow:inset 0 -4px #f29c51}
-     .frostmill .fm-row small{font:500 11px/1.25 ui-monospace,monospace}
-     .frostmill .fm-value{color:#ffdaac}
-     @container (min-width:410px){.frostmill .fm-row{grid-template-columns:repeat(8,minmax(0,1fr))}}
+     .frostmill .fm-top{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:7px}
+     .frostmill .fm-status{font:700 12px/1.35 monospace;letter-spacing:.06em;text-transform:uppercase;color:#384363}
+     .frostmill .fm-title{font:900 italic 21px/1.1 Arial,sans-serif;letter-spacing:-.045em;text-transform:uppercase;color:#222c54;text-shadow:0 1px #fff}
+     .frostmill button{position:relative;font:700 13px/1.15 Arial,sans-serif;cursor:pointer;
+       color:#eef6ff;min-height:44px;padding:4px 9px;border:1px solid #1c2348;border-radius:6px;
+       background:linear-gradient(#677692,#495678 46%,#354364 49%,#2a3356);
+       box-shadow:inset 0 1px #daeaff80,inset 0 -2px #161932,0 2px 1px #21234355,0 3px #fff6}
+     .frostmill button:hover{border-color:#fff}
+     .frostmill button[aria-pressed=true]{color:#22162e;background:linear-gradient(#fff6de,#ffde97 45%,#ffac63 51%,#ffc57a);
+       box-shadow:inset 0 -2px #944628,0 2px 2px #463c63a6}
+     .frostmill :focus-visible{outline:3px solid #641173;outline-offset:1px}
+     .frostmill .fm-field{padding:6px;border:1px solid #172240;border-radius:8px;background:#161d3b;
+       box-shadow:0 1px #e1efff,inset 0 3px 6px #04051c;overflow:hidden}
+     .frostmill .fm-map{display:block;width:100%;height:clamp(165px,32cqi,260px);
+       background:linear-gradient(90deg,#171737 0%,#27244988 30%,#20184473 65%,#171737 100%),
+       linear-gradient(0deg,#15204482,#14255c42),var(--cascade) center 48%/cover,#1c2449;
+       touch-action:none;cursor:crosshair;border-radius:4px}
+     .frostmill .fm-map:focus-visible{outline:2px solid #fff2ad}
+     .frostmill .fm-field .fm-line{font:700 14px/1.25 monospace;color:#dcf4ff;padding:7px 4px 2px}
+     .frostmill .fm-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+     .frostmill .fm-row button{display:grid;justify-items:center;gap:4px;font-size:17px;padding:8px 2px 5px}
+     .frostmill .fm-row button::before{content:"";height:4px;width:72%;max-width:40px;background:#171b32;border-radius:2px;box-shadow:0 1px #fff4}
+     .frostmill .fm-row button[aria-current=true]::before{background:#b8ffff;box-shadow:0 0 6px #68eaff,0 0 0 1px #0c5f89}
+     .frostmill .fm-row small{font:700 11px/1.1 monospace}
+     .frostmill .fm-value{color:#ffcf8e}
+     .frostmill .fm-edit{background:#8f9cba70;border-radius:5px;display:grid;gap:7px;
+       grid-template-columns:repeat(6,minmax(0,1fr));padding:8px;box-shadow:inset 0 1px 4px #14284f74,0 1px #fffa}
+     .frostmill .fm-edit label{display:grid;text-align:center;gap:4px;font:700 12px Arial,sans-serif}
+     .frostmill .fm-edit output{color:#caf5ff;font:700 12px monospace;background:#1d2d49;
+       border:1px solid #21253c;box-shadow:inset 0 2px 3px #050d20,0 1px #fff9;padding:4px 1px;border-radius:3px}
+     .frostmill .fm-edit input{margin:0;accent-color:#292b57;width:100%;height:29px;cursor:ew-resize}
+     @container (width < 540px){
+       .frostmill .fm-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+       .frostmill .fm-edit{grid-template-columns:repeat(3,minmax(0,1fr))}
+       .frostmill .fm-top{grid-template-columns:1fr 1fr}
+       .frostmill .fm-top>div{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px}
+       .frostmill .fm-field .fm-line{font-size:12px}
+     }
     </style>
     <section class="frostmill" aria-label="Frost Mill grain editor">
-      <div class="fm-line">
+      <div class="fm-top">
        <div><div class="fm-title">Ice field</div><div class="fm-status">${locked ? 'Frozen' : p.freeze ? 'Capture' : 'Rolling'} · ${p.freeze ? p.capture! + '%' : p.memory! + ' steps'}</div></div>
        <button type="button" aria-pressed="${!!p.freeze}" @click=${() => change({ freeze: p.freeze ? 0 : 1 })}>Freeze</button>
        <button type="button" aria-pressed="${!p.hold}" @click=${() => change({ hold: 0 })}>Cycle · ${p.count}</button>
       </div>
+      <div class="fm-field">
       <svg class="fm-map" viewBox="0 0 360 140" preserveAspectRatio="none" role="slider" tabindex="0"
         aria-label="Region ${letter} position, up and down change grain size" aria-valuemin="0" aria-valuemax="100"
         aria-valuenow="${s.position}" aria-valuetext="${s.position}% history, ${s.size} milliseconds"
         @pointerdown=${point} @pointermove=${point} @keydown=${arrows}>
-       <path fill="#113753" d="M0 89 29 72 54 79 92 32 121 52 143 43 184 81 228 53 249 68 296 22 325 54 360 67V140H0Z"/>
-       <path fill="#1c536b" d="M0 116 54 79 41 113 92 32 76 95 107 79 151 111 206 84 228 53 220 97 296 22 281 75 325 54 298 102 360 85V140H0Z"/>
-       <path fill="#388696" d="M0 131 53 107 100 122 178 90 225 115 286 89 307 107 360 70V140H0Z"/>
-       <path fill="#14364c" d="M0 140 50 123 149 132 199 105 223 121 263 108 304 119 360 90V140Z"/>
+       <path d="M0 90L28 85 54 112 84 84 99 94 126 61 162 114 206 94 256 108 282 83 309 90 343 42 360 66V140H0Z" fill="#546ba6" opacity=".59"/>
+       <path d="M0 133L28 85 22 127 84 84 67 112 99 94 126 61 118 98 162 114 202 107 282 83 266 110 309 90 343 42 326 107 360 88V140H0Z" fill="#97b9df" opacity=".6"/>
+       <path d="M0 135L67 112 117 124 162 114 193 118 240 108 283 128 337 91 360 110V140H0Z" fill="#ddeaff" opacity=".7"/>
+       <path d="M0 137L62 128 117 124 162 132 222 118 282 130 326 115 360 134V140H0Z" fill="#474373" opacity=".94"/>
+       ${[16, 43, 70, 97, 124].map(row => svg`<path d="M0 ${row}H360" stroke="#dbf5ff" stroke-dasharray="1 4" opacity=".46"/>`)}
        ${Array.from({ length: 9 }, (_, i) => svg`<path d="M${14 + i * 41.5} 11v119" stroke="#9abdd7" stroke-dasharray="2 5" opacity=".34"/>`)}
-       <polyline points="${constellation}" stroke="#8af6df" stroke-width="1.4" fill="none" stroke-dasharray="3 3"/>
+       <polyline points="${constellation}" stroke="#040d35" stroke-width="3.4" fill="none" opacity=".6"/>
+       <polyline points="${constellation}" stroke="#c1fbff" stroke-width="1.4" fill="none" stroke-dasharray="3 3"/>
        ${bank.map((r, i) => (i !== active && i < p.count! ? svg`<circle cx="${cx(r.position)}" cy="${cy(r.size)}" r="4" fill="#0e2f4a" stroke="#b6fff0" stroke-width="2"/>` : null))}
        <path stroke="#ffdeb0" stroke-width="1" opacity=".8" d="M${x} 0V140M0 ${y}H360"/>
        ${grit}
+       <path transform="translate(${x} ${y})" d="M0 -14 12 -7 12 7 0 14 -12 7 -12 -7Z" fill="#fff7dd" opacity=".68"/>
        <circle cx="${x}" cy="${y}" r="10" fill="#103246" stroke="#ffcc88" stroke-width="2"/>
        <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#ffdfab">${letter}</text>
       </svg>
       <div class="fm-line"><span class="fm-value">${keyed ? 'MIDI ' : ''}${letter} · ${s.position}% history</span><span>${s.size} ms grain</span></div>
+      </div>
       <div class="fm-row">
        ${bank.map((r, i) => html`<button type="button" aria-label="Hold region ${letters[i]}, ${r.dwell} sixteenths" aria-pressed="${p.hold === i + 1}" aria-current="${active === i}" @click=${() => change({ hold: p.hold === i + 1 ? 0 : i + 1 })}>${letters[i]}<small>${i < p.count! ? r.dwell + '/16' : 'solo'}</small></button>`)}
+      </div>
+      <div class="fm-edit" role="group" aria-label="Region ${letter}">
+        ${knobs.map(([key, label]) => adjust(key, label))}
       </div>
     </section>`
   },
