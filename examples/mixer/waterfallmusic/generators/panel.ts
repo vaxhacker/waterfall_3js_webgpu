@@ -1,3 +1,4 @@
+import '@waterfallmusic/sdk/browser'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
@@ -46,6 +47,16 @@ function roll(notes: Hit[], length: number, position: number) {
     )}
     ${position >= 0 ? svg`<path d=${'M' + position * unit + ' 0v56'} stroke="#fff" stroke-width="1.5"/>` : null}
   </svg>`
+}
+
+export function previewPattern(sequence: StepSequence, track: number, model: GeneratorId, patch: Patch) {
+  const spec = generators[model]!
+  const state = { active: model, patches: { [model]: patch } }
+  const { notes } = generatorPreview(sequence, track, state)
+  return html`<section style=${'padding:20px;color:white;background:#101b21;--accent:' + spec.accent}>
+    <h3>${spec.title} · PX ${track}</h3>
+    ${roll(notes, sequence.length, -1)}
+  </section>`
 }
 
 export class GeneratorPanel extends SequencePanel {
@@ -132,6 +143,7 @@ export class GeneratorPanel extends SequencePanel {
       sequence.setGenerator(track, current)
       this.requestUpdate()
     }
+    const library = html`<music-programs model="track" .device=${model} .patch=${patch} .apply=${change}></music-programs>`
     if (spec.integrated) {
       const source = active ? (state.layer ? 'both' : 'phrase') : (state.active ?? 'steps')
       const selectSource = (event: Event) => {
@@ -164,7 +176,7 @@ export class GeneratorPanel extends SequencePanel {
         playing: active && transport.playing,
         actions,
       })
-      return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
+      return html`${library}<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
     }
     const muted = !sequence.enabled(track) || !sequence.track(track).velocityScale
     const detail = roll(notes, sequence.length, active && transport.playing ? tick : -1)
@@ -185,7 +197,7 @@ export class GeneratorPanel extends SequencePanel {
         input,
         patternFace: faces[spec.sharedFace]!,
       })
-      return html`<style>${patternTrim.cssText}</style>${instrumentSurface({
+      return html`${library}<style>${patternTrim.cssText}</style>${instrumentSurface({
         spec,
         dials: spec.dials,
         patch,
@@ -199,7 +211,7 @@ export class GeneratorPanel extends SequencePanel {
         performance: html`<div class="switches track">${detail}${actions}</div>`,
       })}`
     }
-    return html`<article style=${'--accent:' + spec.accent}>
+    return html`${library}<article style=${'--accent:' + spec.accent}>
       <div class="generator-strip">
         <span>MIDI ${sequence.channelLabel(channel)}</span>
         <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}

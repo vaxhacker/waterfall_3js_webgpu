@@ -521,6 +521,16 @@ export class MusicDocuments extends EventTarget {
   }
 
   load(json: string): void {
+    this.applySong(json, true)
+  }
+
+  /** Session edits share the song validator, without replacing Swap back
+   * or stopping the running clock for a fader or preset undo. */
+  restoreEdit(json: string): void {
+    this.applySong(json, false)
+  }
+
+  private applySong(json: string, swap: boolean) {
     const { song: file, sequence, gates } = readSong(json)
     const { project, transport } = this
     // Compare the migrated state before spending the only Swap back slot.
@@ -541,7 +551,7 @@ export class MusicDocuments extends EventTarget {
     if (same(current, song)) return
     const previous = JSON.stringify(current)
     checkSize(previous)
-    transport.stop()
+    if (swap) transport.stop()
     project.batch(() => {
       project.hold({})
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
@@ -562,7 +572,7 @@ export class MusicDocuments extends EventTarget {
       this.legacyGates = gates
       project.sequence.replaceFrom(sequence)
     })
-    this.previous = previous
+    if (swap) this.previous = previous
     this.dispatchEvent(new Event('change'))
   }
 

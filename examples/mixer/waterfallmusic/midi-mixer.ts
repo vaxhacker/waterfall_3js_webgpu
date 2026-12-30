@@ -1,29 +1,34 @@
 import '@waterfallsim/studio/ui/channel-controls'
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
-import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { generators, generatorIds, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+import { previewPattern } from '@waterfallmusic/sdk/generators/panel'
+import { devicePanel as voicePanel, deviceStyles } from '@waterfallmusic/sdk/elements'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
-import { isBasic } from '@waterfallmusic/sdk/midi-effects'
+import { isBasic, editMidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { html, svg, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
-import { audioLabel, channelRouting, listeners, routingStyles } from '@waterfallmusic/sdk/midi-routing'
+import {
+  audioLabel,
+  channelRouting,
+  listeners,
+  receiverCycle,
+  routingStyles,
+} from '@waterfallmusic/sdk/midi-routing'
 import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
 import '@waterfallsim/studio/ui/rack-device'
-import '@waterfallsim/studio/ui/rack-add'
+import { bank, toolBank, type Entry } from '@waterfallmusic/sdk/browser'
+import { midiStrips, stripControls, StripLayout } from '@waterfallmusic/sdk/strips'
+import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { devices as voices, fresh } from '@waterfallmusic/sdk/constellation/bank'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
-import {
-  midiControls,
-  midiDevices,
-  type MidiControl,
-  type MidiDevice,
-  type MidiChain,
-} from '@waterfallmusic/sdk/midi-effects'
+import { midiControls, midiDevices, type MidiControl, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { takeEditor } from '@waterfallmusic/sdk/take-editor'
@@ -46,7 +51,9 @@ const scenes = [dusk, firelight, ice, storm, amber].map((url, i) => `--cascade-$
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
-const devices = Object.keys(midiDevices) as MidiDevice[]
+const devices = [...Object.keys(midiDevices), ...deviceBank.keys()]
+const title = (id: string) => (isBasic(id) ? midiDevices[id].name : deviceBank.get(id)!.title)
+const kind = (id: string) => deviceBank.get(id)?.kind ?? 'transform'
 // Each section uses the audio rack's keyboard and pointer picker. The
 // preview receives an isolated patch and has no connection to transport.
 const sections = [
@@ -56,7 +63,7 @@ const sections = [
   ['MIDI tools', 'transform'],
   ['Monitors', 'monitor'],
 ] as const
-const previewDevice = (id: string, channel: number, tempo: number, length: number) => {
+const previewDevice = (id: string, channel: number, tempo: number, length: number, program?: Patch) => {
   const d = deviceBank.get(id)
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]
@@ -66,7 +73,7 @@ const previewDevice = (id: string, channel: number, tempo: number, length: numbe
     </section>`
   }
   if (!d) return nothing
-  const patch = defaultsFor(d)
+  const patch = program ?? defaultsFor(d)
   const view = Array.from(id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
   return html`<section style=${`color:white;font:18px/1.4 system-ui;padding:20px;background:${d.surface};--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view});border:2px solid ${d.accent};border-radius:12px;container-type:inline-size;${scenes}`}>
     <h3 style="margin:0 0 12px;font-size:28px;color:var(--light)">${d.title}</h3>
@@ -78,11 +85,17 @@ const data = (n: number, k: MidiDial) =>
 export class MidiChannelMixer extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
+    layout: { attribute: false },
     output: { attribute: false },
     transport: { attribute: false },
     input: { attribute: false },
   }
   static override styles = [styles, rackStyles, routingStyles]
+  declare layout: StripLayout
+  constructor() {
+    super()
+    this.layout = new StripLayout()
+  }
   declare output?: MidiOutput
   declare transport?: MusicTransport
   declare input?: MidiInputs
@@ -99,6 +112,8 @@ export class MidiChannelMixer extends SequencePanel {
   private timer?: number
   private readonly refreshOutput = () => this.requestUpdate()
   private watch() {
+    this.layout.removeEventListener('change', this.refreshOutput)
+    if (this.isConnected) this.layout.addEventListener('change', this.refreshOutput)
     this.unsubscribe?.()
     if (this.sequence && this.isConnected) {
       this.levels = new MidiLevels(this.sequence)
@@ -114,6 +129,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.timer = window.setInterval(this.meters, 40)
   }
   override disconnectedCallback() {
+    this.layout.removeEventListener('change', this.refreshOutput)
     window.clearInterval(this.timer)
     this.unsubscribe?.()
     this.rotary.end()
@@ -135,7 +151,8 @@ export class MidiChannelMixer extends SequencePanel {
       this.transport?.project.addEventListener('audio-name', this.refreshOutput)
     }
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
-    if (changed.has('input') || changed.has('sequence')) this.watch()
+    changed.get('layout')?.removeEventListener('change', this.refreshOutput)
+    if (changed.has('layout') || changed.has('input') || changed.has('sequence')) this.watch()
   }
   private lastFrame = 0
   private readonly meters = () => {
@@ -149,8 +166,8 @@ export class MidiChannelMixer extends SequencePanel {
       this.requestUpdate()
     }
     const values = this.levels.read(this.transport?.playing ? this.transport.position : undefined)
-    this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach((row, i) => {
-      const { input, output, active } = values[i]!
+    this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach(row => {
+      const { input, output, active } = values[Number(row.dataset.channel) - 1]!
       const key = [input, output, active].join('/')
       if (row.dataset.reading === key) return
       row.dataset.reading = key
@@ -172,10 +189,13 @@ export class MidiChannelMixer extends SequencePanel {
   select(n: number, field: MidiDial = this.field) {
     this.sequence.channel(n)
     if (!midiFields.includes(field)) throw RangeError('Unknown MIDI dial')
-    if (n !== this.selected)
-      this.renderRoot
-        ?.querySelectorAll('.strip')
-        [n - 1]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (!this.visible.includes(n)) this.layout.change(this.layout.midi, n, true)
+    if (n !== this.selected || !this.visible.includes(n))
+      void this.updateComplete.then(() =>
+        this.renderRoot
+          .querySelector(`.strip[data-channel="${n}"]`)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      )
     this.sequence.selectChannel(n)
     this.field = field
     this.requestUpdate()
@@ -201,21 +221,23 @@ export class MidiChannelMixer extends SequencePanel {
       <span>${k === 'program' ? 'PGM' : k === 'expression' ? 'EXP' : 'PAN'}<b>${formatted}</b></span>
     </label>`
   }
-  private strip(n: number) {
+  private visible: number[] = []
+  private strip(n: number, root: string, track?: number) {
     const p = this.sequence.channel(n)
     const project = this.transport?.project
     const active = n === this.selected
     const chain = this.sequence.chain(n)
     const feed = this.sequence.routing(n).feed
-    return html`<section class="strip" aria-label=${name(n)} ?data-selected=${active} @focusin=${() => this.select(n)} @pointerdown=${() => this.select(n)}>
+    return html`<section class="strip" data-channel=${n} aria-label=${name(n)} ?data-selected=${active} @focusin=${() => this.select(n)} @pointerdown=${() => this.select(n)}>
       <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${chain.order.length}</small></button>
+      <div class="root" title=${root}>${this.rootControls(n, root, chain, track)}</div>
       <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? this.inputControls(n, feed) : nothing}
       ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain) : nothing}
       ${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}
       <div class="fader">
-        <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
+        <div class="meter" data-channel=${n} role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
           title="Input velocity · Output velocity after MIDI effects">
           <div><i></i><i></i></div><b>000</b><span>000</span>
         </div>
@@ -350,35 +372,172 @@ export class MidiChannelMixer extends SequencePanel {
       <div>${mode('in', 'In')}${mode('auto', 'Auto')}${mode('off', 'Off')}</div>
     </div>`
   }
-  // Keep an open picker and its inert preview stable during playhead updates.
-  private deviceMenus(n: number, order: readonly MidiDevice[]) {
-    const available = [...devices, ...deviceBank.keys()]
-      .filter(id => !order.includes(id))
-      .map(id => {
+  private cycle(n: number, id: string, by: number) {
+    const chain = this.sequence.chain(n)
+    const pool = devices.filter(key => kind(key) === kind(id) && (key === id || !chain.order.includes(key)))
+    const index = chain.order.indexOf(id)
+    if (index < 0 || pool.length < 2) return
+    const next = pool[(pool.indexOf(id) + by + pool.length) % pool.length]!
+    chain.order[index] = next
+    chain.bypassed = chain.bypassed.map(key => (key === id ? next : key))
+    const model = deviceBank.get(next)
+    if (model) {
+      chain.patches ??= {}
+      chain.patches[next] ??= defaultsFor(model)
+    }
+    if (this.folded.delete(n + id)) this.folded.add(n + next)
+    else this.folded.delete(n + next)
+    this.sequence.setChain(n, chain)
+    return next
+  }
+  private arrows(label: string, change: (by: number) => void, center?: string) {
+    const step = (
+      by: number,
+    ) => html`<button type="button" class="step" title=${(by < 0 ? 'Previous ' : 'Next ') + label}
+      aria-label=${(by < 0 ? 'Previous ' : 'Next ') + label} @click=${() => change(by)}>${by < 0 ? '‹' : '›'}</button>`
+    return html`${step(-1)}${center ? html`<b>${center}</b>` : nothing}${step(1)}`
+  }
+  private rootControls(n: number, root: string, chain: MidiChain, track?: number) {
+    if (track) return this.arrows('generator on ' + name(n), by => this.cycleTrack(track, by), root)
+    const id = chain.order.find(key => title(key) === root)
+    if (id && devices.some(key => kind(key) === kind(id) && !chain.order.includes(key)))
+      return this.arrows('device on ' + name(n), by => this.cycle(n, id, by), root)
+    const project = this.transport?.project
+    const swap = project && receiverCycle(project, n, root)
+    if (swap) return this.arrows('instrument on ' + name(n), swap, root)
+    return html`<b>${root}</b>`
+  }
+  private cycleTrack(track: number, by: number) {
+    const state = this.sequence.generator(track)
+    if (!state.active) return
+    state.active =
+      generatorIds[(generatorIds.indexOf(state.active) + by + generatorIds.length) % generatorIds.length]!
+    this.sequence.setGenerator(track, state)
+  }
+  private trackRow(track: number) {
+    const state = this.sequence.generator(track)
+    const id = state.active!
+    const spec = generators[id]!
+    return html`<div class="source-program">
+      <span>PX ${digits(track)}</span>
+      ${this.arrows('PX ' + track + ' generator', by => this.cycleTrack(track, by), spec.title)}
+      <button type="button" aria-label=${'Remove ' + spec.title} @click=${() => this.sequence.setGenerator(track, { ...state, active: null })}>−</button>
+      <music-programs model="track" .device=${id} .patch=${state.patches[id] ?? generatorDefaults(spec)}
+        .apply=${(patch: Patch) => {
+          const current = this.sequence.generator(track)
+          if (current.active !== id) return
+          current.patches[id] = patch
+          this.sequence.setGenerator(track, current)
+        }}></music-programs>
+    </div>`
+  }
+  private catalog(n: number): Entry[] {
+    const s = this.sequence,
+      project = this.transport?.project
+    const order = s.chain(n).order
+    const list: Entry[] = []
+    for (const [family, group] of sections)
+      for (const id of devices) {
+        if (order.includes(id) || kind(id) !== group) continue
         const d = deviceBank.get(id)
-        return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'transform' }
-      })
-    return html`<div class="deviceMenus" role="group" aria-label="Add a device">
-      ${sections.map(([caption, group]) => {
-        const list = available.filter(d => d.group === group)
-        if (!list.length) return nothing
-        return html`<rack-add .channel=${name(n)} .caption=${caption}
-          .choices=${list.map(({ id, label }) => ({ id, label }))}
-          .preview=${(id: string) => previewDevice(id, n, this.sequence.tempo, this.sequence.length)}
-          @add-effect=${(e: CustomEvent<MidiDevice>) => {
-            const id = e.detail
+        const programs = (isBasic(id) ? toolBank(id) : bank('rack', id)).programs()
+        list.push({
+          id,
+          title: title(id),
+          family,
+          programs,
+          help: d?.help ?? 'Process incoming MIDI notes before the instrument.',
+          ...(d ? { accent: d.accent } : {}),
+          preview: i =>
+            html`${previewDevice(id, n, s.tempo, s.length, i === undefined ? undefined : programs[i]!.read())}`,
+          add: i => {
+            let chain = editMidiChain(s.chain(n), { add: id })
+            if (i !== undefined) {
+              const patch = programs[i]!.read()
+              chain = editMidiChain(chain, isBasic(id) ? { set: patch } : { configure: id, patch })
+            }
             this.folded.delete(n + id)
-            this.sequence.editChain(n, { add: id })
+            s.setChain(n, chain)
             void this.updateComplete.then(async () => {
               const row = this.renderRoot.querySelector<RackDevice>('rack-device[data-device="' + id + '"]')
               await row?.updateComplete
               if (row?.isConnected && this.selected === n) row.reveal()
             })
-          }}></rack-add>`
-      })}
+          },
+        })
+      }
+    const track = s.editorSource
+    if (track)
+      for (const id of generatorIds) {
+        const d = generators[id]!,
+          programs = bank('track', id).programs()
+        list.push({
+          id: 'track:' + id,
+          title: d.title,
+          family: 'PX generators',
+          help: d.help,
+          accent: d.accent,
+          programs,
+          preview: i =>
+            previewPattern(
+              s,
+              track,
+              id,
+              i === undefined
+                ? (s.generator(track).patches[id] ?? generatorDefaults(d))
+                : programs[i]!.read(),
+            ),
+          add: i => {
+            if (s.track(track).channel !== n) throw Error('This PX track has moved.')
+            const state = s.generator(track)
+            state.active = id
+            if (i !== undefined) state.patches[id] = programs[i]!.read()
+            s.setGenerator(track, state)
+          },
+        })
+      }
+    if (project)
+      for (const { id, channel } of project.constellationReceivers()) {
+        if (channel && channel !== n) continue
+        const d = voices[id]!,
+          programs = bank('voice', id).programs()
+        list.push({
+          id: 'voice:' + id,
+          title: d.title,
+          family: 'Constellation',
+          help: d.help,
+          accent: d.accent,
+          programs,
+          preview: i => {
+            const slot = project.constellation[id] ?? fresh(id)
+            const patch = i === undefined ? slot.patch : programs[i]!.read()
+            return html`<style>${deviceStyles.cssText}</style>${voicePanel({ [id]: { ...slot, patch } }, id, () => {})}`
+          },
+          add: i => {
+            const rack = project.constellation,
+              slot = rack[id] ?? fresh(id)
+            if (slot.on && slot.channel && slot.channel !== n)
+              throw Error('Already in use on another channel.')
+            project.setConstellation({
+              ...rack,
+              [id]: {
+                ...slot,
+                channel: n,
+                on: true,
+                patch: i === undefined ? slot.patch : programs[i]!.read(),
+              },
+            })
+          },
+        })
+      }
+    return list
+  }
+  private deviceMenus(n: number) {
+    return html`<div class="deviceMenus" role="group" aria-label="Add a device">
+      <music-device-browser caption="Add Device" .destination=${name(n)} .catalog=${() => this.catalog(n)}></music-device-browser>
     </div>`
   }
-  private rack(n: number) {
+  private rack(n: number, tracks: number[]) {
     const chain = this.sequence.chain(n)
     const order = chain.order
     const feeders = channelNumbers.filter(
@@ -393,8 +552,9 @@ export class MidiChannelMixer extends SequencePanel {
       <div class="rackbar"><h2>${this.sequence.channelLabel(n)} <span>Device chain</span>
         <small>${feeders.length ? 'PX ' + feeders.map(i => digits(i)).join(', ') : 'No PX tracks'}</small>
       </h2>
-      ${guard([n, ...order], () => this.deviceMenus(n, order))}
+      ${guard([n, ...order], () => this.deviceMenus(n))}
       </div>
+      ${tracks.map(track => this.trackRow(track))}
       ${
         order.length
           ? repeat(
@@ -417,7 +577,32 @@ export class MidiChannelMixer extends SequencePanel {
           }}
           @remove-device=${() => this.sequence.editChain(n, { remove: id })}
           @move-device=${(e: CustomEvent<number>) => this.sequence.editChain(n, { move: id, to: e.detail })}>
-          <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
+          <span slot="status" class="status" title=${off ? 'Bypassed' : 'On'}>
+            ${
+              devices.some(key => kind(key) === kind(id) && !order.includes(key))
+                ? this.arrows(spec.name, by => {
+                    const next = this.cycle(n, id, by)
+                    if (next)
+                      void this.updateComplete.then(() =>
+                        this.renderRoot
+                          .querySelectorAll<HTMLElement>(`rack-device[data-device="${next}"] .step`)
+                          [by < 0 ? 0 : 1]?.focus({ preventScroll: true }),
+                      )
+                  })
+                : off
+                  ? 'Off'
+                  : 'On'
+            }
+          </span>
+          ${
+            plugin
+              ? html`<music-programs model="rack" .device=${id} .patch=${chain.patches?.[id] ?? defaultsFor(plugin)}
+            .apply=${(patch: Patch) => this.sequence.editChain(n, { configure: id, patch })}></music-programs>`
+              : isBasic(id)
+                ? html`<music-programs .source=${toolBank(id)} .patch=${chain.values}
+              .apply=${(set: Patch) => this.sequence.editChain(n, { set })}></music-programs>`
+                : nothing
+          }
           <div class="face" ?data-off=${off}>
           ${bypass}
           ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now) : spec.fields.map(field => this.control(n, chain, field))}
@@ -425,16 +610,19 @@ export class MidiChannelMixer extends SequencePanel {
         </rack-device>`
               },
             )
-          : html`<div class="empty">Empty chain</div>`
+          : tracks.length
+            ? nothing
+            : html`<div class="empty">Empty chain</div>`
       }
     </section>`
   }
   private page(direction: number) {
     const bank = this.renderRoot.querySelector('main')!
+    if (!this.visible.length) return
     const width = bank.querySelector('.strip')!.getBoundingClientRect().width + 1
     const count = Math.round((bank.clientWidth + 1) / width)
     const first = Math.round(bank.scrollLeft / width)
-    const last = channelNumbers.length - count
+    const last = Math.max(0, this.visible.length - count)
     const start =
       direction > 0
         ? first >= last
@@ -448,14 +636,26 @@ export class MidiChannelMixer extends SequencePanel {
   protected override render() {
     const n = this.selected
     const project = this.transport?.project
+    const { used, roots, tracks } = midiStrips(this.sequence, project, this.output?.describe().armed)
+    const visible = channelNumbers.filter(i => used.has(i) || this.layout.midi.has(i))
+    this.visible = visible
+    const change = (id: number, add: boolean) => {
+      if (add) this.select(id)
+      else if (!used.has(id)) {
+        this.layout.change(this.layout.midi, id, false)
+        if (n === id) this.sequence.selectChannel(visible.find(i => i !== id) ?? 1)
+      }
+      this.requestUpdate()
+    }
     const attached = project ? listeners(project, n).join(' + ') : ''
     return html`<article style=${scenes}>
       <slot name="transport"></slot>
       <header><strong>WM<span>16</span></strong>
         <slot name="audition"></slot>
-        <div class="bank">
+        ${stripControls('MIDI', channelNumbers, visible, used, n, change)}
+        <div class="bank" ?hidden=${visible.length < 3}>
           <button aria-label="Previous channels" @click=${() => this.page(-1)}>‹</button>
-          <span>CH 1–16</span>
+
           <button aria-label="Next channels" @click=${() => this.page(1)}>›</button>
         </div>
         ${
@@ -476,8 +676,14 @@ export class MidiChannelMixer extends SequencePanel {
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
       </header>
       ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}
-      <main><div class="strips">${channelNumbers.map(i => this.strip(i))}</div></main>
-      ${this.rack(n)}
+      <div class="console" ?data-sparse=${visible.length > 0 && visible.length <= 3} style=${'--count:' + visible.length}>
+      <main ?hidden=${!visible.length}><div class="strips">${repeat(
+        visible,
+        i => i,
+        i => this.strip(i, roots.get(i)!, tracks.get(i)?.[0]),
+      )}</div></main>
+      ${this.rack(n, tracks.get(n) ?? [])}
+      </div>
       ${
         project
           ? html`<details class="takes">

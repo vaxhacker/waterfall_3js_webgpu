@@ -26,6 +26,36 @@ export function listeners(project: MusicProject, n: number, chain = project.sequ
   ]
 }
 
+// A root swap leaves every other listener in place. A receiver already on
+// another channel must be explicitly moved via the Instrument menu.
+export function receiverCycle(project: MusicProject, n: number, root: string) {
+  const choices = [
+    { title: 'WF-33', channel: project.receiver.channel, set: (ch: number) => project.receive('Wf33', ch) },
+    {
+      title: 'Sampler',
+      channel: project.sampler.routing.channel,
+      set: (channel: number) => project.sampler.route({ channel }),
+    },
+    ...project.constellationReceivers().map(({ id, title, channel }) => ({
+      title,
+      channel,
+      set: (ch: number) => project.receiveConstellation(id, ch),
+    })),
+    ...gates.map(({ id, name }) => ({
+      title: name + ' gate',
+      channel: project.channel(id),
+      set: (ch: number) => project.receive(id, ch),
+    })),
+  ].filter(item => !item.channel || (item.channel === n && item.title === root))
+  const i = choices.findIndex(item => item.channel === n)
+  if (i < 0 || choices.length < 2) return
+  return (by: number) =>
+    project.batch(() => {
+      choices[i]!.set(0)
+      choices[(i + by + choices.length) % choices.length]!.set(n)
+    })
+}
+
 export function audioLabel(project: MusicProject, n: number) {
   const bus = project.audioTo(n)
   return bus === 'source' ? 'Legacy output' : bus === 'off' ? 'No Output' : project.audioLabel(bus)

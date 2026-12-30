@@ -150,7 +150,7 @@ export async function hostChecks(page) {
         roots: local(a) !== local(b),
         apps: new Set(apps).size === apps.length &&
           ['mixer','steps','midi','bindings','wf33','documents','notes'].every(id => apps.includes(id)) &&
-          !['clips','eq','history'].some(id => apps.includes(id)),
+          !['clips','eq'].some(id => apps.includes(id)) && ['explorer','history'].every(id => apps.includes(id)),
         constellation: apps.filter(id => id.startsWith('constellation-')).length === 66,
         generators: apps.filter(id => id.startsWith('generate-')).length === 32,
       }

@@ -343,7 +343,12 @@
 		"./devices/abyssal": "./waterfallmusic/devices/abyssal.ts",
 		"./devices/styles": "./waterfallmusic/devices/styles.ts",
 		"./illustrated": "./waterfallmusic/illustrated.ts",
-		"./guitar/art": "./waterfallmusic/guitar/art.ts"
+		"./guitar/art": "./waterfallmusic/guitar/art.ts",
+		"./strips": "./waterfallmusic/strips.ts",
+		"./effect-browser": "./waterfallmusic/effect-browser.ts",
+		"./browser": "./waterfallmusic/browser.ts",
+		"./session": "./waterfallmusic/session.ts",
+		"./explorer": "./waterfallmusic/explorer.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -706,7 +711,14 @@
 		"waterfallmusic/devices/abyssal.ts",
 		"waterfallmusic/devices/styles.ts",
 		"waterfallmusic/illustrated.ts",
-		"waterfallmusic/guitar/art.ts"
+		"waterfallmusic/guitar/art.ts",
+		"waterfallmusic/strips.ts",
+		"waterfallmusic/effect-browser.ts",
+		"waterfallmusic/browser.ts",
+		"waterfallmusic/session.ts",
+		"waterfallmusic/explorer.ts",
+		"waterfallmusic/browser.css",
+		"waterfallmusic/transport.css"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

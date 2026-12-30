@@ -75,10 +75,12 @@ export async function toolbarChecks(page) {
   const meter = steps.locator('step-values[label="Velocity"]')
   const transport = page.getByRole('toolbar',{name:'Transport'})
   const button = (host,name) => host.getByRole('button',{name,exact:true})
-  const value = name => toolbar.getByRole('spinbutton',{name,exact:true})
+  const value = name => toolbar.getByRole('slider',{name,exact:true})
   const enter = async (name,n) => {
-    await value(name).fill(String(n))
-    await value(name).press('Enter')
+    await value(name).evaluate((dial, next) => {
+      dial.value = String(next)
+      dial.dispatchEvent(new Event('input', {bubbles:true}))
+    }, n)
   }
   const viewport = page.viewportSize()
   await page.evaluate(async () => {
@@ -99,6 +101,9 @@ export async function toolbarChecks(page) {
   await openMixer()
   await toolbar.waitFor()
   assert.equal(await transport.count(),1)
+  assert.equal(await toolbar.getByRole('spinbutton').count(),0)
+  await value('BPM').press('ArrowRight')
+  assert.equal(await value('BPM').inputValue(),'121')
   assert.equal(await value('Concert A').inputValue(),'440')
   await enter('Concert A',432.5)
   await enter('Root Hz',196)

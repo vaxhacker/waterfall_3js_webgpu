@@ -135,7 +135,7 @@ async function checkSoloAndDelivery(page) {
   await click('MIDI channel 2 solo')
   assert.deepEqual(await wire(), one, 'Solo lost the monitored Post FX input')
   await page.evaluate(song => window.waterfallMusic.documents.load(song), saved)
-  await click('Select MIDI channel 1')
+  await field('Show MIDI channel').selectOption('1')
 }
 
 /** Exercise renderTap through the installed print component and inspect the actual PCM files. */

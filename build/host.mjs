@@ -96,7 +96,11 @@ export async function mixerPage(name, poster = 'preview.webp') {
     const pictures = await desktopPictures(poster.startsWith('data:'))
     return html
       .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
-      .replace('<main></main>', () => '<div id="waterfallmusic"></div>' +
+      .replace('<main></main>', () => `<div id="music-splash" role="status" style="position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:16px;color:#e6fff9;background:radial-gradient(ellipse at top,#25525c,#0b1d26 65%);font:600 24px system-ui">
+        <svg aria-hidden="true" viewBox="0 0 136 72" width="136" fill="none" stroke="#88f6d7" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 38h20l8-19 13 42L60 7l15 51 11-37 10 27 8-10h28"/><circle cx="114" cy="13" r="5" fill="#ffcb86" stroke="none"/></svg>
+        WaterfallMusic <small style="font:500 13px system-ui;color:#a9c7ce">Loading studio…</small>
+      </div><div id="waterfallmusic"></div>` +
         '<script id="desktop-pictures" type="application/json">' + pictures + '</script>')
   }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')

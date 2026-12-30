@@ -13,3 +13,4 @@ export const waterfallMusic = Object.assign(
   { mount: mountWaterfallMusic },
 )
 Object.defineProperty(window, 'waterfallMusic', { value: waterfallMusic })
+void waterfallMusic.shell.updateComplete.then(() => document.getElementById('music-splash')?.remove())

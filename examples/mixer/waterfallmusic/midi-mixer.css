@@ -111,7 +111,10 @@ main {
 .strips {
   display: grid;
   --visible: 16;
-  grid-template-columns: repeat(16, calc((100% + 1px) / var(--visible) - 1px));
+  grid-template-columns: repeat(
+      var(--count),
+      clamp(106px, calc((100% + 1px) / min(var(--count), var(--visible)) - 1px), 192px)
+    );
   gap: 1px;
 }
 @container (width < 1220px) {
@@ -621,7 +624,7 @@ rack-device {
   }
 }
 .bank {
-  display: none;
+  display: flex;
   gap: 5px;
   align-items: center;
 }
@@ -630,11 +633,6 @@ rack-device {
   padding: 4px 11px;
   min-height: 30px;
   color: var(--lit);
-}
-@container (width < 1220px) {
-  .bank {
-    display: flex;
-  }
 }
 @container (width < 530px) {
   header strong {
@@ -654,24 +652,112 @@ rack-device {
   gap: 6px;
   max-width: 100%;
 }
-.deviceMenus rack-add {
-  --desk-field-bg: linear-gradient(#223641, #102730);
-  --desk-field-ink: #c7f7ee;
-  --desk-field: inset 0 1px #ffffff25, 0 2px 3px #0007;
+.bank[hidden] {
+  display: none;
 }
-.deviceMenus rack-add:first-child {
-  --desk-field-ink: #ffd195;
+.root,
+.source-program,
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 3px;
 }
-@container studio-chain (width < 590px) {
-  .deviceMenus {
+.root {
+  background: #10232b;
+  border-radius: 5px;
+  color: #96f4d9;
+  min-height: 40px;
+}
+.root b {
+  font-size: 11px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.step {
+  padding: 0;
+  width: 26px;
+  flex: none;
+  min-height: 32px;
+  font-size: 20px;
+  color: #bcf7ef;
+  line-height: 1;
+}
+.source-program {
+  justify-content: start;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #203641;
+  padding: 6px;
+}
+.source-program span {
+  font: 11px monospace;
+  color: #9fdacf;
+}
+.source-program music-programs {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+rack-device music-programs {
+  display: block;
+}
+rack-device[folded] music-programs {
+  display: none;
+}
+.strips {
+  grid-auto-rows: 1fr;
+}
+.strip {
+  grid-template-rows: auto 47px auto;
+  align-content: start;
+}
+@container (width >= 875px) {
+  .console[data-sparse] {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    --ui-label: 12px;
+    grid-template-columns: calc(var(--count) * 157px) minmax(0, 1fr);
+    gap: 9px;
+    align-items: start;
+  }
+  .console[data-sparse] .rack {
+    margin: 0;
   }
 }
-@container studio-chain (width < 284px) {
-  .deviceMenus {
-    grid-template-columns: minmax(0, 1fr);
+@container (width < 530px) {
+  .legend {
+    display: none;
   }
+  .bank {
+    margin-left: auto;
+  }
+  .step {
+    min-height: 36px;
+  }
+}
+
+.strip-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #d3e5ee;
+  font: 600 12px / 1 monospace;
+  white-space: nowrap;
+}
+.strip-count button,
+.strip-count select {
+  min-height: 35px;
+  min-width: 35px;
+  border: 1px solid #4f6c76;
+  background: #10212a;
+  color: var(--lit);
+}
+.strip-count button {
+  font: 700 19px / 1 system-ui;
+}
+.strip-count button:enabled:hover {
+  background: #25505a;
+}
+.strip-count button:disabled {
+  opacity: 0.45;
 }

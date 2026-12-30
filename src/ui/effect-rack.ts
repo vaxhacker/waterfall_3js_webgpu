@@ -1,4 +1,4 @@
-import { html, nothing } from 'lit'
+import { html, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { guard } from 'lit/directives/guard.js'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
@@ -51,7 +51,21 @@ const fields = {
   EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields, FUMAR0LE: ventFields, AUDIOWARMER: warmFields, Gate: gateFields,
 }
 
+export interface EffectPicker {
+  (
+    track: TrackId,
+    name: string,
+    choices: readonly RackEffect[],
+    preview: (device: RackEffect) => TemplateResult,
+    add: (device: RackEffect, program?: Partial<Settings>) => void,
+  ): TemplateResult
+  programs?(
+    track: TrackId, device: RackEffect, settings: Settings, apply: (changes: Partial<Settings>) => void,
+  ): TemplateResult | undefined
+}
+
 interface RackHost extends SettingsPanel {
+  effectPicker?: EffectPicker
   base?: Settings
   scene?: object
   owner?: object
@@ -126,18 +140,22 @@ export class EffectRack {
     this.folded.delete(track + device)
     this.host.requestUpdate()
   }
-  private change(track: TrackId, edit: InsertEdit) {
+  private change(track: TrackId, edit: InsertEdit, program?: Partial<Settings>) {
     const patch = editRack(this.host.base ?? this.host.settings, track, edit)
     if (!patch) return
     if ('add' in edit) {
       this.open(track, edit.add)
       this.pending = edit.add
     }
-    emit(this.host, 'tune', patch)
+    emit(this.host, 'tune', program ? { ...patch, ...program } : patch)
   }
   add(track: TrackId) {
     const order = this.order(track)
     const choices = availableEffects(track).filter((key) => !order.includes(key))
+    if (this.host.effectPicker) return this.host.effectPicker(track, this.stripInfo?.(track)?.name ?? trackName(track),
+      choices, device => html`${this.insert(track, device, 'preview')}`, (device, program) => {
+        if (this.track === track && choices.includes(device)) this.change(track, { add: device }, program)
+      })
     return html`<rack-add .channel=${this.stripInfo?.(track)?.name ?? trackName(track)} .effects=${choices}
       .preview=${(device: RackEffect) => html`${this.insert(track, device, 'preview')}`}
       @add-effect=${(event: CustomEvent<RackEffect>) => this.change(track, { add: event.detail })}></rack-add>`
@@ -320,6 +338,8 @@ export class EffectRack {
         }}
         @remove-device=${() => this.change(track, { remove: device })}
         @move-device=${(e: CustomEvent<number>) => this.change(track, { move: device, to: e.detail })}>
+        ${ready ? this.host.effectPicker?.programs?.(track,device,this.host.base??this.host.settings,
+          changes=>emit(this.host,'tune',changes)):nothing}
         ${ready ? this.insert(track, device, enabled, sampleRate, paused) : nothing}
         ${!ready || device === 'EQ+' ? null : html`<vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
           .effect=${device} .fx=${(this.host.base??this.host.settings).vintageFX}></vintage-panel>`}

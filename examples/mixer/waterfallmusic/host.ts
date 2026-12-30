@@ -55,7 +55,7 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const clips = mountClips(deckView, deskProject.clips, deliver)
   let studio: WaterfallMusic
   try {
-    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page)
+    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page, page && !project)
   } catch (error) {
     clips.close()
     throw error

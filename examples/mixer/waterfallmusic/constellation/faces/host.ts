@@ -1,7 +1,8 @@
+import '@waterfallmusic/sdk/browser'
 import { devicePanel as panel, deviceStyles } from '@waterfallmusic/sdk/elements'
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import { busAudible, mixKey } from '@waterfallsim/studio/scene/mixer'
-import { LitElement } from 'lit'
+import { LitElement, html } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { devices, fresh, type Id, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
@@ -52,7 +53,15 @@ export function mount(id: Id) {
         ? (!mod ? blocked(effect ? 'Grains' : 'Synth') : '') ||
           (effect || spec.sense ? blocked(slot.source) : '')
         : ''
-      return panel(
+      const library = html`<music-programs model="voice" .device=${id} .patch=${slot.patch}
+        .apply=${(patch: Slot['patch']) => {
+          const next =
+            mod && 'noteSource' in slot.patch ? { ...patch, noteSource: slot.patch.noteSource! } : patch
+          emit(this, 'tune', {
+            constellation: { ...this.settings.constellation, [id]: { ...slot, patch: next } },
+          })
+        }}></music-programs>`
+      return html`${library}${panel(
         this.settings.constellation ?? {},
         id,
         constellation => {
@@ -65,7 +74,7 @@ export function mount(id: Id) {
           editor: this.editor ?? true,
           alert,
         },
-      )
+      )}`
     }
   }
   customElements.define(tag, Studio)

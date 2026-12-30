@@ -1,3 +1,7 @@
+import { effectBrowser } from '@waterfallmusic/sdk/effect-browser'
+import { MusicSession } from '@waterfallmusic/sdk/session'
+import '@waterfallmusic/sdk/explorer'
+import { StripLayout, audioBank } from '@waterfallmusic/sdk/strips'
 import '@waterfallsim/studio/ui/face-picker'
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -71,6 +75,7 @@ export function createWorkstation(
   project = new MusicProject(clips.deck),
   pictures: DesktopPictures = {},
   attachControllers = true,
+  recover = false,
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain, scene } = project
@@ -87,6 +92,9 @@ export function createWorkstation(
   shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
+  const layout = new StripLayout()
+  const session = new MusicSession(documents, layout, recover)
+  session.bind(shell)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
@@ -142,6 +150,8 @@ export function createWorkstation(
     'octopus',
     'lfo',
     'notes',
+    'explorer',
+    'history',
     'bindings',
     'interface',
     'wallpaper',
@@ -159,7 +169,7 @@ export function createWorkstation(
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
-    html`<music-input-status .transport=${transport}></music-input-status>${mapping.render()}${appearance.tips()}`
+    html`<span role="status" class="recovery">${session.notice.includes('manual') ? session.notice : ''}</span><music-input-status .transport=${transport}></music-input-status>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
     ?projection=${projection} class=${projection ? 'backdrop' : ''} ?inert=${projection}
@@ -195,6 +205,22 @@ export function createWorkstation(
     midiEffectsApp(sequence),
     ...generatorApps(sequence, transport),
     documentsApp(documents),
+    {
+      id: 'history',
+      title: 'History',
+      icon: 'clock',
+      width: 590,
+      description: 'Undo, redo and revisit branches of this song.',
+      view: () => html`<music-history .session=${session}></music-history>`,
+    },
+    {
+      id: 'explorer',
+      title: 'Explorer',
+      icon: 'sliders',
+      width: 840,
+      description: 'Browse channels, devices, controls and routing.',
+      view: () => html`<music-explorer .session=${session}></music-explorer>`,
+    },
     musicScriptApp(script, () => shell.requestUpdate()),
     {
       id: 'midi',
@@ -202,7 +228,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
+        html`<midi-channel-mixer .layout=${layout} @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
           <music-toolbar slot="transport" .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
         </midi-channel-mixer>`,
     },
@@ -250,7 +276,7 @@ export function createWorkstation(
             ] as const
           }),
         )
-        return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips} .channelNames=${project.audioNames}
+        return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .effectPicker=${effectBrowser} .stripBank=${audioBank(project, layout, inputs)} .audioStrips=${strips} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
@@ -320,6 +346,8 @@ export function createWorkstation(
     },
     { signal: scope.signal },
   )
+  session.addEventListener('change', refresh, { signal: scope.signal })
+  layout.addEventListener('change', refresh, { signal: scope.signal })
   project.addEventListener('change', refresh, { signal: scope.signal })
   sequence.addEventListener('channel-name', refresh, { signal: scope.signal })
   project.addEventListener('audio-name', refresh, { signal: scope.signal })
@@ -389,6 +417,7 @@ export function createWorkstation(
   const revoke = attachControllers ? offerPage(automation) : undefined
   const close = () => {
     if (scope.signal.aborted) return
+    session.close()
     revoke?.()
     automation.close()
     disconnect()
@@ -421,6 +450,8 @@ export function createWorkstation(
   )
   return {
     wallpaper,
+    layout,
+    session,
     project,
     script,
     automation,
