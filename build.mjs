@@ -121,7 +121,7 @@ if (verified) {
     `<link rel="modulepreload"${shaders.has(file) ? ' fetchpriority="high"' : ''} href="${file}">`).join('')
   // The app can prepare its own pipelines if the early script is late.
   const startup = [
-    `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
+    `<script>if(location.protocol==='file:')location.replace('offline.html'+location.search+location.hash)</script>`,
     `<script>${opening}</script>`,
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
@@ -177,6 +177,8 @@ if (verified) {
   const audioJSON = JSON.stringify(audio)
   const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
   const museumJSON = JSON.stringify(museum)
+  const license = await readFile('LICENSE', 'utf8')
+  const notices = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
   const release = createHash('sha256')
     .update(Buffer.concat(identity))
     .update(html)
@@ -185,8 +187,8 @@ if (verified) {
     .update(audioJSON)
     .update(archiveHTML)
     .update(museumJSON)
-    .update(await readFile('LICENSE'))
-    .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
+    .update(license)
+    .update(notices)
     .update(intro)
     .update(preview)
     .digest('hex')
@@ -206,7 +208,9 @@ if (verified) {
   // The cover and two Lit stylesheets use the same poster. Give the
   // standalone page one copy that also reaches the shadow roots.
   const poster = (text) => text.replaceAll('url(preview.webp)', 'var(--offline-preview)')
+  const credits = JSON.stringify({ 'LICENSE.txt': license, 'THIRD-PARTY-NOTICES.txt': notices }).replaceAll('<', '\\u003c')
   const standalone = poster(html)
+    .replace(marker, () => `<script type="application/json" id="cascade-licenses">${credits}</script>${marker}`)
     .replace('<style>', `<style>:root{--offline-preview:url(data:image/webp;base64,${preview.toString('base64')})}`)
     .replace('href="icon.svg"', `href="data:image/svg+xml;base64,${identity[0].toString('base64')}"`)
     .replace('href="icon-180.png"', `href="data:image/png;base64,${identity[1].toString('base64')}"`)

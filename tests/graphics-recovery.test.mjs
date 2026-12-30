@@ -129,10 +129,80 @@ async function running(t, lab = new Lab()) {
     for (const gpu of devices) assert.equal(gpu.log.live, 0)
   })
   await lab.start(canvas)
+  assert.equal(page.timers.size, 0, 'the graphics acquisition deadline ends before drawing')
   await frame()
   assert.ok(lab.ready, errors.join())
   return { lab, devices, pictures, changes, errors, frame, timer }
 }
+
+test('capture keeps recording behind the library and fits replay to its initial aspect', async t => {
+  const { lab, devices, frame, errors } = await running(t)
+  const device = devices[0]
+  const output = device.createTexture({ size: [640, 360], format: 'bgra8unorm' })
+  let presented = 0
+  const context = {
+    configure() {}, unconfigure() { output.destroy() },
+    getCurrentTexture() { presented++; return output },
+  }
+  page.document.createElement = () => ({ getContext: () => context })
+  const feed = lab.recordPicture(lab.canvas)
+  delete page.document.createElement
+  lab.sim.paused = false
+  lab.obscured = () => true
+  lab.recordSize = { width: 640, height: 360 }
+  const start = lab.sim.time
+  await frame()
+  assert.ok(lab.sim.time > start)
+  assert.equal(presented, 1)
+  // Unlike fixed-size video export, replay lets the live surface rotate.
+  lab.recordSize = undefined
+  Object.assign(lab.canvas, { clientWidth: 360, clientHeight: 640 })
+  device.output.destroy()
+  device.output = device.createTexture({ size: [360, 640], format: 'bgra8unorm' })
+  lab.invalidate()
+  await frame()
+  assert.deepEqual(errors, [])
+  assert.equal(presented, 2)
+  assert.deepEqual([lab.canvas.width, lab.canvas.height], [360, 640])
+  assert.deepEqual([feed.canvas.width, feed.canvas.height], [640, 360])
+  const { pipeline } = lab.recordingFeed.display.connection
+  assert.equal(pipeline.fragment.constants.targetAspect, 640 / 360)
+  feed.close()
+  const last = lab.sim.time
+  await frame()
+  assert.equal(lab.sim.time, last)
+})
+
+test('capture from Photo saves the held frame before the next running cue or orbit', async t => {
+  const { lab, frame, errors } = await running(t)
+  lab.sim.paused = false
+  lab.camera.auto = true
+  await frame()
+  assert.equal(lab.beginPhoto(), undefined)
+  const frozen = lab.photoFrame
+  const held = JSON.parse(lab.json())
+  await frame(150)
+  lab.endPhoto()
+  const result = lab.snapshot(false, frozen)
+  const capture = lab.capture
+  let saved, cues = 0
+  lab.beforeRender = () => { cues++ }
+  capture.encode = (_, scene) => {
+    saved = JSON.parse(scene())
+    capture.cancel('Inspected PNG metadata')
+  }
+  await frame(50)
+  assert.deepEqual(errors, [])
+  assert.ok(saved)
+  assert.equal(await result, 'Inspected PNG metadata')
+  assert.deepEqual(saved.camera, held.camera)
+  assert.equal(saved.physics.time, held.physics.time)
+  assert.equal(saved.physics.signalTime, held.physics.signalTime)
+  assert.equal(cues, 0)
+  await frame()
+  assert.equal(cues, 1)
+  assert.ok(lab.sim.time > held.physics.time)
+})
 
 test('lost graphics in a hidden stream keep both sides of a mix and ignore the old device', async t => {
   const { lab, devices, changes, pictures, frame, timer, errors } = await running(t)
@@ -255,6 +325,34 @@ test('a hidden tour keeps its transition, both simulations and its clock across 
   assert.deepEqual([changes, errors, tour.position, lab.index], [[1, 0], [], 1, 4])
   assert.equal(lab.sim, other)
   assert.equal(shell.tour, tour)
+})
+
+test('a stalled first graphics request offers a retry and retires a late device', async t => {
+  const lab = new Lab(), errors = [], loading = []
+  const request = page.request
+  t.after(() => {
+    page.request = request
+    lab.dispose()
+  })
+  let finish
+  page.request = () => new Promise(resolve => { finish = resolve })
+  lab.onLoading = step => loading.push(step)
+  lab.onError = message => errors.push(message)
+  const start = lab.start({ getContext: () => assert.fail('a late device must never reach the canvas') })
+  await settle()
+  assert.deepEqual(loading, [2])
+  assert.equal(page.timers.size, 1)
+  const [[id, timer]] = page.timers
+  assert.equal(timer.ms, 30_000)
+  page.timers.delete(id)
+  timer.run()
+  await start
+  assert.match(errors[0], /WebGPU did not respond/)
+  const late = device()
+  finish(late)
+  await settle()
+  assert.ok(late.destroyed)
+  assert.deepEqual([lab.ready, lab.hasDevice, errors.length, page.frames.size, page.timers.size], [false, false, 1, 0, 0])
 })
 
 test('a stalled queue triggers one restart, a hung replacement times out and a late device is retired', async t => {

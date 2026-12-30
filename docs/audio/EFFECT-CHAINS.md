@@ -42,6 +42,8 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 
 With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or compression. If every remaining insert is empty, bypassed, flat or waiting for an external key, the return stays silent. An open spatial effect supplies only its wet sound. A silent Multitap pattern therefore stays silent.
 
+To hear the last Stereo or Multitap repeat, lower the playing strip’s A send to −60 dB. This stops new input and lets the delay decay. To cut the repeats, mute Return A or lower its level to −60 dB.
+
 For linked stereo protection after the rack, see [Master limiter](MASTER-LIMITER.md) for algorithms, oversampling, hold, knee and meter readings.
 
 ## Playback and transitions

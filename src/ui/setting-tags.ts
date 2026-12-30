@@ -3,6 +3,7 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit'
 const storageKey = 'cascade.tags.v1'
 export const tagLength = 32
 export type TagMap = ReadonlyMap<string, readonly string[]>
+type Edit = (tags: Map<string, readonly string[]>) => void
 
 /** One spelling for a tag typed by hand. Nothing is left of blank text. */
 export function cleanTag(text: string) {
@@ -39,8 +40,9 @@ function parse(text: string | null): Map<string, readonly string[]> {
  * browser shares them. A scene never contains them. */
 export class SettingTags extends EventTarget {
   private map: Map<string, readonly string[]>
-  /** False once a write fails. From then on this copy is the only one. */
-  private stored = true
+  /** Replay only unsaved edits. A stale copy of an unchanged field could
+   * otherwise overwrite a rename or deletion from another tab. */
+  private readonly pending: Edit[] = []
 
   constructor(private readonly storage: () => Storage = () => localStorage) {
     super()
@@ -53,18 +55,25 @@ export class SettingTags extends EventTarget {
       return undefined
     }
   }
-  private write(edit: (tags: Map<string, readonly string[]>) => void) {
-    // Another tab can have saved since the last event. Edit its latest copy.
-    const tags = new Map((this.stored && this.read()) || this.map)
-    edit(tags)
+  private merge(saved: Map<string, readonly string[]> | undefined, edit?: Edit) {
+    const tags = saved ?? new Map(this.map)
+    if (saved) for (const change of this.pending) change(tags)
+    edit?.(tags)
     for (const [key, names] of tags) if (!names.length) tags.delete(key)
     this.map = tags
+  }
+  private write(edit: Edit) {
+    // Read again in case the storage event has not arrived yet.
+    const saved = this.read()
+    this.merge(saved, edit)
+    this.pending.push(edit)
     try {
-      this.storage().setItem(storageKey, JSON.stringify(Object.fromEntries(tags)))
-      this.stored = true
+      if (saved) {
+        this.storage().setItem(storageKey, JSON.stringify(Object.fromEntries(this.map)))
+        this.pending.length = 0
+      }
     } catch {
       // Private windows and full disks refuse. Tags still work until reload.
-      this.stored = false
     }
     this.dispatchEvent(new Event('change'))
   }
@@ -72,9 +81,8 @@ export class SettingTags extends EventTarget {
   receive(key: string | null) {
     if (key !== null && key !== storageKey) return
     const saved = this.read()
-    // Tags that could not be written exist only here. Add the other tab's
-    // tags to them instead of replacing them.
-    if (saved) this.map = this.stored || key === null ? saved : new Map([...saved, ...this.map])
+    if (key === null) this.pending.length = 0
+    if (saved) this.merge(saved)
     this.dispatchEvent(new Event('change'))
   }
 

@@ -88,7 +88,10 @@ const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
 
 export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppOrder = 'Groups', recent: ReadonlySet<AppId> = new Set()) {
   const { words, matches } = searchQuery(query)
-  const exact = words && appIds.some(id => index.get(id)?.title === words)
+  const exact = words && appIds.some(id => {
+    const item = index.get(id)
+    return (!favorites || favorites.has(id)) && item?.title === words && matches(item)
+  })
   const groups = columns
     .map((column) =>
       column

@@ -121,5 +121,7 @@ export interface AgentTool {
   description: string
   inputSchema: { type: 'object'; properties: Record<string, object>; required?: readonly string[]; additionalProperties: false }
   annotations: { readOnlyHint?: boolean; untrustedContentHint?: boolean }
+  // Validate arguments synchronously so WaterfallScript can roll back the
+  // submission. Return a promise only for the operation after validation.
   run(host: AgentHost, args: Args, signal?: AbortSignal): unknown
 }

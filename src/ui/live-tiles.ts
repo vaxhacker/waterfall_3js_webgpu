@@ -23,6 +23,7 @@ export class LiveTiles {
     this.ready = new MutationObserver(() => {
       if (!this.stop || !this.canvas.dataset.time) return
       this.ready.disconnect()
+      clearTimeout(this.timer)
       this.timer = window.setTimeout(this.next, 2550)
     })
     this.observer = new IntersectionObserver(
@@ -81,6 +82,9 @@ export class LiveTiles {
     const host = targets[this.cursor++ % targets.length] as HTMLElement
     host.appendChild(this.canvas)
     this.ready.observe(this.canvas, { attributes: true, attributeFilter: ['data-time'] })
+    // A preview that fails before presenting a frame never sets data-time.
+    // Allow for shader compilation, then give the next visible scene a turn.
+    this.timer = window.setTimeout(this.next, 10000)
     this.stop = this.preview(this.canvas, Number(host.dataset.preview))
   }
 }

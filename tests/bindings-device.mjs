@@ -119,6 +119,22 @@ export async function checkControllerSlots(ui) {
   await click('Add controller slot')
   await picker.selectOption({ label:'Dam break' })
   assert.equal(await ui.locator('.output').count(), 3)
+  await click('App shortcuts')
+  await click('Assign RT to Next cue')
+  await click('Test')
+  await ui.getByRole('slider', { name:'Test level', exact:true }).press('End')
+  const lit = ui.locator('.matrix [data-live]')
+  await lit.waitFor()
+  // Switch the audition to the shared layout while viewing this slot.
+  await ui.evaluate(el => {
+    el.devices.tryInput('pad:b7', 1)
+    el.requestUpdate()
+    return el.updateComplete
+  })
+  assert.equal(await lit.count(), 0)
+  await click('End test')
+  await click('Remove')
+  await click('Back to outputs')
   await click('Haptics & sound')
   const vibration = ui.getByRole('slider', { name:'Vibration', exact:true })
   await vibration.press('ArrowDown')
@@ -400,10 +416,10 @@ export async function checkBindings(app, page) {
     try {
       const error = lab.beginPhoto()
       el.clearKeys()
-      const quick = lab.photoControls
+      const quick = lab.photoFrame
       const frozen = [lab.live.spray, lab.glance.spray, lab.settings.spray]
       lab.endPhoto()
-      return [error, ...frozen, lab.live.spray, quick.sample(lab.settings).spray]
+      return [error, ...frozen, lab.live.spray, quick.settings.spray]
     } finally {
       delete lab.device
     }

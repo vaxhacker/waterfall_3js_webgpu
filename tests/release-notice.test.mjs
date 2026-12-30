@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export { ReleaseNotice } from './src/ui/release'
       export { nothing, ReactiveElement } from 'lit'
       export { Broadcast } from './src/ui/broadcast'
-      export const page = { document, screen, location }
+      export const page = { document, screen, location, navigator, window, network }
     `,
   },
   bundle: true,
@@ -21,7 +21,13 @@ const { outputFiles } = await build({
   loader: { '.css': 'empty' },
   banner: {
     js: `
-      const window = { setInterval: () => 1 }
+      const window = Object.assign(new EventTarget(), { setInterval: () => 1 })
+      const navigator = { onLine: true }
+      const network = { release: 'cccccccccccccccc', calls: [] }
+      const fetch = async path => {
+        network.calls.push(path)
+        return { ok: true, json: async () => network.release, text: async () => 'name="cascade-version" content="' + network.release + '"' }
+      }
       const AudioContext = class { constructor() { throw Error('Audio unavailable') } }
       const removeEventListener = () => {}
       const screen = { full: false }
@@ -80,6 +86,74 @@ test('an update leaves a waterfall in full screen alone and counts down afresh w
     assert.deepEqual(location.replaced, ['https://falls.test/index.html?cascade-update=bbbbbbbbbbbbbbbb'])
     notice.disconnectedCallback()
   }
+})
+
+test('an offline update waits for a fresh marker and page, including during a queued click', async () => {
+  const { location, navigator, window, network } = page
+  const notice = new ReleaseNotice()
+  notice.renderRoot = {}
+  notice.scheduleUpdate = () => {}
+  Object.defineProperty(notice, 'isConnected', { value: true })
+  notice.connectedCallback()
+  try {
+    let stored = 0
+    notice.snapshot = () => { stored++; return '{}' }
+    location.replaced.length = 0
+    network.calls.length = 0
+    notice.next = 'bbbbbbbbbbbbbbbb'
+    notice.seconds = 1
+    navigator.onLine = false
+    notice.tick()
+    notice.reload()
+    assert.equal(stored, 0)
+    assert.deepEqual(location.replaced, [])
+    assert.equal(notice.next, '')
+    navigator.onLine = true
+    const interrupted = notice.check()
+    window.dispatchEvent(new Event('offline'))
+    await interrupted
+    assert.equal(notice.next, '', 'an old request cannot reinstate a stale update')
+    await notice.check()
+    assert.ok(network.calls.at(-2).startsWith('version.json?'))
+    assert.equal(network.calls.at(-1), 'index.html?cascade-update=' + network.release)
+    assert.equal(notice.next, network.release)
+    assert.equal(notice.seconds, 15)
+    navigator.onLine = false
+    notice.reload()
+    assert.equal(stored, 0)
+    assert.deepEqual(location.replaced, [])
+  } finally {
+    notice.disconnectedCallback()
+    navigator.onLine = true
+  }
+})
+
+test('automatic updates never discard an unsent WaterfallScript prompt', () => {
+  const { location } = page
+  const notice = new ReleaseNotice()
+  location.replaced.length = 0
+  notice.next = 'bbbbbbbbbbbbbbbb'
+  notice.seconds = 1
+  let draft = false
+  notice.drafts = () => draft
+  notice.snapshot = () => '{}'
+  const oldButton = notice.render().values.find(value => typeof value === 'function')
+  draft = true
+  oldButton()
+  for (let i = 0; i < 40; i++) notice.tick()
+  assert.equal(notice.seconds, 15)
+  assert.deepEqual(location.replaced, [])
+  assert.ok(notice.render().values.includes('Discard drafts and reload'))
+  const discard = notice.render().values.find(value => typeof value === 'function')
+  notice.busy = () => true
+  discard()
+  assert.deepEqual(location.replaced, [], 'discarding a prompt cannot override an active recording')
+  notice.busy = () => false
+  draft = false
+  for (let i = 0; i < 14; i++) notice.tick()
+  assert.deepEqual(location.replaced, [])
+  notice.tick()
+  assert.equal(location.replaced.length, 1)
 })
 
 test('a failed draft save stops the countdown before the scene is stored and allows Retry', () => {

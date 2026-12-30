@@ -13,6 +13,7 @@ const { outputFiles } = await build({
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
       export { channelStatus, outputPath } from './src/ui/channel-status'
+      export { returnStatus } from './src/ui/return-status'
       export { peakDb } from './src/ui/visible-meter'
       export { amplitudeDb } from './src/audio/meter-session'
       export { busGain } from './src/sim/mixer'
@@ -28,7 +29,7 @@ const { outputFiles } = await build({
   ` },
 })
 const {
-  observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, controls, defaults,
+  observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, returnStatus, GestureAxis, controls, defaults,
   EqPlot, toneCurve, peakDb, amplitudeDb, busGain,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -205,6 +206,34 @@ test('a strip reports the first silent stage but distinguishes dry mute from mut
   assert.deepEqual(outputPath(s, 'Choir'), { blocked: '', via: 'B', path: 'Dry off · via B' })
   s.audioMixChoirDry = 0
   assert.equal(channelStatus(s, true, 'Choir'), '')
+})
+
+test('wet-only strip status requires a generator or a working parallel processor', () => {
+  const s = { ...defaults, audioLevel: 50, audioRoar: 60, audioMixFallsSolo: 1,
+    audioMixFallsDry: -60, audioMixFallsTapeA: 0, audioMixFallsTapeB: -60,
+    audioTapeALevel: 0, audioTapeBLevel: 0, audioReturnEchoBypass: 1, audioReturnReverbBypass: 1,
+    effectChains: { TapeA: [], TapeB: [] } }
+  assert.equal(returnStatus(s, 'TapeA'), 'Bypassed')
+  assert.equal(channelStatus(s, true, 'Falls'), 'Return A off')
+  s.audioReturnEchoBypass = 0
+  assert.equal(outputPath(s, 'Falls').via, 'A')
+  s.audioReturnEchoBypass = 1
+  s.audioToneTapeALow = 3
+  assert.equal(outputPath(s, 'Falls').via, 'A')
+  s.audioToneTapeABypass = 1
+  assert.equal(outputPath(s, 'Falls').via, '')
+  s.effectChains.TapeA = ['Glue']
+  s.audioFxTapeAGlueBypass = 0
+  s.audioFxTapeAGlueMix = 100
+  assert.equal(outputPath(s, 'Falls').via, 'A')
+  s.audioReturnEchoBypass = 0
+  s.audioReturnEchoMode = 1
+  for (let n = 1; n <= 16; n++) s['audioReturnEchoTap' + n + 'Level'] = 0
+  assert.equal(returnStatus(s, 'TapeA'), 'All taps down')
+  s.audioMixFallsTapeB = 0
+  assert.equal(outputPath(s, 'Falls').blocked, 'Both returns off')
+  s.audioReturnReverbBypass = 0
+  assert.equal(outputPath(s, 'Falls').via, 'B')
 })
 
 test('dry and wet paths follow their own gates, including a soloed return without a send', () => {

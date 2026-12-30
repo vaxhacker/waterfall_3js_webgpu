@@ -229,16 +229,18 @@ export const agentTools: readonly AgentTool[] = [
       z: { type: 'number', minimum: -3, maximum: 15, description: 'Metres in front of the falls, for splash and drop.' },
     }, ['action']),
     annotations: { untrustedContentHint: true },
-    async run(host, args) {
+    run(host, args) {
       const action = oneOf(args, 'action', sceneActions)
-      const did = await host.act(action, number(args, 'x', -10, 10), number(args, 'z', -3, 15))
-      if (action === 'sound_on' && host.sound !== 'running')
-        throw Error('The browser has not started the sound. The person has to click the page once first.')
-      return {
-        done: action, scene: host.scene, paused: host.paused, sound: host.sound,
-        ...(did ? { result: did } : action === 'undo' || action === 'redo'
-          ? { note: `Nothing changed. There is nothing to ${action}, or the person is changing something right now.` } : {}),
-      }
+      const x = number(args, 'x', -10, 10), z = number(args, 'z', -3, 15)
+      return Promise.resolve(host.act(action, x, z)).then(did => {
+        if (action === 'sound_on' && host.sound !== 'running')
+          throw Error('The browser has not started the sound. The person has to click the page once first.')
+        return {
+          done: action, scene: host.scene, paused: host.paused, sound: host.sound,
+          ...(did ? { result: did } : action === 'undo' || action === 'redo'
+            ? { note: `Nothing changed. There is nothing to ${action}, or the person is changing something right now.` } : {}),
+        }
+      })
     },
   },
   {
@@ -257,9 +259,9 @@ export const agentTools: readonly AgentTool[] = [
     annotations: {},
     run(host, args) {
       const { target } = args
-      // As far as a drag goes.
+      // SDK clients can pass a sparse array. Visit all three positions.
       if (target !== undefined && !(Array.isArray(target) && target.length === 3 &&
-          target.every((n, i) => typeof n === 'number' && (i === 1 ? n >= 0 && n <= 12 : Math.abs(n) <= 10))))
+          [...target].every((n, i) => typeof n === 'number' && (i === 1 ? n >= 0 && n <= 12 : Math.abs(n) <= 10))))
         throw Error('target must be three numbers: x from -10 to 10, height from 0 to 12 and z from -10 to 10.')
       const azimuth = number(args, 'azimuth', -360, 360)
       const elevation = number(args, 'elevation', -31, 88)

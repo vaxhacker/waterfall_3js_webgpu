@@ -1,6 +1,6 @@
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
-import { stoneDefaults } from '@waterfallsim/studio/scene/stone'
+import { stoneDefaults, stoneProfiles } from '@waterfallsim/studio/scene/stone'
 
 export const skipPatterns = ['Wander', 'Sweep', 'Crossfire', 'Fan', 'Pinwheel'] as const
 type Pattern = (typeof skipPatterns)[number]
@@ -147,7 +147,7 @@ function noise(index: number, salt: number) {
   return ((x ^ (x >>> 15)) >>> 0) / 0x80000000 - 1
 }
 
-function launch(s: Settings, group: number, shot: number, count: number, terrain?: Terrain) {
+function launch(s: Settings, group: number, shot: number, count: number, stage: number, terrain?: Terrain) {
   const i = group * count + shot
   const fan = count > 1 ? (2 * shot) / (count - 1) - 1 : Math.sin((group * Math.PI) / 4)
   const turn = Math.PI / 180
@@ -179,8 +179,11 @@ function launch(s: Settings, group: number, shot: number, count: number, terrain
   // Try positions closer to the centre on narrow banks. Skip an obstructed launch.
   if (terrain) {
     const start = x
-    for (let j = 1; j <= 8 && terrain.at(x, z) > 0; j++) x = start * (1 - j / 8)
-    if (terrain.at(x, z) > 0) return
+    // A flooded ledge is clear once there is room for the stone to skip.
+    const half = s.skipRadius * stoneProfiles[s.skipShape].half
+    const limit = stage > 0 ? Math.max(0, stage - half) : stage
+    for (let j = 1; j <= 8 && terrain.at(x, z) > limit; j++) x = start * (1 - j / 8)
+    if (terrain.at(x, z) > limit) return
   }
   const inward = s.skipPattern === 'Pinwheel' ? Math.atan2(-x, z - s.skipReach * 0.6) : 0
   const heading = inward + (s.skipAim + spread * s.skipSpread) * turn
@@ -227,7 +230,7 @@ export class SkipSchedule {
 
   // Advance once per physics step. Integrating phase lets tempo edits take effect
   // immediately without queuing throws or replaying earlier groups.
-  tick(dt: number, s: Settings, terrain?: Terrain) {
+  tick(dt: number, s: Settings, terrain?: Terrain, stage = 0) {
     if (!s.autoSkip) {
       if (this.state.pattern !== null) this.restore()
       return
@@ -241,7 +244,7 @@ export class SkipSchedule {
     const interval = Math.max(0.25, s.skipInterval * (1 + (noise(state.group, 409) * s.skipJitter) / 100))
     const gap = Math.min(1 / count, s.skipGap / interval)
     const due = state.emitted < count && state.phase + 1e-10 >= state.emitted * gap
-    const stone = due ? launch(s, state.group, state.emitted++, count, terrain) : undefined
+    const stone = due ? launch(s, state.group, state.emitted++, count, stage, terrain) : undefined
     state.phase += dt / interval
     if (state.phase + 1e-10 >= 1) {
       state.phase = Math.max(0, state.phase - 1)

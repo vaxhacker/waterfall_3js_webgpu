@@ -24,7 +24,8 @@ function readAddress(word: string): Incoming | undefined {
   if (gist) return { kind: 'gist', gist }
   // Which site a link was made on does not matter. Everything it holds is
   // after the #, and that is all this reads.
-  const hash = /#(?:gist|scene|p|t|tour)=.+$/.exec(word)?.[0]
+  // Older greeting cards use the same payload as a tour link.
+  const hash = /#(?:gist|scene|p|t|tour|card)=.+$/.exec(word)?.[0].replace(/^#card=/, '#tour=')
   if (!hash) return
   if (!hash.startsWith('#gist=')) return { kind: 'link', hash }
   const named = readGistHash(hash)

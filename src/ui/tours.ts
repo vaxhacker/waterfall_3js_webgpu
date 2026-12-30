@@ -129,6 +129,14 @@ function keptFollows(): Record<string, Follow> {
     return {}
   }
 }
+/** Read the follow choices once for the whole built-in list in Share. */
+export function builtInTours() {
+  const kept = keptFollows()
+  return tours.map(tour => {
+    const follow = kept[tour.name]
+    return follow ? withFollow(tour, follow) : tour
+  })
+}
 /** A tour from the list with the follow action it has now. */
 export function withKeptFollow(tour: Tour): Tour {
   const kept = tours.includes(tour) ? keptFollows()[tour.name] : savedTours().find(({ name }) => name === tour.name)

@@ -59,6 +59,21 @@ test('three taps follow real timestamps, independent colors, hold, reversal, rew
   assert.equal(new m.VideoTape().frame(s,0).taps[0],-1)
 })
 
+test('held reverse loops stay in motion when four seconds fill less than a tape', () => {
+  const s = { ...m.defaults, dubSync: 0, dubMs: 250, dubA: 100, dubB: 0, dubC: 0 }
+  const held = { ...s, dubFreeze: 1, dubReverse: 1 }
+  for (const fps of [12, 24]) {
+    const tape = new m.VideoTape()
+    const end = m.tapeFrames - 1
+    for (let i = 0; i <= end; i++) tape.frame(s, i / fps)
+    for (let i = 0; i <= 8 * fps; i++) {
+      const { taps, write } = tape.frame(held, (end + i) / fps)
+      assert.equal(write, -1)
+      assert.equal(taps[0], end - ((i + fps / 4) % (4 * fps)), `${fps} fps, frame ${i}`)
+    }
+  }
+})
+
 test('new render passes order camera, Bash and Rack sends before PHiLTER and free their histories', () => {
   const { device, renderer, rig, sim, output, maps, s } = setup({ ...m.defaults, ...m.rackProgram(0),
     glitch:.5, bashSort:.6, dubMix:50, penLight:1, emitCount:110, lensMotion:.8, filter:'CRT' })
@@ -90,6 +105,60 @@ test('new render passes order camera, Bash and Rack sends before PHiLTER and fre
     maps.destroy()
   }
   assert.equal(device.log.live,0)
+})
+
+test('photo preparation, cancellation and printing preserve live video returns and a held tape', async () => {
+  const { renderer, sim, device, output, rig, maps, s } = setup({
+    ...m.defaults, dubMix: 100, dubFreeze: 0, glitch: .5, bashHold: .5, rackBypass: false,
+    rackFreeze: true, vtFeedback: 35, vtStrobe: 1, routerEffects: 5,
+  })
+  const stage = Object.assign(new m.Stage(), { renderer, camera: rig, sim })
+  const held = { ...s, dubFreeze: 1, dubReverse: 1 }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    device, stage, geometry: new m.GeometryBudget(), photoOpen: true, photoFrame: { settings: held },
+    canvas: { width: 128, height: 72 }, json: () => '{}',
+  })
+  Object.assign(device.limits, {
+    maxTextureDimension2D: 8192, maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 28,
+  })
+  device.createComputePipelineAsync = async spec => device.createComputePipeline(spec)
+  device.pushErrorScope = () => {}
+  device.popErrorScope = async () => null
+  try {
+    for (let i = 0; i < 9; i++) {
+      sim.signalTime = i / 24
+      stage.draw(output, s, 0, 0, 0)
+    }
+    stage.draw(output, held, 0, 0, 0)
+    const { post } = renderer
+    const tape = post.picturePasses.tape
+    const returns = [
+      tape.texture, post.packets.texture, post.returnLoop.texture, post.bus.plates.get(6),
+      post.effects.images.still, ...post.effects.images.copies,
+    ]
+    for (const cancel of ['Preparing', 'Rendering', undefined]) {
+      const live = renderer.images
+      const result = lab.expose({ edge: 0, samples: 2, budget: 'Normal' }, 'Current', event => {
+        if (event.phase === cancel) lab.cancelPhoto()
+      })
+      if (cancel) await assert.rejects(result, { name: 'AbortError' })
+      else assert.equal((await result).type, 'image/png')
+      if (cancel === 'Preparing') assert.equal(renderer.images, live)
+      else {
+        assert.equal(renderer.images, undefined)
+        assert.equal(post.effects.picture, undefined)
+      }
+      stage.draw(output, held, 0, 0, 0)
+      assert.equal(post.picturePasses.tape, tape)
+      assert.equal(tape.clock.used, 9)
+      for (const texture of returns) assert.equal(texture.disposed, false, texture.label)
+    }
+  } finally {
+    stage.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })
 
 test('handheld motion is deterministic, axis-selective and respects reduced motion', () => {
@@ -193,6 +262,41 @@ test('eight routing memories survive scenes, skip empty keys, reject unrelated v
     routeRanges:{routerRecall:{1:{min:1,max:8,scale:1,curve:1}}} }
   assert.equal(m.routedPicture(m.modulate(lfo,0)).dubMix,80)
   assert.equal(m.routedPicture(m.modulate({...lfo,phaseA:180},0)).dubMix,10)
+})
+
+test('capture routes a print through Program without reusing live feedback', () => {
+  const { renderer, rig, sim, device, s, output, maps } = setup({
+    ...m.defaults, routerProgram: 4, routerPreview: 5, vtVideo: 0, vtSetup: 0,
+  })
+  const plan = m.photoPlan(output.width, output.height, { edge: 0, samples: 1, budget: 'Normal' })
+  const print = rig.exposure(plan, m.photoSample(plan, 0, 0))
+  const create = device.createBindGroup
+  const inputs = []
+  device.createBindGroup = spec => {
+    const from = spec.entries.find(e => e.binding === 1)?.resource.texture
+    const to = spec.entries.find(e => e.binding === 4)?.resource.texture
+    if (from?.label?.startsWith('VR-85 tap') && to) inputs.push([from.label, to.label])
+    return create(spec)
+  }
+  try {
+    sim.paused = true
+    renderer.render(output, rig, sim, { ...s, routerEffects: 5 }, 0)
+    const live = renderer.post.bus.plates.get(6)
+    renderer.render(output, print, sim, s, 0)
+    renderer.render(output, print, sim, { ...s, routerEffects: 5, routerLever: 50 }, 0)
+    assert.deepEqual(inputs, [
+      ['VR-85 tap 4', 'VR-85 tap 4'],
+      ['VR-85 tap 4', 'VR-85 tap 4'],
+      ['VR-85 tap 4', 'VR-85 tap 5'],
+    ])
+    const tile = renderer.post.activeBus
+    assert.notEqual(tile, renderer.post.bus)
+    assert.equal(tile.plates.has(6), false)
+    renderer.releaseTargets()
+    assert.equal(tile.plates.size, 0)
+    assert.equal(live.disposed, false)
+  } finally { renderer.destroy(); output.destroy(); maps.destroy() }
+  assert.equal(device.log.live, 0)
 })
 
 test('live mixer routes survive swaps, delayed FX feedback and teardown', () => {

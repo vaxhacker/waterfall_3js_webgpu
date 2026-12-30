@@ -93,6 +93,62 @@ test('Falling tide and flood pulse reach the same ray picking, skip origin, and 
   }
 })
 
+test('pool coordinates release a splash, a stone and a dropped object above the current waterline', () => {
+  for (const pool of [low, high]) {
+    const s = { ...pool, flow: 0, riverEnabled: false, force: 12, spray: 85, ball: 'Cork' }
+    const sim = new m.Simulation()
+    sim.splash(sim.poolPoint(s, -.5, 3.35), s)
+    const emitted = sim.bodies.length
+    assert.ok(emitted > 0)
+    sim.tick(s)
+    assert.equal(sim.bodies.length, emitted)
+    sim.clear()
+    sim.skip(sim.poolPoint(s, 0, s.skipReach), new Vector3(0, 0, -1), s)
+    close(sim.bodies[0].p.y, s.floodBase + s.skipHeight)
+    sim.tick(s)
+    assert.equal(sim.skips, 0)
+    sim.float(sim.poolPoint(s, 0, 3), s)
+    close(sim.bodies.at(-1).p.y, s.floodBase + s.dropHeight)
+  }
+})
+
+test('automatic throws clear a submerged altar but stop at exposed steps', () => {
+  const s = { ...high, space: 'Gorge', altar: true, riverEnabled: false, flow: 0, floodBase: 1.4,
+    autoSkip: true, skipWidth: 0, skipSpread: 0, skipHeight: .28 }
+  const { vertices, solidCount } = m.landscape(s)
+  const terrain = new m.Terrain(vertices, solidCount, s.basin, s.depth)
+  const ledge = terrain.at(0, 4)
+  assert.ok(ledge > 0 && ledge < s.floodBase)
+  for (const [skipReach, floodBase, expected] of [[4, 0, false], [4, ledge + .01, false], [4, 1.4, true], [3.1, 1.4, false]]) {
+    const sim = new m.Simulation()
+    sim.terrain = terrain
+    sim.tick({ ...s, skipReach, floodBase })
+    const stone = sim.bodies.find(b => b.kind === 'stone')
+    assert.equal(!!stone, expected)
+    if (stone) assert.ok(stone.p.y > floodBase)
+  }
+})
+
+test('a dropped cork keeps its pressure impulse through a full frame of rain or hail', () => {
+  const contacts = (weather, frames) => {
+    const sim = new m.Simulation()
+    const s = { ...low, weather, rain: 100, fallSpeed: 3, flow: 0, riverEnabled: false, timeScale: 2,
+      gravity: 9.81, ball: 'Cork', radius: .21, dropHeight: .4 }
+    sim.float(sim.poolPoint(s, 0, 3), s)
+    const solids = []
+    for (let i = 0; i < frames; i++) {
+      sim.advance(.1/frames, s)
+      assert.ok(sim.impacts.length <= m.MAX_IMPACTS)
+      if (frames === 1) assert.equal(sim.impacts.length, m.MAX_IMPACTS)
+      solids.push(...sim.impacts.filter(hit => !hit.weather))
+      sim.impacts.length = 0
+    }
+    assert.equal(solids.length, 1)
+    return solids
+  }
+  for (const weather of ['Rain', 'Hail']) assert.deepEqual(contacts(weather, 1), contacts(weather, 6))
+})
+
 test('A duck can float over a submerged ledge, settle on it, then lift clear on reflooding', () => {
   const s = { ...high, ball: 'Rubber duck' }
   const sim = new m.Simulation()

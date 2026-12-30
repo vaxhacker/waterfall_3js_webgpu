@@ -69,14 +69,19 @@ export function postPlan(
   const recording = !film && !inspecting && !source
   const echo = recording && !!s.dubMix
   const route = videoRoute(s)
-  const switching = recording && usesBus(route, echo, previewMonitor, recordingMonitor)
+  // A print still follows Program and the T-bar. Each tile starts without a
+  // previous FX return, so use Filter just as on the first live frame.
+  if (film && route.fx === 5) route.fx = 4
+  const previewing = recording && previewMonitor
+  const capturing = recording && recordingMonitor
+  const switching = !inspecting && !source && usesBus(route, echo, previewing, capturing)
   return {
     ...filters(s),
     echo,
     route,
     switching,
-    previewMonitor,
-    recordingMonitor,
+    previewMonitor: previewing,
+    recordingMonitor: capturing,
     source,
     film,
     inspecting,
@@ -119,18 +124,13 @@ export class PostProcessing {
   private readonly returnLoop = new VideoMemory()
   private picturePasses?: PicturePasses
   private bus?: VideoBus
+  private printBus?: VideoBus
   private activeBus: VideoBus | undefined
   get previewTexture() {
     return this.activeBus?.preview
   }
   get recordingTexture() {
     return this.activeBus?.recorder
-  }
-
-  private releasePicture() {
-    this.picturePasses?.release()
-    this.bus?.release()
-    this.activeBus = undefined
   }
 
   private relief?: Relief
@@ -142,24 +142,28 @@ export class PostProcessing {
   constructor(private readonly context: BindingContext) {}
 
   clear() {
-    this.releasePicture()
+    this.picturePasses?.release()
+    this.bus?.release()
+    this.activeBus = undefined
     this.effects?.forget()
     this.returnLoop.destroy()
     this.packets.destroy()
   }
 
   releaseTargets() {
-    this.releasePicture()
-    // A still capture can drop its targets without touching the live exposure.
-    this.returnLoop.destroy()
-    this.packets.destroy()
+    // A photo can resize scratch surfaces. Leave the live tape, returns,
+    // feedback and shutter history in place for the next recording frame.
+    this.printBus?.destroy()
+    delete this.printBus
+    this.activeBus = undefined
     this.relief?.release()
-    this.effects?.rest()
+    this.effects?.releaseInput()
   }
 
   destroy() {
     this.picturePasses?.destroy()
     this.bus?.destroy()
+    this.printBus?.destroy()
     this.activeBus = undefined
     this.packets.destroy()
     this.returnLoop.destroy()
@@ -179,8 +183,11 @@ export class PostProcessing {
   prepare(s: Settings, plan: Plan, width: number, height: number, time: number, signalTime: number) {
     const { device } = this.context
     const { film, source, recording, digital, analog } = plan
-    if (plan.switching) this.bus ??= new VideoBus(device)
-    this.activeBus = plan.switching ? this.bus : undefined
+    if (plan.switching) {
+      const key = film ? 'printBus' : 'bus'
+      this[key] ??= new VideoBus(device)
+      this.activeBus = this[key]
+    } else this.activeBus = undefined
     if (this.activeBus)
       this.activeBus.prepare(
         plan.route,
@@ -360,7 +367,7 @@ export class PostProcessing {
     const filtered = !maskPreview && (plan.filtered || echo || !!bus)
     const useEffects = !maskPreview && plan.effects
     if (useEffects) this.effects ??= new VideoEffects(device)
-    else this.effects?.rest()
+    else if (!film) this.effects?.rest()
     const effects = useEffects ? this.effects : undefined
     const fxInput = effects?.input(output)
     const finished = bus?.filtered ?? fxInput ?? output

@@ -1,4 +1,5 @@
 import { anySolo, busAudible, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
+import { returnPasses } from '@waterfallsim/studio/scene/processor-routing'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
@@ -11,6 +12,8 @@ export function returnGate(s: Settings, id: TapeReturn) {
   if (s[auxKey(id, 'Level')] <= -60) return 'Level off'
   if (s[auxKey(id, 'Solo')] < 0.5 && returnsOnly(s))
     return 'Other return soloed'
+  if (!returnPasses(s, id))
+    return id === 'TapeA' && s.audioReturnEchoBypass < .5 ? 'All taps down' : 'Bypassed'
   return ''
 }
 

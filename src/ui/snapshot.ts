@@ -1,7 +1,7 @@
 import { brand, exportName } from '@waterfallsim/studio/app/brand'
 import { beginCopy } from '@waterfallsim/studio/ui/clipboard'
 import { tagPNG } from '@waterfallsim/studio/scene/png'
-import type { ControlFrame } from '@waterfallsim/studio/controls/control-frame'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 import { pasteSize } from '@waterfallsim/studio/scene/image-size'
 export { pasteSize } from '@waterfallsim/studio/scene/image-size'
@@ -30,6 +30,11 @@ export async function copyImage(image: Blob | Promise<Blob>) {
   }
 }
 
+export interface FrozenFrame {
+  settings: Settings
+  shown: readonly [width: number, height: number]
+}
+
 /** The next presented frame is requested in SDR even when the display is HDR.
  * Register the clipboard write synchronously to preserve the user activation. */
 export class FrameCapture {
@@ -45,7 +50,7 @@ export class FrameCapture {
   delivered = false
   /** Why there is no picture. */
   problem: unknown
-  constructor(readonly clipboard = false, readonly controls?: ControlFrame) {
+  constructor(readonly clipboard = false, readonly frozen?: FrozenFrame) {
     if (clipboard) this.copy = copyImage(this.data)
   }
   cancel(message = 'The frame could not be captured.', cause?: unknown) {

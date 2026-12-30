@@ -54,6 +54,8 @@ Try `visc` then Tab. Type `sky("` to explore sky names. Enter `help()` for a sho
 
 Each terminal keeps up to 200 recent inputs and 200 transcript entries. Close and reopen the window to pick up a draft. `clear()` clears the transcript and panels. `reset()` also drops names and recall history. Neither resets the scene. Reloading the page discards the session. Copy any code you want to keep.
 
+Automatic updates wait for unsent text in every terminal, including the last tab you closed. Reopen that tab to finish its draft. After you submit or clear all the drafts, the countdown starts again. **Discard drafts and reload** ends the session immediately.
+
 ## Multiple terminals
 
 Start with one terminal above the waterfall. Use **+** on any tab to open a new terminal immediately to its right. Each tab has its own prompt, draft, recall history, transcript, variables, closures, panels and last value (`_`). You can have up to eight open. All edit the same running simulation. For example, leave `flow()` open in Terminal 1, run `flow(17)` in Terminal 2 and return to Terminal 1 to see the slider move.

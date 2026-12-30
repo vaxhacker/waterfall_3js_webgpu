@@ -982,6 +982,21 @@ export const sameStops = (a: Tour, b: Tour) => sameTour(withIntro(withFollow(a, 
 const withoutSettings = (stop: Cue) =>
   Object.fromEntries((Object.keys(stop) as (keyof Cue)[]).filter(key => key !== 'settings').map(key => [key, stop[key]])) as unknown as Cue
 
+// A captured stop can carry scene folders of its own. Inspect the stored
+// edits directly so opening Share never expands an entire saved tour.
+const hasFolders = (stop: Cue) => !!(overrides.get(stop) ?? stop.settings)?.explorerFolders?.length
+export const tourHasFolders = (tour: Tour) => tour.cues.some(hasFolders)
+export function withoutTourFolders(tour: Tour): Tour {
+  if (!tourHasFolders(tour)) return tour
+  return { ...tour, cues: tour.cues.map(stop => {
+    if (!hasFolders(stop)) return stop
+    const patch = overrides.get(stop)
+    return patch
+      ? withOverrides(withoutSettings(stop), { ...patch, explorerFolders: [] }, directedCues.has(stop))
+      : { ...stop, settings: { ...stop.settings!, explorerFolders: [] } }
+  }) }
+}
+
 export function compactTour({ cues, ...tour }: Tour) {
   // Building a preset is slow, and a long tour returns to the same few.
   const originals = new Map<number, Settings>()

@@ -1,4 +1,5 @@
 import { html, LitElement, css } from 'lit'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { webm } from '@waterfallsim/studio/scene/replay'
 
 // Fixed-step local rendering is independent of the cost of an interactive
@@ -32,7 +33,7 @@ export class FelisFilm extends LitElement {
     this.draw = draw
     this.done = 0
     this.error = ''
-    this.modal.showModal()
+    inputDispatcher.showModal(this.modal)
     this.requestUpdate()
   }
   private dispose() {

@@ -391,18 +391,25 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
-  private readonly beginnings = new Map<SceneSlot | undefined, { id: VoiceId; until: number }>()
+  private readonly beginnings = new Map<SceneSlot | undefined, Map<VoiceId, number>>()
   /** Start from the first note as soon as the chosen voice has been built. */
   readonly beginVoice = (id: VoiceId, slot?: SceneSlot) => {
-    this.beginnings.set(slot, { id, until: this.ctx.currentTime + 2 })
+    const pending = this.beginnings.get(slot) ?? new Map<VoiceId, number>()
+    pending.set(id, this.ctx.currentTime + 2)
+    this.beginnings.set(slot, pending)
   }
   private begins(mix?: Crossfader) {
     if (!this.beginnings.size) return
-    for (const [slot, { id, until }] of this.beginnings) {
+    for (const [slot, pending] of this.beginnings) {
       const target = slot ?? mix?.active
       const stale = slot && slot !== mix?.slot('A') && slot !== mix?.slot('B')
-      if (stale || this.ctx.currentTime > until || (target ? this.instrument(target) : this.lead)?.beginVoice(id))
-        this.beginnings.delete(slot)
+      if (!stale) {
+        const deck = target ? this.instrument(target) : this.lead
+        for (const [id, until] of pending) {
+          if (this.ctx.currentTime > until || deck?.beginVoice(id)) pending.delete(id)
+        }
+      }
+      if (stale || !pending.size) this.beginnings.delete(slot)
     }
   }
   prepareField(index: number) {

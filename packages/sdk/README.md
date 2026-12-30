@@ -188,6 +188,12 @@ also accepts a complete original 89-field setup and selects Classic with
 oversampling off. Both new choices require integer values. Invalid values
 throw before any update. This format is distinct from a saved scene.
 
+Use `isEQChoice(key)` to identify output settings that need integer codes.
+The scene export command rounds those settings as playback does and keeps
+continuous values at their saved precision. `eqKey('audio', 'Engine')`
+and `eqKey('audio', 'Oversample')` address the output processor. Passing
+either field to `eqKey('chain', …)` throws a `RangeError`.
+
 ## Plot an EQ response
 
 ```ts

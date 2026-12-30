@@ -19,7 +19,7 @@ export const bindingCommands = [
   ['gamepads', 'gamepads({ enabled: true, deadZone: 16 })', 'Read with gamepads(). Set enabled to true or false and deadZone from 5 to 50 percent.'],
   ['bindingPreview', 'bindingPreview("pad:b11", 68, { holdMs: 400, releaseMs: 120 })', 'Isolated Test. Returns target, held percent and optionally released percent. Omit times for settled levels.'],
   ['showBinding', 'showBinding("pad:b11", 68)', 'Open the mirror. A percent starts Test, which suspends live controls. Use null to end Test or omit the level to select only.'],
-  ['resetBindings', 'resetBindings("defaults")', 'Replace both layouts and gamepad options with factory defaults in this browser.'],
+  ['resetBindings', 'resetBindings("defaults")', 'Reset keyboard and gamepad mappings, tuning and feedback. Clears controller overrides and keeps saved presets.'],
 ] as const
 export const bindingCommand = (name: string) => bindingCommands.some(([key]) => key === name)
 const switches: Record<string, readonly string[]> = {

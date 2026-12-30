@@ -34,8 +34,8 @@ function setup() {
   camera.update(1, 55, 0, settings)
   const actions = [], lab = { camera, sim, chain, settings, glance:settings, cameraReady:true, switching:false,
     audio:{ readTick:() => 0 }, keys:new Map(), tool:'Orbit', invalidate() {}, releasePath() {}, onPlay() {},
-    photoControls:'frame', beginPhoto() { actions.push('hold') }, endPhoto() { actions.push('release') },
-    snapshot(clipboard, controls) { actions.push([clipboard, controls]) }, onNotice(message) { actions.push(message) } }
+    photoFrame:'frame', beginPhoto() { actions.push('hold') }, endPhoto() { actions.push('release') },
+    snapshot(clipboard, frozen) { actions.push([clipboard, frozen]) }, onNotice(message) { actions.push(message) } }
   const d = new Devices(assert.fail), sense = new SenseController(), outputs = []
   const pad = { connected:true, input:idle, setStrength(value) { this.strength = value }, output(value) { outputs.push(value) }, update(suspended) { this.paused = suspended } }
   d.triggers = pad

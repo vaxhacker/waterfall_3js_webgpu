@@ -565,6 +565,7 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   lab.onPlay = (action, live, body) => played.push({ action, shape: live.skipShape, body })
   const tap = point => {
     lab.position = () => ({ point })
+    lab.pointers.set(1, point)
     lab.drag = { x: 0, y: 0, action: 'Skip', point, lens: true }
     lab.up({ type: 'pointerup', clientX: 0, clientY: 0, pointerId: 1 })
   }
@@ -576,6 +577,68 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   assert.equal(lab.sim.bodies.length, 2)
   assert.deepEqual(played, [{ action: 'skip', shape: 'Tile', body: lab.sim.bodies[1] }])
   assert.equal(played[0].body.stone.skipShape, 'Tile')
+})
+
+function touchTool(lab, tool = 'Drop') {
+  lab.tool = tool
+  lab.settings = { ...lab.settings, ball: 'Basketball' }
+  lab.canvas.setPointerCapture = () => {}
+  lab.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 844 })
+  lab.position = () => ({ point: lab.camera.target.clone().set(0, 0, 3), lens: false })
+  const finger = (type, pointerId) => ({ type, pointerId, pointerType: 'touch', button: 0, clientX: 170, clientY: 420 })
+  return {
+    down: id => lab.down(finger('pointerdown', id)),
+    up: (id, type = 'pointerup') => lab.up(finger(type, id)),
+  }
+}
+
+test('canvas throws stay with the scene the finger touched', () => {
+  for (const replace of [
+    ({ shell }) => shell.load(1),
+    ({ lab }) => lab.applyScene(m.sceneJSON(m.preset(1), new m.CameraRig(), new m.Simulation(), 1)),
+  ]) {
+    const app = controller(), { lab } = app
+    const hand = touchTool(lab)
+    hand.down(1)
+    assert.equal(lab.drag.action, 'Drop')
+    replace(app)
+    assert.equal(lab.index, 1)
+    hand.up(1)
+    assert.equal(lab.sim.bodies.length, 0)
+    hand.down(2)
+    hand.up(2)
+    assert.equal(lab.sim.bodies.length, 1)
+  }
+})
+
+test('a held pour stops only when its A/B deck loses the picture', () => {
+  const { lab } = controller()
+  lab.stage.reversed = false
+  lab.stage.scrub = () => {}
+  const hand = touchTool(lab, 'Pour')
+  hand.down(1)
+  const frame = { settings: lab.settings, index: lab.index, incoming: false }
+  lab.fade(frame, 'other')
+  assert.ok(lab.sim.pourAt)
+  lab.fade({ ...frame, incoming: true })
+  assert.equal(lab.sim.pourAt, null)
+  assert.equal(lab.pointers.size, 0)
+  hand.down(2)
+  lab.fade(frame, 'active')
+  assert.equal(lab.sim.pourAt, null)
+})
+
+test('a retired Probe finger cannot finish or cancel a newer throw', () => {
+  for (const type of ['pointerup', 'pointercancel']) {
+    const { lab } = controller(), hand = touchTool(lab)
+    hand.down(1)
+    lab.letGo()
+    hand.down(2)
+    hand.up(1, type)
+    assert.equal(lab.sim.bodies.length, 0, type)
+    hand.up(2)
+    assert.deepEqual(lab.sim.bodies.map(b => b.kind), ['Basketball'])
+  }
 })
 
 test('the finger left on the screen after a pinch turns the view', () => {
@@ -664,6 +727,65 @@ test('release recovery preserves a kept mix and the original scene behind Cancel
   assert.equal(copy.lab.settings.flow, 6.789)
   assert.equal(copy.lab.camera.yaw, 0.525)
   assert.ok(copy.lab.sim.paused)
+})
+
+test('release notice watches unsent prompts in background and recently closed terminals', () => {
+  const { shell } = controller()
+  const template = shell.render()
+  const drafts = template.values[template.strings.findIndex(s => s.endsWith('.drafts='))]
+  assert.equal(drafts(), false)
+  const selected = { draft: '' }, other = { draft: 'const unfinished = ' }
+  shell.scriptSession.terminals = { selected, items: [other, selected] }
+  assert.equal(drafts(), true)
+  shell.scriptSession.terminals = { selected, items: [selected], closed: other }
+  assert.equal(drafts(), true)
+  other.draft = ''
+  assert.equal(drafts(), false)
+  selected.draft = 'flow(7)'
+  assert.equal(drafts(), true)
+  assert.ok(!shell.session().includes(selected.draft), 'unsubmitted code stays in memory')
+})
+
+test('release recovery preserves imported Reset targets and the original behind a mix', () => {
+  const { shell, lab } = controller()
+  lab.settings = { ...m.preset(0), flow: 6.25 }
+  shell.applyShared(lab.json())
+  assert.equal(shell.loadedScene.flow, 6.25)
+  shell.change({ detail: { flow: 9 } })
+  const restored = controller()
+  restored.shell.restoreSession(shell.session())
+  assert.equal(restored.lab.settings.flow, 9)
+  assert.equal(restored.shell.loadedScene.flow, 6.25)
+  assert.equal(restored.shell.inputScene.shared, true)
+  lab.stage.scrub = () => {}
+  shell.openMix(1)
+  const updated = controller()
+  updated.shell.restoreSession(shell.session())
+  assert.equal(updated.shell.loadedScene.flow, 6.25)
+  updated.shell.finishMix('cancel')
+  assert.equal(updated.lab.settings.flow, 9)
+  assert.equal(updated.shell.loadedScene.flow, 6.25)
+})
+
+test('release recovery keeps the position of a new user tour named Showcase', () => {
+  const { shell, lab } = controller()
+  lab.settings = m.preset(0)
+  const tour = m.parseTour(JSON.stringify({
+    name: 'Showcase', loop: false,
+    cues: [0, 1].map(i => ({ scene: m.presets[i].name, mode: 'Cut', hold: 10, in: 0, out: 0 })),
+  }))
+  shell.tour = new m.TourPlayer(tour, true)
+  shell.tour.seek(0, 3)
+  const current = shell.session()
+  const previous = JSON.parse(current)
+  delete previous.reset
+  for (const text of [current, JSON.stringify(previous)]) {
+    const updated = controller()
+    updated.shell.restoreSession(text)
+    assert.equal(updated.shell.tour.tour.name, 'Showcase')
+    assert.equal(updated.shell.tour.elapsedHold, 3)
+    assert.equal(updated.shell.tour.held, true)
+  }
 })
 
 test('an update waits while there is a way back to your own scene', () => {
@@ -1483,6 +1605,15 @@ function watching(tour, next) {
     get now() { return [shell.tour?.tour.name, shell.tour?.position, shell.tour?.follow?.tour.name] },
   }
 }
+
+test('canvas throws stay with their original scene when a tour advances', () => {
+  const tour = watching(short), hand = touchTool(tour.lab)
+  hand.down(1)
+  tour.run(2.1)
+  assert.equal(tour.lab.index, 1)
+  hand.up(1)
+  assert.equal(tour.lab.sim.bodies.length, 0)
+})
 
 test('a waiting tour follows the last scene as if both were one tour, with Loop on or off', () => {
   for (const loop of [true, false]) {
@@ -4589,6 +4720,26 @@ test('a hidden window gets a new scene all at once, when it is seen again', () =
   const shown = given()
   assert.deepEqual(shown, [shell.sceneOwner, m.presets[4].name, shell.editable])
   assert.ok(shown.every((value, i) => value !== first[i]))
+})
+
+test('move_camera claims a recorded PATHFINDER visit even before its track arrives', () => {
+  const point = { x: 2, y: 4, z: 8, yaw: 0, pitch: 0, roll: 0, fov: 50, t: 0 }
+  const track = [point, { ...point, t: 3 }]
+  for (const playing of [true, false]) {
+    const { shell, lab } = controller()
+    const { paths, camera } = lab
+    lab.settings = { ...m.preset(4), path: 'Manual', breath: 0, intro: 0, diveEnabled: false, macroRatio: 0 }
+    camera.frame(lab.settings)
+    if (playing) paths.update(shell.inputScene, track, 0)
+    shell.agentHost.moveCamera({ azimuth: 90, elevation: 0, distance: 10, target: [0, 2, 0] })
+    paths.update(shell.inputScene, track, 1 / 60)
+    camera.update(1, 50, 0, lab.live, undefined, undefined, paths.current?.eye)
+    assert.equal(paths.current, undefined)
+    assert.equal(shell.agentHost.view.azimuth, 90)
+    assert.ok(Math.abs(camera.camera.position.x - 10) < 1e-6)
+    paths.update({}, track, 0)
+    assert.equal(paths.current.eye.x, point.x, 'the next visit can still use the recording')
+  }
 })
 
 test('an agent reads the camera where its path has taken it, and takes over from there', () => {

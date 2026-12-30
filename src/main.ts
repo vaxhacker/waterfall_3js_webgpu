@@ -184,7 +184,7 @@ import { shippedPicture } from '@waterfallsim/studio/scene/shipped-pictures'
 import { PictureCache, ScenePictures, type PictureRequest } from '@waterfallsim/studio/ui/scene-pictures'
 import '@waterfallsim/studio/ui/math'
 import '@waterfallsim/studio/ui/browser'
-import { randomScene, type Shuffle } from '@waterfallsim/studio/scene/config'
+import { randomScene, type Shuffle, validateSettings } from '@waterfallsim/studio/scene/config'
 import '@waterfallsim/studio/ui/studio'
 import '@waterfallsim/studio/ui/scene-sharing'
 import type { SceneSharing, SharingHost } from '@waterfallsim/studio/ui/scene-sharing'
@@ -269,6 +269,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
   private startExportAudio = async () => {
     const audio = this.lab.audio
+    if (this.lab.sim.paused) this.pause()
     if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
     this.requestUpdate()
   }
@@ -531,7 +532,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (action === 'splash') shell.splashAt(x, z)
       else if (action === 'skip') shell.testSkip()
       else if (action === 'drop') {
-        sim.float(new Vector3(x ?? 0, 0, z ?? 3), lab.live)
+        const s = lab.live
+        sim.float(sim.poolPoint(s, x ?? 0, z ?? 3), s)
         lab.invalidate()
       } else if (action === 'pause' || action === 'resume') {
         if (sim.paused !== (action === 'pause')) shell.pause()
@@ -562,6 +564,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
   /** Taking the camera by hand ends its automatic path, as a drag does. */
   private moveCamera({ azimuth, elevation, distance, target }: Partial<View>) {
+    this.releasePath()
     const { camera } = this.lab
     // Capture the actual position along the path before switching to Manual.
     const now = camera.whereabouts(this.lab.live)
@@ -685,7 +688,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   // A recording or armed replay needs steering. Only the setup and
   // review dialogs own the controls.
   private get modalInput() {
-    return this.photo.busy || this.score.busy || this.dialogOpen ||
+    return !!this.error || this.photo.busy || this.score.busy || this.dialogOpen ||
       !!this.recorder.shadowRoot?.querySelector('dialog[open]') || !!this.replay.shadowRoot?.querySelector('dialog[open]')
   }
   private readonly inputs: InputHost = {
@@ -803,6 +806,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   timelineOpen = false
   private ruler: { tour: Tour; timing: ReturnType<typeof tourTiming> } | undefined
   private readonly scriptSession: StudioHost['session'] = {}
+  private readonly scriptDrafts = () => {
+    const tabs = this.scriptSession.terminals
+    return !!tabs && (!!tabs.closed?.draft || tabs.items.some(tab => !!tab.draft))
+  }
   private readonly scriptTours = () => [...tours.map(t => withKeptFollow(t)), ...savedTours()]
   private readonly scriptClock: StudioHost['clock'] = () => {
     const player = this.tour, tour = player?.tour
@@ -1435,7 +1442,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       const deck = [mix.slot('A'), mix.slot('B')].find((slot) => this.loadedScenes.known(slot) === loaded)
       const back = deck ? difference(deck.settings, lab.settings).after as Partial<Settings> : lab.settings
       if (loaded) this.achievements.returned(loaded, originalGiven, back)
-      // After an update nobody knows any more how it loaded.
+      // Earlier releases did not save the original comparison point.
       else this.countFrom(original, lab.settings)
     } else {
       this.edits.paused = action === 'cancel'
@@ -1838,6 +1845,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (next && (mode === 'Video transition' || mode === 'Match') && (this.lab.stage.progress ?? 0) > .5) {
       const foreground = this.lab.stage.keepForeground()
       if (foreground) {
+        this.lab.retireTool()
         this.lab.settings = foreground
         this.lab.index = sceneIndex(next.scene)
         this.newScene()
@@ -2056,7 +2064,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.tour ? [...this.drivers.above('tour')?.keys() ?? []] : undefined,
     )
     if (!frame) return
-    if (frame.swap) this.lab.resetSpeakerTape()
+    if (frame.swap) {
+      this.lab.retireTool()
+      this.lab.resetSpeakerTape()
+    }
     this.lab.index = frame.index
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings
@@ -2184,11 +2195,21 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (current()) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
-  /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
-  private session = () => JSON.stringify({
-    ...this.snapshot(), loaded: undefined, originalGiven: undefined,
-    byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
-  })
+  /** Store the differences back to the loaded settings for Reset. In a mix
+   * the original behind Cancel may no longer be either of the two decks. */
+  private get resetBases() {
+    const mix = this.lab.crossfader
+    return mix ? [defaults, mix.slot('A').settings, mix.slot('B').settings] : [this.lab.settings]
+  }
+  private session = () => {
+    const { loaded, ...state } = this.snapshot()
+    const bases = this.resetBases
+    return JSON.stringify({
+      ...state,
+      reset: loaded.map((start, i) => start && difference(bases[i]!, start).after),
+      byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
+    })
+  }
   /** The scene, or both sides of a mix, as edited now. */
   private get scenes(): [owner: SceneOwner, now: Settings][] {
     const mix = this.lab.crossfader
@@ -2269,7 +2290,14 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const unknown = !state.owners && typeof state.ceiling === 'number'
     for (const [i, owner] of this.sceneOwners.entries()) Object.assign(owner, unknown ? { shared: true } : state.owners?.[i])
     this.limitVolume()
-    this.loadedScenes.restore(this.sceneOwners, state.loaded)
+    if (updated && Array.isArray(state.reset)) {
+      this.loadedScenes.restore(this.sceneOwners, this.resetBases.map((base, i) => {
+        const reset = state.reset[i]
+        if (!reset) return undefined
+        // A retired setting must not prevent the live scene from returning.
+        try { return validateSettings({ ...base, ...reset }) } catch { return undefined }
+      }))
+    } else this.loadedScenes.restore(this.sceneOwners, state.loaded)
     if (mix) {
       this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
       this.originalGiven = state.originalGiven
@@ -2284,9 +2312,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (updated) for (const [i, [owner, now]] of this.scenes.entries()) this.countFrom(owner, { ...now, ...state.byHand?.[i] })
     if (state.options) this.options = state.options
     if (updated) this.hiddenUI = !!state.hiddenUI
-    // Updating from older previews keeps the live scene, but never resumes a
-    // retired automatic show. Explicitly chosen named tours can continue.
-    if (state.tour && !(updated && (state.gallery || state.welcoming || state.tour.name === 'Showcase'))) {
+    // The automatic Showcase retired before snapshots recorded owners.
+    // A later tour with the same title belongs to its author.
+    const automatic = state.gallery || state.welcoming || (!state.owners && state.tour?.name === 'Showcase')
+    if (state.tour && !(updated && automatic)) {
       try {
         const tour = updated ? { ...parseTour(JSON.stringify(state.tour)), shared: unknown || !!state.tour.shared } : state.tour
         const player = new TourPlayer(tour, !!state.manual)
@@ -2517,8 +2546,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (launch) {
         launch.unavailable = !revealed && cause instanceof Error && cause.name === 'WebGPUUnavailable'
         launch.failure = message
-        // A page that never drew has nothing to keep but the scene it was given.
-        if (revealed || resumed) {
+        // Even the first draw can fail on a linked scene. Remember the attempt
+        // so a second immediate failure can leave that scene behind.
+        if (revealed || resumed || this.lab.hasDevice) {
           // Without a device the scene was never tried, so it is not at fault.
           const steady = !this.lab.hasDevice || (revealed > 0 && performance.now() - revealed > 30000)
           launch.retry = () => reloadAfterFailure(this.session, steady)
@@ -2588,6 +2618,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.requestUpdate()
   }
   private menu(name: Popup, e?: MouseEvent) {
+    // Close before Lit detaches the dialog so the browser can restore focus.
+    if (this.popup === 'help') this.renderRoot.querySelector<HTMLDialogElement>('dialog.help')?.close()
     this.helpSection = 'Controls'
     if (name && this.probing) this.toggleProbe()
     if (this.popup === 'tours') this.focusTours()
@@ -2608,11 +2640,15 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (this.popup !== 'presets') this.tourPicker = undefined
     if (this.popup === 'presets' || this.popup === 'tours') this.clearKeys()
     this.requestUpdate()
+    if (this.popup === 'help') void this.updateComplete.then(() => {
+      const dialog = this.renderRoot.querySelector<HTMLDialogElement>('dialog.help')
+      if (this.popup === 'help' && dialog?.isConnected && !dialog.open) dialog.showModal()
+    })
     if (picker && !this.popup) void this.updateComplete.then(() => picker.editor.focusScene())
     if ((!e || e.detail === 0) && this.popup && (name === 'presets' || name === 'tours')) {
       void this.updateComplete.then(() => {
         if (this.popup !== name) return
-        if (name === 'tours') this.renderRoot.querySelector<import('@waterfallsim/studio/ui/tour-library').TourLibrary>('tour-library')?.focusSearch()
+        if (name === 'tours') void this.renderRoot.querySelector<import('@waterfallsim/studio/ui/tour-library').TourLibrary>('tour-library')?.focusSearch()
         else this.renderRoot.querySelector('preset-browser')?.shadowRoot?.querySelector('input')?.focus({preventScroll:true})
       })
     }
@@ -3062,10 +3098,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     button?.focus({ preventScroll: true })
   }
   private testSkip = () => {
-    const s = this.lab.live
+    const { sim, live: s } = this.lab
     const angle = (s.skipAim * Math.PI) / 180
-    this.lab.sim.skip(new Vector3(0, 0, s.skipReach), new Vector3(Math.sin(angle), 0, -Math.cos(angle)), s)
-    if (this.lab.sim.paused) this.lab.step()
+    sim.skip(sim.poolPoint(s, 0, s.skipReach), new Vector3(Math.sin(angle), 0, -Math.cos(angle)), s)
+    if (sim.paused) this.lab.step()
     this.lab.invalidate()
   }
   // Buttons inside the folders of Explorer.
@@ -3105,8 +3141,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     typeof detail === 'string' ? this.openInstrument(detail) : this.openInstrument(detail.app, detail.field)
   private testSplash = () => this.splashAt()
   private splashAt(x = -0.5, z = 3.35) {
-    this.lab.sim.splash(new Vector3(x, 0, z), this.lab.live)
-    if (this.lab.sim.paused) this.lab.step()
+    const { sim, live: s } = this.lab
+    sim.splash(sim.poolPoint(s, x, z), s)
+    if (sim.paused) this.lab.step()
     this.lab.invalidate()
   }
   private tapPool = ({ detail }: CustomEvent<PoolTap>) => {
@@ -3497,6 +3534,13 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     }
   }
   private replayIndicator = () => this.requestUpdate()
+  // A modal makes everything outside it inert, including a popover.
+  // Keep the volume panel beside the button that owns it in Help.
+  private volumePanel() {
+    return html`<volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator}
+      .jog=${this.lab.audio.jog} .paused=${this.lab.sim.paused} .broadcast=${this.broadcast}
+      .value=${this.editable.audioLevel} .muted=${!this.lab.audio.enabled} @tune=${this.change}></volume-panel>`
+  }
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
   private soundButton(label: string) {
     const { broadcast } = this
@@ -3732,6 +3776,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
           ${action('share', 'Share or open', () => this.share())}
           ${this.photoButton()}
           ${this.soundButton('Toggle audio')}
+          ${this.volumePanel()}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
           ${action('hide', 'Hide controls', () => this.hide())}
       `,
@@ -3948,7 +3993,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         this.achievements.pictured(this.lab.live)
         this.achievements.progress.reach('photoWidth', e.detail)
       }}></photo-studio>
-      <audio-export-dialog .source=${lab.audio.exportSource} .wake=${this.startExportAudio}></audio-export-dialog>
+      <audio-export-dialog .source=${lab.audio.exportSource} .paused=${sim.paused} .wake=${this.startExportAudio}></audio-export-dialog>
       <clip-recorder @clip-ready=${(e: CustomEvent<number>) => {
         this.achievements.did('clip')
         this.achievements.progress.reach('clipSeconds', e.detail)
@@ -4005,8 +4050,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <manual-indicator ?hidden=${this.hiddenUI || this.presenting}></manual-indicator>
-      <volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator}
-        .jog=${lab.audio.jog} .paused=${sim.paused} .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
+      ${this.popup === 'help' ? nothing : this.volumePanel()}
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}
@@ -4032,6 +4076,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       <release-notice
         .broadcast=${this.broadcast}
         .snapshot=${this.session}
+        .drafts=${this.scriptDrafts}
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||

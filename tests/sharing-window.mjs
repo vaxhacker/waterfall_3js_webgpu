@@ -232,6 +232,13 @@ async function checkSharing(browser, script) {
   await button('Save tours and favorites').click()
   await status.getByText('You already have saved copies.').waitFor()
   assert.equal((await shelf()).length, 3)
+  // The Share tab sees the import without closing this dialog. Newly saved
+  // tours and favorites still require an explicit choice to share them.
+  await dialog.getByRole('tab', { name: 'Share', exact: true }).click()
+  await dialog.getByRole('radio', { name: /Several together/ }).check()
+  for (const name of [/Night walk \(2\)/, /Second tour/, /Favorite scenes/])
+    assert.equal(await dialog.getByRole('checkbox', { name }).isChecked(), false)
+  await dialog.getByRole('tab', { name: 'Open', exact: true }).click()
   await page.getByRole('radio', { name: /Second tour/ }).check()
   await button('Open', page.locator('open-panel')).click()
   assert.equal(await app.evaluate(el => el.tour.tour.name), 'Second tour')
@@ -460,6 +467,7 @@ async function checkWayBack(browser, script) {
       const { lab } = el, point = lab.camera.target.clone()
       el.load(12)
       lab.settings = { ...lab.settings, pourLocked: true }
+      lab.pointers.set(1, point)
       lab.drag = { action: 'Pour', point, x: 0, y: 0 }
       lab.position = () => ({ point })
       lab.sim.pourAt = point

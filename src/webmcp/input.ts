@@ -26,9 +26,15 @@ export const oneOf = <T extends string>(args: Args, key: string, options: readon
   if (!value) throw Error(`${key} must be one of: ${options.join(', ')}.`)
   return value
 }
+export function pageOptions(args: Args) {
+  return {
+    offset: whole(args, 'offset', 0, Number.MAX_SAFE_INTEGER) ?? 0,
+    limit: whole(args, 'limit', 1, 50) ?? 10,
+  }
+}
 export function page<T>(found: readonly T[], args: Args, show: (item: T) => unknown) {
-  const start = whole(args, 'offset', 0, Number.MAX_SAFE_INTEGER) ?? 0
-  const end = start + (whole(args, 'limit', 1, 50) ?? 10)
+  const { offset: start, limit } = pageOptions(args)
+  const end = start + limit
   return {
     found: found.length, results: found.slice(start, end).map(show),
     ...(end < found.length ? { nextOffset: end } : {}),

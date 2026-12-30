@@ -24,7 +24,7 @@ function bounded(key: Address, value: number) {
 function addressBook(bus: EQBus, track: TrackId) {
   const keys = deviceKeys(track)
   const at = (field: EQField): Address =>
-    bus === 'chain' ? eqKey('chain', field) : keys[eqKey('audio',field)]
+    bus === 'chain' ? eqKey('chain', field as EQField<'chain'>) : keys[eqKey('audio',field)]
   const laneDials = (lane: EQLane) => bands.map(({ id }) => {
     const band = bandID(lane, id)
     return {

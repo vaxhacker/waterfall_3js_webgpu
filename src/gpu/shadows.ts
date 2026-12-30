@@ -7,6 +7,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { landingShape } from '@waterfallsim/studio/scene/whitewater'
 import { drawBankVertices, drawBankRanges } from '@waterfallsim/studio/graphics/bank-draw'
 import { fixedBanks } from '@waterfallsim/studio/graphics/bank-visibility'
+import { globalOffset as offset } from '@waterfallsim/studio/graphics/frame/globals'
 import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
 import { type BindingContext, bindGroup } from '@waterfallsim/studio/graphics/scene-bindings'
 import type { Scenery } from '@waterfallsim/studio/graphics/scenery-draw'
@@ -18,6 +19,7 @@ interface ShadowFrame extends Scenery, GroundMeshes {
   s: Settings
   time: number
   advancing: boolean
+  skiffFrame: Float32Array | undefined
   miniature: boolean
   wait: boolean
   azimuth: number
@@ -48,6 +50,25 @@ function shadowFrame(s: Settings, time: number, miniature: boolean) {
   const moving = palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive)
   if (!plants && !moving && !(s.poppies && s.poppyNod) && !s.deer) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
+}
+
+// A still clock can have a moving waterline. Use the actual inputs of
+// isleWater, including the tide, flood, whirlpool and long wave phases.
+function skiffWater(g: Float32Array) {
+  return [
+    g[offset.orrery + 3],
+    g[offset.flood],
+    g[offset.whirl + 3] ? g.subarray(offset.whirl, offset.funnel + 1).join() : '',
+    g[offset.waves],
+    g[offset.ice],
+    g[offset.crystal + 3],
+    g[offset.fluid + 1],
+    g[offset.surface + 2],
+    g[offset.shore + 3],
+    g.subarray(offset.math, offset.math + 4).join(),
+    g.subarray(offset.swellTurns, offset.swellTurns + 4).join(),
+    g[offset.eye + 3],
+  ].join()
 }
 
 /** Only dependencies of light-space geometry. Keep camera movement out of
@@ -159,6 +180,7 @@ function casterKey(frame: ShadowFrame) {
     s.foliage,
     s.warp,
     s.tideWheel ? s.tideDrive : 0,
+    frame.skiffFrame && skiffWater(frame.skiffFrame),
     shadowFrame(s, time, miniature),
     s.shrubs,
     s.grass,

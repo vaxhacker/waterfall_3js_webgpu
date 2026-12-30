@@ -21,6 +21,7 @@ import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedA
 import { toggleTag } from '@waterfallsim/studio/scene/library-search'
 import { appNotes } from '@waterfallsim/studio/ui/app-notes'
 import { favoriteButton, favoritesOnly, loadStars, ratedOnly, starsGiven, toggleStar } from '@waterfallsim/studio/ui/library-controls'
+import { choiceIds } from '@waterfallsim/studio/scene/library-choices'
 import { mostStars, wholeStars, type Ratings } from '@waterfallsim/studio/scene/star-ratings'
 import { appRatings } from '@waterfallsim/studio/ui/ratings-store'
 import '@waterfallsim/studio/ui/rating-rows'
@@ -267,6 +268,19 @@ export class InstrumentMenu extends LitElement {
     this.results = this.find()
     this.current = id ? this.results.ids.indexOf(id) : -1
   }
+  private readonly libraryChanged = ({ key }: StorageEvent) => {
+    const favorites = key === storageKey || key === null
+    const launches = key === recentKey || key === null
+    if (favorites) this.stars = loadStars(storageKey, savedApps)
+    const previous = this.recent
+    if (launches) this.recent = loadStars(recentKey, savedApps)
+    if (!this.expanded || !((favorites && this.starred) || (launches && this.order === 'Recent first'))) return
+    const id = this.results.ids[this.current]
+    this.results = this.find()
+    this.current = id ? this.results.ids.indexOf(id) : -1
+    if (this.shown && !this.offers(this.shown)) this.peek()
+    if (launches) this.requestUpdate('recent', previous)
+  }
 
   constructor() {
     super()
@@ -285,6 +299,7 @@ export class InstrumentMenu extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     achievementProgress().addEventListener('unlock', this.celebrate)
+    window.addEventListener('storage', this.libraryChanged)
     this.ratings = appRatings.all()
     this.releaseRatings = appRatings.watch(this.ratingsChanged)
   }
@@ -333,8 +348,14 @@ export class InstrumentMenu extends LitElement {
     if (opened.length) this.opened(...opened)
   }
   private opened(...ids: AppId[]) {
-    this.recent = new Set([...ids, ...this.recent])
-    save(recentKey, JSON.stringify([...this.recent]))
+    try {
+      const stored = choiceIds(localStorage.getItem(recentKey))
+      const text = JSON.stringify([...new Set([...ids, ...stored])])
+      localStorage.setItem(recentKey, text)
+      this.recent = savedApps(text)
+    } catch {
+      this.recent = new Set([...ids, ...this.recent])
+    }
   }
   private readonly activity = new Map<AppId, string>()
   private status(id: AppId, bus: ReturnType<typeof appBus>, solo?: boolean) {
@@ -369,6 +390,7 @@ export class InstrumentMenu extends LitElement {
   }
   override disconnectedCallback() {
     achievementProgress().removeEventListener('unlock', this.celebrate)
+    window.removeEventListener('storage', this.libraryChanged)
     this.warming = undefined
     this.releaseRatings?.()
     this.listen(false)

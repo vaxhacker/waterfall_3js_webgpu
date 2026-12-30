@@ -40,7 +40,15 @@ async function checkTypes(folder, file, controls) {
 }
 
 const eqCheck = `
-import { eqCurve, eqPresets, readEQSetup, writeEQSetup, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
+import { eqCurve, eqKey, eqPresets, inputEQDefaults, readEQSetup, writeEQSetup, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
+const inputMix: number = inputEQDefaults[eqKey('chain', 'Mix')]
+if (inputMix !== 100) throw Error('Missing input EQ mix')
+if (false) {
+  // @ts-expect-error Engine is output-only.
+  eqKey('chain', 'Engine')
+  // @ts-expect-error Oversampling is output-only.
+  eqKey('chain', 'Oversample')
+}
 const edited: OutputEQSettings = { ...eqPresets('audio')[0]!.patch, audioEqTrim: -4.5 }
 const values = readEQSetup(JSON.parse(JSON.stringify(writeEQSetup(edited))))
 const curve = eqCurve('audio', values, [100, 1000, 5000])

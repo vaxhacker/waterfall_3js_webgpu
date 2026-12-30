@@ -41,12 +41,18 @@ export const bandFields = ['Hz', 'Gain', 'Q', 'Type', 'On'] as const
 // Relative routes keep their original travel in route-value.ts.
 export const eqBandGain = [-24, 24, 0.01, 'dB'] as const
 type BandField = `${'' | 'Side'}${Band['id']}${(typeof bandFields)[number]}`
-export type EQField =
-  'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | 'Engine' | 'Oversample' | BandField
+export type EQField<B extends EQBus = 'audio'> =
+  'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | BandField |
+  ('chain' extends B ? never : 'Engine' | 'Oversample')
 type Key<B extends EQBus> = Exclude<`${B}Eq${EQField}`, 'chainEqEngine' | 'chainEqOversample'>
 export type Tuning<B extends EQBus> = Record<Key<B>, number>
 type Dial = readonly [string, number, number, number, string]
-export const eqKey = <B extends EQBus>(bus: B, field: EQField): Key<B> => `${bus}Eq${field}` as Key<B>
+function checkedKey<B extends EQBus>(bus: B, field: EQField): Key<B> {
+  if (bus === 'chain' && (field === 'Engine' || field === 'Oversample'))
+    throw RangeError(`Input EQ has no ${field} setting.`)
+  return `${bus}Eq${field}` as Key<B>
+}
+export const eqKey: <B extends EQBus>(bus: B, field: EQField<B>) => Key<B> = checkedKey
 export const bandID = (lane: EQLane, id: Band['id']) => `${lane ? 'Side' : ''}${id}` as const
 export const hasGain = (type: Filter) => type === 'peaking' || type.endsWith('shelf')
 export const hasQ = (type: Filter) => !type.endsWith('shelf')
@@ -57,7 +63,7 @@ function schema<B extends EQBus>(bus: B) {
   const controls = {} as Record<Key<B>, Dial>
   const advice = {} as Record<Key<B>, string>
   function add(field: EQField, value: number, [name, min, max, step, unit]: Dial, hint: string) {
-    const key = eqKey(bus, field)
+    const key = checkedKey(bus, field)
     defaults[key] = value
     controls[key] = [`${label} · ${name}`, min, max, step, unit]
     advice[key] =
@@ -156,7 +162,7 @@ export const {
 type Section = { type: Filter; hz: number; gain: number; q: number }
 export type TonePoint = Section & { label: string; active?: boolean; passes?: number }
 export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): TonePoint[] {
-  const value = (field: EQField) => s[eqKey(bus, field)]
+  const value = (field: BandField) => s[eqKey(bus, field)]
   return bands.map(({ id, name }) => {
     const key = bandID(lane, id)
     const [, type, passes] = filterChoices[Math.round(value(`${key}Type`))]!
@@ -209,7 +215,7 @@ function audition({ type, hz, q }: TonePoint): Section {
 // The graph and the preview consume the very same sections. The lane gains
 // are applied before decoding. The parallel dry signal always stays stereo.
 export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
-  const value = (key: EQField) => s[eqKey(bus, key)]
+  const value = (key: EQField) => s[checkedKey(bus, key)]
   const engine = bus === 'audio' ? Math.round(value('Engine') || 0) : 0
   const oversample = engine > 0 && value('Oversample') >= .5
   const mode = Math.round(value('Mode'))

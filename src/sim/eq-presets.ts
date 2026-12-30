@@ -122,7 +122,7 @@ export function eqPresets<B extends EQBus>(bus: B) {
   const defaults = bus === 'audio' ? outputEQDefaults : inputEQDefaults
   return (bus === 'audio' ? output : input).map(([name, description, changes]: Recipe) => {
     const patch = { ...defaults } as Tuning<B>
-    for (const field of Object.keys(changes) as EQField[]) patch[eqKey(bus, field)] = changes[field]!
+    for (const field of Object.keys(changes) as EQField<B>[]) patch[eqKey(bus, field)] = changes[field]!
     return { name, description, patch }
   })
 }
