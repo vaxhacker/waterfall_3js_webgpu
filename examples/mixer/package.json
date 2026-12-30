@@ -48,7 +48,8 @@
 		"./devices/tideglass": "./waterfallmusic/devices/tideglass.ts",
 		"./devices/lightlog": "./waterfallmusic/devices/lightlog.ts",
 		"./devices/pulseforge": "./waterfallmusic/devices/pulseforge.ts",
-		"./devices/etchbox": "./waterfallmusic/devices/etchbox.ts"
+		"./devices/etchbox": "./waterfallmusic/devices/etchbox.ts",
+		"./devices/rushcut": "./waterfallmusic/devices/rushcut.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -111,7 +112,8 @@
 		"waterfallmusic/devices/tideglass.ts",
 		"waterfallmusic/devices/lightlog.ts",
 		"waterfallmusic/devices/pulseforge.ts",
-		"waterfallmusic/devices/etchbox.ts"
+		"waterfallmusic/devices/etchbox.ts",
+		"waterfallmusic/devices/rushcut.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
