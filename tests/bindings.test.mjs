@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/controls/devices'
+    export { readRoutes } from './src/controls/profiles'
     export { identify, models, legends } from './src/controls/controllers/catalog'
     export { controllerPresets } from './src/controls/controllers/presets'
     export { PadBook } from './src/controls/controllers/profiles'
@@ -24,7 +25,7 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { identify, models, legends, controllerPresets, PadBook, HapticMix, eqPoints,
+const { readRoutes, identify, models, legends, controllerPresets, PadBook, HapticMix, eqPoints,
   Devices, Router, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
   triggerReport, sceneJSON, restoreScene, Simulation,
   ControlFrame, makeTarget, shifted, materializeFrame, route, response } =
@@ -620,6 +621,16 @@ function profileStorage(t) {
   }
   return { open, store, files, key: 'waterfallsim.bindings.v2', legacy: 'waterfallsim.bindings.v1' }
 }
+
+test('saved controller profiles keep other actions when an input binding retires', () => {
+  const keep = route('-mist')
+  const old = { ...keep, target: '+chainEqAGain' }
+  assert.equal(validTarget(old.target), false)
+  assert.deepEqual(readRoutes({ 'key:j': '+chainGain', 'pad:b7': 'home' }, true), { 'pad:b7': [route('home')] })
+  assert.deepEqual(readRoutes({ 'key:j': [old, keep], 'pad:b7': [old] }, false), { 'key:j': [keep] })
+  assert.equal(readRoutes({ 'key:j': [{ ...keep, target: '-chainTypo' }] }, false), undefined)
+  assert.equal(readRoutes({ 'key:j': '+chainCompress' }, true), undefined)
+})
 
 test('profile migration checks the saved legacy layout before writing', t => {
   const { files, open, key, legacy } = profileStorage(t)

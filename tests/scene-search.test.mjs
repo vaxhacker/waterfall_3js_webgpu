@@ -494,11 +494,20 @@ test('Everyday words find the Apps that do the job', () => {
     building: 'wrlds hall', throw: 'splash skip drop', waterfall: 'designer whitewater', width: 'designer',
     brightness: 'color', contrast: 'color darkroom', 'black and white': 'darkroom', vintage: 'darkroom philter', 'depth of field': 'lens',
     painting: 'textures', trippy: 'julia demo', animation: 'grip timeline', faster: 'speed',
-    automation: 'lfo sensor input', equalizer: 'mixer', lag: 'widget', 'dark mode': 'interface', preferences: 'interface',
+    automation: 'lfo sensor', detector: 'sensor', 'input response': 'sensor',
+    spotify: 'input', youtube: 'input', 'tab audio': 'input', 'test mic': 'input',
+    'share tab audio': 'input', 'connect mic': 'input', 'list inputs': 'input',
+    equalizer: 'mixer input', 'input chain': 'input', metering: 'input',
+    lag: 'widget', 'dark mode': 'interface', preferences: 'interface',
   })) {
     const found = findApps(words).ids
     for (const id of ids.split(' ')) assert.ok(found.includes(id), `${words} should find ${id}`)
   }
+})
+
+test('App search keeps detector and response controls out of Input', () => {
+  for (const words of ['automation', 'detector', 'input response'])
+    assert.ok(!findApps(words).ids.includes('input'), words)
 })
 
 test('Apps favorites keep catalog order, ignore invalid ids, and narrow every keyword search', () => {

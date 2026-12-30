@@ -1,7 +1,7 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, type LitElement, type ReactiveController } from 'lit'
-import type { Request } from '@waterfallsim/studio/scene/input-source'
-import { assignable } from '@waterfallsim/studio/scene/destinations'
+import type { Source as InputMode } from '@waterfallsim/studio/scene/input-source'
+import { assignable, manualInput } from '@waterfallsim/studio/scene/destinations'
 import { isPictureLane, pictureTarget } from '@waterfallsim/studio/scene/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { editRoute, setConnection, sidechainConnection } from '@waterfallsim/studio/scene/routing'
@@ -39,7 +39,7 @@ export class ClickMapping implements ReactiveController {
   private ignoreClick = false
   private listening?: AbortController
   constructor(private host: LitElement, private owner: () => object, private base: () => Settings,
-    private commit: (patch: Partial<Settings>) => void, private inputMode: () => Request | undefined,
+    private commit: (patch: Partial<Settings>) => void, private inputMode: () => InputMode | undefined,
     private mapped: () => void) {
     host.addController(this)
     const arm = (e: Event) => {
@@ -162,7 +162,7 @@ export class ClickMapping implements ReactiveController {
       return
     }
     if (!assignable(key) || slideHolds(key,base) || slideIdles(key,base)) {
-      this.message = label + ' cannot move here. Choose another control.'
+      this.message = manualInput(key) ? label + ' is set by hand. Choose another control.' : label + ' cannot move here. Choose another control.'
       return
     }
     // Learning a sequencer target never changes the dial or replaces its SC source.

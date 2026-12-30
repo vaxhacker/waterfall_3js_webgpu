@@ -4,7 +4,7 @@ import { calderaFireKeys, calderaKeys, galliumKeys, materialDials, materialEdit 
 import { mixerKeys } from '@waterfallsim/studio/scene/mixer'
 import { pourDefaults } from '@waterfallsim/studio/scene/pour'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
-import { chainDefaults } from '@waterfallsim/studio/scene/sidechain-design'
+import { chainDefaults, inputDeviceKeys } from '@waterfallsim/studio/scene/sidechain-design'
 import { skipDefaults } from '@waterfallsim/studio/scene/skipping'
 import { splashDefaults } from '@waterfallsim/studio/scene/splash'
 import { gradeKeys } from '@waterfallsim/studio/scene/zones'
@@ -37,7 +37,6 @@ const captureKeys: Partial<Record<AppId, readonly string[]>> = {
   stacks: ['surgePattern', ...Object.keys(realFallsBank.base)],
   gallium: galliumKeys,
   caldera: [...calderaKeys, ...calderaFireKeys],
-  sensor: [...appDirectory.sensor.keys, 'chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr'],
   px24: ['px24'],
   orbit: ['frameRadius', 'frameYaw', 'framePitch', 'frameX', 'frameY', 'frameZ', 'smoothing'],
   speed: ['timeScale'],
@@ -45,7 +44,7 @@ const captureKeys: Partial<Record<AppId, readonly string[]>> = {
   skip: [...Object.keys(skipDefaults), 'spin', 'wake', 'skipMist'],
   splash: Object.keys(splashDefaults),
   pour: [...Object.keys(pourDefaults), 'discharge'],
-  input: Object.keys(chainDefaults),
+  input: inputDeviceKeys,
   mixer: [...mixerKeys, 'audioLevel'],
   color: [...gradeKeys, ...Object.keys(colorDefaults)],
 }
@@ -87,6 +86,12 @@ function snapshot(app: AppId, { name, data }: Saved): AppPreset {
   const patch = 'patch' in data ? data.patch : {}
   // Keep the original field on disk. Only Entrances can apply it now.
   if (app === 'designer') delete patch.waterwayEntry
+  // Old Input snapshots also stored the entire sensor bank. Keep the file
+  // readable without letting audio recall rewrite the scene's responses.
+  if (app === 'input') {
+    const owned = ownedKeys(app)
+    for (const key of Object.keys(patch)) if (!owned.has(key)) delete patch[key as keyof Settings]
+  }
   return {
     app, name, ...data, patch, saved: name,
     recall(settings) {
@@ -116,7 +121,8 @@ export class AppPresetLibrary {
     if (device && app !== 'mixer') throw Error('Device presets belong to the mixer.')
     this.keys = device ? new Set(device.keys) : ownedKeys(app)
     // Older material saves used the secondary inlet's setting directly.
-    this.readable = app === 'gallium' ? new Set([...this.keys, 'metalTension'])
+    this.readable = app === 'input' ? new Set(Object.keys(chainDefaults))
+      : app === 'gallium' ? new Set([...this.keys, 'metalTension'])
       : app === 'caldera' ? new Set([...this.keys, 'magmaViscosity'])
       : app === 'designer' ? new Set([...this.keys, 'waterwayEntry']) : this.keys
     this.kind = app === 'loupe' ? 'loupe' : 'settings'

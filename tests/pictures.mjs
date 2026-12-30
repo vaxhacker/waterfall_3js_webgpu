@@ -73,7 +73,8 @@ export async function checkPictures(page) {
   await launcher(app).choose('input')
   await page.locator('side-chain').getByLabel('Choose source',{exact:true}).waitFor()
   assert.equal(await app.evaluate((el) => el.lab.chain.mode), undefined)
-  await page.locator('side-chain').getByRole('tab',{name:'Response'}).click()
+  await launcher(app).choose('sensor')
+  await page.locator('sensor-studio').getByRole('tab',{name:'Input response'}).click()
   await page.getByText('Detector · Quiet sound response').waitFor()
   console.log(
     'Rendered thumbnails, rapid search, reuse in tours and presets, untouched state and quiet visualizer passed',

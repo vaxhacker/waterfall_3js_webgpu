@@ -11,7 +11,9 @@
 nav {
   flex: none;
   display: flex;
-  gap: clamp(5px, 1.8cqi, 17px);
+  flex-wrap: var(--tab-wrap, nowrap);
+  row-gap: 0;
+  column-gap: clamp(5px, 1.8cqi, 17px);
   border-bottom: var(--ui-stroke, 1px solid #ffffff21);
 }
 button {
@@ -65,6 +67,35 @@ button:hover {
     font-size: var(--ui-detail, 12px);
   }
 }
+/* Keep a six-view instrument in complete rows as the window narrows. */
+:host([balanced]) nav {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 3px;
+  padding: 3px;
+  background: #081920;
+  border: 1px solid #66868e73;
+  border-radius: 7px;
+}
+:host([balanced]) button {
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: normal;
+}
+:host([balanced]) button:hover { background: #34505c; }
+:host([balanced]) button[aria-selected="true"] {
+  background: linear-gradient(#a5ffe2,#62cfbc);
+  color: #0b2924;
+  box-shadow: inset 0 -2px #399480;
+}
+@container (width < 620px) {
+  :host([balanced]) nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@container (width < 304px) {
+  :host([balanced]) nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 @media (forced-colors: active) {
   button[aria-selected="true"] {
     border-color: Highlight;
@@ -86,6 +117,5 @@ slot[name="artwork"] {
 /* Five long labels share three tracks. Keep the two on the second row
    directly under the first two and leave the last track clear. */
 @container (max-width: 455px) {
-  :host([balanced]) nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :host([balanced]) button { min-width: 0; min-height: 40px; white-space: normal; overflow-wrap: anywhere; }
 }

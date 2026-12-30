@@ -1,101 +1,84 @@
 import { html, nothing } from 'lit'
 import { musicTour } from '@waterfallsim/studio/scene/music-tour'
 import { detectorDefaults } from '@waterfallsim/studio/scene/sidechain'
-import { sceneSuggestions, suggestedRoutes } from '@waterfallsim/studio/scene/sidechain-presets'
+import { sceneSuggestions } from '@waterfallsim/studio/scene/sidechain-presets'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { Source } from '@waterfallsim/studio/scene/input-source'
 import { SettingsPanel, emit } from '@waterfallsim/studio/ui/fields'
-import { display, percent, signalName, targetLabel } from '@waterfallsim/studio/ui/input-routing'
-import { detectors, groups, resolve, responses, type Response, type ResponseState, type Scope } from '@waterfallsim/studio/ui/music-choices'
+import { targetLabel } from '@waterfallsim/studio/ui/input-routing'
+import { detectors, groups, resolve, responses, type Response, type ResponseState } from '@waterfallsim/studio/ui/music-choices'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import tools from './styles/input-tools.css'
 import panel from './styles/route-panel.css'
-import pickers from './styles/route-picker.css'
+import selectStyle from './styles/device-select.css'
 import styles from './styles/music-response.css'
 
 export class MusicResponse extends SettingsPanel {
   static override properties = { sensor: { type: Boolean }, base: { attribute: false }, state: { attribute: false }, mode: {} }
-  static override styles = [...super.styles, tools, styles, panel, pickers]
+  static override styles = [...super.styles, tools, styles, panel, selectStyle]
   declare sensor: boolean
   declare base: Settings
   declare state: ResponseState
   declare mode?: Source
 
-  show(name: string) {
+  private choose(name: string) {
     this.state.choose(name)
+    const response = this.state.selected
+    // Choosing a sound response is one undoable edit. A second gesture
+    // is always required before adding routes or changing the picture.
+    if (response?.detector && !matchesRecipe(this.base, response.detector.patch))
+      emit(this, 'input-edit', { name, patch: response.detector.patch })
     this.requestUpdate()
   }
-  private apply(response: Response) {
-    const { patch, audition, music } = resolve(this.base, response, this.state)
+  private map(response: Response, picture = false) {
+    const { patch, audition, music } = resolve(this.base, response, this.state, picture ? 'Include picture' : 'Targets only')
     if (music) this.state.audition = audition
-    emit(this, 'input-edit', { name: response.name, patch })
+    emit(this, 'input-edit', { name: (picture ? 'Look · ' : 'Map · ') + response.name, patch })
   }
-  private plan(response: Response) {
-    const s = this.base
-    const { changed, routes, kept, removed, all } = resolve(s, response, this.state)
-    const scopes: Scope[] = response.detector ? ['Detector only', 'Targets only', 'Detector and targets'] : ['Targets only']
-    if (response.detector?.picture) scopes.push('Include picture')
-    const picture = changed.filter(key => !key.startsWith('chain'))
-    const detector = changed.length - picture.length
-    const any = !!(changed.length || routes.length || removed.length)
-    const label = (key: Parameter) => targetLabel(s, key)
-    return html`<section>
-      <small>${response.description}</small>
-      ${this.sensor && this.mode && this.mode !== 'Water' && !sceneSuggestions.some(r => r.title === response.name)
-        ? html`<small>${this.mode} stays connected. These targets will follow it until you switch to Water.</small>` : nothing}
-      <div class="scope">
-        ${scopes.length > 1 ? html`<label class="route-picker">Apply to
-          <select aria-label="Response scope"
-            @change=${(e: Event) => { this.state.scope = (e.currentTarget as HTMLSelectElement).value as Scope; this.requestUpdate() }}>
-            ${scopes.map(scope => html`<option .selected=${scope === this.state.scope}>${scope}</option>`)}
-          </select>
-        </label>` : nothing}
-        <button class="primary route-key" ?disabled=${!any} @click=${() => this.apply(response)}>Apply response</button>
-      </div>
-      <div class="note" role="status">${any
-        ? this.sensor ? `${routes.length} new or changed targets` : `${detector} detector changes · ${routes.length} new or changed targets · ${picture.length} picture edits` +
-          (removed.length ? ' · ' + removed.length + ' removals' : '')
-        : 'No changes to apply.'}
-      </div>
-      ${this.state.scope === 'Detector only' ? html`<small>Suggested targets · ${suggestedRoutes(s, response)
-        .map(({ key, amount }) => label(key) + ' ' + percent(amount)).join(', ') || 'Already connected'}. Choose Targets only to add them.</small>` : nothing}
-      ${routes.map(key => html`<div class="line"><span>${signalName(all.chainLanes[key] ?? 0, this.mode)} → ${label(key)}</span>
-        <b>${percent(all.routeAmounts[key]?.[16] ?? 1)}</b>${s.routeRanges[key]?.[16] ? ' · replaces saved range' : ''}</div>`)}
-      ${removed.length ? html`<small>Remove previous response from ${removed.map(label).join(', ')}.</small>` : nothing}
-      ${kept.length ? html`<small>Keep linked · ${kept.map(label).join(', ')}</small>` : nothing}
-      ${changed.length ? html`<div class="changes">${changed.map(key => html`<div>
-        <span>${label(key)}</span> <b>${display(key, s[key])} → ${display(key, all[key])}</b>
-      </div>`)}</div>` : nothing}
-    </section>`
+  private mappings(response: Response) {
+    const { routes, removed, kept } = resolve(this.base, response, this.state, 'Targets only')
+    const names = (keys: Parameter[]) => keys.map(key => targetLabel(this.base, key)).join(', ')
+    const picture = response.detector?.picture && resolve(this.base, response, this.state, 'Include picture').changed.length > 0
+    const replacing = removed.length > 0
+    const shared = this.sensor && this.mode && this.mode !== 'Water' && !sceneSuggestions.some(r => r.title === response.name)
+    return html`<div class="mapping">
+      <small role="status">
+        ${routes.length ? 'Suggested controls · ' + names(routes) : kept.length ? 'Mapped · ' + names(kept) : nothing}
+        ${replacing ? 'Replaces mappings for ' + names(removed) + '.' : nothing}
+        ${shared ? this.mode + ' stays connected.' : nothing}
+      </small>
+      ${routes.length || replacing ? html`<button class="route-key" @click=${() => this.map(response)}>Map controls</button>` : nothing}
+      ${picture ? html`<button class="route-key" aria-description=${response.description}
+        @click=${() => this.map(response, true)}>Map and change picture</button>` : nothing}
+    </div>`
   }
   protected override render() {
-    const base = this.base
-    const current = detectors.find(r => matchesRecipe(base, r.detector!.patch))
     const selected = this.state.selected
     if (this.sensor) return html`<details>
       <summary>Route presets</summary>
       <div class="suggestions">${responses.filter(r => r.group === 'Water and scene').map(r =>
         html`<button class="route-key" aria-pressed=${selected === r}
-          @click=${() => this.show(selected === r ? '' : r.name)}>${r.name}</button>`)}
+          @click=${() => this.choose(selected === r ? '' : r.name)}>${r.name}</button>`)}
       </div>
-      ${selected ? this.plan(selected) : nothing}
+      ${selected ? this.mappings(selected) : nothing}
     </details>`
+    const active = selected?.detector && matchesRecipe(this.base, selected.detector.patch)
+      ? selected : detectors.find(r => matchesRecipe(this.base, r.detector!.patch))
     const shown = groups.filter(name => name !== 'Water and scene')
-    return html`<div class="line"><strong>Response</strong><small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small></div>
-      <label class="route-picker">Response preset
-        <select aria-label="Response preset" aria-description="Review suggested changes before adding or replacing routes."
-          @change=${(e: Event) => this.show((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="" .selected=${!selected}>Choose a response…</option>
-          ${shown.map(name => html`<optgroup label=${name}>${responses.filter(r => r.group === name)
-            .map(r => html`<option value=${r.name} .selected=${selected === r}>${r.name}</option>`)}</optgroup>`)}
+    return html`<div class="presets">
+      <label class="select">Response preset
+        <select aria-label="Response preset" aria-description="Change how Sens0R follows sound. Keep existing mappings and picture."
+          @change=${(e: Event) => this.choose((e.currentTarget as HTMLSelectElement).value)}>
+          <option disabled value="" .selected=${!active}>${matchesRecipe(this.base, detectorDefaults) ? 'Default' : 'Custom'}</option>
+          ${shown.map(name => html`<optgroup label=${name === 'Detector presets' ? 'Sound' : name}>${responses.filter(r => r.group === name)
+            .map(r => html`<option value=${r.name} .selected=${active === r}>${r.name}</option>`)}</optgroup>`)}
         </select>
       </label>
-      ${selected ? this.plan(selected) : nothing}
-      <section>
-        <strong>Music tour</strong>
-        <small>Loads seven scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
-        <button @click=${() => emit(this, 'play-tour', musicTour)}>Play ${musicTour.name}</button>
-      </section>`
+      <button class="link" aria-label=${'Play ' + musicTour.name}
+        aria-description="Play a seven-scene tour with the current input. Sidechain depth controls how far the scene moves."
+        @click=${() => emit(this, 'play-tour', musicTour)}>Play music tour</button>
+    </div>
+    ${active ? this.mappings(active) : nothing}`
   }
 }
 customElements.define('music-response', MusicResponse)

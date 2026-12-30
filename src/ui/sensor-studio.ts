@@ -14,7 +14,13 @@ import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
 import { contactKeys, sensorKeys } from '@waterfallsim/studio/ui/sensor-layout'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { chainKeys } from '@waterfallsim/studio/scene/sidechain-design'
 import '@waterfallsim/studio/ui/environmental'
+import { ResponseState } from '@waterfallsim/studio/ui/music-choices'
+import type { InputTargets } from '@waterfallsim/studio/ui/input-targets'
+import '@waterfallsim/studio/ui/input-response'
+import '@waterfallsim/studio/ui/music-response'
+import '@waterfallsim/studio/ui/input-targets'
 import '@waterfallsim/studio/ui/sensor-screen'
 import '@waterfallsim/studio/ui/picture-sampler'
 import '@waterfallsim/studio/ui/studio-tabs'
@@ -24,11 +30,16 @@ import styles from './styles/sensor-studio.css'
 const tabs = [
   { id: 'Signals', help: 'Choose a scene reading. Follow its strength or get a pulse per event.' },
   { id: 'Matrix', help: 'Choose what to map and edit all connections, including picture readings.' },
+  { id: 'Input response', help: 'Turn the selected input into levels and triggers. Tune sensitivity and timing. Map suggested controls separately.' },
   { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
   { id: 'Water pickup', help: 'Set water volume and tone response to a mapped signal. Adjust the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
 type View = (typeof tabs)[number]['id']
+
+// Keep auditions with this scene's undo history, even if its window is reopened.
+const responses = new WeakMap<object, { mix: number, water: number, scene: ResponseState, input: ResponseState }>()
+
 export class SensorStudio extends RouteEditor {
   static override properties = {
     authored: { attribute: false }, preview: { type: Boolean }, lane: { state: true },
@@ -49,7 +60,7 @@ export class SensorStudio extends RouteEditor {
     this.lane = 4
     this.view = 'Signals'
     this.compactSliders = true
-    new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.preview,
+    new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.preview && this.view !== 'Input response',
       () => {
         const pictures = isPictureLane(this.lane)
         if (this.unwatch && this.watchesPictures === pictures) return
@@ -58,6 +69,20 @@ export class SensorStudio extends RouteEditor {
         this.unwatch = this.chain?.watchScene(pictures)
       },
       () => { this.unwatch?.(); this.unwatch = undefined })
+  }
+  private get responses() {
+    let state = responses.get(this.editor)
+    if (!state) {
+      state = { mix: 100, water: 100, scene: new ResponseState(), input: new ResponseState() }
+      responses.set(this.editor, state)
+    }
+    return state
+  }
+  private get targets() { return this.renderRoot.querySelector<InputTargets>('input-targets') }
+  protected override escape() {
+    if (!this.targets?.editing) return false
+    void this.targets.back()
+    return true
   }
   protected override get base() { return this.authored ?? super.base }
   protected override get editName() {
@@ -93,7 +118,7 @@ export class SensorStudio extends RouteEditor {
   async reveal(field: Field) {
     if (!(sensorKeys as readonly string[]).includes(field)) return false
     await this.updateComplete
-    this.selectView(field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
+    this.selectView((chainKeys as readonly string[]).includes(field) ? 'Input response' : field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
       : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup')
     await this.updateComplete
     return revealSetting(this, field)
@@ -145,11 +170,11 @@ export class SensorStudio extends RouteEditor {
         <path d="M1 24h6l7-20 8 20 5-13 5 13 8-20 7 20h4"></path>
         <path d="M1 16h6m40 0h4M1 8h4m42 0h4"></path>
       </svg>Sens<b>0</b>R</div>
-      <div class="field-name">${picture ? 'Color sidechain' : this.view === 'Matrix' ? 'Routing matrix' : pickup ? 'Water input' : 'Field monitor'}</div>
+      <div class="field-name">${picture ? 'Color sidechain' : this.view === 'Matrix' ? 'Routing matrix' : this.view === 'Input response' ? 'Input response' : pickup ? 'Water input' : 'Field monitor'}</div>
       ${picture ? html`<div class="connection"><span class="spectrum"></span>
         <strong>Scene picture</strong></div>` : html`
       <div class="connection">
-        ${pickup || mode ? html`<strong role="status" data-tip=${label}>${label}</strong>` : nothing}
+        ${pickup || mode || this.view === 'Input response' ? html`<strong role="status" data-tip=${label}>${label}</strong>` : nothing}
         ${shared && pickup ? html`<small>${mode ? count : shared + ' waiting'}</small>` : nothing}
       </div>
       ${pickup ? html`<button class="connect" ?disabled=${busy || !c} data-tip=${tip} aria-description=${tip}
@@ -216,7 +241,7 @@ export class SensorStudio extends RouteEditor {
     </div>`
   }
   private pickup() {
-    const state = this.editor.processing
+    const state = this.responses
     const saved = this.base.senseFalls
     const s = this.settings
     const water = this.chain?.mode === 'Water'
@@ -254,6 +279,15 @@ export class SensorStudio extends RouteEditor {
       ${!s.senseRadius ? html`<small>Whole scene · X and Z idle at zero radius.</small>` : nothing}`
   }
 
+  private inputResponse() {
+    const c = this.chain
+    return html`<section class="deck response">
+      <response-meter .chain=${c} .settings=${this.settings} .version=${this.version} .paused=${this.paused}></response-meter>
+      <music-response .base=${this.base} .mode=${c?.mode} .state=${this.responses.input}></music-response>
+      <input-response .chain=${c} .base=${this.base} .settings=${this.settings}
+        .state=${this.responses} .version=${this.version} .pins=${this.pins}></input-response>
+    </section>`
+  }
   private matrix() {
     return html`<section class="matrix">
       <input-targets matrix .initial=${this.lane} .version=${this.version}
@@ -277,15 +311,16 @@ export class SensorStudio extends RouteEditor {
         .inputOnly=${this.setup} .savedOnly=${this.setup && !water}
         .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}></input-targets>
       ${glue.map(g => html`<small>${g.name} · ${signalName(g.lane, this.chain?.mode)}</small>`)}
-        ${this.view === 'Synesthesia' ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>`}
+        ${this.view === 'Synesthesia' ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.responses.scene}></music-response>`}
     </section>`
   }
   protected override render() {
     return html`<article>
       ${this.connectionBar()}
-      <studio-tabs label="${appTitles.sensor} controls" .tabs=${tabs} .selected=${this.view}
+      <studio-tabs balanced label="${appTitles.sensor} controls" .tabs=${tabs} .selected=${this.view}
         @change-view=${(e: CustomEvent<View>) => this.selectView(e.detail)}>
-        ${this.view === 'Matrix' ? keyed(this.editor, this.matrix()) : html`
+        ${this.view === 'Matrix' ? keyed(this.editor, this.matrix())
+          : this.view === 'Input response' ? keyed(this.editor, this.inputResponse()) : html`
         ${this.setup ? nothing : html`<sensor-screen .editor=${this.editor} .base=${this.base} .chain=${this.chain} .settings=${this.settings}
           .mask=${sceneMask(this.base)} .lane=${this.lane} .paused=${this.paused}
           @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`}

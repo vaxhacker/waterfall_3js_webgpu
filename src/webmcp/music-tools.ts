@@ -11,7 +11,7 @@ import { pagination, named, object, oneOf, page, query, reads, text } from '@wat
 const tracks: readonly TrackId[] = ['Master', ...channelIds]
 const trackNames = tracks.map(trackName)
 const readTrack = (args: Args) => tracks[trackNames.indexOf(oneOf(args, 'track', trackNames))]!
-/** Remembers the last look, so the next one replaces it as in the Input window. */
+/** Remembers the last look, so the next one replaces it as in Sens0R. */
 const state = new ResponseState()
 
 const searchResponses = (words: string) => responses.filter(({ name, description, group }) =>
@@ -56,9 +56,7 @@ export const musicTools: readonly AgentTool[] = [
       const parts = args.parts === undefined ? response.scope : oneOf(args, 'parts', scopes)
       if (parts !== 'Targets only' && !response.detector) throw Error(`${response.name} has no detector. Use Targets only.`)
       if (parts === 'Include picture' && !response.detector?.picture) throw Error(`${response.name} has no picture of its own. Use Detector and targets.`)
-      state.choose(response.name)
-      state.scope = parts
-      const { patch, audition, music, routes, kept } = resolve(host.settings, response, state)
+      const { patch, audition, music, routes, kept } = resolve(host.settings, response, state, parts)
       if (music) state.audition = audition
       host.change(patch)
       return {

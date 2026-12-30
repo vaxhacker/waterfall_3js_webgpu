@@ -94,7 +94,7 @@
   border-radius: 6px;
   box-shadow: inset 0 1px 3px #000, 0 1px 1px #fffffa;
 }
-device-power {
+.case device-power {
   --desk-pick-text: #fff6e8;
   --desk-pick: transparent;
   --desk-button-surface: transparent;
@@ -110,12 +110,12 @@ device-power {
   box-shadow: inset 0 1px 1px #fff7, 0 2px 1px #050607;
   font-weight: 700;
 }
-device-power:active { transform: translateY(1px); box-shadow: inset 0 1px 3px #020304; }
+.case device-power:active { transform: translateY(1px); box-shadow: inset 0 1px 3px #020304; }
 @media (forced-colors: active) {
-  device-power:focus-within { outline: 2px solid var(--eq-ink); }
+  .case device-power:focus-within { outline: 2px solid var(--eq-ink); }
 }
-device-power:hover { filter: brightness(1.18); }
-device-power::after {
+.case device-power:hover { filter: brightness(1.18); }
+.case device-power::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -128,7 +128,7 @@ device-power::after {
   background: radial-gradient(circle at 35% 29%, #b17368, #54120c 25%, #310804 71%, #a15444);
   box-shadow: 0 0 0 2px #141414, 0 1px 1px 2px #ffffff24;
 }
-device-power[data-on]::after {
+.case device-power[data-on]::after {
   background: radial-gradient(circle at 37% 31%, #fff9ce, #ff8272 18%, #ff2315 48%, #c90d00 84%);
   box-shadow: 0 0 0 2px #26110d, 0 0 6px 2px #ff361285;
 }

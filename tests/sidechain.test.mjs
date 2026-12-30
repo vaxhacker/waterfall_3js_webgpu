@@ -11,19 +11,20 @@ const { outputFiles } = await build({
       export { editRoute, setConnection, sidechainConnection } from './src/sim/routing'
       export { routeUnits, routeDestination } from './src/sim/route-units'
       export * from './src/sim/sidechain-presets'
-      export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
       export { logarithmicDial } from './src/sim/dials'
       export { predict, newConnection, projectRoute, signalName } from './src/ui/input-routing'
       export { CameraRig } from './src/sim/camera'
-      export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
+      export { shareURL, readShare } from './src/sim/share'
+      export { sceneJSON, restoreScene, validateSettings, readTourPatch } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
       export { defaults, presets, preset, controls, copySettings, draftFrame, materializeFrame } from './src/sim/settings'
       export { compressorRecipes } from './src/sim/input-compressor'
       export { visualizers } from './src/sim/visualizer'
       export { soundIntoLight } from './src/sim/visualizer-tour'
       export { applyPatch } from './src/sim/recipe'
-      export { modulate, liveSettings, renderSettings, retune, retuneEdit } from './src/sim/modulation'
+      export { canMap } from './src/sim/macros'
+      export { assignable, editMapping, modulate, liveSettings, renderSettings, retune, retuneEdit } from './src/sim/modulation'
       export { airState } from './src/sim/environment'
     `,
     resolveDir: process.cwd(),
@@ -47,7 +48,6 @@ const {
   predict, newConnection, projectRoute, signalName,
   controls,
   ChainFollower,
-  InputCheck,
   Sidechain,
   Simulation,
   addChainRoutes,
@@ -57,7 +57,7 @@ const {
   retuneEdit,
   chainAdvice,
   chainControls,
-  chainDefaults,
+  chainDefaults, chainKeys, inputDeviceKeys, assignable, editMapping, canMap,
   chainPresets,
   MusicAudition,
   musicResponses,
@@ -77,7 +77,7 @@ const {
   renderSettings,
   materializeFrame,
   modulate,
-  restoreScene,
+  restoreScene, readTourPatch, shareURL, readShare,
   sceneJSON,
   suggestedRoutes,
   validateSettings,
@@ -365,12 +365,6 @@ class TestContext {
   createMediaStreamSource() {
     return this.source
   }
-  async decodeAudioData(data) {
-    return data
-  }
-  createBufferSource() {
-    return Object.assign(this.source, { start() {} })
-  }
   async resume() {}
   async close() {
     this.closed = true
@@ -513,43 +507,63 @@ test('only external inputs can insert dynamics, with a real bypass and two silen
   const track = new EventTarget()
   track.stop = () => {}
   devices.navigator = { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) } }
-  for (const mode of ['Mic', 'File']) {
-    await chain.connect(mode, { name: 'quiet.wav', arrayBuffer: async () => new ArrayBuffer(8) })
-    assert.equal(chain.mode, mode)
-    const ctx = contexts.at(-1)
-    const [node] = ctx.compressors
-    ctx.checkGraph()
-    assert.deepEqual(
-      ['threshold', 'ratio', 'attack', 'release', 'knee'].map((k) => node[k].value),
-      [-37, 4, 0.014, 0.36, 7],
-    )
-    const trim = ctx.edges.find(([from]) => from === node)[1]
-    close(trim.gain.value, 10 ** -0.3)
-    assert.ok(ctx.edges.some(([a, b]) => a === trim && b === ctx.filters[0]))
-    assert.equal(chain.reduction, 11.75)
-    const wetCount = ctx.edges.length
-    for (let i = 0; i < 4; i++) {
-      chain.tick({ ...base, chainCompress: false }, 0.02)
-      assert.equal(ctx.edges.length, wetCount - 2)
-      assert.ok(!ctx.edges.some(([a, b]) => [node, trim].includes(a) || [node, trim].includes(b)))
-      assert.equal(chain.reduction, 0)
-      ctx.checkGraph()
-      chain.tick(base, 0.02)
-      ctx.checkGraph()
-      assert.equal(chain.reduction, 11.75)
-      assert.equal(ctx.compressors.length, 1)
-    }
-    for (let i = 0; i < 4; i++) chain.tick({ ...base, chainCompThreshold: -16 }, 0.1)
-    assert.deepEqual(node.threshold.changes.at(-1), [-16, 1, 0.012])
-    assert.equal(node.threshold.changes.length, 2)
-    chain.disconnect()
+  await chain.connect('Mic')
+  assert.equal(chain.mode, 'Mic')
+  const ctx = contexts.at(-1)
+  const [node] = ctx.compressors
+  ctx.checkGraph()
+  assert.deepEqual(
+    ['threshold', 'ratio', 'attack', 'release', 'knee'].map((k) => node[k].value),
+    [-37, 4, 0.014, 0.36, 7],
+  )
+  const trim = ctx.edges.find(([from]) => from === node)[1]
+  close(trim.gain.value, 10 ** -0.3)
+  assert.ok(ctx.edges.some(([a, b]) => a === trim && b === ctx.filters[0]))
+  assert.equal(chain.reduction, 11.75)
+  const wetCount = ctx.edges.length
+  for (let i = 0; i < 4; i++) {
+    chain.tick({ ...base, chainCompress: false }, 0.02)
+    assert.equal(ctx.edges.length, wetCount - 2)
+    assert.ok(!ctx.edges.some(([a, b]) => [node, trim].includes(a) || [node, trim].includes(b)))
     assert.equal(chain.reduction, 0)
-    assert.equal(ctx.closed, true)
-    assert.equal(ctx.edges.length, 0)
+    ctx.checkGraph()
+    chain.tick(base, 0.02)
+    ctx.checkGraph()
+    assert.equal(chain.reduction, 11.75)
+    assert.equal(ctx.compressors.length, 1)
   }
+  for (let i = 0; i < 4; i++) chain.tick({ ...base, chainCompThreshold: -16 }, 0.1)
+  assert.deepEqual(node.threshold.changes.at(-1), [-16, 1, 0.012])
+  assert.equal(node.threshold.changes.length, 2)
+
+  // The two visible gauges borrow the raw node and the last device,
+  // independently of the detector filters. Repaints reuse both taps.
+  const outgoing = node => ctx.edges.filter(([from]) => from === node).length
+  const raw = outgoing(ctx.source)
+  for (let i = 0; i < 3; i++) {
+    close(chain.incoming.peak, 0.5)
+    close(chain.processed.peak, 0.5)
+    assert.equal(outgoing(ctx.source), raw + 1)
+    assert.equal(outgoing(trim), 2)
+  }
+  chain.tick({ ...base, chainCompress: false }, 0.02)
+  assert.equal(outgoing(trim), 0)
+  const end = ctx.edges.find(([, to]) => to === ctx.filters[0])[0]
+  const dry = outgoing(end)
+  close(chain.processed.peak, 0.5)
+  assert.equal(outgoing(end), dry + 1)
+  chain.releaseMeter()
+  assert.equal(ctx.edges.length, wetCount - 2)
+  assert.equal(outgoing(ctx.source), raw)
+  chain.tick(base, 0.02)
+  close(chain.processed.peak, 0.5)
+  chain.disconnect()
+  assert.equal(chain.reduction, 0)
+  assert.equal(ctx.closed, true)
+  assert.equal(ctx.edges.length, 0)
 })
 
-test('local file and mic stay silent and a late mic grant cannot replace another input', async () => {
+test('a late mic test cannot replace a connected microphone or leak a track', async () => {
   const contexts = []
   devices.AudioContext = class extends TestContext {
     constructor() {
@@ -557,12 +571,8 @@ test('local file and mic stay silent and a late mic grant cannot replace another
       contexts.push(this)
     }
   }
-  const track = new EventTarget()
-  let stopped = 0
-  track.stop = () => {
-    stopped++
-  }
-  const stream = { getTracks: () => [track] }
+  const tracks = []
+  const stopped = []
   let grant
   const permissions = []
   devices.navigator = {
@@ -570,7 +580,10 @@ test('local file and mic stay silent and a late mic grant cannot replace another
       getUserMedia(options) {
         permissions.push(options)
         return new Promise((resolve) => {
-          grant = () => resolve(stream)
+          const track = new EventTarget()
+          track.stop = () => stopped.push(track)
+          tracks.push(track)
+          grant = () => resolve({ getTracks: () => [track] })
         })
       },
     },
@@ -578,23 +591,26 @@ test('local file and mic stay silent and a late mic grant cannot replace another
   const chain = new Sidechain(() => undefined)
   for (const { patch } of chainPresets) chain.tick(patch, 1 / 60)
   assert.deepEqual([permissions.length, contexts.length, chain.value], [0, 0, 0])
-  const waiting = chain.connect('Mic')
+  const waiting = chain.testMic('old')
   await Promise.resolve()
   assert.equal(permissions.length, 1)
-  await chain.connect('File', { name: 'test.wav', arrayBuffer: () => new ArrayBuffer(16) })
-  assert.equal(permissions.length, 1)
-  contexts[1].checkGraph()
+  const stale = grant
+  const first = chain.connect('Mic', 'desk')
+  assert.equal(permissions.length, 2)
   grant()
+  await first
+  contexts[1].checkGraph()
+  stale()
   await waiting
-  assert.equal(stopped, 1)
+  assert.deepEqual(stopped, [tracks[0]])
   assert.equal(contexts[0].closed, true)
-  assert.equal(chain.mode, 'File')
+  assert.equal(chain.mode, 'Mic')
   chain.tick(chainDefaults, 0.1)
   assert.ok(chain.level > 0)
   const connecting = chain.connect('Mic')
   await Promise.resolve()
   assert.ok(chain.level > 0)
-  assert.equal(chain.mode, 'File')
+  assert.equal(chain.mode, 'Mic')
   assert.equal(chain.pending, 'Mic')
   assert.equal(contexts[1].closed, false)
   grant()
@@ -603,8 +619,9 @@ test('local file and mic stay silent and a late mic grant cannot replace another
   assert.equal(chain.level, 0)
   contexts[2].checkGraph()
   assert.equal(chain.mode, 'Mic')
-  track.dispatchEvent(new Event('ended'))
-  assert.equal(stopped, 2)
+  assert.deepEqual(stopped, tracks.slice(0, 2))
+  tracks[2].dispatchEvent(new Event('ended'))
+  assert.deepEqual(stopped, tracks)
   assert.equal(chain.mode, undefined)
   assert.equal(contexts[2].closed, true)
 })
@@ -923,20 +940,76 @@ test('music attacks keep moving right through a loud peak, even on maxed-out dia
   }
 })
 
-test('split EQ settings and routes survive saves without capturing a live monitor', () => {
+test('input processing and detection are scene values, never automation destinations', () => {
+  const wiring = { routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
+  const keys = [...inputDeviceKeys, ...chainKeys].filter(key => key in controls)
+  for (const key of keys) {
+    assert.equal(assignable(key), false, key)
+    assert.equal(canMap(key), false, key)
+    for (const bit of [1, 2, 4, 8, 16]) {
+      assert.throws(() => setConnection(wiring, key, bit, true), /Invalid route destination/, key)
+      assert.throws(() => editMapping(wiring, { key, bit, amount: 1 }), /Invalid route destination/, key)
+    }
+  }
+  for (const key of ['chainLinks', 'audioEqAGain', 'spray']) assert.ok(assignable(key), key)
+  assert.deepEqual(addChainRoutes(wiring, { suggestions: { chainDepth: .5, spray: .5 } }).routes, { spray: 16 })
+  const s = { ...defaults, chainEqAGain: 4.5, chainCompThreshold: -26, chainGain: 9, chainDepth: 62,
+    depthA: 60, phaseA: 90, shapeA: 'Sine', routes: Object.fromEntries(keys.map(k => [k, 31])) }
+  for (const frame of [modulate(s, 0, .7), renderSettings(s, { time: 0, signalTime: 0 }, .7)])
+    for (const key of keys) assert.equal(frame[key], s[key], key)
+})
+
+test('an old linked input cannot move the response through a macro or Octopus arm', () => {
+  const target = (key, low, high) => ({ key, at: 50, home: defaults[key], low, high, curve: 1 })
+  const spray = target('spray', 5, 60)
+  const macroMap = Array.from({ length: 8 }, (_, i) => ({
+    label: 'Dial ' + (i + 1), targets: i ? [] : [target('chainDepth', 0, 100), spray],
+  }))
+  const octopus = { source: 'octopusInput', targets: [target('chainGain', 0, 20)] }
+  const old = { ...defaults, macroMap, macro1: 50, octopus, octopusInput: 50 }
+  const next = applyPatch(old, { macro1: 100, octopusInput: 100 })
+  assert.equal(next.chainGain, old.chainGain)
+  assert.equal(next.chainDepth, old.chainDepth)
+  assert.equal(next.spray, 60)
+  const restored = validateSettings(old)
+  assert.deepEqual(restored.macroMap[0].targets, [spray])
+  assert.deepEqual(restored.octopus, defaults.octopus)
+  const formerSource = { source: 'chainGain', targets: [spray] }
+  assert.deepEqual(validateSettings({ ...defaults, octopus: formerSource }).octopus, defaults.octopus)
+  assert.throws(() => validateSettings({ ...old, routes: { chainUnknown: 1 } }), /Invalid LFO route/)
+})
+
+test('old input assignments are dropped without losing scene values, output EQ routes or outgoing SC', async () => {
   const s = {
     ...defaults,
     audioEqMode: 1, audioEqWidth: 114, audioEqSideBType: 3, audioEqSideBQ: 8.5,
     chainEqMode: 2, chainEqSideHOn: 1, chainEqSideHType: 4, chainEqSideHHz: 480,
     depthA: 10, shapeA: 'Sine', phaseA: 90,
-    routes: { audioEqSideBHz: 1, chainEqSideHQ: 16 },
+    chainCompress: true, chainCompThreshold: -27, chainGain: 12, chainDepth: 53,
+    routes: { audioEqSideBHz: 1, spray: 16 },
+    routeAmounts: { spray: { 16: .42 } }, chainLanes: { spray: 2 },
   }
+  const obsolete = {
+    ...s,
+    routes: { ...s.routes, chainEqSideHQ: 16, chainCompThreshold: 2, chainGain: 1, chainDepth: 16 },
+    routeAmounts: { ...s.routeAmounts, chainEqSideHQ: { 16: .7 }, chainAttack: { 1: .2 } },
+    routeRanges: { chainGain: { 1: { min: -2, max: 12, scale: 50, curve: 1 } } },
+    chainLanes: { ...s.chainLanes, chainEqSideHQ: 2 },
+  }
+  assert.deepEqual(validateSettings(obsolete), s)
   const frame = modulate(s, 0, 0.2)
-  assert.ok(frame.audioEqSideBHz > s.audioEqSideBHz && frame.chainEqSideHQ > s.chainEqSideHQ)
+  assert.ok(frame.audioEqSideBHz > s.audioEqSideBHz && frame.spray > s.spray)
   assert.equal(frame.audioEqBHz, s.audioEqBHz)
   assert.equal(frame.chainEqHQ, s.chainEqHQ)
-  const encoded = sceneJSON(s, new CameraRig(), new Simulation(), 0)
-  assert.deepEqual(restoreScene(encoded, new CameraRig(), new Simulation()).settings, s)
+  const encoded = sceneJSON(obsolete, new CameraRig(), new Simulation(), 0)
+  const restored = restoreScene(encoded, new CameraRig(), new Simulation()).settings
+  assert.deepEqual(restored, s)
+  const link = new URL(await shareURL(encoded, 'https://example.test/'))
+  assert.deepEqual(restoreScene(await readShare(link.hash), new CameraRig(), new Simulation()).settings, s)
+  const patch = readTourPatch({ $mix: 1, chainGain: 12, routes: obsolete.routes, chainLanes: obsolete.chainLanes })
+  assert.equal(patch.chainGain, 12)
+  assert.deepEqual(patch.routes, s.routes)
+  assert.deepEqual(patch.chainLanes, s.chainLanes)
   assert.doesNotMatch(encoded, /(?:audio|chain)Eq(?:Scope|Solo|Monitor)/)
   const old = { ...defaults, audioEqAGain: 2, chainEqCHz: 1100, chainEqCGain: -5 }
   for (const key of Object.keys(old)) {
@@ -948,21 +1021,79 @@ test('split EQ settings and routes survive saves without capturing a live monito
   assert.equal(legacy.audioEqMode + legacy.chainEqMode + legacy.chainEqGOn + legacy.audioEqHOn, 0)
 })
 
-test('the test boost keeps a reading in a scene drawn through a frame', () => {
-  const scene = { ...defaults, chainGain: 6 }
-  const read = (settings) => {
-    const check = new InputCheck(undefined, settings, false)
-    check.boost = 18
-    const boosted = check.calibrated(settings)
-    for (let i = 0; i < 30; i++) check.follower.sample(boosted, 0.05, 0.1, 1 / 60)
-    return [boosted.chainGain, check.level, check.input]
+test('a mic test meters the chain without a detector, permission on load or a second capture on use', async () => {
+  const scene = Object.freeze({ ...defaults, chainCompress: true })
+  const track = new EventTarget()
+  let requests = 0, stops = 0
+  track.stop = () => stops++
+  devices.AudioContext = TestContext
+  devices.navigator = { mediaDevices: { async getUserMedia({ audio }) {
+    requests++
+    assert.equal(audio.deviceId.exact, 'desk')
+    return { getTracks: () => [track] }
+  } } }
+  const chain = new Sidechain(() => undefined, () => scene)
+  for (const removed of ['File', 'Example']) {
+    await chain.connect(removed)
+    assert.equal(chain.mode, undefined)
+    assert.equal(chain.test, undefined)
   }
-  const flat = read(scene)
-  assert.equal(flat[0], 24)
-  assert.ok(flat[1] > 0 && Number.isFinite(flat[2]), String(flat))
-  // Routes, weather and ice hand over a frame, a preset may be frozen.
-  for (const settings of [draftFrame(scene), Object.freeze({ ...scene })]) assert.deepEqual(read(settings), flat)
-  assert.equal(scene.chainGain, 6)
+  assert.equal(requests, 0)
+  await chain.testMic('desk')
+  chain.test.update(draftFrame(scene))
+  close(chain.incoming.peak, .5)
+  close(chain.processed.peak, .5)
+  assert.equal(chain.test.reduction, 11.75)
+  assert.equal(chain.mode, undefined)
+  assert.equal(chain.keyLevel(1), undefined)
+  assert.equal(chain.value, 0)
+  chain.useMic()
+  assert.equal(requests, 1)
+  assert.equal(stops, 0)
+  assert.equal(chain.mode, 'Mic')
+  assert.equal(chain.test, undefined)
+  chain.disconnect()
+  assert.equal(stops, 1)
+})
+
+test('a suspended mic test and failed handoff leave the live input and mapping identity intact', async () => {
+  const contexts = [], stopped = []
+  devices.AudioContext = class extends TestContext {
+    constructor() {
+      super()
+      contexts.push(this)
+    }
+  }
+  devices.navigator = { mediaDevices: { async getUserMedia({ audio }) {
+    const track = new EventTarget()
+    track.stop = () => stopped.push(audio.deviceId.exact)
+    return { getTracks: () => [track] }
+  } } }
+  const chain = new Sidechain(() => undefined)
+  await chain.connect('Mic', 'desk')
+  const live = chain.identity
+  await chain.testMic('other')
+  const candidate = contexts[1]
+  candidate.state = 'suspended'
+  candidate.sampleRate = 48000
+  assert.equal(chain.identity, live)
+  assert.equal(chain.sampleRate, 32000)
+  assert.equal(chain.suspended, false)
+  assert.equal(chain.monitorSuspended, true)
+  candidate.createBiquadFilter = () => { throw Error('graph unavailable') }
+  chain.useMic()
+  assert.deepEqual(stopped, ['other'])
+  assert.equal(candidate.closed, true)
+  assert.equal(chain.test, undefined)
+  assert.equal(chain.testing, undefined)
+  assert.match(chain.error, /Microphone unavailable/)
+  assert.equal(chain.identity, live)
+  assert.equal(chain.monitorSuspended, false)
+  assert.equal(contexts[0].closed, false)
+  chain.tick(chainDefaults, 0.1)
+  assert.ok(chain.level > 0)
+  chain.disconnect()
+  assert.deepEqual(stopped, ['other', 'desk'])
 })
 
 test('sidechain previews match live motion on all logarithmic destinations', () => {

@@ -105,7 +105,8 @@ import { bindWorks } from '@waterfallsim/studio/scene/headworks'
 import { keepGrown } from '@waterfallsim/studio/scene/moss-growth'
 import { unlinkRiver } from '@waterfallsim/studio/scene/river-link'
 import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
-import { assignable, carryFeedback, modulate, ownPace, retune, retuneEdit, sameControls, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
+import { fixedSceneControl } from '@waterfallsim/studio/scene/destinations'
+import { carryFeedback, modulate, ownPace, retune, retuneEdit, sameControls, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
 import type { Reading } from '@waterfallsim/studio/graphics/probe'
 import { landscapes } from '@waterfallsim/studio/graphics/cache'
@@ -162,7 +163,7 @@ import '@waterfallsim/studio/ui/studio-window'
 import { Desktop, type DesktopHost } from '@waterfallsim/studio/ui/desktop'
 import type { SensorStudio } from '@waterfallsim/studio/ui/sensor-studio'
 import '@waterfallsim/studio/ui/sidechain'
-import type { InputDestination, SideChain } from '@waterfallsim/studio/ui/sidechain'
+import type { SideChain } from '@waterfallsim/studio/ui/sidechain'
 import { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
 import type { SentSurge } from '@waterfallsim/studio/ui/lip-launcher'
 import type { PoolTap } from '@waterfallsim/studio/ui/pool-basin'
@@ -192,7 +193,7 @@ import '@waterfallsim/studio/ui/image-preview'
 import type { ImagePreview } from '@waterfallsim/studio/ui/image-preview'
 import type { SceneStudio, StudioMode } from '@waterfallsim/studio/ui/studio'
 
-type InputJump = InputDestination | { picture: number | null } | { matrix: true }
+type InputJump = Field | null | { target: Parameter } | { picture: number | null } | { matrix: true }
 const keptMixHint = 'Mix kept · Select A/B to adjust it'
 const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 /** The page was reloaded or reached with Back or Forward, so its link has been followed before. */
@@ -200,7 +201,7 @@ const cameBack = () => performance.getEntriesByType('navigation').some((entry) =
   entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
 /** What is built once for a whole scene. */
-const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(key) && !framingKeys.some((framing) => framing === key))
+const rock = (Object.keys(controls) as Parameter[]).filter((key) => fixedSceneControl(key) && !framingKeys.some((framing) => framing === key))
 /** Whether this chooses something that stays in its scene with all it brings. */
 const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
 
@@ -2649,7 +2650,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     return html`<instrument-menu ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
       .extensions=${this.desktop.apps} @open-extension=${(event: CustomEvent<string>) => this.desktop.open(event.detail)}
       .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
-      .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
+      .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .inputSource=${this.lab.chain.mode} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
       @manage-presets=${(event: CustomEvent<AppId>) => this.managePresets(event.detail)}

@@ -753,6 +753,7 @@ const settings = bench(async (page) => {
           [at('SideFType')]: 0,
         }
         eq.authored = eq.settings
+        if (eq.compact) eq.selectBand(at('AHz'))
         await eq.updateComplete
         const picker = eq.shadowRoot.querySelector('select[aria-label="EQ band"]')
         for (const lane of [0, 1]) {
@@ -932,7 +933,6 @@ const settings = bench(async (page) => {
     await input.updateComplete
     await collect(input.shadowRoot)
     for (const field of [
-      'chainDepth',
       'chainCompAttack',
       'chainEqDGain',
     ]) {
@@ -1161,7 +1161,7 @@ const settings = bench(async (page) => {
       }
       if (app === 'sensor') {
         const sensor = view.shadowRoot.querySelector('sensor-studio')
-        for (const field of ['senseFalls', 'senseDrops', 'pictureHue',
+        for (const field of ['senseFalls', 'senseDrops', 'pictureHue', 'chainDepth',
           'audioResponse', 'audioWaterTone', 'audioWaterMuteLevel', 'audioWaterMuteTone']) {
           if (!await sensor.reveal(field)) issues.push('Sens0R jump to ' + field)
           await collect(sensor.shadowRoot)

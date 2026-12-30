@@ -1,5 +1,5 @@
 import { mixReading, readMix } from '@waterfallsim/studio/scene/signal-mix'
-import { retiredSetting } from '@waterfallsim/studio/scene/legacy'
+import { manualInput, retiredDestination } from '@waterfallsim/studio/scene/destinations'
 import { legacyConverterKey } from '@waterfallsim/studio/scene/converter-design'
 import { availableTarget, canMap, rangedTarget, readTarget, targetValue } from '@waterfallsim/studio/scene/macros'
 import type { Held } from '@waterfallsim/studio/scene/drivers'
@@ -28,12 +28,12 @@ export function readOctopus(value: unknown): Octopus {
   if (typeof source !== 'string' || !Array.isArray(targets) || targets.length > octopusLimit)
     throw Error('Invalid Octopus input or arm count')
   const mix = 'mix' in value ? readMix(value.mix) : undefined
-  const input = retiredSetting(source) ? emptyOctopus.source : source
+  const input = retiredDestination(source) ? emptyOctopus.source : source
   // Stored legacy filter assignments remain readable without appearing in the picker.
   if (!octopusSource(input) && !(legacyConverterKey(input) && canMap(input))) throw Error('Invalid Octopus input or arm count')
   const used = new Set<string>()
   const arms = Array.from(targets).flatMap(item => {
-    if (retiredSetting(item?.key)) return []
+    if (retiredDestination(item?.key)) return []
     const target = readTarget(item, used)
     if (!octopusTarget(target.key, input) && !(legacyConverterKey(target.key) && target.key !== input)) throw Error('Invalid Octopus destination')
     return [target]
@@ -87,6 +87,7 @@ export function editOctopus(base: Settings, next: Settings, patch: Partial<Setti
   const at = moving ? position(next, source) : from
   let arms: MacroTarget[] | undefined
   for (const [i, t] of targets.entries()) {
+    if (manualInput(t.key)) continue
     // A second hand can move the source while this child is held. Its
     // saved pivot must never become the live value captured on press.
     const named = patch[t.key] !== undefined
@@ -153,6 +154,7 @@ export function playOctopus(
     // Mixed lanes map directly from zero to one. Keep manual pivots
     // intact so bypass and removing the mixer reveal the authored scene.
     for (const target of targets) {
+      if (manualInput(target.key)) continue
       const value = pictureTarget(target.key) ? sample.value : sample.safe
       if (value !== undefined)
         frame[target.key] = targetValue({ ...target, at: 0, home: target.low }, 100 * value, false)
@@ -170,6 +172,7 @@ export function playOctopus(
   // Notes, pitches and scores still hear the ordinary input.
   const pattern = sequenced === undefined ? undefined : 100 * settingScale(source).to(sequenced)
   for (const target of targets) {
+    if (manualInput(target.key)) continue
     const value = pattern !== undefined && patternTarget(target.key) ? pattern
       : safe !== at && !pictureTarget(target.key) ? safe : at
     if (value === from) continue

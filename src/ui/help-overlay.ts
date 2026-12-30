@@ -44,7 +44,7 @@ const help = [
   ['Open the setting on an Explorer row', 'Shift Enter'],
   ['Scene macros', 'K'],
   [windowTitles.mixer ?? appTitles.mixer, 'M · L'],
-  ['Input and sidechain', 'O'],
+  ['Input', 'O'],
   [`${appTitles.color} · color EQ, palette, tone and zones`, 'G'],
   [`${appTitles.loupe} · click to pin, wheel to zoom`, '7'],
   ['Open the focused tool editor', 'Hold · ↓'],

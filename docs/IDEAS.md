@@ -194,7 +194,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 [Four patches to try](audio/ENVIRONMENT-INSTRUMENT.md) · [Recreate Living Score](LIVING-SCORE.md)
 
-- E01 | Live | Use a shared browser tab with audio, mic, loopback or file to drive the picture. Simulator sound can stay off.
+- E01 | Live | Use a shared browser tab with audio, mic or loopback to drive the picture. Simulator sound can stay off.
 - E02 | Live | Use gate, thresholds, attack, hold, release, compression, equalization, band selection and adaptive music sensitivity.
 - E03 | Requested | Put source, input test, processing and mapped destinations together. Let someone verify incoming audio before changing a scene.
 - E04 | Pick | Show a moving trace from a specific impact to the receiving instrument, filter and final meter. Explain ignored events beside the trace.

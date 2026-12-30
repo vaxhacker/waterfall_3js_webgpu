@@ -223,7 +223,7 @@ The [fixed output stages](../../src/sim/master-output.ts) follow the shared inse
 
 Worklet code runs on the audio thread in a separate scope. Include every helper in the generated source, as the [mic processor](../../src/audio/field/room-processor.ts) does. Exercise the bundled version in Chrome.
 
-[`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
+[`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic and Tab feed analysis only. A mic test feeds the input meters and leaves the live detector alone. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
 
 To trace a silent response, start with [the detector tests](../../tests/sidechain.test.mjs). They cover input isolation, simulated contacts and signed routing.
 

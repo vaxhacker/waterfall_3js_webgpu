@@ -884,7 +884,7 @@ test('live inputs, split bands and scene sensors earn distinct playtest cards', 
   assert.equal(score(bands, water, bands).waterSplit, 0)
   assert.equal(score(route(bands, 'spray', 1, 0)).waterSplit, 2)
   assert.equal(score(route(bands, 'spray', 18)).waterSplit, 2, 'a score lane is not a band')
-  for (const source of ['File', 'Mic', 'Tab', 'Mix']) {
+  for (const source of ['Mic', 'Tab', 'Mix']) {
     const audio = score(bands, { ...water, source })
     assert.equal(audio.audioSplit, 3)
     assert.equal(audio.waterSplit, 0)
@@ -909,7 +909,7 @@ test('live inputs, split bands and scene sensors earn distinct playtest cards', 
 test('a fresh input target still counts when another one was present at load or Start over', () => {
   const start = wire({ ...m.defaults, senseFalls: 100 }, 'mist', 16)
   const second = wire(start, 'spray', 16)
-  for (const source of ['Mic', 'Tab', 'File', 'Mix', 'Water']) {
+  for (const source of ['Mic', 'Tab', 'Mix', 'Water']) {
     const live = { ...loud, source, level: .25 }
     const goal = source === 'Water' ? 'waterInput' : source === 'Mix' ? 'mixInput' : 'externalInput'
     const score = (s, reading = live) => m.signalProgress(s, start, reading)[goal]
@@ -963,7 +963,7 @@ test('playtest combinations require distinct, enabled routes made after loading'
       watch.measure()
       assert.equal(got('band-balance'), false)
     }
-    at.live = { ...loud, source: 'File', level: .2 }
+    at.live = { ...loud, source: 'Tab', level: .2 }
     route('mist', 3, .5)
     assert.equal(got('band-balance'), false)
     route('mist', 3, -.5)
@@ -1244,7 +1244,7 @@ test('three distinct bands need lit, colored lamps and an audible Mix can feed t
   assert.equal(score({}).feedbackLoop, 1)
   assert.equal(score({ audioMixFallsMute: 1 }).feedbackLoop, 0)
   assert.equal(m.signalProgress(s, m.defaults, { ...live, source: 'Water' }).colorOrgan, 0)
-  assert.equal(m.signalProgress(s, m.defaults, { ...live, source: 'File' }).feedbackLoop, 0)
+  assert.equal(m.signalProgress(s, m.defaults, { ...live, source: 'Tab' }).feedbackLoop, 0)
 })
 
 test('reconnect checks the live source and wiring, stone triggers count only enabled destinations', () => {
@@ -1284,7 +1284,7 @@ test('only consecutive foreground seconds count, and reset clears pending playte
   studio(({ watch, at, edit, got, done, progress }) => {
     edit({ routes: { mist: 16 } })
     const sample = time => {
-      at.live = { ...loud, time: time * 2, level: .2, source: 'File', apps: 5 }
+      at.live = { ...loud, time: time * 2, level: .2, source: 'Tab', apps: 5 }
       watch.session(at, time * 1000)
     }
     for (let time = 0; time < 40; time++) sample(time)

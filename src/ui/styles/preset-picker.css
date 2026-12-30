@@ -84,12 +84,13 @@ output {
   border: var(--ui-stroke);
   font-size: var(--ui-label);
 }
+:host([instant]) label { display: var(--preset-label, block); }
 :host([instant]) .picker {
   grid-template-columns: minmax(0, 1fr);
 }
 @container (min-width: 248px) {
   :host([instant]) .picker {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: var(--preset-columns, auto minmax(0, 1fr));
     gap: 8px;
   }
   :host([instant]) :is(label,[part=label]) {

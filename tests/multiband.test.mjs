@@ -278,14 +278,14 @@ test('visual looks replace one another cleanly and undo preserves manual routes,
 test('Music in Three Colours has seven saveable cues, editable intensity and all three lanes on every shot', async () => {
   const tour = m.tours.find((t) => t.name === 'Music in Three Colours')
   assert.equal(tour.cues.length, 7)
-  assert.equal(tour.openMacros, true)
+  assert.ok(!tour.openMacros)
   for (const cue of tour.cues) {
     const s = m.cueSettings(cue, { ...m.defaults, audioLevel: 19 })
     assert.equal(s.audioLevel, 19)
-    assert.equal(s.macroMap[0].label, 'Music intensity')
-    assert.ok(s.macroMap.length >= 8 && s.macroMap.length <= 12)
-    assert.equal(m.applyPatch(s, { macro1: 0 }).chainDepth, 0)
-    assert.equal(m.applyPatch(s, { macro1: 100 }).chainDepth, 100)
+    assert.ok(s.chainDepth > 0)
+    assert.equal(m.applyPatch(s, { macro1: 0 }).chainDepth, s.chainDepth)
+    assert.equal(m.applyPatch(s, { macro1: 100 }).chainDepth, s.chainDepth)
+    assert.equal(m.applyPatch(s, { chainDepth: 0 }).chainDepth, 0)
     const quiet = m.modulate(s, 0, 0)
     for (const id of [1, 2, 3]) {
       const beat = m.modulate(s, 0, { value: 0, lane: (lane) => lane === id ? 0.53 : 0 })

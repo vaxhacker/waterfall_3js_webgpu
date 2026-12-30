@@ -20,6 +20,7 @@ import { readOrbImpacts } from '@waterfallsim/studio/scene/sphere-contacts'
 import { migrateRoom, needsRoomMigration } from '@waterfallsim/studio/scene/room-migration'
 import { inheritStrips } from '@waterfallsim/studio/scene/strip-migration'
 import { palace } from '@waterfallsim/studio/scene/palace'
+import { retiredDestination } from '@waterfallsim/studio/scene/destinations'
 import { activeFields } from '@waterfallsim/studio/scene/legacy'
 import { readLibrary } from '@waterfallsim/studio/scene/macro-library'
 import { readMacroLook } from '@waterfallsim/studio/scene/macro-look'
@@ -469,6 +470,12 @@ export function readAppPatch(input: unknown, allowed: ReadonlySet<string>) {
   return validateFields(fields, keys)
 }
 
+// Strip obsolete connections, including disabled amounts and ranges. Keep
+// the authored input values when reading the same keys at scene level.
+function savedDestinations(value: unknown) {
+  return activeFields(record(value), retiredDestination)
+}
+
 function validateFields(o: Record<string, unknown>, keys: readonly string[]): Partial<Settings> {
   if (o.altarForm === 'Horned skull') o = Object.assign(draftFrame(o as Settings), { altarForm: 'Black star' })
   // Both historical looks map to opposite ends of the same continuous finish.
@@ -528,7 +535,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
         triggers: vector('triggers', 0, 1e6),
       }
     } else if (key === 'chainLanes') {
-      const lanes = value === undefined ? {} : activeFields(record(value))
+      const lanes = value === undefined ? {} : savedDestinations(value)
       for (const [name, lane] of Object.entries(lanes)) {
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter) ||
           typeof lane !== 'number' || lane < 1) throw Error('Invalid sidechain lane')
@@ -536,7 +543,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       }
       result[key] = { ...lanes }
     } else if (key === 'routeAmounts' || key === 'routeRanges') {
-      const amounts = activeFields(record(value ?? {}))
+      const amounts = savedDestinations(value ?? {})
       for (const [name, bits] of Object.entries(amounts)) {
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter))
           throw Error('Invalid route destination')
@@ -548,7 +555,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       }
       result[key] = structuredClone(amounts)
     } else if (key === 'routes') {
-      const routes = activeFields(record(value))
+      const routes = savedDestinations(value)
       for (const [target, mask] of Object.entries(routes))
         if (
           !Object.hasOwn(controls, target) ||

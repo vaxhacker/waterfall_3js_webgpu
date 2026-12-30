@@ -6,7 +6,7 @@ import { addArm, editArm, octopusLimit, octopusTarget, pictureBlocked } from '@w
 import { emptyMix, mixReading, mixSource, type SignalMix } from '@waterfallsim/studio/scene/signal-mix'
 import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
 import type { Settings, Parameter } from '@waterfallsim/studio/scene/settings'
-import type { Request } from '@waterfallsim/studio/scene/input-source'
+import type { Source } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { signalName } from '@waterfallsim/studio/ui/input-routing'
@@ -30,7 +30,7 @@ export class OctopusMix extends LitElement {
   declare base: Settings
   declare live: Settings
   declare device?: object
-  declare mode?: Request
+  declare mode?: Source
   declare editing?: Parameter
   declare private picking: boolean
 

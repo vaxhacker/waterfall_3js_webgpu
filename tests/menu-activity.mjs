@@ -51,16 +51,21 @@ export async function checkMenuActivity(page) {
     await menu.evaluate(el => { el.kept = el.audio; el.audio = undefined })
     assert.equal(await lit('mixer'), 0, 'and off while it does not')
     await menu.evaluate(el => { el.audio = el.kept })
-    // Lane 0 listens to Input. Lane 4 is the scene's Crest signal, for Sens0R.
+    // An audio mapping can wait in Sens0R with no physical input connected.
     assert.equal(await lit('input'), 0)
     const route = lane => menu.evaluate((el, lane) => {
       const { settings } = el
       el.settings = { ...settings, routes: { ...settings.routes, flow: 16 }, chainLanes: { ...settings.chainLanes, flow: lane } }
     }, lane)
     await route(4)
-    assert.equal(await lit('input'), 0, 'A scene signal is not a sidechain')
+    assert.equal(await lit('input'), 0)
     await route(0)
+    assert.equal(await lit('input'), 0)
+    await menu.evaluate(el => { el.inputSource = 'Tab' })
     assert.equal(await lit('input'), 1)
+    await menu.evaluate(el => { el.inputSource = 'Water' })
+    assert.equal(await lit('input'), 0)
+    await menu.evaluate(el => { el.inputSource = undefined })
     await menu.evaluate(el => { el.settings = { ...el.settings, audioApollo: 18, audioField: 0 } })
     assert.equal(await menu.locator('[data-app="field"][data-on]').count(), 0)
     assert.equal(await menu.locator('[data-app="apollo"][data-on]').count(), 1)

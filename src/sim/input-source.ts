@@ -8,24 +8,23 @@ function micFailure(error: unknown) {
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return 'Microphone access is blocked. Open the site controls beside the address bar and allow or reset Microphone. Reload, then choose Connect mic. If still blocked, check microphone access for your browser in system settings.'
+      return 'Microphone access is blocked. Open the site controls beside the address bar and allow or reset Microphone. Reload, then retry Test mic or Connect mic. If still blocked, check microphone access for your browser in system settings.'
     case 'NotFoundError':
     case 'OverconstrainedError':
-      return 'No microphone found. Plug one in or select another input in your device settings, then choose Connect mic.'
+      return 'No microphone found. Plug one in or select another input in your device settings, then try again.'
     case 'NotReadableError':
     case 'AbortError':
-      return 'The microphone could not start. Close other apps using it, check your input device, then choose Connect mic.'
+      return 'The microphone could not start. Close other apps using it, check your input device, then try again.'
     default:
-      return 'Microphone unavailable. Check your browser and system microphone settings, then choose Connect mic.'
+      return 'Microphone unavailable. Check your browser and system microphone settings, then try again.'
   }
 }
 
-export type Source = 'Mic' | 'Tab' | 'File' | 'Mix' | 'Water'
-export type Request = Source | 'Example'
+export type Source = 'Mic' | 'Tab' | 'Mix' | 'Water'
 
 /** The raw tap is attached only while the input meter is visible. Keep
  * anti-phase signals and duplicate mono into both channels before metering. */
-function rawTap(source: AudioNode) {
+export function rawTap(source: AudioNode) {
   const ctx = source.context
   const tap = ctx.createGain()
   tap.channelCountMode = 'explicit'
@@ -61,20 +60,6 @@ function rawTap(source: AudioNode) {
   }
 }
 
-function example(ctx: AudioContext) {
-  // A short bass pulse followed by two higher notes. The loop enters the
-  // very same EQ, compressor, filters and split-band analysis as a file.
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
-  const samples = buffer.getChannelData(0)
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / ctx.sampleRate
-    const age = t % 0.5
-    const hz = [76, 560, 76, 4320][Math.floor(t * 2)]!
-    samples[i] = 0.52 * Math.exp(-age * 12) * Math.sin(age * 2 * Math.PI * hz)
-  }
-  return buffer
-}
-
 class InputError extends Error {}
 
 /** A request owns its own resources from the first synchronous gesture.
@@ -88,7 +73,7 @@ export class InputSource {
   label = ''
   device = ''
 
-  constructor(readonly mode: Request, private readonly ended: () => void, private readonly refresh: () => void) {}
+  constructor(readonly mode: Source, private readonly ended: () => void, private readonly refresh: () => void) {}
 
   /** What to tell the listener. The log gets the cause. */
   failure(error: unknown) {
@@ -96,11 +81,10 @@ export class InputSource {
     if (error instanceof InputError) return error.message
     if (this.mode === 'Mic') return micFailure(error)
     if (this.mode === 'Tab') return tabFailure(error)
-    if (this.mode === 'File') return 'Could not open this audio file. Try an unprotected WAV or MP3 file.'
     return 'Could not open this source. Check playback and try again.'
   }
 
-  async open(mix: () => AudioNode | undefined, file?: File, device = '') {
+  async open(mix: () => AudioNode | undefined, device = '') {
     const mode = this.mode
     if (mode === 'Water') {
       this.label = 'Water'
@@ -116,55 +100,42 @@ export class InputSource {
     const api = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices
     if (mode === 'Mic') {
       if (globalThis.isSecureContext === false)
-        throw new InputError(`The microphone needs a secure page. Open ${brand.name} over HTTPS or on localhost, then choose Connect mic.`)
+        throw new InputError(`The microphone needs a secure page. Open ${brand.name} over HTTPS or on localhost, then try again.`)
       if (!api?.getUserMedia)
-        throw new InputError('This page cannot request a microphone. Use a browser with microphone support or choose Audio file.')
+        throw new InputError('This page cannot request a microphone. Use a browser with microphone support.')
     }
     if (mode === 'Tab' && (globalThis.isSecureContext === false || !api?.getDisplayMedia))
       throw new InputError('Tab sharing needs HTTPS or localhost and a browser that supports screen sharing. Try a loopback input.')
+    if (mode !== 'Mic' && mode !== 'Tab') throw new InputError('Unsupported input source.')
+    if (!api) throw new InputError('Media devices unavailable.')
     const ctx = new AudioContext()
     this.clock = ctx
     ctx.addEventListener?.('statechange', this.clockChanged)
-    if (mode === 'Mic' || mode === 'Tab') {
-      if (!api) throw new InputError('Media devices unavailable.')
-      // Start both inside the initiating gesture. No await before the picker.
-      const ready = ctx.resume().then(() => true, () => false)
-      const stream = await (mode === 'Tab' ? tabAudio(api) : api.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-          ...(device ? { deviceId: { exact: device } } : {}),
-        },
-      }))
-      const tracks = stream.getTracks()
-      if (this.closed) {
-        for (const track of tracks) track.stop()
-        return
-      }
-      this.media = stream
-      for (const track of tracks) track.addEventListener('ended', this.ended, { once: true })
-      if (!(await ready)) throw new InputError('Audio clock unavailable. Retry the connection.')
-      if (this.closed) return
-      if (!tracks.length || tracks.some(track => track.readyState === 'ended'))
-        throw new InputError('Input disconnected. Reconnect the device and try again.')
-      this.source = ctx.createMediaStreamSource(stream)
-      if (mode === 'Mic') this.device = device || tracks[0]?.getSettings?.().deviceId || ''
-      const kind = mode === 'Tab' ? 'Tab audio' : 'Microphone'
-      this.label = tracks[0]?.label ? kind + ' · ' + tracks[0].label : kind
-    } else {
-      await ctx.resume()
-      if (this.closed) return
-      if (mode === 'File' && !file) throw new InputError('Choose an audio file.')
-      const buffer = file ? await ctx.decodeAudioData(await file.arrayBuffer()) : example(ctx)
-      if (this.closed) return
-      const player = ctx.createBufferSource()
-      player.buffer = buffer
-      player.loop = true
-      player.start()
-      this.source = player
-      this.label = file?.name ?? 'Example signal'
+    // Start both inside the initiating gesture. No await before the picker.
+    const ready = ctx.resume().then(() => true, () => false)
+    const stream = await (mode === 'Tab' ? tabAudio(api) : api.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        ...(device ? { deviceId: { exact: device } } : {}),
+      },
+    }))
+    const tracks = stream.getTracks()
+    if (this.closed) {
+      for (const track of tracks) track.stop()
+      return
     }
+    this.media = stream
+    for (const track of tracks) track.addEventListener('ended', this.ended, { once: true })
+    if (!(await ready)) throw new InputError('Audio clock unavailable. Retry the connection.')
+    if (this.closed) return
+    if (!tracks.length || tracks.some(track => track.readyState === 'ended'))
+      throw new InputError('Input disconnected. Reconnect the device and try again.')
+    this.source = ctx.createMediaStreamSource(stream)
+    if (mode === 'Mic') this.device = device || tracks[0]?.getSettings?.().deviceId || ''
+    const kind = mode === 'Tab' ? 'Tab audio' : 'Microphone'
+    this.label = tracks[0]?.label ? kind + ' · ' + tracks[0].label : kind
   }
   private readonly clockChanged = () => {
     if (this.closed) return

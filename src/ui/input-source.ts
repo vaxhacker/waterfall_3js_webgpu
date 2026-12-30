@@ -2,32 +2,31 @@ import { html, nothing } from 'lit'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import type { Source } from '@waterfallsim/studio/scene/input-source'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { consumers, signalName, targetLabel } from '@waterfallsim/studio/ui/input-routing'
+import { consumers } from '@waterfallsim/studio/ui/input-routing'
 import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import tools from './styles/input-tools.css'
+import selectStyle from './styles/device-select.css'
 import styles from './styles/input-source.css'
 
 const choices = {
-  File: ['Audio file', 'Choose file', 'Loops silently on this device.'],
-  Tab: ['Tab audio', 'Share tab audio', 'Choose a playing browser tab and enable Share tab audio. Video stops immediately. The original tab keeps playing.'],
-  Mic: ['Mic or loopback', 'Connect mic', 'Capture stays local. Connecting a microphone or loopback mutes generated playback.'],
+  Mic: ['Mic or loopback', 'Connect mic', 'Test the selected microphone without moving the scene. Connecting it mutes generated playback.'],
+  Tab: ['Tab audio', 'Share tab audio', 'Start playback in another tab. Choose that tab and turn on Share tab audio. Only audio is kept.'],
   Mix: ['Mixer output', 'Connect Mix', 'Follows generated audio before Master Glue. Requires playback in Mixer.'],
 } as const
 
 export class SourceSelection {
-  mode: Exclude<Source, 'Water'> = 'File'
+  mode: Exclude<Source, 'Water'> = 'Mic'
   device = ''
-  testFile = false
 }
 
-/** Browsing a source is local editor state. The native file, tab and mic
+/** Browsing a source is local editor state. The native tab and mic
  * pickers are reached only from an explicit connect or test gesture. */
 export class InputSourcePicker extends SettingsPanel {
   static override properties = {
     chain: { attribute: false }, base: { attribute: false }, selection: { attribute: false },
     playing: { type: Boolean }, version: { type: Number },
   }
-  static override styles = [...super.styles, tools, styles]
+  static override styles = [...super.styles, tools, selectStyle, styles]
   declare chain: Sidechain
   declare base: Settings
   declare selection: SourceSelection
@@ -37,18 +36,11 @@ export class InputSourcePicker extends SettingsPanel {
   focusSource() {
     this.renderRoot.querySelector<HTMLSelectElement>('#source')?.focus()
   }
-  private choose(testOnly: boolean) {
-    const { mode, device } = this.selection
-    if (mode === 'File') {
-      this.selection.testFile = testOnly
-      this.renderRoot.querySelector<HTMLInputElement>('input[type=file]')?.click()
-    } else void this.chain.connect(mode, undefined, device, testOnly)
-  }
   private devices() {
     const c = this.chain
     return html`<div class="select">
       <label>Mic or loopback input
-        <select id="device" aria-label="Mic or loopback input"
+        <select id="device" ?disabled=${!!c.pending} aria-label="Mic or loopback input"
           @change=${(e: Event) => {
             this.selection.device = (e.currentTarget as HTMLSelectElement).value
             this.requestUpdate()
@@ -65,19 +57,16 @@ export class InputSourcePicker extends SettingsPanel {
     const c = this.chain
     const mode = this.selection.mode
     const [, action, text] = choices[mode]
-    const { targets, glue } = consumers(this.base)
-    const impact = [...targets.map(key => targetLabel(this.base, key) + ' · ' + signalName(this.base.chainLanes[key] ?? 0, mode)),
-      ...glue.map(g => g.name + ' · ' + signalName(g.lane, mode))]
+    const affected = consumers(this.base).names.length
     const silent = mode === 'Mix' && !this.playing
     const blocked = !!c.pending || !!c.test || silent
-    const replacing = c.mode && (mode !== c.mode || mode === 'Tab' || mode === 'File' || mode === 'Mic')
-    const label = !replacing ? action : mode === 'File' ? 'Replace file' : 'Replace · ' + action
-    const existing = c.mode === mode && mode === 'Mix'
+    const existing = c.mode === mode && (mode === 'Mix' || (mode === 'Mic' && this.selection.device === c.device))
+    const label = existing ? 'Connected' : c.mode ? 'Replace · ' + action : action
     const micConflict = mode === 'Mic' && this.playing
     return html`<div class="select">
       <label>Choose source
         <select id="source" aria-label="Choose source" ?disabled=${!!c.test || !!c.pending}
-          aria-description="Select a source. Use Connect or Test input to request access."
+          aria-description="Select a source. Choose Test mic, Connect mic or Share tab audio to request access."
           @change=${(e: Event) => {
             this.selection.mode = (e.currentTarget as HTMLSelectElement).value as keyof typeof choices
             if (c.error) c.cancel()
@@ -86,29 +75,21 @@ export class InputSourcePicker extends SettingsPanel {
           ${(Object.keys(choices) as (keyof typeof choices)[]).map(id => html`<option value=${id} .selected=${mode === id}>${choices[id][0]}</option>`)}
         </select>
       </label>
-      <input type="file" accept="audio/*" hidden
-        @change=${(e: Event) => {
-          const element = e.currentTarget as HTMLInputElement
-          const file = element.files?.[0]
-          if (file) void c.connect('File', file, '', this.selection.testFile)
-          element.value = ''
-        }}>
-      <button class="primary" ?disabled=${blocked || existing} @click=${() => this.choose(false)}
+      <button class="primary" ?disabled=${blocked || existing} @click=${() => c.connect(mode, this.selection.device)}
         aria-description=${text}>${label}</button>
     </div>
     ${mode === 'Mic' ? this.devices() : nothing}
-    <small>${text}
-      ${micConflict ? 'Mute playback before an isolated mic test.' : nothing}
-    </small>
-    ${impact.length && !existing ? html`<small>Connecting can immediately drive ${impact.join(', ')}.</small>` : nothing}
-    ${!existing && (!c.mode || replacing) ? html`<div class="line">
-      <button id="candidate" ?disabled=${blocked || micConflict} @click=${() => this.choose(true)}
-        aria-description="Check this selection silently. No changes to the current connection or saved controls.">
-        ${c.mode ? 'Test before replacing' : 'Test input'}
-      </button>
-      ${!c.mode ? html`<button class="link" id="example" aria-description="Show a silent example without opening a file or requesting permission." ?disabled=${blocked}
-        @click=${() => c.connect('Example')}>Try example signal</button>` : nothing}
-    </div>` : nothing}`
+    ${mode === 'Mic' && !existing ? html`<div class="line">
+      <button ?disabled=${blocked || micConflict} @click=${() => c.testMic(this.selection.device)}
+        aria-description="Watch the meters without replacing the current input.">Test mic</button>
+      <small>${micConflict ? 'Mute playback before testing a microphone.' : text}</small>
+    </div>` : existing ? nothing : html`<small>${text}</small>`}
+    ${mode === 'Tab' ? html`<div class="players">
+      <a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">Spotify Web Player ↗</a>
+      <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+      <small>Some browsers and protected tracks may be silent. For desktop apps, choose a loopback device under Mic or loopback if available.</small>
+    </div>` : nothing}
+    ${affected && !existing ? html`<small>Connecting will activate ${affected} saved ${affected === 1 ? 'connection' : 'connections'}.</small>` : nothing}`
   }
 }
 customElements.define('input-source', InputSourcePicker)

@@ -2654,8 +2654,7 @@ function inputWindow() {
     made,
     /** An edit in the window itself. */
     own(patch) {
-      side.editor.history.remember('Its own', lab.settings, patch)
-      made.tune(patch)
+      side.dispatchEvent(new CustomEvent('input-edit', { detail: { name: 'Its own', patch } }))
     },
     /** The window looks at the key first, then the page. */
     key(more) {

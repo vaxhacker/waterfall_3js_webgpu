@@ -53,7 +53,7 @@ export function retiredSetting(key: unknown) {
   return typeof key === 'string' && retired.has(key)
 }
 
-export function activeFields(fields: Record<string, unknown>) {
-  if (!Object.keys(fields).some(retiredSetting)) return fields
-  return Object.fromEntries(Object.entries(fields).filter(([key]) => !retired.has(key)))
+export function activeFields(fields: Record<string, unknown>, remove: (key: string) => boolean = retiredSetting) {
+  if (!Object.keys(fields).some(remove)) return fields
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => !remove(key)))
 }

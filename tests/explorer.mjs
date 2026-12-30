@@ -411,7 +411,7 @@ async function jumpAlone(page) {
   const events = ['open-apps', 'open-color', 'open-input', 'open-macros', 'open-mix', 'open-mixer', 'open-explorer', 'open-section']
   const jump = page.locator('setting-jump')
   for (const [field, name, event] of [['bankStart', 'Explorer', 'open-explorer'], ['whirlSpeed', 'Hydrodynamics', 'open-apps'], ['pourX', 'Pour', 'open-apps'], ['dropTaper', 'Droplets', 'open-apps'],
-    ['audioLevel', 'Mixer', 'open-mixer'], ['macro1', 'Scene macros', 'open-macros'], ['revealLevel', 'A/B mix', 'open-mix'], ['chainDepth', 'Input', 'open-input'], ['gradeBypass', 'K0LORS', 'open-color']]) {
+    ['audioLevel', 'Mixer', 'open-mixer'], ['macro1', 'Scene macros', 'open-macros'], ['revealLevel', 'A/B mix', 'open-mix'], ['chainDepth', 'Sens0R', 'open-apps'], ['chainEqDGain', 'Input', 'open-input'], ['gradeBypass', 'K0LORS', 'open-color']]) {
     await page.evaluate(([field, events]) => mount('setting-jump', { field }, events), [field, events])
     const button = jump.getByRole('button', { name: new RegExp(`^Open .* in ${name}$`) })
     assert.equal((await button.innerText()).trim(), '')

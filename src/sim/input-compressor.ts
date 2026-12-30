@@ -9,7 +9,7 @@ export const compressor = defineDials({
     0,
     0.1,
     'dB',
-    'Soften mic, tab or file peaks above this level. Trigger threshold applies later, after compression.',
+    'Soften mic or tab peaks above this level. Trigger threshold applies later, after compression.',
   ],
   chainCompRatio: [
     3,
@@ -104,7 +104,7 @@ export const compressorRecipes = {
 
 // Insert only on an isolated analysis bus. A direct connection during
 // bypass avoids the compressor's look-ahead delay and automatic gain.
-export function inputCompressor(source: AudioNode, sink: AudioNode) {
+export function inputCompressor(source: AudioNode, sink?: AudioNode) {
   const ctx = source.context
   const { set } = audioNodes(ctx)
   let dynamics: DynamicsCompressorNode | undefined
@@ -114,17 +114,17 @@ export function inputCompressor(source: AudioNode, sink: AudioNode) {
   function update(s: CompressorSettings) {
     const switching = enabled !== s.chainCompress
     if (switching) {
-      if (enabled === false) source.disconnect(sink)
+      if (enabled === false && sink) source.disconnect(sink)
       if (enabled && dynamics && trim) {
         source.disconnect(dynamics)
         dynamics.disconnect(trim)
-        trim.disconnect(sink)
+        if (sink) trim.disconnect(sink)
       }
       enabled = s.chainCompress
       // Even a quiet impulse changes timing. At 48 kHz in Chrome it reached this
       // analysis bus immediately in bypass and 288 frames later with compression
       // on. The direct edge avoids that 6 ms lookahead.
-      if (!enabled) source.connect(sink)
+      if (!enabled && sink) source.connect(sink)
     }
     if (!enabled) return
     dynamics ??= ctx.createDynamicsCompressor()
@@ -145,10 +145,14 @@ export function inputCompressor(source: AudioNode, sink: AudioNode) {
     // compressed samples by 10^(6/20) ≈ 1.995, even for a transient too small to
     // move the reduction meter.
     apply(trim.gain, 10 ** (s.chainCompTrim / 20))
-    if (switching) source.connect(dynamics).connect(trim).connect(sink)
+    if (switching) {
+      source.connect(dynamics).connect(trim)
+      if (sink) trim.connect(sink)
+    }
   }
   return {
     update,
+    get output() { return enabled && trim ? trim : source },
     get reduction() {
       return enabled && dynamics ? Math.max(0, -dynamics.reduction) : 0
     },

@@ -5,17 +5,17 @@ import { macros } from '@waterfallsim/studio/scene/macros'
 import { detectorValue } from '@waterfallsim/studio/scene/route-value'
 import { depthFor, detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
-import type { Request } from '@waterfallsim/studio/scene/input-source'
+import type { Source } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 
 // Slot zero follows the whole connected source, never the sum of the
 // scene sensors. Give it the same name in the picker, matrix and socket.
-const inputLevels: Record<Request, string> = {
-  File: 'File level', Mic: 'Mic level', Tab: 'Tab level', Mix: 'Mixer level',
-  Water: 'Water mix', Example: 'Example level',
+const inputLevels: Record<Source, string> = {
+  Mic: 'Mic level', Tab: 'Tab level', Mix: 'Mixer level',
+  Water: 'Water mix',
 }
 
-export function signalName(id: number, mode?: Request) {
+export function signalName(id: number, mode?: Source) {
   if (id >= firstSceneLane) return sensorLabel(id)
   if (!id) return mode ? inputLevels[mode] : 'Full input'
   const music = ['Bass', 'Midrange', 'Treble'][id - 1]!

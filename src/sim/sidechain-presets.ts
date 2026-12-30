@@ -1,3 +1,4 @@
+import { assignable } from '@waterfallsim/studio/scene/destinations'
 import { manualSensitivity } from '@waterfallsim/studio/scene/music-follow'
 import { visualizers } from '@waterfallsim/studio/scene/visualizer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
@@ -190,7 +191,7 @@ export const chainPresets: readonly ChainPreset[] = [
   {
     name: 'Talk-over',
     description:
-      'Choose Audio file and add the audio routes to lower drone and field levels during recorded speech.',
+      'Share a playing tab and add the audio routes to lower drone and field levels during speech.',
     patch: {
       chainLow: 170,
       chainHigh: 2900,
@@ -349,7 +350,7 @@ export const sceneSuggestions: readonly SceneSuggestion[] = [
 
 export function suggestedRoutes(s: Routing, { suggestions }: Suggestions) {
   return (Object.entries(suggestions) as [Parameter, number][])
-    .filter(([key]) => !((s.routes[key] ?? 0) & 16))
+    .filter(([key]) => assignable(key) && !((s.routes[key] ?? 0) & 16))
     .map(([key, amount]) => ({ key, amount }))
 }
 

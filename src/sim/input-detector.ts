@@ -1,3 +1,4 @@
+import { rawTap } from '@waterfallsim/studio/scene/input-source'
 import { inputCompressor } from '@waterfallsim/studio/scene/input-compressor'
 import { GateEnvelope } from '@waterfallsim/studio/scene/sidechain-envelope'
 import { createEqualizer } from '@waterfallsim/sdk/audio/eq'
@@ -68,8 +69,54 @@ export class ChainFollower {
   }
 }
 
-// Analysis has a separate graph. Never route the microphone or file to
-// the speakers, the recording bus or the saved scene.
+// A mic test ends at the meters. Only connected sources feed the detector.
+export function inputChain(source: AudioNode, settings: ChainSettings, external = true, sink?: AudioNode) {
+  const ctx = source.context
+  const eq = createEqualizer(ctx, 'chain')
+  const insert = external ? inputCompressor(eq.output, sink) : undefined
+  if (!external && sink) eq.output.connect(sink)
+  // Read the actual end of the chain, before the follower's own cuts and
+  // sensitivity. The compressor changes its output node when bypassed.
+  let meter: ReturnType<typeof rawTap> | undefined
+  function releaseMeter() {
+    meter?.close()
+    meter = undefined
+  }
+  function update(s: ChainSettings) {
+    eq.update(s)
+    if (insert) {
+      const previous = insert.output
+      insert.update(s)
+      if (insert.output !== previous) releaseMeter()
+    }
+  }
+  update(settings)
+  source.connect(eq.input)
+  // A suspended real-time context returns its last block indefinitely.
+  // Offline renders deliberately inspect each completed block at a suspension.
+  const live = () => ctx.state === 'running' || 'startRendering' in ctx
+  return {
+    source, live, update,
+    get processed() {
+      meter ??= rawTap(insert?.output ?? eq.output)
+      return meter.read()
+    },
+    releaseMeter,
+    get eqScope() {
+      return live() ? eq.scope : undefined
+    },
+    get reduction() {
+      return live() ? (insert?.reduction ?? 0) : 0
+    },
+    disconnect() {
+      releaseMeter()
+      if (ctx.state !== 'closed') source.disconnect(eq.input)
+      insert?.disconnect()
+      eq.disconnect()
+    },
+  }
+}
+
 export function analysisGraph(source: AudioNode, settings: ChainSettings, external: boolean) {
   const ctx = source.context
   const high = ctx.createBiquadFilter()
@@ -77,20 +124,17 @@ export function analysisGraph(source: AudioNode, settings: ChainSettings, extern
   high.type = 'highpass'
   low.type = 'lowpass'
   high.Q.value = low.Q.value = -3
-  const eq = createEqualizer(ctx, 'chain')
   // Duplicate mono before splitting so a single microphone keeps its
   // calibrated level. Stereo channels contribute power independently.
   low.channelCountMode = 'explicit'
   low.channelCount = 2
   const { meters, samples, start, disconnect } = stereoAnalysers(ctx, low, 0.155)
   let history: MusicWindow | undefined
-  const insert = external ? inputCompressor(eq.output, high) : undefined
-  if (!external) eq.output.connect(high)
+  const devices = inputChain(source, settings, external, high)
   let lowCut = 0
   let highCut = 0
   function update(s: ChainSettings, initial = false) {
-    eq.update(s)
-    insert?.update(s)
+    if (!initial) devices.update(s)
     const lo = Math.min(s.chainLow, s.chainHigh, ctx.sampleRate / 2)
     const hi = Math.min(Math.max(s.chainLow, s.chainHigh), ctx.sampleRate / 2)
     if (initial) {
@@ -105,20 +149,14 @@ export function analysisGraph(source: AudioNode, settings: ChainSettings, extern
   }
   update(settings, true)
   high.connect(low)
-  source.connect(eq.input)
-  // A suspended real-time context returns its last block indefinitely.
-  // Offline renders deliberately inspect each completed block at a suspension.
-  const live = () => ctx.state === 'running' || 'startRendering' in ctx
   return {
+    devices,
     source,
-    get eqScope() {
-      return live() ? eq.scope : undefined
-    },
     pause() {
       history = undefined
     },
     sample(s: ChainSettings, follower: ChainFollower, dt: number, lanes?: readonly ChainFollower[]) {
-      if (!live()) {
+      if (!devices.live()) {
         history = undefined
         follower.sample(s, 0, 0, dt)
         if (lanes) for (const lane of lanes) lane.sample(s, 0, 0, dt)
@@ -143,46 +181,11 @@ export function analysisGraph(source: AudioNode, settings: ChainSettings, extern
       }
       follower.sample(s, Math.sqrt(sum / (2 * (samples.length - start))), peak, dt)
     },
-    get reduction() {
-      return live() ? (insert?.reduction ?? 0) : 0
-    },
     disconnect() {
-      // The retired mixer has already detached all outputs on close.
-      if (ctx.state !== 'closed') source.disconnect(eq.input)
-      insert?.disconnect()
-      eq.disconnect()
+      devices.disconnect()
       high.disconnect()
       low.disconnect()
       disconnect()
     },
-  }
-}
-
-
-/** Temporary meter path. No tour accent, control-clock writes, playback
- * nodes or connections to a live EQ solo. The file playhead stays put. */
-export class InputCheck {
-  readonly follower = new ChainFollower()
-  readonly lanes = [new ChainFollower(), new ChainFollower(), new ChainFollower()]
-  readonly graph: ReturnType<typeof analysisGraph> | undefined
-  private time = 0
-  boost = 0
-  constructor(source: AudioNode | undefined, settings: ChainSettings, external: boolean) {
-    if (source) this.graph = analysisGraph(source, settings, external)
-  }
-  get level() { return this.follower.level }
-  get input() { return this.follower.input }
-  get stage() { return this.follower.envelope.stage }
-  get reduction() { return this.graph?.reduction ?? 0 }
-  calibrated(s: ChainSettings) {
-    // Read through to the scene. A spread copies only what this frame changed.
-    return this.boost
-      ? Object.create(s, { chainGain: { value: Math.min(48, s.chainGain + this.boost), enumerable: true } }) as ChainSettings
-      : s
-  }
-  sample(s: ChainSettings, now: number) {
-    const dt = this.time ? Math.max(0, Math.min(0.5, now - this.time)) : 0.016
-    this.time = now
-    this.graph?.sample(this.calibrated(s), this.follower, dt, this.lanes)
   }
 }

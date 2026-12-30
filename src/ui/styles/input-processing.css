@@ -1,10 +1,9 @@
-.envelope {
-  width: 100%;
-  background: #0003;
-  border-radius: var(--ui-radius);
-}
-.envelope text {
-  font-size: 10px;
-  text-anchor: middle;
-  fill: currentColor;
+:host { display: grid; min-width: 0; gap: 8px; container-type: inline-size; }
+mini-device { --device-accent: #ffcd86; }
+[slot=presets] { display: flex; align-items: center; gap: 4px; }
+preset-picker { flex: 1; }
+.controls { --dial-columns: 3; --knob: 44px; }
+details .controls { padding-bottom: 5px; }
+@container (width < 279px) {
+  .controls { --dial-columns: 2; }
 }

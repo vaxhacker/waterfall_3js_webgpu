@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { checkMusicResponse, checkMusicLevels } from './music-response.mjs'
-import { checkDetector, checkFile, checkInputWorkflow } from './sidechain-browser.mjs'
+import { checkDetector, checkMicLevels, checkInputWorkflow } from './sidechain-browser.mjs'
 
 // Synthetic audio and a blank canvas exercise actual MediaStreamAudioSource,
 // EQ, compressor and follower nodes. Never call either browser capture API.
@@ -77,6 +77,7 @@ export async function checkTabInput() {
       window.report = report
       const contexts = []
       window.contexts = contexts
+      window.audioTracks = []
       const real = AudioNode.prototype.connect
       AudioNode.prototype.connect = function (target, ...args) {
         if (target instanceof AudioDestinationNode) report.sinks++
@@ -106,22 +107,26 @@ export async function checkTabInput() {
         report.enumerations++
         return window.plugs
       }
-      async function tone() {
+      async function tone(frequency = 440, amplitude = 1) {
         window.toneContext ??= new Native()
         const ctx = window.toneContext
         await ctx.resume()
         const oscillator = ctx.createOscillator()
         const sink = ctx.createMediaStreamDestination()
+        oscillator.frequency.value = frequency
         window.toneGain = ctx.createGain()
+        window.toneGain.gain.value = amplitude
         oscillator.connect(window.toneGain).connect(sink)
         oscillator.start()
         const [audio] = sink.stream.getAudioTracks()
+        window.audioTracks.push(audio)
         window.lastAudio = audio
         return audio
       }
       api.getUserMedia = async (opts) => {
         report.mic.push(opts)
-        const audio = await tone()
+        if (window.denyMic) throw new DOMException('blocked', 'NotAllowedError')
+        const audio = await tone(1000, 0.5)
         audio.getSettings = () => ({ deviceId: opts.audio.deviceId?.exact ?? 'desk' })
         return new MediaStream([audio])
       }
@@ -132,7 +137,7 @@ export async function checkTabInput() {
         if (response === 'delay') await new Promise((resolve) => (window.grant = resolve))
         const canvas = document.createElement('canvas')
         const [video] = canvas.captureStream(0).getVideoTracks()
-        video.getSettings = () => ({ displaySurface: response === 'window' ? 'window' : 'browser' })
+        video.getSettings = () => response === 'unknown' ? {} : { displaySurface: response === 'window' ? 'window' : 'browser' }
         window.lastVideo = video
         return new MediaStream(response === 'silent' ? [video] : [video, await tone()])
       }
@@ -148,12 +153,12 @@ export async function checkTabInput() {
     const closeSensor = () => sensor.evaluate(el => el.remove())
     const button = (name) => side.getByRole('button', { name, exact: true })
     const choose = mode => side.getByLabel('Choose source', {exact:true}).selectOption(mode)
-    const tab = name => side.getByRole('tab', {name,exact:true}).click()
-    const apply = async name => {
-      await tab('Response')
-      await side.getByLabel('Response preset', {exact:true}).selectOption({label:name})
-      await button('Apply response').click()
-      await tab('Source')
+    const apply = async (name, map = false) => {
+      await page.evaluate(() => document.body.append(window.sensor))
+      await sensor.getByRole('tab',{name:'Input response'}).click()
+      await sensor.getByLabel('Response preset', {exact:true}).selectOption({label:name})
+      if (map) await sensorButton('Map controls').click()
+      await closeSensor()
     }
     const status = () =>
       page.evaluate(() => ({
@@ -177,19 +182,49 @@ export async function checkTabInput() {
     const clean = await settings()
     await page.setViewportSize({ width: 900, height: 810 })
     await page.locator('#input').first().screenshot({ path: '.cache/input-source.png' })
-    await button('Try example signal').press('Enter')
-    await page.waitForFunction(() => window.source.test?.level > 0.05)
+    const source = side.getByLabel('Choose source', { exact: true })
+    assert.equal(await source.inputValue(), 'Mic')
+    assert.deepEqual(await source.locator('option').evaluateAll(options => options.map(o => o.value)), ['Mic', 'Tab', 'Mix'])
+    assert.equal(await side.locator('input[type=file]').count(), 0)
+    assert.equal(await button('Try example signal').count(), 0)
+    await choose('Mix')
+    assert.equal(await button('Test mic').count(), 0)
+    await choose('Tab')
+    assert.equal(await button('Test mic').count(), 0)
+    for (const [name, href] of [['Spotify Web Player', 'https://open.spotify.com/'], ['YouTube', 'https://www.youtube.com/']]) {
+      const player = side.getByRole('link', { name })
+      assert.equal(await player.getAttribute('href'), href)
+      assert.equal(await player.getAttribute('target'), '_blank')
+      assert.ok((await player.getAttribute('rel')).includes('noopener'))
+    }
+    await page.locator('#input').first().screenshot({path:'.cache/input-tab.png'})
+    await choose('Mic')
+    assert.deepEqual(await report(), { picker: [], mic: [], sinks: 0, sources: [], enumerations: 0 })
+    await button('Test mic').press('Enter')
+    await page.waitForFunction(() => window.source.testing === 'Mic' && window.source.processed?.rms > 0.01)
+    await page.locator('studio-window').screenshot({path:'.cache/input-test.png'})
     assert.equal(await settings(), clean)
     assert.equal((await status()).mode, null)
     assert.equal((await status()).value, 0)
     assert.equal((await report()).picker.length,0)
-    assert.equal((await report()).mic.length,0)
+    assert.deepEqual((await report()).mic, [{
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    }])
+    await side.getByRole('tab',{name:'Input chain'}).click()
+    await page.waitForFunction(() => window.source.testing === 'Mic' && window.source.eqScope &&
+      window.source.processed.rms > 0 && !window.source.mode)
+    assert.equal(await settings(), clean)
     await button('Stop test').press('Escape')
-    await page.waitForFunction(() => !window.source.test)
+    await page.waitForFunction(() => !window.source.test && !window.source.eqScope)
+    assert.ok(await side.getByRole('tab', { name: 'Input chain' }).evaluate(tab => tab.matches(':focus')))
+    await side.getByRole('tab',{name:'Source'}).click()
     assert.equal((await status()).live,0)
+    assert.equal((await status()).audio, 'ended')
     assert.deepEqual(await page.evaluate(()=>window.changes),[])
     await checkInputWorkflow(page,side)
-    await apply('Quiet sound response')
+    assert.equal((await status()).live, 0)
+    const micRun = await report()
+    await apply('Quiet sound response', true)
     const sensitivity = await side.evaluate(({ settings: s }) => [
       s.chainGain,
       s.routes.flow,
@@ -209,8 +244,8 @@ export async function checkTabInput() {
     assert.equal(picker.length, 1)
     assert.equal(picker[0].video.displaySurface, 'browser')
     assert.equal(picker[0].audio.suppressLocalAudioPlayback, false)
-    assert.deepEqual(mic, [])
-    assert.deepEqual(sources, [['audio']])
+    assert.deepEqual(mic, micRun.mic)
+    assert.deepEqual(sources.slice(micRun.sources.length), [['audio']])
     // Feed a real Web Audio sine through MediaStream capture into the panel.
     const changeLevel = (amplitude) =>
       page.evaluate((v) => {
@@ -221,12 +256,8 @@ export async function checkTabInput() {
     await changeLevel(10 ** (-65 / 20))
     await page.waitForFunction(() => window.source.level > 0.14 && window.source.level < 0.85)
     const snapshot = await settings()
-    await button('Test input').press('Enter')
-    await page.waitForFunction(()=>window.source.test?.level>0.1)
-    await button('Test boost +18 dB · Off').click()
-    assert.equal(await settings(),snapshot)
-    await page.locator('studio-window').screenshot({path:'.cache/input-test.png'})
-    await button('Stop test').click()
+    assert.equal(await button('Test mic').count(), 0)
+    await button('Reset peak hold').click()
     assert.equal(await settings(),snapshot)
     assert.equal((await status()).mode,'Tab')
     await apply('Loud playback')
@@ -249,6 +280,7 @@ export async function checkTabInput() {
       ['silent', /No tab audio/],
       ['cancel', /cancelled or blocked/],
       ['window', /Choose a browser tab/],
+      ['unknown', /Choose a browser tab/],
     ]) {
       await request(code)
       await page.waitForFunction(() => !window.source.mode)
@@ -276,28 +308,34 @@ export async function checkTabInput() {
     )
     state = await status()
     assert.equal(state.mode, 'Water')
-    assert.equal(await page.evaluate(() => [...window.panel.renderRoot.querySelector('#targets').childNodes]
-      .filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data.trim()).join('')), '')
-    const matrix = side.locator('input-targets[matrix]')
+    assert.equal(await side.locator('input-targets').count(), 0)
+    await openWater()
+    const matrix = sensor.locator('input-targets[matrix]')
     assert.equal(await matrix.count(), 1)
     await matrix.getByRole('button',{name:'Map Water mix',exact:true}).waitFor()
     assert.equal(await matrix.locator('select, input[type=search]').count(), 0)
     assert.equal(await matrix.locator('[data-edit="spray"]').count(), 1)
+    await closeSensor()
     assert.equal(state.live, 0)
-    assert.equal((await report()).mic.length, 0)
+    assert.equal((await report()).mic.length, micRun.mic.length)
     await button('Disconnect input').click()
     await choose('Mic')
     await button('List inputs').click()
     const select = side.getByRole('combobox', { name: 'Mic or loopback input' })
     await select.selectOption('loop')
-    assert.equal((await report()).mic.length, 0)
+    assert.equal((await report()).mic.length, micRun.mic.length)
     assert.equal(await select.locator('option').count(), 3)
     assert.equal(await side.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
     await button('Connect mic').press('Enter')
     await page.waitForFunction(() => window.source.mode === 'Mic' && window.source.level > 0)
-    assert.equal(await button('Test input').isVisible(), true)
-    await matrix.getByRole('button',{name:'Map Mic level',exact:true}).waitFor()
-    assert.equal((await report()).mic[0].audio.deviceId.exact, 'loop')
+    assert.equal(await button('Test mic').count(), 0)
+    await page.evaluate(() => document.body.append(window.sensor))
+    await sensor.getByRole('tab',{name:'Matrix',exact:true}).click()
+    await sensorButton('Choose reading').click()
+    await sensorButton('Input').click()
+    await sensorButton('Map Mic level').waitFor()
+    await closeSensor()
+    assert.equal((await report()).mic.at(-1).audio.deviceId.exact, 'loop')
     assert.equal(await select.inputValue(), 'loop')
     await page.evaluate(() => {
       window.plugs = window.plugs.slice(2)
@@ -311,15 +349,11 @@ export async function checkTabInput() {
     assert.equal((await status()).live,1)
     assert.match((await status()).message,/cancelled/)
     assert.equal(await settings(),previous)
-    await page.evaluate(()=>window.response='success')
-    await button('Test before replacing').click()
-    await page.waitForFunction(()=>window.source.testing==='Tab' && window.source.test.level > 0)
-    assert.equal((await status()).mode,'Mic')
-    assert.equal((await status()).live,2)
-    assert.equal(await settings(),previous)
-    await button('Use this source').click()
+    assert.equal(await button('Test mic').count(), 0)
+    await request('success')
     await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
     assert.equal((await status()).live,1)
+    assert.equal(await settings(),previous)
     const afterAudio = await settings()
     await openWater()
     await sensor.getByText(/disconnects Tab input/).waitFor()
@@ -357,15 +391,16 @@ export async function checkTabInput() {
     assert.equal(await settings(),edited)
     await checkDetector(page)
     await checkMusicLevels(page)
-    await choose('File')
-    await checkFile(page, side)
+    await choose('Mic')
+    await checkMicLevels(page, side)
     const final = await report()
     assert.equal(final.sinks, 0)
-    assert.equal(final.mic.length, 1)
-    assert.equal(final.picker.length, 7)
-    assert.deepEqual(final.sources, [['audio'], ['audio'], ['audio']])
+    assert.equal(final.mic.length, micRun.mic.length + 3)
+    assert.equal(final.picker.length, 8)
+    assert.equal(final.sources.length, micRun.sources.length + 4)
+    for (const tracks of final.sources) assert.deepEqual(tracks, ['audio'])
     assert.equal((await status()).live, 0)
-    assert.equal((await status()).audio, 'ended')
+    assert.equal(await page.evaluate(() => window.audioTracks.every(track => track.readyState === 'ended')), true)
     assert.equal((await status()).value, 0)
     assert.deepEqual(errors, [])
     await page.evaluate(() => {
@@ -373,7 +408,7 @@ export async function checkTabInput() {
       return window.toneContext.close()
     })
     console.log(
-      'Tab and loopback checks passed. Seven simulated screen pickers, one requested device, zero speaker connections.',
+      'Mic, loopback and tab checks passed. Eight simulated screen pickers, zero speaker connections.',
     )
   } finally {
     await browser.close()

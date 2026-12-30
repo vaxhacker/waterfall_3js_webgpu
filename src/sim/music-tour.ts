@@ -1,5 +1,4 @@
 import { once } from '@waterfallsim/studio/scene/once'
-import { macros } from '@waterfallsim/studio/scene/macros'
 import { MusicAudition } from '@waterfallsim/studio/scene/music-motion'
 import { afterimage, colourOrgan, juliaGlass, kickTest, type MusicLook } from '@waterfallsim/studio/scene/music-looks'
 import { preset, presets, type Parameter } from '@waterfallsim/studio/scene/settings'
@@ -15,17 +14,7 @@ function shot(scene: string, look: MusicLook, hold: number, turn: number, art: P
     // to the base look's palette, before scaling the routes for full-level hits.
     const source = Object.assign(preset(index), art, { intro: 0 })
     const designed = { ...look, picture: { ...look.picture, ...art } }
-    const settings = Object.assign(source, new MusicAudition().apply(source, designed))
-    const at = settings.chainDepth
-    settings.macro1 = at
-    settings.macroMap = [
-      {
-        label: 'Music intensity',
-        targets: [{ key: 'chainDepth', at, home: at, low: 0, high: 100, curve: 1 }],
-      },
-      ...macros(settings).slice(1),
-    ]
-    return settings
+    return Object.assign(source, new MusicAudition().apply(source, designed))
   })
   return {
     scene,
@@ -41,7 +30,6 @@ function shot(scene: string, look: MusicLook, hold: number, turn: number, art: P
 export const musicTour: Tour = {
   name: 'Music in Three Colours',
   loop: true,
-  openMacros: true,
   cues: [
     shot('300% Electronica', kickTest, 13, 0, {
       spray: 31, flow: 7.2, toeLift: 1.08, glowInk: 0.12, glowInkHue: 323, push: 0.075,

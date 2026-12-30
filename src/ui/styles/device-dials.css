@@ -1,0 +1,2 @@
+mini-device .controls { display: grid; grid-template-columns: repeat(var(--dial-columns), minmax(0,1fr)); gap: 7px 2px; }
+mini-device details summary { padding: 5px 2px; cursor: pointer; color: var(--device-accent, var(--eq-ink)); font-weight: 600; }

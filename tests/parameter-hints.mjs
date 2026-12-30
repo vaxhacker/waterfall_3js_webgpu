@@ -6,13 +6,13 @@ import { checkStudioDiscovery } from './studio-discovery.mjs'
 export async function checkParameterHints(page) {
   const { el: panel, search: find, open: folder, button } = explorerRows(page)
   const tooltip = page.getByRole('tooltip')
-  const open = button('Input › Detector · Input trim')
+  const open = button('Apps › Sens0R · Input trim')
   await folder('~favorites')
   await find.fill('mic')
   await page.mouse.move(900, 20)
   await open.hover()
   await tooltip.waitFor()
-  assert.match(await tooltip.innerText(), /Open Input trim in Input/)
+  assert.match(await tooltip.innerText(), /Open Input trim in Sens0R/)
   await open.press('Escape')
   await tooltip.waitFor({ state: 'hidden' })
 
@@ -20,7 +20,7 @@ export async function checkParameterHints(page) {
     await find.fill(text)
     await open.waitFor()
   }
-  await panel.evaluate(el=>el.addEventListener('open-input',e=>{window.inputRequest = e.detail},{once:true}))
+  await panel.evaluate(el=>el.addEventListener('open-apps',e=>{window.inputRequest = e.detail},{once:true}))
   await open.press('Enter')
   assert.equal(await page.evaluate(()=>window.inputRequest), 'chainGain')
   assert.equal(await find.inputValue(), 'Audio visualizer')

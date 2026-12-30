@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  min-width: 0;
+  color-scheme: dark;
+  color: #eef5f2;
+  --aqua: var(--device-accent, #85f6d9);
+  --silver-ink: #eef5f2;
+  --desk-mid: #aec4cd;
+  --desk-pick: var(--aqua);
+  --desk-pick-text: #10232b;
+  --desk-field-bg: #102029;
+  --desk-field-ink: #eaf5f3;
+  --desk-button-surface: #1c2c35;
+  --desk-ruler: 1px solid #92b1b85c;
+  --desk-style: dark;
+  --ui-stroke: var(--desk-ruler);
+  --ui-label: 12px;
+  --ui-muted: #c3d4d7;
+  --ui-radius: 4px;
+  --knob: 38px;
+  font: 12px/1.3 system-ui, sans-serif;
+}
+article {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+  padding: 9px 10px 5px;
+  background: linear-gradient(155deg, #34454e, #1b2b34 70%);
+  border: 1px solid #0a151c;
+  border-radius: 8px;
+  box-shadow: inset 0 1px #ffffff30, inset 0 -2px #090d1066, 0 1px 2px #09141b55;
+}
+header {
+  display: grid;
+  --preset-label: none;
+  --preset-columns: minmax(0, 1fr);
+  grid-template-columns: auto 149px minmax(0,1fr);
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+b {
+  color: var(--aqua);
+  font: 700 14px/1 ui-monospace, monospace;
+  padding-inline: 2px;
+}
+strong {
+  font: 650 14px/1.3 system-ui, sans-serif;
+  color: var(--aqua);
+}
+:host(:not([section])) article { gap: 6px; padding-block: 7px 4px; }
+:host([section]) header {
+  grid-template-columns: auto minmax(0,1fr) auto;
+  padding-bottom: 6px;
+  border-bottom: var(--desk-ruler);
+}
+:host([section]) article {
+  box-sizing: border-box;
+  min-height: 100%;
+  align-content: space-between;
+  padding-bottom: 10px;
+}
+::slotted(*) { min-width: 0; }
+::slotted([slot=power]) { min-width: 118px; }
+::slotted(details) { border-top: var(--desk-ruler); }
+@container (width < 395px) {
+  header { column-gap: 6px; }
+  article { padding-inline: 7px; }
+  ::slotted([slot=power]) { min-width: 0; }
+}
+@container (width < 319px) {
+  header { grid-template-columns: auto minmax(0,1fr); }
+  :host(:not([section])) ::slotted([slot=presets]) { grid-column: 1 / -1; }
+}

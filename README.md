@@ -220,7 +220,7 @@ Start [After Rain](https://thewaterfall.co/#t=1iw4ddd). The red edges of the two
 
 ## Play a song through the falls
 
-Play music in another tab. Open **Input → Source**, choose **Tab audio → Share tab audio** and select the tab playing the music. Enable **Share tab audio** in the browser picker. Under **Response**, choose **Whole track**. Leave the simulator’s own sound off if you only want the picture to react.
+Open **Input → Source → Tab audio** and start playback in Spotify Web Player, YouTube or another tab. Return to Input, choose **Share tab audio**, select the playing tab and enable audio in the browser picker. Some browsers and protected tracks may be silent. In **Sens0R → Input response**, choose **Whole track** and press **Map controls**. Leave the simulator’s own sound off if you only want the picture to react.
 
 Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](docs/GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://thewaterfall.co/#p=1xqr6i)
 
@@ -318,7 +318,7 @@ Prefer real landmarks? Visit [Niagara](https://thewaterfall.co/#p=ocj9xr), [Vict
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
 - **Search for a setting** in [Explorer](docs/PARAMETERS.md#explorer), or press **N** to open it. Results show the path. Pin favorites or click a numeric readout to type an exact value.
-- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Apps → Input** for a playing tab, a microphone, a local track or water impacts.
+- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Apps → Input** for a playing tab, a [microphone](docs/audio/INPUT.md#test-a-microphone) or Mixer output. Use **Sens0R → Water pickup** for water impacts.
 - **For very quiet input try [Signal Check](https://thewaterfall.co/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm [replay with stereo sound](docs/reviews/REPLAY-19.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 

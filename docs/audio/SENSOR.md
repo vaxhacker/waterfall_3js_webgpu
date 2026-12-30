@@ -16,7 +16,7 @@ Turn on sound in **Hidden Sanctuary** and drop a cork in the pool. Listen for a 
 
 Edit the amount on any row or click **×** to remove it. The plunk uses a positive amount with **Map range** off. For manual **Spray balance** in the automatic Macros panel, remove the **Low roar** and **Fine spray** connections.
 
-To add the connections to another scene, choose **Signals → Route presets → Natural falls → Apply response**. This fills free destinations and keeps existing sidechains and mixer levels. The three readings work with Input disconnected.
+To add the connections to another scene, choose **Signals → Route presets → Natural falls → Map controls**. This fills free destinations and keeps existing sidechains and mixer levels. The three readings work with Input disconnected.
 
 [![Hidden Sanctuary’s three sound connections in the Sens0R Matrix](../studio/sensor-falls-after.png)](../studio/sensor-falls-after-phone.png)
 
@@ -42,10 +42,10 @@ With two scenes in the Mixer, Sens0R follows the scene on screen. If you try to 
 | --- | --- |
 | **Signals** | Watch the scene readings and choose one to map. |
 | **Matrix** | See all the sidechains in this scene. Choose another reading or edit a saved row. |
+| **Input response** | Follow a connected source, tune sensitivity and timing, and review music presets. |
 | **[Synesthesia](SYNESTHESIA.md)** | Pick an area of the picture and measure its light, color or movement. The same Map button and rows appear here. |
 | **Water pickup** | Adjust the blend of flowing water, impacts and reflections. |
 | **Contacts** | Set which impacts matter and where the pickup listens. |
-| **Apps → Input** | Test and connect a file, microphone, tab or mixer in the [Input app](INPUT.md). Opening it leaves the connections alone. |
 
 **Level** follows the strength of a reading over time. **Trigger** sends a pulse when the sensor detects an event. Selecting either one changes what the next Map button will use. Already connected dials keep their sources.
 
@@ -67,17 +67,32 @@ Press **Map Wind level** again and click **Mist density**. Give Spray and Mist d
 | **Base → Live** | The value you set and the current result after all modulation and limits. An LFO can still move the dial when the sidechain is quiet. |
 | **×** | Remove just that connection. **Undo** restores it. |
 
-Each dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
+Each mappable dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
 
 Open **Envelope** on a connection to change how fast the response rises and falls. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
 
 The small **A**, **B**, **C** and **D** buttons on an instrument assign its four oscillators. The pin saves a shortcut to the dial. You can leave those buttons alone when mapping a sensor.
 
-For a ready-made set of mappings, expand **Route presets** on **Signals**. Click a preset name to review its changes, then choose **Apply response**.
+For a ready-made set of mappings, expand **Route presets** on **Signals**. Choose a preset to see which controls it moves, then press **Map controls**.
 
 On a phone, press **Choose reading** to see the keys above the live meter.
 
 [![The reading keys and meter on a compact screen](../studio/sc-keys-phone.png)](../studio/sc-keys.png)
+
+## Make music move the scene
+
+Connect a source in [Input](INPUT.md). If you’re testing a microphone, press **Use this mic** to send it to Sens0R. During the test only the Input meters follow that mic.
+
+Each scene stores its own **Input response** settings. Set these by hand or choose a preset. The controls stay fixed while the sound moves your mapped destinations. For example, a kick drum can increase Spray without changing the noise floor.
+
+In **Sens0R → Input response**, **Level** shows the strength of the connected signal in dB after the input chain, filtering and trim. **Envelope** shows how much of that signal gets through over time. **Motion** shows the result after depth scales it. A kick drum can raise Spray quickly and let it settle between beats.
+
+- Watch **Bass**, **Midrange** and **Treble** to find the part you want to follow. Water uses **Crest**, **Impact** and **Spray** instead.
+- In **Sensitivity**, set **Input trim** and **Noise floor**. The marker shows the floor or trigger threshold. If you see **Below floor** while speaking, lower the floor or raise the trim.
+- In **Envelope**, adjust attack, hold and release. Turn on **Threshold ADSR** for triggered motion.
+- In **Frequency and dynamics**, narrow the frequency range or use **Auto sensitivity** to adapt to changes in loudness.
+- **Sidechain depth** scales all the input mappings. Glue reads the positive envelope before depth. Scene and picture readings keep their own sensitivity and timing.
+- Choose **Bass hits** under **Response preset** to follow the beat. Press **Map controls** to connect it to the suggested controls. For a single connection, use **Matrix → Input → Bass** and press **Map Bass**.
 
 ## When to connect Water
 
@@ -87,7 +102,7 @@ For underwater filtering, map **Dive level** to **Immersion signal**. With that 
 
 Use **Signals** to map Crest, Impact or Spray individually, even with a microphone connected. To send the whole pickup through the shared input instead, open **Water pickup** or **Contacts** and press **Connect Water**. If another source is active, the button names the source it will replace. Switching releases that source and redirects its input mappings. Reconnecting a device or tab can require permission again.
 
-**Water mix** follows the whole pickup. **Water · Crest**, **Water · Impact** and **Water · Spray** isolate parts of it. With a file connected, those four choices become **File level**, **Bass**, **Midrange** and **Treble**. Disconnecting Input leaves its mapped rows visible. **Full input** on a disconnected row means it will follow the next source you connect.
+**Water mix** follows the whole pickup. **Water · Crest**, **Water · Impact** and **Water · Spray** isolate parts of it. With a mic connected, those four choices become **Mic level**, **Bass**, **Midrange** and **Treble**. Disconnecting Input leaves its mapped rows visible. **Full input** on a disconnected row means it will follow the next source you connect.
 
 ## Trace a strike from the scene
 

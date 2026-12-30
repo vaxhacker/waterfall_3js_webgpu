@@ -1,5 +1,5 @@
 import { wasDryMix } from '@waterfallsim/studio/scene/legacy'
-import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { assignable, manualInput } from '@waterfallsim/studio/scene/destinations'
 import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
 import { pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
 import { isInsert } from '@waterfallsim/studio/scene/insert-design'
@@ -119,7 +119,7 @@ export function valueAt(lane: Lane, phase: number) {
 
 export function applyPattern(p: Pattern, tempo: number, time: number, out: Settings, audioTick?: number, swing = out.audioSwing) {
   const phase = position(p, tempo, time, audioTick, swing)
-  for (const lane of p.lanes) if (!lane.muted) out[lane.key] = valueAt(lane, phase)
+  for (const lane of p.lanes) if (!lane.muted && !manualInput(lane.key)) out[lane.key] = valueAt(lane, phase)
 }
 
 export function readPattern(input: unknown): Pattern | null {

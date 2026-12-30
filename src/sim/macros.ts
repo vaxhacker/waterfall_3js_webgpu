@@ -2,8 +2,7 @@ import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
 import { authoredSettings } from '@waterfallsim/studio/scene/authored-settings'
 import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
 import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
-import { retiredSetting } from '@waterfallsim/studio/scene/legacy'
-import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { assignable, manualInput, retiredDestination } from '@waterfallsim/studio/scene/destinations'
 import { readLibrary } from '@waterfallsim/studio/scene/macro-library'
 import { readMacroLook } from '@waterfallsim/studio/scene/macro-look'
 import {
@@ -169,7 +168,7 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
       label: label.trim(),
       ...(section?.trim() ? { section: section.trim() } : {}),
       targets: targets.flatMap((item: unknown) =>
-        item && typeof item === 'object' && 'key' in item && retiredSetting(item.key)
+        item && typeof item === 'object' && 'key' in item && retiredDestination(item.key)
           ? [] : [readTarget(item, used)]),
     }
   })
@@ -230,6 +229,7 @@ export function editMasters(base: Settings, next: Settings, patch: Partial<Setti
     const moved = next[key] !== base[key]
     let edited = false
     const targets = slot.targets.map((target) => {
+      if (manualInput(target.key)) return target
       const manual = base[target.key] !== next[target.key] || patch[target.key] !== undefined
       const pivot = anchored(manual ? next : base, key, target)
       if (moved && !manual) next[target.key] = targetValue(pivot, next[key])
@@ -246,6 +246,7 @@ export function editMasters(base: Settings, next: Settings, patch: Partial<Setti
  * routes on its children still add to (or replace) this moving base. */
 export function writeMaster(base: Settings, out: Settings, key: MacroKey, targets: readonly MacroTarget[]) {
   for (const target of targets) {
+    if (manualInput(target.key)) continue
     const pivot = anchored(base, key, target)
     out[target.key] = targetValue(pivot, out[key])
   }

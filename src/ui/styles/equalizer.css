@@ -391,3 +391,33 @@ parameter-routes::part(sockets) { gap: 2px; }
 @container (width < 266px) {
   .band-dials:has(> :nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+mini-device {
+  --eq-height: 100px;
+  --dial-ink: #eef5f2;
+  --eq-main: #89f9df;
+  --eq-aux: #ffc484;
+  --eq-ink: var(--eq-main);
+  --eq-other: var(--eq-aux);
+}
+mini-device[data-side] { --eq-ink: var(--eq-aux); --eq-other: var(--eq-main); }
+mini-device .mini-power, mini-device .mini-presets { display: grid; }
+mini-device .plot { height: calc(var(--eq-height) + 18px); }
+.settings { display: grid; gap: 9px; padding-block: 6px; }
+.channels { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.channels .mode { flex: 1 1 160px; }
+.channels .strip { flex: 1 1 210px; }
+mini-device .controls { --dial-columns: 4; --knob: 44px; }
+mini-device .bar { grid-template-columns: minmax(0,1fr) 112px; }
+mini-device .bar .active { grid-area: 1 / 2; }
+mini-device .bar .shape { grid-column: 1 / -1; }
+mini-device .dials { background: none; box-shadow: none; border: none; }
+@container (width < 550px) {
+  mini-device { --eq-height: 86px; }
+  mini-device .bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  mini-device .bar .shape { grid-column: 1 / -1; grid-template-columns: minmax(0,1fr); }
+  mini-device .bar .shape parameter-routes { grid-column: auto; }
+}
+@container (width < 420px) {
+  mini-device .controls { --dial-columns: 2; --knob: 38px; }
+}

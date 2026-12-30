@@ -108,6 +108,7 @@ export class InstrumentMenu extends LitElement {
     timelineOpen: { type: Boolean },
     mixerOpen: { type: Boolean },
     inputOpen: { type: Boolean },
+    inputSource: {},
     widgetOpen: { type: Boolean },
     preview: { attribute: false },
     shown: { state: true },
@@ -136,6 +137,7 @@ export class InstrumentMenu extends LitElement {
   declare timelineOpen?: boolean
   declare mixerOpen?: boolean
   declare inputOpen?: boolean
+  declare inputSource?: string
   declare widgetOpen?: boolean
   declare open?: ReadonlySet<AppId>
   declare private expanded: boolean
@@ -338,6 +340,7 @@ export class InstrumentMenu extends LitElement {
   }
   private readonly activity = new Map<AppId, string>()
   private status(id: AppId, bus: ReturnType<typeof appBus>, solo?: boolean) {
+    if (id === 'input') return this.inputSource && this.inputSource !== 'Water' ? this.inputSource + ' input' : ''
     return bus ? sourceStatus(this.settings, bus, solo, id) : sceneActivity(id, this.settings)
   }
   protected override shouldUpdate(changes: PropertyValues) {

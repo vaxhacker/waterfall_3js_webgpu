@@ -56,9 +56,9 @@ To build your own gesture, start on a fresh scene.
 | Scene (20) | Crest, Impact, Spray, Rain, Wind, Lightning, Fire, Pattern, Branching, Pigment. Each has a level and a trigger. | Follow continuous strength with Level. Use Trigger for a pulse on a new event. |
 | Synesthesia (10) | Light, Chroma, Warmth, Change, Hue. Each has a level and a trigger. | Sample a region of the rendered picture. Drive visual controls, water textures and eligible effects. |
 | Drums & grains (5) | Kick, Snare, Hi-hat, Grain burst, Grain pitch | Follow the written rhythm or grain pattern even when the mixer strip is muted. |
-| Input (4) | Full signal, Bass, Midrange, Treble. In Water mode these same slots read Water mix, Crest, Impact, Spray. | Use **Apps → Input** to connect a File, Tab, Mic, Mix or Water pickup. The four slots follow the single active input. |
+| Input (4) | Full signal, Bass, Midrange, Treble. In Water mode these same slots read Water mix, Crest, Impact, Spray. | Use **Apps → Input** for a mic, tab or Mixer output. Choose **Sens0R → Water pickup** for Water. The four slots follow the single active input. |
 
-Scene, picture and pattern routes can coexist with Input. Water pickup defaults to contacts. Raise the waterfall pickup to get Crest and Spray there, or choose Scene readings directly. File, Tab and Mic feed the analyzer. Mix taps the combined decks before Master inserts. Starting Mic mutes playback. Starting playback disconnects Mic.
+Scene, picture and pattern routes can coexist with Input. Water pickup defaults to contacts. Raise the waterfall pickup to get Crest and Spray there, or choose Scene readings directly. Tab and Mic feed the analyzer. Mix taps the combined decks before Master inserts. Starting Mic mutes playback. Starting playback disconnects Mic.
 
 ## Read the movement
 
@@ -87,7 +87,7 @@ For full sweeps start with the Octopus input at 0% before attaching arms. Set th
 | --- | --- | --- |
 | Kick clears mist | Kick from Drums & grains | Mist density 75 → 25%, Spray 65 → 130%, Bloom 25 → 60%. Add a relative Snare SC at +10% on Spray for a separate accent. |
 | Splash plays steel | Impact trigger with 420 ms decay | Foam 70 → 130%, Mist density 35 → 82%. For individual hits, also route Impact trigger directly to Steel pan strike at +60%, with no range or LFO on it. Turn on audio, unmute Steel pan, raise its level to 30% and set Hits per bar to 0. |
-| Bass pushes water | File or Tab, Bass, Map range 0 → 100%, source 5 → 65%, Fit depth | Flow rate 9 → 15 m³/s, Crosswind −0.3 → 0.8 m/s, Mist density 62 → 32%. Tune the source limits to the actual recording. |
+| Bass pushes water | Tab audio, Bass, Map range 0 → 100%, source 5 → 65%, Fit depth | Flow rate 9 → 15 m³/s, Crosswind −0.3 → 0.8 m/s, Mist density 62 → 32%. Tune the source limits to the actual recording. |
 | Warm colors open the room | Synesthesia, Warmth level, center sample, size 40%, source 2 → 25% with Map range | Fine spray 8 → 32%, Reverb width 75 → 140%, Mist density 30 → 55%. Use moving colors and listen with Water and Reverb enabled. |
 
 ## When to use another control

@@ -1,7 +1,7 @@
 import { sourceOn } from '@waterfallsim/studio/scene/arrival'
 import { colorTargets } from '@waterfallsim/studio/scene/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '@waterfallsim/studio/scene/mixer'
-import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { bandEnabled, bands, zones } from '@waterfallsim/studio/scene/zones'
 import { type AppId, appDirectory, appGlyph } from '@waterfallsim/studio/ui/app-directory'
 import { definitionOf } from '@waterfallsim/studio/ui/apps'
@@ -9,7 +9,6 @@ import type { Field } from '@waterfallsim/studio/ui/fields'
 import { instrumentFor, instrumentOn } from '@waterfallsim/studio/ui/instrument-catalog'
 import { mixerAddress } from '@waterfallsim/studio/ui/mixer-address'
 import { returnStatus } from '@waterfallsim/studio/ui/return-status'
-import { sensorRoute } from '@waterfallsim/studio/ui/sensor-layout'
 import { html, nothing } from 'lit'
 
 const extras = {
@@ -74,9 +73,5 @@ export function sceneActivity(id: AppId, s?: Settings) {
   if (!s) return ''
   const defined = definitionOf(id)
   if (defined) return defined.active?.(s) ?? ''
-  switch (id) {
-    case 'color': return grading(s)
-    case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
-    default: return ''
-  }
+  return id === 'color' ? grading(s) : ''
 }

@@ -1,6 +1,6 @@
 import { chainDefaults, type ChainSettings } from '@waterfallsim/studio/scene/sidechain-design'
-import { analysisGraph, ChainFollower, InputCheck } from '@waterfallsim/studio/scene/input-detector'
-import { InputSource, type Source, type Request } from '@waterfallsim/studio/scene/input-source'
+import { analysisGraph, ChainFollower, inputChain } from '@waterfallsim/studio/scene/input-detector'
+import { InputSource, type Source } from '@waterfallsim/studio/scene/input-source'
 export { ChainFollower, follow } from '@waterfallsim/studio/scene/input-detector'
 import { areaResponse, needsArea, type AreaListener, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { pickupAt, WaterfallPickup } from '@waterfallsim/studio/scene/environmental-water'
@@ -244,8 +244,6 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.energy.rms = this.pickup?.rms ?? level
     this.energy.peak = this.pickup?.peak ?? peak
     this.follower.sample(s, this.energy.rms, this.energy.peak, dt)
-    const test = this.checking === this.active ? this.test : undefined
-    if (test) test.follower.sample(test.calibrated(s), this.energy.rms, this.energy.peak, dt)
     if (lanes) {
       for (let i = 0; i < lanes.length; i++) {
         const source = this.pickup?.lanes?.[i]
@@ -253,7 +251,6 @@ export class Sidechain extends EventTarget implements WaterInput {
         const rms = source?.rms ?? (i === 1 ? level : 0)
         const maximum = source?.peak ?? (i === 1 ? peak : 0)
         lanes[i]!.sample(s, rms, maximum, dt)
-        if (test) test.lanes[i]!.sample(test.calibrated(s), rms, maximum, dt)
       }
     }
     this.depth = s.chainDepth
@@ -264,7 +261,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   private active: InputSource | undefined
   private waiting: InputSource | undefined
   private checking: InputSource | undefined
-  test: InputCheck | undefined
+  test: ReturnType<typeof inputChain> | undefined
   private graph: ReturnType<typeof analysisGraph> | undefined
   private follower = new ChainFollower(this.onsets)
   inputs: { id: string; label: string }[] = []
@@ -283,7 +280,7 @@ export class Sidechain extends EventTarget implements WaterInput {
         .map(({ deviceId, label }) => ({ id: deviceId, label }))
       this.deviceMessage = this.inputs.length
         ? ''
-        : 'No named inputs yet. Choose Connect mic to request access.'
+        : 'No named inputs yet. Test or connect a mic to request access.'
     } catch {
       if (id !== this.serial) return
       this.inputs = []
@@ -292,23 +289,30 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.dispatchEvent(new Event('devices'))
   }
   get mode(): Source | undefined {
-    const mode = this.active?.mode
-    return mode === 'Example' ? undefined : mode
+    return this.active?.mode
   }
-  get identity() { return this.test ?? this.active }
+  // A mic test belongs only to the Input window. Keep live mapping guards
+  // and the response meter on the connected source until the handoff.
+  get identity() { return this.active }
   get label() { return this.active?.label }
-  get suspended() { return (this.checking ?? this.active)?.suspended }
+  get suspended() { return this.active?.suspended }
+  get monitorSuspended() { return (this.checking ?? this.active)?.suspended }
   get pending() { return this.waiting?.mode }
   get testing() { return this.checking?.mode }
   get testLabel() { return this.checking?.label }
-  get candidate() { return !!this.checking && this.checking !== this.active && this.testing !== 'Example' }
-  get sampleRate() { return (this.checking ?? this.active)?.source?.context.sampleRate }
+  get sampleRate() { return this.active?.source?.context.sampleRate }
   get error() { return this.message && this.message !== this.label ? this.message : '' }
   get incoming() {
     const input = this.checking ?? this.active
     return input?.mode === 'Water' ? this.energy : input?.read()
   }
+  private get monitoredGraph() { return this.test ?? this.graph?.devices }
+  get processed() {
+    return this.monitoredGraph?.processed
+  }
   releaseMeter() {
+    this.graph?.devices.releaseMeter()
+    this.test?.releaseMeter()
     this.active?.releaseMeter()
     this.checking?.releaseMeter()
   }
@@ -332,10 +336,10 @@ export class Sidechain extends EventTarget implements WaterInput {
     return this.follower.input
   }
   get eqScope() {
-    return this.graph?.eqScope
+    return this.monitoredGraph?.eqScope
   }
   get reduction() {
-    return this.graph?.reduction ?? 0
+    return this.graph?.devices.reduction ?? 0
   }
   get stage() {
     return this.follower.envelope.stage
@@ -365,8 +369,8 @@ export class Sidechain extends EventTarget implements WaterInput {
     if (!this.scene) this.clearWater()
   }
   private clearCheck() {
-    this.test?.graph?.disconnect()
-    if (this.checking !== this.active) this.checking?.close()
+    this.test?.disconnect()
+    this.checking?.close()
     this.test = this.checking = undefined
     this.waiting?.close()
     this.waiting = undefined
@@ -389,7 +393,6 @@ export class Sidechain extends EventTarget implements WaterInput {
   private ended(input: InputSource) {
     const reason = input.mode === 'Tab' ? 'Tab sharing ended.' : 'Audio input disconnected.'
     if (input === this.active) {
-      if (this.checking === input) this.clearCheck()
       this.retire()
       this.resetLevels()
       this.notify(reason)
@@ -400,19 +403,7 @@ export class Sidechain extends EventTarget implements WaterInput {
       this.refresh()
     }
   }
-  private preview(input: InputSource) {
-    this.active?.releaseMeter()
-    this.test = new InputCheck(input.source, this.base?.() ?? chainDefaults, input.mode !== 'Mix')
-    this.checking = input
-    this.refresh()
-  }
-  testActive() {
-    if (!this.active) return
-    this.clearCheck()
-    this.preview(this.active)
-  }
   private activate(input: InputSource) {
-    if (input.mode === 'Example') return
     if (input.mode === 'Mix' && this.mix() !== input.source) {
       input.close()
       this.message = 'Playback changed. Reconnect Mix from Input.'
@@ -433,14 +424,26 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
     this.notify(input.label)
   }
-  useCandidate() {
+  useMic() {
     const next = this.checking
-    if (!next || !this.candidate) return
-    this.test?.graph?.disconnect()
+    if (!next) return
+    this.test?.disconnect()
     this.test = this.checking = undefined
-    this.activate(next)
+    try {
+      this.activate(next)
+    } catch (error) {
+      next.close()
+      this.message = next.failure(error)
+      this.refresh()
+    }
   }
-  async connect(mode: Request, file?: File, device = '', testOnly = false) {
+  connect(mode: Source, device = '') {
+    return this.open(mode, device, false)
+  }
+  testMic(device = '') {
+    return this.open('Mic', device, true)
+  }
+  private async open(mode: Source, device: string, testing: boolean) {
     const id = ++this.serial
     this.clearCheck()
     const input: InputSource = new InputSource(mode, () => this.ended(input), this.refresh)
@@ -448,11 +451,15 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.message = ''
     this.refresh()
     try {
-      await input.open(this.mix, file, device)
+      await input.open(this.mix, device)
       if (input !== this.waiting) return
       this.waiting = undefined
-      if (mode === 'Example' || (testOnly && mode !== 'Water')) this.preview(input)
-      else this.activate(input)
+      if (testing && input.source) {
+        this.releaseMeter()
+        this.test = inputChain(input.source, this.base?.() ?? chainDefaults)
+        this.checking = input
+        this.refresh()
+      } else this.activate(input)
     } catch (error) {
       input.close()
       if (id !== this.serial || (this.waiting && input !== this.waiting)) return
@@ -468,7 +475,6 @@ export class Sidechain extends EventTarget implements WaterInput {
       if (!source) return this.disconnect()
       if (source !== this.graph.source) {
         if (this.active) {
-          if (this.active === this.checking) this.cancel()
           this.active.releaseMeter()
           this.active.source = source
         }

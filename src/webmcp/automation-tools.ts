@@ -1,4 +1,4 @@
-import { assignable } from '@waterfallsim/studio/scene/modulation'
+import { assignable, manualInput } from '@waterfallsim/studio/scene/destinations'
 import { routeUnits } from '@waterfallsim/studio/scene/route-units'
 import { editRoute } from '@waterfallsim/studio/scene/routing'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
@@ -14,6 +14,7 @@ const isChannel = (source: string): source is Channel => (channels as readonly s
 
 function movable(key: unknown): Parameter {
   if (typeof key !== 'string' || !Object.hasOwn(controls, key)) throw Error(`“${String(key)}” is not a setting with a number. Search with find_settings.`)
+  if (manualInput(key)) throw Error(`${key} is a manual input setting. Use change_settings to set its scene value.`)
   if (!assignable(key as Parameter)) throw Error(`${key} can’t be automated, because it rebuilds the landscape. change_settings can move it.`)
   return key as Parameter
 }
@@ -85,7 +86,7 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   const notes = [
     ...(slideIdles(key, host.settings) ? [slideLeads] : slideHolds(key, host.settings) ? [slideRests] : []),
     ...(strength ? [] : [`${id ? `depth${id}` : lane && lane > 3 ? 'sceneDepth' : 'chainDepth'} is 0, so nothing moves until you raise it.`]),
-    ...(lane !== undefined && lane <= 3 && !host.input ? ['No music is connected. The person has to choose a microphone, tab or file in the Input app. You can open it with set_app.'] : []),
+    ...(lane !== undefined && lane <= 3 && !host.input ? ['No music is connected. The person has to choose a microphone, tab or Mixer output in the Input app. You can open it with set_app.'] : []),
     ...(id && next[`envelope${id}`] ? [`This LFO has an envelope, so the wave can stay short of from and to. Set envelope${id} to false for the full way.`] : []),
     ...(shared.length && Object.keys(wave).length ? [`This LFO also moves ${shared.join(', ')}, which now has the same speed and shape.`] : []),
   ]
