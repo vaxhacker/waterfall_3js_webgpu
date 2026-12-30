@@ -21,6 +21,7 @@ import { face as millwheel } from '@waterfallsim/studio/ui/constellation/millwhe
 import { face as bentreed } from '@waterfallsim/studio/ui/constellation/bentreed'
 import { face as icesieve } from '@waterfallsim/studio/ui/constellation/icesieve'
 import { face as chophouse } from '@waterfallsim/studio/ui/constellation/chophouse'
+import { face as highmist } from '@waterfallsim/studio/ui/constellation/highmist'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
@@ -47,4 +48,5 @@ export const faces: Record<string, Draw> = {
   bentreed,
   icesieve,
   chophouse,
+  highmist,
 }

@@ -1560,5 +1560,16 @@
     ],
     "use": "Carve rhythmic holes in a pad and roll variations in the gate pattern.",
     "lore": "A short order cook works the chopping block."
+  },
+  "highmist": {
+    "words": "waterfall effect feed pitch shifted tail back into reverb build rising halo",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "effect",
+      "highmist"
+    ],
+    "use": "Feed a pitch-shifted tail back into a reverb to build a rising halo.",
+    "lore": "Steam rises past the windows of the inn."
   }
 }

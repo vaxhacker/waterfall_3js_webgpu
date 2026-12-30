@@ -122,6 +122,11 @@ export const soundApps = [
     active: s => s.constellation?.chophouse?.on ? 'Chop House Special' : '',
   }),
   defineApp({
+    id: 'highmist', group: 'Sound', element: 'highmist-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.highmist?.on ? 'High Mist Inn' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
