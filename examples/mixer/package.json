@@ -65,7 +65,8 @@
 		"./devices/vitreous": "./waterfallmusic/devices/vitreous.ts",
 		"./devices/cracklebank": "./waterfallmusic/devices/cracklebank.ts",
 		"./devices/sluicebeat": "./waterfallmusic/devices/sluicebeat.ts",
-		"./devices/rivetroll": "./waterfallmusic/devices/rivetroll.ts"
+		"./devices/rivetroll": "./waterfallmusic/devices/rivetroll.ts",
+		"./devices/slipgate": "./waterfallmusic/devices/slipgate.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -145,7 +146,8 @@
 		"waterfallmusic/devices/vitreous.ts",
 		"waterfallmusic/devices/cracklebank.ts",
 		"waterfallmusic/devices/sluicebeat.ts",
-		"waterfallmusic/devices/rivetroll.ts"
+		"waterfallmusic/devices/rivetroll.ts",
+		"waterfallmusic/devices/slipgate.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
