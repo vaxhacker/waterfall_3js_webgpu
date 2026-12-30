@@ -10,17 +10,32 @@ const series = (min: number, max: number) => Array.from({ length: max - min + 1 
 
 // Five seats, low to high. Smaller chords double selected tones in the next octave.
 const chords = {
-  'Minor 9': [0, 3, 7, 10, 14], 'Major 9': [0, 4, 7, 11, 14], 'Dom 9': [0, 4, 7, 10, 14],
-  'Major 6/9': [0, 4, 7, 9, 14], 'Minor 6/9': [0, 3, 7, 9, 14], 'Sus 4': [0, 5, 7, 12, 17],
-  'Major': [0, 4, 7, 12, 16], 'Minor': [0, 3, 7, 12, 15], 'Sus 2': [0, 2, 7, 12, 14],
-  'Major 7': [0, 4, 7, 11, 12], 'Minor 7': [0, 3, 7, 10, 12], 'Dom 7': [0, 4, 7, 10, 12],
-  'Dim 7': [0, 3, 6, 9, 12], 'Quartal': [0, 5, 10, 15, 20], 'Open 5': [0, 7, 12, 19, 24],
+  'Minor 9': [0, 3, 7, 10, 14],
+  'Major 9': [0, 4, 7, 11, 14],
+  'Dom 9': [0, 4, 7, 10, 14],
+  'Major 6/9': [0, 4, 7, 9, 14],
+  'Minor 6/9': [0, 3, 7, 9, 14],
+  'Sus 4': [0, 5, 7, 12, 17],
+  Major: [0, 4, 7, 12, 16],
+  Minor: [0, 3, 7, 12, 15],
+  'Sus 2': [0, 2, 7, 12, 14],
+  'Major 7': [0, 4, 7, 11, 12],
+  'Minor 7': [0, 3, 7, 10, 12],
+  'Dom 7': [0, 4, 7, 10, 12],
+  'Dim 7': [0, 3, 6, 9, 12],
+  Quartal: [0, 5, 10, 15, 20],
+  'Open 5': [0, 7, 12, 19, 24],
 }
 const scales = {
-  'Free': [], 'Major': [0, 2, 4, 5, 7, 9, 11], 'Minor': [0, 2, 3, 5, 7, 8, 10],
-  'Dorian': [0, 2, 3, 5, 7, 9, 10], 'Phrygian': [0, 1, 3, 5, 7, 8, 10],
-  'Lydian': [0, 2, 4, 6, 7, 9, 11], 'Mixolydian': [0, 2, 4, 5, 7, 9, 10],
-  'Minor pent.': [0, 3, 5, 7, 10], 'Major pent.': [0, 2, 4, 7, 9],
+  Free: [],
+  Major: [0, 2, 4, 5, 7, 9, 11],
+  Minor: [0, 2, 3, 5, 7, 8, 10],
+  Dorian: [0, 2, 3, 5, 7, 9, 10],
+  Phrygian: [0, 1, 3, 5, 7, 8, 10],
+  Lydian: [0, 2, 4, 6, 7, 9, 11],
+  Mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  'Minor pent.': [0, 3, 5, 7, 10],
+  'Major pent.': [0, 2, 4, 7, 9],
 }
 const shapes = Object.values(chords)
 const modes: number[][] = Object.values(scales)
@@ -37,25 +52,52 @@ const rows = [
 function lane(voice: number, steps: string, rate: number, arp = 0, shift = 0): Patch {
   return {
     ['mask' + voice]: [...steps].reduce((mask, bit, i) => mask | (Number(bit) << i), 0),
-    ['size' + voice]: steps.length, ['rate' + voice]: rate, ['arp' + voice]: arp, ['shift' + voice]: shift,
+    ['size' + voice]: steps.length,
+    ['rate' + voice]: rate,
+    ['arp' + voice]: arp,
+    ['shift' + voice]: shift,
   }
 }
 
 const opening: Patch = {
-  ...lane(1, '10010100', 3), ...lane(2, '0101010', 1, 1), ...lane(3, '10110', 2, 3),
-  ...lane(4, '001010', 1), ...lane(5, '01001001', 1, 2),
+  ...lane(1, '10010100', 3),
+  ...lane(2, '0101010', 1, 1),
+  ...lane(3, '10110', 2, 3),
+  ...lane(4, '001010', 1),
+  ...lane(5, '01001001', 1, 2),
 }
-const hidden = (key: string, label: string, min: number, max: number, value: number): Dial =>
-  ({ key, label, min, max, step: 1, value, hidden: true })
-const menu = (key: string, label: string, choices: string[]): Dial =>
-  ({ key, label, min: 0, max: choices.length - 1, step: 1, value: 0, choices })
+const hidden = (key: string, label: string, min: number, max: number, value: number): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  step: 1,
+  value,
+  hidden: true,
+})
+const menu = (key: string, label: string, choices: string[]): Dial => ({
+  key,
+  label,
+  min: 0,
+  max: choices.length - 1,
+  step: 1,
+  value: 0,
+  choices,
+})
 const dials: Dial[] = [
   menu('scale', 'Scale lock · from root', Object.keys(scales)),
-  menu('sync', 'Retrigger', grids.map(g => g ? `Every ${g}/16` : 'Loop only')),
+  menu(
+    'sync',
+    'Retrigger',
+    grids.map(g => (g ? `Every ${g}/16` : 'Loop only')),
+  ),
   menu('out', 'Track output', ['All voices', ...voices.map(v => 'Voice ' + v)]),
-  hidden('root', 'Root', 36, 71, 50), hidden('shape', 'Chord', 0, shapes.length - 1, 0),
-  hidden('voice', 'Edit voice', 1, 5, 2), hidden('page', 'Rhythm page', 0, 1, 0),
-  hidden('row', 'Expression lane', 0, rows.length - 1, 1), hidden('seed', 'Variation', 0, 65535, 19),
+  hidden('root', 'Root', 36, 71, 50),
+  hidden('shape', 'Chord', 0, shapes.length - 1, 0),
+  hidden('voice', 'Edit voice', 1, 5, 2),
+  hidden('page', 'Rhythm page', 0, 1, 0),
+  hidden('row', 'Expression lane', 0, rows.length - 1, 1),
+  hidden('seed', 'Variation', 0, 65535, 19),
   ...voices.flatMap(v => [
     hidden('mask' + v, 'Gates ' + v, 0, 65535, opening['mask' + v]!),
     hidden('size' + v, 'Length ' + v, 1, 16, opening['size' + v]!),
@@ -87,8 +129,16 @@ export function shuffle(p: Patch): Patch {
     const size = 4 + roll(18, 5)
     const gates = series(0, size - 1).map(i => +(roll(i, 100) < 37))
     gates[v === 1 ? 0 : roll(19, size)] = 1
-    Object.assign(edits, lane(v, gates.join(''), v === 1 ? 3 : 1 + roll(20, 3),
-      v === 1 ? 0 : roll(21, patterns.length), v === 1 ? -12 : [-12, 0, 0, 0, 12][roll(22, 5)]!))
+    Object.assign(
+      edits,
+      lane(
+        v,
+        gates.join(''),
+        v === 1 ? 3 : 1 + roll(20, 3),
+        v === 1 ? 0 : roll(21, patterns.length),
+        v === 1 ? -12 : [-12, 0, 0, 0, 12][roll(22, 5)]!,
+      ),
+    )
   }
   return edits
 }
@@ -97,8 +147,14 @@ function quantize(p: Patch, offset: number) {
   const scale = modes[p.scale!]!
   if (scale.length) {
     for (let i = 0; i <= 6; i++) {
-      if (scale.includes(mod(offset + i, 12))) { offset += i; break }
-      if (scale.includes(mod(offset - i, 12))) { offset -= i; break }
+      if (scale.includes(mod(offset + i, 12))) {
+        offset += i
+        break
+      }
+      if (scale.includes(mod(offset - i, 12))) {
+        offset -= i
+        break
+      }
     }
   }
   let note = p.root! + offset
@@ -118,8 +174,15 @@ function walker(p: Patch, v: number) {
   const base = origin + p['shift' + v]!
   return (attack: number, octave: number) => {
     const bounce = count - 1 - Math.abs((attack % (2 * count - 2)) - count + 1)
-    const degree = [0, attack % count, -(attack % count), bounce, (attack % 2) * count,
-      (2 * attack) % (count + 1), attack ? draw(p.seed!, v * 128 + attack, count) : 0][arp]!
+    const degree = [
+      0,
+      attack % count,
+      -(attack % count),
+      bounce,
+      (attack % 2) * count,
+      (2 * attack) % (count + 1),
+      attack ? draw(p.seed!, v * 128 + attack, count) : 0,
+    ][arp]!
     return quantize(p, base + steps[mod(degree, count)]! + 12 * (octave + Math.floor(degree / count)))
   }
 }
@@ -146,9 +209,10 @@ export function splitVoices(p: Patch, length: number): Hit[][] {
         const tick = i * step
         const at = start + tick
         hits.push({
-          at, note: pitch(attack++, expression(p, 'oct', tick)),
+          at,
+          note: pitch(attack++, expression(p, 'oct', tick)),
           velocity: expression(p, 'vel', tick),
-          length: Math.min(stop - at, step * expression(p, 'gate', tick) / 100),
+          length: Math.min(stop - at, (step * expression(p, 'gate', tick)) / 100),
         })
       }
     }
@@ -222,16 +286,19 @@ function pole({ html, svg, tick }: Face) {
     <g clip-path="url(#bayCylinder)">
       <rect x="14" y="28" width="48" height="154" fill="#fff6da"/>
       <g transform=${`translate(0 ${-mod(tick, 4) * 13})`}>
-        ${series(0, 5).map(i => svg`<g transform=${'translate(0 ' + (52 * i) + ')'}>
+        ${series(0, 5).map(
+          i => svg`<g transform=${'translate(0 ' + (52 * i) + ')'}>
           <path d="M14 9 Q38 -1 62 -20v16Q38 15 14 25Z" fill="#ee3943"/>
           <path d="M14 35 Q38 25 62 6v16Q38 41 14 51Z" fill="#156ac3"/>
-        </g>`)}
+        </g>`,
+        )}
       </g>
       <rect x="14" y="28" width="48" height="154" fill="url(#bayGlass)"/>
       <path d="M24 32V177M59 40V170" stroke="#fff" opacity=".56"/>
       <path d="M28 40V141" stroke="white" stroke-width="3" opacity=".22" stroke-linecap="round"/>
     </g>
-    ${[false, true].map(bottom => svg`<g transform=${bottom ? 'translate(0 210) scale(1 -1)' : ''}>
+    ${[false, true].map(
+      bottom => svg`<g transform=${bottom ? 'translate(0 210) scale(1 -1)' : ''}>
       <g stroke="#281613" fill="url(#bayBrass)">
         <circle cx="38" cy="7" r="6"/>
         <path d="M15 24 Q20 10 38 10T61 24Z"/>
@@ -239,7 +306,8 @@ function pole({ html, svg, tick }: Face) {
         <rect x="8" y="25" width="60" height="6" rx="3"/>
       </g>
       <path d="M15 26H61 M19 21H58M23 17Q28 13 36 13" stroke="#fffae0" opacity=".75" fill="none"/>
-    </g>`)}
+    </g>`,
+    )}
     <path fill=${brass} d="M12 44l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM62 147l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
   </svg>`
 }
@@ -248,20 +316,24 @@ function pole({ html, svg, tick }: Face) {
 function ribbons({ html, svg, patch: p }: Face) {
   return html`<svg aria-hidden="true" style="position:absolute;inset:0;pointer-events:none" width="100%" height="210"
     viewBox="0 0 800 210" preserveAspectRatio="none">
-    ${[0, 1].map(pass => voices.map(v => {
-      const y = 21 + 42 * (v - 1)
-      const path = series(-1, 7).map(i => {
-        if ((i + v) % 2 !== pass) return ''
-        const direction = (i + v) % 2 ? 1 : -1
-        const excursion = v + direction < 1 || v + direction > 5 ? 16 : 53
-        return `M${i * 100 + 50} ${y}q50 ${excursion * direction} 100 0`
-      }).join('')
-      return svg`<g fill="none" opacity=${p['mute' + v] || (p.out && p.out !== v) ? .19 : .91}>
+    ${[0, 1].map(pass =>
+      voices.map(v => {
+        const y = 21 + 42 * (v - 1)
+        const path = series(-1, 7)
+          .map(i => {
+            if ((i + v) % 2 !== pass) return ''
+            const direction = (i + v) % 2 ? 1 : -1
+            const excursion = v + direction < 1 || v + direction > 5 ? 16 : 53
+            return `M${i * 100 + 50} ${y}q50 ${excursion * direction} 100 0`
+          })
+          .join('')
+        return svg`<g fill="none" opacity=${p['mute' + v] || (p.out && p.out !== v) ? 0.19 : 0.91}>
         <path d=${path} stroke="#071626" stroke-width="14"/>
         <path d=${path} stroke=${silk[v - 1]!} stroke-width="8"/>
         <path d=${path} stroke="white" opacity=".53" stroke-width="1.4" stroke-dasharray="4 5"/>
       </g>`
-    }))}
+      }),
+    )}
   </svg>`
 }
 
@@ -299,11 +371,13 @@ function rhythm(state: Face, time: number) {
         const used = i < length
         const on = used && !!(mask & (1 << i))
         const head = i === now
-        const title = `${voiceName} · step ${i + 1} · ${used ? on ? 'remove note' : 'add note' : 'extend here and add note'}`
-        const toggle = () => change({
-          voice: v, ['size' + v]: Math.max(length, i + 1),
-          ['mask' + v]: used ? mask ^ (1 << i) : (mask & ((1 << length) - 1)) | (1 << i),
-        })
+        const title = `${voiceName} · step ${i + 1} · ${used ? (on ? 'remove note' : 'add note') : 'extend here and add note'}`
+        const toggle = () =>
+          change({
+            voice: v,
+            ['size' + v]: Math.max(length, i + 1),
+            ['mask' + v]: used ? mask ^ (1 << i) : (mask & ((1 << length) - 1)) | (1 << i),
+          })
         return html`<button aria-label=${title} title=${title} aria-pressed=${on} @click=${toggle}
           style="display:grid;place-items:center;position:relative;min-height:0;height:42px;padding:0;
             box-shadow:none;border:none;background:transparent">
@@ -311,7 +385,7 @@ function rhythm(state: Face, time: number) {
             border:1px solid ${used ? '#091423' : '#637d8c'};font:bold clamp(10px,2cqw,13px) monospace;
             background:${on ? `linear-gradient(#fff8,transparent 48%,#0002),${color}` : '#122538'};
             color:${on ? '#091828' : used ? '#c5d7db' : '#8699a3'};
-            opacity:${(!selected || muted) && !head ? .68 : 1};
+            opacity:${(!selected || muted) && !head ? 0.68 : 1};
             box-shadow:0 0 0 2px ${head ? '#ffcb56' : '#071622'},0 3px 3px #050e17,
             inset 0 ${on ? '2px 1px #fffc,inset 0 -3px 1px #0004' : '3px 4px #020914'}`}>
             ${used ? i + 1 : '·'}
@@ -412,10 +486,17 @@ function face(state: Face) {
     </div>
     <div style="padding:7px 7px 0;border-top:2px solid #653824;background:linear-gradient(#0c1a29,#112e43)">
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:end">
-        ${rows.map(({ name }, i) => html`<button aria-pressed=${p.row === i}
+        ${rows.map(
+          ({ name }, i) => html`<button aria-pressed=${p.row === i}
           style=${(p.row === i ? optionStyle : darkKey) + ';padding-inline:1px'}
-          @click=${() => change({ row: i })}>${name}</button>`)}
-        ${select(size, 'Loop', columns.map(i => String(i + 1)), 1)}
+          @click=${() => change({ row: i })}>${name}</button>`,
+        )}
+        ${select(
+          size,
+          'Loop',
+          columns.map(i => String(i + 1)),
+          1,
+        )}
       </div>
       <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:7px">
         ${columns.map(i => {
@@ -425,12 +506,15 @@ function face(state: Face) {
           const label = row.name + ' step ' + (i + 1)
           return html`<label style=${`display:grid;justify-items:center;gap:2px;padding-block:4px;
             border-top:2px solid ${active ? brass : '#466575'};background:#091928;color:${color};
-            opacity:${i < p[size]! ? 1 : .5};font:bold clamp(11px,2cqw,13px) monospace`}>
+            opacity:${i < p[size]! ? 1 : 0.5};font:bold clamp(11px,2cqw,13px) monospace`}>
             <input type="range" aria-label=${label} min=${row.min} max=${row.max} step="1"
               .value=${String(p[key]!)} title=${label + ' · ' + p[key]!}
               style=${`height:48px;width:100%;margin:0;writing-mode:vertical-lr;direction:rtl;cursor:pointer;accent-color:${color}`}
-              @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber,
-                [size]: Math.max(i + 1, p[size]!) })}/>
+              @input=${(e: Event) =>
+                change({
+                  [key]: (e.currentTarget as HTMLInputElement).valueAsNumber,
+                  [size]: Math.max(i + 1, p[size]!),
+                })}/>
             <output>${row.key === 'oct' ? signed(p[key]!) : p[key]}</output>
           </label>`
         })}
@@ -447,23 +531,75 @@ export const generator: Generator = {
   help: 'Choose a chord. Tap a pitch to edit its rhythm, or toggle a numbered stud. Dots extend a lane. All five voices share the expression sliders.',
   dials,
   presets: [
-    { name: 'Hot towel', patch: {
-      ...initial, root: 41, shape: 3, scale: 1, sync: 6, row: 2, gateSize: 3, gate0: 94, gate1: 77, gate2: 100,
-      octSize: 1, velSize: 4, ...lane(1, '1010', 5), ...lane(2, '1001', 3, 4),
-      ...lane(3, '10001', 2), ...lane(4, '010', 4), ...lane(5, '001', 3, 2),
-    } },
-    { name: 'Clipper race', patch: {
-      ...initial, root: 48, shape: 13, scale: 3, sync: 7, octSize: 5, oct2: -1, oct4: 1,
-      velSize: 7, gateSize: 2, gate0: 39, gate1: 62, row: 0,
-      ...lane(1, '100110', 1, 0, -12), ...lane(2, '01101010', 0, 3), ...lane(3, '0101', 2, 5),
-      ...lane(4, '0010011', 1, 6, -5), ...lane(5, '10001', 2, 2),
-    } },
-    { name: 'Moonlit pier', patch: {
-      ...initial, root: 57, shape: 4, scale: 7, velSize: 5, vel0: 79, vel1: 59, vel3: 52, octSize: 7,
-      oct1: -1, oct4: -1, oct6: 0, gateSize: 1, gate0: 97,
-      ...lane(1, '101', 6, 4, -12), ...lane(2, '10100', 4, 2), ...lane(3, '0101', 3, 0),
-      ...lane(4, '0001', 2, 4, -12), ...lane(5, '01001', 4, 3, -12),
-    } },
+    {
+      name: 'Hot towel',
+      patch: {
+        ...initial,
+        root: 41,
+        shape: 3,
+        scale: 1,
+        sync: 6,
+        row: 2,
+        gateSize: 3,
+        gate0: 94,
+        gate1: 77,
+        gate2: 100,
+        octSize: 1,
+        velSize: 4,
+        ...lane(1, '1010', 5),
+        ...lane(2, '1001', 3, 4),
+        ...lane(3, '10001', 2),
+        ...lane(4, '010', 4),
+        ...lane(5, '001', 3, 2),
+      },
+    },
+    {
+      name: 'Clipper race',
+      patch: {
+        ...initial,
+        root: 48,
+        shape: 13,
+        scale: 3,
+        sync: 7,
+        octSize: 5,
+        oct2: -1,
+        oct4: 1,
+        velSize: 7,
+        gateSize: 2,
+        gate0: 39,
+        gate1: 62,
+        row: 0,
+        ...lane(1, '100110', 1, 0, -12),
+        ...lane(2, '01101010', 0, 3),
+        ...lane(3, '0101', 2, 5),
+        ...lane(4, '0010011', 1, 6, -5),
+        ...lane(5, '10001', 2, 2),
+      },
+    },
+    {
+      name: 'Moonlit pier',
+      patch: {
+        ...initial,
+        root: 57,
+        shape: 4,
+        scale: 7,
+        velSize: 5,
+        vel0: 79,
+        vel1: 59,
+        vel3: 52,
+        octSize: 7,
+        oct1: -1,
+        oct4: -1,
+        oct6: 0,
+        gateSize: 1,
+        gate0: 97,
+        ...lane(1, '101', 6, 4, -12),
+        ...lane(2, '10100', 4, 2),
+        ...lane(3, '0101', 3, 0),
+        ...lane(4, '0001', 2, 4, -12),
+        ...lane(5, '01001', 4, 3, -12),
+      },
+    },
   ],
   generate,
   face,

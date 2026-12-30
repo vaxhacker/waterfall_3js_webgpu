@@ -38,16 +38,59 @@ const strips = taps.flatMap(i => {
 
 const house: Patch = Object.fromEntries(strips.map(d => [d.key, d.value]))
 const lime: Patch = {
-  ...house, ratio1: 4, steps1: 3, low1: 82, more1: 0, ratio2: 1, steps2: 4, less2: 13,
-  shift2: 25, more2: 0, ratio3: 7, shift3: 50, lock3: 0, a4: 45, b4: 48, chance4: 55,
+  ...house,
+  ratio1: 4,
+  steps1: 3,
+  low1: 82,
+  more1: 0,
+  ratio2: 1,
+  steps2: 4,
+  less2: 13,
+  shift2: 25,
+  more2: 0,
+  ratio3: 7,
+  shift3: 50,
+  lock3: 0,
+  a4: 45,
+  b4: 48,
+  chance4: 55,
 }
 const shake: Patch = {
-  ...house, ratio1: 7, more1: 56, steps1: 2, low1: 96, a2: 44, more2: 55, steps2: 3,
-  a3: 40, b3: 37, ratio3: 5, shift3: 75, less3: 19, a4: 56, b4: 54, ratio4: 6, shift4: 0,
+  ...house,
+  ratio1: 7,
+  more1: 56,
+  steps1: 2,
+  low1: 96,
+  a2: 44,
+  more2: 55,
+  steps2: 3,
+  a3: 40,
+  b3: 37,
+  ratio3: 5,
+  shift3: 75,
+  less3: 19,
+  a4: 56,
+  b4: 54,
+  ratio4: 6,
+  shift4: 0,
 }
 const fizz: Patch = {
-  ...house, ratio1: 5, more1: 0, ratio2: 0, low2: 33, steps2: 8, high2: 105, more2: 0,
-  shift3: 50, ratio3: 5, less3: 24, a4: 50, b4: 43, ratio4: 4, more4: 77, lock4: 1,
+  ...house,
+  ratio1: 5,
+  more1: 0,
+  ratio2: 0,
+  low2: 33,
+  steps2: 8,
+  high2: 105,
+  more2: 0,
+  shift3: 50,
+  ratio3: 5,
+  less3: 24,
+  a4: 50,
+  b4: 43,
+  ratio4: 4,
+  more4: 77,
+  lock4: 1,
 }
 const recipes = [house, lime, shake, fizz]
 const dials: Dial[] = [
@@ -64,19 +107,21 @@ const dials: Dial[] = [
     dial('stored' + s, 'Snapshot ' + s, 0, 1, 1),
     dial('weight' + s, 'Weight ' + s, 0, 100, [70, 40, 25, 15][s - 1]!),
     ...strips.map(d => ({
-      ...d, key: `s${s}_${d.key}`, label: `Snapshot ${s} · ${d.label}`, value: recipes[s - 1]![d.key]!,
+      ...d,
+      key: `s${s}_${d.key}`,
+      label: `Snapshot ${s} · ${d.label}`,
+      value: recipes[s - 1]![d.key]!,
     })),
   ]),
 ]
 const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
-const slotKey = (slot: number, key: string) => slot ? `s${slot}_${key}` : key
+const slotKey = (slot: number, key: string) => (slot ? `s${slot}_${key}` : key)
 
 /** Patch edits for storing or recalling all four lanes. Global transport subdivisions stay live. */
 export function snapshot(p: Patch, slot: number, store: boolean): Patch {
   if (!taps.includes(slot) || (!store && !p['stored' + slot])) return {}
   const changes: Patch = store ? { ['stored' + slot]: 1 } : { auto: 0 }
-  for (const { key } of strips)
-    changes[slotKey(store ? slot : 0, key)] = p[slotKey(store ? 0 : slot, key)]!
+  for (const { key } of strips) changes[slotKey(store ? slot : 0, key)] = p[slotKey(store ? 0 : slot, key)]!
   return changes
 }
 
@@ -88,8 +133,8 @@ function draw(seed: number, channel: number, index: number) {
   return ((x ^ (x >>> 15)) >>> 0) / 4294967296
 }
 
-const master = (p: Patch) => 16 * p.numerator! / denominations[p.division!]! * scales[p.scale!]!
-const weight = (p: Patch, s: number) => p['stored' + s] ? p['weight' + s]! : 0
+const master = (p: Patch) => ((16 * p.numerator!) / denominations[p.division!]!) * scales[p.scale!]!
+const weight = (p: Patch, s: number) => (p['stored' + s] ? p['weight' + s]! : 0)
 const beat = (value: number) => Math.round(value * 1e8) / 1e8
 
 /** Slot zero is the live panel. An empty or unweighted bank always falls back to it. */
@@ -100,7 +145,11 @@ export function recalls(p: Patch, length: number) {
   const span = master(p) * p.every!
   return Array.from({ length: Math.ceil(length / span - 1e-9) }, (_, i) => {
     let ticket = draw(p.seed!, 0, i) * total
-    const slot = weights.findIndex(w => (ticket -= w) < 0) + 1
+    const slot =
+      weights.findIndex(w => {
+        ticket -= w
+        return ticket < 0
+      }) + 1
     return { at: beat(i * span), end: Math.min(length, beat((i + 1) * span)), slot }
   })
 }
@@ -139,13 +188,13 @@ export function pulses(p: Patch, length: number): Pulse[] {
     for (const tap of taps) {
       const get = (key: string) => p[slotKey(slot, key + tap)]!
       if (get('mute')) continue
-      const delay = division * get('shift') / 100
+      const delay = (division * get('shift')) / 100
       const period = division * ratios[get('ratio')]!
       // Odd half-periods are optional midpoint fills. Shift always uses the master period.
-      const first = Math.max(0, Math.ceil((start - delay) * 2 / period - 1e-6))
+      const first = Math.max(0, Math.ceil(((start - delay) * 2) / period - 1e-6))
       // At most 384 half-periods fit the 24-step host loop at the fastest settings.
       for (let i = first; i < 384; i++) {
-        const at = beat(delay + i * period / 2)
+        const at = beat(delay + (i * period) / 2)
         if (!(at < end)) break
         const extra = i % 2 !== 0
         if (extra && draw(seed, tap, i) * 100 >= get('more')) continue
@@ -165,7 +214,14 @@ export function pulses(p: Patch, length: number): Pulse[] {
             notes = get('lock') && a !== b ? [a, b] : [b]
           }
         }
-        events.push({ at, length: Math.min(length - at, period * p.gate! / 100), tap, notes, velocity, extra })
+        events.push({
+          at,
+          length: Math.min(length - at, (period * p.gate!) / 100),
+          tap,
+          notes,
+          velocity,
+          extra,
+        })
       }
     }
   }
@@ -231,8 +287,11 @@ function fountain(svg: Face['svg'], i: number, pulse: Pulse | undefined, noteA: 
   <path d="M10 20Q10 3 30 3H70Q90 3 90 20V37H10Z" fill=${chrome} stroke="#243c44" stroke-width="2"/>
   <path d="M13 34H87" stroke="#fffde7" stroke-width="2"/>
   ${lit(!!pulse?.notes.includes(noteA), 32)}
-  ${i > 2 ? lit(!!pulse?.notes.some(n => n !== noteA), 68)
-    : svg`<path d="M56 20H80M60 15H76M60 25H76" stroke="#17323b" stroke-width="2.7" stroke-linecap="round"/>`}
+  ${
+    i > 2
+      ? lit(!!pulse?.notes.some(n => n !== noteA), 68)
+      : svg`<path d="M56 20H80M60 15H76M60 25H76" stroke="#17323b" stroke-width="2.7" stroke-linecap="round"/>`
+  }
   <path d="M43 31H57L55 48H45Z" fill=${chrome} stroke="#1a323b" stroke-width="2"/>
   <g transform="rotate(${pulse ? 20 : -22} 50 34)">
     <path d="M50 34H72" stroke="#122730" stroke-width="7"/>
@@ -243,10 +302,13 @@ function fountain(svg: Face['svg'], i: number, pulse: Pulse | undefined, noteA: 
   <circle cx="50" cy="34" r="5" fill=${chrome} stroke="#18323d"/>
   <rect x="6" y="88" width="88" height="9" rx="4" fill=${chrome} stroke="#092330" stroke-width="2"/>
   <path d="M18 93H82" stroke="#234450" stroke-width="3" stroke-dasharray="3 3"/>
-  ${pulse ? svg`<path d="M50 49V79" stroke=${color} stroke-width="5"/>
+  ${
+    pulse
+      ? svg`<path d="M50 49V79" stroke=${color} stroke-width="5"/>
     <path d="M49 49V74" stroke="#fff7df" stroke-width="1.5"/>
     <path d="M38 57L35 51M32 59L25 57M69 54L75 48" stroke="#fff9e7" stroke-width="3" stroke-linecap="round"/>`
-    : svg`<path d="M50 50Q43 60 50 60Q57 60 50 50" fill=${color}/>`}
+      : svg`<path d="M50 50Q43 60 50 60Q57 60 50 50" fill=${color}/>`
+  }
   <path d="M55 80L66 51L76 47" fill="none" stroke="#fff6df" stroke-width="4"/>
   <path d="M55 80L66 51L76 47" fill="none" stroke="#f05250" stroke-width="4" stroke-dasharray="3 4"/>
   <path d="M31 62H69L63 92H37Z" fill="#d7f4fa" fill-opacity=".45" stroke="#f8fffa" stroke-width="2"/>
@@ -275,18 +337,23 @@ function editor({ html, patch: p, change }: Face) {
       <span style="display:flex;gap:3px;justify-content:space-between;align-items:baseline">
         ${label}${options ? null : html`<b style="color:${color}">${text}</b>`}
       </span>
-      ${options ? html`<select aria-label=${title} @change=${set}
+      ${
+        options
+          ? html`<select aria-label=${title} @change=${set}
         style="height:31px;min-height:31px;width:100%;padding:2px 4px;background:#11232c;color:${ivory};border:1px solid #8ca7ad">
         ${options.map((s, j) => html`<option value=${j} .selected=${value === j}>${s}</option>`)}
-      </select>` : html`<input type="range" aria-label=${title} aria-valuetext=${text} min=${min} max=${max}
-        style="width:100%;height:31px;margin:0;accent-color:${color}" .value=${String(value)} @input=${set}>`}
+      </select>`
+          : html`<input type="range" aria-label=${title} aria-valuetext=${text} min=${min} max=${max}
+        style="width:100%;height:31px;margin:0;accent-color:${color}" .value=${String(value)} @input=${set}>`
+      }
     </label>`
   }
   const scramble = () => {
     const changes: Patch = { auto: 0 }
     for (const t of taps) {
       const old = p['ratio' + t]!
-      changes['ratio' + t] = (old + 1 + Math.floor(draw(p.seed!, 22 + t, old) * (ratios.length - 1))) % ratios.length
+      changes['ratio' + t] =
+        (old + 1 + Math.floor(draw(p.seed!, 22 + t, old) * (ratios.length - 1))) % ratios.length
     }
     change(changes)
   }
@@ -302,12 +369,14 @@ function editor({ html, patch: p, change }: Face) {
       ${field('shift', 'Shift')}
       ${field('more', 'More')}
       ${field('less', 'Less')}
-      ${i <= 2 ? html`
+      ${
+        i <= 2
+          ? html`
         ${field('a', 'Note', pitches)}
         ${field('steps', 'Vel. steps')}
         ${field('low', read('steps') === 1 ? 'Velocity' : 'Low')}
         ${read('steps') === 1 ? null : field('high', 'High')}`
-      : html`
+          : html`
         ${field('a', 'Note A', pitches)}
         ${field('b', 'Note B', pitches)}
         ${field('chance', 'B chance')}
@@ -315,7 +384,8 @@ function editor({ html, patch: p, change }: Face) {
         <button style=${keycap(color, !!read('lock'))} aria-pressed=${!!read('lock')}
           title="Layer A when B fires" @click=${() => update('lock', 1 - read('lock'))}>
           Keep A · ${read('lock') ? 'on' : 'off'}
-        </button>`}
+        </button>`
+      }
     </div>
   </div>`
 }
@@ -340,8 +410,10 @@ function bank({ html, patch: p, change }: Face, live: number) {
       <label>Every
         <select aria-label="Master pulses per recall" style="min-height:32px;padding:2px 4px;background:${ink};color:${ivory}"
           @change=${(e: Event) => change({ every: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${Array.from({ length: 8 }, (_, j) =>
-            html`<option value=${j + 1} .selected=${p.every === j + 1}>${j + 1}</option>`)}
+          ${Array.from(
+            { length: 8 },
+            (_, j) => html`<option value=${j + 1} .selected=${p.every === j + 1}>${j + 1}</option>`,
+          )}
         </select> ${p.every === 1 ? 'pulse' : 'pulses'}
       </label>
     </div>
@@ -382,7 +454,7 @@ export function face(state: Face) {
   const slot = recalls(p, length).find(s => now >= s.at && now < s.end)?.slot ?? 0
   const lanes = taps.map(i => events.filter(e => e.tap === i))
   const label = `${p.numerator}/${denominations[p.division!]!} · ${multiplier(scales[p.scale!]!)}`
-  const x = (t: number) => 5 + t * 590 / length
+  const x = (t: number) => 5 + (t * 590) / length
   return html`<section style="min-width:0;font:12px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;
     color:${ivory};background:#152a34;border:2px solid #6c8991;border-radius:11px;padding:3px;--accent:#ffb57f">
     <div style="background:linear-gradient(#e14e49,#a82234);border-radius:6px 6px 0 0;
@@ -407,7 +479,7 @@ export function face(state: Face) {
             background:linear-gradient(125deg,#ffffff70,transparent 37%),${color};font-size:clamp(11px,2.6cqi,14px)">
           <span style="display:block;letter-spacing:.02em">${name}</span>
           <svg aria-hidden="true" viewBox="0 0 100 100"
-            style="display:block;margin:auto;width:100%;max-height:112px;opacity:${read('mute') ? .45 : 1}">
+            style="display:block;margin:auto;width:100%;max-height:112px;opacity:${read('mute') ? 0.45 : 1}">
             ${fountain(svg, i, active, read('a'))}
           </svg>
           <span style="display:block;overflow-wrap:anywhere;font:700 clamp(11px,2.4cqi,13px) monospace">
@@ -419,17 +491,19 @@ export function face(state: Face) {
     <svg viewBox="0 0 600 72" preserveAspectRatio="none" role="img"
       aria-label="Pulse velocity and layered notes by tap"
       style="width:100%;height:61px;display:block;background:#101e25;border-top:2px solid #c2d5d2">
-      ${Array.from({ length }, (_, k) => svg`<path d="M${x(k)} 0v72" stroke="#fffafd" opacity=${k % 4 ? .07 : .26}/>`)}
-      ${lanes.map((lane, index) => svg`<g transform="translate(0 ${index * 18})" fill=${flavors[index]!.color}>
-        <rect y="1" width="600" height="16" opacity=${p.tap === index + 1 ? .21 : .05}/>
+      ${Array.from({ length }, (_, k) => svg`<path d="M${x(k)} 0v72" stroke="#fffafd" opacity=${k % 4 ? 0.07 : 0.26}/>`)}
+      ${lanes.map(
+        (lane, index) => svg`<g transform="translate(0 ${index * 18})" fill=${flavors[index]!.color}>
+        <rect y="1" width="600" height="16" opacity=${p.tap === index + 1 ? 0.21 : 0.05}/>
         <rect y="2" width="4" height="14"/>
         ${lane.map(e => {
-          const h = 3 + 12 * e.velocity / 127
+          const h = 3 + (12 * e.velocity) / 127
           return svg`<rect x=${x(e.at)} y=${16 - h} rx="2" width=${Math.max(4, x(e.length) - 6)}
-            height=${h} opacity=${e.extra ? .62 : 1}/>
+            height=${h} opacity=${e.extra ? 0.62 : 1}/>
             ${e.notes.length > 1 ? svg`<path d="M${x(e.at)} ${16 - h}h8" stroke="white" stroke-width="3"/>` : null}`
         })}
-      </g>`)}
+      </g>`,
+      )}
       <path d="M${x(now)} 0v72" stroke="white" stroke-width="2"/>
     </svg>
     ${editor(state)}
