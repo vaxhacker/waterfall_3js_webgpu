@@ -13,6 +13,7 @@ export interface Term {
 }
 
 export function storedPair(shape: Shape, terms: Term[], u: number, v: number): Pair {
+  if (shape.fieldAt) return shape.fieldAt(u,v);
   let s: Pair = ZERO;
   for (const t of terms) s = add(s, mul(t.amount, shape.pattern(t.n, t.m, u, v)));
   return s;

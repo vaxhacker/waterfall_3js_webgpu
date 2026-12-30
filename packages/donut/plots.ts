@@ -1,7 +1,7 @@
 import { html, svg } from 'lit'
-import { add, directionOf, directionRGB, fmtDeg, stripLineNote, fmtNum, fmtPair, lengthOf, SHAPES, termPair, type Pair } from '@waterfallsim/donut/math'
+import { add, directionOf, directionRGB, fmtDeg, stripLineNote, fmtNum, fmtPair, lengthOf, termPair, type Pair } from '@waterfallsim/donut/math'
 import { compareSpectrum, lineAlong, positionsFor } from '@waterfallsim/donut/math/analyse'
-import { readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
+import { morphReading, readPoint, sample, sceneShape, type Scene } from '@waterfallsim/donut/scene'
 import { isPrime } from '@waterfallsim/donut/math/primes'
 import type { Look } from '@waterfallsim/donut/guides'
 
@@ -11,7 +11,9 @@ const grid = svg`<path stroke="#b9d1ff33" fill="none" d="M5 81H315 M160 4V158"/>
 
 /** Plot each contribution tip to tail, including cancellation at zero. */
 export function arrows(s: Scene) {
-  const parts = sample(s, () => s.terms.map(t => termPair(SHAPES[s.shapeId], t, s.probe.u, s.probe.v)))
+  const m = morphReading(s)
+  const parts = m ? [{x:(1-m.f)*m.a.x,y:(1-m.f)*m.a.y},{x:m.f*m.b.x,y:m.f*m.b.y}]
+    : sample(s, () => s.terms.map(t => termPair(sceneShape(s), t, s.probe.u, s.probe.v)))
   const ends = [{ x: 0, y: 0 }]
   for (const part of parts) ends.push(add(ends.at(-1)!, part))
   const scale = 70 / Math.max(1, ...ends.map(lengthOf))
@@ -29,12 +31,12 @@ export function arrows(s: Scene) {
     })}
     <circle cx=${x(sum)} cy=${y(sum)} r="4" fill="white"/>
   </svg><output>Sum ${fmtPair(sum)} · Length ${fmtNum(lengthOf(sum))}</output>
-  ${parts.map((p, i) => html`<div class="row"><b style=${'color:' + ink(directionOf(p) ?? 0)}>Wave ${s.terms[i]!.n}</b>
+  ${parts.map((p, i) => html`<div class="row"><b style=${'color:' + ink(directionOf(p) ?? 0)}>${m ? i?'Target':'Source' : 'Wave '+s.terms[i]!.n}</b>
     <output>${fmtPair(p)}</output></div>`)}`
 }
 
 export function corkscrew(s: Scene, look: Look) {
-  const sh = SHAPES[s.shapeId]
+  const sh = sceneShape(s)
   const axis = s.lineAxis
   const fixed = axis === 'u' ? s.probe.v : s.probe.u
   const line = sample(s, () => lineAlong(sh, s.terms, axis, fixed, positionsFor(sh, s.terms, axis, 360)))
@@ -59,7 +61,7 @@ export function corkscrew(s: Scene, look: Look) {
 }
 
 export function spectrum(s: Scene) {
-  const shape = SHAPES[s.shapeId]
+  const shape = sceneShape(s)
   const fixed = s.lineAxis === 'u' ? s.probe.v : s.probe.u
   const { bins, count, limit, fractional } = sample(s, () => compareSpectrum(shape, s.terms, fixed, s.lineAxis))
   const peak = Math.max(1, ...bins.map(b => Math.max(b.length, b.input ? lengthOf(b.input) : 0)))

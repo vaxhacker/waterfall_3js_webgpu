@@ -50,6 +50,7 @@ export function references(article: Article): Citation[] {
   if (/^(Ruler|Inspector|Protractor|Metric and length)/.test(t)) return [s.metric,s.length,s.original]
   if (/^Compass/.test(t)) return [s.circle,s.length,s.original]
   if (t === 'Arc') return [s.length,s.sector,s.original]
+  if (t==='A/B surface geometry') return [s.metric,s.length,s.original]
   if (/^A\/B/.test(t)) return [s.complex,s.original]
   if (section === 'Research') return [/Simpson|cusp/i.test(t) ? s.simpson : s.alias, s.original]
   if (/zeta|Riemann/i.test(t)) return [s.zeros,s.table,s.original]

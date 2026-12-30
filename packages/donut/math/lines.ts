@@ -78,7 +78,12 @@ export interface LineValues {
 export function lineValues(shape: Shape, terms: Term[], axis: LineAxis, fixed: number, start: number, step: number, count: number): LineValues {
   const t = new Float64Array(count), x = new Float64Array(count), y = new Float64Array(count);
   for (let j = 0; j < count; j++) t[j] = start + step * j;
-  addTerms(shape, terms, axis, fixed, t, x, y);
+  if (shape.fieldAt) {
+    for (let j=0;j<count;j++) {
+      const p=pairAt(shape,terms,axis,fixed,t[j]!);
+      x[j]=p.x; y[j]=p.y;
+    }
+  } else addTerms(shape, terms, axis, fixed, t, x, y);
   return { t, x, y };
 }
 
@@ -163,7 +168,13 @@ export function pairAt(shape: Shape, terms: Term[], axis: LineAxis, fixed: numbe
  * figure along the hole does nothing new when the dot moves round a tube whose patterns all have
  * second number 0.
  */
+const fields = new WeakMap<NonNullable<Shape['fieldAt']>,number>();
+let fieldId=0;
 export function lineKey(shape: Shape, terms: Term[], axis: LineAxis, fixed: number): string {
+  if (shape.fieldAt) {
+    if (!fields.has(shape.fieldAt)) fields.set(shape.fieldAt,++fieldId);
+    return `field:${fields.get(shape.fieldAt)}|${axis}|${fixed}`;
+  }
   let s = `${shape.id}|${axis}`;
   for (const term of terms) {
     if (term.amount.x === 0 && term.amount.y === 0) continue;

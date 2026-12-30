@@ -87,6 +87,43 @@ supplies the nearer endpoint for analysis. Otherwise it returns the interpolated
 Use Core `@waterfallsim/sdk/sweep` for timing and `@waterfallsim/sdk/geometry` to
 measure any 3D curve without loading the desktop.
 
+## Move and measure a surface
+
+```ts
+import { opening, sceneShape, morphReading, transition } from '@waterfallsim/donut/scene'
+import { shapeSlot, mixScene, startMix } from '@waterfallsim/donut/morph'
+import { MorphGrid } from '@waterfallsim/donut/surface/deformation'
+
+const s = opening()
+const mix = startMix(s)
+mix.a = shapeSlot(mix.a, 'tube')
+mix.b = shapeSlot(mix.b, 'sheet')
+mix.motion = { ...mix.motion, ease:'Smooth', front:'Along U', delay:34 }
+mix.position = 0.5
+const frame = mixScene(s, mix)
+console.log(sceneShape(frame).point(90, 0.5), morphReading(frame, { u:90, v:0.5 }))
+const moving = transition(mix)
+const NU = 144, NV = 96, n = (NU + 1) * (NV + 1)
+const buffers = { NU, NV, base:new Float32Array(3*n), pos:new Float32Array(3*n),
+  sx:new Float32Array(n), sy:new Float32Array(n) }
+const grid = new MorphGrid()
+if (moving) grid.write(moving, buffers, new Uint8Array(4*n))
+```
+
+`transition` returns null on native endpoints and in a dissolve. Keep one `MorphGrid`
+and reuse the buffers during playback. It caches the two native fields and positions
+using immutable deck inputs. Vertex (i,j) has index j(NU+1)+i. `base` stores the triples
+used for measurements and `pos` includes relief. `sx` and `sy` contain the interpolated
+complex values. RGBA is optional. Up to 1,048,576 corners are supported.
+
+`shapeStudies` and `shapeStudy(mix, index)` offer six examples.
+`@waterfallsim/donut/math/deform` provides the motion ranges, normalized coordinate
+maps, interpolation and material point functions. The transform moves points along
+a parameter correspondence, so surfaces can open a seam or pass through themselves.
+It preserves both native endpoints. `sceneShape` supplies a field-aware chart for
+instrument readings, using the original source coordinates through the open interval.
+Durable version 1 documents without motion parameters receive straight paths on load.
+
 ## Browse, recall and save presets
 
 ```ts
@@ -172,7 +209,9 @@ comparison and keeps both endpoints available. Use `dispose()` when the host dis
 | --- | --- |
 | `math`, `math/*` | Pairs, shapes, formulas, presets, spreads, chart, codes, exact fractions, transforms, path analysis and extraction. Import each named submodule explicitly. |
 | `gallery`, `preset-browser` | Search and group the full catalog, manage saved surfaces and favorites, preview and assign A/B |
-| `morph`, `mixer` | Preset slots, wave interpolation, two-surface blends and a Studio A/B controller |
+| `morph`, `mixer` | Preset and shape slots, examples, wave interpolation and a Studio A/B controller |
+| `math/deform`, `surface/deformation` | Geometry, timing, sampled fields, moving meshes and normals |
+| `figures`, `examples` | Parametric diagrams, shape picker, window illustrations and undoable examples |
 | `survey`, `instruments` | Chords, surface paths, compass arcs, metric coefficients and the measuring tools |
 | `scene` | Opening state, immutable edits, recall, validation, JSON, subscriptions and grouped Core history |
 | `guides`, `lessons`, `guide-view` | Source lessons, reproducible step state and interactive lesson templates |

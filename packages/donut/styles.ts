@@ -66,7 +66,59 @@ export const styles = css`
   .deck { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 3px 7px; align-items: center }
   .deck small { grid-column: 2 }
   .deck button { color: var(--aqua); font-weight: bold }
-  .deck:nth-child(2) button { color: var(--st-b) }
+  #desktop-wave-lab,[data-app=wave-lab] { --aqua:#73e6d4 }
+  #desktop-gallery,[data-app=gallery] { --aqua:#c6aaff }
+  #desktop-surface,[data-app=surface] { --aqua:#7cccff }
+  #desktop-measurement,[data-app=measurement] { --aqua:#ffcb72 }
+  #desktop-inspection,[data-app=inspection] { --aqua:#ffa598 }
+  #desktop-graphs,[data-app=graphs] { --aqua:#bddf78 }
+  #desktop-analysis,[data-app=analysis] { --aqua:#ffabd2 }
+  #desktop-library,[data-app=library] { --aqua:#94b4ff }
+  #desktop-workspace,[data-app=workspace] { --aqua:#c1d5de }
+  .quick svg,[slot=wordmark] svg { color:var(--aqua) }
+  [slot=wordmark] { display:flex; align-items:center; gap:7px }
+  [slot=wordmark] svg { padding:4px; width:26px; height:26px; border-radius:7px;
+    background:color-mix(in srgb,var(--aqua) 14%,transparent) }
+  .tool-figure, .morph-figure {
+    background:linear-gradient(105deg,color-mix(in srgb,var(--aqua) 10%,#0b1629),#0b1629);
+    color:var(--aqua); border:1px solid color-mix(in srgb,var(--aqua) 23%,transparent); border-radius:10px;
+    display:flex; gap:10px; align-items:center; padding:7px 10px; font-size:13px; overflow:hidden }
+  .tool-figure > svg { flex:none; width:25%; max-width:104px; max-height:70px }
+  .tool-figure small { display:block; margin:2px 0; line-height:1.3; color:#d7dfef }
+  .tool-figure .try-example { color:var(--aqua); min-height:26px; font-size:12px; padding:2px 7px;
+    background:color-mix(in srgb,var(--aqua) 8%,transparent); border-color:color-mix(in srgb,var(--aqua) 26%,transparent) }
+  .tool-figure .plot-x { color:var(--aqua) }
+  .tool-figure .plot-y { color:#ff9c77 }
+  .shape-palette { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
+  .shape-palette button { font-size:11px; display:flex; flex-direction:column; gap:3px; padding:4px 2px; min-width:0 }
+  .shape-palette button:not([aria-pressed=true]) { color:var(--aqua) }
+  .shape-palette svg { width:100%; height:49px }
+  .morph-figure { justify-content:space-between; padding:3px 5px 7px; gap:3px; font-size:11px }
+  .morph-figure div { flex:1; text-align:center }
+  .morph-figure div:first-child,.mix-slots > div:first-child .deck button { color:var(--st-a) }
+  .morph-figure div:last-child,.mix-slots > div:last-child .deck button { color:var(--st-b) }
+  .morph-figure svg { display:block; margin:auto; max-height:64px; width:100% }
+  .mix-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  .mix-slots > div { display:grid; gap:3px; min-width:0 }
+  .mix-slots .deck { grid-template-columns:36px minmax(0,1fr); gap:4px }
+  .mix-slots .deck small { grid-column:1/-1; font-size:11px }
+  .mix-slots .deck button, .mix-slots select { padding:5px 2px; min-width:0; font-size:12px }
+  .mix-slots .choice { font-size:11px; gap:3px }
+  .mix-slots .choice select { flex:1 }
+  .studies { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
+  .studies b { grid-column:1/-1; color:var(--aqua); font-size:12px }
+  .studies button,[data-tool=mix] .buttons button { font-size:12px; padding:4px 6px }
+  [data-tool=mix] details .field { margin:6px 0 }
+  [data-tool=mix] .buttons { gap:4px }
+  @container (width < 330px) {
+    .mix-slots .choice { flex-direction:column; align-items:stretch }
+    .mix-slots .choice select { width:100% }
+    .morph-figure { font-size:10px }
+    [data-tool=mix] .buttons button { font-size:11px; padding:3px 4px }
+    .tool-figure { padding:4px 6px; font-size:12px }
+    .tool-figure small { font-size:11px }
+    .tool-figure .try-example { min-height:30px }
+  }
   .gallery-count { font-size: 11px; color: var(--aqua); font-variant-numeric: tabular-nums }
   @media(max-width:1270px) { .gallery-count { display:none } }
   #launcher h3 { margin-top: 14px; color: var(--aqua) }
@@ -148,6 +200,8 @@ export const styles = css`
   .preset-mini .buttons { margin-top:4px; gap:4px }
   .preset-mini .buttons button { font-size:12px; padding:4px 6px; color:var(--aqua) }
   @container (width < 355px) {
+    /* The gallery already has a live model, the A/B tab and a Random example. */
+    [data-tool=presets] .tool-figure { display:none }
     .preset-mini { gap:6px; padding:4px }
     .preset-mini .random-scope { display:none }
     .preset-mini .buttons { gap:3px }
@@ -170,7 +224,22 @@ export const styles = css`
   .drop { border: 1px dashed #91dbf586; border-radius: 12px; padding: 9px; text-align: center }
   .chips button { touch-action: none }
   .drop[data-hit] { border-color: var(--aqua); background: #82ffeb22 }
-  .drop canvas { margin: 8px 0 }
+  .drop canvas { margin:5px 0 0; max-height:112px; object-fit:contain }
+  .quick-values { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) 50px; gap:3px }
+  .quick-values button { display:block; padding:5px 1px; font-size:11px; text-transform:capitalize }
+  .quick-values small { display:block; font-size:10px; margin-bottom:2px }
+  .quick-values button:last-child { color:#c6aaff; font-weight:bold }
+  .instrument .sum-readout { display:block; text-align:left; min-width:0; max-width:100%;
+    font:12px/1.6 ui-monospace,monospace; color:var(--aqua); background:#081224 }
+  .sum-readout span { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+  .sum-readout span+span { color:#ff9c77 }
+  @media (max-width:820px),(max-height:600px) {
+    .drop canvas { display:none }
+    [data-tool=numbers] .quick-values { order:1 }
+    [data-tool=numbers] .sum-readout { order:2 }
+    studio-tabs [data-tool=numbers].instrument { gap:6px }
+    .instrument .drop { padding:7px 3px; background:#81e4ff0a }
+  }
   section { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid #d7e6ff21 }
   summary { cursor: pointer; padding-block: 7px; font-weight: bold }
   output { display: block; font: 13px/1.6 ui-monospace,monospace }

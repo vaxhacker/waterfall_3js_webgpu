@@ -3,11 +3,11 @@ import { colorPicker, rangeInput, selectField, toggleButton } from '@waterfallsi
 import { cross, dot, norm, scale, sightLine, subtract, threePointArc, type XYZ } from '@waterfallsim/sdk/geometry'
 import { downloadText } from '@waterfallsim/studio/ui/json-files'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
-import { fmtPair, SHAPES, type UV } from '@waterfallsim/donut/math'
+import { fmtPair, type UV } from '@waterfallsim/donut/math'
 import { dropPin, editPin, pinColors, pinLimit, reorderPin, surveyFor, surveyPatch, type SurveyPin } from '@waterfallsim/donut/math/pins'
 import { inspectPoint, measurePins, point3, ruler, surveyCSV } from '@waterfallsim/donut/survey'
 import type { Edit } from '@waterfallsim/donut/settings'
-import type { DonutDocument } from '@waterfallsim/donut/scene'
+import { sceneShape, type DonutDocument } from '@waterfallsim/donut/scene'
 
 const fmt = (v:number|null, unit = '') => v===null ? '—' : String(+v.toFixed(6))+unit
 const deg = (v:number|null) => fmt(v,'°')
@@ -146,13 +146,13 @@ export class PinTools {
         <button ?disabled=${full} @click=${() => this.add(s.probe2)}>Pin at B</button>
         <button ?disabled=${full} @click=${() => this.add(s.pin)}>Pin at center</button>
       </div>
-      <small>${SHAPES[s.shapeId].name} · ${pins.length}/${pinLimit} pins. Each surface keeps its own set.
+      <small>${sceneShape(s).name} · ${pins.length}/${pinLimit} pins. Each surface keeps its own set.
         Save scene in Files to keep them. Distances use model units before relief.</small>
     </div>`
   }
 
   private editor(pin:SurveyPin, stats:ReturnType<typeof measurePins>) {
-    const s = this.s, i = this.pins.indexOf(pin), sh = SHAPES[s.shapeId]
+    const s = this.s, i = this.pins.indexOf(pin), sh = sceneShape(s)
     const {xyz,value,normal,area} = stats.points[i]!
     const patch = (change:Partial<SurveyPin>) => this.edit(editPin(s,pin.id,change))
     const use = (target:string) => {
@@ -282,7 +282,7 @@ export class PinTools {
   }
 
   private map() {
-    const s = this.s, sh = SHAPES[s.shapeId]
+    const s = this.s, sh = sceneShape(s)
     const place = (e:MouseEvent) => {
       const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect()
       const offset = (n:number,min:number,max:number) => min+(max-min)*Math.max(0,Math.min(1,n))

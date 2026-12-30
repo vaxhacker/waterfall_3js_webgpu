@@ -4,7 +4,7 @@ import { toggleButton } from '@waterfallsim/sdk/controls'
 import { fmtNum, fmtPair, lengthOf, newTermId, SHAPES, type Pair } from '@waterfallsim/donut/math'
 import { positionsFor, pullIndex, pullOnLine, pullWithParts, putBack, takeOut, takeOutBlock, turnedAt, type Pulled } from '@waterfallsim/donut/math/pull'
 import { blockWords, resultLine, resultText, shelfWords, verdict, whyTable } from '@waterfallsim/donut/math/pull-words'
-import { readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
+import { readPoint, sample, transition, type Scene } from '@waterfallsim/donut/scene'
 import type { Edit } from '@waterfallsim/donut/settings'
 
 
@@ -61,6 +61,7 @@ export function pullView(s: Scene, edit: Edit, walk: () => void, moving: boolean
   const restore = html`<section><b>Shelf</b><output>${s.shelf.length ? shelfWords(shape, s.shelf) : 'Empty'}</output>
     <button ?disabled=${!s.shelf.length} @click=${() =>
       edit({ terms: putBack(s.terms, s.shelf, newTermId), shelf: [] })}>Put them all back</button></section>`
+  if (transition(s.mix)) return html`<p>Move the morph to either end to isolate a native wave.</p>`
   if (s.spread !== 'stripes') return html`<p>Choose stripes to isolate a wave along this line.</p>${restore}`
   return sample(s, () => pullWorksheet(s,edit,walk,moving,restore))
 }

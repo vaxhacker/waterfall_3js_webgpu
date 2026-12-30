@@ -1,5 +1,6 @@
 import { mirrorSweep } from '@waterfallsim/sdk/sweep'
-import { deckKeys, presetScene, type Deck, type Mix, type Scene, type Slot } from '@waterfallsim/donut/scene'
+import { defaultMotion, type MorphStyle } from '@waterfallsim/donut/math/deform'
+import { transition, position, deckKeys, presetScene, type Deck, type Mix, type Scene, type Slot } from '@waterfallsim/donut/scene'
 import { betweenMove, PRESETS, presetById, SHAPES, wrapPosition, type Term, type UV } from '@waterfallsim/donut/math'
 
 export function capture(s: Scene): Deck {
@@ -16,7 +17,32 @@ export function startMix(s: Scene): Mix {
   const original = capture(s)
   return { original, a: { title: 'Current surface', preset: '', deck: original },
     b: presetSlot(s, presetById('octaves')?.id ?? PRESETS[0]!.id), position: 0, flipped: false,
-    mode: 'Wave morph', seconds: 4, glideMs: 110, delay: 0, from: 0, to: 1000, pattern: 'Ping-pong' }
+    mode: 'Shape morph', motion:{...defaultMotion}, seconds: 4, glideMs: 110, delay: 0, from: 0, to: 1000, pattern: 'Ping-pong' }
+}
+
+/** Replace just the geometry of a mix slot. Keep waves, paint and camera. */
+export function shapeSlot(slot:Slot, id:Deck['shapeId']):Slot {
+  if (slot.deck.shapeId===id) return slot
+  const {shapeId,probe,probe2,pin,loop} = position(id)
+  return {title:slot.title,preset:'',deck:{...slot.deck,shapeId,probe,probe2,pin,loop}}
+}
+
+export const shapeStudies: readonly [string,Deck['shapeId'],Deck['shapeId'],Partial<MorphStyle>][] = [
+  ['Pinch the hole','donut','horn',{ease:'Smooth'}],
+  ['Ring to globe','donut','sphere',{ease:'Sine',inflate:14}],
+  ['Unroll','tube','sheet',{front:'Along U',delay:34,ease:'Smooth'}],
+  ['Saddle flip','saddle','saddleinv',{front:'From center',ease:'Smoother'}],
+  ['Twisted ribbon','sheet','mobius',{twist:125,spin:35,ease:'Sine'}],
+  ['Water ripples','disc','conoid3',{front:'From edges',delay:36,ripple:.16,waves:5,lift:.16}],
+]
+
+/** Keep the chosen waves on either side while trying a geometry recipe. */
+export function shapeStudy(m:Mix,index:number):Mix {
+  const study=shapeStudies[index]
+  if (!study) throw RangeError('Unknown shape study')
+  const [,source,target,params]=study
+  return {...m,a:shapeSlot(m.a,source),b:shapeSlot(m.b,target),motion:{...defaultMotion,...params},
+    position:.5,mode:'Shape morph',flipped:false,from:0,to:1000}
 }
 
 export function swapMix(m: Mix): Mix {
@@ -70,17 +96,25 @@ export function mixLayers(m: Mix) {
   const a = (m.flipped ? m.b : m.a).deck
   const b = (m.flipped ? m.a : m.b).deck
   const t = m.flipped ? 1-m.position : m.position
-  const dual = m.mode === 'Soft morph' || a.terms.length + b.terms.length > 512 ||
-    (['shapeId','paint','spread','relief','reliefSize','contours','paintAll'] as const).some(k => a[k] !== b[k])
+  const geometric = m.mode==='Shape morph' || (m.mode!=='Soft morph' && a.shapeId!==b.shapeId)
+  const dual = !geometric && (m.mode === 'Soft morph' || a.terms.length + b.terms.length > 512 ||
+    (['paint','spread','relief','reliefSize','contours','paintAll'] as const).some(k => a[k] !== b[k]))
   return { a,b,t,dual,opacity: smooth(t) }
 }
 
-/** A continuous field has one mathematical reading. With two distinct
- * geometries, both surfaces remain intact and instruments read the nearer one. */
+/** The material chart remains stable through a geometric morph. For a
+ * two-picture dissolve the instruments read the nearer scene. */
 export function mixScene(s: Scene, mix: Mix): Scene {
   const {a,b,t,dual} = mixLayers(mix)
   const near = t < .5 ? a : b
   if (dual || t === 0 || t === 1) return { ...s, ...near, mix }
+  if (transition(mix)) {
+    // A remains the material coordinate system for the whole open interval.
+    const terms = a.terms.length+b.terms.length<=512 ? blendRows(a.terms,b.terms,t) : near.terms
+    const delta = ((b.azimuth-a.azimuth+540)%360)-180
+    return {...s,...a,mix,terms,azimuth:((a.azimuth+delta*t+540)%360)-180,
+      zoom:lerp(a.zoom,b.zoom,t),elevation:lerp(a.elevation,b.elevation,t)}
+  }
   const sh = SHAPES[a.shapeId]
   const move = (p: UV, q: UV) => {
     const { du, dv } = betweenMove(sh,p,q)

@@ -6,7 +6,7 @@ import { calculus } from '@waterfallsim/donut/calculus'
 import { gridSurvey } from '@waterfallsim/donut/research'
 import { SweepClock } from '@waterfallsim/sdk/sweep'
 import { measureCurve } from '@waterfallsim/sdk/geometry'
-import { capture, startMix, mixScene } from '@waterfallsim/donut/morph'
+import { capture, startMix, mixScene, shapeStudy } from '@waterfallsim/donut/morph'
 import { dropPin } from '@waterfallsim/donut/math/pins'
 import { measurePins, ruler } from '@waterfallsim/donut/survey'
 
@@ -27,6 +27,15 @@ const circle = measureCurve(t => [Math.cos(t*2*Math.PI),Math.sin(t*2*Math.PI),0]
 if (position !== .5 || !(lens.length >= lens.chord) || Math.abs(circle.length-2*Math.PI) > .0001)
   throw Error('Unexpected sweep or geometry result')
 console.log('A/B',position,'· path',lens.length,'· chord',lens.chord)
+
+// Analytic check from "A/B surface geometry". The outer rim remains fixed.
+// Opposite points on the inner rim are separated by the narrowing diameter.
+const pinch = shapeStudy(mix,0)
+const mid = mixScene(scene,pinch)
+const hole = ruler({...mid,probe:{u:0,v:180},probe2:{u:180,v:180}})
+if (Math.abs(hole.chord-.58)>1e-10 || Math.abs(hole.length-.29*Math.PI)>2e-6)
+  throw Error('Unexpected halfway torus')
+console.log('Halfway hole · diameter',hole.chord,'· semicircle',hole.length)
 
 // A memory-backed preset bank uses the same validations as browser storage.
 const files = new Map<string,string>()

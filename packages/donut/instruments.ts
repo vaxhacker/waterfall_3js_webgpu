@@ -1,10 +1,10 @@
 import { html, svg } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls'
-import { directionOf, fmtNum, fmtPair, lengthOf, SHAPES, termPair, wrapPosition, type UV } from '@waterfallsim/donut/math'
+import { directionOf, fmtNum, fmtPair, lengthOf, termPair, wrapPosition, type UV } from '@waterfallsim/donut/math'
 import type { XYZ } from '@waterfallsim/sdk/geometry'
 import { arcReading, inspectPoint, ruler } from '@waterfallsim/donut/survey'
 import { preview } from '@waterfallsim/donut/preview'
-import { sample, type Scene } from '@waterfallsim/donut/scene'
+import { sample, sceneShape, morphReading, type Scene } from '@waterfallsim/donut/scene'
 import type { Edit } from '@waterfallsim/donut/settings'
 
 const fmt = (v:number) => String(+v.toFixed(6))
@@ -51,7 +51,7 @@ export class SurveyTools {
   constructor(private update: () => void, private edit: Edit) {}
 
   private map(s:Scene, protractor:boolean) {
-    const sh = SHAPES[s.shapeId]
+    const sh = sceneShape(s)
     const which:Target[] = protractor ? ['probe','pin','probe2'] : ['probe','probe2']
     const selected = which.includes(this.selected) ? this.selected : 'probe2'
     const height = sh.family==='sheet' ? 268 : 132
@@ -120,7 +120,7 @@ export class SurveyTools {
 
   protractor(s: Scene) {
     const reading = ruler(s)
-    const sh = SHAPES[s.shapeId]
+    const sh = sceneShape(s)
     return html`${this.map(s,true)}
       <output>3D angle A · Pin · B　${angle(reading.angle)}<br>
         Change of phase A → B　${angle(reading.phase)}</output>
@@ -167,8 +167,9 @@ export class SurveyTools {
   }
 
   inspector(s: Scene) {
+    const m=morphReading(s)
     const p = inspectPoint(s)
-    const sh = SHAPES[s.shapeId]
+    const sh = sceneShape(s)
     return html`${preview(s,'Inspect surface',probe => this.edit({probe},'probe'))}
       <small>Drag on the surface. The Inspector follows the white dot.</small>
       <output>u ${fmt(s.probe.u)} · v ${fmt(s.probe.v)}<br>XYZ ${vector(p.xyz)}<br>
@@ -176,7 +177,8 @@ export class SurveyTools {
       <section><b>Local geometry</b><output>∂P/∂u ${vector(p.u)}<br>∂P/∂v ${vector(p.v)}<br>
         Normal ${p.normal?vector(p.normal):'singular chart'}<br>
         E ${fmt(p.E)} · F ${fmt(p.F)} · G ${fmt(p.G)}<br>Area density ${fmt(p.area)}</output></section>
-      <section><b>Contributions</b>${sample(s, () => s.terms.map(t => {
+      <section><b>Contributions</b>${m?html`<output>${m.source} · ${fmt(1-m.f)} × ${fmtPair(m.a)}<br>
+        ${m.target} · ${fmt(m.f)} × ${fmtPair(m.b)}</output>`:sample(s, () => s.terms.map(t => {
         const q = termPair(sh,t,s.probe.u,s.probe.v)
         return html`<output>${t.n}　${fmtPair(q)} · ${angle(directionOf(q))}</output>`
       }))}</section>`

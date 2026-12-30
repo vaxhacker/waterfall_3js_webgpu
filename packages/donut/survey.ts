@@ -1,22 +1,26 @@
-import { betweenMove, circlePoint, directionOf, measurePath, SHAPES, turnBetween, wrapPosition, type UV } from '@waterfallsim/donut/math'
-import { readPoint, type Scene } from '@waterfallsim/donut/scene'
+import { betweenMove, circlePoint, directionOf, measurePath, turnBetween, wrapPosition, type UV } from '@waterfallsim/donut/math'
+import { readPoint, sceneShape, type Scene } from '@waterfallsim/donut/scene'
 
 import { pinLegs, surveyFor } from '@waterfallsim/donut/math/pins'
 import { polygon3, sightLine, angle3, cross, dot, measureCurve, norm, scale, subtract } from '@waterfallsim/sdk/geometry'
 
 /** All lengths use the mathematical surface before display relief. */
 export function point3(s: Scene, at: UV) {
-  const sh = SHAPES[s.shapeId]
+  const sh = sceneShape(s)
   const p = wrapPosition(sh,at)
   return sh.point(p.u,p.v)
 }
 
 export function lengthEstimate(s: Scene, route: (f:number) => UV, segments = 512) {
-  return measureCurve(f => point3(s,route(f)),segments)
+  const sh = sceneShape(s)
+  return measureCurve(f => {
+    const p = wrapPosition(sh,route(f))
+    return sh.point(p.u,p.v)
+  },segments)
 }
 
 export function ruler(s: Scene, segments = 512) {
-  const sh = SHAPES[s.shapeId]
+  const sh = sceneShape(s)
   const route = measurePath(sh,'between',s.probe,s.probe2,s.loop,s.loopSize,segments)
   const first = readPoint(s), last = readPoint(s,s.probe2)
   const a = directionOf(first), b = directionOf(last)
@@ -27,7 +31,7 @@ export function ruler(s: Scene, segments = 512) {
 }
 
 export function compassPoint(s: Scene, degrees: number) {
-  const sh = SHAPES[s.shapeId]
+  const sh = sceneShape(s)
   return circlePoint(sh,s.probe,s.loopSize,degrees/360)
 }
 
@@ -35,13 +39,14 @@ export function arcRoute(s: Scene, full = false, segments = 512) {
   if (!Number.isInteger(segments) || segments < 2 || segments > 65536) throw RangeError('Invalid arc resolution')
   const sweep = full ? 360 : s.arcSweep
   const routeAt = (f:number) => compassPoint(s,s.arcStart+f*sweep)
-  const pointAt = (f:number) => wrapPosition(SHAPES[s.shapeId],routeAt(f))
+  const sh = sceneShape(s)
+  const pointAt = (f:number) => wrapPosition(sh,routeAt(f))
   return { routeAt,pointAt,points:Array.from({length:segments+1},(_,i) => routeAt(i/segments)) }
 }
 export function arcReading(s: Scene, full = false, segments = 512) {
   const route = arcRoute(s,full,segments)
   const radians = (full?360:s.arcSweep)*Math.PI/180
-  const sh = SHAPES[s.shapeId]
+  const sh = sceneShape(s)
   const touchesBoundary = route.points.some(p => (['u','v'] as const).some(k =>
     !sh[k].wraps && (p[k] <= sh[k].min || p[k] >= sh[k].max)))
   return { ...lengthEstimate(s,route.pointAt,segments), route, radians, touchesBoundary,
@@ -52,7 +57,7 @@ export function arcReading(s: Scene, full = false, segments = 512) {
 /** Local metric in native coordinates. Use the available side at a boundary.
  * A collapsed parameter direction cannot define a normal via this chart. */
 export function inspectPoint(s: Scene, at = s.probe) {
-  const sh = SHAPES[s.shapeId]
+  const sh = sceneShape(s)
   const derivative = (key:'u'|'v') => {
     const c = sh[key], h = (c.max-c.min)*1e-5
     const left = Math.max(c.min,at[key]-h), right = Math.min(c.max,at[key]+h)
@@ -67,11 +72,12 @@ export function inspectPoint(s: Scene, at = s.probe) {
 
 /** Measure straight and coordinate-interpolated legs using the same rule as Ruler. */
 export function measurePins(s: Scene, segments = 512) {
+  const sh = sceneShape(s)
   const board = surveyFor(s)
   const points = board.pins.map(pin => ({ pin, ...inspectPoint(s,pin) }))
   let length = 0, chordSum = 0, ascent = 0, descent = 0
   const legs = pinLegs(board).map(({a,b}) => {
-    const {du,dv} = betweenMove(SHAPES[s.shapeId],a,b)
+    const {du,dv} = betweenMove(sh,a,b)
     const path = (f:number) => ({u:a.u+du*f,v:a.v+dv*f})
     const estimate = lengthEstimate(s,path,segments)
     const line = sightLine(point3(s,a),point3(s,b))
@@ -79,7 +85,7 @@ export function measurePins(s: Scene, segments = 512) {
     chordSum += line.chord
     ascent += Math.max(0,line.rise)
     descent += Math.max(0,-line.rise)
-    return {a,b,...estimate,...line,cumulative:length,mid:wrapPosition(SHAPES[s.shapeId],path(.5))}
+    return {a,b,...estimate,...line,cumulative:length,mid:wrapPosition(sh,path(.5))}
   })
   return {points,legs,length,chordSum,ascent,descent,
     polygon: board.closed ? polygon3(points.map(p => p.xyz)) : null}

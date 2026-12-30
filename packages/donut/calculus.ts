@@ -1,6 +1,6 @@
-import { lengthOf, SHAPES } from '@waterfallsim/donut/math'
+import { lengthOf } from '@waterfallsim/donut/math'
 import { cyclesAlong, pairOnLine } from '@waterfallsim/donut/math/analyse'
-import { sample, type Scene } from '@waterfallsim/donut/scene'
+import { sample, sceneShape, type Scene } from '@waterfallsim/donut/scene'
 
 export type Scalar = (t: number) => number
 
@@ -47,7 +47,7 @@ export function differentiate(f: Scalar, t: number, min: number, max: number, fr
  * Fractional controls keep their relative positions when the shape changes. */
 export function calculus(s: Scene) {
   return sample(s, () => {
-    const sh = SHAPES[s.shapeId], axis = s.lineAxis
+    const sh = sceneShape(s), axis = s.lineAxis
     const fixed = axis === 'u' ? s.probe.v : s.probe.u
     const c = sh[axis]
     const coord = (fraction: number) => c.min + fraction * (c.max - c.min)

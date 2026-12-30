@@ -43,6 +43,8 @@ export interface Shape {
   n: 'whole' | 'any' | 'half';
   m: 'whole' | 'any' | 'unused';
   point(u: number, v: number): [number, number, number];
+  /** Optional complete field in this chart, for surfaces assembled from several native fields. */
+  fieldAt?(u:number,v:number):Pair;
   pattern(n: number, m: number, u: number, v: number): Pair;
 }
 

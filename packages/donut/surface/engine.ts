@@ -24,7 +24,11 @@ import { paintInto, wheelBytes, WHEEL_STEPS, PAIR_PAINT_GLSL } from '@waterfalls
 import { lastOnWay } from '@waterfallsim/donut/surface/edge';
 import { Overlay, type OverlayData } from '@waterfallsim/donut/surface/overlay';
 
+import { gridNormals, MorphGrid, type MovingSurface } from '@waterfallsim/donut/surface/deformation';
+import { transitionChart } from '@waterfallsim/donut/math/deform';
+
 export interface EngineState {
+  transition?: MovingSurface | null;
   shapeId: ShapeId;
   terms: Term[];
   paint: Paint;
@@ -860,18 +864,19 @@ export class ShapeEngine {
     const prev = this.state;
     if (this.runTerms && prev) s = { ...s, terms: prev.terms };
     this.state = s;
-    const newShape = !this.sm || this.sm.id !== s.shapeId;
+    const newShape = !this.sm || this.sm.id !== s.shapeId || !!prev?.transition !== !!s.transition;
+    this.boxGroup.visible = !s.transition;
     // The Möbius strip with relief is drawn as a band (SPEC 32): another mesh, built like a new size.
-    const band = isBand(s);
+    const band = !s.transition && isBand(s);
     const rebanded = !newShape && this.sm!.band !== band;
     const respread = !!prev && spreadOf(prev) !== spreadOf(s);
     // The mesh takes its steps from what is in the shape (grid.ts); a new size keeps the camera.
-    const size = !prev || prev.terms !== s.terms || newShape || rebanded || respread || this.resizeNow ? this.sizeFor(s, band) : null;
+    const size = !prev || prev.terms !== s.terms || newShape || rebanded || respread || s.transition || this.resizeNow ? this.sizeFor(s, band) : null;
     this.resizeNow = false;
     const resized = !newShape && !!size && (size.NU !== this.sm!.NU || size.NV !== this.sm!.NV || rebanded);
     if (newShape || resized) this.buildShape(s.shapeId, size!.NU, size!.NV, band);
     // Labels alone do not touch the surface. On a spread the pin is its centre (SPEC 58.6).
-    const surface = newShape || resized || !prev || prev.terms !== s.terms || prev.paint !== s.paint || prev.relief !== s.relief
+    const surface = newShape || resized || !prev || s.transition !== prev.transition || prev.terms !== s.terms || prev.paint !== s.paint || prev.relief !== s.relief
       || prev.reliefSize !== s.reliefSize || prev.fails !== s.fails || prev.quad !== s.quad || prev.contours !== s.contours
       || !sameCentre(prev.centre, s.centre) || respread;
     if (surface) this.update();
@@ -881,6 +886,7 @@ export class ShapeEngine {
       this.boxKey = '';
     }
     if (newShape || !prev) this.resetCamera(false);
+    else if (s.transition && surface) this.fitSurface(this.sm!,this.viewDir(VIEW_AZ,VIEW_EL));
     else if (prev.quad !== s.quad || resized) { this.refit(); this.picStale = true; } // keep the reader's view
     // (the marks ride on the surface: laid again only when its places moved, not for a new paint)
     const marksMove = newShape || resized || !prev || prev.labels !== s.labels || (surface && this.placesMoved);
@@ -903,6 +909,14 @@ export class ShapeEngine {
    *  side is halved, or brought down to the least size the fastest pattern allows, again and again
    *  until it has at most LIGHT_CORNERS corners or neither side can come down. */
   private sizeFor(s: EngineState, band: boolean) {
+    if (s.transition) {
+      const {a,b,style} = s.transition;
+      const left = meshSize(a.shapeId,a.terms,a.spread), right = meshSize(b.shapeId,b.terms,b.spread);
+      const swap = style.match === 'Swap axes';
+      const align = (n:number) => Math.ceil(n/24)*24;
+      return {...left, NU:align(Math.max(144,left.NU,swap?right.NV:right.NU)),
+        NV:align(Math.max(96,left.NV,swap?right.NU:right.NV))};
+    }
     const z = meshSize(s.shapeId, s.terms, spreadOf(s));
     if (!this.light || band) return z;
     return lighterMesh(s.shapeId, z, LIGHT_CORNERS);
@@ -1042,12 +1056,21 @@ export class ShapeEngine {
     if (!this.ok || !this.sm) return;
     const to = this.viewDir(VIEW_AZ, VIEW_EL).multiplyScalar(20);
     this.controls.target.set(0, 0, 0);
+    this.fitSurface(this.sm,to);
+    this.resetOrientation(to,animate);
+  }
+
+  // Refit a changing mesh without changing the camera orientation or the user's zoom.
+  private fitSurface(sm:ShapeMesh,to:THREE.Vector3) {
     // Fit: the shape (with room for relief) fills about 70% of the axes' height, and fits the width
     // left of the colour bar.
     const look = new THREE.Matrix4().lookAt(to, new THREE.Vector3(), new THREE.Vector3(0, 0, 1));
     const inv = look.clone().invert();
-    const base = this.sm.base;
-    const pad = this.state && this.state.relief !== 'none' ? RELIEF_LIMIT[this.sm.id] * 0.7 : 0;
+    const base = sm.base;
+    const m = this.state?.transition;
+    const pad = m ? .7*((m.a.relief==='none'?0:RELIEF_LIMIT[m.source])*(1-m.t) +
+      (m.b.relief==='none'?0:RELIEF_LIMIT[m.target])*m.t) :
+      this.state && this.state.relief !== 'none' ? RELIEF_LIMIT[sm.id] * 0.7 : 0;
     let ex = 0, ey = 0;
     const v = new THREE.Vector3();
     for (let k = 0; k < base.length; k += 3 * 7) {
@@ -1057,6 +1080,9 @@ export class ShapeEngine {
     ex += pad + 0.18; ey += pad + 0.12; // the scales stand a little off the surface
     this.fitE.x = ex; this.fitE.y = ey;
     this.refit();
+  }
+
+  private resetOrientation(to:THREE.Vector3,animate:boolean) {
     if (animate && !this.reduced) {
       this.camAnim = { from: this.camera.position.clone(), to, z0: this.camera.zoom, t0: performance.now() };
     } else {
@@ -1358,7 +1384,7 @@ export class ShapeEngine {
     const sx = new Float32Array(count), sy = new Float32Array(count);
     // The paint on the card where it can (see ShapeMesh.pair): the pair as two pictures of numbers.
     let pair: ShapeMesh['pair'] = null;
-    if (this.pairPaint) {
+    if (this.pairPaint && !this.state?.transition) {
       pair = {
         x: numbersTexture(sx, NU + 1, NV + 1, THREE.RedFormat), y: numbersTexture(sy, NU + 1, NV + 1, THREE.RedFormat),
         to: pairTarget(NU + 1, NV + 1, this.maxAniso), scale: new THREE.Vector3(1, 1, 1),
@@ -1690,9 +1716,34 @@ export class ShapeEngine {
   /** What the contour lines were last built from. */
   private contourFor: { pairs: object; q: string | null | undefined; gv: number } | null = null;
 
+  private morphGrid: MorphGrid | null = null;
+
+  private moveSurface(sm:ShapeMesh, m:MovingSurface) {
+    this.renderer.domElement.dataset.surface = 'morph';
+    this.morphGrid ??= new MorphGrid();
+    const range = this.morphGrid.write(m,sm,sm.texData[0]!);
+    sm.shape = transitionChart(m);
+    gridNormals(sm.pos,sm.nrm,sm.NU,sm.NV,sm.shape,true,{u:false,v:false});
+    sm.geom.getAttribute('position').needsUpdate = true;
+    if (!sm.flat) sm.geom.getAttribute('normal').needsUpdate = true;
+    sm.geom.computeBoundingSphere();
+    this.picStale = this.placesMoved = this.labelsDirty = true;
+    this.geomVersion++;
+    this.fieldRows = sm.NV + 1;
+    this.single = 0;
+    sm.texs[0]!.needsUpdate = true;
+    this.matMeshLine.opacity = .3;
+    this.buildLines(false,true);
+    this.setNote(null);
+    this.onRange?.(range);
+    this.invalidate();
+  }
+
   private updateNow() {
     const sm = this.sm, s = this.state;
     if (!sm || !s) return;
+    if (s.transition) return this.moveSurface(sm,s.transition);
+    this.morphGrid = null;
     const { count, sx, sy, pos, nrm, texData, base, baseN, NU, NV } = sm;
 
     // 1. the stored pair at every vertex: one factor along each coordinate per term (grid.ts)
@@ -3681,68 +3732,4 @@ function lineNormals(P: Float32Array, N: Float32Array, NU: number, NV: number, s
   };
   for (const i of cols) for (let j = 0; j <= NV; j++) one(i, j);
   for (const j of rows) for (let i = 0; i <= NU; i++) one(i, j);
-}
-
-function gridNormals(P: Float32Array, N: Float32Array, NU: number, NV: number, shape: ShapeInfo, relief = false, join = { u: true, v: true }) {
-  const W = NU + 1;
-  const strip = shape.family === 'strip';
-  // The Möbius strip is never averaged across its join: each end column takes its neighbour across the
-  // join on the mirrored row ((A + 360°, s) is (A, 1 − s)), which is the same surface continued, so
-  // each end gets its own true normal (the two ends' normals are opposite, as the strip has one side,
-  // and each face is lit from the side the camera sees). With relief on the surface jumps there, so
-  // the ends take one-sided differences instead.
-  // (`join`: false where relief is on and the pairs do not join across that seam: one-sided there)
-  const wu = shape.u.wraps && !strip && join.u, wv = shape.v.wraps && join.v;
-  const sign = shape.outward;
-  const degenerate: number[] = [];
-  for (let j = 0; j <= NV; j++) {
-    let jp = j + 1, jm = j - 1;
-    if (wv) { if (j === 0) jm = NV - 1; if (j === NV) jp = 1; } else { if (j === 0) jm = 0; if (j === NV) jp = NV; }
-    for (let i = 0; i <= NU; i++) {
-      let ip = j * W + i + 1, im = j * W + i - 1;
-      if (wu) { if (i === 0) im = j * W + NU - 1; if (i === NU) ip = j * W + 1; }
-      else if (strip && !relief) { if (i === 0) im = (NV - j) * W + NU - 1; if (i === NU) ip = (NV - j) * W + 1; }
-      else { if (i === 0) im = j * W; if (i === NU) ip = j * W + NU; }
-      const a = ip * 3, b = im * 3, c = (jp * W + i) * 3, d = (jm * W + i) * 3;
-      const ux = P[a]! - P[b]!, uy = P[a + 1]! - P[b + 1]!, uz = P[a + 2]! - P[b + 2]!;
-      const vx = P[c]! - P[d]!, vy = P[c + 1]! - P[d + 1]!, vz = P[c + 2]! - P[d + 2]!;
-      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      // (the square root of the sum, not Math.hypot, which costs several times more: a run with relief
-      // works these out for every point on every step)
-      const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
-      const k = (j * W + i) * 3;
-      if (len < 1e-12) { degenerate.push(j); N[k] = 0; N[k + 1] = 0; N[k + 2] = 0; continue; }
-      nx *= sign / len; ny *= sign / len; nz *= sign / len;
-      N[k] = nx; N[k + 1] = ny; N[k + 2] = nz;
-    }
-  }
-  for (const j of [...new Set(degenerate)]) {
-    const jn = j === 0 ? 1 : j === NV ? NV - 1 : j + 1;
-    let sx = 0, sy = 0, sz = 0;
-    for (let i = 0; i < NU; i++) {
-      const k = (jn * W + i) * 3;
-      sx += N[k]!; sy += N[k + 1]!; sz += N[k + 2]!;
-    }
-    const l = Math.hypot(sx, sy, sz) || 1;
-    if (l >= 0.5 * NU) {
-      for (let i = 0; i <= NU; i++) {
-        const k = (j * W + i) * 3;
-        if (N[k] === 0 && N[k + 1] === 0 && N[k + 2] === 0) { N[k] = sx / l; N[k + 1] = sy / l; N[k + 2] = sz / l; }
-      }
-      continue;
-    }
-    const ja = j > 0 ? j - 1 : -1, jb = j < NV ? j + 1 : -1;
-    for (let i = 0; i <= NU; i++) {
-      const k = (j * W + i) * 3;
-      if (N[k] !== 0 || N[k + 1] !== 0 || N[k + 2] !== 0) continue;
-      let ax = 0, ay = 0, az = 0;
-      for (const jn of [ja, jb]) {
-        if (jn < 0) continue;
-        const q = (jn * W + i) * 3;
-        ax += N[q]!; ay += N[q + 1]!; az += N[q + 2]!;
-      }
-      const al = Math.hypot(ax, ay, az) || 1;
-      N[k] = ax / al; N[k + 1] = ay / al; N[k + 2] = az / al;
-    }
-  }
 }

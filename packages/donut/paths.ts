@@ -1,15 +1,15 @@
 import { stepKey } from '@waterfallsim/studio/ui/reference/step-key'
 import { html, svg } from 'lit'
-import { fmtNum, fmtPair, lengthOf, measureWalk, SHAPES, storedPair, wrapPosition, type Pair, type UV } from '@waterfallsim/donut/math'
+import { fmtNum, fmtPair, lengthOf, measureWalk, storedPair, wrapPosition, type Pair, type UV } from '@waterfallsim/donut/math'
 import { lineAlong, positionsFor } from '@waterfallsim/donut/math/analyse'
 import { LOOKS, project, type Camera } from '@waterfallsim/donut/math/projection'
-import { sample, type Scene } from '@waterfallsim/donut/scene'
+import { sample, sceneShape, type Scene } from '@waterfallsim/donut/scene'
 import type { Edit } from '@waterfallsim/donut/settings'
 
 export type Graph = 'scope' | 'plane' | 'coil' | 'length' | 'turns'
 export function pathData(s: Scene, measured: boolean) {
   return sample(s, () => {
-    const sh = SHAPES[s.shapeId]
+    const sh = sceneShape(s)
     if (measured && s.measure !== 'off') {
       const { route, walk } = measureWalk(sh, s.terms, s.measure, s.probe, s.probe2, s.loop, s.loopSize)
       const pairs = route.points.map(p => {
@@ -28,7 +28,7 @@ export function pathData(s: Scene, measured: boolean) {
 
 export function livePoint(s: Scene): UV {
   if (s.measure === 'off') return s.probe
-  const { route } = sample(s, () => measureWalk(SHAPES[s.shapeId], s.terms,
+  const { route } = sample(s, () => measureWalk(sceneShape(s), s.terms,
     s.measure as 'between' | 'loop', s.probe, s.probe2, s.loop, s.loopSize))
   return route.pointAt(s.loopT)
 }
@@ -62,7 +62,7 @@ export function pathGraph(s: Scene, kind: Graph, measured: boolean, edit: Edit,
   const xs = points(false), ys = kind === 'scope' ? points(true) : ''
   const choose = (fraction: number) => {
     const f = Math.max(0, Math.min(1, fraction))
-    const axis = s.lineAxis, c = SHAPES[s.shapeId][axis]
+    const axis = s.lineAxis, c = sceneShape(s)[axis]
     edit(measured ? { loopT: f } : { probe: { ...s.probe, [axis]: c.min + (c.max - c.min)*f } }, 'trace')
   }
   const drag = (e: PointerEvent) => {

@@ -2,6 +2,9 @@ import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
 import { downloadText, readJSON } from '@waterfallsim/studio/ui/json-files'
 import { CameraNavigation } from '@waterfallsim/donut/navigation'
 import { PresetGallery } from '@waterfallsim/donut/preset-browser'
+import { appGroups } from '@waterfallsim/donut/workspace'
+import { toolExample } from '@waterfallsim/donut/examples'
+import { shapePalette, toolFigure } from '@waterfallsim/donut/figures'
 import { PresetMixer } from '@waterfallsim/donut/mixer'
 import { PinTools } from '@waterfallsim/donut/pin-tools'
 import { SurveyTools } from '@waterfallsim/donut/instruments'
@@ -34,7 +37,7 @@ import { spreadSay } from '@waterfallsim/donut/math/spreads'
 import { GUIDES, type Look } from '@waterfallsim/donut/guides'
 import { guideView } from '@waterfallsim/donut/guide-view'
 import { lesson } from '@waterfallsim/donut/lessons'
-import { addNumber, DonutDocument, opening, readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
+import { addNumber, DonutDocument, opening, position, readPoint, sample, sceneShape, morphReading, transition, type Scene } from '@waterfallsim/donut/scene'
 import { fieldView, settings, type Setting } from '@waterfallsim/donut/settings'
 import { arrows, ink, spectrum, trace } from '@waterfallsim/donut/plots'
 
@@ -99,12 +102,21 @@ export class DonutApps {
     const tools = new SurveyTools(update,this.edit.bind(this))
     const radius = () => fieldView(this.fields.find(f => f.key==='loopSize')!)
     const finish = () => { if (!this.mixer.moving) this.doc.commit() }
+    const guide = (id:string,title:string,hint:string) => {
+      if (id==='mix') return nothing
+      const group = appGroups.find(g=>g.tools.includes(id))!.id
+      const example = toolExample(group,id,this.s)
+      return toolFigure(group,id,title,hint,this.s,example.label,show || example.apply ? ()=>{
+        if (example.apply) this.edit(example.apply(this.s))
+        if (example.tool!==id) show?.(example.tool)
+      }:undefined)
+    }
     const app = (id: string, title: string, icon: DesktopApp['icon'], hint: string, view: () => TemplateResult,
       width = 370): DonutApp => ({
       id, title, icon, hint, width,
       view: () => html`<div class="instrument" data-tool=${id} @focusin=${() => { this.focus = id }}
         @pointerdown=${() => { this.focus = id }} @lostpointercapture=${finish} @keyup=${finish} @change=${finish}>
-        ${view()}${this.errorHome === id && this.error ? html`<p role="alert">${this.error}</p>` : nothing}${help(title)}</div>`,
+        ${guide(id,title,hint)}${view()}${this.errorHome === id && this.error ? html`<p role="alert">${this.error}</p>` : nothing}${help(title)}</div>`,
     })
     const reference = new ReferenceApps(update)
     const help = (title: string) => {
@@ -114,13 +126,13 @@ export class DonutApps {
         <article><strong>${article.summary}</strong>${article.paragraphs.map(p => html`<p>${p}</p>`)}</article></details>`
     }
     this.apps = [
-      app('numbers', 'Numbers', 'plus', 'Drop numbers into the sum', () => this.numbers()),
+      app('numbers', 'Numbers', 'plus', 'Drop numbers into the sum', () => this.numbers(show)),
       app('waves', 'Waves', 'sliders', 'Edit size, phase and frequency', () => this.waves(), 420),
       app('chart', 'Number Chart', 'gallery', 'Toggle 0–99 and explore primes', () => this.chart(), 424),
       app('ops', 'Operations', 'shuffle', 'Shift, smear or transform the list', () => this.operations()),
       app('codes', 'Codes', 'calculator', 'Turn waves by their remainders', () => this.codes()),
       app('mix', 'A/B mix', 'swap', 'Morph between presets, sweep and loop', () =>
-        this.mixer.view(this.fields, keep ?? (() => this.mixer.stop())),420),
+        this.mixer.view(this.fields, keep ?? (() => this.mixer.stop()),show),420),
       app('pins', 'Pins', 'pin', 'Drop colored pins, measure routes, calipers, area, angles and circles', () => this.pins.view(),410),
       app('ruler', 'Ruler', 'meter', 'Distance, surface length and chords', () => tools.ruler(this.s),394),
       app('arc', 'Arc', 'replay', 'Draw a circular arc or sector', () =>
@@ -150,7 +162,7 @@ export class DonutApps {
       app('research', 'Research', 'math', 'Test sampling error across preset lists', () => reference.research(), 420),
       app('appearance', 'Appearance', 'eye', 'Choose a light or dark desktop', () => html`${this.controls('appearance')}`),
       app('corkscrew', 'Corkscrew', 'replay', 'Trace the sum along a line', () => this.cork()),
-      app('spectrum', 'Read Back', 'list', 'Recover amounts from the line', () => this.s.spread === 'stripes' ? spectrum(this.s) : html`<p>Read Back needs stripes to identify waves by number.</p>`),
+      app('spectrum', 'Read Back', 'list', 'Recover amounts from the line', () => transition(this.s.mix) ? html`<p>Move the morph to either end to recover individual wave amounts.</p>` : this.s.spread === 'stripes' ? spectrum(this.s) : html`<p>Read Back needs stripes to identify waves by number.</p>`),
       app('pull', 'Pull a Number', 'probe', 'Turn back and average a wave', () => this.pull()),
       app('math', 'The Maths', 'calculator', 'Work through the formula at the dot', () => this.math()),
       app('presets', 'Presets', 'star', PRESETS.length+' presets · scenes, wave lists, favorites and saved surfaces', () => this.gallery.view(this.s), 426),
@@ -209,7 +221,7 @@ export class DonutApps {
     }, 60)
   }
 
-  private numbers() {
+  private numbers(show?: (id:string)=>void) {
     const s = this.s
     const shape = SHAPES[s.shapeId]
     const add = (n: number) => this.edit({ terms: addNumber(this.s.terms, n) })
@@ -239,7 +251,13 @@ export class DonutApps {
       }
     }
     const chips = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,2.5]
-    return html`<h3>${addTitle(shape.n)}</h3>
+    const links=[['shape','Shape',shape.name],['spread','Spread',s.spread],['paint','Paint',s.paintAll?'four':s.paint],['relief','Relief',s.relief]] as const
+    const active=transition(s.mix)
+    return html`${show?html`<div class="quick-values">
+      ${links.map(([tool,title,value])=>html`<button title=${'Change '+title} @click=${()=>show?.(tool)}>
+        <small>${title}</small>${value}</button>`)}
+      <button @click=${()=>show?.('mix')} title="Morph two shapes">A/B<br>Morph</button></div>`:nothing}
+      <h3>${addTitle(shape.n)}</h3>
       <div class="chips">${chips.map(n => html`<button draggable="true" aria-label=${'Add ' + n}
         @dragstart=${(e: DragEvent) => e.dataTransfer?.setData('application/x-donut-number', String(n))}
         @pointerdown=${(e: PointerEvent) => touch(e,n)}
@@ -268,9 +286,12 @@ export class DonutApps {
       }}>
         <small>Tap a number or drop it here</small>
         <canvas class="preview" width="480" height="210" aria-label="Drop a wave on the surface"></canvas>
-        <output>${fmtPair(readPoint(s))} at the dot</output>
       </div>
-      <p>${writeSum(shape, s.terms)}</p>
+      <button class="sum-readout" ?disabled=${!show} title="Show the working at the dot" @click=${()=>show?.('math')}>
+        ${active ? html`<span>z = (1 − f) z₀ + f z₁</span>` : sample(s,()=>html`<span>x = ${this.whole('cos')}</span>
+          <span>y = ${this.whole('sin')}</span>`)}
+      </button>
+      ${active?html`<small>Editing waves returns to ${shape.name}. Open A/B Morph to change the mix.</small>`:html`<p>${writeSum(shape, s.terms)}</p>`}
       <small>Repeat a number to raise its size up to 3. Try 2.5 to test the seam.</small>`
   }
 
@@ -393,7 +414,9 @@ export class DonutApps {
   }
   private shape() {
     const sh = SHAPES[this.s.shapeId]
-    return html`${this.controls('shape')}<p>${sh.blurb}</p>
+    return html`${shapePalette(this.s.shapeId,id=>this.edit({...position(id,SHAPES[id].start,this.s.loop),
+      loopT:this.s.measure==='between'?1:0}))}
+      ${this.controls('shape')}<p>${sh.blurb}</p>
       <canvas class="preview" width="480" height="240" aria-label="Surface preview"></canvas>
       <p>${sh.u.name} × ${sh.v.name}</p>
       <small>Changing shape moves the dot and pin to the new starting position. Waves stay in place.</small>`
@@ -437,11 +460,11 @@ export class DonutApps {
   }
   private measure() {
     const s = this.s
-    const m = s.measure === 'off' ? null : sample(s, () => measureWalk(SHAPES[s.shapeId], s.terms,
+    const m = s.measure === 'off' ? null : sample(s, () => measureWalk(sceneShape(s), s.terms,
       s.measure as 'between' | 'loop', s.probe, s.probe2, s.loop, s.loopSize))
     const walk = m?.walk
     const between = walk && s.measure === 'between' ? sample(s, () =>
-      readBetween(SHAPES[s.shapeId], s.terms, s.probe, s.probe2, walk)) : null
+      readBetween(sceneShape(s), s.terms, s.probe, s.probe2, walk)) : null
     return html`${s.measure === 'between' ? this.viewfinder('probe2') : nothing}
       ${this.controls('measure')}
       ${m && walk ? html`<div class="row">${toggleButton({ text: this.running === 'walk' ? 'Stop' : 'Walk',
@@ -480,15 +503,24 @@ export class DonutApps {
   private pull() {
     return html`${this.controls('pull')}${pullView(this.s, this.edit.bind(this), () => this.run('line'), this.running === 'line')}`
   }
-  private math() {
-    const s = this.s
-    const whole = (part: 'cos' | 'sin') => s.terms.map((t,i) => {
+  private whole(part:'cos'|'sin') {
+    const s=this.s
+    return s.terms.map((t,i) => {
       const { sign, body } = printTerm(SHAPES[s.shapeId],t,part)
       return (sign < 0 ? ' − ' : i ? ' + ' : '') + plain(body)
     }).join('') || '0'
+  }
+  private math() {
+    const s=this.s, m=morphReading(s)
+    if (m) return html`<h3>Local blend at the dot</h3>
+      <output>f = ${fmtNum(m.f,5)}<br>z = (1 − f) z₀ + f z₁<br>
+        z₀ = ${fmtPair(m.a)} on ${SHAPES[m.source].name}<br>
+        z₁ = ${fmtPair(m.b)} on ${SHAPES[m.target].name}<br>
+        z = ${fmtPair(readPoint(s))}</output>
+      <p>Start order and easing set the local fraction f. The two values are sampled before mixing.</p>`
     return sample(s, () => html`<output>${writeSum(SHAPES[s.shapeId], s.terms)}</output>
       <h3>Whole function</h3>
-      <output>x = ${whole('cos')}<br>y = ${whole('sin')}</output>
+      <output>x = ${this.whole('cos')}<br>y = ${this.whole('sin')}</output>
       <h3>At the dot · ${fmtPair(readPoint(s))}</h3>
       ${s.terms.map(t => {
         const at = termAt(SHAPES[s.shapeId], t, s.probe.u, s.probe.v)

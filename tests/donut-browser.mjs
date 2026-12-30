@@ -47,6 +47,7 @@ export async function checkDonut(folder) {
       const apps = await host.evaluate(h => h.tools.apps.map(a => a.title))
       assert.equal(apps.length,39)
       assert.equal(await host.evaluate(h => h.desktop.apps.length),9)
+      await front.locator('[data-figure="wave-lab"]').waitFor()
       await snap('opening')
       if (phone) {
         const visible = await page.locator('.app-strip').evaluate(strip => {
@@ -247,6 +248,20 @@ export async function checkDonut(folder) {
       await press(button('Swap'))
       assert.equal((await value()).mix.a.preset,'threes')
       await front.getByLabel('Preset B',{exact:true}).selectOption('p-three')
+      await page.locator('#stage canvas[data-surface=morph]').waitFor()
+      assert.equal(await page.locator('#second canvas').count(),0)
+      await press(button('Ring to globe'))
+      const mix = (await value()).mix
+      assert.deepEqual([mix.a.deck.shapeId,mix.b.deck.shapeId,mix.position],['donut','sphere',.5])
+      await snap('shape-morph')
+      await front.getByLabel('Shape B',{exact:true}).selectOption({label:'Tube'})
+      await front.getByLabel('Start order',{exact:true}).selectOption({label:'Along V'})
+      await front.getByLabel('Match points',{exact:true}).selectOption({label:'Reverse U'})
+      assert.equal((await value()).mix.motion.match,'Reverse U')
+      await press(button('Water ripples'))
+      assert.equal((await value()).mix.motion.waves,5)
+      await snap('ripples')
+      await front.getByLabel('Blend',{exact:true}).selectOption({label:'Soft morph'})
       await page.locator('#second canvas').waitFor({state:'attached'})
       await snap('dissolve')
       await press(button('Cancel mix'))

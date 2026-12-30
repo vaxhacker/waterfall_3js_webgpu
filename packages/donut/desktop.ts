@@ -11,9 +11,9 @@ import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
 import { mixLayers } from '@waterfallsim/donut/morph'
 import { DonutWorkspace } from '@waterfallsim/donut/workspace'
 import { DonutApps } from '@waterfallsim/donut/apps'
-import { DonutDocument, opening, sample, type Scene } from '@waterfallsim/donut/scene'
+import { DonutDocument, opening, sample, readPoint, sceneShape, transition, type Scene } from '@waterfallsim/donut/scene'
 import { DonutRenderer } from '@waterfallsim/donut/renderer'
-import { directionRGB, directionOf, PRESETS, SHAPES, storedPair } from '@waterfallsim/donut/math'
+import { directionRGB, directionOf, PRESETS, SHAPES } from '@waterfallsim/donut/math'
 import type { Setting } from '@waterfallsim/donut/settings'
 import { bookStyles } from '@waterfallsim/donut/book-styles'
 import { styles } from '@waterfallsim/donut/styles'
@@ -211,6 +211,7 @@ export class DonutDesktop extends LitElement {
 
   protected override render() {
     const s = this.model.value
+    const morph = transition(s.mix)
     const term = this.expanded ? this.search.trim() : ''
     const apps = this.workspace.search(term)
     const presets: { name:string; group:string; open:() => Promise<void> }[] = term ? browsePresets({query:term}).flatMap(g => g.items.map(p => ({
@@ -251,7 +252,7 @@ export class DonutDesktop extends LitElement {
         @keydown=${camera.key} @keyup=${camera.commit} @blur=${camera.commit} @contextmenu=${(e:Event) => e.preventDefault()}
         @dblclick=${placing ? undefined : camera.reset} ?data-pan=${camera.pan} ?data-dropping=${placing}>
       <div id="labels"></div><div id="second"><div id="second-labels"></div></div>
-      ${s.paintAll ? html`<div class="quad">${['Direction','X','Y','Length'].map(name => html`<b>${name}</b>`)}</div>` : ''}
+      ${s.paintAll && !morph ? html`<div class="quad">${['Direction','X','Y','Length'].map(name => html`<b>${name}</b>`)}</div>` : ''}
       </main>
       <div class=${'camera-bar glass'+(clear?' full':'')} role="group" aria-label="Camera controls">
         <button aria-label="Camera settings" title="Camera settings" @click=${() => this.launch('camera')}>${icon('camera',17)} Camera</button>
@@ -267,7 +268,7 @@ export class DonutDesktop extends LitElement {
         ${appsButton(this.expanded, showMenu)}<b>Donut Simulator</b>
         <button class="menu" aria-label="Browse apps" title="Find any app or tool" @click=${showMenu}>Apps ${icon('down', 13)}</button>
         <div class="app-strip">${this.workspace.apps.map(app =>
-          html`<button class="quick" ?data-active=${this.desktop.active === app.id && !clear}
+          html`<button class="quick" data-app=${app.id} ?data-active=${this.desktop.active === app.id && !clear}
             title=${app.hint} aria-label=${app.title} @click=${() => this.launch(app.id)}>${icon(app.icon, 16)}${app.title}${
               app.id==='gallery'?html`<span class="gallery-count">${PRESETS.length}</span>`:''}</button>`)}</div>
         <button title=${this.hiddenApps ? 'Restore windows' : 'Show desktop'}
@@ -297,8 +298,10 @@ export class DonutDesktop extends LitElement {
             <b>${icon('star',16)} ${row.name}</b><small>${row.group} · Browse</small></button>`)}</div>` : ''}
         ${!apps.length && !presets.length ? 'No matches.' : ''}
       </div>
-      <footer class=${clear ? 'full' : ''}><b>${SHAPES[s.shapeId].name}</b>
-        <span>${s.mix ? 'A/B · '+Math.round(s.mix.position*100)+'% B · ' : ''}${s.terms.length} ${s.terms.length === 1 ? 'wave' : 'waves'} · ${s.spread} · ${s.paintAll ? 'four views' : s.paint}</span>
+      <footer class=${clear ? 'full' : ''}><b>${morph && s.mix ? SHAPES[s.mix.a.deck.shapeId].name+' → '+SHAPES[s.mix.b.deck.shapeId].name : SHAPES[s.shapeId].name}</b>
+        <span>${s.mix ? 'A/B · '+Math.round(s.mix.position*100)+'% B · ' : ''}${morph ?
+          morph.style.match+' · '+morph.style.front+' · '+morph.style.ease :
+          s.terms.length+(s.terms.length===1?' wave':' waves')+' · '+s.spread+' · '+(s.paintAll?'four views':s.paint)}</span>
         ${this.note ? html`<small role="status">${this.note}</small>` : ''}</footer>
       ${this.desktop.windows(this.hiddenApps)}`
   }
@@ -308,16 +311,14 @@ export class DonutDesktop extends LitElement {
 export function drawMap(canvas: HTMLCanvasElement, s: Scene, key: 'probe' | 'probe2' | 'pin') {
   const ctx = canvas.getContext('2d')!
   const { width: w, height: h } = canvas
-  const sh = SHAPES[s.shapeId]
+  const sh = sceneShape(s)
   const { u, v } = sh
-  sample(s, () => {
-    for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) {
-      const p = storedPair(sh, s.terms, u.min + (x + 3) / w * (u.max - u.min), v.max - (y + 3) / h * (v.max - v.min))
-      const d = directionOf(p)
-      ctx.fillStyle = d === null ? '#eee' : 'rgb(' + directionRGB(d).join(',') + ')'
-      ctx.fillRect(x, y, 6, 6)
-    }
-  })
+  for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) {
+    const p = readPoint(s, {u:u.min + (x + 3) / w * (u.max - u.min),v:v.max - (y + 3) / h * (v.max - v.min)})
+    const d = directionOf(p)
+    ctx.fillStyle = d === null ? '#eee' : 'rgb(' + directionRGB(d).join(',') + ')'
+    ctx.fillRect(x, y, 6, 6)
+  }
   ctx.beginPath()
   ctx.arc((s[key].u - u.min) / (u.max - u.min) * w, (v.max - s[key].v) / (v.max - v.min) * h, 10, 0, 2 * Math.PI)
   ctx.fillStyle = 'white'

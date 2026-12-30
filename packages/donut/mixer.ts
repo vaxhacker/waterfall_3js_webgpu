@@ -4,9 +4,11 @@ import { rangeInput, selectField } from '@waterfallsim/sdk/controls'
 import { glideStep, SweepClock, sweepPatterns } from '@waterfallsim/sdk/sweep'
 import '@waterfallsim/studio/ui/ab-slider'
 import { blends, type DonutDocument, type Mix, type Scene } from '@waterfallsim/donut/scene'
-import { capture, mixLayers, mixScene, presetSlot, startMix, swapMix } from '@waterfallsim/donut/morph'
+import { nativeUV, defaultMotion, easings, fronts, matches, motionDials, type MotionKey } from '@waterfallsim/donut/math/deform'
+import { morphFigure } from '@waterfallsim/donut/figures'
+import { shapeSlot, shapeStudies, shapeStudy, capture, mixLayers, mixScene, presetSlot, startMix, swapMix } from '@waterfallsim/donut/morph'
 import { presetSections, type SavedSurface } from '@waterfallsim/donut/gallery'
-import { PRESETS, SHAPES } from '@waterfallsim/donut/math'
+import { PRESETS, SHAPES, SHAPE_IDS } from '@waterfallsim/donut/math'
 import { fieldView, type Setting } from '@waterfallsim/donut/settings'
 
 /** Public A/B controller. Opening or browsing leaves the scene unchanged.
@@ -24,7 +26,11 @@ export class PresetMixer {
   get mix() {
     const scene = this.doc.value
     if (scene.mix) return scene.mix
-    if (this.draft?.scene !== scene) this.draft = { scene, mix: startMix(scene) }
+    if (this.draft?.scene !== scene) {
+      const mix = startMix(scene)
+      mix.b = shapeSlot(mix.b,scene.shapeId==='sphere'?'donut':'sphere')
+      this.draft = { scene,mix }
+    }
     return this.draft.mix
   }
 
@@ -54,7 +60,7 @@ export class PresetMixer {
     this.apply({ ...this.mix, ...patch },group)
   }
   assign(side: 'a'|'b', id: string) {
-    const slot = id ? presetSlot({ ...this.doc.value, ...this.mix.original },id) :
+    const slot = id ? presetSlot({ ...this.doc.value, ...this.mix[side].deck },id) :
       { preset:'', title:'Captured ' + side.toUpperCase(), deck:capture(this.doc.value) }
     this.tune({ [side]:slot })
   }
@@ -136,6 +142,8 @@ export class PresetMixer {
           (_,i) => select(i))}</label>`)
     for (const side of ['a','b'] as const) {
       const slot = m[side]
+      choice('shape-'+side,'Shape '+side.toUpperCase(),SHAPES[slot.deck.shapeId].name,'Keep the waves and change the surface',
+        SHAPE_IDS.map(id=>SHAPES[id].name),i=>this.tune({[side]:shapeSlot(slot,SHAPE_IDS[i]!)}))
       add(side,'Preset '+side.toUpperCase(),slot.title,'Capture or select one of '+PRESETS.length+' presets or a saved surface', () =>
         html`<div class="deck"><button title="Capture the current surface" aria-label=${'Capture to '+side.toUpperCase()}
           @click=${() => this.assign(side,'')}>${side.toUpperCase()} ↓</button>
@@ -163,6 +171,22 @@ export class PresetMixer {
         @scrub=${(e:CustomEvent<number>) => this.scrub(e.detail)}
         @seek=${(e:CustomEvent<number>) => this.tune({position:e.detail})}></ab-slider>`)
     choice('mode','Blend',m.mode,blends.join(' · '),blends,i => this.tune({ mode:blends[i]! }))
+    const style = m.motion
+    for (const [key,label,options] of [['ease','Easing',easings],['front','Start order',fronts],['match','Match points',matches]] as const)
+      choice(key,label,style[key],options.join(' · '),options,i=>this.tune({motion:{...style,[key]:options[i]!}}))
+    for (const key of Object.keys(motionDials) as MotionKey[]) {
+      const [label,min,max,step,unit] = motionDials[key]
+      const value = style[key]
+      const change = (n:number) => {
+        if (!Number.isFinite(n)) return
+        const v = Math.max(min,Math.min(max,step===1?Math.round(n):n))
+        this.tune({motion:{...this.mix.motion,[key]:v}},'mix.motion.'+key)
+      }
+      add('motion.'+key,label,value+unit,min+unit+' to '+max+unit,() => html`<div class="dial">
+        <span>${label}</span>${rangeInput({label,min,max,value,step,unit,change,tip:label})}
+        ${numberInput({name:'Exact '+label,value,min,max,tip:label,change,integer:step===1})}<small>${unit}</small>
+      </div>`)
+    }
     choice('pattern','Loop pattern',m.pattern,sweepPatterns.join(' · '),sweepPatterns,i => this.tune({ pattern:sweepPatterns[i]! }))
     for (const key of ['seconds','glideMs','delay','from','to'] as const) {
       const [label,min,max,step,unit] = ({
@@ -182,31 +206,60 @@ export class PresetMixer {
     return fields
   }
 
-  view(fields: Setting[], keep: () => void) {
+  view(fields: Setting[], keep: () => void, show?:(id:string)=>void) {
     const m = this.mix
     const {dual,t,a,b} = mixLayers(m)
     const control = (id:string) => fieldView(fields.find(f => f.key==='mix.'+id)!)
     const live = !!this.doc.value.mix
-    return html`${control('a')}${control('b')}${control('position')}
+    const geometric = !dual && (a.shapeId!==b.shapeId || m.mode==='Shape morph')
+    return html`${morphFigure(m,dual)}
+      ${control('position')}
       <div class="buttons">
         ${this.frame && this.destination === undefined ? html`<button class="primary" @click=${() => this.stop()}>Stop</button>` :
         html`<button class="primary" @click=${() => this.play(false)}>Sweep</button>
           <button @click=${() => this.play(true)}>Loop</button>`}
         <button @click=${() => this.swap()}>Swap</button>
-        <button @click=${() => this.tune({position:.5})}>50%</button>
+        ${[25,50,75].map(n=>html`<button @click=${() => this.tune({position:n/100})}>${n}%</button>`)}
       </div>
-      <small>${dual ? 'Two surfaces · reading ' + SHAPES[(t<.5?a:b).shapeId].name +
-        ' on ' + ((t<.5)!==m.flipped?'A':'B') : 'One surface · each wave changes continuously'}</small>
-      ${control('mode')}${control('seconds')}
+      <div class="mix-slots">${(['a','b'] as const).map(side=>html`<div>
+        ${control(side)}${control('shape-'+side)}
+      </div>`)}</div>
+      <div class="studies"><b>Try a shape change</b>
+        ${shapeStudies.map(([name],i)=>html`<button @click=${(event:Event)=>{
+          this.tune(shapeStudy(this.mix,i))
+          const panel=(event.currentTarget as HTMLElement).closest('.instrument')
+          panel?.querySelector('.morph-figure')?.scrollIntoView({block:'nearest'})
+        }}>${name}</button>`)}
+      </div>
+      ${show && geometric && m.position>0 && m.position<1 ? html`<button @click=${()=>{
+        this.stop()
+        const from=(u:number)=>nativeUV(a.shapeId,{u,v:.5})
+        this.doc.edit({probe:from(0),probe2:from(.5),measure:'between',showArc:false,loopT:1})
+        show('ruler')
+      }}>Measure across this shape →</button>`:''}
+      <small>${dual ? 'Dissolve · instruments read ' + SHAPES[(t<.5?a:b).shapeId].name +
+        ' on ' + ((t<.5)!==m.flipped?'A':'B') : geometric ?
+        'Drag the rail to move each point. Change either shape to keep its waves. Presets load a complete side.' :
+        'Each wave changes continuously. Choose two different shapes to move the mesh.'}</small>
+      ${control('mode')}
+      ${geometric ? html`${control('ease')}${control('front')}
+        ${m.motion.front!=='Together'?control('motion.delay'):''}
+        ${control('match')}
+        <details open><summary>Spin, twist, lift & ripples</summary>
+          <small>Effects peak halfway through each point’s journey. Both ends stay exact.</small>
+          ${Object.keys(motionDials).filter(k=>k!=='delay').map(k=>control('motion.'+k))}
+          <button @click=${()=>this.tune({motion:{...defaultMotion}})}>Reset motion</button>
+        </details>`:''}
+      ${control('seconds')}
       <details><summary>Loop and timing</summary>${control('pattern')}${control('delay')}${control('glideMs')}
         ${control('from')}${control('to')}
         <button @click=${() => this.tune({from:0,to:1000})}>Full range</button></details>
       <div class="buttons">
         <button ?disabled=${!live} @click=${keep}>Keep mix</button>
-        <button ?disabled=${!live} @click=${() => { this.stop(); this.doc.edit({mix:null}) }}>${dual?'Use nearer side':'Apply waves'}</button>
+        <button ?disabled=${!live} @click=${() => { this.stop(); this.doc.edit({mix:null}) }}>${dual?'Use nearer side':geometric?'Waves on '+SHAPES[this.doc.value.shapeId].name:'Apply waves'}</button>
         <button ?disabled=${!live} @click=${() => this.cancel()}>Cancel mix</button>
       </div>
-      <small>Drag the fader or use arrows. The upper rail trims the loop. A ↓ and B ↓ capture the current surface.
-        Editing the mixed waves or geometry applies the current reading.</small>`
+      <small>Keep mix preserves this shape and its controls. Save it in Workspace → Files. The upper rail trims the loop.
+        A ↓ and B ↓ capture the native surface and waves. Editing waves exits a shape morph.</small>`
   }
 }

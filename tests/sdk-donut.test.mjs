@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
@@ -12,6 +12,8 @@ const {
   browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
   SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
+  MorphGrid, shapeSlot, shapeStudies, shapeStudy, transition, sceneShape, nativeUV, morphPoint, mapUV, localMix,
+  defaultMotion, easings, fronts, matches, toolExample, point3,
   startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading, moveView, zoomView, homeView, CameraNavigation,
   pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, seamSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -525,4 +527,93 @@ test('reversible seam study reproduces the 899-pin-pair experiment', () => {
   assert.equal(rows[35].u1,3.6)
   assert.ok(Math.abs(rows[35].forward-.1831801099)<1e-8)
   assert.equal(tableCsv(rows).trim().split('\r\n').length,900)
+})
+
+test('all 121 surface pairs and five correspondences move one mesh, with the same readings as the inspector', () => {
+  const s=opening(), initial=startMix(s)
+  const NU=8,NV=6,n=(NU+1)*(NV+1), grid=new MorphGrid()
+  const buffers={NU,NV,base:new Float32Array(3*n),pos:new Float32Array(3*n),
+    sx:new Float32Array(n),sy:new Float32Array(n)}
+  const rgba=new Uint8Array(4*n)
+  for (const source of SHAPE_IDS) for (const target of SHAPE_IDS) for (const match of matches) {
+    const mix={...initial,a:shapeSlot(initial.a,source),b:shapeSlot(initial.b,target),
+      motion:{...defaultMotion,match},position:.375}
+    const moving=transition(mix), mid=mixScene(s,mix)
+    assert.equal(mixLayers(mix).dual,false)
+    assert.equal(mid.shapeId,source)
+    const swapped = mixScene(s,swapMix(mix))
+    grid.write(moving,buffers,rgba)
+    for(const [i,j] of [[0,0],[1,4],[6,2],[8,6]]) {
+      const k=j*(NU+1)+i,p={u:i/NU,v:j/NV}
+      const a=nativeUV(source,p),b=nativeUV(target,mapUV(p,match))
+      const left=SHAPES[source].point(a.u,a.v),right=SHAPES[target].point(b.u,b.v)
+      const actual=inspectPoint(mid,a),other=inspectPoint(swapped,a)
+      assert.deepEqual(actual.xyz,other.xyz)
+      for (let d=0;d<3;d++) {
+        const want=left[d]*.625+right[d]*.375
+        assert.ok(Math.abs(actual.xyz[d]-want)<1e-12)
+        assert.ok(Math.abs(buffers.pos[3*k+d]-want)<2e-7,source+' '+target+' '+match)
+      }
+      assert.equal(rgba[4*k+3],255)
+      assert.ok(Math.abs(buffers.sx[k]-actual.value.x)<2e-6)
+      assert.ok(Math.abs(buffers.sy[k]-actual.value.y)<2e-6)
+      assert.deepEqual(morphPoint({...moving,t:0},a),left)
+      assert.deepEqual(morphPoint({...moving,t:1},a),right)
+    }
+  }
+})
+
+test('all easing and stagger combinations preserve endpoints, including a nonlinear motion and a portable scene', () => {
+  const s=opening()
+  for(const ease of easings) for(const front of fronts) {
+    const style={...defaultMotion,ease,front,delay:85,twist:60,spin:-30,lift:.3,inflate:22,ripple:.2}
+    const m={source:'donut',target:'tube',style}
+    const p={u:90,v:180}
+    for(const t of [0,.25,.5,.75,1]) {
+      const f=localMix(style,t,.25,.5)
+      assert.ok(f>=0 && f<=1)
+      assert.ok(morphPoint({...m,t},p).every(Number.isFinite))
+    }
+    assert.deepEqual(morphPoint({...m,t:0},p),SHAPES.donut.point(90,180))
+    assert.deepEqual(morphPoint({...m,t:1},p),SHAPES.tube.point(90,.5))
+  }
+  assert.equal(localMix({...defaultMotion,front:'Along U',delay:50},.5,.25,.9),.75)
+  for(let i=0;i<shapeStudies.length;i++) {
+    const mid=mixScene(s,shapeStudy(startMix(s),i))
+    const doc=new DonutDocument(mid)
+    const p=mid.probe2
+    doc.edit({probe:p})
+    assert.equal(doc.value.mix.position,.5)
+    assert.deepEqual(point3(doc.value,p),point3(mid,p))
+    doc.edit(dropPin(doc.value,p))
+    assert.deepEqual(measurePins(doc.value).points[0].xyz,inspectPoint(mid,p).xyz)
+    const again=decodeScene(doc.save())
+    assert.deepEqual(again.mix.motion,mid.mix.motion)
+    assert.deepEqual(inspectPoint(again),inspectPoint(doc.value))
+    assert.ok(Number.isFinite(ruler(again).length))
+    assert.ok(Number.isFinite(arcReading(again).length))
+    assert.equal(sceneShape(again).fieldAt(p.u,p.v).x,readPoint(again,p).x)
+    const c=calculus(again)
+    assert.ok(Math.abs(c.value-readPoint(again,{...p,u:c.t}).y)<1e-8)
+    assert.throws(()=>doc.edit({mix:{...again.mix,motion:{...again.mix.motion,delay:101}}}))
+    const legacy=JSON.parse(doc.save())
+    delete legacy.scene.mix.motion
+    assert.deepEqual(decodeScene(JSON.stringify(legacy)).mix.motion,defaultMotion)
+  }
+})
+
+test('the pinch example closes the inner radius continuously and the guided examples are reversible', () => {
+  const s=opening(), m=shapeStudy(startMix(s),0)
+  const mid=mixScene(s,m)
+  assert.ok(Math.abs(point3(mid,{u:0,v:180})[0]-.29)<1e-12)
+  const doc=new DonutDocument(s)
+  for (const [group,id] of [['wave-lab','numbers'],['surface','shape'],['inspection','probe'],['measurement','arc'],
+    ['measurement','pins'],['measurement','ruler'],['graphs','scope'],['analysis','calculus']]) {
+    const example=toolExample(group,id,s)
+    doc.edit(example.apply(s))
+    if (id==='pins') assert.equal(measurePins(doc.value).legs.length,3)
+    if (id==='calculus') assert.ok(Math.abs(calculus(doc.value).area-360/Math.PI)<1e-6)
+    doc.undo()
+    assert.deepEqual(doc.value,s)
+  }
 })

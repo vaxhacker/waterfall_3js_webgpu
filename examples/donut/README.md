@@ -46,15 +46,34 @@ For a portable document with the whole mix, use **Workspace → Files**.
 
 ## Mix two presets
 
-Press `/` to open A/B mix. Choose Saw wave and Square wave, or use A and B next to results in Presets.
-Drag the fader or use the arrows. Shift changes the step to 10%. Double-click for halfway.
-Wave morph interpolates complex amounts at matching frequencies. Cascade staggers the rows.
-Soft morph and incompatible scenes dissolve between the two pictures. In a dissolve,
-the instruments read the nearer end. Swap reverses the rail while keeping the picture.
+Press `/`, choose **A/B Morph** in Wave Lab or open **Presets → A/B mix**.
+Choose **Pinch the hole** and **Measure across this shape**. The 50% chord is 0.58,
+and the half-circle path is about 0.91106. Press `/` again, change to **Unroll** and
+drag from A to B. Watch the seam open as a tube becomes a sheet.
+
+Choose wave lists or complete scenes with the preset selectors. The **Shape A**
+and **Shape B** menus change just the geometry. The three diagrams show the source,
+current surface and destination. Drag, use arrows, Shift for 10% or double-click for halfway.
+**Shape morph** moves one grid in 3D. Match points directly, reverse coordinates or
+swap axes. Easing changes speed. Start order and Stagger let different regions move
+first. Spin, twist, lift, swell and ripples act between the endpoints. **Reset motion**
+returns to straight, simultaneous paths. Swap reverses the rail while keeping the picture.
+
+The base grid may fold, overlap or open a seam. Ruler and pins measure it before
+display relief. A morph uses the original source chart and survey until the target
+endpoint. The original surface scales, contours, four views, Multiplicity lines and
+Möbius thickness are endpoint displays. For the equations see **A/B surface geometry**
+in the Encyclopedia.
+
+**Wave morph** interpolates complex amounts by frequency. **Cascade morph** staggers the
+rows. Both morph the mesh when shapes differ. On identical shapes with incompatible
+display settings or too many rows, these modes dissolve. **Soft morph** always dissolves,
+and instruments then read the nearer end.
 
 Choose Sweep for one pass, or trim the range with the markers and press Loop. Keep mix
 leaves playback running behind other apps. Files saves both ends and reopens them paused.
-Apply waves commits the mix. Cancel mix returns to the original scene.
+Use **Keep mix** to retain the in-between geometry. Editing the wave list or choosing
+**Waves on** applies the wave rows to a native surface. **Cancel mix** restores the original deck.
 
 ## Take measurements
 

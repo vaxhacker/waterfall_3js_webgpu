@@ -1,3 +1,4 @@
+import { defaultMotion, validMotion, unitUV, nativeUV, mapUV, localMix, transitionChart, type MorphStyle } from '@waterfallsim/donut/math/deform'
 import { validSweep, type Sweep } from '@waterfallsim/sdk/sweep'
 import { validateSurveys, type Surveys } from '@waterfallsim/donut/math/pins'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
@@ -5,7 +6,7 @@ import { defineDials, readDialPatch } from '@waterfallsim/sdk/parameters'
 import {
   checkTerms, hundredth, newTermId, NUMBER_LIMIT, OPENING_PRESET, presetAvailable, presetById, presetTerms,
   ringCentre, setSpreadNow, SHAPES, SHAPE_IDS, spreadNow, storedPair,
-  type Preset, type ShapeId, type Spread, type Term, type UV,
+  type ShapeInfo, type Preset, type ShapeId, type Spread, type Term, type UV,
 } from '@waterfallsim/donut/math'
 import { amountPlusOne } from '@waterfallsim/donut/math/row'
 import { SPREADS } from '@waterfallsim/donut/math/spreads'
@@ -36,7 +37,7 @@ export const deckKeys = ['shapeId','terms','probe','pin','probe2','paint','relie
   'contours','paintAll','loop','azimuth','elevation','zoom'] as const
 export type Deck = Pick<Scene, typeof deckKeys[number]>
 export type Slot = { title: string; preset: string; deck: Deck }
-export const blends = ['Wave morph','Cascade morph','Soft morph'] as const
+export const blends = ['Shape morph','Wave morph','Cascade morph','Soft morph'] as const
 export interface Mix extends Sweep {
   a: Slot
   b: Slot
@@ -44,6 +45,7 @@ export interface Mix extends Sweep {
   position: number
   flipped: boolean
   mode: typeof blends[number]
+  motion: MorphStyle
   seconds: number
   glideMs: number
 }
@@ -136,15 +138,43 @@ export function addNumber(terms: Term[], value: number): Term[] {
 
 /** The original surface functions sample their current spread synchronously.
  * Scope that selection to a calculation, even for nested reads of two documents. */
-export function sample<T>(s: Scene, calculate: () => T): T {
+export function sample<T>(s: Pick<Scene,'spread'|'pin'>, calculate: () => T): T {
   const prior = spreadNow()
   const centre = ringCentre()
   setSpreadNow(s.spread, s.pin)
   try { return calculate() } finally { setSpreadNow(prior, centre) }
 }
 
-export function readPoint(s: Scene, at = s.probe) {
-  return sample(s, () => storedPair(SHAPES[s.shapeId], s.terms, at.u, at.v))
+/** Canonicalize once so swapping the fader does not change correspondence
+ * or reverse a spatial delay. Exact endpoints use the original native chart. */
+export function transition(m: Mix | null) {
+  if (!m || m.position<=0 || m.position>=1 || m.mode==='Soft morph') return null
+  const a = (m.flipped?m.b:m.a).deck, b = (m.flipped?m.a:m.b).deck
+  if (a.shapeId===b.shapeId && m.mode!=='Shape morph') return null
+  return { source:a.shapeId,target:b.shapeId,a,b,t:m.flipped?1-m.position:m.position,style:m.motion }
+}
+export function sceneShape(s:Scene):ShapeInfo {
+  const m = transition(s.mix)
+  if (!m) return SHAPES[s.shapeId]
+  return {...transitionChart(m),fieldAt:(u,v)=>readPoint(s,{u,v})}
+}
+
+/** Complete native readings and their local weights at a material point. */
+export function morphReading(s: Scene, at=s.probe) {
+  const m = transition(s.mix)
+  if (!m) return null
+  const p = unitUV(m.source,at), q = nativeUV(m.target,mapUV(p,m.style.match))
+  const f = localMix(m.style,m.t,p.u,p.v)
+  const a = sample(m.a,() => storedPair(SHAPES[m.source],m.a.terms,at.u,at.v))
+  const b = sample(m.b,() => storedPair(SHAPES[m.target],m.b.terms,q.u,q.v))
+  return {a,b,f,q,source:m.source,target:m.target}
+}
+
+export function readPoint(s:Scene, at=s.probe) {
+  const reading=morphReading(s,at)
+  if (!reading) return sample(s,()=>storedPair(SHAPES[s.shapeId],s.terms,at.u,at.v))
+  const {a,b,f}=reading
+  return {x:a.x*(1-f)+b.x*f,y:a.y*(1-f)+b.y*f}
 }
 
 function valid(ok: boolean): asserts ok {
@@ -171,7 +201,7 @@ function validate(s: Scene) {
   valid(Array.isArray(s.terms) && Array.isArray(s.shelf))
   if (s.mix !== null) {
     const m = s.mix
-    valid(!!m && typeof m.flipped === 'boolean' && blends.includes(m.mode) && validSweep(m)
+    valid(!!m && validMotion(m.motion) && typeof m.flipped === 'boolean' && blends.includes(m.mode) && validSweep(m)
       && [m.position,m.seconds].every(Number.isFinite)
       && Number.isInteger(m.glideMs) && m.glideMs >= 0 && m.glideMs <= 500
       && m.position >= 0 && m.position <= 1 && m.seconds >= .25 && m.seconds <= 60)
@@ -217,6 +247,7 @@ export function encodeScene(scene: Scene) {
 export function decodeScene(json: string): Scene {
   const data = JSON.parse(json)
   valid(data?.format === 'waterfallsim.donut' && data.version === 1)
+  if (data.scene?.mix && !Object.hasOwn(data.scene.mix,'motion')) data.scene.mix.motion = {...defaultMotion}
   const scene = validate({ surveys:{}, panX:0, panY:0, mix: null, showArc: false, arcStart: 0, arcSweep: 90, ...data.scene })
   const fields = Object.keys(opening())
   valid(Object.keys(scene).every(key => fields.includes(key)))
@@ -253,6 +284,15 @@ export class DonutDocument {
       const a = {...mix.a,deck:{...mix.a.deck,...view}}
       const b = {...mix.b,deck:{...mix.b.deck,...view}}
       patch = { ...patch, mix:{...mix,a,b} }
+    }
+    // A probe or ruler must be movable without leaving the morphed surface.
+    if (mix && transition(mix) && !('mix' in patch) && Object.keys(patch).every(k =>
+      !deckKeys.includes(k as keyof Deck) || ['probe','probe2','loop','pin'].includes(k))) {
+      const side = mix.flipped ? 'b' : 'a'
+      const {probe,probe2,loop,pin} = {...this.value,...patch}
+      const slot = mix[side]
+      if (patch.probe || patch.probe2 || patch.loop || patch.pin)
+        patch = {...patch,mix:{...mix,[side]:{...slot,deck:{...slot.deck,probe,probe2,loop,pin}}}}
     }
     // An edit to a mixed surface takes the current reading as a new scene.
     const detach = this.value.mix && !('mix' in patch) && deckKeys.some(key => key in patch)
