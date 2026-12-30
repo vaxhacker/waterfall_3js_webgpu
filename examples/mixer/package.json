@@ -50,7 +50,8 @@
 		"./devices/pulseforge": "./waterfallmusic/devices/pulseforge.ts",
 		"./devices/etchbox": "./waterfallmusic/devices/etchbox.ts",
 		"./devices/rushcut": "./waterfallmusic/devices/rushcut.ts",
-		"./devices/spectraveil": "./waterfallmusic/devices/spectraveil.ts"
+		"./devices/spectraveil": "./waterfallmusic/devices/spectraveil.ts",
+		"./devices/breakdeck": "./waterfallmusic/devices/breakdeck.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -115,7 +116,8 @@
 		"waterfallmusic/devices/pulseforge.ts",
 		"waterfallmusic/devices/etchbox.ts",
 		"waterfallmusic/devices/rushcut.ts",
-		"waterfallmusic/devices/spectraveil.ts"
+		"waterfallmusic/devices/spectraveil.ts",
+		"waterfallmusic/devices/breakdeck.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

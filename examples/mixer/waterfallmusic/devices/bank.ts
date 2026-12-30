@@ -2,6 +2,7 @@ import { device as pulseforge } from '@waterfallmusic/sdk/devices/pulseforge'
 import { device as etchbox } from '@waterfallmusic/sdk/devices/etchbox'
 import { device as rushcut } from '@waterfallmusic/sdk/devices/rushcut'
 import { device as spectraveil } from '@waterfallmusic/sdk/devices/spectraveil'
+import { device as breakdeck } from '@waterfallmusic/sdk/devices/breakdeck'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -22,6 +23,7 @@ const installed: Device[] = [
   etchbox,
   rushcut,
   spectraveil,
+  breakdeck,
   glassfin,
   rainweir,
   mossgrid,

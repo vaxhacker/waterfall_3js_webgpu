@@ -29,6 +29,7 @@ export const deviceChecks = {
   etchbox: () => import('./etchbox.mjs'),
   rushcut: () => import('./rushcut.mjs'),
   spectraveil: () => import('./spectraveil.mjs'),
+  breakdeck: () => import('./breakdeck.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
