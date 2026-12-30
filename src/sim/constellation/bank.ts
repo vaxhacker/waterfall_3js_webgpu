@@ -95,7 +95,7 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
       const raw = mod(slot.patch, tick, index, windows?.get(id))
       if (!Number.isFinite(raw)) return
       patches[target.id] ??= { ...original.patch }
-      const p = patches[target.id]
+      const p = patches[target.id]!
       const value =
         original.patch[key]! + ((min + (max - min) * raw - original.patch[key]!) * slot.level) / 100
       p[key] = Math.max(min, Math.min(max, min + Math.round((value - min) / step) * step))
