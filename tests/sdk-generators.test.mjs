@@ -150,3 +150,62 @@ test('Rhythms round trip and accept only the six named bank positions', () => {
     for (const rhythm of [-1, 1.5, 6, NaN]) assert.throws(() => readRack({ [id]: { ...fresh(id), rhythm } }))
   }
 })
+
+if (devices.foreverfalls) {
+  const { liftKernel, liftLoop, liftSource } = await api(
+    'src',
+    "export * from '@waterfallsim/studio/scene/constellation/foreverfalls'",
+  )
+  test('Falls Forever reverses, holds, wraps and preserves phase across blocks', () => {
+    for (const rate of [32000, 44100, 48000, 96000]) {
+      const k = liftKernel(rate)
+      const block = new Float32Array(rate * 3)
+      const motion = { ...fresh('foreverfalls').patch, root: 110, rate: 19.5 }
+      k.update(motion)
+      k.process(block)
+      assert.ok(block.every(v => Number.isFinite(v) && Math.abs(v) < 0.16))
+      assert.ok(block.some(v => Math.abs(v) > 0.09))
+      const pos = k.position()
+      assert.ok(Math.abs(pos - .6875) < 1e-8)
+      k.update({ ...motion, rate: 0 })
+      k.process(block)
+      assert.equal(k.position(), pos)
+      k.update({ ...motion, rate: -motion.rate })
+      k.process(block)
+      assert.ok(Math.abs(k.position() - .25) < 1e-8)
+    }
+  })
+  test('Falls Forever loops the selected mono cut only, without writing to the source', () => {
+    const a = Float32Array.from([.95, .5, .25, -.1, .1, .95])
+    const b = Float32Array.from([.95, .25, 0, -.1, .1, .95])
+    const buffer = { sampleRate: 1000, numberOfChannels: 2, length: 6, getChannelData: i => [a,b][i] }
+    const before = a.slice()
+    const loop = liftLoop({buffer, root:69, start:.001, duration:.004})
+    assert.equal(loop.pcm.length, 3)
+    assert.equal(loop.hz, 440)
+    assert.ok(loop.pcm.every(v => Math.abs(v) < .4))
+    assert.deepEqual(before,a)
+    const k = liftKernel(48000)
+    k.update({ ...fresh('foreverfalls').patch, root: 110 })
+    const block = new Float32Array(1024)
+    k.source(null)
+    k.process(block)
+    assert.ok(block.every(v => v===0))
+    k.source(loop)
+    k.process(block)
+    assert.ok(block.every(Number.isFinite) && block.some(v => v!==0))
+  })
+  test('Falls Forever serializes a self-contained worklet with a stop message', () => {
+    let Voice
+    class Base { port = {} }
+    const init = new Function('registerProcessor','AudioWorkletProcessor','sampleRate',liftSource())
+    init((name, ctor) => { assert.equal(name,'wf-forever-falls'); Voice=ctor },Base,48000)
+    const node = new Voice()
+    const out = new Float32Array(512)
+    node.port.onmessage({data:{ ...fresh('foreverfalls').patch,root:110 }})
+    assert.equal(node.process([],[[out]]),true)
+    assert.ok(out.some(v=>v!==0))
+    node.port.onmessage({data:null})
+    assert.equal(node.process([],[[out]]),false)
+  })
+}

@@ -1,3 +1,4 @@
+import { face as foreverfalls } from '@waterfallsim/studio/ui/constellation/foreverfalls'
 import { face as glaciermill } from '@waterfallsim/studio/ui/constellation/glaciermill'
 import { face as glasslake } from '@waterfallsim/studio/ui/constellation/glasslake'
 import { face as floodbell } from '@waterfallsim/studio/ui/constellation/floodbell'
@@ -36,6 +37,7 @@ import { face as longrapids } from '@waterfallsim/studio/ui/constellation/longra
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
+  foreverfalls,
   glaciermill,
   glasslake,
   floodbell,

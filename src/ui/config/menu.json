@@ -229,6 +229,7 @@
         "heading": "Waterfall instruments",
         "family": "Sound",
         "ids": [
+          "foreverfalls",
           "glaciermill",
           "glasslake",
           "floodbell",
