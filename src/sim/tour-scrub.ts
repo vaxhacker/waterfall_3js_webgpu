@@ -1,6 +1,7 @@
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
-import { airState, riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { applyAir, riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { ShotPath } from '@waterfallsim/studio/scene/shot'
 import { isBlend, SlideTrack, type SlideFrame } from '@waterfallsim/studio/scene/slides'
@@ -14,6 +15,18 @@ export interface TourPosition {
 }
 
 const stationary = new Set<string>()
+
+// Weather can slow, stop or free the river on the way to this moment. Add up
+// the same fixed steps for every seek, so a later one never has travelled less.
+const weatherStep = 0.5
+function riverTravel(s: Settings, time: number) {
+  // Copying a scene takes milliseconds, a view of it hardly anything.
+  const scene = draftFrame(s)
+  let travel = 0
+  for (let at = 0; at < time; at += weatherStep)
+    travel += Math.min(weatherStep, time - at) * riverVelocity(applyAir(draftFrame(scene), at + weatherStep / 2))
+  return travel
+}
 
 interface World {
   camera: CameraRig
@@ -29,8 +42,7 @@ function position(world: World, s: Settings, elapsed: number) {
   camera.advance(elapsed, s, stationary)
   sim.signalTime = elapsed
   sim.time = elapsed * s.timeScale
-  // Cold weather can stop a river that the scene itself leaves liquid.
-  sim.riverTravel = sim.time * riverVelocity(airState(s, sim.time))
+  sim.riverTravel = riverTravel(s, sim.time)
   sim.mossGrowth.clear(s)
 }
 

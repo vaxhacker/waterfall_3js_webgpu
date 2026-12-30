@@ -20,6 +20,8 @@ const { outputFiles } = await build({
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
+      export { Simulation } from './src/sim/dynamics'
+      export { airState } from './src/sim/environment'
       export { sessionPresets } from './src/sim/audio-design'
       export { dubNotes } from './src/sim/dub-sessions'
       export * from './src/sim/transition'
@@ -43,7 +45,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  shots, ShotPath, waterMark, CameraRig, inOneBreath, bowSource, bowAngle, slideFront, slides,
+  shots, ShotPath, waterMark, CameraRig, Simulation, airState, inOneBreath, bowSource, bowAngle, slideFront, slides,
   positionShot, TourCursor, reels, videoTransitions, tourURL, readTour,
   sessionPresets,
   dubNotes,
@@ -1009,6 +1011,38 @@ test('a seek leaves a river still that the weather has frozen', () => {
   }
   assert.ok(Math.abs(travel(base) - 3.6) < 1e-8)
   assert.equal(travel(frozen), 0)
+})
+
+test('a seek through changing weather follows live playback and never moves the river backward', () => {
+  const base = { ...preset(0), riverEnabled: true, riverLinked: false, riverVelocity: 1.2, timeScale: 1, freeze: 0, iceHours: 0, iceGrowth: 0 }
+  const weathers = {
+    'ice that grows': { airTemp: -12, iceGrowth: 6 },
+    'ice that grows on a linked river': { airTemp: -12, iceGrowth: 6, riverLinked: true, fallDirection: 1 },
+    'short seasons': { seasonStrength: 100, seasonLength: 12 },
+    'seasons over old ice': { seasonStrength: 60, seasonLength: 30, iceHours: 3, iceGrowth: 1 },
+    'no weather': {},
+  }
+  for (const [name, patch] of Object.entries(weathers)) {
+    const settings = Object.freeze({ ...base, ...patch })
+    const seek = offset => {
+      const world = { camera: new CameraRig(), sim: { mossGrowth: { clear() {} } }, arriving: null }
+      positionShot(world, new ShotPath(), { ...example.cues[0], hold: 100 }, settings, offset)
+      return world.sim.riverTravel
+    }
+    let last = 0
+    for (let at = 0; at <= 26; at += .13) {
+      const travel = seek(at)
+      assert.ok(travel >= last, `${name}: ${travel} m at ${at} s is less than ${last} m before it`)
+      last = travel
+    }
+    const live = new Simulation()
+    for (let n = 1; n <= 780; n++) {
+      live.advance(1 / 30, airState(settings, live.time))
+      if (n % 90) continue
+      const travel = seek(live.time)
+      assert.ok(Math.abs(travel - live.riverTravel) < .05 + .01 * live.riverTravel, `${name}: ${travel} m and live ${live.riverTravel} m at ${live.time} s`)
+    }
+  }
 })
 
 test('a bad ruler event never interrupts the current shot, and wrap belongs to looping tours only', () => {
