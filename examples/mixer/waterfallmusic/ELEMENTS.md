@@ -216,6 +216,11 @@ A browser host can import that module once with the Studio CSS loader to
 enable the same diagrams, keyboard controls and popovers. Without it, a
 native select commits the same choice IDs. Browsing never changes a patch.
 
+For a single small diagram and its label, pass `compact: true` to
+`illustratedMenu`. The picker sizes the list to the widest choice and the
+button, then aligns their edges. Use the standard layout for a second
+sample or a preview pane. Numeric illustrated dials use the compact layout.
+
 For a numeric dial, import `illustratedDial` from `@waterfallmusic/sdk/elements`.
 Pass the complete, immutable choice list in the instrument's original order.
 Keep the existing selector as a fallback for unregistered hosts and lists

@@ -264,6 +264,7 @@ test('illustrated dials keep numeric IDs and the latest host callback without re
   const peer = b.querySelector('face-picker')
   assert.equal(picker.options, peer.options)
   assert.equal(picker.setting, 'filter')
+  assert.equal(picker.hasAttribute('compact'), true)
   assert.deepEqual(Array.from(picker.options, o => o.id), ['-2', '0', '2', '4'])
   assert.ok(picker.options.every(o => o.thumbnail && o.diagram))
   draw(a, 2, n => edits.push(n))

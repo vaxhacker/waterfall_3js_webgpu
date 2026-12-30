@@ -331,14 +331,7 @@ export const rackStyles = css`
   --desk-field-bg: var(--lcd);
   --desk-field-ink: var(--engraving);
   --aqua: var(--light);
-  --menu-picture-width: 24%;
   --desk-corner: 4px;
-}
-.unit :is(.deviceControls, .rc-param, .sv-dial, .ib-lab) face-picker::part(trigger) {
-  min-height: 44px;
-  border-color: var(--rim);
-  padding: 1px 5px;
-  gap: 4px;
 }
 .unit .deviceControls .selector {
   grid-template-columns: minmax(0, 1fr);

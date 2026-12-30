@@ -21,6 +21,8 @@ type Menu = {
   setting?: string
   hint?: string
   placeholder?: string
+  /** One small trace and its name, in the same row as the surrounding controls. */
+  compact?: boolean
 }
 
 /** A controlled Lit template. Browsing, focus, typeahead, placement and
@@ -40,7 +42,7 @@ export function illustratedMenu(field: Menu, commit: (id: string) => void) {
       ${options.map(option => html`<option value=${option.id} .selected=${option.id === String(value)}>${option.label}</option>`)}
     </select>`
   }
-  return html`<face-picker
+  return html`<face-picker ?compact=${field.compact}
    data-setting=${setting ?? nothing} .setting=${setting} .label=${label}
    .hint=${hint} .placeholder=${placeholder}
    .options=${options} .value=${value === undefined ? undefined : String(value)}
@@ -122,13 +124,17 @@ function diagram(label: string) {
     stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d=${line}/></svg>`
   const stages = label.toLowerCase().split(', ')
   if (stages.length !== 3 || !stages.every(stage => ['drive', 'eq', 'echo'].includes(stage))) return
-  return svg`<svg aria-hidden="true" viewBox="0 0 84 40" fill="none">
-    <path stroke="currentColor" d="M0 20H83"/>
+  // The order trace is only 28 px wide. Draw clipping, a bell and repeats at that scale.
+  const symbols = {
+    drive: 'M0 11L2 4H5L7 11',
+    eq: 'M0 11C3 11 1 4 3.5 4S4 11 7 11',
+    echo: 'M0 11V3M3.5 11V6M7 11V9',
+  }
+  return svg`<svg aria-hidden="true" viewBox="0 0 30 15" fill="none" stroke="currentColor"
+    stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     ${stages.map(
-      (stage, i) => svg`<g transform=${'translate(' + (i * 29 + 1) + ' 8)'}>
-      <rect width="24" height="24" rx="3" stroke="currentColor" fill="#152325"/>
-      <text x="12" y="16" fill="currentColor" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="11">${stage === 'drive' ? 'D' : stage === 'eq' ? 'EQ' : '↺'}</text>
-    </g>`,
+      (stage, i) =>
+        svg`<path transform=${'translate(' + (i * 10 + 1) + ' 0)'} d=${symbols[stage as keyof typeof symbols]}/>`,
     )}
   </svg>`
 }
@@ -191,7 +197,7 @@ export function illustratedDial(
     return
   const options = dialOptions(choices, min, step)
   if (!options || !options.some(row => row.id === String(value))) return
-  return illustratedMenu({ label: name, setting: key, options, value }, id => {
+  return illustratedMenu({ label: name, setting: key, options, value, compact: true }, id => {
     if (Number(id) !== value) change(Number(id))
   })
 }

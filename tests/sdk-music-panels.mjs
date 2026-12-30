@@ -63,6 +63,19 @@ export async function wavePanelChecks(page) {
   const button = filter.getByRole('combobox', {name:'Filter type', exact:true})
   const beforeFilter = await patch(3)
   await button.click()
+  const bounds = await filter.evaluate(async el => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const trigger = el.shadowRoot.querySelector('button').getBoundingClientRect()
+    const menu = el.shadowRoot.querySelector('#picker').getBoundingClientRect()
+    return {
+      width:trigger.width, height:trigger.height, popup:menu.width,
+      gap:Math.min(Math.abs(trigger.bottom - menu.top), Math.abs(trigger.top - menu.bottom)),
+      aligned:Math.min(Math.abs(trigger.left - menu.left), Math.abs(trigger.right - menu.right)),
+      inside:menu.top >= 0 && menu.left >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight,
+    }
+  })
+  assert.ok(bounds.width <= 160 && bounds.height <= 36 && bounds.popup <= 170, JSON.stringify(bounds))
+  assert.ok(bounds.inside && bounds.gap <= 3 && bounds.aligned <= 6, JSON.stringify(bounds))
   await button.press('End')
   await button.press('Escape')
   assert.deepEqual(await patch(3), beforeFilter)

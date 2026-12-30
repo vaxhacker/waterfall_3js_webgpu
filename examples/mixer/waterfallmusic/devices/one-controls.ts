@@ -532,9 +532,16 @@ export const waveStyles = css`
   .ow-tone section .ow-row:last-child {grid-template-columns:repeat(2,minmax(0,1fr))}
   .ow-controls face-picker {
     flex:1 1 110px; --desk-field-bg:#172630; --desk-field-ink:#ffefd0;
-    --aqua:var(--ow-fill); --menu-picture-width:24%;
+    --aqua:var(--ow-fill);
   }
-  .ow-controls face-picker::part(trigger) { min-height:44px; padding:1px 4px; gap:4px }
+  .ow-tone .ow-switches { align-items:center }
+  .ow-tone .ow-switches button { flex: 0 1 94px }
+  @container wave (min-width: 254px) {
+    .ow-tone .ow-switches {
+      display:grid;
+      grid-template-columns:minmax(54px,94px) minmax(97px,160px) minmax(79px,160px);
+    }
+  }
   .ow-tone .ow-switches select {flex:1 1 auto; font:inherit; padding:3px}
   .ow-tone section + section button[aria-pressed=true] {color:#d6c4ff; border-color:#806da2; background:#332e48}
   @container wave (max-width: 787px) {
