@@ -1395,5 +1395,16 @@
     ],
     "use": "Blend the main and auxiliary outputs of a model-switching synth with noise.",
     "lore": "A cut crystal hangs from the faucet."
+  },
+  "windover": {
+    "words": "waterfall instrument steer pitch loudness with finger axis",
+    "glyph": "M12 2v20M2 12h20M6 6h12v12H6zM4 4l4 4M16 16l4 4",
+    "tags": [
+      "audio",
+      "instrument",
+      "windover"
+    ],
+    "use": "Steer pitch and loudness with a finger on a two-axis pad.",
+    "lore": "A kite tugs the tune from your hand."
   }
 }

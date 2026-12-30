@@ -2535,6 +2535,7 @@
     "./scene/constellation/beaconrock": "./sim/constellation/beaconrock.ts",
     "./scene/constellation/slatequarry": "./sim/constellation/slatequarry.ts",
     "./scene/constellation/facets": "./sim/constellation/facets.ts",
+    "./scene/constellation/windover": "./sim/constellation/windover.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2542,7 +2543,8 @@
     "./ui/constellation/foldwater": "./ui/constellation/foldwater.ts",
     "./ui/constellation/beaconrock": "./ui/constellation/beaconrock.ts",
     "./ui/constellation/slatequarry": "./ui/constellation/slatequarry.ts",
-    "./ui/constellation/facets": "./ui/constellation/facets.ts"
+    "./ui/constellation/facets": "./ui/constellation/facets.ts",
+    "./ui/constellation/windover": "./ui/constellation/windover.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",

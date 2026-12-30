@@ -47,6 +47,11 @@ export const soundApps = [
     active: s => s.constellation?.facets?.on ? 'Faucet Facets' : '',
   }),
   defineApp({
+    id: 'windover', group: 'Sound', element: 'windover-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.windover?.on ? 'Breezy Boardwalk' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
