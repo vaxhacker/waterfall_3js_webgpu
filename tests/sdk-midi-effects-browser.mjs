@@ -115,6 +115,10 @@ export async function channelChainChecks(page) {
     await control('combobox','Add effect to MIDI channel 1').click()
     await control('option',title).click()
   }
+  const rows = mixer.locator('rack-device')
+  assert.equal(await rows.locator('[aria-controls="face"], details').count(),0)
+  await rows.first().locator('h3').dblclick()
+  assert.ok(await rows.first().locator('#face').isVisible())
   await control('slider','MIDI channel 1 Pitch').press('ArrowRight')
   await control('button','Move Note range up').click()
   await control('button','Bypass Note range').click()

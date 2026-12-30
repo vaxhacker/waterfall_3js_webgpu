@@ -10,10 +10,41 @@ Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 38
 
 The page remembers these preferences in browser storage when available. They stay out of song files. Each embedded desk has its own session preferences. Its host can pass `pictures` as a map from labels to URLs or to `{ src, preview }` pairs. Read `desk.wallpaper.choices` and `desk.wallpaper.current`, or select a picture with `desk.wallpaper.show(name)`.
 
+## Piano Roll
+
+Each MIDI channel can hold one Piano Roll. Add it from that channel’s device picker. Its position determines which transformations you capture. Put Transpose before Piano Roll to record its output, or after it to keep adjusting the interval during playback.
+
+Choose Record on the Piano Roll row in MIDI Mixer. Recording from stop starts at the first step. During looping playback it waits for the next pattern. A full nonempty pass replaces the previous take in one undo step. Stop early or choose Cancel to keep the prior take. Bypass restores the live source.
+
+Open Piano Roll from the desktop to watch the take, select one channel, and edit. The editor follows playback. Changing the view or closing it leaves the mixer recording on the original channel. Double-click an empty cell to add a note. Drag the body to move, either end to resize, or a velocity stem to change force. Use the bracket keys to cycle overlaps. Undo and Redo apply to this channel. Deleting the last note leaves silence. Removal retains the take for re-add.
+
+Songs containing installed or retained Piano Rolls use WaterfallMusic v2. Older readers require v1. Songs without rolls keep the v1 format.
+
+### Reusing the editor
+
+Import `@waterfallmusic/sdk/note-editor` to register `<midi-note-editor>`. A host supplies a height, the current notes and the pattern length in sixteenths. Each instance owns its view, selection, Snap and Follow settings. The host owns the saved take and history.
+
+```ts
+import { MidiNoteEditor } from '@waterfallmusic/sdk/note-editor'
+import type { RollNote } from '@waterfallmusic/sdk/roll'
+
+const editor = new MidiNoteEditor()
+editor.span = 16
+editor.notes = notes
+editor.addEventListener('roll-edit', event => {
+  editor.notes = (event as CustomEvent<RollNote[]>).detail
+})
+container.append(editor)
+```
+
+Replace the notes array after a committed edit. Set `locked` to show a read-only take and `position` to move the playhead without rebuilding the controls. A negative position hides it. Set `canUndo` and `canRedo` from the host's history and handle `roll-undo` and `roll-redo`. The optional `source`, `message` and `status` slots let the host supply channel controls and recording feedback. The channel picker selects the take to view. Routing stays in MIDI Mixer.
+
+For a grid only, import `@waterfallmusic/sdk/roll-grid`. For a velocity slider only, import `@waterfallmusic/sdk/midi-velocity`. Its `<midi-velocity>` element takes a note-on value from 1 to 127 or null for no selection. It previews the value locally and emits one `velocity-change` with the final number on commit. The host supplies the accepted value back to the element.
+
 ## First session
 
 1. WaterfallMusic opens on the 16 channel strips of MIDI Mixer. WF-33 listens on channel 1 and Sampler listens on channel 10 in a new song. Open PX-24M. Choose one of 16 tracks. Each track plays the strip with its own number until MIDI From on another strip picks it. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
-2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
+2. Press Play in MIDI Mixer. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
 3. In MIDI Mixer each of the 16 strips has Program, Pan and Expression knobs, a Volume fader, Mute, Solo, MIDI From, MIDI To and Audio To. All MIDI routing lives here. Instrument, generator and sampler windows have no channel menus. Drag a knob or use its arrow keys. Shift gives finer travel. Double-click a knob to reset it. Select a strip to see its MIDI device chain. MIDI From picks the tracks that play this strip. Pick a track again to send it back to its own strip. MIDI To moves a receiver here or adds an independent gate for a clocked instrument. Select that gate again to remove it. The instrument’s Power control stays independent. Audio To sets the destination for all listeners on this channel. A gate on a recording controls that recording without silencing another instrument on the same audio strip.
 4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
 5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.

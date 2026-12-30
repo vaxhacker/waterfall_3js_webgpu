@@ -45,6 +45,8 @@ export interface MidiEvent {
   bytes: [number, number] | [number, number, number]
   /** Match the release to the right voice even when two tracks hit the same key. */
   voice?: number
+  /** Local readers can inspect one voice without flattening simultaneous expression. */
+  gesture?: Pick<Hit, 'bend' | 'pressure' | 'timbre' | 'curves'>
   /** Repeat timed controller events on every lap, unlike channel setup. */
   automation?: boolean
 }
@@ -116,6 +118,37 @@ function merge<T extends object>(current: T, patch: Partial<T>) {
     if (!Object.hasOwn(current, key)) throw RangeError('Unknown field ' + key)
   return { ...current, ...patch }
 }
+
+/** Converting durations between seconds and steps can move a release just
+ * past the next attack. Resolve rounding ties against the sorted attack
+ * times for scheduling only. Keep the original fractional durations. */
+function releaseStep(score: Score, index: number) {
+  const hit = score.notes[index]!
+  const end = hit.at + hit.length
+  const tolerance = 16 * Number.EPSILON * score.length
+  let lo = index + 1
+  let hi = score.notes.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (score.notes[mid]!.at < end - tolerance) lo = mid + 1
+    else hi = mid
+  }
+  const next = score.notes[lo]
+  return next && next.at > hit.at && Math.abs(next.at - end) <= tolerance ? next.at : end
+}
+
+interface TrackHit {
+  voice: number
+  hit: MidiHit
+}
+interface RollScore {
+  input: TrackHit[]
+  before: Map<string, Score>
+  output: Score
+  swing: number
+  monitor: boolean
+}
+
 export class StepSequence extends EventTarget {
   private parts: MidiChannel[] = channelNumbers.map(() => ({
     volume: 100,
@@ -174,11 +207,16 @@ export class StepSequence extends EventTarget {
       return delta ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...delta } } } : state
     })
     if (next.every((state, i) => state === current[i])) return
+    // A queued generator recall gets its own cache. Never reuse or replace
+    // the notes captured from the current pass when peeking at the next one.
+    const scores = this.rollScores
     this.sources = next
+    this.rollScores = new Map()
     try {
       return read()
     } finally {
       this.sources = current
+      this.rollScores = scores
     }
   }
   generatorPosition(seconds: number) {
@@ -209,7 +247,39 @@ export class StepSequence extends EventTarget {
     return this.performanceVersion + this.recallEdits
   }
   private holds = 0
-  /** Includes transient controller holds. The saved document revision excludes them. */
+  private generation = 0
+  private monitor: number | null = null
+  private rollScores = new Map<number, RollScore>()
+  get songGeneration() {
+    return this.generation
+  }
+  get rollSwing() {
+    return 0
+  }
+  get rollMonitor() {
+    return this.monitor
+  }
+  /** Synchronously render the next pass without publishing a monitor change
+   * or pushing future notes into the running MIDI queue. */
+  previewRoll<T>(n: number, render: () => T): T {
+    address(n)
+    const monitor = this.monitor
+    this.monitor = n
+    try {
+      return render()
+    } finally {
+      this.monitor = monitor
+    }
+  }
+  /** Listen through a saved take without changing the document or its history. */
+  setRollMonitor(n: number | null) {
+    if (n !== null) address(n)
+    if (n === this.monitor) return
+    this.monitor = n
+    this.holds++
+    this.dispatchEvent(new Event('change'))
+  }
+  /** Includes transient playback changes. The saved document revision excludes them. */
   get performanceVersion() {
     return this.revision + this.holds
   }
@@ -238,6 +308,7 @@ export class StepSequence extends EventTarget {
     return phase <= tolerance || span - phase <= tolerance ? 0 : phase
   }
   protected changed() {
+    this.rollScores.clear()
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
@@ -253,6 +324,8 @@ export class StepSequence extends EventTarget {
     this.bpm = source.bpm
     this.span = source.span
     this.held.clear()
+    this.monitor = null
+    this.generation++
     this.changed()
   }
   clock(tempo: number, length = this.span) {
@@ -360,32 +433,94 @@ export class StepSequence extends EventTarget {
   protected onset(_track: number, step: number) {
     return step
   }
-  score(n: number, before?: string): Score {
-    const channel = address(n)
+  /** Track effects precede the channel chain. Capture is upstream of channel mute and solo. */
+  private trackHits(n: number) {
     const tick = 15 / this.tempo
-    const down = new Map<number, { start: number; hit: Hit }>()
-    const notes: Hit[] = []
-    for (const { seconds, voice, bytes } of this.messages('input')) {
-      if (voice === undefined || (bytes[0] & 15) !== channel) continue
-      if (bytes[0] >> 4 === 9) {
-        // Preserve attack order within a chord even when the upper note ends first.
-        const hit = { at: seconds / tick, length: 0, note: bytes[1], velocity: bytes[2]! }
-        notes.push(hit)
-        down.set(voice, { start: seconds, hit })
-      } else {
-        const held = down.get(voice)
-        if (held) held.hit.length = (seconds - held.start) / tick
-      }
+    const input: TrackHit[] = []
+    const send = (i: number, voice: number, source: MidiHit) => {
+      const hit = applyMidiEffects(this.racks[i]!, source, this.seconds)
+      if (hit) input.push({ voice, hit })
     }
-    return processChain(
-      this.chains[channel]!,
-      { notes, length: this.length, tempo: this.tempo, channel: n, controls: [] },
-      before,
+    this.outputs.forEach((track, i) => {
+      if (track.channel !== n || !this.enabled(i + 1, true)) return
+      const source = this.sources[i]!
+      if (source.active) {
+        const used = new Set<number>()
+        generate(source, this.length).forEach(hit => {
+          const note = hit.note + track.transpose
+          const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
+          if (!velocity || note < 0 || note > 127) return
+          const start = this.generatorOnset(hit.at) * tick
+          const end = this.generatorOnset(hit.at + hit.length) * tick
+          if (end > start) send(i, voiceAddress(used, i, hit.at, hit.note), { note, velocity, start, end })
+        })
+        if (!source.layer) return
+      }
+      // The fastest PX rate is eight notes per beat. Revisit the lane when
+      // its clock wraps before the song loop, and truncate at the boundary.
+      for (let j = 0; j < this.length * 2; j++) {
+        const s = this.cells[i]![j % this.length]!
+        const start = this.onset(i + 1, j)
+        if (start >= this.length) break
+        const velocity = Math.min(127, Math.round((s.velocity * track.velocityScale) / 100))
+        const note = s.note + track.transpose
+        if (!velocity || note < 0 || note > 127) continue
+        const end = Math.min(this.length, this.onset(i + 1, j + 1))
+        send(i, i * voiceCount * 2 + j, {
+          note,
+          velocity,
+          start: start * tick,
+          end: (start + ((end - start) * s.gate) / 100) * tick,
+        })
+      }
+    })
+    return input
+  }
+  private trackScore(n: number, input: TrackHit[]): Score {
+    const tick = 15 / this.tempo
+    const notes = input.map(({ hit }) => ({
+      at: hit.start / tick,
+      length: (hit.end - hit.start) / tick,
+      note: hit.note,
+      velocity: hit.velocity,
+    }))
+    return { notes, length: this.length, tempo: this.tempo, channel: n, controls: [] }
+  }
+  /** All readers share one pass, even when a generator replaces the incoming notes.
+   * Keep its snapshots private. A device face or SDK client may edit its own copy. */
+  private rollScore(n: number, chain: MidiChain) {
+    const index = chain.order.indexOf('piano-roll')
+    if (index < 0) return
+    const swing = this.rollSwing
+    const monitor = this.monitor === n && !!chain.roll && !chain.bypassed.includes('piano-roll')
+    const cached = this.rollScores.get(n)
+    const prior = cached?.swing === swing ? cached : undefined
+    if (prior?.monitor === monitor) return prior
+    // Switching monitoring changes only the roll and its downstream devices.
+    // Reuse the very same upstream performance that the recorder received.
+    const input = prior?.input ?? this.trackHits(n)
+    const before = new Map<string, Score>(prior?.before)
+    const output = processChain(
+      prior ? { ...chain, order: chain.order.slice(index) } : chain,
+      before.get('piano-roll') ?? this.trackScore(n, input),
+      undefined,
+      swing,
+      monitor,
+      (id, score) => before.set(id, score),
     )
+    const result = { input, before, output, swing, monitor }
+    this.rollScores.set(n, result)
+    return result
+  }
+  score(n: number, before?: string): Score {
+    const chain = this.chains[address(n)]!
+    const roll = this.rollScore(n, chain)
+    if (roll) return structuredClone(before ? (roll.before.get(before) ?? roll.output) : roll.output)
+    return processChain(chain, this.trackScore(n, this.trackHits(n)), before)
   }
   /** MIDI 1.0 wire channels are zero based. FX run before tracks join the channel.
    * Insertion order sends setup before notes and releases before retriggers. */
-  messages(stage: 'input' | 'output' = 'output') {
+  messages(stage: 'input' | 'output' | 'local' = 'output') {
     const input = stage === 'input'
     const events: MidiEvent[] = []
     const solo = this.parts.some(p => p.solo)
@@ -395,90 +530,48 @@ export class StepSequence extends EventTarget {
       const part = this.channel(n)
       if (!input && (part.mute || (solo && !part.solo))) continue
       const chain = this.chains[n - 1]!
-      const grouped = !input && chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
-      const sourceNotes: Hit[] = []
-      const process = midiProcessor(chain, this.seconds)
       const status = 0xb0 | channel
       events.push({ seconds: 0, bytes: [0xc0 | channel, part.program] })
       for (const key of midiFields) {
         const cc = midiDials[key][1]
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
-      // Both lanes feed the same track rack, then the channel chain. Stateful
-      // devices need a single score, including tracks that share this channel.
-      const send = (i: number, voice: number, source: MidiHit) => {
-        const played = applyMidiEffects(this.racks[i]!, source, this.seconds)
-        if (!played) return
-        if (grouped) {
-          sourceNotes.push({
-            at: played.start / tick,
-            length: (played.end - played.start) / tick,
-            note: played.note,
-            velocity: played.velocity,
-          })
-          return
-        }
-        const hit = input ? played : process(played)
-        if (!hit) return
-        events.push(
-          { seconds: hit.start, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
-          { seconds: hit.end, voice, bytes: [0x80 | channel, hit.note, 0] },
-        )
-      }
-      this.outputs.forEach((track, i) => {
-        if (track.channel !== n || !this.enabled(i + 1, input)) return
-        const source = this.sources[i]!
-        if (source.active) {
-          const used = new Set<number>()
-          generate(source, this.length).forEach(hit => {
-            const note = hit.note + track.transpose
-            const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
-            if (!velocity || note < 0 || note > 127) return
-            const start = this.generatorOnset(hit.at) * tick
-            const end = this.generatorOnset(hit.at + hit.length) * tick
-            if (end > start) send(i, voiceAddress(used, i, hit.at, hit.note), { note, velocity, start, end })
-          })
-          if (!source.layer) return
-        }
-        // The fastest PX rate is eight notes per beat. Revisit the lane when
-        // its clock wraps before the song loop, and truncate at the boundary.
-        for (let j = 0; j < this.length * 2; j++) {
-          const s = this.cells[i]![j % this.length]!
-          const start = this.onset(i + 1, j)
-          if (start >= this.length) break
-          const velocity = Math.min(127, Math.round((s.velocity * track.velocityScale) / 100))
-          const note = s.note + track.transpose
-          if (!velocity || note < 0 || note > 127) continue
-          const end = Math.min(this.length, this.onset(i + 1, j + 1))
-          send(i, i * voiceCount * 2 + j, {
-            note,
-            velocity,
-            start: start * tick,
-            end: (start + ((end - start) * s.gate) / 100) * tick,
-          })
-        }
-      })
-      if (grouped) {
-        const result = processChain(chain, {
-          notes: sourceNotes.sort((a, b) => a.at - b.at),
-          length: this.length,
-          tempo: this.tempo,
-          channel: n,
-          controls: [],
-        })
-        const used = new Set<number>()
-        result.notes.forEach(hit => {
-          const voice = voiceAddress(used, channelNumbers.length + channel, hit.at, hit.note)
+      const roll = this.rollScore(n, chain)
+      const hits = roll?.input ?? this.trackHits(n)
+      const grouped = roll || chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
+      if (input || !grouped) {
+        const process = input ? undefined : midiProcessor(chain, this.seconds)
+        for (const { voice, hit: source } of hits) {
+          const hit = process ? process(source) : source
+          if (!hit) continue
           events.push(
-            { seconds: hit.at * tick, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
-            {
-              seconds: Math.min(this.seconds, (hit.at + hit.length) * tick),
-              voice,
-              bytes: [0x80 | channel, hit.note, 0],
-            },
+            { seconds: hit.start, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
+            { seconds: hit.end, voice, bytes: [0x80 | channel, hit.note, 0] },
           )
+        }
+      } else {
+        const result = roll?.output ?? processChain(chain, this.trackScore(n, hits))
+        const used = new Set<number>()
+        result.notes.forEach((hit, i) => {
+          const voice = voiceAddress(used, channelNumbers.length + channel, hit.at, hit.note)
+          const on: MidiEvent = {
+            seconds: hit.at * tick,
+            voice,
+            bytes: [0x90 | channel, hit.note, hit.velocity],
+          }
+          if (
+            stage === 'local' &&
+            (hit.bend !== undefined || hit.pressure !== undefined || hit.timbre !== undefined || hit.curves)
+          )
+            on.gesture = structuredClone(hit)
+          const release = roll ? releaseStep(result, i) : hit.at + hit.length
+          events.push(on, {
+            seconds: Math.min(this.seconds, release * tick),
+            voice,
+            bytes: [0x80 | channel, hit.note, 0],
+          })
         })
-        expression(result.notes, channel, tick, events)
+        if (stage !== 'local') expression(result.notes, channel, tick, events)
         for (const c of result.controls)
           events.push({ seconds: c.at * tick, automation: true, bytes: [status, c.cc, c.value] })
       }

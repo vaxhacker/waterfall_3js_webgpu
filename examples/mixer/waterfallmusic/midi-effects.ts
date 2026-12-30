@@ -1,5 +1,6 @@
 import type { Patch, Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
+import { readRoll, rollTime, type RollTake } from '@waterfallmusic/sdk/roll'
 
 /** Each track owns its rack, even when several tracks share a MIDI channel. */
 export interface MidiEffects {
@@ -187,12 +188,15 @@ export const midiControls = {
 }
 export interface MidiChain {
   patches?: Record<string, Patch>
+  /** Missing passes notes through. A saved empty take plays silence. */
+  roll?: RollTake
   order: MidiDevice[]
   bypassed: MidiDevice[]
   values: Record<MidiControl, number>
 }
 export type MidiChainEdit =
   | { configure: string; patch: Patch }
+  | { take: RollTake | null }
   | { add: MidiDevice }
   | { remove: MidiDevice }
   | { move: MidiDevice; to: number }
@@ -207,18 +211,22 @@ export function emptyMidiChain(): MidiChain {
 function checkedList(keys: MidiDevice[]) {
   if (
     !Array.isArray(keys) ||
-    keys.length > Object.keys(midiDevices).length + deviceBank.size ||
+    keys.length > Object.keys(midiDevices).length + deviceBank.size + 1 ||
     new Set(keys).size !== keys.length ||
-    keys.some(key => typeof key !== 'string' || (!isBasic(key) && !deviceBank.has(key)))
+    keys.some(
+      key => typeof key !== 'string' || (key !== 'piano-roll' && !isBasic(key) && !deviceBank.has(key)),
+    )
   )
     throw RangeError('Invalid MIDI devices')
   return keys.slice()
 }
 export function readMidiChain(chain: MidiChain): MidiChain {
   const { semitones, ...other } = chain.values
+  const hasRoll = Object.hasOwn(chain, 'roll')
+  const fieldCount = 3 + (chain.patches ? 1 : 0) + (hasRoll ? 1 : 0)
   integer('Pitch', semitones, -48, 48)
   if (
-    Object.keys(chain).length !== (chain.patches ? 4 : 3) ||
+    Object.keys(chain).length !== fieldCount ||
     Object.hasOwn(other, 'bypass') ||
     Object.keys(other).length !== keys.length
   )
@@ -228,6 +236,7 @@ export function readMidiChain(chain: MidiChain): MidiChain {
     bypassed = checkedList(chain.bypassed)
   if (bypassed.some(key => !order.includes(key))) throw RangeError('Bypassed device is missing')
   const result: MidiChain = { order, bypassed, values: { ...values, semitones } }
+  if (hasRoll) result.roll = readRoll(chain.roll)
   if (chain.patches) {
     if (typeof chain.patches !== 'object' || Array.isArray(chain.patches))
       throw TypeError('Invalid device data')
@@ -244,8 +253,16 @@ export function readMidiChain(chain: MidiChain): MidiChain {
 export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
   const next = readMidiChain(chain)
   const { order, bypassed } = next
-  if ('add' in edit) {
-    order.push(edit.add)
+  if ('take' in edit) {
+    if (!order.includes('piano-roll')) throw RangeError('Missing Piano Roll')
+    if (edit.take === null) delete next.roll
+    else next.roll = edit.take
+  } else if ('add' in edit) {
+    // Hybrid instruments can generate MIDI as well as render audio.
+    if (edit.add === 'piano-roll') {
+      const last = order.findLastIndex(id => isBasic(id) || !!deviceBank.get(id)?.process)
+      order.splice(last + 1, 0, edit.add)
+    } else order.push(edit.add)
     const d = deviceBank.get(edit.add)
     if (d) {
       next.patches ??= {}
@@ -299,15 +316,39 @@ export function midiProcessor(chain: MidiChain, seconds: number) {
   }
 }
 
+/** Use the current clock and pattern length without shortening the stored take. */
+function playRoll(take: RollTake, span: number, swing: number): Hit[] {
+  const notes: Hit[] = []
+  for (const { id: _, ...hit } of take.notes) {
+    if (hit.at >= span) break
+    const at = rollTime(hit.at, span, swing)
+    const end = rollTime(Math.min(span, hit.at + hit.length), span, swing)
+    if (end <= at) continue
+    if (hit.curves) hit.curves = structuredClone(hit.curves)
+    notes.push({ ...hit, at, length: swing ? end - at : Math.min(hit.length, span - at) })
+  }
+  return notes
+}
+
 /** Channel stages see all tracks together. Never let events spill into
  * another channel, cycle, or an unbounded fan-out of subsequent stages. */
-export function processChain(chain: MidiChain, source: Score, before?: string): Score {
+export function processChain(
+  chain: MidiChain,
+  source: Score,
+  before?: string,
+  swing = 0,
+  monitor = false,
+  observe?: (id: string, score: Score) => void,
+): Score {
   const tick = 15 / source.tempo
   let score = { ...source, notes: [...source.notes].sort((a, b) => a.at - b.at) } as Score
   for (const id of chain.order) {
+    observe?.(id, score)
     if (id === before) break
     if (chain.bypassed.includes(id)) continue
-    if (isBasic(id)) {
+    if (id === 'piano-roll') {
+      if (!monitor && chain.roll) score = { ...score, notes: playRoll(chain.roll, score.length, swing) }
+    } else if (isBasic(id)) {
       const run = midiProcessor({ ...chain, order: [id] }, source.length * tick)
       const next: Hit[] = []
       for (const h of score.notes) {
@@ -328,7 +369,8 @@ export function processChain(chain: MidiChain, source: Score, before?: string): 
       }
       score = { ...score, notes: next }
     } else {
-      const d = deviceBank.get(id)!
+      const d = deviceBank.get(id)
+      if (!d) throw RangeError('Unknown MIDI device')
       score = processDevice(d, chain.patches?.[id] ?? defaultsFor(d), score)
     }
   }

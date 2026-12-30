@@ -1,3 +1,4 @@
+import { RollSession } from '@waterfallmusic/sdk/roll-session'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
@@ -129,6 +130,7 @@ export class MusicTransport extends EventTarget {
   private start = 0
   private ticket = 0
   private closed = false
+  readonly rolls: RollSession
   readonly midi: MidiOutput
   private clock?: MidiClock
   private timer: number | undefined
@@ -150,7 +152,7 @@ export class MusicTransport extends EventTarget {
     this.prepareRecall()
   }
   private stopVoice: ReturnType<typeof startParts> | undefined
-  private upcoming: { at: number; release: ReturnType<typeof startParts> } | undefined
+  private upcoming: { at: number; monitor: boolean; release: ReturnType<typeof startParts> } | undefined
   private cancelRecall() {
     if (!this.upcoming) return
     this.upcoming.release()
@@ -164,14 +166,21 @@ export class MusicTransport extends EventTarget {
     const { origin, start, end } = this.clock
     const lap = Math.floor((Math.max(ctx.currentTime, start) - origin) / sequence.seconds)
     const at = origin + (lap + 1) * sequence.seconds
-    if (at >= end || at - ctx.currentTime > 0.4) return
-    const parts = sequence.nextLap(() =>
-      renderParts(this.project, this.project, this.repeat || this.duration > this.span),
-    )
+    const channel = this.rolls.channel
+    const monitor =
+      channel !== null &&
+      this.rolls.pendingStart === (lap + 1) * sequence.seconds &&
+      !!sequence.chain(channel).roll &&
+      sequence.rollMonitor !== channel
+    if (at >= end || (!monitor && at - ctx.currentTime > 0.4)) return
+    const render = () => renderParts(this.project, this.project, this.repeat || this.duration > this.span)
+    const parts = monitor
+      ? sequence.previewRoll(channel, () => sequence.nextLap(render) ?? render())
+      : sequence.nextLap(render)
     if (!parts) return
     const release = startParts(audio, ctx, parts, at, origin, end)
     this.stopVoice.muteAt(at)
-    this.upcoming = { at, release }
+    this.upcoming = { at, release, monitor }
   }
   private voices: ReturnType<typeof clips> | undefined
   private span: number
@@ -187,6 +196,8 @@ export class MusicTransport extends EventTarget {
   error = ''
   constructor(readonly project: MusicProject) {
     super()
+    this.rolls = new RollSession(this)
+    this.rolls.addEventListener('change', this.rollChanged)
     this.midi = new MidiOutput(project.sequence)
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
@@ -230,6 +241,12 @@ export class MusicTransport extends EventTarget {
     // A full number of patterns keeps the waveform and MIDI downbeat aligned.
     return this.repeat ? Math.ceil(length / sequence.seconds - 1e-9) * sequence.seconds : length
   }
+  /** Unwrapped pattern clock. Preroll before the scheduled downbeat is silent. */
+  get rollTime(): number | null {
+    const ctx = this.project.audio.context
+    if (!this.playing || !ctx || ctx.currentTime < this.start) return null
+    return this.offset + (ctx.currentTime - this.start)
+  }
   get position() {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx) return this.offset
@@ -254,6 +271,14 @@ export class MusicTransport extends EventTarget {
   }
   private notify() {
     this.dispatchEvent(new Event('change'))
+  }
+  // A replacement take and generator recall share one scheduled handoff.
+  // A cancelled arm must restore the old audio gate before the downbeat.
+  private readonly rollChanged = () => {
+    if (!this.playing) return
+    if (this.rolls.state !== 'armed' && !this.upcoming?.monitor) return
+    this.cancelRecall()
+    this.prepareRecall()
   }
   private edited = () => {
     const tempo = this.project.sequence.tempo
@@ -287,6 +312,7 @@ export class MusicTransport extends EventTarget {
       )
       this.stopVoice?.()
       this.stopVoice = refresh
+      this.prepareRecall()
     }, 32)
   }
   private tick = () => {
@@ -310,6 +336,7 @@ export class MusicTransport extends EventTarget {
       this.stopVoice = recall.release
     }
     this.project.sequence.advanceGenerators(t)
+    this.rolls.tick()
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.prepareRecall()
@@ -362,6 +389,7 @@ export class MusicTransport extends EventTarget {
       )
       this.midi.schedule(this.clock, ctx.currentTime)
       this.state = 'playing'
+      this.rolls.started()
       this.timer = window.setInterval(this.tick, 16)
       this.notify()
     } catch (error) {
@@ -376,6 +404,7 @@ export class MusicTransport extends EventTarget {
     else void this.play()
   }
   private halt(offset: number, paused: boolean) {
+    this.rolls.halt()
     this.ticket++
     clearInterval(this.timer)
     clearTimeout(this.pending)
@@ -412,6 +441,8 @@ export class MusicTransport extends EventTarget {
     if (this.closed) return
     this.closed = true
     this.stop()
+    this.rolls.removeEventListener('change', this.rollChanged)
+    this.rolls.close()
     this.midi.disconnect()
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)

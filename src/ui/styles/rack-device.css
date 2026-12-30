@@ -130,19 +130,16 @@ header[data-movable], .grip { cursor: grab; }
   header[data-fixed] .tools .used-routes span { display: none; }
 }
 
-/* MIDI devices have a status slot instead of an audio meter. A single
- * device only needs a remove button, which fits beside the heading. */
+/* MIDI controls stay open at every width. */
 header:has(slot[name="status"]) {
   gap: 6px;
-  padding: 0 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 4px 0 9px;
 }
 .heading:has(slot[name="status"]) {
   display: flex;
   gap: 8px;
 }
-.heading:has(slot[name="status"]) .role { display: none; }
 header:has(slot[name="status"]) .tools { flex-basis: auto; }
-header:has(slot[name="status"]):not([data-movable]) {
-  display: flex;
-}
 header:has(slot[name="status"]) + #face { padding-top: 0; }

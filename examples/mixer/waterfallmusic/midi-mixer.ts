@@ -26,7 +26,12 @@ import styles from './midi-mixer.css'
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
-const devices = Object.keys(midiDevices) as MidiDevice[]
+const pianoRoll = { id: 'piano-roll', label: 'Piano Roll', group: 'MIDI' }
+const devices = [
+  ...Object.entries(midiDevices).map(([id, spec]) => ({ id, label: spec.name, group: 'MIDI' })),
+  pianoRoll,
+  ...Array.from(deviceBank.values(), d => ({ id: d.id, label: d.title, group: d.kind })),
+]
 const data = (n: number, k: MidiDial) =>
   k === 'pan' ? (n === 64 ? 'C' : n < 64 ? 'L' + digits(64 - n) : 'R' + digits(n - 64)) : digits(n, 3)
 
@@ -44,7 +49,6 @@ export class MidiChannelMixer extends SequencePanel {
   private selected = 1
   private field: MidiDial = 'volume'
   private readonly rotary = new RotaryDrag()
-  private readonly folded = new Set<string>()
   private levels?: MidiLevels
   private unsubscribe?: (() => void) | undefined
   private timer?: number
@@ -60,6 +64,7 @@ export class MidiChannelMixer extends SequencePanel {
     super.connectedCallback()
     this.output?.addEventListener('change', this.refreshOutput)
     this.transport?.project.addEventListener('change', this.refreshOutput)
+    this.transport?.rolls.addEventListener('change', this.refreshOutput)
     this.watch()
     this.timer = window.setInterval(this.meters, 40)
   }
@@ -69,6 +74,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.rotary.end()
     this.output?.removeEventListener('change', this.refreshOutput)
     this.transport?.project.removeEventListener('change', this.refreshOutput)
+    this.transport?.rolls.removeEventListener('change', this.refreshOutput)
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -79,7 +85,9 @@ export class MidiChannelMixer extends SequencePanel {
     }
     if (changed.has('transport')) {
       changed.get('transport')?.project.removeEventListener('change', this.refreshOutput)
+      changed.get('transport')?.rolls.removeEventListener('change', this.refreshOutput)
       this.transport?.project.addEventListener('change', this.refreshOutput)
+      this.transport?.rolls.addEventListener('change', this.refreshOutput)
     }
     if (changed.has('input') || changed.has('sequence')) this.watch()
   }
@@ -192,15 +200,19 @@ export class MidiChannelMixer extends SequencePanel {
     })}
       <output>${value} ${field.unit}</output></label>`
   }
+  private rollStatus(n: number, chain: MidiChain) {
+    const session = this.transport?.rolls
+    if (session?.channel === n) {
+      if (session.state === 'recording') return 'Recording'
+      if (session.state === 'armed') return 'Armed'
+    }
+    const count = chain.roll?.notes.length
+    return count === undefined ? 'Thru' : count === 1 ? '1 note' : `${count} notes`
+  }
   private rack(n: number) {
     const chain = this.sequence.chain(n)
     const order = chain.order
-    const available = [...devices, ...deviceBank.keys()]
-      .filter(id => !order.includes(id))
-      .map(id => {
-        const d = deviceBank.get(id)
-        return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'MIDI' }
-      })
+    const available = devices.filter(d => !order.includes(d.id))
     const now = () =>
       this.transport?.playing
         ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
@@ -208,11 +220,10 @@ export class MidiChannelMixer extends SequencePanel {
     const tick = Math.max(0, now())
     const project = this.transport?.project
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
-      <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span></h2>
+      <div class="rackbar"><h2>CH ${digits(n)}</h2>
       <rack-add .channel=${name(n)} .choices=${available}
         @add-effect=${(e: CustomEvent<MidiDevice>) => {
           const id = e.detail
-          this.folded.delete(n + id)
           this.sequence.editChain(n, { add: id })
           void this.updateComplete.then(async () => {
             const row = this.renderRoot.querySelector<RackDevice>('rack-device[data-device="' + id + '"]')
@@ -227,30 +238,43 @@ export class MidiChannelMixer extends SequencePanel {
               id => n + id,
               (id, index) => {
                 const plugin = deviceBank.get(id)
-                const spec = isBasic(id) ? midiDevices[id] : { name: plugin!.title, fields: [] }
+                const basic = isBasic(id) ? midiDevices[id] : undefined
+                const roll = id === pianoRoll.id
+                const title = roll ? pianoRoll.label : (basic?.name ?? plugin?.title)
+                if (!title) return nothing
                 const off = chain.bypassed.includes(id)
-                const bypass = toggleButton(
-                  { text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off },
-                  () => this.sequence.editChain(n, { bypass: id, off: !off }),
+                const bypass = toggleButton({ text: 'Bypass', label: `Bypass ${title}`, pressed: off }, () =>
+                  this.sequence.editChain(n, { bypass: id, off: !off }),
                 )
-                return html`<rack-device role="region" data-device=${id} aria-label=${name(n) + ' · ' + spec.name}
-          .heading=${spec.name} .number=${index + 1} .offset=${index} .length=${order.length} .folded=${this.folded.has(n + id)}
-          @fold-device=${(e: CustomEvent<boolean>) => {
-            if (e.detail) this.folded.add(n + id)
-            else this.folded.delete(n + id)
-            this.requestUpdate()
-          }}
+                return html`<rack-device role="region" data-device=${id} aria-label=${`${name(n)} · ${title}`}
+          .heading=${title} .offset=${index} .length=${order.length}
           @remove-device=${() => this.sequence.editChain(n, { remove: id })}
           @move-device=${(e: CustomEvent<number>) => this.sequence.editChain(n, { move: id, to: e.detail })}>
-          <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
+          ${
+            roll
+              ? html`<span slot="status" class="roll-status">
+            <span class="status" role="status" ?data-recording=${this.transport?.rolls.channel === n}>${this.rollStatus(n, chain)}</span>
+            ${
+              this.transport
+                ? html`<button class="record" aria-label=${'Record Piano Roll on ' + name(n)}
+              aria-pressed=${this.transport.rolls.channel === n}
+              ?disabled=${off || (this.transport.rolls.channel !== null && this.transport.rolls.channel !== n)}
+              @click=${() => this.transport!.rolls.record(n)}>
+              ${this.transport.rolls.channel === n ? 'Cancel' : 'Record'}</button>`
+                : nothing
+            }
+            ${bypass}
+          </span>`
+              : html`<span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
           <div class="face" ?data-panel=${!!plugin} ?data-off=${off}>
           ${plugin ? nothing : bypass}
-          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, bypass) : spec.fields.map(field => this.control(n, chain, field))}
-          </div>
+          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, bypass) : basic?.fields.map(field => this.control(n, chain, field))}
+          </div>`
+          }
         </rack-device>`
               },
             )
-          : html`<div class="empty">No MIDI effects</div>`
+          : nothing
       }
       ${project ? html`<div class="receivers"><span>Listening</span>${listeners(project, n).join(' · ') || 'No instrument'}<span>Audio To</span>${audioLabel(project, n)}</div>` : nothing}
     </section>`
@@ -274,7 +298,8 @@ export class MidiChannelMixer extends SequencePanel {
   protected override render() {
     const n = this.selected
     return html`<article>
-      <header><strong>WM<span>16</span></strong><span class="channel-title">CHANNELS</span>
+      <slot name="transport"></slot>
+      <header>
         <div class="bank">
           <button aria-label="Previous channels" @click=${() => this.page(-1)}>‹</button>
           <span>CH 1–16</span>
@@ -284,6 +309,7 @@ export class MidiChannelMixer extends SequencePanel {
         <small>${this.sequence.tempo} BPM</small></header>
       <main><div class="strips">${channelNumbers.map(i => this.strip(i))}</div></main>
       ${this.rack(n)}
+      ${this.transport?.rolls.error ? html`<span role="alert">${this.transport.rolls.error}</span>` : nothing}
       ${this.output ? this.sends(this.output) : nothing}
     </article>`
   }
@@ -300,7 +326,7 @@ export class MidiChannelMixer extends SequencePanel {
       </div>
       ${
         connected
-          ? html`<p>Choose channels to send notes, program and CC 7, 10 and 11 during playback. Use a dedicated output. Stop clears its queued messages.</p>
+          ? html`<p>Stop clears queued messages on this output.</p>
       <div class="sends" role="group" aria-label="MIDI sends">${channelNumbers.map(n => toggleButton({ text: digits(n), label: 'Send MIDI channel ' + n, pressed: armed.includes(n) }, () => out.arm(n, !armed.includes(n))))}</div>`
           : null
       }

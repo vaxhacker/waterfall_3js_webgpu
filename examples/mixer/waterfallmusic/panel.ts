@@ -1,5 +1,13 @@
 import { LitElement, type PropertyValues } from 'lit'
-import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
+
+const channels = channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0'))
+
+/** A one-based MIDI channel picker. Its owner decides whether to view or route the channel. */
+export function midiChannelSelect(label: string, selected: number, choose: (channel: number) => void) {
+  return indexedSelect({ label }, channels, selected, choose, 1)
+}
 
 /** Windows may be closed or moved between desktops. The song belongs to the host. */
 export abstract class SequencePanel extends LitElement {

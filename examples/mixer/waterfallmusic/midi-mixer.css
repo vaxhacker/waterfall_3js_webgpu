@@ -40,19 +40,9 @@ header {
   font-weight: 700;
   flex-wrap: wrap;
 }
-header strong {
-  font:
-    italic 900 22px / 1 Arial,
-    sans-serif;
-  letter-spacing: -0.06em;
-}
-header strong span {
-  color: var(--lit);
-}
 header small,
 .legend,
 .status,
-.empty,
 .receivers {
   font: 11px / 1.4 monospace;
   letter-spacing: 0.04em;
@@ -330,13 +320,6 @@ h2 {
   color: var(--lit);
   margin: 0;
 }
-h2 span {
-  color: #e9f0f3;
-  font:
-    600 14px system-ui,
-    sans-serif;
-  margin-left: 7px;
-}
 rack-device {
   display: block;
   container-type: inline-size;
@@ -344,11 +327,32 @@ rack-device {
 .status {
   color: var(--lit);
 }
-.empty {
-  padding: 10px;
-  border: 1px dashed #415960;
-  border-radius: 4px;
-  text-align: center;
+.roll-status {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 3px;
+}
+.roll-status .status {
+  min-width: 10ch;
+}
+.roll-status [data-recording] {
+  color: #ff9989;
+}
+@container studio-chain (width < 420px) {
+  rack-device[data-device="piano-roll"] {
+    position: relative;
+    padding-bottom: 42px;
+  }
+  .roll-status {
+    position: absolute;
+    left: 9px;
+    bottom: 2px;
+  }
+  .roll-status button {
+    min-height: 34px;
+  }
 }
 .face {
   padding: 4px 8px 9px;
@@ -394,9 +398,6 @@ rack-device {
     font-size: 10px;
     gap: 5px;
     letter-spacing: 0.03em;
-  }
-  header strong {
-    font-size: 17px;
   }
   .legend {
     font-size: 10px;
@@ -537,11 +538,6 @@ rack-device {
   text-transform: uppercase;
   color: var(--light);
 }
-.unit p {
-  font-size: 13px;
-  color: #e6e8eb;
-  max-width: 85ch;
-}
 .unit .identity select,
 .unit .identity button,
 .deviceControls select {
@@ -551,7 +547,7 @@ rack-device {
   max-width: 100%;
   min-height: 33px;
 }
-.unit > :is(.identity, .deviceControls, details) {
+.unit > :is(.identity, .deviceControls) {
   margin-inline: var(--inset);
 }
 /* The rack already supplies a title and an outer edge. */
@@ -618,10 +614,6 @@ rack-device {
   }
 }
 @container (width < 530px) {
-  header strong,
-  .channel-title {
-    display: none;
-  }
   header {
     padding: 0 0 6px;
   }
@@ -629,10 +621,11 @@ rack-device {
     letter-spacing: 0;
   }
 }
-.unit summary {
-  padding: 12px 4px;
-  margin-top: 6px;
-  cursor: pointer;
-  color: var(--light);
-  font: 600 13px system-ui;
+
+.roll-status .record {
+  color: #ffb2a6;
+}
+.roll-status .record[aria-pressed="true"] {
+  background: #ff8580;
+  color: #230d11;
 }

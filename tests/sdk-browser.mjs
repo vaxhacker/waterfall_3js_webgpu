@@ -1,3 +1,4 @@
+import { pianoRollChecks } from './sdk-roll-browser.mjs'
 import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
 import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
@@ -1061,6 +1062,8 @@ export async function checkStudioBrowser(folder) {
       await musicAppearanceChecks(page)
       await open('waterfallmusic')
       await channelDeviceChecks(page)
+      await open('waterfallmusic')
+      await pianoRollChecks(page, mobile)
       if(!mobile){
         await open('waterfallmusic')
         await checkMusicMapping(page)
