@@ -185,26 +185,32 @@ function panel({ html, svg, patch: p, change, length, tick }: Face) {
     })
     change(patch)
   }
+  const colors = ['#71ffde', '#ffb55d']
   const wheel = cells.map(({ lane, step, strike, collision, hits }) => {
-    const color = lane ? '#ffb776' : '#75f4e1'
+    const color = colors[lane]!
     const radius = lane ? 72 : 102
     const angle = (360 * step) / length
-    const active = position === step
+    const edge = position === step ? '#ffffff' : lane ? '#b68d5e' : '#5c9e98'
+    const stroke = position === step ? 2 : 1
     return svg`<g transform="rotate(${angle}) translate(0 ${-radius})">
-      <circle r="8" fill="#0b222b" stroke=${active ? '#ffffff' : '#355062'} stroke-width=${active ? 2 : 1}></circle>
+      ${
+        lane
+          ? svg`<rect x="-7" y="-7" width="14" height="14" rx="2" fill="#1a1914" stroke=${edge} stroke-width=${stroke}/>`
+          : svg`<circle r="8" fill="#061d1d" stroke=${edge} stroke-width=${stroke}/>`
+      }
       ${
         strike === 'anchor'
-          ? svg`<circle r="5.5" fill=${color}></circle>`
+          ? svg`<circle r="5.5" fill=${color}/><circle cy="-2.4" r="2.1" fill="#fff" opacity=".8"/>`
           : strike === 'reply'
-            ? svg`<path d="M0 -5L5 0L0 5L-5 0Z" fill="#f9eaa4"></path>`
+            ? svg`<path d="M0 -6L5 0L0 6L-5 0Z" fill="#fff693"/>`
             : strike === 'ghost'
               ? hits.map(
                   (_, i) =>
-                    svg`<rect x=${(i - (hits.length - 1) / 2) * 3 - 1} y="-4" width="2" height="8" fill=${color}></rect>`,
+                    svg`<rect x=${(i - (hits.length - 1) / 2) * 3 - 1} y="-4" width="2" height="8" fill=${color}/>`,
                 )
               : null
       }
-      ${collision ? svg`<path d="M-4 -11L0 -15L4 -11" fill="none" stroke=${color} stroke-width="2"></path>` : null}
+      ${collision ? svg`<path d="M-4 -11L0 -15L4 -11" fill="none" stroke=${color} stroke-width="2"/>` : null}
     </g>`
   })
   const lanes = ['Kick', 'Snare'].map((name, lane) => {
@@ -213,11 +219,16 @@ function panel({ html, svg, patch: p, change, length, tick }: Face) {
     const phase = p[key]! % orbit
     const muted = lane ? !p.backbeat : !p.pulse
     const shift = (amount: number) => change({ [key]: (phase + amount + orbit) % orbit })
-    return html`<div class="rainweir-lane">
-      <strong>${name} accents</strong>
-      <div>
+    return html`<div class="rainweir-lane" style=${'--rw:' + colors[lane]}>
+      <div class="rw-name"><i></i>${name} accents <small>${lane ? 'Inner' : 'Outer'}</small></div>
+      <div class="rw-controls">
         <button type="button" aria-label=${'Shift ' + name + ' accents earlier'} ?disabled=${muted || orbit === 1} @click=${() => shift(-1)}>−</button>
-        <span>${muted ? 'Off' : '+' + phase + ' / ' + orbit}</span>
+        <div class="rw-shift">
+          <output>${muted ? 'Off' : '+' + phase + ' / ' + orbit}</output>
+          <div class="rw-nodes" aria-hidden="true">
+          ${cells.filter(c => c.lane === lane).map(c => html`<i data-hit=${c.strike} ?data-fire=${c.step === position}></i>`)}
+          </div>
+        </div>
         <button type="button" aria-label=${'Shift ' + name + ' accents later'} ?disabled=${muted || orbit === 1} @click=${() => shift(1)}>+</button>
       </div>
     </div>`
@@ -225,69 +236,177 @@ function panel({ html, svg, patch: p, change, length, tick }: Face) {
   return html`<style>
   .rainweir-face {
     container-type:inline-size;
-    color:#effbf8;
-    font: 13px/1.3 ui-monospace, monospace;
-    font-variant-numeric:tabular-nums;
-    background:radial-gradient(ellipse at 30% 45%,#173f47,#0a1926 70%);
-    border:1px solid #3b6568;
+    --rw:#71ffde;
+    border-radius:14px;
+    background:linear-gradient(120deg,#426060,#132c2d 50%,#213936 85%,#58716a);
+    padding:clamp(7px,1.5cqi,16px);
+    box-shadow:inset 0 1px #bad3c7,inset 0 -3px #081a19,0 4px 6px #0005;
+    font:700 13px/1.3 Arial,sans-serif;
+    color:#fff5db;
+  }
+  .rainweir-face .rainweir-body {
+    display:grid;
+    grid-template-columns:minmax(0,1.3fr) minmax(208px,1fr);
+    background:#0d2221;
+    border:1px solid #091b1a;
+    box-shadow:0 1px #95ac95;
     border-radius:10px;
-    padding:10px;
+    overflow:hidden;
   }
-  .rainweir-face .rainweir-body {display:grid; grid-template-columns:minmax(0,1.25fr) minmax(158px,1fr); gap:12px; align-items:center}
-  .rainweir-face .rainweir-scope {display:block;width:100%;max-width:292px;margin:auto;aspect-ratio:1; height:auto}
-  .rainweir-face .rainweir-keys {display:grid;gap:12px;min-width:0}
-  .rainweir-face .rainweir-lane {color:#75f4e1;text-align:center}
-  .rainweir-face .rainweir-lane:nth-child(2) {color:#ffb776}
-  .rainweir-face .rainweir-lane div {display:grid;grid-template-columns:44px 1fr 44px;gap:3px;align-items:center;margin-top:3px}
-  .rainweir-face .rainweir-lane span {color:#effbf8;white-space:nowrap}
+  .rainweir-face .rw-basin {
+    padding:14px;
+    background:linear-gradient(90deg,#123a3970,transparent 48%,#0d2221de),
+      linear-gradient(#02191b4d,transparent 44%,#011a1c6b),var(--cascade) center 50%/cover,#104745;
+    display:grid; place-items:center; min-width:0
+  }
+  .rainweir-face .rainweir-scope {
+    display:block; width:100%; height:auto; aspect-ratio:1;
+    border-radius:50%;
+    border:1px solid #1b1306;
+    box-shadow:0 3px 7px 3px #001110bb,inset 0 2px #fffbce;
+  }
+  .rainweir-face .rw-window {
+    width:min(100%,304px);
+    padding:5px;
+    border-radius:50%;
+    background:conic-gradient(from 55deg,#bb8f5a,#47351b,#fcdfa5,#836438,#ffe2a6,#936830,#ddc885,#65482b,#bb8f5a);
+    box-shadow:0 5px 14px #000c,inset 0 1px #fff3bb,inset 0 -3px #3f2a14;
+  }
+  .rainweir-face .rw-window svg {
+    background:radial-gradient(circle at 34% 18%,#defef424,transparent 48%),radial-gradient(circle,#0d3333 0 30%,#082321 31% 68%,transparent 69%)
+  }
+  .rainweir-face .rainweir-keys {
+    display:grid;
+    gap:10px;
+    align-content:center;
+    padding:clamp(7px,2cqi,18px);
+    background:linear-gradient(90deg,transparent,#0003),repeating-linear-gradient(#ffffff08 0 1px,transparent 1px 3px);
+  }
+  .rainweir-face .rw-name {
+    display:flex;align-items:center;gap:7px;
+    color:var(--rw);font-size:14px;letter-spacing:.03em;
+  }
+  .rainweir-face .rw-name i {width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
+  .rainweir-face .rainweir-lane:nth-child(2) .rw-name i {border-radius:2px}
+  .rainweir-face .rw-name small {margin-left:auto;font:700 11px monospace;text-transform:uppercase;letter-spacing:.1em}
+  .rainweir-face .rw-controls {
+    display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
+    gap:5px;margin-top:5px;padding:4px;border-radius:24px;
+    background:#031514;
+    box-shadow:inset 0 2px 4px #000,0 1px #68918a;
+  }
   .rainweir-face button {
-    box-sizing:border-box; min-height:44px;min-width:44px; padding:0; color:inherit;
-    background:linear-gradient(#274355,#142b37); border:1px solid currentColor; border-radius:6px;
-    font:bold 21px ui-monospace,monospace; cursor:pointer;touch-action:manipulation
+    position:relative;min-width:0;min-height:46px;padding:0;
+    touch-action:manipulation;cursor:pointer;
+    font:900 24px Arial,sans-serif;
+    color:#102120;border-radius:50%;border:1px solid #121b19;
+    background:linear-gradient(#fffeea,#c0c0a7 68%,#929478);
+    box-shadow:inset 0 2px #fff8,inset 0 -4px #545e50,0 2px 4px #0009;
   }
-  .rainweir-face button:disabled {opacity:.45;cursor:default}
-  .rainweir-face button:enabled:hover {background:#325666}
-  .rainweir-face button:enabled:active {background:#12202b}
-  .rainweir-face button:focus-visible {outline:2px solid white;outline-offset:2px}
-  .rainweir-face button.rainweir-recast {font-size:13px;color:#f9eaa4}
-  .rainweir-face .rainweir-key {display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:center;color:#d1e0de;font-size:12px;padding-top:9px}
-  .rainweir-face .rainweir-notes {display:grid;gap:4px;grid-template-columns:repeat(6,minmax(44px,1fr));margin-top:6px}
-  .rainweir-face .rainweir-notes button {font-size:14px;color:#98b0bd}
-  .rainweir-face .rainweir-notes button[aria-pressed=true] {color:#16252c;background:#fae496;border-color:#fffae7}
-  .rainweir-face .rainweir-notes button:hover {box-shadow:inset 0 0 0 2px #fff}
-  @container(min-width:580px) {
-    .rainweir-face .rainweir-notes {grid-template-columns:repeat(12,1fr)}
+  .rainweir-face .rw-controls button {color:var(--rw);background:linear-gradient(#51706b,#1d3939 68%,#162626);box-shadow:inset 0 2px #99afa6,inset 0 -3px #051e1d}
+  .rainweir-face .rw-shift {display:grid;align-content:center;gap:5px;min-width:0}
+  .rainweir-face .rw-shift output {text-align:center;color:var(--rw);font:700 clamp(13px,3cqi,20px)/1 monospace;white-space:nowrap;text-shadow:0 0 6px color-mix(in srgb,var(--rw) 38%,transparent)}
+  .rainweir-face .rw-nodes {display:flex;gap:2px;align-items:end;height:10px}
+  .rainweir-face .rw-nodes i {flex:1;height:100%;background:var(--rw);border-radius:2px}
+  .rainweir-face .rw-nodes i[data-hit=rest] {height:30%;background:#4f6661}
+  .rainweir-face .rw-nodes i[data-hit=reply] {height:70%;background:#fff38f}
+  .rainweir-face .rw-nodes i[data-hit=ghost] {height:55%}
+  .rainweir-face .rw-nodes i[data-fire] {outline:1px solid white;outline-offset:1px}
+  .rainweir-face button.rainweir-recast {
+    border-radius:7px;
+    background:linear-gradient(#ffebb6,#d1aa71 73%,#815329);
+    color:#34260e;min-height:44px;
+    font:700 13px monospace;
+    margin-top:3px;
+    box-shadow:inset 0 1px #fff9dd,inset 0 -3px #562f13,0 2px 5px #0009;
   }
-  @container(max-width:295px) {
-    .rainweir-face .rainweir-notes {grid-template-columns:repeat(4,1fr)}
+  .rainweir-face .rainweir-key {
+    display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+    padding-top:9px;gap:5px 14px;
+    color:#ebf9ea;font:700 12px/1.2 Arial,sans-serif;
   }
-  @container(max-width:360px) {
-    .rainweir-face .rainweir-body {grid-template-columns:1fr;gap:4px}
-    .rainweir-face .rainweir-scope {max-width:212px}
-    .rainweir-face .rainweir-keys {gap:8px}
-    .rainweir-face .rainweir-lane div {max-width:220px;margin:3px auto 0}
+  .rainweir-face .rainweir-key b {font-size:12px;color:#fff196}
+  .rainweir-face .rainweir-notes {
+    display:grid;gap:4px;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:9px;
+    align-items:start;padding:5px;border-radius:6px;
+    background:#061616;box-shadow:0 1px #58817c,inset 0 2px 4px #020c0d;
+  }
+  .rainweir-face .rainweir-notes button {
+    min-height:56px;padding-top:11px;
+    font-size:14px;border-radius:3px 3px 6px 6px;
+  }
+  .rainweir-face .rainweir-notes button[data-sharp] {
+    color:#eff8ed;min-height:48px;background:linear-gradient(#3c4f4e,#162829);
+    box-shadow:inset 0 2px #647979,inset 0 -4px #0009;
+  }
+  .rainweir-face .rainweir-notes button:before {
+    content:"";display:block;position:absolute;top:6px;left:calc(50% - 4px);width:8px;height:8px;
+    background:#1d2625;box-shadow:inset 0 2px #0008,0 1px #fff5;border-radius:50%;
+  }
+  .rainweir-face .rainweir-notes button[aria-pressed=true] {
+    color:#301800;background:linear-gradient(#ffecab,#f5b754);
+    box-shadow:inset 0 2px #fff8,inset 0 -4px #996323;
+  }
+  .rainweir-face .rainweir-notes button[aria-pressed=true]:before {
+    background:#fffacd;box-shadow:0 0 0 2px #ae6b25,0 0 8px 3px #fffcbd
+  }
+  .rainweir-face button:disabled {opacity:.48;cursor:default}
+  .rainweir-face button:enabled:hover {border-color:white;filter:brightness(1.1)}
+  .rainweir-face button:enabled:active {transform:translateY(2px)}
+  .rainweir-face button:focus-visible {outline:2px solid white;outline-offset:1px}
+  @container(max-width:555px) {
+    .rainweir-face .rainweir-notes {grid-template-columns:repeat(6,minmax(0,1fr))}
+    .rainweir-face .rainweir-notes button {min-height:47px}
+    .rainweir-face .rainweir-notes button[data-sharp] {min-height:44px}
+  }
+  @container(max-width:455px) {
+    .rainweir-face .rainweir-body {grid-template-columns:1fr}
+    .rainweir-face .rw-basin {padding:8px;background-position:center}
+    .rainweir-face .rw-window {max-width:215px}
+    .rainweir-face .rainweir-keys {gap:6px}
+    .rainweir-face .rainweir-lane {display:grid;grid-template-columns:70px 1fr;align-items:center;gap:7px}
+    .rainweir-face .rw-name {display:block;font-size:12px;letter-spacing:0}
+    .rainweir-face .rw-name i {display:inline-block;vertical-align:middle;margin-right:4px}
+    .rainweir-face .rw-name small {display:block;font-size:10px}
+    .rainweir-face .rw-controls {margin-top:0;padding:2px;grid-template-columns:42px 1fr 42px}
+    .rainweir-face .rw-controls button {min-height:42px}
+  }
+  @container(max-width:257px) {
+    .rainweir-face .rainweir-lane {display:block}
+    .rainweir-face .rw-name {display:flex}
+    .rainweir-face .rw-controls {margin-top:4px}
+    .rainweir-face .rainweir-notes {grid-template-columns:repeat(4,minmax(0,1fr))}
   }
   </style>
   <section class="rainweir-face" aria-label="Rain Weir drum patterns">
     <div class="rainweir-body">
-    <svg class="rainweir-scope" viewBox="-123 -123 246 246" role="img" aria-label=${'Kick outside and snare inside. ' + notes.length + ' strikes, ' + cells.filter(c => c.collision).length + ' overlaps'}>
-      <circle r="121" stroke="#345862" fill="#081923"></circle>
-      ${[102, 87, 72, 51].map(r => svg`<circle r=${r} fill="none" stroke="#2d5060" stroke-dasharray=${r === 87 ? '1 5' : 'none'}></circle>`)}
-      ${position >= 0 ? svg`<path d="M-1 -55 L-7 -118 H7 L1 -55Z" fill="#d4fcf7" opacity="0.27" transform="rotate(${(360 * position) / length})"></path>` : null}
-      ${wheel}
-      <g text-anchor="middle" fill="#e4fdf5">
-        <path d="M-29 -22Q-22 -30 -15 -22T0 -22T15 -22T29 -22" stroke="#75f4e1" stroke-width="2" fill="none"></path>
-        <text y="10" font-size="28" font-weight="700">${notes.length}</text>
-        <text y="28" font-size="11" letter-spacing="1.5">STRIKES</text>
-      </g>
-    </svg>
-    <div class="rainweir-keys">${lanes}
-      <button class="rainweir-recast" type="button" @click=${() => change({ seed: (p.seed! % 999) + 1 })}>Next seed · ${p.seed}</button>
-    </div></div>
-    <div class="rainweir-key"><span>● Pulse</span><span>┃ Accent</span><span>◆ Reply</span><span>⌃ Overlap</span></div>
-    <div class="rainweir-key">${p.voicing === 0 ? 'Choose a note to switch to bells' : scale.length ? 'Bell notes' : 'Bells muted · choose a note'}</div>
+      <div class="rw-basin"><div class="rw-window">
+        <svg class="rainweir-scope" viewBox="-123 -123 246 246" role="img" aria-label=${'Kick outside and snare inside. ' + notes.length + ' strikes, ' + cells.filter(c => c.collision).length + ' overlaps'}>
+          <circle r="120" stroke="#ffc977" fill="#041e1e" stroke-width="1.4"/>
+          <circle r="115" stroke="#a39665" stroke-dasharray="1.25 4.77" stroke-width="4" fill="none"/>
+          <circle r="102" stroke="#396a61" stroke-width="15" opacity=".5" fill="none"/>
+          <circle r="87" stroke="#9b986c" stroke-width=".8" fill="none"/>
+          <circle r="72" stroke="#77613c" stroke-width="11" opacity=".51" fill="none"/>
+          <circle r="53" stroke="#dab57c" stroke-width="1.6" fill="#082d2b"/>
+          <circle r="49" stroke="#729c8e" stroke-width=".7" stroke-dasharray="1 2.8" fill="none"/>
+          ${position >= 0 ? svg`<path d="M-1 -55 L-7 -118 H7 L1 -55Z" fill="#d4fcf7" opacity=".33" transform="rotate(${(360 * position) / length})"/>` : null}
+          ${wheel}
+          <g text-anchor="middle" font-family="monospace" fill="#ebfff5">
+            <path d="M-21 -31V-25 Q-19 -17 -28 -17 M-13 -31V-25 Q-13 -17 -18 -17 M-6 -31 V-18 M0 -31 V-18 M6 -31V-18 M13 -31V-25Q13 -17 18 -17 M21 -31V-25 Q19 -17 28 -17" stroke="#71ffde" fill="none" stroke-width="1.7"/>
+            <text y="12" font-size="29" font-weight="700">${notes.length}</text>
+            <text y="28" font-size="11" letter-spacing="1.2" fill="#fed895">STRIKES</text>
+          </g>
+        </svg>
+      </div></div>
+      <div class="rainweir-keys">${lanes}
+        <button class="rainweir-recast" type="button" @click=${() => change({ seed: (p.seed! % 999) + 1 })}>Next seed · ${p.seed}</button>
+      </div>
+    </div>
+    <div class="rainweir-key"><span>● Pulse</span><span>┃ Accent</span><span>◆ Reply</span><span>⌃ Overlap</span>
+      <b>${p.voicing === 0 ? 'Tap a note for bells' : scale.length ? 'Bell notes' : 'Bells muted'}</b>
+    </div>
     <div class="rainweir-notes" role="group" aria-label="Reply pitch classes">
-      ${classes.map((name, i) => html`<button type="button" aria-pressed=${String(scale.includes(i))} aria-label=${'Bell ' + name.replace('♯', ' sharp')} @click=${() => toggle(i)}>${name}</button>`)}
+      ${classes.map((name, i) => html`<button type="button" ?data-sharp=${name.includes('♯')} aria-pressed=${String(scale.includes(i))} aria-label=${'Bell ' + name.replace('♯', ' sharp')} @click=${() => toggle(i)}>${name}</button>`)}
     </div>
   </section>`
 }
@@ -296,9 +415,9 @@ export const device: Device = {
   id: 'rainweir',
   title: 'Rain Weir',
   kind: 'generator',
-  surface: '#0a1926',
-  accent: '#75f4e1',
-  help: 'The outer ring holds the kick and the inner ring holds the snare. Shift the accents around each pulse. Higher splits favor replies. Set Snare period to zero to mute it. Tap notes to make a custom bell scale. Wander shifts the bells every Hold interval and Slew smooths each shift.',
+  surface: '#0c2828',
+  accent: '#84f3d7',
+  help: 'Shift kick and snare accents around the rings. Raise Split for more replies. Tap the keys to choose bell notes. Set the snare period to zero to mute it.',
   dials: [
     { key: 'pulse', label: 'Kick period', min: 1, max: 16, step: 1, value: 4, unit: 'steps' },
     { key: 'kickOrbit', label: 'Kick spacing', min: 1, max: 16, step: 1, value: 7, unit: 'steps' },
@@ -347,6 +466,7 @@ export const device: Device = {
     { key: 'bend', label: 'Wave bend', min: 0, max: 100, step: 1, value: 24, unit: '%' },
     ...classes.map((name, i) => ({
       key: 'bell' + i,
+      advanced: true,
       label: 'Custom ' + name,
       min: 0,
       max: 1,
