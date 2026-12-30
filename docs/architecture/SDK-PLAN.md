@@ -82,6 +82,7 @@ flowchart LR
 
 | Example | WebMCP prefix | WaterfallScript to try |
 | --- | --- | --- |
+| CalculatorSimulator | `calculator_` | `value(1, 0.5)` |
 | Gradient Press | `gradient_` | `edit({angle:210, midpoint:60})` |
 | Daybook | `daybook_` | `history()` |
 | Pad Check | `pad_` | `simulate({x:0.12, y:0})` |
@@ -260,7 +261,7 @@ flowchart LR
 
 ### Supply a release
 
-Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk` and `@waterfallmusic/sdk`, use the scope without `@` as the directory name. The other routes are `controls`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the host builder for the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
+Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk`, `@phosphor/sdk` and `@waterfallmusic/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
 
 ## Example gallery
 
