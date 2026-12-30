@@ -23,18 +23,18 @@ export const paths = [
     ['Star mantle', '+20% armour'],
   ],
   [
-    ['Council rites', '+1 credit per colony'],
+    ['Council rites', '+1 mana per colony'],
     ['Knight orders', '+10% firepower'],
-    ['Guild charter', '+2 credits per colony'],
+    ['Guild charter', '+2 mana per colony'],
     ['Pilgrim road', '+1 lore per month'],
     ['Shield oath', '+20% armour'],
     ['Great fairs', '+1 ore per colony'],
     ['Bard colleges', '+2 science per colony'],
     ['Royal levy', '+4 soldiers per muster'],
     ['Veiled court', '+15 intrigue'],
-    ['Grand concord', '+4 credits per colony'],
+    ['Grand concord', '+4 mana per colony'],
     ['Masons', '+1 construction progress per month'],
-    ['Caravans', '+3 credits per luxury sale'],
+    ['Caravans', '+3 mana per luxury sale'],
     ['Wayhouses', '−6 points of storm risk'],
     ['Minstrels', '+2 renown per month'],
     ['Lists', '+3 points per contest round'],
@@ -207,6 +207,7 @@ export function cultureTurn(g: Galaxy) {
     if (s.kind === 2) {
       for (const v of g.fleets)
         if (v.owner === s.target) {
+          delete v.passage
           v.path = []
           v.power = Math.max(1, Math.floor(v.power * 0.8))
         }

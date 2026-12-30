@@ -76,10 +76,10 @@ const conditions: readonly Condition[] = [
   },
   {
     label: 'Treasury below',
-    read: (g, id) => g.factions[id]!.credits + ' credits',
+    read: (g, id) => g.factions[id]!.credits + ' mana',
     arm: (_, id, threshold) => next => {
       const credits = next.factions[id]!.credits
-      if (credits < threshold) return credits + ' credits · below ' + threshold
+      if (credits < threshold) return credits + ' mana · below ' + threshold
     },
   },
   {

@@ -1,4 +1,4 @@
-import { classPay, policy, constitutions, workingRules } from '@4xsimulator/sdk/institutions'
+import { classPay, policy, stylesByRegime, constitutions, workingRules } from '@4xsimulator/sdk/institutions'
 import { html, nothing } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -128,7 +128,7 @@ function systemApp(d: Desk): DesktopApp {
           ${
             v
               ? html`<div class="journal"><small>${date(g.turn + 12)}</small><b>Current</b><b>${alt}</b>
-            ${['Population', 'Employed', 'Idle', 'Supplied %', 'Credits', 'Energy', 'Alloys'].map(
+            ${['Population', 'Employed', 'Idle', 'Supplied %', 'Mana', 'Energy', 'Alloys'].map(
               (label, i) => html`<div class="entry">
               <span>${label}</span><b class="amount">${fmt(v.a[i]!)}</b><b class="amount">${fmt(v.b[i]!)}</b></div>`,
             )}</div>`
@@ -174,7 +174,7 @@ function jobsApp(d: Desk): DesktopApp {
         w.made.Crystals + ' crystals',
         w.made.Alloys + ' alloy capacity',
         w.science + ' science with planners',
-        w.commerce + ' cr with coordinators',
+        w.commerce + ' mana with coordinators',
         'Earns commercial income',
         'Adds research output',
       ]
@@ -182,16 +182,16 @@ function jobsApp(d: Desk): DesktopApp {
         ${empire(d)}
         ${figures(['Employed', report.employed], ['Idle', report.idle], ['Dependents', plan.dependents])}
         <div class="card">
-          <div class="ticker"><h3>${rules.regime === 'Standard' ? r.system : rules.regime} · ${rules.caste === 'Hereditary' ? 'Castes' : 'Classes'}</h3><small>${report.trained} class moves</small></div>
+          <div class="ticker"><h3>${rules.regime === 'Standard' ? r.system : stylesByRegime[rules.regime]} · ${rules.caste === 'Hereditary' ? 'Castes' : 'Classes'}</h3><small>${report.trained} class moves</small></div>
           <div style="display:flex;height:10px;border-radius:5px;overflow:hidden">
           ${plan.classes.map((n, i) => html`<i style="flex:${n};background:${['#82ebd3', '#a1c5ff', '#ffcb83'][i]}"></i>`)}</div>
           ${classes.map(
             (label, i) => html`<div>
             <div class="ticker"><b style="color:${['#82ebd3', '#a1c5ff', '#ffcb83'][i]}">${label}</b><strong>${fmt(plan.occupied[i]!)} / ${fmt(plan.classes[i]!)} working</strong></div>
-            <div class="ticker"><small>${pay[i] ? pay[i] + ' cr per job' : 'Pooled output'}</small><small>${plan.access[i]}% of essential needs met</small></div></div>`,
+            <div class="ticker"><small>${pay[i] ? pay[i] + ' mana per job' : 'Pooled output'}</small><small>${plan.access[i]}% of essential needs met</small></div></div>`,
           )}
           <small>${rules.caste} mobility · ${plan.households.totals.displaced} displaced by automation</small>
-          <small>${fmt(plan.payroll)} cr payroll · ${report.migrants} relocating for work</small>
+          <small>${fmt(plan.payroll)} mana payroll · ${report.migrants} relocating for work</small>
         </div>
         <label>Work site${indexedSelect(
           { label: 'Work site' },
@@ -248,7 +248,7 @@ function storesApp(d: Desk): DesktopApp {
         <div class="card">
           <h3>Net production</h3>
           ${flow(goods.map(k => [k, report.made[k] - report.used[k]]))}
-          ${!last ? html`<small>Foundries consume ${2 * p.refined} ore + ${p.refined} energy to make ${p.refined} of ${p.capacity} possible alloys. Households receive energy first.</small>` : nothing}
+          ${!last ? html`<small>Foundries consume ${2 * p.refined} ore + ${p.refined} Energy to make ${p.refined} of ${p.capacity} possible alloys. Households receive Energy first.</small>` : nothing}
         </div>
         ${goods.map(k => {
           const used = report.used[k],
@@ -259,6 +259,7 @@ function storesApp(d: Desk): DesktopApp {
             delta = made - used
           return html`<div class="card">
             <div class="ticker"><h3>${k}</h3><strong>${fmt(stock)} held ${last ? '' : '→ ' + fmt(p.closing[k])}</strong></div>
+            ${k === 'Energy' ? html`<small>Energy is mana stored in physical cells. Release it in lots of 10 to spend it from the treasury.</small>` : nothing}
             <div class="ticker"><small>Made ${fmt(made)} · Used ${fmt(used)} · Needed ${fmt(need)}</small><b class=${delta < 0 ? 'loss' : 'gain'}>${signed(delta)}</b></div>
             <div class=${short ? 'loss' : 'gain'}>${track(need ? used : 1, need || 1)}</div>
             <small>${short ? 'Short by ' + fmt(short) + ' units' : !last && delta < 0 ? Math.floor(stock / -delta) + ' full months at this rate' : 'Demand covered'}</small>

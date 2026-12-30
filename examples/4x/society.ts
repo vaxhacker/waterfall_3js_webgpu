@@ -1,3 +1,5 @@
+import { emptyVault, vein, extraction } from '@4xsimulator/sdk/caravans'
+import { privileges, calculate } from '@4xsimulator/sdk/privileges'
 import { grades, landmarks, liveable, habitability } from '@4xsimulator/sdk/works'
 import {
   classPay,
@@ -345,6 +347,7 @@ export function workforce(p: Planet, f: Faction, focus = p.focus) {
     caps,
     filled,
     payroll,
+    toll: 0,
     made,
     needs,
     ore: output(3, (p.richness + (p.climate === 'Volcanic' ? 2 : 0)) / 3),
@@ -371,7 +374,12 @@ export const housingSpace = (p: Planet, f: Faction) =>
 
 /** Plan all withdrawals against the same opening stocks. Colonies share freight
  * inside an empire. Household power has priority over industrial smelting. */
-function distribute(f: Faction, colonies: Colony[], ships: number, extracted: Basket) {
+function distribute(g: Galaxy, id: number, colonies: Colony[], ships: number, extracted: Basket) {
+  const f = g.factions[id]!
+  const court = privileges(g, id)
+  const harvest = emptyVault()
+  const variety = f.vault?.filter(n => n >= 1).length ?? 0
+  for (const c of colonies) harvest[vein(c.p)]! += extraction(c.p, c.work.filled)
   const data = society(f)
   const { rules: r, stores } = data
   const machine = r.system === 'Machine'
@@ -416,6 +424,26 @@ function distribute(f: Faction, colonies: Colony[], ships: number, extracted: Ba
     unmet[k] = needs[k] - used[k]
     closing[k] = Math.min(1e9, available - used[k])
   }
+  // Use only the spares left after feeding homes, foundries and ships.
+  const staff = (job: number) => colonies.reduce((n, c) => n + c.work.filled[job]!, 0)
+  const mill = calculate(f, staff(9), staff(6), court.turns, closing.Energy, closing.Alloys)
+  for (const key of ['Energy', 'Alloys'] as const) {
+    const load = key === 'Energy' ? mill.energy : mill.alloys
+    used[key] += load
+    needs[key] += load
+    closing[key] -= load
+  }
+  for (const [index, c] of colonies.entries()) {
+    const landed =
+      court.fiefs &&
+      g.archive?.titles.some(
+        t => t.realm === id && t.seat === c.system && t.world === c.planet && t.holder >= 0,
+      )
+    c.work.commerce += court.commerce + (index === 0 ? mill.commerce : 0)
+    c.work.science += court.science + (index === 0 ? mill.science : 0)
+    c.work.ore += court.ore + (landed ? 3 : 0) + (index === 0 ? mill.ore : 0)
+    c.work.toll = court.toll
+  }
   const coverage = (key: Good) => (needs[key] ? used[key] / needs[key] : 1)
   const supplied = Math.floor(
     100 *
@@ -457,7 +485,13 @@ function distribute(f: Faction, colonies: Colony[], ships: number, extracted: Ba
       stress -
       unemployment +
       (machine ? 0 : impact.bonus) -
-      impact.hardship
+      Math.max(
+        0,
+        impact.hardship -
+          Math.floor(variety / 2) -
+          court.relief -
+          Number(court.faith !== undefined && (c.p.faith ?? court.faith) === court.faith),
+      )
   }
   // Relocate residents from the most crowded labour market. No births,
   // deaths or ownership changes occur during the transfer itself.
@@ -480,6 +514,10 @@ function distribute(f: Faction, colonies: Colony[], ships: number, extracted: Ba
     result,
     accounts,
     households,
+    mill,
+    harvest,
+    variety,
+    court,
     colonies,
     classes,
     occupied,
@@ -515,7 +553,7 @@ export function supplyPlans(g: Galaxy): Plan[] {
   const tonnage = g.factions.map(() => 0)
   for (const ship of g.fleets) tonnage[ship.owner] = tonnage[ship.owner]! + ship.power
   return g.factions.map((f, i) =>
-    distribute(f, rows[i]!, f.extinct ? 0 : Math.ceil(tonnage[i]! / 60), gathered[i]!),
+    distribute(g, i, rows[i]!, f.extinct ? 0 : Math.ceil(tonnage[i]! / 60), gathered[i]!),
   )
 }
 export function commitSupply(g: Galaxy, id: number, plan: Plan, asks: Basket) {
@@ -527,6 +565,7 @@ export function commitSupply(g: Galaxy, id: number, plan: Plan, asks: Basket) {
   }
   recordMonth(g, id, plan.households.totals)
   const prior = s.last
+  f.vault = (f.vault ?? emptyVault()).map((n, k) => Math.min(1e9, Math.max(0, n - 1) + plan.harvest[k]!))
   s.stores = plan.closing
   s.orders = basket()
   s.volume = basket()

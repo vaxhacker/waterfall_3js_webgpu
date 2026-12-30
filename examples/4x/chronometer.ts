@@ -6,7 +6,7 @@ export const monthLabel = (n: number) =>
   n === 1 ? '1 month' : n % 12 ? n + ' months' : n === 12 ? '1 year' : n / 12 + ' years'
 
 export function deadline(turn: number, year: number, month: number) {
-  const at = (year - 2400) * 12 + month - 1
+  const at = (year - 1600) * 12 + month - 1
   if (
     !Number.isSafeInteger(at) ||
     !Number.isInteger(year) ||

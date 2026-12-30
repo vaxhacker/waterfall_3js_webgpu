@@ -1,3 +1,4 @@
+import { contact } from '@4xsimulator/sdk/perspective'
 import {
   captionColor,
   elide,
@@ -104,7 +105,7 @@ export function captions(
     if (!major && count >= limit * Math.max(1, p.scale)) continue
     const s = g.systems[i]!
     const faction = g.factions[id]
-    const known = g.observer || id >= 0 || s.surveyed.includes(g.player)
+    const known = contact(g, i)
     let name = known ? elide(s.name, active ? 24 : 16) : '?'
     let detail = faction
       ? capital

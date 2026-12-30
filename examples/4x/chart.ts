@@ -1,3 +1,4 @@
+import { contact } from '@4xsimulator/sdk/perspective'
 import { capital as seatOf } from '@4xsimulator/sdk/domains'
 import { scanned } from '@4xsimulator/sdk/voyages'
 import { owner, type Galaxy } from '@4xsimulator/sdk/model'
@@ -53,11 +54,12 @@ export function chart(
   const visible = points
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => p.scale > 0 && p.x > -70 && p.x < w + 70 && p.y > -70 && p.y < h + 70)
-  const colonies = g.systems.map(owner)
+  const known = g.systems.map((_, i) => contact(g, i))
+  const colonies = g.systems.map((s, i) => known[i] ? owner(s) : -1)
   const capitals = new Map<number, number>()
   const seats = g.factions.map((_, id) => seatOf(g, id)?.[0])
   const deck = w <= 760 && h >= 600 ? 112 : h > 510 ? 75 : 52
-  for (const [id, i] of seats.entries()) if (i !== undefined) capitals.set(id, i)
+  for (const [id, i] of seats.entries()) if (i !== undefined && known[i]) capitals.set(id, i)
   if (layers.borders) territories(c, g, points, colonies, pitch, w, h)
   const near = lanes(c, g, points, focus, time, selectedShip, layers.links, layers.fleets)
   visible.sort((a, b) => a.p.scale - b.p.scale)
@@ -91,7 +93,7 @@ export function chart(
       c.fillStyle = light[s.star]
       c.fill()
     }
-    const residents = [...new Set(s.planets.map(world => world.owner).filter(id => id >= 0))]
+    const residents = !known[i] ? [] : [...new Set(s.planets.map(world => world.owner).filter(id => id >= 0))]
     const ring = r + 5
     if (residents.length) {
       const arc = tau / residents.length

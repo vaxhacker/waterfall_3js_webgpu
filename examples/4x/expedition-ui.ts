@@ -88,7 +88,7 @@ export function expeditions(d: Desk): DesktopApp {
        })}`
      : html`<p>◇ Unmapped · Send a science ship with a scientist to reveal deposits.</p>`
  }
- <h3>Luxury stores · ${delight(f)} varieties</h3><small>+${delight(f)} credits and +${Math.floor(delight(f) / 3)} growth per colony · One of each consumed annually.</small>
+ <h3>Luxury stores · ${delight(f)} varieties</h3><small>+${delight(f)} mana and +${Math.floor(delight(f) / 3)} growth per colony · One of each consumed annually.</small>
  ${choose(
    'Sell one unit to',
    partners.map(k => g.factions[k]?.name ?? 'Local market'),
@@ -98,7 +98,7 @@ export function expeditions(d: Desk): DesktopApp {
      d.refresh()
    },
  )}
- <div class="grid">${stores(f).map((n, i) => html`<div class="card"><b>${luxuries[i]} × ${n}</b><button ?disabled=${!n} @click=${() => d.edit(g => sell(g, id, i, buyer))}>Sell · +${8 + tradition(f, 11) * 3} credits</button></div>`)}</div>
+ <div class="grid">${stores(f).map((n, i) => html`<div class="card"><b>${luxuries[i]} × ${n}</b><button ?disabled=${!n} @click=${() => d.edit(g => sell(g, id, i, buyer))}>Sell · +${8 + tradition(f, 11) * 3} mana</button></div>`)}</div>
  </section>`
     },
   }

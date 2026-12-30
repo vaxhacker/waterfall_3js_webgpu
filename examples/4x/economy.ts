@@ -280,6 +280,30 @@ export function forecast(g: Galaxy) {
   return { factions: next.factions, accounts: accounts(next, plans), plans }
 }
 
+// Changing a focus moves workers between jobs. Recompute supply for the
+// alternative on a copy so the active row and the ledger share one forecast.
+export function focusOutput(
+  g: Galaxy,
+  system: number,
+  planet: number,
+  focus: Planet['focus'],
+  next: ReturnType<typeof forecast>,
+) {
+  const star = g.systems[system]!
+  const p = star.planets[planet]!
+  const f = next.factions[p.owner]!
+  let plan = next.plans[p.owner]!
+  if (p.focus !== focus) {
+    const planets = star.planets.slice()
+    planets[planet] = { ...p, focus }
+    const systems = g.systems.slice()
+    systems[system] = { ...star, planets }
+    plan = supplyPlans({ ...g, systems, factions: next.factions, turn: g.turn + 1 })[p.owner]!
+  }
+  const colony = plan.colonies.find(c => c.system === system && c.planet === planet)!
+  return colonyOutput(g, f, plan, colony)
+}
+
 export function monthlyIncome(g: Galaxy, factionIndex = g.player) {
   return forecast(g).accounts[factionIndex]!
 }

@@ -412,7 +412,7 @@ export function courtApps(d: Desk): DesktopApp[] {
           faithNames = a.faiths.map(t => t.name)
         const world = g.systems[d.system]!.planets[d.planet]!
         const flock = all.filter(n => a.people[n]!.faith === i && adult(g, n))
-        const label = ['+2 credits', '+2 science', '+2 ore', '+2 credits with a garrison'][
+        const label = ['+2 mana', '+2 science', '+2 ore', '+2 mana with a garrison'][
           doctrines.indexOf(v.doctrine)
         ]
         return html`<div class="card">

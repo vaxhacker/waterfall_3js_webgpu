@@ -1,3 +1,4 @@
+import { ballotRule, election } from '@4xsimulator/sdk/diet'
 import { note, type Galaxy, type Leader, type Planet } from '@4xsimulator/sdk/model'
 
 export const laws = ['Eldest branch', 'Youngest branch', 'House seniority', 'Appointment'] as const
@@ -9,8 +10,17 @@ export const governments = [
   'Elective monarchy',
   'Temple council',
   'Republic',
+  'Council of Syndics',
+  'Chancery of Engines',
+  'Arcane Despotate',
+  'Theocracy',
+  'Imperial Diet',
+  'Democracy',
 ] as const
 export interface Person {
+  element?: number
+  memories?: { of: number; turn: number; reason: string; change: number }[]
+  virtues?: number[]
   name: string
   house: string
   realm: number
@@ -338,11 +348,42 @@ export function rule(g: Galaxy, r: number, government: string) {
 export function succession(g: Galaxy, t: Title) {
   const a = g.archive!,
     f = g.factions[t.realm]!
+  if (t.seat === -1 && ballotRule(f)) {
+    const result = election(g, t)
+    note(
+      g,
+      f.name +
+        ' · ' +
+        ballotRule(f) +
+        ' ballot at succession · ' +
+        result.totals.map(v => a.people[v.id]!.name + ' ' + v.votes).join(', '),
+    )
+    invest(g, t, result.winner)
+    return
+  }
+  const role =
+    f.government === 'Arcane Despotate' || f.government === 'Chancery of Engines'
+      ? 'Scientist'
+      : f.government === 'Council of Syndics'
+        ? 'Governor'
+        : undefined
+  const eligible = f.leaders.filter(
+    l => l.person !== t.holder && l.person !== undefined && adult(g, l.person),
+  )
+  const candidate =
+    f.government === 'Theocracy'
+      ? a.people.findIndex(
+          (p, k) => k !== t.holder && p.realm === t.realm && p.faith === a.states[t.realm] && adult(g, k),
+        )
+      : role
+        ? eligible.find(l => l.role === role)?.person
+        : undefined
   const next =
     a.inheritance && hereditary(f.government) && t.law !== 'Appointment'
       ? line(a, t)[0]
-      : f.leaders.find(l => l.person !== t.holder && l.active && l.person !== undefined && adult(g, l.person))
-          ?.person
+      : candidate !== undefined && candidate >= 0
+        ? candidate
+        : eligible.find(l => l.active)?.person
   invest(g, t, next ?? -1)
 }
 export function death(g: Galaxy, k: number, cause = 'died') {
@@ -356,6 +397,8 @@ export function death(g: Galaxy, k: number, cause = 'died') {
   if (spouse(a, k) >= 0) divorce(g, k, 'Widowed')
   const f = g.factions[p.realm]!
   f.leaders = f.leaders.filter(l => l.person !== k)
+  if (f.ministers) f.ministers = f.ministers.map(id => (id === k ? -1 : id))
+  if (f.nominee === k) delete f.nominee
   if (p.parents.length || a.titles.some(t => t.holder === k) || a.faiths.some(v => v.head === k))
     note(g, p.name + ' ' + cause + ' at age ' + years(g, p) + '.')
   for (const t of a.titles) if (t.holder === k) succession(g, t)
@@ -545,6 +588,25 @@ export function familyTurn(g: Galaxy) {
       }
     }
   }
+  if (g.turn % 48 === 0)
+    for (const t of a.titles) {
+      const f = g.factions[t.realm]!
+      if (t.seat !== -1 || f.extinct || f.government !== 'Democracy' || t.reigns.at(-1)?.turn === g.turn)
+        continue
+      const result = election(g, t, true)
+      if (result.winner >= 0) {
+        note(
+          g,
+          f.name +
+            ' · popular election · ' +
+            a.people[result.winner]!.name +
+            ' won ' +
+            result.totals[0]!.votes +
+            ' votes.',
+        )
+        invest(g, t, result.winner)
+      }
+    }
   if (a.families && annual) arrangeFamilies(g)
 }
 

@@ -1,8 +1,10 @@
+import { validBlend } from '@4xsimulator/sdk/diet'
 import { checkDecrees } from '@4xsimulator/sdk/decrees'
 import { validSurface } from '@4xsimulator/sdk/surface'
 import { plans, cost } from '@4xsimulator/sdk/colonies'
 import { readCodex } from '@4xsimulator/sdk/culture'
 import { hereditary, laws, doctrines } from '@4xsimulator/sdk/lineage'
+import { cards, decks, validTree } from '@4xsimulator/sdk/privileges'
 import { newInstitutions, regimes, titles, validPolicy, validTotals } from '@4xsimulator/sdk/institutions'
 import { facilities } from '@4xsimulator/sdk/works'
 import type { Work } from '@4xsimulator/sdk/model'
@@ -239,7 +241,7 @@ export function readGalaxy(json: string): Galaxy {
   record(
     g,
     'version seed columns rows systems links factions treaties fleets nextFleet turn log player observer',
-    ['archive', 'awards', 'wars'],
+    ['archive', 'awards', 'wars', 'decade'],
   )
   if (g.awards !== undefined) {
     list(g.awards, 0, 64, 'achievements')
@@ -260,6 +262,22 @@ export function readGalaxy(json: string): Galaxy {
   list(g.factions, 1, 12, 'factions')
   const n = g.columns * g.rows
   const count = g.factions.length
+  if (g.decade !== undefined) {
+    const d = g.decade
+    record(d, 'start realm rival answers chronicle')
+    check(integer(d.start, 0, g.turn), 'decade start')
+    check(
+      integer(d.realm, 0, count - 1) && integer(d.rival, 0, count - 1) && d.realm !== d.rival,
+      'decade realms',
+    )
+    list(d.answers, 0, 10, 'decade answers')
+    check(d.answers.every(answer => integer(answer, 0, 2)), 'petition choice')
+    list(d.chronicle, 0, 160, 'decade chronicle')
+    check(
+      d.chronicle.every(line => typeof line === 'string' && line.length >= 1 && line.length <= 500),
+      'decade entry',
+    )
+  }
   if (g.wars !== undefined) {
     list(g.wars, 0, 130, 'wars')
     const active = new Set<string>()
@@ -307,9 +325,19 @@ export function readGalaxy(json: string): Galaxy {
       'name species government color emblem policy credits ore science tech project ai extinct design leaders finance',
       [
         'codex',
+        'charters',
+        'engine',
+        'airship',
+        'crossing',
+        'ministers',
+        'nominee',
+        'blend',
+        'lastFeast',
+        'vault',
+        'caravan',
         'capital',
         'luxuries',
-        'ministers',
+        'council',
         'visits',
         'contacts',
         'laurels',
@@ -319,6 +347,17 @@ export function readGalaxy(json: string): Galaxy {
         'decrees',
       ],
     )
+    if (f.charters !== undefined) check(validTree(f.charters), 'realm civics')
+    if (f.crossing !== undefined) check([1, 3, 6, 12].includes(f.crossing), 'crossing')
+    if (f.engine !== undefined) {
+      record(f.engine, 'deck cards')
+      list(f.engine.cards, 4, 4, 'punch cards')
+      check(
+        integer(f.engine.deck, 0, decks.length - 1) &&
+          f.engine.cards.every(k => integer(k, 0, cards.length - 1)),
+        'analytical engine',
+      )
+    }
     if (f.autonomy !== undefined) check(integer(f.autonomy, 0, 63), 'autonomy permissions')
     checkDecrees(g, i)
     if (f.liege !== undefined) {
@@ -345,10 +384,17 @@ export function readGalaxy(json: string): Galaxy {
       )
     }
     if (f.laurels !== undefined) check(integer(f.laurels, 0, 1e9), 'tournament wins')
-    if (f.ministers !== undefined) {
-      list(f.ministers, 4, 4, 'council')
-      const ids = f.ministers.filter(v => v !== -1)
-      check(ids.every(v => integer(v, 0, 1e6)) && new Set(ids).size === ids.length, 'ministers')
+    // Before the two office lists were separated, saves with capitals stored
+    // their officer council in ministers. Court-only saves had no capitals.
+    if (f.council === undefined && f.capital !== undefined) {
+      if (f.ministers !== undefined) list(f.ministers, 4, 4, 'legacy council')
+      f.council = f.ministers ?? 'auto'
+      delete f.ministers
+    }
+    if (f.council !== undefined && f.council !== 'auto') {
+      list(f.council, 4, 4, 'council')
+      const ids = f.council.filter(v => v !== -1)
+      check(ids.every(v => integer(v, 0, 1e6)) && new Set(ids).size === ids.length, 'council appointments')
     }
     if (f.contacts !== undefined) {
       list(f.contacts, 0, 100000, 'contacts')
@@ -403,7 +449,8 @@ export function readGalaxy(json: string): Galaxy {
   list(g.systems, n, n, 'systems')
   const centers = new Set<string>()
   for (const s of g.systems) {
-    record(s, 'name x y z star planets surveyed', ['works', 'deposits', 'explored'])
+    record(s, 'name x y z star planets surveyed', ['works', 'deposits', 'claim', 'explored'])
+    if (s.claim !== undefined) check(integer(s.claim, -1, count - 1), 'territory')
     if (s.explored !== undefined) {
       list(s.explored, 0, count, 'explored')
       check(
@@ -437,6 +484,10 @@ export function readGalaxy(json: string): Galaxy {
         check(p.charter!.receipts === undefined || integer(p.charter!.receipts, 0, 1e9), 'charter proceeds')
         name(p.charter!.holder)
         check(titles.includes(p.charter!.rank), 'corporate title')
+      }
+      if (p && Object.hasOwn(p, 'luxury')) {
+        fields += ' luxury'
+        check(integer(p.luxury!, 0, 3), 'luxury deposit')
       }
       if (p && Object.hasOwn(p, 'resources')) {
         fields += ' resources'
@@ -559,9 +610,11 @@ export function readGalaxy(json: string): Galaxy {
       'site',
       'marines',
       'banner',
+      'passage',
       'pods',
       'mining',
     ])
+    if (f.passage !== undefined) check(integer(f.passage, 0, 11), 'passage')
     if (f.mining !== undefined) check(f.mining === true && !f.science && !f.pods && !f.marines, 'mining ship')
     if (f.pods !== undefined) check(integer(f.pods, 0, 99) && !f.science, 'colony pods')
     check(
@@ -625,9 +678,11 @@ export function readGalaxy(json: string): Galaxy {
         f.contacts.every(id => !!g.archive?.people[id]),
         'contact identity',
       )
-    if (f.ministers)
+    if (Array.isArray(f.council))
       check(
-        f.ministers.every(id => id === -1 || g.archive?.people[id]?.realm === i),
+        f.council.every(
+          id => id === -1 || (g.archive?.people[id]?.realm === i && f.leaders.some(l => l.person === id)),
+        ),
         'council identity',
       )
   }
@@ -640,6 +695,71 @@ export function readGalaxy(json: string): Galaxy {
       v.government = 'Monarchy'
       if (t.holder >= 0) v.dynasty = ('House ' + g.archive.people[t.holder]!.house).slice(0, 48)
     }
+  }
+  for (const [i, f] of g.factions.entries()) {
+    if (f.vault !== undefined) {
+      list(f.vault, 4, 4, 'luxuries')
+      check(
+        f.vault.every(n => integer(n, 0, 1e9)),
+        'luxury reserves',
+      )
+    }
+    if (f.caravan !== undefined) {
+      const c = f.caravan
+      record(c, 'partner out back progress deliveries losses')
+      check(
+        integer(c.partner, 0, count - 1) &&
+          c.partner !== i &&
+          integer(c.out, 0, 3) &&
+          integer(c.back, 0, 3) &&
+          c.back !== c.out &&
+          integer(c.progress, 0, 720) &&
+          integer(c.deliveries, 0, g.turn) &&
+          integer(c.losses, 0, g.turn),
+        'trade route',
+      )
+    }
+    const subject = (k: number) =>
+      Number.isInteger(k) &&
+      g.archive?.people[k]?.realm === i &&
+      g.archive.people[k]!.died === null &&
+      g.turn - g.archive.people[k]!.born >= 216
+    if (f.ministers !== undefined) {
+      list(f.ministers, 4, 4, 'ministries')
+      const filled = f.ministers.filter(k => k !== -1)
+      check(new Set(filled).size === filled.length && filled.every(subject), 'appointments')
+    }
+    if (f.nominee !== undefined) check(subject(f.nominee), 'nominee')
+    if (f.lastFeast !== undefined) check(integer(f.lastFeast, 0, g.turn), 'feast')
+    if (f.blend !== undefined) check(validBlend(f.blend), 'elements')
+    const ship = f.airship
+    if (ship === undefined) continue
+    record(ship, 'name at home host passenger stage elapsed months path')
+    name(ship.name)
+    list(ship.path, 0, n - 1, 'airship itinerary')
+    const star = (k: number) => integer(k, 0, n - 1)
+    const docked = ship.stage === 'Docked'
+    check(
+      !f.extinct &&
+        star(ship.at) &&
+        star(ship.home) &&
+        ship.path.every(star) &&
+        new Set([ship.at, ...ship.path]).size === ship.path.length + 1 &&
+        ['Docked', 'Outward', 'Audience', 'Returning'].includes(ship.stage) &&
+        integer(ship.months, 2, 12) &&
+        integer(ship.elapsed, 0, ship.months - 1) &&
+        (docked
+          ? ship.host === -1 && ship.passenger === -1 && ship.at === ship.home
+          : integer(ship.host, 0, count - 1) &&
+            ship.host !== i &&
+            ((ship.passenger === -1 && ship.stage === 'Returning') ||
+              (Number.isInteger(ship.passenger) &&
+                g.archive?.people[ship.passenger]?.realm === i &&
+                g.turn - g.archive.people[ship.passenger]!.born >= 216 &&
+                !f.leaders.some(l => l.person === ship.passenger && l.command !== undefined)))) &&
+        (!(docked || ship.stage === 'Audience') || (!ship.path.length && !ship.elapsed)),
+      'airship',
+    )
   }
   return g
 }
@@ -783,7 +903,21 @@ function checkArchive(g: Galaxy) {
     check(doctrines.includes(item.doctrine) && (item.head === -1 || valid(item.head)), 'faith')
   }
   for (const [id, p] of a.people.entries()) {
-    record(p, 'name house realm born died portrait faith parents adopted legitimate health ill pregnancy')
+    record(p, 'name house realm born died portrait faith parents adopted legitimate health ill pregnancy', [
+      'virtues',
+      'memories',
+      'element',
+    ])
+    if (p.element !== undefined) check(integer(p.element, 0, 7), 'personal element')
+    if (p.memories !== undefined) {
+      list(p.memories, 0, 16, 'memories')
+      for (const m of p.memories) {
+        record(m, 'of change reason turn')
+        name(m.reason)
+        check(valid(m.of) && integer(m.turn, 0, g.turn) && integer(m.change, -100, 100), 'memory')
+      }
+    }
+    if (p.virtues !== undefined) check(validTree(p.virtues), 'ruler civics')
     name(p.name)
     name(p.house)
     check(

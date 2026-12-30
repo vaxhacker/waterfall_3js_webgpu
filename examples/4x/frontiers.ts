@@ -243,10 +243,10 @@ export function panel(d: Desk, realm: () => number): () => unknown {
     <div class="card" aria-live="polite">
       <h3>${sites.length} of ${draft.count} planned · +${population} residents</h3>
       <div class="grid">
-        <div><small>Cost · ${credits} credits</small><div class="mono">${f.credits} → ${f.credits - credits}</div></div>
+        <div><small>Cost · ${credits} mana</small><div class="mono">${f.credits} → ${f.credits - credits}</div></div>
         <div><small>Cost · ${ore} ore</small><div class="mono">${f.ore} → ${f.ore - ore}</div></div>
       </div>
-      ${upkeep ? html`<small>Habitat upkeep · ${upkeep} credits per month</small>` : nothing}
+      ${upkeep ? html`<small>Habitat upkeep · ${upkeep} mana per month</small>` : nothing}
       ${issue ? html`<small class="danger">${issue}</small>` : f.credits < credits || f.ore < ore ? html`<small class="danger">Settlement leaves the realm in debt.</small>` : nothing}
       <button class="primary" ?disabled=${!!issue} @click=${apply}>Found ${colonies}</button>
     </div>`

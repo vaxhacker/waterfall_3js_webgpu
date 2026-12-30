@@ -364,7 +364,7 @@ export function achievementApp(d: Desk): DesktopApp {
        d.refresh()
      },
    )}
-   <achievement-card .item=${item} .goal=${goal} .done=${month >= 0 ? goal : Math.min(goal, counts(g)[n]!)} .unlocked=${month < 0 ? undefined : Date.UTC(2400, month, 1, 12)}></achievement-card>
+   <achievement-card .item=${item} .goal=${goal} .done=${month >= 0 ? goal : Math.min(goal, counts(g)[n]!)} .unlocked=${month < 0 ? undefined : Date.UTC(1600, month, 1, 12)}></achievement-card>
    <div class="row"><button @click=${() => {
      n = (n + items.length - 1) % items.length
      d.refresh()

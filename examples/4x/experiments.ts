@@ -11,7 +11,7 @@ const metrics = [
   'Colonies',
   'Fleet power',
   'Discoveries',
-  'Credits',
+  'Mana',
   'Ore',
   'Operating net',
   'Income tax',

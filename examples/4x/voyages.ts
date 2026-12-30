@@ -78,7 +78,7 @@ export function sell(g: Galaxy, id: number, k: number, to = -1) {
       (g.factions[to]?.name ?? 'local traders') +
       ' for ' +
       price +
-      ' credits.',
+      ' mana.',
   )
 }
 export const contests = ['Orbital joust', 'Spelljammer regatta', 'Arcane duel'] as const

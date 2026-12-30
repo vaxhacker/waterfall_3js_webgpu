@@ -1,4 +1,7 @@
 import type { SurfaceState } from '@4xsimulator/sdk/surface'
+import type { Caravan } from '@4xsimulator/sdk/caravans'
+import type { Machine } from '@4xsimulator/sdk/privileges'
+import type { Airship } from '@4xsimulator/sdk/airships'
 import type { Title } from '@4xsimulator/sdk/institutions'
 import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import type { Codex } from '@4xsimulator/sdk/culture'
@@ -46,6 +49,7 @@ export interface Work {
 export interface Planet {
   terrainSeed?: number
   surface?: SurfaceState
+  luxury?: number
   construction?: { kind: string; remaining: number }[]
   cleared?: number[]
   subtype?: number
@@ -70,6 +74,7 @@ export interface Planet {
   level: number // infrastructure 0..10
 }
 export interface System {
+  claim?: number
   explored?: number[]
   deposits?: number[]
   works?: Work[]
@@ -94,10 +99,21 @@ export interface Leader {
   active: boolean
 }
 export interface Faction {
+  caravan?: Caravan
+  vault?: number[]
+  blend?: number[]
+  ministers?: number[]
+  nominee?: number
+  lastFeast?: number
+  charters?: number[]
+  engine?: Machine
+  airship?: Airship
+  crossing?: number
   autonomy?: number
   decrees?: { turn: number; kind: number; amount: number }[]
   capital?: [number, number]
-  ministers?: number[]
+  // Officers can follow active commands automatically, independently of court appointments.
+  council?: 'auto' | number[]
   luxuries?: number[]
   visits?: {
     traveler: number
@@ -133,6 +149,7 @@ export interface Faction {
   ai: boolean
 }
 export interface Fleet {
+  passage?: number
   pods?: number
   mining?: boolean
   site?: number
@@ -159,7 +176,15 @@ export interface War {
   truce: number
   initial: number
 }
+export interface Decade {
+  start: number
+  realm: number
+  rival: number
+  answers: number[]
+  chronicle: string[]
+}
 export interface Galaxy {
+  decade?: Decade
   wars?: War[]
   awards?: number[]
   archive?: Archive
@@ -179,6 +204,11 @@ export interface Galaxy {
   player: number // selected empire
 }
 export interface Desk {
+  mapInset?(width: number): number
+  tradeOverlay?: boolean
+  borders?: boolean
+  brush?: number | undefined
+  stopPainting?(): void
   readonly game: Galaxy
   person?: number
   realm?: number
@@ -224,5 +254,5 @@ export function neighbours(g: Galaxy, i: number) {
   return g.links.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : []))
 }
 export function date(turn: number) {
-  return String(2400 + Math.floor(turn / 12)) + ' · ' + String(1 + (((turn % 12) + 12) % 12)).padStart(2, '0')
+  return String(1600 + Math.floor(turn / 12)) + ' · ' + String(1 + (((turn % 12) + 12) % 12)).padStart(2, '0')
 }

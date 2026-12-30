@@ -215,6 +215,14 @@ export function generate(seed: number, columns = 10, rows = 6, count = 4): Galax
   return populate(map, count)
 }
 
+// Long passages in new desktop campaigns. Existing saves and SDK callers
+// retain their original calendar unless a realm changes its sailing rules.
+export function courtGalaxy(seed: number, columns = 10, rows = 6, count = 4) {
+  const g = generate(seed, columns, rows, count)
+  for (const f of g.factions) f.crossing = 3
+  return g
+}
+
 // Populate the actual chart so edited stars influence their planets' climates
 // and edited lanes influence the starting locations on charts without pieces.
 export function populate(map: MapProject, count: number): Galaxy {

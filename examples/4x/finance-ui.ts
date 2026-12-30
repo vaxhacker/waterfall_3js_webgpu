@@ -42,6 +42,8 @@ export const financeStyles = css`
 .finance .flow{display:grid;grid-template-columns:minmax(80px,1fr) minmax(20px,1fr) minmax(4ch,auto);align-items:center;gap:5px 10px;font-size:13px}
 .finance .track{display:block;height:6px;border-radius:3px;overflow:hidden;background:#a3c6f21c}
 .finance .track i{display:block;height:100%;background:currentColor;border-radius:3px}
+.finance .energy-lots{display:flex;gap:3px}
+.finance .energy-lots i{flex:1;height:7px;background:var(--mark);clip-path:polygon(0 50%,4px 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,4px 100%)}
 .finance .trace{display:block;width:100%;max-height:112px;overflow:visible}
 .finance .statement{border-top:1px solid #92b5df35;padding-top:7px}
 .finance .journal{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px 12px;font-size:13px}
@@ -131,6 +133,9 @@ function trend<K extends keyof Statement>(
   </div>`
 }
 
+const energyRule =
+  'Energy is mana stored in physical cells. The rate is 10 mana for 10 Energy in either direction. No fees or customs apply.'
+
 function treasury(d: Desk): DesktopApp {
   let metric = 0,
     month = -1
@@ -141,19 +146,40 @@ function treasury(d: Desk): DesktopApp {
     title: 'Treasury',
     icon: 'calculator',
     width: 474,
-    description: 'Trace operating income, expenses and 24 months of cash flow.',
+    description: 'Store or release mana in Energy cells and review 24 months of cash flow.',
     view: () => {
       const g = d.game,
         f = g.factions[g.player]!,
         b = books(f)
-      const next = statement(g, g.player, monthlyIncome(g), g.turn + 1, market(g).ask)
+      const { accounts, plans } = forecast(g)
+      const next = statement(g, g.player, accounts[g.player]!, g.turn + 1, market(g).ask)
+      const store = quoteGoods(g, 'Energy', 'Buy', 1, plans)
+      const release = quoteGoods(g, 'Energy', 'Sell', 1, plans)
+      const plan = plans[g.player]!
       const months = statements(b)
       const m = months.find(v => v.turn === month) ?? next
       const periods = [next, ...months]
       const revenue = m.sales + m.trade + m.taxes + m.tickets
       return html`<section class="instrument finance" data-panel="treasury" style="--plate:#10383c;--mark:#8ff6d6">
-        <div class="ticker"><h3>${f.name}</h3><small>${date(g.turn)} · Credits</small></div>
-        ${figures(['Treasury', f.credits], ['Next month', signed(next.credits)], ['After liabilities', f.credits - b.debt])}
+        <div class="ticker"><h3>${f.name}</h3><small>${date(g.turn)} · Mana</small></div>
+        ${figures(['Treasury mana', f.credits], ['Next month', signed(next.credits)], ['After liabilities', f.credits - b.debt])}
+        <div class="card">
+          <div class="ticker"><h3>Energy cells</h3><strong>${fmt(store.stock)} Energy</strong></div>
+          <p>Treasury mana pays the realm’s bills. ${energyRule}</p>
+          <div class="row">
+            <button ?disabled=${!!store.issue} @click=${() => d.edit(g => dealGoods(g, 'Energy', 'Buy', 1), 'Stored 10 mana in Energy cells')}>Store 10 mana</button>
+            <button ?disabled=${!!release.issue} @click=${() => d.edit(g => dealGoods(g, 'Energy', 'Sell', 1), 'Returned 10 mana to the treasury')}>Release 10 mana</button>
+          </div>
+          ${store.issue ? html`<small class="loss">${store.issue}</small>` : nothing}
+          ${release.issue && release.issue !== store.issue ? html`<small class="loss">${release.issue}</small>` : nothing}
+          <div class="ticker"><small>Monthly Energy lots</small><b>${store.volume} of ${limits.lots} used</b></div>
+          <div class="energy-lots" aria-hidden="true">
+            ${Array.from({ length: limits.lots }, (_, i) => html`<i style="opacity:${i < store.volume ? 1 : 0.2}"></i>`)}
+          </div>
+          <small>Each transfer uses one lot. Energy trades at the Commodity Exchange count toward the same limit.</small>
+          <div class="ticker statement"><small>Energy after next settlement</small><b>${fmt(plan.closing.Energy)}</b></div>
+          ${plan.report.unmet.Energy ? html`<small class="loss">Projected shortage of ${fmt(plan.report.unmet.Energy)} Energy.</small>` : nothing}
+        </div>
         <div class="card">
           ${buttons(d, 'Chart series', labels, metric, i => {
             metric = i
@@ -204,7 +230,7 @@ function rates(d: Desk, key: keyof Budget, label: string) {
   return buttons(
     d,
     label,
-    values.map(n => n + (key === 'tax' ? '%' : ' cr')),
+    values.map(n => n + (key === 'tax' ? '%' : ' mana')),
     values.indexOf(budget[key]),
     i => d.edit(draft => setBudget(draft, { [key]: values[i] })),
   )
@@ -256,7 +282,7 @@ function budgetApp(d: Desk): DesktopApp {
       const target = (b.budget.services + b.budget.grants) * n.colonies
       return html`<section class="instrument finance" data-panel="budget" style="--plate:#342b30;--mark:#ffda93">
         <div class="ticker"><h3>${f.name}</h3><small>${date(g.turn + 1)} forecast</small></div>
-        ${figures(['Net credits', signed(n.credits)], ['Population', signed(n.growth)], ['Science', signed(n.science)])}
+        ${figures(['Net mana', signed(n.credits)], ['Population', signed(n.growth)], ['Science', signed(n.science)])}
         <div class="card">
           <div class="ticker"><h3>Income tax</h3>${cash(n.taxes)}</div>
           ${rates(d, 'tax', 'Income tax')}
@@ -267,9 +293,9 @@ function budgetApp(d: Desk): DesktopApp {
           ${rates(d, 'services', 'Public services')}
           <div class="ticker"><h3>Lab grants</h3>${cash(-n.grants)}</div>
           ${rates(d, 'grants', 'Lab grants')}
-          <p>Each 2 credits per colony adds one biological growth or one science. Machine assembly needs staffed foundries. A negative cash or ore balance stops growth and halves science output.</p>
-          <div class="ticker"><small>${n.colonies} worlds · Monthly bill</small><b>${fmt(target)} cr</b></div>
-          ${n.closing < 0 || f.ore + n.ore < 0 ? html`<b class="loss">Projected shortage. Spending continues on credit.</b>` : nothing}
+          <p>Every 2 mana per colony adds one biological growth or one science. Machine assembly needs staffed foundries. A negative mana or ore balance stops growth and halves science output.</p>
+          <div class="ticker"><small>${n.colonies} worlds · Monthly bill</small><b>${fmt(target)} mana</b></div>
+          ${n.closing < 0 || f.ore + n.ore < 0 ? html`<b class="loss">Projected shortage. Spending continues despite the deficit.</b>` : nothing}
         </div>
         <div class="card">
           <h3>Tax comparison</h3>
@@ -303,7 +329,7 @@ function budgetApp(d: Desk): DesktopApp {
           <div class="ticker"><h3>Treasury bonds</h3><b>${b.debt / 100} / 10</b></div>
           ${figures(['Principal', b.debt], ['Interest / mo', n.interest], ['Cash less bonds', f.credits - b.debt])}
           ${track(b.debt, 1000)}
-          <p>${fmt(f.credits)} credits available. Each bond costs 2 credits every month until repaid.</p>
+          <p>${fmt(f.credits)} mana available. Each bond costs 2 mana every month until repaid.</p>
           <div class="row">${(['Issue', 'Repay'] as const).map(
             action => html`<button
             ?disabled=${!!bondIssue(g, action)} @click=${() => d.edit(v => bond(v, action))}>${action} 100</button>`,
@@ -342,21 +368,25 @@ function exchangeApp(d: Desk): DesktopApp {
         sell = quoteGoods(g, k, 'Sell', lots, plans)
       const label = k.toLowerCase()
       return html`<section class="instrument finance" data-panel="market" style="--plate:#3b2823;--mark:#ffbf87">
-        <div class="ticker"><h3>Galactic spot market</h3><small>Credits per 10 ${label}</small></div>
+        <div class="ticker"><h3>Galactic spot market</h3><small>Mana per 10 ${label}</small></div>
         ${buttons(d, 'Commodity', commodities, commodities.indexOf(good), i => {
           good = commodities[i]!
         })}
         ${figures(['Bid · sell', m.bid], ['Ask · buy', m.ask], ['Net lots bought', signed(m.orders)])}
-        ${policy(f).trade === 'Mercantilism' ? html`<small>Mercantilist port · add 4 cr per import lot, earn 1 extra cr per export lot. The order totals include these adjustments.</small>` : nothing}
+        ${k !== 'Energy' && policy(f).trade === 'Mercantilism' ? html`<small>Mercantilist port · add 4 mana per import lot, earn 1 extra mana per export lot. The order totals include these adjustments.</small>` : nothing}
         <div class="card">
           ${trend(series, preview, 'price', 'Ask price')}
           <div class="ticker"><small>Supply index ${fmt(m.supply)}</small><small>Demand index ${fmt(m.demand)}</small></div>
           <div style="display:flex;gap:2px;height:6px" aria-hidden="true"><i style="background:#82e6cb;flex:${m.supply}"></i><i style="background:var(--mark);flex:${m.demand}"></i></div>
-          <p>${k === 'Ore' ? 'Mines supply ore for construction, foundries and fleets.' : 'Jobs, natural resources and household needs determine the market.'} Orders move this price until the next month.</p>
+          ${
+            k === 'Energy'
+              ? html`<p>${energyRule}</p>`
+              : html`<p>${k === 'Ore' ? 'Mines supply ore for construction, foundries and fleets.' : 'Jobs, natural resources and household needs determine the market.'} Orders move this price until the next month.</p>`
+          }
         </div>
         <div class="card">
           <div class="ticker"><h3>${f.name}</h3><small>${limits.lots - buy.volume} lots remaining</small></div>
-          ${figures(['Credits', f.credits], [k, buy.stock])}
+          ${figures(['Mana', f.credits], [k, buy.stock])}
           <label>Order size
           ${indexedSelect(
             { label: 'Order size' },
@@ -375,13 +405,13 @@ function exchangeApp(d: Desk): DesktopApp {
             const q = side === 'Buy' ? buy : sell
             return html`<div class="stack">
               <button class=${side === 'Buy' ? 'primary' : ''} ?disabled=${!!q.issue}
-                @click=${() => d.edit(v => dealGoods(v, k, side, lots), side + ' · ' + signed(q.credits) + ' credits')}>${side} ${10 * lots} ${label}</button>
-              <div class="ticker"><small>Credits</small>${cash(q.credits)}</div>
-              ${q.issue ? html`<small class="loss">${q.issue}</small>` : html`<small>Leaves ${fmt(f.credits + q.credits)} credits and ${fmt(q.stock + q.units)} ${label}</small>`}
+                @click=${() => d.edit(v => dealGoods(v, k, side, lots), side + ' · ' + signed(q.credits) + ' mana')}>${side} ${10 * lots} ${label}</button>
+              <div class="ticker"><small>Mana</small>${cash(q.credits)}</div>
+              ${q.issue ? html`<small class="loss">${q.issue}</small>` : html`<small>Leaves ${fmt(f.credits + q.credits)} mana and ${fmt(q.stock + q.units)} ${label}</small>`}
             </div>`
           })}</div>
         </div>
-        <p>Each successive lot changes your quote by up to one credit. The displayed total includes the spread. Each empire can trade 12 lots per commodity each month.</p>
+        <p>${k === 'Energy' ? 'Both purchases and sales count toward the same monthly limit as Treasury transfers.' : 'Each successive lot changes your quote by up to one mana. The displayed total includes the spread.'} Each empire can trade ${limits.lots} lots per commodity each month.</p>
       </section>`
     },
   }
@@ -411,16 +441,16 @@ function transitApp(d: Desk): DesktopApp {
         <div class="ticker"><h3>${f.name}</h3><small>${lines.length} ports · Monthly</small></div>
         ${figures(['Riders', n.passengers], ['Tickets', n.tickets], ['Line profit', signed(n.tickets - n.running)])}
         <div class="card">
-          <h3>Ticket price · Credits</h3>
+          <h3>Ticket price · Mana</h3>
           ${rates(d, 'fare', 'Ticket price')}
-          ${flow(fares.map((v, i) => [choices.fare[i] + ' cr · ' + fmt(v.passengers) + ' riders', v.tickets - v.running]))}
+          ${flow(fares.map((v, i) => [choices.fare[i] + ' mana · ' + fmt(v.passengers) + ' riders', v.tickets - v.running]))}
           <p>Bars compare monthly profit at each fare. Higher fares reduce demand. Trade districts and gardens attract visitors. Infrastructure and drives add seats.</p>
         </div>
         ${
           networkHub === undefined
             ? html`<p>No ports. Settling a system starts local service.</p>`
             : html`
-          <div class="ticker"><h3>Hub · ${g.systems[networkHub]!.name}</h3><small>Costs ${fmt(n.running)} cr</small></div>
+          <div class="ticker"><h3>Hub · ${g.systems[networkHub]!.name}</h3><small>Costs ${fmt(n.running)} mana</small></div>
           <p>The most populous system runs local service and connects the other ports. Hostile fleets or colonies close lanes. Unprofitable routes pause automatically.</p>
           ${buttons(d, 'Sort ports by', names, sort, i => {
             sort = i
@@ -497,7 +527,7 @@ function ledgerApp(d: Desk): DesktopApp {
           )}</label>
         </div>
         ${figures(['Cash in', inflow], ['Cash out', -outflow], ['Net change', signed(inflow + outflow)])}
-        <div class="ticker"><h3>${rows.length} entries</h3><b>Balance ${fmt(f.credits)} cr</b></div>
+        <div class="ticker"><h3>${rows.length} entries</h3><b>Balance ${fmt(f.credits)} mana</b></div>
         <div class="card">
           ${
             !rows.length
@@ -534,7 +564,7 @@ function censusApp(d: Desk): DesktopApp {
     view: () => {
       const g = d.game,
         f = g.factions[g.player]!
-      const fields = ['Population', 'Growth', 'Credits', 'Ore', 'Science']
+      const fields = ['Population', 'Growth', 'Mana', 'Ore', 'Science']
       const next = forecast(g),
         { accounts: all, plans } = next
       const empires = g.factions.map((side, i) => {
@@ -613,7 +643,7 @@ function censusApp(d: Desk): DesktopApp {
           <small>${r.detail}</small>
           <button @click=${r.inspect}>${scope ? 'Realm & pops' : 'Empire ledger'}</button>
           <div class="ticker mono"><span>Pop ${fmt(r.values[0]!)} (${signed(r.values[1]!)})</span>
-            <span>Cr ${signed(r.values[2]!)}</span><span>Ore ${signed(r.values[3]!)}</span><span>Sci ${signed(r.values[4]!)}</span></div>
+            <span>Mana ${signed(r.values[2]!)}</span><span>Ore ${signed(r.values[3]!)}</span><span>Sci ${signed(r.values[4]!)}</span></div>
         </div>`,
         )}
         ${

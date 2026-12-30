@@ -1,4 +1,5 @@
-import { reveal, scanned } from '@4xsimulator/sdk/voyages'
+import { ministry } from '@4xsimulator/sdk/diet'
+import { deposit, luxuries, reveal, scanned } from '@4xsimulator/sdk/voyages'
 import { bonus } from '@4xsimulator/sdk/domains'
 import { spell, tradition, rig } from '@4xsimulator/sdk/culture'
 import { post } from '@4xsimulator/sdk/finance'
@@ -11,9 +12,37 @@ export function jumps(f: Faction) {
   return f.design.drive + spell(f, 1) + rig(f, 1) + Math.floor(f.tech.Drives / 4)
 }
 
+export function crossing(f: Faction) {
+  return (f.crossing ?? 1) === 1 ? 1 : Math.max(2, f.crossing! - Math.floor((jumps(f) - 1) / 2))
+}
+export function speedLabel(f: Faction) {
+  return crossing(f) > 1
+    ? crossing(f) + ' mo / lane'
+    : jumps(f) + (jumps(f) === 1 ? ' jump' : ' jumps') + '/mo'
+}
+export function travelMonths(f: Faction, hops: number, elapsed = 0) {
+  const duration = crossing(f)
+  if (duration === 1) return Math.ceil(hops / jumps(f))
+  // A faster drive can finish this lane next month. Time already spent
+  // crossing it never carries into the following lane.
+  return Math.max(0, hops * duration - Math.min(elapsed, duration - 1))
+}
+export function surveyYield(f: Faction, skill: number) {
+  return 8 + 3 * skill + 10 * spell(f, 5)
+}
+export function miningStatus(g: Galaxy, ship: Fleet, site = siteOf(g, ship)) {
+  if (ship.path.length) return 'In transit'
+  const s = g.systems[ship.at]!
+  if (!scanned(s, ship.owner)) return 'Awaiting mineral survey'
+  const ore = deposit(s, site)
+  if (!ore) return 'Choose a deposit'
+  return luxuries[ore.type] + ' · +' + (ore.amount + spell(g.factions[ship.owner]!, 11)) + '/mo'
+}
 export function firepower(f: Faction) {
   return (
     100 +
+    10 * ministry(f, 1) +
+    5 * (f.blend?.[0] ?? 0) +
     10 * f.tech.Weapons +
     25 * spell(f, 4) +
     10 * tradition(f, 1) +
@@ -91,6 +120,7 @@ export function directOrder(g: Galaxy, id: number, to: number) {
   const path = route(g, fleet.at, to)
   if (!path) throw Error('There is no open lane to that system.')
   if (fleet.science) fleet.explore = false
+  if (fleet.path[0] !== path[0]) delete fleet.passage
   fleet.path = path
   note(g, fleet.name + (path.length ? ' bound for ' : ' holding at ') + g.systems[to]!.name)
 }
@@ -252,7 +282,9 @@ export function fleetTurn(g: Galaxy) {
     // Each jump is simultaneous. Even fast fleets stop for a hostile system.
     const arriving = new Set<number>()
     for (const fleet of g.fleets) {
-      if (step >= jumps(g.factions[fleet.owner]!)) continue
+      const realm = g.factions[fleet.owner]!
+      const duration = crossing(realm)
+      if (step >= jumps(realm) || (duration > 1 && step)) continue
       if (fleet.science) {
         if (!commander(g, fleet)) continue
         if (fleet.explore && !fleet.path.length) {
@@ -266,9 +298,15 @@ export function fleetTurn(g: Galaxy) {
       const next = fleet.path[0]
       if (next !== undefined) {
         if (!graph[fleet.at]!.includes(next)) {
+          delete fleet.passage
           fleet.path = []
           note(g, fleet.name + ' halted at a closed lane.')
         } else {
+          if ((fleet.passage ?? 0) + 1 < duration) {
+            fleet.passage = (fleet.passage ?? 0) + 1
+            continue
+          }
+          delete fleet.passage
           if (fleet.site !== undefined) fleet.site = -1
           fleet.at = next
           fleet.path.shift()
@@ -281,14 +319,13 @@ export function fleetTurn(g: Galaxy) {
         if (discovery) reveal(g, fleet.at, fleet.owner)
         else s.surveyed.push(fleet.owner)
         const officer = commander(g, fleet)
-        const gain =
-          fleet.science && officer ? 8 + 3 * officer.skill + 10 * spell(g.factions[fleet.owner]!, 5) : 0
+        const gain = discovery && officer ? surveyYield(g.factions[fleet.owner]!, officer.skill) : 0
         if (gain && officer) {
           const empire = g.factions[fleet.owner]!
           empire.science = Math.min(1e9, empire.science + gain)
           train(officer, 15)
         }
-        note(g, fleet.name + ' surveyed ' + s.name + (gain ? ' · +' + gain + ' science' : ''))
+        note(g, fleet.name + (discovery ? ' surveyed ' : ' charted ') + s.name + (gain ? ' · +' + gain + ' science' : ''))
       }
     }
     const occupied = groups(g.fleets, 'at')
@@ -308,6 +345,7 @@ export function fleetTurn(g: Galaxy) {
         for (const fleet of ships) {
           if ([...local].some(id => g.treaties[fleet.owner]![id] === 'War')) {
             contested = true
+            delete fleet.passage
             fleet.path = []
           }
         }
@@ -326,7 +364,7 @@ export function fleetTurn(g: Galaxy) {
 // trailing ship first, so earlier scenarios with aggregate power still work.
 export const hull = 8
 export function shipCount(f: Fleet) {
-  return f.science ? 1 : Math.ceil(f.power / hull)
+  return f.science || f.mining ? 1 : Math.ceil(f.power / hull)
 }
 export function vessel(g: Galaxy, id: number) {
   const f = g.fleets.find(v => v.id === id)
@@ -340,6 +378,8 @@ export function assignCommand(g: Galaxy, id: number, index: number) {
   const f = vessel(g, id)
   const officers = g.factions[f.owner]!.leaders
   const leader = officers[index]
+  if (leader?.person !== undefined && g.factions[f.owner]!.airship?.passenger === leader.person)
+    throw Error('This officer is abroad.')
   if (f.mining) throw Error('Mining vessels do not take commanders.')
   const role = f.science ? 'Scientist' : 'General'
   if (index !== -1 && leader?.role !== role) throw Error('Choose a ' + role + '.')
@@ -357,6 +397,7 @@ export function retireShip(g: Galaxy, id: number) {
 export function explore(g: Galaxy, id: number) {
   const f = vessel(g, id)
   if (!f.science || !commander(g, f)) throw Error('Assign a scientist to a science ship first.')
+  delete f.passage
   f.path = []
   f.explore = true
   note(g, f.name + ' began an automated survey.')
@@ -411,7 +452,6 @@ export function mergeStack(g: Galaxy, id: number, other: number) {
   if (
     a.mining ||
     b.mining ||
-    (a.pods ?? 0) + (b.pods ?? 0) > 99 ||
     a === b ||
     a.owner !== b.owner ||
     a.at !== b.at ||
@@ -421,6 +461,8 @@ export function mergeStack(g: Galaxy, id: number, other: number) {
   )
     throw Error('Choose two friendly fleets at one star.')
   if (siteOf(g, a) !== siteOf(g, b)) throw Error('Move the two fleets to the same site first.')
+  if ((a.pods ?? 0) + (b.pods ?? 0) > 99 || (a.marines ?? 0) + (b.marines ?? 0) > 1e9)
+    throw Error('The combined fleet exceeds transport capacity.')
   if (b.pods) a.pods = (a.pods ?? 0) + b.pods
   a.marines = (a.marines ?? 0) + (b.marines ?? 0)
   a.power += b.power

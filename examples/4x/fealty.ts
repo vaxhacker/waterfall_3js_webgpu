@@ -15,11 +15,11 @@ export const causes = [
 export const terms = ['White peace', 'Enforce demands', 'Attacker concedes', 'Keep occupations'] as const
 export const rewards = [
   'Annex the claimed world',
-  'Receive 120 credits',
-  'Collect 8 credits each month',
+  'Receive 120 mana',
+  'Collect 8 mana each month',
   'End tribute to the liege',
   'Convert the target world and gain 40 renown',
-  'Receive 60 credits',
+  'Receive 60 mana',
 ] as const
 function opposing(w: War, a: number, b: number) {
   return (w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a)

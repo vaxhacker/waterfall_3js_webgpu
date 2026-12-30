@@ -1,3 +1,4 @@
+import { councilBrief } from '@4xsimulator/sdk/council-ui'
 import { html, svg } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -25,7 +26,7 @@ export function shield(f: Faction, size = 38) {
 <text text-anchor="middle" x="25" y="36" fill="white" stroke="#141427" stroke-width="2.5" paint-order="stroke" font-size="26">${Array.from(f.emblem)[0]}</text></svg>`
 }
 export function courtJourneys(d: Desk): DesktopApp[] {
-  const offices = ['credits / colony', 'science / colony', 'troops per levy', '% fleet power']
+  const offices = ['mana / colony', 'science / colony', 'troops per levy', '% fleet power']
   let traveler = -1,
     destination = '',
     guard = 2,
@@ -89,6 +90,7 @@ export function courtJourneys(d: Desk): DesktopApp[] {
       const { g, id, f, top } = header()
       const choices = f.leaders.filter(l => l.person !== undefined)
       return html`<section class="instrument" data-panel="council" style="--mark:#ffd098;--plate:#352439">${top}
+ ${councilBrief(g, id)}
  <small>A leader can hold one seat. Specialists earn double the skill rate.</small>
  ${ministries.map((m, i) => {
    const l = minister(f, i)
@@ -173,7 +175,7 @@ export function courtJourneys(d: Desk): DesktopApp[] {
    guard = v
    d.refresh()
  })}
- <small>${Math.max(1, path?.length ?? 0)} months each way · ${stormRisk(f, guard)}% storm risk per crossing · ${(trip === 1 ? 40 : 10) + 3 * guard} credits</small>
+ <small>${Math.max(1, path?.length ?? 0)} months each way · ${stormRisk(f, guard)}% storm risk per crossing · ${(trip === 1 ? 40 : 10) + 3 * guard} mana</small>
  <button ?disabled=${!path} @click=${() => d.edit(g => embarkTour(g, id, k, target.i, target.j, trip, guard, contest))}>${games ? (target.p.owner === id ? 'Host tournament' : 'Enter tournament') : 'Depart'}</button></div>`
        : html`<p>A living adult and a capital are required.</p>`
  }

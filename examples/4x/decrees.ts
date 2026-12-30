@@ -196,7 +196,7 @@ function resolve(g: Galaxy, id: number, { kind, amount }: Decree): Effect {
     detail:
       'At the capital on the due date. Garrison upkeep · ' +
       cost.credits +
-      ' credits and ' +
+      ' mana and ' +
       cost.ore +
       ' ore per month.',
     apply() {

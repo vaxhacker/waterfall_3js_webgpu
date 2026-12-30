@@ -2,6 +2,28 @@
 
 Explore a medieval galaxy from a moving star chart. Set up empires, change the worlds they live on and watch them negotiate, grow and fight. The observer can intervene in any empire, even after its last colony is gone. There is no score target or defeat screen.
 
+## First Decade, 1600–1610
+
+Choose **Play First Decade** above the clock or open **First Decade** from Apps. Press **Begin First Decade** to take the throne. This creates a new entry in History. You can undo the accession and continue your previous galaxy.
+
+You owe 600 mana, your adopted heir has enemies and a foreign duke controls the gold route. Each January, hear a petition and pick one of three rulings. Use **Advance to next petition** to skip to January. The clock pauses for every petition, even at high speed. You can leave court between hearings to adjust taxes, meet rivals or protect the trade route. The live assessment tracks debt, the heir’s support, lost deliveries and the supply of alloys for your analytical engine.
+
+In January 1610 the court judges your reign. Keep the treasury solvent, pay off all six bonds and win the court for the heir. Search the chronicle to trace a ruling, rewind in **History** to try another choice or keep playing beyond the verdict. Offline scripts and forecasts can still simulate past a petition. Any unanswered petitions remain in order.
+
+## Your first orders
+
+1. Choose **Perspective** at the top. **God view** shows every empire. Pick a living empire to take command, pause the clock and center its largest colony. Its AI stops issuing orders while you direct it. Returning to God view restores the previous automation settings.
+2. Choose **Planets** on the left. On a narrow screen, tap **Planets & fleets**. Pick a colony to find it on the map. The quick bar shows population beside each colony and military strength beside each fleet. Longer lists have a search field.
+3. Click a star to inspect it on the right, or in the lower panel on a phone. Pick a numbered planet to see its owner, people and monthly forecast. Use **System board** for the full tactical app. Click empty space or press Escape on the map to clear the selection.
+4. Pick **Fleets**, select a formation and press **Choose destination on map**. Click the destination star. You can also right-click a star with a fleet selected or use **Send fleet to**. **Hold position** cancels a route.
+5. Press play beside the date, or press Space with the map focused. Advance until the fleet arrives. In an empire’s view, bright stars show surveyed systems, colonies and fleet contacts. Dim stars still show their lanes. Their planets become visible once you explore them.
+
+Perspective changes the map and who gives orders. The desktop remains a simulation workspace. The full editing apps still let you inspect and change the wider galaxy. Switching empires or giving orders creates undo history. Browsing the map leaves history alone.
+
+## Pivot the galaxy
+
+Press **Pivot** on the top bar to hide the windows. Drag horizontally to orbit and vertically to tilt through a full circle. Press it again for pan. **Desktop** restores the windows. Middle-drag, right-drag and Shift-drag orbit immediately. Shift-click a star and press **F** to pivot about that star. WASD pans, Q/E turns, R/V tilts, the wheel zooms and Home resets the view. In Camera → Flight, drag to look, W/S fly forward and back, A/D strafe and Q/E descend and rise.
+
 ## Start
 
 Open `4XSimulator.html` directly in a browser if you have the standalone copy. The file works offline. For the source checkout, use Node.js 20 or later and run these commands from the repository root.
@@ -18,19 +40,19 @@ For a direct start, add `#planet`, `#genealogy`, `#designer`, `#time`, `#tournam
 ## Take a tour
 
 1. Click the ringed planet at the top for **Apps**. Search by name or purpose. You can drag, stack, hide and reopen windows. The lower clock opens **Simulation**.
-2. Click a star or its name on the wallpaper. In **Star System**, select a planet tile and choose **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
+2. Click a star or its name on the wallpaper. In the selection panel, choose a planet and use **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
 3. Choose **Simulation** and run at 1, 3, 8, 24 or 120 months per second. All four starting empires can act while you watch. Time starts paused. **Event Viewer** shows the decisions and their consequences alongside desktop events and errors.
-4. Open **Garrisons** and station 10,000 soldiers on the selected planet. Read the projections, apply the change and advance a month. A force this large costs 2,500 credits and 1,000 ore a month. The planet gains defence. Local demand grows until the population limit, and an oversized force puts pressure on growth. The deploying empire pays upkeep even on a foreign planet. Deficits appear in red.
+4. Open **Garrisons** and station 10,000 soldiers on the selected planet. Read the projections, apply the change and advance a month. A force this large costs 2,500 mana and 1,000 ore a month. The planet gains defence. Local demand grows until the population limit, and an oversized force puts pressure on growth. The deploying empire pays upkeep even on a foreign planet. Deficits appear in red.
 5. Open **History**, rewind, deploy a smaller force and compare the outcomes. Each edit, script submission or uninterrupted period of playback is one undo step. An edit in the past keeps the other future available. Saving includes the starting galaxy, every branch, the selected step and the redo path. Loading joins the saved history to the current one. Event Viewer retains a separate audit trail during the session.
 
 ## Make an empire and watch it change
 
-Choose **Design** on the top bar. Select any empire in the galaxy, or choose **New empire** and give it a name and an unclaimed capital. Its founding species starts adapted to that world. The realm gets a court, one fleet, twelve residents, 300 credits and 200 ore. You keep your current observer or command role. To split an occupied planet from its empire, use **Empires**.
+Choose **Design** on the top bar. Select any empire in the galaxy, or choose **New empire** and give it a name and an unclaimed capital. Its founding species starts adapted to that world. The realm gets a court, one fleet, twelve residents, 300 mana and 200 ore. You keep your current observer or command role. To split an occupied planet from its empire, use **Empires**.
 
 1. In **Identity**, try a charter. Compare costs, defenses and succession before sealing it. Open **Ruling house** to install a dynasty, choose its heirs and see whether the next reign will need a regent.
 2. Plan a border in **Territory**. Check climate, resources and harvests in **Habitat**, then redistribute the same settlers across the new worlds in **Population**. **Neighbors** previews trade and conflicts with other courts.
 3. Set **Autonomy** to decide which orders the council can issue. The master AI setting still applies. **Decrees** schedules one-time interventions up to 1,200 months ahead. A decree targets the same realm through changes of name, capital or ruler. A dissolved empire skips its orders when they fall due.
-4. Open **Time controls**. Tap the date on the galaxy to reopen them at any time. Try **Treasury below** with zero credits as the threshold and a ten-year limit. Time stops at the first monthly settlement below zero or at the deadline. You can also watch population, the start or end of a war, colony changes, discoveries, succession, tournament results and completed buildings.
+4. Open **Time controls**. Tap the date on the galaxy to reopen them at any time. Try **Treasury below** with zero mana as the threshold and a ten-year limit. Time stops at the first monthly settlement below zero or at the deadline. You can also watch population, the start or end of a war, colony changes, discoveries, succession, tournament results and completed buildings.
 5. Open **Trends** to reconcile the cash balance, then **Futures** to compare the current budget with a trial over one, three or five years. Compare any month before adopting an ending. The whole galaxy advances together. **Templates** can carry your edited empire design into a different galaxy without moving the local court, titles, balances or fleets.
 
 With focus on the galaxy, **Space** toggles playback, **.** advances one month and **[** or **]** changes the target speed. Large galaxies may run slower. A hidden tab suspends playback. Focusing a text or number field in Empire Designer pauses playback so you can edit or copy the current values. The one-, ten- and hundred-year buttons run to a fixed date. The separate **Run until** button checks the selected condition at the end of each month, including during fast-forward. Pause cancels an active stop. Editing pauses playback and starts a separate history step.
@@ -39,13 +61,13 @@ With focus on the galaxy, **Space** toggles playback, **.** advances one month a
 
 Load `07 - The three decrees of House Meridian.json` in **Galaxy Files**. The crown keeps the council from placing orders. The other empires remain autonomous. Each branch issues one decree in month six.
 
-| Intervention at First Harbour | Credits after one year |
+| Intervention at First Harbour | Mana after one year |
 | ----------------------------- | ---------------------: |
 | Station 1,000 guards          |                 −1,171 |
 | Welcome 120 settlers          |                    797 |
 | Grant 250 science             |                    594 |
 
-The file opens just before the first run. Set a **Treasury below** watch at zero, then inspect **Event Viewer** when the clock stops. The guards put the treasury 51 credits into debt in month seven. Use **History** to revisit the other decrees. In any branch, change the order in **Decrees** and run a new experiment. The previous futures stay in History.
+The file opens just before the first run. Set a **Treasury below** watch at zero, then inspect **Event Viewer** when the clock stops. The guards put the treasury 51 mana into debt in month seven. Use **History** to revisit the other decrees. In any branch, change the order in **Decrees** and run a new experiment. The previous futures stay in History.
 
 ### Automate a timed intervention
 
@@ -182,9 +204,25 @@ get_genealogy({ person: 24, other: 48 });
 
 The other modes are `"realm"`, `"rulers"` and `"off"`. **Galaxy Files → Save simulation** preserves the setting and every branch.
 
+## The court in the year 1600
+
+The Apps button opens the searchable list. The bright buttons at the top put people, laws and diplomacy within reach while you explore.
+
+- **Character** shows the people behind the titles. Inspect kin, opinions in each direction and memories. Personal elements can oppose the state. **Ministries** appoints a chancellor, marshal, astronomer and master of works. A minister can hold one post. Dismissing someone can cost more goodwill than appointing them earned.
+- **Court Feasts** lets a ruler entertain an adult at court every three months. Give a guest the seat of honour, share the table or shame them. Check their memories and the reactions of other ministers. Opinions feed elector preferences and diplomatic gifts.
+- **Government** sets the form of rule. The Chancery of Engines uses mechanical reckoning, the Arcane Despotate rewards spells, and a Theocracy gives preference to members of its faith. Under the Council of Syndics, merchant rulers profit from higher tolls. Government changes reset the succession rules of the realm’s titles.
+- **Realm Civics** grants lasting charters. **Ruler Civics** belongs to the current sovereign. Each tree holds three seals. Learn the founding seal before a branch. Keepers of the Tables can increase an engine’s capacity while at court. Their successors must win their own seals.
+- **Family Tree** traces parents, spouses, adoptions and children. **Dynasty Tree** shows legal branches, titles, succession and prior reigns. Test an abdication and use Undo to restore the court. Under primogeniture the elder branch comes first, including descendants of a deceased elder child. Holdings use their own succession laws.
+- **Imperial Diet** breaks down each ballot. Up to seven electors from the landed court, cabinet and officers choose a ruler in an imperial diet or elective monarchy. In a democracy, the eight groups of working-age citizens vote by population every four years. A vacant seat also triggers a ballot. Endorse a candidate and compare support before changing the ruler.
+- **Elemental Ethos** allows three points, with two at most per element. Iron and Tin represent force and peace. Silver and Mercury represent faith and experiment. Gold and Copper represent rank and equality. Phosphorus and Antimony represent openness and isolation. **Court Factions** shows every group's members, demands, representation and approval under every government. Members reflect the workforce, garrison and state preferences. Approval below 35 in a realm with an explicit ethos adds hardship.
+- **Analytical Engine** accepts four punch cards. Clerks and scholars supply its inputs. The mill uses two energy per turn and one spare alloy per four turns, rounded up. Housing and industry take priority. The first colony gets the calculated yield before output modifiers. Compare the almanac, customs roll and assay tables.
+- **Aether Voyages** commissions a diplomatic airship. Send an adult sovereign or unassigned leader to a foreign port. Follow its position on the chart. The traveller’s post stops contributing until the voyage ends. **Diplomatic Audiences** offers treaty gifts, an exchange of charts or refusal. The airship waits for your response and then returns. New desktop fleets start at three months per lane. Change the passage rule per realm. Older saves retain their speed.
+- **Treasury** moves mana to and from energy cells in lots of ten. The treasury and the grid are separate stores of the same resource. Script and save keys retain `credits` for treasury mana and `Energy` for the grid. **Luxuries** tracks gold as a mined resource, alongside silk, amber and spices. Each month a realm consumes one of each available luxury. Every two different goods on hand ease household hardship by one.
+- **Trade Routes** exchanges luxuries between two realms with a pact. Each stop needs a military patrol from one partner. Solid mint marks a guarded lane. Dashed orange marks an exposed stretch. A raid destroys the export. **Borders** lets you draw claims over the galaxy, mark neutral territory or return to local flags. Finish with Escape or the on-screen button. A stroke is one history step. Drawing a frontier never changes ownership or population.
+
 ## Houses, faith and ships
 
-Use **Dynasty** to grant a fief. Its holder answers the local levy. A world without its own title answers to its system lord, then to the crown. Hereditary governments support different orders of succession. Adoption, legitimacy, births and deaths can change who inherits. Cross-realm marriages make automated delegations favor peace and trade. An active marriage adds two credits per partner per month to a working trade pact. Divorce or death ends that link when no other union connects the two courts.
+Use **Dynasty** to grant a fief. Its holder answers the local levy. A world without its own title answers to its system lord, then to the crown. Hereditary governments support different orders of succession. Adoption, legitimacy, births and deaths can change who inherits. Cross-realm marriages make automated delegations favor peace and trade. An active marriage adds two mana per partner per month to a working trade pact. Divorce or death ends that link when no other union connects the two courts.
 
 **Faiths** includes the Space Catholics and their Space Pope. Select a doctrine, convert a colony or found a faith. A colony following its state faith earns the doctrine’s benefit. **Magic** and **Traditions** can display a web or tree. Study a path over time or grant a discovery immediately.
 
@@ -194,15 +232,15 @@ Place a formation in **Starships**. Assign a scientist to a science ship for aut
 
 Select **Hexes** in **Star System**. **Hex grid** and **Rings** are independent overlays. Relief changes the height of a shared mesh of hex corners. Rotation adjusts the arrangement around the star. The board fits pieces onto nearby hexes for legibility. **Orbits** shows the animated diagram. A planet opens its own window while the galaxy stays in place.
 
-In **Surveys & Mining**, hollow dots still need a mineral survey. Place a science ship and assign a scientist, then advance one month. Auto survey will continue along open starpaths. Place a mining ship and choose a planet or asteroid belt. Each different luxury in storage adds one credit per colony. Three varieties add one growth, six add two. A unit of each is consumed each year. Sell locally or to a trade partner for a direct treasury transfer.
+In **Surveys & Mining**, hollow dots still need a mineral survey. Place a science ship and assign a scientist, then advance one month. Auto survey will continue along open starpaths. Place a mining ship and choose a planet or asteroid belt. Each different luxury in storage adds one mana per colony. Three varieties add one growth, six add two. A unit of each is consumed each year. Sell locally or to a trade partner for a direct treasury transfer.
 
-Load a colony pod onto a fleet at a friendly colony. Travel to another system, open an empty planet and land the prepaid pod. You can also buy one on the spot. A sealed habitat adds 60 credits and 40 ore to the cost on an incompatible world. **Worlds** offers two terrain variants for each of eleven climates. A settled planet can clear a blocker for another site and ten housing. **Planet Works** charges for each project when queued. Cancel returns the unused portion. **First** changes the order and **Finish** completes it immediately.
+Load a colony pod onto a fleet at a friendly colony. Travel to another system, open an empty planet and land the prepaid pod. You can also buy one on the spot. A sealed habitat adds 60 mana and 40 ore to the cost on an incompatible world. **Worlds** offers two terrain variants for each of eleven climates. A settled planet can clear a blocker for another site and ten housing. **Planet Works** charges for each project when queued. Cancel returns the unused portion. **First** changes the order and **Finish** completes it immediately.
 
 ## From the capital to the lists
 
-**Council** appoints four officers. A steward adds credits, the archmage adds science, the marshal raises more soldiers and the high admiral improves fleet firepower. One person can hold one seat. A matching profession earns a higher bonus.
+**Council** appoints four officers. A steward adds mana, the archmage adds science, the marshal raises more soldiers and the high admiral improves fleet firepower. One person can hold one seat. A matching profession earns a higher bonus.
 
-Open **Space Tournaments** and choose a champion and a planet. Try an orbital joust for generals, a spelljammer regatta for admirals or an arcane duel for scientists. Each costs 40 credits plus three per escort. The host court and peaceful guests supply challengers. Advance a month at home or one month per starpath abroad. Health, profession, skill and research affect three rounds. A fall in a joust can injure the last finisher. The champion earns 30 renown for their realm. Each participating court keeps its last twelve results.
+Open **Space Tournaments** and choose a champion and a planet. Try an orbital joust for generals, a spelljammer regatta for admirals or an arcane duel for scientists. Each costs 40 mana plus three per escort. The host court and peaceful guests supply challengers. Advance a month at home or one month per starpath abroad. Health, profession, skill and research affect three rounds. A fall in a joust can injure the last finisher. The champion earns 30 renown for their realm. Each participating court keeps its last twelve results.
 
 **Court Travel** also offers visits and pilgrimages. The traveler can meet someone whose portrait opens their family tree. Escorts reduce storm risk. Changing the capital redirects the return route. Open **Event Viewer** for arrivals, injuries, winners and homecomings.
 
@@ -210,33 +248,31 @@ Open **Space Tournaments** and choose a champion and a planet. Try an orbital jo
 
 Open **Political Economy** for ownership, trade, government and class mobility. **Economic Systems** still controls labor participation, food, material needs, migration and training. Each empire can mix those settings. The constitutions are fictional, deliberately simplified experiments. Their rates are adjustable assumptions. The results describe this simulation.
 
-### Who owns the socket?
+### Who owns the keys?
 
-In the Seven Constitutions experiment the people of The Promise own their machines. The trustees keep a quarter of the commercial surplus. The residents get a dividend. Then the subscription invoices arrive.
+In the Seven Constitutions experiment, the Concord of Veyre owns its analytical engines. The trustees keep a quarter of the commercial surplus. They pay a dividend, then send a second clerk to collect the engine dues.
 
-In month twelve the fund pays residents 30 credits. The subscription companies collect 125. The celebrated dividend pays less than a quarter of the bill. The rest comes out of wages. A politician can cut the ribbon at the automated factory, announce the end of work, and still send a collection agency after the people whose jobs disappeared.
+In month twelve the fund pays out 31 mana. The collectors take 138. The dividend covers less than a quarter of the bill. The other 107 comes out of wages. The commons can own every gear and still have to pay a private keeper to turn the key.
 
-That is the trick in this version of post-capitalism. It socializes the expense of automation and leaves the power to deny access in private hands. Whoever owns the login, the lease and the meter can collect the dividend without winning a vote. Change the ownership of the machines all you like. The person with the off switch still gets paid first.
-
-Test the argument. Rewind to the beginning of the year, keep the automation rate and choose **Make access universal**. It removes trustee capture and platform fees. Run another year and compare disposable income, employment and service exclusion. Fee removal is a policy assumption. This experiment does not price the cost of replacing private networks.
+Rewind to the beginning of the year, keep the automation rate and choose **Make access universal**. This removes trustee capture and platform fees. Run another year and compare disposable income, employment and service exclusion. The trial does not price the cost of replacing private networks.
 
 ### Separate controls for each constitution
 
-- **Standard** returns commercial income to the treasury after outstanding claims. Older campaigns load with these rules.
-- **Capitalism** opens a shareholder meeting. Set the share paid to investors, automation and housing rent. The three wage rates are 2, 5 and 10 credits per job.
-- **Marxism** convenes a workers’ council. Wage jobs pay 3 credits across the three tiers. Each bloc casts one vote per working-age resident. Change any bloc’s motion. A plurality directs the remaining surplus to equal dividends, clinics or research. Ties favor the first listed motion. Two clinic credits add one growth on that colony. Each pair of research credits adds one science before debt penalties.
-- **Chartered** shows corporate claims. In **Title Registry**, name a company and grant a barony, county or duchy. The charter adds two gross trade credits before shortages. It reserves 10, 20 or 30 percent of local commercial surplus after the crown and increases the household fee index. Titles stay on the land through a transfer. Revocation ends the claim. The registry tracks royalty receipts for the current grant.
-- **Post-capitalism** distributes commercial returns after trustee claims. Inspect the subscription deduction and try universal access. Higher automation raises production per remaining worker, reduces production jobs and needs more power.
-- **Technofeudalism** concentrates payouts with platform owners. The login doubles as a tollbooth. A larger colony raises the license charge until it reaches 200 residents. Inspect the number locked out while warehouses are full.
-- **Libertarian** opens a private city invoice divided among toll roads, water and emergency cover. Use the tax abolition button, then compare the public savings with compulsory private costs. Restoring services in Budget mitigates the growth loss from unaffordable access.
+- **Common Treasury** (Standard) returns commercial income to the treasury after outstanding claims. Older campaigns load with these rules.
+- **Merchant Houses** (Capitalism) opens the Court of Merchant Adventurers. Set the share paid to investors, automation and housing rent. The three wage rates are 2, 5 and 10 mana per job.
+- **Commune of Trades** (Marxism) convenes a workers’ council. Wage jobs pay 3 mana across the three tiers. Each bloc casts one vote per working-age resident. Change any bloc’s motion. A plurality directs the remaining surplus to equal dividends, clinics or research. Ties favor the first listed motion. Two clinic mana add one growth on that colony. Each pair of research mana adds one science before debt penalties.
+- **Chartered Companies** (Chartered) shows corporate claims. In **Title Registry**, name a company and grant a barony, county or duchy. The charter adds two gross trade mana before shortages. It reserves 10, 20 or 30 percent of local commercial surplus after the crown and increases the household fee index. Titles stay on the land through a transfer. Revocation ends the claim. The registry tracks royalty receipts for the current grant.
+- **Common Patrimony** (Post-capitalism) distributes commercial returns after trustee claims. Inspect the subscription deduction and try universal access. Higher automation raises production per remaining worker, reduces production jobs and needs more power.
+- **Iron Demesne** (Technofeudalism) concentrates payouts with engine barons. A seal on the barons’ register controls access to the countinghouses. A larger colony raises the license charge until it reaches 200 residents. Inspect the number locked out while warehouses are full.
+- **Free Ports** (Libertarian) opens a private city invoice divided among toll roads, water and emergency cover. Use the tax abolition button, then compare the public savings with compulsory private costs. Restoring services in Budget mitigates the growth loss from unaffordable access.
 
-**Monarchy** sends the first fifth of commercial income, rounded up per world, to the named house. The crown can coexist with elected councils or corporations. **Mercantilism** adds four credits per import lot for port handling and one credit per export lot to the seller. Open partners pay five credits per trade pact. A protected empire receives seven from an open partner, while a protected partner pays only three.
+**Monarchy** sends the first fifth of commercial income, rounded up per world, to the named house. The crown can coexist with elected councils or corporations. **Mercantilism** adds four mana per import lot for port handling and one mana per export lot to the seller. Open partners pay five mana per trade pact. A protected empire receives seven from an open partner, while a protected partner pays only three.
 
 **Hereditary** preserves a colony’s class proportions as its population changes, subject to whole-person rounding. It stops class transfers. **Local** uses the labor system’s training limit. **Open** permits at least two transfers per world each month. The three classes remain separate from planetary job priorities. Hives and mechanical collectives continue to pool provisions without household wages or subscription bills.
 
 ### Read the accounts
 
-**Household Accounts** separates commercial surplus from earnings. Each credit of surplus goes to the crown, titled corporations, investors, the treasury, dividends, clinics or research. Wage income plus dividends pays income tax and fees. What remains is household net income. Households pool income within a working-age class on each colony. The unpaid fraction of each class bill estimates the number of residents excluded from paid services. Physical shortages are measured separately in Stockpiles.
+**Household Accounts** separates commercial surplus from earnings. Each unit of surplus goes to the crown, titled corporations, investors, the treasury, dividends, clinics or research. Wage income plus dividends pays income tax and fees. What remains is household net income. Households pool income within a working-age class on each colony. The unpaid fraction of each class bill estimates the number of residents excluded from paid services. Physical shortages are measured separately in Stockpiles.
 
 **Compare constitutions** runs two private twelve-month futures. The current side keeps your settings. The alternative loads a preset. Both share the initial galaxy, titles, class mobility, trade rules, fiscal budget and AI settings. Annual exclusion counts person-months, so the same person can appear in several months. Use **Experiments** for longer runs.
 
@@ -256,7 +292,7 @@ Use `grant_title({system: 0, planet: 0, rank: "County", holder: "Meridian Naviga
 
 ### Extend the model
 
-Add an entry to the typed `constitutions` registry in `institutions.ts`. It supplies class names, the pay schedule, the surplus allocation rule, network pricing, default rates, and the panel style. The selector, script schema, comparison tool and save validator derive their choices from this registry. Reuse an existing panel or implement a new screen in `interfaceFor` in `institutions-ui.ts`. The reconciliation tests enumerate the registry and check monthly balances under both forms of government.
+Add a court name in `stylesByRegime` and an entry to the typed `constitutions` registry in `institutions.ts`. It supplies class names, the pay schedule, the surplus allocation rule, network pricing, default rates, and the panel style. The selector, script schema, comparison tool and save validator derive their choices from this registry. Reuse an existing panel or implement a new screen in `interfaceFor` in `institutions-ui.ts`. The reconciliation tests enumerate the registry and check monthly balances under both treasury rules.
 
 ## Choose an economic system
 
@@ -294,11 +330,11 @@ Use `set_economy({migration:0})` to change one rule without resetting the rest. 
 Start with **Budget**. Compare a 30% tax rate with the starting 10%. **Compare 12 months** plays two private copies from the current month. A high tax can raise receipts and slow growth. Construction or conflict can turn a tax gain into a lower ending balance. Neither run changes the timeline. Select a rate in the Income tax row to adopt it.
 
 - **Treasury** shows the next settlement and the last 24 monthly statements. Pick cash, operating net, opening population or monthly science to change the graph. The dashed segment is a forecast. Choose an earlier month to see its receipts and expenses.
-- **Budget** sets tax, public services and lab grants per colony. In wage economies, each 10 percentage points above 10% costs one growth. Each 2 credits spent on services adds one biological growth, subject to housing. Each 2 credits spent on research adds one science before debt penalties. A treasury bond brings in 100 credits and costs 2 each month until repaid.
+- **Budget** sets tax, public services and lab grants per colony. In wage economies, each 10 percentage points above 10% costs one growth. Each 2 mana spent on services adds one biological growth, subject to housing. Each 2 mana spent on research adds one science before debt penalties. A treasury bond brings in 100 mana and costs 2 each month until repaid.
 - **Transit** compares four fares using passenger demand and seats. Multiple colonies in one system share a port. The most populous port becomes the hub. Trade districts and gardens attract riders. Higher drives and infrastructure raise capacity. Hostile ships or colonies block routes and lines suspend service if the fare cannot cover the trip.
-- **Commodity Exchange** quotes ore, food, water, energy, crystals and alloys in lots of ten. Orders move that commodity’s price for all empires until the next month. The bid and ask include dealer costs. Each empire can trade up to 12 lots of each commodity per month across purchases and sales.
+- **Commodity Exchange** quotes ore, food, water, energy, crystals and alloys in lots of ten. Energy is stored mana. One lot always costs or releases ten mana, exempt from customs. Other orders move the commodity price for all empires until the next month. Those bids and asks include dealer costs. Each empire can trade up to 12 lots of each commodity per month across purchases and sales.
 - **General Ledger** shows the latest 96 entries per empire, including scenario reserve adjustments, market trades, construction, borrowing and operating settlements. The category and period filters change the totals. Running balances always include every transaction.
-- **Census** ranks empires and the selected empire's colonies by population, growth, credits, ore or science. Colony credits include tax, local trade, grants, services, owned buildings and the owner’s garrison. Select a row to inspect that world.
+- **Census** ranks empires and the selected empire's colonies by population, growth, mana, ore or science. Colony mana include tax, local trade, grants, services, owned buildings and the owner’s garrison. Select a row to inspect that world.
 
 The forecast uses opening populations and the coming month's officer changes. The monthly close happens before new AI orders, so a ship purchase can leave less money in the treasury than the close. Operating net excludes purchases and borrowing. Negative cash or ore stops growth, reduces science and causes fleet attrition. Outstanding bonds alone do not trigger those penalties.
 
@@ -362,7 +398,7 @@ Run `node --test --test-concurrency=1 tests/sdk-4x*.test.mjs` for simulation and
 
 In **Feudalism**, choose a system or colony and an adult from your realm. A planetary lord owes homage to the system lord, who answers to the crown. When one person holds both titles, the lower title owes no separate dues.
 
-Try 40% tax and 40% levies. The lord keeps roughly 60% of the local tax base in the title’s coffers and owes 40% of the available soldiers, rounded up. Loyalty starts at 70 and stays steady at these rates. Raise tax to 60% and loyalty falls one point a month. Below 25 the lord keeps the full tax base and refuses to muster. A gift transfers 40 credits from the treasury to the fief and restores up to 20 loyalty.
+Try 40% tax and 40% levies. The lord keeps roughly 60% of the local tax base in the title’s coffers and owes 40% of the available soldiers, rounded up. Loyalty starts at 70 and stays steady at these rates. Raise tax to 60% and loyalty falls one point a month. Below 25 the lord keeps the full tax base and refuses to muster. A gift transfers 40 mana from the treasury to the fief and restores up to 20 loyalty.
 
 The contract stays with the title through succession. With inheritance enabled in a hereditary realm, **Eldest branch**, **Youngest branch** and **House seniority** determine who inherits. **Appointment** picks another active adult leader. A minor inherits under a regency and cannot muster troops.
 
@@ -371,15 +407,15 @@ The contract stays with the title through succession. With inheritance enabled i
 In **Wars**, select two realms and a defending colony. The casus belli determines what the attacker gains by enforcing demands.
 
 - **Planetary claim** transfers the colony and the defender’s works there.
-- **Punitive expedition** earns 120 credits. **Border conflict** earns 60.
-- **Vassalization** makes the defender pay 8 credits a month in homage. Tribute pauses during war between the two realms. Win an **Independence** war against your liege to end the obligation.
+- **Punitive expedition** earns 120 mana. **Border conflict** earns 60.
+- **Vassalization** makes the defender pay 8 mana a month in homage. Tribute pauses during war between the two realms. Win an **Independence** war against your liege to end the obligation.
 - **Holy war** requires different state faiths. Victory converts the colony and grants 40 renown.
 
 ### Negotiate peace
 
 Positive scores favor the attacker. The score tracks relative military strength and how it has changed since the declaration. Holding the objective adds 60 points. Otherwise, each full year costs 5 points, up to 30. Fatigue rises by 2 monthly to 100.
 
-**Enforce demands** requires a score of at least 40 after adding one third of fatigue, rounded down. For **White peace** or **Keep occupations**, the absolute score must be at most 20 plus fatigue. At 30 fatigue, either side can lead by 50 points. White peace returns the objective if the attacker holds it. Keeping occupations leaves ownership unchanged. **Attacker concedes** always succeeds and pays the defender 60 credits. Peace lifts mutual sieges and starts the agreed truce of 0 to 240 months.
+**Enforce demands** requires a score of at least 40 after adding one third of fatigue, rounded down. For **White peace** or **Keep occupations**, the absolute score must be at most 20 plus fatigue. At 30 fatigue, either side can lead by 50 points. White peace returns the objective if the attacker holds it. Keeping occupations leaves ownership unchanged. **Attacker concedes** always succeeds and pays the defender 60 mana. Peace lifts mutual sieges and starts the agreed truce of 0 to 240 months.
 
 ## Design references
 

@@ -12,7 +12,7 @@ function officeEffect(role: Role, skill: number) {
     case 'General':
       return '+' + 5 * skill + '% of base firepower for one fleet'
     case 'Governor':
-      return '+' + Math.ceil(skill / 2) + ' credits per colony each month'
+      return '+' + Math.ceil(skill / 2) + ' mana per colony each month'
     case 'Scientist':
       return '+' + Math.ceil(skill / 2) + ' science per colony each month before shortages'
     case 'Admiral':
@@ -91,7 +91,11 @@ export function initialLeaders(index: number): Leader[] {
 
 export function leadership(f: Faction, role: Role): number {
   if (f.extinct) return 0
-  return f.leaders.find(l => l.active && l.role === role)?.skill ?? 0
+  return (
+    f.leaders.find(
+      l => l.active && l.role === role && (l.person === undefined || f.airship?.passenger !== l.person),
+    )?.skill ?? 0
+  )
 }
 
 function retirement(l: Leader) {

@@ -36,7 +36,7 @@ function changes(a: unknown, b: unknown, path: Path = [], result: Change[] = [])
       return result
     }
     if (!path.length)
-      for (const key of ['archive', 'awards', 'wars'])
+      for (const key of ['archive', 'awards', 'wars', 'decade'])
         if (Object.hasOwn(a, key) && !Object.hasOwn(b, key)) result.push([[key], null])
     for (const [key, v] of Object.entries(b))
       changes((a as Record<string, unknown>)[key], v, [...path, key], result)
@@ -51,7 +51,7 @@ function apply(target: Galaxy, list: Change[]) {
   for (const [path, value] of list) {
     check(Array.isArray(path) && path.length > 0 && path.length < 12)
     const field = path[0]
-    if (path.length === 1 && (field === 'archive' || field === 'awards' || field === 'wars')) {
+    if (path.length === 1 && (field === 'archive' || field === 'awards' || field === 'wars' || field === 'decade')) {
       if (value === null) delete target[field]
       else Object.assign(target, { [field]: structuredClone(value) })
       continue
@@ -193,6 +193,13 @@ export class Timeline {
           Array.isArray(changes),
       )
       if (parent !== previous) last = history.state(parent)
+      // A pre-unification officer council was stored under "ministers".
+      // Full faction replacements are migrated by readGalaxy below.
+      for (const [path] of changes) {
+        if (path[0] !== 'factions' || typeof path[1] !== 'number' || path[2] !== 'ministers') continue
+        const f = last.factions[path[1]]
+        if (f && f.ministers === undefined && Array.isArray(f.council)) path[2] = 'council'
+      }
       const detail = describe(last, changes)
       apply(last, changes)
       const validated = readGalaxy(JSON.stringify(last))
@@ -200,7 +207,7 @@ export class Timeline {
       // financial records on replay as well as when validating the import.
       const normalized = changes.slice()
       last.factions.forEach((f, i) => {
-        if (!f.finance?.society?.institutions) {
+        if (!f.finance?.society?.institutions || (f.council === undefined && validated.factions[i]?.council !== undefined)) {
           const faction = validated.factions[i]!
           normalized.push([['factions', i], structuredClone(faction)])
           last.factions[i] = faction

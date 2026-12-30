@@ -121,7 +121,7 @@ export function setBudget(g: Galaxy, patch: Partial<Budget>) {
     g,
     f.name +
       ' set ' +
-      changes.map(([key, value]) => key + ' ' + value + (key === 'tax' ? '%' : ' cr')).join(', ') +
+      changes.map(([key, value]) => key + ' ' + value + (key === 'tax' ? '%' : ' mana')).join(', ') +
       '.',
   )
 }
@@ -160,7 +160,7 @@ export function bondIssue(g: Galaxy, action: 'Issue' | 'Repay') {
   const b = books(f)
   if (f.extinct) return 'Choose an active empire.'
   if (action === 'Repay')
-    return !b.debt ? 'No bonds outstanding.' : f.credits < 100 ? 'Repayment needs 100 credits.' : ''
+    return !b.debt ? 'No bonds outstanding.' : f.credits < 100 ? 'Repayment needs 100 mana.' : ''
   if (action !== 'Issue') return 'Choose Issue or Repay.'
   if (!g.systems.some(s => s.planets.some(p => p.owner === g.player))) return 'A colony must back new bonds.'
   if (b.debt >= 1000) return 'All ten bonds are outstanding.'
@@ -205,6 +205,7 @@ export function market(g: Galaxy, good: Commodity = 'Ore', plans?: Plan[]) {
       orders += society(f).orders[good]
     }
   }
+  if (good === 'Energy') return { supply, demand, orders, bid: 10, ask: 10, price: () => 10 }
   const floor = { Ore: 12, Food: 7, Water: 5, Energy: 10, Crystals: 22, Alloys: 30 }[good]
   const base = floor + Math.round((24 * (demand + 1)) / (supply + demand + 2))
   const price = (offset: number) => Math.max(6, Math.min(60, base + orders + offset))
@@ -224,7 +225,8 @@ export function quoteGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lot
   for (let i = 0; i < lots; i++) credits += buy ? -price(i) - 1 : price(-i - 1) - 1
   // A protected port charges external handling fees on imports and secures
   // a one-credit export premium. Both quotes still pay the dealer spread.
-  const customs = policy(f).trade === 'Mercantilism' ? (buy ? -4 : 1) * lots : 0
+  if (good === 'Energy') credits = (buy ? -10 : 10) * lots
+  const customs = good !== 'Energy' && policy(f).trade === 'Mercantilism' ? (buy ? -4 : 1) * lots : 0
   credits += customs
   const units = (buy ? 10 : -10) * lots
   const issue = f.extinct
@@ -232,7 +234,7 @@ export function quoteGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lot
     : lots + volume > limits.lots
       ? 'Monthly limit of 12 lots for this commodity.'
       : buy && f.credits + credits < 0
-        ? 'Insufficient credits.'
+        ? 'Insufficient mana.'
         : !buy && stock + units < 0
           ? 'Insufficient ' + good.toLowerCase() + '.'
           : Math.max(f.credits + credits, stock + units) > limits.balance
@@ -273,7 +275,7 @@ export function dealGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lots
       good.toLowerCase() +
       ' for ' +
       Math.abs(credits) +
-      ' credits.',
+      ' mana.',
   )
   return { good, credits, units }
 }
@@ -354,7 +356,7 @@ export function transit(g: Galaxy, id: number, ports: Port[], fare: number) {
 }
 
 function reserve(n: number) {
-  if (!Number.isInteger(n)) throw Error('Use whole credits and ore.')
+  if (!Number.isInteger(n)) throw Error('Use whole mana and ore.')
   return Math.min(limits.balance, Math.max(-limits.balance, n))
 }
 

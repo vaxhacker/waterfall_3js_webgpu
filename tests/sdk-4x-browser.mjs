@@ -15,7 +15,8 @@ async function open(page, title) {
   await button(page, 'Apps').click()
   const launcher = page.getByRole('dialog', { name: 'Apps' })
   await launcher.getByLabel('Find an app').fill(title)
-  await launcher.getByRole('button').filter({ hasText: title }).first().click()
+  // Other apps can mention this title in their descriptions.
+  await launcher.getByRole('button', { name: new RegExp('^' + title) }).first().click()
   await page.getByRole('region', { name: title, exact: true }).waitFor()
 }
 
@@ -64,6 +65,7 @@ export async function fourXChecks(page, mobile) {
   assert.equal(world(await desk(page)).surface, undefined)
   await button(planet, 'Close Planet Simulator').click()
   for (let i = 0; i < 3; i++) await button(page, 'Undo').click()
+  await perspectiveChecks(page,mobile)
   assert.deepEqual((await desk(page)).game, start.game)
   const wallpaper = page.locator('canvas#wallpaper')
   const choose = async (x, y) => {
@@ -71,6 +73,12 @@ export async function fourXChecks(page, mobile) {
     else await page.mouse.click(x, y)
   }
   await choose(start.point.x, start.point.y)
+  const sheet = page.getByRole('complementary', { name: 'Map selection' })
+  await sheet.waitFor()
+  await sheet.locator('[data-world="1"]').click()
+  assert.deepEqual((await desk(page)).selection, [start.selection[0], 1])
+  assert.equal((await desk(page)).step, start.step)
+  await button(sheet, 'System board').click()
   const system = page.locator('#desktop-system')
   await system.locator('[data-site="0"]').waitFor()
   await button(system,'Hex grid').click()
@@ -129,7 +137,7 @@ export async function fourXChecks(page, mobile) {
   await open(page, 'Event Viewer')
   const events = page.locator('#desktop-events')
   await events
-    .getByText(/ran a deficit in credits/)
+    .getByText(/ran a deficit in mana/)
     .first()
     .waitFor()
   assert.ok(await events.locator('row-table').isVisible())
@@ -222,10 +230,10 @@ export async function fourXChecks(page, mobile) {
   assert.deepEqual((await desk(page)).game, balance)
   await open(page, 'Political Economy')
   const politics=page.locator('#desktop-politics')
-  await button(politics, 'Marxism').click()
+  await button(politics, 'Commune of Trades').click()
   await button(politics.getByRole('group',{name:'Bloc 1'}),'Research').click()
   await politics.getByText('Research leads',{exact:true}).waitFor()
-  await button(politics,'Capitalism').click()
+  await button(politics,'Merchant Houses').click()
   await politics.getByLabel('Owner share %').waitFor()
   await button(politics,'Hereditary').click()
   const configured=await desk(page)
@@ -241,6 +249,7 @@ export async function fourXChecks(page, mobile) {
   await courtAndWarChecks(page)
   await designerChecks(page)
   await genealogyChecks(page)
+  await decadeChecks(page)
   console.log(
     '4XSimulator',
     mobile ? 'phone' : 'desktop',
@@ -261,6 +270,19 @@ async function medievalChecks(page,mobile){
    await page.mouse.move(width/2+dx,height/2+dy,{steps:3})
    await page.mouse.up({button})
  }
+ await buttonIn('Pivot').click()
+ await drag('left',65,83)
+ await page.waitForFunction(()=>window.fourXSimulator.bridge.map.tilt<0)
+ await page.keyboard.press('f')
+ await page.waitForFunction(()=>Math.abs(window.fourXSimulator.bridge.position(window.fourXSimulator.system).x-innerWidth/2)<1)
+ await drag('left',40,50)
+ await buttonIn('Pivot').click()
+ await buttonIn('Desktop').click()
+ await canvas.focus()
+ await page.keyboard.press('Home')
+ await drag('middle',-46,25)
+ await page.waitForFunction(()=>window.fourXSimulator.bridge.map.angle<0)
+ await page.keyboard.press('Home')
  await drag('right',0,139)
  await page.waitForFunction(()=>window.fourXSimulator.bridge.map.tilt<-.22)
  await drag('right',0,-180)
@@ -379,6 +401,65 @@ async function realmChecks(page){
   console.log('Foreign ruler, pop changes, local ledger, illustrated climate and undo passed')
 }
 
+// Mara has played strategy games for years. She takes a rival seat, checks
+// its home world, dispatches a fleet, then rewinds without opening an editor.
+export async function perspectiveChecks(page,mobile) {
+  const before = await desk(page)
+  const seat = page.getByLabel('Perspective', { exact: true })
+  const quick = page.locator('.quick')
+  const sheet = page.locator('.selection')
+  const touch = mobile && await page.evaluate(()=>navigator.maxTouchPoints>0)
+  const click = el => touch ? el.tap() : el.click()
+  const showList = async () => {
+    if (!await quick.isVisible()) await click(button(page,'Planets & fleets'))
+  }
+  await seat.selectOption('1')
+  const command = await desk(page)
+  assert.equal(command.game.observer,false)
+  assert.equal(command.game.player,1)
+  const [star, world] = command.selection
+  const colony = command.game.systems[star].planets[world]
+  assert.equal(colony.owner,1)
+  await sheet.getByText(colony.name,{exact:true}).waitFor()
+  await page.waitForFunction(() => {
+    const d=window.fourXSimulator
+    const p=d.bridge.position(d.system)
+    const rect=d.shadowRoot.querySelector('.selection').getBoundingClientRect()
+    return p && (p.x<rect.left-15 || p.y<rect.top-15)
+  })
+  await click(button(sheet,'Close selection'))
+  await showList()
+  const owned = command.game.systems.flatMap(s=>s.planets.filter(p=>p.owner===1))
+  assert.equal(await quick.locator('.destination').count(),owned.length)
+  await click(quick.locator('.destination').first())
+  await click(button(sheet,'Enter orbit'))
+  await click(button(page,'Close Planet Orbit'))
+  assert.equal((await desk(page)).step,command.step)
+  await showList()
+  await click(quick.getByRole('button',{name:/^Fleets/}))
+  const fleet = command.game.fleets.find(f=>f.owner===1)
+  await click(quick.locator('.destination').first())
+  const lane = command.game.links.find(link=>link.includes(fleet.at))
+  const target = lane.find(k=>k!==fleet.at)
+  await click(button(sheet,'Choose destination on map'))
+  const point = await page.evaluate(i=>window.fourXSimulator.bridge.position(i),target)
+  if(touch) await page.touchscreen.tap(point.x,point.y)
+  else await page.mouse.click(point.x,point.y)
+  await page.waitForFunction(({id,target})=>window.fourXSimulator.game.fleets.find(f=>f.id===id)?.path.at(-1)===target,{id:fleet.id,target})
+  await click(button(page,'Undo'))
+  assert.deepEqual((await desk(page)).game,command.game)
+  await sheet.getByLabel('Send fleet to').selectOption(String(target))
+  assert.deepEqual((await desk(page)).game.fleets.find(f=>f.id===fleet.id).path,[target])
+  await click(button(page,'Undo'))
+  assert.deepEqual((await desk(page)).game,command.game)
+  await seat.selectOption('-1')
+  assert.equal((await desk(page)).game.observer,true)
+  await click(button(page,'Undo'))
+  await click(button(page,'Undo'))
+  assert.deepEqual((await desk(page)).game,before.game)
+  console.log('Perspective, planet bar, fleet destination and rewind passed')
+}
+
 async function courtAndWarChecks(page){
   const before=(await desk(page)).game
   await open(page,'Space Tournaments')
@@ -485,8 +566,8 @@ async function designerChecks(page) {
   assert.equal((await desk(page)).game.turn, start.turn + 12)
   await button(page, 'Undo').click()
   await clock.getByLabel('Pause when', { exact: true }).selectOption('1')
-  await clock.getByLabel('Credits below').fill('1000000000')
-  await clock.getByLabel('Credits below').press('Tab')
+  await clock.getByLabel('Mana below').fill('1000000000')
+  await clock.getByLabel('Mana below').press('Tab')
   await clock.getByRole('button', { name: /Run until/ }).click()
   await clock.getByRole('status').waitFor()
   assert.equal((await desk(page)).game.turn, start.turn + 1)
@@ -620,4 +701,66 @@ export async function workspaceChecks(page) {
   await button(menu,'Close Garrisons window').click()
   assert.ok(await garrisons.count() === 0 && await graphics.count() === 0)
   assert.deepEqual(await desk(page), initial)
+}
+
+async function decadeChecks(page) {
+  const before = await desk(page)
+  await open(page, 'First Decade')
+  const court = page.locator('#desktop-decade')
+  await button(court, 'Begin First Decade').click()
+  await court.getByText(/^Petition 1 of 10/).waitFor()
+  await court.locator('header').getByText(/^1600 · 01/).waitFor()
+  const opening = await desk(page)
+  assert.equal(opening.game.seed, 7329)
+  assert.equal(opening.game.player, opening.game.decade.realm)
+  assert.equal(opening.game.observer, false)
+  assert.equal(opening.game.turn, 0)
+  assert.equal(opening.game.factions[0].finance.debt, 600)
+
+  // Closing the window does not answer the pending petition or let time skip it.
+  await button(court, 'Close First Decade').click()
+  await button(page, 'Play simulation').click()
+  await button(court, 'Lease the customs house').waitFor()
+  assert.equal((await desk(page)).step, opening.step)
+  assert.equal(await page.evaluate(() => window.fourXSimulator.speed), 0)
+  await button(court, 'Lease the customs house').click()
+  await court.getByText(/Next petition · 1601 · 01/).waitFor()
+  const progress = court.getByRole('progressbar', { name: 'Petitions answered' })
+  assert.equal(await progress.getAttribute('aria-valuenow'), '1')
+  const ruled = await desk(page)
+  assert.deepEqual(ruled.game.decade.answers, [0])
+  assert.equal(ruled.game.factions[0].finance.debt, 400)
+  const search = court.getByLabel('Search chronicle')
+  await search.fill('LEASE')
+  await court.locator('ol li').filter({ hasText: 'Lease the customs house' }).waitFor()
+  await search.fill('no such ruling')
+  await court.getByText('No entries match your search.').waitFor()
+  await button(court, 'Clear').click()
+  assert.equal(await court.locator('ol li').count(), ruled.game.decade.chronicle.length)
+  assert.equal((await desk(page)).step, ruled.step)
+  await button(court, 'Close First Decade').click()
+
+  // Even a ten-year jump must stop at the next annual audience.
+  await button(page, 'Simulation').click()
+  const clock = page.locator('#desktop-time')
+  await button(clock, '10 years').click()
+  await court.getByText(/^Petition 2 of 10/).waitFor()
+  await court.locator('header').getByText(/^1601 · 01/).waitFor()
+  const next = await desk(page)
+  assert.equal(next.game.turn, 12)
+  assert.equal(await page.evaluate(() => window.fourXSimulator.speed), 0)
+  await button(court, 'Open the royal kitchens').click()
+  const funded = await desk(page)
+  assert.equal(funded.game.factions[0].finance.budget.services, 4)
+  await button(court, 'Advance to next petition').click()
+  await court.getByText(/^Petition 3 of 10/).waitFor()
+  assert.equal((await desk(page)).game.turn, 24)
+  assert.equal(await page.evaluate(() => window.fourXSimulator.speed), 0)
+  await button(court, 'Close First Decade').click()
+  await button(clock, 'Close Simulation').click()
+  for (const prior of [funded, next, ruled, opening, before]) {
+    await button(page, 'Undo').click()
+    assert.deepEqual((await desk(page)).game, prior.game)
+  }
+  console.log('First Decade, chronicle, annual pause and return to the original galaxy passed')
 }

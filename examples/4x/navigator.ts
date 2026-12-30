@@ -1,3 +1,4 @@
+import { contact } from '@4xsimulator/sdk/perspective'
 import { css, html } from 'lit'
 import type { Bridge } from '@4xsimulator/sdk/bridge'
 import { owner, type Desk, type Galaxy } from '@4xsimulator/sdk/model'
@@ -100,8 +101,8 @@ export function paintOverview(
   c.stroke()
 
   const dense = g.systems.length > 100
-  for (const s of g.systems) {
-    const faction = g.factions[owner(s)]
+  for (const [i,s] of g.systems.entries()) {
+    const faction = contact(g,i) ? g.factions[owner(s)] : undefined
     c.beginPath()
     c.arc(x(s), y(s), faction ? (dense ? 2 : 2.7) : dense ? 1 : 1.4, 0, tau)
     c.fillStyle = faction?.color ?? '#b7cade'

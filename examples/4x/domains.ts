@@ -3,7 +3,8 @@ import { note, type Galaxy, type Faction } from '@4xsimulator/sdk/model'
 export const ministries = ['Steward', 'Archmage', 'Marshal', 'High admiral'] as const
 export const vocations = ['Governor', 'Scientist', 'General', 'Admiral'] as const
 export function seats(f: Faction) {
-  return f.ministers ?? vocations.map(role => f.leaders.find(l => l.role === role && l.active)?.person ?? -1)
+  if (Array.isArray(f.council)) return f.council
+  return vocations.map(role => f.leaders.find(l => l.role === role && l.active)?.person ?? -1)
 }
 export function minister(f: Faction, seat: number) {
   const id = seats(f)[seat]
@@ -19,8 +20,8 @@ export function appointMinister(g: Galaxy, id: number, seat: number, person: num
   if (!f || !ministries[seat] || f.extinct) throw Error('Choose a living realm and office.')
   const l = f.leaders.find(l => l.person === person)
   if (person !== -1 && !l) throw Error('Choose an officer from this realm.')
-  f.ministers = seats(f).map(n => (n === person ? -1 : n))
-  f.ministers[seat] = person
+  f.council = seats(f).map(n => (n === person ? -1 : n))
+  f.council[seat] = person
   note(g, f.name + ' · ' + ministries[seat] + ' · ' + (l?.name ?? 'Seat vacated'))
 }
 export function capital(g: Galaxy, id: number): [number, number] | undefined {
@@ -35,8 +36,10 @@ export function capital(g: Galaxy, id: number): [number, number] | undefined {
 export function moveCapital(g: Galaxy, system: number, planet: number) {
   const p = g.systems[system]?.planets[planet]
   if (!p || p.owner < 0) throw Error('Choose a settled world.')
-  g.factions[p.owner]!.capital = [system, planet]
-  note(g, p.name + ' became the capital of ' + g.factions[p.owner]!.name)
+  const f = g.factions[p.owner]!
+  f.council ??= 'auto'
+  f.capital = [system, planet]
+  note(g, p.name + ' became the capital of ' + f.name)
 }
 export function lordship(g: Galaxy, system: number, id: number) {
   return g.archive?.titles.find(t => t.realm === id && t.seat === system && t.world === -1)
@@ -88,7 +91,8 @@ export function syncDomains(g: Galaxy) {
     const c = capital(g, id)
     if (c) f.capital = c
     else delete f.capital
-    if (f.ministers) f.ministers = f.ministers.map(n => (f.leaders.some(l => l.person === n) ? n : -1))
+    f.council ??= 'auto'
+    if (f.council !== 'auto') f.council = f.council.map(n => (f.leaders.some(l => l.person === n) ? n : -1))
     if (
       f.visits &&
       (f.extinct ||

@@ -181,7 +181,7 @@ export function designerApp(d: Desk, onSelect: (id: number) => void): DesktopApp
         ${token(v, i, 38)}<span>${v.name}<small style="display:block">${v.climate}</small></span></button>`,
         )}</div>
         <div class="card"><strong>${p.name} · ${p.climate}</strong>
-        <p>The founding species is native to this climate. Start with 12 residents, 300 credits, 200 ore, a court and one fleet.</p>
+        <p>The founding species is native to this climate. Start with 12 residents, 300 mana, 200 ore, a court and one fleet.</p>
         <p>Design your banner, government, species and policy next. The galaxy stays paused.</p></div>
         <button class="primary" ?disabled=${!isName(name.trim())} @click=${establish}>Found empire</button>`
         }

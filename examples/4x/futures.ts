@@ -229,7 +229,7 @@ export function panel(d: Desk, realm: () => number): () => unknown {
       if (amount !== budget[key]) changes[key] = amount
       return choose(
         label,
-        rates.map(n => n + (key === 'tax' ? '%' : ' cr')),
+        rates.map(n => n + (key === 'tax' ? '%' : ' mana')),
         rates.indexOf(amount),
         i => {
           draft = { id, seed: g.seed, values: { ...values, [key]: rates[i]! } }
@@ -245,7 +245,7 @@ export function panel(d: Desk, realm: () => number): () => unknown {
         : ''
     return html`<div class="card">
       <h3>Trial budget</h3>
-      <small>Current · ${wageFree ? 'No wage tax' : budget.tax + '% tax'} · ${budget.services} cr services · ${budget.grants} cr lab grants</small>
+      <small>Current · ${wageFree ? 'No wage tax' : budget.tax + '% tax'} · ${budget.services} mana services · ${budget.grants} mana lab grants</small>
       <div class="row">${controls}</div>
       <small>Services and grants cost credits per colony each month.</small>
       <div class="row">${[1, 3, 5].map(

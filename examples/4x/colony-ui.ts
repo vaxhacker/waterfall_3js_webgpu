@@ -18,9 +18,9 @@ export function podPanel(d: Desk) {
     sealed = !liveable(p, f)
   const landing = (id?: number) => d.edit(g => settlePod(g, i, j, g.player, id, sealed))
   return html`<div class="card"><h3>${geology(p).name} · Unclaimed</h3>
- <p>${f.name} · 12 settlers · ${sealed ? 'Sealed habitat required (+60 credits, 40 ore)' : 'Compatible climate'}</p>
+ <p>${f.name} · 12 settlers · ${sealed ? 'Sealed habitat required (+60 mana, 40 ore)' : 'Compatible climate'}</p>
  ${g.fleets.filter(v => v.owner === g.player && v.at === i && v.pods).map(v => html`<button @click=${() => landing(v.id)}>Land pod · ${v.name} (${v.pods})</button>`)}
- <button ?disabled=${f.extinct} @click=${() => landing()}>Buy & land ${sealed ? 'sealed ' : ''}pod · ${c.credits + (sealed ? 60 : 0)} credits · ${c.ore + (sealed ? 40 : 0)} ore</button>
+ <button ?disabled=${f.extinct} @click=${() => landing()}>Buy & land ${sealed ? 'sealed ' : ''}pod · ${c.credits + (sealed ? 60 : 0)} mana · ${c.ore + (sealed ? 40 : 0)} ore</button>
  <button @click=${() => d.open?.('starships')}>Transport pods</button></div>`
 }
 export function governor(d: Desk) {
@@ -73,7 +73,7 @@ export function colonyPanel(d: Desk) {
   })
   return html`<div class="card"><h2>${terrain.name} · ${p.climate}</h2>
  <svg aria-label="Surface sectors" viewBox="0 0 380 352" style="display:block;width:100%;max-width:372px;margin:auto">${tiles}</svg>
- ${owner < 0 ? html`<p>Settle the planet to open the construction queue.</p>` : html`<small>${spots(p)} building sites · Clear a blocker for a site and 10 housing. Clearance costs 18 credits and 8 ore for 2 months, or 26 credits and 14 ore for 3 months.</small>`}</div>
+ ${owner < 0 ? html`<p>Settle the planet to open the construction queue.</p>` : html`<small>${spots(p)} building sites · Clear a blocker for a site and 10 housing. Clearance costs 18 mana and 8 ore for 2 months, or 26 mana and 14 ore for 3 months.</small>`}</div>
  ${
    owner < 0
      ? null
@@ -101,10 +101,10 @@ export function colonyPanel(d: Desk) {
          : item.ore
            ? '+' + item.ore + ' ore'
            : item.credits
-             ? '+' + item.credits + ' credits'
+             ? '+' + item.credits + ' mana'
              : 'Life support'
      return html`<div class="card"><div class="row"><strong>${k}</strong><button ?disabled=${q.some(v => v.kind === k)} @click=${() => d.edit(g => (built ? improve(g, i, j, k, true, owner) : enqueue(g, i, j, k)))}>${built ? 'Remove' : 'Queue ' + k}</button></div>
- <small>${built ? 'Installed' : c.months + ' mo · ' + c.credits + ' credits · ' + c.ore + ' ore'} · ${effect} · −${item.cost} credits / month</small></div>`
+ <small>${built ? 'Installed' : c.months + ' mo · ' + c.credits + ' mana · ' + c.ore + ' ore'} · ${effect} · −${item.cost} mana / month</small></div>`
    })}`
  }`
 }

@@ -26,6 +26,7 @@ export function scriptFromJSON(source: string) {
     .join(';')
 }
 export function replaceGalaxy(draft: Galaxy, next: Galaxy) {
+  delete draft.decade
   delete draft.wars
   delete draft.awards
   delete draft.archive

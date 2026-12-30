@@ -154,7 +154,7 @@ export function feudalApps(d: Desk): DesktopApp[] {
     const consequence = [
       held ? 'Return ' + p!.name + ' to ' + b.name + '.' : 'End the war without payments or transfers.',
       a.name + ' · ' + rewards[w.cause],
-      a.name + ' pays 60 credits to ' + b.name + '.',
+      a.name + ' pays 60 mana to ' + b.name + '.',
       'Each realm keeps the worlds it currently holds.',
     ][offer]
     const settle = (force: boolean) => {

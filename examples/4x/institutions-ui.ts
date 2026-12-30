@@ -10,6 +10,7 @@ import { buttons, figures, flow, signed, track } from '@4xsimulator/sdk/finance-
 import { empire } from '@4xsimulator/sdk/society-ui'
 import { profiles, society, supplyPlans, type Plan } from '@4xsimulator/sdk/society'
 import {
+  stylesByRegime,
   castes,
   charter,
   constitution,
@@ -47,9 +48,9 @@ function splitBar(t: Totals) {
   const labels = ['Public', 'Titled', 'Owners', 'Council / fund']
   const colors = ['#85d5ff', '#ffcd81', '#f8a6c1', '#73e4be']
   return html`<div class="stack">
-    <div class="ticker"><h3>Commercial surplus</h3><b>${fmt(t.gross)} cr</b></div>
+    <div class="ticker"><h3>Commercial surplus</h3><b>${fmt(t.gross)} mana</b></div>
     <div style="display:flex;border-radius:3px;height:12px;overflow:hidden;background:#abc4de26">
-      ${amounts.map((n, i) => html`<span title=${labels[i] + ' · ' + n + ' cr'} style="flex:${n};background:${colors[i]}"></span>`)}
+      ${amounts.map((n, i) => html`<span title=${labels[i] + ' · ' + n + ' mana'} style="flex:${n};background:${colors[i]}"></span>`)}
     </div>
     <div class="ticker">${amounts.map((n, i) => html`<small style="color:${colors[i]}">${labels[i]} ${fmt(n)}</small>`)}</div></div>`
 }
@@ -64,7 +65,7 @@ function council(d: Desk, plan: Plan) {
       ${buttons(d, 'Bloc ' + (i + 1), mandates, mandates.indexOf(v.ballot[i]), j => d.edit(g => vote(g, i, mandates[j]!)))}`,
     )}
     ${flow(mandates.map((m, i) => [m, plan.result.counts[i]!]))}
-    <small>Dividends return surplus to residents. Clinics add one growth at two credits per colony. Research converts each two credits into one science.</small>
+    <small>Dividends return surplus to residents. Clinics add one growth at two mana per colony. Research converts every 2 mana into one science.</small>
   </div>`
 }
 function interfaceFor(d: Desk, plan: Plan) {
@@ -91,39 +92,39 @@ function interfaceFor(d: Desk, plan: Plan) {
       return html`${council(d, plan)}${automation}`
     case 'investor':
       return html`<div class="card">
-      <div class="ticker"><h3>Distribution to capital</h3><strong>${fmt(t.investors + t.fees)} cr</strong></div>
+      <div class="ticker"><h3>Distribution to capital</h3><strong>${fmt(t.investors + t.fees)} mana</strong></div>
       ${flow([
         ['Dividends to owners', t.investors],
         ['Housing rent', t.fees],
         ['Public share', t.public],
       ])}
       ${board}${rate('fee', 'Housing rent index')}
-      <small>Wages by tier · 2 / 5 / 10 cr. Automation raises throughput and reduces production jobs.</small></div>`
+      <small>Wages by tier · 2 / 5 / 10 mana. Automation raises throughput and reduces production jobs.</small></div>`
     case 'fund':
       return html`<div class="card">
-      <div class="ticker"><h3>The dividend statement</h3><b class="${t.dividend >= t.fees ? 'gain' : 'loss'}">${signed(t.dividend - t.fees)} cr</b></div>
+      <div class="ticker"><h3>Accounts of the trustees</h3><b class="${t.dividend >= t.fees ? 'gain' : 'loss'}">${signed(t.dividend - t.fees)} mana</b></div>
       ${flow([
         ['Social dividend', t.dividend],
-        ['Subscriptions', -t.fees],
+        ['Engine dues', -t.fees],
       ])}
-      <p>${t.dividend > 0 && t.fees > t.dividend ? 'Subscription charges consume the entire payout and reach into wages.' : 'Compare the common payout with the fees residents actually pay.'}</p>
-      <div class="grid">${automation}${rate('capture', 'Trustee share %')}</div>${rate('fee', 'Subscription index')}
+      <p>${t.dividend > 0 && t.fees > t.dividend ? 'Engine dues consume the entire payout and reach into wages.' : 'Compare the common payout with the fees residents actually pay.'}</p>
+      <div class="grid">${automation}${rate('capture', 'Trustee share %')}</div>${rate('fee', 'Engine dues index')}
       <button @click=${() => d.edit(g => reform(g, { capture: 0, fee: 0 }))}>Make access universal</button></div>`
     case 'platform':
       return html`<div class="card">
-      <h3>Identity network</h3>
-      ${figures(['Paid licenses', t.workers - t.excluded], ['Locked out', t.excluded], ['Owner income', t.fees + t.investors])}
+      <h3>The register of seals</h3>
+      ${figures(['Sealed', t.workers - t.excluded], ['Struck off', t.excluded], ['Owner income', t.fees + t.investors])}
       ${track(t.workers - t.excluded, t.workers)}
-      <p>One login controls work and services. License prices rise with colony size until 200 residents.</p>
-      ${board}${rate('fee', 'License index')}</div>`
+      <p>An engine seal opens every countinghouse. The barons raise the toll as towns grow, up to 200 residents.</p>
+      ${board}${rate('fee', 'Seal toll')}</div>`
     case 'franchise':
       return html`<div class="card">
-      <h3>Private city invoice</h3>
-      ${['Road tolls', 'Water franchise', 'Emergency cover'].map((label, i) => html`<div class="ticker"><span>${label}</span><b class="mono">${fmt(Math.floor(t.billed / 3) + (i < t.billed % 3 ? 1 : 0))} cr</b></div>`)}
-      <div class="ticker statement"><b>Unpaid charges</b><b class="loss">${fmt(t.billed - t.fees)} cr</b></div>
+      <h3>Burgess’s account</h3>
+      ${['Road tolls', 'Water rights', 'Fire watch'].map((label, i) => html`<div class="ticker"><span>${label}</span><b class="mono">${fmt(Math.floor(t.billed / 3) + (i < t.billed % 3 ? 1 : 0))} mana</b></div>`)}
+      <div class="ticker statement"><b>Unpaid charges</b><b class="loss">${fmt(t.billed - t.fees)} mana</b></div>
       ${fees}${board}
       <button @click=${() => d.edit(g => setBudget(g, { tax: 0, services: 0 }))}>Abolish income tax and public services</button>
-      <p>Income tax ${f.finance!.budget.tax}% · public services ${f.finance!.budget.services} cr per colony. The Budget app can restore either.</p></div>`
+      <p>Income tax ${f.finance!.budget.tax}% · public services ${f.finance!.budget.services} mana per colony. The Budget app can restore either.</p></div>`
     case 'company':
       return html`<div class="card"><h3>Letters patent</h3>
       ${figures(['Held colonies', plan.colonies.filter(c => c.p.charter).length], ['Title income', t.companies], ['Directors', t.investors])}
@@ -156,7 +157,8 @@ function politicalApp(d: Desk): DesktopApp {
     title: 'Political Economy',
     icon: 'sliders',
     width: 478,
-    description: 'Compare capitalism, Marxism, monarchy, mercantilism, castes and platform societies.',
+    description:
+      'Compare the purse of the Crown, merchant houses, communes, free ports and the Iron Demesne.',
     closed() {
       comparison = undefined
     },
@@ -174,23 +176,30 @@ function politicalApp(d: Desk): DesktopApp {
           f.extinct
             ? html`<small>Choose an active empire.</small>`
             : html`
-        ${buttons(d, 'Constitution', regimes, regimes.indexOf(v.regime), i => d.edit(v => reform(v, { regime: regimes[i]! })))}
+        ${buttons(
+          d,
+          'Constitution',
+          regimes.map(r => stylesByRegime[r]),
+          regimes.indexOf(v.regime),
+          i => d.edit(v => reform(v, { regime: regimes[i]! })),
+        )}
         <div class="ticker"><h2 style="margin:0;color:var(--mark)">${profile.banner}</h2><small>${date(g.turn + 1)}</small></div>
         <div style="border-left:3px solid var(--mark);padding-left:10px;line-height:1.45;font:italic 16px/1.4 Georgia,serif">${profile.critique}</div>
         ${splitBar(t)}
         ${interfaceFor(d, plan)}
         <div class="card">
-          <h3>Government</h3>
+          <h3>Authority · ${f.government}</h3>
+          <small>Government determines who rules. Realm Civics are lasting charters. Ruler Civics are personal privileges. The constitution above divides the surplus.</small>
           ${buttons(d, 'Government', governments, governments.indexOf(v.government), i => d.edit(g => reform(g, { government: governments[i]! })))}
           ${
             v.government === 'Monarchy'
               ? html`${nameField('Royal house', v.dynasty, dynasty => d.edit(g => reform(g, { dynasty })))}
-            <p>${v.dynasty} takes the first fifth of each colony’s commercial surplus, rounded up. ${fmt(t.crown)} cr goes to the royal purse next month.</p>`
+            <p>${v.dynasty} takes the first fifth of each colony’s commercial surplus, rounded up. ${fmt(t.crown)} mana goes to the royal purse next month.</p>`
               : nothing
           }
           <h3>Trade policy</h3>
           ${buttons(d, 'Trade policy', customs, customs.indexOf(v.trade), i => d.edit(g => reform(g, { trade: customs[i]! })))}
-          <p>Protected ports charge 4 cr per import lot and earn 1 extra cr per export lot. A protected seller earns 7 cr from an open trade partner. A protected partner pays only 3 cr.</p>
+          <p>Protected ports charge 4 mana per import lot and earn 1 extra mana per export lot. Energy transfers are exempt. A protected seller earns 7 mana from an open trade partner. A protected partner pays only 3 mana.</p>
           <h3>Class mobility</h3>
           ${buttons(d, 'Class mobility', castes, castes.indexOf(v.caste), i => d.edit(g => reform(g, { caste: castes[i]! })))}
           <small>${v.caste === 'Hereditary' ? 'Inherited castes keep their class shares. Training cannot move anyone between tiers.' : 'Local follows Economic Systems. Open allows at least two class transfers per colony.'} Current limit ${workingRules(f).training}.</small>
@@ -199,7 +208,7 @@ function politicalApp(d: Desk): DesktopApp {
           <h3>Run the same year twice</h3>
           <label>Alternative constitution${indexedSelect(
             { label: 'Alternative constitution' },
-            regimes,
+            regimes.map(r => stylesByRegime[r]),
             regimes.indexOf(other),
             i => {
               other = regimes[i]!
@@ -213,7 +222,7 @@ function politicalApp(d: Desk): DesktopApp {
           }}>Compare constitutions</button>
           ${
             sample
-              ? html`<div class="journal"><span>Year end</span><b>Current</b><b>${other}</b>
+              ? html`<div class="journal"><span>Year end</span><b>Current</b><b>${stylesByRegime[other]}</b>
             ${[
               'Population',
               'Treasury',
@@ -260,26 +269,26 @@ function householdApp(d: Desk): DesktopApp {
       const dx = 344 / Math.max(history.length, 1)
       return html`<section class="instrument finance" data-panel="households" style="--mark:${profile.accent};--plate:#172d39">
         ${empire(d)}
-        <div class="ticker"><h3>${v.regime} · ${date(g.turn + 1)}</h3><small>Next month</small></div>
+        <div class="ticker"><h3>${stylesByRegime[v.regime]} · ${date(g.turn + 1)}</h3><small>Next month</small></div>
         ${figures(['Take-home', t.net], ['Fees paid', t.fees], ['Priced out', t.excluded])}
         <div class="card">
-          <div class="ticker"><h3>Who gets paid?</h3><small>Credits</small></div>
+          <div class="ticker"><h3>Who gets paid?</h3><small>Mana</small></div>
           ${flow([
             ['Gross wages', t.wages],
             ['Social dividend', t.dividend],
             ['Income tax', -t.taxes],
             [profile.service, -t.fees],
           ])}
-          <div class="ticker statement"><b>After tax and fees</b><strong>${fmt(t.net)} cr</strong></div>
-          <small>Private charges consume ${Math.round((100 * t.fees) / Math.max(1, t.net + t.fees))}% of disposable earnings. ${fmt(t.billed - t.fees)} cr remains unpaid.</small>
+          <div class="ticker statement"><b>After tax and fees</b><strong>${fmt(t.net)} mana</strong></div>
+          <small>Private charges consume ${Math.round((100 * t.fees) / Math.max(1, t.net + t.fees))}% of disposable earnings. ${fmt(t.billed - t.fees)} mana remains unpaid.</small>
         </div>
         <div class="card">
           <div class="ticker"><h3>${v.caste === 'Hereditary' ? 'Castes' : 'Classes'} · net income</h3><small>${t.displaced} jobs automated</small></div>
           ${rows.map(
             (r, i) => html`<div class="stack">
-            <div class="ticker"><b>${classes[i]} · ${fmt(r.count)}</b><b class="amount">${fmt(r.net)} cr</b></div>
+            <div class="ticker"><b>${classes[i]} · ${fmt(r.count)}</b><b class="amount">${fmt(r.net)} mana</b></div>
             <span style="color:${['#88e9d2', '#8cc5ff', '#ffcd89'][i]}">${track(r.net, t.net)}</span>
-            <div class="ticker"><small>${r.count ? (r.net / r.count).toFixed(2) : '0'} cr per member · ${fmt(r.fees)} cr fees</small>
+            <div class="ticker"><small>${r.count ? (r.net / r.count).toFixed(2) : '0'} mana per member · ${fmt(r.fees)} mana fees</small>
             <small class=${r.excluded ? 'danger' : ''}>${fmt(r.excluded)} priced out</small></div></div>`,
           )}
         </div>
@@ -295,7 +304,7 @@ function householdApp(d: Desk): DesktopApp {
             ${history.map((row, i) => {
               const h = (76 * row.totals[key]) / ceiling
               return svg`<rect x=${3 + dx * i} y=${80 - h} width=${Math.max(2, dx - 3)} height=${h} rx="2" fill="var(--mark)">
-                <title>${date(row.turn)} · ${row.regime} · ${fmt(row.totals[key])}</title></rect>`
+                <title>${date(row.turn)} · ${stylesByRegime[row.regime]} · ${fmt(row.totals[key])}</title></rect>`
             })}
           </svg><div class="ticker"><small>${date(history[0]!.turn)}</small><small>Peak ${fmt(peak)}</small><small>${date(history.at(-1)!.turn)}</small></div>`
               : html`<small>Advance one month for actuals.</small>`
@@ -346,7 +355,7 @@ function registryApp(d: Desk): DesktopApp {
       )
       return html`<section class="instrument finance" data-panel="charters" style="--mark:#f7cd88;--plate:#332736">
         ${empire(d)}
-        <div class="ticker"><h3>${v.government === 'Monarchy' ? v.dynasty : 'Civil registry'}</h3><small>${claims.length} grants in force</small></div>
+        <div class="ticker"><h3>${v.government === 'Monarchy' ? v.dynasty : f.government}</h3><small>${claims.length} grants in force</small></div>
         ${figures(['Crown / mo', plan.households.totals.crown], ['Companies / mo', plan.households.totals.companies])}
         <label>Territory${indexedSelect(
           { label: 'Territory' },
@@ -359,7 +368,7 @@ function registryApp(d: Desk): DesktopApp {
             ? html`<div class="card">
           <h3>${current.rank} of ${c.p.name}</h3>
           <strong>${current.holder}</strong>
-          <p>${titleRate(current)}% after the crown · ${fmt(current.receipts ?? 0)} cr collected under this grant</p>
+          <p>${titleRate(current)}% after the crown · ${fmt(current.receipts ?? 0)} mana collected under this grant</p>
           <button @click=${() => d.edit(v => charter(v, c.system, c.planet, null))}>Revoke title</button>
         </div>`
             : nothing
@@ -372,14 +381,14 @@ function registryApp(d: Desk): DesktopApp {
           ${buttons(d, 'Title rank', titles, rank, i => {
             rank = i
           })}
-          <p>The grant adds two credits of trade before shortages. The holder receives ${(rank + 1) * 10}% of local commercial surplus after the crown. Residents also face a concession charge of ${((rank + 1) / 10).toFixed(1)} cr per working-age member.</p>
+          <p>The grant adds two mana of trade before shortages. The holder receives ${(rank + 1) * 10}% of local commercial surplus after the crown. Residents also face a concession charge of ${((rank + 1) / 10).toFixed(1)} mana per working-age member.</p>
           <button class="primary" @click=${() => d.edit(v => charter(v, c.system, c.planet, { holder, rank: titles[rank]! }))}>${current ? 'Replace title' : 'Grant title'}</button>
           <small>The title follows the land through changes of government or ownership. A replacement starts a new account.</small>
         </div>
         ${claims.map(
           ({ c, title, paid }) => html`<button class="stack" @click=${() => d.select(c.system, c.planet)}>
-          <span class="ticker"><b>${title.rank} of ${c.p.name}</b><strong>${paid} cr / mo</strong></span>
-          <small>${title.holder} · collected ${fmt(title.receipts ?? 0)} cr</small></button>`,
+          <span class="ticker"><b>${title.rank} of ${c.p.name}</b><strong>${paid} mana / mo</strong></span>
+          <small>${title.holder} · collected ${fmt(title.receipts ?? 0)} mana</small></button>`,
         )}
       </section>`
     },

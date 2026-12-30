@@ -30,7 +30,7 @@ export interface Constitution {
 // constitution can be changed independently in the same saved galaxy.
 export const constitutions = {
   Standard: {
-    banner: 'Public accounts',
+    banner: 'The common treasury',
     accent: '#9bddff',
     classes: null,
     automation: 0,
@@ -42,33 +42,32 @@ export const constitutions = {
   Capitalism: {
     screen: 'investor',
     pay: [2, 5, 10],
-    banner: 'Shareholder meeting',
+    banner: 'Court of Merchant Adventurers',
     accent: '#78edc8',
-    classes: ['Wage earners', 'Managers', 'Shareholders'],
+    classes: ['Journeymen', 'Factors', 'Merchant princes'],
     automation: 25,
     capture: 65,
     fee: 12,
     service: 'Housing rent',
     critique:
-      'The board calls a payroll cut a productivity gain. Look at the income left in the district that lost the jobs.',
+      'A factor dismisses fifty hands. His ledgers show a gain. Ask the baker how many loaves he sold that week.',
   },
   Marxism: {
     screen: 'council',
     pay: [3, 3, 3],
     allocation: 'council',
-    banner: 'Workers’ council',
+    banner: 'Assembly of Trades',
     accent: '#ffac92',
-    classes: ['Producers', 'Technicians', 'Delegates'],
+    classes: ['Artisans', 'Masters', 'Delegates'],
     automation: 15,
     capture: 0,
     fee: 0,
     service: 'Common services',
-    critique:
-      'A council can vote to build a clinic. A majority can also keep outvoting the people who need one. Check the losing blocs.',
+    critique: 'The assembly can vote for an infirmary. It can also vote down the sick at every sitting.',
   },
   Chartered: {
     screen: 'company',
-    banner: 'Chartered companies',
+    banner: 'Companies by Letters Patent',
     accent: '#ffc982',
     classes: ['Tenants', 'Factors', 'Directors'],
     automation: 10,
@@ -81,44 +80,52 @@ export const constitutions = {
   'Post-capitalism': {
     screen: 'fund',
     allocation: 'dividend',
-    banner: 'Social dividend fund',
+    banner: 'The Common Patrimony',
     accent: '#ccb3ff',
-    classes: ['Residents', 'Maintainers', 'Trustees'],
+    classes: ['Commoners', 'Artificers', 'Trustees'],
     automation: 80,
     capture: 25,
     fee: 45,
-    service: 'Platform subscriptions',
+    service: 'Engine dues',
     critique:
-      'The machines belong to everyone. The landlord owns the socket. A dividend paid on Monday can be collected as rent by Friday.',
+      'The commons own the engines. The trustees own the keys. On Monday they pay the people a dividend. On Friday they send the bailiff to collect the engine dues.',
   },
   Technofeudalism: {
     screen: 'platform',
     pay: [2, 4, 14],
     networkPricing: true,
-    banner: 'Platform estates',
+    banner: 'The Iron Demesne',
     accent: '#9cbbff',
-    classes: ['Users', 'Operators', 'Platform lords'],
+    classes: ['Petitioners', 'Computors', 'Engine barons'],
     automation: 65,
     capture: 85,
     fee: 80,
-    service: 'Cloud and identity licenses',
+    service: 'Seals of passage',
     critique:
-      'One company owns the marketplace, the login and the appeal process. Lose the account and you lose all three.',
+      'The barons hold the engines that reckon every cargo, wage and debt. Strike a name from their rolls and no ship will take its goods. The court calls this order. The docks call it the Brass Yoke.',
   },
   Libertarian: {
     screen: 'franchise',
-    banner: 'Private city franchises',
+    banner: 'Liberties of the Free Ports',
     accent: '#ffbc77',
-    classes: ['Subscribers', 'Contractors', 'Franchisees'],
+    classes: ['Townsfolk', 'Contractors', 'Patentees'],
     automation: 30,
     capture: 80,
     fee: 95,
     service: 'Road, water and emergency cover',
-    critique:
-      'The road is private. The ambulance is private. You can decline either contract. The fire does not have to wait.',
+    critique: 'A burgess may refuse the watchman’s levy. The watch may then refuse to put out his fire.',
   },
 } satisfies Record<string, Constitution>
 export type Regime = keyof typeof constitutions
+export const stylesByRegime: Record<Regime, string> = {
+  Standard: 'Common Treasury',
+  Capitalism: 'Merchant Houses',
+  Marxism: 'Commune of Trades',
+  Chartered: 'Chartered Companies',
+  'Post-capitalism': 'Common Patrimony',
+  Technofeudalism: 'Iron Demesne',
+  Libertarian: 'Free Ports',
+}
 export const constitution = (key: Regime): Constitution => constitutions[key]
 export const regimes = Object.keys(constitutions) as Regime[]
 export interface Policy {
@@ -203,7 +210,7 @@ export function reform(g: Galaxy, patch: Partial<Policy>) {
     g,
     f.name +
       ' · ' +
-      next.regime +
+      stylesByRegime[next.regime] +
       ' · ' +
       next.government +
       ' · ' +
@@ -245,7 +252,10 @@ export function workingRules(f: Faction) {
   const r = policy(f)
   const training = f.finance?.society.rules.training ?? 2
   return {
-    training: r.caste === 'Hereditary' ? 0 : r.caste === 'Open' ? Math.max(2, training) : training,
+    training:
+      r.caste === 'Hereditary'
+        ? 0
+        : (r.caste === 'Open' ? Math.max(2, training) : training) + (f.blend?.[5] ?? 0),
     displaced: r.automation,
     factor: 1 + r.automation / 100,
   }
@@ -284,6 +294,7 @@ function split(amount: number, weights: Tiers): Tiers {
   return [a, ab - a, amount - ab]
 }
 interface Workplace {
+  toll?: number
   classes: Tiers
   occupied: Tiers
   payroll: number
@@ -325,7 +336,7 @@ export function incidence(f: Faction, p: Planet, w: Workplace, rate: number, dec
     const lockIn = networkPricing ? Math.min(100, Math.floor(p.population / 2)) : 0
     const charges = pooled
       ? 0
-      : Math.floor((count * (Math.floor((v.fee * (300 + lockIn)) / 100) + grade)) / 100)
+      : Math.floor((count * (Math.floor((v.fee * (300 + lockIn)) / 100) + grade + (w.toll ?? 0))) / 100)
     const fees = Math.min(disposable, charges)
     const excluded = charges ? Math.ceil((count * (charges - fees)) / charges) : 0
     t.fees += fees

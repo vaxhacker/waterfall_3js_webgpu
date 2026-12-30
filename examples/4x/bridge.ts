@@ -1,3 +1,4 @@
+import { drawBorders, drawRoutes } from '@4xsimulator/sdk/boundaries'
 import { createSky } from '@4xsimulator/sdk/sky'
 import type { LabelHit } from '@4xsimulator/sdk/chart-ink'
 import { paintOverview } from '@4xsimulator/sdk/navigator'
@@ -21,6 +22,7 @@ export class Bridge {
   get zoomPercent() {
     return Math.round((this.flight ? this.zoom : this.map.zoom) * 100)
   }
+  pivot = false
   private eye = { x: 0, y: 0, z: 0 }
   private yaw = 0
   private pitch = 0
@@ -29,7 +31,8 @@ export class Bridge {
   private readonly touches = new Map<number, Point>()
   private origin: Point | undefined
   private dragButton = 0
-  private altitude = 0
+  private anchor: System | undefined
+  private rotating = false
   private points: (Point & { scale: number })[] = []
   private readonly labels: LabelHit[] = []
   private labelHover: LabelHit | undefined
@@ -60,14 +63,14 @@ export class Bridge {
     this.map.focus(target)
     this.dirty = true
   }
-  magnify(by: number, pivot?: Point, z = 0) {
+  magnify(by: number, pivot?: Point, z?: number | System) {
     if (this.flight) this.zoom = clamp(this.zoom * by, 0.65, 6)
     else this.map.magnify(by, pivot, z)
     this.dirty = true
   }
   private aim(dx: number, dy: number) {
-    this.yaw = clamp(this.yaw - dx, -0.82, 0.82)
-    this.pitch = clamp(this.pitch - dy, -0.6, 0.6)
+    this.yaw = (this.yaw - dx) % (2 * Math.PI)
+    this.pitch = clamp(this.pitch - dy, -Math.PI / 2, Math.PI / 2)
     this.dirty = true
   }
   private step(t: number) {
@@ -84,11 +87,12 @@ export class Bridge {
     }
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
+    const ahead = forward * Math.cos(this.pitch)
     t *= 0.52
-    this.eye.x = clamp(this.eye.x + (strafe * c + forward * s) * t, -0.75, 0.75)
+    this.eye.x = clamp(this.eye.x + (strafe * c + ahead * s) * t, -0.75, 0.75)
     this.eye.y = clamp(this.eye.y + (key('q') - key('e') + forward * Math.sin(this.pitch)) * t, -0.52, 0.52)
-    this.eye.z = clamp(this.eye.z + (forward * c - strafe * s) * t, -0.65, 0.68)
-    this.aim(lr * t, ud * t)
+    this.eye.z = clamp(this.eye.z + (ahead * c - strafe * s) * t, -0.65, 1.65)
+    this.aim(lr * t * 2.5, ud * t * 2.5)
   }
   private nearest(p: Point, touch = false) {
     let id = -1,
@@ -184,7 +188,36 @@ export class Bridge {
       held = false
     const clearPeek = () => window.clearTimeout(peek)
     signal.addEventListener('abort', clearPeek, { once: true })
-    const height = (p: Point) => d.game.systems[this.nearest(p, true)]?.z ?? 0
+    // Accumulate the entire stroke in the preview. Only pointerup writes
+    // a history step, so Escape and lost pointer capture cancel cleanly.
+    let painting: number | undefined
+    const stroke = new Set<number>()
+    const paint = (from: Point, to: Point) => {
+      const x = to.x - from.x,
+        y = to.y - from.y
+      const n = Math.max(1, Math.ceil(distance(from, to) / 12))
+      for (let j = 0; j <= n; j++) {
+        const pos = { x: from.x + (x * j) / n, y: from.y + (y * j) / n }
+        let best = Infinity,
+          id = -1
+        this.points.forEach((v, k) => {
+          const plane = (v as Point & { plane?: Point }).plane ?? v
+          const gap = Math.min(distance(pos, plane), distance(pos, v))
+          if (gap < best) {
+            best = gap
+            id = k
+          }
+        })
+        if (id >= 0) stroke.add(id)
+      }
+      this.dirty = true
+    }
+    const discard = () => {
+      painting = undefined
+      stroke.clear()
+      this.dirty = true
+    }
+    const anchor = (p: Point) => d.game.systems[this.nearest(p, true)]
     on('contextmenu', e => e.preventDefault())
     on('pointerdown', e => {
       if (e.button > 2 || this.touches.size >= 2) return
@@ -195,7 +228,12 @@ export class Bridge {
       this.origin = this.touches.size ? undefined : p
       clearPeek()
       held = false
-      if (this.origin && e.pointerType === 'touch') {
+      if (painting !== undefined) discard()
+      if (d.brush !== undefined && this.origin && e.button === 0 && !e.shiftKey && !this.flight) {
+        painting = e.pointerId
+        paint(p, p)
+      }
+      if (painting === undefined && this.origin && e.pointerType === 'touch') {
         this.hover(-1)
         peek = window.setTimeout(() => {
           if (!this.origin) return
@@ -208,7 +246,8 @@ export class Bridge {
       }
       this.dragButton = e.button
       this.touches.set(e.pointerId, p)
-      this.altitude = height(pinch()?.centre ?? p)
+      this.rotating = this.pivot || e.button === 2 || e.button === 1 || e.shiftKey
+      this.anchor = anchor(pinch()?.centre ?? p)
     })
     on('pointermove', e => {
       const p = point(e),
@@ -220,11 +259,15 @@ export class Bridge {
       }
       const before = pinch()
       this.touches.set(e.pointerId, p)
+      if (painting === e.pointerId) {
+        paint(prev, p)
+        return
+      }
       const after = pinch()
       if (before && after) {
         if (before.span < 2 || after.span < 2) return
         if (this.flight) this.magnify(after.span / before.span)
-        else this.map.grab(before.centre, after.centre, this.altitude, after.span / before.span)
+        else this.map.grab(before.centre, after.centre, this.anchor, after.span / before.span)
       } else {
         if (this.origin && distance(this.origin, p) < 5) return
         const start = this.origin ?? prev
@@ -232,10 +275,12 @@ export class Bridge {
           dy = p.y - start.y
         this.origin = undefined
         if (this.flight) {
-          const scale = Math.max(250, canvas.clientWidth * 0.85) * this.zoom
+          const scale = clamp(canvas.clientWidth / 4, 155, 405) * this.zoom
           this.aim(dx / scale, dy / scale)
-        } else if (this.dragButton === 2) this.map.rotate(dx * 0.006, -dy * 0.006)
-        else this.map.grab(start, p, this.altitude)
+        } else if (this.rotating) {
+          const speed = Math.PI / clamp(Math.min(canvas.clientWidth, canvas.clientHeight) * 0.62, 230, 620)
+          this.map.rotate(dx * speed, -dy * speed)
+        } else this.map.grab(start, p, this.anchor)
       }
       this.hover(-1)
       this.dirty = true
@@ -244,6 +289,24 @@ export class Bridge {
       if (!this.touches.delete(e.pointerId)) return
       const p = point(e)
       clearPeek()
+      if (painting === e.pointerId) {
+        const brush = d.brush
+        if (brush !== undefined && brush < d.game.factions.length)
+          d.edit(
+            g => {
+              for (const id of stroke) {
+                const s = g.systems[id]
+                if (!s) continue
+                if (brush === -2) delete s.claim
+                else s.claim = brush
+              }
+            },
+            'Painted ' + stroke.size + ' frontier systems',
+          )
+        this.origin = undefined
+        discard()
+        return
+      }
       if (held) {
         this.origin = undefined
         return
@@ -252,6 +315,7 @@ export class Bridge {
         const touch = e.pointerType === 'touch'
         const id = this.target(p, touch),
           v = this.shipAt(p, touch)
+        if (d.brush !== undefined) return
         if (this.dragButton === 2 && id >= 0) send(id)
         else if (this.dragButton === 0) {
           if (v >= 0) selectShip(v)
@@ -263,6 +327,7 @@ export class Bridge {
       this.hover(-1)
     })
     const cancel = (e: PointerEvent) => {
+      if (painting === e.pointerId) discard()
       this.touches.delete(e.pointerId)
       this.origin = undefined
     }
@@ -274,11 +339,18 @@ export class Bridge {
     on('wheel', e => {
       e.preventDefault()
       const p = point(e)
-      this.magnify(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 14 : 1), -240, 240) * 0.00185), p, height(p))
+      this.magnify(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 14 : 1), -240, 240) * 0.00185), p, anchor(p))
     })
     on('keydown', e => {
       if (e.altKey || e.metaKey || e.ctrlKey) return
       const k = e.key.toLowerCase()
+      if (k === 'escape' && d.brush !== undefined) {
+        discard()
+        this.origin = undefined
+        d.stopPainting?.()
+        e.preventDefault()
+        return
+      }
       if (
         ['w', 'a', 's', 'd', 'q', 'e', 'r', 'v', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(
           k,
@@ -333,7 +405,7 @@ export class Bridge {
       if (!this.dirty && !this.pressed.size && !graphics.animated) return
       this.next = Math.max(now - interval * 0.5, this.next) + interval
       if (!interval) this.next = now
-      this.map.resize(w, h)
+      this.map.resize(w, h, d.mapInset?.(w) ?? 0)
       if (this.pressed.size) this.step(Math.min(0.05, (now - this.last) / 1000))
       this.last = now
       const refreshLabels = this.dirty || this.pressed.size > 0
@@ -347,11 +419,22 @@ export class Bridge {
       const camera = this.map
       const width = Math.max(w, h * 1.64) * 1.24 * (this.flight ? 1 : 1 + 0.11 * Math.log2(camera.zoom))
       const height = width / 1.64
-      const x = this.flight ? this.yaw * 0.075 : (camera.x - 0.5) * 0.14
-      const y = this.flight ? this.pitch * 0.09 : (camera.y - 0.5) * 0.14
+      const x = this.flight ? Math.sin(this.yaw) * 0.1 : (camera.x - 0.5) * 0.14
+      const y = this.flight ? Math.sin(this.pitch) * 0.1 : (camera.y - 0.5) * 0.14
       c.fillStyle = '#050b1b'
       c.fillRect(0, 0, w, h)
-      c.drawImage(this.sky, (w - width) * 0.5 - x * w, (h - height) * 0.5 - y * h, width, height)
+      c.save()
+      c.translate(w / 2, h / 2)
+      if (!this.flight) {
+        // Foreshorten the distant dust disc with the orbital plane. Keep a
+        // little thickness at the horizon so the disc remains visible.
+        const tilt = Math.cos(camera.tilt)
+        c.scale(1, Math.sign(tilt) * Math.hypot(0.16, tilt))
+        c.globalAlpha = Math.min(1, Math.abs(tilt) * 6)
+        c.rotate(camera.angle)
+      }
+      c.drawImage(this.sky, -width / 2 - x * w, -height / 2 - y * h, width, height)
+      c.restore()
       if (this.hovered >= d.game.systems.length) this.hover(-1)
       this.points = d.game.systems.map(s => (this.flight ? this.fly(s, w, h) : camera.project(s)))
       const mini = this.overview && !this.flight ? root.querySelector<HTMLCanvasElement>('#overview') : null
@@ -371,6 +454,9 @@ export class Bridge {
         lastZoom = this.zoomPercent
         zoomLabel.textContent = lastZoom + '%'
       }
+      c.save()
+      if (!this.flight && d.borders && (d.brush !== undefined || d.game.systems.some(s=>s.claim !== undefined))) drawBorders(c, d.game, camera, stroke, d.brush ?? -2)
+      c.restore()
       this.ships = chart(
         c,
         w,
@@ -389,6 +475,9 @@ export class Bridge {
         !ink ? c : refreshLabels ? ink : null,
         this.labels,
       )
+      c.save()
+      drawRoutes(c, d.game, this.points, !!d.tradeOverlay)
+      c.restore()
       graphics.sample(now, canvas)
     }
     this.dirty = true

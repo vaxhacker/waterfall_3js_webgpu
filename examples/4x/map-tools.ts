@@ -1,3 +1,4 @@
+import { contact } from '@4xsimulator/sdk/perspective'
 import { css, html, nothing } from 'lit'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { shield } from '@4xsimulator/sdk/court-ui'
@@ -28,6 +29,8 @@ export function mapTools(d: Desk, b: Bridge) {
           d.refresh()
         }}>${icon('check', 15)}Height guides</button>
       </div>
+      <div class="visibility"><button @click=${() => d.open?.('borders')}>Paint borders</button>
+      <button aria-pressed=${!!d.tradeOverlay} @click=${() => { d.tradeOverlay = !d.tradeOverlay; d.refresh() }}>${icon('check',15)}Trade routes</button></div>
       <h3>System names</h3>
       <div class="density">${(['all', 'key', 'none'] as const).map(
         (mode, i) => html`
@@ -43,6 +46,7 @@ export function mapTools(d: Desk, b: Bridge) {
       <button @click=${() => {
         Object.assign(layers, defaultLayers)
         b.guides = false
+        d.tradeOverlay = false
         d.refresh()
       }}>${icon('reset', 15)}Reset layers</button>
     </div>
@@ -66,8 +70,8 @@ export function mapTools(d: Desk, b: Bridge) {
 export function selection(d: Desk, b: Bridge) {
   const g = d.game
   const s = g.systems[d.system]!
-  const nation = g.factions[owner(s)]
-  const known = g.observer || nation || s.surveyed.includes(g.player)
+  const known = contact(g,d.system)
+  const nation = known ? g.factions[owner(s)] : undefined
   const name = known ? s.name : 'Uncharted star'
   const details = nation?.name ?? (known ? starTypes[s.star] : 'Unsurveyed')
   return html`<div class="selected-system">

@@ -1,8 +1,33 @@
+import { adult, living } from '@4xsimulator/sdk/lineage'
+import { appoint, doctrine, elements, factions, ministries, opinion, validBlend } from '@4xsimulator/sdk/diet'
+import {
+  cards,
+  charters,
+  civicCost,
+  commission,
+  decks,
+  enact,
+  parent,
+  privileges,
+  sovereign,
+  virtues,
+} from '@4xsimulator/sdk/privileges'
+import { assay, corridor, luxuries, openRoute } from '@4xsimulator/sdk/caravans'
+import {
+  answers,
+  audience,
+  buildPacket,
+  decide,
+  depart,
+  envoys,
+  journey,
+  recall,
+} from '@4xsimulator/sdk/airships'
 import { replaceGalaxy } from '@4xsimulator/sdk/actions'
 import { causes, terms, declare, peace, warScore, grantFief, appease } from '@4xsimulator/sdk/fealty'
 import {
   capital,
-  ministries,
+  ministries as officesOfState,
   appointMinister,
   bonus,
   seats,
@@ -14,7 +39,7 @@ import { assignCommand, explore, mergeStack, splitStack } from '@4xsimulator/sdk
 import {
   deposit,
   scanned,
-  luxuries,
+  luxuries as minerals,
   launch,
   sell,
   embarkTour,
@@ -115,10 +140,21 @@ const integer = (maximum: number, description: string, minimum = 0) =>
 const choice = <T extends string>(values: readonly T[]) => ({ type: 'string', enum: values }) as const
 const text = { type: 'string', minLength: 1, maxLength: 48 } as const
 const faction = integer(11, 'Zero-based faction index from get_status.')
+const person = integer(99999, 'Person ID from get_court().people.results.')
+const symbols = elements.map(([symbol]) => symbol)
+const offices = ministries.map(([office]) => office)
+const civics = [charters, virtues].flatMap((tree, group) =>
+  tree.map(([civic], index) => ({
+    civic,
+    index,
+    personal: group === 1,
+    mana: civicCost(index),
+    requires: tree[parent(index)]?.[0] ?? null,
+  })),
+)
 const system = integer(239, 'Zero-based system index from list_systems.')
 const planet = integer(7, 'Zero-based planet index within get_system().planets.')
 const fleet = integer(Number.MAX_SAFE_INTEGER - 1, 'Fleet id from list_fleets.')
-const person = integer(100000, 'Person id from get_court.')
 const offset = integer(512, 'First result to return, starting at zero.')
 const world = { system, planet }
 const troops = integer(1_000_000, 'Troops stationed here for this faction. Zero removes them.')
@@ -161,6 +197,62 @@ function activeFaction(g: Galaxy, id: number) {
   const f = at(g.factions, id, 'faction')
   if (f.extinct) throw Error('Restore this empire before issuing orders.')
   return f
+}
+
+function civicStatus(g: Galaxy, faction: number, entry: (typeof civics)[number]) {
+  const tree = entry.personal
+    ? g.archive?.people[sovereign(g, faction)]?.virtues
+    : g.factions[faction]!.charters
+  return tree?.includes(entry.index) ?? false
+}
+
+function court(g: Galaxy, faction: number, offset: number) {
+  const f = at(g.factions, faction, 'faction')
+  const ruler = sovereign(g, faction)
+  const records = g.archive?.people ?? []
+  const ids: number[] = []
+  records.forEach((p, id) => {
+    if (p.realm === faction && living(p)) ids.push(id)
+  })
+  const people = page(ids, offset)
+  const { consent, unrest } = privileges(g, faction)
+  return {
+    faction,
+    government: f.government,
+    familyRecords: !!g.archive,
+    ruler,
+    consent,
+    unrest,
+    people: {
+      ...people,
+      results: people.results.map(id => ({
+        id,
+        person: id,
+        name: records[id]!.name,
+        age: years(g, records[id]!),
+        adult: adult(g, id),
+        element: symbols[doctrine(g, id)],
+        opinion: ruler >= 0 && id !== ruler ? opinion(g, id, ruler).value : null,
+        away: f.airship?.passenger === id,
+      })),
+    },
+    capital: capital(g, faction),
+    council: officesOfState.map((office, i) => ({ office, person: seats(f)[i], bonus: bonus(f, i) })),
+    visit: f.visits ?? null,
+    contacts: f.contacts ?? [],
+    games: f.games ?? [],
+    titles: g.archive?.titles.filter(t => t.realm === faction),
+    ministries: offices.map((office, i) => ({ office, person: f.ministers?.[i] ?? -1 })),
+    elements: factions(g, faction).map((group, i) => ({
+      element: symbols[i],
+      name: elements[i]![1],
+      opposite: symbols[i ^ 1],
+      stance: elements[i]![2],
+      ...group,
+      minister: group.minister ?? false,
+    })),
+    civics: civics.map(entry => ({ ...entry, enabled: civicStatus(g, faction, entry) })),
+  }
 }
 
 function station(g: Galaxy, faction: number, system: number, planet: number, troops: number) {
@@ -382,6 +474,81 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
       ),
       tool(
         read,
+        'get_court',
+        'Inspect the court',
+        'Read ministries, civic costs in mana, elements and ten courtiers with opinions of the ruler. Pass people.nextOffset as offset.',
+        { faction, offset: integer(99999, 'First courtier to include, starting at zero.') },
+        [],
+        (g, { faction = g.player, offset = 0 }) => court(g, faction, offset),
+      ),
+      tool(
+        write,
+        'set_element',
+        'Choose an element',
+        'Supply intensity for the realm or a person ID for a living courtier. A realm can spend three points with no opposing pair.',
+        {
+          faction,
+          element: choice(symbols),
+          intensity: integer(2, 'Realm points. Zero clears the element.'),
+          person,
+        },
+        ['element'],
+        (g, { faction = g.player, element, intensity, person }) => {
+          const f = activeFaction(g, faction)
+          const k = symbols.indexOf(element)
+          if (person !== undefined) {
+            if (intensity !== undefined) throw Error('Use intensity only for the realm.')
+            const p = g.archive?.people[person]
+            if (!p || p.realm !== faction || !living(p))
+              throw Error('Choose a living courtier of this realm.')
+            p.element = k
+            note(g, p.name + ' chose ' + elements[k]![1] + '.')
+            return { person, element }
+          }
+          if (intensity === undefined) throw Error('Supply a realm intensity or a person ID.')
+          const current = f.blend ?? elements.map(() => 0)
+          if (current[k] !== intensity) {
+            const blend = current.with(k, intensity)
+            if (!validBlend(blend))
+              throw Error('Use at most three points and clear the opposing element first.')
+            f.blend = blend
+            note(g, f.name + ' · ' + elements[k]![1] + ' ' + intensity + '/2')
+          }
+          return { faction, element, intensity }
+        },
+      ),
+      tool(
+        write,
+        'set_civic',
+        'Change a civic',
+        'Adopt or relinquish a charter or ruling virtue. Check get_court().civics for costs and prerequisites.',
+        { faction, civic: choice(civics.map(entry => entry.civic)), enabled: flag },
+        ['civic', 'enabled'],
+        (g, { faction = g.player, civic, enabled }) => {
+          const f = activeFaction(g, faction)
+          const entry = civics.find(item => item.civic === civic)!
+          if (civicStatus(g, faction, entry) !== enabled) enact(g, faction, entry.personal, entry.index)
+          return { civic, enabled, mana: f.credits }
+        },
+      ),
+      tool(
+        write,
+        'appoint_minister',
+        'Appoint a minister',
+        'Choose an adult courtier for a ministry or a leader for the officer council. Use -1 to vacate the office.',
+        { faction, office: choice([...offices, ...officesOfState]), person: { ...person, minimum: -1 } },
+        ['office', 'person'],
+        (g, { faction = g.player, office, person }) => {
+          activeFaction(g, faction)
+          if (!g.archive) throw Error('Found the houses before making appointments.')
+          const seat = officesOfState.findIndex(label => label === office)
+          if (seat >= 0) appointMinister(g, faction, seat, person)
+          else appoint(g, faction, offices.findIndex(label => label === office), person)
+          return { office, person }
+        },
+      ),
+      tool(
+        read,
         'get_ledger',
         'Read account history',
         'List the latest transactions or monthly statements, ten at a time.',
@@ -396,7 +563,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         read,
         'get_supply',
         'Report economic systems and goods',
-        'Read class membership, pay, employment, supplies, production and projected stocks.',
+        'Read class membership, pay, employment, production, projected stocks, luxuries, caravan route and analytical engine output.',
         { faction },
         [],
         (g, { faction = g.player }) => {
@@ -413,6 +580,20 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
             access: p.access,
             dependents: p.dependents,
             stores: s.stores,
+            luxuries: luxuries.map((good, i) => ({ good, stock: f.vault?.[i] ?? 0, harvest: p.harvest[i] })),
+            caravan: f.caravan
+              ? {
+                  ...f.caravan,
+                  out: luxuries[f.caravan.out],
+                  back: luxuries[f.caravan.back],
+                  ...corridor(g, faction, f.caravan.partner),
+                }
+              : null,
+            engine: {
+              deck: f.engine ? decks[f.engine.deck] : null,
+              cards: f.engine?.cards.map(k => cards[k]) ?? [],
+              ...p.mill,
+            },
             needs: p.needs,
             closing: p.closing,
             ...p.report,
@@ -577,7 +758,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         read,
         'quote_goods',
         'Quote commodity',
-        'Get a price and check whether this order can settle.',
+        'Get a price in mana and check whether this order can settle.',
         {
           good: choice(commodities),
           side: choice(['Buy', 'Sell'] as const),
@@ -603,7 +784,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         read,
         'quote_ore',
         'Quote ore',
-        'Check the price of a purchase or sale without placing an order.',
+        'Check the price in mana of a purchase or sale without placing an order.',
         { side: choice(['Buy', 'Sell'] as const), lots: integer(12, 'Lots of ten ore.', 1) },
         ['side', 'lots'],
         (g, a) => {
@@ -622,14 +803,165 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
       ),
       tool(
         write,
+        'commission_engine',
+        'Commission an analytical engine',
+        'Pay 65 mana and 28 ore for the realm’s first engine. Inspect output with get_supply().engine.',
+        { faction },
+        [],
+        (g, { faction = g.player }) => {
+          activeFaction(g, faction)
+          commission(g, faction)
+        },
+      ),
+      tool(
+        write,
+        'set_engine',
+        'Program an analytical engine',
+        'Choose the deck or replace a punch card by specifying both slot and card.',
+        {
+          faction,
+          deck: choice(decks),
+          slot: integer(3, 'Zero-based punch card slot.'),
+          card: choice(cards),
+        },
+        [],
+        (g, { faction = g.player, deck, slot, card }) => {
+          const engine = activeFaction(g, faction).engine
+          if (!engine) throw Error('Commission an analytical engine first.')
+          if ((slot === undefined) !== (card === undefined)) throw Error('Specify both slot and card.')
+          if (deck === undefined && card === undefined) throw Error('Choose a deck or punch card.')
+          if (deck !== undefined) engine.deck = decks.indexOf(deck)
+          if (card !== undefined && slot !== undefined) engine.cards[slot] = cards.indexOf(card)
+          return { deck: decks[engine.deck], cards: engine.cards.map(k => cards[k]) }
+        },
+      ),
+      tool(
+        write,
+        'trade_gold',
+        'Trade gold bullion',
+        'Buy one gold for 8 mana or sell one for 6 mana.',
+        { faction, side: choice(['Buy', 'Sell'] as const) },
+        ['side'],
+        (g, { faction = g.player, side }) => {
+          const f = activeFaction(g, faction)
+          assay(g, faction, side === 'Buy' ? 1 : -1)
+          return { gold: f.vault![0], mana: f.credits }
+        },
+      ),
+      tool(
+        write,
+        'open_caravan',
+        'Open a trade route',
+        'Start or replace a caravan. Select a trade partner and two different wares. Replacing a route resets its progress.',
+        { faction, partner: faction, out: choice(luxuries), back: choice(luxuries) },
+        ['partner', 'out', 'back'],
+        (g, { faction = g.player, partner, out, back }) => {
+          activeFaction(g, faction)
+          activeFaction(g, partner)
+          openRoute(g, faction, partner, luxuries.indexOf(out), luxuries.indexOf(back))
+          return corridor(g, faction, partner)
+        },
+      ),
+      tool(
+        write,
+        'close_caravan',
+        'Close a trade route',
+        'Cancel the current caravan and discard its progress.',
+        { faction },
+        [],
+        (g, { faction = g.player }) => {
+          const f = activeFaction(g, faction)
+          if (!f.caravan) throw Error('No active caravan.')
+          note(g, f.name + ' cancelled its route to ' + g.factions[f.caravan.partner]!.name + '.')
+          delete f.caravan
+        },
+      ),
+      tool(
+        read,
+        'get_voyage',
+        'Inspect an embassy',
+        'Read ship status, envoy IDs and any audience price. Supply a host for a route and fare in mana.',
+        { faction, host: faction },
+        [],
+        (g, { faction = g.player, host }) => {
+          const ship = at(g.factions, faction, 'faction').airship
+          if (host !== undefined) {
+            activeFaction(g, host)
+            if (host === faction) throw Error('Choose a foreign host.')
+          }
+          const meeting = g.archive && ship?.stage === 'Audience' ? audience(g, faction) : null
+          return {
+            ship: ship ?? null,
+            envoys: envoys(g, faction),
+            journey: host === undefined ? null : journey(g, faction, host),
+            audience: meeting && {
+              speaker: meeting.speaker,
+              standing: meeting.standing,
+              price: meeting.price,
+              war: meeting.war,
+            },
+          }
+        },
+      ),
+      tool(
+        write,
+        'build_packet',
+        'Build a diplomatic airship',
+        'Launch a named packet at a port for 50 mana and 20 ore.',
+        { faction, name: text },
+        ['name'],
+        (g, { faction = g.player, name }) => {
+          activeFaction(g, faction)
+          buildPacket(g, faction, name)
+        },
+      ),
+      tool(
+        write,
+        'send_envoy',
+        'Dispatch an embassy',
+        'Send a person from get_voyage().envoys to a foreign court and pay the fare in mana.',
+        { faction, host: faction, person },
+        ['host', 'person'],
+        (g, { faction = g.player, host, person }) => {
+          activeFaction(g, faction)
+          activeFaction(g, host)
+          depart(g, faction, host, person)
+        },
+      ),
+      tool(
+        write,
+        'answer_audience',
+        'Answer a foreign ruler',
+        'Pay for peace or trade, exchange surveys in peacetime or decline. The airship then returns home.',
+        { faction, answer: choice(answers) },
+        ['answer'],
+        (g, { faction = g.player, answer }) => {
+          activeFaction(g, faction)
+          decide(g, faction, answers.indexOf(answer))
+        },
+      ),
+      tool(
+        write,
+        'recall_envoy',
+        'Recall the airship',
+        'End a diplomatic voyage and set course for home.',
+        { faction },
+        [],
+        (g, { faction = g.player }) => {
+          activeFaction(g, faction)
+          recall(g, faction)
+        },
+      ),
+      tool(
+        write,
         'set_budget',
         'Set budget',
         'Change one or more fiscal settings of the selected empire.',
         {
           tax: integer(30, 'Income tax rate of 0, 10, 20 or 30 percent.'),
-          services: integer(4, 'Spend 0, 2 or 4 credits per colony.'),
-          grants: integer(4, 'Spend 0, 2 or 4 credits per colony.'),
-          fare: integer(4, 'Ticket price in credits.', 1),
+          services: integer(4, 'Spend 0, 2 or 4 mana per colony.'),
+          grants: integer(4, 'Spend 0, 2 or 4 mana per colony.'),
+          fare: integer(4, 'Ticket price in mana.', 1),
         },
         [],
         (g, a) => {
@@ -641,7 +973,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         write,
         'treasury_bond',
         'Treasury bond',
-        'Issue or repay one 100-credit bond at 2 credits per month.',
+        'Issue or repay one bond of 100 mana at 2 mana per month.',
         { action: choice(['Issue', 'Repay'] as const) },
         ['action'],
         (g, a) => {
@@ -870,8 +1202,13 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         write,
         'set_treasury',
         'Set reserves',
-        'Edit credits, ore or science. Credits and ore can be negative to model debt.',
-        { faction, credits: reserve, ore: reserve, science: integer(1e9, 'Research points in reserve.') },
+        'Edit mana, ore or science. Mana and ore can be negative to model debt.',
+        {
+          faction,
+          credits: { ...reserve, description: 'Mana balance. A negative amount starts in debt.' },
+          ore: reserve,
+          science: integer(1e9, 'Research points in reserve.'),
+        },
         ['faction'],
         (g, { faction, ...values }) => {
           const f = at(g.factions, faction, 'faction')
@@ -1093,34 +1430,11 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         write,
         'send_gift',
         'Send a gift',
-        'Give a lord 40 credits for 20 loyalty.',
+        'Give a lord 40 mana for 20 loyalty.',
         { faction, title: integer(9999, 'Local title index from get_court.') },
         ['faction', 'title'],
         (g, a) =>
           appease(g, at(g.archive?.titles.filter(t => t.realm === a.faction) ?? [], a.title, 'title')),
-      ),
-      tool(
-        read,
-        'get_court',
-        'Inspect court',
-        'Read the capital, offices, travel, tournaments and people of an empire.',
-        { faction, offset: integer(100000, 'First person result.') },
-        ['faction'],
-        (g, a) => {
-          const f = at(g.factions, a.faction, 'faction')
-          return {
-            capital: capital(g, a.faction),
-            council: ministries.map((office, i) => ({ office, person: seats(f)[i], bonus: bonus(f, i) })),
-            visit: f.visits ?? null,
-            contacts: f.contacts ?? [],
-            games: f.games ?? [],
-            titles: g.archive?.titles.filter(t => t.realm === a.faction),
-            people: page(
-              g.archive?.people.flatMap((p, k) => (p.realm === a.faction ? [{ ...p, person: k }] : [])) ?? [],
-              a.offset,
-            ),
-          }
-        },
       ),
       tool(
         write,
@@ -1130,15 +1444,6 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         world,
         ['system', 'planet'],
         (g, a) => moveCapital(g, a.system, a.planet),
-      ),
-      tool(
-        write,
-        'appoint_minister',
-        'Change council',
-        'Seat an officer by person id or vacate with -1.',
-        { faction, office: choice(ministries), person: integer(100000, 'Leader person id or -1.', -1) },
-        ['faction', 'office', 'person'],
-        (g, a) => appointMinister(g, a.faction, ministries.indexOf(a.office), a.person),
       ),
       tool(
         write,
@@ -1260,7 +1565,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
             return {
               site,
               terrain: site < 0 ? null : geology(s.planets[site]!),
-              luxury: scanned(s, g.player) ? luxuries[v.type] : null,
+              luxury: scanned(s, g.player) ? minerals[v.type] : null,
               yield: scanned(s, g.player) ? v.amount : null,
             }
           })
@@ -1388,9 +1693,9 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         'sell_luxury',
         'Sell luxury',
         'Sell one unit locally or to a trade partner.',
-        { faction, luxury: choice(luxuries), buyer: faction },
+        { faction, luxury: choice(minerals), buyer: faction },
         ['faction', 'luxury'],
-        (g, a) => sell(g, a.faction, luxuries.indexOf(a.luxury), a.buyer),
+        (g, a) => sell(g, a.faction, minerals.indexOf(a.luxury), a.buyer),
       ),
       tool(read, 'get_paths', 'Research catalog', 'List discoveries and bonuses.', {}, [], () => ({
         magic: paths[0],
@@ -1521,7 +1826,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         {
           faction,
           signal: choice(signals),
-          threshold: integer(1e9, 'Credits below or population at least. Defaults to zero.', -1e9),
+          threshold: integer(1e9, 'Mana below or population at least. Defaults to zero.', -1e9),
           steps: integer(12, 'Maximum number of months. Defaults to twelve.', 1),
         },
         ['faction', 'signal'],

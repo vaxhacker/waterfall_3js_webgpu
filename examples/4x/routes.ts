@@ -1,3 +1,4 @@
+import { contact } from '@4xsimulator/sdk/perspective'
 import {
   captionColor,
   type Box,
@@ -98,6 +99,7 @@ export function lanes(
   const legs = new Map<number, Fleet>()
   const n = points.length
   for (const f of g.fleets) {
+    if (!contact(g, f.at)) continue
     if (f.id !== selectedShip && f.owner !== g.player && f.at !== focus) continue
     let from = f.at
     for (const to of f.path) {
@@ -234,6 +236,7 @@ export function flotillas(
   const ships = new Map<number, Set<number>>()
   const groups = new Map<number, Fleet[]>()
   for (const f of g.fleets) {
+    if (!contact(g, f.at)) continue
     const group = groups.get(f.at)
     if (group) group.push(f)
     else groups.set(f.at, [f])

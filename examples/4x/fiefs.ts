@@ -163,7 +163,7 @@ export function feudalApp(d: Desk): DesktopApp {
           )}
         </div>
         <div class="card" style="background:linear-gradient(130deg,#381d33,#161e3a);border-color:#ab8255">
-          <div class="ticker"><h3>Chain of fealty</h3><small>Treasury · ${f.credits} cr</small></div>
+          <div class="ticker"><h3>Chain of fealty</h3><small>Treasury · ${f.credits} mana</small></div>
           ${rank(0, 'Crown', crown, f.name)}
           ${rank(1, 'System lord', system, territorialTitle(g, i, id))}
           ${rank(2, 'Planetary lord', planet, p.name)}
@@ -173,7 +173,7 @@ export function feudalApp(d: Desk): DesktopApp {
           oath && title
             ? html`<div class="card">
           <h3>${title.name} · Signed terms</h3>
-          ${figures(['Loyalty', oath.loyalty + ' / 100'], ['Lord keeps', dues(g, title) + ' cr / mo'], ['Coffers', oath.coffers])}
+          ${figures(['Loyalty', oath.loyalty + ' / 100'], ['Lord keeps', dues(g, title) + ' mana / mo'], ['Coffers', oath.coffers])}
           <div class=${oath.loyalty < 25 ? 'loss' : 'gain'}>${track(oath.loyalty, 100)}</div>
           ${
             title.holder === liege?.holder || title.holder < 0
@@ -186,7 +186,7 @@ export function feudalApp(d: Desk): DesktopApp {
           }
           <button ?disabled=${oath.loyalty >= 100 || title.holder < 0 || title.holder === liege?.holder}
             @click=${() => d.edit(next => appease(next, next.archive!.titles[a.titles.indexOf(title)]!), 'Sent a gift')}>
-            Send gift · 40 credits · +${Math.min(20, 100 - oath.loyalty)} loyalty
+            Send gift · 40 mana · +${Math.min(20, 100 - oath.loyalty)} loyalty
           </button>
         </div>`
             : null
@@ -241,7 +241,7 @@ export function feudalApp(d: Desk): DesktopApp {
                 ? html`<small>Direct rule suspends the contract. The ruler keeps full levy rights.</small>`
                 : html`<div class="ticker">
                 <small>${unchanged ? 'Current' : 'Proposed'} monthly shares</small>
-                <b>${remitted} cr tax · ${retained} cr retained</b>
+                <b>${remitted} mana tax · ${retained} mana retained</b>
               </div>
               <small>Loyalty · ${loyalty} on signing · ${signed(monthly)} per month (0–100)</small>`
             }

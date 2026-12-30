@@ -93,7 +93,23 @@
 		"./surface-view": "./surface-view.ts",
 		"./surface-controls": "./surface-controls.ts",
 		"./almanac": "./almanac.ts",
-		"./planet-ui": "./planet-ui.ts"
+		"./planet-ui": "./planet-ui.ts",
+		"./perspective": "./perspective.ts",
+		"./command": "./command.ts",
+		"./privileges": "./privileges.ts",
+		"./airships": "./airships.ts",
+		"./chancery": "./chancery.ts",
+		"./embassy": "./embassy.ts",
+		"./diet": "./diet.ts",
+		"./diet-ui": "./diet-ui.ts",
+		"./caravans": "./caravans.ts",
+		"./boundaries": "./boundaries.ts",
+		"./mill": "./mill.ts",
+		"./personage": "./personage.ts",
+		"./succession": "./succession.ts",
+		"./bourse": "./bourse.ts",
+		"./decade": "./decade.ts",
+		"./decade-ui": "./decade-ui.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -193,6 +209,22 @@
 		"surface-view.ts",
 		"surface-controls.ts",
 		"almanac.ts",
-		"planet-ui.ts"
+		"planet-ui.ts",
+		"perspective.ts",
+		"command.ts",
+		"privileges.ts",
+		"airships.ts",
+		"chancery.ts",
+		"embassy.ts",
+		"diet.ts",
+		"diet-ui.ts",
+		"caravans.ts",
+		"boundaries.ts",
+		"mill.ts",
+		"personage.ts",
+		"succession.ts",
+		"bourse.ts",
+		"decade.ts",
+		"decade-ui.ts"
 	]
 }

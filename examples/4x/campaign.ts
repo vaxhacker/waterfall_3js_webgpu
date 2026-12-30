@@ -1,3 +1,6 @@
+import { decadeTurn } from '@4xsimulator/sdk/decade'
+import { caravanTurn } from '@4xsimulator/sdk/caravans'
+import { voyageTurn as airshipTurn } from '@4xsimulator/sdk/airships'
 import { decreeTurn } from '@4xsimulator/sdk/decrees'
 import { surfaceTurn } from '@4xsimulator/sdk/surface'
 import { feudalTurn } from '@4xsimulator/sdk/fealty'
@@ -50,6 +53,7 @@ export function advance(g: Galaxy, steps: number) {
     leadersTurn(g)
     economyTurn(g)
     surfaceTurn(g)
+    caravanTurn(g)
     buildTurn(g)
     aiTurn(g)
     fleetTurn(g)
@@ -57,9 +61,11 @@ export function advance(g: Galaxy, steps: number) {
     familyTurn(g)
     syncDomains(g)
     feudalTurn(g)
+    airshipTurn(g)
     voyageTurn(g)
     cultureTurn(g)
     review(g)
+    decadeTurn(g)
   }
 }
 

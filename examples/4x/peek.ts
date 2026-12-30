@@ -1,6 +1,7 @@
+import { contact } from '@4xsimulator/sdk/perspective'
 import { captionColor, light, type Context, type Point } from '@4xsimulator/sdk/chart-ink'
 import { territorialTitle } from '@4xsimulator/sdk/domains'
-import { commander, jumps, shipCount, siteOf, strength } from '@4xsimulator/sdk/fleet'
+import { commander, speedLabel, travelMonths, shipCount, siteOf, strength } from '@4xsimulator/sdk/fleet'
 import { neighbours, owner, starTypes, type Fleet, type Galaxy, type System } from '@4xsimulator/sdk/model'
 import { deposit, scanned } from '@4xsimulator/sdk/voyages'
 import { landmarks, liveable } from '@4xsimulator/sdk/works'
@@ -75,7 +76,7 @@ function count(n: number, noun: string) {
 }
 
 function hidden(g: Galaxy, s: System) {
-  return !g.observer && owner(s) < 0 && !s.surveyed.includes(g.player)
+  return !contact(g, g.systems.indexOf(s))
 }
 
 type Row = (text: string, y: number, ink?: string, font?: string, room?: number) => void
@@ -90,11 +91,11 @@ function fleetDetails(row: Row, g: Galaxy, f: Fleet, s: System, full: boolean) {
   if (!full) return
 
   const officer = commander(g, f)
-  const speed = jumps(g.factions[f.owner]!)
+  const realm = g.factions[f.owner]!
   let status = f.explore ? 'Auto survey' : 'Holding'
   if (f.science && !officer) status = 'Assign a scientist to depart'
   else if (to)
-    status = count(f.path.length, 'jump') + ' · ' + Math.ceil(f.path.length / speed) + ' mo at cruise'
+    status = count(f.path.length, 'jump') + ' · ' + travelMonths(realm, f.path.length, f.passage) + ' mo at cruise'
   else if (f.mining) {
     status = 'Prospecting'
     if (g.observer || f.owner === g.player) {
@@ -103,7 +104,7 @@ function fleetDetails(row: Row, g: Galaxy, f: Fleet, s: System, full: boolean) {
     }
   }
   row(status, 89, '#a6e9e4')
-  if (f.mining) row(count(speed, 'jump') + ' per month', 108)
+  if (f.mining) row(speedLabel(realm), 108)
   else if (f.science) row(officer ? 'Scientist · ' + officer.name : 'No scientist', 108)
   else row(strength(g, f) + ' strength · ' + (officer?.name ?? 'No general'), 108)
 }

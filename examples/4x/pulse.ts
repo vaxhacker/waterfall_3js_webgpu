@@ -81,8 +81,8 @@ function movements(finance: Finance, rows: Statement[]) {
     (totals.get('Monthly net') ?? 0) === operating &&
     items.reduce((sum, [, n]) => sum + n, 0) === total
   return html`<details class="statement">
-    <summary>Between closes · ${signed(total)} cr</summary>
-    ${complete ? flow(items) : html`<small>Recorded monthly net ${signed(operating)} cr · Other movements ${signed(total - operating)} cr</small>`}
+    <summary>Between closes · ${signed(total)} mana</summary>
+    ${complete ? flow(items) : html`<small>Recorded monthly net ${signed(operating)} mana · Other movements ${signed(total - operating)} mana</small>`}
   </details>`
 }
 
@@ -105,7 +105,7 @@ function drivers(last: Statement, base?: Statement) {
   return html`<div class="card">
     <div class="ticker">
       <h3>${base ? 'Change in operating net' : 'Operating net'}</h3>
-      <b>${signed(delta('credits'))} cr</b>
+      <b>${signed(delta('credits'))} mana</b>
     </div>
     ${active.length ? flow(active) : html`<small>${base ? 'Receipts and costs held steady.' : 'No operating activity.'}</small>`}
     ${base && active.length ? html`<small>Lower costs add to net income. Higher costs reduce it.</small>` : nothing}
@@ -171,8 +171,8 @@ export function panel(d: Desk, realm: () => number): () => unknown {
     return html`<div class="finance stack" data-pulse>
       <div class="card">
         <div class="ticker"><h3>${date(g.turn)} · Now</h3><small>${plan.colonies.length} ${plan.colonies.length === 1 ? 'world' : 'worlds'} · ${fmt(residents)} residents</small></div>
-        ${figures(['Credits', f.credits], ['Ore', f.ore], ['Science', f.science])}
-        ${last && last.closing !== f.credits ? html`<small>${signed(f.credits - last.closing)} cr since the last settlement.</small>` : nothing}
+        ${figures(['Mana', f.credits], ['Ore', f.ore], ['Science', f.science])}
+        ${last && last.closing !== f.credits ? html`<small>${signed(f.credits - last.closing)} mana since the last settlement.</small>` : nothing}
         ${f.credits < 0 || f.ore < 0 ? html`<p class="loss">Negative reserves stop natural growth and halve base colony science.</p>` : nothing}
         ${full.length ? html`<small>Housing blocks growth on ${full[0]!.p.name}${full.length > 1 ? ' and ' + (full.length - 1) + ' more' : ''}.</small>` : nothing}
       </div>
@@ -194,7 +194,7 @@ export function panel(d: Desk, realm: () => number): () => unknown {
             : nothing
         }
         ${base ? html`<small>Latest value (change) · Each line uses its own scale.</small>` : nothing}
-        ${trace(rows, 'closing', 'Closing credits', '#ffd186')}
+        ${trace(rows, 'closing', 'Closing mana', '#ffd186')}
         ${trace(rows, 'credits', 'Operating net', '#91f2d7')}
         ${trace(rows, 'ore', 'Net ore', '#ffa98a')}
         ${trace(rows, 'science', 'Science earned', '#cfb6ff')}

@@ -136,11 +136,11 @@ function preview(g: Galaxy, id: number, draft: Charter) {
       <thead><tr><th scope="col" style="width:40%"><h3>Forecast</h3></th>
       <th scope="col">Current</th><th scope="col">Draft</th></tr></thead>
       <tbody>
-        ${row('Credits / mo', signed(before.credits), signed(after.credits))}
+        ${row('Mana / mo', signed(before.credits), signed(after.credits))}
         ${before.crown || after.crown ? row('Crown / mo', signed(before.crown), signed(after.crown)) : null}
         ${row('Science / mo', signed(before.science), signed(after.science))}
         ${row('Firepower', firepower(f) + '%', firepower(next) + '%')}
-        ${row('Settle · cr / ore', price(f), price(next))}
+        ${row('Settle · mana / ore', price(f), price(next))}
       </tbody>
     </table>
     ${
