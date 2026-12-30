@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 function dial(key: string, label: string, value: number, min: number, max: number, unit = ''): Dial {
@@ -164,6 +165,8 @@ function render(p: Patch, f: AudioFrame) {
     const color = p.glint! / 100
     const damp = Math.exp(-5500 / (rate * p.tail!))
     const colorMix = p.color! / 100
+    const contact = recording(bright ? 8 : 4)
+    const speedRatio = (contact.rate / rate) * (f.root / 440) * pitch
     const alpha = 1 - Math.exp((-2 * Math.PI * 1400) / rate)
     let lowL = 0,
       lowR = 0
@@ -186,7 +189,10 @@ function render(p: Patch, f: AudioFrame) {
         const fundamental = Math.sin(angle + color * env * Math.sin(angle * 1.61))
         const partial = Math.sin(angle * (bright ? 3.73 : 2.12))
         const mix = color * env * 0.6
-        const hit = fadeGain * env * ((1 - mix) * fundamental + mix * partial)
+        const hit =
+          fadeGain *
+          env *
+          (readTake(contact, n * speedRatio) + 0.46 * ((1 - mix) * fundamental + mix * partial))
         left[i] = L * hit
         right[i] = R * hit
         env *= damp

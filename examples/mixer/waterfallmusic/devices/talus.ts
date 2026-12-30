@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const layers = [
@@ -204,6 +205,7 @@ function render(p: Patch, frame: AudioFrame) {
     const stop = Math.min(frames, Math.round((notes[index + 1]?.at ?? frame.length) * step))
     for (const [i, s] of strike.entries()) {
       const src = bank[i]
+      const contact = recording([8, 1, 9][i]!)
       if (!s.gain || (s.source && !src)) continue
       const offset = trigger + Math.round((s.delay * rate) / 1000)
       const span = Math.max(1, Math.round((s.span * rate) / 1000))
@@ -251,12 +253,13 @@ function render(p: Patch, frame: AudioFrame) {
           // ringing components occupy different parts of the spectrum.
           const t = position / rate
           const a = t * tau * hz
-          const grain = draw(position + 7919 * (i + 1))
+          const grain = readTake(contact, t * contact.rate * (root / 440) * 2 ** ((key - 60) / 12))
           let value: number
           if (i === 0) value = 0.58 * Math.sin(a * 2.93) + 0.3 * Math.sin(a * 4.31) + 0.19 * grain
           else if (i === 1)
             value = 0.74 * Math.sin(a + 0.86 * (1 - Math.exp(-65 * t))) + 0.18 * Math.sin(a * 1.995)
           else value = 0.42 * Math.sin(a) + 0.32 * Math.sin(a * 1.008) + 0.2 * Math.sin(a * 2.46)
+          value = value * 0.45 + grain
           l = value
           r = i === 2 ? value * 0.84 + 0.16 * Math.sin(a * 0.993) : value
         }

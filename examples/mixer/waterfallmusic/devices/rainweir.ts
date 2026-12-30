@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const tau = Math.PI * 2
@@ -120,6 +121,9 @@ function sound(p: Patch, frame: AudioFrame) {
     const amp = (hit.velocity / 127) * (reply ? 0.32 : 0.54)
     const leftGain = amp * Math.sqrt(1 - pan)
     const rightGain = amp * Math.sqrt(1 + pan)
+    const take = recording(pitched ? 12 : reply ? (snare ? 6 : 7) : kick ? 4 : 14)
+    const speed = (take.rate / rate) * (pitched ? base / 523.25 : root / 440)
+    let position = 0
     const noiseRate = 1 - Math.exp((-tau * (kick ? 1400 : pitched ? 3300 : 6800)) / rate)
     const hpRate = 1 - Math.exp((-tau * (snare && reply ? 4100 : 1150)) / rate)
     const sweepRate = Math.exp(-(kick ? 100 : 180) / rate)
@@ -160,6 +164,8 @@ function sound(p: Patch, frame: AudioFrame) {
         const burst = t < 0.028 ? 0.55 + 0.45 * Math.cos(t * tau * 88) : 0.42
         sample = (2.3 * grit + 0.25 * skin) * burst
       }
+      sample = 1.5 * readTake(take, position) + 0.32 * sample
+      position += speed * ratio
       left[start + i] = left[start + i]! + sample * envelope * leftGain
       right[start + i] = right[start + i]! + sample * envelope * rightGain
     }
@@ -403,7 +409,7 @@ function panel({ html, svg, patch: p, change, length, tick }: Face) {
       </div>
     </div>
     <div class="rainweir-key"><span>● Pulse</span><span>┃ Accent</span><span>◆ Reply</span><span>⌃ Overlap</span>
-      <b>${p.voicing === 0 ? 'Tap a note for bells' : scale.length ? 'Bell notes' : 'Bells muted'}</b>
+      <b>${p.voicing === 0 ? 'Clap + hat' : scale.length ? 'Bell notes' : 'Bells muted'}</b>
     </div>
     <div class="rainweir-notes" role="group" aria-label="Reply pitch classes">
       ${classes.map((name, i) => html`<button type="button" ?data-sharp=${name.includes('♯')} aria-pressed=${String(scale.includes(i))} aria-label=${'Bell ' + name.replace('♯', ' sharp')} @click=${() => toggle(i)}>${name}</button>`)}

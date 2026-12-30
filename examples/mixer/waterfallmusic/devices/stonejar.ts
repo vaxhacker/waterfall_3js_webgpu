@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 // Each struck body has three inharmonic partials above its fundamental.
@@ -181,6 +182,7 @@ function strike(p: Patch, f: AudioFrame, hit: Hit) {
   const gain = (0.38 * hit.velocity) / 127,
     l = gain * Math.cos(angle),
     r = gain * Math.sin(angle)
+  const contactSound = recording([8, 1, 12, 4, 14, 9][slot]!)
   let noise = 0x43df1 + slot * 917,
     burst = body.dust,
     hold = 1,
@@ -202,7 +204,7 @@ function strike(p: Patch, f: AudioFrame, hit: Hit) {
     noise ^= noise << 13
     noise ^= noise >>> 17
     noise ^= noise << 5
-    const raw = noise / 2147483648
+    const raw = readTake(contactSound, (i * contactSound.rate) / rate) + 0.24 * (noise / 2147483648)
     prev += smooth * (raw - prev)
     let sample = prev * burst
     burst *= loss

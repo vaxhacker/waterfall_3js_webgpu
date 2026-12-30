@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
   Control,
@@ -126,32 +127,19 @@ function analyze(source: Source, snap: number): Material {
   return { source, starts }
 }
 
-// A set of struck plates, with three damped modes, a falling fundamental and a short noise exciter.
-// Generated once, at source rate, to use the same interpolation and envelopes as the sampler.
+// Eight recorded attacks laid out on an evenly sliced strip.
 function slate(): Material {
   const rate = 24000,
     size = Math.round(rate * 0.28)
   const left = new Float32Array(size * 8),
     right = new Float32Array(left.length)
-  let seed = 94953
   for (const i of indexes) {
-    const f = [74, 212, 138, 379, 1250, 908, 531, 1600][i]!
-    const grit = [0.05, 0.72, 0.09, 0.33, 0.92, 0.51, 0.16, 0.76][i]!
-    const fade = [15, 34, 20, 23, 41, 36, 16, 64][i]!
-    let old = 0
+    const take = recording([4, 5, 8, 7, 6, 15, 9, 13][i]!)
+    const pan = ((i % 3) - 1) * 0.16
     for (let j = 0; j < size; j++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-      const t = j / rate,
-        env = Math.exp(-fade * t),
-        noise = seed / 2147483648 - 1
-      const burst = (noise - old * 0.78) * Math.exp(-t * (fade + 36))
-      const angle = TAU * f * (t + 0.008 * (1 - Math.exp(-120 * t)))
-      const body = Math.sin(angle) + 0.38 * Math.sin(angle * (1.57 + 0.1 * i)) * env
-      const voice = (1 - grit) * body * env + grit * burst
-      old = noise
-      const gain = 0.56 * Math.min(1, (size - j) / 80)
-      left[i * size + j] = gain * (voice + 0.21 * Math.sin(angle * 2.41) * env * env)
-      right[i * size + j] = gain * (voice + 0.21 * Math.sin(angle * 2.43) * env * env)
+      const x = readTake(take, (j * take.rate) / rate) * Math.min(1, (size - 1 - j) / 92)
+      left[i * size + j] = x * (1 - pan)
+      right[i * size + j] = x * (1 + pan)
     }
   }
   return { source: { id: 'slate', rate, left, right }, starts: indexes.map(i => i * size) }

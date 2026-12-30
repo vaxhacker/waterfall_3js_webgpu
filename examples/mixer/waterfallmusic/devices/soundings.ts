@@ -1,3 +1,4 @@
+import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const lanes = ['Shelf', 'Shoal', 'Floor', 'Wash']
@@ -38,40 +39,8 @@ const voices = new Map<number, Source>()
 function instrument(index: number): Source {
   const cached = voices.get(index)
   if (cached) return cached
-  const rate = 24000
-  const left = new Float32Array(rate * 2)
-  const right = new Float32Array(left.length)
-  const fundamental = [49, 183, 3170, 220, 110, 660, 55, 165, 330][index]!
-  const tau = 2 * Math.PI
-  let smooth = 0
-  for (let i = 0; i < left.length; i++) {
-    const t = i / rate
-    const noise = dice(index, i) / 2147483648 - 1
-    smooth += (noise - smooth) * 0.12
-    const phase = tau * fundamental * t
-    let sample: number
-    let side = 0
-    if (index < 3) {
-      const age = t % (index === 2 ? 0.125 : 0.25)
-      const attack = Math.min(1, age * 1400)
-      const body = Math.sin(tau * (fundamental * age + 1.48 * (1 - Math.exp(-age * 50))))
-      const drum = index === 0 ? body : index === 1 ? body * 0.46 + noise * 0.54 : (noise - smooth) * 0.68
-      sample = attack * drum * Math.exp(-age * [24, 30, 58][index]!)
-    } else if (index < 6) {
-      const fm = Math.sin(phase * (index === 4 ? 1.413 : 2.01)) * Math.exp(-t * 3)
-      const ring = Math.sin(phase + 2.5 * fm) + 0.32 * Math.sin(phase * 3.03)
-      sample = 0.64 * ring * Math.exp(-t * (index === 3 ? 4 : 1.45))
-      side = 0.09 * Math.sin(phase * 1.004) * Math.exp(-t * 2)
-    } else {
-      const shimmer = Math.sin(phase + 0.51 * Math.sin(t * 5)) + 0.27 * Math.sin(phase * 2.001)
-      sample = index === 8 ? 0.9 * smooth + 0.18 * shimmer : 0.52 * shimmer + 0.15 * Math.sin(phase * 1.5)
-      side = 0.09 * Math.sin(phase * 1.007 + Math.sin(t * 4))
-    }
-    const edge = Math.min(1, t * (index < 6 ? 650 : 4), (2 - t) * 8)
-    left[i] = (sample + side) * edge
-    right[i] = (sample - side) * edge
-  }
-  const source = { id: 'voice-' + index, left, right, rate }
+  const pad = [4, 5, 6, 1, 9, 12, 2, 3, 16][index]!
+  const source = stripFromTake(pad, 'voice-' + index, index < 3 ? (index === 2 ? 16 : 8) : 1)
   voices.set(index, source)
   return source
 }
@@ -422,7 +391,7 @@ function memoryPanel({ html, change, patch: p }: Face, step: number) {
  <div class="soundings-tools" style="margin-top:6px">
  <button type="button" aria-pressed=${mode === 1} @click=${() => change({ pathMode: mode === 1 ? 0 : 1 })}>Play pages</button>
  <button type="button" aria-pressed=${mode === 2} @click=${() => change({ pathMode: mode === 2 ? 0 : 2 })}>Record pages</button>
- ${mode ? html`<span>${mode === 2 ? 'Tap Near or Far on the beat' : 'Page sequence'} · ${span} steps</span>` : null}
+ ${mode ? html`<span>${mode === 2 ? 'Live' : 'Page sequence'} · ${span} steps</span>` : null}
  </div>
  ${
    mode

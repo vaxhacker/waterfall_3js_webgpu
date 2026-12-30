@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const tau = Math.PI * 2
@@ -207,6 +208,8 @@ function render(values: Patch, f: AudioFrame) {
     const fm = read(p.metal!, lane) * p.alloy! * 0.014
     const ring = read(p.ring!, lane) * 0.27
     const ratio = 1.503 + lane * 0.168
+    const take = recording([4, 5, 6, 8, 7, 12, 13, 15][lane]!)
+    const playback = (take.rate / rate) * (root / 440) * 2 ** ((hit.bend ?? 0) / 12)
     const turn = (Math.sin((tau * hit.at) / (span * p.tide!)) * p.motion!) / 100
     const duration = ((0.06 + 0.047 * read(p.decay!, lane)) * p.sustain!) / 100
     const voiceFrames = Math.ceil(rate * duration + step * hit.length * 0.34)
@@ -228,7 +231,7 @@ function render(values: Patch, f: AudioFrame) {
       phase += Math.min(1.25, angle * (1 + drop * bend))
       const partial = Math.sin(phase * ratio)
       const tone = Math.sin(phase + fm * partial * (0.15 * env + 1.7 * bend)) * (1 - ring + ring * partial)
-      const value = tone * drive
+      const value = (readTake(take, k * playback) + tone * 0.46) * drive
       const sound = (attack * env * value) / Math.sqrt(1 + value * value)
       const t = start + k
       left[t] = left[t]! + sound * dryL

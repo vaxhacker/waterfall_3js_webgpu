@@ -1,3 +1,4 @@
+import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
@@ -10,44 +11,6 @@ export interface RenderedPart {
   buffer: AudioBuffer
 }
 const rate = 48000
-// Bake three short noise recordings once. Every channel and offline pass
-// addresses the same fixed bank, independent of the standalone sampler.
-function material(slot: number) {
-  let seed = slot * 713087
-  let body = 0
-  const tone = [0.48, 0.085, 0.22][slot - 1]!
-  const left = Float32Array.from({ length: rate }, (_, n) => {
-    seed = (1664525 * seed + 1013904223) >>> 0
-    const noise = seed / 2147483648 - 1
-    body += tone * (noise - body)
-    return body * (0.22 + 0.76 * Math.exp(-n / (slot * 4500))) * (1 - Math.exp(-n / 26))
-  })
-  return { left, rate }
-}
-
-// Preserve the sixteen pad addresses used by existing patches. The first
-// three are the full sounds. The remaining keys play trimmed articulations.
-function rackBank(): readonly Source[] {
-  const sounds = [1, 2, 3].map(material)
-  return Object.freeze(
-    Array.from({ length: 16 }, (_, i) => {
-      const sample = sounds[i % 3]!
-      const row = Math.floor(i / 3)
-      let left = sample.left
-      if (row) {
-        const count = Math.min(left.length, Math.round(sample.rate * [1, 0.12, 0.32, 0.55, 0.21, 0.08][row]!))
-        const offset = Math.floor((left.length - count) * (row === 3 ? 0.12 : 0))
-        const backwards = row === 2 || row === 4
-        left = Float32Array.from({ length: count }, (_, k) => {
-          const edge = Math.min(1, k / 24, (count - 1 - k) / 120)
-          return sample.left[offset + (backwards ? count - 1 - k : k)]! * edge * (1 - k / count)
-        })
-      }
-      return Object.freeze({ id: 'pad-' + (i + 1), left, right: left, rate: sample.rate })
-    }),
-  )
-}
-
 let rackSounds: readonly Source[] | undefined
 
 /** Render once for an entire pass. Both transport and bounce call this path.
@@ -82,7 +45,7 @@ export function renderDevices(song: MusicProject, _sources: MusicProject, parts:
     }
     const gain = (part.expression * part.volume) / (127 * 127)
     const pan = (part.pan - 64) / (part.pan < 64 ? 64 : 63)
-    rackSounds ??= rackBank()
+    rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
     const pool = rackSounds
     for (const id of processors) {
       const d = deviceBank.get(id)!

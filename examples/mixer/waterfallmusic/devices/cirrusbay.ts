@@ -1,3 +1,4 @@
+import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const letters = [...'ABCDEFGH']
@@ -23,43 +24,8 @@ const sounds: Source[] = []
 // Prepare the chosen stereo strip only on first playback or display.
 function sound(index: number): Source {
   if (sounds[index]) return sounds[index]!
-  const rate = 24000
-  const left = new Float32Array(rate * 2),
-    right = new Float32Array(left.length)
-  const pitch = 440 * 2 ** (-9 / 12)
-  let seed = 1027,
-    air = 0,
-    shimmer = 0
-  for (let i = 0; i < left.length; i++) {
-    seed = (Math.imul(seed, 22695477) + 1) >>> 0
-    const noise = seed / 2147483648 - 1
-    air += 0.09 * (noise - air)
-    shimmer += 0.012 * (noise - shimmer)
-    const time = i / rate
-    const p = 2 * Math.PI * pitch * time
-    let body: number, side: number
-    if (index === 0) {
-      const bow = p + 0.24 * Math.sin(29 * time) + 0.11 * air
-      const glow = 0.5 + 0.5 * Math.sin(5 * time)
-      body =
-        0.41 * Math.sin(bow) + 0.18 * Math.sin(bow * 2.001) + 0.24 * glow * Math.sin(bow * 4.002) + 0.22 * air
-      side = 0.1 * Math.sin(bow * 3) * Math.cos(4 * time) + 0.12 * shimmer
-    } else if (index === 1) {
-      const strike = (time * 4) % 1
-      const bend = p + 0.52 * Math.sin(p * 3.21) * Math.exp(-strike * 13)
-      body = Math.exp(-2.3 * strike) * (0.48 * Math.sin(bend) + 0.31 * Math.sin(p * 2.005) + 0.18 * noise)
-      side = 0.16 * Math.exp(-4 * strike) * Math.sin(p * 5.22)
-    } else {
-      const airspeed = 0.23 + 0.15 * Math.cos(time * 12)
-      body =
-        0.49 * air + 0.36 * shimmer + 0.29 * Math.sin(p + 3.1 * shimmer) + airspeed * Math.sin(p * 0.5 + air)
-      side = 0.15 * Math.sin(2.005 * p + 4 * shimmer) + 0.13 * air
-    }
-    const gate = Math.min(1, time * 250, (2 - time) * 50)
-    left[i] = gate * (body + side)
-    right[i] = gate * (body - side)
-  }
-  const entry = { id: builtIns[index]!, rate, left, right }
+  const pad = [10, 12, 16][index]!
+  const entry = stripFromTake(pad, builtIns[index]!, index === 1 ? 8 : 1, index === 1 ? 0.5 : 1)
   sounds[index] = entry
   return entry
 }

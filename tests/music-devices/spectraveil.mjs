@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { test } from 'node:test'
+import { recording, readTake } from '../../examples/mixer/waterfallmusic/devices/tape.ts'
 import assert from 'node:assert/strict'
 import { device } from '../../examples/mixer/waterfallmusic/devices/spectraveil.ts'
 
@@ -228,3 +231,46 @@ for (const [i, key] of ['wave', 'echo', 'room'].entries()) {
   assert.equal(resume[key + 'Hold'], 0)
   assert(Math.abs(resume[key + 'Phase'] - (1 - defaults[key + 'Rate'] / 2)) < 0.0001)
 }
+
+
+test('The fixed rack has sixteen distinct, bounded recordings in stable pad order', () => {
+  const signatures = new Set()
+  const digest = createHash('sha256')
+  for (let n = 1; n <= 16; n++) {
+    const take = recording(n)
+    assert.equal(take.id, 'pad-' + n)
+    assert.equal(take.rate, 32000)
+    assert.equal(take, recording(n))
+    assert.equal(take.left, take.right)
+    assert(take.left.every(value => Math.abs(value) < 1))
+    assert(energy(take.left) > 0.005)
+    assert.equal(readTake(take, take.left.length), 0)
+    assert.equal(readTake(take, 150.5), (take.left[150] + take.left[151]) / 2)
+    const bytes = Buffer.alloc(take.left.length * 4)
+    for (let i = 0; i < take.left.length; i++) bytes.writeFloatLE(take.left[i], i * 4)
+    signatures.add(createHash('sha256').update(bytes).digest('hex'))
+    digest.update(bytes)
+  }
+  assert.equal(signatures.size,16)
+  assert.equal(digest.digest('hex'),'7e86f322d4b5c002343e44d62519d8dd4a21329ebb263ecfb6fbd59a25625303')
+  for (const n of [0,-1,1.1,17]) assert.throws(()=>recording(n),RangeError)
+})
+
+test('Both lanes scan recorded tables from attack to sustain and retain the original six indices', () => {
+  for(const lane of ['A','B']) {
+    const field = device.dials.find(d=>d.key==='bank'+lane)
+    assert.deepEqual(field.choices.slice(0,6),['Silk','Hollow','Vowel','Crystal','Brass','Flute'])
+    assert.equal(field.choices.length,12)
+    const curves = new Set()
+    for (const {patch} of device.presets) assert(({...defaults,...patch})[field.key] >= 6)
+    for(let bank=6;bank<12;bank++) {
+      const play = wave => render({...dry,['level'+lane]:80, [field.key]:bank, ['wave'+lane]:wave,
+        ['bright'+lane]:80, ['scan'+lane]:0, ['fm'+lane]:0, ['coarse'+lane]:0, ['fine'+lane]:0}).left
+      const first=play(0), last=play(100)
+      assert(energy(first)>0.002 && energy(last)>0.002)
+      assert(difference(first,last)>0.0001)
+      curves.add(createHash('sha256').update(first).digest('hex'))
+    }
+    assert.equal(curves.size,6)
+  }
+})

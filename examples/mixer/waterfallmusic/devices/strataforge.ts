@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
   Control,
@@ -406,50 +407,14 @@ function process(p: Patch, score: Score) {
 function kit(slot: number, rate = 24000): Source {
   const set = Math.floor((slot - 1) / 16)
   const variant = (slot - 1) % 16
-  const pitch = [58, 172, 722, 420, 91, 241, 138, 61][set]! * 2 ** (variant / 19)
+  const pad = [4, 8, 9, 6, 11, 1, 15, 13][set]!
+  const sound = recording(pad)
+  const speed = (sound.rate / rate) * 2 ** ((variant - 5) / 19)
   const seconds = [0.46, 0.16, 0.48, 0.21, 0.23, 0.57, 0.33, 0.74][set]! * (0.85 + 0.35 * noise(slot))
-  const data = new Float32Array(Math.ceil(rate * seconds))
-  const bright = 1 + variant * 0.22
-  let seed = slot,
-    low = 0,
-    last = 0
+  const data = new Float32Array(Math.min(Math.ceil(rate * seconds), Math.ceil(sound.left.length / speed)))
   for (let i = 0; i < data.length; i++) {
-    seed = (Math.imul(seed, 22695477) + 1) >>> 0
-    const white = seed / 2147483648 - 1
-    low += (white - low) * (0.081 + variant * 0.012)
-    const t = i / rate,
-      phase = 2 * Math.PI * pitch * t
-    const impact = Math.exp(-t * 240)
-    const e = Math.exp((-4.6 * t) / seconds)
-    let x = 0
-    switch (set) {
-      case 0:
-        x = 0.87 * Math.sin(phase + bright * 4 * (1 - Math.exp(-100 * t))) + 0.45 * white * impact
-        break
-      case 1:
-        x = 0.69 * Math.sin(phase) + 0.32 * Math.sin(phase * 1.48) + white * impact
-        break
-      case 2:
-        x = 0.51 * Math.cos(phase) + 0.26 * Math.cos(1.78 * phase) + 0.34 * Math.sin(2.86 * phase)
-        break
-      case 3:
-        x = 0.58 * (white - last) + 0.39 * white * Math.sin(9 * phase)
-        break
-      case 4:
-        x = 0.84 * Math.sin(phase + Math.sin(phase * (1.21 + bright)) * e * 5)
-        break
-      case 5:
-        x = 0.67 * Math.tanh(Math.sin(phase) * bright + 0.7 * Math.sin(phase * 2.01))
-        break
-      case 6:
-        x = (Math.abs(white) > 0.89 ? white : 0) + low * 0.36
-        break
-      case 7:
-        x = 3 * low * Math.sin(phase * 0.54) * (1 - e) * 3.1
-        break
-    }
-    last = white
-    data[i] = x * e * Math.min(1, t * 3500, (seconds - t) * 240)
+    const level = Math.exp((-2.2 * i) / data.length) * Math.min(1, (data.length - 1 - i) / 96)
+    data[i] = readTake(sound, i * speed) * level
   }
   return { id: 'forge' + slot, left: data, right: data, rate }
 }

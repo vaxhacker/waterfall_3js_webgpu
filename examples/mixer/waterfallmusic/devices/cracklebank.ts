@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import {
   createDeck,
   loadPattern,
@@ -259,6 +260,8 @@ function strike(
   const long = [0.092, 0.051, 0.038, 0.095, 0.075, 0.106, 0.072, 0.035][family]!
   const decay = (long * (0.55 + color * 0.85)) / (1 + 0.25 * (count - 1))
   const excite = circuit(family, hz, decay, color, random)
+  const take = recording([4, 5, 6, 9, 8, 1, 11, 15][family]!)
+  const speed = (take.rate / rate) * scale * (1 + roll * 0.35)
   const pan = random() * (family === 0 ? 0.03 : family === 1 ? 0.14 : 0.45)
   const location = Math.floor(stride * roll)
   const offset = step * stride + location
@@ -270,7 +273,8 @@ function strike(
   const attack = family === 0 ? 30 : 11
   const release = Math.min(222, body / 5)
   for (let i = 0; i < body; i++) {
-    const v = excite() * Math.min(1, i / attack, (body - 1 - i) / release)
+    const v =
+      (readTake(take, i * speed) + excite() * 0.48) * Math.min(1, i / attack, (body - 1 - i) / release)
     const head = (offset + i) % size
     const ear = (head + distance) % size
     const l = pan > 0 ? ear : head,

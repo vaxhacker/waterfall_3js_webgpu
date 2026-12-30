@@ -803,7 +803,7 @@ function face(f: Face) {
       !p['target' + i] || !pathSource
         ? ''
         : !path || path.mute
-          ? 'Select an active path'
+          ? 'No active path'
           : source === 7 && active.length < 2
             ? 'Distance needs two active paths'
             : ''
