@@ -10,6 +10,7 @@ import { generator as onedrop } from '@waterfallmusic/sdk/generators/onedrop'
 import { generator as patchcreek } from '@waterfallmusic/sdk/generators/patchcreek'
 import { generator as lockstep } from '@waterfallmusic/sdk/generators/lockstep'
 import { generator as pebblegrid } from '@waterfallmusic/sdk/generators/pebblegrid'
+import { generator as negspace } from '@waterfallmusic/sdk/generators/negspace'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {
@@ -25,6 +26,7 @@ export const generators: Record<string, Generator> = {
   patchcreek,
   lockstep,
   pebblegrid,
+  negspace,
 }
 
 export type GeneratorId = string
