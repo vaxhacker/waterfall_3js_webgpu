@@ -36,6 +36,7 @@ export const deviceChecks = {
   stillroom: () => import('./stillroom.mjs'),
   driftbank: () => import('./driftbank.mjs'),
   phasewell: () => import('./phasewell.mjs'),
+  orbitloom: () => import('./orbitloom.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

@@ -9,6 +9,7 @@ import { device as cellarium } from '@waterfallmusic/sdk/devices/cellarium'
 import { device as stillroom } from '@waterfallmusic/sdk/devices/stillroom'
 import { device as driftbank } from '@waterfallmusic/sdk/devices/driftbank'
 import { device as phasewell } from '@waterfallmusic/sdk/devices/phasewell'
+import { device as orbitloom } from '@waterfallmusic/sdk/devices/orbitloom'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -36,6 +37,7 @@ const installed: Device[] = [
   stillroom,
   driftbank,
   phasewell,
+  orbitloom,
   glassfin,
   rainweir,
   mossgrid,
