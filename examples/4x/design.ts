@@ -2,7 +2,7 @@ import { illustrated, token } from '@4xsimulator/sdk/board'
 import { rule } from '@4xsimulator/sdk/lineage'
 import { starTypes } from '@4xsimulator/sdk/model'
 import { climateStatus } from '@4xsimulator/sdk/works'
-import { policy } from '@4xsimulator/sdk/institutions'
+import { stylesByRegime, policy } from '@4xsimulator/sdk/institutions'
 import { html, nothing, svg } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -10,7 +10,7 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { age } from '@4xsimulator/sdk/technology'
 import { growth, production, housing } from '@4xsimulator/sdk/economy'
 import { route } from '@4xsimulator/sdk/fleet'
-import { addFaction, addPlanet, generate } from '@4xsimulator/sdk/genesis'
+import { addFaction, addPlanet, courtGalaxy as generate } from '@4xsimulator/sdk/genesis'
 import {
   climates,
   economies,
@@ -219,9 +219,9 @@ function worlds(d: Desk) {
 }
 
 const benefits = {
-  Pioneer: 'Settlements cost 25 fewer credits and 15 less ore.',
+  Pioneer: 'Settlements cost 25 less mana and 15 less ore.',
   Scholar: 'Each colony produces 2 additional science per month.',
-  Merchant: 'Each colony earns 2 additional credits per month.',
+  Merchant: 'Each colony earns 2 extra mana per month.',
   Warlord: 'Fleet weapons carry the equivalent of two extra research levels.',
 }
 
@@ -232,6 +232,8 @@ export function dissolveEmpire(g: Galaxy, id: number) {
   if (!f || f.extinct) throw Error('Select a living empire.')
   f.ai = false
   f.extinct = true
+  delete f.airship
+  delete f.caravan
   for (const leader of f.leaders) delete leader.command
   for (const system of g.systems) {
     for (const site of [system, ...system.planets])
@@ -408,7 +410,7 @@ function factions(d: Desk): DesktopApp {
           </svg>
           <div>
             <strong>${f.name}</strong>
-            <p>${age(f)} · ${f.government} · ${policy(f).government} · ${policy(f).regime}</p>
+            <p>${age(f)} · ${f.government} · ${policy(f).government} · ${stylesByRegime[policy(f).regime]}</p>
             <small>${f.extinct ? 'Dissolved' : worlds.length + ' worlds · ' + fleets + ' fleets · ' + troops + ' troops'}</small>
           </div>
         </div>
@@ -531,6 +533,7 @@ function lanes(d: Desk, g: Galaxy, b: number, setTarget: (id: number) => void) {
             draft.links = withoutLane(draft)
             for (const fleet of draft.fleets) {
               if (!usesLane(fleet)) continue
+              delete fleet.passage
               fleet.path = route(draft, fleet.at, fleet.path.at(-1)!) ?? []
               note(draft, fleet.name + (fleet.path.length ? ' rerouted.' : ' halted.'))
             }
@@ -832,7 +835,7 @@ function biosphere(d: Desk): DesktopApp {
             colonies.length
               ? html`<div class="grid">
             ${metric('Population', 'population')}${metric('Housing', 'capacity')}
-            ${metric('Growth / month', 'growth')}${metric('Credits / month', 'credits')}
+            ${metric('Growth / month', 'growth')}${metric('Mana / month', 'credits')}
             ${metric('Ore / month', 'ore')}${metric('Science / month', 'science')}
           </div>
           <small>Base forecast before upkeep, treaties, migration and shortages. Each colony holds 0 to 1,000 residents.</small>`

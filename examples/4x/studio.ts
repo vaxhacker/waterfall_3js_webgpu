@@ -1,3 +1,10 @@
+import { chanceryApps } from '@4xsimulator/sdk/chancery'
+import { personalApps } from '@4xsimulator/sdk/personage'
+import { successionApps } from '@4xsimulator/sdk/succession'
+import { dietApps } from '@4xsimulator/sdk/diet-ui'
+import { millApp } from '@4xsimulator/sdk/mill'
+import { bourseApps } from '@4xsimulator/sdk/bourse'
+import { embassyApps } from '@4xsimulator/sdk/embassy'
 import { realmApp, followWorld } from '@4xsimulator/sdk/realm'
 import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { review } from '@4xsimulator/sdk/honours'
@@ -23,7 +30,7 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/instrument-menu'
 import { type Galaxy, type Desk, date } from '@4xsimulator/sdk/model'
-import { generate } from '@4xsimulator/sdk/genesis'
+import { courtGalaxy as generate } from '@4xsimulator/sdk/genesis'
 import { advance, standings } from '@4xsimulator/sdk/campaign'
 import { Graphics } from '@4xsimulator/sdk/graphics'
 import { operations } from '@4xsimulator/sdk/operations'
@@ -68,6 +75,12 @@ const styles = css`
 .bar button svg,.dock button svg{color:#a3cadd}
 .bar button[data-open],footer button[data-open]{box-shadow:inset 0 -2px var(--aqua)}
 .bar button[data-active],footer button[data-active]{background:#77e9df20;color:var(--aqua)}
+.bar .history .pivot{width:auto;padding:0 9px;border:1px solid #83f3df61;color:var(--aqua);border-radius:8px}
+.bar .pivot[aria-pressed=true]{background:var(--aqua);color:#072534}
+@media(max-width:1430px){.pins button span{display:none}}
+@media(max-width:690px){.pins button:nth-child(n+4){display:none}}
+@media(max-width:420px){.bar .brand{font-size:0!important}.bar .brand b{font-size:18px}}
+@media(max-width:350px){.bar .brand{display:none}}
 .bar button:disabled{opacity:.4}
 footer{position:fixed;z-index:2;bottom:max(11px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-direction:column;max-width:97vw;width:max-content;gap:8px;pointer-events:none}
 footer .tip{background:#04101ee6;border-radius:12px;padding:2px 10px;color:#d7ebf8;text-align:center;font-size:12px;letter-spacing:.035em;text-shadow:0 1px 4px #000,0 1px 8px #000}
@@ -176,7 +189,7 @@ footer .orders{pointer-events:auto;color:#9df5dc;overflow-wrap:anywhere;min-heig
  .instrument :is(input,select){font-size:16px}
  desktop-window:not([floating]),#desktop-orbit:not([floating]),#desktop-system:not([floating]){left:8px;top:68px;--window-height:calc(100dvh - 78px)}
 }
-@media(max-width:370px){.bar .brand{font-size:16px}.history button{width:30px}.dock button{padding:0 4px}.dock .clock svg{display:none}.dock .line{display:none}}
+@media(max-width:370px){.dock button{min-width:28px!important}.dock .clock{gap:3px}.dock .clock em{font-size:10px}.bar .brand{font-size:16px}.history button{width:30px}.dock button{padding:0 4px}.dock .clock svg{display:none}.dock .line{display:none}}
 @media(max-height:510px){.bar{top:4px;min-height:42px}footer .tip{display:none}footer{bottom:3px}desktop-window:not([floating]){top:55px;--window-height:calc(100dvh - 62px)}}
 @media(pointer:coarse){.instrument :is(button,select){min-height:44px}}
 `
@@ -201,6 +214,14 @@ export class FourXDesktop extends LitElement implements Desk {
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
   readonly bridge = new Bridge()
+  tradeOverlay = false
+  borders = true
+  brush: number | undefined
+  stopPainting() {
+    this.brush = undefined
+    this.masked = false
+    this.refresh()
+  }
   titleIndex = 0
   faithIndex = 0
   realm = -1
@@ -274,6 +295,14 @@ export class FourXDesktop extends LitElement implements Desk {
       ...financeApps(this),
       ...societyApps(this),
       ...courtApps(this),
+      ...chanceryApps(this),
+      ...personalApps(this),
+      ...successionApps(this),
+      ...dietApps(this),
+      ...embassyApps(this),
+      ...bourseApps(this),
+      millApp(this),
+      this.frontiers(),
       realmApp(this),
       landingApp(this),
       ...orderApps(this),
@@ -334,7 +363,7 @@ export class FourXDesktop extends LitElement implements Desk {
         date(g.turn) + ' · Simulation advanced',
         g.factions
           .filter(f => !f.extinct)
-          .map(f => f.name + ' · ' + f.credits + ' credits · ' + f.ore + ' ore · ' + f.science + ' science')
+          .map(f => f.name + ' · ' + f.credits + ' mana · ' + f.ore + ' ore · ' + f.science + ' science')
           .join('\n'),
       )
     }
@@ -344,10 +373,11 @@ export class FourXDesktop extends LitElement implements Desk {
         if (!then) continue
         if (age(then) !== age(f)) this.events.info(f.name + ' entered ' + age(f))
         for (const key of ['credits', 'ore'] as const) {
+          const unit = key === 'credits' ? 'mana' : key
           if (then[key] >= 0 && f[key] < 0)
-            this.events.warn(f.name + ' ran a deficit in ' + key, date(g.turn) + ' · ' + f[key])
+            this.events.warn(f.name + ' ran a deficit in ' + unit, date(g.turn) + ' · ' + f[key])
           if (then[key] < 0 && f[key] >= 0)
-            this.events.info(f.name + ' cleared its ' + key + ' deficit', date(g.turn))
+            this.events.info(f.name + ' cleared its ' + unit + ' deficit', date(g.turn))
         }
       }
     }
@@ -450,7 +480,8 @@ export class FourXDesktop extends LitElement implements Desk {
   }
   async open(id: string) {
     this.masked = false
-    this.requestUpdate()
+    this.brush = undefined
+    this.refresh()
     await this.desktop.open(id)
     this.app.info('Opened ' + (this.desktop.apps.find(a => a.id === id)?.title ?? id))
   }
@@ -474,6 +505,7 @@ export class FourXDesktop extends LitElement implements Desk {
     if (g.seed !== old.seed || g.columns !== old.columns || g.rows !== old.rows) {
       this.speed = 0
       this.ship = -1
+      this.brush = undefined
       this.bridge.home()
       this.system = home(g)
       this.planet = 0
@@ -648,13 +680,70 @@ export class FourXDesktop extends LitElement implements Desk {
      </div>
      <div class="card">
       <strong>${g.factions[g.player]!.name} · Monthly forecast</strong>
-      <div class="row mono"><span>${signed(n.credits)} cr</span><span>${signed(n.ore)} ore</span><span>${signed(n.science)} science</span></div>
+      <div class="row mono"><span>${signed(n.credits)} mana</span><span>${signed(n.ore)} ore</span><span>${signed(n.science)} science</span></div>
       <small>Includes ${n.taxes} tax and ${n.tickets - n.running} transit profit, before new orders.</small>
       <strong>Try a deployment</strong>
       <p>Pick a world and station soldiers in Garrisons. Advance time and watch the treasury. Rewind in History and try a smaller force.</p>
       <p>Every empire can act independently. Edit their designs, resolve a crisis or leave the simulation running. Event Viewer records what happens.</p>
      </div>
     </section>`
+      },
+    }
+  }
+  private frontiers(): DesktopApp {
+    let chosen: number | undefined
+    return {
+      id: 'borders',
+      title: 'Borders',
+      icon: 'layers',
+      width: 390,
+      description: 'Draw territorial claims, mark neutral space and inspect protected trade lanes.',
+      view: () => {
+        const g = this.game
+        const realm = chosen !== undefined && chosen < g.factions.length ? chosen : g.player
+        return html`<section class="instrument finance" data-panel="borders">
+        <h2>Atlas of claims</h2>
+        <p>Claims mark diplomatic frontiers. Colonies and their inhabitants keep their owners. Unpainted systems follow the local flag.</p>
+        <div class="row">
+         ${toggleButton({ text: 'Borders', pressed: this.borders }, () => {
+           this.borders = !this.borders
+           this.refresh()
+         })}
+         ${toggleButton({ text: 'Trade lanes', pressed: this.tradeOverlay }, () => {
+           this.tradeOverlay = !this.tradeOverlay
+           this.refresh()
+         })}
+        </div>
+        <div class="grid">${g.factions.map(
+          (f, i) =>
+            html`<button style=${'border-left:4px solid ' + f.color} aria-pressed=${realm === i} @click=${() => {
+              chosen = i
+              this.refresh()
+            }}>${f.name} · ${g.systems.filter(s => s.claim === i).length}</button>`,
+        )}
+        <button aria-pressed=${realm === -1} @click=${() => {
+          chosen = -1
+          this.refresh()
+        }}>Neutral</button>
+        <button aria-pressed=${realm === -2} @click=${() => {
+          chosen = -2
+          this.refresh()
+        }}>Restore local flag</button></div>
+        <button class="primary" @click=${() => {
+          this.borders = true
+          this.brush = realm
+          this.masked = true
+          this.bridge.flight = false
+          this.bridge.pivot = false
+          this.refresh()
+          this.renderRoot.querySelector<HTMLCanvasElement>('#wallpaper')?.focus()
+        }}>Paint borders</button>
+        <small>Drag across systems to paint. Each stroke is one Undo step. Right-drag to orbit. Esc finishes.</small>
+        <button ?disabled=${!g.systems.some(s => s.claim !== undefined)} @click=${() =>
+          this.edit(g => {
+            for (const s of g.systems) delete s.claim
+          }, 'Restored local flags')}>Restore all local flags</button>
+      </section>`
       },
     }
   }
@@ -683,6 +772,7 @@ export class FourXDesktop extends LitElement implements Desk {
     <div class="row">
      ${toggleButton({ text: 'Galaxy map', pressed: !b.flight }, () => {
        b.flight = false
+       b.pivot = false
        this.refresh()
      })}
      ${toggleButton({ text: 'Flight', pressed: b.flight }, () => {
@@ -720,7 +810,7 @@ export class FourXDesktop extends LitElement implements Desk {
         : null
     }
     <div class="card"><h3>${b.flight ? 'Flight controls' : 'Map controls'}</h3>
-     <p>${b.flight ? 'Drag to look around. Fly with WASD, descend or rise with Q and E, and look with the arrows.' : 'Drag or use WASD to pan. Right-drag to rotate and tilt, or use Q/E and R/V. Press F to center the selected star.'}</p>
+     <p>${b.flight ? 'Drag to look around. Fly with WASD, descend or rise with Q and E, and look with the arrows.' : 'Pivot clears the windows. Drag sideways to orbit or vertically to tilt. Turn Pivot off to pan. Middle-drag, right-drag or Shift-drag also orbits. WASD pans. Q/E turns and R/V tilts. F locks the center on your selected star.'}</p>
      <p>Scroll or pinch to zoom. Hover for a quick view. Click to inspect or Shift-click to select. Press Home to reset.</p>
      <p>Select a fleet arrow or science diamond, then right-click a star to travel. Select the marker again for orders.</p>
     </div>
@@ -763,6 +853,7 @@ export class FourXDesktop extends LitElement implements Desk {
           this.inform('Simulation loaded')
         }
         this.select(home(this.game))
+        this.brush = undefined
         this.bridge.home()
       } catch (error) {
         this.inform(error instanceof Error ? error.message : 'Invalid file.', true)
@@ -802,17 +893,27 @@ export class FourXDesktop extends LitElement implements Desk {
   protected override render() {
     const ship = this.game.fleets.find(v => v.id === this.ship)
     const touch = matchMedia('(pointer:coarse)').matches
-    return html`<canvas id="wallpaper" tabindex="0" aria-label="Galaxy map. Drag to pan, right-drag to tilt, click a star or ship, Enter to inspect."></canvas>
+    return html`<canvas id="wallpaper" tabindex="0" aria-label=${this.bridge.flight ? 'Flight. Drag to look, WASD to fly.' : 'Galaxy map. Drag to ' + (this.bridge.pivot ? 'pivot' : 'pan') + ', F to center, Home to reset.'}></canvas>
   <nav class="glass bar" aria-label="Galaxy apps">
    <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span class="brand"><b>4X</b>Simulator</span>
-   <div class="pins">${['factions', 'galaxy', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
+   <div class="pins">${['character', 'government', 'elements', 'diet', 'voyages', 'politics', 'routes'].map(id => this.pin(id))}</div>
    <div class="history">
+    <button class="pivot" aria-pressed=${this.bridge.pivot && !this.bridge.flight} title="Pivot the galaxy · Drag to rotate and tilt · F centers a star" @click=${() => {
+      const b = this.bridge
+      this.brush = undefined
+      b.pivot = b.flight || !b.pivot
+      b.flight = false
+      this.masked = true
+      this.refresh()
+      this.renderRoot.querySelector<HTMLCanvasElement>('#wallpaper')?.focus({ preventScroll: true })
+    }}>Pivot</button>
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>
     <button title="Redo" aria-label="Redo" ?disabled=${!this.history.canRedo} @click=${() => this.travel('redo')}>${icon('redo', 17)}</button>
     <button title="Hide or restore windows" aria-label="Desktop" aria-pressed=${this.masked} @click=${() => {
+      this.brush = undefined
       this.masked = !this.masked
       this.app.info(this.masked ? 'Hid desktop windows' : 'Restored desktop windows')
       this.requestUpdate()
@@ -822,9 +923,10 @@ export class FourXDesktop extends LitElement implements Desk {
    </div>
   </nav>
   <footer>
-   ${ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : touch ? 'Hold for quick view · Drag to pan · Pinch to zoom' : 'Hover for quick view · Drag to pan · Right-drag to tilt · Scroll to zoom'}</span>`}
+    ${this.game.factions.some(f => f.airship?.stage === 'Audience') && !this.masked ? html`<button class="tip orders" @click=${() => this.open('audiences')}>Envoy waiting · Diplomatic Audiences</button>` : nothing}
+   ${this.brush !== undefined ? html`<button class="tip orders" @click=${() => this.stopPainting()}>Painting · ${this.game.factions[this.brush]?.name ?? (this.brush === -1 ? 'Neutral' : 'Local flag')} · Finish</button>` : ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : this.bridge.pivot ? (touch ? 'Drag to turn and tilt · Pinch to zoom · Tap Pivot to pan' : 'Drag to turn and tilt · F centers selected star · Home resets · Click Pivot to pan') : touch ? 'Drag to pan · Pivot to rotate · Pinch to zoom' : 'Drag to pan · Middle or right drag to pivot · Scroll to zoom'}</span>`}
    <div class="glass dock">
-    ${this.pin('bridge')}${this.pin('graphics')}<i class="line"></i>
+    ${this.pin('bridge')}${this.pin('graphics')}${this.pin('borders')}<i class="line"></i>
     <button class="clock" ?data-running=${!!this.speed} ?data-open=${this.desktop.isOpen('time')}
      aria-label="Simulation" title="Simulation · Advance or pause time" @click=${() => this.open('time')}>
      ${icon('clock', 16)}<span>Simulation</span> ${date(this.game.turn)} <em>${this.speed ? this.speed + '×' : 'Paused'}</em></button>

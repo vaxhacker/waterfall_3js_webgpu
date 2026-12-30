@@ -9,7 +9,7 @@ const ink = { Trade: '#86f8de', Peace: '#e0d8ff', War: '#ff957c' }
 const effect = {
   Peace: 'Fleets share lanes without fighting. No treaty income.',
   Trade:
-    'Base income is 5 credits a month per empire while both hold colonies. Trade laws and marriages affect the rate.',
+    'Base income is 5 mana a month per empire while both hold colonies. Trade laws and marriages affect the rate.',
   War: 'Fleets fight at the same site. Land troops to capture a defended world.',
 }
 const styles = {
@@ -187,7 +187,7 @@ export function councilApps(d: Desk): DesktopApp[] {
                   d.person = tie.a
                   d.open?.('family')
                 }}>${g.archive!.people[tie.a]!.name} × ${g.archive!.people[tie.b]!.name}</button>
-          <small>Marriage links these courts. Envoys seek peace and trade. A trade pact earns each realm 2 additional credits per month.</small>`
+          <small>Marriage links these courts. Envoys seek peace and trade. A trade pact earns each realm 2 extra mana per month.</small>`
               : null
           }
           ${

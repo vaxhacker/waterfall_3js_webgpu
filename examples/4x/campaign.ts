@@ -1,3 +1,5 @@
+import { caravanTurn } from '@4xsimulator/sdk/caravans'
+import { voyageTurn } from '@4xsimulator/sdk/voyages'
 import { review } from '@4xsimulator/sdk/honours'
 import { cultureTurn } from '@4xsimulator/sdk/culture'
 import { siegeTurn } from '@4xsimulator/sdk/muster'
@@ -42,10 +44,12 @@ export function advance(g: Galaxy, steps: number) {
     g.turn++
     leadersTurn(g)
     economyTurn(g)
+    caravanTurn(g)
     aiTurn(g)
     fleetTurn(g)
     siegeTurn(g)
     familyTurn(g)
+    voyageTurn(g)
     cultureTurn(g)
     review(g)
   }

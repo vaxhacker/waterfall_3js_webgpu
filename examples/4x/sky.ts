@@ -112,5 +112,13 @@ export function createSky(seed: number, w = 900): HTMLCanvasElement {
   }
   c.globalAlpha = 1
   c.globalCompositeOperation = 'source-over'
+  // Feather the outer dust into deep space during an orbit.
+  const edge = c.createRadialGradient(0, 0, 0.76, 0, 0, 1)
+  edge.addColorStop(0, '#050b1b00')
+  edge.addColorStop(1, '#050b1b')
+  c.translate(w, h)
+  c.scale(w, h)
+  c.fillStyle = edge
+  c.fillRect(-1, -1, 2, 2)
   return sky
 }

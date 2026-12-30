@@ -89,7 +89,7 @@ function preview(d: Desk, id: number, p: Planet, count: number) {
     <div class="mono" style="display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr));gap:6px;text-align:right">
       <small></small><small>Current</small><small>Proposed</small>
       ${comparison('Soldiers', p.troops[id]!, count)}
-      ${comparison('Credits / mo', oldCost.credits, newCost.credits)}
+      ${comparison('Mana / mo', oldCost.credits, newCost.credits)}
       ${comparison('Ore / mo', oldCost.ore, newCost.ore)}
       ${
         host
@@ -113,7 +113,7 @@ function preview(d: Desk, id: number, p: Planet, count: number) {
   <div class="card">
     <h3>${empire.name} · 12-month forecast</h3>
     <div class="grid">
-      ${projection('Credits', empire.credits, original.credits, income.credits)}
+      ${projection('Mana', empire.credits, original.credits, income.credits)}
       ${projection('Ore', empire.ore, original.ore, income.ore)}
     </div>
     <p>Balances run from today to month 12 at fixed rates. Dashed lines show the current plan. Solid lines include the proposed force.</p>

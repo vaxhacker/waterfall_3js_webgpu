@@ -42,7 +42,19 @@
 		"./institutions-ui": "./institutions-ui.ts",
 		"./society": "./society.ts",
 		"./finance": "./finance.ts",
-		"./finance-ui": "./finance-ui.ts"
+		"./finance-ui": "./finance-ui.ts",
+		"./privileges": "./privileges.ts",
+		"./voyages": "./voyages.ts",
+		"./chancery": "./chancery.ts",
+		"./embassy": "./embassy.ts",
+		"./diet": "./diet.ts",
+		"./diet-ui": "./diet-ui.ts",
+		"./caravans": "./caravans.ts",
+		"./atlas": "./atlas.ts",
+		"./mill": "./mill.ts",
+		"./personage": "./personage.ts",
+		"./succession": "./succession.ts",
+		"./bourse": "./bourse.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -90,6 +102,18 @@
 		"institutions-ui.ts",
 		"society.ts",
 		"finance.ts",
-		"finance-ui.ts"
+		"finance-ui.ts",
+		"privileges.ts",
+		"voyages.ts",
+		"chancery.ts",
+		"embassy.ts",
+		"diet.ts",
+		"diet-ui.ts",
+		"caravans.ts",
+		"atlas.ts",
+		"mill.ts",
+		"personage.ts",
+		"succession.ts",
+		"bourse.ts"
 	]
 }

@@ -3,7 +3,7 @@ import { indexedSelect } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { note, research, type Desk, type Faction } from '@4xsimulator/sdk/model'
 import { growth, housing, monthlyIncome, researchCost, settlementCost } from '@4xsimulator/sdk/economy'
-import { firepower, jumps } from '@4xsimulator/sdk/fleet'
+import { firepower, speedLabel } from '@4xsimulator/sdk/fleet'
 
 type Branch = Faction['project']
 const ink = { Drives: '#83e7ff', Weapons: '#ffb594', Habitats: '#abefae' }
@@ -100,7 +100,7 @@ function activity(d: Desk, id: number) {
 function effects(d: Desk, f: Faction, key: Branch, level: number) {
   const next = { ...f, tech: { ...f.tech, [key]: level } }
   if (key === 'Drives')
-    return html`<strong>${jumps(f)} → ${jumps(next)} jumps per month</strong>
+    return html`<strong>${speedLabel(f)} → ${speedLabel(next)}</strong>
     <p>Levels 4 and 8 each add one jump to the ship design.</p>`
   if (key === 'Weapons')
     return html`<strong>${firepower(f)}% → ${firepower(next)}% of base power</strong>
@@ -108,7 +108,7 @@ function effects(d: Desk, f: Faction, key: Branch, level: number) {
   const world = d.game.systems[d.system]!.planets[d.planet]!
   const before = settlementCost(f),
     cost = settlementCost(next)
-  return html`<strong>Settlement · ${before.credits} → ${cost.credits} credits · ${before.ore} → ${cost.ore} ore</strong>
+  return html`<strong>Settlement · ${before.credits} → ${cost.credits} mana · ${before.ore} → ${cost.ore} ore</strong>
     <p>On ${world.name} with this empire, housing goes from ${housing(world, f)} to ${housing(world, next)}.
       Base monthly growth before job and supply effects goes from ${growth(world, f)} to ${growth(world, next)}.</p>`
 }

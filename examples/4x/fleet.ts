@@ -1,3 +1,4 @@
+import { ministry } from '@4xsimulator/sdk/diet'
 import { spell, tradition, rig } from '@4xsimulator/sdk/culture'
 import { post } from '@4xsimulator/sdk/finance'
 import { landmarks, fortification } from '@4xsimulator/sdk/works'
@@ -9,9 +10,22 @@ export function jumps(f: Faction) {
   return f.design.drive + spell(f, 1) + rig(f, 1) + Math.floor(f.tech.Drives / 4)
 }
 
+export function crossing(f: Faction) {
+  return (f.crossing ?? 1) === 1 ? 1 : Math.max(2, f.crossing! - Math.floor((jumps(f) - 1) / 2))
+}
+export function speedLabel(f: Faction) {
+  return crossing(f) > 1
+    ? crossing(f) + ' mo / lane'
+    : jumps(f) + (jumps(f) === 1 ? ' jump' : ' jumps') + '/mo'
+}
+export function travelMonths(f: Faction, hops: number, elapsed = 0) {
+  return crossing(f) === 1 ? Math.ceil(hops / jumps(f)) : Math.max(0, hops * crossing(f) - elapsed)
+}
 export function firepower(f: Faction) {
   return (
     100 +
+    10 * ministry(f, 1) +
+    5 * (f.blend?.[0] ?? 0) +
     10 * f.tech.Weapons +
     25 * spell(f, 4) +
     10 * tradition(f, 1) +
@@ -83,6 +97,7 @@ export function directOrder(g: Galaxy, id: number, to: number) {
   const path = route(g, fleet.at, to)
   if (!path) throw Error('There is no open lane to that system.')
   if (fleet.science) fleet.explore = false
+  if (fleet.path[0] !== path[0]) delete fleet.passage
   fleet.path = path
   note(g, fleet.name + (path.length ? ' bound for ' : ' holding at ') + g.systems[to]!.name)
 }
@@ -244,7 +259,9 @@ export function fleetTurn(g: Galaxy) {
     // Each jump is simultaneous. Even fast fleets stop for a hostile system.
     const arriving = new Set<number>()
     for (const fleet of g.fleets) {
-      if (step >= jumps(g.factions[fleet.owner]!)) continue
+      const realm = g.factions[fleet.owner]!
+      const duration = crossing(realm)
+      if (step >= jumps(realm) || (duration > 1 && step)) continue
       if (fleet.science) {
         if (!commander(g, fleet)) continue
         if (fleet.explore && !fleet.path.length) {
@@ -258,9 +275,15 @@ export function fleetTurn(g: Galaxy) {
       const next = fleet.path[0]
       if (next !== undefined) {
         if (!graph[fleet.at]!.includes(next)) {
+          delete fleet.passage
           fleet.path = []
           note(g, fleet.name + ' halted at a closed lane.')
         } else {
+          if ((fleet.passage ?? 0) + 1 < duration) {
+            fleet.passage = (fleet.passage ?? 0) + 1
+            continue
+          }
+          delete fleet.passage
           if (fleet.site !== undefined) fleet.site = -1
           fleet.at = next
           fleet.path.shift()
@@ -297,6 +320,7 @@ export function fleetTurn(g: Galaxy) {
         for (const fleet of ships) {
           if ([...local].some(id => g.treaties[fleet.owner]![id] === 'War')) {
             contested = true
+            delete fleet.passage
             fleet.path = []
           }
         }
@@ -329,6 +353,8 @@ export function assignCommand(g: Galaxy, id: number, index: number) {
   const f = vessel(g, id)
   const officers = g.factions[f.owner]!.leaders
   const leader = officers[index]
+  if (leader?.person !== undefined && g.factions[f.owner]!.airship?.passenger === leader.person)
+    throw Error('This officer is abroad.')
   const role = f.science ? 'Scientist' : 'General'
   if (index !== -1 && leader?.role !== role) throw Error('Choose a ' + role + '.')
   for (const officer of officers) if (officer.command === id) delete officer.command
@@ -345,6 +371,7 @@ export function retireShip(g: Galaxy, id: number) {
 export function explore(g: Galaxy, id: number) {
   const f = vessel(g, id)
   if (!f.science || !commander(g, f)) throw Error('Assign a scientist to a science ship first.')
+  delete f.passage
   f.path = []
   f.explore = true
   note(g, f.name + ' began an automated survey.')

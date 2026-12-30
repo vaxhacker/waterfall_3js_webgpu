@@ -50,6 +50,7 @@ export function moveTo(g: Galaxy, id: number, at: number, site: number) {
     throw Error('Choose a site in this system.')
   if (f.science && !commander(g, f)) throw Error('A scientist is required.')
   f.site = site
+  delete f.passage
   f.path = []
   if (f.science) f.explore = false
   note(g, f.name + ' moved to ' + (g.systems[at]!.planets[site]?.name ?? landmarks[-site - 1]!.name))

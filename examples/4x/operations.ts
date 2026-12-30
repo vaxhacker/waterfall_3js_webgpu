@@ -9,7 +9,7 @@ import {
   directOrder,
   explore,
   hull,
-  jumps,
+  speedLabel,
   mergeStack,
   resizeStack,
   retireShip,
@@ -85,7 +85,7 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
                   2 * grades(s)[source]! +
                   ' ' +
                   landmarks[source]!.resource +
-                  (item.credits ? ' · +' + item.credits + ' credits' : '')
+                  (item.credits ? ' · +' + item.credits + ' mana' : '')
                 : item.defence
                   ? '+' + item.defence + ' defence per friendly colony'
                   : item.science
@@ -93,7 +93,7 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
                     : item.ore
                       ? '+' + item.ore + ' ore'
                       : item.credits
-                        ? '+' + item.credits + ' credits'
+                        ? '+' + item.credits + ' mana'
                         : 'Life support'
             return html`<div class="card">
             <div class="row"><strong>${item.kind}</strong>
@@ -101,7 +101,7 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
                 @click=${() => d.edit(g => improve(g, d.system, system ? undefined : d.planet, item.kind, !!built, builder))}>${built ? 'Remove' : 'Install'}</button>
             </div>
             ${built ? html`<small>${g.factions[built.owner]!.name}</small>` : null}
-            <p>${effect} · −${item.cost} credits / month</p>
+            <p>${effect} · −${item.cost} mana / month</p>
           </div>`
           })}
         <button @click=${() => d.open?.('economy')}>Monthly economy</button>
@@ -171,7 +171,7 @@ function starships(d: Desk): DesktopApp {
               d.select(fleet.at)
             }}>Locate</button></div>
             <p>${g.systems[fleet.at]!.name} ${end ? ' → ' + end.name + ' · ' + fleet.path.length + ' jumps' : fleet.explore ? ' · Exploring' : ' · Holding'}</p>
-            <small>${fleet.power} hull · ${jumps(f)} jumps / month · −${cost.credits} credits, −${cost.ore} ore / month</small>
+            <small>${fleet.power} hull · ${speedLabel(f)} · −${cost.credits} mana, −${cost.ore} ore / month</small>
             ${choice(role, ['Unassigned', ...officers.map(l => l.name + ' · Skill ' + l.skill + (l.command !== undefined && l !== leader ? ' · Reassign from ' + g.fleets.find(v => v.id === l.command)?.name : ''))], leader ? officers.indexOf(leader) + 1 : 0, i => d.edit(draft => assignCommand(draft, id, i ? f.leaders.indexOf(officers[i - 1]!) : -1)))}
             ${science ? html`<p>${leader ? 'First survey earns ' + (8 + leader.skill * 3) + ' science and 15 XP.' : 'Assign a scientist to move or survey.'}</p>` : html`<small>A general adds 5% of base firepower per skill level.</small>`}
             ${!officers.length ? html`<button @click=${() => d.open?.('academy')}>Recruit in Academy</button>` : null}

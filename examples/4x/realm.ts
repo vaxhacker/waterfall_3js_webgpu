@@ -26,7 +26,7 @@ export function followWorld(d: Desk) {
 
 export function localSummary(d: Desk) {
   const a = planetAccount(d.game, d.system, d.planet)
-  return html`${a ? html`<small>${a.colony.work.employed} working · ${a.colony.work.idle} idle · ${signed(a.credits)} cr · ${signed(a.ore)} ore · ${signed(a.science)} science / mo</small>` : null}
+  return html`${a ? html`<small>${a.colony.work.employed} working · ${a.colony.work.idle} idle · ${signed(a.credits)} mana · ${signed(a.ore)} ore · ${signed(a.science)} science / mo</small>` : null}
     <button @click=${() => {
       followWorld(d)
       d.open?.('realm')
@@ -116,12 +116,12 @@ export function realmApp(d: Desk): DesktopApp {
         ${heir !== undefined ? go('family', 'Heir · ' + archive!.people[heir]!.name, heir) : html`<small>${archive?.inheritance && hereditary(f.government) && t?.law !== 'Appointment' ? 'No living heir' : 'Successor by appointment'}</small>`}
         ${faith ? go('faiths', faith.name + ' · ' + faith.doctrine) : null}
         </div>
-        <div class="card"><div class="ticker"><h3>${n} defenders</h3><small>${a.cost.credits} cr · ${a.cost.ore} ore / mo</small></div>
-        <p>${issue || 'An additional levy costs ' + (raised.credits - a.cost.credits) + ' cr and ' + (raised.ore - a.cost.ore) + ' ore each month before local trade.'}</p>
+        <div class="card"><div class="ticker"><h3>${n} defenders</h3><small>${a.cost.credits} mana · ${a.cost.ore} ore / mo</small></div>
+        <p>${issue || 'An additional levy costs ' + (raised.credits - a.cost.credits) + ' mana and ' + (raised.ore - a.cost.ore) + ' ore each month before local trade.'}</p>
         <div class="row"><button ?disabled=${!!issue} @click=${() => d.edit(v => muster(v, d.system, d.planet))}>Raise ${force} levies</button>
         ${go('landing', 'Planet battle')}${go('garrisons', 'Garrisons')}</div></div>
         <div class="card"><h3>${f.name}</h3>
-        ${figures(['Worlds', r.colonies], ['Pops', r.population], ['Credits / mo', signed(r.credits)])}
+        ${figures(['Worlds', r.colonies], ['Pops', r.population], ['Mana / mo', signed(r.credits)])}
         <div class="row">${go('economy', 'Economy')}${go('species', 'Species')}${go('magic', 'Magic')}</div>
         ${local.map(text => html`<small>${text}</small>`)}${go('events', 'Event Viewer')}</div>`
       const people = () => html`
@@ -135,11 +135,11 @@ export function realmApp(d: Desk): DesktopApp {
             v,
             i,
           ) => html`<div><div class="ticker"><b>${names[i]}</b><span>${w.occupied[i]} / ${v.count} working</span></div>
-        <small>${a.access[i]}% supplied · ${v.net} cr take-home · ${v.excluded} excluded</small></div>`,
+        <small>${a.access[i]}% supplied · ${v.net} mana take-home · ${v.excluded} excluded</small></div>`,
         )}</div>
         <div class="card"><h3>Positions filled</h3>
         ${jobs.map((job, i) => html`<div><div class="ticker"><span>${job}</span><b>${w.filled[i]} / ${w.caps[i]}</b></div>${track(w.filled[i]!, w.caps[i]!)}</div>`)}</div>`
-      const economy = () => html`<div class="card"><h3>Local credits / month</h3>
+      const economy = () => html`<div class="card"><h3>Local mana / month</h3>
         ${flow([
           ['Output', a.income.credits - a.income.localTrade],
           ['Garrison trade', a.income.localTrade],
@@ -149,7 +149,7 @@ export function realmApp(d: Desk): DesktopApp {
           ['Public services', -a.services],
           ['Grants', -a.grants],
         ])}
-        <p>${h.totals.wages} cr wages · ${h.totals.fees} cr fees · ${h.totals.net} cr take-home</p>
+        <p>${h.totals.wages} mana wages · ${h.totals.fees} mana fees · ${h.totals.net} mana take-home</p>
         <small>Local totals include the owner’s buildings and troops here. Fleets, trade, transit, debt and refining settle across the realm.</small>
         ${go('economy', 'Empire ledger')}</div>
         <div class="card"><h3>Supply before transfers</h3>
@@ -166,7 +166,7 @@ export function realmApp(d: Desk): DesktopApp {
         <small>${p.climate} · ${f.species} · ${c.comfort}% habitability · ${p.focus}</small>
         <div class="card">
           <div class="ticker"><h3>${p.population} pops · ${a.growth === 0 ? 'stable' : signed(a.growth) + ' / mo'}</h3><small>${w.employed} working</small></div>
-          ${figures(['Credits / mo', signed(a.credits)], ['Ore / mo', signed(a.ore)], ['Science / mo', signed(a.science)])}
+          ${figures(['Mana / mo', signed(a.credits)], ['Ore / mo', signed(a.ore)], ['Science / mo', signed(a.science)])}
           ${warnings.length ? html`<small class="danger">${warnings.join(' ')}</small>` : null}
         </div>
         <div class="row">${['Realm', 'Pops & jobs', 'Economy'].map(

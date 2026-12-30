@@ -7,6 +7,10 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export * as privileges from '@4xsimulator/sdk/privileges'
+      export * as diet from '@4xsimulator/sdk/diet'
+      export * as voyages from '@4xsimulator/sdk/voyages'
+      export * as caravans from '@4xsimulator/sdk/caravans'
       export * as polity from '@4xsimulator/sdk/institutions'
       export * as labor from '@4xsimulator/sdk/society'
       export * as court from '@4xsimulator/sdk/lineage'
@@ -48,7 +52,7 @@ const { outputFiles } = await build({
 })
 const {
   court, military, arcana, grades,habitability, supplyPlans,
-  fleetOps, improve, liveable, MapCamera,
+  diet, privileges, voyages, caravans, fleetOps, improve, liveable, MapCamera,
   Experiment,
   automation,
   finance,
@@ -818,14 +822,14 @@ test('all commodities settle independently, with consistent split orders, prices
     for(let n=0;n<6;n++) finance.dealGoods(split,key,'Buy',1)
     assert.equal(f.credits,original+preview.credits)
     assert.equal(f.credits,split.factions[0].credits)
-    assert.equal(finance.market(g,key).ask,opening+6)
+    assert.equal(finance.market(g,key).ask,key==="Energy"?10:opening+6)
     quotes[labor.commodities.indexOf(key)]=6
     assert.deepEqual(labor.commodities.map(k=>finance.market(g,k).orders),quotes)
     g.player=1
     assert.equal(finance.market(g,key).orders,6)
     g.player=0
     finance.dealGoods(g,key,'Sell',6)
-    assert.equal(f.credits,original-12)
+    assert.equal(f.credits,key==="Energy"?original:original-12)
     assert.throws(()=>finance.dealGoods(g,key,'Buy',1),/limit/)
     reload(g)
     advance(g,1)
@@ -1338,12 +1342,12 @@ test('port fees, export premiums and bilateral protection affect executed trades
     for(const side of ['Buy','Sell']){
       const q=finance.quoteGoods(g,good,side,2)
       const original=finance.quoteGoods(baseline,good,side,2)
-      assert.equal(q.credits-original.credits,side==='Buy'?-8:2)
+      assert.equal(q.credits-original.credits,good==='Energy'?0:side==='Buy'?-8:2)
       const before=f.credits
       finance.dealGoods(g,good,side,2)
       finance.dealGoods(baseline,good,side,2)
       assert.equal(f.credits,before+q.credits)
-      assert.match(finance.journal(f.finance)[0].memo,/port/)
+      assert.match(finance.journal(f.finance)[0].memo,good==='Energy'?/energy/:/port/)
     }
   }
   reload(g)
@@ -1529,4 +1533,514 @@ test('trade follows marriage between courts, ends the bonus on divorce and still
   court.divorce(g,a)
   assert.equal(monthlyIncome(g,0).trade,start[0])
   reload(g)
+})
+
+test('orbit keeps a raised target fixed, including edge-on pan and cursor zoom',()=>{
+ const camera=new MapCamera()
+ camera.resize(1330,900)
+ const star={x:.45,y:.6,z:.7}
+ camera.focus(star)
+ const center=camera.project(star)
+ for(const tilt of [Math.PI/2,Math.PI,1.5*Math.PI,2*Math.PI,-Math.PI/2,0]){
+   camera.rotate(.8,tilt-camera.tilt)
+   const next=camera.project(star)
+   assert.ok(Math.hypot(next.x-center.x,next.y-center.y)<1e-6)
+   const target={x:center.x+30,y:center.y-25}
+   camera.grab(center,target,star)
+   camera.magnify(1.4,target,star)
+   const moved=camera.project(star)
+   assert.ok(Math.hypot(moved.x-target.x,moved.y-target.y)<1e-6)
+   camera.focus(star)
+ }
+})
+
+test('ministers must be local adults and their posts stop contributing on voyages, dismissal or death', () => {
+  const g = sandbox(), f = g.factions[0]
+  const cabinet = f.leaders.filter(l => !l.active).slice(0, 4).map(l => l.person)
+  const before = privileges.privileges(g, 0), guns = fleetOps.firepower(f)
+  const minor = court.citizen(g, 0, 17)
+  assert.throws(() => diet.appoint(g, 0, 0, minor))
+  assert.throws(() => diet.appoint(g, 0, 0, diet.ruler(g, 1)))
+  for (const [slot,id] of cabinet.entries()) diet.appoint(g, 0, slot, id)
+  assert.throws(() => diet.appoint(g, 0, 1, cabinet[0]))
+  assert.deepEqual(f.ministers, cabinet)
+  const staffed = privileges.privileges(g, 0)
+  for (const key of ['commerce', 'science', 'ore']) assert.equal(staffed[key], before[key] + 2)
+  assert.equal(fleetOps.firepower(f), guns + 10)
+  voyages.buildPacket(g, 0, 'Queen of Dawn')
+  voyages.depart(g, 0, 1, cabinet[1])
+  assert.equal(fleetOps.firepower(f), guns)
+  reload(g)
+  voyages.recall(g, 0)
+  assert.equal(fleetOps.firepower(f), guns + 10)
+  diet.appoint(g, 0, 1, -1)
+  assert.equal(fleetOps.firepower(f), guns)
+  assert.deepEqual(g.archive.people[cabinet[1]].memories.map(m => m.change), [-24, 20])
+  f.nominee = cabinet[0]
+  court.death(g, cabinet[0])
+  assert.equal(f.ministers[0], -1)
+  assert.equal(f.nominee, undefined)
+  assert.equal(privileges.privileges(g, 0).commerce, before.commerce)
+  reload(g)
+})
+
+test('banquet choices change directed opinions, cost mana and respect the three-month interval', () => {
+  const g = sandbox(), f = g.factions[0], lord = diet.ruler(g, 0)
+  const guest = court.citizen(g, 0), rival = court.citizen(g, 0)
+  diet.appoint(g, 0, 0, rival)
+  const regard = (who, of = lord) => diet.opinion(g, who, of).value
+  const start = regard(guest), other = regard(rival), reverse = regard(lord, guest)
+  const balance = f.credits
+  diet.feast(g, 0, guest, 0)
+  assert.equal(f.credits, balance - 12)
+  assert.equal(regard(guest), start + 24)
+  assert.equal(regard(rival), other - 8)
+  assert.equal(regard(lord, guest), reverse)
+  advance(g, 2)
+  const blocked = structuredClone(g)
+  assert.throws(() => diet.feast(g, 0, guest, 1))
+  assert.deepEqual(g, blocked)
+  advance(g, 1)
+  diet.feast(g, 0, guest, 1)
+  assert.equal(regard(guest), start + 34)
+  assert.equal(regard(lord, guest), reverse + 10)
+  advance(g, 3)
+  diet.feast(g, 0, guest, 2)
+  assert.equal(regard(guest), start + 6)
+  assert.equal(regard(rival), other + 2)
+  for (let i = 1; i <= 17; i++) diet.remember(g, guest, lord, -10, 'Insult ' + i)
+  const history = reload(g).archive.people[guest].memories
+  assert.equal(history.length, 16)
+  assert.equal(history[0].reason, 'Insult 17')
+  assert.equal(history.at(-1).reason, 'Insult 2')
+  assert.equal(regard(guest), -100)
+  assert.equal(diet.opinion(g, guest, lord).bond, 'Rival')
+})
+
+test('electors can be persuaded to choose a minister outside the ruling house', () => {
+  for (const form of ['Elective monarchy', 'Imperial Diet']) {
+    const g = sandbox(), f = g.factions[0], title = privileges.seat(g, 0)
+    court.rule(g, 0, form)
+    const outsider = court.citizen(g, 0, 32, 'Rose')
+    diet.appoint(g, 0, 0, outsider)
+    f.nominee = outsider
+    for (const person of g.archive.people) if (person.realm === 0) person.element = 0
+    const split = diet.election(g, title)
+    assert.equal(split.popular, false)
+    assert.ok(!split.totals.some(c => c.id === title.holder))
+    assert.notEqual(split.winner, outsider)
+    for (const { k } of split.ballots) diet.remember(g, k, outsider, 80, 'Rescued at sea')
+    const saved = structuredClone(g)
+    const vote = diet.election(g, title)
+    assert.deepEqual(g, saved)
+    assert.ok(vote.ballots.length > 1 && vote.ballots.every(b => b.weight === 1 && b.top.support === 12))
+    assert.deepEqual(vote.totals[0], { id: outsider, votes: vote.ballots.length })
+    court.succession(g, title)
+    assert.equal(title.holder, outsider)
+    assert.deepEqual(title.reigns.at(-1), { person: outsider, turn: g.turn })
+    reload(g)
+  }
+})
+
+test('opposed elements respond to trade and appointments while consent counts each worker once', () => {
+  const {g, f, p} = polityFixture()
+  const envoy = f.leaders[1].person
+  g.archive.people[envoy].element = 6
+  const blocs = () => diet.factions(g, 0)
+  const support = () => blocs().slice(6).map(b => b.approval)
+  assert.deepEqual(support(), [35, 65])
+  f.blend = [0, 0, 0, 0, 0, 0, 2, 0]
+  assert.deepEqual(support(), [65, 35])
+  treaty(g, 1, 'Trade')
+  assert.deepEqual(support(), [95, 5])
+  diet.appoint(g, 0, 0, envoy)
+  assert.deepEqual(support(), [100, 5])
+  const voters = Math.ceil(p.population * 0.7)
+  assert.equal(blocs().reduce((sum, b) => sum + b.people, 0), voters)
+  const consent = Math.round(blocs().reduce((sum, b) => sum + b.approval * b.people, 0) / voters)
+  assert.equal(privileges.privileges(g, 0).consent, consent)
+  reload(g)
+})
+
+test('a democracy counts its workforce at month 48 and elects the same challenger after reloading', () => {
+  const g = sandbox(), f = g.factions[0], title = privileges.seat(g, 0)
+  const incumbent = title.holder
+  court.rule(g, 0, 'Democracy')
+  advance(g, 47)
+  assert.equal(title.holder, incumbent)
+  const challenger = f.leaders[1]
+  for (const l of f.leaders) g.archive.people[l.person].element = 4
+  challenger.skill = 10
+  const contest = diet.election(g, title, true)
+  assert.ok(contest.ballots.some(b => b.weight > 0 && b.top.candidate.id === incumbent && b.top.trust > 0))
+  f.nominee = challenger.person
+  diet.appoint(g, 0, 0, challenger.person)
+  const vote = diet.election(g, title, true)
+  assert.equal(vote.popular, true)
+  assert.ok(vote.totals.some(c => c.id === incumbent))
+  assert.deepEqual(vote.ballots.map(b => b.weight), diet.factions(g, 0).map(b => b.people))
+  const workers = g.systems[g.fleets[0].at].planets[0].cohorts.size
+  assert.ok(workers > 0)
+  assert.deepEqual(vote.totals[0], { id: challenger.person, votes: workers })
+  const copy = reload(g)
+  advance(g, 1)
+  advance(copy, 1)
+  assert.equal(title.holder, challenger.person)
+  assert.equal(title.reigns.at(-1).turn, 48)
+  assert.deepEqual(g, copy)
+})
+
+test('a hereditary successor keeps the realm charter but loses the former sovereign’s personal bonuses', () => {
+  const g = sandbox(), f = g.factions[1], title = privileges.seat(g, 1)
+  const old = title.holder, heir = court.line(g.archive, title)[0]
+  const base = privileges.privileges(g, 1)
+  privileges.enact(g, 1, false, 0)
+  privileges.enact(g, 1, true, 0)
+  privileges.enact(g, 1, true, 2)
+  assert.equal(privileges.privileges(g, 1).commerce, base.commerce + 3)
+  assert.equal(privileges.privileges(g, 1).ore, base.ore + 3)
+  court.death(g, old)
+  assert.equal(title.holder, heir)
+  assert.deepEqual(f.charters, [0])
+  assert.deepEqual(g.archive.people[old].virtues, [0, 2])
+  assert.equal(g.archive.people[heir].virtues, undefined)
+  const after = privileges.privileges(reload(g), 1)
+  assert.equal(after.commerce, base.commerce + 1)
+  assert.equal(after.ore, base.ore)
+})
+
+test('court saves reject broken appointments, memories, conflicting elements and orphaned civics', () => {
+  const g = sandbox(), id = g.factions[0].leaders[1].person, foreign = diet.ruler(g, 1)
+  diet.appoint(g, 0, 0, id)
+  g.factions[0].nominee = id
+  diet.feast(g, 0, id, 1)
+  reload(g)
+  for (const damage of [
+    f => { f.ministers[1] = id },
+    f => { f.ministers[0] = foreign },
+    f => { f.nominee = foreign },
+    f => { f.lastFeast = g.turn + 1 },
+    f => { f.blend = [1, 1, 0, 0, 0, 0, 0, 0] },
+    f => { f.blend = [2, 0, 2, 0, 0, 0, 0, 0] },
+    f => { f.charters = [2] },
+    (_, p) => { p.virtues = [4] },
+    (_, p) => { p.element = 8 },
+    (_, p) => { p.memories[0].of = g.archive.people.length },
+    (_, p) => { p.memories[0].change = 101 },
+    (_, p) => { p.memories[0].turn = g.turn + 1 },
+    (_, p) => { p.memories = Array(17).fill(p.memories[0]) },
+  ]) {
+    const copy = structuredClone(g)
+    damage(copy.factions[0], copy.archive.people[id])
+    assert.throws(() => readGalaxy(JSON.stringify(copy)), /Invalid 4XSimulator save/)
+  }
+})
+
+function twoLaneCourt() {
+  // This seed puts the first shipment at risk with the middle system undefended.
+  const g = generate(63, 6, 6, 2)
+  for (const f of g.factions) f.ai = false
+  const home = voyages.port(g, 0), host = voyages.port(g, 1)
+  const via = g.systems.findIndex(s => s.planets.every(p => p.owner < 0))
+  g.links = [[home, via], [via, host]]
+  return { g, home, via, host }
+}
+
+test('slow fleets retain passage on the same lane, reset on diversion and survey only on arrival', () => {
+  const { g, home, via, host } = twoLaneCourt()
+  const f = g.factions[0], ship = g.fleets[0]
+  f.crossing = 3
+  order(g, ship.id, host)
+  assert.equal(fleetOps.travelMonths(f, ship.path.length), 6)
+  advance(g, 2)
+  assert.deepEqual([ship.at, ship.passage], [home, 2])
+  assert.ok(!g.systems[via].surveyed.includes(0))
+  order(g, ship.id, via)
+  assert.equal(ship.passage, 2)
+  order(g, ship.id, host)
+  const saved = reload(g), moving = saved.fleets[0]
+  advance(saved, 2)
+  assert.deepEqual([moving.at, moving.passage], [via, 1])
+  assert.ok(saved.systems[via].surveyed.includes(0))
+  assert.equal(fleetOps.travelMonths(saved.factions[0], moving.path.length, moving.passage), 2)
+  const diverted = reload(saved)
+  order(diverted, ship.id, home)
+  advance(diverted, 2)
+  assert.equal(diverted.fleets[0].at, via)
+  advance(diverted, 1)
+  assert.equal(diverted.fleets[0].at, home)
+  advance(saved, 2)
+  assert.equal(moving.at, host)
+  assert.equal(moving.passage, undefined)
+  assert.deepEqual(moving.path, [])
+  reload(saved)
+})
+
+test('a general travels without a command, settles a wartime audience once and returns to service', () => {
+  const { g, home, via, host } = twoLaneCourt()
+  const f = g.factions[0], id = g.fleets[0].id
+  const officer = f.leaders.findIndex(l => l.role === 'General')
+  const envoy = f.leaders[officer].person
+  treaty(g, 1, 'War')
+  voyages.buildPacket(g, 0, 'The Astrolabe')
+  assert.throws(() => voyages.buildPacket(g, 0, 'Second ship'))
+  fleetOps.assignCommand(g, id, officer)
+  assert.ok(!voyages.envoys(g, 0).includes(envoy))
+  assert.throws(() => voyages.depart(g, 0, 1, envoy))
+  fleetOps.assignCommand(g, id, -1)
+  const { eta, fare } = voyages.journey(g, 0, 1)
+  assert.equal(eta, 6)
+  const before = f.credits
+  voyages.depart(g, 0, 1, envoy)
+  assert.equal(f.credits, before - fare)
+  assert.throws(() => fleetOps.assignCommand(g, id, officer))
+  assert.throws(() => voyages.decide(g, 0, 0))
+  advance(g, eta - 1)
+  const saved = reload(g)
+  const [visitor, courtHost] = saved.factions, ship = visitor.airship
+  assert.deepEqual([ship.stage, ship.at, ship.elapsed], ['Outward', via, 2])
+  advance(saved, 2)
+  assert.deepEqual([ship.stage, ship.at, ship.passenger], ['Audience', host, envoy])
+  const { price, standing } = voyages.audience(saved, 0)
+  assert.ok(price > 0)
+  const waiting = structuredClone(saved)
+  assert.throws(() => voyages.decide(saved, 0, 1))
+  assert.deepEqual(saved, waiting)
+  voyages.decide(saved, 0, 0)
+  assert.equal(visitor.credits, waiting.factions[0].credits - price)
+  assert.equal(courtHost.credits, waiting.factions[1].credits + price)
+  assert.equal(saved.treaties[0][1], 'Peace')
+  assert.equal(saved.treaties[1][0], 'Peace')
+  assert.equal(diet.opinion(saved, privileges.sovereign(saved, 1), envoy).value, standing + 18)
+  assert.throws(() => voyages.decide(saved, 0, 0))
+  assert.equal(ship.stage, 'Returning')
+  const back = reload(saved)
+  advance(back, eta)
+  const docked = back.factions[0].airship
+  assert.deepEqual([docked.stage, docked.at, docked.passenger], ['Docked', home, -1])
+  fleetOps.assignCommand(back, id, officer)
+  reload(back)
+})
+
+test('a royal packet shortens the voyage and the same saved audience supports three different replies', () => {
+  const { g, home, host } = twoLaneCourt()
+  const envoy = privileges.sovereign(g, 0)
+  for (const personal of [false, true]) {
+    privileges.enact(g, 0, personal, 3)
+    privileges.enact(g, 0, personal, 5)
+  }
+  const atCourt = privileges.privileges(g, 0).science
+  voyages.buildPacket(g, 0, 'The Swan')
+  assert.equal(voyages.journey(g, 0, 1).eta, 4)
+  voyages.depart(g, 0, 1, envoy)
+  assert.equal(privileges.privileges(g, 0).science, atCourt - 2)
+  advance(g, 4)
+  assert.equal(voyages.audience(g, 0).price, 0)
+  const charts = reload(g), refusal = reload(g)
+  const balance = g.factions.map(f => f.credits)
+  voyages.decide(g, 0, 0)
+  assert.deepEqual(g.factions.map(f => f.credits), balance)
+  assert.equal(g.treaties[0][1], 'Trade')
+  voyages.decide(charts, 0, 1)
+  for (const at of [home, host]) assert.deepEqual([...charts.systems[at].surveyed].sort(), [0, 1])
+  assert.equal(charts.treaties[0][1], 'Peace')
+  const ruler = privileges.sovereign(refusal, 1)
+  const standing = diet.opinion(refusal, ruler, envoy).value
+  voyages.decide(refusal, 0, 2)
+  assert.equal(diet.opinion(refusal, ruler, envoy).value, standing - 15)
+  assert.deepEqual(refusal.systems[host].surveyed, [1])
+  assert.equal(refusal.treaties[0][1], 'Peace')
+  advance(g, 4)
+  assert.equal(privileges.privileges(g, 0).science, atCourt)
+  reload(g)
+})
+
+test('a recalled embassy waits for a closed lane and completes its return after a reload', () => {
+  const { g, home, via } = twoLaneCourt()
+  voyages.buildPacket(g, 0, 'The Comet')
+  voyages.depart(g, 0, 1, privileges.sovereign(g, 0))
+  advance(g, 4)
+  g.links = []
+  voyages.recall(g, 0)
+  advance(g, 3)
+  const saved = reload(g), ship = saved.factions[0].airship
+  assert.deepEqual([ship.at, ship.stage, ship.elapsed], [via, 'Returning', 0])
+  saved.links.push([home, via])
+  advance(saved, 3)
+  assert.deepEqual([ship.at, ship.stage], [home, 'Docked'])
+})
+
+test('trade requires a pact and both wares, and escorts prevent a raid on the same shipment', () => {
+  const { g, home, via, host } = twoLaneCourt()
+  const [a, b] = g.factions
+  // Separate local harvests from the gold and silk being exchanged.
+  for (const at of [home, host]) g.systems[at].planets[0].luxury = 3
+  a.vault = [20, 0, 0, 0]
+  b.vault = caravans.emptyVault()
+  assert.throws(() => caravans.openRoute(g, 0, 1, 0, 1))
+  treaty(g, 1, 'Trade')
+  assert.throws(() => caravans.openRoute(g, 0, 1, 0, 0))
+  caravans.openRoute(g, 0, 1, 0, 1)
+  spawnFleet(g, via, 'Surveyor', 1, true)
+  const line = caravans.corridor(g, 0, 1)
+  assert.deepEqual(line.path, [home, via, host])
+  assert.deepEqual(line.risk, [via])
+  assert.equal(line.months, 6)
+  advance(g, 1)
+  assert.equal(a.caravan.progress, 0)
+  b.vault[1] = 20
+  advance(g, 5)
+  assert.equal(a.caravan.progress, 5)
+  treaty(g, 1, 'Peace')
+  advance(g, 1)
+  assert.equal(a.caravan.progress, 5)
+  treaty(g, 1, 'Trade')
+  const safe = reload(g)
+  spawnFleet(safe, via, 'Escort', 8)
+  assert.deepEqual(caravans.corridor(safe, 0, 1).risk, [])
+  const gold = a.vault[0], silk = b.vault[1]
+  advance(g, 1)
+  advance(safe, 1)
+  // Each country consumes one unit of each stocked luxury before shipping.
+  const cargo = state => state.factions.map(f => f.vault.slice(0, 2))
+  assert.deepEqual(cargo(g), [[gold - 2, 0], [0, silk - 1]])
+  assert.deepEqual(cargo(safe), [[gold - 2, 1], [1, silk - 2]])
+  assert.deepEqual([a.caravan.losses, a.caravan.deliveries], [1, 0])
+  const delivered = safe.factions[0].caravan
+  assert.deepEqual([delivered.losses, delivered.deliveries, delivered.progress], [0, 1, 0])
+  reload(g)
+  reload(safe)
+})
+
+test('engine cards calculate in sequence and need both staff, spare power and repair alloys', () => {
+  const { g } = twoLaneCourt()
+  const f = g.factions[0]
+  privileges.commission(g, 0)
+  assert.throws(() => privileges.commission(g, 0))
+  f.engine.cards = [0, 2, 1, 3]
+  const run = (energy, alloys) => privileges.calculate(f, 4, 6, 2, energy, alloys)
+  const limited = run(11, 2)
+  assert.deepEqual(limited.trace, [4, 8, 14, 7])
+  assert.deepEqual([limited.turns, limited.science, limited.energy, limited.alloys], [5, 5, 10, 2])
+  assert.equal(run(20, 1).turns, 4)
+  for (const inputs of [[0, 6, 20, 2], [4, 0, 20, 2], [4, 6, 1, 2], [4, 6, 20, 0]]) {
+    const [clerks, scholars, energy, alloys] = inputs
+    const off = privileges.calculate(f, clerks, scholars, 2, energy, alloys)
+    assert.deepEqual([off.turns, off.energy, off.alloys], [0, 0, 0])
+  }
+  for (const [deck, expected] of [[0, [6, 0, 0]], [1, [0, 12, 0]], [2, [0, 0, 6]], [3, [0, 0, 0]]]) {
+    f.engine.deck = deck
+    const result = run(20, 2)
+    assert.deepEqual([result.science, result.commerce, result.ore], expected)
+  }
+})
+
+test('the engine leaves homes and foundries first claim on power and settles the forecast after loading', () => {
+  const { g, f, p, plan } = polityFixture()
+  p.focus = 'Research'
+  p.priority = 'Planning'
+  p.resources = { ...labor.deposits(p), Power: 0 }
+  f.finance.society.stores = labor.basket(100)
+  privileges.enact(g, 0, false, 3)
+  privileges.enact(g, 0, false, 4)
+  privileges.commission(g, 0)
+  f.engine.cards = [0, 1, 2, 5]
+  f.engine.deck = 3
+  const idle = plan()
+  f.engine.deck = 0
+  const active = plan()
+  assert.equal(active.mill.turns, 6)
+  assert.equal(idle.closing.Energy - active.closing.Energy, 12)
+  assert.equal(idle.closing.Alloys - active.closing.Alloys, 2)
+  assert.equal(active.colonies[0].work.science - idle.colonies[0].work.science, 6)
+  const saved = reload(g)
+  advance(saved, 1)
+  assert.deepEqual(labor.society(saved.factions[0]).stores, active.closing)
+  f.finance.society.stores.Energy = idle.needs.Energy + 1
+  const spare = plan()
+  assert.equal(spare.refined, idle.refined)
+  assert.equal(spare.closing.Energy, 1)
+  assert.equal(spare.mill.turns, 0)
+})
+
+test('saves reject invalid passages, foreign passengers, punch cards and luxury routes', () => {
+  const { g, host } = twoLaneCourt()
+  const f = g.factions[0]
+  f.crossing = 3
+  f.vault = [9, 8, 0, 0]
+  treaty(g, 1, 'Trade')
+  caravans.openRoute(g, 0, 1, 0, 1)
+  privileges.commission(g, 0)
+  voyages.buildPacket(g, 0, 'The Crown')
+  voyages.depart(g, 0, 1, privileges.sovereign(g, 0))
+  order(g, g.fleets[0].id, host)
+  advance(g, 1)
+  reload(g)
+  for (const damage of [
+    (realm, draft) => { draft.fleets[0].passage = 12 },
+    realm => { realm.crossing = 5 },
+    realm => { realm.airship.elapsed = realm.airship.months },
+    realm => { realm.airship.passenger = privileges.sovereign(g, 1) },
+    realm => { realm.airship.path.push(host) },
+    realm => { realm.engine.cards[1] = privileges.cards.length },
+    realm => { realm.engine.deck = -1 },
+    realm => { realm.vault[2] = -1 },
+    realm => { realm.caravan.partner = 0 },
+    realm => { realm.caravan.back = realm.caravan.out },
+  ]) {
+    const copy = structuredClone(g)
+    damage(copy.factions[0], copy)
+    assert.throws(() => readGalaxy(JSON.stringify(copy)), /Invalid 4XSimulator save/)
+  }
+})
+
+test('mana moves between physical energy and the treasury without customs arbitrage',()=>{
+  const g=sandbox(), f=g.factions[0],s=f.finance.society.stores
+  polity.reform(g,{trade:'Mercantilism'})
+  const total=s.Energy+f.credits
+  for(const side of ['Buy','Sell']){
+    const before=f.credits
+    finance.dealGoods(g,'Energy',side,2)
+    assert.equal(f.credits-before,side==='Buy'?-20:20)
+    assert.equal(f.credits+s.Energy,total)
+    assert.equal(finance.market(g,'Energy').bid,10)
+    assert.equal(finance.market(g,'Energy').ask,10)
+  }
+  reload(g)
+})
+test('drawing territory never changes ownership and survives save, undo and redo',()=>{
+ const g=sandbox(), timeline=new Timeline(g),copy=structuredClone(g)
+ copy.systems[0].claim=1
+ copy.systems[1].claim=-1
+ timeline.edit(copy,'Paint borders')
+ const t=Timeline.read(timeline.save())
+ assert.deepEqual(t.value,copy)
+ t.undo();assert.deepEqual(t.value,g)
+ t.redo();assert.deepEqual(t.value.systems[0].planets,g.systems[0].planets)
+ copy.systems[0].claim=999
+ assert.throws(()=>readGalaxy(JSON.stringify(copy)))
+})
+
+test('WaterfallScript handles court choices, engine cards, disputed allegiances and foreign voyages atomically',()=>{
+  const g=sandbox(),h=new Timeline(g)
+  const api=automation({system:0,planet:0,get game(){return h.value},edit(fn){
+    const draft=structuredClone(h.value)
+    fn(draft)
+    h.edit(draft,'Court script')
+    return true
+  }},advance)
+  try{
+    assert.throws(()=>api.run('set_element({element:"Fe",intensity:1});set_element({element:"Sn",intensity:1})'))
+    assert.deepEqual(h.value,g)
+    api.run('set_element({element:"Fe",intensity:1}); set_civic({civic:"Charter of the Boroughs",enabled:true}); appoint_minister({office:"Chancellor",person:get_court().people.results[0].id})')
+    assert.equal(h.value.factions[0].blend[0],1)
+    assert.equal(h.value.factions[0].ministers[0],g.factions[0].leaders[0].person)
+    api.run('commission_engine();set_engine({deck:"Customs roll",slot:0,card:"Add scholars"});get_supply().engine')
+    assert.equal(h.value.factions[0].engine.deck,1)
+    api.run('trade_gold({side:"Buy"});build_packet({name:"Star of Orsa"});send_envoy({host:1,person:get_voyage().envoys[0]})')
+    assert.equal(h.value.factions[0].airship.stage,'Outward')
+    api.run('recall_envoy()')
+    assert.equal(h.value.factions[0].airship.stage,'Docked')
+    assert.deepEqual(Timeline.read(h.save()).value,h.value)
+  }finally{api.close()}
 })

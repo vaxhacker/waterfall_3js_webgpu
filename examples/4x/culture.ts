@@ -19,14 +19,14 @@ export const paths = [
   [
     ['Council rites', '+1 credit per colony'],
     ['Knight orders', '+10% firepower'],
-    ['Guild charter', '+2 credits per colony'],
+    ['Guild charter', '+2 mana per colony'],
     ['Pilgrim road', '+1 lore per month'],
     ['Shield oath', '+20% armour'],
     ['Great fairs', '+1 ore per colony'],
     ['Bard colleges', '+2 science per colony'],
     ['Royal levy', '+4 soldiers per muster'],
     ['Veiled court', '+15 intrigue'],
-    ['Grand concord', '+4 credits per colony'],
+    ['Grand concord', '+4 mana per colony'],
   ],
 ] as const
 export interface Codex {
@@ -187,6 +187,7 @@ export function cultureTurn(g: Galaxy) {
     if (s.kind === 2) {
       for (const v of g.fleets)
         if (v.owner === s.target) {
+          delete v.passage
           v.path = []
           v.power = Math.max(1, Math.floor(v.power * 0.8))
         }

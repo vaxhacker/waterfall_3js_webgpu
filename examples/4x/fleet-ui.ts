@@ -16,7 +16,8 @@ import {
   buildFleet,
   buildIssue,
   defence,
-  jumps,
+  speedLabel,
+  travelMonths,
   order,
   route,
   strength,
@@ -100,7 +101,7 @@ function navigation(d: Desk, fleet: Fleet) {
   const name = (i: number) => g.systems[i]!.name
   const danger = path?.find(i => hostiles(g, i) > 0)
   const hops = path?.length ?? 0
-  const eta = Math.ceil(hops / jumps(f))
+  const eta = travelMonths(f, hops, end === d.system ? fleet.passage : 0)
   const issue = !path
     ? 'No lane connects these systems.'
     : !hops
@@ -111,14 +112,14 @@ function navigation(d: Desk, fleet: Fleet) {
   return html`
     <div class="row">
       <strong>${name(fleet.at)}</strong>
-      <span class="mono">${strength(g, fleet)} strength · ${jumps(f)} ${jumps(f) === 1 ? 'jump' : 'jumps'}/mo</span>
+      <span class="mono">${strength(g, fleet)} strength · ${speedLabel(f)}</span>
       <button @click=${() => d.select(fleet.at)}>Locate</button>
     </div>
     ${
       end === undefined
         ? nothing
         : html`<div class="row">
-      <span style="color:#ffcd82">Underway to ${name(end)} · ${fleet.path.length} left</span>
+      <span style="color:#ffcd82">Underway to ${name(end)} · ${fleet.path.length} left · ${travelMonths(f, fleet.path.length, fleet.passage)} mo</span>
       <button @click=${() => d.edit(g => order(g, fleet.id, fleet.at))}>Halt</button>
     </div>`
     }
@@ -168,6 +169,7 @@ function navigation(d: Desk, fleet: Fleet) {
           const moving = draft.fleets.find(v => v.id === fleet.id)!
           delete moving.site
           moving.at = d.system
+          delete moving.passage
           moving.path = []
           const target = draft.systems[d.system]!
           if (!target.surveyed.includes(moving.owner)) target.surveyed.push(moving.owner)
@@ -185,7 +187,7 @@ function navigation(d: Desk, fleet: Fleet) {
 function upkeep(f: Faction, power: number) {
   const cost = fleetCost(f, power)
   const loss = attrition(f, power)
-  return html`<small>Upkeep · ${cost.credits} credits and ${cost.ore} ore per month</small>
+  return html`<small>Upkeep · ${cost.credits} mana and ${cost.ore} ore per month</small>
     ${loss ? html`<small class="danger">Current debt would cost ${loss} hull power this month.</small>` : nothing}`
 }
 
@@ -317,10 +319,10 @@ export function fleetApps(d: Desk): DesktopApp[] {
             )}
           </svg>`
           }
-          <strong>${hull} hull power · ${jumps(f)} ${jumps(f) === 1 ? 'jump' : 'jumps'}/mo</strong>
-          <p>${free ? 'No launch cost. Monthly upkeep applies.' : 'Launch cost · ' + groups * buildCost.credits + ' credits · ' + groups * buildCost.ore + ' ore'}</p>
+          <strong>${hull} hull power · ${speedLabel(f)}</strong>
+          <p>${free ? 'No launch cost. Monthly upkeep applies.' : 'Launch cost · ' + groups * buildCost.credits + ' mana · ' + groups * buildCost.ore + ' ore'}</p>
           ${upkeep(f, hull)}
-          <p>Available · ${f.credits} credits · ${f.ore} ore</p>
+          <p>Available · ${f.credits} mana · ${f.ore} ore</p>
         </div>
         ${issue ? html`<p>${issue}</p>` : nothing}
         <button class="primary" ?disabled=${!!issue} @click=${commission}>Launch fleet</button>
@@ -456,13 +458,13 @@ function shipsApp(d: Desk): DesktopApp {
         ${blueprint(f)}
         <div class="card">
           <h3>Fleet standard · ${fleet.length} in service</h3>
-          <strong class="mono">${total.credits} credits · ${total.ore} ore per month</strong>
+          <strong class="mono">${total.credits} mana · ${total.ore} ore per month</strong>
           <small>Changes refit all current and future ships. Reference squadron · 24 hull power</small>
           ${upkeep(f, buildCost.power)}
         </div>
         ${part('hull', 'Hull', armour(f) + '% durability')}
         ${part('weapons', 'Weapons', firepower(f) + '% firepower')}
-        ${part('drive', 'Drive', jumps(f) + ' ' + (jumps(f) === 1 ? 'jump' : 'jumps') + ' per month')}
+        ${part('drive', 'Drive', speedLabel(f))}
         <small>Firepower includes +${10 * f.tech.Weapons}% research, +${4 * leadership(f, 'Admiral')}% admiral skill${f.policy === 'Warlord' ? ' and +20% Warlord training' : ''}.</small>
         <div class="row">
           <button @click=${() => edit({ hull: 1, weapons: 1, drive: 5 })}>Pathfinder</button>

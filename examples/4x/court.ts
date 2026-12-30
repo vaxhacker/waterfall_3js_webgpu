@@ -31,7 +31,7 @@ import {
 } from '@4xsimulator/sdk/lineage'
 
 const roles: Leader['role'][] = ['General', 'Scientist', 'Governor', 'Admiral']
-const dates = (n: number) => String(2400 + Math.floor(n / 12)) + ' · ' + String(1 + (n % 12)).padStart(2, '0')
+const dates = (n: number) => String(1600 + Math.floor(n / 12)) + ' · ' + String(1 + (n % 12)).padStart(2, '0')
 const name = (a: Archive, k: number) => a.people[k]?.name ?? 'Vacant'
 export const face = (g: Galaxy, k: number, size = 44) => {
   const p = g.archive!.people[k]!
@@ -404,7 +404,7 @@ export function courtApps(d: Desk): DesktopApp[] {
           faithNames = a.faiths.map(t => t.name)
         const world = g.systems[d.system]!.planets[d.planet]!
         const flock = all.filter(n => a.people[n]!.faith === i && adult(g, n))
-        const label = ['+2 credits', '+2 science', '+2 ore', '+2 credits with a garrison'][
+        const label = ['+2 mana', '+2 science', '+2 ore', '+2 mana with a garrison'][
           doctrines.indexOf(v.doctrine)
         ]
         return html`<div class="card">

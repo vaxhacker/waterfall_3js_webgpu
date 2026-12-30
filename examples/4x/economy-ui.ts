@@ -59,11 +59,11 @@ function development(d: Desk, p: Planet) {
       style="width:100%;accent-color:var(--mark)"></progress>
     ${colony ? html`<small>${colony.work.employed} working · ${colony.work.idle} idle · ${signed(colony.migration)} migration · ${plan.report.supplied}% supplied</small>` : nothing}
     <h3>Monthly production</h3>
-    <small style=${columns}><span style="text-align:left">Focus</span><span>Credits</span><span>Ore</span><span>Science</span></small>
+    <small style=${columns}><span style="text-align:left">Focus</span><span>Mana</span><span>Ore</span><span>Science</span></small>
     ${economies.map(focus => {
       const y = production(p, f, focus, plan)
       return html`<button style=${columns} aria-pressed=${focus === p.focus}
-        aria-label=${`${focus} · ${y.credits} credits, ${y.ore} ore, ${y.science} science`}
+        aria-label=${`${focus} · ${y.credits} mana, ${y.ore} ore, ${y.science} science`}
         @click=${() => {
           if (p.focus !== focus) d.edit(g => setFocus(g, system, planet, focus))
         }}>
@@ -71,7 +71,7 @@ function development(d: Desk, p: Planet) {
         <span class="mono">${y.credits}</span><span class="mono">${y.ore}</span><span class="mono">${y.science}</span>
       </button>`
     })}
-    <p>Choose a focus. Output includes ${troopTrade(p)} credits from local trade. Income tax adds ${tax(p, f)} credits at ${books(f).budget.tax}%.</p>
+    <p>Choose a focus. Output includes ${troopTrade(p)} mana from local trade. Income tax adds ${tax(p, f)} mana at ${books(f).budget.tax}%.</p>
   </div>
   <div class="card">
     <h3>Infrastructure · ${p.level} / 10</h3>
@@ -81,7 +81,7 @@ function development(d: Desk, p: Planet) {
       <p>Each level adds output, 20 housing and stronger defenses. ${f.name} pays even if reserves run out.</p>
       <button class="primary" ?disabled=${!!issue}
         @click=${() => d.edit(g => upgrade(g, system, planet))}>
-        Upgrade · ${cost.credits} credits · ${cost.ore} ore
+        Upgrade · ${cost.credits} mana · ${cost.ore} ore
       </button>`
         : nothing
     }
@@ -99,11 +99,11 @@ function frontier(d: Desk, p: Planet) {
   return html`<div class="card">
     <h3>Settlement forecast · ${p.focus}</h3>
     <strong>${f.species} · ${climateStatus(p, f, g.systems[system])}</strong>
-    <p>+${y.credits} credits · +${y.ore} ore · +${y.science} science per month</p>
+    <p>+${y.credits} mana · +${y.ore} ore · +${y.science} science per month</p>
     <p>Housing ${housing(p, f)} · Settle immediately, even without a fleet or funds.</p>
     <button class="primary" ?disabled=${!!issue}
       @click=${() => d.edit(g => colonize(g, system, planet))}>
-      Colonize · ${cost.credits} credits · ${cost.ore} ore
+      Colonize · ${cost.credits} mana · ${cost.ore} ore
     </button>
     ${issue ? html`<p>${issue}</p>` : nothing}
   </div>`
@@ -119,7 +119,7 @@ function colonies(d: Desk) {
     <div class="card">
       <div class="row"><strong>${f.name}</strong><small>${income.colonies} settled</small></div>
       <div class="row">
-        <span class="mono">${f.credits} credits <strong>${signed(income.credits)}</strong></span>
+        <span class="mono">${f.credits} mana <strong>${signed(income.credits)}</strong></span>
         <span class="mono">${f.ore} ore <strong>${signed(income.ore)}</strong></span>
       </div>
       <small>Monthly balances include tax, transit, trade and expenses.</small>
@@ -139,7 +139,7 @@ function colonies(d: Desk) {
 const benefits = {
   Drives: 'At levels 4 and 8, fleets gain one extra jump per month.',
   Weapons: 'Each level adds 10% of base power to fleet strength.',
-  Habitats: 'Each level adds 25 housing per world and cuts settlement costs by 3 credits and 2 ore.',
+  Habitats: 'Each level adds 25 housing per world and cuts settlement costs by 3 mana and 2 ore.',
 }
 
 function laboratory(d: Desk) {
@@ -279,10 +279,10 @@ function ledger(d: Desk): DesktopApp {
             d.refresh()
           },
         )}</label>
-        <small>Facilities contribute ${y.facilityCredits} credits, ${y.facilityOre} ore and ${y.facilityScience} science. Upkeep costs ${y.facilityCost} credits.</small>
+        <small>Facilities contribute ${y.facilityCredits} mana, ${y.facilityOre} ore and ${y.facilityScience} science. Upkeep costs ${y.facilityCost} mana.</small>
         <small>${society(f).rules.system} · ${y.employed} employed · ${y.unemployed} idle · ${y.supplied}% supplied</small>
-        <small>${society(f).institutions.policy.regime} · ${y.householdNet} cr take-home · ${y.privateFees} cr fees · ${y.excluded} priced out</small>
-        <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre + 2 * y.refined)}</div>
+        <small>${society(f).institutions.policy.regime} · ${y.householdNet} mana take-home · ${y.privateFees} mana fees · ${y.excluded} priced out</small>
+        <div class="grid">${resource('Mana', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre + 2 * y.refined)}</div>
         ${
           f.extinct
             ? html`<p>This empire is dissolved. It earns no income and pays no upkeep.</p>`
@@ -297,7 +297,7 @@ function ledger(d: Desk): DesktopApp {
         }
         <div class="card">
           <div style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:6px;font-size:13px">
-            <h3>Monthly</h3><small style="text-align:right">Credits</small><small style="text-align:right">Ore</small>
+            <h3>Monthly</h3><small style="text-align:right">Mana</small><small style="text-align:right">Ore</small>
             ${row('Colonies', y.sales - y.localTrade - y.governance - y.facilityCredits, y.ore + y.upkeepOre + 2 * y.refined - y.facilityOre)}
             ${row('Facilities', y.facilityCredits, y.facilityOre)}
             ${row('Governor', y.governance, 0)}
@@ -322,7 +322,7 @@ function ledger(d: Desk): DesktopApp {
         </div>
         <div class="card">
           <h3>Set reserves</h3>
-          <div class="grid">${editor('credits', 'Credits')}${editor('ore', 'Ore')}</div>
+          <div class="grid">${editor('credits', 'Mana')}${editor('ore', 'Ore')}</div>
           ${editor('science', 'Science')}
           ${
             debt
@@ -334,7 +334,7 @@ function ledger(d: Desk): DesktopApp {
                   })}>Clear debt</button>`
               : nothing
           }
-          <p>Enter a negative credit or ore balance to simulate a shortage.</p>
+          <p>Enter a negative mana or ore balance to simulate a shortage.</p>
         </div>
       </section>`
     },

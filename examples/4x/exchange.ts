@@ -1,5 +1,7 @@
+import { validBlend } from '@4xsimulator/sdk/diet'
 import { readCodex } from '@4xsimulator/sdk/culture'
 import { hereditary, laws, doctrines } from '@4xsimulator/sdk/lineage'
+import { cards, decks, validTree } from '@4xsimulator/sdk/privileges'
 import { newInstitutions, regimes, titles, validPolicy, validTotals } from '@4xsimulator/sdk/institutions'
 import { facilities } from '@4xsimulator/sdk/works'
 import type { Work } from '@4xsimulator/sdk/model'
@@ -266,8 +268,31 @@ export function readGalaxy(json: string): Galaxy {
     record(
       f,
       'name species government color emblem policy credits ore science tech project ai extinct design leaders finance',
-      ['codex'],
+      [
+        'codex',
+        'charters',
+        'engine',
+        'airship',
+        'crossing',
+        'ministers',
+        'nominee',
+        'blend',
+        'lastFeast',
+        'vault',
+        'caravan',
+      ],
     )
+    if (f.charters !== undefined) check(validTree(f.charters), 'realm civics')
+    if (f.crossing !== undefined) check([1, 3, 6, 12].includes(f.crossing), 'crossing')
+    if (f.engine !== undefined) {
+      record(f.engine, 'deck cards')
+      list(f.engine.cards, 4, 4, 'punch cards')
+      check(
+        integer(f.engine.deck, 0, decks.length - 1) &&
+          f.engine.cards.every(k => integer(k, 0, cards.length - 1)),
+        'analytical engine',
+      )
+    }
     if (f.codex !== undefined) readCodex(g, i, f.codex)
     checkFinance(f.finance!, g.turn)
     for (const value of [f.name, f.species, f.government, f.emblem]) name(value)
@@ -298,7 +323,8 @@ export function readGalaxy(json: string): Galaxy {
   list(g.systems, n, n, 'systems')
   const centers = new Set<string>()
   for (const s of g.systems) {
-    record(s, 'name x y z star planets surveyed', ['works', 'deposits'])
+    record(s, 'name x y z star planets surveyed', ['works', 'deposits', 'claim'])
+    if (s.claim !== undefined) check(integer(s.claim, -1, count - 1), 'territory')
     if (s.deposits !== undefined) {
       list(s.deposits, 5, 5, 'system resources')
       check(
@@ -325,6 +351,10 @@ export function readGalaxy(json: string): Galaxy {
         check(p.charter!.receipts === undefined || integer(p.charter!.receipts, 0, 1e9), 'charter proceeds')
         name(p.charter!.holder)
         check(titles.includes(p.charter!.rank), 'corporate title')
+      }
+      if (p && Object.hasOwn(p, 'luxury')) {
+        fields += ' luxury'
+        check(integer(p.luxury!, 0, 3), 'luxury deposit')
       }
       if (p && Object.hasOwn(p, 'resources')) {
         fields += ' resources'
@@ -405,7 +435,8 @@ export function readGalaxy(json: string): Galaxy {
   check(integer(g.nextFleet, 1, Number.MAX_SAFE_INTEGER - 1), 'next fleet ID')
   const ids = new Set<number>()
   for (const f of g.fleets) {
-    record(f, 'id name owner at path power', ['science', 'explore', 'site', 'marines', 'banner'])
+    record(f, 'id name owner at path power', ['science', 'explore', 'site', 'marines', 'banner', 'passage'])
+    if (f.passage !== undefined) check(integer(f.passage, 0, 11), 'passage')
     check(
       (f.science === undefined || f.science === true) &&
         (f.explore === undefined || (!!f.science && typeof f.explore === 'boolean')),
@@ -448,6 +479,71 @@ export function readGalaxy(json: string): Galaxy {
       v.government = 'Monarchy'
       if (t.holder >= 0) v.dynasty = ('House ' + g.archive.people[t.holder]!.house).slice(0, 48)
     }
+  }
+  for (const [i, f] of g.factions.entries()) {
+    if (f.vault !== undefined) {
+      list(f.vault, 4, 4, 'luxuries')
+      check(
+        f.vault.every(n => integer(n, 0, 1e9)),
+        'luxury reserves',
+      )
+    }
+    if (f.caravan !== undefined) {
+      const c = f.caravan
+      record(c, 'partner out back progress deliveries losses')
+      check(
+        integer(c.partner, 0, count - 1) &&
+          c.partner !== i &&
+          integer(c.out, 0, 3) &&
+          integer(c.back, 0, 3) &&
+          c.back !== c.out &&
+          integer(c.progress, 0, 720) &&
+          integer(c.deliveries, 0, g.turn) &&
+          integer(c.losses, 0, g.turn),
+        'trade route',
+      )
+    }
+    const subject = (k: number) =>
+      Number.isInteger(k) &&
+      g.archive?.people[k]?.realm === i &&
+      g.archive.people[k]!.died === null &&
+      g.turn - g.archive.people[k]!.born >= 216
+    if (f.ministers !== undefined) {
+      list(f.ministers, 4, 4, 'ministries')
+      const filled = f.ministers.filter(k => k !== -1)
+      check(new Set(filled).size === filled.length && filled.every(subject), 'appointments')
+    }
+    if (f.nominee !== undefined) check(subject(f.nominee), 'nominee')
+    if (f.lastFeast !== undefined) check(integer(f.lastFeast, 0, g.turn), 'feast')
+    if (f.blend !== undefined) check(validBlend(f.blend), 'elements')
+    const ship = f.airship
+    if (ship === undefined) continue
+    record(ship, 'name at home host passenger stage elapsed months path')
+    name(ship.name)
+    list(ship.path, 0, n - 1, 'airship itinerary')
+    const star = (k: number) => integer(k, 0, n - 1)
+    const docked = ship.stage === 'Docked'
+    check(
+      !f.extinct &&
+        star(ship.at) &&
+        star(ship.home) &&
+        ship.path.every(star) &&
+        new Set([ship.at, ...ship.path]).size === ship.path.length + 1 &&
+        ['Docked', 'Outward', 'Audience', 'Returning'].includes(ship.stage) &&
+        integer(ship.months, 2, 12) &&
+        integer(ship.elapsed, 0, ship.months - 1) &&
+        (docked
+          ? ship.host === -1 && ship.passenger === -1 && ship.at === ship.home
+          : integer(ship.host, 0, count - 1) &&
+            ship.host !== i &&
+            ((ship.passenger === -1 && ship.stage === 'Returning') ||
+              (Number.isInteger(ship.passenger) &&
+                g.archive?.people[ship.passenger]?.realm === i &&
+                g.turn - g.archive.people[ship.passenger]!.born >= 216 &&
+                !f.leaders.some(l => l.person === ship.passenger && l.command !== undefined)))) &&
+        (!(docked || ship.stage === 'Audience') || (!ship.path.length && !ship.elapsed)),
+      'airship',
+    )
   }
   return g
 }
@@ -590,7 +686,21 @@ function checkArchive(g: Galaxy) {
     check(doctrines.includes(item.doctrine) && (item.head === -1 || valid(item.head)), 'faith')
   }
   for (const [id, p] of a.people.entries()) {
-    record(p, 'name house realm born died portrait faith parents adopted legitimate health ill pregnancy')
+    record(p, 'name house realm born died portrait faith parents adopted legitimate health ill pregnancy', [
+      'virtues',
+      'memories',
+      'element',
+    ])
+    if (p.element !== undefined) check(integer(p.element, 0, 7), 'personal element')
+    if (p.memories !== undefined) {
+      list(p.memories, 0, 16, 'memories')
+      for (const m of p.memories) {
+        record(m, 'of change reason turn')
+        name(m.reason)
+        check(valid(m.of) && integer(m.turn, 0, g.turn) && integer(m.change, -100, 100), 'memory')
+      }
+    }
+    if (p.virtues !== undefined) check(validTree(p.virtues), 'ruler civics')
     name(p.name)
     name(p.house)
     check(

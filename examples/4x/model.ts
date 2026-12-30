@@ -1,3 +1,6 @@
+import type { Caravan } from '@4xsimulator/sdk/caravans'
+import type { Machine } from '@4xsimulator/sdk/privileges'
+import type { Airship } from '@4xsimulator/sdk/voyages'
 import type { Title } from '@4xsimulator/sdk/institutions'
 import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import type { Codex } from '@4xsimulator/sdk/culture'
@@ -43,6 +46,7 @@ export interface Work {
   owner: number
 }
 export interface Planet {
+  luxury?: number
   levied?: number
   siege?: { attacker: number; progress: number; stance: number; round: number }
   faith?: number
@@ -64,6 +68,7 @@ export interface Planet {
   level: number // infrastructure 0..10
 }
 export interface System {
+  claim?: number
   deposits?: number[]
   works?: Work[]
   name: string
@@ -87,6 +92,16 @@ export interface Leader {
   active: boolean
 }
 export interface Faction {
+  caravan?: Caravan
+  vault?: number[]
+  blend?: number[]
+  ministers?: number[]
+  nominee?: number
+  lastFeast?: number
+  charters?: number[]
+  engine?: Machine
+  airship?: Airship
+  crossing?: number
   codex?: Codex
   finance?: Finance
   extinct: boolean
@@ -106,6 +121,7 @@ export interface Faction {
   ai: boolean
 }
 export interface Fleet {
+  passage?: number
   site?: number
   marines?: number
   banner?: string
@@ -137,6 +153,10 @@ export interface Galaxy {
   player: number // selected empire
 }
 export interface Desk {
+  tradeOverlay?: boolean
+  borders?: boolean
+  brush?: number | undefined
+  stopPainting?(): void
   readonly game: Galaxy
   person?: number
   realm?: number
@@ -163,5 +183,5 @@ export function neighbours(g: Galaxy, i: number) {
   return g.links.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : []))
 }
 export function date(turn: number) {
-  return String(2400 + Math.floor(turn / 12)) + ' · ' + String(1 + (turn % 12)).padStart(2, '0')
+  return String(1600 + Math.floor(turn / 12)) + ' · ' + String(1 + (turn % 12)).padStart(2, '0')
 }
