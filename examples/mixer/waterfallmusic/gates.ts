@@ -51,6 +51,12 @@ export class InstrumentInputs {
     }
     return sources
   }
+  /** Attach clips upstream of the gate without changing its routing. */
+  source(strip: GainNode) {
+    const path = this.paths.get(strip)
+    if (!path) throw Error('Missing instrument input')
+    return path.source
+  }
   connect(strip: GainNode, destination: GainNode, pan?: number) {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
