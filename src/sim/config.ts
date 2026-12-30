@@ -321,9 +321,13 @@ function inheritCrickets(settings: Record<string, unknown>, saved: Record<string
   }
 }
 
+// Cliff surfaces shipped with a different starting point at each site.
+// A sparse camera edit inherits that rock, so a tour needn't repeat the
+// three dials at every cut. Full scene files still use the global defaults.
+const { cliffFracture: _fracture, cliffGrain: _grain, cliffLichen: _lichen, ...patchBaseline } = laterDefaults
 /** Values that a patch leaves out although they are not those of its scene. */
 const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({
-  ...earlierWiring(index), ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''],
+  ...earlierWiring(index), ...patchBaseline, ...earlierScenes[presets[index]?.name ?? ''],
 }))
 /** The settings of a scene that a patch always writes, edited or not. */
 const alwaysWritten = eachScene((index) => {

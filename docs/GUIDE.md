@@ -77,6 +77,12 @@ Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool 
 
 For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
 
+### Shape the cliff around the stream
+
+Open **Upper Whitewater Falls** and look at the bank to the right of the first drop. In **Explorer → World → Lake cliff**, take **Cliff fractures** down to zero, then bring it back up. Long shelves break into tilted blocks. The lip, channel and cave openings stay in place. Zoom in and use **Rock grain** to bring out small splits in the stone. **Cliff lichen** spreads pale patches on exposed ledges and leaves the wet chute clear.
+
+For a different shoreline choose **Split headland**, **Lichen cove** or **Mineral ribbons** and press **Apply**. The first makes a steep, broken point. The second wraps low shelves around an inlet. For the third, try the default Mossy basalt bed and adjust **Mineral stripes** to see the seep marks below the cap. A selected Cinematic rock scan takes priority over the cliff photograph.
+
 ### Take the falls to the Pacific
 
 Open **Torrey Pines Falls** in Scenes, or play **Where the Falls Meet the Pacific** in Tours. These four imagined waterfalls borrow their beaches from Torrey Pines, Del Mar, Encinitas and La Jolla Shores. Turn on sound to hear **Shore wash** in the Field Recorder. In Macros, move **Incoming surf** to bring in a stronger set of waves.

@@ -63,6 +63,7 @@ import { waterTiming } from '@waterfallsim/studio/graphics/frame/timing'
 import { writeLens, writeTransport, writeView } from '@waterfallsim/studio/graphics/frame/view'
 import {
   writeBanks,
+  writeCliffSurface,
   writeFalls,
   writeMistfall,
   writeSips,
@@ -1883,6 +1884,7 @@ export class Renderer {
     })
     writeSips(frame, world.objects.deer)
     writeMistfall(frame, scene, misty && world.spill)
+    writeCliffSurface(frame, scene)
     uploadCameras(
       device.queue,
       this.uniforms,

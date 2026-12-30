@@ -62,6 +62,34 @@ const {
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
+test('sparse camera edits inherit each cliff and still save zero or the global defaults explicitly', () => {
+  const keys = ['cliffFracture', 'cliffGrain', 'cliffLichen']
+  const surface = s => keys.map(key => s[key])
+  const invalid = () => Error('Invalid cliff patch')
+  for (const name of ['Torrey Pines Falls', 'Upper Whitewater Falls']) {
+    const index = presetIndex(name), original = preset(index)
+    assert.notDeepEqual(surface(original), surface(defaults))
+    const file = { ...original, bloom: 41 }, patch = presetPatch(index, file)
+    for (const key of keys) {
+      assert.ok(!Object.hasOwn(patch, key))
+      delete file[key]
+    }
+    assert.deepEqual(surface(validateSettings(file)), surface(defaults))
+    for (const old of [restorePatch(index, patch, invalid, name),
+      { ...original, ...readTourPatch(patch, name) }]) {
+      assert.equal(old.bloom, 41)
+      assert.deepEqual(surface(old), surface(original))
+    }
+    for (const edited of [original, { ...original, cliffFracture: 0, cliffGrain: 0, cliffLichen: 0 },
+      { ...original, ...Object.fromEntries(keys.map(key => [key, defaults[key]])) }]) {
+      const saved = presetPatch(index, edited)
+      const restored = restorePatch(index, saved, invalid, name)
+      assert.deepEqual(surface(restored), surface(edited))
+      assert.deepEqual(surface({ ...original, ...readTourPatch(saved, name) }), surface(edited))
+    }
+  }
+})
+
 test('old wildlife edits keep both voices in place and a new save can separate them again', () => {
   const name = 'Havasu Falls', index = presetIndex(name)
   const original = preset(index), invalid = () => Error('Invalid wildlife patch')
