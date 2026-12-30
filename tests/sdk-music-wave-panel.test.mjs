@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { Script } from 'node:vm'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
+import { policy } from '../build/sdk-check.mjs'
+
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const consumer = process.env.WATERFALL_MUSIC_CONSUMER
+const { outputFiles, metafile } = await build({
+  absWorkingDir: consumer ?? process.cwd(),
+  stdin: {
+    resolveDir: consumer ?? resolve('examples/mixer'),
+    contents: `export { OneWavePanel, registerOneWave } from '@waterfallmusic/sdk/elements'
+      export { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
+      export { waveTones } from '@waterfallmusic/sdk/devices/one-tones'
+      export { html, nothing, render } from 'lit'`,
+  },
+  alias: consumer ? {} : Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  platform: 'browser', format: 'iife', globalName: 'wave', bundle: true, write: false, metafile: true,
+})
+
+const tag = 'music-one-wave'
+const code = new Script(outputFiles[0].text + '\nwave')
+
+function fixture(t) {
+  const dom = new JSDOM('<!doctype html><main></main><aside></aside>', { runScripts: 'outside-only' })
+  const { window } = dom
+  t.after(() => window.close())
+  const { document, customElements } = window
+  const listeners = []
+  for (const host of [window, document]) {
+    const add = host.addEventListener.bind(host)
+    host.addEventListener = (name, ...args) => {
+      if (/^(key|blur|pointer|input|change|wheel|resize|touch)/.test(name)) listeners.push(name)
+      add(name, ...args)
+    }
+  }
+  const api = code.runInContext(dom.getInternalVMContext())
+  assert.equal(customElements.get(tag), undefined)
+  api.registerOneWave()
+  api.registerOneWave()
+  assert.equal(customElements.get(tag), api.OneWavePanel)
+  assert.equal(document.body.innerHTML, '<main></main><aside></aside>')
+  assert.deepEqual(listeners, [])
+
+  const mount = async (selector, patch) => {
+    const host = document.querySelector(selector)
+    const edits = []
+    const change = values => {
+      edits.push({ ...values })
+      panel.patch = Object.freeze({ ...panel.patch, ...values })
+    }
+    api.render(api.oneWave.face({ html: api.html, patch, change }), host)
+    const panel = host.querySelector(tag)
+    await panel.updateComplete
+    const root = panel.shadowRoot
+    const find = selector => {
+      const element = root.querySelector(selector)
+      assert.ok(element, selector)
+      return element
+    }
+    const set = async (label, value) => {
+      const field = find(`[aria-label="${label}"]`)
+      field.value = String(value)
+      field.dispatchEvent(new window.Event(field.type === 'range' ? 'input' : 'change', { bubbles: true }))
+      await panel.updateComplete
+    }
+    const click = async selector => {
+      find(selector).click()
+      await panel.updateComplete
+    }
+    return { panel, edits, root, find, set, click, dispose: () => api.render(api.nothing, host) }
+  }
+  return { api, mount, window, listeners }
+}
+
+test('One Wave loads through its public subpath with explicit registration and isolated editors', async t => {
+  for (const path of Object.keys(metafile.inputs)) {
+    if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
+    assert.doesNotMatch(path, /\/(desktop|workstation|project|sequence|transport|midi-input|one-(state|preview|programs))\.ts$/)
+  }
+  const { api, mount, window, listeners } = fixture(t)
+  const original = Object.freeze({ ...api.oneWave.presets[0].patch, mode: 2, tone: 0, tune: 12 })
+  const a = await mount('main', original)
+  const b = await mount('aside', original)
+  const waveform = view => view.find('[data-wave] path').getAttribute('d')
+  assert.equal(waveform(a), waveform(b))
+  assert.ok(waveform(a).length > 1000)
+  assert.equal(a.root.querySelectorAll('#cycle svg > path').length, 32)
+  assert.ok(!a.find('.focus-wave').getAttribute('d').includes('NaN'))
+  assert.equal(a.find('[aria-label="Tone"]').options.length, api.waveTones.length)
+  assert.equal(a.root.querySelector('audio, input[type=file], [aria-label*="program" i]'), null)
+  assert.equal(window.document.querySelector('button'), null)
+  assert.deepEqual(a.edits, [])
+  const high = api.waveTones.findIndex(tone => tone.root !== original.root)
+  assert.ok(high > 0)
+  await a.set('Tone', high)
+  assert.deepEqual(a.edits, [{ tone: high, root: api.waveTones[high].root, tune: 0 }])
+  assert.notEqual(waveform(a), waveform(b))
+  await a.set('Volume', 0)
+  assert.equal(a.panel.patch.level, 0)
+  assert.equal(b.panel.patch, original)
+  assert.equal(original.tune, 12)
+  await a.click('.perspective')
+  assert.equal(a.find('#cycle').getAttribute('aria-orientation'), 'horizontal')
+  assert.equal(b.find('#cycle').getAttribute('aria-orientation'), 'vertical')
+  a.find('#cycle').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End' }))
+  await a.panel.updateComplete
+  assert.equal(a.panel.patch.position, 100)
+  assert.equal(a.find('#cycle').getAttribute('aria-valuenow'), '32')
+  const old = a.find('[data-mode="0"]')
+  const count = a.edits.length
+  a.dispose()
+  old.click()
+  assert.equal(a.edits.length, count)
+  assert.deepEqual(b.edits, [])
+  await b.click('[data-mode="0"]')
+  assert.deepEqual(b.edits, [{ mode: 0 }])
+  b.dispose()
+  assert.deepEqual(listeners, [])
+})
+
+test('Warp, sample loop, envelopes and modulation edit only numeric voice parameters', async t => {
+  const { api, mount } = fixture(t)
+  const view = await mount('main', { ...api.oneWave.presets[0].patch, mode: 0, warp: 0 })
+  const { root, find, panel, click, set } = view
+  await click('[data-mode="1"]')
+  await set('Start', 12.5)
+  await set('Loop start', 16)
+  assert.equal(panel.patch.start, 12.5)
+  assert.equal(panel.patch.loopStart, 16)
+  assert.equal(find('[data-handle="loopStart"]').style.left, '26.5%')
+  await set('Warp mode', 2)
+  await set('Warp beats', 3.2)
+  assert.equal(panel.patch.warpBeats, 3.1875)
+  await click('[aria-label="Double beats"]')
+  assert.equal(panel.patch.warpBeats, 6.375)
+  await set('Source marker', 25)
+  await set('Output marker', 75)
+  assert.equal(find('.wt-trace line').getAttribute('x1'), '25')
+  assert.equal(find('.wt-trace line').getAttribute('x2'), '75')
+  await click('[aria-label="Reset markers"]')
+  assert.deepEqual(view.edits.at(-1), { warpAnchor: 50, warpTarget: 50 })
+  await set('Warp mode', 3)
+  assert.equal(root.querySelector('.wt-grains'), null)
+  assert.equal(find('[aria-label="Warp beats"]').valueAsNumber, 6.375)
+  assert.equal(root.querySelectorAll('[data-env]').length, 4)
+  await set('Pitch attack', 25)
+  await click('[aria-label="Pitch loop"]')
+  assert.equal(panel.patch.pitchAttack, 25)
+  assert.equal(panel.patch.pitchLoop, 1)
+  await click('[data-section="mod"]')
+  assert.equal(root.querySelectorAll('[data-route]').length, 6)
+  await set('Route 1 source', 2)
+  await set('Route 1 depth', -50)
+  assert.equal(panel.patch.route1Source, 2)
+  assert.equal(panel.patch.route1Depth, -50)
+  assert.equal(root.querySelector('[aria-label*="tempo" i], [aria-label*="BPM" i], [aria-label*="audition" i]'), null)
+  for (const patch of view.edits) for (const [key, value] of Object.entries(patch)) {
+    assert.ok(api.oneWave.dials.some(dial => dial.key === key), key)
+    assert.ok(Number.isFinite(value), key)
+  }
+  view.dispose()
+})
+
+test('the panel rejects foreign or unavailable tone identifiers without changing the patch', async t => {
+  const { mount } = fixture(t)
+  const { panel, root, edits, dispose } = await mount('main', { tone: -1 })
+  for (const patch of [{ tone: -1 }, { tone: 0.5 }, { tone: 0, assetHi: 1, assetLo: 2 }]) {
+    panel.patch = Object.freeze(patch)
+    await panel.updateComplete
+    assert.ok(root.querySelector('[role="alert"]'))
+    assert.equal(root.querySelector('[data-wave]'), null)
+  }
+  panel.patch = { tone: 0, mode: 0 }
+  await panel.updateComplete
+  assert.ok(root.querySelector('[data-wave]'))
+  assert.deepEqual(edits, [])
+  dispose()
+})

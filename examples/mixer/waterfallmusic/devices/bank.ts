@@ -1,3 +1,4 @@
+import { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { device as pulseforge } from '@waterfallmusic/sdk/devices/pulseforge'
 import { device as etchbox } from '@waterfallmusic/sdk/devices/etchbox'
@@ -143,6 +144,7 @@ const installed: Device[] = [
   rockecho,
   tideglass,
   lightlog,
+  oneWave,
 ]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')

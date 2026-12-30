@@ -51,7 +51,7 @@ test('public Lit entry leaves the desktop, custom element registry and document 
   }
   const { api, window, listeners } = fixture(t)
   assert.ok(api.ids.includes('foreverfalls'))
-  for (const tag of ['music-guitar', ...api.ids.flatMap(id => [id + '-studio', 'music-' + id + '-studio'])])
+  for (const tag of ['music-guitar', 'music-one-wave', ...api.ids.flatMap(id => [id + '-studio', 'music-' + id + '-studio'])])
     assert.equal(window.customElements.get(tag), undefined, tag)
   assert.equal(window.document.body.innerHTML, '<main></main><aside></aside>')
   assert.equal(window.document.head.childElementCount, 0)

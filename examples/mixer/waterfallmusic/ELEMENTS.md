@@ -87,3 +87,27 @@ function drawAmp() {
 }
 drawAmp()
 ```
+
+## One Wave
+
+Register the element once per window. Give each editor a patch and a callback.
+The editor draws its own waveform. The host decides when to play or save the
+patch. This example opens a silent editor in a container named `root`.
+
+```ts
+import { registerOneWave, type OneWavePanel } from '@waterfallmusic/sdk/elements'
+import { initialWave } from '@waterfallmusic/sdk/processors'
+
+registerOneWave()
+const editor = document.createElement('music-one-wave') as OneWavePanel
+let current = { ...initialWave }
+editor.patch = current
+editor.change = values => {
+  current = { ...current, ...values }
+  editor.patch = current
+}
+root.append(editor)
+```
+
+Changing the patch replaces the displayed values. Removing the element ends
+its current gesture. Program selection and reset belong to the host.

@@ -119,7 +119,9 @@ function probeAudio(d,patch,probe,rate){
   const continuous=rest&&d.kind==='instrument'&&d.continuous?.(patch)
   validate(row,continuous?'sustained':probe)
   if(guitarStages.has(d.id)){
-    if(rest)assert.equal(row[columns.indexOf('peak')],0,'Guitar stage added sound to silence')
+    const peak=row[columns.indexOf('peak')]
+    if(rest)assert.equal(peak,0,'Guitar stage added sound to silence')
+    if(probe!=='overload')assert.ok(peak<=1,'Guitar stage exceeded full scale at '+peak)
     if(probe==='blips'){
       assert.ok(row[columns.indexOf('peak')]>1e-7,'Missing wet signal')
       assert.ok(row[columns.indexOf('residual')]>1e-7,'Wet signal identical to input')

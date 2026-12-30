@@ -327,7 +327,21 @@
 		"./guitar/mic-drawings": "./waterfallmusic/guitar/mic-drawings.ts",
 		"./guitar/mics": "./waterfallmusic/guitar/mics.ts",
 		"./guitar/pickup": "./waterfallmusic/guitar/pickup.ts",
-		"./guitar/placement": "./waterfallmusic/guitar/placement.ts"
+		"./guitar/placement": "./waterfallmusic/guitar/placement.ts",
+		"./devices/one-controls": "./waterfallmusic/devices/one-controls.ts",
+		"./devices/one-engine": "./waterfallmusic/devices/one-engine.ts",
+		"./devices/one-envelopes": "./waterfallmusic/devices/one-envelopes.ts",
+		"./devices/one-face": "./waterfallmusic/devices/one-face.ts",
+		"./devices/one-filter": "./waterfallmusic/devices/one-filter.ts",
+		"./devices/one-matrix": "./waterfallmusic/devices/one-matrix.ts",
+		"./devices/one-mod": "./waterfallmusic/devices/one-mod.ts",
+		"./devices/one-model": "./waterfallmusic/devices/one-model.ts",
+		"./devices/one-panel": "./waterfallmusic/devices/one-panel.ts",
+		"./devices/one-table": "./waterfallmusic/devices/one-table.ts",
+		"./devices/one-time": "./waterfallmusic/devices/one-time.ts",
+		"./devices/one-tones": "./waterfallmusic/devices/one-tones.ts",
+		"./devices/one-warp": "./waterfallmusic/devices/one-warp.ts",
+		"./devices/one-wave": "./waterfallmusic/devices/one-wave.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -674,7 +688,21 @@
 		"waterfallmusic/guitar/mic-drawings.ts",
 		"waterfallmusic/guitar/mics.ts",
 		"waterfallmusic/guitar/pickup.ts",
-		"waterfallmusic/guitar/placement.ts"
+		"waterfallmusic/guitar/placement.ts",
+		"waterfallmusic/devices/one-controls.ts",
+		"waterfallmusic/devices/one-engine.ts",
+		"waterfallmusic/devices/one-envelopes.ts",
+		"waterfallmusic/devices/one-face.ts",
+		"waterfallmusic/devices/one-filter.ts",
+		"waterfallmusic/devices/one-matrix.ts",
+		"waterfallmusic/devices/one-mod.ts",
+		"waterfallmusic/devices/one-model.ts",
+		"waterfallmusic/devices/one-panel.ts",
+		"waterfallmusic/devices/one-table.ts",
+		"waterfallmusic/devices/one-time.ts",
+		"waterfallmusic/devices/one-tones.ts",
+		"waterfallmusic/devices/one-warp.ts",
+		"waterfallmusic/devices/one-wave.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

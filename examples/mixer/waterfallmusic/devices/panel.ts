@@ -1,3 +1,4 @@
+import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
@@ -36,6 +37,9 @@ export function devicePanel(
       ${d.face({ ...before, html, svg, patch, change })}
     </div>`
   }
+  // One Wave supplies a complete editor. Program recall stays with the host.
+  const ownControls = d.id === 'onewave'
+  if (ownControls) registerOneWave()
   let programs = banks.get(d)
   if (!programs) {
     programs = d.presets.map(p => patchFor(d, p.patch))
@@ -105,7 +109,7 @@ export function devicePanel(
       <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
     </div>
     ${
-      d.dials.some(f => f.advanced)
+      !ownControls && d.dials.some(f => f.advanced)
         ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>
       <label><input type="radio" name=${n + '-' + d.id} checked>Panel</label>
       <label><input type="radio" name=${n + '-' + d.id} value="values">Parameters</label>
@@ -113,7 +117,7 @@ export function devicePanel(
         : null
     }
     <div class="art">${d.face({ ...before, html, svg, patch, change })}</div>
-    ${controls(false)}
-    ${controls(true)}
+    ${ownControls ? null : controls(false)}
+    ${ownControls ? null : controls(true)}
   </div>`
 }

@@ -109,3 +109,15 @@ for each name in `rackSources` plus `Grains`. Call
 `pulse(step, timeSeconds, 15 / tempo, rootHz)` on each scheduled step.
 Instruments feed Synth and wet effects return through Grains. Call `stop()`
 to release the rack when the host finishes.
+
+## One Wave
+
+The `oneWave` device has three factory programs for wavetable, one-shot and
+loop playback. Call `oneWave.render!(patch, frame)` to use one of the eight
+built-in tones at 48 kHz. Choose a source with `patch.tone`. Set `patch.root`
+to the corresponding `waveTones[index].root` for the original pitch. The
+frame supplies the output sample rate, stereo buffers and note events.
+
+For a host with its own decoded audio, `renderWave(patch, frame, audio)` takes
+a `WaveAudio` array of channel buffers. The host supplies the audio in memory
+and owns its storage. The processor never requests a sample file.

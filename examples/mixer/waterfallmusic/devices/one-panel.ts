@@ -1,0 +1,81 @@
+import { html, LitElement, nothing } from 'lit'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import { waveControls, waveStyles } from '@waterfallmusic/sdk/devices/one-controls'
+import { faceStyles } from '@waterfallmusic/sdk/devices/one-face'
+import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
+import { toneAudio, waveTones } from '@waterfallmusic/sdk/devices/one-tones'
+import type { Patch } from '@waterfallmusic/sdk/devices/types'
+
+const titles = waveTones.map(tone => tone.title)
+
+/** Supply a patch and merge each change into the next snapshot. Only view
+ * preferences and the current gesture belong to a mounted panel. */
+export class OneWavePanel extends LitElement {
+  static override styles = [waveStyles, faceStyles]
+  static override properties = {
+    patch: { attribute: false },
+    // The host may replace its callback every tick. Read it at gesture time.
+    change: { attribute: false, hasChanged: () => false },
+  }
+  declare patch: Patch
+  declare change: (values: Patch) => void
+
+  private scope = { zoom: 1, height: 1, channel: 0 }
+  private routing = false
+  private readonly rotary = new RotaryDrag()
+
+  override disconnectedCallback() {
+    this.rotary.end()
+    super.disconnectedCallback()
+  }
+
+  protected override render() {
+    const input = this.patch
+    if (!input) return nothing
+    let patch: Patch
+    try {
+      patch = normalizeWave(input)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return html`<p class="error" role="alert">Unsupported One Wave patch</p>`
+    }
+    const tone = patch.tone!
+    const edit = (values: Patch) => {
+      if (this.isConnected && this.patch === input) this.change?.(values)
+    }
+    const choose = (index: number) => {
+      const source = waveTones[index]
+      if (source && index !== tone) edit({ tone: index, root: source.root, tune: 0 })
+    }
+    return html`<section class="instrument" aria-label="One Wave">
+      <div class="body">
+        <header class="head">
+          <div class="mark"><i></i>ONE<span>WAVE</span><small>WAVETABLE</small></div>
+          <label>Tone ${indexedSelect({ label: 'Tone' }, titles, tone, choose)}</label>
+        </header>
+        ${waveControls(
+          patch,
+          toneAudio(tone),
+          edit,
+          this.scope,
+          scope => {
+            this.scope = scope
+            this.requestUpdate()
+          },
+          this.routing,
+          active => {
+            this.routing = active
+            this.requestUpdate()
+          },
+          this.rotary,
+        )}
+      </div>
+    </section>`
+  }
+}
+
+/** Importing the panel never changes a custom element registry. */
+export function registerOneWave() {
+  if (!customElements.get('music-one-wave')) customElements.define('music-one-wave', OneWavePanel)
+}

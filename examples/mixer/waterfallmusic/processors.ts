@@ -93,3 +93,8 @@ export {
   renderEffect as renderGuitarEffect,
   type StereoFrame,
 } from '@waterfallmusic/sdk/guitar/kernel'
+
+export { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
+export { renderWave } from '@waterfallmusic/sdk/devices/one-engine'
+export { type WaveAudio, initialWave, normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
+export { toneAudio, toneRate, waveTones } from '@waterfallmusic/sdk/devices/one-tones'

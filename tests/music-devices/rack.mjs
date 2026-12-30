@@ -136,6 +136,21 @@ export const deviceChecks = {
   mossgrid: () => import('./mossgrid.mjs'),
   rainweir: () => import('./rainweir.mjs'),
   glassfin: () => import('./glassfin.mjs'),
+  onewave(d, StepSequence) {
+    const score = new StepSequence()
+    score.clock(137, 8)
+    score.setStep(4, 1, { note: 53, velocity: 84, gate: 81 })
+    score.editChain(4, { add: d.id })
+    assert.deepEqual(d.presets.map(p => p.patch.mode).sort(), [0, 1, 2])
+    for (const { name, patch } of d.presets) {
+      score.editChain(4, { configure: d.id, patch })
+      const chain = score.chain(4)
+      assert.deepEqual(chain.patches[d.id], patch, name)
+      const copy = new StepSequence()
+      copy.setChain(4, JSON.parse(JSON.stringify(chain)))
+      assert.deepEqual(copy.chain(4), chain, name)
+    }
+  },
   pedal: checkGuitar,
   amp: checkGuitar,
   cabinet: checkGuitar,

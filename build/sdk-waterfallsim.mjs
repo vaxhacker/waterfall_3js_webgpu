@@ -88,6 +88,7 @@ try {
     // Exercise both public Music APIs in the consumer without source aliases.
     execFileSync(process.execPath, [
       '--test', '--test-concurrency=1', 'tests/sdk-music-processors.test.mjs', 'tests/sdk-music-elements.test.mjs',
+      'tests/sdk-music-one-wave.test.mjs', 'tests/sdk-music-wave-panel.test.mjs',
     ], { stdio: 'inherit', env: { ...process.env, WATERFALL_MUSIC_CONSUMER: folder } })
   }
   if (process.argv.includes('--check')) run('check')

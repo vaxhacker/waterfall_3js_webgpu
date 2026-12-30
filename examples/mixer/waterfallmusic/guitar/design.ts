@@ -412,6 +412,7 @@ export const rigPrograms = {
       audioPedalSub: 1,
       audioPedalWidth: 100,
       audioPedalBass: -3,
+      audioPedalTrim: -6,
     },
     Switchback: {
       ...drive,
@@ -447,7 +448,7 @@ export const rigPrograms = {
     'Black panel': {
       ...head,
       audioAmpCircuit: 2,
-      audioAmpTrim: -5,
+      audioAmpTrim: -6,
       audioAmpGrid: 4,
       audioAmpCascade: 43,
       audioAmpIron: 54,
