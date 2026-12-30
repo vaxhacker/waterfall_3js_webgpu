@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import { scriptDialog } from '@waterfallsim/sdk/automation'
-import { donutAutomation } from '@waterfallsim/donut/automation'
+import { donutAutomation, openingScript } from '@waterfallsim/donut/automation'
 import { claimed } from '@waterfallsim/sdk/input/focus'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import { requiredElements } from '@waterfallsim/sdk/dom'
@@ -34,7 +34,7 @@ export class DonutDesktop extends LitElement {
   private openScript?: () => void
   private readonly showScript = () => {
     this.find('#launcher').hidePopover()
-    this.openScript ??= scriptDialog(this.automation, 'sample(0.25, 0)')
+    this.openScript ??= scriptDialog(this.automation, openingScript)
     this.openScript()
   }
   readonly tools = new DonutApps(this.model, () => this.requestUpdate(), field => void this.reveal(field),

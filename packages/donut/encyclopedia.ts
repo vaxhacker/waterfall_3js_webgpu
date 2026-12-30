@@ -37,7 +37,7 @@ export const handbook: Article[] = [
     'Measure combines Pins, Ruler, Arc, Compass, Protractor and the Path controls. Inspector has the Inspector, Position, Complex Plane and The Maths. Graphs shows Scope, X-Y, both corkscrews, Path Length and Direction & Count.',
     'Maths holds Calculator, Calculus, Read Back, Pull a Number and Research. Library includes Encyclopedia and Guides. Workspace has Explorer, Files, History and Appearance. Use Explorer to jump to a setting in its own tab.'),
   app('WaterfallScript', 'Inspect a wave without changing the scene.',
-    'Search Apps for Script. Run probe() to see the current point. Run sample(0.25, 0) to move a quarter of the way along the first coordinate at the start of the second. This leaves the probe in place.',
+    'Search Apps for Script. Run probe() to see the current point. Run sample({u: 0.25, v: 0}) to move a quarter of the way along the first coordinate at the start of the second. This leaves the probe in place.',
     'Both inputs are fractions from 0 to 1. Results give the native coordinates u and v, the components x and y and the length √(x² + y²). On the opening horn torus the quarter turn gives (0, 1) because 2i − i = i.',
     'During a shape morph, source and target name the charts. Blend is the global fraction. The local wave also follows the chosen matching rule, easing and wave front. Use help() to list commands.'),
   app('A/B mix', 'Choose two presets and play the space between them.',

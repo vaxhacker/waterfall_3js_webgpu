@@ -2,6 +2,8 @@ import { appAutomation, command } from '@waterfallsim/sdk/automation'
 import { nativeUV } from '@waterfallsim/donut/math/deform'
 import { readPoint, transition, type DonutDocument } from '@waterfallsim/donut/scene'
 
+export const openingScript = 'sample({u: 0.25, v: 0})'
+
 /** Only the standalone launcher offers these tools to the page. */
 export function donutAutomation(model: DonutDocument, prefix = 'donut') {
   const fraction = { type: 'number', minimum: 0, maximum: 1 }

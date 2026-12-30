@@ -18,6 +18,29 @@ const {
   pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, seamSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
+test('the WaterfallScript example reads the opening field without moving the probe', async () => {
+  const result = await build({
+    stdin: {
+      contents: "export * from '@waterfallsim/donut/automation'",
+      resolveDir: process.cwd() + '/packages/donut',
+    },
+    bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
+  })
+  const { donutAutomation, openingScript } = await import(
+    'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
+  )
+  const model = new DonutDocument()
+  const before = model.value
+  const api = donutAutomation(model)
+  try {
+    assert.equal(api.run(openingScript + '.length'), '1')
+    assert.match(api.run('probe()'), /horn/)
+    assert.throws(() => api.run('sample({u: -1, v: 0})'))
+    assert.equal(model.value, before)
+    assert.equal(model.canUndo, false)
+  } finally { api.close() }
+})
+
 test('the opening field stores 2 cis(u) + cis(3u) and its two amounts can be recovered', () => {
   const s = opening()
   assert.equal(s.shapeId, 'horn')

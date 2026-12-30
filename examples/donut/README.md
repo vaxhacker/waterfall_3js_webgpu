@@ -19,7 +19,7 @@ Use the eye to hide
 and restore the windows. Escape closes the active window. Drag a title bar to move a window.
 Use Ctrl or Command with Z for undo and add Shift for redo.
 
-Open **Apps** and search for **WaterfallScript**. Run `sample(0.25, 0)` on the starting horn torus.
+Open **Apps** and search for **WaterfallScript**. Run `sample({u: 0.25, v: 0})` on the starting horn torus.
 The quarter turn gives x = 0, y = 1 and length = 1. Run `probe()` to compare the current probe.
 Both commands leave your view and history intact.
 
