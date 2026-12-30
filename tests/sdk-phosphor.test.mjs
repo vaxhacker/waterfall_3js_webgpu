@@ -727,18 +727,33 @@ test('standalone output respects manual caps, restores Auto fit and never writes
   assert.equal(phone.size, 'Auto')
 })
 
+// Hooks run in the order they were added. Keep the first original of each
+// name, or a stub over another stub would come back at the end.
+const originals = new WeakMap()
+function stub(t, globals) {
+  let kept = originals.get(t)
+  if (!kept) {
+    originals.set(t, (kept = new Map()))
+    t.after(() => {
+      for (const [name, before] of kept) {
+        if (before) Object.defineProperty(globalThis, name, before)
+        else delete globalThis[name]
+      }
+    })
+  }
+  for (const [name, value] of Object.entries(globals)) {
+    if (!kept.has(name)) kept.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+  }
+}
+
 const storage = (t, first) => {
-  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const map = new Map(first ? [['phosphor.scene.v2', JSON.stringify(first)]] : [])
   const store = { full: false, getItem: k => map.get(k) ?? null, setItem(k, v) {
     if (this.full) throw Error('full')
     map.set(k, v)
   }, pins: () => JSON.parse(map.get('phosphor.scene.v2')).pins, scene: () => JSON.parse(map.get('phosphor.scene.v2')).scene }
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store })
-  t.after(() => {
-    if (before) Object.defineProperty(globalThis, 'localStorage', before)
-    else delete globalThis.localStorage
-  })
+  stub(t, { localStorage: store })
   return store
 }
 
@@ -793,6 +808,63 @@ test('a failed save repeats only its own pin changes', t => {
   assert.deepEqual(twists(), [33, 44, 22], 'and only once')
 })
 
+test('a late pin never makes the stored list longer than released versions accept', t => {
+  const good = looks[0].values
+  const { model, strength } = dials.defaults
+  const damaged = { ...good, twist: 'left' }
+  const store = storage(t, { scene: { ...good, model, strength }, classic: [80, 65, 75],
+    pins: [damaged, ...Array.from({ length: 10 }, (_, i) => ({ ...good, twist: i }))] })
+  const one = new Picture(() => {}), two = new Picture(() => {})
+  const kept = () => two.presets.some(p => p.values.twist === 55)
+  assert.equal(two.full, false)
+  store.full = true
+  two.edit({ twist: 55 })
+  two.pin()
+  store.full = false
+  one.edit({ twist: 44 })
+  one.pin()
+  assert.equal(one.full, true, 'an unreadable pin takes a slot')
+  const { length } = one.presets
+  one.edit({ twist: 45 })
+  one.pin()
+  assert.equal(one.presets.length, length)
+  for (const fold of [40, 41]) {
+    two.edit({ fold })
+    assert.equal(store.pins().length, 12)
+    assert.deepEqual(store.pins().at(-1), damaged)
+    assert.ok(kept(), 'the pin stays in its own tab')
+    assert.match(two.warning, /slot is taken/)
+  }
+  // The other tab fills or frees a slot before this one looks again.
+  one.edit(one.presets.slice(looks.length).find(p => p.values.twist === 44).values)
+  one.pin()
+  assert.equal(store.pins().length, 11)
+  two.edit({ fold: 42 })
+  assert.equal(store.pins().length, 12)
+  assert.ok(store.pins().some(p => p.twist === 55), 'a free slot takes it')
+  assert.ok(kept())
+  assert.equal(two.warning, '')
+})
+
+test('a pin that is already there leaves the other tab’s picture alone', t => {
+  const store = storage(t)
+  const one = new Picture(() => {}), two = new Picture(() => {})
+  one.edit({ twist: 17 })
+  two.edit({ twist: 17 })
+  one.pin()
+  one.edit({ twist: 33 })
+  two.pin()
+  assert.equal(store.scene().twist, 33)
+  assert.equal(store.pins().length, 1)
+  assert.equal(two.match, looks.length)
+  one.edit(one.presets.at(-1).values)
+  one.pin()
+  one.edit({ twist: 34 })
+  two.pin()
+  assert.equal(store.scene().twist, 34)
+  assert.deepEqual(store.pins(), [], 'nor does one that is already gone')
+})
+
 test('Undo with nothing to undo leaves the other tab’s picture alone', t => {
   const store = storage(t)
   const one = new Picture(() => {}), two = new Picture(() => {})
@@ -825,16 +897,11 @@ function page(t) {
     readyState: 4, videoWidth: 160, videoHeight: 90, async play() {}, load() {}, pause() {}, removeAttribute() {},
   })
   const canvas = () => ({ width: 156, height: 96, getContext: () => blank, toDataURL: () => 'data:' })
-  const globals = {
+  stub(t, {
     document: Object.assign(target, { createElement: name => (name === 'video' ? video() : canvas()) }),
     window: { setTimeout },
     ImageData: class { constructor(w, h) { this.data = new Uint8ClampedArray(w * h * 4) } },
-  }
-  for (const [name, value] of Object.entries(globals)) {
-    const before = Object.getOwnPropertyDescriptor(globalThis, name)
-    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
-    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]))
-  }
+  })
   return target
 }
 
@@ -846,12 +913,11 @@ function moves(template) {
     if (found) return found
   }
 }
-function hold(editor, key, pointerId) {
+function hold(editor, key, pointerId, run = moves(editor.control(key))) {
   const slider = {
     value: '', matches: () => true, setPointerCapture() {}, hasPointerCapture: () => false,
-    closest: () => ({ dataset: { key } }),
+    closest: () => (key ? { dataset: { key } } : null),
   }
-  const run = moves(editor.control(key))
   editor.begin({ button: 0, isPrimary: true, pointerId, target: slider })
   return Object.assign(slider, { move(n) {
     slider.value = String(n)
@@ -906,6 +972,41 @@ test('a cancelled slider drag stays cancelled until its own pointer lets go', t 
   assert.ok(watched(target))
   send('pointermove', { pointerId: 1, buttons: 0 })
   assert.equal(watched(target), 0, 'a release outside the window ends it too')
+  const taken = hold(editor, 'trail', 3)
+  taken.move(71)
+  editor.end({ type: 'pointercancel', pointerId: 3 })
+  editor.end({ type: 'lostpointercapture', pointerId: 3 })
+  assert.equal(watched(target), 0, 'the browser took the pointer')
+  taken.move(72)
+  assert.equal(picture.value.trail, 72, 'so the slider is free')
+})
+
+test('Escape also cancels a Video mix drag', t => {
+  storage(t)
+  const target = page(t)
+  const input = new VideoInput(() => {})
+  input.feed = { element: blank, name: 'Clip' }
+  const editor = new Editor(new Picture(() => {}), input, { panel() {} }, () => {}, () => {}, () => {})
+  // The first slider of the Video page is its mix.
+  const grab = () => hold(editor, undefined, 1, moves(editor.video()))
+  const slider = grab()
+  slider.move(20)
+  slider.move(10)
+  assert.equal(input.mix, 10)
+  editor.finish()
+  assert.equal(input.mix, 62)
+  slider.move(11)
+  assert.equal(input.mix, 62)
+  assert.equal(slider.value, '62')
+  target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }))
+  grab().move(30)
+  editor.finish(false)
+  assert.equal(input.mix, 30)
+  input.fade()
+  grab()
+  editor.finish()
+  assert.ok(input.sweep, 'a press that moved nothing leaves the fade running')
+  editor.close()
 })
 
 test('Undo works from sliders, lists and the page, and leaves nothing behind', async t => {
@@ -925,13 +1026,9 @@ test('Undo works from sliders, lists and the page, and leaves nothing behind', a
     customElements: { define() {}, get() {} }, screen: { width: 1920, height: 1080 },
     matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
     ResizeObserver: class { observe() {} disconnect() {} }, cancelAnimationFrame() {},
-    window: Object.assign(new EventTarget(), { setTimeout }),
+    window: Object.assign(new EventTarget(), { setTimeout }), requestAnimationFrame: () => 0,
   }
-  for (const [name, value] of Object.entries(globals)) {
-    const before = Object.getOwnPropertyDescriptor(globalThis, name)
-    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
-    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]))
-  }
+  stub(t, globals)
   const { createElement } = target
   Object.assign(target, {
     body: target, createTreeWalker() {}, append() {},
@@ -977,6 +1074,35 @@ test('Undo works from sliders, lists and the page, and leaves nothing behind', a
   press(host, range)
   press(target, target)
   assert.equal(store.scene().twist, 14)
+  const escape = () => host.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape', composedPath: () => [range, host] }))
+  const { trail } = picture.value
+  host.showVolume = true
+  hold(host.editor, 'trail', 1).move(50)
+  assert.equal(picture.value.trail, 50)
+  escape()
+  assert.equal(picture.dragging, false)
+  assert.equal(picture.value.trail, trail)
+  assert.equal(host.showVolume, true, 'the drag comes before the open menu')
+  escape()
+  assert.equal(host.showVolume, false)
+  target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }))
+  // Only a picture that stops moving is drawn afresh.
+  let rests = 0
+  host.light = { draw() {}, rest() { rests++ } }
+  host.performing = true
+  host.player.shared = { sensors: { read: silence, close() {} }, source: { disconnect() {} }, stream: { getTracks: () => [] } }
+  const frame = () => {
+    host.dirty = true
+    host.tick(performance.now())
+    return rests
+  }
+  host.reduce = { matches: true }
+  assert.equal(frame(), 0, 'listening')
+  host.player.unshare()
+  host.held = true
+  assert.equal(frame(), 0, 'Hold keeps its frame')
+  host.held = false
+  assert.equal(frame(), 1, 'stopped')
   // Removing the app during a drag must not listen on without it.
   hold(host.editor, 'trail', 1).move(50)
   host.disconnectedCallback()
@@ -986,11 +1112,9 @@ test('Undo works from sliders, lists and the page, and leaves nothing behind', a
 
 test('a video that ends takes only itself away', async t => {
   page(t)
-  const device = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
-  t.after(() => (device ? Object.defineProperty(navigator, 'mediaDevices', device) : delete navigator.mediaDevices))
   const grants = []
   const ask = () => new Promise(resolve => grants.push(resolve))
-  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: ask, getDisplayMedia: ask } })
+  stub(t, { navigator: { mediaDevices: { getUserMedia: ask, getDisplayMedia: ask } } })
   const stream = () => {
     const track = Object.assign(new EventTarget(), {
       readyState: 'live', getSettings: () => ({ displaySurface: 'browser' }), stop() { this.readyState = 'ended' },
@@ -1014,30 +1138,41 @@ test('a video that ends takes only itself away', async t => {
   grants.pop()(camera)
   await opening
   assert.equal(input.feed.name, 'Camera')
+  // A picture that breaks while its replacement is chosen goes the same way.
+  const again = stream()
+  const broken = input.feed.element
+  opening = input.open('Tab')
+  broken.dispatchEvent(new Event('error'))
+  assert.equal(input.feed, undefined)
+  assert.equal(camera.track.readyState, 'ended')
+  assert.ok(input.pending, 'the replacement is still wanted')
+  grants.pop()(again)
+  await opening
+  assert.equal(input.feed.name, 'Tab')
+  broken.dispatchEvent(new Event('error'))
+  assert.equal(input.feed.name, 'Tab')
   // A replacement ends before its first frame. The picture on screen stays.
   const element = document.createElement
   let fail
   document.createElement = name => Object.assign(element(name), { play: () => new Promise((_, reject) => { fail = reject }) })
-  opening = input.open('Tab')
+  opening = input.open('Camera')
   grants.pop()(late)
   await new Promise(setImmediate)
   ended(late)
   fail(Error('AbortError'))
   await opening
-  assert.equal(input.feed.name, 'Camera')
-  assert.equal(camera.track.readyState, 'live')
+  assert.equal(input.feed.name, 'Tab')
+  assert.equal(again.track.readyState, 'live')
   assert.equal(input.pending, undefined)
 })
 
 test('closing the player during a load leaves nothing busy', async t => {
-  const before = globalThis.OfflineAudioContext
   let decode
-  globalThis.OfflineAudioContext = class {
+  stub(t, { OfflineAudioContext: class {
     decodeAudioData() {
       return new Promise(resolve => { decode = resolve })
     }
-  }
-  t.after(() => { globalThis.OfflineAudioContext = before })
+  } })
   const player = new Player(() => {})
   const loading = player.load({ name: 'two.wav', arrayBuffer: async () => new ArrayBuffer(1) })
   await new Promise(setImmediate)
@@ -1047,12 +1182,12 @@ test('closing the player during a load leaves nothing busy', async t => {
   decode({ duration: 3, length: 240, numberOfChannels: 1, getChannelData: () => new Float32Array(240) })
   await loading
   assert.equal(player.name, 'Afterglow')
-  const reading = Promise.withResolvers()
-  const late = player.load({ name: 'three.wav', arrayBuffer: () => reading.promise })
+  let read
+  void player.load({ name: 'three.wav', arrayBuffer: () => new Promise(resolve => { read = resolve }) })
   player.close()
   decode = undefined
-  reading.resolve(new ArrayBuffer(1))
-  await late
+  read(new ArrayBuffer(1))
+  await new Promise(setImmediate)
   assert.equal(decode, undefined, 'a cancelled file is not decoded')
 })
 
@@ -1075,11 +1210,14 @@ test('a kick never flips a deep fractal between the two readers', () => {
     assert.ok(flips <= 1, fractals[fractal].name + ' ' + depth + ' ' + flips)
   }
   assert.ok(limited > 20, 'the sweep reaches the limit')
-  const deep = { ...dials.defaults, fractal: 1, depth: 16 }, wide = { ...deep, depth: 0 }
+  const deep = { ...dials.defaults, fractal: 1, depth: 16 }
   const gate = new DepthGate()
   const at = scene => gate.fine({ scale: scene === deep ? 1e-9 : 1e-3, centerX: 0, centerY: 0 }, scene, 0)
-  assert.equal(at(deep), true)
-  assert.equal(at(wide), false, 'a new depth is judged at once')
+  for (const change of [{ depth: 0 }, { zoom: 40 }, { fractal: 2 }]) {
+    assert.equal(at(deep), true)
+    assert.equal(at({ ...deep }), true, 'the same view waits')
+    assert.equal(at({ ...deep, ...change }), false, 'a new ' + Object.keys(change) + ' is judged at once')
+  }
   // A view that drifts over the limit again and again changes less and less.
   const changes = []
   let last = true
@@ -1090,6 +1228,15 @@ test('a kick never flips a deep fractal between the two readers', () => {
     last = fine
   }
   assert.deepEqual(changes, [12, 20], 'the second wait outlasts the drift')
+  const waits = []
+  let now = 0
+  for (gate.rest(); waits.length < 6; now += 1e6) {
+    let wait = 0
+    gate.fine({ scale: 1e-9, centerX: 0, centerY: 0 }, deep, now)
+    while (gate.fine({ scale: 1e-3, centerX: 0, centerY: 0 }, deep, now + wait * 1000)) wait++
+    waits.push(wait)
+  }
+  assert.deepEqual(waits, [12, 24, 48, 96, 96, 96])
 })
 
 test('the live stage leaves the soft reader after twelve real seconds, also with reduced motion', t => {
@@ -1108,11 +1255,7 @@ test('the live stage leaves the soft reader after twelve real seconds, also with
     }
     return Object.assign(at, { getContext: name => contexts[name] })
   }
-  for (const [name, value] of Object.entries({ devicePixelRatio: 1, WebGL2RenderingContext: class {} })) {
-    const before = Object.getOwnPropertyDescriptor(globalThis, name)
-    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
-    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]))
-  }
+  stub(t, { devicePixelRatio: 1, WebGL2RenderingContext: class {} })
   document.createElement = canvas
   const quiet = respond(models[0], silence(), 92)
   const kick = respond(models[0], { ...silence(), bass: .75, bassHit: 1, mid: .3 }, 92 * .2)
@@ -1128,9 +1271,9 @@ test('the live stage leaves the soft reader after twelve real seconds, also with
     const display = { dimensions: () => ({ width: 1920, height: 1080 }), limits: { quality: 'High' } }
     const light = new Light(canvas(), display)
     const input = { draw() {}, revision: 0, mix: 0 }
-    const draw = (motion, after) => {
+    const draw = (motion, after, change) => {
       now += after * 1000
-      light.draw(scene, motion, .1, reduced, input)
+      light.draw({ ...scene, ...change }, motion, .1, reduced, input)
       return display.effects.startsWith('WebGL 2')
     }
     assert.equal(draw(quiet, .2), true, 'sharp')
@@ -1140,5 +1283,8 @@ test('the live stage leaves the soft reader after twelve real seconds, also with
     assert.equal(draw(kick, .2), false)
     light.rest()
     assert.equal(draw(quiet, .2), true, 'a stopped picture is sharp at once')
+    assert.equal(draw(kick, .2), false)
+    draw(quiet, .2, { fractal: 0 })
+    assert.equal(draw(quiet, .2), true, 'and so is one that was switched off')
   }
 })

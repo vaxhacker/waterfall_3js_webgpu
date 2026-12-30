@@ -22,7 +22,7 @@ export class Editor {
   private samples = forms.map((_, form) => thumbnail({ ...dials.defaults, form }))
   private lenses: string[] = []
   private page = 0
-  private contact: { id: number; target: HTMLElement; pad: boolean } | undefined
+  private contact: { id: number; target: HTMLElement; pad: boolean; blend?: number } | undefined
   /** Sliders whose drag was cancelled while the pointer is still down. */
   private readonly dropped = new Map<number, HTMLInputElement>()
   private watching: AbortController | undefined
@@ -59,12 +59,16 @@ export class Editor {
     this.picture.edit({ twist, fold })
   }
   private end = (event: PointerEvent) => {
-    if (event.pointerId === this.contact?.id) this.finish(event.type !== 'pointerup')
+    if (event.pointerId !== this.contact?.id) return
+    this.finish(event.type !== 'pointerup')
+    // The browser took the pointer away. No release will follow.
+    if (event.type === 'pointercancel') this.release(event.pointerId)
   }
   finish = (cancel = true) => {
     const grab = this.contact
     this.contact = undefined
     this.picture.finish(cancel)
+    if (cancel && grab?.blend !== undefined) this.input.setMix(grab.blend)
     if (cancel && grab && !grab.pad) this.drop(grab.id, grab.target as HTMLInputElement)
     if (grab?.target.hasPointerCapture(grab.id)) grab.target.releasePointerCapture(grab.id)
   }
@@ -101,12 +105,23 @@ export class Editor {
     if (held) this.restore(held)
     else this.picture.edit({ [key]: n })
   }
-  private keyOf(slider: HTMLInputElement) {
+  /** Video mix belongs to the feed, so it has no key and no undo step. */
+  private blend(n: number) {
+    const held = [...this.dropped.values()].find(slider => !this.keyOf(slider))
+    if (held) {
+      this.restore(held)
+      return
+    }
+    const grab = this.contact
+    if (grab && !grab.pad && !this.keyOf(grab.target)) grab.blend ??= this.input.mix
+    this.input.setMix(n)
+  }
+  private keyOf(slider: HTMLElement) {
     return slider.closest<HTMLElement>('[data-key]')?.dataset.key as Key | undefined
   }
   private restore(slider: HTMLInputElement) {
     const key = this.keyOf(slider)
-    if (key) slider.value = String(this.picture.value[key])
+    slider.value = String(key ? this.picture.value[key] : Math.round(this.input.mix))
   }
   private nudge = (e: KeyboardEvent) => {
     const { twist, fold } = this.picture.value
@@ -291,7 +306,7 @@ export class Editor {
   }
   private video() {
     return html`<div class="video">
-      ${this.input.panel()}
+      ${this.input.panel(n => this.blend(n))}
       ${this.row('bash')}${this.row('damage')}
       ${this.row('rack')}${this.row('wet')}
       ${this.row('toaster')}${this.row('send')}

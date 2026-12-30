@@ -179,7 +179,7 @@ export class VideoInput {
       ctx.globalAlpha = 1
     }
   }
-  panel() {
+  panel(blend = (n: number) => this.setMix(n)) {
     const load = (e: Event) => {
       const picker = e.currentTarget as HTMLInputElement
       const file = picker.files?.[0]
@@ -206,7 +206,7 @@ export class VideoInput {
         this.feed
           ? html`<div class="video-line">
         <span>Video mix</span>
-        ${rangeInput({ label: 'Video mix', tip: 'From sculpture to video, before all effects', min: 0, max: 100, step: 1, unit: '%', value: Math.round(this.mix), change: n => this.setMix(n) })}
+        ${rangeInput({ label: 'Video mix', tip: 'From sculpture to video, before all effects', min: 0, max: 100, step: 1, unit: '%', value: Math.round(this.mix), change: blend })}
         <button @click=${() => this.fade()}>Fade</button></div>`
           : nothing
       }

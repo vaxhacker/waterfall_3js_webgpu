@@ -100,12 +100,12 @@ export class Phosphor extends LitElement {
   private shortcut = (e: KeyboardEvent) => {
     if (e.defaultPrevented || this.performancePanel.active) return
     if (e.key === 'Escape') {
-      if (this.showVolume) {
+      if (this.picture.dragging) this.editor.finish()
+      else if (this.showVolume) {
         this.showVolume = false
         this.requestUpdate()
         this.find('#volume-menu').focus()
-      } else if (this.picture.dragging) this.editor.finish()
-      else if (this.performing) void this.perform()
+      } else if (this.performing) void this.perform()
       else if (this.desk.active) this.desk.close(this.desk.active)
       return
     }

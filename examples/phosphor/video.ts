@@ -361,6 +361,7 @@ export class Video {
     this.resolution = ''
     const orbitMix = limit(s.mix * 0.01 * (1 + m.orbit))
     let software = orbit && s.mix ? orbit : null
+    if (!software) this.orbitPass.rest()
     if (stage && software && this.orbitPass.draw(ctx, software, s, m, t, orbitMix, dt)) {
       this.resolution = 'WebGL 2 · ' + canvas.width + ' × ' + canvas.height
       software = null
