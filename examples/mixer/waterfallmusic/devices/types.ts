@@ -71,6 +71,10 @@ export interface Device {
   help: string
   accent: string
   surface: string
+  /** A custom panel edits every parameter, including stored gesture samples. */
+  panelOnly?: boolean
+  /** Selecting a control to inspect leaves the program identity intact. */
+  viewKey?: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }

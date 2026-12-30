@@ -51,6 +51,7 @@ import { device as hammerfelt } from '@waterfallmusic/sdk/devices/hammerfelt'
 import { device as windsock } from '@waterfallmusic/sdk/devices/windsock'
 import { device as ribbonbend } from '@waterfallmusic/sdk/devices/ribbonbend'
 import { device as foamcurve } from '@waterfallmusic/sdk/devices/foamcurve'
+import { device as abyssal } from '@waterfallmusic/sdk/devices/abyssal'
 import { device as overtonemill } from '@waterfallmusic/sdk/devices/overtonemill'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
@@ -121,6 +122,7 @@ const installed: Device[] = [
   windsock,
   ribbonbend,
   foamcurve,
+  abyssal,
   overtonemill,
   glassfin,
   rainweir,
@@ -141,12 +143,19 @@ if (deviceBank.size !== installed.length) throw Error('Duplicate device identifi
 export function defaultsFor(d: Device): Patch {
   return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
 }
+// Avoid scanning the full parameter list for each point in a saved curve.
+const lookups = new WeakMap<Device, Map<string, Device['dials'][number]>>()
 export function patchFor(d: Device, values: Patch): Patch {
   if (!values || typeof values !== 'object' || Array.isArray(values))
     throw TypeError('Expected a device patch')
   const full = defaultsFor(d)
+  let fields = lookups.get(d)
+  if (!fields) {
+    fields = new Map(d.dials.map(field => [field.key, field]))
+    lookups.set(d, fields)
+  }
   for (const [key, value] of Object.entries(values)) {
-    const field = d.dials.find(f => f.key === key)
+    const field = fields.get(key)
     if (
       !field ||
       !Number.isFinite(value) ||

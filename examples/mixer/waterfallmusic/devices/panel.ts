@@ -31,7 +31,7 @@ export function devicePanel(
     programs = d.presets.map(p => patchFor(d, p.patch))
     banks.set(d, programs)
   }
-  const program = programs.findIndex(p => d.dials.every(f => p[f.key] === patch[f.key]))
+  const program = programs.findIndex(p => d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]))
   const buildControls = (advanced: boolean) => {
     const fields = d.dials.filter(field => !!field.advanced === advanced)
     if (!fields.length) return null
@@ -103,7 +103,7 @@ export function devicePanel(
         : null
     }
     <div class="art">${d.face({ ...before, html, svg, patch, tick, change, now })}</div>
-    ${controls(false)}
-    ${controls(true)}
+    ${d.panelOnly ? null : controls(false)}
+    ${d.panelOnly ? null : controls(true)}
   </div>`
 }

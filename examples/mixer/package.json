@@ -103,6 +103,7 @@
 		"./devices/windsock": "./waterfallmusic/devices/windsock.ts",
 		"./devices/ribbonbend": "./waterfallmusic/devices/ribbonbend.ts",
 		"./devices/foamcurve": "./waterfallmusic/devices/foamcurve.ts",
+		"./devices/abyssal": "./waterfallmusic/devices/abyssal.ts",
 		"./devices/overtonemill": "./waterfallmusic/devices/overtonemill.ts"
 	},
 	"peerDependencies": {
@@ -221,6 +222,7 @@
 		"waterfallmusic/devices/windsock.ts",
 		"waterfallmusic/devices/ribbonbend.ts",
 		"waterfallmusic/devices/foamcurve.ts",
+		"waterfallmusic/devices/abyssal.ts",
 		"waterfallmusic/devices/overtonemill.ts"
 	],
 	"peerDependenciesMeta": {

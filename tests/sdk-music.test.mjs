@@ -536,3 +536,28 @@ test('channel score pairs different gates without reordering simultaneous attack
   assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
   assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
 })
+
+test('Abyssal curves survive channel recall without changing the clock or sending MIDI', () => {
+  const song = new StepSequence()
+  song.clock(117, 24)
+  song.setStep(2, 4, {note: 61, velocity: 85, gate: 75})
+  const original = song.messages()
+  const neighbor = song.chain(2)
+  song.editChain(4, {add: 'abyssal'})
+  const configure = patch => song.editChain(4, {configure: 'abyssal', patch})
+  configure({lane: 27, len27: 9, g27_0: 81, g27_15: 13, tapeRoute: 3})
+  const chain = song.chain(4)
+  const clone = new StepSequence()
+  clone.replaceFrom(song)
+  assert.deepEqual(clone.chain(4), chain)
+  assert.deepEqual(clone.chain(2), neighbor)
+  assert.deepEqual(clone.messages(), original)
+  assert.deepEqual([clone.tempo, clone.length], [117, 24])
+  for (const invalid of [{len27: 65}, {g27_16: 88}, {g27_0: -1}, {bankA: 8}, {mode: 0.5}]) {
+    assert.throws(() => configure(invalid), RangeError)
+    assert.deepEqual(song.chain(4), chain)
+  }
+  configure({len27: 0, v27: 10})
+  assert.equal(song.chain(4).patches.abyssal.g27_15, 13)
+  assert.deepEqual(clone.chain(4), chain)
+})
