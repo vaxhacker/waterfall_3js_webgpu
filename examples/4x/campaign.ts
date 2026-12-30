@@ -1,3 +1,4 @@
+import { surfaceTurn } from '@4xsimulator/sdk/surface'
 import { feudalTurn } from '@4xsimulator/sdk/fealty'
 import { syncDomains } from '@4xsimulator/sdk/domains'
 import { buildTurn } from '@4xsimulator/sdk/colonies'
@@ -46,6 +47,7 @@ export function advance(g: Galaxy, steps: number) {
     g.turn++
     leadersTurn(g)
     economyTurn(g)
+    surfaceTurn(g)
     buildTurn(g)
     aiTurn(g)
     fleetTurn(g)

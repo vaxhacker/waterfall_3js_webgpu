@@ -13,7 +13,7 @@ npm run test:sdk:studio -- --keep --check
 
 Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
-For a direct start, add `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes six branching scenarios. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
+For a direct start, add `#planet`, `#tournaments`, `#feudal` or `#wars` to the standalone address. The planet edition includes seven branching scenarios. Load `07 - Three climates for First Harbour.json` in **Galaxy Files** to compare winter, mild seas and a heat wave in **History**. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
 
 ## Take a tour
 
@@ -33,6 +33,7 @@ For a direct start, add `#tournaments`, `#feudal` or `#wars` to the standalone a
 | Species Designer, Magic, Traditions, Achievements          | Design a species and climate affinity, study spells and traditions, or view milestones across a simulation branch.                                   |
 | Starships, System Works, Planet Works, Planet Battle       | Place fleets, assign officers, harvest landmark deposits, build habitats and lead planetary landings.                                                |
 | Subterfuge                                                 | Send courtiers to carry out schemes against rival powers.                                                                                            |
+| Planet Simulator                                           | Explore a globe or atlas, sample a region and change oceans, pressure, heat and axial tilt.                                                          |
 | Star System, Planet Orbit, Worlds, Biosphere               | Inspect orbits and terrain, add planets, assign ownership and alter climate, population and production.                                              |
 | Feudalism, Wars                                            | Grant systems and duchies, negotiate obligations, declare a cause, read war scores and settle campaigns.                                             |
 | Council, Court Travel, Space Tournaments                   | Set a capital, choose officers, visit a court, host a contest and inspect the standings.                                                             |
@@ -56,6 +57,39 @@ For a direct start, add `#tournaments`, `#feudal` or `#wars` to the standalone a
 Drag the wallpaper to pan and right-drag to rotate and tilt. Drag vertically through the overhead view to see the reverse slope. Stars have individual elevations. Scroll or pinch to zoom, hover or hold for a quick look, and Shift-click to select without opening another window. **Camera** can center a star by name or switch to flight. With the map focused, use WASD, the arrow keys, + and −, Home to reset and Enter to inspect. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
 
 **Graphics** uses Waterfall device detection and Auto fit. Profiles control the render scale, frame limit, sky resolution and planet detail. Adjust the custom settings to suit your display. The chart and orbital views use canvas and work with software rendering.
+
+## Planet Simulator
+
+Open **Planet Simulator** in Apps or add `#planet` to the standalone address. The offline **PlanetSimulator.html** edition opens here. Choose a star and a planet. This selection follows the other galaxy windows. The unedited starting capital is First Harbour, a Garden world with 65% water and a 15 °C mean.
+
+1. Drag the globe to rotate it. Scroll or pinch to zoom. Choose **Map** to see both hemispheres. Select a location to read its biome, elevation or depth, temperature, rain and fertility. Return to **Globe** to center that location.
+2. Select **Temperature**. Set **Heat offset** to −40 °C. The target falls to −25 °C, and the mean stays at 15 °C until the clock moves. Look at the next twelve months in the forecast.
+3. Press **+1 yr** to advance the entire galaxy. Compare ice cover, fertile land and population. Undo the year, set the offset to +20 °C and try another year. **History** keeps both branches. **Run** uses the shared clock at one month per second. **+1 mo** and **+1 yr** pause it.
+4. Choose **Restore natural climate** to remove the adjustment and restore equilibrium at this orbit. The population and date stay where they are. Use **Galaxy Files** to save the campaign and its alternate histories.
+
+Expand **Terrain seed** to generate another landscape or enter a seed. Population, supplies and the climate settings stay in place. Gas giants have a **Cloud seed** for their storms. Undo restores the old surface.
+
+On the focused canvas, Enter inspects the center. Arrow keys move the sample by one cell or ten with Shift. M switches between globe and map. Use 1–5 for layers, + and − for zoom, and Home to reset the camera. Inspecting and rotating never advance time or edit the campaign.
+
+### What changes each month
+
+The globe, atlas and **Planet Orbit** share seeded relief. Water moves the shoreline immediately. Mountains cast rain shadows, rivers drain toward the sea and local cold can freeze them. The map measures fertile land as the fraction of the whole planet with fertility of at least 50%. The ice figure includes frozen land and sea. Gas giants have bands and moving storms. They show cloud temperature and have no ocean control or surface growth effect.
+
+The model is designed for 4X play. Each climate class supplies a reference temperature and atmosphere. Doubling starlight adds 7 °C. Denser air raises the target. Heat moves toward that target each month, more slowly with more water or air. Tilt changes which hemisphere receives more sunlight. The forecast samples the next twelve galaxy months, which can cover part of an orbit or many orbits.
+
+Unedited worlds retain the original colony rules. On an edited solid planet, a favorable climate adds two residents per month before colony limits. The adjustment falls with temperatures outside 8–28 °C, water outside 20–85%, pressure outside 60–160 kPa or tilt over 60°. The largest penalty is three. Housing, debt, habitat requirements and migration still apply. The forecast uses the current conditions for growth, then updates temperature for the following month. Local fertility is a survey reading. The growth adjustment uses the global conditions.
+
+The edits are free scenario controls. **Worlds** and **Biosphere** clear local adjustments when they replace a climate class. Older campaigns load with natural conditions. Save an edited galaxy with the planet-enabled edition and reopen it there.
+
+Try this WaterfallScript experiment on the first planet of the first system. The result includes the current and target temperatures, period in months, solar latitude, relative sunlight and monthly growth adjustment.
+
+```js
+set_surface({ system: 0, planet: 0, tilt: 45, forcing: -40 });
+advance({ steps: 12 });
+get_surface({ system: 0, planet: 0 });
+```
+
+Use `reset_surface({system:0,planet:0})` to restore that planet. Inputs are integers. Use `water` from 0 to 100%, `pressure` from 0 to 500 kPa, `tilt` from 0 to 90° and `forcing` from −80 to +80 °C. A gas giant accepts only zero water.
 
 ## Follow a planet
 
@@ -237,7 +271,7 @@ The launcher mounts `@4xsimulator/sdk/studio`. The desktop uses Waterfall Studio
 
 Galaxy and MapSimulator share `@mapsimulator/sdk/model`. Star chart exchange carries the atlas, lanes, an occupied system's representative city and fleet units. Import builds a fresh simulation on that map, grouping empires by colour. Use a stars map up to 20 × 12 with no walls and at most 12 colours. Use the simulation save to keep planets, policies, leaders, accounts and history. The charts use circular orbits and compressed distances. The economy is an illustrative model, with accounts settled each simulated month.
 
-Run `node --test tests/sdk-4x.test.mjs` for simulation and history tests. The installed desktop and phone checks run as part of `npm run test:sdk:studio -- --browser`.
+Run `node --test --test-concurrency=1 tests/sdk-4x*.test.mjs` for simulation and history tests. The installed desktop and phone checks run as part of `npm run test:sdk:studio -- --browser`.
 
 ## Feudal contracts and wars
 

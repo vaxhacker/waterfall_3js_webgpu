@@ -1,3 +1,4 @@
+import { validSurface } from '@4xsimulator/sdk/surface'
 import { plans, cost } from '@4xsimulator/sdk/colonies'
 import { readCodex } from '@4xsimulator/sdk/culture'
 import { hereditary, laws, doctrines } from '@4xsimulator/sdk/lineage'
@@ -446,7 +447,19 @@ export function readGalaxy(json: string): Galaxy {
           'class membership',
         )
       }
-      record(p, fields, ['works', 'faith', 'levied', 'siege', 'subtype', 'construction', 'cleared'])
+      record(p, fields, [
+        'works',
+        'faith',
+        'levied',
+        'siege',
+        'subtype',
+        'construction',
+        'cleared',
+        'surface',
+        'terrainSeed',
+      ])
+      if (p.terrainSeed !== undefined) check(integer(p.terrainSeed, 0, 4294967295), 'terrain seed')
+      if (p.surface !== undefined) check(validSurface(p.surface, p.climate), 'planet surface')
       if (p.subtype !== undefined) check(integer(p.subtype, 0, 1), 'terrain type')
       if (p.cleared !== undefined) {
         list(p.cleared, 0, 6, 'cleared')

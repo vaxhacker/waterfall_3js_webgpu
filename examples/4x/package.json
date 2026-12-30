@@ -53,7 +53,17 @@
 		"./institutions-ui": "./institutions-ui.ts",
 		"./society": "./society.ts",
 		"./finance": "./finance.ts",
-		"./finance-ui": "./finance-ui.ts"
+		"./finance-ui": "./finance-ui.ts",
+		"./surface": "./surface.ts",
+		"./landforms": "./landforms.ts",
+		"./atmosphere": "./atmosphere.ts",
+		"./biomes": "./biomes.ts",
+		"./pigments": "./pigments.ts",
+		"./projection": "./projection.ts",
+		"./surface-view": "./surface-view.ts",
+		"./surface-controls": "./surface-controls.ts",
+		"./almanac": "./almanac.ts",
+		"./planet-ui": "./planet-ui.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -112,6 +122,16 @@
 		"institutions-ui.ts",
 		"society.ts",
 		"finance.ts",
-		"finance-ui.ts"
+		"finance-ui.ts",
+		"surface.ts",
+		"landforms.ts",
+		"atmosphere.ts",
+		"biomes.ts",
+		"pigments.ts",
+		"projection.ts",
+		"surface-view.ts",
+		"surface-controls.ts",
+		"almanac.ts",
+		"planet-ui.ts"
 	]
 }

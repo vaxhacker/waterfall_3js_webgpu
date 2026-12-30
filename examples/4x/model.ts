@@ -1,3 +1,4 @@
+import type { SurfaceState } from '@4xsimulator/sdk/surface'
 import type { Title } from '@4xsimulator/sdk/institutions'
 import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import type { Codex } from '@4xsimulator/sdk/culture'
@@ -43,6 +44,8 @@ export interface Work {
   owner: number
 }
 export interface Planet {
+  terrainSeed?: number
+  surface?: SurfaceState
   construction?: { kind: string; remaining: number }[]
   cleared?: number[]
   subtype?: number

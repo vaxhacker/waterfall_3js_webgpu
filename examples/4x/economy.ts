@@ -1,3 +1,4 @@
+import { surfaceGrowth } from '@4xsimulator/sdk/surface'
 import { delight } from '@4xsimulator/sdk/voyages'
 import { bonus } from '@4xsimulator/sdk/domains'
 import { trait, spell, tradition, rig } from '@4xsimulator/sdk/culture'
@@ -75,6 +76,7 @@ export function growth(p: Planet, f: Faction, colony?: Colony) {
     Math.floor(delight(f) / 3) +
     spell(f, 3) +
     trait(f, 2) +
+    surfaceGrowth(p) +
     (colony?.change ?? (system === 'Machine' ? 1 : 0))
   const shortage = f.credits < 0 || f.ore < 0
   const pressure = Math.min(3, Math.ceil(Math.max(0, stationed(p) - p.population) / 8))
