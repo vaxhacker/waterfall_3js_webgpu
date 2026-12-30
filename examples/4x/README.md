@@ -35,7 +35,7 @@ npm run test:sdk:studio -- --keep --check
 
 Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
-For a direct start, add `#decade`, `#planet`, `#genealogy`, `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes eight branching scenarios and three editable designs. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
+For a direct start, add `#decade`, `#planet`, `#genealogy`, `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. Find the eight saved experiments in [Scenarios](Scenarios/) and three editable command batches in [Designs](Designs/). Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
 
 ## Take a tour
 
@@ -72,11 +72,11 @@ In **Empire Designer**, choose the realm once. The six tools in **Govern and bui
 
 Open `08 - Three futures for First Harbour.json` in **Galaxy Files**. In **History**, compare the observatory, guild port and fortified capital after twelve months. Each design changes all six parts of the same realm. The three runs illustrate combined effects. Change one setting in a branch to isolate its impact.
 
-| First Harbour after twelve months | Credits | Ore |
-| --------------------------------- | ------: | --: |
-| Observatory                       |     436 | 279 |
-| Guild port                        |     618 | 292 |
-| Fortified capital                 |     263 | 138 |
+| First Harbour after twelve months | Mana | Ore |
+| --------------------------------- | ---: | --: |
+| Observatory                       |  436 | 279 |
+| Guild port                        |  618 | 292 |
+| Fortified capital                 |  263 | 138 |
 
 For the editable versions, open **JSON Configuration**, select **Command batch** and use **Open JSON** to pick a file from `Designs`. Inspect or edit the commands, then choose **Run batch**. Each file generates a fresh copy of the same galaxy before issuing orders. The new galaxy and orders form a single undoable change. A failed command discards the batch.
 

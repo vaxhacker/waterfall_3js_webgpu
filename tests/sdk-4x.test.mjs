@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
@@ -553,6 +554,73 @@ test('save validation rejects malformed values and dangling references', () => {
     assert.throws(() => readGalaxy(JSON.stringify(damaged)), 'accepted damaged ' + name)
   }
   reload(g)
+})
+
+test('the eight example galaxies preserve each decision and recorded outcome across saves', () => {
+  for (const name of [
+    '01 - The cost of a garrison',
+    '02 - The eight powers',
+    '03 - The retiring scientist',
+    '04 - The crown of Kiln',
+    '05 - Two worlds, one larder',
+    '06 - The champion of First Harbour',
+    '07 - The three decrees of House Meridian',
+    '08 - Three futures for First Harbour',
+  ]) {
+    const path = new URL('../examples/4x/Scenarios/' + name + '.json', import.meta.url)
+    const h = Timeline.read(readFileSync(path, 'utf8'))
+    const copy = Timeline.read(h.save())
+    assert.equal(h.cursor.at, 1, name)
+    for (const decision of [1, 3, 5]) {
+      const result = decision + 1
+      assert.equal(h.steps.get(decision).parent, 0, name)
+      assert.equal(h.steps.get(result).parent, decision, name)
+      h.go(result)
+      copy.go(result)
+      assert.ok(h.value.turn > h.root.turn, name)
+      assert.deepEqual(copy.value, h.value, name)
+      copy.undo()
+      h.go(decision)
+      assert.deepEqual(copy.value, h.value, name)
+    }
+  }
+})
+
+test('the three editable First Harbour designs launch a fleet and queue construction in one undo', () => {
+  for (const name of ['Equip a star observatory', 'Fortify the crown lands', 'Open the port to the guilds']) {
+    const path = new URL('../examples/4x/Designs/' + name + '.json', import.meta.url)
+    const original = generate(7329)
+    const h = new Timeline(original)
+    const script = automation({
+      system: 0,
+      planet: 0,
+      get game() { return h.value },
+      edit(fn) {
+        const draft = structuredClone(h.value)
+        fn(draft)
+        h.edit(draft, name)
+        return true
+      },
+    }, advance)
+    try {
+      const batch = readFileSync(path, 'utf8')
+      script.run(scriptFromJSON(batch))
+      const [system, planet] = h.value.factions[0].capital
+      const colony = h.value.systems[system].planets[planet]
+      assert.equal(h.value.seed, 30417)
+      assert.equal(colony.construction[0].kind, JSON.parse(batch).at(-1).args.project)
+      assert.ok(h.value.fleets.filter(fleet => fleet.owner === 0).length > 1)
+      const council = h.value.factions[0].council
+      h.undo()
+      assert.deepEqual(h.value, original)
+      if (batch.includes('"Mana"')) {
+        script.run(scriptFromJSON(batch.replace('"Mana"', '"Credits"')))
+        assert.deepEqual(h.value.factions[0].council, council)
+      }
+    } finally {
+      script.close()
+    }
+  }
 })
 
 test('WaterfallScript can forecast expenses and commit several orders as one reversible edit', () => {

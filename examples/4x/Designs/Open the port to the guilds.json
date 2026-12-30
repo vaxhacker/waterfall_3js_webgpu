@@ -1,0 +1,69 @@
+[
+	{
+		"command": "generate",
+		"args": {
+			"seed": 30417
+		}
+	},
+	{
+		"command": "set_autonomy",
+		"args": {
+			"faction": 0,
+			"mask": 0
+		}
+	},
+	{
+		"command": "seat_council",
+		"args": {
+			"faction": 0,
+			"priority": "Mana"
+		}
+	},
+	{
+		"command": "distribute_fiefs",
+		"args": {
+			"faction": 0,
+			"tax": 65,
+			"levy": 15
+		}
+	},
+	{
+		"command": "adopt_faith",
+		"args": {
+			"faction": 0,
+			"name": "The Starward Road",
+			"office": "Voice of the stars",
+			"doctrine": "Pilgrimage",
+			"adoption": "All worlds"
+		}
+	},
+	{
+		"command": "learn_path",
+		"args": {
+			"faction": 0,
+			"branch": "traditions",
+			"node": 2,
+			"grant": true
+		}
+	},
+	{
+		"command": "launch_armada",
+		"args": {
+			"faction": 0,
+			"system": 24,
+			"planet": 0,
+			"wings": 0,
+			"ships": 1,
+			"science": 0,
+			"miners": 2,
+			"orders": "survey"
+		}
+	},
+	{
+		"command": "queue_works",
+		"args": {
+			"faction": 0,
+			"project": "Market"
+		}
+	}
+]

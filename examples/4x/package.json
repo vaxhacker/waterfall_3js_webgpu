@@ -124,6 +124,9 @@
 		"lit": "^3"
 	},
 	"files": [
+		"Designs/*.json",
+		"Scenarios/*.json",
+		"Scenarios/README.md",
 		"DESIGN-REVIEW.md",
 		"cabinet.ts",
 		"baronies.ts",

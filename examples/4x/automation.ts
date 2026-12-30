@@ -1765,11 +1765,13 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         'seat_council',
         'Seat a council',
         'Draft and appoint a full council. An optional house name gives its eligible members preference.',
-        { faction, priority: choice(councilGoals), house: text },
+        { faction, priority: choice([...councilGoals, 'Credits'] as const), house: text },
         ['faction'],
         (g, a) => {
           activeFaction(g, a.faction)
-          const ids = draftCouncil(g, a.faction, a.priority, a.house)
+          // Older exported designs called the treasury priority Credits.
+          const priority = a.priority === 'Credits' ? 'Mana' : a.priority
+          const ids = draftCouncil(g, a.faction, priority, a.house)
           seatCouncil(g, a.faction, ids)
           return { people: ids }
         },
