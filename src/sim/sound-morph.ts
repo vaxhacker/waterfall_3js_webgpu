@@ -72,6 +72,16 @@ const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).fil
 const deckInserts = insertKeys.filter(onDeck)
 const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefaults, key) || isInsert(key))
 
+// Matching A/B decks are checked every frame. Routes are sparse, so look
+// at the assigned destinations instead of probing every possible insert.
+function movesDeck(s: Settings) {
+  for (const name in s.routes) {
+    const key = name as Parameter
+    if (s.routes[key] && audioDial(key)) return true
+  }
+  return bankMoves(s, audioDial)
+}
+
 // A camera edit or a new landscape under the same music must not restart
 // its sequencer. Identical patches can keep following the live simulation.
 function samePatch(a: Settings, b: Settings) {
@@ -79,15 +89,15 @@ function samePatch(a: Settings, b: Settings) {
     a === b ||
     (!needsArea(a, false) &&
       !needsArea(b, false) &&
-      !bankMoves(a, audioDial) &&
-      !bankMoves(b, audioDial) &&
+      !movesDeck(a) &&
+      !movesDeck(b) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
       sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.audioTekherLoop === b.audioTekherLoop && a.scriptureWords === b.scriptureWords &&
-      deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
-      dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))
+      dials.every(k => a[k] === b[k]) &&
+      deckInserts.every(k => a[k] === b[k]))
   )
 }
 
@@ -391,18 +401,31 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
-  private readonly beginnings = new Map<SceneSlot | undefined, { id: VoiceId; until: number }>()
-  /** Start from the first note as soon as the chosen voice has been built. */
+  private readonly beginnings = new Map<SceneSlot | undefined, Map<VoiceId, number>>()
+  /** A deck can wake several instruments before its next update. Coalesce
+   * repeated starts only for the same voice on the same deck. */
   readonly beginVoice = (id: VoiceId, slot?: SceneSlot) => {
-    this.beginnings.set(slot, { id, until: this.ctx.currentTime + 2 })
+    let pending = this.beginnings.get(slot)
+    if (!pending) {
+      pending = new Map()
+      this.beginnings.set(slot, pending)
+    }
+    pending.set(id, this.ctx.currentTime + 2)
   }
   private begins(mix?: Crossfader) {
     if (!this.beginnings.size) return
-    for (const [slot, { id, until }] of this.beginnings) {
-      const target = slot ?? mix?.active
-      const stale = slot && slot !== mix?.slot('A') && slot !== mix?.slot('B')
-      if (stale || this.ctx.currentTime > until || (target ? this.instrument(target) : this.lead)?.beginVoice(id))
+    const now = this.ctx.currentTime
+    for (const [slot, pending] of this.beginnings) {
+      if (slot && slot !== mix?.slot('A') && slot !== mix?.slot('B')) {
         this.beginnings.delete(slot)
+        continue
+      }
+      const target = slot ?? mix?.active
+      const deck = target ? this.instrument(target) : this.lead
+      for (const [id, until] of pending) {
+        if (now > until || deck?.beginVoice(id)) pending.delete(id)
+      }
+      if (!pending.size) this.beginnings.delete(slot)
     }
   }
   prepareField(index: number) {

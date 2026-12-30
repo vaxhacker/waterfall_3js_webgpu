@@ -517,6 +517,40 @@ test('listening to one channel lasts through a blend of two scenes with the same
   assert.deepEqual(desk.changes, [{ time: 3, action: 'ab', active: 0, progress: .4 }])
 })
 
+test('matching A/B decks inspect assigned routes and split on the first audio edit', () => {
+  const desk = Object.create(model.SoundMixer.prototype)
+  Object.assign(desk, { active: 0, ctx: { currentTime: 3 }, changes: [] })
+  let emptyRoutes = 0, insertReads = 0
+  const a = { ...sceneDefaults }
+  const routes = { hue: 1, audioFxMasterPredelay: 1, audioFxBirdsReverbMix: 0 }
+  const b = { ...a, routes: new Proxy(routes, {
+    get(target, key) {
+      if (key.startsWith('audioFx') && !(key in target)) emptyRoutes++
+      return target[key]
+    },
+  }) }
+  Object.defineProperty(b, 'audioFxBirdsReverbMix', {
+    get() { insertReads++; return a.audioFxBirdsReverbMix },
+  })
+  const mix = {
+    side: 'A', reverse: false, audioProgress: .4,
+    shown: side => ({ settings: side === 'A' ? a : b }),
+  }
+  desk.scrub(mix)
+  assert.equal(desk.passage, undefined, 'picture and shared Master routes keep one deck')
+  assert.equal(emptyRoutes, 0)
+  assert.equal(insertReads, 1)
+  routes.audioFxBirdsReverbMix = 16
+  desk.scrub(mix)
+  assert.equal(desk.passage?.kind, 'ab')
+  desk.cancelTransition()
+  routes.audioFxBirdsReverbMix = 0
+  b.audioRoar++
+  desk.scrub(mix)
+  assert.equal(desk.passage?.kind, 'ab')
+  assert.equal(insertReads, 1, 'the route and instrument edits each skip the insert scan')
+})
+
 test('a blend glides its crossfader and only a cut restarts it', () => {
   const calls = []
   const position = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) })
@@ -700,6 +734,26 @@ test('the loop crossfade joins both channels without a full-scale jump', () => {
   })
   assert.equal(start, 0.35)
   for (const samples of tracks) assert.ok(Math.abs(samples.at(-1) - samples[350]) < 0.01)
+})
+
+test('a short quad recording computes the loop fade once per frame and preserves each channel', t => {
+  const tracks = Array.from({ length: 4 }, (_, c) =>
+    Float32Array.from({ length: 33 }, (_, i) => (i - 10 * c) / 32))
+  const expected = tracks.map(samples => {
+    const copy = samples.slice()
+    for (let i = 0; i < 8; i++) {
+      const theta = i * Math.PI / 16
+      copy[25 + i] = samples[25 + i] * Math.cos(theta) + samples[i] * Math.sin(theta)
+    }
+    return copy
+  })
+  const cos = t.mock.method(Math, 'cos')
+  const sin = t.mock.method(Math, 'sin')
+  const start = joinLoop({ length: 33, sampleRate: 48000, numberOfChannels: 4, getChannelData: c => tracks[c] })
+  assert.equal(start, 8 / 48000)
+  assert.deepEqual(tracks, expected)
+  assert.equal(cos.mock.callCount(), 8)
+  assert.equal(sin.mock.callCount(), 8)
 })
 
 const files = [...rooms.map(({ file }) => file).filter(Boolean), 'audio/water.wav']

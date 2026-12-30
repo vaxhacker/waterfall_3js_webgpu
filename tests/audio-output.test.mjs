@@ -10,7 +10,11 @@ const stubs = {
   'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
   'sound-morph': `export class SoundMixer {
     levels = { route() {}, jog: { takes: 0, recordScene() { this.takes++ } } }
-    constructor(ctx) { this.ctx = ctx; this.output = { context: ctx, connect() {}, disconnect() {} } }
+    constructor(ctx) {
+      ctx.buildMixer()
+      this.ctx = ctx
+      this.output = { context: ctx, connect() {}, disconnect() {} }
+    }
     schedule() {} settleBlend() {} retire() {} silence() {} updateScene() {} cancelTransition() {} close() {}
   }`,
 }
@@ -72,7 +76,8 @@ function world(rate = 48000) {
       })
       return started
     }
-    async close() { this.set('closed') }
+    buildMixer() { device.buildMixer?.(this) }
+    async close() { this.playing = false; this.set('closed') }
     createAnalyser() { return { getFloatTimeDomainData() {} } }
     createConstantSource() { return { offset: {}, connect() {}, disconnect() {}, start() {}, stop() {} } }
   }
@@ -103,6 +108,38 @@ function world(rate = 48000) {
     },
   }
 }
+
+test('a cold start requests the output before building the mixer in the same gesture', async () => {
+  const w = world()
+  const requests = []
+  w.device.buildMixer = ctx => requests.push(ctx.counts.resume)
+  const start = w.audio.resume()
+  assert.deepEqual(requests, [1])
+  assert.equal(w.audio.output.context, w.ctx(), 'the first note can already find the mixer')
+  assert.equal(w.audio.state, 'starting')
+  await start
+  assert.equal(w.audio.state, 'running')
+  assert.equal(w.ctx().counts.resume, 1)
+  w.audio.mute()
+  await w.audio.resume()
+  assert.deepEqual(requests, [1], 'a warm start keeps its existing mixer')
+})
+
+test('a failed mixer build cancels the pending output and permits a clean retry', async () => {
+  const w = world()
+  w.device.buildMixer = () => { throw Error('no mixer') }
+  await assert.rejects(w.audio.resume(), /no mixer/)
+  await settle()
+  const [failed] = w.made
+  assert.equal(failed.counts.resume, 1)
+  assert.equal(failed.state, 'closed')
+  assert.equal(w.audio.state, 'off')
+  assert.equal(w.audio.output, undefined)
+  w.device.buildMixer = undefined
+  await w.audio.resume()
+  assert.equal(w.audio.state, 'running')
+  assert.notEqual(w.ctx(), failed)
+})
 
 test('the speaker tape waits for the incoming scene and the outgoing fade to finish', async () => {
   const w = world()

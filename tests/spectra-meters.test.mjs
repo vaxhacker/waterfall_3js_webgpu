@@ -65,6 +65,21 @@ test('true peak reconstructs quarter-rate intersample peaks and rejects silent c
   assert.ok(Number.isNaN(s.current.correlation))
   close(s.current.overall, -6.02)
 })
+test('a silent meter drains the intersample tail and restarts cleanly on each channel', () => {
+  const size = 2400, left = new Float32Array(6 * size), right = new Float32Array(left.length)
+  left[size - 1] = 1
+  right[2 * size - 1] = -.5
+  left[4 * size - 1] = .125
+  const blocks = []
+  const read = meterKernel(48000, meterPlan(48000, options), block => blocks.push(structuredClone(block)))
+  for (let i = 0; i < left.length; i += 128) read(left.subarray(i, i + 128), right.subarray(i, i + 128))
+  const tail = blocks[1].ears[0].truePeak
+  assert.ok(tail > .8 && tail < 1)
+  assert.deepEqual(blocks.map(b => b.rawPeak), [1, .5, 0, .125, 0, 0])
+  assert.deepEqual(blocks.map(b => b.ears[0].truePeak), [1, tail, 0, .125, tail / 8, 0])
+  assert.deepEqual(blocks.map(b => b.ears[1].truePeak), [0, .5, tail / 2, 0, 0, 0])
+  assert.deepEqual(blocks.map(b => b.rawTrue), [1, tail, tail / 2, .125, tail / 8, 0])
+})
 test('channel transform, AES17, mono power and weighting do not contaminate programme loudness', () => {
   for (const [matrix, gain] of [['M/S',0],['M−3/S',-3.01],['M−6/S',-6.02],['Mono',0]]) {
     const { session:s, tone } = source(48000, { matrix, aes17:true })

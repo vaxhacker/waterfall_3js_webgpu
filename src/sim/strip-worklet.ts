@@ -6,8 +6,7 @@
  */
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
-import { audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
-import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
 
 /** What a kernel offers. `meter` holds its latest readings. */
 export interface StripKernel<Frame> {
@@ -185,10 +184,15 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       if (ctx.currentTime === 0) nodes.initialize(param, value)
       else nodes.set(param, value, .009)
     }
+    // Both the control frame and the rack route call sync. The private gains
+    // start dry and only need the audio clock when their targets change.
+    let path: 'dry' | 'wet' | 'muted' = 'dry'
     function sync() {
-      const running = !!node && (on || leaving)
-      adjust(wet.gain, +running)
-      adjust(dry.gain, +(open && !running))
+      const next = node && (on || leaving) ? 'wet' : open ? 'dry' : 'muted'
+      if (next === path) return
+      path = next
+      adjust(wet.gain, +(next === 'wet'))
+      adjust(dry.gain, +(next === 'dry'))
     }
     function unwatch() {
       scope?.reader.disconnect()
@@ -249,9 +253,11 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       on = false
       sync()
       if (!ready || cancelRelease) return
-      if (ctx.currentTime === 0) finish()
+      // A pending processor has no tail. Retire this activation before the
+      // shared install completes, without scheduling a silent fade marker.
+      if (!node || ctx.currentTime === 0) finish()
       else {
-        const hold = !fading && node && effect.bypassHold ? effect.bypassHold(sent) : 0
+        const hold = !fading && effect.bypassHold ? effect.bypassHold(sent) : 0
         cancelRelease = afterFade(ctx, Math.max(.22, hold), finish)
       }
     }

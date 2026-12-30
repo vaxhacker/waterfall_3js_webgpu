@@ -217,6 +217,10 @@ An instrument can be on while both outputs are silent. Use [strip status](../../
 
 Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../../src/sim/sound-morph.ts) can crossfade two [studios](../../src/sim/sound-studio.ts) while recording, instant replay and streaming stay connected to one stereo output. Two scenes with the same sound share one studio, so the music does not restart.
 
+On the first gesture, `FallsAudio` primes the room worklet and requests the output while it builds the mixer. The mixer can accept start requests in that same gesture. Each deck keeps one pending start per instrument, so two instruments can wake together. Replacing a deck discards requests for its old slot.
+
+On an ordinary frame, [`Lab`](../../src/lab.ts) sends the mixer the same settings the renderer will draw, after the simulation steps and before acquiring the canvas texture. A blend waits until [`Stage.draw`](../../src/gpu/stage.ts) advances the incoming simulation. During a scene load, pause and volume edits still reach the last audible frame. The [220 ms scheduling window](../../src/sim/audio-playback.ts) protects sequenced notes during slow frames. Live strikes use the current audio clock.
+
 A strip passes its [effects](../../src/sim/insert.ts), balance and sends, then a shared bus, the Master and the crossfader. PAN•FORD is the exception. It has its own road to the crossfader, so nothing may assume that all sound passes the bus.
 
 The [fixed output stages](../../src/sim/master-output.ts) follow the shared inserts. The [Stereoizer](../audio/STEREOIZER.md) measures its own result before the linked limiter and the fixed output guard. The two decks share these stages. Recall a sound program without replacing their controls.

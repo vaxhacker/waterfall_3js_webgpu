@@ -113,7 +113,12 @@ export function createVoiceRack(
       if (paused || !Number.isFinite(note) || !Number.isFinite(velocity) || velocity <= 0) return
       parts.run(id, () => live.get(id)?.play?.(note, Math.min(1, velocity)))
     },
-    begin: (id: VoiceId) => !paused && !!parts.run(id, () => live.get(id)?.begin?.()),
+    // A continuous voice is already playing once built. Only a voice with
+    // an opening attack can ask the mixer to retry it on the next update.
+    begin: (id: VoiceId) => !paused && !!parts.run(id, () => {
+      const voice = live.get(id)
+      return voice && (!voice.begin || voice.begin())
+    }),
     echo: (id: VoiceId) => live.get(id)?.echo,
     restart: parts.restart,
     get loadedVoices() { return [...live.keys()] },

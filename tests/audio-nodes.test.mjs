@@ -1023,6 +1023,24 @@ test('Master EQ solo follows the last PAN•FORD echo on either side of an A/B f
   }
 })
 
+test('two instruments woken between frames each get their first note once', t => {
+  const { ctx, mixer, run } = desk(t)
+  t.after(() => mixer.close())
+  const s = { ...m.defaults, ...silent, audioPanFord: 80, audioPanFordNotes: 1, audioPanFordBars: 24,
+    audioLeakyPipe: 70, audioLeakyPipeRate: 0 }
+  run(1, s)
+  const from = ctx.currentTime
+  const begin = t.mock.method(mixer.lead, 'beginVoice')
+  assert.equal(mixer.readVoice('LeakyPipe')?.level, 0)
+  mixer.beginVoice('LeakyPipe')
+  mixer.beginVoice('PanFord')
+  mixer.beginVoice('PanFord')
+  run(.04, s)
+  assert.ok(mixer.readVoice('PanFord')?.points?.[0][1] > from, 'fresh bass')
+  assert.ok(mixer.readVoice('LeakyPipe')?.level > .8, 'fresh drip')
+  assert.deepEqual(begin.mock.calls.map(call => call.arguments[0]), ['LeakyPipe', 'PanFord'])
+})
+
 test('PAN•FORD plays its first note at once in an A/B mix too', t => {
   const off = { ...m.defaults, ...silent, audioPanFordBars: 24, audioPanFordNotes: 1 }, on = { ...off, audioPanFord: 80 }
   for (const position of [undefined, .3, .7]) {
@@ -1491,6 +1509,53 @@ test('displays share one stereo scan per audio block and bad readings cannot poi
   assert.deepEqual(reader.peaks(), [.25, .5])
   assert.equal(reads, 6)
   reader.disconnect()
+})
+
+test('a tap shares stereo samples and one transform across meters and plot widths until the next block', t => {
+  let reads = 0, level = .5, ear = 0
+  const tap = { connect() {}, disconnect() {} }
+  const ctx = {
+    sampleRate: 48000, currentTime: 0, createChannelSplitter: () => tap,
+    createAnalyser() {
+      const gain = ear++ ? -.5 : 1
+      return { getFloatTimeDomainData(data) {
+        reads++
+        for (let i = 0; i < data.length; i++) data[i] = level * gain * Math.cos(2 * Math.PI * i / 64)
+      } }
+    },
+  }
+  const reader = m.peakReader(ctx, tap)
+  const small = new Float32Array(64), large = new Float32Array(512)
+  const db = t.mock.method(Math, 'log10')
+  reader.spectrum(small)
+  const calls = db.mock.callCount()
+  assert.ok(calls > 0)
+  assert.deepEqual(reader.peaks(), [.5, .25])
+  assert.equal(reader.image().correlation, -1)
+  reader.spectrum(large)
+  assert.equal(Math.max(...large), Math.max(...small))
+  assert.equal(db.mock.callCount(), calls, 'changing the width only regroups existing lines')
+  assert.equal(reads, 2)
+
+  ctx.currentTime += 128 / ctx.sampleRate
+  level = .25
+  assert.deepEqual(reader.peaks(), [.25, .125])
+  reader.spectrum(large)
+  assert.ok(Math.max(...large) < Math.max(...small))
+  assert.equal(reader.image().peakR, .125)
+  assert.equal(reads, 4)
+  reader.disconnect()
+})
+
+test('standalone EQ plots can refill the same sample buffers between transforms', () => {
+  const read = m.stereoSpectrum(48000, 2048)
+  const samples = new Float32Array(2048), bins = new Float32Array(64)
+  samples[1024] = 1
+  read(samples, samples, bins)
+  assert.ok(Math.max(...bins) > 0)
+  samples.fill(0)
+  read(samples, samples, bins)
+  assert.equal(Math.max(...bins), 0)
 })
 
 test('EQ frequency boundaries match the stereo reference across rates and display sizes', () => {

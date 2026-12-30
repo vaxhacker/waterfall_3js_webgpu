@@ -35,6 +35,7 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
       export { watchPlayback } from './src/sim/audio-lifecycle'
+      export { noticeFailure } from './src/sim/audio-output'
       export { atAudioTime } from './src/sim/audio-nodes'
       export { createAcidBass } from './src/sim/synth-tone'
       export { acidPatterns } from './src/sim/acid-patterns'
@@ -108,10 +109,11 @@ function fixture(scope = {}) {
       }
     },
   })
-  const { watchPlayback } = load({
+  const { watchPlayback, noticeFailure } = load({
     ...scope, window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
     clearTimeout: id => soon.delete(id),
   })
+  noticeFailure(ctx)
   const start = () => watchPlayback({
     ctx, output, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
     settleBlend: () => counts.settled++,
@@ -302,6 +304,51 @@ test('a blocked resume waits for a real lifecycle change and leaves frozen or cl
   assert.equal(counts.retired, 1)
   assert.equal(counts.resume, 3)
   assert.equal(timers.size + markers.size, 0)
+})
+
+test('a replacement output can play on wake before the next two-second poll', async () => {
+  const { ctx, counts, state, signal, hide, stop, events, doc } = fixture()
+  for (const wake of [
+    () => signal(ctx, 'sinkchange'), () => signal(events, 'focus'),
+    () => { hide(true); hide(false) },
+    () => { signal(doc, 'freeze'); signal(events, 'focus'); signal(doc, 'resume') },
+  ]) {
+    signal(ctx, 'error')
+    state('suspended')
+    const before = counts.resume
+    wake()
+    await settle()
+    assert.equal(ctx.state, 'running')
+    assert.equal(counts.resume, before + 1)
+  }
+  stop()
+  signal(ctx, 'error')
+  state('suspended')
+  signal(ctx, 'sinkchange')
+  await settle()
+  assert.equal(ctx.state, 'suspended')
+})
+
+test('wake events cannot age out a slow device or reopen it after a freeze', async () => {
+  const { ctx, counts, state, signal, poll, stop, events, doc } = fixture()
+  let finish
+  ctx.suspend = () => {
+    counts.suspend++
+    return new Promise(resolve => { finish = resolve })
+  }
+  signal(ctx, 'error')
+  state('suspended')
+  for (let i = 0; i < 100; i++) signal(events, 'focus')
+  assert.equal(counts.suspend, 1)
+  for (let i = 0; i < 4; i++) poll()
+  assert.equal(counts.suspend, 1)
+  signal(doc, 'freeze')
+  signal(ctx, 'sinkchange')
+  finish()
+  await settle()
+  assert.equal(counts.suspend, 1)
+  assert.equal(counts.resume, 0)
+  stop()
 })
 
 test('sound comes back on focus after a call whose end iOS does not announce', async () => {
