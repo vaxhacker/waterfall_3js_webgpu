@@ -13,6 +13,12 @@ const { outputFiles } = await build({
       export * as airships from '@4xsimulator/sdk/airships'
       export * as caravans from '@4xsimulator/sdk/caravans'
       export * as decade from '@4xsimulator/sdk/decade'
+      export * as cabinet from '@4xsimulator/sdk/cabinet'
+      export * as baronies from '@4xsimulator/sdk/baronies'
+      export * as creed from '@4xsimulator/sdk/creed'
+      export * as grimoires from '@4xsimulator/sdk/grimoires'
+      export * as armada from '@4xsimulator/sdk/armada'
+      export * as publicworks from '@4xsimulator/sdk/publicworks'
       export * as chronometer from '@4xsimulator/sdk/chronometer'
       export * as watches from '@4xsimulator/sdk/watches'
       export * as decrees from '@4xsimulator/sdk/decrees'
@@ -72,6 +78,7 @@ const { outputFiles } = await build({
 })
 const {
   perspective, diet, privileges, airships, caravans, decade,
+  cabinet, baronies, creed, grimoires, armada, publicworks,
   chronometer, watches, decrees, frontiers, patterns, houses, peoples, neighbors, council,
   kinship, familyStats, familyEvents, successionInfo,
   fealty, scriptFromJSON, settlement, domains, voyages, court, military, arcana, grades,habitability, supplyPlans,
@@ -3381,4 +3388,396 @@ test('a damaged First Decade cannot inject missing realms, future dates or inval
     const invalid = { ...g, decade: { ...g.decade, ...changes } }
     assert.throws(() => readGalaxy(JSON.stringify(invalid)))
   }
+})
+
+test('governing six parts of a foreign realm in one batch preserves the player and one undo restores everything', () => {
+  const root = sandbox()
+  const id = 1
+  const [system, planet] = root.factions[id].capital
+  const h = new Timeline(root)
+  const events = []
+  const script = automation(
+    {
+      system,
+      planet,
+      get game() {
+        return h.value
+      },
+      edit(action, title, batch) {
+        const draft = structuredClone(h.value)
+        action(draft)
+        h.edit(draft, title ?? 'Govern')
+        events.push(...(batch ?? []))
+        return true
+      },
+    },
+    advance,
+  )
+  try {
+    const run = calls =>
+      script.run(
+        scriptFromJSON(
+          JSON.stringify(calls.map(([command, args]) => ({ command, args: { faction: id, ...args } }))),
+        ),
+      )
+    const orders = [
+      ['seat_council', { priority: 'Science' }],
+      ['distribute_fiefs', { tax: 20, levy: 30 }],
+      [
+        'adopt_faith',
+        { name: 'Dawn Chorus', office: 'High Cantor', doctrine: 'Inquiry', adoption: 'Capital only' },
+      ],
+      ['learn_path', { branch: 'magic', node: 9, grant: true }],
+      ['launch_armada', { system, planet, wings: 1, ships: 2, science: 1, miners: 1, orders: 'hold' }],
+      ['queue_works', { project: 'Market', second: 'Habitat' }],
+    ]
+    const before = h.save()
+    assert.throws(() => run([...orders, ['learn_path', { branch: 'magic', node: 9 }]]))
+    assert.equal(h.save(), before)
+    assert.equal(events.length, 0)
+    run(orders)
+    const g = h.value
+    assert.equal(g.player, root.player)
+    assert.equal(g.fleets.length, root.fleets.length + 3)
+    assert.equal(g.archive.faiths.at(-1).name, 'Dawn Chorus')
+    assert.ok(g.factions[id].codex.magic.includes(9))
+    assert.deepEqual(
+      g.systems[system].planets[planet].construction.map(job => job.kind),
+      ['Market', 'Habitat'],
+    )
+    assert.ok(g.archive.titles.some(t => t.realm === id && t.world === planet && t.oath?.tax === 20))
+    assert.ok(events.some(s => s.includes('Dawn Chorus')))
+    const reloaded = Timeline.read(h.save())
+    reloaded.undo()
+    assert.deepEqual(reloaded.value, root)
+    reloaded.redo()
+    assert.deepEqual(reloaded.value, g)
+  } finally {
+    script.close()
+  }
+})
+
+test('Cabinet weighs a chosen house, swaps ministers and seats them in one realm', () => {
+  const g = sandbox()
+  const f = g.factions[1]
+  const reserve = f.leaders[3].person
+  const house = g.archive.people[reserve].house
+  const before = structuredClone(g)
+  const plan = cabinet.draftCouncil(g, 1, 'Balanced', house)
+  assert.equal(plan[0], reserve)
+  assert.equal(new Set(plan).size, 4)
+  assert.ok(plan.every(id => id >= 0))
+  const swap = cabinet.changeSeat(plan, 0, plan[2])
+  assert.deepEqual(swap, [plan[2], plan[1], reserve, plan[3]])
+  assert.deepEqual(g, before)
+  cabinet.seatCouncil(g, 1, swap)
+  assert.deepEqual(reload(g).factions[1].council, swap)
+  assert.deepEqual(f.leaders, before.factions[1].leaders)
+  assert.deepEqual(g.factions[0], before.factions[0])
+  assert.equal(g.player, before.player)
+})
+
+test('Cabinet prioritizes a scarce leader and rejects duplicate or foreign appointments before writing', () => {
+  const g = sandbox()
+  const f = g.factions[0]
+  f.leaders = f.leaders.slice(0, 1)
+  const id = f.leaders[0].person
+  assert.deepEqual(cabinet.draftCouncil(g, 0), [id, -1, -1, -1])
+  const science = cabinet.draftCouncil(g, 0, 'Science')
+  assert.deepEqual(science, [-1, id, -1, -1])
+  const before = structuredClone(g)
+  assert.throws(() => cabinet.seatCouncil(g, 0, [-1, id, id, -1]))
+  assert.throws(() => cabinet.seatCouncil(g, 0, [-1, id, -1, g.factions[1].leaders[0].person]))
+  assert.deepEqual(g, before)
+  cabinet.seatCouncil(g, 0, science)
+  advance(g, 1)
+  advance(before, 1)
+  assert.equal(f.science, before.factions[0].science + 1)
+})
+
+test('estate drafts rotate the court without changing land and revisions preserve sibling oaths', () => {
+  const g = sandbox()
+  const [seat, world] = g.factions[0].capital
+  const planets = g.systems[seat].planets
+  Object.assign(planets[1], { owner: 0, population: 32 })
+  planets[world].population = 100
+  const before = structuredClone(g)
+  const plan = { estate: '', person: -1, tax: 40, levy: 40 }
+  const preview = baronies.previewEstates(g, 0, plan)
+  assert.deepEqual(g, before)
+  assert.equal(preview.changes, 2)
+  assert.equal(new Set(preview.grants.map(v => v.holder)).size, 2)
+  assert.equal(preview.currentCost, 0)
+  assert.equal(preview.proposedCost, 9)
+  baronies.signEstates(g, 0, plan)
+  const saved = reload(g)
+  const signed = baronies.previewEstates(saved, 0, plan)
+  assert.equal(signed.changes, 0)
+  assert.equal(signed.currentCost, preview.proposedCost)
+  assert.equal(signed.currentLevy, preview.proposedLevy)
+  const sibling = saved.archive.titles.find(t => t.seat === seat && t.world === 1)
+  const copy = structuredClone(sibling)
+  const revision = { ...plan, estate: seat + '/' + world, person: -2, tax: 100 }
+  baronies.signEstates(saved, 0, revision)
+  assert.equal(baronies.previewEstates(saved, 0, plan).currentCost, 3)
+  assert.deepEqual(
+    saved.archive.titles.find(t => t.seat === seat && t.world === 1),
+    copy,
+  )
+  reload(saved)
+})
+
+test('estate forecasts include the senior lord and expose refusal after a year of high demands', () => {
+  const g = sandbox()
+  const [seat, world] = g.factions[0].capital
+  g.systems[seat].planets[world].population = 100
+  const march = g.archive.titles.find(t => t.realm === 0 && t.seat === seat && t.world === -1)
+  march.holder = g.factions[0].leaders[1].person
+  march.reigns.push({ turn: g.turn, person: march.holder })
+  march.oath = { tax: 50, levy: 30, loyalty: 70, coffers: 0 }
+  const plan = { estate: seat + '/' + world, person: g.factions[0].leaders[2].person, tax: 80, levy: 100 }
+  const preview = baronies.previewEstates(g, 0, plan)
+  assert.equal(preview.currentCost, 5)
+  assert.equal(preview.proposedCost, 6)
+  assert.equal(preview.refusals, 1)
+  assert.throws(() => baronies.signEstates(g, 0, { ...plan, person: g.factions[1].leaders[0].person }))
+  baronies.signEstates(g, 0, plan)
+  advance(g, 12)
+  const signed = baronies.previewEstates(reload(g), 0, plan)
+  assert.equal(signed.grants[0].loyalty, preview.grants[0].year)
+  assert.equal(signed.currentLevy, 0)
+  assert.equal(signed.grants[0].before.issue, 'Lord refuses service')
+})
+
+test('a new state faith can stop at the capital, leaving the frontier and the old church intact', () => {
+  const g = sandbox()
+  const [capital, frontier, shrine] = g.systems.find(s => s.planets[0].owner === 0).planets
+  for (const p of [frontier, shrine]) {
+    p.owner = 0
+    p.population = 8
+  }
+  shrine.faith = 3
+  const original = structuredClone(g)
+  const order = { name: 'Lantern Abbey', office: 'Keeper of the Flame', doctrine: 'Inquiry' }
+  const plan = creed.preview(g, 0, order, 'Capital only')
+  assert.deepEqual(g, original)
+  assert.equal(plan.aligned, 1)
+  assert.equal(plan.converted, 1)
+  assert.equal(plan.after.science - plan.before.science, 2)
+  assert.equal(plan.after.credits - plan.before.credits, -4)
+  creed.adopt(g, 0, order, 'Capital only')
+  assert.equal(g.archive.states[0], original.archive.faiths.length)
+  assert.deepEqual(g.archive.faiths.at(-1), { ...order, head: -1 })
+  assert.deepEqual(g.archive.faiths.slice(0, -1), original.archive.faiths)
+  assert.deepEqual(g.archive.people, original.archive.people)
+  assert.equal(capital.faith, undefined)
+  assert.equal(frontier.faith, 0)
+  assert.equal(shrine.faith, 3)
+  const applied = reload(g)
+  assert.throws(() => creed.adopt(g, 0, order, 'All worlds'), /already exists/)
+  assert.deepEqual(g, applied)
+  advance(applied, 1)
+  advance(original, 1)
+  assert.equal(applied.factions[0].science - original.factions[0].science, 2)
+  assert.equal(applied.factions[0].credits - original.factions[0].credits, -4)
+})
+
+test('a shared martial faith only rewards aligned colonies with a home garrison', () => {
+  const g = sandbox()
+  const [capital, shrine] = g.systems.find(s => s.planets[0].owner === 2).planets
+  shrine.owner = 2
+  shrine.population = 8
+  shrine.faith = 3
+  shrine.troops[2] = 7
+  capital.troops[1] = 4
+  const original = structuredClone(g)
+  const plan = creed.preview(g, 2, 1, 'Keep local exceptions')
+  assert.deepEqual(plan.peers, [g.factions[1].name])
+  assert.equal(plan.aligned, 1)
+  assert.equal(plan.eligible, 0)
+  assert.equal(plan.after.science - plan.before.science, -2)
+  assert.equal(plan.after.credits, plan.before.credits)
+  const all = creed.preview(g, 2, 1, 'All worlds')
+  assert.equal(all.eligible, 1)
+  assert.equal(all.after.credits - all.before.credits, 2)
+  creed.adopt(g, 2, 1, 'All worlds')
+  assert.equal(shrine.faith, undefined)
+  assert.deepEqual(g.archive.states, [0, 1, 1, 3])
+  assert.deepEqual(g.archive.faiths, original.archive.faiths)
+  assert.deepEqual(g.archive.people, original.archive.people)
+  assert.equal(g.player, original.player)
+  reload(g)
+})
+
+test('Grimoires counts shared prerequisites once and pays for the remaining web in one edit', () => {
+  const g = sandbox()
+  const f = g.factions[1]
+  delete f.codex
+  const before = structuredClone(g)
+  const web = grimoires.plan(f, 0, 9)
+  assert.deepEqual(web, { order: [0, 1, 4, 2, 5, 7, 3, 6, 8, 9], cost: 228 })
+  assert.throws(() => grimoires.learnPath(g, 1, 0, 9, 'realm'), /213 more lore/)
+  assert.deepEqual(g, before)
+  grimoires.learnPath(g, 1, 0, 0, 'realm')
+  assert.equal(f.codex.lore, 3)
+  f.codex.study = 1
+  f.codex.custom = 0
+  f.codex.lore = 216
+  grimoires.learnPath(g, 1, 0, 9, 'realm')
+  assert.deepEqual(f.codex.magic, web.order)
+  assert.equal(f.codex.lore, 0)
+  assert.equal(f.codex.study, -1)
+  assert.equal(f.codex.custom, 0)
+  assert.deepEqual(g.factions[0], before.factions[0])
+  const resumed = reload(g)
+  assert.deepEqual(grimoires.plan(resumed.factions[1], 0, 9), { order: [], cost: 0 })
+  advance(resumed, 1)
+  assert.deepEqual(resumed.factions[1].codex.traditions, [0])
+  reload(resumed)
+})
+
+test('A free tradition path respects the realm’s tree and existing direct grants', () => {
+  const g = sandbox()
+  const f = g.factions[0]
+  grimoires.learnPath(g, 0, 1, 0, 'grant')
+  const c = f.codex
+  c.web = false
+  c.traditions = [7]
+  c.custom = 9
+  const before = structuredClone(c)
+  assert.deepEqual(grimoires.plan(f, 1, 15), { order: [9, 15], cost: 72 })
+  grimoires.learnPath(g, 0, 1, 15, 'grant')
+  assert.deepEqual(c, { ...before, traditions: [7, 9, 15], custom: -1 })
+  const saved = structuredClone(g)
+  assert.throws(() => grimoires.learnPath(g, 0, 1, 15, 'grant'), /Already learned/)
+  assert.deepEqual(g, saved)
+  reload(g)
+})
+
+test('a foreign armada keeps existing commands and pays the previewed upkeep after reload', () => {
+  const g = sandbox()
+  g.observer = false
+  const id = 1
+  const f = g.factions[id]
+  const [system, planet] = f.capital
+  const plan = { system, planet, wings: 2, ships: 4, science: 3, miners: 2, orders: 'survey' }
+  armada.launchArmada(g, id, { ...plan, wings: 0, science: 1, miners: 0, orders: 'hold' })
+  const reserved = f.leaders.find(l => l.command !== undefined)
+  const previous = reserved.command
+  const first = g.fleets.length
+  const saved = structuredClone(g)
+  const quote = armada.previewArmada(g, id, plan)
+  assert.deepEqual(g, saved)
+  assert.equal(quote.count, 13)
+  assert.equal(quote.generals, 1)
+  assert.equal(quote.scientists, 1)
+  armada.launchArmada(g, id, plan)
+  assert.equal(g.player, saved.player)
+  assert.equal(g.observer, false)
+  assert.equal(reserved.command, previous)
+  assert.equal(f.credits, saved.factions[id].credits)
+  assert.equal(f.ore, saved.factions[id].ore)
+  const ships = g.fleets.slice(first)
+  assert.equal(ships.length, 7)
+  assert.ok(ships.every(v => v.owner === id && v.at === system && v.site === (v.mining ? -3 : planet)))
+  assert.deepEqual(
+    ships.slice(0, 2).map(v => v.power),
+    [32, 32],
+  )
+  assert.equal(ships.filter(v => v.science && v.explore).length, 1)
+  assert.equal(ships.filter(v => v.mining).length, 2)
+  const resumed = reload(g)
+  advance(resumed, 1)
+  assert.equal(resumed.factions[id].credits, f.credits + quote.after.credits)
+  assert.equal(resumed.factions[id].ore, f.ore + quote.after.ore)
+  assert.equal(
+    resumed.factions[id].luxuries.reduce((sum, n) => sum + n, 0),
+    quote.yield,
+  )
+  reload(resumed)
+})
+
+test('armada forecasts respect per-wing rounding and reject a whole invalid batch before launch', () => {
+  const g = sandbox()
+  const [system, planet] = g.factions[1].capital
+  const plan = { system, planet, wings: 1, ships: 3, science: 0, miners: 0, orders: 'vacant' }
+  const together = armada.previewArmada(g, 1, plan)
+  const split = armada.previewArmada(g, 1, { ...plan, wings: 3, ships: 1 })
+  assert.equal(together.count, split.count)
+  assert.ok(together.after.fleetOre < split.after.fleetOre)
+  const saved = structuredClone(g)
+  assert.throws(() => armada.launchArmada(g, 0, plan), /colony/)
+  assert.throws(() => armada.launchArmada(g, 1, { ...plan, miners: 512 }), /slots/)
+  assert.throws(() => armada.launchArmada(g, 1, { ...plan, ships: 1250 }), /warships/)
+  assert.deepEqual(g, saved)
+  g.nextFleet = Number.MAX_SAFE_INTEGER - 2
+  assert.throws(() => armada.launchArmada(g, 1, { ...plan, science: 1 }), /IDs/)
+  assert.equal(g.fleets.length, saved.fleets.length)
+  assert.equal(g.nextFleet, Number.MAX_SAFE_INTEGER - 2)
+})
+
+test('public works charge the selected realm once and preserve each local queue', () => {
+  const g = sandbox()
+  const { at, owner } = g.fleets.find(f => f.owner !== g.player)
+  const [home, outpost] = g.systems[at].planets
+  Object.assign(outpost, { owner, size: 1, population: 12 })
+  publicworks.queueWorks(g, owner, ['Market'], [at, 0])
+  assert.equal(outpost.construction, undefined)
+  const order = ['Market', 'Mine', 'Laboratory']
+  const before = structuredClone(g)
+  const plan = publicworks.previewWorks(g, owner, order)
+  assert.deepEqual(g, before)
+  assert.deepEqual([plan.credits, plan.ore, plan.upkeep, plan.revenue, plan.minerals], [78, 46, 3, 7, 6])
+  assert.deepEqual(
+    plan.sites.map(s => s.jobs.map(j => j.finish)),
+    [[5], [3]],
+  )
+  publicworks.queueWorks(g, owner, order)
+  assert.deepEqual(
+    home.construction.map(w => w.kind),
+    ['Market', 'Mine'],
+  )
+  assert.deepEqual(
+    outpost.construction.map(w => w.kind),
+    ['Market'],
+  )
+  assert.equal(g.factions[owner].credits, before.factions[owner].credits - plan.credits)
+  assert.equal(g.factions[owner].ore, before.factions[owner].ore - plan.ore)
+  assert.deepEqual(g.factions[g.player], before.factions[g.player])
+  assert.throws(() => publicworks.queueWorks(g, owner, order), /No new work/)
+  advance(g, plan.finish)
+  const finished = reload(g).systems[at].planets
+  assert.deepEqual(
+    finished[0].works.map(w => w.kind),
+    ['Market', 'Mine'],
+  )
+  assert.deepEqual(
+    finished[1].works.map(w => w.kind),
+    ['Market'],
+  )
+})
+
+test('public works open sites only after clearance and round accelerated jobs separately', () => {
+  const g = sandbox()
+  const { at, owner } = g.fleets[0]
+  const f = g.factions[owner]
+  f.codex.magic.push(10)
+  const order = ['Market', 'Fortress', 'Habitat', 'Clear land', 'Mine']
+  const plan = publicworks.previewWorks(g, owner, order)
+  assert.deepEqual(
+    plan.sites[0].jobs.map(job => job.finish),
+    [2, 5, 7, 8],
+  )
+  assert.deepEqual([plan.defence, plan.housing, plan.habitats], [18, 10, 1])
+  publicworks.queueWorks(g, owner, order)
+  const resumed = reload(g)
+  advance(resumed, plan.finish - 1)
+  assert.equal(publicworks.previewWorks(resumed, owner, ['Mine', 'Clear land']).jobs, 0)
+  advance(resumed, 1)
+  publicworks.queueWorks(resumed, owner, ['Mine'], [at, 0])
+  assert.deepEqual(resumed.systems[at].planets[0].construction, [{ kind: 'Mine', remaining: 2 }])
+  resumed.factions[owner].ore = -1e9
+  const unchanged = structuredClone(resumed)
+  assert.throws(() => publicworks.queueWorks(resumed, owner, ['Clear land']), /debt limit/)
+  assert.deepEqual(resumed, unchanged)
 })

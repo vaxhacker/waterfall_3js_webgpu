@@ -1,6 +1,6 @@
 import { html, svg, css } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
-import { icon } from '@waterfallsim/studio/ui/icons'
+import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
 import { choose } from '@4xsimulator/sdk/leaders'
 import { addFaction } from '@4xsimulator/sdk/genesis'
 import { isName } from '@4xsimulator/sdk/institutions'
@@ -8,6 +8,12 @@ import { token } from '@4xsimulator/sdk/board'
 import { capital } from '@4xsimulator/sdk/domains'
 import { date, type Desk } from '@4xsimulator/sdk/model'
 import { shield } from '@4xsimulator/sdk/court-ui'
+import { panel as cabinet } from '@4xsimulator/sdk/cabinet'
+import { panel as baronies } from '@4xsimulator/sdk/baronies'
+import { panel as creed } from '@4xsimulator/sdk/creed'
+import { panel as grimoires } from '@4xsimulator/sdk/grimoires'
+import { panel as armada } from '@4xsimulator/sdk/armada'
+import { panel as publicworks } from '@4xsimulator/sdk/publicworks'
 import { panel as origin } from '@4xsimulator/sdk/origin'
 import { panel as ecology } from '@4xsimulator/sdk/ecology'
 import { panel as frontiers } from '@4xsimulator/sdk/frontiers'
@@ -20,6 +26,24 @@ import { panel as patterns } from '@4xsimulator/sdk/patterns'
 import { panel as futures } from '@4xsimulator/sdk/futures'
 import { panel as pulse } from '@4xsimulator/sdk/pulse'
 
+const marks = {
+  crown: 'M3 7l4.5 4L12 4l4.5 7L21 7l-2 10H5ZM6 20h12M12 11v2',
+  castle: 'M3 21V4h3v3h3V4h2v6h2V4h2v3h3V4h3v17H3ZM10 21v-4a2 2 0 1 1 4 0v4M6 12v2m12-2v2',
+  sun: 'M12 1v4m0 14v4M1 12h4m14 0h4M4.2 4.2 7 7m10 10 2.8 2.8M4.2 19.8 7 17M17 7l2.8-2.8M12 7l4 5-4 5-4-5Z',
+  book: 'M2 5q5-2 10 2 5-4 10-2v14q-5-2-10 2-5-4-10-2ZM12 7v14M5 9l4 1.5M5 13l4 1.5m7-4.5h3m-1.5-1.5v3',
+  ship: 'M12 2v15M10 5l-7 9h7M14 6l6 8h-6M2 17h20l-4 4H6ZM12 2h5',
+  hammer: 'M4 21l-1-3 10-10 3 3L6 21ZM9 4q5-3 8 0l3 3-5 5-5-5 2-2ZM18 10l2 2 2-2-2-2',
+} as const
+function mark(art: keyof typeof marks | Icon) {
+  if (art in marks)
+    return svg`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d=${marks[art as keyof typeof marks]}/></svg>`
+  return icon(art as Icon, 20)
+}
+const groups = [
+  ['Shape the realm', '#f2cc8f'],
+  ['Govern and build', '#cfb6ff'],
+  ['Run an experiment', '#87e7da'],
+] as const
 const tools = [
   ['Identity', 'Names, arms and rule', 'star', origin],
   ['Ruling house', 'Family and succession', 'layers', houses],
@@ -27,6 +51,12 @@ const tools = [
   ['Habitat', 'Climate and adaptation', 'scene', ecology],
   ['Population', 'Distribute settlers', 'gallery', peoples],
   ['Neighbors', 'Trade and rivalries', 'swap', neighbors],
+  ['Royal council', 'Plan appointments', 'crown', cabinet],
+  ['Fiefs', 'Land, tax and levies', 'castle', baronies],
+  ['Faith', 'Belief and doctrine', 'sun', creed],
+  ['Arcana', 'Magic and traditions', 'book', grimoires],
+  ['Armada', 'Commission ships', 'ship', armada],
+  ['Public works', 'Plan construction', 'hammer', publicworks],
   ['Autonomy', 'Choose what the AI can do', 'meter', steward],
   ['Decrees', 'Schedule a future change', 'clock', decrees],
   ['Templates', 'Reuse an empire design', 'copy', patterns],
@@ -48,9 +78,17 @@ export const designerStyles = css`
 .instrument .designer-strip{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .instrument .designer-strip small{font-variant-numeric:tabular-nums}
 .instrument .designer-strip b{color:#ffdf9d}
+@container (min-width:486px){
+.instrument .designer-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+.instrument .designer-tools button{grid-template-columns:24px minmax(0,1fr);padding:7px;gap:5px;min-height:58px}
+.instrument .designer-tools .sigil{background:transparent}
+.instrument .designer-tools small{font-size:11.5px;line-height:1.25}
+.instrument .designer-tools b{font-size:13.5px}
+}
 @container (max-width:395px){
-.instrument .designer-tools button{display:flex;flex-direction:column;align-items:start;justify-content:start;padding:9px;gap:4px}
-.instrument .designer-tools .sigil{display:none}
+.instrument .designer-tools .sigil{padding:0;background:none}
+.instrument .designer-tools .sigil svg{width:17px;height:17px}
+.instrument .designer-tools button{display:grid;grid-template-columns:17px minmax(0,1fr);align-content:center;align-items:start;gap:6px;padding:7px}
 .instrument .designer-tools b{font-size:13px}
 .instrument .designer-tools small{font-size:11px}
 .instrument .designer-banner{gap:5px;padding:9px}
@@ -80,7 +118,10 @@ export function designerApp(d: Desk, onSelect: (id: number) => void): DesktopApp
     site = -1
   const realm = () => (d.game.factions[selected] ? selected : d.game.player)
   const views = tools.map(([, , , factory]) => factory(d, realm))
-  const visit = (n: number) => {
+  const visit = (n: number, event?: MouseEvent) => {
+    // A tile can be a full screen down on phones. Start the editor at its heading.
+    if (event?.currentTarget instanceof HTMLElement)
+      event.currentTarget.closest('section')?.scrollIntoView({ block: 'start' })
     current = n
     d.refresh()
   }
@@ -236,18 +277,18 @@ export function designerApp(d: Desk, onSelect: (id: number) => void): DesktopApp
      : active
        ? html`<h3>${active[0]}</h3>${views[current]!()}`
        : html`
- ${[0, 6].map(
-   (start, group) => html`<h3>${group ? 'Run an experiment' : 'Shape the realm'}</h3>
- <div class="designer-tools">${tools.slice(start, group ? tools.length : 6).map(
+ ${groups.map(
+   ([title, tint], group) => html`<h3 style=${'color:' + tint}>${title}</h3>
+ <div class="designer-tools" style=${'--gold:' + tint}>${tools.slice(group * 6, (group + 1) * 6).map(
    (
      [name, detail, art],
      i,
-   ) => html`<button data-tool=${start + i} aria-label=${name} style=${'--gold:' + (group ? '#87e7da' : '#f2cc8f')} @click=${() => visit(start + i)}>
- <span class="sigil">${icon(art, 20)}</span><span><b>${name}</b><small>${detail}</small></span></button>`,
+   ) => html`<button data-tool=${group * 6 + i} aria-label=${name} @click=${(e: MouseEvent) => visit(group * 6 + i, e)}>
+ <span class="sigil">${mark(art)}</span><span><b>${name}</b><small>${detail}</small></span></button>`,
  )}
  ${
-   group
-     ? html`<button style="--gold:#87e7da" aria-label="Time controls" @click=${clock}>
+   group === groups.length - 1
+     ? html`<button aria-label="Time controls" @click=${clock}>
  <span class="sigil">${icon('play', 20)}</span><span><b>Time controls</b><small>Stop on a date or event</small></span></button>`
      : null
  }

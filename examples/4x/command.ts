@@ -510,7 +510,11 @@ export const commandStyles = css`
 .bar .pins button{white-space:nowrap}
 .glass{background:#081324f0;border-radius:10px;border:1px solid #7cabb755;box-shadow:0 6px 18px #0004}
 .quick-toggle{color:var(--aqua)}
-@media(max-width:1250px){.bar .pins button:nth-child(n+4){display:none}}
+@media(max-width:1750px){.bar .pins button{font-size:11px;flex-direction:column;gap:3px;padding-inline:6px}}
+@media(max-width:1510px){.bar .pins button:nth-child(n+5){display:none}}
+@media(max-width:1360px){.bar .pins button:nth-child(n+4){display:none}}
+@media(max-width:1160px){.bar .pins{display:none}}
+@media(max-width:940px){.bar .seat>svg,.bar .seat .flag{display:none}}
 @media(max-width:710px){.bar .design-pin button::after{display:none}.bar .design-pin button{padding:0 5px}.bar .history>.line{display:none}}
 @media(max-width:440px){.bar .seat>svg{display:none}.bar{gap:2px}.bar .seat-name{letter-spacing:0}.bar .history>button{width:27px}.bar .history .pivot{font-size:12px;padding:0 4px}}
 @media(max-width:365px){.bar .design-pin{display:none}}
@@ -590,7 +594,7 @@ export const commandStyles = css`
 .sheet-body .destination{margin:0}
 .lord{grid-template-columns:40px minmax(0,1fr) auto;background:#ffc0800c}
 .lord span{color:#ffe6af}
-@media(max-width:1430px){.bar .pins button span{display:inline}.bar .brand{display:none}}
+@media(max-width:1430px){.bar .brand{display:none}}
 @media(max-width:1260px){.bar .pins button span{display:none}.bar .pins button{width:36px}.bar{gap:6px}.bar .metric{padding:4px 8px}}
 @media(max-width:1050px){.bar .pins{display:none}.bar .metric{padding:4px 6px}}
 @media(max-width:999px){
@@ -601,7 +605,7 @@ export const commandStyles = css`
  .bar .brand{display:none}
 }
 @media(max-width:895px){.metric span:first-child{display:none}.bar .metric{padding:4px 5px}}
-@media(max-width:770px){.totals{display:none}.seat{max-width:none}.bar{gap:5px}}
+@media(max-width:835px){.totals{display:none}.seat{max-width:none}.bar{gap:5px}}
 @media(max-width:640px){
  .toast{top:119px;bottom:auto;font-size:12px;width:max-content;text-align:center;padding:6px 10px}
  .selection{width:auto;right:7px;left:7px;top:auto;bottom:calc(66px + env(safe-area-inset-bottom));max-height:50dvh}
