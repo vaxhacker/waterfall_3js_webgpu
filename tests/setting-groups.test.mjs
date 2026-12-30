@@ -103,7 +103,9 @@ test('later studio inserts preserve the first rack, both board banks, and gorge 
 test('a new group goes last, with its sliders and choices', () => {
   const spheresEnd = m.settingNames.indexOf('orbMorphHz')
   assert.ok(spheresEnd >= 0)
-  assert.equal(m.settingNames[spheresEnd + 1], 'constellation')
+  assert.deepEqual(m.settingNames.slice(spheresEnd + 1, spheresEnd + 5), [
+    'cliffFracture', 'cliffGrain', 'cliffLichen', 'constellation',
+  ])
   assert.deepEqual(m.settingNames.slice(-4), added)
   assert.deepEqual(m.settingNames.slice(0, -4), today.settingNames)
   assert.deepEqual(m.controls.trialReeds, ['Trial reeds', 0, 10, 1, ''])
