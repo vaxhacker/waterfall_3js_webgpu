@@ -17,6 +17,11 @@ export const soundApps = [
     active: s => s.constellation?.glasslake?.on ? 'Lake-O-Phone' : '',
   }),
   defineApp({
+    id: 'floodbell', group: 'Sound', element: 'floodbell-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.floodbell?.on ? 'Ding Dong Dam' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
