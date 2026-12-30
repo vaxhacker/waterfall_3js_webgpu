@@ -67,13 +67,15 @@ export type MeterBlock = {
 // The receiver must copy a block synchronously (MessagePort does this).
 export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, emit: (block: MeterBlock) => void) {
   function cascade(sections: Section[]) {
-    const z = new Float64Array(sections.length * 2)
+    const stages = sections.map(({ a, b }) => ({
+      b0: b[0]!, b1: b[1]!, b2: b[2]!, a1: a[1]!, a2: a[2]!, u: 0, v: 0,
+    }))
     return (x: number) => {
-      for (let i = 0; i < sections.length; i++) {
-        const { a, b } = sections[i]!, j = i * 2
-        const y = b[0]! * x + z[j]!
-        z[j] = b[1]! * x - a[1]! * y + z[j + 1]!
-        z[j + 1] = b[2]! * x - a[2]! * y
+      for (let i = 0; i < stages.length; i++) {
+        const stage = stages[i]!
+        const y = stage.b0 * x + stage.u
+        stage.u = stage.b1 * x - stage.a1 * y + stage.v
+        stage.v = stage.b2 * x - stage.a2 * y
         x = y
       }
       return x
@@ -154,14 +156,19 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
     }
     return { meter, sample, finish, clear }
   }
-  const left = channel(), right = channel()
-  const kl = cascade(plan.k), kr = cascade(plan.k), wl = cascade(plan.filters), wr = cascade(plan.filters)
-  const rawL = oversampler(), rawR = oversampler()
+  // The matrix is fixed for this observer. A mono fold has one filter
+  // history and one RMS window, but the display still receives two ears.
   const mono = plan.matrix === 'Mono', stereo = plan.matrix === 'L/R'
-  const reuse = stereo && plan.weight === 'Flat'
+  const left = channel(), right = mono ? undefined : channel()
+  const kl = cascade(plan.k), kr = mono ? undefined : cascade(plan.k)
+  const kWeight = plan.weight === 'K'
+  const wl = kWeight ? undefined : cascade(plan.filters)
+  const wr = kWeight || mono ? undefined : cascade(plan.filters)
+  const reuse = (stereo || mono) && plan.weight === 'Flat'
+  const rawL = reuse ? undefined : oversampler(), rawR = reuse || mono ? undefined : oversampler()
   const points = 1024
   const block: MeterBlock = { frames: 0, powerK: 0, rawPeak: 0, rawTrue: 0,
-    ll: 0, rr: 0, lr: 0, ears: [left.meter, right.meter],
+    ll: 0, rr: 0, lr: 0, ears: [left.meter, right?.meter ?? { ...left.meter }],
     scope: new Float32Array(2 * points), voice: new Float32Array(400) }
   let segment = 1, previous = 0, length = Math.round(rate / 20)
   let best = -1, column = -1, bin = 0, count = 0
@@ -170,18 +177,19 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
       const a = Number.isFinite(l[i]) ? l[i]! : 0
       const b = Number.isFinite(r[i]) ? r[i]! : 0
       const x = mono ? (a + b) * .5 : a, y = mono ? x : b
-      const kx = kl(x), ky = kr(y)
+      const kx = kl(x), ky = kr ? kr(y) : kx
       block.powerK += kx * kx + (mono ? 0 : ky * ky)
-      if (!reuse) {
+      if (rawL) {
         block.rawPeak = Math.max(block.rawPeak, Math.abs(x), Math.abs(y))
-        block.rawTrue = Math.max(block.rawTrue, rawL(x), rawR(y))
+        block.rawTrue = Math.max(block.rawTrue, rawL(x), rawR ? rawR(y) : 0)
       }
-      const u = plan.weight === 'K' ? kx : wl(x), v = plan.weight === 'K' ? ky : wr(y)
+      const u = wl ? wl(x) : kx
+      const v = mono ? u : wr ? wr(y) : ky
       block.ll += u * u
       block.rr += v * v
       block.lr += u * v
       left.sample(stereo || mono ? u : (u + v) * .5 * plan.mid)
-      right.sample(stereo || mono ? v : (u - v) * .5)
+      right?.sample(stereo ? v : (u - v) * .5)
       // Keep both coordinates of the highest-energy point in each slice.
       const j = Math.floor(block.frames * points / length)
       if (column !== j) { best = -1; column = j }
@@ -202,14 +210,15 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
       }
       if (block.frames !== length) continue
       left.finish()
-      right.finish()
+      if (right) right.finish()
+      else Object.assign(block.ears[1], left.meter)
       if (reuse) {
-        block.rawPeak = Math.max(left.meter.sample, right.meter.sample)
-        block.rawTrue = Math.max(left.meter.truePeak, right.meter.truePeak)
+        block.rawPeak = Math.max(left.meter.sample, block.ears[1].sample)
+        block.rawTrue = Math.max(left.meter.truePeak, block.ears[1].truePeak)
       }
       emit(block)
       left.clear()
-      right.clear()
+      right?.clear()
       block.frames = block.powerK = block.rawPeak = block.rawTrue = block.ll = block.rr = block.lr = 0
       column = -1
       bin = 0

@@ -75,6 +75,7 @@ import { TourScrub } from '@waterfallsim/studio/graphics/tour-scrub'
 import type { TourPosition } from '@waterfallsim/studio/scene/tour-scrub'
 import { SceneStills, warmSkipPreview } from '@waterfallsim/studio/graphics/scene-stills'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { atDrive } from '@waterfallsim/studio/scene/output-levels'
 import { AutoFit, readFitHint, saveFitHint } from '@waterfallsim/studio/scene/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
 import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
@@ -1905,7 +1906,7 @@ export class Lab {
   }
   private soundFailed = false
   get audioUpdateFailed() { return this.soundFailed }
-  private heard: { settings: Settings; time: number; area: Sidechain['area']; mix: Crossfader | undefined } | undefined
+  private heard: { settings: Settings; time: number; area: Sidechain['area']; mix: Crossfader | undefined; level?: number } | undefined
   private tended: { paused: boolean; level: number } | undefined
   private updateSound(settings: Settings) {
     this.heard = this.audio.enabled
@@ -1915,10 +1916,10 @@ export class Lab {
   }
   private playSound(waiting = false) {
     if (!this.heard) return
-    const { settings, time, area, mix } = this.heard
+    const { settings, time, area, mix, level } = this.heard
     // A fault in the sound does not stop the picture, nor the next try.
     try {
-      this.audio.updateScene(this.sim.paused, settings, time, area, mix, waiting)
+      this.audio.updateScene(this.sim.paused, atDrive(settings, level), time, area, mix, waiting)
       this.soundFailed = false
     } catch (error) {
       if (!this.soundFailed) log.error('The sound failed. The picture goes on', error)
@@ -1933,7 +1934,9 @@ export class Lab {
     this.tended = { paused, level }
     if (paused) this.audio.holdFrame()
     if (!heard) return
-    if (level !== before.level) heard.settings = { ...materializeFrame(heard.settings), audioLevel: level }
+    // Keep one override on the last audible frame. Repeated slider edits
+    // need neither a full settings copy nor a chain of prior overrides.
+    if (level !== before.level) heard.level = level
     if (!paused && (before.paused || level !== before.level)) this.playSound(true)
   }
   private advance(now: number) {

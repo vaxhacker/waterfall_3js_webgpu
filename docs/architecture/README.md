@@ -223,11 +223,15 @@ On the first gesture, `FallsAudio` primes the room worklet and requests the outp
 
 On an ordinary frame, [`Lab`](../../src/lab.ts) sends the mixer the same settings the renderer will draw, after the simulation steps and before acquiring the canvas texture. A blend waits until [`Stage.draw`](../../src/gpu/stage.ts) advances the incoming simulation. During a scene load, pause and volume edits still reach the last audible frame. The [220 ms scheduling window](../../src/sim/audio-playback.ts) protects sequenced notes during slow frames. Live strikes use the current audio clock.
 
+The [playback watcher](../../src/sim/audio-lifecycle.ts) runs only during playback. Unpausing can reopen a lost output immediately. After a page freeze, the restored page can retry an unanswered request. Keep device counters separate across resets. A slow display frame can let the audio clock catch up without shortening the next blend.
+
 A strip passes its [effects](../../src/sim/insert.ts), balance and sends, then a shared bus, the Master and the crossfader. PAN•FORD is the exception. It has its own road to the crossfader, so nothing may assume that all sound passes the bus.
 
 The [fixed output stages](../../src/sim/master-output.ts) follow the shared inserts. The [Stereoizer](../audio/STEREOIZER.md) measures its own result before the linked limiter and the fixed output guard. The two decks share these stages. Recall a sound program without replacing their controls.
 
 Worklet code runs on the audio thread in a separate scope. Include every helper in the generated source, as the [mic processor](../../src/audio/field/room-processor.ts) does. Exercise the bundled version in Chrome.
+
+The [strip](../../src/sim/strip-worklet.ts) waits once for each pending worklet installation. Edits during that wait replace the requested controls. On completion only an active strip builds a node. The [room processor](../../src/audio/reverb-processor.ts) spreads the long tail over 4,096 frames, separating the two transforms from the partition products so that each 128-frame callback has less work at its busiest point.
 
 [`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
 
@@ -247,7 +251,7 @@ Compare the same tap, channel and time window. A sine at half amplitude centred 
 
 The dials below the screen adjust only the display. Drag up or sideways with a mouse, slide sideways on a touchscreen or use arrow keys. Double-click a dial to restore its default. **Range** brings quieter sounds into view. **History** changes the time scale, up to 12 seconds for the spectrum and 120 for loudness. **Sweep** sets the waveform duration. **Zoom** magnifies waves and the stereo field. **Trail** controls how long previous stereo positions linger. **Peak hold** sets the lifetime of the peak marks. **Light** changes screen brightness.
 
-The [input-only observer](../../src/sim/meter-tap.ts) takes the same tap as the [spectrum analyser](../../src/sim/spectra.ts). It never connects to a destination. The [processor](../../src/audio/meter-kernel.ts) sends 50 ms blocks and peak-preserving stereo points. It estimates true peak with fourfold windowed-sinc interpolation. [Session statistics](../../src/audio/meter-session.ts) use 400 ms K-weighted blocks at 100 ms intervals for gated integrated loudness. The absolute floor is −70 LUFS, the relative gate is −10 LU, and the short-term window is three seconds. The display retains up to 120 seconds independently of the running average. The measurements have no formal conformance certification.
+The [input-only observer](../../src/sim/meter-tap.ts) takes the same tap as the [spectrum analyser](../../src/sim/spectra.ts). It never connects to a destination. The [processor](../../src/audio/meter-kernel.ts) sends 50 ms blocks and peak-preserving stereo points. It estimates true peak with fourfold windowed-sinc interpolation. [Session statistics](../../src/audio/meter-session.ts) use 400 ms K-weighted blocks at 100 ms intervals for gated integrated loudness. The absolute floor is −70 LUFS, the relative gate is −10 LU, and the short-term window is three seconds. Spectrascope retains up to 120 seconds of loudness history and just the latest level reading. Other meter sessions keep the full level history by default. The measurements have no formal conformance certification.
 
 Run `node --test tests/spectra.test.mjs tests/spectra-meters.test.mjs` for the signal and history checks. Run `node tests/spectra-meters-device.mjs` for an offline Chrome check of the worklet, views, dials, held readings and compact layouts.
 

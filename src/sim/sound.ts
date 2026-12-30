@@ -43,6 +43,7 @@ export class FallsAudio {
   ) {}
   private starting: AbortController | undefined
   private stopWatching: (() => void) | undefined
+  private held = false
   private cancelRetire: (() => void) | undefined
   enabled = false
   chooseSpeaker(useDefault: boolean) {
@@ -237,6 +238,7 @@ export class FallsAudio {
   }
 
   holdFrame() {
+    this.held = true
     this.stopPlaybackWatch()
     if (this.enabled) this.studio?.silence()
   }
@@ -247,6 +249,7 @@ export class FallsAudio {
   }
 
   async resume() {
+    this.held = false
     this.cancelStart()
     this.cancelRetire?.()
     this.cancelRetire = undefined
@@ -345,7 +348,10 @@ export class FallsAudio {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
-    this.stopWatching ??= watchPlayback(this.studio)
+    if (!this.stopWatching) {
+      this.stopWatching = watchPlayback(this.studio, this.held)
+      this.held = false
+    }
     if (this.studio.ctx.state === 'running') {
       this.studio.updateScene(design, sceneTime, area, mix, waiting, origin)
       if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()

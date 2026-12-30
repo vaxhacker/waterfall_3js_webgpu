@@ -17,6 +17,7 @@ export function roomKernel(
   slices: number, slice: number, transform: ReturnType<typeof fourier>, split: typeof separate,
 ) {
   const size = 2 * slice, width = 4 * (slice + 1), steps = slices + 2
+  const quantum = Math.floor(slice / 32), span = slice - 4 * quantum
   const ears = () => [new Float32Array(slice), new Float32Array(slice)] as const
   let response: Float32Array | undefined
   // What was heard, one spectrum per slice, newest at `newest`.
@@ -24,6 +25,7 @@ export function roomKernel(
   const re = new Float64Array(size), im = new Float64Array(size), sum = new Float64Array(width)
   let filling = ears(), full = ears(), older = ears(), playing = ears(), next = ears()
   let at = 0, done = 0, newest = 0, mixed = false, level = 0
+  let ready = false
   const levels = [0, 0]
   function listen() {
     newest = (newest + slices - 1) % slices
@@ -78,8 +80,20 @@ export function roomKernel(
       next[1][i] = im[slice + i]!
     }
   }
+  function due() {
+    // If the response arrives mid-slice, keep the original deadlines for
+    // skipping partitions whose spectra were still missing.
+    if (!ready || !quantum) return Math.ceil((steps * at) / slice)
+    // Reserve the first and penultimate 128-frame callbacks for transforms.
+    // Leave a quantum before each one so an unaligned block cannot combine
+    // an FFT with a batch of products or with the other FFT across a boundary.
+    if (at <= quantum) return 1
+    if (at > slice - 2 * quantum) return steps
+    return 1 + Math.min(slices, Math.ceil((slices * (at - quantum)) / span))
+  }
   function process(left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array) {
     for (let i = 0; i < left.length;) {
+      if (!at) ready = !!response
       const n = Math.min(left.length - i, slice - at)
       for (let k = 0; k < n; k++, i++, at++) {
         const l = left[i]!, r = right[i]!
@@ -93,7 +107,7 @@ export function roomKernel(
       // One forward transform, one multiply per room slice, one inverse transform.
       // Spread them over incoming frames so an unusually sized worklet block still
       // finishes the next slice by its playback deadline.
-      for (const due = Math.ceil((steps * at) / slice); done < due; done++) {
+      for (const end = due(); done < end; done++) {
         if (!done) listen()
         else if (done <= slices) multiply(done - 1)
         else finish()

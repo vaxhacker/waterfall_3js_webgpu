@@ -97,9 +97,14 @@ export interface MeterOptions {
   latch: boolean
   dialogue: 'Off' | 'Estimate' | 'Mark'
 }
+// The processor reuses its block. Snapshot both modes once so changing
+// modes can read three seconds of levels without converting them again.
+function windowEar(ear: EarBlock) {
+  return { power: ear.power, rms: amplitudeDb(ear.rms), vu: amplitudeDb(ear.vu) }
+}
 type Slice = {
   frames: number, powerK: number, rawTrue: number, rawPeak: number, speech: boolean,
-  ears: [EarBlock, EarBlock],
+  ears: [ReturnType<typeof windowEar>, ReturnType<typeof windowEar>],
 }
 type EarReading = {
   peak: number, held: number, bar: number, mean: number, rms: number, short: number, integrated: number,
@@ -146,12 +151,13 @@ export class MeterSession {
   private readonly recent: Slice[] = []
   private readonly programme: Slice[] = []
   private integrated = new LoudnessDistribution()
-  private dialogue = new LoudnessDistribution()
+  private dialogue: LoudnessDistribution | undefined
   private range = new LoudnessDistribution()
   private count = 0
   private speechTime = 0
   private decay = -Infinity
   scope = new Float32Array(0) as Float32Array
+  constructor(private readonly levels: 'history' | 'current' = 'history') {}
   get current() { return this.history.at(-1) }
   get latest() { return this.loud.at(-1) }
   distribution() { return this.range.histogram() }
@@ -172,14 +178,14 @@ export class MeterSession {
   clearLoudness() {
     this.programme.length = this.loud.length = this.count = this.speechTime = 0
     this.integrated = new LoudnessDistribution()
-    this.dialogue = new LoudnessDistribution()
+    this.dialogue = undefined
     this.range = new LoudnessDistribution()
     this.decay = -Infinity
   }
   push(b: MeterBlock, options: MeterOptions, process = true, mark = false) {
     const speech = options.dialogue === 'Mark' ? mark : options.dialogue === 'Estimate' && voiced(b.voice)
     const row: Slice = { frames: b.frames, powerK: b.powerK, rawPeak: b.rawPeak, rawTrue: b.rawTrue,
-      ears: [{ ...b.ears[0] }, { ...b.ears[1] }], speech }
+      ears: [windowEar(b.ears[0]), windowEar(b.ears[1])], speech }
     this.scope = b.scope
     this.recent.push(row)
     if (this.recent.length > 60) this.recent.shift()
@@ -195,7 +201,7 @@ export class MeterSession {
       this.energy[i] += ear.power
       let power = 0, n = 0, low = Infinity, high = -Infinity
       for (const part of this.recent) {
-        const level = amplitudeDb(part.ears[i][options.average])
+        const level = part.ears[i][options.average]
         if (level > -120) {
           low = Math.min(low, level)
           high = Math.max(high, level)
@@ -204,8 +210,8 @@ export class MeterSession {
         n += part.frames
       }
       energy.push(power / n)
-      const rms = amplitudeDb(ear.rms) + offset
-      const mean = options.average === 'vu' ? amplitudeDb(ear.vu) : rms
+      const rms = row.ears[i].rms + offset
+      const mean = options.average === 'vu' ? row.ears[i].vu : rms
       const peak = amplitudeDb(ear[options.peak])
       return { peak, mean, rms, ...this.holds[i].follow(time, peak, mean, options),
         short: this.recent.length < 60 ? NaN : powerDb(power / n) + offset,
@@ -213,10 +219,14 @@ export class MeterSession {
         crest: over(peak, mean), span: over(high, low), min: ear.min, max: ear.max,
         sp: amplitudeDb(ear.sample), tp: amplitudeDb(ear.truePeak) }
     }) as [EarReading, EarReading]
-    this.history.push({ time, ears, correlation, balance, delta: ears[1].integrated - ears[0].integrated,
+    const frame = { time, ears, correlation, balance, delta: ears[1].integrated - ears[0].integrated,
       overallShort: this.recent.length < 60 ? NaN : powerDb((energy[0]! + energy[1]!) / 2) + offset,
-      overall: powerDb((this.energy[0] + this.energy[1]) / (2 * this.frames)) + offset })
-    if (this.history.length > 2400) this.history.shift()
+      overall: powerDb((this.energy[0] + this.energy[1]) / (2 * this.frames)) + offset }
+    if (this.levels === 'current') this.history[0] = frame
+    else {
+      this.history.push(frame)
+      if (this.history.length > 2400) this.history.shift()
+    }
     if (process) this.measure(row, options)
   }
   private measure(row: Slice, options: MeterOptions) {
@@ -237,7 +247,10 @@ export class MeterSession {
         moment = power / n
         if (this.count % 2 === 0) {
           this.integrated.add(moment, options.gate)
-          if (voices >= 4) this.dialogue.add(moment, options.gate)
+          if (voices >= 4) {
+            this.dialogue ??= new LoudnessDistribution()
+            this.dialogue.add(moment, options.gate)
+          }
         }
       }
     }
@@ -248,7 +261,7 @@ export class MeterSession {
     const integrated = this.integrated.integrated
     if (row.speech) this.speechTime += .05
     this.loud.push({ time, tp, maxTP, momentary, short, integrated, psr, speech: row.speech,
-      speechTime: this.speechTime, dialogue: this.dialogue.integrated,
+      speechTime: this.speechTime, dialogue: this.dialogue?.integrated ?? -Infinity,
       maxM: Math.max(prior?.maxM ?? -Infinity, momentary), maxS: Math.max(prior?.maxS ?? -Infinity, short),
       gate: this.integrated.gate, open: momentary >= this.integrated.gate,
       minPSR: Math.min(prior?.minPSR ?? Infinity, Number.isFinite(psr) && short >= -70 ? psr : Infinity),
