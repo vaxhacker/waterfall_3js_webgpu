@@ -48,7 +48,7 @@ export class VideoMonitor {
     readonly preview = false,
   ) {
     this.display = new InstrumentDisplay(canvas, 'Stage video', shader, {
-      constants: { wide: +(shape === 'wide') },
+      constants: { targetAspect: shape === 'wide' ? 16 / 9 : 0 },
     })
   }
   paint(device: GPUDevice, texture: GPUTexture, force: boolean) {
@@ -81,13 +81,16 @@ export class VideoMonitor {
  * GPU while recording without replacing the MediaRecorder or audio track. */
 export class VideoRecorderFeed {
   readonly canvas = document.createElement('canvas')
-  private readonly display = new InstrumentDisplay(this.canvas, 'VR-85 recorder', shader, {
-    constants: { wide: 0 },
-  })
+  private readonly display: InstrumentDisplay
 
   constructor(width: number, height: number) {
     this.canvas.width = width
     this.canvas.height = height
+    // Instant replay keeps recording through a rotation. Fit each source
+    // into the original frame without stretching it or changing the stream.
+    this.display = new InstrumentDisplay(this.canvas, 'VR-85 recorder', shader, {
+      constants: { targetAspect: width / height },
+    })
   }
   paint(device: GPUDevice, source: GPUTexture) {
     this.display.draw(device, source, this.canvas.width, this.canvas.height, false)

@@ -54,6 +54,8 @@ const { outputFiles } = await build({
       face.running = true
       const dialog = document.querySelector('audio-export-dialog')
       dialog.source = capture.port
+      dialog.paused = true
+      dialog.wake = async () => { dialog.paused = false }
       dialog.show()
       window.stopCapture = async () => {
         src.stop()
@@ -256,6 +258,9 @@ try {
   const screen = dialog.locator('audio-export')
   const click = name => screen.getByRole('button', { name, exact: true }).click()
   const save = name => screen.getByRole('link', { name: 'Save ' + name, exact: true })
+  await screen.getByText('Resume playback to record').waitFor()
+  assert.ok(await screen.getByRole('button', { name: 'Record' }).isDisabled())
+  await dialog.getByRole('button', { name: 'Resume playback' }).click()
   await click('Record')
   await page.waitForFunction(() => document.querySelector('audio-export-dialog').shadowRoot
     .querySelector('audio-export').take?.frames >= 20480)

@@ -61,7 +61,7 @@ import { sceneJSON, restoreScene } from '@waterfallsim/studio/scene/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from '@waterfallsim/studio/scene/photo'
 import type { PhotoProof } from '@waterfallsim/studio/scene/photo-proof'
 import { renderPhoto } from '@waterfallsim/studio/graphics/photo'
-import { FrameCapture } from '@waterfallsim/studio/ui/snapshot'
+import { FrameCapture, type FrozenFrame } from '@waterfallsim/studio/ui/snapshot'
 import { Vector3 } from 'three'
 import { materialSide } from '@waterfallsim/studio/scene/texture-budget'
 import { loadRock, streamedMaps } from '@waterfallsim/studio/graphics/materials'
@@ -266,12 +266,12 @@ export class Lab {
   }
   readonly controlFrame = new ControlFrame()
   get live() {
-    return this.photoFrame ?? materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
+    return this.photoFrame?.settings ?? materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
   }
   /** The same values for reading only: a view, whose own keys are just its
    * changes. To spread, list, keep or send them, ask for `live`. */
   get glance() {
-    return this.photoFrame ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
+    return this.photoFrame?.settings ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -432,8 +432,7 @@ export class Lab {
   onPicture: (live: Settings) => void = () => {}
   private exporting = false
   private photoOpen = false
-  private photoFrame: Settings | undefined
-  photoControls: ControlFrame | undefined
+  photoFrame: FrozenFrame | undefined
   private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
@@ -1549,8 +1548,10 @@ export class Lab {
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     // The dialog releases held controls. Keep the picture as it was when
     // the shutter opened, across every tile and retry, without editing JSON.
-    this.photoFrame = copySettings(this.live)
-    this.photoControls = this.controlFrame.active ? this.controlFrame.snapshot() : undefined
+    this.photoFrame = {
+      settings: copySettings(this.live),
+      shown: this.shown ?? [this.canvas.clientWidth, this.canvas.clientHeight],
+    }
     this.photoOpen = true
     this.keys.clear()
     this.fit?.suspend()
@@ -1561,7 +1562,6 @@ export class Lab {
     this.cancelPhoto()
     this.photoOpen = false
     this.photoFrame = undefined
-    this.photoControls = undefined
     this.before = this.report = performance.now()
     this.frames = 0
     this.invalidate()
@@ -1581,6 +1581,7 @@ export class Lab {
     this.exposure = new AbortController()
     const { signal } = this.exposure
     const device = this.device
+    let drawing = false
     try {
       report({ phase: 'Preparing', done: 0, total: plan.exposures })
       const maps = this.maps && streamedMaps(this.maps)
@@ -1589,22 +1590,25 @@ export class Lab {
       signal.throwIfAborted()
       await device.queue.onSubmittedWorkDone()
       signal.throwIfAborted()
-      if (this.renderer) this.renderer.geometryScale = this.geometry.scale(true)
       return await renderPhoto(
         device, plan,
-        (image, offset) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail }),
+        (image, offset) => {
+          if (!drawing && this.renderer) this.renderer.geometryScale = this.geometry.scale(true)
+          drawing = true
+          this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail })
+        },
         json, signal, report, review,
       )
     } finally {
-      if (!this.disposed && device === this.device) this.stage.releasePhoto()
+      if (drawing && !this.disposed && device === this.device) this.stage.releasePhoto()
       this.exposure = undefined
       this.invalidate()
     }
   }
-  async snapshot(clipboard = false, controls?: ControlFrame) {
+  async snapshot(clipboard = false, frozen?: FrozenFrame) {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
-    const request = new FrameCapture(clipboard, controls)
+    const request = new FrameCapture(clipboard, frozen)
     this.stopPicture()
     this.capture = request
     this.invalidate()
@@ -1613,7 +1617,7 @@ export class Lab {
       if (!this.disposed) this.onCopyBlocked(file)
     })
     this.exporting = false
-    if (request.delivered) this.onPicture(this.live)
+    if (request.delivered) this.onPicture(frozen?.settings ?? this.live)
     if (!this.disposed) this.onNotice(message, request.problem)
     return message
   }
@@ -1897,7 +1901,7 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed || this.failed) return
     this.frame = requestAnimationFrame(this.animate)
-    this.readControls?.(now)
+    if (!this.capture?.frozen) this.readControls?.(now)
     this.rest.paint(now)
     this.advance(now)
   }
@@ -1944,9 +1948,45 @@ export class Lab {
       this.interrupt(String(error), error)
     }
   }
+  private prepareCanvas(settings: Settings) {
+    const canvas = this.canvas!, device = this.device!
+    const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
+    const requested = this.budget.render(settings)
+    const shown = this.capture?.frozen?.shown ?? this.shown ?? [canvas.clientWidth, canvas.clientHeight] as const
+    // Remember it only while something reports the next resize.
+    if (this.watchSize && !this.capture?.frozen) this.shown = shown
+    const { width, height } = this.recordSize ?? frameSize(
+      requested,...shown,window.devicePixelRatio,
+      device.limits.maxTextureDimension2D,adaptive,this.budget.limits.edge,
+    )
+    const resized = canvas.width !== width || canvas.height !== height
+    if (resized) {
+      canvas.width = width
+      canvas.height = height
+    }
+    // PNG export uses the SDR output transform even on HDR displays.
+    const hdr = requested.hdr && !this.capture && !this.recordSize
+    if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
+    return { requested, width, height, resized }
+  }
   private drawFrame(now: number) {
+    // The Photo dialog has closed. Draw its held shot before advancing
+    // controls, fades, the camera, the cue clock or either simulation.
+    if (this.capture?.frozen) {
+      if (!this.pacer.allow(now, this.ready)) return
+      const { settings } = this.capture.frozen
+      this.before = now
+      this.prepareCanvas(settings)
+      this.renderer!.syncTerrain(settings, this.sim, undefined, true)
+      this.paint(this.context!.getCurrentTexture(), settings, 0, 0)
+      this.submitted(this.device!, now)
+      this.capture.encode(this.canvas!, () => this.json())
+      this.capture = undefined
+      this.invalidate()
+      return
+    }
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
-    if ((!this.recovering && (this.photoOpen || this.exposure)) || (this.ready && this.obscured() && !this.capture)) {
+    if ((!this.recovering && (this.photoOpen || this.exposure)) || (this.ready && this.obscured() && !this.capture && !this.recordingFeed)) {
       this.fit?.suspend()
       // Leave the last canvas frame in the compositor behind the menu.
       this.before = this.report = now
@@ -2044,7 +2084,7 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        scene = (this.capture?.controls ?? this.controlFrame).sample(this.settingsToDraw()),
+        scene = this.controlFrame.sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
@@ -2054,23 +2094,7 @@ export class Lab {
       const elapsed = Math.max(0, (now - this.before) / 1000)
       const dt = Math.min(0.1, elapsed)
       this.before = now
-      const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
-      const requested = this.budget.render(settings)
-      const shown = this.shown ?? [canvas.clientWidth, canvas.clientHeight] as const
-      // Remember it only while something reports the next resize.
-      if (this.watchSize) this.shown = shown
-      const { width, height } = this.recordSize ?? frameSize(
-        requested,...shown,window.devicePixelRatio,
-        device.limits.maxTextureDimension2D,adaptive,this.budget.limits.edge,
-      )
-      const resized = canvas.width !== width || canvas.height !== height
-      if (resized) {
-        canvas.width = width
-        canvas.height = height
-      }
-      // PNG export uses the SDR output transform even on HDR displays.
-      const hdr = requested.hdr && !this.capture && !this.recordSize
-      if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
+      const { requested, width, height, resized } = this.prepareCanvas(settings)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       if (this.paths.current && (this.keys.size > Number(this.keys.has('boost')) || this.camera.auto)) this.releasePath()
@@ -2206,7 +2230,7 @@ export class Lab {
           capture.encode(canvas, () => this.json())
           // A paused scene may never request another frame. Restore the
           // temporary Color inspection once the capture owns its pixels.
-          if (this.gradePreview || capture.controls) this.invalidate()
+          if (this.gradePreview) this.invalidate()
         }
       } else {
         // The sky map survives presentation. Catch up without redrawing

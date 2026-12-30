@@ -24,8 +24,9 @@ function clock(seconds: number) {
  * Each export reads the original floats, including after a lossy export. */
 export class AudioExport extends LitElement {
   static override styles = [...foundation, controls, styles]
-  static override properties = { source: { attribute: false }, label: {}, description: {}, fileStem: {} }
+  static override properties = { source: { attribute: false }, paused: { type: Boolean }, label: {}, description: {}, fileStem: {} }
   declare source: PcmSource | undefined
+  declare paused?: boolean
   declare label?: string
   declare description?: string
   declare fileStem?: string
@@ -47,6 +48,7 @@ export class AudioExport extends LitElement {
     this.unwatch = this.source?.watch(this.stateChange)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('paused') && this.paused) this.stop()
     if (!changed.has('source')) return
     this.unwatch?.()
     if (this.isConnected) this.unwatch = this.source?.watch(this.stateChange)
@@ -90,7 +92,7 @@ export class AudioExport extends LitElement {
 
   private async record() {
     const source = this.source
-    if (this.busy || this.take || !source?.running || !source.supported) return
+    if (this.busy || this.take || this.paused || !source?.running || !source.supported) return
     this.clearFile()
     const take: Take = { rate: source.sampleRate, frames: 0, blocks: [] }
     this.take = take
@@ -178,10 +180,11 @@ export class AudioExport extends LitElement {
     const { source, take, recording, job, media } = this
     const rate = take?.rate ?? source?.sampleRate
     const elapsed = take ? take.frames / take.rate : 0
-    const ready = source?.running && source.supported
+    const ready = !this.paused && source?.running && source.supported
     const status = recording ? recording.closing ? 'Stopping' : recording.started ? 'Recording' : 'Starting'
       : job ? 'Preparing ' + Math.round(this.progress * 100) + '%' : media ? 'File ready'
-      : take ? 'Recorded' : !source?.running ? 'Start audio to record' : ready ? 'Ready' : 'Recording unavailable'
+      : take ? 'Recorded' : this.paused ? 'Resume playback to record'
+      : !source?.running ? 'Start audio to record' : ready ? 'Ready' : 'Recording unavailable'
     const extension = this.spec.format === 'mp3' ? 'MP3' : 'WAV'
     return html`
       <div class="transport" ?data-recording=${!!recording}>

@@ -269,6 +269,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
   private startExportAudio = async () => {
     const audio = this.lab.audio
+    if (this.lab.sim.paused) this.pause()
     if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
     this.requestUpdate()
   }
@@ -3992,7 +3993,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         this.achievements.pictured(this.lab.live)
         this.achievements.progress.reach('photoWidth', e.detail)
       }}></photo-studio>
-      <audio-export-dialog .source=${lab.audio.exportSource} .wake=${this.startExportAudio}></audio-export-dialog>
+      <audio-export-dialog .source=${lab.audio.exportSource} .paused=${sim.paused} .wake=${this.startExportAudio}></audio-export-dialog>
       <clip-recorder @clip-ready=${(e: CustomEvent<number>) => {
         this.achievements.did('clip')
         this.achievements.progress.reach('clipSeconds', e.detail)
