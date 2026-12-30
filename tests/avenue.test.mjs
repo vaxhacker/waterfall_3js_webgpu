@@ -11,7 +11,7 @@ const { outputFiles } = await build({
     contents:
       ['avenue', 'avenue-insert', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share']
         .map(name => `export * from './src/sim/${name}'`)
-        .join('\n') + "\nexport { avenueKernel } from './src/sim/avenue-kernel'\nexport { mixTiming } from './src/sim/audio-timing'",
+        .join('\n') + "\nexport { avenueKernel } from './src/sim/avenue-kernel'\nexport { mixTiming } from './src/sim/audio-timing'\nexport { createInsert } from './src/sim/insert'",
   },
   bundle: true,
   minify: true,
@@ -243,4 +243,69 @@ test('The other strips wait for the lookahead of the limiter in Full', () => {
   assert.ok(plan({ quality: 1, LimiterOn: 1 }, 48000, true, 'TapeA').returns > 0.005)
   for (const p of [{ LimiterOn: 1 }, { quality: 1 }, { quality: 1, LimiterOn: 1, power: 0 }]) assert.equal(plan(p).sources, 0)
   assert.equal(plan({ quality: 1, LimiterOn: 1 }, 48000, false).sources, 0)
+})
+/** An audio graph that only remembers its cords and the latest values. */
+function graph(rate) {
+  const param = value => {
+    const set = v => (dial.value = v),
+      dial = { value, setValueAtTime: set, setTargetAtTime: set, linearRampToValueAtTime: set, cancelScheduledValues() {} }
+    return dial
+  }
+  const ctx = { currentTime: 0, sampleRate: rate, state: 'running', audioWorklet: { addModule: async () => {} } }
+  const node = extra => ({
+    context: ctx,
+    to: new Set(),
+    connect(next) {
+      this.to.add(next)
+      return next
+    },
+    disconnect(next) {
+      if (next) this.to.delete(next)
+      else this.to.clear()
+    },
+    ...extra,
+  })
+  ctx.createGain = () => node({ gain: param(1) })
+  ctx.createDelay = () => node({ delayTime: param(0) })
+  ctx.createBiquadFilter = () => node({ frequency: param(0), gain: param(0), Q: param(0), detune: param(0) })
+  return { ctx, node }
+}
+test('A strip gets its Avenue nodes at first use, and only the others are held back', () => {
+  for (const [rate, samples] of [[48000, 259], [96000, 512]]) {
+    const { ctx, node } = graph(rate)
+    const strips = ['Synth', 'Field'].map(id => {
+      const source = node(),
+        sink = node()
+      return { source, sink, insert: m.createInsert(id, source, sink) }
+    })
+    const update = frame => {
+      const { sources } = m.mixTiming(frame, undefined, rate)
+      for (const { insert } of strips) insert.update(frame, sources)
+    }
+    /** The delay in samples of every open way from a strip's source to its end. */
+    const ways = ({ source, sink }) => {
+      const found = []
+      const follow = (at, delay) => {
+        if (at === sink) found.push(Math.round(delay * rate))
+        else if (at.gain?.value !== 0 || at.Q) for (const next of at.to) follow(next, delay + (at.delayTime?.value ?? 0))
+      }
+      follow(source, 0)
+      return found
+    }
+    const [synth, field] = strips
+    const rack = p => ({ avenue: { Synth: { name: 'Synth', patch: patch(p) } } })
+    update({})
+    assert.equal(synth.insert.avenue, undefined)
+    assert.deepEqual(strips.map(ways), [[0], [0]])
+    const direct = [...synth.source.to][0]
+    update(rack({}))
+    assert.ok(synth.insert.avenue && !field.insert.avenue)
+    assert.ok(!direct.to.has(synth.sink), 'the playing path moved behind Avenue')
+    assert.deepEqual(strips.map(ways), [[0], [0]])
+    // Avenue itself holds its strip back by as much as the others wait here.
+    update(rack({ quality: 1, LimiterOn: 1 }))
+    assert.deepEqual(strips.map(ways), [[0], [samples]])
+    assert.equal(Math.round(synth.insert.seconds * rate), samples)
+    for (const { insert } of strips) insert.close()
+  }
 })
