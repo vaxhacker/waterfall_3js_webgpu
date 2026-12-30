@@ -44,6 +44,7 @@ export const apps = {
   treez: 'treez-studio',
   hydro: 'hydro-studio',
   debris: 'debris-studio',
+  stokes: 'stokes-studio',
   tension: 'tension-studio',
   openwide: 'open-wide-studio',
   shroomz: 'shroomz-studio',

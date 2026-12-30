@@ -23,6 +23,7 @@ import { muddApp } from '@waterfallsim/studio/ui/mudd-app'
 import { toxicApp } from '@waterfallsim/studio/ui/toxic-app'
 import { debrisApp } from '@waterfallsim/studio/ui/debris-app'
 import { hydroApp } from '@waterfallsim/studio/ui/hydro-app'
+import { stokesKeys } from '@waterfallsim/studio/scene/stokes'
 import { tensionApp } from '@waterfallsim/studio/ui/tension-app'
 
 export const waterApps = [
@@ -119,6 +120,15 @@ export const waterApps = [
   toxicApp,
   hydroApp,
   debrisApp,
+  defineApp({
+    id: 'stokes',
+    group: 'Water',
+    element: 'stokes-studio',
+    keys: stokesKeys,
+    needs: ['live', 'running', 'readTime', 'readTransit', 'terrain', 'preview'],
+    opaque: true,
+    active: s => stokesKeys.some(key => s[key] > 0) ? 'Current study' : '',
+  }),
   tensionApp,
   defineApp({
     id: 'liquid',

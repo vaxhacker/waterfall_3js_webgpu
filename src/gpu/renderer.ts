@@ -13,6 +13,9 @@ import { floodActive, floodLevel } from '@waterfallsim/studio/scene/flood-memory
 import { forgeUniforms } from '@waterfallsim/studio/scene/forge'
 import { skyService } from '@waterfallsim/studio/scene/foundry'
 import { type GeometryScale, originalScale } from '@waterfallsim/studio/scene/geometry-detail'
+import { labEddy, writeEddyRow } from '@waterfallsim/studio/scene/lab-eddy'
+import { labWake } from '@waterfallsim/studio/scene/lab-wake'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
 import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
 import { hasBuildings, landParts } from '@waterfallsim/studio/scene/land-parts'
 import { lipBlocked } from '@waterfallsim/studio/scene/lip-rapids'
@@ -206,6 +209,7 @@ export class Renderer {
   private readonly lighting = new SceneLighting()
   private readonly frameData = new Float32Array(frameRoom)
   private readonly frameWriter = new FrameWriter(this.frameData)
+  private readonly eddies = new Float32Array(5 * 4)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
   /** Whether the falls of the last frame met rock. */
@@ -1495,7 +1499,7 @@ export class Renderer {
       shaped: view.shaped,
     })
     const left = style.boil ? sim.transit.boiledUniforms(s, discharge, transit) : undefined
-    grid.advance(cmd, sim, s, steps, this.impact.land, strikes, timing.metal)
+    grid.advance(cmd, sim, s, steps, this.impact.land, strikes, timing.metal, sim.terrain ?? this.terrain)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
     if (!film) {
@@ -1889,6 +1893,15 @@ export class Renderer {
     })
     writeSips(frame, world.objects.deer)
     writeMistfall(frame, scene, misty && world.spill)
+    const amount = labEddy(s)
+    // A contact lives for 560 ms. Its midpoint velocity can be 280 ms old.
+    if (amount) {
+      for (let i = 0; i < 5; i++) writeEddyRow(this.eddies, i * 4, camera.pictureTime - i * 0.07, amount)
+    } else if (this.eddies[1]) this.eddies.fill(0)
+    frame.block('labEddies', this.eddies)
+    if (s.labWake) {
+      frame.block('labWake', labWake(s, sim.terrain ?? this.terrain, poolStage(s, camera.pictureTime)))
+    } else frame.row('labWake', 0, 0, 0, 0)
     uploadCameras(
       device.queue,
       this.uniforms,

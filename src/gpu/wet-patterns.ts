@@ -5,6 +5,7 @@ import { visiblePatterns, type PatternPickup } from '@waterfallsim/studio/scene/
 import { ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 import type { WaveGrid } from '@waterfallsim/studio/graphics/solver'
 import foamState from './foam-state.wgsl'
+import wakeShader from './lab-wake.wgsl'
 import reaction from './wet-patterns.wgsl'
 import meter from './pattern-meter.wgsl'
 
@@ -19,7 +20,7 @@ function describe(device: GPUDevice) {
     ],
   })
   const layout = device.createPipelineLayout({ bindGroupLayouts: [group] })
-  const module = device.createShaderModule({ label: 'Wet patterns', code: foamState + reaction })
+  const module = device.createShaderModule({ label: 'Wet patterns', code: wakeShader + foamState + reaction })
   const step = (entryPoint: string): GPUComputePipelineDescriptor => ({
     layout,
     compute: { module, entryPoint },

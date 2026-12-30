@@ -11,7 +11,7 @@ struct Step {
   bubble: vec4f, // gas feed, liquid retained per step, breaking, renewal
   surface: vec4f, // splash feed, wave speed, vortex draw, wet foam mix
   vortex: vec4f, // position, radius and tangential speed
-  fallNotches: vec4f,
+  dividerOrEddies: vec4f, // lab.x selects per-step return currents instead of dividers
   rockLand: array<vec4f, 3>,
 }
 
@@ -27,6 +27,9 @@ struct FrameForcing {
   beads: vec4f, // whole blocks of those flights, the time after the last step
   world: vec4f, // topology, struck rock, evaporation and rainfall rates
   strikes: array<vec4f, 8>,
+  lab: vec4f,
+  dividers: vec4f,
+  rockWake: vec4f,
 }
 
 @group(0) @binding(5) var<uniform> frame: FrameForcing;
@@ -104,6 +107,8 @@ fn drift(p: vec2i, center: vec2f, coord: vec2f, q: vec2f, radius: f32, t: f32, f
       u.vortex,
       u.surface.z,
       u.surface.w,
+      select(vec4f(0.), u.dividerOrEddies, frame.lab.x > 0.),
+      frame.rockWake,
     );
   let cells = travel * (u.hydraulics.y * u.mesh.y * u.mesh.x / u.extent.x);
   // Give the center at least 5% of the weight even on the finest grid.
@@ -158,7 +163,8 @@ fn integrate(@builtin(global_invocation_id) gid: vec3u) {
   let flow = u.forcing.y;
   let q = landing(coord, u.input.y, u.input.z, u.input.w, u.span, u.axis);
   let radius = landingRadius(u.input.z, u.input.w, u.span);
-  let lane = impactLane(q, radius, u.axis, u.ribbons, u.jets.y, u.fallNotches);
+  let dividers = select(u.dividerOrEddies, frame.dividers, frame.lab.x > 0.);
+  let lane = impactLane(q, radius, u.axis, u.ribbons, u.jets.y, dividers);
   let pulse = landingPulse(coord.x, lane.x, t);
   let across = lane.x - .17 * u.hydraulics.w * pulse.x;
   let main =

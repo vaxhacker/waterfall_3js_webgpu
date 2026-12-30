@@ -18,6 +18,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { definedApps } from './src/ui/apps'
+      export { stokesPresets } from './src/sim/stokes'
       export { revealInstrument } from './src/ui/instrument-jump'
       export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
       export { appNotes } from './src/ui/app-notes'
@@ -98,6 +99,25 @@ test('a new app is in the catalog, the menu, search and the notes', () => {
       .ids.includes('trial'),
   )
   assert.deepEqual(m.findApps('zeppelin').ids, ['trial'])
+})
+
+test('Mr. Stokes keeps all six current controls local to its Water app and off by default', () => {
+  const app = m.definedApps.find(({ id }) => id === 'stokes')
+  assert.equal(m.appDirectory.stokes.title, 'Mr. Stokes')
+  assert.ok(m.findApps().groups.flat().find(({ label }) => label === 'Water').ids.includes(app.id))
+  for (const term of ['Mr. Stokes', 'Navier Stokes', 'rock wake', 'bioluminescence'])
+    assert.ok(m.findApps(term).ids.includes(app.id), term)
+  const keys = ['labEddy', 'labFloor', 'labWake', 'labMist', 'labSheet', 'stokesLight']
+  assert.deepEqual(new Set(app.keys), new Set(keys))
+  assert.equal(m.sceneActivity(app.id, m.defaults), '')
+  for (const key of keys) {
+    assert.equal(m.defaults[key], 0, key)
+    assert.deepEqual(m.settingPlace(key, m.defaults), { window: 'apps', app: app.id, name: 'Mr. Stokes' }, key)
+    assert.equal(m.sceneActivity(app.id, { ...m.defaults, [key]: 1 }), 'Current study', key)
+  }
+  for (const { name, patch } of m.stokesPresets)
+    assert.deepEqual(new Set(Object.keys(patch)), new Set(keys), name)
+  assert.deepEqual(m.stokesPresets[0].patch, Object.fromEntries(keys.map(key => [key, 0])))
 })
 
 test('Farbank is searchable under Water and owns the mistfall and riverbank fog', () => {

@@ -223,7 +223,7 @@ if (process.env.CASCADE_DAWN)
           let q=landing(at,g.jetFlight.x,1.,0.,g.impactSpan,g.impactAxis);
           let width=landingRadius(1.,0.,g.impactSpan);
           let v=foamCurrent(at,q,g.eye.w,1.,g.impactAxis.xy,vec2f(width,g.impactAxis.z),
-                            g.raft.y,0.,vec4f(0.),0.,1.);
+                            g.raft.y,0.,vec4f(0.),0.,1.,g.labEddies[0],g.labWake);
           result[i+2u]=vec4f(v,currentLace(at,v,vec2f(0.),q,width,1.));
           if(id.y==127u){
             let dx=vec4f(1.,0.,0.,0.);
@@ -341,13 +341,22 @@ if (process.env.CASCADE_DAWN)
         flow: 10.5, fallDelay: 0, pulse: 0, fallDirection: 1, freeze: 0, riverEnabled: false,
         current: 0, whirlSpeed: 0, foamCurl: 1.6, foamDrift: 1, waterfallShape: 'Horseshoe',
       }
-      const current = m.dyeCurrent({ ...s, ...patch }, sim.transit, .31)
-      const field = await run(patch)
-      for (let y = 0; y < resolution - 1; y += 7) for (let x = 0; x < resolution; x += 5) {
-        const i = 12 * (y * resolution + x)
-        const { vx, vz } = current.velocity(x / 32 - 2, y / 32 - 1)
-        close(field[i + 8], vx, .0001)
-        close(field[i + 9], vz, .0001)
+      let original
+      for (const labEddy of [0, 1, 2, 0]) {
+        const state = { ...patch, labEddy }
+        const current = m.dyeCurrent({ ...s, ...state }, sim.transit, .31)
+        const field = await run(state)
+        let deviation = 0
+        for (let y = 0; y < resolution - 1; y += 7) for (let x = 0; x < resolution; x += 5) {
+          const i = 12 * (y * resolution + x)
+          const { vx, vz } = current.velocity(x / 32 - 2, y / 32 - 1)
+          close(field[i + 8], vx, .0001)
+          close(field[i + 9], vz, .0001)
+          if (original) deviation += Math.abs(field[i + 8] - original[i + 8]) + Math.abs(field[i + 9] - original[i + 9])
+        }
+        if (!original) original = field
+        else if (labEddy) assert.ok(deviation > 1, 'moving eddies change the sampled current')
+        else assert.equal(deviation, 0, 'disabling motion restores the original velocities')
       }
       for (const boundary of [0.5 / 1.1, 1 / 1.1]) {
         const before = await run({}, boundary - 1e-6)
@@ -400,4 +409,38 @@ test('waves upload film rates separately from the steps and reuse them until the
     bed.destroy()
   }
   assert.equal(device.log.live, 0)
+})
+
+test('eddy uniforms use substep time and keep the sheet dividers when switching drivers', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({ liquid: 'Water', liquidMix: 0 })
+  try {
+    const cuts = Float32Array.from([.57, 140 / 360, .72, .51])
+    const states = new Map()
+    for (const labEddy of [0, 1, 2, 0]) {
+      const state = { ...s, labEddy, fallIrregularity: 57, fallNotch: 140, fallFray: 72, fallTrickle: 51 }
+      sim.time = 2.5
+      device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, state, 3)
+      const frames = device.log.uniforms
+      const steps = frames.find(u => u.length >= 3 * 64 && u.length % 64 === 0 && u[4] > 2.47 && u[4] <= 2.5)
+      assert.ok(steps)
+      const current = readGlobal(frames.find(u => u.length === globalsLength), 'labEddies')
+      const last = steps.slice(-16, -12)
+      if (labEddy) {
+        const extra = frames.find(u => u.length === 12 && u[0] === labEddy)
+        assert.deepEqual(extra.slice(4, 8), cuts)
+        assert.deepEqual([...last], current.slice(0, 4))
+        assert.notDeepEqual(steps.slice(48, 52), last)
+        assert.notDeepEqual(states.get(1), last)
+        states.set(labEddy, last)
+      } else {
+        assert.deepEqual(last, cuts)
+        assert.ok(current.every(v => v === 0))
+      }
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
 })

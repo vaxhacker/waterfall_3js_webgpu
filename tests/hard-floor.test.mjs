@@ -409,3 +409,46 @@ test('floating debris travels with the channel and stops spawning at full freeze
   tick(sim, { ...s, freeze: 100 }, Math.round(1 / m.STEP))
   assert.equal(crates().length, 1)
 })
+
+test('shallow dye follows discharge through wet cells and waits for the floor to refill', () => {
+  const sim = new m.Simulation()
+  const floor = sim.syncFloor({ ...still, basin: 24 })
+  const marker = { x: -1, z: 1 }
+  floor.moveMarker(marker, 1)
+  assert.deepEqual(marker, { x: -1, z: 1 })
+
+  const fill = depth => {
+    for (let k = 0; k < floor.cells.length; k += 4) {
+      floor.cells[k + 1] = depth
+      floor.cells[k + 2] = 2 * depth
+      floor.cells[k + 3] = -depth
+    }
+  }
+  fill(.125)
+  const field = floor.cells.slice()
+  floor.moveMarker(marker, .2)
+  assert.ok(Math.hypot(marker.x + .6, marker.z - .8) < 1e-6)
+  assert.deepEqual(floor.cells, field, 'markers never feed momentum back into the grid')
+  const stopped = { ...marker }
+  fill(0)
+  floor.moveMarker(marker, .2)
+  assert.deepEqual(marker, stopped)
+  fill(.25)
+  floor.moveMarker(marker, .2)
+  assert.ok(Math.hypot(marker.x + .2, marker.z - .6) < 1e-6)
+})
+
+test('shallow dye cannot cross a wall even with a long step and a wet display field', () => {
+  const sim = new m.Simulation()
+  sim.terrain = { at: x => Math.abs(x) < .3 ? 1 : -1 }
+  const floor = sim.syncFloor({ ...still, basin: 24 })
+  for (let k = 0; k < floor.cells.length; k += 4) {
+    floor.cells[k + 1] = .125
+    floor.cells[k + 2] = .75
+  }
+  floor.displayField()
+  const marker = { x: -1, z: 2 }
+  floor.moveMarker(marker, 1)
+  assert.ok(marker.x > -1 && marker.x <= -.3)
+  assert.equal(marker.z, 2)
+})

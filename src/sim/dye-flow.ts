@@ -5,6 +5,7 @@ import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/discharge'
 import { dyeCurrent, type DyeCurrent, type DyeLanding } from '@waterfallsim/studio/scene/dye-current'
 import { airTime, fallTime, LIP } from '@waterfallsim/studio/scene/nappe'
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import type { HardFloor } from '@waterfallsim/studio/scene/hard-floor'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
@@ -186,11 +187,11 @@ export class DyeFlow {
     this.hit = 0
     return true
   }
-  advance(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain) {
+  advance(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain, floor?: HardFloor) {
     if (!this.started && s.dyeLead) this.prime(s, time - dt, bed, false, transit.coilLead(s))
-    this.step(s, transit, time, dt, bed)
+    this.step(s, transit, time, dt, bed, floor)
   }
-  private step(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain) {
+  private step(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain, floor?: HardFloor) {
     this.hit = 0
     if (!s.dyeEnabled || !s.riverEnabled || s.dyeHold || s.freeze >= 100) return
     this.level = this.level < 0.0001 ? 0 : this.level * Math.exp(-dt / 0.135)
@@ -205,7 +206,8 @@ export class DyeFlow {
     this.pulse = (this.pulse + dt / s.dyeInterval) % 1
     if (!this.rows.length) return
 
-    const water = dyeCurrent(s, transit, time)
+    const water = dyeCurrent(s, transit, time, undefined, bed)
+    const floorDye = s.hardFloor && (s.labFloor ?? 0) > 0
     this.landing = s.dyeCurls ? water.landing() : undefined
     const rate = s.fallDirection / airTime(s)
     // Dye goes up with the threads that boil away, the same ones in each row.
@@ -260,7 +262,12 @@ export class DyeFlow {
               p.z = f(next < 0 ? Math.min(0, stationVelocity(s, 0, p.x, speed, reach).advance) * (next / rate) : next)
             }
           }
-          if (p.stage === 1) drift(p, s, water, left, bed)
+          if (p.stage === 1) {
+            // A lead-in has no historical depth field. Wait at the foot
+            // of the sheet until the next physical tick supplies one.
+            if (floorDye) floor?.moveMarker(p, left * water.scale)
+            else drift(p, s, water, left, bed)
+          }
           if (p.stage !== 2) wet = true
         }
       if (wet) {

@@ -571,6 +571,8 @@ export const globalOffset = {
   bankMist: 4484,
   bankPool: 4488,
   mistfallPool: 4492,
+  labEddies: 4496,
+  labWake: 4516,
 } as const
 
-export const frameRoom = 4496
+export const frameRoom = 4520

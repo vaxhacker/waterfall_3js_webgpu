@@ -3,6 +3,10 @@ import { sheetWind } from '@waterfallsim/studio/scene/decompression'
 import { envelope, poolFeed, poolTravel, type CascadeTransit } from '@waterfallsim/studio/scene/cascade'
 import { designerUniforms } from '@waterfallsim/studio/scene/designer'
 import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { labEddy, writeEddyRow } from '@waterfallsim/studio/scene/lab-eddy'
+import { labWake, wakeVelocity } from '@waterfallsim/studio/scene/lab-wake'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 import { fallTime } from '@waterfallsim/studio/scene/nappe'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { syrupDrag, syrupFoot, syrupSwing } from '@waterfallsim/studio/scene/syrup'
@@ -18,7 +22,13 @@ export type DyeLanding = Float32Array<ArrayBuffer>
 /** Invert landing() at the center of pressure and apply the designer's
  * folds from sculptFall(). Use the wave solver's delayed discharge,
  * curved lip, helical axis, pleats and width. */
-export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, { foamDrift, foamFilm }: Pick<Settings, 'foamDrift' | 'foamFilm'> = s) {
+export function dyeCurrent(
+  s: Settings,
+  transit: CascadeTransit,
+  time: number,
+  { foamDrift, foamFilm }: Pick<Settings, 'foamDrift' | 'foamFilm'> = s,
+  terrain?: Terrain,
+) {
   const shape = designerUniforms(s)
   const [half, arc, broad, step, ax, az, depth, reach] = landingShape(s, shape)
   const q = riverFlow(s)
@@ -37,10 +47,15 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
   const { foamCurl, current, whirlX, whirlZ, whirlRadius } = s
   // The same two shoulder rolls as foam-state.wgsl. Compute their
   // centers and radii once per step for all the landed pigment.
+  const amount = labEddy(s)
+  const motion = amount && roll && foamCurl ? new Float32Array(4) : undefined
+  if (motion) writeEddyRow(motion, 0, time, amount)
+  const wake = s.labWake ? labWake(s, terrain, poolStage(s, time)) : undefined
   const shoulder = (side: number) => {
-    const surge = Math.sin(1.73 * time + side * 1.94)
+    const surge = motion ? motion[side + 1]! : Math.sin(1.73 * time + side * 1.94)
+    const b = motion ? motion[side + 2]! : 1.02 + .26 * Math.sin(1.17 * time + side)
     const radius = Math.max(.14, Math.min(.39 * span, .72 * depth)) * (1 + .13 * surge)
-    return { a: side * (.84 + .08 * surge), b: 1.02 + .26 * Math.sin(1.17 * time + side), radius, side }
+    return { a: side * (.84 + .08 * surge), b, radius, side }
   }
   const shoulders = roll && foamCurl ? [shoulder(-1), shoulder(1)] : []
   const swing = syrupSwing(s, transit.cycles, transit.coilLead(s))
@@ -95,6 +110,7 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
         vx -= force * (whirl.speed * rz + whirl.draw * rx)
         vz += force * (whirl.speed * rx - whirl.draw * rz)
       }
+      if (wake?.[2]) return wakeVelocity(px, pz, scale * vx, scale * vz, wake)
       return { vx: scale * vx, vz: scale * vz }
     },
   }

@@ -4,13 +4,14 @@ import { dyeCurrent } from '@waterfallsim/studio/scene/dye-current'
 import { poolPatterns, waterLayers } from '@waterfallsim/studio/scene/layer-clocks'
 import { fallTime } from '@waterfallsim/studio/scene/nappe'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 import { landingShape } from '@waterfallsim/studio/scene/whitewater'
 
 /** The current that the pool gives everything on it, in metres a second, and
  * where the falls land in it. It is the current of the dye and the foam. How
  * readily foam drifts and holds together belongs to the foam, so both are 1. */
-export function poolFlow(s: Settings, transit: CascadeTransit, time: number) {
-  const { velocity, land } = dyeCurrent(s, transit, time, { foamDrift: 1, foamFilm: 1 })
+export function poolFlow(s: Settings, transit: CascadeTransit, time: number, terrain?: Terrain) {
+  const { velocity, land } = dyeCurrent(s, transit, time, { foamDrift: 1, foamFilm: 1 }, terrain)
   return { velocity, land }
 }
 export type PoolFlow = ReturnType<typeof poolFlow>

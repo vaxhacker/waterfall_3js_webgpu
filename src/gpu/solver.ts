@@ -10,6 +10,9 @@ import { sheetWind } from '@waterfallsim/studio/scene/decompression'
 import { designerUniforms, dividerUniforms } from '@waterfallsim/studio/scene/designer'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
 import { riverFlow } from '@waterfallsim/studio/scene/environment'
+import { labEddy, writeEddyRow } from '@waterfallsim/studio/scene/lab-eddy'
+import { labWake } from '@waterfallsim/studio/scene/lab-wake'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
 import { inBlocks } from '@waterfallsim/studio/scene/long-clock'
 import { airTime, fallTime } from '@waterfallsim/studio/scene/nappe'
@@ -25,6 +28,7 @@ import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
 import { landingShape } from '@waterfallsim/studio/scene/whitewater'
 import fallClock from './fall-clock.wgsl'
 import foamState from './foam-state.wgsl'
+import wakeShader from './lab-wake.wgsl'
 import { ImpactSchedule } from '@waterfallsim/studio/graphics/impact-schedule'
 import landingShader from './landing.wgsl'
 import { RainContacts } from '@waterfallsim/studio/graphics/rain-contacts'
@@ -32,7 +36,7 @@ import { ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 import silver from './silver.wgsl'
 import waveShader from './waves.wgsl'
 
-const code = fallClock + landingShader + foamState + silver + waveShader
+const code = fallClock + landingShader + wakeShader + foamState + silver + waveShader
 
 const STRIDE = 256
 // Common jet parameters and topology follow all dynamic step slots. The wave kernel
@@ -40,7 +44,8 @@ const STRIDE = 256
 const metalOffset = MAX_STEPS * STRIDE
 const metalBytes = 48
 const topologyBytes = 16 + 128 // the world, then eight strikes
-const sharedBytes = metalBytes + topologyBytes
+const labBytes = 3 * 16 // enable flag, sheet divider settings and wake
+const sharedBytes = metalBytes + topologyBytes + labBytes
 const STEP_FLOATS = 64 // Sixteen vec4s in waves.wgsl
 // A resolution change or a second stage needs fresh wave storage, but the
 // integration shader and its dynamic-offset layout are identical.
@@ -80,6 +85,7 @@ export class WaveGrid {
   private readonly params: GPUBuffer
   private readonly topology = new Float32Array(topologyBytes / 4)
   private readonly metal = new Float32Array(metalBytes / 4)
+  private readonly lab = new Float32Array(labBytes / 4)
   private readonly pipeline: GPUComputePipeline
   private readonly groups: GPUBindGroup[]
   private readonly values = new Float32Array((MAX_STEPS * STRIDE) / 4)
@@ -140,6 +146,7 @@ export class WaveGrid {
     land?: Float32Array,
     strikes?: Float32Array,
     { behind, held } = freeMetal,
+    terrain: Terrain | undefined = sim.terrain,
   ) {
     if (!steps) return
     const sub = solverSteps(s, this.n)
@@ -235,6 +242,17 @@ export class WaveGrid {
       ])
       this.device.queue.writeBuffer(this.params, metalOffset, this.metal)
     }
+    // At zero both experiments retain the original 64 floats, including
+    // the divider row. Active eddies use its space for per-substep motion.
+    // Save the dividers once in the constant part of the same binding.
+    const amount = labEddy(s)
+    const wake = s.labWake
+    if (amount || wake || this.lab[0] || this.lab[10]) {
+      this.lab[0] = amount
+      this.lab.set(this.values.subarray(48, 52), 4)
+      this.lab.set(labWake(s, terrain, poolStage(s, sim.time)), 8)
+      this.device.queue.writeBuffer(this.params, metalOffset + metalBytes + topologyBytes, this.lab)
+    }
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)
     let flow = 0
@@ -256,6 +274,7 @@ export class WaveGrid {
         flow = (sim.transit.discharge(steps - 1 - tick, travel > 1) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
+      if (amount) writeEddyRow(this.values, offset + 48, time, amount)
       this.values[offset + 7] =
         sim.works?.active && !s.hardFloor
           ? poolTide(s, time) + sim.works.stage(steps - 1 - Math.floor(i / sub), ((i % sub) + 1) / sub)

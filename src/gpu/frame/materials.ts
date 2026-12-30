@@ -51,7 +51,8 @@ export function writeMaterials(u: FrameWriter, scene: FrameScene, options: Mater
   const { mask, mix, effect, fallback, shape, optics, fans, carried } = options
   const { transit } = scene.timing
   u.row('materials', mask, (mix?.feather ?? 0) / 100, (mix?.warp ?? 0) / 100, (mix?.swirl ?? 0) / 100)
-  u.row('finishDetail', s.relief, s.microDetail, s.penumbra, 0)
+  const foldAir = s.labSheet ?? 0
+  u.row('finishDetail', s.relief, s.microDetail, s.penumbra, foldAir)
   u.row('masonry', s.courseHeight, s.ruinWear, s.monumentGold, s.terracePaint)
   u.row('skyGrade', s.skyContrast, s.skySaturation, s.skyBlur, fallback)
   u.row('julia', s.juliaBypass ? 0 : s.julia, s.juliaX, s.juliaY, s.juliaZoom)

@@ -1473,6 +1473,16 @@ fn ribbonSpray(cover: f32, gap: f32, age: f32, parcel: f32, water: f32) -> f32 {
   return mix(cover, 1., .95 * near * drift * water);
 }
 
+// An airborne fold carries a patch of whitewater with it. Keep the feed
+// and splash ends unchanged. The envelope peaks at half air by volume,
+// where the existing clear core and aerated skin are both visible.
+fn foldFront(front: f32, ridge: f32, t: f32, gas: f32, strength: f32) -> f32 {
+  let free = smoothstep(.026, .34, t) * (1. - smoothstep(.84, 1., t));
+  let contrast = 4. * gas * (1. - gas);
+  let crest = smoothstep(-.29, .29, ridge);
+  return mix(front, crest, .84 * free * contrast * strength);
+}
+
 fn fallingSheet(
   r: Ribbon,
   track: f32,
@@ -1646,12 +1656,23 @@ fn sheetUnbroken(
   let inSheet = photoWater && r.layer < .5;
   let tip = smoothstep(.835 + .103 * clump, 1.004, t);
   let bank = smoothstep(.24, .495, abs(r.coords.x));
-  // A sheet entrains air as it accelerates. Carry the broad, opaque
-  // lobes with the streaks instead of stamping stationary stripes on top.
-  let airField = g.entrain.y * ((front - .5) * .88 + .28 * (swirl - .5) + .24 * (clump - .5));
+  // The same source and flight lane drive the mesh, bubbles and cataract
+  // highlights. Share the two ridge texture samples across the last two.
+  let clearJet = clearJetAt(t);
+  var ridge = vec3f(0.);
+  var airFront = front;
+  if (photoWater) {
+    ridge = waterRidge(r.source.y, lane);
+    if (g.finishDetail.w > 0. && inSheet && r.source.x < .5 && r.ledge.x <= 0. && g.reveal.x != 1.) {
+      let choppy = sat(g.breakup.y * g.fallMotion.y * g.cascade.w) * visc;
+      let visible = (1. - smoothstep(.045, .54, footprint)) * (1. - clearJet) * openWater();
+      let strength = sat(g.finishDetail.w) * choppy * visible * smoothstep(.01, .1, discharge);
+      airFront = foldFront(front, ridge.x, t, section.y, strength);
+    }
+  }
+  let airField = g.entrain.y * ((airFront - .5) * .88 + .28 * (swirl - .5) + .24 * (clump - .5));
   let breakup = smoothstep(.035, .035 + g.entrain.x, t + airField);
   let whiten = sat(1.52 * section.y + .73 * airField);
-  let clearJet = clearJetAt(t);
   let entrained = (1. - .94 * clearJet) * mix(breakup, whiten, select(0., .76 * g.jetSection.w, photoWater));
   let opticalDepth =
     g.whitewater.y
@@ -1944,6 +1965,7 @@ fn sheetUnbroken(
         let sheet =
           cataract(
             r,
+            ridge,
             v,
             color,
             warpUV,

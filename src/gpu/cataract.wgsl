@@ -128,6 +128,7 @@ struct Cataract {
 
 fn cataract(
   v: Ribbon,
+  ridge: vec3f,
   view: vec3f,
   old: vec3f,
   uv: vec2f,
@@ -199,7 +200,6 @@ fn cataract(
   // Coarse pockets are carried into the impact fan. Smaller folds shear
   // along the lane clock, so the same roll acquires fine white threads.
   let phase = releaseLane(v.coords.y);
-  let ridge = waterRidge(v.source.y, phase);
   var run = .5;
   if (resolved > 0.) {
     let size = max(.62, sqrt(g.breakupFlow.w));

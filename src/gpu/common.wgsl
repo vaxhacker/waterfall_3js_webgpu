@@ -570,8 +570,10 @@ struct Globals {
   mistfall: vec4f, // density, descent speed, lip width multiplier, runout in metres
   mistfallRoute: vec4f, // source across the lip, lateral aim, throw in metres, directed
   bankMist: vec4f, // density on each bank, spread towards the centre and height
-  bankPool: vec4f, // lower bank widening and its start in metres
-  mistfallPool: vec4f, // sine and cosine of the heading across the pool, curl, spare
+  bankPool: vec4f, // bank width, start in metres, light from moving foam
+  mistfallPool: vec4f, // sine and cosine of the heading across the pool, curl, lab mist roll speed
+  labEddies: array<vec4f, 5>, // picture time then four earlier samples for rain contacts
+  labWake: vec4f, // experimental rock wake
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;

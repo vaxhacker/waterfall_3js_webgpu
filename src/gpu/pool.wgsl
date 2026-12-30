@@ -507,6 +507,8 @@ fn waveVertex(id: u32) -> Pool {
         g.whirl,
         g.funnel.y,
         g.bubbleSkin.x,
+        g.labEddies[0],
+        g.labWake,
       );
     foamVelocity = (carried - bank * dot(bank, carried)) * g.raft.x * (1. - g.ice.x) * g.syrup.x;
   }
@@ -854,7 +856,7 @@ fn foamPockets(q: vec2f, span: f32) -> vec2f {
 fn currentLace(p: vec2f, velocity: vec2f, micro: vec2f, q: vec2f, radius: f32, stream: f32) -> vec2f {
   let side = sign(q.x);
   let span = vec2f(radius, g.impactAxis.z);
-  let core = shoulderCore(span, side, g.eye.w);
+  let core = shoulderCore(span, side, g.eye.w, g.labEddies[0]);
   let d = (q - core.xy) * span;
   let r = d / core.z;
   let spin = side * exp(-.62 * dot(r, r)) * smoothstep(0., .42, abs(q.x));
@@ -2007,6 +2009,16 @@ fn poolFS(v: Pool) -> ZonePixel {
     paintedPool = neonPool(paintedPool, p, pixel);
   }
   var result = dyeLayer(paintedPool, Z_POOL, p, 1., surfaceSpeed, v.pos.xy, p.xz, pixel, true, foam * water);
+  // A filament of light on moving bubble fronts. Derive the shape from
+  // transported foam. Still water, ice and uncovered ground contribute zero.
+  if (g.bankPool.z > 0. && water > 0.) {
+    let activity = smoothstep(.08, 3.4, length(v.foamVelocity));
+    let air = sat(foam);
+    let filament = 4. * air * (1. - air);
+    let energy = g.bankPool.z * water * activity * (1. - g.ice.x);
+    let phosphor = mix(vec3f(.011, .17, 1.55), vec3f(.06, 2.1, 1.4), filament);
+    result += energy * (filament + .27 * air) * phosphor;
+  }
   // Post sees the depth of the bed and submerged curtain. Carry the
   // coverage of reflections, crust and foam in the fraction of water tag 1 so
   // those depths cannot cast streaks across the surface. Probes round to 1.
