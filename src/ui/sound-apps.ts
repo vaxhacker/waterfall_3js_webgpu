@@ -37,6 +37,11 @@ export const soundApps = [
     active: s => s.constellation?.beaconrock?.on ? 'Beacon Rock Radio' : '',
   }),
   defineApp({
+    id: 'slatequarry', group: 'Sound', element: 'slatequarry-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.slatequarry?.on ? 'Bedrock Beat Co.' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

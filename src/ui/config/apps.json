@@ -1373,5 +1373,16 @@
     ],
     "use": "Play prime numbers or Morse code through two percussion voices.",
     "lore": "A brass key taps a signal through the fog."
+  },
+  "slatequarry": {
+    "words": "waterfall instrument program four percussion engines with different sound every",
+    "glyph": "M3 4h8v7H3zM14 4h7v7h-7zM3 14h8v6H3zM14 14h7v6h-7z",
+    "tags": [
+      "audio",
+      "instrument",
+      "slatequarry"
+    ],
+    "use": "Program four percussion engines with a different sound on every hit.",
+    "lore": "Slabs of slate strike the quarry floor."
   }
 }
