@@ -1,8 +1,9 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
+import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
 import { defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
+import { openValue } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 // A transport tick changes the playhead without changing the programs.
@@ -38,7 +39,7 @@ export function devicePanel(
     return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
       const name = d.title + ' ' + field.label
-      const set = (v: number) => change({ [field.key]: v })
+      const set = (v: number) => change({ [field.key]: openValue(field, v, value) })
       if (field.choices) {
         const index = value - field.min
         return html`<label class="selector" title=${name}>
@@ -47,7 +48,15 @@ export function devicePanel(
             ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
             ${field.choices[index]}
           </span>
-          ${indexedSelect({ label: name }, field.choices, value, set, field.min)}
+          ${selectField(
+            { label: name },
+            field.choices.map((label, i) =>
+              field.reserved?.includes(field.min + i)
+                ? null
+                : html`<option value=${field.min + i} .selected=${field.min + i === value}>${label}</option>`,
+            ),
+            v => set(Number(v)),
+          )}
         </label>`
       }
       // A linear scale makes adjacent levels and numbered lanes easy to compare.
