@@ -224,21 +224,29 @@ export function createWorkstation(
       width: 1180,
       view: () => {
         const s = project.settings
-        const inputs = project.audioInputs()
+        const inputs = project.audioInputSources()
         const io = audioStripRouting(project)
         const strips = new Map(
-          mixerBuses.map(({ id }) => [
-            id,
-            {
-              name: project.audioLabel(id),
-              io: () => io(id),
-              routing: () => audioStripActions(project, id),
-              dryStart: !project.instruments.legacy,
-              input: inputs.get(id)?.join(' + ') ?? '',
-            },
-          ]),
+          mixerBuses.map(({ id }) => {
+            const sources = inputs.get(id) ?? []
+            const first = sources[0]
+            let summary = first?.label ?? ''
+            if (sources.length > 1) summary += ' +' + (sources.length - 1)
+            else if (first?.channel) summary += ' · MIDI ' + String(first.channel).padStart(2, '0')
+            return [
+              id,
+              {
+                name: project.audioLabel(id),
+                io: () => io(id, !!first),
+                routing: () => audioStripActions(project, id),
+                dryStart: !project.instruments.legacy,
+                input: sources.map(source => source.title).join(' + '),
+                summary,
+              },
+            ] as const
+          }),
         )
-        return html`<sound-mixer ${ref(sound)} externalTransport .audioStrips=${strips} .channelNames=${project.audioNames}
+        return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .clearPrint=${clearPrint} .save=${save}></music-audio-print>

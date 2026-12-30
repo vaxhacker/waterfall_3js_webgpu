@@ -1227,6 +1227,7 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
   const {MusicProject} = await loadStudio()
   const project = new MusicProject()
   try {
+    assert.equal(project.audio.haptics,undefined)
     assert.equal(project.receiver.channel,0)
     assert.equal(project.sampler.routing.channel,0)
     assert.deepEqual(project.routedStrips(),[])
@@ -1249,7 +1250,13 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     project.receive('Wf33',3)
     project.routeAudio(3,'Drone')
     assert.deepEqual([...project.audioInputs()],[['Drone',['MIDI 03 · WF-33']]])
+    project.sequence.renameChannel(3,'Keys + lead · stage')
+    assert.deepEqual(project.audioInputSources().get('Drone'),[
+      {title:'MIDI 03 · Keys + lead · stage · WF-33',label:'WF-33',channel:3},
+    ])
+    project.sequence.renameChannel(3,'')
     project.sampler.route({channel:3})
+    assert.equal(project.audioInputSources().get('Drone').length,2)
     assert.deepEqual(project.audioInputs().get('Drone'),['MIDI 03 · WF-33','MIDI 03 · Sampler'])
     project.routeAudio(3,'off')
     assert.equal(project.destination(3,'Wf33'),undefined)

@@ -411,7 +411,7 @@ export class ControllerStudio extends LitElement {
         <button aria-pressed=${this.feedbackOpen} @click=${() => {
           this.cancel()
           this.feedbackOpen = !this.feedbackOpen
-        }}>${this.feedbackOpen ? 'Bindings' : 'Haptics & sound'}</button>
+        }}>${this.feedbackOpen ? 'Bindings' : d.host?.haptics === false ? 'Sound cues' : 'Haptics & sound'}</button>
       </aside>`}
     </div>`
   }
@@ -493,7 +493,7 @@ export class ControllerStudio extends LitElement {
     const status = hid ? d.triggers.haptics.active ? 'USB haptics' : 'DualSense feedback' :
       output?.mode === 'trigger-rumble' ? 'Grip and trigger rumble' :
       output?.mode ? 'Standard vibration' : output ? 'No rumble reported by this browser.' : 'Saved settings for gamepads'
-    return keyed(port, html`<pad-controls .external=${!!d.host} .program=${this.program} .feedback=${feedback}
+    return keyed(port, html`<pad-controls .soundOnly=${d.host?.haptics === false} .external=${!!d.host} .program=${this.program} .feedback=${feedback}
       .extended=${extended} .status=${status} .canChoose=${!!output && !this.monitoring && !d.learn}
       .sound=${audio?.status} .soundOn=${!!audio?.active} .busy=${!!audio?.busy}
       @pad-dial-change=${({ detail }: CustomEvent) => {

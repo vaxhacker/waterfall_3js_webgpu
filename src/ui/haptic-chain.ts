@@ -38,7 +38,7 @@ export class HapticChain extends LitElement {
     RackConnection.provide(this, () => this.view)
     this.addEventListener('tune', e => {
       e.stopPropagation()
-      this.audio?.haptics.tune((e as CustomEvent<Partial<HapticSettings>>).detail)
+      this.audio?.haptics?.tune((e as CustomEvent<Partial<HapticSettings>>).detail)
     })
     for (const name of ['get-chain', 'focus-mix', 'map-lfo', 'get-audio', 'pin-setting'])
       this.addEventListener(name, e => e.stopPropagation())

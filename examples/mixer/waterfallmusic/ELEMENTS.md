@@ -9,6 +9,18 @@ Use a TypeScript-aware bundler with Lit and the SDK peers installed. The
 Constellation surfaces use the Studio wordmark and note helpers. They do
 not open the desktop or create a project.
 
+## Embed the mixer
+
+The Studio `sound-mixer` element reads a boolean `.haptics` property. Pass
+`.haptics=${false}` to hide the H channel and its sends. Input labels and
+routing stay independent of that choice. The property controls the view.
+WaterfallMusic also sets `haptics: false` on its controller host and in its
+`FallsAudio` options so a saved preset cannot turn the motors back on.
+
+For a routed strip, pass the full `input` description and an optional short
+`summary` alongside its `name`. A name like “Keys + lead” is one name.
+The host counts sources from its routes before formatting the summary.
+
 ## Two independent instruments
 
 Give each panel a shadow root so its SVG references and styles stay local.

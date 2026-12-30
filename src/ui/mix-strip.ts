@@ -20,7 +20,7 @@ import '@waterfallsim/studio/ui/stereo-meter'
 import '@waterfallsim/studio/ui/device-power'
 import styles from './styles/mix-strip.css'
 
-export type AudioStripLabel = { name: string; input: string }
+export type AudioStripLabel = { name: string; input: string; summary?: string }
 type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
 const feeds = ['Pan','TapeA','TapeB'] as const
@@ -37,8 +37,8 @@ export class MixStrip extends SettingsPanel {
     // The host refreshes its routing map on meter ticks. The slotted menus
     // update in the host. Only a different label needs to repaint this strip.
     audioStrip: { attribute: false, hasChanged: (a?: AudioStripLabel, b?: AudioStripLabel) =>
-      a?.name !== b?.name || a?.input !== b?.input },
-    localRoutes: { type: Boolean }, mapping: { state: true },
+      a?.name !== b?.name || a?.input !== b?.input || a?.summary !== b?.summary },
+    haptics: { attribute: false }, localRoutes: { type: Boolean }, mapping: { state: true },
     horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
     otherReader: { attribute: false }, otherScene: {},
     reader: { attribute: false }, scene:{attribute:false}, base:{attribute:false},
@@ -48,6 +48,7 @@ export class MixStrip extends SettingsPanel {
   declare channelNumber?: number
   declare channelName?: string
   declare audioStrip?: AudioStripLabel
+  declare haptics?: boolean
   declare localRoutes?: boolean
   private declare mapping: Parameter | undefined
   declare track: TrackId
@@ -165,8 +166,7 @@ export class MixStrip extends SettingsPanel {
       if(!busAudible(s,id))return 'Other solo'
       const input=this.audioStrip.input
       if(!input)return 'Empty'
-      const names=input.split(' + ')
-      return names[0]!.split(' · ')[0] + (names.length>1?' +'+(names.length-1):'')
+      return this.audioStrip.summary ?? input
     }
     if(!this.strip || !sourceOn(s,this.strip))return 'Source off'
     if(!busAudible(s,id))return 'Other solo'
@@ -214,9 +214,9 @@ export class MixStrip extends SettingsPanel {
         .sampleRate=${this.sampleRate}></strip-tone>`) : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         (strip?feeds:returns).map(mode=>this.fader(mode))}
-        ${strip ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
+        ${strip && this.haptics !== false ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
         : strip ? html`<div class="sends">${this.send(strip, 'TapeA')}${this.send(strip, 'TapeB')}
-          <haptic-send compact .bus=${strip.id}></haptic-send></div>` : nothing}
+          ${this.haptics === false ? nothing : html`<haptic-send compact .bus=${strip.id}></haptic-send>`}</div>` : nothing}
       ${this.horizontal || id!=='Master' ? html`<span class="status" title=${this.audioStrip?.input || nothing}>${this.otherScene && status === 'Source off' ? 'Off here' : status}${this.light(name)}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}

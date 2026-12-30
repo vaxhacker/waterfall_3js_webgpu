@@ -114,7 +114,7 @@ When two or more inputs are armed, **Print all armed inputs** captures the same 
 
 In **Audio Mixer**, each numbered strip has **Audio From**, **Monitor** and **Audio To**. The status above the input shows what feeds the strip. Direct outputs from instruments and other strips are independent of the monitor controls. Change the source’s **Audio To** to move it. Use × in the receiving strip’s signal chain to disconnect an input or return a grouped strip to Main.
 
-For a parallel copy, choose a strip in **Audio From**, select a tap and set **Monitor** to **In**. The source keeps its original destination. Two dry paths to Main will sum, so try a fully wet insert on the receiving strip. **Off** disables monitoring and **No Input** clears the tap.
+For a parallel copy, choose a strip in **Audio From**, select a tap and set **Monitor** to **In**. The source keeps its original destination. Two dry paths to Main will sum, so try a fully wet insert on the receiving strip. **Off** disables monitoring. Clear the tap with **No Input**. When a direct signal is still arriving, the empty tap reads **No tap** and the strip keeps showing its source.
 
 Use **Undo input** for the last input move. **Undo strip routing** covers the last group, listen or return mode edit. Feedback paths are disabled. Reset strip restores the mix and keeps the route. New numbered strips start with both sends off.
 
@@ -230,6 +230,8 @@ Switching PAN•FORD, WF-33, WF-2080 or Leaky Pipe on leaves the mix intact.
 If a part is silent, check its Mixer mute, fader, solo and returns.
 
 ## KEYBINDINGZ
+
+WaterfallMusic accepts controller input and can play speaker cues. It leaves the vibration motors and adaptive triggers off, even when you recall a controller preset. The H channel and vibration sends live in WaterfallSim.
 
 With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mixer** and the 1 and 2 keys toggle mute on the corresponding MIDI channels. The **Two hands** gamepad program controls pan and volume on those channels. **Crossfade** trades volume between them. Keyboard and controller transport bindings work while **MIDI Mixer** is visible, unfolded and in front.
 

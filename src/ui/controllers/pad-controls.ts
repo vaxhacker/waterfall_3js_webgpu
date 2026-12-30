@@ -25,9 +25,10 @@ export function setDial(p: Program, key: Key, value: number) {
 
 export class PadControls extends LitElement {
   static override properties = {
-    external:{ type:Boolean }, program:{ attribute:false }, feedback:{ type:Boolean }, extended:{ type:Boolean },
+    soundOnly:{ type:Boolean }, external:{ type:Boolean }, program:{ attribute:false }, feedback:{ type:Boolean }, extended:{ type:Boolean },
     canChoose:{ type:Boolean }, status:{}, sound:{}, soundOn:{ type:Boolean }, busy:{ type:Boolean },
   }
+  declare soundOnly: boolean
   declare external: boolean
   declare program: Program
   declare feedback: boolean
@@ -42,7 +43,7 @@ export class PadControls extends LitElement {
     .dials { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:10px 4px; background:linear-gradient(#233740,#15242b); }
     .detail { display:grid; gap:10px; padding:12px; border-top:1px solid var(--rim); }
     .detail .dials { border-radius:7px; }
-    .detail .extra { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .detail .sound, .detail .extra { grid-template-columns:repeat(2,minmax(0,1fr)); }
     strong { font-size:13px; color:var(--mint); }
     .row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-size:12px; }
     .row label { display:flex; align-items:center; gap:6px; }
@@ -66,12 +67,14 @@ export class PadControls extends LitElement {
       ${this.dial('zone')}${this.dial('move')}${this.dial('look')}${this.dial('curve')}${this.dial('trigger')}
     </div>`
     return html`<section class="detail">
-      <strong>Haptics & sound</strong>
-      <small>${this.status}</small>
-      <div class="dials">${this.dial('vibration')}${this.dial('spray')}${this.dial('impact')}${this.dial('pulse')}${this.dial('speaker')}</div>
+      ${this.soundOnly ? html`<strong>Sound cues</strong>
+        <div class="dials sound">${this.dial('speaker')}${this.dial('pulse')}</div>` :
+        html`<strong>Haptics & sound</strong>
+          <small>${this.status}</small>
+          <div class="dials">${this.dial('vibration')}${this.dial('spray')}${this.dial('impact')}${this.dial('pulse')}${this.dial('speaker')}</div>`}
       <div class="row"><label><input type="checkbox" .checked=${this.program.sense.beat}
-        @change=${(event: Event) => emit(this,'pad-beat',(event.target as HTMLInputElement).checked)}> Pulse on the beat</label></div>
-      ${this.extended ? html`<div class="dials extra">${this.dial('sensitivity')}${this.dial('resistance')}</div>` : nothing}
+        @change=${(event: Event) => emit(this,'pad-beat',(event.target as HTMLInputElement).checked)}> ${this.soundOnly ? 'Sound on the beat' : 'Pulse on the beat'}</label></div>
+      ${this.extended && !this.soundOnly ? html`<div class="dials extra">${this.dial('sensitivity')}${this.dial('resistance')}</div>` : nothing}
       <div class="row"><button ?disabled=${!this.canChoose && !this.soundOn && !this.busy}
         @click=${() => emit(this,'pad-sound',null)}>${this.busy ? 'Cancel' : this.soundOn ? 'Stop cues' : 'Enable sound cues'}</button></div>
       <small role="status">${this.sound || (this.canChoose ? 'Choose an output for feedback and beats. The main mix stays on its current speakers.' :

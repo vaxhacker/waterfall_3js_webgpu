@@ -78,12 +78,14 @@ export class SoundMixer extends AudioPanel {
   }
   /** The embedding host owns playback and its controls. */
   declare externalTransport?: boolean
+  /** Set false for a host without a haptic output, independently of its routing labels. */
+  declare haptics?: boolean
   static override properties = {
     deck: { attribute: false }, mix: { attribute: false }, side: {}, otherSettings: { attribute: false },
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number }, watchVideo: { attribute: false }, rig: { attribute: false },
     scene: {attribute:false}, base:{attribute:false},
-    haptic: { state: true }, showAll: { state: true },
+    haptics: { attribute: false }, haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
     channelNames: {attribute: false}, audioStrips: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
@@ -234,6 +236,7 @@ export class SoundMixer extends AudioPanel {
       } else if (this.restore && !canUndoMix(this.restore, now)) this.restore = undefined
     }
 
+    if (this.haptics === false) this.haptic = false
     if (this.audioStrips) {
       if (this.chooseInitial) {
         this.chooseInitial = false
@@ -471,7 +474,7 @@ export class SoundMixer extends AudioPanel {
   private strip(id:TrackId,index=0){
     const channelName=id==='Master'||isReturn(id)?undefined:this.channelNames?.[index]
     const info = this.stripInfo(id)
-    return html`<mix-strip ?data-io=${!!info?.io} .channelNumber=${channelName===undefined?undefined:index+1}
+    return html`<mix-strip .haptics=${this.haptics} ?data-io=${!!info?.io} .channelNumber=${channelName===undefined?undefined:index+1}
       .channelName=${channelName} .audioStrip=${info} role="group" aria-label=${(info?.name ?? trackName(id))+' channel'}
       data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
       .track=${id} .selected=${!this.haptic && id===this.track}
@@ -539,9 +542,9 @@ export class SoundMixer extends AudioPanel {
             </div>` : nothing}
           </div>
           ${tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
-          <haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
+          ${this.haptics === false ? nothing : html`<haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
             .mix=${this.audio?.haptics} .paused=${this.paused} .selected=${!!this.haptic}
-            @select-haptics=${this.showHaptics}></haptic-strip>
+            @select-haptics=${this.showHaptics}></haptic-strip>`}
         </div>
         ${this.strip('Master')}
       </div>

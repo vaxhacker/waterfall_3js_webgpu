@@ -230,8 +230,12 @@ test('Cala uses its published SDK for both launcher and tools', () => {
 })
 
 test('WaterfallSim and its processors cannot load the WaterfallMusic catalog', () => {
+  const modules = [
+    '', '/host', '/devices/bank', '/generators/bank', '/constellation/bank', '/guitar/face', '/elements', '/processors',
+  ]
   for (const file of ['src/main.ts', 'src/sim/sound-studio.ts', 'src/audio/mastering-worklet.ts', editor]) {
-    for (const name of ['@waterfallmusic/sdk', '@waterfallmusic/sdk/host', '@waterfallmusic/sdk/devices/bank']) {
+    for (const module of modules) {
+      const name = '@waterfallmusic/sdk' + module
       for (const code of [`import '${name}'`, `import('${name}')`, `export * from '${name}'`])
         assert.equal(compare(parse(code, file)).length, 1, file + ' imports ' + name)
     }
