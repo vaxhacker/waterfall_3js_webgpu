@@ -320,7 +320,7 @@ function poster({ html, svg, patch: p, tick, notes, length }: Face) {
       <div style="font:italic 900 clamp(14px,4.6cqw,24px)/1.3 Georgia,serif;white-space:nowrap">
         ${names[p.root!]} ${scale(p).name}
       </div>
-      <div style="font-weight:650;font-size:clamp(10px,2.9cqw,12px)" title="Natural note and gate cycle. The host can wrap sooner.">
+      <div style="font-weight:650;font-size:clamp(10px,2.9cqw,12px)" title="Natural note and gate cycle">
         ${a} × ${b} · ${cycle} steps
       </div>
     </div>
@@ -363,7 +363,7 @@ function laneTitle(p: Patch, lane: Lane) {
 function header({ html, patch: p, change }: Face, lane: Lane, color: string) {
   const endpoint = (end: 'From' | 'To') => {
     const key = lane + end
-    const tip = label(lane) + ' loop ' + (end === 'From' ? 'start' : 'end') + ' · wraps through 16'
+    const tip = label(lane) + ' loop ' + (end === 'From' ? 'start' : 'end')
     return html`<select style="padding:2px;font:600 13px monospace;background:#173539;color:${color};border-color:#427070"
       title=${tip} aria-label=${tip} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
       ${cells.map(i => html`<option ?selected=${p[key] === i} value=${i}>${i}</option>`)}
@@ -530,7 +530,7 @@ function chart(state: Face, lane: Lane) {
               : null
           }
         </svg>
-        <div role="group" aria-label=${label(lane) + ' steps. Draw or use left and right to move, up and down to edit.'}
+        <div role="group" aria-label=${label(lane) + ' steps'} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
           style="${grid}height:100%;isolation:isolate;touch-action:none;user-select:none;cursor:${max ? 'crosshair' : 'default'}"
           @pointerdown=${paint} @pointermove=${paint}>
           ${columns.map((i, j) => {
@@ -564,35 +564,16 @@ function chart(state: Face, lane: Lane) {
 }
 
 function laneControls({ html, patch: p, change, tick }: Face, lane: Lane) {
-  switch (lane) {
-    case 'gate':
-      return 'Drag for gate length. Pull to the bottom for a rest.'
-    case 'tie':
-      return 'Tap to hold the previous strike through this step, even over a rest.'
-    case 'velocity':
-      return 'Drag for velocity. Shift with up or down moves by ten.'
-    case 'octave':
-      return p.octaves === 1
-        ? 'Increase Octave rows below to use more registers.'
-        : 'Drag to choose a base octave for each step.'
-    case 'note':
-      return ''
+  if (!isRoute(lane)) {
+    const i = loopCell(p, lane, tick / divisions[p.division!]!)
+    return html`<output>${label(lane)} · ${i} · ${readout(p, lane, valueAt(p, lane, i))}
+      ${lane === 'octave' && p.octaves === 1 ? ' · Single octave' : ''}</output>`
   }
   const key = lane + 'Map'
-  const descriptions = [
-    'Choose a destination to hear this lane.',
-    'Shift up to seven scale degrees either way.',
-    'Shift up or down by up to two octaves.',
-    'Trim gates by up to 50 points. Rests stay silent.',
-    'Add or subtract up to 40 velocity units.',
-    'Play one to four strikes in each step.',
-    'Delay the attack by up to half a step.',
-    'Set the chance of a strike. Each pattern repeats exactly.',
-  ]
   const step = Math.floor(tick / divisions[p.division!]!)
   return html`<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:700;color:${paper}">
-    ${label(lane)} →
-    <select aria-label=${label(lane) + ' destination'} style="flex:1"
+    ${label(lane)} · Destination
+    <select aria-label=${label(lane) + ' destination'} style="flex:1 1 100px;min-width:0"
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
       ${targets.map((t, i) => html`<option value=${i} ?selected=${p[key] === i}>${t}</option>`)}
     </select>
@@ -608,8 +589,7 @@ function laneControls({ html, patch: p, change, tick }: Face, lane: Lane) {
           @input=${(e: Event) => change({ [control]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
       </label>`
     })}
-  </div>
-  ${descriptions[p[key]!]} Swap Min and Max to invert.`
+  </div>`
 }
 
 function face(state: Face) {

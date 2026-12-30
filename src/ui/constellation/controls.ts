@@ -28,7 +28,7 @@ export const trim = css`
   .topline { border-bottom:1px solid var(--rule); padding-bottom:9px; gap:10px }
   .topline strong {font-size:18px;letter-spacing:-.3px;line-height:1.1;margin-right:auto}
   .model {font:bold 10px monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
-  .guide {color:#c3cbd1;margin:10px 0;max-width:70ch}
+  .switches {margin-top:10px} .sockets select {min-height:38px} .casting {opacity:.08}
   button,select,input {font:inherit;color:inherit;max-width:100%;min-width:0}
   button,select {border:1px solid #525961; background:#272d35;min-height:32px; border-radius:4px;padding:5px 9px}
   button {cursor:pointer; box-shadow:inset 0 1px #fff1}

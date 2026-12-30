@@ -323,8 +323,8 @@ function drop({ html, svg, change, patch: p }: Face, i: number, head: number, pl
     const movement = Math.abs(delta) <= 3 ? 0 : delta
     adjust(Number(button.dataset.start) + (movement * (bounds[1]! - bounds[0]!)) / 85)
   }
-  return html`<button type="button" title=${text + ' · drag vertically to edit ' + lanes[p.lane!]}
-    aria-pressed=${selected} aria-label=${text + ' · select or use up and down to edit ' + lanes[p.lane!]}
+  return html`<button type="button" title=${text} aria-keyshortcuts="ArrowUp ArrowDown"
+    aria-pressed=${selected} aria-label=${text + ' · ' + lanes[p.lane!] + ' lane'}
     style="padding:3px 0;touch-action:none;cursor:ns-resize;font:700 clamp(10px,2.5cqw,13px) monospace;
       color:${selected ? gold : cream};border:1px solid ${selected ? gold : '#3e5967'};
       background:linear-gradient(105deg,#ffffff14,transparent 35%),${head === i ? '#216263' : '#0a1b2c'};
@@ -374,7 +374,7 @@ function ingredients({ html, patch: p, change }: Face) {
         const name = names[(i + p.root!) % 12]!
         const label = `${name}, interval +${i}, weight ${value} of 4`
         const edit = (delta: number) => change({ [key]: (value + delta + 5) % 5 })
-        return html`<button type="button" title=${label} aria-label=${label + '. Cycle weight'}
+        return html`<button type="button" title=${label} aria-label=${label} aria-keyshortcuts="ArrowUp ArrowDown"
           style="min-width:0;padding:2px 0;background:${value ? '#263e51' : '#0e202d'};color:${value ? cream : '#adbdc2'};
             border-color:#486170;font-weight:700;outline-offset:-3px"
           @click=${() => edit(1)}
@@ -408,13 +408,13 @@ function snapshots({ html, patch: p, change, tick, length }: Face) {
         @click=${() => change({ store: p.store ? 0 : 1 })}>${p.store ? 'Cancel' : 'Store'}</button>
       ${slots.map((s, i) => html`<button type="button" style=${keycap(p.loaded === i + 1)}
         aria-label=${(p.store ? 'Store in snapshot ' : 'Recall now, snapshot ') + s}
-        title=${'Snapshot ' + s + ' · Shift-click to store'}
+        title=${(p.store ? 'Store ' : 'Recall ') + s}
         @click=${(e: MouseEvent) => change(e.shiftKey || p.store
           ? storeSnapshot(p, i + 1) : chooseSnapshot(p, i + 1, tick, length, true))}>${s}${p.loaded === i + 1 && edited ? '*' : ''}</button>`)}
     </div>
     <div style="${row};grid-template-columns:1fr 1fr;flex:1 1 176px">
       <button type="button" style=${keycap(!!p.quantize)} aria-pressed=${!!p.quantize}
-        title="Wait for the phrase end when using the selector"
+        title="Recall at phrase end"
         @click=${() => change({ quantize: p.quantize ? 0 : 1, ...(p.cue ? recall(p, p.cue) : {}) })}>Quantize</button>
       <select style=${keycap()} aria-label="Snapshot selector" @change=${select}>
         <option value="0" .selected=${!p.cue}>${p.cue ? 'Cancel' : p.quantize ? 'Queue…' : 'Recall…'}</option>
@@ -422,19 +422,15 @@ function snapshots({ html, patch: p, change, tick, length }: Face) {
       </select>
     </div>
     <div style="width:100%;text-align:center" role="status">${p.store
-      ? 'Pick A–D to replace that snapshot.'
-      : p.cue ? 'Queued ' + slots[p.cue - 1] + ' for the next phrase.'
-      : 'A–D recall now. ' + (edited ? '* Edited.' : 'Store saves a copy.')}</div>
+      ? 'Store mode'
+      : p.cue ? 'Next phrase · ' + slots[p.cue - 1]
+      : name ? 'Snapshot ' + name + (edited ? ' · Edited' : '') : 'Live'}</div>
   </div>`
 }
 
 function face(state: Face) {
   const { html, svg, patch, tick, notes, change } = state
-  const delta = advanceSnapshot(patch, tick)
-  // Consume an explicitly armed cue once on the first observed boundary.
-  // No free-running timer, and an ordinary paint never changes a patch.
-  if (delta) change(delta)
-  const p = delta ? { ...patch, ...delta } : patch
+  const p = patch
   const current = { ...state, patch: p }
   const { cells, delay, duration, raw } = phrase(p)
   const phase = (t: number) => ((t - p.origin! - delay) % duration + duration) % duration
@@ -463,13 +459,8 @@ function face(state: Face) {
         style="width:100%;margin:0;height:26px;accent-color:${gold}"
         @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}/>
     </label>`
-  const info = lane === 0
-    ? sum(weights(p)) ? 'Tap notes to cycle pitch weights.' : 'All weights off. Roll uses the root.'
-    : lane === 1 ? 'Reset copies the first velocity.'
-    : lane === 2 ? 'Change the seed to audition new skips.'
-    : p.lock ? 'Roll keeps the phrase length.' : 'Roll can change the phrase length.'
   const width = 500 / duration
-  const empty = delay >= state.length ? 'Delay exceeds the loop.' : 'No notes. Raise chance or change the seed.'
+  const empty = delay >= state.length ? 'Delay exceeds loop' : 'No notes'
   return html`<section aria-label="One Drop Shop" style="display:grid;grid-template-columns:minmax(0,1fr);
     gap:7px;padding:5px clamp(5px,1.6cqw,11px) 10px;background:linear-gradient(155deg,#ff805c,#ee4a49 32%,#c22042);
     border-radius:13px;box-shadow:inset 0 2px #ffcea6,inset 0 -4px #861434;
@@ -495,28 +486,34 @@ function face(state: Face) {
       </svg>
       <div style="display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap">
         <span>${directions[p.direction!]}</span>
-        <span>${Number(raw.toFixed(2))} → ${Number(duration.toFixed(2))} × 1/16</span>
+        <span>Base ${Number(raw.toFixed(2))} · Scaled ${Number(duration.toFixed(2))} × 1/16</span>
         <span style="color:${gold}">${sounding ? noteName(sounding.note) : 'Rest'}</span>
       </div>
       ${notes.length ? null : html`<div role="status">${empty}</div>`}
-      <div style="${row};grid-template-columns:.8fr 1.3fr .95fr 1.2fr">
-        <div style="color:${gold};text-align:center;align-self:center">Drop<br/><b style="font-size:18px">${step + 1}</b></div>
-        ${select('Pitch', 'pitch' + step, names.map((_, i) => names[(i + p.root!) % 12]! + ' +' + i))}
-        ${select('Oct ±', 'octave' + step, ['−2','−1','0','+1','+2'], -2)}
-        ${select('Span', 'span' + step, spans.map(n => n + '%'))}
+      <div style="display:flex;gap:4px;flex-wrap:wrap">
+        <div style="${row};flex:1 1 135px;grid-template-columns:.8fr 1.3fr">
+          <div style="color:${gold};text-align:center;align-self:center">Drop<br/><b style="font-size:18px">${step + 1}</b></div>
+          ${select('Pitch', 'pitch' + step, names.map((_, i) => names[(i + p.root!) % 12]! + ' +' + i))}
+        </div>
+        <div style="${row};flex:1 1 135px;grid-template-columns:1fr 1.2fr">
+          ${select('Oct ±', 'octave' + step, ['−2','−1','0','+1','+2'], -2)}
+          ${select('Span', 'span' + step, spans.map(n => n + '%'))}
+        </div>
       </div>
       <div style="${row};grid-template-columns:1fr 1fr;gap:12px;margin:4px 3px 0">
         ${slider('Velocity', 'velocity' + step, 1, 127)}${slider('Chance', 'chance' + step, 0, 100)}
       </div>
     </div>
     <div style="${rack};display:grid;gap:7px;padding:7px;grid-template-columns:minmax(0,1fr)">
-      <div style="${row};grid-template-columns:1.65fr .8fr 1.13fr 1fr">
-        ${select('Drag & edit', 'lane', lanes)}
-        ${(['roll','shuffle','reset'] as const).map(action => html`<button type="button" style=${keycap(action === 'roll')}
-          aria-label=${action[0]!.toUpperCase() + action.slice(1) + ' ' + lanes[lane]!.toLowerCase()} @click=${() => change(vary(p, action))}>
-          ${action[0]!.toUpperCase() + action.slice(1)}</button>`)}
+      <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:end">
+        <div style="min-width:0;flex:1 1 90px">${select('Lane', 'lane', lanes)}</div>
+        <div style="${row};flex:2 1 170px;grid-template-columns:1fr 1.25fr 1fr">
+          ${(['roll','shuffle','reset'] as const).map(action => html`<button type="button" style=${keycap(action === 'roll')}
+            aria-label=${action[0]!.toUpperCase() + action.slice(1) + ' ' + lanes[lane]!.toLowerCase()} @click=${() => change(vary(p, action))}>
+            ${action[0]!.toUpperCase() + action.slice(1)}</button>`)}
+        </div>
       </div>
-      <div style="text-align:center">${info}</div>
+      ${!lane && !sum(weights(p)) ? html`<div role="status">No pitch weights · Root only</div>` : null}
       ${lane === 0 ? ingredients(current) : lane === 3 ? html`
         <button type="button" style=${keycap(!!p.lock)} aria-pressed=${!!p.lock}
           @click=${() => change({ lock: p.lock ? 0 : 1 })}>Lock length · ${p.lock ? 'on' : 'off'}</button>` : null}
@@ -526,7 +523,7 @@ function face(state: Face) {
 }
 
 export const generator: Generator = {
-  id: 'onedrop',
+  id: 'onedrop', advance: advanceSnapshot,
   title: 'One Drop Shop',
   accent: '#ff9f73',
   help: 'Tap a drop to edit it. Height shows velocity and opacity shows chance. Drag up or down to change the selected lane. Hold sustains across skips.',

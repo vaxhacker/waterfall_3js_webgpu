@@ -117,3 +117,36 @@ test('preview MIDI file encodes tempo, release before retrigger, and the silent 
   )
   assert.throws(() => clipBytes([{ ...note, note: 128 }], 4, 120))
 })
+
+test('A preview can change its patch without interrupting the playing generator', () => {
+  const [active, idle] = Object.keys(generators)
+  if (!idle) return
+  const s = new StepSequence()
+  s.setGenerator(1, { active, patches: {} })
+  const before = s.messages()
+  let events = 0
+  s.addEventListener('change', () => events++)
+  s.setGenerator(1, { active, patches: { [idle]: generatorDefaults(generators[idle]) } })
+  assert.equal(events, 0)
+  assert.deepEqual(s.messages(), before)
+})
+test('A pending generator recall follows transport without opening its panel', () => {
+  const id = Object.keys(generators).find(key => generators[key].advance)
+  if (!id) return
+  const s = new StepSequence()
+  const patch = { ...generatorDefaults(generators[id]), armed: 1, boundary: 2, cue: 1 }
+  s.setGenerator(1, { active: id, patches: { [id]: patch } })
+  s.advanceGenerators(15 / s.tempo)
+  assert.equal(s.generator(1).patches[id].cue, 1)
+  s.advanceGenerators(30 / s.tempo)
+  assert.equal(s.generator(1).patches[id].cue, 0)
+})
+test('Rhythms round trip and accept only the six named bank positions', () => {
+  for (const id of Object.keys(devices)) {
+    for (let rhythm = 0; rhythm < 6; rhythm++) {
+      const slot = { ...fresh(id), rhythm }
+      assert.deepEqual(readRack({ [id]: slot })[id], slot)
+    }
+    for (const rhythm of [-1, 1.5, 6, NaN]) assert.throws(() => readRack({ [id]: { ...fresh(id), rhythm } }))
+  }
+})

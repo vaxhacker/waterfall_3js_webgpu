@@ -362,7 +362,7 @@ function matrix(state: Face, t: number) {
         ${name}<span style="display:block;font:700 10px/1.2 monospace;color:${selected ? '#473117' : live ? color : coral}">
         ${p['mute' + lane] ? 'MUTE' : p['solo' + lane] ? 'SOLO' : ['HAND', 'SEQ', 'ODDS'][p['mode' + lane]!]}</span>
       </button>
-      <div data-strip role="group" aria-label="${name} steps. Use Left and Right to select, Space to toggle."
+      <div data-strip role="group" aria-label="${name} steps" aria-keyshortcuts="ArrowLeft ArrowRight Space"
         style="display:flex;flex-wrap:wrap;align-items:stretch;min-width:0;opacity:${live ? 1 : 0.48}">
         ${range(groups).map(i => keys(cells.slice(Math.ceil(i * size / groups), Math.ceil((i + 1) * size / groups))))}
       </div>
@@ -392,7 +392,7 @@ function scope({ html, svg, length, patch: p }: Face, t: number) {
       ${lanes[lane]} ${banks[bank]}<div style="color:${tint(bank)};font:bold 16px/1.4 monospace">${Math.round(reading * 100)}%</div>Phase
     </div>
     <svg viewBox="0 0 480 62" preserveAspectRatio="none" style="display:block;width:100%;height:57px"
-      role="img" aria-label="${lanes[lane]} phase and delayed hits for the song loop. Green is A and orange is B.">
+      role="img" aria-label="${lanes[lane]} phase and delayed hits for the song loop">
       ${range(5).map(i => svg`<path d="M0 ${4 + 10 * i}H480" stroke="#1d3c40"/>`)}
       ${range(length + 1).map(i => svg`<path d="M${480 * i / length} 0V62" stroke="${i % 4 ? '#173235' : '#395151'}"/>`)}
       ${range(last - first + 1).map(i => {
@@ -483,18 +483,12 @@ function editor({ html, patch: p, change }: Face) {
     const route = p['route' + lane]!
     const clock = laneClock(p, lane)
     const slots = range(clock.cycle(1 - 1e-8) - clock.cycle(0) + 1).map(i => (i + clock.cycle(0)) & 3)
-    const modeText = [
-      'Play the bank on the brass switch.',
-      'Press a letter per cycle. Shorter cycles in Phase give more slots. The brass switch selects the bank to edit.',
-      'Pick a bank each cycle. At 50% the banks alternate.',
-    ]
     return html`
       <div style=${row}>Bank
         ${['Hand', 'Sequence', 'Odds'].map((label, i) => html`<button type="button"
           aria-pressed=${mode === i} style=${switchStyle(mode === i)}
           @click=${() => change({ ['mode' + lane]: i })}>${label}</button>`)}
       </div>
-      <div>${modeText[mode]}</div>
       ${mode === 1 ? html`<div style=${row}>
         ${Array.from(new Set(slots)).map(i => {
           const b = (route >> i) & 1
@@ -503,12 +497,13 @@ function editor({ html, patch: p, change }: Face) {
             @click=${() => change({ ['route' + lane]: route ^ (1 << i) })}>${i + 1} · ${banks[b]}</button>`
         })}
       </div>` : mode === 2 ? slider('pick' + lane, 'Bank B chance') : null}
+      ${mode === 2 && p['pick' + lane] === 50 ? html`<span>Alternating banks</span>` : null}
       <div style=${fields}>
         ${slider('first' + lane, 'Note 1', '')}
         ${slider('second' + lane, 'Note 2', '')}
         ${slider('mix' + lane, 'Note 2 odds')}
       </div>
-      <div style=${row}>${toggle('hold' + lane, 'Layer note 1')}<span>50% alternates notes.</span></div>
+      <div style=${row}>${toggle('hold' + lane, 'Layer note 1')}${p['mix' + lane] === 50 ? html`<span>Alternating notes</span>` : null}</div>
     `
   }
 
@@ -520,8 +515,7 @@ function editor({ html, patch: p, change }: Face) {
       ${slider('compress' + lane, 'Compress', '×')}
       ${slider('gain' + lane, 'Velocity')}
       ${slider('lag' + lane, 'Delay')}
-    </div>
-    <div>Gold ticks mark attacks. The flat part of the ramp stays silent.</div>`
+    </div>`
 
   const fill = () => {
     const count = lanes.filter((_, i) => p['fill' + i]).length
@@ -531,13 +525,10 @@ function editor({ html, patch: p, change }: Face) {
       <div style=${row}>
         <button type="button" style=${switchStyle()}
           @click=${() => change({ ...copyPattern(p, key, 'clip'), copied: lane * 2 + bank + 1 })}>Copy ${name}</button>
-        <button type="button" ?disabled=${!from} style="${switchStyle()};opacity:${from ? 1 : 0.65}"
-          @click=${() => change({ ...copyPattern(p, 'clip', key), step: 0 })}>${from ? `Paste ${from} into ${name}` : 'Copy before pasting'}</button>
+        <button type="button" ?disabled=${!from} title=${from || 'Clipboard empty'} style="${switchStyle()};opacity:${from ? 1 : 0.65}"
+          @click=${() => change({ ...copyPattern(p, 'clip', key), step: 0 })}>${from ? `Paste ${from} into ${name}` : 'Paste'}</button>
       </div>
-      <div style="border-top:1px solid #715a35;padding-top:6px">
-        Fill replaces the marked banks. Unpicked steps reset to rest, 100% chance and zero delay.
-      </div>
-      <div style=${row}>
+      <div style="${row};border-top:1px solid #715a35;padding-top:6px">
         ${lanes.map((name, i) => toggle('fill' + i, name + ' ' + banks[p['edit' + i]!]!))}
       </div>
       ${columns.map(c => html`<div style="padding-top:4px;border-top:1px solid #3a554c">
@@ -550,7 +541,7 @@ function editor({ html, patch: p, change }: Face) {
       </div>`)}
       <button type="button" style="${switchStyle(!!count)}" ?disabled=${!count}
         @click=${() => change(fillPatterns(p))}>
-        ${count ? `Fill ${count} ${count === 1 ? 'bank' : 'banks'} · Draw ${(p.draw! + 1) % 10000}` : 'Mark banks above to fill'}
+        ${count ? `Replace ${count} ${count === 1 ? 'bank' : 'banks'} · Draw ${(p.draw! + 1) % 10000}` : 'No banks selected'}
       </button>`
   }
 
