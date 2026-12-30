@@ -2,8 +2,20 @@ import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  buoys, outputs, cycles, intervals, logic, directions, playhead, retime,
-  waveAt, buoyAt, modulate, shuffle, shift, sampleEdge,
+  buoys,
+  outputs,
+  cycles,
+  intervals,
+  logic,
+  directions,
+  playhead,
+  retime,
+  waveAt,
+  buoyAt,
+  modulate,
+  shuffle,
+  shift,
+  sampleEdge,
 } from '@waterfallmusic/sdk/constellation/wavebuoys'
 
 const brass = '#ffd184'
@@ -14,7 +26,8 @@ const ivory = '#fff2cf'
 const lettering = 'font:700 11px/1.2 system-ui;letter-spacing:.06em;text-transform:uppercase'
 const row = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:space-between'
 const select = 'color:#fce8bc;border-color:#57818c;background:#0a2330;padding:2px;font:600 12px system-ui'
-const rail = 'display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:7px;border-radius:6px;border:1px solid #6ca3ac55;background:#0b2634;box-shadow:inset 0 2px 4px #00101f99'
+const rail =
+  'display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;padding:7px;border-radius:6px;border:1px solid #6ca3ac55;background:#0b2634;box-shadow:inset 0 2px 4px #00101f99'
 
 function key(active: boolean, accent = brass) {
   const paint = active ? accent : '#244655'
@@ -77,8 +90,12 @@ function float(i: number, height: number, water: number, held: boolean) {
   const stripe = held ? ink : ivory
   return svg`<g transform=${'translate(' + x + ' ' + height.toFixed(2) + ')'}>
     <path d=${'M0 0V' + (224 - height)} fill="none" stroke="#022e40" stroke-width="2" opacity=".57"/>
-    ${held ? svg`<path d=${'M0 0V' + (water - height)} stroke="#ffdc6f" stroke-width="3" stroke-dasharray="3 3"/>
-      <circle cy=${water - height} r="4" fill="#ffffca" stroke="#614430"/>` : null}
+    ${
+      held
+        ? svg`<path d=${'M0 0V' + (water - height)} stroke="#ffdc6f" stroke-width="3" stroke-dasharray="3 3"/>
+      <circle cy=${water - height} r="4" fill="#ffffca" stroke="#614430"/>`
+        : null
+    }
     <ellipse cy="6" rx="16" ry="4" fill="#002d49" opacity=".59"/>
     <g stroke="#112b3b" stroke-width="2" stroke-linejoin="round">
       <path d="M-2 -15V-26H2V-15Z" fill=${stripe}/>
@@ -93,8 +110,10 @@ function float(i: number, height: number, water: number, held: boolean) {
 
 function harbor({ patch: p, tick, change }: Face) {
   const t = playhead(p, tick)
-  const line = Array.from({ length: 161 }, (_, j) =>
-    (4 * j) + ',' + level(waveAt(p, t, j / 10 - 0.5)).toFixed(2)).join(' ')
+  const line = Array.from(
+    { length: 161 },
+    (_, j) => 4 * j + ',' + level(waveAt(p, t, j / 10 - 0.5)).toFixed(2),
+  ).join(' ')
   return html`<svg width="100%" viewBox="0 0 640 232" role="img"
     aria-label="Harbor wave with sixteen buoys. Brass marks held heights."
     style="display:block;border-radius:8px;border:2px solid #e9bc78;box-shadow:0 2px 3px #00131c">
@@ -104,16 +123,20 @@ function harbor({ patch: p, tick, change }: Face) {
     <polyline points=${line} transform="translate(0 8)" stroke="#a7fff8" stroke-width="2" opacity=".51" fill="none"/>
     ${buoys.map(i => float(i, level(buoyAt(p, tick, i)), level(waveAt(p, t, i)), !!(p.holds! & (1 << i))))}
     <path d="M320 202V232" stroke="#052636" stroke-width="5"/>
-    ${buoys.map(i => svg`<g transform=${'translate(' + mooring(i) + ' 216)'}>
-      ${(i + 1) % 4 === 0
-        ? svg`<text text-anchor="middle" dominant-baseline="central" fill=${p.holds! & (1 << i) ? brass : ivory}
+    ${buoys.map(
+      i => svg`<g transform=${'translate(' + mooring(i) + ' 216)'}>
+      ${
+        (i + 1) % 4 === 0
+          ? svg`<text text-anchor="middle" dominant-baseline="central" fill=${p.holds! & (1 << i) ? brass : ivory}
             style="font:700 clamp(16px,calc(36px - 3.25cqw),28px) monospace">${i + 1}</text>`
-        : svg`<path d="M-9 0H9M-14 5H1" stroke="#76d2da" stroke-width="2" opacity=".56" stroke-linecap="round"/>`}
+          : svg`<path d="M-9 0H9M-14 5H1" stroke="#76d2da" stroke-width="2" opacity=".56" stroke-linecap="round"/>`
+      }
       <rect x="-20" y="-216" width="40" height="232" fill="transparent" style="cursor:pointer"
        @click=${() => change({ holds: p.holds! ^ (1 << i) })}>
         <title>${'Hold buoy ' + (i + 1)}</title>
       </rect>
-    </g>`)}
+    </g>`,
+    )}
   </svg>`
 }
 
@@ -125,16 +148,21 @@ function strip({ patch: p, change, tick }: Face, field: 'holds' | 'gates') {
   const current = Math.floor(t) & 15
   const label = holds ? 'Hold buoy ' : 'Trigger step '
   return html`<div style="display:flex;flex-wrap:wrap;gap:4px" role="group" aria-label=${holds ? 'Held buoys' : 'Trigger row'}>
-    ${[0, 8].map(start => html`<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;flex:1 1 221px;min-width:0">
+    ${[0, 8].map(
+      start => html`<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;flex:1 1 221px;min-width:0">
       ${buoys.slice(start, start + 8).map(i => {
         const active = !!(p[field]! & (1 << i))
         const live = !holds && current === i
-        return html`<button type="button" style=${key(active, holds ? brass : seaGlass) +
-          ';padding:1px;font:700 12px monospace;outline-offset:0;border-bottom:4px solid ' + (live ? enamel : '#0003')}
+        return html`<button type="button" style=${
+          key(active, holds ? brass : seaGlass) +
+          ';padding:1px;font:700 12px monospace;outline-offset:0;border-bottom:4px solid ' +
+          (live ? enamel : '#0003')
+        }
           aria-label=${label + (i + 1)} aria-pressed=${active}
           @click=${() => change({ [field]: p[field]! ^ (1 << i) })}>${i + 1}</button>`
       })}
-    </div>`)}
+    </div>`,
+    )}
   </div>`
 }
 
@@ -155,8 +183,17 @@ function slider({ patch: p, change }: Face, key: string, label: string, name: st
       ${label}<output style="color:#ffdf9e;font:700 11px monospace">${value}%</output>
     </span>
     <span style="display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:24px">
-      ${rangeInput({ label, name, value, min, max: 100, step: 1, unit: '%', tip: name,
-        change: n => change({ [key]: n }) })}
+      ${rangeInput({
+        label,
+        name,
+        value,
+        min,
+        max: 100,
+        step: 1,
+        unit: '%',
+        tip: name,
+        change: n => change({ [key]: n }),
+      })}
     </span>
   </label>`
 }

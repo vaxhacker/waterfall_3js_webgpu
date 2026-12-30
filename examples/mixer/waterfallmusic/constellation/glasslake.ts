@@ -38,15 +38,21 @@ export function cloud(p: Patch, root = a2, sampleRate = Infinity) {
     const target = spreadHz(hz, mean, p.spread!) * ratio
     const frequency = limit(target, -ceiling, ceiling)
     // Keep headroom even at full unison. A stationary oscillator would contribute DC.
-    const gain = frequency === 0 ? 0 : 0.8 * p.volume! * p[`amp${i + 1}`]! / count
+    const gain = frequency === 0 ? 0 : (0.8 * p.volume! * p[`amp${i + 1}`]!) / count
     return { frequency, gain }
   })
 }
 
 function program(ratios: number[], levels: number[], controls: Patch): Patch {
   const patch: Patch = {
-    count: ratios.length, spread: 1, transpose: 1, glide: 180, volume: 0.86,
-    tuneSlot: 1, levelSlot: 1, ...controls,
+    count: ratios.length,
+    spread: 1,
+    transpose: 1,
+    glide: 180,
+    volume: 0.86,
+    tuneSlot: 1,
+    levelSlot: 1,
+    ...controls,
   }
   for (let i = 0; i < capacity; i++) {
     // Leave a quiet harmonic extension in the parked slots.
@@ -63,21 +69,30 @@ const initial = program(
 )
 
 const presets = [
-  { name: 'Reed bed', patch: program(
-    [1, 1.003, 2, 3, 5, 7],
-    [0.92, 0.7, 0.48, 0.81, 0.42, 0.2],
-    { transpose: 0.5, glide: 420, volume: 0.72 },
-  ) },
-  { name: 'Buoy bells', patch: program(
-    [1, 2.71, 5.17, 8.37, 12.1, 16.21, 8.39, 5.15],
-    [0.97, 0.78, 0.55, 0.46, 0.36, 0.19, 0.23, 0.31],
-    { tuneSlot: 3, levelSlot: 3, glide: 70, volume: 0.74 },
-  ) },
-  { name: 'Ice halo', patch: program(
-    Array.from({ length: 24 }, (_, i) => 4 + 3.4 * Math.sin(i * Math.PI / 12)),
-    Array.from({ length: 24 }, (_, i) => Number((0.65 + 0.3 * Math.cos(i * Math.PI / 6)).toFixed(3))),
-    { tuneSlot: 7, levelSlot: 7, spread: 0.08, transpose: 2, glide: 2600, volume: 0.88 },
-  ) },
+  {
+    name: 'Reed bed',
+    patch: program([1, 1.003, 2, 3, 5, 7], [0.92, 0.7, 0.48, 0.81, 0.42, 0.2], {
+      transpose: 0.5,
+      glide: 420,
+      volume: 0.72,
+    }),
+  },
+  {
+    name: 'Buoy bells',
+    patch: program(
+      [1, 2.71, 5.17, 8.37, 12.1, 16.21, 8.39, 5.15],
+      [0.97, 0.78, 0.55, 0.46, 0.36, 0.19, 0.23, 0.31],
+      { tuneSlot: 3, levelSlot: 3, glide: 70, volume: 0.74 },
+    ),
+  },
+  {
+    name: 'Ice halo',
+    patch: program(
+      Array.from({ length: 24 }, (_, i) => 4 + 3.4 * Math.sin((i * Math.PI) / 12)),
+      Array.from({ length: 24 }, (_, i) => Number((0.65 + 0.3 * Math.cos((i * Math.PI) / 6)).toFixed(3))),
+      { tuneSlot: 7, levelSlot: 7, spread: 0.08, transpose: 2, glide: 2600, volume: 0.88 },
+    ),
+  },
 ]
 
 function dial(key: string, label: string, min: number, max: number, step: number, hidden = false): Dial {
@@ -89,7 +104,7 @@ type Ramp = { from: number; to: number; start: number; end: number }
 export function rampValue(ramp: Ramp, time: number) {
   if (time >= ramp.end) return ramp.to
   if (time <= ramp.start) return ramp.from
-  return ramp.from + (ramp.to - ramp.from) * (time - ramp.start) / (ramp.end - ramp.start)
+  return ramp.from + ((ramp.to - ramp.from) * (time - ramp.start)) / (ramp.end - ramp.start)
 }
 
 // Remember the scheduled line so an interrupted glide resumes at its exact current value.
@@ -117,7 +132,8 @@ function voice(context: BaseAudioContext, output: AudioNode, hz: number, time: n
   gain.connect(output)
   oscillator.start(time)
   return {
-    pitch, level,
+    pitch,
+    level,
     close() {
       oscillator.stop()
       oscillator.disconnect()

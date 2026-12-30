@@ -10,15 +10,25 @@ const shapes = ['Sine', 'Triangle', 'Ramp', 'Square']
 const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
 const wrap = (n: number) => n - Math.floor(n)
 const tau = 2 * Math.PI
-const dial = (key: string, label: string, value: number, min = 0, max = 100, unit = '%', hidden = false): Dial =>
-  ({ key, label, value, min, max, step: 1, unit, hidden })
-const pick = (key: string, label: string, value: number, choices: string[], hidden = true): Dial =>
-  ({ ...dial(key, label, value, 0, choices.length - 1, '', hidden), choices })
+const dial = (
+  key: string,
+  label: string,
+  value: number,
+  min = 0,
+  max = 100,
+  unit = '%',
+  hidden = false,
+): Dial => ({ key, label, value, min, max, step: 1, unit, hidden })
+const pick = (key: string, label: string, value: number, choices: string[], hidden = true): Dial => ({
+  ...dial(key, label, value, 0, choices.length - 1, '', hidden),
+  choices,
+})
 
 function envelopeDials(i: number, attack: number, decay: number, sustain: number, release: number) {
   const values = [attack, decay, sustain, release]
   return ['Attack', 'Decay', 'Sustain', 'Release'].map((name, j) =>
-    dial(name[0]! + i, sources[i]! + ' ' + name, values[j]!, j === 2 ? 0 : 1, j === 0 ? 99 : 100, '%', true))
+    dial(name[0]! + i, sources[i]! + ' ' + name, values[j]!, j === 2 ? 0 : 1, j === 0 ? 99 : 100, '%', true),
+  )
 }
 
 function filterDials(id: string, mode: number, frequency: number, q: number) {
@@ -60,10 +70,25 @@ const dials: Dial[] = [
     pick('shape' + i, sources[i]! + ' shape', i - 3, shapes),
     dial('phase' + i, sources[i]! + ' phase', i === 3 ? 0 : 90, 0, 359, '°', true),
   ]),
-  ...sources.flatMap((label, i) => routes.map((route, j) =>
-    dial('m' + i + j, label + ' to ' + route,
-      [[0, 0, 0, 0], [0, 59, 0, 0], [0, 0, 23, 0], [0, 14, 0, 15], [0, 0, -10, 0]][i]![j]!,
-      -100, 100, '%', true))),
+  ...sources.flatMap((label, i) =>
+    routes.map((route, j) =>
+      dial(
+        'm' + i + j,
+        label + ' to ' + route,
+        [
+          [0, 0, 0, 0],
+          [0, 59, 0, 0],
+          [0, 0, 23, 0],
+          [0, 14, 0, 15],
+          [0, 0, -10, 0],
+        ][i]![j]!,
+        -100,
+        100,
+        '%',
+        true,
+      ),
+    ),
+  ),
   ...[1, 2, 3, 4].map((value, i) => pick('out' + i, 'Output ' + (i + 1) + ' source', value, sources)),
 ]
 
@@ -76,26 +101,30 @@ export function period(p: Patch) {
 // R uses the space before the next strike. Hold leaves the gate open.
 export function contour(p: Patch, i: number) {
   const gate = p.gate! / 100
-  const peak = gate * p['A' + i]! / 100
-  const decay = peak + (gate - peak) * p['D' + i]! / 100
-  const end = gate + (1 - gate) * p['R' + i]! / 100
+  const peak = (gate * p['A' + i]!) / 100
+  const decay = peak + ((gate - peak) * p['D' + i]!) / 100
+  const end = gate + ((1 - gate) * p['R' + i]!) / 100
   return { peak, decay, gate, end, sustain: p['S' + i]! / 100 }
 }
 
 export function envelope(p: Patch, i: number, phase: number) {
   const { peak, decay, gate, end, sustain } = contour(p, i)
   if (phase < peak) return clamp(phase / peak)
-  if (phase < decay) return 1 - (1 - sustain) * (phase - peak) / (decay - peak)
+  if (phase < decay) return 1 - ((1 - sustain) * (phase - peak)) / (decay - peak)
   return sustain * (p.held ? 1 : 1 - clamp((phase - gate) / (end - gate)))
 }
 
 export function lfo(p: Patch, i: number, tick: number) {
   const x = wrap(tick / divisions[p['cycle' + i]!]! + p['phase' + i]! / 360)
   switch (p['shape' + i]) {
-    case 1: return 1 - Math.abs(2 * x - 1)
-    case 2: return x
-    case 3: return x < 0.5 ? 1 : 0
-    default: return 0.5 + 0.5 * Math.sin(x * tau)
+    case 1:
+      return 1 - Math.abs(2 * x - 1)
+    case 2:
+      return x
+    case 3:
+      return x < 0.5 ? 1 : 0
+    default:
+      return 0.5 + 0.5 * Math.sin(x * tau)
   }
 }
 
@@ -114,9 +143,19 @@ export function movement(p: Patch, tick: number, onset = 0) {
     const v = signal(p, i, tick, onset)
     return i >= 3 ? 2 * v - 1 : v
   })
-  const amount = (j: number) => clamp(
-    levels.reduce((sum, v, i) => sum + v * p['m' + i + j]! / 100, 0), -1, 1)
-  return { amp: levels[0]!, cents: amount(0) * 1200, a: amount(1) * 4800, b: amount(2) * 4800, pan: amount(3) }
+  const amount = (j: number) =>
+    clamp(
+      levels.reduce((sum, v, i) => sum + (v * p['m' + i + j]!) / 100, 0),
+      -1,
+      1,
+    )
+  return {
+    amp: levels[0]!,
+    cents: amount(0) * 1200,
+    a: amount(1) * 4800,
+    b: amount(2) * 4800,
+    pan: amount(3),
+  }
 }
 
 export function level(p: Patch, i: number) {
@@ -139,7 +178,7 @@ export function spectrum(p: Patch, aux: boolean) {
       weight = (n % 2 ? 0.6 : 0.12) + 2.6 / (1 + (n - center) ** 2)
     }
     if (p.model === 3) weight = [1, 2, 4, 8].includes(n) ? Math.sqrt(n) : n === 3 ? 0.48 : 0
-    const gain = weight * 2 / (n * Math.PI)
+    const gain = (weight * 2) / (n * Math.PI)
     real[n] = gain * (1 - saw) * Math.sin(tau * n * width)
     imag[n] = gain * (saw + (1 - saw) * (1 - Math.cos(tau * n * width)))
   }
@@ -154,7 +193,9 @@ export function frequencies(p: Patch, root: number, sampleRate: number) {
 
 export function noise(samples: Float32Array, pink: boolean) {
   let seed = 937
-  let low = 0, mid = 0, high = 0
+  let low = 0,
+    mid = 0,
+    high = 0
   for (let i = 0; i < samples.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     const v = seed / 2147483648 - 1
@@ -274,7 +315,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     hiss.forEach(({ trim }, i) => {
       smooth(trim.gain, p.color === i ? level(p, 2) : 0)
     })
-    for (const [id, node] of [['A', a], ['B', b]] as const) {
+    for (const [id, node] of [
+      ['A', a],
+      ['B', b],
+    ] as const) {
       const mode = p['filter' + id]!
       const type = filterTypes[mode]!
       if (type !== node.type) node.type = type
@@ -350,21 +394,86 @@ export const device: Module = {
   dials,
   presets: [
     { name: 'Mint condition', patch: initial },
-    { name: 'Porcelain ping', patch: {
-      ...initial, model: 1, transpose: 12, detune: 27, saw: 84, mix1: 54, mix2: 3,
-      every: 2, gate: 43, A0: 1, D0: 72, S0: 12, R0: 92, cutA: 4470, resA: 22,
-      filterB: 3, cutB: 1410, resB: 42, drive: 6, chorus: 53, m10: 6, m11: 25, m33: 52,
-    } },
-    { name: 'Velvet brass', patch: {
-      ...initial, model: 2, held: 1, every: 5, detune: -14, mix1: 18, mix2: 13,
-      A0: 37, D0: 50, S0: 86, filterB: 2, topology: 1, cutB: 2130, resB: 32,
-      cutA: 840, drive: 41, chorus: 49, m30: 1, m31: 22, m42: 15, m43: 42,
-    } },
-    { name: 'Gilt pipes', patch: {
-      ...initial, model: 3, every: 4, pulse: 61, saw: 70, mix0: 65, mix1: 75, mix2: 2,
-      A0: 14, D0: 28, S0: 68, R0: 97, gate: 79, cutA: 2460, resA: 21,
-      cutB: 45, chorus: 74, speed: 6, drive: 14, m31: -27, m33: 47,
-    } },
+    {
+      name: 'Porcelain ping',
+      patch: {
+        ...initial,
+        model: 1,
+        transpose: 12,
+        detune: 27,
+        saw: 84,
+        mix1: 54,
+        mix2: 3,
+        every: 2,
+        gate: 43,
+        A0: 1,
+        D0: 72,
+        S0: 12,
+        R0: 92,
+        cutA: 4470,
+        resA: 22,
+        filterB: 3,
+        cutB: 1410,
+        resB: 42,
+        drive: 6,
+        chorus: 53,
+        m10: 6,
+        m11: 25,
+        m33: 52,
+      },
+    },
+    {
+      name: 'Velvet brass',
+      patch: {
+        ...initial,
+        model: 2,
+        held: 1,
+        every: 5,
+        detune: -14,
+        mix1: 18,
+        mix2: 13,
+        A0: 37,
+        D0: 50,
+        S0: 86,
+        filterB: 2,
+        topology: 1,
+        cutB: 2130,
+        resB: 32,
+        cutA: 840,
+        drive: 41,
+        chorus: 49,
+        m30: 1,
+        m31: 22,
+        m42: 15,
+        m43: 42,
+      },
+    },
+    {
+      name: 'Gilt pipes',
+      patch: {
+        ...initial,
+        model: 3,
+        every: 4,
+        pulse: 61,
+        saw: 70,
+        mix0: 65,
+        mix1: 75,
+        mix2: 2,
+        A0: 14,
+        D0: 28,
+        S0: 68,
+        R0: 97,
+        gate: 79,
+        cutA: 2460,
+        resA: 21,
+        cutB: 45,
+        chorus: 74,
+        speed: 6,
+        drive: 14,
+        m31: -27,
+        m33: 47,
+      },
+    },
   ],
   modulate,
   create,

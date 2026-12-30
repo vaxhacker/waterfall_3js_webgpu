@@ -14,7 +14,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   const t = Math.max(0, tick)
   const selected = field.index(p, t)
   const remaining = p.interval! - Math.floor(t % p.interval!)
-  const phase = t % p.interval! / p.interval!
+  const phase = (t % p.interval!) / p.interval!
   const display = frostDisplay(p, t)
   const take = () => change({ auto: 0, take: (p.take! + 1) % 256, empty: 0 })
   return html`
@@ -32,7 +32,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         @click=${() => change({ spectrum: display ? 0 : 1 })}>${display ? 'Hide spectrum' : 'Show spectrum'}</button>
       ${display ? html`<span style="color:${green}">${Math.round(100 * display.mean)}% mean gain</span>` : null}
     </div>
-    ${display ? html`
+    ${
+      display
+        ? html`
     <div style="color:${pink};font-size:12px;margin-bottom:3px">Spectral gain · low to high</div>
     <svg viewBox="0 0 576 135" role="img" aria-label="Per-bin gain grouped into eight frequency ranges"
       style="width:100%;display:block;background:#100e18;border-radius:6px 6px 0 0">
@@ -50,7 +52,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
       })}
       <rect y="130" height="4" width="576" fill="#362b36"/>
       ${p.auto ? svg`<rect y="130" height="4" width=${phase * 576} fill=${green}/>` : ''}
-    </svg>` : null}
+    </svg>`
+        : null
+    }
     <div style="${grid}gap:1px" role="group" aria-label="Mute frequency bands">
       ${slots.map(i => {
         const muted = !!(p.mute! & (1 << i))
@@ -61,21 +65,31 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     </div>
     <div style="display:flex;align-items:center;gap:5px;margin:10px 0 5px">
       <span style="font-size:12px;color:#d3dfe6;margin-right:auto">Slices</span>
-      ${['Still', 'Forward', 'Random'].map((label, order) => html`
+      ${['Still', 'Forward', 'Random'].map(
+        (label, order) => html`
         <button type="button" aria-pressed=${p.order === order}
           style="${button}padding:5px 7px;border-color:${p.order === order ? pink : '#39434b'}"
-          @click=${() => change({ order, slot: order ? p.slot! : selected })}>${label}</button>`)}
+          @click=${() => change({ order, slot: order ? p.slot! : selected })}>${label}</button>`,
+      )}
     </div>
     <div style=${grid} role="group" aria-label="Hold one slice">
-      ${slots.map(i => html`<button type="button" title="Hold slice ${i + 1}"
+      ${slots.map(
+        i => html`<button type="button" title="Hold slice ${i + 1}"
         aria-label="Hold slice ${i + 1}" aria-pressed=${p.order === 0 && p.slot === i}
         style="${button}background:${i === selected && !p.order ? green : '#192128'};
-          border-color:${i === selected ? green : '#38434d'};color:${i === selected ? p.order ? green : '#10151a' : '#d1d7da'}"
-        @click=${() => change({ order: 0, slot: i })}>${i + 1}</button>`)}
+          border-color:${i === selected ? green : '#38434d'};color:${i === selected ? (p.order ? green : '#10151a') : '#d1d7da'}"
+        @click=${() => change({ order: 0, slot: i })}>${i + 1}</button>`,
+      )}
     </div>
     <div style="margin-top:6px;color:#bdc8ce;font-size:12px;line-height:1.4">
-      ${p.empty ? 'Empty buffer' :
-        p.mute === 255 ? 'All bands muted' : p.holes === 100 ? 'All bands blocked by thinning' :
-        `Slice ${selected + 1} / 8 · ${p.spacing! * 256} samples apart`}
+      ${
+        p.empty
+          ? 'Empty buffer'
+          : p.mute === 255
+            ? 'All bands muted'
+            : p.holes === 100
+              ? 'All bands blocked by thinning'
+              : `Slice ${selected + 1} / 8 · ${p.spacing! * 256} samples apart`
+      }
     </div>`
 }

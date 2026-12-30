@@ -1,7 +1,16 @@
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  contour, device, divisions, envelope, lfo, models, period, routes, signal, sources,
+  contour,
+  device,
+  divisions,
+  envelope,
+  lfo,
+  models,
+  period,
+  routes,
+  signal,
+  sources,
 } from '@waterfallmusic/sdk/constellation/facets'
 
 const pearl = '#fff5d6'
@@ -16,13 +25,17 @@ const jewels = [
 const tile = 'linear-gradient(100deg,#194f52,#14353c 60%,#244a4c)'
 const row = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(92px,100%),1fr));gap:6px'
 const font = 'font:600 clamp(11px,2.6cqi,13px)/1.3 system-ui'
-const labelStyle = 'display:flex;align-items:baseline;justify-content:space-between;gap:2px 5px;flex-wrap:wrap'
+const labelStyle =
+  'display:flex;align-items:baseline;justify-content:space-between;gap:2px 5px;flex-wrap:wrap'
 const fieldStyle = 'display:grid;flex:1 1 96px;align-content:end;min-width:0;color:#ddece8;gap:1px'
-const selectStyle = 'width:100%;color:#ffecbc;background:#102a30;border-color:#63878a;padding:3px;font:12px system-ui'
+const selectStyle =
+  'width:100%;color:#ffecbc;background:#102a30;border-color:#63878a;padding:3px;font:12px system-ui'
 const field = (key: string) => device.dials.find(d => d.key === key)!
 
 function enamel(active: boolean, color = mint) {
-  const fill = active ? 'linear-gradient(#fff7dd,#e2d9bc 59%,#b9b398)' : 'linear-gradient(#214950,#15313a 56%,#0e282e)'
+  const fill = active
+    ? 'linear-gradient(#fff7dd,#e2d9bc 59%,#b9b398)'
+    : 'linear-gradient(#214950,#15313a 56%,#0e282e)'
   return `${font};background:${fill};border:1px solid ${active ? '#fff6d6' : '#587377'};
     color:${active ? '#132d35' : color};padding:4px 1px;box-shadow:inset 0 1px #fff3,0 2px 2px #06191b;min-width:0`
 }
@@ -60,11 +73,10 @@ function tap({ patch, change, tick }: Face, i: number) {
   const cut = [8, 6, 7, 10][i]!
   const rotate = 180 / cut
   const point = (j: number, radius: number) => {
-    const angle = (j + 0.5) * Math.PI * 2 / cut
+    const angle = ((j + 0.5) * Math.PI * 2) / cut
     return [Math.sin(angle) * radius, -Math.cos(angle) * radius].map(x => x.toFixed(2)).join(',')
   }
-  const polygon = (radius: number) =>
-    Array.from({ length: cut }, (_, j) => point(j, radius)).join(' ')
+  const polygon = (radius: number) => Array.from({ length: cut }, (_, j) => point(j, radius)).join(' ')
   const flow = signal(patch, 0, tick)
   const motion = tick - Math.floor(tick)
   return html`<button type="button" aria-label=${models[i]! + ' model'} aria-pressed=${active}
@@ -95,29 +107,38 @@ function tap({ patch, change, tick }: Face, i: number) {
         <rect x="-17" y="20" width="34" height="39" fill=${steel} stroke="#081217" stroke-width="2"/>
         <rect x="-22" y="45" width="44" height="16" rx="3" fill=${steel} stroke="#031a21" stroke-width="2"/>
         <path d="M-21 48H21M-19 57H18" stroke="#fff9"/>
-        ${active ? svg`<g>
+        ${
+          active
+            ? svg`<g>
           <path d=${`M-9 62H9L${7 + 5 * flow} 81Q0 86 ${-7 - 5 * flow} 81Z`}
             fill=${color} opacity=${0.55 + 0.38 * flow}/>
           <path d="M-6 61L-7 81 M0 61V81 M6 61L7 81" fill="none" stroke=${light}
             stroke-width="2" stroke-dasharray="5 3" stroke-dashoffset=${-motion * 16}/>
           <ellipse cy="81" rx="17" ry="3" fill=${light} opacity=".8"/>
-        </g>` : svg`<path d="M0 63Q-9 74 0 74Q9 74 0 63" fill="#77cbd5" opacity=".64"/>`}
+        </g>`
+            : svg`<path d="M0 63Q-9 74 0 74Q9 74 0 63" fill="#77cbd5" opacity=".64"/>`
+        }
         <g transform=${`rotate(${active ? 0 : 36})`}>
-          ${[0, 90, 180, 270].map(angle => svg`<g transform=${`rotate(${angle})`}>
+          ${[0, 90, 180, 270].map(
+            angle => svg`<g transform=${`rotate(${angle})`}>
             <path d="M-8-25V-47Q0-59 8-47V-25Z" fill=${steel} stroke="#16313a" stroke-width="2"/>
             <circle cy="-48" r="9" stroke="#244451" fill=${ring}/>
             <path d="M-6-49Q-5-55 2-54" stroke="#fff" stroke-width="2" fill="none"/>
-          </g>`)}
+          </g>`,
+          )}
         </g>
         <circle r="39" fill=${ring} stroke=${active ? brass : '#294253'} stroke-width=${active ? 4 : 2}/>
         <circle r="34" fill=${shadow} stroke="#021c2a" stroke-width="2"/>
         <polygon points=${polygon(32)} fill=${color}/>
-        ${Array.from({ length: cut }, (_, j) => svg`<g>
+        ${Array.from(
+          { length: cut },
+          (_, j) => svg`<g>
           <polygon points=${`${point(j, 32)} ${point(j + 1, 32)} ${point(j + 0.5, 17)}`}
             fill=${[shadow, light, color][j % 3]} opacity=".95"/>
           <polygon points=${`${point(j - 0.5, 17)} ${point(j, 32)} ${point(j + 0.5, 17)}`}
             fill=${j % 2 ? shadow : light} opacity=".5"/>
-        </g>`)}
+        </g>`,
+        )}
         <polygon points=${polygon(17)} transform=${`rotate(${rotate})`} fill=${shadow} opacity=".61"/>
         <path d="M-12 10L12-10 M-15-1L-5-11" stroke="#fff" stroke-opacity=".47" stroke-width="2"/>
         <path d="M-17-33L-15-21 -5-18 -15-16 -17-6 -19-16 -29-18 -19-21Z" fill="#fff"/>
@@ -133,7 +154,7 @@ function plot({ patch: p, tick }: Face) {
   const isEnv = i < 3
   const span = isEnv ? period(p) : divisions[p['cycle' + i]!]!
   const t = isEnv && p.held ? Math.min(1, tick / span) : (tick / span) % 1
-  const value = (x: number) => isEnv ? envelope(p, i, x) : lfo(p, i, x * span)
+  const value = (x: number) => (isEnv ? envelope(p, i, x) : lfo(p, i, x * span))
   const points = () => {
     if (!isEnv) return Array.from({ length: 129 }, (_, j) => j / 128)
     const { peak, decay, gate, end } = contour(p, i)
@@ -153,12 +174,21 @@ function plot({ patch: p, tick }: Face) {
       </linearGradient>
     </defs>
     <path d="M9 10H391M9 39H391M9 68H391" stroke="#ffffff38" stroke-dasharray="1 2"/>
-    ${Array.from({ length: 17 }, (_, j) => svg`<path d=${`M${x(j / 16)} 8v61`}
-      stroke=${j % 4 ? '#ffffff14' : '#ffffff38'}/>`)}
+    ${Array.from(
+      { length: 17 },
+      (_, j) => svg`<path d=${`M${x(j / 16)} 8v61`}
+      stroke=${j % 4 ? '#ffffff14' : '#ffffff38'}/>`,
+    )}
     <path d=${line + 'V68H9Z'} fill="url(#ff-glass)"/>
     <path d=${line} fill="none" stroke=${color} stroke-linejoin="round" stroke-width="2.1"/>
-    ${isEnv ? series.slice(1, -1).map(v => svg`<rect x=${x(v) - 3} y=${y(v) - 3}
-      width="6" height="6" stroke=${brass} fill="#153744"/>`) : null}
+    ${
+      isEnv
+        ? series.slice(1, -1).map(
+            v => svg`<rect x=${x(v) - 3} y=${y(v) - 3}
+      width="6" height="6" stroke=${brass} fill="#153744"/>`,
+          )
+        : null
+    }
     <path d=${`M${x(t)} 4V72`} stroke=${pearl} stroke-width="1.5"/>
     <circle cx=${x(t)} cy=${y(t)} r="5" fill=${pearl} stroke="#0b3d43" stroke-width="2"/>
   </svg>`
@@ -168,13 +198,17 @@ function editor(state: Face) {
   const i = state.patch.tab!
   return html`<div style="display:grid;gap:6px">
     ${plot(state)}
-    ${i < 3 ? html`<div style=${row}>
+    ${
+      i < 3
+        ? html`<div style=${row}>
       ${['Attack', 'Decay', 'Sustain', 'Release'].map(s => slider(state, s[0]! + i, s))}
-    </div>` : html`<div style=${row}>
+    </div>`
+        : html`<div style=${row}>
       ${choose(state, 'cycle' + i, 'Cycle')}
       ${choose(state, 'shape' + i, 'Wave')}
       ${slider(state, 'phase' + i, 'Phase', brass)}
-    </div>`}
+    </div>`
+    }
   </div>`
 }
 
@@ -186,7 +220,8 @@ function matrix(state: Face) {
     <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;text-align:center;gap:4px 3px;font-size:11px">
       <span style="color:#b4ceca">± %</span>
       ${['Pitch', 'Cut A', 'Cut B', 'Pan'].map(s => html`<span>${s}</span>`)}
-      ${sources.map((name, i) => html`
+      ${sources.map(
+        (name, i) => html`
         <span style="display:grid;gap:3px">${name}
           <span aria-hidden="true" style=${`background:linear-gradient(to right,${mint} ${100 * signal(patch, i, tick)}%,#305a5e 0);height:3px`}></span>
         </span>
@@ -198,7 +233,8 @@ function matrix(state: Face) {
             style=${enamel(cell === selected, v === 0 ? '#a1b7ba' : v > 0 ? mint : brass)}
             @click=${() => change({ cell })}>${v === 0 ? '·' : v > 0 ? '+' + v : v}</button>`
         })}
-      `)}
+      `,
+      )}
     </div>
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:8px;align-items:center">
       ${slider(state, key, field(key).label)}
@@ -208,10 +244,12 @@ function matrix(state: Face) {
       Modulation sources
     </div>
     <div style=${row}>
-      ${[0, 1, 2, 3].map(i => html`<div style="min-width:0">
+      ${[0, 1, 2, 3].map(
+        i => html`<div style="min-width:0">
         ${choose(state, 'out' + i, 'Output ' + (i + 1))}
         <div style="color:#b6d8cc;font-size:11px;overflow-wrap:anywhere">${targets[i]?.name ?? 'Unassigned'}</div>
-      </div>`)}
+      </div>`,
+      )}
     </div>
   </div>`
 }
@@ -249,19 +287,28 @@ export const face: Draw = state => {
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:end;border-top:1px solid #729697;padding-top:7px">
         <div role="group" aria-label="Gate mode" style="display:grid;flex:1 1 102px;grid-template-columns:1fr 1fr;gap:2px">
-          ${['Strike', 'Hold'].map((s, i) => html`<button aria-pressed=${p.held === i}
-            style=${enamel(p.held === i, pearl)} @click=${() => change({ held: i })}>${s}</button>`)}
+          ${['Strike', 'Hold'].map(
+            (s, i) => html`<button aria-pressed=${p.held === i}
+            style=${enamel(p.held === i, pearl)} @click=${() => change({ held: i })}>${s}</button>`,
+          )}
         </div>
         ${choose(state, 'every', p.held ? 'Rise interval' : 'Strike every')}
         ${slider(state, 'gate', 'Gate', brass)}
       </div>
       <div style="display:grid;gap:8px;padding:7px;background:#102a32;border-radius:7px;border:1px solid #091b20;box-shadow:0 1px #a6c1c1,inset 0 2px 3px #0006">
         <div role="group" aria-label="Modulation editor" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr));gap:4px">
-          ${[[0, 1, 2], [3, 4, 5]].map(group => html`
+          ${[
+            [0, 1, 2],
+            [3, 4, 5],
+          ].map(
+            group => html`
             <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">
-              ${group.map(i => html`<button aria-pressed=${p.tab === i}
-                style=${enamel(p.tab === i, i < 3 ? mint : brass)} @click=${() => change({ tab: i })}>${tabs[i]}</button>`)}
-            </div>`)}
+              ${group.map(
+                i => html`<button aria-pressed=${p.tab === i}
+                style=${enamel(p.tab === i, i < 3 ? mint : brass)} @click=${() => change({ tab: i })}>${tabs[i]}</button>`,
+              )}
+            </div>`,
+          )}
         </div>
         ${p.tab === 5 ? matrix(state) : editor(state)}
       </div>

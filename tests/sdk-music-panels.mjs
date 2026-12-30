@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 // Exercise the actual packaged editors, including the non-MIDI effects and
 // modulators. Opening or closing a face must not create a patch or start audio.
 export async function musicPanelChecks(page) {
+  await wavePanelChecks(page)
   const baseline = await page.evaluate(async () => {
     const { desktop, project, transport } = window.waterfallMusic
     desktop.close('midi')
@@ -33,4 +34,37 @@ export async function musicPanelChecks(page) {
     return [JSON.stringify(project.constellation), transport.playing, !!project.audio.context]
   })
   assert.deepEqual(result, [baseline.rack, false, false])
+}
+
+// The generic rack owns programs and reset. The Lit panel must never add a
+// second parameter bank or route its own MIDI, even after a strip change.
+export async function wavePanelChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
+  const choose = async n => {
+    await mixer.getByRole('button', {name: 'Select MIDI channel ' + n, exact:true}).click()
+    const strip = mixer.getByLabel('MIDI channel ' + n + ' Instrument', {exact:true})
+    await strip.selectOption('device:onewave')
+  }
+  const face = mixer.locator('[data-model="onewave"]')
+  const tone = face.locator('music-one-wave').getByLabel('Tone', {exact:true})
+  const patch = n => page.evaluate(n => window.waterfallMusic.sequence.chain(n).patches.onewave, n)
+  await choose(3)
+  await face.getByLabel('One Wave program', {exact:true}).selectOption('2')
+  await tone.waitFor()
+  assert.equal(await tone.inputValue(), '6')
+  assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
+  assert.equal(await face.getByLabel(/MIDI (From|To|channel)|Receive channel/).count(), 0)
+  assert.equal(await face.getByRole('button', {name:'Reset', exact:true}).count(), 1)
+  assert.equal(await face.locator('music-one-wave').evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1), true)
+  await tone.selectOption('3')
+  const saved = await patch(3)
+  assert.equal(saved.tone, 3)
+  await choose(4)
+  await face.getByRole('button', {name:'Reset', exact:true}).click()
+  assert.equal((await patch(4)).tone, 0)
+  assert.deepEqual(await patch(3), saved)
+  await page.evaluate(() => {
+    const { sequence } = window.waterfallMusic
+    for (const n of [3, 4]) sequence.editChain(n, {remove:'onewave'})
+  })
 }

@@ -14,11 +14,21 @@ import { defineDials } from '@waterfallmusic/sdk/constellation/dials'
 import { captures } from '@waterfallmusic/sdk/guitar/captures'
 
 const valveBias = [
-  100, 'Cathode', 50, 200, 1, '%',
+  100,
+  'Cathode',
+  50,
+  200,
+  1,
+  '%',
   'Change the cathode resistor. At 100% the 12AX7 uses 1.5 kΩ and the 12AU7 uses 1.2 kΩ.',
 ] as const
 const valveSag = [
-  60, 'Sag', 0, 100, 1, '%',
+  60,
+  'Sag',
+  0,
+  100,
+  1,
+  '%',
   'Raise the supply resistance. A strong transient changes the voltage available to the next note.',
 ] as const
 

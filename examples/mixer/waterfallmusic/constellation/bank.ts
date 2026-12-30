@@ -290,8 +290,7 @@ export function latestAttack(
   tick: number,
   note = -1,
 ): Attack | undefined {
-  if (!grid || grid.length <= 0 || !Number.isFinite(grid.length) || !Number.isFinite(tick) || tick < 0)
-    return
+  if (!grid || grid.length <= 0 || !Number.isFinite(grid.length) || !Number.isFinite(tick) || tick < 0) return
   const row = grid.channels.get(channel)
   if (!row?.length) return
   const start = Math.floor(tick / grid.length) * grid.length
@@ -324,10 +323,11 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
       const current = (original.patch[key]! - min) / (max - min)
       const raw = mod(slot.patch, tick, index, windows?.get(id), current, attack)
       if (!Number.isFinite(raw)) return
-      const p = (patches[target.id] ??= { ...original.patch })
       // A receiver waiting for its first note returns the original value.
       // Do not snap a saved fractional edit to the nearest UI tick.
+      patches[target.id] ??= { ...original.patch }
       if (raw === current) return
+      const p = patches[target.id]!
       const depth = (slot.level * rhythmLevel(slot, tick)) / 100
       const value = original.patch[key]! + (min + (max - min) * raw - original.patch[key]!) * depth
       p[key] = Math.max(min, Math.min(max, min + Math.round((value - min) / step) * step))

@@ -1,14 +1,24 @@
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
-import { divisions, spans, gatePosition, gateShape, gates, type Lane } from '@waterfallmusic/sdk/constellation/spillway'
+import {
+  divisions,
+  spans,
+  gatePosition,
+  gateShape,
+  gates,
+  type Lane,
+} from '@waterfallmusic/sdk/constellation/spillway'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
-const amber = '#ffbd74', aqua = '#78edd4', ivory = '#fff3d1'
+const amber = '#ffbd74',
+  aqua = '#78edd4',
+  ivory = '#fff3d1'
 const pad = (i: number) => String(i + 1).padStart(2, '0')
-const color = (lane: Lane) => lane === 'Send' ? amber : aqua
+const color = (lane: Lane) => (lane === 'Send' ? amber : aqua)
 const glass = 'background:#15152a;border:1px solid #635375;border-radius:4px;color:#fff1cb'
 const plate = 'font:700 11px/1.3 monospace;letter-spacing:.12em;text-transform:uppercase'
-const select = glass + ';padding:2px;font:600 12px system-ui;font-variant-numeric:tabular-nums;width:100%;min-height:34px'
+const select =
+  glass + ';padding:2px;font:600 12px system-ui;font-variant-numeric:tabular-nums;width:100%;min-height:34px'
 const divisionLabels = divisions.map(([label]) => label.replace(' D', ' dotted').replace(' T', ' triplet'))
 const divider = 'border-top:1px solid #855169;box-shadow:inset 0 1px #160f23'
 const steps = Array.from({ length: 16 }, (_, i) => i)
@@ -28,9 +38,9 @@ function car(x: number, y: number, size: number, paint: string) {
 }
 
 function screen({ patch: p, tick }: Face) {
-  const phase = Math.max(0, tick) % 8 / 8
+  const phase = (Math.max(0, tick) % 8) / 8
   const hold = p.repeat === 100
-  const film = hold ? .5 : phase
+  const film = hold ? 0.5 : phase
   // Animated film depicts the selected playback direction. Chase lights follow the gate clock.
   function comet(reverse: boolean) {
     return svg`<g transform="translate(${reverse ? 364 - film * 168 : 196 + film * 168} ${reverse ? 60 : 44}) scale(${reverse ? -1 : 1} 1)">
@@ -40,7 +50,7 @@ function screen({ patch: p, tick }: Face) {
     </g>`
   }
   const lamp = Math.floor(tick * 2)
-  const chase = (i: number) => (lamp + i) % 4 === 0 ? '#ff9457' : '#ffefb8'
+  const chase = (i: number) => ((lamp + i) % 4 === 0 ? '#ff9457' : '#ffefb8')
   return html`<svg viewBox="0 0 560 154" aria-hidden="true" style="width:100%;display:block">
     <defs>
       <linearGradient id="sw-sky" x2="0" y2="1">
@@ -59,14 +69,19 @@ function screen({ patch: p, tick }: Face) {
       <path id="sw-fir" d="M0 0l-8 21h4l-9 15h7l-12 17h36L6 36h7L4 21h4Z"/>
     </defs>
     <rect width="560" height="154" fill="url(#sw-sky)"/>
-    ${Array.from({ length: 40 }, (_, i) => svg`<circle cx=${(23 + i * 97) % 555} cy=${(17 + i * 53) % 74}
-      r=${i % 4 ? .9 : 1.5} fill="#ffebc0"/>`)}
+    ${Array.from(
+      { length: 40 },
+      (_, i) => svg`<circle cx=${(23 + i * 97) % 555} cy=${(17 + i * 53) % 74}
+      r=${i % 4 ? 0.9 : 1.5} fill="#ffebc0"/>`,
+    )}
     <path d="M70 13a21 21 0 1 0 17 33A24 24 0 0 1 70 13" fill="#fff3c6"/>
     <path d="M467 12l2 7 7 2-7 2-2 7-2-7-7-2 7-2ZM514 35l2 4 4 2-4 2-2 4-2-4-4-2 4-2Z" fill="#fff9cb"/>
     <path d="M0 77L24 60 57 89 104 54 180 103H360L460 57 507 92 550 59 560 67V130H0Z" fill="#45284e"/>
     <path d="M0 79L24 60 13 78 16 76 0 91M64 84L104 54 87 83 86 76 74 84M421 79L460 57 443 82Z" fill="#b85e7d"/>
-    <g fill="#221931">${steps.map(i => svg`<use href="#sw-fir"
-      transform="translate(${(i % 8) * 20 + (i > 7 ? 424 : 0)} ${62 + i * 23 % 31}) scale(${i % 2 ? .8 : 1.1})"/>`)}</g>
+    <g fill="#221931">${steps.map(
+      i => svg`<use href="#sw-fir"
+      transform="translate(${(i % 8) * 20 + (i > 7 ? 424 : 0)} ${62 + ((i * 23) % 31)}) scale(${i % 2 ? 0.8 : 1.1})"/>`,
+    )}</g>
     <path d="M0 109L214 122H352L560 108V154H0Z" fill="url(#sw-road)"/>
     <path d="M153 113V133M407 113V133M175 113V133M385 113V133" stroke="#0d1025" stroke-width="7"/>
     <path d="M178 119L154 130M382 119L406 130" stroke="#ff9086" stroke-width="2"/>
@@ -82,14 +97,20 @@ function screen({ patch: p, tick }: Face) {
     <path d="M273 89H289M266 92H293M280 96H301M246 101H290M303 104H319" stroke="#ffe5a1" stroke-width="2"/>
     ${p.direction !== 1 ? comet(false) : null}${p.direction ? comet(true) : null}
     <rect x="140" y="22" width="280" height="88" fill="url(#sw-grain)"/>
-    ${Array.from({ length: 24 }, (_, i) => svg`<g fill=${chase(i)}>
-      <circle cx=${137 + i * 12.45} cy="16" r="2.6"/><circle cx=${137 + i * 12.45} cy="116" r="2.6"/></g>`)}
-    ${Array.from({ length: 7 }, (_, i) => svg`<g fill=${chase(i)}>
-      <circle cx="133" cy=${29 + i * 12.4} r="2.6"/><circle cx="427" cy=${29 + i * 12.4} r="2.6"/></g>`)}
+    ${Array.from(
+      { length: 24 },
+      (_, i) => svg`<g fill=${chase(i)}>
+      <circle cx=${137 + i * 12.45} cy="16" r="2.6"/><circle cx=${137 + i * 12.45} cy="116" r="2.6"/></g>`,
+    )}
+    ${Array.from(
+      { length: 7 },
+      (_, i) => svg`<g fill=${chase(i)}>
+      <circle cx="133" cy=${29 + i * 12.4} r="2.6"/><circle cx="427" cy=${29 + i * 12.4} r="2.6"/></g>`,
+    )}
     <path d="M280 154L141 21H419ZM280 154L141 110H419Z" fill="#fff1b3" opacity=".08"/>
-    ${[92, 212, 348, 468].map((x, i) => car(x, 135, .68, i % 2 ? '#bd4564' : '#437188'))}
-    ${car(32, 153, 1.22, '#ed7c47')}${car(145, 151, .96, '#50c7bb')}
-    ${car(415, 151, .96, '#ffb55b')}${car(528, 153, 1.22, '#c95078')}
+    ${[92, 212, 348, 468].map((x, i) => car(x, 135, 0.68, i % 2 ? '#bd4564' : '#437188'))}
+    ${car(32, 153, 1.22, '#ed7c47')}${car(145, 151, 0.96, '#50c7bb')}
+    ${car(415, 151, 0.96, '#ffb55b')}${car(528, 153, 1.22, '#c95078')}
     <path d="M180 154L241 126M380 154L319 126" stroke="#ffddac" opacity=".48" stroke-width="2"/>
     <path d="M280 131V135M280 142V149" stroke="#ffddac" opacity=".78" stroke-width="4"/>
   </svg>`
@@ -116,15 +137,23 @@ function timeControl(state: Face, slice: boolean) {
   return html`<div style="display:grid;grid-template-columns:43px ${tracks};align-items:center;gap:4px">
     <b style="${plate};color:${slice ? aqua : amber}">${name}</b>
     ${selector(state, mode, name + ' units', [slice ? 'Delay fraction' : 'Note', 'ms'])}
-    ${state.patch[mode]
-      ? html`<input type="number" style="${select};padding-left:6px" min="5" max=${slice ? 2000 : 4000}
+    ${
+      state.patch[mode]
+        ? html`<input type="number" style="${select};padding-left:6px" min="5" max=${slice ? 2000 : 4000}
           aria-label=${name + ' milliseconds'} .value=${String(state.patch[key])} inputmode="numeric"
           @change=${update} @keydown=${focusedKey((event: KeyboardEvent) => {
             event.stopPropagation()
             if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur()
           })}>`
-      : slice ? selector(state, 'span', 'Slice as a fraction of the delay', spans.map(s => s[0]))
-        : selector(state, 'division', 'Delay division', divisionLabels)}
+        : slice
+          ? selector(
+              state,
+              'span',
+              'Slice as a fraction of the delay',
+              spans.map(s => s[0]),
+            )
+          : selector(state, 'division', 'Delay division', divisionLabels)
+    }
   </div>`
 }
 
@@ -172,19 +201,20 @@ function paint(event: PointerEvent, state: Face, lane: Lane) {
     return
   }
   row.setPointerCapture(event.pointerId)
-  let previous = i, last = 0
+  let previous = i,
+    last = 0
   const draw = (e: PointerEvent) => {
     if (e.pointerId !== event.pointerId) return
     const top = boxes.find(b => e.clientY >= b.top && e.clientY <= b.bottom)?.top ?? boxes[previous]!.top
     const j = boxes.findIndex(b => b.top === top && e.clientX >= b.left - 1 && e.clientX <= b.right + 1)
     if (j < 0) return
     const box = boxes[j]!
-    const level = clamp(100 * (box.bottom - 20 - e.clientY) / (box.height - 32))
+    const level = clamp((100 * (box.bottom - 20 - e.clientY)) / (box.height - 32))
     const edits: Face['patch'] = { edit: indexOf(lane, j), [lane + j]: level }
     if (boxes[previous]!.top === box.top) {
       const count = Math.abs(j - previous)
       for (let k = 1; k < count; k++) {
-        edits[lane + (previous + k * Math.sign(j - previous))] = clamp(last + (level - last) * k / count)
+        edits[lane + (previous + k * Math.sign(j - previous))] = clamp(last + ((level - last) * k) / count)
       }
     }
     previous = j
@@ -192,7 +222,9 @@ function paint(event: PointerEvent, state: Face, lane: Lane) {
     state.change(edits)
   }
   row.addEventListener('pointermove', draw)
-  row.addEventListener('lostpointercapture', () => row.removeEventListener('pointermove', draw), { once: true })
+  row.addEventListener('lostpointercapture', () => row.removeEventListener('pointermove', draw), {
+    once: true,
+  })
   draw(event)
 }
 
@@ -200,8 +232,14 @@ function gateKey(event: KeyboardEvent, state: Face, lane: Lane, i: number) {
   const value = state.patch[lane + i]!
   const step = event.shiftKey ? 10 : 1
   const levels: Record<string, number> = {
-    ArrowUp: value + step, ArrowDown: value - step, ArrowRight: value + step, ArrowLeft: value - step,
-    Home: 0, End: 100, PageUp: value + 10, PageDown: value - 10,
+    ArrowUp: value + step,
+    ArrowDown: value - step,
+    ArrowRight: value + step,
+    ArrowLeft: value - step,
+    Home: 0,
+    End: 100,
+    PageUp: value + 10,
+    PageDown: value - 10,
   }
   if (!Object.hasOwn(levels, event.key)) return
   event.preventDefault()
@@ -228,17 +266,23 @@ function ticket(state: Face, lane: Lane, i: number, position: number) {
       color:${on ? '#26152a' : active ? ivory : hue};height:clamp(73px,15cqi,94px);
       background:${active ? shade : i % 4 === 0 ? '#251e36' : '#16162b'};outline-offset:-2px;
       box-shadow:inset 0 0 0 ${on ? '2px ' + ivory : '1px #4d3a53'}"
-    @click=${(e: MouseEvent) => { if (e.detail === 0) change({ edit: indexOf(lane, i) }) }}
+    @click=${(e: MouseEvent) => {
+      if (e.detail === 0) change({ edit: indexOf(lane, i) })
+    }}
     @keydown=${focusedKey((e: KeyboardEvent) => gateKey(e, state, lane, i))}>
     <span style="border-radius:50%;width:6px;height:6px;pointer-events:none;
       background:${active ? ivory : '#615169'};box-shadow:0 0 7px ${active ? hue : 'transparent'}"></span>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"
       style="display:block;position:absolute;top:12px;left:10%;width:80%;height:calc(100% - 32px);pointer-events:none">
       <path d="M0 25H100M0 50H100M0 75H100" stroke="#fff2" stroke-width="1.5"/>
-      <path d=${line + 'Z'} fill=${hue} opacity=${active ? 1 : .75}/>
+      <path d=${line + 'Z'} fill=${hue} opacity=${active ? 1 : 0.75}/>
       <path d=${line} stroke=${active ? ivory : hue} stroke-width="1.4" fill="none" vector-effect="non-scaling-stroke"/>
-      ${active ? svg`<path d=${'M' + ((position % 1) * 100) + ' 0V100'} stroke="#fff" opacity=".84"
-        stroke-width="1" vector-effect="non-scaling-stroke"/>` : null}
+      ${
+        active
+          ? svg`<path d=${'M' + ((position % 1) * 100) + ' 0V100'} stroke="#fff" opacity=".84"
+        stroke-width="1" vector-effect="non-scaling-stroke"/>`
+          : null
+      }
     </svg>
     <span style="grid-row:3;width:100%;pointer-events:none;line-height:17px;font:bold 11px/17px monospace;
       background:${on ? ivory : '#fff1'};border-radius:0 0 3px 3px">${pad(i)}</span>
@@ -265,10 +309,14 @@ function marquee(state: Face, lane: Lane) {
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr));gap:3px;touch-action:none"
       @pointerdown=${(event: PointerEvent) => paint(event, state, lane)}>
-      ${[0, 8].filter(offset => offset < count).map(offset => html`
+      ${[0, 8]
+        .filter(offset => offset < count)
+        .map(
+          offset => html`
         <div style="display:grid;grid-template-columns:repeat(${Math.min(count, 8)},minmax(0,1fr));gap:2px">
           ${steps.slice(offset, Math.min(offset + 8, count)).map(i => ticket(state, lane, i, current))}
-        </div>`)}
+        </div>`,
+        )}
     </div>
   </section>`
 }

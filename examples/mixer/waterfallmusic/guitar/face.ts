@@ -416,7 +416,8 @@ class RotaryDrag {
     const step = Number(input.step),
       range = Number(input.max) - Number(input.min)
     // One notch is a fiftieth of the range. A trackpad sends many small parts of one.
-    this.spin -= travel / (event.deltaMode ? 3 : 100) * Math.max(step, range * (event.shiftKey ? 0.002 : 0.02))
+    this.spin -=
+      (travel / (event.deltaMode ? 3 : 100)) * Math.max(step, range * (event.shiftKey ? 0.002 : 0.02))
     const steps = Math.trunc(this.spin / step)
     if (!steps) return
     this.spin -= steps * step
@@ -525,18 +526,21 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
 
   function picker(k: Choice) {
     const label = controls[k][0]
-    const options = k === 'audioAmpPreamp' && !circuit
-      ? html`<option value="0" .selected=${!pair}>Studio single</option>
+    const options =
+      k === 'audioAmpPreamp' && !circuit
+        ? html`<option value="0" .selected=${!pair}>Studio single</option>
           <option value="2" .selected=${pair}>Studio pair</option>`
-      : k === 'audioCabCapture'
-        ? html`<optgroup label="Modeled speaker">
+        : k === 'audioCabCapture'
+          ? html`<optgroup label="Modeled speaker">
               <option value=${fieldCapture} .selected=${field}>Field Recorder</option>
               <option value="0" .selected=${!index(k)}>Studio pair</option>
             </optgroup>
             <optgroup label="Measured cabinets">
               ${captures.map((c, i) => html`<option value=${i + 1} .selected=${index(k) === i + 1}>${c.name}</option>`)}
             </optgroup>`
-        : rigOptions[k].map((name, i) => html`<option value=${i} .selected=${i === index(k)}>${name}</option>`)
+          : rigOptions[k].map(
+              (name, i) => html`<option value=${i} .selected=${i === index(k)}>${name}</option>`,
+            )
     return html`<label class="picker" title=${advice[k]}>${label}
       <select data-setting=${k} aria-label=${label} aria-description=${advice[k]}
         @change=${(event: Event) => edit(k)(Number((event.currentTarget as HTMLSelectElement).value))}>

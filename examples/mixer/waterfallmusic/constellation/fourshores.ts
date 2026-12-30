@@ -65,7 +65,7 @@ export function mutate(p: Patch): Patch {
     roll = (Math.imul(1664525, roll) + 1013904223) >>> 0
     if (!(p.mask! & (1 << i))) return undefined
     const base = p[memory(p.corner!, i)]!
-    return base + (roll / 4294967296 - base) * p.amount! / 100
+    return base + ((roll / 4294967296 - base) * p.amount!) / 100
   })
   return { ...store(p, values), roll }
 }
@@ -82,7 +82,16 @@ function bank(...rows: [Snapshot, Snapshot, Snapshot, Snapshot]): Patch {
 }
 
 const initial = {
-  loop: 1, path: 0, period: 32, reach: 85, corner: 0, x: 92, y: 84, amount: 38, mask: 15, roll: 1675,
+  loop: 1,
+  path: 0,
+  period: 32,
+  reach: 85,
+  corner: 0,
+  x: 92,
+  y: 84,
+  amount: 38,
+  mask: 15,
+  roll: 1675,
   ...bank([9, 68, 17, 45], [83, 42, 36, 15], [32, 23, 74, 63], [69, 92, 26, 89]),
 }
 const paths = ['Oval', 'Figure eight', 'Perimeter']
@@ -96,11 +105,29 @@ const dials: Dial[] = [
   { key: 'corner', label: 'Corner', min: 0, max: 3, value: initial.corner, step: 1, hidden: true },
   { key: 'amount', label: 'Mutation', min: 0, max: 100, value: initial.amount, step: 1, hidden: true },
   { key: 'mask', label: 'Mutation outputs', min: 0, max: 15, value: initial.mask, step: 1, hidden: true },
-  { key: 'roll', label: 'Mutation seed', min: 0, max: 4294967295, value: initial.roll, step: 1, hidden: true },
-  ...corners.flatMap((name, c) => lanes.map(i => {
-    const key = memory(c, i)
-    return { key, label: name + ' output ' + (i + 1), min: 0, max: 1, value: (initial as Patch)[key]!, step: 0.001, hidden: true }
-  })),
+  {
+    key: 'roll',
+    label: 'Mutation seed',
+    min: 0,
+    max: 4294967295,
+    value: initial.roll,
+    step: 1,
+    hidden: true,
+  },
+  ...corners.flatMap((name, c) =>
+    lanes.map(i => {
+      const key = memory(c, i)
+      return {
+        key,
+        label: name + ' output ' + (i + 1),
+        min: 0,
+        max: 1,
+        value: (initial as Patch)[key]!,
+        step: 0.001,
+        hidden: true,
+      }
+    }),
+  ),
 ]
 
 export const device: Module = {
@@ -112,18 +139,43 @@ export const device: Module = {
   dials,
   presets: [
     { name: 'Atoll', patch: initial },
-    { name: 'Catamaran', patch: {
-      ...initial, path: 1, period: 12, reach: 96, mask: 5, amount: 24,
-      ...bank([14, 86, 11, 30], [86, 14, 49, 78], [12, 88, 56, 86], [88, 12, 96, 16]),
-    } },
-    { name: 'Island hop', patch: {
-      ...initial, path: 2, period: 16, reach: 100, amount: 70,
-      ...bank([100, 0, 0, 0], [0, 100, 0, 0], [0, 0, 0, 100], [0, 0, 100, 0]),
-    } },
-    { name: 'Still bay', patch: {
-      ...initial, loop: 0, x: 110, y: 63, mask: 3, amount: 12, period: 64, reach: 52,
-      ...bank([20, 45, 20, 55], [74, 50, 41, 44], [24, 69, 52, 32], [82, 78, 72, 16]),
-    } },
+    {
+      name: 'Catamaran',
+      patch: {
+        ...initial,
+        path: 1,
+        period: 12,
+        reach: 96,
+        mask: 5,
+        amount: 24,
+        ...bank([14, 86, 11, 30], [86, 14, 49, 78], [12, 88, 56, 86], [88, 12, 96, 16]),
+      },
+    },
+    {
+      name: 'Island hop',
+      patch: {
+        ...initial,
+        path: 2,
+        period: 16,
+        reach: 100,
+        amount: 70,
+        ...bank([100, 0, 0, 0], [0, 100, 0, 0], [0, 0, 0, 100], [0, 0, 100, 0]),
+      },
+    },
+    {
+      name: 'Still bay',
+      patch: {
+        ...initial,
+        loop: 0,
+        x: 110,
+        y: 63,
+        mask: 3,
+        amount: 12,
+        period: 64,
+        reach: 52,
+        ...bank([20, 45, 20, 55], [74, 50, 41, 44], [24, 69, 52, 32], [82, 78, 72, 16]),
+      },
+    },
   ],
   modulate: (p, tick, lane) => blend(p, position(p, tick), lane),
 }

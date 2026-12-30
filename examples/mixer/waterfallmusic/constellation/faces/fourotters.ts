@@ -8,12 +8,14 @@ const names = ['Pip', 'Dot', 'Sol', 'Kit'] as const
 const fur = ['#a96140', '#d38955', '#815352', '#bc754e'] as const
 const ink = '#221b38'
 const caption = 'font:700 11px/1.4 monospace;letter-spacing:1px;text-transform:uppercase'
-const bay = 'min-width:0;padding:10px;border-radius:10px;background:linear-gradient(145deg,#322b50,#171831);box-shadow:inset 0 1px #ffffff25,0 2px #0c0d1d'
+const bay =
+  'min-width:0;padding:10px;border-radius:10px;background:linear-gradient(145deg,#322b50,#171831);box-shadow:inset 0 1px #ffffff25,0 2px #0c0d1d'
 
 // The dots show relative read speed, with FM depth disturbing their trajectory.
 // No audio meter or analysis of the picture is required.
-function helmet(i: typeof pilots[number], { patch, tick }: Face) {
-  const accent = suits[i], coat = fur[i]
+function helmet(i: (typeof pilots)[number], { patch, tick }: Face) {
+  const accent = suits[i],
+    coat = fur[i]
   const speed = patch['speed' + i]!
   const fm = patch['from' + i] ? patch['depth' + i]! : 0
   const loudness = patch['level' + i]! * 4
@@ -31,9 +33,12 @@ function helmet(i: typeof pilots[number], { patch, tick }: Face) {
         <stop offset="1" stop-color=${accent}/>
       </radialGradient>
     </defs>
-    ${Array.from({ length: 14 }, (_, j) => svg`
-      <circle cx=${(i * 31 + j * 71) % 118 + 1} cy=${(j * j * 81 + i * 51) % 98 + 3}
-        fill=${j % 2 ? '#f5e6ff' : accent} r=${j % 3 ? 0.8 : 1.5} opacity=".72"/>`)}
+    ${Array.from(
+      { length: 14 },
+      (_, j) => svg`
+      <circle cx=${((i * 31 + j * 71) % 118) + 1} cy=${((j * j * 81 + i * 51) % 98) + 3}
+        fill=${j % 2 ? '#f5e6ff' : accent} r=${j % 3 ? 0.8 : 1.5} opacity=".72"/>`,
+    )}
     <path d="M14 16l1.7 5.3L21 23l-5.3 1.7L14 30l-1.7-5.3L7 23l5.3-1.7Z" fill="#fff3be"/>
     <g transform="translate(104 24) rotate(-31)" stroke="#fcddfa" stroke-width="1.4">
       <circle r="6" fill="#ac80da"/><ellipse rx="11" ry="2" fill="none"/>
@@ -44,23 +49,29 @@ function helmet(i: typeof pilots[number], { patch, tick }: Face) {
       <path d="M0-36v-9" stroke="#fff"/><circle cy="-46" r="4" fill=${accent}/>
       <circle r="41" fill=${'url(#orbit-' + i + ')'}/>
       <circle r="35" fill=${'url(#visor-' + i + ')'}/>
-      ${[-1, 1].map(side => svg`<g transform=${`scale(${side} 1)`}>
+      ${[-1, 1].map(
+        side => svg`<g transform=${`scale(${side} 1)`}>
         <rect x="36" y="-9" width="10" height="20" rx="4" fill=${accent}/>
         <path d="M41-3v7" stroke="white"/>
         <circle cx="21.5" cy="-11" r="7.5" fill=${coat}/>
         <circle cx="22" cy="-11" r="3.8" fill="#ffad93" stroke="none"/>
-      </g>`)}
+      </g>`,
+      )}
       <path d="M-28 7C-28-14-15-22 0-22S28-14 28 7Q28 29 0 32Q-28 29-28 7Z" fill=${coat}/>
       <path d="M-25 14Q-25 5-12 6Q0-2 12 6Q25 5 25 14Q22 29 0 31Q-22 29-25 14Z" fill="#ffdbac" stroke="none"/>
-      ${[-1, 1].map(side => svg`<g transform=${`scale(${side} 1)`}>
-        ${blink || (i === 1 && side === 1) || i === 2
-          ? svg`<path d="M10 0q4-6 8 0" fill="none"/>`
-          : svg`<ellipse cx="14" cy="-1" rx="3.4" ry="4.6" stroke="none" fill=${ink}/>
-              <circle cx="13" cy="-2.5" r="1.3" fill="white" stroke="none"/>`}
+      ${[-1, 1].map(
+        side => svg`<g transform=${`scale(${side} 1)`}>
+        ${
+          blink || (i === 1 && side === 1) || i === 2
+            ? svg`<path d="M10 0q4-6 8 0" fill="none"/>`
+            : svg`<ellipse cx="14" cy="-1" rx="3.4" ry="4.6" stroke="none" fill=${ink}/>
+              <circle cx="13" cy="-2.5" r="1.3" fill="white" stroke="none"/>`
+        }
         <ellipse cx="19" cy="5" rx="4" ry="2.5" fill="#ff988a" stroke="none"/>
         <path d="M14 11l16-2m-15 6 14 2M16 18l9 4" stroke-width="1.35"/>
         <path d="M11-11l5-1" stroke="#f6bb88"/>
-      </g>`)}
+      </g>`,
+      )}
       ${i === 0 || i === 2 ? svg`<path d="M-5 15Q0 29 5 15" fill="#f9819e"/>` : null}
       <path d="M0 8v4q-4 7-9 1m9-1q4 7 9 1" fill="none" stroke-width="1.8"/>
       <path d="M-6 6C-8 2 8 2 6 6Q0 13-6 6Z" fill=${ink}/>
@@ -78,9 +89,10 @@ function helmet(i: typeof pilots[number], { patch, tick }: Face) {
   </svg>`
 }
 
-function selectPilot(state: Face, i: typeof pilots[number]) {
+function selectPilot(state: Face, i: (typeof pilots)[number]) {
   const { patch, change } = state
-  const active = patch.pilot === i, color = suits[i]
+  const active = patch.pilot === i,
+    color = suits[i]
   return html`<button type="button" aria-pressed=${active} aria-label=${`Edit pilot ${i + 1}, ${names[i]}`}
     @click=${() => change({ pilot: i })}
     style="display:grid;gap:2px;justify-items:center;padding:0 0 6px;background:${active ? color + '19' : '#15102e42'};
@@ -94,17 +106,26 @@ function selectPilot(state: Face, i: typeof pilots[number]) {
 }
 
 function pilotPanel({ patch, change }: Face) {
-  const i = patch.pilot!, accent = suits[i]!
+  const i = patch.pilot!,
+    accent = suits[i]!
   const stereo = Math.round(pan(i, patch.spread!) * 100)
   const fader = (key: string, label: string, max: number, step: number, unit = '') => {
-    const field = key + i, value = patch[field]!
+    const field = key + i,
+      value = patch[field]!
     return html`<label style="display:grid;gap:1px;color:#fbf5ff;font-size:12px;min-width:0">
       <span style="display:flex;align-items:center;justify-content:space-between">${label}
         <output style="font:700 13px monospace;color:${accent}">${value.toFixed(step === 0.01 ? 2 : 3)}${unit}</output>
       </span>
       ${rangeInput({
-        name: `Pilot ${i + 1} ${label}`, label, min: 0, max, value, unit, step,
-        tip: `Adjust ${names[i]}’s ${label.toLowerCase()}`, change: v => change({ [field]: v }),
+        name: `Pilot ${i + 1} ${label}`,
+        label,
+        min: 0,
+        max,
+        value,
+        unit,
+        step,
+        tip: `Adjust ${names[i]}’s ${label.toLowerCase()}`,
+        change: v => change({ [field]: v }),
       })}
     </label>`
   }
@@ -133,8 +154,11 @@ function matrix({ patch, change }: Face) {
       ${source ? `${i + 1} ${names[i]}` : i + 1}
     </b>`
   const socket = (row: number, column: number) => {
-    const key = 'from' + column, mask = patch[key]!, bit = 1 << row
-    const on = !!(mask & bit), color = suits[row]!
+    const key = 'from' + column,
+      mask = patch[key]!,
+      bit = 1 << row
+    const on = !!(mask & bit),
+      color = suits[row]!
     const label = `${names[row]} modulates ${names[column]}’s speed (pilot ${column + 1})`
     return html`<button type="button" aria-pressed=${on} aria-label=${label} title=${label}
       @click=${() => change({ [key]: mask ^ bit })}
@@ -142,10 +166,12 @@ function matrix({ patch, change }: Face) {
         border:1px solid ${on ? color : '#76678e'};padding:0;box-shadow:inset 0 2px 5px #100a26">
       <svg aria-hidden="true" width="28" height="26" viewBox="-14 -13 28 26">
         <circle r="10" fill="#100b26" stroke="#8c7ba8"/>
-        ${on
-          ? svg`<circle r="7.5" fill=${color}/><path d="M-4 0l3 3 5-6" stroke=${ink}
+        ${
+          on
+            ? svg`<circle r="7.5" fill=${color}/><path d="M-4 0l3 3 5-6" stroke=${ink}
               stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none"/>`
-          : svg`<circle r="4.5" fill="#594f74"/><circle cy="1" r="3.5" fill="#241d3a"/>`}
+            : svg`<circle r="4.5" fill="#594f74"/><circle cy="1" r="3.5" fill="#241d3a"/>`
+        }
       </svg>
     </button>`
   }

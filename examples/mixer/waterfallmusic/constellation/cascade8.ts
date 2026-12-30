@@ -13,9 +13,12 @@ const dials: Dial[] = [
   dial('cycle', 'Cycle steps', 16, 1, 64),
   dial('points', 'Points', 6, 2, 8),
   { ...dial('snap', 'Snap', 2, 0, 3), choices: ['Free', '1/8', '1/16', '1/32'] },
-  ...[dial('bend', 'Curvature', 68, 0, 100), dial('smooth', 'Smooth', 24, 0, 100),
-    dial('mix', 'Second bank', 0, 0, 100), dial('amount', 'Amount', 100, -100, 100)]
-    .map(d => ({ ...d, unit: '%' })),
+  ...[
+    dial('bend', 'Curvature', 68, 0, 100),
+    dial('smooth', 'Smooth', 24, 0, 100),
+    dial('mix', 'Second bank', 0, 0, 100),
+    dial('amount', 'Amount', 100, -100, 100),
+  ].map(d => ({ ...d, unit: '%' })),
   { ...dial('noteSource', 'Trigger source', 0, 0, 1, true), legacyValue: 0, choices: ['Clock', 'MIDI'] },
   { ...dial('noteFilter', 'Trigger note', -1, -1, 127, true), legacyValue: -1 },
   { ...dial('velocityDepth', 'Velocity depth', 0, 0, 100, true), legacyValue: 0, unit: '%' },
@@ -38,7 +41,8 @@ export type NoteEvent = Attack
 export function triggerAt(p: Patch, tick: number, event?: NoteEvent) {
   if (p.manual || p.noteSource !== 1 || !event) return
   const { note, velocity, at } = event
-  if (!Number.isInteger(note) || note < 0 || note > 127 || !Number.isFinite(at) || at < 0 || at > tick + 1e-8) return
+  if (!Number.isInteger(note) || note < 0 || note > 127 || !Number.isFinite(at) || at < 0 || at > tick + 1e-8)
+    return
   if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
   if ((p.noteFilter ?? -1) !== -1 && p.noteFilter !== note) return
   return event
@@ -46,7 +50,7 @@ export function triggerAt(p: Patch, tick: number, event?: NoteEvent) {
 
 export function phase(p: Patch, tick: number, event?: NoteEvent) {
   if (p.manual) return p.scan! / 1000
-  const origin = p.noteSource === 1 ? triggerAt(p, tick, event)?.at ?? tick : 0
+  const origin = p.noteSource === 1 ? (triggerAt(p, tick, event)?.at ?? tick) : 0
   // Match the host grid's rounding tolerance at a fractional attack.
   const cycles = (p.noteSource === 1 ? Math.max(0, tick - origin) : tick) / p.cycle!
   return cycles - Math.floor(cycles)
@@ -92,7 +96,7 @@ export function curve(p: Patch, lane: number) {
     // Always consume the same draws so editing one point cannot perturb later segments.
     const generated = i === low ? 0 : i === high ? 1 : next()
     const y = custom >= 0 ? custom / 100 : generated
-    const bend = (next() * 2 - 1) * p.bend! / 100
+    const bend = ((next() * 2 - 1) * p.bend!) / 100
     knots.push({ x, y, bend })
   }
   knots.push({ ...knots[0]!, x: 1 })
@@ -101,7 +105,7 @@ export function curve(p: Patch, lane: number) {
 
 export function interpolate(start: number, finish: number, u: number, bend: number, smooth: number) {
   const eased = u + bend * u * (1 - u)
-  const t = eased + (eased * eased * (3 - 2 * eased) - eased) * smooth / 100
+  const t = eased + ((eased * eased * (3 - 2 * eased) - eased) * smooth) / 100
   return start + (finish - start) * t
 }
 
@@ -114,7 +118,12 @@ export function readCurve(knots: ReturnType<typeof curve>, pos: number, smooth: 
 }
 
 export function modulate(
-  p: Patch, tick: number, index: number, _samples?: Float32Array, target?: number, event?: NoteEvent,
+  p: Patch,
+  tick: number,
+  index: number,
+  _samples?: Float32Array,
+  target?: number,
+  event?: NoteEvent,
 ) {
   const trigger = triggerAt(p, tick, event)
   // A missing MIDI attack must leave a mapped destination exactly where it was.
@@ -125,9 +134,9 @@ export function modulate(
   const sample = (lane: number) => readCurve(curve(p, lane), pos, p.smooth!)
   const a = sample(first)
   const b = p.mix ? sample((first + 4) % 8) : a
-  const mixed = a + (b - a) * p.mix! / 100
-  const depth = trigger ? 1 - (1 - trigger.velocity / 127) * (p.velocityDepth ?? 0) / 100 : 1
-  return Math.max(0, Math.min(1, 0.5 + (mixed - 0.5) * p.amount! / 100 * depth))
+  const mixed = a + ((b - a) * p.mix!) / 100
+  const depth = trigger ? 1 - ((1 - trigger.velocity / 127) * (p.velocityDepth ?? 0)) / 100 : 1
+  return Math.max(0, Math.min(1, 0.5 + (((mixed - 0.5) * p.amount!) / 100) * depth))
 }
 
 export const device: Module = {
@@ -140,8 +149,14 @@ export const device: Module = {
   dials,
   presets: [
     { name: 'Honeycomb', patch: { cycle: 16, points: 6, bend: 68, smooth: 24 } },
-    { name: 'Cross current', patch: { cycle: 40, points: 4, snap: 0, bend: 90, smooth: 94, mix: 40, rotate: 5, amount: -82 } },
-    { name: 'Needle train', patch: { cycle: 7, points: 8, snap: 1, smooth: 0, bend: 0, rotate: 2, roll2: 8192, roll4: 451 } },
+    {
+      name: 'Cross current',
+      patch: { cycle: 40, points: 4, snap: 0, bend: 90, smooth: 94, mix: 40, rotate: 5, amount: -82 },
+    },
+    {
+      name: 'Needle train',
+      patch: { cycle: 7, points: 8, snap: 1, smooth: 0, bend: 0, rotate: 2, roll2: 8192, roll4: 451 },
+    },
   ],
   modulate,
 }

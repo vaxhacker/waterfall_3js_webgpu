@@ -1,7 +1,16 @@
 import { html, svg } from 'lit'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  anchors, batch, columns, initialPasses, limit, point, position, rows, sources, trainMap
+  anchors,
+  batch,
+  columns,
+  initialPasses,
+  limit,
+  point,
+  position,
+  rows,
+  sources,
+  trainMap,
 } from '@waterfallmusic/sdk/constellation/confluence'
 
 const caption = 'font:12px ui-monospace,monospace;letter-spacing:.025em;color:#c6ccd2'
@@ -21,7 +30,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   const detail = [
     { name: 'Brightness', value: slice.feature.edge },
     { name: 'Roughness', value: slice.feature.breath },
-    { name: 'Sustain', value: slice.feature.body }
+    { name: 'Sustain', value: slice.feature.body },
   ]
   const destination = point(cell)
   const example = layout[p[key] ?? 0]!
@@ -47,10 +56,18 @@ export const face: Draw = ({ patch: p, tick, change }) => {
                 <path d="M-9 10h${18 * feature.breath}" stroke=${fill} stroke-width="1.5" opacity="0.67"/>
               </g>`
             })}
-            ${mode >= 2 ? svg`<polygon points=${path} stroke=${ice} stroke-width="1.2"
-              stroke-dasharray=${mode === 2 ? 'none' : '3 4'} fill="none" opacity=".82"/>` : ''}
-            ${mode !== 0 && p.radius ? svg`<circle cx=${coord(center.x)} cy=${coord(center.y)} r=${side * p.radius}
-              stroke=${amber} fill=${amber} fill-opacity=".06" stroke-dasharray="4 3" opacity=".85"/>` : ''}
+            ${
+              mode >= 2
+                ? svg`<polygon points=${path} stroke=${ice} stroke-width="1.2"
+              stroke-dasharray=${mode === 2 ? 'none' : '3 4'} fill="none" opacity=".82"/>`
+                : ''
+            }
+            ${
+              mode !== 0 && p.radius
+                ? svg`<circle cx=${coord(center.x)} cy=${coord(center.y)} r=${side * p.radius}
+              stroke=${amber} fill=${amber} fill-opacity=".06" stroke-dasharray="4 3" opacity=".85"/>`
+                : ''
+            }
             ${route.map(({ x, y }, i) => {
               const markers = anchors.filter((_, j) => route[j]!.x === x && route[j]!.y === y)
               if (markers[0] !== anchors[i]) return null
@@ -58,9 +75,11 @@ export const face: Draw = ({ patch: p, tick, change }) => {
               return svg`<g transform="translate(${coord(x)} ${coord(y)})">
                 <rect x="-12" y="-12" width="24" height="24" rx="4" fill="#101318" fill-opacity=".92"
                   stroke=${editing ? '#fff' : ice} stroke-width=${editing ? 1.8 : 0.8} />
-                ${markers.map((marker, j) => svg`<text x=${markers.length === 1 ? 0 : j % 2 ? 5 : -5}
+                ${markers.map(
+                  (marker, j) => svg`<text x=${markers.length === 1 ? 0 : j % 2 ? 5 : -5}
                   y=${markers.length <= 2 ? 4 : j < 2 ? -1 : 9} fill=${marker === key ? '#fff' : ice}
-                  text-anchor="middle" font-size=${markers.length > 2 ? 10 : 12} font-weight="bold">${marker}</text>`)}
+                  text-anchor="middle" font-size=${markers.length > 2 ? 10 : 12} font-weight="bold">${marker}</text>`,
+                )}
               </g>`
             })}
             <circle cx=${coord(destination.x)} cy=${coord(destination.y)} r=${12 + 3 * phase}
@@ -94,22 +113,26 @@ export const face: Draw = ({ patch: p, tick, change }) => {
           <path d="M${Math.min(255, span * 2.56)} 0v72" stroke=${ice} stroke-width="1.5"/>
         </svg>
         <div style="display:grid;gap:4px">
-          ${detail.map(({ name, value }) => html`<div style="${caption};display:grid;align-items:center;
+          ${detail.map(
+            ({ name, value }) => html`<div style="${caption};display:grid;align-items:center;
             grid-template-columns:86px 1fr 32px;gap:6px">
             <span>${name}</span>
             <div style="background:#27343a;height:4px;border-radius:2px;overflow:hidden">
               <div style="background:${ice};height:100%;width:${100 * value}%"></div>
             </div>
             <span style="text-align:right">${Math.round(100 * value)}%</span>
-          </div>`)}
+          </div>`,
+          )}
         </div>
         <div style="display:grid;gap:4px;grid-template-columns:repeat(4,minmax(0,1fr))">
-          ${anchors.map((marker, i) => html`<button type="button" aria-pressed=${edit === i}
+          ${anchors.map(
+            (marker, i) => html`<button type="button" aria-pressed=${edit === i}
             aria-label=${`Edit point ${marker}, slice ${num(layout[p[marker] ?? 0]?.id ?? 0)}`}
             style="display:grid;gap:1px;padding:5px 0;border-bottom:3px solid ${i === index ? ice : '#37424c'}"
             @click=${() => change({ edit: i })}>
             <b>${marker}</b><span style="font:12px monospace">${num(layout[p[marker] ?? 0]?.id ?? 0)}</span>
-          </button>`)}
+          </button>`,
+          )}
         </div>
       </section>
       <section style="min-width:0;grid-column:1/-1;display:grid;gap:10px;align-items:end;

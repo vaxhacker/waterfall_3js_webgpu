@@ -16,19 +16,38 @@ function mix(levels: number[], ratios: number[], pans: number[]): Patch {
 
 const initial: Patch = {
   ...mix([114, 75, 43, 61, 29, 16, 36, 14], [2, 3, 4, 5, 6, 7, 8], [64, 88, 24, 48, 102, 40, 83, 18]),
-  selected: 2, solo: 0,
-  pulse: 3, gate: 70, velocity: 110,
-  attack: 8, decay: 147, sustain: 52, release: 185,
-  bend: 0, range: 2, wheel: 0, depth: 50,
+  selected: 2,
+  solo: 0,
+  pulse: 3,
+  gate: 70,
+  velocity: 110,
+  attack: 8,
+  decay: 147,
+  sustain: 52,
+  release: 185,
+  bend: 0,
+  range: 2,
+  wheel: 0,
+  depth: 50,
 }
 
-function dial(key: string, label: string, min: number, max: number, unit = '', hidden = false, step = 1): Dial {
+function dial(
+  key: string,
+  label: string,
+  min: number,
+  max: number,
+  unit = '',
+  hidden = false,
+  step = 1,
+): Dial {
   return { key, label, min, max, step, unit, hidden, value: initial[key]! }
 }
 
 const dials: Dial[] = [
-  { ...dial('pulse', 'Pulse', 0, intervals.length - 1),
-    choices: ['1/16', '1/8', '3/16', '1/4', '3/8', '1/2', '1 whole', '2 whole', '4 whole', '8 whole'] },
+  {
+    ...dial('pulse', 'Pulse', 0, intervals.length - 1),
+    choices: ['1/16', '1/8', '3/16', '1/4', '3/8', '1/2', '1 whole', '2 whole', '4 whole', '8 whole'],
+  },
   dial('gate', 'Gate', 5, 100, '%'),
   dial('velocity', 'Velocity', 1, 127),
   dial('attack', 'Attack', 2, 8002, ' ms'),
@@ -51,7 +70,7 @@ const dials: Dial[] = [
 export function ratio(p: Patch, n: number) {
   if (n === 1) return 1
   const base = p['ratio' + n]!
-  return n === 2 ? Math.min(10, Math.max(0.1, base * 2 ** (p.wheel! * p.depth! / 10000))) : base
+  return n === 2 ? Math.min(10, Math.max(0.1, base * 2 ** ((p.wheel! * p.depth!) / 10000))) : base
 }
 
 export function partial(p: Patch, n: number) {
@@ -62,7 +81,7 @@ export function partial(p: Patch, n: number) {
 
 export function tuning(p: Patch, n: number, root: number, sampleRate: number) {
   const { ratio, pan, volume } = partial(p, n)
-  const hz = root * 2 ** (p.bend! * p.range! / 1200) * ratio
+  const hz = root * 2 ** ((p.bend! * p.range!) / 1200) * ratio
   // Fade the last few percent below Nyquist, including at low offline sample rates.
   const band = Math.max(0, Math.min(1, (0.48 - hz / sampleRate) / 0.04))
   return { frequency: Math.min(hz, sampleRate * 0.48), pan, gain: volume * band * 0.11 }
@@ -73,16 +92,14 @@ type Point = { time: number; value: number }
 // Linear envelope knots in audio clock seconds. A short gate can release partway
 // through either ramp. It never forces an attack to finish early.
 export function envelope(p: Patch, time: number, seconds: number): Point[] {
-  const hold = period(p) * seconds * p.gate! / 100
+  const hold = (period(p) * seconds * p.gate!) / 100
   const attack = p.attack! / 1000
   const decay = p.decay! / 1000
   const sustain = (p.sustain! / 127) * (p.velocity! / 127)
   const points = [{ time, value: 0 }]
   if (hold > attack) points.push({ time: time + attack, value: 1 })
   if (hold > attack + decay) points.push({ time: time + attack + decay, value: sustain })
-  const value = hold <= attack
-    ? hold / attack
-    : 1 - (1 - sustain) * Math.min(1, (hold - attack) / decay)
+  const value = hold <= attack ? hold / attack : 1 - (1 - sustain) * Math.min(1, (hold - attack) / decay)
   points.push({ time: time + hold, value }, { time: time + hold + p.release! / 1000, value: 0 })
   return points
 }
@@ -91,7 +108,8 @@ export function amplitude(points: Point[], time: number) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!
     const b = points[i]!
-    if (time >= a.time && time <= b.time) return a.value + (b.value - a.value) * (time - a.time) / (b.time - a.time)
+    if (time >= a.time && time <= b.time)
+      return a.value + ((b.value - a.value) * (time - a.time)) / (b.time - a.time)
   }
   return 0
 }
@@ -174,18 +192,44 @@ export const device: Module = {
   dials,
   presets: [
     { name: 'Poolside organ', patch: initial },
-    { name: 'Glass lanterns', patch: {
-      ...initial,
-      ...mix([85, 105, 73, 30, 62, 40, 19, 28], [2.76, 4.08, 1.41, 5.39, 6.82, 8.15, 9.33],
-        [64, 42, 89, 33, 113, 68, 12, 87]),
-      attack: 3, decay: 580, sustain: 10, release: 1250, pulse: 5, gate: 48, range: 7, depth: -75,
-    } },
-    { name: 'Mirage choir', patch: {
-      ...initial,
-      ...mix([87, 80, 80, 52, 56, 47, 41, 18], [0.99, 1.01, 2, 1.99, 3.01, 4, 4.98],
-        [64, 4, 124, 28, 103, 45, 92, 20]),
-      attack: 740, decay: 1600, sustain: 108, release: 1900, pulse: 7, gate: 88, range: 12, depth: 8,
-    } },
+    {
+      name: 'Glass lanterns',
+      patch: {
+        ...initial,
+        ...mix(
+          [85, 105, 73, 30, 62, 40, 19, 28],
+          [2.76, 4.08, 1.41, 5.39, 6.82, 8.15, 9.33],
+          [64, 42, 89, 33, 113, 68, 12, 87],
+        ),
+        attack: 3,
+        decay: 580,
+        sustain: 10,
+        release: 1250,
+        pulse: 5,
+        gate: 48,
+        range: 7,
+        depth: -75,
+      },
+    },
+    {
+      name: 'Mirage choir',
+      patch: {
+        ...initial,
+        ...mix(
+          [87, 80, 80, 52, 56, 47, 41, 18],
+          [0.99, 1.01, 2, 1.99, 3.01, 4, 4.98],
+          [64, 4, 124, 28, 103, 45, 92, 20],
+        ),
+        attack: 740,
+        decay: 1600,
+        sustain: 108,
+        release: 1900,
+        pulse: 7,
+        gate: 88,
+        range: 12,
+        depth: 8,
+      },
+    },
   ],
   create,
 }

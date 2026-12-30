@@ -268,7 +268,9 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
 // A press leaves these alone. A program, an undo or another scene does not. Skip
 // the dials that a route can move, so a press still counts while one is moving.
 const panel = dials
-  .filter(d => d.key !== 'tap' && (d.choices || (d.hidden && !['position', 'morphX', 'morphY'].includes(d.key))))
+  .filter(
+    d => d.key !== 'tap' && (d.choices || (d.hidden && !['position', 'morphX', 'morphY'].includes(d.key))),
+  )
   .map(d => d.key)
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 export const device: Module = {

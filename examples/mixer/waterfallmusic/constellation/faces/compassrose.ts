@@ -2,9 +2,25 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  assign, destination, destinations, device, fieldAt, lanes, motors, paths, position,
-  reset, response, retime, sample, seek, slots, speed, timing,
-  type Motor, type Point,
+  assign,
+  destination,
+  destinations,
+  device,
+  fieldAt,
+  lanes,
+  motors,
+  paths,
+  position,
+  reset,
+  response,
+  retime,
+  sample,
+  seek,
+  slots,
+  speed,
+  timing,
+  type Motor,
+  type Point,
 } from '@waterfallmusic/sdk/constellation/compassrose'
 
 type Reading = ReturnType<typeof sample>
@@ -17,8 +33,10 @@ const card = 'display:grid;align-content:center;gap:7px;min-width:0'
 const pair = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px'
 const panels = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px'
 const row = 'display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap'
-const well = 'border:1px solid #b496595e;border-radius:6px;padding:6px;background:#001d20aa;box-shadow:inset 0 2px 4px #0006'
-const choice = 'width:100%;color:#ffedc6;background:#062729;border-color:#a58c59;padding:3px;font:600 12px system-ui;text-overflow:ellipsis'
+const well =
+  'border:1px solid #b496595e;border-radius:6px;padding:6px;background:#001d20aa;box-shadow:inset 0 2px 4px #0006'
+const choice =
+  'width:100%;color:#ffedc6;background:#062729;border-color:#a58c59;padding:3px;font:600 12px system-ui;text-overflow:ellipsis'
 const readout = 'color:#79ffe2;font:600 12px ui-monospace,monospace'
 const legend = 'font:700 13px Georgia,serif;color:#ffdc8e;letter-spacing:.5px'
 const dial = (key: string) => device.dials.find(d => d.key === key)!
@@ -27,7 +45,9 @@ const pathPoints = (points: readonly Point[], scale: number) =>
   points.map(p => (p.x * scale).toFixed(2) + ',' + (-p.y * scale).toFixed(2)).join(' ')
 
 function keyStyle(active: boolean, tint = ivory) {
-  const fill = active ? 'linear-gradient(#fff1c0,#e9b957 70%,#b87832)' : 'linear-gradient(#20524d,#0b322f 65%,#092120)'
+  const fill = active
+    ? 'linear-gradient(#fff1c0,#e9b957 70%,#b87832)'
+    : 'linear-gradient(#20524d,#0b322f 65%,#092120)'
   return `background:${fill};color:${active ? '#28190d' : tint};font:600 11px system-ui;
     border:1px solid ${active ? '#fff1b6' : '#9f8b58'};padding:2px;min-width:0;border-radius:5px;
     box-shadow:inset 0 1px #fff2,0 2px 2px #001415;cursor:pointer`
@@ -57,27 +77,38 @@ function bezel() {
   </defs>
   <path d="M-138-86V-132L-132-138H-86 M86-138H132L138-132V-86 M138 86V132L132 138H86 M-86 138H-132L-138 132V86"
     stroke="url(#cr-brass)" stroke-width="1.5" fill="none"/>
-  ${suits.map((d, j) => svg`<g transform=${'translate(' + (j % 2 ? 118 : -118) + ' ' + (j < 2 ? -118 : 118) + ')'}>
+  ${suits.map(
+    (d, j) => svg`<g transform=${'translate(' + (j % 2 ? 118 : -118) + ' ' + (j < 2 ? -118 : 118) + ')'}>
     <circle r="16" fill="#0a2927" stroke="#bb904a"/>
     <path d=${d} fill=${j === 1 || j === 2 ? '#fa7971' : '#ffe9b5'}/>
-  </g>`)}
+  </g>`,
+  )}
   <circle cy="2" r="137" fill="#020e11"/>
   <circle r="136" fill="url(#cr-brass)" stroke="#fbe594"/>
   <circle r="131" fill="#2e1611" stroke="#593311" stroke-width="2"/>
-  ${Array.from({ length: 32 }, (_, j) => svg`<g transform=${'rotate(' + 11.25 * j + ')'}>
+  ${Array.from(
+    { length: 32 },
+    (_, j) => svg`<g transform=${'rotate(' + 11.25 * j + ')'}>
     <path d="M-12.75-129.3A130 130 0 0 1 12.75-129.3L11.4-115.4A116 116 0 0 0-11.4-115.4Z"
       fill=${j % 8 === 0 ? '#307e69' : j % 2 ? '#a82639' : '#161823'} stroke="#e4b86a" stroke-width=".75"/>
-    ${j % 8 === 0
-      ? svg`<path d="M0-128L4-123L0-118L-4-123Z" fill="#fff5cf"/>`
-      : svg`<circle cy="-123" r="2.1" fill="#ffd994"/>`}
-  </g>`)}
+    ${
+      j % 8 === 0
+        ? svg`<path d="M0-128L4-123L0-118L-4-123Z" fill="#fff5cf"/>`
+        : svg`<circle cy="-123" r="2.1" fill="#ffd994"/>`
+    }
+  </g>`,
+  )}
   <circle r="115" fill="url(#cr-sea)" stroke="url(#cr-brass)" stroke-width="3"/>
-  ${['N', 'E', 'S', 'W'].map((name, j) => svg`<text text-anchor="middle" dominant-baseline="central"
+  ${['N', 'E', 'S', 'W'].map(
+    (name, j) => svg`<text text-anchor="middle" dominant-baseline="central"
     x=${[0, 104, 0, -104][j]} y=${[-104, 0, 104, 0][j]} font-size="15" font-weight="bold" font-family="Georgia,serif"
-    fill=${j === 0 ? '#ff8d78' : '#ffebae'}>${name}</text>`)}
-  ${Array.from({ length: 72 }, (_, j) => j % 18 !== 0 && j % 18 !== 1 && j % 18 !== 17
-    ? svg`<path transform=${'rotate(' + j * 5 + ')'} d=${j % 3 ? 'M0-110v4' : 'M0-110v9'} stroke="#cfa666"/>`
-    : null)}
+    fill=${j === 0 ? '#ff8d78' : '#ffebae'}>${name}</text>`,
+  )}
+  ${Array.from({ length: 72 }, (_, j) =>
+    j % 18 !== 0 && j % 18 !== 1 && j % 18 !== 17
+      ? svg`<path transform=${'rotate(' + j * 5 + ')'} d=${j % 3 ? 'M0-110v4' : 'M0-110v9'} stroke="#cfa666"/>`
+      : null,
+  )}
   <g stroke="#e1bb79" fill="none" opacity=".45">
     <circle r="96"/><circle r="72" stroke-dasharray="1 3"/><circle r="48"/><circle r="24"/>
     <path d="M-96 0H96M0-96V96"/>
@@ -115,11 +146,22 @@ function compass({ patch: p, change }: Face, reading: Reading) {
   }
   const key = (e: KeyboardEvent) => {
     switch (e.key) {
-      case 'ArrowLeft': case 'ArrowDown': shift(-0.01); break
-      case 'ArrowRight': case 'ArrowUp': shift(0.01); break
-      case 'Home': shift(-read); break
-      case 'End': shift(0.99 - read); break
-      default: return
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        shift(-0.01)
+        break
+      case 'ArrowRight':
+      case 'ArrowUp':
+        shift(0.01)
+        break
+      case 'Home':
+        shift(-read)
+        break
+      case 'End':
+        shift(0.99 - read)
+        break
+      default:
+        return
     }
     e.preventDefault()
     e.stopPropagation()
@@ -138,10 +180,14 @@ function compass({ patch: p, change }: Face, reading: Reading) {
     </g>
     <path d=${'M-96 ' + y + 'H96'} stroke=${vertical ? rose : ivory} stroke-width=${vertical ? 1.6 : 0.7} stroke-dasharray="3 3"/>
     <path d=${'M' + x + ' -96V96'} stroke=${vertical ? ivory : brass} stroke-width=${vertical ? 0.7 : 1.6} stroke-dasharray="3 3"/>
-    ${travel ? [4, 3, 2, 1].map(j => {
-      const pt = position(points, read - travel * j * 0.08 / points.length, spin)
-      return svg`<circle cx=${pt.x * 94} cy=${-pt.y * 94} r=${4.7 - 0.8 * j} fill="#fff9dd" opacity=${1 - j * 0.14}/>`
-    }) : null}
+    ${
+      travel
+        ? [4, 3, 2, 1].map(j => {
+            const pt = position(points, read - (travel * j * 0.08) / points.length, spin)
+            return svg`<circle cx=${pt.x * 94} cy=${-pt.y * 94} r=${4.7 - 0.8 * j} fill="#fff9dd" opacity=${1 - j * 0.14}/>`
+          })
+        : null
+    }
     <circle cx=${x} cy=${y} r="12" fill="#ffbd4159" stroke="#fff7db" stroke-opacity=".5"/>
     <circle cx=${x} cy=${y} r="8.6" fill="url(#cr-ball)" stroke="#36210c" stroke-width="1.8"/>
   </svg>`
@@ -162,15 +208,17 @@ function slider({ patch: p, change }: Face, key: string, label: string, field?: 
   const linked = field !== undefined && source !== undefined
   return html`<label style="display:grid;min-width:0;align-content:end;gap:1px">
     <span style=${row}>${label}<output style=${readout}>${linked ? percent(field.effective[key]! / 100) : value + '%'}</output></span>
-    ${linked
-      ? html`<button type="button" style=${keyStyle(false, rose)}
+    ${
+      linked
+        ? html`<button type="button" style=${keyStyle(false, rose)}
           aria-label=${'Unlink ' + dial(key).label + ' from lane ' + (source + 1)}
           @click=${() => change({ [p['a' + source] === to ? 'a' + source : 'b' + source]: 0 })}>
         Unlink · ${source + 1}</button>`
-      : html`<input type="range" min="0" max="100" step="1" .value=${String(value)}
+        : html`<input type="range" min="0" max="100" step="1" .value=${String(value)}
           aria-label=${dial(key).label} aria-valuetext=${value + '%'}
           style="margin:0;width:100%;height:28px;cursor:pointer"
-          @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>`}
+          @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>`
+    }
   </label>`
 }
 
@@ -193,16 +241,19 @@ function motor(state: Face, m: Motor) {
         @click=${() => change(reset(p, tick, m))}>Reset</button>
     </div>
     ${select(state, m)}
-    ${p[m] === timing.length - 1
-      ? html`<label>Cycles/beat
+    ${
+      p[m] === timing.length - 1
+        ? html`<label>Cycles/beat
         <input type="number" min="0" max=${fine.max} step=${fine.step} .value=${String(p[fine.key])}
           aria-label=${fine.label} style=${choice + ';height:32px;border:1px solid #aa955e;border-radius:5px'}
           @change=${editFine}>
-      </label>` : null}
+      </label>`
+        : null
+    }
     <button type="button" style=${keyStyle(!!p[reverse])} aria-label=${dial(reverse).label} aria-pressed=${!!p[reverse]}
       @click=${() => change(retime(p, tick, { [reverse]: 1 - p[reverse]! }))}>Reverse</button>
     ${slider(state, m + 'Phase', 'Phase')}
-    ${state.sockets?.(m+'Phase')}
+    ${state.sockets?.(m + 'Phase')}
   </div>`
 }
 
@@ -212,18 +263,22 @@ function shape(state: Face, reading: Reading) {
     <div style=${row}>
       <strong style="font:700 clamp(16px,3.1cqi,21px) Georgia,serif;color:#ffdf9a">${paths[p.path!]!.name}</strong>
       <div role="group" aria-label="Read interval" style=${pair + ';gap:3px'}>
-        ${['Line', 'Lap'].map((label, i) => html`<button type="button" style=${keyStyle(p.unit === i) + ';padding:3px 9px'}
-          aria-pressed=${p.unit === i} @click=${() => change(retime(p, tick, { unit: i }))}>${label}</button>`)}
+        ${['Line', 'Lap'].map(
+          (label, i) => html`<button type="button" style=${keyStyle(p.unit === i) + ';padding:3px 9px'}
+          aria-pressed=${p.unit === i} @click=${() => change(retime(p, tick, { unit: i }))}>${label}</button>`,
+        )}
       </div>
     </div>
     <div role="group" aria-label="Path" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px">
-      ${paths.map(({ points, name }, i) => html`<button type="button" title=${name} aria-label=${name}
+      ${paths.map(
+        ({ points, name }, i) => html`<button type="button" title=${name} aria-label=${name}
         aria-pressed=${p.path === i} style=${keyStyle(p.path === i, jade) + ';padding:1px'}
         @click=${() => change(retime(p, tick, { path: i }))}>
         <svg viewBox="-15 -15 30 30" aria-hidden="true" style="display:block;width:100%;max-height:32px">
           <polygon points=${pathPoints(points, 12)} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
         </svg>
-      </button>`)}
+      </button>`,
+      )}
     </div>
     <div style=${panels}>${motors.map(m => motor(state, m))}</div>
     <div style=${row + ';padding:2px 4px;font:600 12px ui-monospace,monospace'}>
@@ -236,7 +291,8 @@ function shape(state: Face, reading: Reading) {
 
 function buttons({ patch: p, change }: Face, values: Reading[]) {
   return html`<div role="group" aria-label="Readers" style=${panels + ';gap:6px'}>
-    ${[0, 4].map(start => html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">
+    ${[0, 4].map(
+      start => html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">
       ${lanes.slice(start, start + 4).map(i => {
         const active = p.lane === i
         const axis = p['axis' + i] ? 'Y' : 'X'
@@ -257,7 +313,8 @@ function buttons({ patch: p, change }: Face, values: Reading[]) {
           </span>
         </button>`
       })}
-    </div>`)}
+    </div>`,
+    )}
   </div>`
 }
 
@@ -265,7 +322,10 @@ function transfer(state: Face, field: Field, reading: Reading) {
   const { patch: p, change } = state
   const i = p.lane!
   const y = (value: number) => 42 - 38 * value
-  const curve = Array.from({ length: 81 }, (_, j) => j + 5 + ',' + y(response(field.effective, i, j / 40 - 1)).toFixed(2)).join(' ')
+  const curve = Array.from(
+    { length: 81 },
+    (_, j) => j + 5 + ',' + y(response(field.effective, i, j / 40 - 1)).toFixed(2),
+  ).join(' ')
   return html`<div style=${card}>
     <div style=${row}>
       <span style=${legend}>Lane ${i + 1} trim</span>
@@ -277,12 +337,16 @@ function transfer(state: Face, field: Field, reading: Reading) {
       <output style=${readout}>${percent(reading.value)}</output>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1.4fr 1.6fr;gap:4px">
-      ${['X', 'Y'].map((name, j) => html`<button type="button" aria-pressed=${p['axis' + i] === j}
+      ${['X', 'Y'].map(
+        (name, j) => html`<button type="button" aria-pressed=${p['axis' + i] === j}
         aria-label=${'Lane ' + (i + 1) + ' axis ' + name} style=${keyStyle(p['axis' + i] === j)}
-        @click=${() => change({ ['axis' + i]: j })}>${name}</button>`)}
-      ${['fold', 'invert'].map(k => html`<button type="button" aria-pressed=${!!p[k + i]}
+        @click=${() => change({ ['axis' + i]: j })}>${name}</button>`,
+      )}
+      ${['fold', 'invert'].map(
+        k => html`<button type="button" aria-pressed=${!!p[k + i]}
         aria-label=${dial(k + i).label} style=${keyStyle(!!p[k + i])}
-        @click=${() => change({ [k + i]: 1 - p[k + i]! })}>${k === 'fold' ? 'Fold' : 'Invert'}</button>`)}
+        @click=${() => change({ [k + i]: 1 - p[k + i]! })}>${k === 'fold' ? 'Fold' : 'Invert'}</button>`,
+      )}
     </div>
     <div style=${pair}>
       ${slider(state, 'range' + i, 'Range', field)}
@@ -294,20 +358,23 @@ function transfer(state: Face, field: Field, reading: Reading) {
 function laneMotion(state: Face, field: Field) {
   const i = state.patch.lane!
   return html`<div style=${pair}>
-    ${motors.map(m => html`<div style=${card}>
+    ${motors.map(
+      m => html`<div style=${card}>
       <label style="display:grid;min-width:0;gap:5px">
         <span style=${legend}>${m === 'read' ? 'Read' : 'Spin'} speed</span>
         ${select(state, m + 'Ratio' + i)}
       </label>
       ${slider(state, m + 'Phase' + i, m === 'read' ? 'Read phase' : 'Spin phase', field)}
-    </div>`)}
+    </div>`,
+    )}
   </div>`
 }
 
 function sockets({ patch: p, change, targets }: Face, field: Field) {
   const i = p.lane!
   const idle = targets.flatMap((target, j) =>
-    target.name !== 'Unassigned' && field.sources[j + 1] === undefined ? ['Output ' + (j + 1)] : [])
+    target.name !== 'Unassigned' && field.sources[j + 1] === undefined ? ['Output ' + (j + 1)] : [],
+  )
   return html`<div style=${pair}>
     ${slots.map(slot => {
       const key = slot + i
@@ -319,8 +386,10 @@ function sockets({ patch: p, change, targets }: Face, field: Field) {
           @change=${(e: Event) => change(assign(p, key, Number((e.currentTarget as HTMLSelectElement).value)))}>
           ${destinations.map((label, j) => {
             const source = field.sources[j]
-            const suffix = source === undefined || dest === j ? ''
-              : ' · Replaces lane ' + (source + 1) + (p['a' + source] === j ? ' A' : ' B')
+            const suffix =
+              source === undefined || dest === j
+                ? ''
+                : ' · Replaces lane ' + (source + 1) + (p['a' + source] === j ? ' A' : ' B')
             return html`<option value=${j} .selected=${dest === j}>${label + suffix}</option>`
           })}
         </select>

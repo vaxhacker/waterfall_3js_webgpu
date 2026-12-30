@@ -1,12 +1,6 @@
 import { html, svg } from 'lit'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
-import {
-  device,
-  indexAt,
-  lanes,
-  selection,
-  type Lane,
-} from '@waterfallmusic/sdk/constellation/chopmarina'
+import { device, indexAt, lanes, selection, type Lane } from '@waterfallmusic/sdk/constellation/chopmarina'
 import { sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import { waveform } from '@waterfallmusic/sdk/constellation/gritmill'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'

@@ -5,19 +5,22 @@ export const locals = [4, 5, 6, 7] as const
 const readers = [...outputs, ...locals]
 const durations = [0.5, 1, 4 / 3, 2, 3, 4, 8, 16]
 const divisions = ['1/32', '1/16', '1/8 T', '1/8', '1/8 dotted', '1/4', '1/2', '1 bar']
-const wrap = (v: number, n: number) => (v % n + n) % n
+const wrap = (v: number, n: number) => ((v % n) + n) % n
 const unit = (v: number) => Math.max(0, Math.min(1, v))
 export const stepKey = (n: number) => 'step' + (n + 1)
-export const quantize = (v: number, grid: number) => grid ? Math.round(unit(v) * grid) / grid : unit(v)
+export const quantize = (v: number, grid: number) => (grid ? Math.round(unit(v) * grid) / grid : unit(v))
 export const stepValue = (p: Patch, n: number) => quantize(p[stepKey(n)]! / 1000, p.grid!)
 
 const cells = Array.from({ length: 32 }, (_, i) => i)
 const destinations = [
   { key: '', label: 'Unassigned' },
   ...cells.map(i => ({ key: stepKey(i), label: 'Step ' + (i + 1) })),
-  ...outputs.flatMap(i => ['Loop', 'Offset', 'From', 'To'].map(name => ({
-    key: name.toLowerCase() + i, label: 'Output ' + (i + 1) + ' · ' + name,
-  }))),
+  ...outputs.flatMap(i =>
+    ['Loop', 'Offset', 'From', 'To'].map(name => ({
+      key: name.toLowerCase() + i,
+      label: 'Output ' + (i + 1) + ' · ' + name,
+    })),
+  ),
 ]
 
 export const localTargets = destinations.map(item => item.label)
@@ -134,14 +137,29 @@ export function editSequence(p: Patch, action: Edit): Patch {
 }
 
 const written = [
-  92, 12, 44, 30, 71, 38, 6, 58, 100, 32, 19, 74, 47, 16, 63, 28,
-  85, 44, 18, 50, 62, 86, 13, 36, 76, 24, 4, 34, 62, 22, 52, 80,
+  92, 12, 44, 30, 71, 38, 6, 58, 100, 32, 19, 74, 47, 16, 63, 28, 85, 44, 18, 50, 62, 86, 13, 36, 76, 24, 4,
+  34, 62, 22, 52, 80,
 ]
-const field = (key: string, label: string, max: number, value = 0, min = 0): Dial =>
-  ({ key, label, min, max, step: 1, value, hidden: true })
+const field = (key: string, label: string, max: number, value = 0, min = 0): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  step: 1,
+  value,
+  hidden: true,
+})
 
 const dials: Dial[] = [
-  { key: 'division', label: 'Division', min: 0, max: durations.length - 1, step: 1, value: 1, choices: divisions },
+  {
+    key: 'division',
+    label: 'Division',
+    min: 0,
+    max: durations.length - 1,
+    step: 1,
+    value: 1,
+    choices: divisions,
+  },
   { key: 'glide', label: 'Glide', min: 0, max: 100, step: 1, value: 38, unit: '%' },
   field('steps', 'Steps', 32, 16, 1),
   field('grid', 'Grid intervals', 32),
@@ -151,7 +169,7 @@ const dials: Dial[] = [
   field('seed', 'Drawing seed', 65535),
   ...cells.map(i => field(stepKey(i), 'Step ' + (i + 1), 1000, written[i]! * 10)),
   ...readers.flatMap(i => {
-    const label = (i < 4 ? 'Output ' : 'Local ') + (i % 4 + 1) + ' '
+    const label = (i < 4 ? 'Output ' : 'Local ') + ((i % 4) + 1) + ' '
     return [
       field('loop' + i, label + 'loop', 32, [0, 5, 7, 11, 3, 5, 9, 0][i]!),
       field('offset' + i, label + 'offset', 31, [0, 3, 8, 12, 5, 9, 2, 0][i]!),
@@ -170,7 +188,8 @@ function line(values: number[]): Patch {
 }
 
 export const device: Module = {
-  patterns:true, tone: ['division', 'glide'],
+  patterns: true,
+  tone: ['division', 'glide'],
   id: 'manymouths',
   title: 'Many Mouths Diner',
   kind: 'modulator',
@@ -180,15 +199,37 @@ export const device: Module = {
   modulate,
   presets: [
     { name: 'Cherry fizz', patch: { ...base } },
-    { name: 'Night shift', patch: {
-      ...base, division: 5, steps: 32, glide: 100, loop1: 12, loop2: 15, loop3: 24, offset3: 19,
-      ...line([0, 4, 13, 24, 37, 55, 72, 91, 100, 84, 53, 41, 32, 27, 34, 46,
-        65, 72, 89, 94, 97, 87, 65, 54, 45, 26, 15, 8, 2, 15, 27, 19]),
-    } },
-    { name: 'Blue plate', patch: {
-      ...base, division: 3, grid: 4, steps: 12, glide: 0, map4: 1,
-      map5: destinations.findIndex(d => d.key === 'offset1'), loop3: 4, offset3: 2,
-      ...line([100, 0, 25, 50, 0, 75, 25, 100, 50, 75, 0, 25]),
-    } },
+    {
+      name: 'Night shift',
+      patch: {
+        ...base,
+        division: 5,
+        steps: 32,
+        glide: 100,
+        loop1: 12,
+        loop2: 15,
+        loop3: 24,
+        offset3: 19,
+        ...line([
+          0, 4, 13, 24, 37, 55, 72, 91, 100, 84, 53, 41, 32, 27, 34, 46, 65, 72, 89, 94, 97, 87, 65, 54, 45,
+          26, 15, 8, 2, 15, 27, 19,
+        ]),
+      },
+    },
+    {
+      name: 'Blue plate',
+      patch: {
+        ...base,
+        division: 3,
+        grid: 4,
+        steps: 12,
+        glide: 0,
+        map4: 1,
+        map5: destinations.findIndex(d => d.key === 'offset1'),
+        loop3: 4,
+        offset3: 2,
+        ...line([100, 0, 25, 50, 0, 75, 25, 100, 50, 75, 0, 25]),
+      },
+    },
   ],
 }

@@ -10,7 +10,7 @@ const levels = [0, 2, 3, 4, 5, 7, 9, 12, 16, 24, 32, 64]
 const limit = 2 ** 40
 const wrap = (x: number, length: number) => x - length * Math.floor(x / length)
 const clamp = (x: number) => Math.min(1, Math.max(-1, x))
-const clock = (tick: number) => Number.isFinite(tick) ? Math.max(-limit, Math.min(limit, tick)) : 0
+const clock = (tick: number) => (Number.isFinite(tick) ? Math.max(-limit, Math.min(limit, tick)) : 0)
 
 /** Sixteenths per turn. Each major mark on the tuner covers two octaves. */
 export const period = (p: Patch) => 2 ** (p.tune! / 16)
@@ -36,7 +36,8 @@ export function tapePosition(p: Patch, tick: number) {
 export function transport(p: Patch, tick: number, edit: Patch = {}, cue = false): Patch {
   const ratio = edit.tune === undefined ? 1 : period({ ...p, ...edit }) / period(p)
   return {
-    ...edit, stamp: clock(tick),
+    ...edit,
+    stamp: clock(tick),
     origin: cue ? 0 : clock(position(p, tick) * ratio),
     reel: cue ? 0 : tapePosition(p, tick),
   }
@@ -53,13 +54,20 @@ export function waveform(shape: number, turns: number): number {
   const whole = Math.floor(turns)
   const x = turns - whole
   switch (shape) {
-    case 0: return Math.sin(2 * Math.PI * x)
-    case 1: return 2 * x - 1
-    case 2: return 1 - 2 * x
-    case 3: return x < 0.5 ? 1 : -1
-    case 4: return random(whole)
-    case 5: return random(whole) + (random(whole + 1) - random(whole)) * x * x * (3 - 2 * x)
-    default: return random(whole) >= 0 ? 1 : -1
+    case 0:
+      return Math.sin(2 * Math.PI * x)
+    case 1:
+      return 2 * x - 1
+    case 2:
+      return 1 - 2 * x
+    case 3:
+      return x < 0.5 ? 1 : -1
+    case 4:
+      return random(whole)
+    case 5:
+      return random(whole) + (random(whole + 1) - random(whole)) * x * x * (3 - 2 * x)
+    default:
+      return random(whole) >= 0 ? 1 : -1
   }
 }
 
@@ -69,7 +77,7 @@ export function sampled(p: Patch, at: number) {
   const time = interval ? Math.floor(at / interval) * interval : at
   const x = waveform(p.wave!, time / period(p) + p.phase! / 360)
   const count = levels[p.levels!]!
-  return count ? Math.round((x + 1) * (count - 1) / 2) * 2 / (count - 1) - 1 : x
+  return count ? (Math.round(((x + 1) * (count - 1)) / 2) * 2) / (count - 1) - 1 : x
 }
 
 /** A short causal moving average followed by an asymmetric transfer curve.
@@ -79,7 +87,7 @@ export function oscillator(p: Patch, at: number) {
   if (p.smooth) {
     const span = 4 * (p.smooth / 100) ** 2
     for (let i = 1; i < 16; i++) {
-      const t = at - span * i / 15
+      const t = at - (span * i) / 15
       value += sampled(p, p.trigger ? Math.max(0, t) : t)
     }
     value /= 16
@@ -92,13 +100,13 @@ export function oscillator(p: Patch, at: number) {
 export function capture(p: Patch, tick: number): Patch {
   const edit: Patch = { tape: 1, reel: wrap(-elapsed(p, tick), bar), head: 0 }
   for (let i = 0; i < points; i++) {
-    edit['cell' + i] = Math.round(1000 * oscillator(p, position(p, tick + i * bar / points)))
+    edit['cell' + i] = Math.round(1000 * oscillator(p, position(p, tick + (i * bar) / points)))
   }
   return edit
 }
 
 export function readTape(p: Patch, at: number) {
-  const cell = wrap(at, bar) * points / bar
+  const cell = (wrap(at, bar) * points) / bar
   const i = Math.floor(cell) % points
   const a = p['cell' + i]!
   const b = p['cell' + ((i + 1) % points)]!
@@ -129,9 +137,34 @@ function choice(key: string, label: string, value: number, choices: string[]): D
 }
 
 const dials: Dial[] = [
-  choice('trigger', 'Trigger', 0, ['Off', '¼ beat', '½ beat', '1 beat', '2 beats', '3 beats', '4 beats', '8 beats', '16 beats']),
-  choice('sample', 'Sample', 3, ['Off', '1/32 beat', '1/16 beat', '⅛ beat', '¼ beat', '⅓ beat', '½ beat', '1 beat', '2 beats']),
-  choice('levels', 'Levels', 6, levels.map(n => n ? String(n) : 'Off')),
+  choice('trigger', 'Trigger', 0, [
+    'Off',
+    '¼ beat',
+    '½ beat',
+    '1 beat',
+    '2 beats',
+    '3 beats',
+    '4 beats',
+    '8 beats',
+    '16 beats',
+  ]),
+  choice('sample', 'Sample', 3, [
+    'Off',
+    '1/32 beat',
+    '1/16 beat',
+    '⅛ beat',
+    '¼ beat',
+    '⅓ beat',
+    '½ beat',
+    '1 beat',
+    '2 beats',
+  ]),
+  choice(
+    'levels',
+    'Levels',
+    6,
+    levels.map(n => (n ? String(n) : 'Off')),
+  ),
   { key: 'smooth', label: 'Smooth', min: 0, max: 100, step: 1, value: 43, unit: '%' },
   { key: 'curve', label: 'Curve', min: -100, max: 100, step: 1, value: 0, unit: '%' },
   { key: 'phase', label: 'Phase', min: 0, max: 359, step: 1, value: 0, unit: '°' },
@@ -146,7 +179,14 @@ const dials: Dial[] = [
   internal('reel', 'Tape anchor', bar, 0, 0, 0.000001),
   internal('head', 'Tape point', points - 1),
   ...Array.from({ length: points }, (_, i) =>
-    internal('cell' + i, 'Tape point ' + (i + 1), 1000, Math.round(880 * Math.sin(2 * Math.PI * i / points)), -1000)),
+    internal(
+      'cell' + i,
+      'Tape point ' + (i + 1),
+      1000,
+      Math.round(880 * Math.sin((2 * Math.PI * i) / points)),
+      -1000,
+    ),
+  ),
 ]
 
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
@@ -163,8 +203,24 @@ export const device: Module = {
   modulate,
   presets: [
     { name: 'Blue dial', patch: defaults },
-    { name: 'Switchback', patch: { ...defaults, wave: 2, tune: 39, trigger: 5, sample: 4, levels: 4, smooth: 21, curve: -38, phase: 90 } },
+    {
+      name: 'Switchback',
+      patch: {
+        ...defaults,
+        wave: 2,
+        tune: 39,
+        trigger: 5,
+        sample: 4,
+        levels: 4,
+        smooth: 21,
+        curve: -38,
+        phase: 90,
+      },
+    },
     { name: 'Night ferry', patch: { ...drift, ...capture(drift, 0) } },
-    { name: 'Relay', patch: { ...defaults, wave: 6, tune: 17, trigger: 7, sample: 3, levels: 0, smooth: 55 } },
+    {
+      name: 'Relay',
+      patch: { ...defaults, wave: 6, tune: 17, trigger: 7, sample: 3, levels: 0, smooth: 55 },
+    },
   ],
 }

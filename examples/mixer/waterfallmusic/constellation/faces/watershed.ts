@@ -170,7 +170,14 @@ function matrixEditor(state: Face) {
       @change=${(event: Event) => change({ [key]: Number((event.currentTarget as HTMLSelectElement).value) })}>
       ${options.map((option, i) => html`<option value=${i} .selected=${(p[key] ?? fallback) === i}>${option}</option>`)}
     </select>`
-  const slider = (key: string, name: string, min: number, max: number, fallback: number, vertical = false) => {
+  const slider = (
+    key: string,
+    name: string,
+    min: number,
+    max: number,
+    fallback: number,
+    vertical = false,
+  ) => {
     const value = p[key] ?? fallback
     const text = (value > 0 && min < 0 ? '+' : '') + value
     const color = value < 0 ? '#ff91a5' : aqua
@@ -195,15 +202,30 @@ function matrixEditor(state: Face) {
     </div>
     <div style="display:flex;gap:5px">
       ${select(id + 'source', 'source', matrixSources, row - 1)}
-      ${source < 2 ? select(id + 'period', 'cycle in sixteenths',
-        matrixPeriods.map(n => n + ' × 1/16'), 3) : null}
+      ${
+        source < 2
+          ? select(
+              id + 'period',
+              'cycle in sixteenths',
+              matrixPeriods.map(n => n + ' × 1/16'),
+              3,
+            )
+          : null
+      }
     </div>
-    ${source === 0 ? html`<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px">
+    ${
+      source === 0
+        ? html`<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px">
       ${matrixSteps.map((v, i) => slider(id + 'step' + i, 'step ' + (i + 1), -100, 100, v, true))}
-    </div>` : source >= 2 ? html`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(46%,110px),1fr));gap:3px 9px">
+    </div>`
+        : source >= 2
+          ? html`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(46%,110px),1fr));gap:3px 9px">
       ${matrixStages.map(({ adsr, dahr, min, max, value }, i) =>
-        slider(id + 'stage' + i, source === 2 ? adsr : dahr, min, max, value))}
-    </div>` : null}
+        slider(id + 'stage' + i, source === 2 ? adsr : dahr, min, max, value),
+      )}
+    </div>`
+          : null
+    }
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:5px">
       ${matrixOutputs.map(out => {
         const depth = id + 'depth' + out

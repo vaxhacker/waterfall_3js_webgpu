@@ -1,11 +1,18 @@
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
-import { type Bank, cursor, curveData, output, response, segments } from '@waterfallmusic/sdk/constellation/bendbank'
+import {
+  type Bank,
+  cursor,
+  curveData,
+  output,
+  response,
+  segments,
+} from '@waterfallmusic/sdk/constellation/bendbank'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 
 const inks = { a: '#ff8fbd', b: '#62e7e1' }
 const points = Array.from({ length: segments + 1 }, (_, i) => i)
-const at = (index: number) => 12 + index * 232 / segments
+const at = (index: number) => 12 + (index * 232) / segments
 const limit = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 function paint(event: PointerEvent, bank: Bank, { patch, change }: Face) {
@@ -13,24 +20,25 @@ function paint(event: PointerEvent, bank: Bank, { patch, change }: Face) {
   const board = event.currentTarget as SVGSVGElement
   const rect = board.getBoundingClientRect()
   board.setPointerCapture(event.pointerId)
-  const xAt = (e: PointerEvent) => limit(((e.clientX - rect.left) * 256 / rect.width - 12) / 232, 0, 1) * segments
+  const xAt = (e: PointerEvent) =>
+    limit((((e.clientX - rect.left) * 256) / rect.width - 12) / 232, 0, 1) * segments
   const bend = `${bank}bend${Math.min(segments - 1, Math.floor(xAt(event)))}`
   let previous: { index: number; y: number } | undefined
   const draw = (e: PointerEvent) => {
     if (e.pointerId !== event.pointerId) return
     if (event.altKey) {
-      const delta = Math.round((event.clientY - e.clientY) * 240 / rect.height)
+      const delta = Math.round(((event.clientY - e.clientY) * 240) / rect.height)
       change({ [bend]: limit((patch[bend] ?? 0) + delta, -100, 100) })
       return
     }
     const index = Math.round(xAt(e))
-    const y = limit(Math.round(112 - (e.clientY - rect.top) * 124 / rect.height), 0, 100)
+    const y = limit(Math.round(112 - ((e.clientY - rect.top) * 124) / rect.height), 0, 100)
     const edit: Patch = { [bank + index]: y }
     if (previous) {
       const length = Math.abs(index - previous.index)
       for (let i = 1; i < length; i++) {
         const point = previous.index + i * Math.sign(index - previous.index)
-        edit[bank + point] = Math.round(previous.y + (y - previous.y) * i / length)
+        edit[bank + point] = Math.round(previous.y + ((y - previous.y) * i) / length)
       }
     }
     previous = { index, y }
@@ -52,10 +60,18 @@ function graph(state: Face, bank: Bank, x: number) {
   const centerX = at(x * segments)
   const centerY = 112 - response(patch, bank, x) * 100
   const amount = output(patch, tick, bank === 'a' ? 0 : 1)
-  const line = Array.from({ length: 129 }, (_, i) =>
-    `${at(i / 16)} ${(112 - response(patch, bank, i / 128) * 100).toFixed(2)}`).join(' L')
-  const copy = () => change(curveData(other, points.map(i => (patch[bank + i] ?? 0)),
-    points.slice(1).map(i => (patch[`${bank}bend${i - 1}`] ?? 0))))
+  const line = Array.from(
+    { length: 129 },
+    (_, i) => `${at(i / 16)} ${(112 - response(patch, bank, i / 128) * 100).toFixed(2)}`,
+  ).join(' L')
+  const copy = () =>
+    change(
+      curveData(
+        other,
+        points.map(i => patch[bank + i] ?? 0),
+        points.slice(1).map(i => patch[`${bank}bend${i - 1}`] ?? 0),
+      ),
+    )
   const range = (key: string, label: string, min: number) => html`
     <span style="display:grid;grid-template-columns:minmax(0,1fr) 4ch;align-items:center;gap:4px">
       <input type="range" min=${min} max="100" step="1" .value=${String(patch[key])}
@@ -82,26 +98,40 @@ function graph(state: Face, bank: Bank, x: number) {
         <path d="M12 112L244 12" stroke="#53616d" stroke-dasharray="2 4"/>
         <path d=${`M${line} V112 H12Z`} fill=${color} fill-opacity=".10"/>
         <path d=${`M${line}`} fill="none" stroke=${color} stroke-width="2.4" stroke-linejoin="round"/>
-        ${points.map(i => svg`<circle cx=${at(i)} cy=${112 - (patch[bank + i] ?? 0)} r="3.7"
-          fill="#0e141a" stroke=${color} stroke-width="1.8"/>`)}
+        ${points.map(
+          i => svg`<circle cx=${at(i)} cy=${112 - (patch[bank + i] ?? 0)} r="3.7"
+          fill="#0e141a" stroke=${color} stroke-width="1.8"/>`,
+        )}
         <path d=${`M${centerX} 5V119M7 ${centerY}H249`} stroke="#ffeda9" stroke-dasharray="2 3"/>
         <circle cx=${centerX} cy=${centerY} r="9" fill="#ffeda9" fill-opacity=".18"/>
         <circle cx=${centerX} cy=${centerY} r="4" fill="#ffeda9"/>
       </svg>
       <div style="display:flex;flex-wrap:wrap;gap:4px">
         <button type="button" @click=${() => change(curveData(bank, []))} aria-label=${`Reset ${name}`}>Reset</button>
-        <button type="button" @click=${() => change(curveData(bank, points.map(() => 0)))} aria-label=${`Clear ${name}`}>Clear</button>
+        <button type="button" @click=${() =>
+          change(
+            curveData(
+              bank,
+              points.map(() => 0),
+            ),
+          )} aria-label=${`Clear ${name}`}>Clear</button>
         <button type="button" @click=${copy}>Copy to ${other.toUpperCase()}</button>
       </div>
-      ${targets.map((target, i) => target.name !== 'Unassigned' && i % 2 === (bank === 'a' ? 0 : 1) ? html`
+      ${targets.map((target, i) =>
+        target.name !== 'Unassigned' && i % 2 === (bank === 'a' ? 0 : 1)
+          ? html`
         <div style="font-size:12px;margin-top:6px;overflow-wrap:anywhere;color:#d2dde7">
           ${target.name} · Base ${Math.round(target.value * 100)}%
-        </div>` : null)}
+        </div>`
+          : null,
+      )}
       <div role="group" aria-label="Curve ${name} points and bends"
         style="display:grid;grid-template-columns:16px repeat(2,minmax(0,1fr));align-items:center;gap:2px 8px;margin-top:8px;border-top:1px solid #374450;padding-top:6px;font:12px monospace;color:${color}">
         <span>#</span><span>Height</span><span>Bend right</span>
-        ${points.map(i => html`<span>${i + 1}</span>${range(bank + i, `point ${i + 1}`, 0)}
-          ${i < segments ? range(`${bank}bend${i}`, `bend ${i + 1}`, -100) : null}`)}
+        ${points.map(
+          i => html`<span>${i + 1}</span>${range(bank + i, `point ${i + 1}`, 0)}
+          ${i < segments ? range(`${bank}bend${i}`, `bend ${i + 1}`, -100) : null}`,
+        )}
       </div>
     </section>`
 }

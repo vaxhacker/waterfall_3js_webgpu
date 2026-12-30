@@ -22,7 +22,11 @@ function gridFor(score: Score): NoteGrid {
   const pan = new Map<number, number>()
   const volume = new Map<number, number>()
   const expression = new Map<number, number>()
-  for (const { bytes: [status, key, value], seconds, automation } of score.messages()) {
+  for (const {
+    bytes: [status, key, value],
+    seconds,
+    automation,
+  } of score.messages()) {
     const channel = (status & 15) + 1
     if (value === undefined) continue
     if (status >> 4 === 11) {
@@ -64,7 +68,10 @@ function partialGrid(grid: NoteGrid, step: number, from: number, to: number): No
   const channels = new Map<number, Attack[]>()
   for (const [channel, row] of grid.channels) {
     const hits = row.filter(hit => hit.at >= phase + from && hit.at < phase + to)
-    channels.set(channel, hits.map(hit => ({ ...hit, at: hit.at - from })))
+    channels.set(
+      channel,
+      hits.map(hit => ({ ...hit, at: hit.at - from })),
+    )
   }
   return { ...grid, channels }
 }
@@ -133,16 +140,32 @@ export function startRack(
     windowGain(voice)
     windowGain(wet)
     if (!channel) wet.connect(input('Grains'))
-    const host = createRack(ctx, {
-      Synth: voice,
-      Grains: wet,
-      get Falls() { return fromStrip('Falls') },
-      get Wf33() { return fromStrip('Wf33') },
-      get Drums() { return fromStrip('Drums') },
-      get Field() { return fromStrip('Field') },
-      get Drone() { return fromStrip('Drone') },
-      get Bells() { return fromStrip('Bells') },
-    }, fromStrip)
+    const host = createRack(
+      ctx,
+      {
+        Synth: voice,
+        Grains: wet,
+        get Falls() {
+          return fromStrip('Falls')
+        },
+        get Wf33() {
+          return fromStrip('Wf33')
+        },
+        get Drums() {
+          return fromStrip('Drums')
+        },
+        get Field() {
+          return fromStrip('Field')
+        },
+        get Drone() {
+          return fromStrip('Drone')
+        },
+        get Bells() {
+          return fromStrip('Bells')
+        },
+      },
+      fromStrip,
+    )
     let target: GainNode | undefined
     return {
       host,
@@ -207,7 +230,7 @@ export function startRack(
         if (reaches('Synth', 'Falls')) continue
         needed.add('Falls/mixer')
       }
-      const channel = device.midi ? slot.channel ?? 0 : 0
+      const channel = device.midi ? (slot.channel ?? 0) : 0
       if (channel && !score.channelAudible(channel)) continue
       needsNotes ||= !!channel
       const group: Rack = groups.get(channel) ?? {}

@@ -16,38 +16,57 @@ For a LitElement, use `static styles = deviceStyles` and return the panel
 from its render method. Plain Lit can use `adoptStyles` once per root.
 
 ```ts
-import { adoptStyles, nothing, render } from 'lit'
-import { devicePanel, deviceStyles, type PanelTransport, type Rack } from '@waterfallmusic/sdk/elements'
+import { adoptStyles, nothing, render } from "lit";
+import {
+	devicePanel,
+	deviceStyles,
+	type PanelTransport,
+	type Rack,
+} from "@waterfallmusic/sdk/elements";
 
 function attach(host: HTMLElement, id: string) {
-  const root = host.attachShadow({ mode: 'open' })
-  adoptStyles(root, [deviceStyles])
-  let rack: Rack = {}
-  let transport: PanelTransport = {}
+	const root = host.attachShadow({ mode: "open" });
+	adoptStyles(root, [deviceStyles]);
+	let rack: Rack = {};
+	let transport: PanelTransport = {};
 
-  function draw() {
-    render(devicePanel(rack, id, next => {
-      rack = next
-      draw()
-    }, transport), root)
-  }
+	function draw() {
+		render(
+			devicePanel(
+				rack,
+				id,
+				(next) => {
+					rack = next;
+					draw();
+				},
+				transport,
+			),
+			root,
+		);
+	}
 
-  draw()
-  return {
-    read: () => rack,
-    display(frame: PanelTransport) {
-      transport = frame
-      draw()
-    },
-    dispose() {
-      render(nothing, root)
-    },
-  }
+	draw();
+	return {
+		read: () => rack,
+		display(frame: PanelTransport) {
+			transport = frame;
+			draw();
+		},
+		dispose() {
+			render(nothing, root);
+		},
+	};
 }
 
-const left = attach(document.body.appendChild(document.createElement('div')), 'foreverfalls')
-const right = attach(document.body.appendChild(document.createElement('div')), 'foreverfalls')
-left.display({ running: true, tick: 4.5, tempo: 120 })
+const left = attach(
+	document.body.appendChild(document.createElement("div")),
+	"foreverfalls",
+);
+const right = attach(
+	document.body.appendChild(document.createElement("div")),
+	"foreverfalls",
+);
+left.display({ running: true, tick: 4.5, tempo: 120 });
 ```
 
 Turn on the left panel to see its playhead at the supplied position. The
@@ -73,19 +92,22 @@ styles and reports a **partial patch**. Merge the changed values before
 rendering again. Missing controls use the effect's factory defaults.
 
 ```ts
-import { render } from 'lit'
-import { guitarFace, type Patch } from '@waterfallmusic/sdk/elements'
+import { render } from "lit";
+import { guitarFace, type Patch } from "@waterfallmusic/sdk/elements";
 
-const host = document.body.appendChild(document.createElement('div'))
-const root = host.attachShadow({ mode: 'open' })
-let amp: Patch = {}
+const host = document.body.appendChild(document.createElement("div"));
+const root = host.attachShadow({ mode: "open" });
+let amp: Patch = {};
 function drawAmp() {
-  render(guitarFace('Amp', amp, values => {
-    amp = { ...amp, ...values }
-    drawAmp()
-  }), root)
+	render(
+		guitarFace("Amp", amp, (values) => {
+			amp = { ...amp, ...values };
+			drawAmp();
+		}),
+		root,
+	);
 }
-drawAmp()
+drawAmp();
 ```
 
 ## One Wave
@@ -95,18 +117,21 @@ The editor draws its own waveform. The host decides when to play or save the
 patch. This example opens a silent editor in a container named `root`.
 
 ```ts
-import { registerOneWave, type OneWavePanel } from '@waterfallmusic/sdk/elements'
-import { initialWave } from '@waterfallmusic/sdk/processors'
+import {
+	registerOneWave,
+	type OneWavePanel,
+} from "@waterfallmusic/sdk/elements";
+import { initialWave } from "@waterfallmusic/sdk/processors";
 
-registerOneWave()
-const editor = document.createElement('music-one-wave') as OneWavePanel
-let current = { ...initialWave }
-editor.patch = current
-editor.change = values => {
-  current = { ...current, ...values }
-  editor.patch = current
-}
-root.append(editor)
+registerOneWave();
+const editor = document.createElement("music-one-wave") as OneWavePanel;
+let current = { ...initialWave };
+editor.patch = current;
+editor.change = (values) => {
+	current = { ...current, ...values };
+	editor.patch = current;
+};
+root.append(editor);
 ```
 
 Changing the patch replaces the displayed values. Removing the element ends

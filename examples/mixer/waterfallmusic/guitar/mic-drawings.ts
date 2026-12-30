@@ -23,7 +23,7 @@ const drawings = [
   svg`<circle cx="22" cy="42" r="9" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4" opacity=".6"/>`,
   // Old dynamic
   svg`${pole}<path d="M14 62h16l-3 9H17z" fill="url(#chrome)" stroke="#222b"/><rect x="7" y="10" width="30" height="53" rx="14" fill="url(#chrome)" stroke="#222"/>
-    <path d=${lines(6, 12, 4, (x) => `M${x} 16v41`)} stroke="#0009" stroke-width="1.2"/>
+    <path d=${lines(6, 12, 4, x => `M${x} 16v41`)} stroke="#0009" stroke-width="1.2"/>
     <path d="M7.5 32h29v8h-29z" fill="url(#chrome)" stroke="#2229" stroke-width=".7"/><path d="M20 11h4v51h-4z" fill="url(#chrome)" stroke="#2228" stroke-width=".5"/>`,
   // Ribbon
   svg`${pole}<path d="M11 66h22v4H11z" fill="url(#black)"/><path d="M8 26 14 9h16l6 17v27l-6 13H14L8 53z" fill="url(#nickel)" stroke="#3a342b"/>
@@ -41,7 +41,7 @@ const drawings = [
     <path d="M17 17q0-11 5-13 5 2 5 13z" fill="url(#chrome)" stroke="#2c3032" stroke-width=".7"/><path d="M17.4 22h9.2M17.4 24.5h9.2" stroke="#d6dadb" stroke-width=".8"/>`,
   // Shotgun
   svg`<path d="M22 84V58" stroke="#2b2e30" stroke-width="2.4"/><rect x="17" y="1" width="10" height="64" rx="1.8" fill="url(#black)" stroke="#000"/>
-    <path d=${lines(13, 5, 3.1, (y) => `M18.5 ${y.toFixed(1)}h2.5M23 ${y.toFixed(1)}h2.5`)} stroke="#000" stroke-width="1.6"/><path d="M17 47.5h10M17 60h10" stroke="#c7ccce"/>`,
+    <path d=${lines(13, 5, 3.1, y => `M18.5 ${y.toFixed(1)}h2.5M23 ${y.toFixed(1)}h2.5`)} stroke="#000" stroke-width="1.6"/><path d="M17 47.5h10M17 60h10" stroke="#c7ccce"/>`,
   // Pocket stereo
   svg`<g fill="url(#chrome)" stroke="#222"><rect x="19" y="4" width="6.4" height="22" rx="2" transform="rotate(45 22 18)"/><rect x="19" y="4" width="6.4" height="22" rx="2" transform="rotate(-45 22 18)"/></g>
     <g fill="url(#mesh)"><rect x="19" y="4" width="6.4" height="9" rx="2" transform="rotate(45 22 18)"/><rect x="19" y="4" width="6.4" height="9" rx="2" transform="rotate(-45 22 18)"/></g>
@@ -53,8 +53,19 @@ const drawings = [
     <path d="M8 27Q8 5 22 5t14 22q0 15-5 24-4 7-9 7t-9-7Q8 42 8 27z" fill="url(#skin)" stroke="#4b4f51"/><path d="M13 27q3.5-2.5 7 0M24 27q3.5-2.5 7 0M22 28q-1 8-3 10 3 2 6 0M18 46q4 2 8 0" stroke="#4b4f51" fill="none"/>`,
   // 360 ball
   svg`<path d="M22 84V44" stroke="#2b2e30" stroke-width="3"/><circle cx="22" cy="26" r="19" fill="url(#ball)" stroke="#000"/>
-    <g fill="#0b0c0c" stroke="#b4babd">${repeat([[22, 10], [10.5, 17], [33.5, 17], [22, 25], [8.5, 31], [35.5, 31], [16, 39], [28, 39]] as const,
-    ([x, y]) => svg`<circle cx=${x} cy=${y} r="3.2"/>`)}</g>`,
+    <g fill="#0b0c0c" stroke="#b4babd">${repeat(
+      [
+        [22, 10],
+        [10.5, 17],
+        [33.5, 17],
+        [22, 25],
+        [8.5, 31],
+        [35.5, 31],
+        [16, 39],
+        [28, 39],
+      ] as const,
+      ([x, y]) => svg`<circle cx=${x} cy=${y} r="3.2"/>`,
+    )}</g>`,
   // Hydrophone
   svg`<path d="M22 0q-3 10 1 18t-1 16" stroke="#16181a" stroke-width="2.4" fill="none"/><path d="M18 30h8v8h-8z" fill="url(#chrome)" stroke="#222"/>
     <path d="M15 40q0-3 7-3t7 3v26q0 9-7 9t-7-9z" fill="url(#orange)" stroke="#5b2105"/><path d="M15 47h14M15 51h14" stroke="#0005" stroke-width="1.4"/>`,
@@ -68,7 +79,8 @@ const drawings = [
 const faces = [0, 2, 3, 1, 5, 4, 6, 5, 7, 9, 10, 11, 8, 12]
 export function micDrawing(kind: number) {
   const id = Math.round(kind)
-  if (id === 4) return svg`${pole}<rect x="15" y="5" width="14" height="68" rx="4" fill="url(#nickel)" stroke="#27231e"/>
+  if (id === 4)
+    return svg`${pole}<rect x="15" y="5" width="14" height="68" rx="4" fill="url(#nickel)" stroke="#27231e"/>
     <rect x="15" y="6" width="14" height="16" rx="3" fill="url(#mesh)"/><path d="M15 24h14M16 62h12" stroke="#57402e" stroke-width="2"/>
     <circle cx="22" cy="39" r="2.3" fill="#3b6275"/>`
   return drawings[faces[id] ?? 0] ?? drawings[0]!

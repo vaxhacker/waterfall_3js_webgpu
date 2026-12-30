@@ -11,11 +11,17 @@ const print = (value: number) => Number(value.toFixed(2)).toString()
 function marquee({ patch, tick }: Face) {
   const phase = (tick / period(patch)) % 1
   const tones = springs.map(n => partial(patch, n))
-  const scale = 18 / Math.max(1, tones.reduce((sum, p) => sum + p.volume, 0))
-  const y = (t: number) => 101 - scale *
-    tones.reduce((sum, p) => sum + p.volume * Math.sin(2 * Math.PI * p.ratio * t), 0)
-  const trail = Array.from({ length: 181 }, (_, i) => (280 + i * 1.5) + ',' + y(i / 180).toFixed(1)).join(' ')
-  const script = 'M103 29C113 9 66 24 72 34C75 40 103 41 98 51C90 65 54 65 65 51L70 49' +
+  const scale =
+    18 /
+    Math.max(
+      1,
+      tones.reduce((sum, p) => sum + p.volume, 0),
+    )
+  const y = (t: number) =>
+    101 - scale * tones.reduce((sum, p) => sum + p.volume * Math.sin(2 * Math.PI * p.ratio * t), 0)
+  const trail = Array.from({ length: 181 }, (_, i) => 280 + i * 1.5 + ',' + y(i / 180).toFixed(1)).join(' ')
+  const script =
+    'M103 29C113 9 66 24 72 34C75 40 103 41 98 51C90 65 54 65 65 51L70 49' +
     ' M114 38L103 76M112 45C137 22 134 57 115 58Q111 58 111 54Q118 65 137 41L141 37L136 55Q147 31 153 39L152 44' +
     ' M163 38L158 52Q155 62 169 51L176 38L171 55Q199 21 189 49Q186 60 199 51' +
     ' M219 39C204 29 192 64 207 54L219 39L211 65C201 85 185 71 208 62Q220 57 233 38' +
@@ -43,11 +49,13 @@ function marquee({ patch, tick }: Face) {
     <path stroke="#fda778" opacity=".8" stroke-width="2" d="M357 85h126m-96 4h61m-26 5h49m-84 4h29m0 7h42m-63 11h34"/>
     <path stroke="#8fdfce" opacity=".55" d="M266 89h44m17 27h30m-109-7h48m163 3h62m-47-25h56"/>
     <path fill="#1b1b35" d="M535 101l18-11 13-2 34-18v56h-76zM0 85l45-8 53 14 103-7 60 13 18 29H0z"/>
-    ${[0, 1].map(i => svg`<g transform=${i ? 'translate(580 90) scale(-.7,.72)' : 'translate(556 99)'}>
+    ${[0, 1].map(
+      i => svg`<g transform=${i ? 'translate(580 90) scale(-.7,.72)' : 'translate(556 99)'}>
       <path fill="#1b1b35" d="M-6 0Q-2-45-22-69Q-5-54 3 0zM-20-67Q-40-69-45-46Q-32-62-20-61
         Q-33-54-28-37Q-25-55-15-60Q-1-55 4-44Q4-58-10-66Q6-73 16-62Q8-83-16-71
         Q-10-82 1-84Q-15-89-21-73Q-35-88-48-74Q-35-76-20-67"/>
-    </g>`)}
+    </g>`,
+    )}
     <polyline points=${trail} fill="none" stroke="#346e7c" stroke-width="8" opacity=".65"/>
     <polyline points=${trail} fill="none" stroke="#97fff2" stroke-width="2.6" stroke-linejoin="round"/>
     <circle cx=${280 + 270 * phase} cy=${y(phase)} r="5" fill="#fff1c2"/>
@@ -80,7 +88,7 @@ function drawbar({ patch: p, change }: Face, n: number) {
     const track = e.currentTarget as HTMLElement
     if (!track.hasPointerCapture(e.pointerId)) return
     const box = track.getBoundingClientRect()
-    set(127 * (1 - ((e.clientY - box.top) * 151 / box.height - 12) / 127))
+    set(127 * (1 - (((e.clientY - box.top) * 151) / box.height - 12) / 127))
   }
   const grab = (e: PointerEvent) => {
     if (e.button !== 0) return
@@ -92,8 +100,14 @@ function drawbar({ patch: p, change }: Face, n: number) {
   const press = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 1
     const keys: Record<string, number> = {
-      ArrowUp: value + step, ArrowRight: value + step, ArrowDown: value - step, ArrowLeft: value - step,
-      PageUp: value + 10, PageDown: value - 10, Home: 0, End: 127,
+      ArrowUp: value + step,
+      ArrowRight: value + step,
+      ArrowDown: value - step,
+      ArrowLeft: value - step,
+      PageUp: value + 10,
+      PageDown: value - 10,
+      Home: 0,
+      End: 127,
     }
     if (!Object.hasOwn(keys, e.key)) return
     e.preventDefault()
@@ -140,12 +154,14 @@ function controls({ patch: p, change }: Face) {
   const pan = p['pan' + n]!
   const panText = pan === 64 ? 'center' : pan < 64 ? 'left' : 'right'
   const solo = !!p.solo
-  const read = (key: string) => (e: Event) => change({ [key + n]: (e.currentTarget as HTMLInputElement).valueAsNumber })
+  const read = (key: string) => (e: Event) =>
+    change({ [key + n]: (e.currentTarget as HTMLInputElement).valueAsNumber })
   const range = 'width:100%;margin:0;height:32px;cursor:pointer;min-width:0'
   const key = 'min-height:32px;padding:0 4px;background:#383148;border-color:#64566a;font-size:12px'
-  const tune = (step: number) => change({
-    ['ratio' + n]: Math.min(10, Math.max(0.1, Math.round((base + step) * 100) / 100)),
-  })
+  const tune = (step: number) =>
+    change({
+      ['ratio' + n]: Math.min(10, Math.max(0.1, Math.round((base + step) * 100) / 100)),
+    })
   return html`<div style="padding:7px 9px 8px;background:linear-gradient(110deg,${tint}1f,#272436);border-top:1px solid ${tint}7a;accent-color:${tint}">
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between">
       <strong style="${digits};color:${tint};letter-spacing:.05em">PARTIAL ${n}</strong>
@@ -157,16 +173,18 @@ function controls({ patch: p, change }: Face) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:4px 16px;margin-top:5px">
       <div style="display:grid;gap:4px;align-content:start">
         <span style="display:flex;justify-content:space-between;${digits}">Ratio <span>${print(base)}×</span></span>
-        ${n === 1
-          ? html`<span style="color:#ffe2bd;line-height:32px;font-size:12px">Fixed fundamental</span>`
-          : html`<div style="display:grid;grid-template-columns:32px 1fr 32px;gap:8px">
+        ${
+          n === 1
+            ? html`<span style="color:#ffe2bd;line-height:32px;font-size:12px">Fixed fundamental</span>`
+            : html`<div style="display:grid;grid-template-columns:32px 1fr 32px;gap:8px">
             <button type="button" style=${key} title="Lower ratio by 0.01" aria-label="Lower ratio by 0.01"
               ?disabled=${base <= 0.1} @click=${() => tune(-0.01)}>−</button>
             <input type="range" min="0.1" max="10" step="0.01" .value=${String(base)} aria-label=${'Partial ' + n + ' ratio'}
               style=${range} @input=${read('ratio')}/>
             <button type="button" style=${key} title="Raise ratio by 0.01" aria-label="Raise ratio by 0.01"
               ?disabled=${base >= 10} @click=${() => tune(0.01)}>+</button>
-          </div>`}
+          </div>`
+        }
       </div>
       <div style="display:grid;gap:4px;align-content:start">
         <span style="display:flex;justify-content:space-between;${digits}">Pan <span>${pan} · ${panText}</span></span>
@@ -189,10 +207,12 @@ export const face: Draw = state => html`
       <span>PAN · RATIO</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:clamp(2px,1cqi,6px);padding:3px 5px 8px">
-      ${[0, 4].map(start => html`
+      ${[0, 4].map(
+        start => html`
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(2px,1cqi,6px);flex:1 1 176px;min-width:0">
           ${springs.slice(start, start + 4).map(n => drawbar(state, n))}
-        </div>`)}
+        </div>`,
+      )}
     </div>
     ${controls(state)}
   </div>

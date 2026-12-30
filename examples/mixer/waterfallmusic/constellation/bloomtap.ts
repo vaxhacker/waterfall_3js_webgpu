@@ -32,13 +32,26 @@ export function scatter(seed: number): Patch {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 4294967296
   }
-  return { ...pattern(1 | Math.floor(draw() * 256), taps.map(() => Math.floor(draw() * 5))), seed }
+  return {
+    ...pattern(
+      1 | Math.floor(draw() * 256),
+      taps.map(() => Math.floor(draw() * 5)),
+    ),
+    seed,
+  }
 }
 
 const initial = pattern(0b10101101, startPitches)
 const dials: Dial[] = [
-  { key: 'span', label: 'Echo span', min: 0, max: 5, step: 1, value: 3,
-    choices: ['1/16', '1/8', '3/16', '1/4', '3/8', '1/2'] },
+  {
+    key: 'span',
+    label: 'Echo span',
+    min: 0,
+    max: 5,
+    step: 1,
+    value: 3,
+    choices: ['1/16', '1/8', '3/16', '1/4', '3/8', '1/2'],
+  },
   { key: 'repeat', label: 'Repeat at tap', min: 1, max: 8, step: 1, value: 8 },
   { key: 'feedback', label: 'Feedback', min: 0, max: 78, step: 1, value: 34, unit: '%' },
   { key: 'wobble', label: 'Wobble', min: 0, max: 100, step: 1, value: 8, unit: '%' },
@@ -47,12 +60,33 @@ const dials: Dial[] = [
   { key: 'seed', label: 'Scatter seed', min: 0, max: 65535, value: 741, step: 1, hidden: true },
   { key: 'link', label: 'Link timing', min: 0, max: 1, step: 1, value: 1, hidden: true },
   ...['bias', 'bend', 'rightBias', 'rightBend'].map((key, i) => ({
-    key, label: ['Left bias', 'Left bend', 'Right bias', 'Right bend'][i]!,
-    min: -100, max: 100, step: 1, value: [0, 30, -23, 15][i]!, hidden: true,
+    key,
+    label: ['Left bias', 'Left bend', 'Right bias', 'Right bend'][i]!,
+    min: -100,
+    max: 100,
+    step: 1,
+    value: [0, 30, -23, 15][i]!,
+    hidden: true,
   })),
   ...taps.flatMap(i => [
-    { key: 'tap' + i, label: 'Tap ' + (i + 1), min: 0, max: 1, step: 1, value: initial['tap' + i]!, hidden: true },
-    { key: 'shift' + i, label: 'Interval ' + (i + 1), min: 0, max: 4, step: 1, value: startPitches[i]!, hidden: true },
+    {
+      key: 'tap' + i,
+      label: 'Tap ' + (i + 1),
+      min: 0,
+      max: 1,
+      step: 1,
+      value: initial['tap' + i]!,
+      hidden: true,
+    },
+    {
+      key: 'shift' + i,
+      label: 'Interval ' + (i + 1),
+      min: 0,
+      max: 4,
+      step: 1,
+      value: startPitches[i]!,
+      hidden: true,
+    },
   ]),
 ]
 
@@ -140,8 +174,8 @@ const create: NonNullable<Module['create']> = (context, output) => {
       update(p: Patch, seconds: number, amplitude: number) {
         const ratio = 2 ** (intervals[p['shift' + i]!]! / 12)
         // d(delay)/dt = 1 - ratio. Zero depth gives unison.
-        set(cycle.playbackRate, ratio === 1 ? 1 : Math.abs(1 - ratio) * shapes.duration / width)
-        for (const amount of ramps) set(amount, Math.sign(1 - ratio) * width / 2)
+        set(cycle.playbackRate, ratio === 1 ? 1 : (Math.abs(1 - ratio) * shapes.duration) / width)
+        for (const amount of ramps) set(amount, (Math.sign(1 - ratio) * width) / 2)
         for (const side of [0, 1]) {
           const time = seconds * tapTime(p, i, side === 1)
           set(times[side]!, Math.max(0.004, Math.min(6, time - width / 2)))
@@ -169,7 +203,7 @@ const create: NonNullable<Module['create']> = (context, output) => {
       const amplitude = 0.87 / Math.sqrt(Math.max(1, count))
       for (const voice of voices) voice.update(p, seconds, amplitude)
       const span = tapTime(p, p.repeat! - 1, false) + tapTime(p, p.repeat! - 1, true)
-      set(repeat.delayTime, Math.max(0.022, Math.min(6, seconds * span / 2)))
+      set(repeat.delayTime, Math.max(0.022, Math.min(6, (seconds * span) / 2)))
       set(returnLevel.gain, p.feedback! / 100)
       set(input.gain, 10 ** (p.drive! / 20))
       set(tone.frequency, Math.min(p.cutoff!, context.sampleRate * 0.48))
@@ -196,10 +230,35 @@ export const device: Module = {
   dials,
   presets: [
     { name: 'Coral steps', patch: { ...initial, span: 3, bend: 30, feedback: 34 } },
-    { name: 'Glass wings', patch: { ...pattern(0b01010011, [3, 4, 2, 0, 4, 2, 3, 2]), link: 0, span: 5,
-      bias: -38, rightBias: 41, rightBend: 60, repeat: 6, wobble: 54, feedback: 48, cutoff: 12500 } },
-    { name: 'Low lanterns', patch: { ...pattern(0b11001001, [0, 1, 2, 1, 3, 2, 2, 0]), span: 2,
-      bias: 65, bend: -68, repeat: 7, feedback: 25, drive: 8, cutoff: 2500, wobble: 23 } },
+    {
+      name: 'Glass wings',
+      patch: {
+        ...pattern(0b01010011, [3, 4, 2, 0, 4, 2, 3, 2]),
+        link: 0,
+        span: 5,
+        bias: -38,
+        rightBias: 41,
+        rightBend: 60,
+        repeat: 6,
+        wobble: 54,
+        feedback: 48,
+        cutoff: 12500,
+      },
+    },
+    {
+      name: 'Low lanterns',
+      patch: {
+        ...pattern(0b11001001, [0, 1, 2, 1, 3, 2, 2, 0]),
+        span: 2,
+        bias: 65,
+        bend: -68,
+        repeat: 7,
+        feedback: 25,
+        drive: 8,
+        cutoff: 2500,
+        wobble: 23,
+      },
+    },
   ],
   create,
 }

@@ -1,6 +1,9 @@
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
-import { trim as patternTrim, programs as patternPrograms } from '@waterfallmusic/sdk/constellation/faces/controls'
+import {
+  trim as patternTrim,
+  programs as patternPrograms,
+} from '@waterfallmusic/sdk/constellation/faces/controls'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
@@ -169,7 +172,14 @@ export class GeneratorPanel extends SequencePanel {
     const toggle = () => sequence.setGenerator(track, { ...state, active: active ? null : model })
     if (spec.sharedFace) {
       const art = spec.face({
-        html, svg, patch, change, tick, length: sequence.length, notes, input,
+        html,
+        svg,
+        patch,
+        change,
+        tick,
+        length: sequence.length,
+        notes,
+        input,
         patternFace: faces[spec.sharedFace]!,
       })
       return html`<style>${patternTrim.cssText}</style>${instrumentSurface({
@@ -195,13 +205,7 @@ export class GeneratorPanel extends SequencePanel {
       </div>
       <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
-        !active
-          ? 'Preview · ' + label
-          : muted
-            ? 'Muted'
-            : transport.playing
-              ? 'Playing'
-              : 'Ready'
+        !active ? 'Preview · ' + label : muted ? 'Muted' : transport.playing ? 'Playing' : 'Ready'
       } · ${sequence.tempo} BPM
         <span>${notes.length} notes / ${sequence.length} steps</span>
       </div>

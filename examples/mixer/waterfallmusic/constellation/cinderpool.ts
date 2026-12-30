@@ -1,4 +1,9 @@
-import { preparedSample, sampleDial, sampleNames, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
+import {
+  preparedSample,
+  sampleDial,
+  sampleNames,
+  samplePitch,
+} from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const cardLabel = (index: number) => sampleNames[index]!

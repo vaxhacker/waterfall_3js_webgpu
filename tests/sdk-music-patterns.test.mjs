@@ -102,20 +102,19 @@ test('Note Water Motel advances past muted input attacks without editing, swingi
   assert.deepEqual(generateForTrack(sequence, 3, state('notemotel', { ...patch, stepSource: 0 })), generate(source, 16))
 })
 
-test('Four Falls restores old direct patches and exports both note edges on each assigned receiver', () => {
+test('Four Falls always exports both note edges on the mixer channel', () => {
   const spec = generators.fourfalls
-  const legacy = Object.fromEntries(spec.dials.filter(d => d.legacyValue === undefined).map(d => [d.key, d.value]))
-  const direct = checkedGenerator(state(spec.id, legacy))
-  assert.deepEqual(direct.patches.fourfalls, generatorDefaults(spec))
-  assert.ok(generate(direct, 16).every(n => n.channelOverride === undefined))
+  const patch = generatorDefaults(spec)
+  assert.ok(!spec.dials.some(d => /^(routing|port[0-9]|channel[0-9])$/.test(d.key)))
+  const notes = generate(checkedGenerator(state(spec.id, patch)), 16)
+  assert.ok(notes.length && notes.every(n => n.channelOverride === undefined))
   for (let channel = 1; channel <= 16; channel++) {
-    const patch = { ...direct.patches.fourfalls, routing: 1, port0: 3, channel3: channel, on1: 0, on2: 0 }
-    const notes = generate(checkedGenerator(state(spec.id, patch)), 16)
-    assert.ok(notes.length && notes.every(n => n.channelOverride === channel))
-    const bytes = clipBytes([{ ...notes[0], at: 0, length: 1 }], 16, 120, 8)
+    // Even a note supplied by an outside host cannot reroute a single edge.
+    const input = { ...notes[0], at: 0, length: 1, channelOverride: 17 - channel }
+    const bytes = clipBytes([input], 16, 120, channel)
     assert.equal(bytes[30], 143 + channel)
     assert.equal(bytes[34], 127 + channel)
   }
-  for (const channelOverride of [0, -1, 16.5, 17, NaN, null])
-    assert.throws(() => clipBytes([{ at: 0, length: 1, note: 60, velocity: 96, channelOverride }], 4, 120, 8))
+  for (const channel of [0, -1, 16.5, 17, NaN, null])
+    assert.throws(() => clipBytes(notes, 4, 120, channel))
 })

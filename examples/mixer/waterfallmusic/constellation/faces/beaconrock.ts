@@ -1,8 +1,20 @@
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  family, modelAt, models, morse, printClip, readMark, rules, steps, transmission, voices, words,
-  writeMark, type Mark, type Voice,
+  family,
+  modelAt,
+  models,
+  morse,
+  printClip,
+  readMark,
+  rules,
+  steps,
+  transmission,
+  voices,
+  words,
+  writeMark,
+  type Mark,
+  type Voice,
 } from '@waterfallmusic/sdk/constellation/beaconrock'
 
 const ink = { a: '#0a5658', b: '#a33721' }
@@ -11,12 +23,13 @@ const numbers = (n: number) => Array.from({ length: n }, (_, i) => i)
 const pad = (n: number) => String(n).padStart(2, '0')
 const two = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px'
 const label = 'font:600 11px/1.3 monospace;letter-spacing:.6px;color:#e3c58e'
-const field = 'font:600 12px/1.2 system-ui;width:100%;padding:4px;min-width:0;background:#0b2428;color:#f4e8cc;border:1px solid #72837a;box-shadow:inset 0 2px 3px #0008'
+const field =
+  'font:600 12px/1.2 system-ui;width:100%;padding:4px;min-width:0;background:#0b2428;color:#f4e8cc;border:1px solid #72837a;box-shadow:inset 0 2px 3px #0008'
 const onset = (m: Mark) => m.step + m.late / 100
 const sounding = (m: Mark, tick: number) => tick >= onset(m) && tick < onset(m) + m.length / 100
 
 function harbor(tick: number, lit: boolean) {
-  const angle = tick * Math.PI / 8
+  const angle = (tick * Math.PI) / 8
   return html`<svg viewBox="0 0 244 128" aria-hidden="true" style="display:block;width:100%;border-radius:4px">
     <defs>
       <linearGradient id="br-sky" x2="0" y2="1">
@@ -31,8 +44,10 @@ function harbor(tick: number, lit: boolean) {
       </radialGradient>
     </defs>
     <rect width="244" height="128" fill="url(#br-sky)"/>
-    ${numbers(38).map(i => svg`<circle fill="#ffe9ba" cx=${(i * 87 + 11) % 240}
-      cy=${(i * i * 37 + 6) % 63} r=${i % 6 ? 0.7 : 1.3} opacity=${0.45 + (i % 5) * 0.12}/>`)}
+    ${numbers(38).map(
+      i => svg`<circle fill="#ffe9ba" cx=${(i * 87 + 11) % 240}
+      cy=${(i * i * 37 + 6) % 63} r=${i % 6 ? 0.7 : 1.3} opacity=${0.45 + (i % 5) * 0.12}/>`,
+    )}
     <path d="M182 12a14 14 0 1 0 19 18a17 17 0 1 1-19-18" fill="#ffe4a8"/>
     <path d="M2 60h47l-23 -3h-9zm110 11h78l-34 -4h-21zm84 -15h48V45l-19 5z" fill="#ffedc4" opacity=".25"/>
     <path d="M0 72l16 -5 23 12 17 -4 25 11 40 -4 10 3 37 -10 10 2 29 -14 14 4 23 -10v46H0" fill="#144854"/>
@@ -59,10 +74,18 @@ function harbor(tick: number, lit: boolean) {
     <path d="M42 88l-13 3 -17 13 28 -12 12 -4zm34 4 25 -2 16 3 -13 1 -16 -2 -17 10z" fill="#977057"/>
     <path d="M12 35q6 -2 10 5q0 -7 9 -10m8 14q5 -1 8 4q1 -6 7 -7"
       fill="none" stroke="#fae7c2" stroke-width="2"/>
-    ${numbers(3).map(row => svg`<path fill=${['#267682', '#145361', '#092838'][row]}
+    ${numbers(3).map(
+      row => svg`<path fill=${['#267682', '#145361', '#092838'][row]}
       stroke=${['#8bd4ce', '#579894', '#4c8583'][row]} stroke-width="1.4"
-      d=${'M' + (-40 + 5 * Math.sin(angle + row)) + ' ' + (107 + 8 * row)
-      + 'q10 -8 20 0t20 0'.repeat(8) + 'v40h-320z'}/>`)}
+      d=${
+        'M' +
+        (-40 + 5 * Math.sin(angle + row)) +
+        ' ' +
+        (107 + 8 * row) +
+        'q10 -8 20 0t20 0'.repeat(8) +
+        'v40h-320z'
+      }/>`,
+    )}
     <rect x="1" y="1" width="242" height="126" rx="5" fill="none" stroke="#ffe0a8" opacity=".4"/>
   </svg>`
 }
@@ -117,19 +140,34 @@ function band({ patch: p, change }: Face, hits: Mark[], tick: number) {
   const rule = family(p.signal!)
   const word = words[p.signal!]
   const explanations = [
-    '', 'Mirrored bytes', 'Primes from 2', 'Two pulse rates', 'Paired flashes',
-    'Short clusters', 'Sliding beats', 'Motif recall',
+    '',
+    'Mirrored bytes',
+    'Primes from 2',
+    'Two pulse rates',
+    'Paired flashes',
+    'Short clusters',
+    'Sliding beats',
+    'Motif recall',
   ]
   const signal = (value: number) => change({ source: 0, signal: value })
-  const caption = p.source === 1 ? 'PRINTED CLIP' : p.source === 2 ? 'KEYS ONLY'
-    : word ? morse(word).replaceAll('-', '−').replaceAll('.', '•') : rules[rule]!.toUpperCase()
+  const caption =
+    p.source === 1
+      ? 'PRINTED CLIP'
+      : p.source === 2
+        ? 'KEYS ONLY'
+        : word
+          ? morse(word).replaceAll('-', '−').replaceAll('.', '•')
+          : rules[rule]!.toUpperCase()
   return html`<div style="${two};align-items:end">
       <label style=${label}>RULE
         ${selector('Signal rule', rules, rule, n => signal(n ? words.length + n - 1 : 1))}
       </label>
-      ${word ? html`<label style=${label}>WORD
+      ${
+        word
+          ? html`<label style=${label}>WORD
         ${selector('Morse word', words, p.signal!, signal)}</label>`
-        : html`<span style="text-align:center;color:#b4d7d2;font:12px monospace;padding:6px 0">${explanations[rule]}</span>`}
+          : html`<span style="text-align:center;color:#b4d7d2;font:12px monospace;padding:6px 0">${explanations[rule]}</span>`
+      }
     </div>
     <div style="border-radius:3px;background:linear-gradient(90deg,#bd9962,#f3dca8 6%,#fae7bf 63%,#eed6a1 95%,#ab895a);
       box-shadow:0 0 0 2px #091518,0 3px 3px #0008,inset 0 1px #fff6;padding:4px 2px">
@@ -138,16 +176,24 @@ function band({ patch: p, change }: Face, hits: Mark[], tick: number) {
         <span style="white-space:pre">${caption}</span>
         <span>${hits.length} hits · ${pad(Math.floor(tick) + 1)}/64</span>
       </div>
-      ${[0, 32].map(start => tapeRow(p.cursor!, p.source === 1, hits, start, tick,
-        cursor => change({ cursor })))}
+      ${[0, 32].map(start =>
+        tapeRow(p.cursor!, p.source === 1, hits, start, tick, cursor => change({ cursor })),
+      )}
     </div>`
 }
 
-function tapeRow(cursor: number, editing: boolean, hits: Mark[], start: number, tick: number, edit: (cursor: number) => void) {
+function tapeRow(
+  cursor: number,
+  editing: boolean,
+  hits: Mark[],
+  start: number,
+  tick: number,
+  edit: (cursor: number) => void,
+) {
   const choose = (e: MouseEvent) => {
     if (!editing) return
     const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect()
-    const step = Math.max(0, Math.min(31, Math.floor(32 * (e.clientX - rect.left) / rect.width)))
+    const step = Math.max(0, Math.min(31, Math.floor((32 * (e.clientX - rect.left)) / rect.width)))
     edit(start + step + (e.clientY - rect.top > rect.height / 2 ? steps : 0))
   }
   return html`<div style="display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;padding:0 3%">
@@ -158,24 +204,36 @@ function tapeRow(cursor: number, editing: boolean, hits: Mark[], start: number, 
       aria-label=${'Signal strip, steps ' + (start + 1) + ' to ' + (start + 32)}
       @click=${choose}
       style="width:100%;display:block;height:clamp(44px,11cqw,62px);cursor:${editing ? 'crosshair' : 'default'}">
-      ${numbers(32).map(i => svg`
+      ${numbers(32).map(
+        i => svg`
         <path d=${'M' + (12 * i) + ' 4v44'} stroke="#6c4a21" stroke-opacity=${i % 4 === 0 ? 0.4 : 0.13}/>
-        <rect x=${12 * i + 4} y="1" width="5" height="2.6" rx="1" fill="#735d3e" opacity=".82"/>`)}
+        <rect x=${12 * i + 4} y="1" width="5" height="2.6" rx="1" fill="#735d3e" opacity=".82"/>`,
+      )}
       <path d="M0 26h384M0 48h384" stroke="#7c603d" stroke-opacity=".35"/>
-      ${hits.filter(m => onset(m) + m.length / 100 > start && m.step < start + 32).map(m => {
-        const h = 4 + m.velocity / 9
-        const x = (onset(m) - start) * 12
-        const y = m.voice === 'a' ? 15 : 37
-        return svg`<rect x=${x} y=${y - h / 2} width=${Math.max(3.5, m.length * 0.12 - 0.5)} height=${h} rx="2.3"
+      ${hits
+        .filter(m => onset(m) + m.length / 100 > start && m.step < start + 32)
+        .map(m => {
+          const h = 4 + m.velocity / 9
+          const x = (onset(m) - start) * 12
+          const y = m.voice === 'a' ? 15 : 37
+          return svg`<rect x=${x} y=${y - h / 2} width=${Math.max(3.5, m.length * 0.12 - 0.5)} height=${h} rx="2.3"
           fill=${ink[m.voice]} opacity=${m.velocity < 45 ? 0.55 : 1}
           stroke=${sounding(m, tick) ? '#fff' : 'none'} stroke-width="2"/>`
-      })}
-      ${editing && cursor % steps >= start && cursor % steps < start + 32 ? svg`
-        <rect x=${(cursor % steps - start) * 12} y=${cursor >= steps ? 27 : 5} height="20" width="12"
-          stroke="#232124" fill="none" stroke-width="2"/>` : null}
-      ${tick >= start && tick < start + 32 ? svg`
+        })}
+      ${
+        editing && cursor % steps >= start && cursor % steps < start + 32
+          ? svg`
+        <rect x=${((cursor % steps) - start) * 12} y=${cursor >= steps ? 27 : 5} height="20" width="12"
+          stroke="#232124" fill="none" stroke-width="2"/>`
+          : null
+      }
+      ${
+        tick >= start && tick < start + 32
+          ? svg`
         <path d=${'M' + (tick - start) * 12 + ' 1v49'} stroke="#e43e22" stroke-width="2.5"/>
-        <path d=${'M' + (tick - start) * 12 + ' 8l-5 -8h10z'} fill="#e43e22"/>` : null}
+        <path d=${'M' + (tick - start) * 12 + ' 8l-5 -8h10z'} fill="#e43e22"/>`
+          : null
+      }
     </svg>
   </div>`
 }
@@ -189,9 +247,11 @@ function receiver({ patch: p, change }: Face, voice: Voice, hits: Mark[], tick: 
     <div style="display:grid;grid-template-columns:clamp(28px,8cqw,44px) minmax(0,1fr);gap:4px;align-items:center">
       <svg viewBox="0 0 44 44" aria-hidden="true" style="display:block;width:100%">
         <circle cx="22" cy="22" r="21" fill="#08171c" stroke="#987047"/>
-        ${numbers(12).map(i => svg`<path d="M22 3v6" stroke-width=${i === model ? 4.2 : 2.3}
+        ${numbers(12).map(
+          i => svg`<path d="M22 3v6" stroke-width=${i === model ? 4.2 : 2.3}
           transform=${'rotate(' + 30 * i + ' 22 22)'}
-          stroke=${i === model ? glass[voice] : i === p[key] ? '#ffefc5' : '#3d575c'}/>`)}
+          stroke=${i === model ? glass[voice] : i === p[key] ? '#ffefc5' : '#3d575c'}/>`,
+        )}
         <text x="22" y="28" text-anchor="middle" fill="currentColor" font-family="monospace"
           font-weight="bold" font-size="17">${voice.toUpperCase()}</text>
       </svg>
@@ -244,15 +304,22 @@ export const face: Draw = state => {
     border:1px solid #866d48;box-shadow:inset 0 1px #e8ddb153,inset 0 -3px #0005">
     <div style="display:grid;grid-template-columns:minmax(0,2.6fr) repeat(2,minmax(0,1fr));gap:5px;align-items:stretch">
       ${harbor(tick, !!lit.length)}
-      ${voices.map(v => paddle(state, v, lit.some(m => m.voice === v)))}
+      ${voices.map(v =>
+        paddle(
+          state,
+          v,
+          lit.some(m => m.voice === v),
+        ),
+      )}
     </div>
     ${band(state, hits, tick)}
     <div style="${two};gap:15px;background:linear-gradient(#a17b48,#a17b48) center/1px 100% no-repeat">
       ${voices.map(v => receiver(state, v, hits, tick))}
     </div>
     <div style="${two};border-top:1px solid #9b8d665f;padding-top:8px">
-      ${selector('Playback', choices, p.printed ? p.source! : Number(p.source === 2),
-        n => change({ source: p.printed ? n : n * 2 }))}
+      ${selector('Playback', choices, p.printed ? p.source! : Number(p.source === 2), n =>
+        change({ source: p.printed ? n : n * 2 }),
+      )}
       <button type="button" style="background:linear-gradient(#ffe8af,#d7a55c);border:1px solid #ffe1a7;
         color:#332819;box-shadow:0 2px 2px #0009;font:700 12px system-ui;padding:3px"
         title="Print the current signal into the four-bar editor"

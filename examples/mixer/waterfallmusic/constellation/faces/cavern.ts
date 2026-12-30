@@ -3,13 +3,15 @@ import { html, svg } from 'lit'
 import { blocks, feeds, intervals, paths, sockets, surfaces } from '@waterfallmusic/sdk/constellation/cavern'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
-const mint = '#8df8dc', amber = '#ffc175'
+const mint = '#8df8dc',
+  amber = '#ffc175'
 const clamp = (n: number) => Math.round(Math.min(100, Math.max(0, n)))
 const xAt = (v: number) => 55 + v * 4.3
 const yAt = (v: number) => 44 + v * 1.72
 
 function handle({ patch: p, change }: Face, mic: boolean) {
-  const x = mic ? 'mx' : 'sx', y = mic ? 'my' : 'sy'
+  const x = mic ? 'mx' : 'sx',
+    y = mic ? 'my' : 'sy'
   const title = mic ? 'Hanging microphone' : 'Speaker'
   function move(a: number, b: number) {
     change({ [x]: clamp(a), [y]: clamp(b) })
@@ -44,7 +46,9 @@ function handle({ patch: p, change }: Face, mic: boolean) {
     <title>${title} · X ${p[x]}%, Y ${p[y]}%</title>
     <circle r="43" fill="transparent"/>
     <circle r="33" fill="#071716" fill-opacity=".63" stroke=${mic ? mint : amber} stroke-dasharray="2 6" stroke-width="1.6"/>
-    ${mic ? svg`<g stroke="#10212a" stroke-width="2">
+    ${
+      mic
+        ? svg`<g stroke="#10212a" stroke-width="2">
       <path d="M-7 -24V-33H7V-24" fill="#d8b56d"/>
       <rect x="-14" y="-25" width="28" height="49" rx="13" fill="url(#cc-nickel)"/>
       <rect x="-11" y="-13" width="22" height="30" rx="10" fill="#193739"/>
@@ -52,7 +56,8 @@ function handle({ patch: p, change }: Face, mic: boolean) {
       <path d="M-20 -19V3Q-20 28 0 28Q20 28 20 3V-19" stroke="#e1ba7a" fill="none" stroke-width="4"/>
       <circle cx="-19" cy="-16" r="4" fill="#f9e3a3"/><circle cx="19" cy="-16" r="4" fill="#f9e3a3"/>
       <circle cy="-19" r="3" fill="#fc886e"/>
-    </g>` : svg`<g transform="scale(${p.sx! > p.mx! ? -1 : 1} 1)" stroke="#20192a" stroke-width="2">
+    </g>`
+        : svg`<g transform="scale(${p.sx! > p.mx! ? -1 : 1} 1)" stroke="#20192a" stroke-width="2">
       <rect x="-27" y="-15" width="24" height="30" rx="4" fill="#c8643c"/>
       <path d="M-22 -8V8M-17 -8V8M-12 -8V8" stroke="#f8b46e"/>
       <path d="M-7 -13Q6 -14 19 -26V26Q6 14 -7 13Z" fill="url(#cc-brass)"/>
@@ -60,18 +65,23 @@ function handle({ patch: p, change }: Face, mic: boolean) {
       <ellipse cx="17" rx="4" ry="12" fill="#dc7957"/>
       <path d="M-14 15L-7 22H7L11 17" stroke="#d8955b" fill="none" stroke-width="4"/>
       <circle cx="-5" cy="1" r="4" fill="#ffe1a6"/>
-    </g>`}
+    </g>`
+    }
   </g>`
 }
 
 function cavern(state: Face) {
   const { patch: p, tick } = state
-  const sx = xAt(p.sx!), sy = yAt(p.sy!), mx = xAt(p.mx!), my = yAt(p.my!)
-  const roof = sx + (mx - sx) * (sy - 44) / Math.max(1, sy + my - 88)
-  const wall = sy + (my - sy) * (485 - sx) / Math.max(1, 970 - sx - mx)
-  const angle = p.aim! * Math.PI / 180
+  const sx = xAt(p.sx!),
+    sy = yAt(p.sy!),
+    mx = xAt(p.mx!),
+    my = yAt(p.my!)
+  const roof = sx + ((mx - sx) * (sy - 44)) / Math.max(1, sy + my - 88)
+  const wall = sy + ((my - sy) * (485 - sx)) / Math.max(1, 970 - sx - mx)
+  const angle = (p.aim! * Math.PI) / 180
   const arc = Array.from({ length: 33 }, (_, i) => {
-    const a = Math.PI * i / 16, r = 78 * (.56 + .44 * Math.cos(a))
+    const a = (Math.PI * i) / 16,
+      r = 78 * (0.56 + 0.44 * Math.cos(a))
     return `${Math.cos(a + angle) * r},${Math.sin(a + angle) * r}`
   }).join(' ')
   const phase = (tick / (intervals[p.knocks!] || 4)) % 1
@@ -97,8 +107,10 @@ function cavern(state: Face) {
       <rect width="540" height="260" fill="url(#cc-glow)"/>
       <rect width="540" height="260" fill="url(#cc-dots)"/>
       <use href="#cc-rock" fill="#13262c" fill-rule="evenodd" stroke="#578084" stroke-width="1.5"/>
-      ${[.952, .91, .87].map((scale, i) => svg`<use href="#cc-rock" fill="none" stroke="#89bfa8"
-          transform="translate(270 130) scale(${scale}) translate(-270 -130)" opacity=${.33 - i * .07}/>`)}
+      ${[0.952, 0.91, 0.87].map(
+        (scale, i) => svg`<use href="#cc-rock" fill="none" stroke="#89bfa8"
+          transform="translate(270 130) scale(${scale}) translate(-270 -130)" opacity=${0.33 - i * 0.07}/>`,
+      )}
       <path d="M0 0H540V56L502 42L475 35L455 57L446 23L431 21L416 43L407 20L349 23L337 50L319 15L272 28L248 24L238 45L224 16L184 27L164 55L142 31L75 37L60 81L46 62L0 95Z
         M0 224L32 190L74 219L97 198L103 226L156 235L187 193L190 217L201 208L212 236L273 214L289 218L298 201L325 235L375 225L386 204L399 242L461 223L486 198L499 209L540 176V260H0Z"
         fill="#12212b" stroke="#3c5960" stroke-width="1.5"/>
@@ -116,10 +128,13 @@ function cavern(state: Face) {
       <path d="M${sx} ${sy}L${mx} ${my}" stroke=${amber} stroke-width="3" stroke-dasharray="7 5" stroke-dashoffset=${-phase * 60}/>
       <circle cx=${sx + (mx - sx) * phase} cy=${sy + (my - sy) * phase} r="4.5" fill="#fff3ca"/>
       <g transform="translate(${mx} ${my})" stroke=${mint} fill=${mint} fill-opacity=".14" stroke-width="2">
-        ${p.surface ? svg`<ellipse rx="50" ry=${38 + p.tilt! * .9}/><ellipse rx="60" ry=${46 + p.tilt! * .9} opacity=".38"/>`
-          : svg`<polygon points=${arc}/><path d="M31 0H78L70 -6M78 0L70 6" transform="rotate(${p.aim})"/>`}
+        ${
+          p.surface
+            ? svg`<ellipse rx="50" ry=${38 + p.tilt! * 0.9}/><ellipse rx="60" ry=${46 + p.tilt! * 0.9} opacity=".38"/>`
+            : svg`<polygon points=${arc}/><path d="M31 0H78L70 -6M78 0L70 6" transform="rotate(${p.aim})"/>`
+        }
       </g>
-      <circle cx=${sx} cy=${sy} r=${42 + phase * 52} stroke=${amber} opacity=${.65 * (1 - phase)} fill="none" stroke-width="2"/>
+      <circle cx=${sx} cy=${sy} r=${42 + phase * 52} stroke=${amber} opacity=${0.65 * (1 - phase)} fill="none" stroke-width="2"/>
       <path d="M${sx} ${sy}V234M${sx - 21} 241L${sx} 224L${sx + 21} 241" stroke="#091419" stroke-width="9" fill="none"/>
       <path d="M${sx} ${sy}V234M${sx - 21} 241L${sx} 224L${sx + 21} 241" stroke="#b99d71" stroke-width="3" fill="none"/>
       <path d="M${mx} 0V${my - 22}" stroke="#091518" stroke-width="7"/>
@@ -137,7 +152,8 @@ function breadboard({ patch: p, change }: Face) {
   return html`<div role="group" aria-label="Socket pairs" style="padding:0 7px 7px;border-radius:5px;background:#231f20;border:1px solid #6b5343">
     <div style="text-align:center;font:bold 12px/1.7 monospace;color:${bus || knock ? mint : amber}" role="status">${note}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:radial-gradient(#655244 1px,transparent 1.4px) 0 0/9px 9px">
-      ${['A','B','C'].map((letter, i) => html`<div style="display:grid;min-width:0;gap:3px">
+      ${['A', 'B', 'C'].map(
+        (letter, i) => html`<div style="display:grid;min-width:0;gap:3px">
         <b aria-hidden="true" style="justify-self:center;padding:0 6px;background:#231f20;color:${amber};font:bold 13px/1.15 monospace">${letter}</b>
         ${sockets.slice(i * 2, i * 2 + 2).map((key, j) => {
           const value = p[key]!
@@ -149,7 +165,8 @@ function breadboard({ patch: p, change }: Face) {
               ${blocks.map((name, index) => html`<option value=${index} .selected=${value === index}>${name}</option>`)}
             </select>`
         })}
-      </div>`)}
+      </div>`,
+      )}
     </div>
   </div>`
 }
@@ -162,8 +179,13 @@ export const face: Draw = state => {
   const label = p.surface ? 'Tilt' : 'Aim'
   return html`<div style="display:grid;gap:7px;padding:5px;border:1px solid #42605d;background:linear-gradient(170deg,#253f40,#121e24 55%);border-radius:8px;font-size:12px">
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px" role="group" aria-label="Propagation medium">
-      ${surfaces.map((name, i) => html`<button type="button" style="padding:2px;font-weight:600" aria-pressed=${p.surface === i}
-        @click=${() => change({ surface: i })}>${name}</button>`)}
+      ${surfaces.map(
+        (
+          name,
+          i,
+        ) => html`<button type="button" style="padding:2px;font-weight:600" aria-pressed=${p.surface === i}
+        @click=${() => change({ surface: i })}>${name}</button>`,
+      )}
     </div>
     ${cavern(state)}
     <div style="display:flex;gap:5px;justify-content:space-between;flex-wrap:wrap;font:600 clamp(11px,2.5cqi,14px) monospace;color:${mint};padding:0 3px">
@@ -180,13 +202,13 @@ export const face: Draw = state => {
     </label>
     <div style="display:grid;grid-template-columns:1fr 1.13fr 1fr;gap:5px">
       <button type="button" style="padding:3px;background:#603b26;border-color:#bd8552;color:#ffe2ad;font-weight:bold"
-        aria-label="Knock on cone" title="Send a fixed burst straight to the speaker during playback" @click=${() => change({ tap: p.tap! % 65535 + 1 })}>Knock</button>
+        aria-label="Knock on cone" title="Send a fixed burst straight to the speaker during playback" @click=${() => change({ tap: (p.tap! % 65535) + 1 })}>Knock</button>
       <select aria-label="Echo memory on each knock" style="padding:3px"
         @change=${(e: Event) => change({ fresh: Number((e.currentTarget as HTMLSelectElement).value) })}>
         <option value="0" .selected=${!p.fresh}>Keep tail</option>
         <option value="1" .selected=${!!p.fresh}>New tail</option>
       </select>
-      <button type="button" style="padding:3px" title="Empty all echo and contact memory" @click=${() => change({ clear: p.clear! % 65535 + 1 })}>Clear tail</button>
+      <button type="button" style="padding:3px" title="Empty all echo and contact memory" @click=${() => change({ clear: (p.clear! % 65535) + 1 })}>Clear tail</button>
     </div>
     ${breadboard(state)}
   </div>`

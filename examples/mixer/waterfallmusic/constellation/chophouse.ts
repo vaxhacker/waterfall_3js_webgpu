@@ -34,15 +34,17 @@ export function mapAt(p: Patch, tick: number) {
   const value = height(p, Math.floor(x), x % 1) / 100
   const mapped = (p.from! + (p.to! - p.from!) * value) / 100
   const rest = p.target === 2 ? 0.5 : 1
-  return rest + (mapped - rest) * p.depth! / 100
+  return rest + ((mapped - rest) * p.depth!) / 100
 }
 
 export function resize(p: Patch, count: number): Patch {
   const length = Math.max(1, clamp(count, capacity))
   const stored = Math.max(p.stored!, p.length!)
   const edit: Patch = {
-    length, stored: Math.max(length, stored),
-    cursor: Math.min(p.cursor!, length - 1), anchor: Math.min(p.anchor!, length - 1),
+    length,
+    stored: Math.max(length, stored),
+    cursor: Math.min(p.cursor!, length - 1),
+    anchor: Math.min(p.anchor!, length - 1),
   }
   for (let i = stored; i < length; i++) edit['g' + i] = p['g' + (i % stored)]!
   return edit
@@ -74,12 +76,12 @@ export function paint(p: Patch, from: number, start: number, to: number, end: nu
   const edit: Patch = { cursor: to, anchor: p.tool === 3 ? from : to }
   if (p.tool === 3) return edit
   if (p.tool === 1) {
-    edit['g' + to] = gate(column(p, to).level, 1 + end * 12 / 100)
+    edit['g' + to] = gate(column(p, to).level, 1 + (end * 12) / 100)
     return edit
   }
   for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
-    const y = from === to ? end : start + (end - start) * (i - from) / (to - from)
-    const snapped = Math.round(y * p.rows! / 100) * 100 / p.rows!
+    const y = from === to ? end : start + ((end - start) * (i - from)) / (to - from)
+    const snapped = (Math.round((y * p.rows!) / 100) * 100) / p.rows!
     edit['g' + i] = p.tool === 2 ? gate(y, 7) : gate(snapped)
   }
   return edit
@@ -106,7 +108,7 @@ export function roll(p: Patch): Patch {
     }
     const accent = (beat ? 65 : 88) + draw() * 24
     const ghost = draw() < (density - 0.25) * 0.65 ? 14 + draw() * 21 : 0
-    const left = Math.min(p.length! - i, 16 - i % 16)
+    const left = Math.min(p.length! - i, 16 - (i % 16))
     const fill = density >= 0.7 && left <= Math.round((density - 0.6) * 10)
     const level = fill ? 100 - 17 * (left - 1) : mask & (1 << beat) ? accent : ghost
     edit['g' + i] = i < p.length! ? gate(level) : 0
@@ -114,16 +116,37 @@ export function roll(p: Patch): Patch {
   return edit
 }
 
-const hidden = (key: string, label: string, min: number, max: number, value = 0): Dial =>
-  ({ key, label, min, max, step: 1, value, hidden: true })
+const hidden = (key: string, label: string, min: number, max: number, value = 0): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  step: 1,
+  value,
+  hidden: true,
+})
 
 const dials: Dial[] = [
-  { key: 'rate', label: 'Step rate', min: 0, max: 6, step: 1, value: 4,
-    choices: ['1/4', '1/8 dotted', '1/8', '1/8 triplet', '1/16', '1/16 triplet', '1/32'] },
+  {
+    key: 'rate',
+    label: 'Step rate',
+    min: 0,
+    max: 6,
+    step: 1,
+    value: 4,
+    choices: ['1/4', '1/8 dotted', '1/8', '1/8 triplet', '1/16', '1/16 triplet', '1/32'],
+  },
   { key: 'smooth', label: 'Smooth', min: 0, max: 80, step: 1, value: 5, unit: ' ms' },
   { key: 'depth', label: 'Depth', min: 0, max: 100, step: 1, value: 100, unit: '%' },
-  { key: 'target', label: 'Target', min: 0, max: 2, step: 1, value: 0,
-    choices: ['Stereo gate', 'Low-pass', 'Pan'] },
+  {
+    key: 'target',
+    label: 'Target',
+    min: 0,
+    max: 2,
+    step: 1,
+    value: 0,
+    choices: ['Stereo gate', 'Low-pass', 'Pan'],
+  },
   { key: 'from', label: 'From', min: 0, max: 100, step: 1, value: 0, unit: '%' },
   { key: 'to', label: 'To', min: 0, max: 100, step: 1, value: 100, unit: '%' },
   hidden('order', 'Order', 0, 9999, 38),
@@ -150,12 +173,25 @@ function program(name: string, order: number, values: number[], options: Patch) 
 
 const presets = [
   program('Blue plate', 38, base, {}),
-  program('Short stack', 39, [100, 0, 60, 85, 0, 20, 0, 95, 0, 70, 45, 0],
-    { rate: 5, smooth: 2, complexity: 78 }),
-  program('Slow pour', 40, [gate(8, 10), gate(62, 3), 100, gate(90, 4), gate(26, 9), 100, 74, gate(82, 6)],
-    { rate: 2, smooth: 25, target: 1, from: 12, to: 96, complexity: 27 }),
-  program('Counter seat', 41, [gate(0, 4), gate(100, 8), gate(35, 9), gate(90, 7), gate(10, 7), gate(75, 10)],
-    { rate: 1, smooth: 12, target: 2, from: 90, to: 10, complexity: 46 }),
+  program('Short stack', 39, [100, 0, 60, 85, 0, 20, 0, 95, 0, 70, 45, 0], {
+    rate: 5,
+    smooth: 2,
+    complexity: 78,
+  }),
+  program('Slow pour', 40, [gate(8, 10), gate(62, 3), 100, gate(90, 4), gate(26, 9), 100, 74, gate(82, 6)], {
+    rate: 2,
+    smooth: 25,
+    target: 1,
+    from: 12,
+    to: 96,
+    complexity: 27,
+  }),
+  program(
+    'Counter seat',
+    41,
+    [gate(0, 4), gate(100, 8), gate(35, 9), gate(90, 7), gate(10, 7), gate(75, 10)],
+    { rate: 1, smooth: 12, target: 2, from: 90, to: 10, complexity: 46 },
+  ),
 ]
 
 /** The host supplies swung attacks. Fit the second half of a pair into
@@ -193,7 +229,7 @@ export function chopHouse(ctx: BaseAudioContext, output: AudioNode): Processor {
         const value = mapAt(p, step + n / 24)
         if (value === previous) continue
         previous = value
-        const at = time + span * n / 24
+        const at = time + (span * n) / 24
         const set = (param: AudioParam, v: number) => {
           if (p.smooth) param.setTargetAtTime(v, at, p.smooth / 1000)
           else param.setValueAtTime(v, at)
@@ -216,8 +252,14 @@ export function chopHouse(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  patterns:true, tone: ['rate', 'smooth', 'depth'],
-  id: 'chophouse', kind: 'effect', title: 'Chop House Special', accent: '#ffba78',
+  patterns: true,
+  tone: ['rate', 'smooth', 'depth'],
+  id: 'chophouse',
+  kind: 'effect',
+  title: 'Chop House Special',
+  accent: '#ffba78',
   help: 'A stereo rhythm gate with stepped cuts, curved swells and a fresh pattern on every roll.',
-  dials, presets, create: chopHouse,
+  dials,
+  presets,
+  create: chopHouse,
 }

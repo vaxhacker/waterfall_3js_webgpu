@@ -2,8 +2,20 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  firstMeasured, flight, flyLoop, hold, interval, knot, knotCount, octaves,
-  period, pin, position, waveform, waveNames, type Point,
+  firstMeasured,
+  flight,
+  flyLoop,
+  hold,
+  interval,
+  knot,
+  knotCount,
+  octaves,
+  period,
+  pin,
+  position,
+  waveform,
+  waveNames,
+  type Point,
 } from '@waterfallmusic/sdk/constellation/windover'
 
 const ink = '#16384a'
@@ -11,8 +23,8 @@ const cream = '#fff1ce'
 const red = '#c94130'
 const gold = '#ffc657'
 const knots = Array.from({ length: knotCount }, (_, i) => i)
-const px = (x: number) => 24 + 432 * x / 127
-const py = (y: number) => 226 - 202 * y / 127
+const px = (x: number) => 24 + (432 * x) / 127
+const py = (y: number) => 226 - (202 * y) / 127
 
 function steer(e: PointerEvent, change: Face['change']) {
   const pad = e.currentTarget as SVGSVGElement
@@ -25,10 +37,12 @@ function steer(e: PointerEvent, change: Face['change']) {
   const r = pad.getBoundingClientRect()
   if (!r.width || !r.height) return
   e.preventDefault()
-  change(hold({
-    x: ((e.clientX - r.left) * 480 / r.width - 24) * 127 / 432,
-    y: (226 - (e.clientY - r.top) * 250 / r.height) * 127 / 202,
-  }))
+  change(
+    hold({
+      x: ((((e.clientX - r.left) * 480) / r.width - 24) * 127) / 432,
+      y: ((226 - ((e.clientY - r.top) * 250) / r.height) * 127) / 202,
+    }),
+  )
 }
 
 function keyboard(e: KeyboardEvent, point: Point, change: Face['change']) {
@@ -36,13 +50,26 @@ function keyboard(e: KeyboardEvent, point: Point, change: Face['change']) {
   const { x, y } = point
   let next: Point
   switch (e.key) {
-    case 'ArrowUp': next = { x, y: y + step }; break
-    case 'ArrowDown': next = { x, y: y - step }; break
-    case 'ArrowRight': next = { x: x + step, y }; break
-    case 'ArrowLeft': next = { x: x - step, y }; break
-    case 'Home': next = { x: 0, y }; break
-    case 'End': next = { x: 127, y }; break
-    default: return
+    case 'ArrowUp':
+      next = { x, y: y + step }
+      break
+    case 'ArrowDown':
+      next = { x, y: y - step }
+      break
+    case 'ArrowRight':
+      next = { x: x + step, y }
+      break
+    case 'ArrowLeft':
+      next = { x: x - step, y }
+      break
+    case 'Home':
+      next = { x: 0, y }
+      break
+    case 'End':
+      next = { x: 127, y }
+      break
+    default:
+      return
   }
   e.preventDefault()
   e.stopPropagation()
@@ -50,19 +77,22 @@ function keyboard(e: KeyboardEvent, point: Point, change: Face['change']) {
 }
 
 function wheel(tick: number) {
-  const angle = tick % 64 * 360 / 64
+  const angle = ((tick % 64) * 360) / 64
   return svg`<g transform="translate(73 130)">
     <path d="M-21 48L0 0L21 48Z" fill="none" stroke=${ink} stroke-width="4"/>
     <circle r="38" fill="none" stroke=${ink} stroke-width="2.2"/>
     <circle r="33" fill="none" stroke=${red} stroke-width="2.4"/>
-    ${Array.from({ length: 12 }, (_, i) => svg`
+    ${Array.from(
+      { length: 12 },
+      (_, i) => svg`
       <g transform="rotate(${angle + i * 30})">
         <path d="M0 0V-38L16 -28" fill="none" stroke=${ink} stroke-width="1.2"/>
         <g transform="translate(0 -38) rotate(${-angle - i * 30})">
           <path d="M-4.5 0H4.5L3 6H-3Z" fill=${[gold, '#d45339', '#2794a1'][i % 3]} stroke=${ink}/>
           <path d="M-4.5 0L0 -4L4.5 0" stroke=${ink} fill=${cream}/>
         </g>
-      </g>`)}
+      </g>`,
+    )}
     <circle r="6" stroke=${ink} fill=${gold} stroke-width="2"/>
     <circle r="2" fill=${red}/>
   </g>`
@@ -96,8 +126,11 @@ const postcard = svg`
     fill="#679c8d" opacity=".86"/>
   <path d="M0 174H480V250H0Z" fill="url(#kite-bay)"/>
   <path fill="#ffdf93" opacity=".86" d="M115 176H172L158 179H123ZM128 182H187L148 186H118ZM149 190H179L152 193H131ZM108 197H165L149 201H121Z"/>
-  ${Array.from({ length: 30 }, (_, i) => svg`<path d="M${(i * 61) % 461} ${179 + (i * 23) % 69}h${9 + i % 6 * 4}"
-    stroke=${i % 3 ? '#a8e4c8' : '#ecb572'} opacity=".7" stroke-width=${1 + i % 2}/>`)}
+  ${Array.from(
+    { length: 30 },
+    (_, i) => svg`<path d="M${(i * 61) % 461} ${179 + ((i * 23) % 69)}h${9 + (i % 6) * 4}"
+    stroke=${i % 3 ? '#a8e4c8' : '#ecb572'} opacity=".7" stroke-width=${1 + (i % 2)}/>`,
+  )}
   <path d="M374 172L398 159L433 157L449 147L473 151L480 144V181H357Z" fill="#245060"/>
   <path d="M411 160L417 112H431L438 160Z" fill=${cream} stroke=${ink} stroke-width="2"/>
   <path d="M416 123H432L434 137H414Z" fill=${red}/>
@@ -131,7 +164,7 @@ const boardwalk = svg`
 function kite(point: Point, tick: number) {
   const x = px(point.x)
   const y = py(point.y)
-  const breeze = Math.sin(tick * Math.PI / 4)
+  const breeze = Math.sin((tick * Math.PI) / 4)
   const line = `M159 179Q${(159 + x) / 2 + 24} ${(179 + y) / 2 + 54} ${x} ${y}`
   return svg`
     <path d=${line} stroke=${cream} stroke-width="3" fill="none"/>
@@ -151,7 +184,7 @@ function kite(point: Point, tick: number) {
 function playingArea(state: Face, point: Point) {
   const { change, patch: p, tick } = state
   const coords = knots.map(i => {
-    const v = p.loop ? flight(p, i * period(p) / knotCount) : knot(p, i)
+    const v = p.loop ? flight(p, (i * period(p)) / knotCount) : knot(p, i)
     return { x: px(v.x), y: py(v.y) }
   })
   const span = octaves[p.scale!]!
@@ -168,12 +201,18 @@ function playingArea(state: Face, point: Point) {
       ${postcard}${wheel(tick)}${boardwalk}
       <g fill="none" stroke=${ink}>
         <rect x="24" y="24" width="432" height="202" opacity=".5"/>
-        ${Array.from({ length: 11 }, (_, i) => svg`
+        ${Array.from(
+          { length: 11 },
+          (_, i) => svg`
           <path d="M${24 + i * 43.2} 24V226" opacity=".35"/>
-          <path d="M${24 + i * 43.2} 17v7M${24 + i * 43.2} 226v7" stroke-width="2"/>`)}
-        ${Array.from({ length: lines + 1 }, (_, i) => svg`
-          <path d="M24 ${24 + i * 202 / lines}H456" opacity=${i === lines / 2 ? 0.58 : 0.35}/>
-          <path d="M17 ${24 + i * 202 / lines}h7M456 ${24 + i * 202 / lines}h7" stroke-width="2"/>`)}
+          <path d="M${24 + i * 43.2} 17v7M${24 + i * 43.2} 226v7" stroke-width="2"/>`,
+        )}
+        ${Array.from(
+          { length: lines + 1 },
+          (_, i) => svg`
+          <path d="M24 ${24 + (i * 202) / lines}H456" opacity=${i === lines / 2 ? 0.58 : 0.35}/>
+          <path d="M17 ${24 + (i * 202) / lines}h7M456 ${24 + (i * 202) / lines}h7" stroke-width="2"/>`,
+        )}
       </g>
       <polygon points=${route} stroke=${cream} stroke-width="4" fill="none" opacity=".85"/>
       <polygon points=${route} stroke=${ink} stroke-width="2" stroke-dasharray="3 4" fill="none"/>
@@ -189,9 +228,13 @@ function playingArea(state: Face, point: Point) {
 }
 
 function waveStrip({ patch: p, change }: Face) {
-  const options = (start: number, end: number) => waveNames.slice(start, end).map((name, i) =>
-    html`<option value=${start + i} .selected=${p.wave === start + i}>${name}</option>`)
-  const trace = waveform(p).map((v, i) => i + ',' + (18 - 14 * v)).join(' ')
+  const options = (start: number, end: number) =>
+    waveNames
+      .slice(start, end)
+      .map((name, i) => html`<option value=${start + i} .selected=${p.wave === start + i}>${name}</option>`)
+  const trace = waveform(p)
+    .map((v, i) => i + ',' + (18 - 14 * v))
+    .join(' ')
   return html`
     <div style="display:grid;grid-template-columns:minmax(38px,1fr) minmax(0,auto);gap:6px;align-items:center;background:${ink};padding:6px">
       <svg viewBox="0 0 127 36" preserveAspectRatio="none" role="img"
@@ -214,13 +257,14 @@ export const face: Draw = state => {
   const point = position(p, tick)
   const semitones = interval(p, point.y)
   const text = (semitones >= 0 ? '+' : '') + semitones.toFixed(1)
-  const button = 'font:bold 12px system-ui;padding:5px 6px;color:#fff8df;border:1px solid #173046;box-shadow:0 2px 0 #092737,inset 0 1px #ffffff47;'
+  const button =
+    'font:bold 12px system-ui;padding:5px 6px;color:#fff8df;border:1px solid #173046;box-shadow:0 2px 0 #092737,inset 0 1px #ffffff47;'
   return html`
     <section style="border-radius:6px;padding:5px;background:repeating-linear-gradient(125deg,#bd4634 0 10px,#ffedc5 10px 17px,#266676 17px 27px,#ffedc5 27px 34px);box-shadow:inset 0 1px 2px #fff9">
       <div style="padding:5px;background:${cream};box-shadow:0 0 0 1px #173a4a85">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap;background:${ink};color:${cream};font:bold clamp(11px,2.9cqw,14px) monospace;padding:6px 7px">
           <span>Pitch <b style="color:${gold}">${text} st</b></span>
-          <span>Swell <b style="color:${gold}">${Math.round(point.x / 127 * 100)}%</b></span>
+          <span>Swell <b style="color:${gold}">${Math.round((point.x / 127) * 100)}%</b></span>
         </div>
         ${playingArea(state, point)}
         <div style="display:grid;grid-template-columns:1fr auto auto;gap:5px;align-items:center;padding:6px 0 8px">

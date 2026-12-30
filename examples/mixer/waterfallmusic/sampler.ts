@@ -644,12 +644,6 @@ export class SamplerPanel extends SequencePanel {
     return html`<article aria-label="MIDI sampler">
       <header><strong>S / 16</strong><span>SAMPLER</span><span>${channel ? 'MIDI CH ' + digits(channel) : 'No MIDI input'}</span></header>
       <div class="ports">
-        <label>Receive ${indexedSelect(
-          { label: 'Sampler MIDI input' },
-          ['Off', ...this.sequence.channelLabels()],
-          channel,
-          v => bank.route({ channel: v }),
-        )}</label>
         <label>Map ${indexedSelect(
           { label: 'Sampler mapping' },
           ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],

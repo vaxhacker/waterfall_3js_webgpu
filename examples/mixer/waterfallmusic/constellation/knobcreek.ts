@@ -8,7 +8,7 @@ export const points = Array.from({ length: size }, (_, i) => i)
 export const shapes = ['Sine', 'Triangle', 'Rise', 'Fall', 'Square', 'Random']
 export const operators = ['Average', 'Multiply', 'Difference', 'Maximum', 'Minimum', 'Ring']
 export const inputs = ['Blend', 'Relay', ...letters.map(l => 'Dial ' + l), 'Wave X', 'Wave Y', 'Pair']
-export const formats = ['CV', 'Gate', 'Trigger', 'MIDI CC']
+export const formats = ['CV', 'Gate', 'Trigger']
 export const ratios = [0.25, 0.5, 1, 1.5, 2, 3, 4, 8]
 const unit = (v: number) => Math.max(0, Math.min(1, v))
 const wrap = (v: number) => (v - Math.floor(v)) % 1
@@ -143,18 +143,12 @@ export function tap(p: Patch, tick: number, i: number) {
   if (mode === 2) v = Number(v >= 0.5 && read(p, at - 0.25, i) < 0.5)
   const lo = p['low' + i]!,
     hi = p['high' + i]!
-  const result = unit((lo + (hi - lo) * v) / 100)
-  return mode === 3 ? Math.round(127 * result) / 127 : result
+  return unit((lo + (hi - lo) * v) / 100)
 }
 
 /** Supply six separate lanes to SDK hosts. The studio rack selects four. */
 export function signals(p: Patch, tick: number) {
   return taps.map(i => tap(p, tick, i))
-}
-
-/** Conversion only. Selecting a destination or sending bytes belongs to the host. */
-export function midiCC(p: Patch, tick: number, i: number): [number, number, number] {
-  return [0xb0 + p.channel! - 1, p['cc' + i]!, Math.round(127 * tap(p, tick, i))]
 }
 
 export function modulate(p: Patch, tick: number, output: number) {
@@ -203,7 +197,6 @@ const dials: Dial[] = [
   stored('card', 'Edit relay step', 0, 7),
   stored('tap', 'Edit tap', 0, 5),
   stored('seed', 'Chance and noise seed', 173, 65535),
-  stored('channel', 'CC channel', 1, 16, 1),
   stored('operator', 'Pair operation', 5, operators.length - 1),
   ...[0, 1].flatMap(i => [
     stored('wave' + i, 'Wave ' + (i ? 'Y' : 'X'), i, shapes.length - 1),
@@ -223,8 +216,7 @@ const dials: Dial[] = [
     stored('hold' + i, 'Tap ' + (i + 1) + ' hold', i === 2 ? 2 : 0, 32),
     stored('low' + i, 'Tap ' + (i + 1) + ' start', 10, 100),
     stored('high' + i, 'Tap ' + (i + 1) + ' end', 90, 100),
-    stored('format' + i, 'Tap ' + (i + 1) + ' type', i < 4 ? 0 : i - 3, 3),
-    stored('cc' + i, 'Tap ' + (i + 1) + ' controller', 16 + i, 127),
+    stored('format' + i, 'Tap ' + (i + 1) + ' type', i < 4 ? 0 : i - 3, formats.length - 1),
   ]),
 ]
 

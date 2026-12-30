@@ -266,20 +266,19 @@ test('Note Water Motel reads conditional PX input per bar, including revisions h
   assert.deepEqual(s.notePattern(3), row)
 })
 
-const receiver = (channel, extra = {}) => generator('fourfalls', {
-  routing: 1, size: 1, port0: 0, channel0: channel, on0: 1, on1: 0, on2: 0, on3: 0,
+const fourFalls = (extra = {}) => generator('fourfalls', {
+  size: 1, on0: 1, on1: 0, on2: 0, on3: 0,
   p0: 61, v0: 92, c0: 100, level0: 100, shift0: 0, gate: 100, ...extra,
 })
 
-test('Four Falls chooses the receiver once, then follows its chain, solo, send and explicit port grants', () => {
+test('Four Falls follows the strip, its chain, solo, send and explicit port grants', () => {
   const s = new StepSequence()
   s.clock(120, 1)
-  s.setTrack(1, { channel: 4, transpose: 2 })
-  s.setLayers(1, [5, 7])
+  s.setTrack(1, { channel: 7, transpose: 2 })
   s.setEffects(1, { gateScale: 50 })
   s.editChain(7, { add: 'pitch' })
   s.editChain(7, { set: { semitones: 3 } })
-  s.setGenerator(1, receiver(7))
+  s.setGenerator(1, fourFalls())
   assert.deepEqual(s.tap(7, 'channel-pre'), [{ note: 63, velocity: 92, start: 0, end: .0625 }])
   assert.deepEqual(attacks(s).map(e => e.bytes), [[150, 66, 92]])
   assert.equal(s.enabled(1, false, 4), false)
@@ -310,18 +309,22 @@ test('Four Falls chooses the receiver once, then follows its chain, solo, send a
   assert.deepEqual(attacks(s), [])
 })
 
-test('addressed unisons stay paired, PX layers stay local and a monitored generator cannot feed itself', () => {
+test('generator and PX unisons follow the same mixer layers and a monitored generator cannot feed itself', () => {
   const s = new StepSequence()
   s.clock(120, 1)
   s.setStep(1, 1, { note: 44, velocity: 99 })
   s.setLayers(1, [2])
-  const source = receiver(7, { on1: 1, port1: 0, shift1: 0, level1: 100 })
+  const source = fourFalls({ on1: 1, shift1: 0, level1: 100 })
   s.setGenerator(1, { ...source, layer: true })
-  assert.deepEqual(attacks(s).map(e => e.bytes), [[144, 44, 99], [145, 44, 99], [150, 61, 92], [150, 61, 92]])
-  const hits = attacks(s).filter(e => e.bytes[0] === 150)
-  assert.notEqual(hits[0].voice, hits[1].voice)
-  const releases = s.messages().filter(e => e.bytes[0] === 134)
-  assert.deepEqual(new Set(releases.map(e => e.voice)), new Set(hits.map(e => e.voice)))
+  for (const status of [144, 145]) {
+    const events = attacks(s).filter(e => e.bytes[0] === status)
+    assert.deepEqual(events.map(e => e.bytes[1]).sort(), [44, 61, 61])
+    const hits = events.filter(e => e.bytes[1] === 61)
+    assert.notEqual(hits[0].voice, hits[1].voice)
+    const releases = s.messages().filter(e => e.bytes[0] === status - 16 && e.bytes[1] === 61)
+    assert.deepEqual(new Set(releases.map(e => e.voice)), new Set(hits.map(e => e.voice)))
+  }
+  assert.equal(attacks(s).length, 6)
   s.setStep(7, 1, { note: 77, velocity: 70 })
   s.setRouting(1, listen(7))
   assert.deepEqual(attacks(s).map(e => e.bytes), [[144, 77, 70], [145, 77, 70], [150, 77, 70]])

@@ -29,7 +29,7 @@ function control(key: string, label: string, min: number, max: number, value: nu
 
 // Each memory contains a complete set of independent sequences. All four share the splice grid.
 function texture(bank: number, lane: number, i: number) {
-  const rise = Math.round(100 * (i % 8) / 7)
+  const rise = Math.round((100 * (i % 8)) / 7)
   const turn = i % 4 === 3
   const valley = 100 - rise
   const rows = [
@@ -54,12 +54,27 @@ const dials: Dial[] = [
   control('morph', 'Effect blend', 0, 300, 0, true),
   control('lane', 'Edit lane', 0, 6, 0, true),
   control('focus', 'Edit column', 0, 15, 0, true),
-  ...positions.map(i => control(`slice${i}`, `Slice ${i + 1}`, 0, 15, [0, 1, 0, 3, 4, 2, 5, 6, 8, 4, 9, 11, 10, 13, 6, 12][i]!, true)),
-  ...memories.flatMap((letter, b) => lanes.flatMap((name, l) => positions.map(i =>
-    control(point(b, l, i), `${letter} ${name} ${i + 1}`, 0, 100, texture(b, l, i), true)))),
+  ...positions.map(i =>
+    control(
+      `slice${i}`,
+      `Slice ${i + 1}`,
+      0,
+      15,
+      [0, 1, 0, 3, 4, 2, 5, 6, 8, 4, 9, 11, 10, 13, 6, 12][i]!,
+      true,
+    ),
+  ),
+  ...memories.flatMap((letter, b) =>
+    lanes.flatMap((name, l) =>
+      positions.map(i =>
+        control(point(b, l, i), `${letter} ${name} ${i + 1}`, 0, 100, texture(b, l, i), true),
+      ),
+    ),
+  ),
 ]
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
-const order = (pattern: number[]): Patch => Object.fromEntries(positions.map(i => [`slice${i}`, pattern[i % pattern.length]!]))
+const order = (pattern: number[]): Patch =>
+  Object.fromEntries(positions.map(i => [`slice${i}`, pattern[i % pattern.length]!]))
 
 export function cuts(p: Patch, tick: number) {
   return 1 + (dice(p.seed!, Math.floor(tick)) * 100 < p.chance! ? p.alternate! : p.divide!)
@@ -71,10 +86,22 @@ export function column(p: Patch, f: Frame, tempo: number) {
   const values = lanes.map((_, l) => amount(p, l, i) / 100)
   const rolls = [1, 2, 3, 4, 6, 8][Math.round(values[0]! * 5)]!
   return {
-    time: f.time, seconds: f.seconds, root: f.root, slice: sliceAt(p, i), index: i, steps: p.steps!,
-    window: (240 / tempo) * 2 ** p.bars!, repeats: cuts(p, f.step) * rolls,
-    lock: !!(p.lock || p.pin), edge: p.edge! / 1000, drive: values[1]!, decay: values[2]!,
-    cutoff: values[3]!, tremolo: values[4]!, resonator: values[5]!, level: values[6]!,
+    time: f.time,
+    seconds: f.seconds,
+    root: f.root,
+    slice: sliceAt(p, i),
+    index: i,
+    steps: p.steps!,
+    window: (240 / tempo) * 2 ** p.bars!,
+    repeats: cuts(p, f.step) * rolls,
+    lock: !!(p.lock || p.pin),
+    edge: p.edge! / 1000,
+    drive: values[1]!,
+    decay: values[2]!,
+    cutoff: values[3]!,
+    tremolo: values[4]!,
+    resonator: values[5]!,
+    level: values[6]!,
   }
 }
 
@@ -88,12 +115,32 @@ export function sluiceKernel(rate: number) {
   const comb = new Float32Array(2 * Math.ceil(rate / 25))
   const filtered = [0, 0]
   const pending: Column[] = []
-  let head = 0, recorded = 0, locked = 0, resonatorIndex = 0, delay = 1
+  let head = 0,
+    recorded = 0,
+    locked = 0,
+    resonatorIndex = 0,
+    delay = 1
   let warming = false
-  let source = 0, read = 0, previous = 0, cross = 0, fade = 0, active = false
-  let clock = 0, duration = 1, count = 1, within = 0, width = 1, roll = 0
-  let drive = 0, decay = 0, cutoff = 1, depth = 0, resonance = 0, level = 0
-  let gain = 0, formerGain = 0
+  let source = 0,
+    read = 0,
+    previous = 0,
+    cross = 0,
+    fade = 0,
+    active = false
+  let clock = 0,
+    duration = 1,
+    count = 1,
+    within = 0,
+    width = 1,
+    roll = 0
+  let drive = 0,
+    decay = 0,
+    cutoff = 1,
+    depth = 0,
+    resonance = 0,
+    level = 0
+  let gain = 0,
+    formerGain = 0
 
   function splice() {
     previous = read
@@ -129,10 +176,13 @@ export function sluiceKernel(rate: number) {
       const age = back <= recorded ? back : Math.min(recorded, width)
       source = (head + capacity - age) % capacity
     }
-    fade = Math.max(1, Math.min(Math.round(c.edge * rate), Math.floor(duration / count / 2), Math.floor(width / 2)))
+    fade = Math.max(
+      1,
+      Math.min(Math.round(c.edge * rate), Math.floor(duration / count / 2), Math.floor(width / 2)),
+    )
     drive = c.drive * 7
     decay = c.decay
-    cutoff = 1 - Math.exp(-2 * Math.PI * Math.min(rate * .45, 120 * 150 ** c.cutoff) / rate)
+    cutoff = 1 - Math.exp((-2 * Math.PI * Math.min(rate * 0.45, 120 * 150 ** c.cutoff)) / rate)
     depth = c.tremolo
     delay = Math.max(1, Math.min(comb.length / 2, Math.round(rate / Math.max(c.root, 25))))
     resonance = c.resonator
@@ -140,10 +190,15 @@ export function sluiceKernel(rate: number) {
     splice()
   }
 
-  function process(l: Float32Array | undefined, r: Float32Array | undefined,
-      a: Float32Array, b: Float32Array, time: number) {
+  function process(
+    l: Float32Array | undefined,
+    r: Float32Array | undefined,
+    a: Float32Array,
+    b: Float32Array,
+    time: number,
+  ) {
     for (let i = 0; i < a.length; ++i) {
-      while (pending.length && (pending[0]!.time - time) * rate <= i + .5) trigger(pending.shift()!)
+      while (pending.length && (pending[0]!.time - time) * rate <= i + 0.5) trigger(pending.shift()!)
       if (!locked) {
         ring[2 * head] = l?.[i] ?? 0
         ring[2 * head + 1] = r?.[i] ?? l?.[i] ?? 0
@@ -155,7 +210,7 @@ export function sluiceKernel(rate: number) {
         continue
       }
       // Play on until the next step arrives. It can be a sample late, or later with swing.
-      const phase = clock * count / duration
+      const phase = (clock * count) / duration
       const turn = Math.min(count - 1, Math.floor(phase))
       if (turn !== roll || (within >= width && (locked || clock < duration))) {
         roll = turn
@@ -168,18 +223,18 @@ export function sluiceKernel(rate: number) {
       const progress = Math.min(1, phase - roll)
       const envelope = 1 - decay * progress
       const weight = cross / fade
-      const next = level * envelope * (1 - depth * (.5 - .5 * Math.cos(4 * Math.PI * progress)))
+      const next = level * envelope * (1 - depth * (0.5 - 0.5 * Math.cos(4 * Math.PI * progress)))
       // The splice also carries the old gain into the new one.
       gain = next + (formerGain - next) * weight
       const tap = (resonatorIndex + comb.length - 2 * delay) % comb.length
       for (let ch = 0; ch < 2; ++ch) {
         const raw = ring[2 * read + ch]!
         const x = raw + (ring[2 * previous + ch]! - raw) * weight
-        const shaped = drive ? x * (1 + drive) / (1 + drive * Math.abs(x)) : x
+        const shaped = drive ? (x * (1 + drive)) / (1 + drive * Math.abs(x)) : x
         const f = filtered[ch]! + cutoff * (shaped - filtered[ch]!)
         filtered[ch] = f
         const echo = comb[tap + ch]!
-        const feedback = resonance * .86
+        const feedback = resonance * 0.86
         const ringing = f * (1 - feedback) + echo * feedback
         comb[resonatorIndex + ch] = ringing
         const output = gain * (f + (ringing - f) * resonance)
@@ -247,36 +302,49 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let engine: ReturnType<typeof sluiceKernel> | undefined
   type Message = Column | { locked: Float32Array }
   const waiting: Message[] = []
-  let cue = (c: Message) => { waiting.push(c) }
+  let cue = (c: Message) => {
+    waiting.push(c)
+  }
 
   function fallback() {
     if (closed) return
     const kernel = sluiceKernel(ctx.sampleRate)
     engine = kernel
-    cue = c => 'locked' in c ? kernel.load(c.locked) : kernel.cue(c)
+    cue = c => ('locked' in c ? kernel.load(c.locked) : kernel.cue(c))
     for (const c of waiting.splice(0)) cue(c)
     offline = ctx.createScriptProcessor(512, 2, 2)
     offline.onaudioprocess = e => {
-      const src = e.inputBuffer, dest = e.outputBuffer
-      kernel.process(src.getChannelData(0), src.getChannelData(1), dest.getChannelData(0), dest.getChannelData(1),
-        e.playbackTime - src.length / ctx.sampleRate)
+      const src = e.inputBuffer,
+        dest = e.outputBuffer
+      kernel.process(
+        src.getChannelData(0),
+        src.getChannelData(1),
+        dest.getChannelData(0),
+        dest.getChannelData(1),
+        e.playbackTime - src.length / ctx.sampleRate,
+      )
     }
     input.connect(offline)
     offline.connect(output)
   }
   if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else void install(ctx).then(() => {
-    if (closed) return
-    const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
-    live = node
-    cue = c => node.port.postMessage(c)
-    for (const c of waiting.splice(0)) cue(c)
-    input.connect(node)
-    node.connect(output)
-  }).catch(fallback)
+  else
+    void install(ctx)
+      .then(() => {
+        if (closed) return
+        const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
+        live = node
+        cue = c => node.port.postMessage(c)
+        for (const c of waiting.splice(0)) cue(c)
+        input.connect(node)
+        node.connect(output)
+      })
+      .catch(fallback)
   return {
     input,
-    update(_patch, _root, bpm) { tempo = bpm },
+    update(_patch, _root, bpm) {
+      tempo = bpm
+    },
     pulse(p, frame) {
       if (closed) return
       const locked = parked.get(ctx)
@@ -288,7 +356,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
-      const keep = (audio?: Float32Array) => { if (audio) parked.set(ctx, audio) }
+      const keep = (audio?: Float32Array) => {
+        if (audio) parked.set(ctx, audio)
+      }
       if (live) {
         const { port } = live
         port.onmessage = ({ data }: MessageEvent<Float32Array | undefined>) => {
@@ -310,16 +380,42 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  id: 'sluice', title: 'Sluice', kind: 'effect', accent: '#49c9ff',
+  id: 'sluice',
+  title: 'Sluice',
+  kind: 'effect',
+  accent: '#49c9ff',
   patterns: true,
   tone: ['edge', 'morph'],
   help: 'A rolling audio buffer feeds a slice sequencer and seven lanes of effects.',
-  dials, create,
+  dials,
+  create,
   presets: [
     { name: 'Broken ladder', patch: { ...initial } },
-    { name: 'Half-light', patch: { ...initial, steps: 8, bars: 1, chance: 0, morph: 112, lane: 3,
-      ...order([0, 0, 2, 1, 4, 1, 3, 5]) } },
-    { name: 'Ringing rail', patch: { ...initial, steps: 12, chance: 48, divide: 0, alternate: 2,
-      edge: 3, morph: 263, lane: 5, ...order([0, 1, 0, 1, 4, 5, 2, 7, 6, 4, 8, 3]) } },
+    {
+      name: 'Half-light',
+      patch: {
+        ...initial,
+        steps: 8,
+        bars: 1,
+        chance: 0,
+        morph: 112,
+        lane: 3,
+        ...order([0, 0, 2, 1, 4, 1, 3, 5]),
+      },
+    },
+    {
+      name: 'Ringing rail',
+      patch: {
+        ...initial,
+        steps: 12,
+        chance: 48,
+        divide: 0,
+        alternate: 2,
+        edge: 3,
+        morph: 263,
+        lane: 5,
+        ...order([0, 1, 0, 1, 4, 5, 2, 7, 6, 4, 8, 3]),
+      },
+    },
   ],
 }

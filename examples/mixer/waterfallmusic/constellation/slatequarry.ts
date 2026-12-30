@@ -6,7 +6,16 @@ export const tracks = ['Ram', 'Gong', 'Grit', 'Chips', 'Silo']
 export const divisions = ['1/32', '1/16 T', '1/16', '1/8 T', '1/8', '1/8 dotted', '1/4']
 const strides = [0.5, 2 / 3, 1, 4 / 3, 2, 3, 4]
 export const travel = ['Forward', 'Reverse', 'Bounce', 'Scatter']
-export const rules = ['Always', 'Odd loops', 'Even loops', '1 in 3', '1 in 4', 'Last of 4', 'First only', 'After first']
+export const rules = [
+  'Always',
+  'Odd loops',
+  'Even loops',
+  '1 in 3',
+  '1 in 4',
+  'Last of 4',
+  'First only',
+  'After first',
+]
 export const reels = ['Stone reel', 'Last Ram', 'Last Gong', 'Last Grit']
 const clip = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
 const tau = 2 * Math.PI
@@ -16,16 +25,36 @@ const count = 128
 // One safe integer per cell. Mixed radices leave room for six independently
 // inheritable values without adding thousands of keys to saved scenes.
 const fields = {
-  on: [0, 1], power: [1, 100], chance: [0, 100], condition: [0, 7], roll: [1, 4], offset: [-8, 8],
-  pitch: [-25, 24], bend: [-25, 24], tone: [-1, 20], shape: [-1, 20], decay: [-1, 20], pan: [-11, 10],
+  on: [0, 1],
+  power: [1, 100],
+  chance: [0, 100],
+  condition: [0, 7],
+  roll: [1, 4],
+  offset: [-8, 8],
+  pitch: [-25, 24],
+  bend: [-25, 24],
+  tone: [-1, 20],
+  shape: [-1, 20],
+  decay: [-1, 20],
+  pan: [-11, 10],
 } as const
 type Field = keyof typeof fields
 export type Cell = Record<Field, number>
 const keys = Object.keys(fields) as Field[]
 const cellLimit = Object.values(fields).reduce((n, [lo, hi]) => n * (hi - lo + 1), 1) - 1
 export const emptyCell: Cell = {
-  on: 0, power: 84, chance: 100, condition: 0, roll: 1, offset: 0,
-  pitch: -25, bend: -25, tone: -1, shape: -1, decay: -1, pan: -11,
+  on: 0,
+  power: 84,
+  chance: 100,
+  condition: 0,
+  roll: 1,
+  offset: 0,
+  pitch: -25,
+  bend: -25,
+  tone: -1,
+  shape: -1,
+  decay: -1,
+  pan: -11,
 }
 export const cellKey = (lane: number, step: number) => 'h' + lane + '_' + step
 export function packCell(cell: Cell) {
@@ -65,7 +94,7 @@ export function hasLocks(cell: Cell) {
 export const camCount = 10
 const rest = (31 ** camCount - 1) / 2
 export function camValue(p: Patch, number: number, step: number) {
-  return Math.floor(p['cams' + step]! / 31 ** number) % 31 - 15
+  return (Math.floor(p['cams' + step]! / 31 ** number) % 31) - 15
 }
 export function setCam(p: Patch, number: number, step: number, value: number): Patch {
   const key = 'cams' + step
@@ -81,10 +110,14 @@ function draw(seed: number) {
 function position(p: Patch, lane: number, hit: number) {
   const length = p['length' + lane]!
   switch (p['travel' + lane]) {
-    case 1: return length - 1 - (hit % length)
-    case 2: return length === 1 ? 0 : length - 1 - Math.abs(hit % (2 * length - 2) - (length - 1))
-    case 3: return Math.floor(draw(17 + hit * 7 + lane) * length)
-    default: return hit % length
+    case 1:
+      return length - 1 - (hit % length)
+    case 2:
+      return length === 1 ? 0 : length - 1 - Math.abs((hit % (2 * length - 2)) - (length - 1))
+    case 3:
+      return Math.floor(draw(17 + hit * 7 + lane) * length)
+    default:
+      return hit % length
   }
 }
 export function cursor(p: Patch, lane: number, tick: number) {
@@ -110,7 +143,7 @@ export function settingsFor(p: Patch, lane: number, step: number, cell = readCel
     const key = axes[p['axis' + c]!]
     if (!key) continue // External only. No contribution to a drum parameter.
     const { min, max } = bounds(key)
-    result[key] += (max - min) * camValue(p, c, step) / 30
+    result[key] += ((max - min) * camValue(p, c, step)) / 30
   }
   for (const key of axes) {
     const { min, max } = bounds(key)
@@ -127,8 +160,16 @@ export interface Strike extends Record<Axis, number> {
   seed: number
 }
 function passes(condition: number, turn: number) {
-  return [true, turn % 2 === 0, turn % 2 === 1, turn % 3 === 0, turn % 4 === 0,
-    turn % 4 === 3, turn === 0, turn > 0][condition]
+  return [
+    true,
+    turn % 2 === 0,
+    turn % 2 === 1,
+    turn % 3 === 0,
+    turn % 4 === 0,
+    turn % 4 === 3,
+    turn === 0,
+    turn > 0,
+  ][condition]
 }
 
 /** Times are fractions of the host pulse. Inspect adjacent steps so early
@@ -151,10 +192,15 @@ export function strikes(p: Patch, tick: number): Strike[] {
       for (let i = 0; i < cell.roll; i++) {
         const time = Math.max(0, (n + cell.offset / 20 + i / cell.roll) * stride)
         const at = Math.round((time - tick) * 1e8) / 1e8
-        if (at >= 0 && at < 1) hits.push({
-          lane, step, at, power: cell.power / 100 * 0.82 ** i,
-          seed: seed * 5 + i, ...settingsFor(p, lane, step, cell),
-        })
+        if (at >= 0 && at < 1)
+          hits.push({
+            lane,
+            step,
+            at,
+            power: (cell.power / 100) * 0.82 ** i,
+            seed: seed * 5 + i,
+            ...settingsFor(p, lane, step, cell),
+          })
       }
     }
   }
@@ -175,11 +221,18 @@ function buildDials() {
   add('reel', 'Chips sample', 0, 0, 3)
   add('cam', 'Edit cam', 0, 0, camCount - 1)
   const kit = [
-    [-12, 16, 6, 2, 12, 0], [7, 2, 16, 8, 13, -3], [17, 0, 15, 14, 5, 3],
-    [0, -3, 10, 12, 9, -5], [-7, 0, 9, 7, 11, 4],
+    [-12, 16, 6, 2, 12, 0],
+    [7, 2, 16, 8, 13, -3],
+    [17, 0, 15, 14, 5, 3],
+    [0, -3, 10, 12, 9, -5],
+    [-7, 0, 9, 7, 11, 4],
   ]
   const pattern = [
-    'X...X..xX...X...', '....X.....x.X..x', 'x.X.x.X.x.X.x.X.', '..x..X...x...X.x', '......x.......X.',
+    'X...X..xX...X...',
+    '....X.....x.X..x',
+    'x.X.x.X.x.X.x.X.',
+    '..x..X...x...X.x',
+    '......x.......X.',
   ]
   for (const [lane, name] of tracks.entries()) {
     add('level' + lane, name + ' output', [86, 64, 49, 56, 58][lane]!, 0, 100, false)
@@ -193,7 +246,11 @@ function buildDials() {
     }
     for (let i = 0; i < count; i++) {
       const x = pattern[lane]![i]
-      const cell = { ...emptyCell, on: Number(x === 'x' || x === 'X'), power: x === 'X' ? 96 : x === 'x' ? 61 : 84 }
+      const cell = {
+        ...emptyCell,
+        on: Number(x === 'x' || x === 'X'),
+        power: x === 'X' ? 96 : x === 'x' ? 61 : 84,
+      }
       if (lane === 0 && i === 7) Object.assign(cell, { pitch: -5, bend: 8, decay: 6, condition: 1 })
       if (lane === 1 && i === 10) Object.assign(cell, { pitch: 14, tone: 11, offset: -2 })
       if (lane === 2 && i === 14) Object.assign(cell, { chance: 76, roll: 3 })
@@ -216,14 +273,23 @@ function buildDials() {
 const dials = buildDials()
 const defaults = Object.fromEntries(dials.map(d => [d.key, d.value])) as Patch
 
-function program(name: string, patterns: string[], parameters: Patch, overrides: [number, number, Partial<Cell>][]) {
+function program(
+  name: string,
+  patterns: string[],
+  parameters: Patch,
+  overrides: [number, number, Partial<Cell>][],
+) {
   const patch = { ...defaults, ...parameters }
   for (let i = 0; i < count; i++) patch['cams' + i] = rest
   for (const [lane, pattern] of patterns.entries()) {
     patch['length' + lane] = pattern.length
     for (let i = 0; i < count; i++) {
       const x = pattern[i]
-      const cell = { ...emptyCell, on: Number(x === 'x' || x === 'X'), power: x === 'X' ? 98 : x === 'x' ? 65 : 84 }
+      const cell = {
+        ...emptyCell,
+        on: Number(x === 'x' || x === 'X'),
+        power: x === 'X' ? 98 : x === 'x' ? 65 : 84,
+      }
       patch[cellKey(lane, i)] = packCell(cell)
     }
   }
@@ -234,16 +300,74 @@ function program(name: string, patterns: string[], parameters: Patch, overrides:
 }
 
 const presets = [
-  program('Open cut', ['X..x..X.', 'X.x..', 'x.X.x.X', '...X..x.', '...x..'], {
-    pitch0: -17, tone0: 4, shape1: 17, pitch1: 12, travel1: 2, travel3: 1, division4: 4, room: 76,
-  }, [[1, 2, { pitch: 19, bend: -4 }], [2, 6, { roll: 2, condition: 2 }], [3, 3, { pitch: 7 }]]),
-  program('Ore lift', ['X...x.X...x..X..', '..x...X...', '.x..xX.x..xx', 'x...x...X..', '..X.x...'], {
-    shape0: 5, bend0: 21, pitch1: -3, division2: 1, shape2: 4, travel3: 3, reel: 2, room: 26, drive: 41,
-  }, [[0, 6, { pitch: -7 }], [1, 6, { roll: 3 }], [2, 5, { offset: 2 }], [4, 4, { condition: 1 }]]),
-  program('Night shift', ['X...x...X..x..x..X......', '.x..X..', '.x.x..', 'x...x.X.x', '....X...'], {
-    pitch0: -9, tone0: 2, decay0: 16, division1: 4, travel1: 1, shape1: 2, decay1: 19, pitch1: 19,
-    division2: 3, division3: 4, pitch3: -11, travel3: 2, shape4: 4, decay4: 19, room: 91, level4: 78,
-  }, [[0, 14, { pitch: -16 }], [0, 17, { pitch: -4 }], [1, 1, { pitch: 12 }], [2, 3, { chance: 55 }]]),
+  program(
+    'Open cut',
+    ['X..x..X.', 'X.x..', 'x.X.x.X', '...X..x.', '...x..'],
+    {
+      pitch0: -17,
+      tone0: 4,
+      shape1: 17,
+      pitch1: 12,
+      travel1: 2,
+      travel3: 1,
+      division4: 4,
+      room: 76,
+    },
+    [
+      [1, 2, { pitch: 19, bend: -4 }],
+      [2, 6, { roll: 2, condition: 2 }],
+      [3, 3, { pitch: 7 }],
+    ],
+  ),
+  program(
+    'Ore lift',
+    ['X...x.X...x..X..', '..x...X...', '.x..xX.x..xx', 'x...x...X..', '..X.x...'],
+    {
+      shape0: 5,
+      bend0: 21,
+      pitch1: -3,
+      division2: 1,
+      shape2: 4,
+      travel3: 3,
+      reel: 2,
+      room: 26,
+      drive: 41,
+    },
+    [
+      [0, 6, { pitch: -7 }],
+      [1, 6, { roll: 3 }],
+      [2, 5, { offset: 2 }],
+      [4, 4, { condition: 1 }],
+    ],
+  ),
+  program(
+    'Night shift',
+    ['X...x...X..x..x..X......', '.x..X..', '.x.x..', 'x...x.X.x', '....X...'],
+    {
+      pitch0: -9,
+      tone0: 2,
+      decay0: 16,
+      division1: 4,
+      travel1: 1,
+      shape1: 2,
+      decay1: 19,
+      pitch1: 19,
+      division2: 3,
+      division3: 4,
+      pitch3: -11,
+      travel3: 2,
+      shape4: 4,
+      decay4: 19,
+      room: 91,
+      level4: 78,
+    },
+    [
+      [0, 14, { pitch: -16 }],
+      [0, 17, { pitch: -4 }],
+      [1, 1, { pitch: 12 }],
+      [2, 3, { chance: 55 }],
+    ],
+  ),
 ]
 
 /** Original sample stock for the grain head. Hard, hollow and sandy impacts
@@ -257,8 +381,9 @@ export function stoneReel(rate: number) {
     const u = t - block / 10
     const noise = draw(i + 701) * 2 - 1
     const mode = (234 + block * 101) * tau * u
-    strip[i] = (0.42 * Math.sin(mode) + 0.26 * Math.sin(mode * 3.09) +
-      (noise - last) * (0.09 + 0.033 * block)) * Math.exp(-u * (16 + 5 * block))
+    strip[i] =
+      (0.42 * Math.sin(mode) + 0.26 * Math.sin(mode * 3.09) + (noise - last) * (0.09 + 0.033 * block)) *
+      Math.exp(-u * (16 + 5 * block))
     last = noise
   }
   return strip
@@ -279,9 +404,10 @@ function grains(tape: Float32Array, rate: number, tone: number, shape: number, s
   return (phase: number) => {
     const grain = Math.floor(phase / span)
     const local = phase % span
-    const blend = 0.5 - 0.5 * Math.cos(Math.PI * local / span)
-    return sample(tape, head(grain) + span + local) * (1 - blend) +
-      sample(tape, head(grain + 1) + local) * blend
+    const blend = 0.5 - 0.5 * Math.cos((Math.PI * local) / span)
+    return (
+      sample(tape, head(grain) + span + local) * (1 - blend) + sample(tape, head(grain + 1) + local) * blend
+    )
   }
 }
 
@@ -343,7 +469,8 @@ export function renderStrike(hit: Strike, root: number, rate: number, tape: Floa
       value = Math.sin(angle + Math.sin(angle * modRatio) * tone * 6 * env * env)
     } else if (hit.lane === 1) {
       // A short excitation drives four modes with unequal decay rates.
-      const ring = Math.sin(angle * (1.5 + shape * 0.72)) * 0.49 +
+      const ring =
+        Math.sin(angle * (1.5 + shape * 0.72)) * 0.49 +
         Math.sin(angle * (2.84 + shape * 0.91)) * 0.36 * env +
         Math.sin(angle * (4.12 + shape * 1.25)) * 0.24 * env * env
       value = Math.sin(angle) * 0.66 + tone * (ring + (draw(hit.seed + i) - 0.5) * env ** 8)
@@ -361,7 +488,7 @@ export function renderStrike(hit: Strike, root: number, rate: number, tape: Floa
       value = sample(tape, begin + x) * Math.min(1, x / attack, (loop - x) / attack) * 2.5
     }
     signal[i] = value * env * Math.min(1, i / attack)
-    phase += Math.min(0.21, hz * ratio / rate)
+    phase += Math.min(0.21, (hz * ratio) / rate)
     address += speed * ratio
     env *= damping
     bend *= bendDecay
@@ -390,7 +517,11 @@ function sampleKit(history: Print[], time: number, rate: number, span: number) {
 
 /** A separate post-fader stereo tap per track is available to embedding
  * hosts. The studio's single instrument outlet receives the guarded sum. */
-export function createQuarry(context: BaseAudioContext, output: AudioNode, taps: readonly AudioNode[] = []): Processor {
+export function createQuarry(
+  context: BaseAudioContext,
+  output: AudioNode,
+  taps: readonly AudioNode[] = [],
+): Processor {
   const rate = Math.min(context.sampleRate, 24000)
   const stone = stoneReel(rate)
   const guard = context.createWaveShaper()
@@ -433,7 +564,7 @@ export function createQuarry(context: BaseAudioContext, output: AudioNode, taps:
         }
         const signal = renderStrike(hit, frame.root, rate, tape, p)
         if (p.voiceKit && hit.lane < 4) {
-          addDrum(signal, rate, 0, p.voiceKit, [0, 1, 4, 10][hit.lane]!, hit.power * .55, hit.pitch)
+          addDrum(signal, rate, 0, p.voiceKit, [0, 1, 4, 10][hit.lane]!, hit.power * 0.55, hit.pitch)
         }
         if (hit.lane < 4) {
           latest[hit.lane] = signal
@@ -474,7 +605,16 @@ export function createQuarry(context: BaseAudioContext, output: AudioNode, taps:
 }
 
 export const device: Module = {
-  tone: [...kitDials('Synthesis').map(d => d.key), 'drive', 'room', 'level0', 'level1', 'level2', 'level3', 'level4'],
+  tone: [
+    ...kitDials('Synthesis').map(d => d.key),
+    'drive',
+    'room',
+    'level0',
+    'level1',
+    'level2',
+    'level3',
+    'level4',
+  ],
   id: 'slatequarry',
   title: 'Bedrock Beat Co.',
   kind: 'instrument',
@@ -482,5 +622,7 @@ export const device: Module = {
   modulate,
   accent: '#ffbc53',
   help: 'Pick a pad, then tap a step to add or inspect a hit. Tap the selected hit again to remove it. Silo samples the preceding drum mix. Each cam feeds its numbered output, even on rests.',
-  dials: [...kitDials('Synthesis'), ...dials], presets: kitPrograms(presets), create: createQuarry,
+  dials: [...kitDials('Synthesis'), ...dials],
+  presets: kitPrograms(presets),
+  create: createQuarry,
 }

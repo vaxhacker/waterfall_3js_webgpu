@@ -1,9 +1,7 @@
 import { html, svg } from 'lit'
 import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
-import {
-  modes, noiseAt, outputs, position, scaled,
-} from '@waterfallmusic/sdk/constellation/sounding'
+import { modes, noiseAt, outputs, position, scaled } from '@waterfallmusic/sdk/constellation/sounding'
 
 const colors = ['#f9bf60', '#8af0cd', '#ff9284', '#8cd4ff']
 const pair = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px'
@@ -29,11 +27,11 @@ function sonar({ patch: p, tick }: Face) {
   const noise = !!p.source
   const x = (i: number) => 16 + 18 * i
   const values = samples.map(i => noiseAt(p.cast!, index - head + i))
-  const y = (i: number) => noise ? 134 - 68 * values[i]! : 100
+  const y = (i: number) => (noise ? 134 - 68 * values[i]! : 100)
   const line = samples.map(i => `${i ? 'V' : 'M16 '}${y(i)}h18`).join('')
   const value = noise ? values[head]!.toFixed(3) : String(head + 1).padStart(2, '0') + '/16'
   const sweep = x(head + phase)
-  const bob = 1.5 * Math.sin(tick * Math.PI / 2)
+  const bob = 1.5 * Math.sin((tick * Math.PI) / 2)
   return html`<svg viewBox="0 0 320 180" role="img"
     aria-label=${noise ? 'Noise sample ' + value : 'Strip sampling pulse ' + value}
     style="display:block;width:100%;border-radius:10px;background:#061d23">
@@ -74,7 +72,7 @@ function sonar({ patch: p, tick }: Face) {
       <path d="M0 52H320V180H0Z" fill="url(#sl-water)"/>
       <path d="M0 52H320M195 55h45m12 1h29m-20 4h12m-95 -4h13" stroke="#8df8d3" opacity=".8"/>
       <g clip-path="url(#sl-grid)">
-        ${samples.map(i => svg`<path d=${`M${x(i)} 54v90`} stroke="#a4efcf" opacity=${i % 4 ? .12 : .29}/>`)}
+        ${samples.map(i => svg`<path d=${`M${x(i)} 54v90`} stroke="#a4efcf" opacity=${i % 4 ? 0.12 : 0.29}/>`)}
         <path d="M16 66H304M16 83H304M16 100H304M16 117H304M16 134H304"
           stroke="#93dec3" opacity=".28" stroke-dasharray="2 3"/>
         <path d="M213 54L126 152H300Z" fill="#8dfad0" opacity=".07"/>
@@ -85,16 +83,20 @@ function sonar({ patch: p, tick }: Face) {
       </g>
       <path d="M0 156Q40 138 93 156T195 164T320 147V180H0Z" fill="#164c4b" stroke="#418477"/>
       <path d="M0 164Q42 150 101 166T220 170T320 155V180H0Z" fill="#09272d" stroke="#35756d"/>
-      ${[8, 23, 272, 303, 314].map((a, i) => svg`<path transform=${`translate(${a} ${162 + i % 3 * 4})`}
-        d="M0 0q-12 -9 -7 -22q0 8 8 13q-1 -14 5 -20q-4 11 -2 19l8 -6l-8 17Z" fill="#409581"/>`)}
+      ${[8, 23, 272, 303, 314].map(
+        (a, i) => svg`<path transform=${`translate(${a} ${162 + (i % 3) * 4})`}
+        d="M0 0q-12 -9 -7 -22q0 8 8 13q-1 -14 5 -20q-4 11 -2 19l8 -6l-8 17Z" fill="#409581"/>`,
+      )}
       ${perch(58 + bob, 156 - bob, 1.2)}
-      ${perch(92 + bob, 149, .7)}
-      ${perch(109 + bob, 160, .53)}
+      ${perch(92 + bob, 149, 0.7)}
+      ${perch(109 + bob, 160, 0.53)}
       <g fill="none" stroke="#86dec8"><circle cx="81" cy="153" r="2"/><circle cx="87" cy="142" r="1.3"/></g>
       <path d=${line} stroke="#062b34" stroke-width="5.5" fill="none"/>
       <path d=${line} stroke="#9ff7c1" stroke-width="2" fill="none"/>
-      ${samples.map(i => svg`<circle cx=${x(i)} cy=${y(i)} r=${i % 4 ? 2.6 : 3.6}
-        stroke="#0a3439" stroke-width="1.2" fill="#faff9a"/>`)}
+      ${samples.map(
+        i => svg`<circle cx=${x(i)} cy=${y(i)} r=${i % 4 ? 2.6 : 3.6}
+        stroke="#0a3439" stroke-width="1.2" fill="#faff9a"/>`,
+      )}
       <g transform=${`translate(${x(head)} ${y(head)})`}>
         <circle r=${10 + 10 * phase} fill="none" stroke="#fff3ad" stroke-width="2" opacity=${1 - phase}/>
         <path d="M0 -13V12q1 6 5 0" stroke="#fcd575" stroke-width="2" fill="none"/>
@@ -114,32 +116,46 @@ function signal(state: Face) {
   const label = noise ? 'Seed' : 'Gain'
   return html`<div style="display:grid;align-content:center;gap:8px;flex:1 1 156px;min-width:0">
     <div role="group" aria-label="Sample source" style=${pair}>
-      ${['Strip', 'Noise'].map((text, source) => toggleButton(
-        { text, pressed: p.source === source },
-        () => change({ source }),
-      ))}
+      ${['Strip', 'Noise'].map((text, source) =>
+        toggleButton({ text, pressed: p.source === source }, () => change({ source })),
+      )}
     </div>
     <div class="parameters" style="grid-template-columns:1fr;gap:5px;margin:0;font-weight:bold">
       <label><span>${label}<output>${p[field]}${noise ? '' : ' dB'}</output></span>
         ${rangeInput({
-          label: noise ? 'Noise seed' : 'Strip gain', unit: noise ? '' : 'dB',
-          tip: noise ? 'Noise sequence' : 'Gain before sampling', min: noise ? 1 : 0, max: noise ? 99 : 36,
-          value: p[field]!, step: 1, change: v => change({ [field]: v }),
+          label: noise ? 'Noise seed' : 'Strip gain',
+          unit: noise ? '' : 'dB',
+          tip: noise ? 'Noise sequence' : 'Gain before sampling',
+          min: noise ? 1 : 0,
+          max: noise ? 99 : 36,
+          value: p[field]!,
+          step: 1,
+          change: v => change({ [field]: v }),
         })}
       </label>
       ${state.sockets?.(field)}
       <label><span>Interval<output>${p.interval}% of beat</output></span>
-        ${rangeInput({ label: 'Sampling interval', unit: '% of beat', tip: 'Time between readings',
-          min: 1, max: 100, step: 1, value: p.interval!, change: interval => change({ interval }) })}
+        ${rangeInput({
+          label: 'Sampling interval',
+          unit: '% of beat',
+          tip: 'Time between readings',
+          min: 1,
+          max: 100,
+          step: 1,
+          value: p.interval!,
+          change: interval => change({ interval }),
+        })}
       </label>
       ${state.sockets?.('interval')}
     </div>
     <div aria-hidden="true" style="position:relative;margin:-4px 8px 0;height:22px;
         border-top:2px dashed #bc9469;color:#ffe7b7;font-size:12px">
-      ${[1, 25, 50, 75, 100].map(n => html`<span style="position:absolute;top:-5px;left:${(n - 1) / 99 * 100}%;
+      ${[1, 25, 50, 75, 100].map(
+        n => html`<span style="position:absolute;top:-5px;left:${((n - 1) / 99) * 100}%;
           transform:translateX(-50%);display:grid;justify-items:center;gap:2px">
         <i style="width:8px;height:8px;border:1px solid #ffe7a9;background:#ae643c;border-radius:50%"></i>${n}
-      </span>`)}
+      </span>`,
+      )}
     </div>
   </div>`
 }
@@ -162,11 +178,20 @@ function lane(state: Face, i: number) {
     const value = low ? lo : hi
     return html`<label>
       <span>${low ? 'Low' : 'High'}<output>${value.toFixed(2)}</output></span>
-      ${rangeInput({ label: title + ' ' + key, value, min: 0, max: 1, step: 0.01, unit: '',
+      ${rangeInput({
+        label: title + ' ' + key,
+        value,
+        min: 0,
+        max: 1,
+        step: 0.01,
+        unit: '',
         tip: 'Sample range ' + key,
-        change: v => change(low
-          ? { ['low' + i]: v, ['high' + i]: Math.max(v, hi) }
-          : { ['low' + i]: Math.min(lo, v), ['high' + i]: v }),
+        change: v =>
+          change(
+            low
+              ? { ['low' + i]: v, ['high' + i]: Math.max(v, hi) }
+              : { ['low' + i]: Math.min(lo, v), ['high' + i]: v },
+          ),
       })}
     </label>`
   }
@@ -189,14 +214,18 @@ function lane(state: Face, i: number) {
       style="display:flex;width:100%;align-items:center;gap:9px;padding:3px 7px;margin:6px 0;font-weight:bold">
       Invert
       <svg viewBox="0 0 200 24" aria-hidden="true" preserveAspectRatio="none" height="24" width="100%"
-        style=${`display:block;min-width:0;opacity:${mode === 3 ? .5 : 1}`}>
+        style=${`display:block;min-width:0;opacity:${mode === 3 ? 0.5 : 1}`}>
         <path d="M3 12H197" stroke=${ink} stroke-width="7" stroke-dasharray="1.4 8.3" opacity=".5"/>
         <path d=${`M${left} ${invert ? 5 : 19}L${right} ${invert ? 19 : 5}`}
           stroke=${ink} stroke-width="3" stroke-linecap="round"/>
         <circle cx=${invert ? right : left} cy="19" r="3" fill=${ink}/>
         <circle cx=${invert ? left : right} cy="5" r="4" fill=${ink}/>
-        ${reading === undefined ? null : svg`<rect x=${1.5 + 194 * reading} y="1" width="3" height="22" rx="1"
-          fill="#fffad8" stroke="#0b2324"/>`}
+        ${
+          reading === undefined
+            ? null
+            : svg`<rect x=${1.5 + 194 * reading} y="1" width="3" height="22" rx="1"
+          fill="#fffad8" stroke="#0b2324"/>`
+        }
       </svg>
     </button>
     <div class="parameters" style=${pair + ';margin:0'}>${bound(true)}${bound(false)}</div>

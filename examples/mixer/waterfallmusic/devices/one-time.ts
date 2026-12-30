@@ -36,19 +36,14 @@ const snap = (v: number) => Math.max(minBeats, Math.min(maxBeats, Math.round(v *
 const time = (s: number) => (s <= 0 ? '—' : s < 1 ? `${Math.round(s * 1000)} ms` : `${s.toFixed(2)} s`)
 
 // Synced output uses beat lengths. Only the playback host knows the song clock.
-export function timeControls(
-  p: Patch,
-  length: number,
-  change: (p: Patch) => void,
-): TemplateResult {
+export function timeControls(p: Patch, length: number, change: (p: Patch) => void): TemplateResult {
   const mode = p.warp ?? 0
   const beats = p.warpBeats ?? 4
   const source = ((length / toneRate) * ((p.end ?? 100) - (p.start ?? 0))) / 100
   const sync = mode === 2 || mode === 3
   const granular = mode === 1 || mode === 2
   const output = sync ? beats : source
-  const duration = (v: number) =>
-    sync ? Number(v.toFixed(4)) + (v === 1 ? ' beat' : ' beats') : time(v)
+  const duration = (v: number) => (sync ? Number(v.toFixed(4)) + (v === 1 ? ' beat' : ' beats') : time(v))
   const anchor = p.warpAnchor ?? 50,
     target = p.warpTarget ?? 50
   const mapped = (x: number) =>
@@ -106,7 +101,7 @@ export function timeControls(
         tip,
         change: v => change({ [key]: v }),
       })}
-      <small>${input ? time(source * value / 100) : duration(output * value / 100)}</small>
+      <small>${input ? time((source * value) / 100) : duration((output * value) / 100)}</small>
     </label>`
   }
 

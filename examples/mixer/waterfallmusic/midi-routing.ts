@@ -16,7 +16,10 @@ export function listeners(project: MusicProject, n: number, chain = project.sequ
       const d = deviceBank.get(id)
       return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id) ? [d.title] : []
     }),
-    ...project.constellationReceivers().filter(r => r.channel === n).map(r => r.title),
+    ...project
+      .constellationReceivers()
+      .filter(r => r.channel === n)
+      .map(r => r.title),
     ...(project.receiver.channel === n ? ['WF-33'] : []),
     ...(project.sampler.routing.channel === n ? ['Sampler'] : []),
     ...gates.filter(b => project.channel(b.id) === n).map(b => b.name + ' gate'),

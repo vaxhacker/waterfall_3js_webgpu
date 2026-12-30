@@ -3,12 +3,7 @@ import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellati
 export const banks = ['A', 'B', 'C'] as const
 export type Bank = (typeof banks)[number]
 export const waves = ['Sine', 'Triangle', 'Ramp', 'Pulse']
-export const routes = [
-  'Drive, EQ, echo',
-  'EQ, drive, echo',
-  'Echo, EQ, drive',
-  'Echo, drive, EQ',
-]
+export const routes = ['Drive, EQ, echo', 'EQ, drive, echo', 'Echo, EQ, drive', 'Echo, drive, EQ']
 export const fields = [
   { key: 'ratio', label: 'Ratio', min: 0.25, max: 6, step: 0.25, unit: '×' },
   { key: 'shape', label: 'Bend', min: -80, max: 80, step: 1, unit: '%' },
@@ -37,7 +32,16 @@ export const matrixRows = [1, 2, 3, 4] as const
 export const matrixSources = ['Steps', 'LFO', 'ADSR', 'DAHR']
 export const matrixPeriods = [1, 2, 4, 8, 16, 32, 64]
 export const matrixTargets = [
-  'Off', 'FM A to B', 'FM C to B', 'Ring mix', 'A level', 'B level', 'C level', 'A pan', 'B pan', 'C pan',
+  'Off',
+  'FM A to B',
+  'FM C to B',
+  'Ring mix',
+  'A level',
+  'B level',
+  'C level',
+  'A pan',
+  'B pan',
+  'C pan',
 ]
 const destinationKeys = ['fromA', 'fromC', 'ring', 'Alevel', 'Blevel', 'Clevel', 'Apan', 'Bpan', 'Cpan']
 export const matrixOutputs = [1, 2] as const
@@ -62,7 +66,8 @@ function matrixDials(row: number) {
     matrixDial(id + 'period', label + 'period', 0, matrixPeriods.length - 1, 3),
     ...matrixSteps.map((v, i) => matrixDial(id + 'step' + i, label + 'step ' + (i + 1), -100, 100, v)),
     ...matrixStages.map(({ min, max, value }, i) =>
-      matrixDial(id + 'stage' + i, label + 'stage ' + (i + 1), min, max, value)),
+      matrixDial(id + 'stage' + i, label + 'stage ' + (i + 1), min, max, value),
+    ),
     ...matrixOutputs.flatMap(output => [
       matrixDial(id + 'to' + output, label + 'destination ' + output, 0, matrixTargets.length - 1, 0),
       { ...matrixDial(id + 'depth' + output, label + 'depth ' + output, -100, 100, 0), unit: '%' },
@@ -135,7 +140,7 @@ export function matrixSignal(p: Patch, row: number, tick: number, age: number) {
   const t = Math.max(0, age)
   if (source === 2) {
     if (t < a) return t / a
-    if (t < second) return 1 + (c - 1) * (t - a) / (second - a)
+    if (t < second) return 1 + ((c - 1) * (t - a)) / (second - a)
     return c * Math.max(0, 1 - Math.max(0, t - 1) / release)
   }
   if (t < a) return 0
@@ -159,7 +164,9 @@ export function matrixValues(p: Patch, tick: number, age: number) {
 }
 
 function hasMatrix(p: Patch) {
-  return matrixRows.some(row => matrixOutputs.some(out => p[`mod${row}to${out}`] && p[`mod${row}depth${out}`]))
+  return matrixRows.some(row =>
+    matrixOutputs.some(out => p[`mod${row}to${out}`] && p[`mod${row}depth${out}`]),
+  )
 }
 
 // A single trajectory serves every voice in a stack. Interpolate control
@@ -169,12 +176,12 @@ function matrixCurve(p: Patch, f: Frame, rate: number, gate: number, n: number) 
   const data = new Float64Array(9 * (Math.ceil(n / block) + 1))
   const stepFrames = Math.max(1, rate * f.seconds)
   for (let frame = 0, j = 0; j < data.length; j += 9, frame += block) {
-    const values = matrixValues(p, f.step % 64 + frame / stepFrames, frame / gate)
+    const values = matrixValues(p, (f.step % 64) + frame / stepFrames, frame / gate)
     data[j] = values[0]! / 100
     data[j + 1] = values[1]! / 100
     data[j + 2] = values[2]! / 100
     for (let k = 0; k < 3; k++) {
-      const angle = (100 + values[6 + k]!) * Math.PI / 400
+      const angle = ((100 + values[6 + k]!) * Math.PI) / 400
       const level = values[3 + k]! / 100
       data[j + 3 + 2 * k] = level * Math.cos(angle)
       data[j + 4 + 2 * k] = level * Math.sin(angle)
@@ -303,8 +310,17 @@ function strike(ctx: BaseAudioContext, p: Patch, f: Frame, cell: number, accent:
   const hz = f.root * 2 ** (1 + (p[`pitch${cell}`] ?? 0) / 12)
   const weight = (accent === 2 ? 1 : 0.69) / voices
   const curve = routed ? matrixCurve(p, f, rate, gate, n) : undefined
-  const levels = [(p.fromA ?? 0) / 100, (p.fromC ?? 0) / 100, (p.ring ?? 0) / 100,
-    a.left, a.right, b.left, b.right, c.left, c.right]
+  const levels = [
+    (p.fromA ?? 0) / 100,
+    (p.fromC ?? 0) / 100,
+    (p.ring ?? 0) / 100,
+    a.left,
+    a.right,
+    b.left,
+    b.right,
+    c.left,
+    c.right,
+  ]
   const sync = (p.sync ?? 0) * 0.5
   const post = p.tap === 1
   const exponential = p.fm === 1
@@ -444,7 +460,9 @@ export const device: Module = {
       const pitch = p[`pitch${cell}`] ?? 0
       const routed = hasMatrix(p)
       // All matrix periods divide 64. Equal notes may have different LFO phases.
-      const key = [f.root, f.seconds, pitch, accent, routed ? f.step % 64 : 0, ...timbre.map(k => p[k])].join(',')
+      const key = [f.root, f.seconds, pitch, accent, routed ? f.step % 64 : 0, ...timbre.map(k => p[k])].join(
+        ',',
+      )
       const existing = cache.get(key)
       if (existing) return existing
       const buffer = strike(ctx, p, f, cell, accent, routed)

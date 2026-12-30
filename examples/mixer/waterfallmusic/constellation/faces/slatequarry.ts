@@ -2,15 +2,35 @@ import { html, svg } from 'lit'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
-  axes, bounds, camCount, camValue, cellKey, controlValue, cursor, divisions, emptyCell, hasLocks, packCell, readCell, reels,
-  rules, setCam, settingsFor, strikes, tracks, travel, type Cell,
+  axes,
+  bounds,
+  camCount,
+  camValue,
+  cellKey,
+  controlValue,
+  cursor,
+  divisions,
+  emptyCell,
+  hasLocks,
+  packCell,
+  readCell,
+  reels,
+  rules,
+  setCam,
+  settingsFor,
+  strikes,
+  tracks,
+  travel,
+  type Cell,
 } from '@waterfallmusic/sdk/constellation/slatequarry'
 
 const paint = ['#ffb348', '#7ed6cf', '#d2db79', '#ccaeff', '#ff8d76']
 const numerals = (n: number) => String(n).padStart(2, '0')
 const unit = 'font:700 11px/1.2 ui-monospace,monospace'
-const panel = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(92px,28%)),1fr));gap:7px 10px'
-const selector = 'width:100%;padding:4px 2px;min-height:33px;background:#162124;border:1px solid #637375;color:#f4f0d8;font-size:12px'
+const panel =
+  'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(92px,28%)),1fr));gap:7px 10px'
+const selector =
+  'width:100%;padding:4px 2px;min-height:33px;background:#162124;border:1px solid #637375;color:#f4f0d8;font-size:12px'
 const seam = 'box-shadow:inset 0 1px #fff4,inset 0 -2px #0005,0 2px 1px #0008'
 const badge = 'font:800 11px/1.15 system-ui,sans-serif;letter-spacing:.04em'
 function button(active: boolean, color: string) {
@@ -28,7 +48,14 @@ function list(label: string, choices: string[], value: number, edit: (v: number)
   return html`<label style="min-width:0;display:grid;align-content:start;gap:5px">${label}${pick(label, choices, value, edit)}</label>`
 }
 
-function range(label: string, value: number, min: number, max: number, display: string, edit: (v: number) => void) {
+function range(
+  label: string,
+  value: number,
+  min: number,
+  max: number,
+  display: string,
+  edit: (v: number) => void,
+) {
   return html`<label style="display:grid;min-width:0;align-content:start;gap:5px">
     <span style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px">${label}
       <output style=${`${unit};color:var(--ore)`}>${display}</output>
@@ -41,7 +68,7 @@ function range(label: string, value: number, min: number, max: number, display: 
 
 // Moving bucket, drive wheels and spoil pile on a stamped tin panorama.
 function pit(tick: number) {
-  const lift = 5 * Math.sin(tick * Math.PI / 4)
+  const lift = 5 * Math.sin((tick * Math.PI) / 4)
   return svg`<svg viewBox="0 0 210 94" aria-hidden="true" style="width:100%;display:block">
     <rect width="210" height="94" fill="#ffe0a0"/>
     <circle cx="168" cy="26" r="19" fill="#ff9047"/>
@@ -63,10 +90,12 @@ function pit(tick: number) {
       <path d="M58 31H75L83 47H58Z" fill="#324447"/>
       <path d="M35 56H49M35 60H49M67 54H74"/>
       <rect x="25" y="66" width="78" height="16" rx="8" fill="#272e2e"/>
-      ${[34, 49, 64, 79, 94].map(x => svg`<g transform=${`translate(${x} 74) rotate(${tick * 20})`}>
+      ${[34, 49, 64, 79, 94].map(
+        x => svg`<g transform=${`translate(${x} 74) rotate(${tick * 20})`}>
         <circle r="5" stroke="#d4b884" stroke-width="2" fill="#7e6650"/>
         <path d="M0 -4V4" stroke-width="2"/>
-      </g>`)}
+      </g>`,
+      )}
     </g>
     <path fill="#202d2d" d="M0 77L9 72L24 84H109L115 80H124L137 71L146 73L153 69L163 72L171 68L184 77L199 72L210 75V94H0Z"/>
     <path stroke="#bd875d" stroke-width="2" fill="none" d="M2 86L10 82L18 87M131 83L138 78L145 80M165 83L174 78L181 82M189 88H204"/>
@@ -87,8 +116,12 @@ function monitor(p: Patch, page: number, tick: number) {
           const x = i * 15.9 + 13
           const height = cell.power * 0.12 + 1
           return svg`<rect x=${x} y="1" width="13" height="15" rx="2" fill=${i % 4 ? '#263537' : '#364649'}/>
-            ${cell.on && n < p['length' + lane]! ? svg`<rect x=${x + 1} y=${15 - height}
-              width="11" height=${height} fill=${paint[lane]} rx="1"/>` : null}
+            ${
+              cell.on && n < p['length' + lane]!
+                ? svg`<rect x=${x + 1} y=${15 - height}
+              width="11" height=${height} fill=${paint[lane]} rx="1"/>`
+                : null
+            }
             ${n === current ? svg`<rect x=${x - 0.5} y="0" width="14" height="17" rx="2" fill="none" stroke="#fff5cd" stroke-width="1.8"/>` : null}`
         })}
       </g>`
@@ -112,7 +145,6 @@ function engraving(lane: number) {
   return svg`<svg viewBox="0 0 62 32" aria-hidden="true" style="display:block;width:100%;height:clamp(25px,6cqi,38px)"
     fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${icons[lane]}</svg>`
 }
-
 
 const processNames = ['Phase mod', 'Resonator', 'Pulsar', 'Grains', 'Slice + reverb']
 const toneLabels = ['PM depth', 'Strike', 'Treble', 'Position', 'Position']
@@ -138,7 +170,8 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
   function edit(index: number, fields: Partial<Cell>) {
     const cell = { ...readCell(p, lane, index), on: 1, ...fields }
     change({
-      chosen: index, [cellKey(lane, index)]: packCell(cell),
+      chosen: index,
+      [cellKey(lane, index)]: packCell(cell),
       ['length' + lane]: cell.on ? Math.max(length, index + 1) : length,
     })
   }
@@ -167,7 +200,7 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
     const enabled = index < length
     const on = enabled && Boolean(cell.on)
     const mark = index === live
-    const action = on ? selected ? 'Remove' : 'Inspect' : enabled ? 'Add' : 'Extend loop and add'
+    const action = on ? (selected ? 'Remove' : 'Inspect') : enabled ? 'Add' : 'Extend loop and add'
     const locked = hasLocks(cell)
     const camStep = panelIndex === 3
     const description = camStep
@@ -177,10 +210,10 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
       aria-current=${selected ? 'step' : 'false'}
       style=${`${unit};font-size:clamp(10px,2.55cqi,14px);padding:3px 0 5px;position:relative;
         display:grid;place-items:center;gap:3px;min-height:40px;border-radius:4px;${seam}${selected ? ',0 0 0 2px #fff4cb' : ''};
-        border:1px solid #0e1717;background:${on ? color : enabled ? index % 4 ? '#29383b' : '#46585b' : '#182325'};
+        border:1px solid #0e1717;background:${on ? color : enabled ? (index % 4 ? '#29383b' : '#46585b') : '#182325'};
         color:${on ? '#142021' : enabled ? '#ecf1dc' : '#acb7ad'};
         outline-offset:1px`}
-      @click=${() => camStep || (on && !selected) ? change({ chosen: index }) : edit(index, { on: on ? 0 : 1 })}>
+      @click=${() => (camStep || (on && !selected) ? change({ chosen: index }) : edit(index, { on: on ? 0 : 1 }))}>
       <span style=${`width:54%;height:3px;border-radius:1px;background:${mark ? '#fffad1' : '#111a1c88'};box-shadow:${mark ? '0 0 4px #fff391' : 'none'}`}></span>
       ${numerals(index + 1)}
       <span style="width:76%;display:flex;gap:2px;height:4px">
@@ -201,13 +234,15 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
     return axes.map((key, i) => {
       const { min, max } = bounds(key)
       const value = locks ? choice[key] : p[key + lane]!
-      return range(controls[i]!, value, min - Number(locks), max, reading(key, value),
-        v => locks ? edit(step, { [key]: v }) : change({ [key + lane]: v }))
+      return range(controls[i]!, value, min - Number(locks), max, reading(key, value), v =>
+        locks ? edit(step, { [key]: v }) : change({ [key + lane]: v }),
+      )
     })
   }
 
   function editor() {
-    if (panelIndex === 0) return html`<div style=${panel}>
+    if (panelIndex === 0)
+      return html`<div style=${panel}>
       ${range('Velocity', choice.power, 1, 100, choice.power + '%', v => edit(step, { power: v }))}
       ${range('Chance', choice.chance, 0, 100, choice.chance + '%', v => edit(step, { chance: v }))}
       ${list('Condition', rules, choice.condition, v => edit(step, { condition: v }))}
@@ -216,7 +251,8 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
       <button style=${button(false, color)} @click=${() => edit(step, { ...emptyCell, on: 1 })}>${choice.on && step < length ? 'Reset hit' : 'Add hit'}</button>
     </div>`
     if (panelIndex === 1) return html`<div style=${panel}>${parameters(true)}</div>`
-    if (panelIndex === 2) return html`<div style=${panel}>
+    if (panelIndex === 2)
+      return html`<div style=${panel}>
       ${range('Steps', length, 1, 128, String(length), v => change({ ['length' + lane]: v }))}
       ${list('Division', divisions, p['division' + lane]!, v => change({ ['division' + lane]: v }))}
       ${list('Direction', travel, p['travel' + lane]!, v => change({ ['travel' + lane]: v }))}
@@ -230,12 +266,17 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
     const target = targets[cam]?.name ?? 'Unassigned'
     return html`
       <div style=${panel}>
-        ${list('Cam', Array.from({ length: camCount }, (_, i) => 'Cam ' + (i + 1)), cam,
-          v => change({ cam: v, focus: p['bus' + v]! }))}
+        ${list(
+          'Cam',
+          Array.from({ length: camCount }, (_, i) => 'Cam ' + (i + 1)),
+          cam,
+          v => change({ cam: v, focus: p['bus' + v]! }),
+        )}
         ${list('Track', tracks, p['bus' + cam]!, v => change({ ['bus' + cam]: v, focus: v }))}
         ${list('Parameter', [...controls, 'External only'], axis, v => change({ ['axis' + cam]: v }))}
-        ${range('Step depth', amount, -15, 15, amount > 0 ? '+' + amount : String(amount),
-          v => change(setCam(p, cam, step, v)))}
+        ${range('Step depth', amount, -15, 15, amount > 0 ? '+' + amount : String(amount), v =>
+          change(setCam(p, cam, step, v)),
+        )}
       </div>
       <svg viewBox="0 0 320 38" style="display:block;width:100%;background:#111c1d" aria-hidden="true">
         <path d="M0 19H320" stroke="#6a797b"/>
@@ -249,9 +290,13 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
       </svg>
       <div style="display:grid;gap:5px;margin-top:6px;color:#d8e1da">
         ${step >= length ? html`<span style="color:#ffcd80">Step ${step + 1} is outside the ${length}-step loop</span>` : null}
-        ${key ? html`<span>${controls[axis]} after cams
+        ${
+          key
+            ? html`<span>${controls[axis]} after cams
           <output style="${unit};color:var(--ore)">${reading(key, settingsFor(p, lane, step, choice)[key])}</output>
-        </span>` : null}
+        </span>`
+            : null
+        }
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px">
           <strong>Output ${cam + 1}</strong>
           <span style="overflow-wrap:anywhere;flex:1 1 100px">${target}</span>
@@ -284,19 +329,25 @@ export const face: Draw = ({ patch: p, tick, change, targets }) => {
       <button style=${button(solo, color)} aria-pressed=${solo}
         aria-label=${(solo ? 'End solo for ' : 'Solo ') + name}
         @click=${() => change({ solo: solo ? 0 : lane + 1 })}>${solo ? 'All' : 'Solo'}</button>
-      ${pick('Pattern page', Array.from({ length: 8 }, (_, i) => 'Pg ' + (i + 1)), page,
-        v => change({ chosen: v * 16 + step % 16 }))}
+      ${pick(
+        'Pattern page',
+        Array.from({ length: 8 }, (_, i) => 'Pg ' + (i + 1)),
+        page,
+        v => change({ chosen: v * 16 + (step % 16) }),
+      )}
     </div>
     <div style="background:#111c1d;padding:5px 3px;border-radius:4px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px 3px">
       ${Array.from({ length: 16 }, (_, i) => tile(page * 16 + i))}
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
-      ${['Step', 'Locks', 'Track', 'Cams'].map((label, i) => html`<button style=${button(panelIndex === i, color)}
+      ${['Step', 'Locks', 'Track', 'Cams'].map(
+        (label, i) => html`<button style=${button(panelIndex === i, color)}
         aria-pressed=${panelIndex === i} @click=${() => {
           const routed = Array.from({ length: camCount }, (_, c) => c).find(c => p['bus' + c] === lane)
-          const next = p['bus' + cam] === lane ? cam : routed ?? cam
+          const next = p['bus' + cam] === lane ? cam : (routed ?? cam)
           change(i === 3 ? { editor: i, cam: next, focus: p['bus' + next]! } : { editor: i })
-        }}>${label}</button>`)}
+        }}>${label}</button>`,
+      )}
     </div>
     <div style="padding:8px;border-radius:4px;border:1px solid #132324;background:#1e2c2e;box-shadow:inset 0 1px #0004,0 1px #fff4;font-size:12px">
       <div style=${`${unit};text-transform:uppercase;display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;

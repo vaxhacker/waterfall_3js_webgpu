@@ -3,7 +3,7 @@ import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/type
 export const points = Array.from({ length: 9 }, (_, i) => 'point' + i)
 const spans = points.length - 1
 const curve = (values: number[]): Patch => Object.fromEntries(points.map((key, i) => [key, values[i]!]))
-export const uniform = curve(points.map((_, i) => i * 100 / spans))
+export const uniform = curve(points.map((_, i) => (i * 100) / spans))
 
 /** Piecewise linear transfer from a uniform roll to a normalized draw.
  * Horizontal segments concentrate probability at a single output value. */
@@ -33,7 +33,7 @@ function extension(seed: number, index: number, extra: number) {
 
 const beat = 1_000_000
 export function spillAt(p: Patch, tick: number) {
-  const time = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(tick * beat / 4) || 0))
+  const time = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round((tick * beat) / 4) || 0))
   const interval = Math.round(p.interval! * beat)
   const extra = Math.round(p.extra! * beat)
   const rise = Math.round(p.rise! * beat)
@@ -64,7 +64,7 @@ export function spillAt(p: Patch, tick: number) {
       // Retrigger from the continuous ramp. Only its output is held.
       // A global sample grid keeps Grain active across very fast rolls.
       const slope = (draw - level) / ramp
-      const sample = grain ? end - end % grain : end
+      const sample = grain ? end - (end % grain) : end
       if (sample >= at) output = level + slope * (sample - at)
       level += slope * elapsed
     }
@@ -105,8 +105,15 @@ export function modulate(p: Patch, tick: number) {
   return spillAt(p, tick).output
 }
 
-const timing = (key: string, label: string, min: number, max: number, value: number): Dial =>
-  ({ key, label, min, max, value, step: 0.002, unit: ' beats' })
+const timing = (key: string, label: string, min: number, max: number, value: number): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  value,
+  step: 0.002,
+  unit: ' beats',
+})
 const initial = curve([5, 11, 18, 20, 43, 72, 78, 80, 96])
 const dials: Dial[] = [
   timing('interval', 'Interval', 0.01, 10, 0.5),
@@ -116,7 +123,13 @@ const dials: Dial[] = [
   timing('grain', 'Grain', 0, 2, 0.02),
   { key: 'seed', label: 'Seed', min: 1, max: 999, value: 45, step: 1 },
   ...points.map((key, i) => ({
-    key, label: 'Curve at ' + i * 100 / spans + '%', min: 0, max: 100, step: 0.5, value: initial[key]!, hidden: true,
+    key,
+    label: 'Curve at ' + (i * 100) / spans + '%',
+    min: 0,
+    max: 100,
+    step: 0.5,
+    value: initial[key]!,
+    hidden: true,
   })),
 ]
 const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
@@ -131,16 +144,41 @@ export const device: Module = {
   modulate,
   presets: [
     { name: 'High roller', patch: { ...base } },
-    { name: 'Snake eyes', patch: {
-      ...curve([0, 1.5, 6, 14, 25, 39, 56, 76.5, 100]),
-      interval: 0.25, extra: 0, rise: 0, fall: 0, grain: 0, seed: 81,
-    } },
-    { name: 'Double down', patch: {
-      ...curve([8, 8, 8, 8, 92, 92, 92, 92, 92]),
-      interval: 1, extra: 0, rise: 0.8, fall: 0.4, grain: 0.2, seed: 327,
-    } },
-    { name: 'Neon drift', patch: {
-      ...uniform, interval: 1.5, extra: 1, rise: 1.8, fall: 1.6, grain: 0, seed: 709,
-    } },
+    {
+      name: 'Snake eyes',
+      patch: {
+        ...curve([0, 1.5, 6, 14, 25, 39, 56, 76.5, 100]),
+        interval: 0.25,
+        extra: 0,
+        rise: 0,
+        fall: 0,
+        grain: 0,
+        seed: 81,
+      },
+    },
+    {
+      name: 'Double down',
+      patch: {
+        ...curve([8, 8, 8, 8, 92, 92, 92, 92, 92]),
+        interval: 1,
+        extra: 0,
+        rise: 0.8,
+        fall: 0.4,
+        grain: 0.2,
+        seed: 327,
+      },
+    },
+    {
+      name: 'Neon drift',
+      patch: {
+        ...uniform,
+        interval: 1.5,
+        extra: 1,
+        rise: 1.8,
+        fall: 1.6,
+        grain: 0,
+        seed: 709,
+      },
+    },
   ],
 }

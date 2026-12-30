@@ -161,13 +161,23 @@ export function kitPrograms<T extends { name: string; patch: Record<string, numb
   )
 }
 
-
 /** Metadata only. A step generator can select the host's pitched one-shot
  * receiver while remaining usable as a headless MIDI source. */
 declare const WATERFALL_REEL_NAMES: string[]
 export function pitchedDials(): DeviceDial[] {
   const choices = typeof WATERFALL_REEL_NAMES === 'undefined' ? [] : WATERFALL_REEL_NAMES
   if (!choices.length) return []
-  return [{ key:'pitchedSource', label:'Voice', sourceMenu:true, min:0, max:choices.length,
-    step:1, choices:['Track MIDI',...choices], value:1, legacyValue:0 }]
+  return [
+    {
+      key: 'pitchedSource',
+      label: 'Voice',
+      sourceMenu: true,
+      min: 0,
+      max: choices.length,
+      step: 1,
+      choices: ['Track MIDI', ...choices],
+      value: 1,
+      legacyValue: 0,
+    },
+  ]
 }

@@ -7,8 +7,11 @@ export function opalBoard() {
   const periods = [0, 0.5, 1, 1.5, 2, 3, 4]
   const walks = [0, 2, 4, 8, 16, 32]
   const scales = [
-    [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 4, 7, 9],
+    [],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    [0, 2, 4, 5, 7, 9, 11],
+    [0, 2, 3, 5, 7, 8, 10],
+    [0, 2, 4, 7, 9],
   ]
   function roll(seed: number, event: number, lane: number) {
     let x = Math.imul(seed + 1, 7331) ^ Math.imul(event + 1, 0x7f4a7c15) ^ Math.imul(lane + 1, 0x85ebca77)
@@ -30,7 +33,7 @@ export function opalBoard() {
     if (draw < p.bias! / 100) return p.home! % p.chords!
     let sum = 0
     for (let j = 0; j < p.chords!; j++) sum += weight(p, row, j)
-    let choice = sum * (draw * 100 - p.bias!) / (100 - p.bias!)
+    let choice = (sum * (draw * 100 - p.bias!)) / (100 - p.bias!)
     for (let j = 0; j < p.chords!; j++) {
       choice -= weight(p, row, j)
       if (choice < 0) return j
@@ -39,11 +42,12 @@ export function opalBoard() {
   }
   function chord(p: Patch, tick: number) {
     const span = walks[p.walk!]!
-    let row = p.home! % p.chords!, visits = 0
+    let row = p.home! % p.chords!,
+      visits = 0
     if (!span) return row
     const turn = Math.max(0, Math.floor(tick / span))
     // A new deal every 128 moves bounds work after a seek or a long session.
-    for (let i = turn - turn % 128; i < turn; i++) {
+    for (let i = turn - (turn % 128); i < turn; i++) {
       if (++visits < p['repeat' + row]!) continue
       row = next(p, row, i)
       visits = 0
@@ -51,7 +55,7 @@ export function opalBoard() {
     return row
   }
   function interval(p: Patch, tempo: number) {
-    return p.division ? periods[p.division]! * 15 / tempo : p.millis! / 1000
+    return p.division ? (periods[p.division]! * 15) / tempo : p.millis! / 1000
   }
   function delay(p: Patch, lane: number, period: number, swing: number) {
     return Math.round(period * (lane + 1 + (p.notes && !(lane % 2) ? swing : 0)))
@@ -73,11 +77,17 @@ export function opalBoard() {
  * regeneration line and pan. No copy of the unprocessed signal reaches the return. */
 export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<typeof opalBoard>) {
   const size = 2 ** Math.round(Math.log2(rate * 0.021))
-  const hop = size / 4, half = size / 2, tau = 2 * Math.PI
-  const transform = fft(size), re = new Float64Array(size), im = new Float64Array(size)
-  const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos(tau * i / size))
-  const power = new Float64Array(half + 1), frequency = new Float64Array(half + 1)
-  const angle = new Float64Array(half + 1), previous = new Float64Array(half + 1)
+  const hop = size / 4,
+    half = size / 2,
+    tau = 2 * Math.PI
+  const transform = fft(size),
+    re = new Float64Array(size),
+    im = new Float64Array(size)
+  const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((tau * i) / size))
+  const power = new Float64Array(half + 1),
+    frequency = new Float64Array(half + 1)
+  const angle = new Float64Array(half + 1),
+    previous = new Float64Array(half + 1)
   const peaks = new Uint16Array(half + 1)
   const maxPeriod = Math.ceil(rate * 1.5)
   const loop = new Float32Array(maxPeriod)
@@ -86,24 +96,56 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
   const pulses: { step: number; time: number }[] = []
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
   const voices = Array.from({ length: 8 }, () => ({
-    wheel: new Float32Array(0), feedback: new Float32Array(size * 2),
-    phase: new Float64Array(half + 1), overlap: new Float32Array(size),
-    note: 0, goal: 0, ratio: 1, rate: 1, drift: 0.5, spin: 0.5,
-    left: 1, right: 1, delay: 0, gate: 1, level: 1,
+    wheel: new Float32Array(0),
+    feedback: new Float32Array(size * 2),
+    phase: new Float64Array(half + 1),
+    overlap: new Float32Array(size),
+    note: 0,
+    goal: 0,
+    ratio: 1,
+    rate: 1,
+    drift: 0.5,
+    spin: 0.5,
+    left: 1,
+    right: 1,
+    delay: 0,
+    gate: 1,
+    level: 1,
   }))
-  let patch: Patch | undefined, period = 1, cycle = 1, root = 0, count = 0
-  let head = 0, cursor = 0, slot = 0, draws = 0, step = 0, row = 0
-  let even = -2, downbeat = 0, swing = 0, detected = 0, blend = 1, gain = 1
-  let held = 0, pointer = 0, recording = false, repeats = 0
-  let envelope = 0, threshold = 1, armed = true
-  const decay = Math.exp(-1 / (0.05 * rate)), splice = Math.round(rate * 0.002)
+  let patch: Patch | undefined,
+    period = 1,
+    cycle = 1,
+    root = 0,
+    count = 0
+  let head = 0,
+    cursor = 0,
+    slot = 0,
+    draws = 0,
+    step = 0,
+    row = 0
+  let even = -2,
+    downbeat = 0,
+    swing = 0,
+    detected = 0,
+    blend = 1,
+    gain = 1
+  let held = 0,
+    pointer = 0,
+    recording = false,
+    repeats = 0
+  let envelope = 0,
+    threshold = 1,
+    armed = true
+  const decay = Math.exp(-1 / (0.05 * rate)),
+    splice = Math.round(rate * 0.002)
   const fade = 1 - Math.exp(-1 / (0.003 * rate))
 
   // Normalized difference at about 8 kHz. A local minimum with reliable
   // periodicity is refined parabolically. Silence and noise leave pitches alone.
   const stride = Math.max(1, Math.round(rate / 8000))
   const longest = Math.min(Math.floor(size / stride), Math.ceil(rate / (65 * stride)))
-  const samples = new Float32Array(2 * longest), difference = new Float64Array(longest + 1)
+  const samples = new Float32Array(2 * longest),
+    difference = new Float64Array(longest + 1)
   function detect() {
     const length = source.length
     for (let i = 0; i < samples.length; i++)
@@ -116,18 +158,18 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
         sum += d * d
       }
       total += sum
-      difference[lag] = total > 1e-7 ? lag * sum / total : 1
+      difference[lag] = total > 1e-7 ? (lag * sum) / total : 1
       if (lag < rate / (1200 * stride) + 1) continue
-      const a = difference[lag - 2]!, b = difference[lag - 1]!, c = difference[lag]!
-      if (b < 0.16 && b < a && b <= c)
-        return rate / (stride * (lag - 1 + 0.5 * (a - c) / (a + c - 2 * b)))
+      const a = difference[lag - 2]!,
+        b = difference[lag - 1]!,
+        c = difference[lag]!
+      if (b < 0.16 && b < a && b <= c) return rate / (stride * (lag - 1 + (0.5 * (a - c)) / (a + c - 2 * b)))
     }
     return 0
   }
 
   function timing(p: Patch) {
-    for (let i = 0; i < count; i++)
-      voices[i]!.delay = Math.max(1, board.delay(p, i, period, swing) - size)
+    for (let i = 0; i < count; i++) voices[i]!.delay = Math.max(1, board.delay(p, i, period, swing) - size)
   }
   function targets(p: Patch, first: boolean) {
     row = board.chord(p, step)
@@ -136,9 +178,15 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       const offset = p['pitch' + row + '_' + i]!
       v.goal = p.notes ? board.tuned(offset, detected, root, p.correct!) : 0
       if (first || !p.glide || !p.notes) v.note = v.goal
-      const pan = p.pan === 0 ? (i % 2 ? 1 : -1) : p.pan === 1
-        ? (2 * i / Math.max(1, count - 1) - 1) : board.roll(p.seed!, row, i) * 2 - 1
-      const position = count > 1 ? pan * p.width! / 100 : 0
+      const pan =
+        p.pan === 0
+          ? i % 2
+            ? 1
+            : -1
+          : p.pan === 1
+            ? (2 * i) / Math.max(1, count - 1) - 1
+            : board.roll(p.seed!, row, i) * 2 - 1
+      const position = count > 1 ? (pan * p.width!) / 100 : 0
       v.left = Math.sqrt(1 - position)
       v.right = Math.sqrt(1 + position)
     }
@@ -231,8 +279,8 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       armed = true
     }
     if (!p.correct) detected = 0
-    blend = p.glide ? 1 - Math.exp(-96 / (rate * p.glide! / 1000)) : 1
-    gain = 0.83 / Math.sqrt(count) * (1 - 0.5 * p.feedback! / 100)
+    blend = p.glide ? 1 - Math.exp(-96 / ((rate * p.glide!) / 1000)) : 1
+    gain = (0.83 / Math.sqrt(count)) * (1 - (0.5 * p.feedback!) / 100)
     timing(p)
     targets(p, reset)
     pitches(p)
@@ -250,7 +298,9 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
     }
     transform(re, im)
     for (let k = 0; k <= half; k++) {
-      const a = re[k]!, b = im[k]!, phase = Math.atan2(b, a)
+      const a = re[k]!,
+        b = im[k]!,
+        phase = Math.atan2(b, a)
       const cycles = (phase - previous[k]!) / tau - k / 4
       frequency[k] = k + (cycles - Math.round(cycles)) * 4
       previous[k] = phase
@@ -264,13 +314,13 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       peaks[k] = strongest
     }
   }
-  function synthesize(v: typeof voices[number]) {
+  function synthesize(v: (typeof voices)[number]) {
     v.overlap.copyWithin(0, hop).fill(0, size - hop)
     re.fill(0)
     im.fill(0)
     for (let k = 1; k < half; k++) {
       const d = frequency[k]! * (v.ratio - 1)
-      v.phase[k] = (v.phase[k]! + d * tau / 4) % tau
+      v.phase[k] = (v.phase[k]! + (d * tau) / 4) % tau
     }
     for (let k = 1; k < half; k++) {
       if (power[k]! < 1e-14) continue
@@ -288,13 +338,13 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       im[size - k] = -im[k]!
     }
     transform(im, re)
-    for (let n = 0; n < size; n++)
-      v.overlap[n] = v.overlap[n]! + window[n]! * re[n]! / (size * 1.5)
+    for (let n = 0; n < size; n++) v.overlap[n] = v.overlap[n]! + (window[n]! * re[n]!) / (size * 1.5)
   }
 
   // Complementary raised-cosine windows on two moving fractional read heads.
   function read(buffer: Float32Array, delay: number) {
-    const x = (cursor + 2 * size - delay) % (2 * size), i = Math.floor(x)
+    const x = (cursor + 2 * size - delay) % (2 * size),
+      i = Math.floor(x)
     return buffer[i]! + (x - i) * (buffer[(i + 1) % (2 * size)]! - buffer[i]!)
   }
   function doppler(buffer: Float32Array, phase: number) {
@@ -303,8 +353,11 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
     return b + (a - b) * (0.5 - 0.5 * Math.cos(tau * phase))
   }
   function process(
-    left: Float32Array | undefined, right: Float32Array | undefined,
-    outL: Float32Array, outR: Float32Array, time: number,
+    left: Float32Array | undefined,
+    right: Float32Array | undefined,
+    outL: Float32Array,
+    outR: Float32Array,
+    time: number,
   ) {
     const p = patch
     if (!p) return
@@ -320,9 +373,11 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       }
       const sample = 0.5 * ((left?.[n] ?? 0) + (right?.[n] ?? left?.[n] ?? 0))
       source[cursor] = limit(input(sample, p))
-      let a = 0, b = 0
+      let a = 0,
+        b = 0
       for (let i = 0; i < count; i++) {
-        const v = voices[i]!, wheel = v.wheel
+        const v = voices[i]!,
+          wheel = v.wheel
         const echo = wheel[head]!
         wheel[head] = 0
         a += echo * v.left
@@ -339,14 +394,15 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
         wheel[at] = limit(wheel[at]! + voice * v.level)
         v.feedback[cursor] = echo
         if (p.feedback) {
-          let regenerated = echo, distance = cycle
+          let regenerated = echo,
+            distance = cycle
           if (v.rate !== 1) {
             v.spin = (v.spin + 1 + (1 - v.rate) / (2 * size - 4)) % 1
             regenerated = doppler(v.feedback, v.spin)
             distance -= size
           }
           const to = (head + distance) % capacity
-          wheel[to] = limit(wheel[to]! + regenerated * p.feedback / 100)
+          wheel[to] = limit(wheel[to]! + (regenerated * p.feedback) / 100)
         }
       }
       outL[n] = limit(a * gain)
@@ -404,12 +460,18 @@ export function opalSource() {
 }
 const install = audioModule(opalSource)
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
-  type Message = { patch: Patch; root: number; tempo: number } | { step: number; time: number; seconds: number }
+  type Message =
+    { patch: Patch; root: number; tempo: number } | { step: number; time: number; seconds: number }
   const input = ctx.createGain()
   const queue: Message[] = []
-  let closed = false, last: Patch | undefined, bpm = 0, tonic = 0
+  let closed = false,
+    last: Patch | undefined,
+    bpm = 0,
+    tonic = 0
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
-  let write = (m: Message) => { queue.push(m) }
+  let write = (m: Message) => {
+    queue.push(m)
+  }
   function start(unit: AudioWorkletNode | ScriptProcessorNode, send: (m: Message) => void) {
     input.connect(unit)
     unit.connect(output)
@@ -424,23 +486,35 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     const engine = opalKernel(ctx.sampleRate, fourier, opalBoard())
     const processor = ctx.createScriptProcessor(512, 2, 2)
     processor.onaudioprocess = ({ inputBuffer: from, outputBuffer: to, playbackTime }) =>
-      engine.process(from.getChannelData(0), from.getChannelData(1), to.getChannelData(0),
-        to.getChannelData(1), playbackTime - from.length / ctx.sampleRate)
+      engine.process(
+        from.getChannelData(0),
+        from.getChannelData(1),
+        to.getChannelData(0),
+        to.getChannelData(1),
+        playbackTime - from.length / ctx.sampleRate,
+      )
     start(processor, m => {
       if ('patch' in m) engine.configure(m.patch, m.root, m.tempo)
       else engine.pulse(m.time, m.step, m.seconds)
     })
   }
   if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else void install(ctx).then(() => {
-    if (closed) return
-    const live = new AudioWorkletNode(ctx, 'wf-opalfall', { outputChannelCount: [2] })
-    start(live, m => live.port.postMessage(m))
-  }).catch(fallback)
+  else
+    void install(ctx)
+      .then(() => {
+        if (closed) return
+        const live = new AudioWorkletNode(ctx, 'wf-opalfall', { outputChannelCount: [2] })
+        start(live, m => live.port.postMessage(m))
+      })
+      .catch(fallback)
   return {
     input,
     update(p, root, tempo) {
-      if (closed || (bpm === tempo && root === tonic && last && device.dials.every(d => last?.[d.key] === p[d.key]))) return
+      if (
+        closed ||
+        (bpm === tempo && root === tonic && last && device.dials.every(d => last?.[d.key] === p[d.key]))
+      )
+        return
       last = { ...p }
       bpm = tempo
       tonic = root
@@ -465,7 +539,15 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 const dials: Dial[] = []
-function knob(key: string, label: string, min: number, max: number, value: number, unit = '', hidden = false) {
+function knob(
+  key: string,
+  label: string,
+  min: number,
+  max: number,
+  value: number,
+  unit = '',
+  hidden = false,
+) {
   dials.push({ key, label, value, min, max, step: 1, unit, hidden })
 }
 function menu(key: string, label: string, value: number, choices: string[]) {
@@ -510,24 +592,62 @@ for (let i = 0; i < 16; i++) {
     knob('pitch' + i + '_' + j, chord + ' tap ' + (j + 1), -24, 24, pitch, ' st', true)
   }
   for (let j = 0; j < 4; j++) {
-    const weight = (j === i >> 2 ? [1382, 3712, 5126, 1458][i % 4]! : 1111)
+    const weight = j === i >> 2 ? [1382, 3712, 5126, 1458][i % 4]! : 1111
     knob('route' + i + '_' + j, chord + ' weights ' + (j + 1), 0, 9999, weight, '', true)
   }
 }
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 export const device: Module = {
   tone: ['feedback', 'glide', 'pan', 'width'],
-  id: 'opalfall', title: 'Opal Falls Arcade', accent: '#87f7da', kind: 'effect', patterns: true,
+  id: 'opalfall',
+  title: 'Opal Falls Arcade',
+  accent: '#87f7da',
+  kind: 'effect',
+  patterns: true,
   help: 'Pick a bumper to tune a tap. Its ring shows the chance of an echo. Set Shifted taps to zero for plain delay. Alternate taps follow clock swing. Latch records the next interval, then loops it.',
   dials,
   presets: [
     { name: 'Opal run', patch: defaults },
-    { name: 'Glass stairs', patch: { ...defaults, algorithm: 1, notes: 3, division: 4, walk: 4,
-      home: 2, edit: 2, increment: 2, shift: 1, pan: 1, glide: 205, feedback: 58 } },
-    { name: 'Tilt!', patch: { ...defaults, notes: 8, division: 0, millis: 81, walk: 2, chords: 12,
-      home: 8, edit: 8, pan: 2, shift: 2, feedback: 54, glide: 8, width: -95, seed: 103 } },
-    { name: 'Coin return', patch: { ...defaults, notes: 0, division: 0, millis: 238,
-      walk: 0, feedback: 64, tap: 0, seed: 62 } },
+    {
+      name: 'Glass stairs',
+      patch: {
+        ...defaults,
+        algorithm: 1,
+        notes: 3,
+        division: 4,
+        walk: 4,
+        home: 2,
+        edit: 2,
+        increment: 2,
+        shift: 1,
+        pan: 1,
+        glide: 205,
+        feedback: 58,
+      },
+    },
+    {
+      name: 'Tilt!',
+      patch: {
+        ...defaults,
+        notes: 8,
+        division: 0,
+        millis: 81,
+        walk: 2,
+        chords: 12,
+        home: 8,
+        edit: 8,
+        pan: 2,
+        shift: 2,
+        feedback: 54,
+        glide: 8,
+        width: -95,
+        seed: 103,
+      },
+    },
+    {
+      name: 'Coin return',
+      patch: { ...defaults, notes: 0, division: 0, millis: 238, walk: 0, feedback: 64, tap: 0, seed: 62 },
+    },
   ],
   create,
 }

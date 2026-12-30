@@ -2,19 +2,30 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import {
-  characters, moveBin, opening, pins, randomTexture, resizeBins, windows,
+  characters,
+  moveBin,
+  opening,
+  pins,
+  randomTexture,
+  resizeBins,
+  windows,
 } from '@waterfallmusic/sdk/constellation/icesieve'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
-const ink = '#072f53', cream = '#fff8df', gold = '#ffda73'
-const tray = 'display:grid;min-width:0;gap:6px;align-content:space-between;padding:7px;border-radius:11px;' +
+const ink = '#072f53',
+  cream = '#fff8df',
+  gold = '#ffda73'
+const tray =
+  'display:grid;min-width:0;gap:6px;align-content:space-between;padding:7px;border-radius:11px;' +
   'background:linear-gradient(#dffaff,#a9dfed);box-shadow:inset 0 1px 2px #f5ffff,0 2px 1px #20577d;'
 const row = 'display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;'
 const keys = 'display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:4px;min-width:0;'
-const key = (on: boolean) => 'font-weight:750;padding:3px 1px;outline-color:#cc4657;min-height:35px;' +
+const key = (on: boolean) =>
+  'font-weight:750;padding:3px 1px;outline-color:#cc4657;min-height:35px;' +
   'border:1px solid #397b93;border-radius:7px;box-shadow:inset 0 2px #ffffff73,inset 0 -3px #0002,0 2px 1px #07335465;' +
-  (on ? 'color:#112f50;background:linear-gradient(#fff4bf,#ffc051);' :
-    'color:#ebfdff;background:linear-gradient(#23649a,#113b6d);')
+  (on
+    ? 'color:#112f50;background:linear-gradient(#fff4bf,#ffc051);'
+    : 'color:#ebfdff;background:linear-gradient(#23649a,#113b6d);')
 
 // The syrup colour follows Character. This illustration only moves with the transport.
 function floatGlass({ patch: p, tick }: Face) {
@@ -44,19 +55,25 @@ function floatGlass({ patch: p, tick }: Face) {
     <path d="M62 98L89 13L108 6" stroke="#fff3dc" stroke-width="9" fill="none"/>
     <path d="M62 98L89 13L108 6" stroke="#ff4963" stroke-width="8.5" stroke-dasharray="7 6" fill="none"/>
     <ellipse cx="57" cy="61" rx="40" ry="11" fill="#fff3d9"/>
-    ${[[37, 60, -16], [61, 43, 15], [75, 68, 28]].map(([x, y, angle]) => svg`
+    ${[
+      [37, 60, -16],
+      [61, 43, 15],
+      [75, 68, 28],
+    ].map(
+      ([x, y, angle]) => svg`
       <g transform=${`translate(${x} ${y}) rotate(${angle})`} stroke="#e8ffff" stroke-width="2">
         <rect x="-14" y="-14" width="28" height="28" rx="6" fill="url(#ice-chunk)"/>
         <path d="M-8 -3V-7Q-8 -9 -4 -9H3M8 2V7M-7 5L5 -5" fill="none" stroke-linecap="round"/>
-      </g>`)}
+      </g>`,
+    )}
     <path d="M16 54Q58 75 98 54M25 71L35 118" fill="none" stroke="#e5ffff" stroke-width="3"/>
     <path d="M88 77L79 122M43 130Q49 137 58 136" fill="none" stroke="white" stroke-width="3" opacity=".6"/>
     <path d="M38 31Q38 7 59 6" stroke="#9cfdc0" stroke-width="3" fill="none"/>
     <circle cx="36" cy="34" r="11" fill="#fa4660" stroke="#ffd1c8" stroke-width="1.8"/>
     <path d="M30 33Q30 29 34 29" stroke="white" stroke-width="3" fill="none" stroke-linecap="round"/>
     ${Array.from({ length: 13 }, (_, i) => {
-      const y = 136 - (23 * i + tick * (2 + i % 3)) % 61
-      return svg`<circle cx=${41 + (i * 17) % 32} cy=${y} r=${1.2 + (i % 3) * 0.7}
+      const y = 136 - ((23 * i + tick * (2 + (i % 3))) % 61)
+      return svg`<circle cx=${41 + ((i * 17) % 32)} cy=${y} r=${1.2 + (i % 3) * 0.7}
         fill="none" stroke="#fffcdf" stroke-width="1.1" opacity=".78"/>`
     })}
     <path d="M6 92l2.2 7L14 101l-5.8 2L6 110l-2-7L-2 101l6-2ZM105 126l2.4 7L114 136l-6.6 2-2.4 8-2-8-6-2 6-3Z"
@@ -65,8 +82,8 @@ function floatGlass({ patch: p, tick }: Face) {
 }
 
 const floor = 171
-const yAt = (db: number) => 12 - Math.max(-96, Math.min(0, db)) * (floor - 12) / 96
-const xAt = (bin: number, last: number) => 14 + 357 * Math.log(bin) / Math.log(last)
+const yAt = (db: number) => 12 - (Math.max(-96, Math.min(0, db)) * (floor - 12)) / 96
+const xAt = (bin: number, last: number) => 14 + (357 * Math.log(bin)) / Math.log(last)
 
 /** An illustrative bank of bursts, independent of the source. The gate uses the
  * same knee and step-response time constants as the audio processor. */
@@ -76,22 +93,24 @@ function preview({ patch: p, tick }: Face) {
   const steps = 54
   const marked = new Map<number, number>()
   for (const id of pins) {
-    const i = Math.round((steps - 1) * Math.log(p['bin' + id]!) / Math.log(max))
+    const i = Math.round(((steps - 1) * Math.log(p['bin' + id]!)) / Math.log(max))
     if (!marked.has(i) || p.focus === id) marked.set(i, id)
   }
   const columns = Array.from({ length: steps }, (_, i) => {
-    const x = 14 + i * 357 / (steps - 1)
+    const x = 14 + (i * 357) / (steps - 1)
     const phase = 0.22 * tick + 1.77 * i
     const floorDb = -69 + 9 * Math.sin(2.8 * i) + 4 * Math.cos(phase * 0.6)
     const tone = 43 * Math.max(0, Math.cos(0.78 * i + 0.22)) ** 4
     const db = Math.min(-3, floorDb + tone + 7 * Math.cos(phase) + p.trim!)
     const id = marked.get(i) ?? 0
-    const attack = p['attack' + id]!, release = p['release' + id]!
+    const attack = p['attack' + id]!,
+      release = p['release' + id]!
     const age = 84 + 76 * Math.cos(phase)
     const open = opening(10 ** ((db - p.threshold!) / 20))
-    const gain = open * (1 - Math.exp(-age / Math.max(0.1, attack))) +
+    const gain =
+      open * (1 - Math.exp(-age / Math.max(0.1, attack))) +
       (1 - open) * 0.3 * Math.exp(-age / Math.max(0.1, release))
-    const cut = (1 - gain) * p.amount! / 100
+    const cut = ((1 - gain) * p.amount!) / 100
     const wet = db + 20 * Math.log10(Math.max(1e-6, p.delta ? cut : 1 - cut))
     const y = yAt(wet)
     return svg`<g>
@@ -111,8 +130,12 @@ function preview({ patch: p, tick }: Face) {
     <rect x="7" y="10" width="377" height="162" fill="url(#ice-grate)" rx="7"/>
     ${columns}
     <path d="M9 172H379" stroke="#7ed5f9" opacity=".6"/>
-    ${p.focus ? svg`<path d=${'M' + xAt(p['bin' + p.focus]!, max) + ' 12V171'} stroke="#f9ffe7"
-      stroke-width="1.5" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>` : null}
+    ${
+      p.focus
+        ? svg`<path d=${'M' + xAt(p['bin' + p.focus]!, max) + ' 12V171'} stroke="#f9ffe7"
+      stroke-width="1.5" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>`
+        : null
+    }
     <g transform=${'translate(0 ' + gateY + ')'}>
       <path d="M9 0H383" stroke="#08234b" stroke-width="6" opacity=".46"/>
       <path d="M9 0H383" stroke=${gold} stroke-width="3"/>
@@ -132,13 +155,19 @@ function glass(state: Face) {
     }
     if (!target.hasPointerCapture(e.pointerId)) return
     const { top, height } = target.getBoundingClientRect()
-    if (height) set((12 - (e.clientY - top) / height * 190) * 96 / (floor - 12))
+    if (height) set(((12 - ((e.clientY - top) / height) * 190) * 96) / (floor - 12))
   }
   function adjust(e: KeyboardEvent) {
     const n = p.threshold!
     const values: Record<string, number> = {
-      ArrowLeft: n - 1, ArrowRight: n + 1, ArrowUp: n + 1, ArrowDown: n - 1,
-      PageUp: n + 6, PageDown: n - 6, Home: -96, End: 0,
+      ArrowLeft: n - 1,
+      ArrowRight: n + 1,
+      ArrowUp: n + 1,
+      ArrowDown: n - 1,
+      PageUp: n + 6,
+      PageDown: n - 6,
+      Home: -96,
+      End: 0,
     }
     if (!Object.hasOwn(values, e.key)) return
     e.preventDefault()
@@ -160,18 +189,24 @@ function glass(state: Face) {
         <title>Gate threshold in dB · Test bursts by FFT bin</title>
         ${preview(state)}${floatGlass(state)}
       </svg>
-      <span aria-hidden="true" style="position:absolute;pointer-events:none;right:${100 * (516 - 385) / 516}%;
-        top:${100 * yAt(p.threshold!) / 190}%;transform:translateY(-50%);width:22px;height:15px;
+      <span aria-hidden="true" style="position:absolute;pointer-events:none;right:${(100 * (516 - 385)) / 516}%;
+        top:${(100 * yAt(p.threshold!)) / 190}%;transform:translateY(-50%);width:22px;height:15px;
         border:1px solid #fff7de;border-radius:5px;box-shadow:0 1px 3px #08234b;
         background:repeating-linear-gradient(#6c3b0b 0 1px,transparent 1px 3px) center/12px 7px no-repeat,${gold}"></span>
     </div>
     <div aria-hidden="true" style="position:relative;height:25px;pointer-events:none;color:#bde7fb;font:600 11px monospace">
-      ${pins.map(id => html`<span style="position:absolute;left:${100 * xAt(p['bin' + id]!, last) / 516}%;top:3px;
+      ${pins.map(
+        id => html`<span style="position:absolute;left:${(100 * xAt(p['bin' + id]!, last)) / 516}%;top:3px;
         transform:translate(-50%,-50%);border-radius:50%;aspect-ratio:1;border:1px solid #093356;
-        ${p.focus === id ? 'width:11px;background:#ffda73;outline:1px solid #fffbe0;z-index:1' : 'width:7px;background:#98d7f2'}"></span>`)}
-      ${[1, 8, 64, last].filter(k => k !== 64 || last > 180).map(k => html`
-        <span style="position:absolute;top:10px;left:${100 * xAt(k, last) / 516}%;
-          transform:translateX(-50%)">${k}</span>`)}
+        ${p.focus === id ? 'width:11px;background:#ffda73;outline:1px solid #fffbe0;z-index:1' : 'width:7px;background:#98d7f2'}"></span>`,
+      )}
+      ${[1, 8, 64, last]
+        .filter(k => k !== 64 || last > 180)
+        .map(
+          k => html`
+        <span style="position:absolute;top:10px;left:${(100 * xAt(k, last)) / 516}%;
+          transform:translateX(-50%)">${k}</span>`,
+        )}
       <span style="position:absolute;right:8%;top:10px">Bins</span>
     </div>
   </div>`
@@ -203,8 +238,11 @@ function switches({ patch: p, change }: Face) {
 }
 
 function envelopes({ patch: p, change }: Face) {
-  const id = p.focus!, bin = p['bin' + id]!, max = windows[p.size!]! / 2 - 1
-  const attack = p['attack' + id]!, release = p['release' + id]!
+  const id = p.focus!,
+    bin = p['bin' + id]!,
+    max = windows[p.size!]! / 2 - 1
+  const attack = p['attack' + id]!,
+    release = p['release' + id]!
   const start = 4 + 37 * Math.sqrt(attack / 500)
   const end = 53 + 45 * Math.sqrt(release / 1500)
   const curve = `M2 26Q${2 + (start - 2) * 0.3} 4 ${start} 4H51Q${51 + (end - 51) * 0.3} 26 ${end} 26H100`
@@ -221,7 +259,12 @@ function envelopes({ patch: p, change }: Face) {
         ${name}<output style="font-family:monospace">${ms} ms</output>
       </span>
       ${rangeInput({
-        value: ms, max: limit, min: 0, unit: 'ms', step: 1, label: name,
+        value: ms,
+        max: limit,
+        min: 0,
+        unit: 'ms',
+        step: 1,
+        label: name,
         tip: id ? 'Bin ' + bin : 'Base for all other bins',
         change: v => change({ [name.toLowerCase() + id]: v }),
       })}
@@ -233,18 +276,24 @@ function envelopes({ patch: p, change }: Face) {
         <path d=${curve + 'H2Z'} fill="#3eabce" opacity=".37"/>
         <path d=${curve} fill="none" stroke="#134d7c" stroke-width="3" stroke-linejoin="round"/>
       </svg>
-      ${id ? html`<label style="${row}flex:none">Bin
+      ${
+        id
+          ? html`<label style="${row}flex:none">Bin
         <input type="number" min="1" max=${max} step="1" aria-label="Envelope bin" .value=${String(bin)}
           @change=${edit} style="width:62px;outline-color:#a13c54;border:1px solid #4284ac;border-radius:6px;padding:3px;
           min-height:32px;background:#123b66;color:#ffde91;font:700 12px monospace">
-      </label>` : html`<span>Other bins</span>`}
+      </label>`
+          : html`<span>Other bins</span>`
+      }
     </div>
     <div style="${keys}gap:2px;font:700 clamp(10px,2.4cqi,12px)/1 monospace">
-      ${[0, ...pins].map(i => html`<button type="button" aria-pressed=${i === id}
+      ${[0, ...pins].map(
+        i => html`<button type="button" aria-pressed=${i === id}
         aria-label=${i ? 'Edit bin ' + p['bin' + i] : 'Edit base envelope for all other bins'}
         style=${key(i === id)} @click=${() => change({ focus: i })}>
         ${i ? p['bin' + i] : 'Base'}
-      </button>`)}
+      </button>`,
+      )}
     </div>
     <div style="${keys}gap:9px">
       ${fader('Attack', attack, 500)}${fader('Release', release, 1500)}
@@ -257,16 +306,18 @@ function character({ patch: p, change }: Face) {
     <div style="${row}gap:8px">
       <b>Character</b>
       <div style="${keys}flex:1">
-        ${['Pre', 'Post'].map((name, i) => html`<button type="button" style=${key(i === p.post)}
+        ${['Pre', 'Post'].map(
+          (name, i) => html`<button type="button" style=${key(i === p.post)}
           title=${'Character ' + (i ? 'after' : 'before') + ' the gate'}
-          aria-pressed=${i === p.post} @click=${() => change({ post: i })}>${name}</button>`)}
+          aria-pressed=${i === p.post} @click=${() => change({ post: i })}>${name}</button>`,
+        )}
       </div>
     </div>
     <div style=${keys}>
       ${characters.map((name, i) => {
         const stroke = i === p.shape ? ink : '#9befef'
         const path = Array.from({ length: 65 }, (_, j) => {
-          const x = Math.sin(j * Math.PI / 32) * (1 + 0.06 * p.drive!)
+          const x = Math.sin((j * Math.PI) / 32) * (1 + 0.06 * p.drive!)
           const y = i === 0 ? Math.tanh(x) : i === 1 ? Math.min(1, Math.max(-1, x)) : Math.sin(x)
           return (j ? 'L' : 'M') + (j + 3) + ' ' + (19 - y * 14)
         }).join(' ')

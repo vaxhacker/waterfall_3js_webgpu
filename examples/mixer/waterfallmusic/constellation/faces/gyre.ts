@@ -9,7 +9,8 @@ const clamp = (n: number) => Math.round(Math.min(100, Math.max(0, n)))
 const value = (event: Event) => Number((event.currentTarget as HTMLInputElement).value)
 const tiny = 'font:12px/1.35 ui-monospace,monospace;font-variant-numeric:tabular-nums'
 const rim = 'background:#0e151a;border:1px solid #35474d;border-radius:9px'
-const choice = 'min-width:0;width:100%;font:inherit;background:#1b282d;color:#f2f3f4;border:1px solid #41575d;border-radius:5px;height:32px'
+const choice =
+  'min-width:0;width:100%;font:inherit;background:#1b282d;color:#f2f3f4;border:1px solid #41575d;border-radius:5px;height:32px'
 
 function dialPad({ patch: p, tick, change }: Face) {
   const x = p.x!
@@ -21,10 +22,12 @@ function dialPad({ patch: p, tick, change }: Face) {
     if (e.type === 'pointerdown' && e.button === 0) button.setPointerCapture(e.pointerId)
     if (!button.hasPointerCapture(e.pointerId)) return
     const box = button.getBoundingClientRect()
-    place(100 * (e.clientX - box.left) / box.width, 100 * (box.bottom - e.clientY) / box.height)
+    place((100 * (e.clientX - box.left)) / box.width, (100 * (box.bottom - e.clientY)) / box.height)
   }
   const home = () => place(50, 50)
-  const release = () => { if (p.spring) home() }
+  const release = () => {
+    if (p.spring) home()
+  }
   const arrows = (e: KeyboardEvent) => {
     const n = e.shiftKey ? 10 : 2
     if (e.key === 'ArrowLeft') place(x - n, y)
@@ -38,7 +41,7 @@ function dialPad({ patch: p, tick, change }: Face) {
   }
   const points = letters.map((name, i) => {
     const angle = turn(p, tick, i) * Math.PI * 2
-    const r = 84 * p[`radius${i}`]! / 100
+    const r = (84 * p[`radius${i}`]!) / 100
     return { name, color: ink[i], r, x: 110 + Math.cos(angle) * r, y: 110 - Math.sin(angle) * r }
   })
   return html`<div style="flex:1 1 175px;min-width:0;display:grid;justify-items:center;gap:5px">
@@ -46,20 +49,29 @@ function dialPad({ patch: p, tick, change }: Face) {
       style="display:block;width:100%;max-width:220px;aspect-ratio:1;height:auto;touch-action:none;padding:0;cursor:crosshair;background:#0b1518;border:1px solid #33494b;border-radius:8px"
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home Enter"
       @pointerdown=${drag} @pointermove=${drag} @lostpointercapture=${release}
-      @keydown=${focusedKey(arrows)} @keyup=${focusedKey((e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) release() })}
-      @click=${(e: MouseEvent) => { if (!e.detail) home() }}>
+      @keydown=${focusedKey(arrows)} @keyup=${focusedKey((e: KeyboardEvent) => {
+        if (e.key.startsWith('Arrow')) release()
+      })}
+      @click=${(e: MouseEvent) => {
+        if (!e.detail) home()
+      }}>
       <svg viewBox="0 0 220 220" aria-hidden="true" style="display:block;width:100%;pointer-events:none">
         <circle cx="110" cy="110" r="98" fill="#101f23" stroke="#253e41"/>
-        ${Array.from({ length: 48 }, (_, i) => svg`<path transform=${`rotate(${i * 7.5} 110 110)`}
-          d=${i % 4 ? 'M110 14v3' : 'M110 13v7'} stroke=${i % 4 ? '#4f7477' : '#a1c9bf'} stroke-width="1.5"/>`)}
+        ${Array.from(
+          { length: 48 },
+          (_, i) => svg`<path transform=${`rotate(${i * 7.5} 110 110)`}
+          d=${i % 4 ? 'M110 14v3' : 'M110 13v7'} stroke=${i % 4 ? '#4f7477' : '#a1c9bf'} stroke-width="1.5"/>`,
+        )}
         <path d="M110 19v182 M19 110h182" stroke="#304b4f" stroke-dasharray="2 4"/>
         ${points.map(o => svg`<circle cx="110" cy="110" r=${o.r} stroke=${o.color} stroke-opacity=".34" fill="none"/>`)}
         <polygon points=${points.map(o => `${o.x},${o.y}`).join(' ')} stroke="#94dab8" fill="#9cf0cb" fill-opacity=".08" stroke-opacity=".5"/>
-        ${points.map(o => svg`
+        ${points.map(
+          o => svg`
           <path d=${`M110 110 L${o.x} ${o.y} H204`} fill="none" stroke=${o.color} stroke-opacity=".58"/>
           <circle cx="204" cy=${o.y} r="2" fill=${o.color}/>
           <circle cx=${o.x} cy=${o.y} r="11" fill="#0e191d" stroke=${o.color} stroke-width="1.6"/>
-          <text x=${o.x} y=${o.y + 4} text-anchor="middle" font-size="12" fill=${o.color}>${o.name}</text>`)}
+          <text x=${o.x} y=${o.y + 4} text-anchor="middle" font-size="12" fill=${o.color}>${o.name}</text>`,
+        )}
         <g transform=${`translate(${x * 2.04 + 8} ${212 - y * 2.04})`}>
           <path d="M-7 0L0 -7L7 0L0 7Z" fill="#ffdb97" stroke="#3a301c"/>
           <circle r="2" fill="#413b2b"/>
@@ -77,7 +89,8 @@ function dialPad({ patch: p, tick, change }: Face) {
 
 function oscillators({ patch: p, tick, change }: Face) {
   return html`<div style="flex:1.15 1 205px;min-width:0;display:grid;gap:5px">
-    ${letters.map((letter, i) => html`<div style=${`${rim};padding:5px 9px;color:${ink[i]}`}>
+    ${letters.map(
+      (letter, i) => html`<div style=${`${rim};padding:5px 9px;color:${ink[i]}`}>
       ${(['cycle', 'radius', 'phase'] as const).map((base, j) => {
         const key = base + i
         const name = ['Steps', 'Radius', 'Phase'][j]!
@@ -90,7 +103,8 @@ function oscillators({ patch: p, tick, change }: Face) {
           <span style="text-align:right">${p[key]}${unit}</span>
         </label>`
       })}
-    </div>`)}
+    </div>`,
+    )}
   </div>`
 }
 
@@ -102,8 +116,10 @@ function output({ patch: p, tick, change, targets }: Face, i: number) {
       @change=${(e: Event) => change({ [key + i]: value(e) })}>
       ${options.map((option, index) => html`<option value=${index} .selected=${index === p[key + i]}>${option}</option>`)}
     </select>`
-  const line = Array.from({ length: 97 }, (_, n) =>
-    `${n * 2},${(27 - signal(p, tick + n / 6 - 16, i) * 24).toFixed(1)}`).join(' ')
+  const line = Array.from(
+    { length: 97 },
+    (_, n) => `${n * 2},${(27 - signal(p, tick + n / 6 - 16, i) * 24).toFixed(1)}`,
+  ).join(' ')
   const current = signal(p, tick, i)
   const target = targets[i]
   return html`<div style=${`${rim};padding:7px;min-width:0;display:grid;gap:5px`}>

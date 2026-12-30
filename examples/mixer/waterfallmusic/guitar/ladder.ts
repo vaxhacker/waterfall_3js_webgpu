@@ -21,7 +21,7 @@ export function solveLadder({ steps }: Ladder, rate: number): Matrix {
       zc = c ? 1 / (2 * rate * c) : 0
     return { g: 1 / (r + zl + zc), zl, zc, il: l ? size++ : 0, ic: c ? size++ : 0 }
   }
-  const stages = steps.map((s) => ({ feed: s.feed.map(arm), ground: s.ground.map(arm) })).reverse()
+  const stages = steps.map(s => ({ feed: s.feed.map(arm), ground: s.ground.map(arm) })).reverse()
   const values = new Float64Array(size * size)
   for (let col = 0; col < size; col++) {
     const history = (a: ReturnType<typeof arm>) => (col === 0 ? 0 : +(a.il === col) + +(a.ic === col))

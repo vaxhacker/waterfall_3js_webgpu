@@ -7,7 +7,6 @@ export interface Hit {
   /** These overrides belong to this hit and never change the track settings. */
   padOverride?: number
   kitOverride?: number
-  channelOverride?: number
   /** Start and duration in straight sixteenth notes. The host applies swing. */
   at: number
   length: number

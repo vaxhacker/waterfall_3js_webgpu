@@ -5,11 +5,11 @@ import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 /** The display and audio thread use the same curve. Position is linear from DC to Nyquist.
  * The pivot bends each repeated ramp. Snap rounds delay, not the frequency axis. */
 export function delaySteps(p: Patch, position: number, step: number) {
-  const phase = p.phase! / 100 + Math.floor(step) * p.travel! / 100
-  const x = ((Math.min(position, 0.999999) * p.sections! + phase) % 1 + 1) % 1
+  const phase = p.phase! / 100 + (Math.floor(step) * p.travel!) / 100
+  const x = (((Math.min(position, 0.999999) * p.sections! + phase) % 1) + 1) % 1
   const pivot = p.pivot! / 100
   const bend = x < pivot ? x / (2 * pivot) : 0.5 + (x - pivot) / (2 * (1 - pivot))
-  const fraction = 0.5 + (bend - 0.5) * p.tilt! / 100
+  const fraction = 0.5 + ((bend - 0.5) * p.tilt!) / 100
   const delay = p.depth! * fraction
   const grid = [0, 0.25, 0.5, 1][p.snap!]!
   return p.pre! + (grid ? Math.round(delay / grid) * grid : delay)
@@ -18,28 +18,38 @@ export function delaySteps(p: Patch, position: number, step: number) {
 /** Stereo weighted overlap-add. A single complex transform carries two real streams.
  * Give positive and negative frequency partners exactly the same delay and feedback
  * so the two channels never bleed into one another. */
-export function prismKernel(
-  rate: number, fft: typeof fourier, curve: typeof delaySteps,
-) {
-  let size = 0, hop = 0, count = 0, head = 0, cursor = 0, written = 0
+export function prismKernel(rate: number, fft: typeof fourier, curve: typeof delaySteps) {
+  let size = 0,
+    hop = 0,
+    count = 0,
+    head = 0,
+    cursor = 0,
+    written = 0
   let transform: ReturnType<typeof fourier>
   let re: Float64Array, im: Float64Array, window: Float64Array
   let left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array
   let history: Float32Array, ages: Uint32Array
-  let patch: Patch, sixteenth = 0, step = 0, dirty = true
-  let held = false, eighth = 1, loop = 0, read = 0, oldest = 0
+  let patch: Patch,
+    sixteenth = 0,
+    step = 0,
+    dirty = true
+  let held = false,
+    eighth = 1,
+    loop = 0,
+    read = 0,
+    oldest = 0
   const pulses: { time: number; step: number }[] = []
   function setup(n: number) {
     size = n
     hop = n / 2
     // Eight sixteenths and a frozen eighth fit at 30 BPM. Longer times saturate.
-    count = Math.ceil(5 * rate / hop) + 2
+    count = Math.ceil((5 * rate) / hop) + 2
     history = new Float32Array(2 * size * count)
     ages = new Uint32Array(hop + 1)
     transform = fft(size)
     re = new Float64Array(size)
     im = new Float64Array(size)
-    window = Float64Array.from({ length: size }, (_, i) => Math.sin(Math.PI * (i + 0.5) / size))
+    window = Float64Array.from({ length: size }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / size))
     left = new Float32Array(size)
     right = new Float32Array(size)
     outL = new Float32Array(size)
@@ -52,7 +62,7 @@ export function prismKernel(
     const n = 256 << values.size!
     if (n !== size) setup(n)
     patch = values
-    sixteenth = rate * 15 / (tempo * hop)
+    sixteenth = (rate * 15) / (tempo * hop)
     dirty = true
   }
 
@@ -93,7 +103,8 @@ export function prismKernel(
       const age = ages[i <= hop ? i : size - i]!
       const from = 2 * (((at - age) % count) * size + i)
       const to = 2 * (head * size + i)
-      const a = history[from]!, b = history[from + 1]!
+      const a = history[from]!,
+        b = history[from + 1]!
       if (!held) {
         // A zero-length delay has no recirculation path.
         history[to] = re[i]! + (age ? a * feedback : 0)
@@ -125,8 +136,11 @@ export function prismKernel(
   }
 
   function process(
-    l: Float32Array | undefined, r: Float32Array | undefined,
-    a: Float32Array, b: Float32Array, start: number,
+    l: Float32Array | undefined,
+    r: Float32Array | undefined,
+    a: Float32Array,
+    b: Float32Array,
+    start: number,
   ) {
     if (!size) return
     for (let i = 0; i < a.length; i++) {
@@ -173,7 +187,9 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
   const input = ctx.createGain()
   let live: AudioWorkletNode | undefined, offline: ScriptProcessorNode | undefined
   let dsp: ReturnType<typeof prismKernel> | undefined
-  let last: Patch | undefined, bpm = 0, closed = false
+  let last: Patch | undefined,
+    bpm = 0,
+    closed = false
   const pending: { time: number; step: number }[] = []
   function fallback() {
     if (closed) return
@@ -184,22 +200,31 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
     for (const p of pending.splice(0)) kernel.pulse(p.time, p.step)
     offline = ctx.createScriptProcessor(1024, 2, 2)
     offline.onaudioprocess = e => {
-      const from = e.inputBuffer, to = e.outputBuffer
-      kernel.process(from.getChannelData(0), from.getChannelData(1),
-        to.getChannelData(0), to.getChannelData(1), e.playbackTime - from.length / ctx.sampleRate)
+      const from = e.inputBuffer,
+        to = e.outputBuffer
+      kernel.process(
+        from.getChannelData(0),
+        from.getChannelData(1),
+        to.getChannelData(0),
+        to.getChannelData(1),
+        e.playbackTime - from.length / ctx.sampleRate,
+      )
     }
     input.connect(offline)
     offline.connect(output)
   }
   if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else void load(ctx).then(() => {
-    if (closed) return
-    live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
-    if (last) live.port.postMessage({ patch: last, tempo: bpm })
-    for (const p of pending.splice(0)) live.port.postMessage(p)
-    input.connect(live)
-    live.connect(output)
-  }).catch(fallback)
+  else
+    void load(ctx)
+      .then(() => {
+        if (closed) return
+        live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
+        if (last) live.port.postMessage({ patch: last, tempo: bpm })
+        for (const p of pending.splice(0)) live.port.postMessage(p)
+        input.connect(live)
+        live.connect(output)
+      })
+      .catch(fallback)
   return {
     input,
     update(p, _root, tempo) {
@@ -233,22 +258,51 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
 }
 
 const defaults = {
-  size: 2, pre: 0.25, depth: 3, feedback: 37, sections: 1, phase: 0, travel: 0, snap: 0,
-  tilt: 86, pivot: 47, freeze: 0, omit: 0,
+  size: 2,
+  pre: 0.25,
+  depth: 3,
+  feedback: 37,
+  sections: 1,
+  phase: 0,
+  travel: 0,
+  snap: 0,
+  tilt: 86,
+  pivot: 47,
+  freeze: 0,
+  omit: 0,
 }
 
 export const device: Module = {
-  id: 'prismist', title: 'Prismist', kind: 'effect', accent: '#61dafa',
+  id: 'prismist',
+  title: 'Prismist',
+  kind: 'effect',
+  accent: '#61dafa',
   help: 'A spectral delay spreads echoes across frequency bands and freezes a short slice of history.',
   dials: [
-    { key: 'size', label: 'FFT size', value: defaults.size, min: 0, max: 3, step: 1, choices: ['256','512','1024','2048'] },
+    {
+      key: 'size',
+      label: 'FFT size',
+      value: defaults.size,
+      min: 0,
+      max: 3,
+      step: 1,
+      choices: ['256', '512', '1024', '2048'],
+    },
     { key: 'pre', label: 'Predelay', value: defaults.pre, min: 0, max: 2, step: 0.25, unit: ' steps' },
     { key: 'depth', label: 'Depth', value: defaults.depth, min: 0, max: 6, step: 0.25, unit: ' steps' },
     { key: 'feedback', label: 'Feedback', value: defaults.feedback, min: 0, max: 88, step: 1, unit: '%' },
     { key: 'sections', label: 'Sections', value: defaults.sections, min: 1, max: 8, step: 1 },
     { key: 'phase', label: 'Phase', value: defaults.phase, min: 0, max: 100, step: 1, unit: '%' },
     { key: 'travel', label: 'Phase per step', value: defaults.travel, min: -25, max: 25, step: 1, unit: '%' },
-    { key: 'snap', label: 'Round delays', value: defaults.snap, min: 0, max: 3, step: 1, choices: ['Free','¼ step','½ step','1 step'] },
+    {
+      key: 'snap',
+      label: 'Round delays',
+      value: defaults.snap,
+      min: 0,
+      max: 3,
+      step: 1,
+      choices: ['Free', '¼ step', '½ step', '1 step'],
+    },
     { key: 'tilt', label: 'Tilt', value: defaults.tilt, min: -100, max: 100, step: 1, hidden: true },
     { key: 'pivot', label: 'Pivot', value: defaults.pivot, min: 5, max: 95, step: 1, hidden: true },
     { key: 'freeze', label: 'Freeze', value: defaults.freeze, min: 0, max: 1, step: 1, hidden: true },
@@ -256,9 +310,39 @@ export const device: Module = {
   ],
   presets: [
     { name: 'First light', patch: defaults },
-    { name: 'Descending steps', patch: { ...defaults, size: 1, pre: 0, depth: 5, snap: 3, sections: 3, tilt: -100, pivot: 38, feedback: 52, omit: 1 } },
-    { name: 'Polar drift', patch: { ...defaults, size: 3, pre: 1, depth: 1.5, sections: 5, travel: -5, pivot: 79, phase: 20, feedback: 64 } },
-    { name: 'Rain glass', patch: { ...defaults, size: 0, pre: 0, depth: 0.5, sections: 8, tilt: 97, pivot: 13, feedback: 24 } },
+    {
+      name: 'Descending steps',
+      patch: {
+        ...defaults,
+        size: 1,
+        pre: 0,
+        depth: 5,
+        snap: 3,
+        sections: 3,
+        tilt: -100,
+        pivot: 38,
+        feedback: 52,
+        omit: 1,
+      },
+    },
+    {
+      name: 'Polar drift',
+      patch: {
+        ...defaults,
+        size: 3,
+        pre: 1,
+        depth: 1.5,
+        sections: 5,
+        travel: -5,
+        pivot: 79,
+        phase: 20,
+        feedback: 64,
+      },
+    },
+    {
+      name: 'Rain glass',
+      patch: { ...defaults, size: 0, pre: 0, depth: 0.5, sections: 8, tilt: 97, pivot: 13, feedback: 24 },
+    },
   ],
   create,
 }

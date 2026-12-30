@@ -162,11 +162,10 @@ function voiceAddress(used: Set<number>, lane: number, at: number, pitch: number
 }
 const origin = Symbol('lane voice')
 type OwnedHit = Hit & LocalVoice & { [origin]?: number }
-type Voiced = TapNote & LocalVoice & { voice: number; channelOverride?: number }
+type Voiced = TapNote & LocalVoice & { voice: number }
 interface Lane {
   pre: Voiced[]
   post: Voiced[]
-  addressed?: Map<number, Voiced[]>
 }
 function localVoice({ padOverride, kitOverride }: LocalVoice): LocalVoice | undefined {
   if (padOverride === undefined && kitOverride === undefined) return
@@ -848,11 +847,8 @@ export class StepSequence extends EventTarget {
     if (output.mute || (!output.solo && this.outputs.some(t => t.solo))) return false
     if (input && destination === undefined) return true
     const plan = this.plan()
-    const targets = this.addressed(n, plan)
     if (destination !== undefined) {
-      const routed = targets
-        ? targets.has(destination)
-        : this.primary(n) === destination || layers.includes(destination)
+      const routed = this.primary(n) === destination || layers.includes(destination)
       if (!routed) return false
       if (input) return true
     } else if (plan.soloPath) return this.soloTracks().has(n)
@@ -862,7 +858,7 @@ export class StepSequence extends EventTarget {
       return !part.mute && (!solo || part.solo)
     }
     if (destination !== undefined) return audible(destination)
-    return targets ? [...targets.keys()].some(audible) : audible(this.primary(n)) || layers.some(audible)
+    return audible(this.primary(n)) || layers.some(audible)
   }
   protected onset(_track: number, step: number) {
     return step
@@ -946,14 +942,12 @@ export class StepSequence extends EventTarget {
       start: number,
       end: number,
       local?: LocalVoice,
-      receiver?: number,
     ) => {
       const note = key + track.transpose
       const velocity = Math.min(127, Math.round((level * track.velocityScale) / 100))
       if (!velocity || note < 0 || note > 127 || end <= start) return
       const hit: Voiced = { voice, note, velocity, start, end }
       if (local) Object.assign(hit, localVoice(local))
-      if (receiver !== undefined) hit.channelOverride = integer(receiver, 1, channelNumbers.length)
       notes.push(hit)
     }
     if (feed && this.monitoring(i + 1)) {
@@ -986,7 +980,6 @@ export class StepSequence extends EventTarget {
             (offset + this.generatorOnset(hit.at)) * tick,
             (offset + this.generatorOnset(hit.at + hit.length)) * tick,
             hit,
-            hit.channelOverride,
           )
         }
       }
@@ -1010,30 +1003,8 @@ export class StepSequence extends EventTarget {
             return hit ? [{ ...source, ...hit }] : []
           })
     const lane: Lane = { pre, post }
-    if (post.some(hit => hit.channelOverride !== undefined)) {
-      // A head's explicit receiver replaces the track route for that hit.
-      // PX layers and unaddressed notes still follow the ordinary outputs.
-      const ordinary = [this.outputs[i]!.channel, ...this.layers[i]!]
-      const targets = new Map<number, Voiced[]>()
-      for (const hit of post) {
-        const channels = hit.channelOverride === undefined ? ordinary : [hit.channelOverride]
-        for (const ch of channels) {
-          const row = targets.get(ch)
-          if (row) row.push(hit)
-          else targets.set(ch, [hit])
-        }
-      }
-      lane.addressed = targets
-    }
     plan.tracks.set(track, lane)
     return lane
-  }
-  // Only a self-contained generator can add destinations. Never pull an
-  // arbitrary monitored input while discovering the sources of a channel.
-  private addressed(track: number, plan: EventPlan) {
-    const i = track - 1
-    if (!this.sources[i]!.active || this.routes[i]!.take?.active || this.monitoring(track)) return
-    return this.lane(track, plan).addressed
   }
   /** Stable ownership across parallel paths, even if a preceding note disappears. */
   private copies(incoming: Voiced[], slots: Map<number, number>, base: number, i: number, plan: EventPlan) {
@@ -1100,9 +1071,7 @@ export class StepSequence extends EventTarget {
       if (channels.has(n) || (!pre && this.parts[n - 1]!.mute)) return
       channels.add(n)
       for (const source of channelNumbers) {
-        const targets = this.addressed(source, plan)
-        if (targets ? targets.has(n) : this.primary(source) === n || this.layers[source - 1]!.includes(n))
-          track(source)
+        if (this.primary(source) === n || this.layers[source - 1]!.includes(n)) track(source)
         if (this.sendTo(source) === n) channel(source)
       }
     }
@@ -1132,8 +1101,6 @@ export class StepSequence extends EventTarget {
         return []
       // A mixer input belongs to the receiving strip even when its local PX
       // pattern is assigned elsewhere. Preserve old PX-level subscriptions.
-      const targets = this.addressed(track, plan)
-      if (targets) return targets.get(n) ?? []
       if (this.primary(track) !== n && !this.layers[i]!.includes(n)) return []
       const notes = this.lane(track, plan).post
       if (!monitored || track !== n) return notes

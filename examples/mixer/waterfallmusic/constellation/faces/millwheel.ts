@@ -3,14 +3,19 @@ import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
-  frequency, position, resonance, shift, slots, type Lane,
+  frequency,
+  position,
+  resonance,
+  shift,
+  slots,
+  type Lane,
 } from '@waterfallmusic/sdk/constellation/millwheel'
 
 const number = (i: number) => String(i + 1).padStart(2, '0')
 const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v))
-const limit = (lane: Lane) => lane === 'cut' ? 1000 : 100
-const reading = (lane: Lane, v: number) => lane === 'cut' ? Math.round(frequency(v)) + ' Hz'
-  : 'Q ' + resonance(v).toFixed(2)
+const limit = (lane: Lane) => (lane === 'cut' ? 1000 : 100)
+const reading = (lane: Lane, v: number) =>
+  lane === 'cut' ? Math.round(frequency(v)) + ' Hz' : 'Q ' + resonance(v).toFixed(2)
 const amber = '#ffc052'
 const rose = '#ff779a'
 
@@ -30,15 +35,19 @@ function wheel(index: number, rotation: number) {
       <circle r="58" fill="#130e15" stroke="#9b6549"/>
       <circle r="54" fill="url(#mw-heat)"/>
       <g transform=${`rotate(${rotation})`}>
-        ${slots.map(i => svg`<g transform=${`rotate(${i * 22.5})`}>
+        ${slots.map(
+          i => svg`<g transform=${`rotate(${i * 22.5})`}>
           <path d="M-6 -46L-5 -54H5L7 -46" fill="url(#mw-rim)"/>
           <path d="M-4 -52H4" stroke=${i ? '#ffe0a0' : '#fff'}/>
           ${i % 2 ? null : svg`<path d="M-8 -18Q5 -30 -4 -45H5Q15 -32 5 -18Z" fill="url(#mw-rim)"/>`}
-        </g>`)}
+        </g>`,
+        )}
         <circle r="44" stroke="#2f1413" stroke-width="10" fill="none"/>
         <circle r="44" stroke="url(#mw-rim)" stroke-width="7" fill="none"/>
-        ${slots.map(i => svg`<circle transform=${`rotate(${22.5 * i})`} cy="-44" r="1.65"
-          fill=${i ? '#5f3021' : '#fff8d3'} stroke=${i ? '#dc954a' : '#fff282'} stroke-width=".65"/>`)}
+        ${slots.map(
+          i => svg`<circle transform=${`rotate(${22.5 * i})`} cy="-44" r="1.65"
+          fill=${i ? '#5f3021' : '#fff8d3'} stroke=${i ? '#dc954a' : '#fff282'} stroke-width=".65"/>`,
+        )}
       </g>
       <circle r="25" fill="url(#mw-rim)"/>
       <circle r="20" fill="#20141b" stroke="#59372a" stroke-width="2"/>
@@ -49,7 +58,8 @@ function wheel(index: number, rotation: number) {
   </svg>`
 }
 
-const keycap = 'font:bold clamp(11px,2.6cqi,14px) system-ui;padding:0 2px;border-radius:4px;height:34px;' +
+const keycap =
+  'font:bold clamp(11px,2.6cqi,14px) system-ui;padding:0 2px;border-radius:4px;height:34px;' +
   'background:linear-gradient(#514440,#2f2527);box-shadow:inset 0 1px #ffedc13d,0 2px #0d090c;border-color:#826552;color:#ffe5bc'
 
 function foundry({ patch: p, tick, change }: Face) {
@@ -58,17 +68,24 @@ function foundry({ patch: p, tick, change }: Face) {
       gap:2px;align-items:center;padding:5px;background:repeating-linear-gradient(0deg,#0001 0 2px,transparent 2px 4px),
       radial-gradient(ellipse at bottom,#a44421 0%,#472b26 42%,#271d20 88%);border-bottom:2px solid #0a090a">
     <div style="display:grid;gap:6px">
-      ${['Low pass', 'Band pass'].map((name, i) => html`<button type="button" aria-pressed=${p.mode === i}
-        style=${keycap + ';display:flex;gap:3px;align-items:center;justify-content:center;' +
-          (p.mode === i ? 'background:linear-gradient(#ffe393,#f59237);color:#32160e;border-color:#ffe1a5' : '')}
+      ${['Low pass', 'Band pass'].map(
+        (name, i) => html`<button type="button" aria-pressed=${p.mode === i}
+        style=${
+          keycap +
+          ';display:flex;gap:3px;align-items:center;justify-content:center;' +
+          (p.mode === i
+            ? 'background:linear-gradient(#ffe393,#f59237);color:#32160e;border-color:#ffe1a5'
+            : '')
+        }
         @click=${() => change({ mode: i })}>
         <svg aria-hidden="true" viewBox="0 0 24 20" style="width:clamp(12px,4cqi,26px);flex:none">
           <path d=${i ? 'M1 18Q6 18 10 5Q12 -1 14 5Q17 18 23 18' : 'M1 5H9Q12 -1 15 6L23 18'}
             stroke="currentColor" stroke-width="2.6" fill="none"/>
-        </svg>${name}</button>`)}
+        </svg>${name}</button>`,
+      )}
     </div>
     <div style="height:clamp(82px,23cqi,132px);min-width:0">
-      ${wheel(index, 360 * (index + fraction) / p.length!)}
+      ${wheel(index, (360 * (index + fraction)) / p.length!)}
     </div>
     <div style="display:grid;gap:4px;text-align:center">
       <div style="background:#1d1011;box-shadow:inset 0 1px 3px #000,0 1px #ad7453;border-radius:4px;
@@ -98,14 +115,14 @@ export function stroke(lane: Lane, a: Point, b: Point) {
   const edits: Patch = {}
   const n = Math.abs(b.index - a.index)
   for (let j = n ? 1 : 0; j <= n; j++) {
-    const v = n ? a.value + (b.value - a.value) * j / n : b.value
+    const v = n ? a.value + ((b.value - a.value) * j) / n : b.value
     edits[lane + (a.index + j * Math.sign(b.index - a.index))] = Math.round(clamp(v, limit(lane)))
   }
   return edits
 }
 
 function column(event: PointerEvent, box: DOMRect) {
-  return clamp(Math.floor((event.clientX - box.left) / box.width * 16), 15)
+  return clamp(Math.floor(((event.clientX - box.left) / box.width) * 16), 15)
 }
 
 function lengthStrip({ patch: p, change }: Face, index: number) {
@@ -122,8 +139,14 @@ function lengthStrip({ patch: p, change }: Face, index: number) {
   const key = (e: KeyboardEvent) => {
     const value = p.length!
     const next: Record<string, number> = {
-      ArrowRight: value + 1, ArrowLeft: value - 1, ArrowUp: value + 1, ArrowDown: value - 1,
-      Home: 1, End: 16, PageUp: value + 4, PageDown: value - 4,
+      ArrowRight: value + 1,
+      ArrowLeft: value - 1,
+      ArrowUp: value + 1,
+      ArrowDown: value - 1,
+      Home: 1,
+      End: 16,
+      PageUp: value + 4,
+      PageDown: value - 4,
     }
     if (!Object.hasOwn(next, e.key)) return
     e.preventDefault()
@@ -144,8 +167,12 @@ function lengthStrip({ patch: p, change }: Face, index: number) {
         color:${color};background:linear-gradient(#fff2,transparent 40%,#0002),${fill};
         border-right:1px solid #150f10;box-shadow:inset 0 1px #fff2,inset 0 -2px #0005`}>
         ${i + 1}
-        ${last ? html`<span aria-hidden="true" style="position:absolute;inset:2px -1px 2px auto;width:45%;
-          border:2px solid ${index === i ? '#612e18' : '#ffd177'};border-left:0;border-right-width:clamp(1px,.4cqi,2px)"></span>` : null}
+        ${
+          last
+            ? html`<span aria-hidden="true" style="position:absolute;inset:2px -1px 2px auto;width:45%;
+          border:2px solid ${index === i ? '#612e18' : '#ffd177'};border-left:0;border-right-width:clamp(1px,.4cqi,2px)"></span>`
+            : null
+        }
       </span>`
     })}
   </div>`
@@ -177,8 +204,12 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
     const v = p[lane + i]!
     const delta = e.shiftKey ? max / 10 : 1
     const next: Record<string, number> = {
-      ArrowUp: v + delta, ArrowDown: v - delta, Home: 0, End: max,
-      PageUp: v + max / 10, PageDown: v - max / 10,
+      ArrowUp: v + delta,
+      ArrowDown: v - delta,
+      Home: 0,
+      End: max,
+      PageUp: v + max / 10,
+      PageDown: v - max / 10,
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       const column = clamp(i + (e.key === 'ArrowLeft' ? -1 : 1), 15)
@@ -202,8 +233,8 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
     const draw = (move: PointerEvent) => {
       if (move.pointerId !== e.pointerId) return
       const i = column(move, bounds)
-      const y = 100 * (move.clientY - bounds.top) / bounds.height
-      const point = { index: i, value: Math.round(clamp((93 - y) * max / 86, max)) }
+      const y = (100 * (move.clientY - bounds.top)) / bounds.height
+      const point = { index: i, value: Math.round(clamp(((93 - y) * max) / 86, max)) }
       if (previous?.index === i && previous.value === point.value) return
       const cell = row.children[i] as HTMLElement
       cell.focus({ preventScroll: true })
@@ -212,11 +243,15 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
       previous = point
     }
     row.addEventListener('pointermove', draw)
-    row.addEventListener('lostpointercapture', () => {
-      row.removeEventListener('pointermove', draw)
-      if (previous) (row.children[previous.index] as HTMLElement).blur()
-      inspect(row, '')
-    }, { once: true })
+    row.addEventListener(
+      'lostpointercapture',
+      () => {
+        row.removeEventListener('pointermove', draw)
+        if (previous) (row.children[previous.index] as HTMLElement).blur()
+        inspect(row, '')
+      },
+      { once: true },
+    )
     draw(e)
   }
 
@@ -238,10 +273,12 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
         </linearGradient>
       </defs>
       <rect width="512" height="100" fill="#140f14"/>
-      ${[7, 28.5, 50, 71.5, 93].map(y => svg`<path d=${`M0 ${y}H512`} stroke="#685152"
-        stroke-dasharray="3 4" opacity=".7"/>`)}
+      ${[7, 28.5, 50, 71.5, 93].map(
+        y => svg`<path d=${`M0 ${y}H512`} stroke="#685152"
+        stroke-dasharray="3 4" opacity=".7"/>`,
+      )}
       ${slots.map(i => {
-        const y = 93 - p[lane + i]! / max * 86
+        const y = 93 - (p[lane + i]! / max) * 86
         return svg`<g transform=${`translate(${i * 32} 0)`} opacity=${i < p.length! ? 1 : 0.3}>
           <rect width="32" height="100" fill=${i === index ? color : '#e2ac83'} opacity=${i === index ? 0.24 : 0.04}/>
           <path d="M0 0V100" stroke=${i % 4 ? '#34282a' : '#98765b'} stroke-width=${i % 4 ? 1 : 2}/>
@@ -256,14 +293,16 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
     </svg>
     <div role="group" aria-label=${label + ' pattern'} @pointerdown=${start}
       style="position:absolute;inset:28px 0 0;touch-action:none;display:grid;grid-template-columns:repeat(16,1fr);cursor:crosshair">
-      ${slots.map(i => html`<span role="slider" tabindex=${i ? -1 : 0} aria-orientation="vertical"
+      ${slots.map(
+        i => html`<span role="slider" tabindex=${i ? -1 : 0} aria-orientation="vertical"
         style="outline-offset:-2px" aria-label=${label + ' step ' + (i + 1) + (i < p.length! ? '' : ', outside loop')}
         aria-valuemin="0" aria-valuemax=${max} aria-valuenow=${p[lane + i]} aria-valuetext=${reading(lane, p[lane + i]!)}
         aria-description="Left and right select a step. Up and down adjust it. Page keys make larger changes."
         title=${label + ' ' + read(i, p[lane + i]!)}
         @focus=${(e: FocusEvent) => focus(i, e.currentTarget as HTMLElement)}
         @blur=${(e: FocusEvent) => inspect((e.currentTarget as HTMLElement).parentElement!, '')}
-        @keydown=${focusedKey((e: KeyboardEvent) => key(e, i))}></span>`)}
+        @keydown=${focusedKey((e: KeyboardEvent) => key(e, i))}></span>`,
+      )}
     </div>
   </div>`
 }

@@ -12,7 +12,7 @@ const wrap = (n: number) => (n - Math.floor(n)) % 1
 // Clockwise from north. Use the same ordered vertices for interpolation and drawing.
 function polygon(count: number, stride = 1, inner = 1, offset = 0): Point[] {
   return Array.from({ length: count }, (_, i) => {
-    const angle = tau * ((i * stride % count) / count + offset)
+    const angle = tau * (((i * stride) % count) / count + offset)
     const radius = i % 2 ? inner : 1
     return { x: radius * Math.sin(angle), y: radius * Math.cos(angle) }
   })
@@ -29,8 +29,23 @@ export const paths = [
   { name: 'Rose', points: polygon(16, 1, 0.42) },
 ]
 const periods = [0, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 32, 64, 128, 256]
-export const timing = ['Hold', '1/32', '1/16', '1/8', '3/16', '1/4', '3/8', '1/2', '3/4', '1 bar',
-  '2 bars', '4 bars', '8 bars', '16 bars', 'Fine']
+export const timing = [
+  'Hold',
+  '1/32',
+  '1/16',
+  '1/8',
+  '3/16',
+  '1/4',
+  '3/8',
+  '1/2',
+  '3/4',
+  '1 bar',
+  '2 bars',
+  '4 bars',
+  '8 bars',
+  '16 bars',
+  'Fine',
+]
 export const ratios = ['÷16', '÷8', '÷4', '÷2', '×1', '×2', '×4', '×8', '×16']
 
 // Each lane has two patch cords. Socket numbers are independent of the instruments
@@ -38,8 +53,12 @@ export const ratios = ['÷16', '÷8', '÷4', '÷2', '×1', '×2', '×4', '×8', 
 const controls = ['range', 'center', 'readPhase', 'spinPhase'] as const
 const names = ['Range', 'Center', 'Read phase', 'Spin phase']
 export const destinations = [
-  'Off', 'Output 1', 'Output 2', 'Output 3', 'Output 4',
-  ...lanes.flatMap(i => names.map(name => (i + 1) + ' · ' + name)),
+  'Off',
+  'Output 1',
+  'Output 2',
+  'Output 3',
+  'Output 4',
+  ...lanes.flatMap(i => names.map(name => i + 1 + ' · ' + name)),
 ]
 export function destination(key: string) {
   return destinations.findIndex((_name, i) => i >= 5 && field(i) === key)
@@ -48,10 +67,19 @@ function field(to: number) {
   return controls[(to - 5) % controls.length]! + Math.floor((to - 5) / controls.length)
 }
 
-const dial = (key: string, label: string, value: number, max = 100, step = 1): Dial =>
-  ({ key, label, min: 0, max, step, value, hidden: true })
-const choice = (key: string, label: string, value: number, choices: string[]): Dial =>
-  ({ ...dial(key, label, value, choices.length - 1), choices })
+const dial = (key: string, label: string, value: number, max = 100, step = 1): Dial => ({
+  key,
+  label,
+  min: 0,
+  max,
+  step,
+  value,
+  hidden: true,
+})
+const choice = (key: string, label: string, value: number, choices: string[]): Dial => ({
+  ...dial(key, label, value, choices.length - 1),
+  choices,
+})
 const toggle = (key: string, label: string, value = 0) => dial(key, label, value, 1)
 
 function motorDials(motor: Motor) {
@@ -75,7 +103,7 @@ function laneDials(i: number) {
     dial('range' + i, name + 'range', i < 2 ? 100 : 80),
     dial('center' + i, name + 'center', 50),
     ...motors.flatMap(m => [
-      choice(m + 'Ratio' + i, name + m + ' speed', i < 4 ? 4 : (m === 'read' ? 3 : 5), ratios),
+      choice(m + 'Ratio' + i, name + m + ' speed', i < 4 ? 4 : m === 'read' ? 3 : 5, ratios),
       dial(m + 'Phase' + i, name + m + ' phase', i < 4 ? 0 : (i - 3) * (m === 'read' ? 13 : 7)),
     ]),
     choice('a' + i, name + 'socket A', i < 4 ? i + 1 : 0, destinations),
@@ -84,9 +112,19 @@ function laneDials(i: number) {
 }
 
 const dials = [
-  choice('path', 'Path', 2, paths.map(p => p.name)),
+  choice(
+    'path',
+    'Path',
+    2,
+    paths.map(p => p.name),
+  ),
   choice('unit', 'Read interval', 1, ['Line', 'Lap']),
-  choice('lane', 'Selected lane', 0, lanes.map(i => String(i + 1))),
+  choice(
+    'lane',
+    'Selected lane',
+    0,
+    lanes.map(i => String(i + 1)),
+  ),
   ...motors.flatMap(motorDials),
   ...lanes.flatMap(laneDials),
 ]
@@ -112,7 +150,7 @@ export function retime(p: Patch, tick: number, changes: Patch) {
 }
 
 export function reset(p: Patch, tick: number, m: Motor): Patch {
-  return { [m + 'Origin']: 16 * wrap(-tick * speed(p, m) / 16), [m + 'Phase']: 0 }
+  return { [m + 'Origin']: 16 * wrap((-tick * speed(p, m)) / 16), [m + 'Phase']: 0 }
 }
 
 // Preserve 16 whole cycles across timing edits so even the slowest divider
@@ -154,9 +192,10 @@ export function sample(p: Patch, tick: number, i: number) {
 
 export function assign(p: Patch, key: string, to: number): Patch {
   const changes: Patch = {}
-  for (const i of lanes) for (const slot of slots) {
-    if (to && p[slot + i] === to) changes[slot + i] = 0
-  }
+  for (const i of lanes)
+    for (const slot of slots) {
+      if (to && p[slot + i] === to) changes[slot + i] = 0
+    }
   changes[key] = to
   return changes
 }
@@ -179,9 +218,10 @@ export function fieldAt(p: Patch, tick: number) {
   // Eight bits capture every direct and indirect dependency for one lane.
   const inputs = new Uint8Array(lanes.length)
   for (const { source, target } of cords) inputs[target] = inputs[target]! | (1 << source)
-  for (const via of lanes) for (const i of lanes) {
-    if (inputs[i]! & (1 << via)) inputs[i] = inputs[i]! | inputs[via]!
-  }
+  for (const via of lanes)
+    for (const i of lanes) {
+      if (inputs[i]! & (1 << via)) inputs[i] = inputs[i]! | inputs[via]!
+    }
   const effective = { ...p }
   const values: number[] = []
   function resolve(i: number): number {
@@ -215,12 +255,45 @@ export const device: Module = {
   dials,
   modulate,
   presets: [
-    { name: 'Four Winds', patch: { ...initial, path: 1, read: 8, readPhase: 0, spin: 0, range2: 100, range3: 100 } },
-    { name: 'Cross Deal', patch: { ...initial, path: 4, read: 4, unit: 0, spin: 10, spinReverse: 0,
-      readRatio1: 5, spinRatio1: 3, readPhase3: 25, a4: destination('range0'), b4: destination('center2') } },
-    { name: 'Velvet Tide', patch: { ...initial, path: 6, read: 14, readFine: 0.071, spin: 14, spinFine: 0.028,
-      readReverse: 1, spinRatio2: 6, readRatio3: 3, range0: 72, range1: 72,
-      a6: destination('spinPhase1'), b6: destination('readPhase3'), a7: destination('center0') } },
+    {
+      name: 'Four Winds',
+      patch: { ...initial, path: 1, read: 8, readPhase: 0, spin: 0, range2: 100, range3: 100 },
+    },
+    {
+      name: 'Cross Deal',
+      patch: {
+        ...initial,
+        path: 4,
+        read: 4,
+        unit: 0,
+        spin: 10,
+        spinReverse: 0,
+        readRatio1: 5,
+        spinRatio1: 3,
+        readPhase3: 25,
+        a4: destination('range0'),
+        b4: destination('center2'),
+      },
+    },
+    {
+      name: 'Velvet Tide',
+      patch: {
+        ...initial,
+        path: 6,
+        read: 14,
+        readFine: 0.071,
+        spin: 14,
+        spinFine: 0.028,
+        readReverse: 1,
+        spinRatio2: 6,
+        readRatio3: 3,
+        range0: 72,
+        range1: 72,
+        a6: destination('spinPhase1'),
+        b6: destination('readPhase3'),
+        a7: destination('center0'),
+      },
+    },
   ],
 }
 

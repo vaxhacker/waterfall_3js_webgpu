@@ -48,8 +48,11 @@ export function bellVoices(p: Patch, root: number, rate: number) {
       const room = Math.max(0, (ceiling - carrier) / spacing - 1)
       const index = Math.min(part ? 1.6 : 1.17, 0.1 * room ** 2)
       return {
-        channel, carrier, modulator: Math.min(spacing, ceiling),
-        deviation: spacing * index, weight: part ? 0.33 : 0.67,
+        channel,
+        carrier,
+        modulator: Math.min(spacing, ceiling),
+        deviation: spacing * index,
+        weight: part ? 0.33 : 0.67,
       }
     }),
   )
@@ -63,7 +66,14 @@ export function contour(p: Patch, start: number) {
 
 const polyphony = 8
 
-function ring(ctx: BaseAudioContext, output: AudioNode, p: Patch, root: number, start: number, level: number) {
+function ring(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  p: Patch,
+  root: number,
+  start: number,
+  level: number,
+) {
   const { peak, fade, end } = contour(p, start)
   const stereo = ctx.createChannelMerger(2)
   const amplitude = ctx.createGain()
@@ -164,8 +174,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       // Only a press raises the counter and leaves the panel alone. A program,
       // an undo or another scene restores its saved counter silently.
       const before = last
-      if (before && p.tap! > before.tap! &&
-        device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])) strike(p, root, now, 1)
+      if (
+        before &&
+        p.tap! > before.tap! &&
+        device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])
+      )
+        strike(p, root, now, 1)
       last = { ...p }
     },
     close() {
@@ -187,7 +201,16 @@ export const device: Module = {
   help: 'Tap the clock during playback to strike the bell. Spread shifts the left FM tone. The wheel moves the second voice through the five harmonics.',
   dials: [
     { key: 'harmonic', label: 'Harmonic', min: 0, max: 4, step: 1, value: 2, hidden: true },
-    { key: 'pattern', label: 'Pattern', min: 0, max: 3, step: 1, value: 1, hidden: true, choices: patterns.map(v=>v.name) },
+    {
+      key: 'pattern',
+      label: 'Pattern',
+      min: 0,
+      max: 3,
+      step: 1,
+      value: 1,
+      hidden: true,
+      choices: patterns.map(v => v.name),
+    },
     { key: 'tap', label: 'Strike', min: 0, max: 65535, step: 1, value: 0, hidden: true },
     { key: 'spread', label: 'Spread', min: 0, max: 100, step: 1, value: 18, unit: '%' },
     { key: 'attack', label: 'Attack', min: 2, max: 10002, step: 1, value: 5, unit: ' ms' },
@@ -201,23 +224,63 @@ export const device: Module = {
   presets: [
     {
       name: 'Lock keeper',
-      patch: { harmonic: 2, pattern: 1, spread: 18, attack: 5, decay: 3150,
-        wheel: 27, depth: 60, bend: 0, span: 2, transpose: 12 },
+      patch: {
+        harmonic: 2,
+        pattern: 1,
+        spread: 18,
+        attack: 5,
+        decay: 3150,
+        wheel: 27,
+        depth: 60,
+        bend: 0,
+        span: 2,
+        transpose: 12,
+      },
     },
     {
       name: 'Cut crystal',
-      patch: { harmonic: 3, pattern: 2, spread: 11, attack: 2, decay: 690,
-        wheel: 54, depth: -75, bend: 0, span: 7, transpose: 24 },
+      patch: {
+        harmonic: 3,
+        pattern: 2,
+        spread: 11,
+        attack: 2,
+        decay: 690,
+        wheel: 54,
+        depth: -75,
+        bend: 0,
+        span: 7,
+        transpose: 24,
+      },
     },
     {
       name: 'Fog choir',
-      patch: { harmonic: 0, pattern: 0, spread: 44, attack: 960, decay: 7440,
-        wheel: 63, depth: 92, bend: 0, span: 12, transpose: 7 },
+      patch: {
+        harmonic: 0,
+        pattern: 0,
+        spread: 44,
+        attack: 960,
+        decay: 7440,
+        wheel: 63,
+        depth: 92,
+        bend: 0,
+        span: 12,
+        transpose: 7,
+      },
     },
     {
       name: 'Old foundry',
-      patch: { harmonic: 4, pattern: 0, spread: 6, attack: 15, decay: 5200,
-        wheel: 19, depth: -66, bend: 0, span: 5, transpose: 0 },
+      patch: {
+        harmonic: 4,
+        pattern: 0,
+        spread: 6,
+        attack: 15,
+        decay: 5200,
+        wheel: 19,
+        depth: -66,
+        bend: 0,
+        span: 5,
+        transpose: 0,
+      },
     },
   ],
   create,

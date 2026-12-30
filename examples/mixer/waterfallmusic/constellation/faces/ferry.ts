@@ -2,7 +2,15 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  bars, rates, lanes, shapes, targets, levels, minSpan, moveBuoy, tide,
+  bars,
+  rates,
+  lanes,
+  shapes,
+  targets,
+  levels,
+  minSpan,
+  moveBuoy,
+  tide,
 } from '@waterfallmusic/sdk/constellation/ferry'
 
 const coral = '#ff896e'
@@ -25,8 +33,11 @@ function gauge(x: number, name: 'PORT' | 'STARBOARD', value: number, color: stri
     <path d="M-52 0a52 52 0 0 1 104 0" stroke=${ink} fill="none" stroke-width="9"/>
     <path d="M-52 0a52 52 0 0 1 104 0" stroke=${color} fill="none" stroke-width="5"
       pathLength="100" stroke-dasharray=${`${value * 100} 101`}/>
-    ${Array.from({ length: 21 }, (_, i) => svg`<path transform=${`rotate(${i * 9 - 90})`}
-      d=${i % 5 ? 'M0 -46v5' : 'M0 -46v11'} stroke=${ink} stroke-width=${i % 5 ? 1.5 : 3}/>`)}
+    ${Array.from(
+      { length: 21 },
+      (_, i) => svg`<path transform=${`rotate(${i * 9 - 90})`}
+      d=${i % 5 ? 'M0 -46v5' : 'M0 -46v11'} stroke=${ink} stroke-width=${i % 5 ? 1.5 : 3}/>`,
+    )}
     <g transform=${`rotate(${value * 180 - 90})`}>
       <path d="M-4 9L0 -55L4 9L0 14Z" transform="translate(1 2)" opacity=".22"/>
       <path d="M-4 9L0 -55L4 9L0 14Z" fill="#b33420" stroke="#622419"/>
@@ -41,7 +52,7 @@ function gauge(x: number, name: 'PORT' | 'STARBOARD', value: number, color: stri
 }
 
 function packet(tick: number, backward: boolean) {
-  const bob = Math.sin(tick * Math.PI / 2)
+  const bob = Math.sin((tick * Math.PI) / 2)
   return svg`<g transform="translate(260 80)">
     <path d="M-85 -3a85 74 0 0 1 170 0v54h-170Z" fill="#e8be72" stroke="#092729" stroke-width="4"/>
     <path d="M-80 -3a80 69 0 0 1 160 0v48h-160Z" fill="url(#ferry-sky)"/>
@@ -52,7 +63,7 @@ function packet(tick: number, backward: boolean) {
     <g transform=${`translate(0 ${bob * 2}) scale(${backward ? -1 : 1} 1)`} stroke-linejoin="round">
       <g fill="#fff1d4" opacity=".82">
         ${[0, 1, 2, 3, 4].map(i => {
-          const t = (i + tick / 2 % 5) % 5
+          const t = (i + ((tick / 2) % 5)) % 5
           return svg`<circle cx=${-16 - 9 * t} cy=${-37 - 4.8 * t + bob * 2}
             r=${3 + t * 1.7} opacity=${1 - t * 0.15}/>`
         })}
@@ -73,9 +84,11 @@ function packet(tick: number, backward: boolean) {
         </g>
       </g>
     </g>
-    ${[0, 1, 2].map(i => svg`<path transform=${`translate(${-79 - (i % 2) * 4} ${28 + 6 * i})`}
+    ${[0, 1, 2].map(
+      i => svg`<path transform=${`translate(${-79 - (i % 2) * 4} ${28 + 6 * i})`}
       d=${'M0 0' + 'q5 -6 10 0t10 0'.repeat(8)} stroke=${i % 2 ? '#0c4951' : '#acdcca'}
-      stroke-width="3" fill="#28535a"/>`)}
+      stroke-width="3" fill="#28535a"/>`,
+    )}
     <path d="M-84 51H84" stroke=${brass} stroke-width="5" stroke-linecap="round"/>
     <path d="M-42 64h84" stroke="#d8b76c" stroke-width="2"/>
     <path d="M0 55l7 9l-7 9l-7 -9Z" fill="#ffd285" stroke=${ink} stroke-width="2"/>
@@ -93,8 +106,14 @@ function buoy({ patch: p, change }: Face, key: 'start' | 'end') {
   const keyboard = (event: KeyboardEvent) => {
     const step = event.shiftKey ? 5 : 1
     const positions: Record<string, number> = {
-      ArrowLeft: value - step, ArrowDown: value - step, ArrowRight: value + step, ArrowUp: value + step,
-      Home: lo, End: hi, PageDown: value - 10, PageUp: value + 10,
+      ArrowLeft: value - step,
+      ArrowDown: value - step,
+      ArrowRight: value + step,
+      ArrowUp: value + step,
+      Home: lo,
+      End: hi,
+      PageDown: value - 10,
+      PageUp: value + 10,
     }
     if (!Object.hasOwn(positions, event.key)) return
     event.preventDefault()
@@ -139,7 +158,9 @@ function bridge(state: Face) {
   const end = chartX(now.end)
   const width = now.feather * 460
   const curves = (['left', 'right'] as const).map((channel, i) => {
-    const line = pair.map((v, j) => `${chartX(j / 200).toFixed(1)},${chartY(v[channel]).toFixed(1)}`).join(' ')
+    const line = pair
+      .map((v, j) => `${chartX(j / 200).toFixed(1)},${chartY(v[channel]).toFixed(1)}`)
+      .join(' ')
     return svg`<polyline points=${line} stroke=${colors[i]} fill="none" stroke-width=${i ? 4 : 6}
       stroke-dasharray=${i ? '9 8' : 'none'} stroke-linejoin="round" stroke-linecap="round"/>`
   })
@@ -169,19 +190,33 @@ function bridge(state: Face) {
       ${gauge(87, 'PORT', gain.left, coral)}
       ${gauge(433, 'STARBOARD', gain.right, mint)}
       <rect x="15" y="158" width="490" height="132" rx="17" fill="#081d22" stroke=${brass} stroke-width="4"/>
-      ${Array.from({ length: 17 }, (_, i) => svg`<path d=${`M${chartX(i / 16)} 169v112`}
-        stroke=${i % 4 ? '#1b383d' : '#365559'} stroke-width="1.5"/>`)}
-      ${[0, 0.25, 0.5, 0.75, 1].map(n => svg`<path d=${`M30 ${chartY(n)}h460`}
-        stroke=${n === 0.5 ? '#547673' : '#254448'} stroke-width="1.5"/>`)}
-      ${[[30, start - 30], [end, 490 - end]].map(([at, w]) => svg`
-        <rect x=${at} y="169" width=${Math.max(0, w!)} height="112" fill="url(#ferry-dock)"/>`)}
-      ${[start, end - width].map(at => svg`<rect x=${at} y="169" width=${width}
-        height="112" fill="#fcc670" opacity=".12"/>`)}
+      ${Array.from(
+        { length: 17 },
+        (_, i) => svg`<path d=${`M${chartX(i / 16)} 169v112`}
+        stroke=${i % 4 ? '#1b383d' : '#365559'} stroke-width="1.5"/>`,
+      )}
+      ${[0, 0.25, 0.5, 0.75, 1].map(
+        n => svg`<path d=${`M30 ${chartY(n)}h460`}
+        stroke=${n === 0.5 ? '#547673' : '#254448'} stroke-width="1.5"/>`,
+      )}
+      ${[
+        [30, start - 30],
+        [end, 490 - end],
+      ].map(
+        ([at, w]) => svg`
+        <rect x=${at} y="169" width=${Math.max(0, w!)} height="112" fill="url(#ferry-dock)"/>`,
+      )}
+      ${[start, end - width].map(
+        at => svg`<rect x=${at} y="169" width=${width}
+        height="112" fill="#fcc670" opacity=".12"/>`,
+      )}
       ${curves}
       <path d=${`M${x} 164v119`} stroke="#fff4d0" stroke-width="2.5"/>
       <path transform=${`translate(${x} 164)`} d="M-8 0h16L0 10Z" fill=${cream}/>
-      ${[gain.left, gain.right].map((g, i) => svg`<circle cx=${x} cy=${chartY(g)} r=${i ? 5 : 8}
-        stroke="#102025" stroke-width="2" fill=${colors[i]}/>`)}
+      ${[gain.left, gain.right].map(
+        (g, i) => svg`<circle cx=${x} cy=${chartY(g)} r=${i ? 5 : 8}
+        stroke="#102025" stroke-width="2" fill=${colors[i]}/>`,
+      )}
       <path d="M28 305h464" stroke="#071c21" stroke-width="8" stroke-linecap="round"/>
       <path d=${`M${start} 305H${end}`} stroke="#e3b76c" stroke-width="4"/>
     </g>
@@ -192,14 +227,17 @@ function bridge(state: Face) {
 const inset = 'border:1px solid #80978b;color:#ffedc2;background:#0b2529;box-shadow:inset 0 2px 3px #0006'
 const caption = 'font:bold 11px/1.25 system-ui,sans-serif;color:#ffebbe'
 const rows = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px'
-const keycap = 'font:bold clamp(11px,2.3cqi,13px)/1.15 system-ui,sans-serif;min-height:36px;padding:4px 1px;white-space:normal;border-radius:5px;border:1px solid #102321;box-shadow:inset 0 1px 0 #fff5,inset 0 -3px #0004,0 2px 2px #0007'
+const keycap =
+  'font:bold clamp(11px,2.3cqi,13px)/1.15 system-ui,sans-serif;min-height:36px;padding:4px 1px;white-space:normal;border-radius:5px;border:1px solid #102321;box-shadow:inset 0 1px 0 #fff5,inset 0 -3px #0004,0 2px 2px #0007'
 
 function select(state: Face, key: string, label: string, options: string[]) {
   return html`<select aria-label=${label} style=${`${inset};width:100%;font-size:12px;padding:3px 1px`}
     @change=${(e: Event) => state.change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-    ${options.map((name, i) => html`<option value=${i} .selected=${i === state.patch[key]} title=${name}>
+    ${options.map(
+      (name, i) => html`<option value=${i} .selected=${i === state.patch[key]} title=${name}>
       ${name.replace(' triplet', ' T').replace(' dotted', ' D')}
-    </option>`)}
+    </option>`,
+    )}
   </select>`
 }
 

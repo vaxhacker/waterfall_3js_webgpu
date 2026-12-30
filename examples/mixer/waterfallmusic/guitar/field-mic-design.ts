@@ -3,25 +3,168 @@ import { defineDials } from '@waterfallmusic/sdk/constellation/dials'
 
 export const capsules = [
   { name: 'Off', group: 'Empty', pattern: 'off', body: 0, air: 0, cut: 0, top: 0, focus: 0, width: 0 },
-  { name: 'Broad ribbon', group: 'Vintage', pattern: 'eight', body: 2.1, air: -4, cut: 44, top: 12300, focus: 0.75, width: 0.84 },
-  { name: 'Studio valve', group: 'Vintage', pattern: 'heart', body: 1.9, air: 1.4, cut: 63, top: 15100, focus: 0.56, width: 1.04 },
-  { name: 'Radio desk', group: 'Vintage', pattern: 'dynamic', body: -0.3, air: -2, cut: 133, top: 7450, focus: 0.78, width: 0.62 },
-  { name: 'Silver pencil', group: 'Vintage', pattern: 'heart', body: -1.4, air: 2.9, cut: 79, top: 15900, focus: 0.67, width: 0.92 },
-  { name: 'Studio condenser', group: 'Modern', pattern: 'heart', body: 0.4, air: 0.8, cut: 36, top: 19100, focus: 0.6, width: 1 },
-  { name: 'Long shotgun', group: 'Modern', pattern: 'beam', body: -1, air: 2.1, cut: 85, top: 16600, focus: 0.95, width: 0.52 },
-  { name: 'Quiet omni', group: 'Modern', pattern: 'omni', body: 0, air: 0, cut: 25, top: 19100, focus: 0, width: 1 },
-  { name: 'Wide pair', group: 'Modern', pattern: 'pair', body: -0.5, air: 1.3, cut: 46, top: 18300, focus: 0.42, width: 1.27 },
-  { name: '360° array', group: 'Spatial', pattern: 'sphere', body: 0, air: 0, cut: 26, top: 19000, focus: 0, width: 1.08 },
-  { name: 'Hydrophone', group: 'Special', pattern: 'water', body: 3.4, air: -6, cut: 39, top: 2840, focus: 0, width: 0.75 },
-  { name: 'Rock contact', group: 'Special', pattern: 'rock', body: 4.4, air: -7, cut: 92, top: 1870, focus: 0, width: 0.37 },
-  { name: 'Headphone pair', group: 'Spatial', pattern: 'pair', body: 0.7, air: 1.7, cut: 45, top: 17400, focus: 0.25, width: 1.3 },
-  { name: 'Parabolic dish', group: 'Special', pattern: 'dish', body: -3, air: 3.6, cut: 320, top: 12000, focus: 0.985, width: 0.32 },
+  {
+    name: 'Broad ribbon',
+    group: 'Vintage',
+    pattern: 'eight',
+    body: 2.1,
+    air: -4,
+    cut: 44,
+    top: 12300,
+    focus: 0.75,
+    width: 0.84,
+  },
+  {
+    name: 'Studio valve',
+    group: 'Vintage',
+    pattern: 'heart',
+    body: 1.9,
+    air: 1.4,
+    cut: 63,
+    top: 15100,
+    focus: 0.56,
+    width: 1.04,
+  },
+  {
+    name: 'Radio desk',
+    group: 'Vintage',
+    pattern: 'dynamic',
+    body: -0.3,
+    air: -2,
+    cut: 133,
+    top: 7450,
+    focus: 0.78,
+    width: 0.62,
+  },
+  {
+    name: 'Silver pencil',
+    group: 'Vintage',
+    pattern: 'heart',
+    body: -1.4,
+    air: 2.9,
+    cut: 79,
+    top: 15900,
+    focus: 0.67,
+    width: 0.92,
+  },
+  {
+    name: 'Studio condenser',
+    group: 'Modern',
+    pattern: 'heart',
+    body: 0.4,
+    air: 0.8,
+    cut: 36,
+    top: 19100,
+    focus: 0.6,
+    width: 1,
+  },
+  {
+    name: 'Long shotgun',
+    group: 'Modern',
+    pattern: 'beam',
+    body: -1,
+    air: 2.1,
+    cut: 85,
+    top: 16600,
+    focus: 0.95,
+    width: 0.52,
+  },
+  {
+    name: 'Quiet omni',
+    group: 'Modern',
+    pattern: 'omni',
+    body: 0,
+    air: 0,
+    cut: 25,
+    top: 19100,
+    focus: 0,
+    width: 1,
+  },
+  {
+    name: 'Wide pair',
+    group: 'Modern',
+    pattern: 'pair',
+    body: -0.5,
+    air: 1.3,
+    cut: 46,
+    top: 18300,
+    focus: 0.42,
+    width: 1.27,
+  },
+  {
+    name: '360° array',
+    group: 'Spatial',
+    pattern: 'sphere',
+    body: 0,
+    air: 0,
+    cut: 26,
+    top: 19000,
+    focus: 0,
+    width: 1.08,
+  },
+  {
+    name: 'Hydrophone',
+    group: 'Special',
+    pattern: 'water',
+    body: 3.4,
+    air: -6,
+    cut: 39,
+    top: 2840,
+    focus: 0,
+    width: 0.75,
+  },
+  {
+    name: 'Rock contact',
+    group: 'Special',
+    pattern: 'rock',
+    body: 4.4,
+    air: -7,
+    cut: 92,
+    top: 1870,
+    focus: 0,
+    width: 0.37,
+  },
+  {
+    name: 'Headphone pair',
+    group: 'Spatial',
+    pattern: 'pair',
+    body: 0.7,
+    air: 1.7,
+    cut: 45,
+    top: 17400,
+    focus: 0.25,
+    width: 1.3,
+  },
+  {
+    name: 'Parabolic dish',
+    group: 'Special',
+    pattern: 'dish',
+    body: -3,
+    air: 3.6,
+    cut: 320,
+    top: 12000,
+    focus: 0.985,
+    width: 0.32,
+  },
 ] as const
 
 export const stands = [1, 2, 3, 4, 5, 6, 7, 8] as const
 export type Stand = (typeof stands)[number]
 export const tracks = ['Room', 'Middle', 'Close'] as const
-export const parts = ['Model', 'Rail', 'Across', 'Depth', 'Height', 'Aim', 'Tilt', 'Pan', 'Width', 'Level', 'Send', 'Mute'] as const
+export const parts = [
+  'Model',
+  'Rail',
+  'Across',
+  'Depth',
+  'Height',
+  'Aim',
+  'Tilt',
+  'Pan',
+  'Width',
+  'Level',
+  'Send',
+  'Mute',
+] as const
 export type Part = (typeof parts)[number]
 export const micKey = <N extends Stand, K extends Part>(n: N, part: K) => `audioFieldMic${n}${part}` as const
 type Dial = readonly [number, string, number, number, number, string, string]
@@ -40,10 +183,19 @@ const perMic = {
   Mute: [0, 'mute', 0, 1, 1, '', 'Silence this channel in the mix.'],
 } as const satisfies Record<Part, Dial>
 const channels = {} as Record<`audioFieldMic${Stand}${Part}`, Dial>
-for (const n of stands) for (const part of parts) {
-  const [value, name, low, high, step, unit, help] = perMic[part]
-  channels[micKey(n, part)] = [n === 1 && part === 'Model' ? 5 : value, `Mic ${n} ${name}`, low, high, step, unit, help]
-}
+for (const n of stands)
+  for (const part of parts) {
+    const [value, name, low, high, step, unit, help] = perMic[part]
+    channels[micKey(n, part)] = [
+      n === 1 && part === 'Model' ? 5 : value,
+      `Mic ${n} ${name}`,
+      low,
+      high,
+      step,
+      unit,
+      help,
+    ]
+  }
 
 export const fieldMics = defineDials({
   audioFieldRigListen: [0, 'Listen to mic', 0, 8, 1, '', 'Hear one mic, or choose zero to hear the mix.'],
@@ -53,13 +205,15 @@ export type FieldMix = typeof fieldMics.defaults
 
 const unit = (n: number) => Math.max(0, Math.min(n, 1))
 export const centre = (rail: number, x: number) =>
-  rail === 2 ? .84 + .045 * Math.sin(2 * Math.PI * x)
-    : rail === 1 ? .5 - .052 * Math.cos(2 * Math.PI * x)
-      : .13 + .068 * Math.sin(Math.PI * x)
+  rail === 2
+    ? 0.84 + 0.045 * Math.sin(2 * Math.PI * x)
+    : rail === 1
+      ? 0.5 - 0.052 * Math.cos(2 * Math.PI * x)
+      : 0.13 + 0.068 * Math.sin(Math.PI * x)
 export function placement(s: FieldMix, n: Stand) {
   const x = unit(s[micKey(n, 'Across')] / 100)
   const rail = Math.round(s[micKey(n, 'Rail')])
-  const depth = unit(centre(rail, x) + .145 * s[micKey(n, 'Depth')] / 100)
+  const depth = unit(centre(rail, x) + (0.145 * s[micKey(n, 'Depth')]) / 100)
   return { x, depth, height: s[micKey(n, 'Height')] / 100, rail }
 }
 export function moveMic(n: Stand, side: number, distance: number, was: number) {
@@ -70,12 +224,12 @@ export function moveMic(n: Stand, side: number, distance: number, was: number) {
     // Moving ε past the midpoint shortens one distance by ε and lengthens the
     // other by ε. A .04 advantage requires .02 travel either way. At x = .5 the
     // midpoint is .375. The pointer must pass .395 going out and .355 coming back.
-    if (Math.abs(d - centre(r, x)) + .04 < Math.abs(d - centre(best, x))) best = r
+    if (Math.abs(d - centre(r, x)) + 0.04 < Math.abs(d - centre(best, x))) best = r
   }
   return {
     [micKey(n, 'Rail')]: best,
     [micKey(n, 'Across')]: Math.round(100 * x),
-    [micKey(n, 'Depth')]: Math.round(100 * Math.max(-1, Math.min(1, (d - centre(best, x)) / .145))),
+    [micKey(n, 'Depth')]: Math.round(100 * Math.max(-1, Math.min(1, (d - centre(best, x)) / 0.145))),
   }
 }
 
@@ -87,7 +241,7 @@ export function nudgeMic(s: FieldMix, n: Stand, dx: number, dy: number) {
   const neighbour = p.rail + direction
   const depth = p.depth + dy / 80
   if (direction * s[micKey(n, 'Depth')] >= 100 && neighbour >= 0 && neighbour < tracks.length) {
-    const edge = centre(neighbour, p.x) - direction * .145
+    const edge = centre(neighbour, p.x) - direction * 0.145
     return moveMic(n, p.x, direction > 0 ? Math.max(depth, edge) : Math.min(depth, edge), neighbour)
   }
   return moveMic(n, p.x + dx / 100, depth, p.rail)
@@ -100,9 +254,14 @@ export function standMic(s: FieldMix, n: Stand) {
   return {
     // Solo and mute must leave the calibration of an installed array alone.
     single: !stands.some(other => other !== n && Math.round(s[micKey(other, 'Model')])),
-    model, ...placement(s, n), level: s[micKey(n, 'Level')],
-    aim: s[micKey(n, 'Aim')], tilt: s[micKey(n, 'Tilt')],
-    width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,
+    model,
+    ...placement(s, n),
+    level: s[micKey(n, 'Level')],
+    aim: s[micKey(n, 'Aim')],
+    tilt: s[micKey(n, 'Tilt')],
+    width: s[micKey(n, 'Width')] / 100,
+    pan: s[micKey(n, 'Pan')] / 100,
+    send: s[micKey(n, 'Send')] / 100,
   }
 }
 
@@ -111,7 +270,7 @@ export function fieldFrame(s: FieldMix) {
   const listen = Math.round(s.audioFieldRigListen)
   const exists = stands.some(n => n === listen && Math.round(s[micKey(n, 'Model')]) !== 0)
   const mics = stands.map(n => {
-    if (exists ? n !== listen : s[micKey(n, 'Mute')] >= .5) return null
+    if (exists ? n !== listen : s[micKey(n, 'Mute')] >= 0.5) return null
     if (s[micKey(n, 'Level')] <= -60) return null
     return standMic(s, n)
   })
@@ -128,16 +287,32 @@ export function fitMic(s: FieldMix, n: Stand, model: number): Partial<FieldMix> 
   if (Math.round(s[key])) return { [key]: model }
   const taken = stands.filter(k => Math.round(s[micKey(k, 'Model')])).map(k => placement(s, k))
   const point = placement(s, n)
-  const free = (rail: number, x: number) => taken.every(p => Math.hypot(p.x - x, p.depth - centre(rail, x)) > .19)
+  const free = (rail: number, x: number) =>
+    taken.every(p => Math.hypot(p.x - x, p.depth - centre(rail, x)) > 0.19)
   const patch: Partial<FieldMix> = { [key]: model, [micKey(n, 'Mute')]: 0 }
-  if (!taken.some(p => Math.hypot(p.x - point.x, p.depth - point.depth) < .2)) return patch
-  for (const rail of [1, 2, 0]) for (const x of [.22, .78, .5, .09, .91]) {
-    if (free(rail, x)) return { ...patch, [micKey(n, 'Rail')]: rail, [micKey(n, 'Across')]: Math.round(x * 100), [micKey(n, 'Depth')]: 0 }
-  }
+  if (!taken.some(p => Math.hypot(p.x - point.x, p.depth - point.depth) < 0.2)) return patch
+  for (const rail of [1, 2, 0])
+    for (const x of [0.22, 0.78, 0.5, 0.09, 0.91]) {
+      if (free(rail, x))
+        return {
+          ...patch,
+          [micKey(n, 'Rail')]: rail,
+          [micKey(n, 'Across')]: Math.round(x * 100),
+          [micKey(n, 'Depth')]: 0,
+        }
+    }
   return patch
 }
 
-export const layouts = ['Close ribbon', 'Across the gorge', 'Stereo pair', 'Full circle', 'Under stone', 'Eight stands', 'Warsaw garden'] as const
+export const layouts = [
+  'Close ribbon',
+  'Across the gorge',
+  'Stereo pair',
+  'Full circle',
+  'Under stone',
+  'Eight stands',
+  'Warsaw garden',
+] as const
 // The Field Recorder layouts share stand settings only. Cabinet owns the room mix.
 export function arrange(index: number): FieldMix {
   const s = { ...fieldMics.defaults }

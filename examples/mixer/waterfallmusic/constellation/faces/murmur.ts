@@ -4,7 +4,11 @@ import { callAt, flock, sensor, sensors } from '@waterfallmusic/sdk/constellatio
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 
 const bound = (value: number) => Math.round(Math.max(0, Math.min(100, value)))
-const routes = [['pitch', 'Pitch'], ['pan', 'Stereo'], ['accent', 'Emphasis']] as const
+const routes = [
+  ['pitch', 'Pitch'],
+  ['pan', 'Stereo'],
+  ['accent', 'Emphasis'],
+] as const
 
 export const face: Draw = ({ patch: p, tick, change }) => {
   const position = Math.max(0, tick)
@@ -19,8 +23,10 @@ export const face: Draw = ({ patch: p, tick, change }) => {
       return
     }
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    change({ homeX: bound(((e.clientX - rect.left) / rect.width * 480 - 136) / 2.08),
-      homeY: bound((132.8 - (e.clientY - rect.top) / rect.height * 176) / 0.896) })
+    change({
+      homeX: bound((((e.clientX - rect.left) / rect.width) * 480 - 136) / 2.08),
+      homeY: bound((132.8 - ((e.clientY - rect.top) / rect.height) * 176) / 0.896),
+    })
   }
   const move = (e: KeyboardEvent) => {
     const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
@@ -55,9 +61,11 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         <path d="M0 118 Q32 127 71 142 T160 156 Q204 144 245 151 T331 143 T413 140 L480 115 V176 H0 Z" fill="#453f53" opacity=".67"/>
         <path d="M0 141 L36 148 L62 159 Q169 166 285 161 Q406 167 480 138 V176 H0 Z" fill="#242d39"/>
         <g fill="none" transform=${`translate(${nestX} ${nestY})`}>
-          ${['#392d38', '#fff8ea'].map((stroke, i) => svg`<g stroke=${stroke} stroke-width=${i ? 1.5 : 3.5}>
+          ${['#392d38', '#fff8ea'].map(
+            (stroke, i) => svg`<g stroke=${stroke} stroke-width=${i ? 1.5 : 3.5}>
             <circle r="9"/><path d="M-15 0 H-5 M5 0 H15 M0 -15 V-5 M0 5 V15"/>
-          </g>`)}
+          </g>`,
+          )}
         </g>
         <g opacity=".6" stroke="#ffe6c4" stroke-dasharray="4 4" fill="none">
           <circle cx=${80 + birds[0]!.x * 160} cy=${8 + birds[0]!.y * 160} r=${(0.07 + p.sight! * 0.0054) * 160}/>
@@ -74,23 +82,34 @@ export const face: Draw = ({ patch: p, tick, change }) => {
             </g>
           </g>`
         })}
-        <g stroke="#eeece1" opacity=".8">${Array.from({ length: 33 }, (_, i) =>
-          svg`<path d=${`M${80 + i * 10} 175 v${i % 4 ? -3 : -6}`}/>`)}</g>
-        <rect x=${79 + position % 128 * 2.5} y="165" width="3" height="10" fill="#ff9e75"/>
+        <g stroke="#eeece1" opacity=".8">${Array.from(
+          { length: 33 },
+          (_, i) => svg`<path d=${`M${80 + i * 10} 175 v${i % 4 ? -3 : -6}`}/>`,
+        )}</g>
+        <rect x=${79 + (position % 128) * 2.5} y="165" width="3" height="10" fill="#ff9e75"/>
       </svg>
     </button>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:6px 8px">
       <span style="font-size:11px;color:#d9dfe2">Nest · ${p.homeX}% / ${p.homeY}%</span>
       <div style="display:flex;gap:5px">
-        ${['AM','FM'].map((label, i) => html`<button type="button" style="min-height:32px;color:${p.mode === i ? '#271610' : 'inherit'}"
-          aria-pressed=${p.mode === i} @click=${() => change({ mode: i })}>${label}</button>`)}
+        ${['AM', 'FM'].map(
+          (
+            label,
+            i,
+          ) => html`<button type="button" style="min-height:32px;color:${p.mode === i ? '#271610' : 'inherit'}"
+          aria-pressed=${p.mode === i} @click=${() => change({ mode: i })}>${label}</button>`,
+        )}
         <button type="button" style="min-height:32px;color:${p.revert ? '#271610' : 'inherit'}" aria-pressed=${!!p.revert}
           title="Phase reset per syllable"
           @click=${() => change({ revert: p.revert ? 0 : 1 })}>Reset phase</button>
       </div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px">
-      ${routes.map(([key, label]) => html`<label style="display:grid;min-width:0;flex:1 1 136px;gap:4px;background:#131a22;border-radius:5px;padding:6px">
+      ${routes.map(
+        ([
+          key,
+          label,
+        ]) => html`<label style="display:grid;min-width:0;flex:1 1 136px;gap:4px;background:#131a22;border-radius:5px;padding:6px">
         <span style="font:12px system-ui">${label}</span>
         <select aria-label=${`${label} source`} style="width:100%;min-height:36px;color:#f3f4f5;background:#2d3640;border:1px solid #52606b;border-radius:4px;font:12px system-ui"
           @change=${(e: Event) => change({ [key]: Number((e.target as HTMLSelectElement).value) })}>
@@ -99,11 +118,12 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         <svg viewBox="0 0 140 20" width="100%" height="22" preserveAspectRatio="none" aria-hidden="true">
           ${birds.map((b, i) => {
             const h = 1 + 18 * sensor(b, p[key]!, birds.length)
-            return svg`<rect x=${i * 140 / birds.length} y=${20 - h} width=${140 / birds.length - 1}
+            return svg`<rect x=${(i * 140) / birds.length} y=${20 - h} width=${140 / birds.length - 1}
               height=${h} fill=${calls[i] ? '#ffac80' : '#80909f'}/>`
           })}
         </svg>
-      </label>`)}
+      </label>`,
+      )}
     </div>
   </section>`
 }

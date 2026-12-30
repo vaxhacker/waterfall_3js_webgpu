@@ -153,11 +153,11 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 WaterfallMusic has three places to build a part. These collections belong to Music and do not change WaterfallSim settings.
 
-| Where to start | What to choose |
-| --- | --- |
-| **MIDI Mixer** channel rack | 70 devices to arrange on individual strips. Try **One Wave** as an instrument with eight built-in tones, sample playback, loops and wavetables. For a guitar chain, place **Pedal**, **Amp** and **Cabinet** from **Audio FX** after a sound source. |
-| **Apps** after selecting a MIDI channel | 32 track generators that supply notes to that channel. Choose an instrument such as **WF-33** to hear them. |
-| **Apps** by Constellation device name | 66 slots shared across the song. There are 29 instruments, 19 effects and 18 modulators. Each has its own power switch and settings. |
+| Where to start                          | What to choose                                                                                                                                                                                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MIDI Mixer** channel rack             | 70 devices to arrange on individual strips. Try **One Wave** as an instrument with eight built-in tones, sample playback, loops and wavetables. For a guitar chain, place **Pedal**, **Amp** and **Cabinet** from **Audio FX** after a sound source. |
+| **Apps** after selecting a MIDI channel | 32 track generators that supply notes to that channel. Choose an instrument such as **WF-33** to hear them.                                                                                                                                          |
+| **Apps** by Constellation device name   | 66 slots shared across the song. There are 29 instruments, 19 effects and 18 modulators. Each has its own power switch and settings.                                                                                                                 |
 
 Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
@@ -329,15 +329,15 @@ const edit = await api.call("music_run_script", {
 if (edit.error) throw Error(edit.error);
 ```
 
-| Area           | Tools following `music_`                                                            |
-| -------------- | ----------------------------------------------------------------------------------- |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`               |
-| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`                     |
-| Patterns       | `set_pattern`, `launch_pattern`                                                     |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`                |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`              |
-| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `sampler_history`        |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                            |
+| Area           | Tools following `music_`                                                     |
+| -------------- | ---------------------------------------------------------------------------- |
+| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`        |
+| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`              |
+| Patterns       | `set_pattern`, `launch_pattern`                                              |
+| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`         |
+| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`       |
+| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `sampler_history` |
+| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                     |
 
 The two searches and `bindings` page through 24 results at a time. Read the
 binding revision before sending a batch. Use unsigned command IDs and signed

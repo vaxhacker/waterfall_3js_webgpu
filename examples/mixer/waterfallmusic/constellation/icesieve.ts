@@ -19,20 +19,43 @@ const dials: Dial[] = [
   { key: 'seed', label: 'Texture', min: 0, max: 65535, step: 1, value: 23, hidden: true },
   { key: 'focus', label: 'Envelope', min: 0, max: 5, step: 1, value: 2, hidden: true },
   ...[0, ...pins].flatMap((i): Dial[] => [
-    { key: 'attack' + i, label: 'Attack ' + i, min: 0, max: 500, step: 1,
-      value: [14, 72, 4, 165, 12, 36][i]!, hidden: true },
-    { key: 'release' + i, label: 'Release ' + i, min: 0, max: 1500, step: 1,
-      value: [97, 440, 214, 18, 620, 38][i]!, hidden: true },
+    {
+      key: 'attack' + i,
+      label: 'Attack ' + i,
+      min: 0,
+      max: 500,
+      step: 1,
+      value: [14, 72, 4, 165, 12, 36][i]!,
+      hidden: true,
+    },
+    {
+      key: 'release' + i,
+      label: 'Release ' + i,
+      min: 0,
+      max: 1500,
+      step: 1,
+      value: [97, 440, 214, 18, 620, 38][i]!,
+      hidden: true,
+    },
   ]),
-  ...pins.map(i => ({ key: 'bin' + i, label: 'Bin ' + i, min: 1, max: 2047, step: 1,
-    value: [5, 10, 19, 35, 73][i - 1]!, hidden: true })),
+  ...pins.map(i => ({
+    key: 'bin' + i,
+    label: 'Bin ' + i,
+    min: 1,
+    max: 2047,
+    step: 1,
+    value: [5, 10, 19, 35, 73][i - 1]!,
+    hidden: true,
+  })),
 ]
 
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
 /** Preserve approximate frequencies across FFT sizes. Reserve a distinct bin for each envelope. */
 export function resizeBins(p: Patch, size: number): Patch {
-  const n = windows[size]!, last = n / 2 - 1, ratio = n / windows[p.size!]!
+  const n = windows[size]!,
+    last = n / 2 - 1,
+    ratio = n / windows[p.size!]!
   const used = new Set<number>()
   const next: Patch = { size }
   for (const id of pins) {
@@ -63,11 +86,17 @@ export function randomTexture(p: Patch): Patch {
   let state = seed
   const pick = (length: number) => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return Math.floor(state * length / 4294967296)
+    return Math.floor((state * length) / 4294967296)
   }
   const patch: Patch = {
-    seed, shape: pick(3), post: pick(2), drive: 23 + pick(65), threshold: -69 + pick(24),
-    pitch: [-12, -7, -5, 0, 3, 5, 7, 12][pick(8)]!, shift: pick(9) - 3, amount: 78 + pick(23),
+    seed,
+    shape: pick(3),
+    post: pick(2),
+    drive: 23 + pick(65),
+    threshold: -69 + pick(24),
+    pitch: [-12, -7, -5, 0, 3, 5, 7, 12][pick(8)]!,
+    shift: pick(9) - 3,
+    amount: 78 + pick(23),
   }
   for (const i of [0, ...pins]) {
     patch['attack' + i] = pick(i ? 310 : 54)
@@ -79,11 +108,20 @@ export function randomTexture(p: Patch): Patch {
 export function icePlan(p: Patch) {
   const bins = resizeBins(p, p.size!)
   return {
-    size: windows[p.size!]!, threshold: 10 ** (p.threshold! / 20), amount: p.amount! / 100,
-    trim: 10 ** (p.trim! / 20), delta: !!p.delta, ratio: 2 ** (p.pitch! / 12), shift: p.shift!,
-    post: !!p.post, shape: p.shape!, drive: p.drive! / 100,
+    size: windows[p.size!]!,
+    threshold: 10 ** (p.threshold! / 20),
+    amount: p.amount! / 100,
+    trim: 10 ** (p.trim! / 20),
+    delta: !!p.delta,
+    ratio: 2 ** (p.pitch! / 12),
+    shift: p.shift!,
+    post: !!p.post,
+    shape: p.shape!,
+    drive: p.drive! / 100,
     envelopes: [0, ...pins].map(i => ({
-      bin: bins['bin' + i] ?? 0, attack: p['attack' + i]!, release: p['release' + i]!,
+      bin: bins['bin' + i] ?? 0,
+      attack: p['attack' + i]!,
+      release: p['release' + i]!,
     })),
   }
 }
@@ -98,21 +136,36 @@ export function opening(amplitudeRatio: number) {
 
 /** Self-contained for audio thread serialization. Each instance owns its frame and phase history. */
 export function iceKernel(
-  rate: number, initial: Plan, fft: typeof fourier, split: typeof separate, knee: typeof opening,
+  rate: number,
+  initial: Plan,
+  fft: typeof fourier,
+  split: typeof separate,
+  knee: typeof opening,
 ) {
   const tau = 2 * Math.PI
   function bank(start: Plan) {
     const { size } = start
-    const half = size / 2, hop = size / 4, mask = size - 1
-    const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos(tau * i / size))
-    const transform = fft(size), re = new Float64Array(size), im = new Float64Array(size)
-    const left = new Float32Array(size), right = new Float32Array(size)
-    const wetL = new Float32Array(size), wetR = new Float32Array(size)
-    const bins = new Float32Array(4 * (half + 1)), last = new Float32Array(bins.length)
-    const envelope = new Float64Array(half), turn = new Float64Array(half)
-    const attack = new Float64Array(half), release = new Float64Array(half)
-    let ptr = 0, p = start, scale = 0
-    const step = (ms: number) => ms ? 1 - Math.exp(-1000 * hop / (rate * ms)) : 1
+    const half = size / 2,
+      hop = size / 4,
+      mask = size - 1
+    const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((tau * i) / size))
+    const transform = fft(size),
+      re = new Float64Array(size),
+      im = new Float64Array(size)
+    const left = new Float32Array(size),
+      right = new Float32Array(size)
+    const wetL = new Float32Array(size),
+      wetR = new Float32Array(size)
+    const bins = new Float32Array(4 * (half + 1)),
+      last = new Float32Array(bins.length)
+    const envelope = new Float64Array(half),
+      turn = new Float64Array(half)
+    const attack = new Float64Array(half),
+      release = new Float64Array(half)
+    let ptr = 0,
+      p = start,
+      scale = 0
+    const step = (ms: number) => (ms ? 1 - Math.exp((-1000 * hop) / (rate * ms)) : 1)
     function update(next: Plan) {
       p = next
       scale = 4 / (size * p.threshold)
@@ -153,7 +206,10 @@ export function iceKernel(
       im.fill(0)
       for (let k = 1; k < half; k++) {
         const i = k * 4
-        const a = bins[i]!, b = bins[i + 1]!, c = bins[i + 2]!, d = bins[i + 3]!
+        const a = bins[i]!,
+          b = bins[i + 1]!,
+          c = bins[i + 2]!,
+          d = bins[i + 3]!
         const level = Math.sqrt(Math.max(a * a + b * b, c * c + d * d))
         const target = knee(level * scale)
         const old = envelope[k]!
@@ -170,20 +226,27 @@ export function iceKernel(
         // to this bin's expected quarter-window hop. Rotate both ears together.
         let offset = p.shift
         if (p.ratio !== 1) {
-          const x = last[i]!, y = last[i + 1]!, z = last[i + 2]!, w = last[i + 3]!
+          const x = last[i]!,
+            y = last[i + 1]!,
+            z = last[i + 2]!,
+            w = last[i + 3]!
           const delta = Math.atan2(b * x - a * y + d * z - c * w, a * x + b * y + c * z + d * w)
           const residual = delta / tau - (k % 4) / 4
           offset += (k + 4 * (residual - Math.round(residual))) * (p.ratio - 1)
         }
-        const phase = (turn[k]! + offset * tau / 4) % tau
+        const phase = (turn[k]! + (offset * tau) / 4) % tau
         turn[k] = phase
-        const j = Math.floor(offset), mix = offset - j
+        const j = Math.floor(offset),
+          mix = offset - j
         // Phase is measured at the centre of the Hann window. Adjacent output
         // bins have opposite signs there, so interpolation needs alternating signs.
         const sign = j & 1 ? -pass : pass
-        const cos = Math.cos(phase) * sign, sin = Math.sin(phase) * sign
-        const u = a * cos - b * sin, v = a * sin + b * cos
-        const r = c * cos - d * sin, s = c * sin + d * cos
+        const cos = Math.cos(phase) * sign,
+          sin = Math.sin(phase) * sign
+        const u = a * cos - b * sin,
+          v = a * sin + b * cos
+        const r = c * cos - d * sin,
+          s = c * sin + d * cos
         add(k + j, u, v, r, s, 1 - mix)
         if (mix) add(k + j + 1, u, v, r, s, -mix)
       }
@@ -191,13 +254,17 @@ export function iceKernel(
       transform(im, re)
       // The four overlapping squared Hann windows sum to 3/2.
       for (let i = 0; i < size; i++) {
-        const at = (ptr + i) & mask, weight = window[i]! * 2 / (3 * size)
+        const at = (ptr + i) & mask,
+          weight = (window[i]! * 2) / (3 * size)
         wetL[at] = wetL[at]! + re[i]! * weight
         wetR[at] = wetR[at]! + im[i]! * weight
       }
     }
     const unit = {
-      size, l: 0, r: 0, update,
+      size,
+      l: 0,
+      r: 0,
+      update,
       run(l: number, r: number) {
         left[ptr] = p.post ? l * p.trim : color(l * p.trim)
         right[ptr] = p.post ? r * p.trim : color(r * p.trim)
@@ -210,7 +277,9 @@ export function iceKernel(
     }
     return unit
   }
-  let live = bank(initial), incoming: typeof live | undefined, elapsed = 0
+  let live = bank(initial),
+    incoming: typeof live | undefined,
+    elapsed = 0
   let started = false
   const fade = Math.max(1, Math.round(rate * 0.012))
   function update(plan: Plan) {
@@ -228,12 +297,19 @@ export function iceKernel(
     const level = Math.abs(x)
     return level <= 0.8 ? x : Math.sign(x) * (0.8 + 0.2 * Math.tanh((level - 0.8) * 5))
   }
-  function process(l: Float32Array | undefined, r: Float32Array | undefined, outL: Float32Array, outR: Float32Array) {
+  function process(
+    l: Float32Array | undefined,
+    r: Float32Array | undefined,
+    outL: Float32Array,
+    outR: Float32Array,
+  ) {
     started = true
     for (let i = 0; i < outL.length; i++) {
-      const a = l?.[i] ?? 0, b = r?.[i] ?? a
+      const a = l?.[i] ?? 0,
+        b = r?.[i] ?? a
       live.run(a, b)
-      let x = live.l, y = live.r
+      let x = live.l,
+        y = live.r
       if (incoming) {
         incoming.run(a, b)
         // A full frame of history first, then crossfade to the new latency.
@@ -279,7 +355,8 @@ const install = audioModule(iceSource)
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
-  let plan = icePlan(defaults), current = defaults
+  let plan = icePlan(defaults),
+    current = defaults
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let post: ((p: Plan) => void) | undefined
   let closed = false
@@ -296,16 +373,20 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     node = script
   }
   if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else void install(ctx).then(() => {
-    if (closed) return
-    const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
-      outputChannelCount: [2], processorOptions: plan,
-    })
-    input.connect(worklet)
-    worklet.connect(output)
-    post = next => worklet.port.postMessage(next)
-    node = worklet
-  }).catch(fallback)
+  else
+    void install(ctx)
+      .then(() => {
+        if (closed) return
+        const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
+          outputChannelCount: [2],
+          processorOptions: plan,
+        })
+        input.connect(worklet)
+        worklet.connect(output)
+        post = next => worklet.port.postMessage(next)
+        node = worklet
+      })
+      .catch(fallback)
   return {
     input,
     update(p) {
@@ -314,7 +395,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       plan = icePlan(p)
       post?.(plan)
     },
-    pulse() { /* Continuous audio determines all envelope timing. */ },
+    pulse() {
+      /* Continuous audio determines all envelope timing. */
+    },
     close() {
       closed = true
       input.disconnect()
@@ -330,15 +413,54 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  id: 'icesieve', title: 'Ice Sieve Fizz', kind: 'effect', accent: '#86eeff', dials, create,
+  id: 'icesieve',
+  title: 'Ice Sieve Fizz',
+  kind: 'effect',
+  accent: '#86eeff',
+  dials,
+  create,
   help: 'A stereo spectral gate brings ringing tones above the hiss. Delta isolates the rejected sound.',
   presets: [
     { name: 'Club soda', patch: { ...defaults } },
-    { name: 'Peach frost', patch: { ...defaults, ...resizeBins(defaults, 4), pitch: 12, shift: 1,
-      drive: 56, shape: 2, post: 0, threshold: -48, amount: 100, attack0: 46, release0: 310,
-      focus: 3, attack3: 9, release3: 774, seed: 58 } },
-    { name: 'Root float', patch: { ...defaults, ...resizeBins(defaults, 1), pitch: -7, shift: 2,
-      drive: 68, shape: 1, post: 1, threshold: -63, amount: 87, attack0: 2, release0: 46,
-      focus: 1, attack1: 216, release1: 48, seed: 907 } },
+    {
+      name: 'Peach frost',
+      patch: {
+        ...defaults,
+        ...resizeBins(defaults, 4),
+        pitch: 12,
+        shift: 1,
+        drive: 56,
+        shape: 2,
+        post: 0,
+        threshold: -48,
+        amount: 100,
+        attack0: 46,
+        release0: 310,
+        focus: 3,
+        attack3: 9,
+        release3: 774,
+        seed: 58,
+      },
+    },
+    {
+      name: 'Root float',
+      patch: {
+        ...defaults,
+        ...resizeBins(defaults, 1),
+        pitch: -7,
+        shift: 2,
+        drive: 68,
+        shape: 1,
+        post: 1,
+        threshold: -63,
+        amount: 87,
+        attack0: 2,
+        release0: 46,
+        focus: 1,
+        attack1: 216,
+        release1: 48,
+        seed: 907,
+      },
+    },
   ],
 }

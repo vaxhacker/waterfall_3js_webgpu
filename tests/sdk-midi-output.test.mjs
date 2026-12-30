@@ -103,6 +103,33 @@ test('overlapping selections of the same MIDI port leave the shared connection o
   }
 })
 
+test('an earlier successful open is released if its replacement fails or is abandoned', async () => {
+  for (const action of ['reject', 'disconnect', 'switch', 'cancel']) {
+    const shared = port('shared')
+    const other = port('other')
+    const out = new MidiOutput(new StepSequence())
+    await out.connect(async () => access(shared, other))
+    const requests = [deferred(), deferred()]
+    let next = 0
+    shared.open = () => requests[next++].promise
+    const first = out.select(shared.id)
+    const second = out.select(shared.id)
+    requests[0].resolve()
+    await first
+    assert.deepEqual(shared.log, [])
+    if (action === 'disconnect') out.disconnect()
+    if (action === 'switch') await out.select(other.id)
+    if (action === 'cancel') await out.select()
+    if (action !== 'reject') assert.deepEqual(shared.log, ['close'], action)
+    requests[1].resolve(Promise.reject(new Error('busy')))
+    await second
+    assert.deepEqual(shared.log, ['close'], action)
+    assert.deepEqual(out.describe(), { connected: action === 'switch', armed: [] })
+    assert.deepEqual(other.log, action === 'switch' ? ['open'] : [])
+    out.disconnect()
+  }
+})
+
 test('a pending output cannot transfer its selection to a replacement with the same ID', async () => {
   const old = port('usb')
   const replacement = port('usb')

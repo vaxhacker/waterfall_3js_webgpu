@@ -20,12 +20,27 @@ function crew(speed: number[], depth: number[], level: number[], columns: number
 }
 
 const initial: Patch = {
-  grain: 3456, fade: 0.36, repeat: 0.17, dropout: 0.04, spread: -0.82,
-  trim: 2, tone: 0, frequency: 330, pilot: 0,
+  grain: 3456,
+  fade: 0.36,
+  repeat: 0.17,
+  dropout: 0.04,
+  spread: -0.82,
+  trim: 2,
+  tone: 0,
+  frequency: 330,
+  pilot: 0,
   ...crew([1, 0.5, 1.5, 2], [0.22, 0.13, 0.38, 0.21], [0.24, 0.2, 0.16, 0.13], [2, 1, 8, 4]),
 }
 
-function dial(key: string, label: string, min: number, max: number, step: number, unit = '', hidden = false): Dial {
+function dial(
+  key: string,
+  label: string,
+  min: number,
+  max: number,
+  step: number,
+  unit = '',
+  hidden = false,
+): Dial {
   return { key, label, min, max, step, value: initial[key]!, hidden, unit }
 }
 
@@ -37,7 +52,7 @@ const dials: Dial[] = [
   dial('spread', 'Stereo spread', -1, 1, 0.01),
   dial('trim', 'Output', -76, 18, 0.5, ' dB'),
   dial('frequency', 'Test frequency', 0, 2000, 1, ' Hz'),
-  {...dial('tone', 'Input', 0, 1, 1, '', true),choices:['Strip','Internal tone']},
+  { ...dial('tone', 'Input', 0, 1, 1, '', true), choices: ['Strip', 'Internal tone'] },
   dial('pilot', 'Selected pilot', 0, 3, 1, '', true),
   ...pilots.flatMap(i => [
     dial('speed' + i, 'Speed ' + (i + 1), 0, 10, 0.01, '×', true),
@@ -49,7 +64,7 @@ const dials: Dial[] = [
 
 /** Positive spread puts the first stream at the right, negative at the left. */
 export function pan(i: number, spread: number) {
-  return (3 - 2 * i) * spread / 3
+  return ((3 - 2 * i) * spread) / 3
 }
 
 export function flight(p: Patch) {
@@ -58,13 +73,21 @@ export function flight(p: Patch) {
     const gain = master * p['level' + i]!
     const x = pan(i, p.spread!)
     return {
-      speed: p['speed' + i]!, depth: p['depth' + i]!, from: p['from' + i]!,
-      left: gain * Math.sqrt((1 - x) / 2), right: gain * Math.sqrt((1 + x) / 2),
+      speed: p['speed' + i]!,
+      depth: p['depth' + i]!,
+      from: p['from' + i]!,
+      left: gain * Math.sqrt((1 - x) / 2),
+      right: gain * Math.sqrt((1 + x) / 2),
     }
   })
   return {
-    lanes, size: p.grain!, fade: p.fade!, repeat: p.repeat!, dropout: p.dropout!,
-    tone: p.tone!, hz: p.frequency!,
+    lanes,
+    size: p.grain!,
+    fade: p.fade!,
+    repeat: p.repeat!,
+    dropout: p.dropout!,
+    tone: p.tone!,
+    hz: p.frequency!,
   }
 }
 type Flight = ReturnType<typeof flight>
@@ -77,13 +100,22 @@ export function otterEngine(sampleRate: number) {
   const mask = ring.length - 1
   const readers = Array.from({ length: 4 }, () => ({
     saved: new Float32Array(44100),
-    age: 0, length: 0, origin: 0, head: 0, peak: 0,
-    replay: false, quiet: false, left: 0, right: 0,
+    age: 0,
+    length: 0,
+    origin: 0,
+    head: 0,
+    peak: 0,
+    replay: false,
+    quiet: false,
+    left: 0,
+    right: 0,
   }))
   const previous = new Float32Array(4)
   const wave = new Float32Array(4)
   const slew = 1 - Math.exp(-1 / (sampleRate * 0.004))
-  let position = 0, phase = 0, seed = 0x71672f
+  let position = 0,
+    phase = 0,
+    seed = 0x71672f
   let plan: Flight | undefined
 
   function random() {
@@ -128,15 +160,17 @@ export function otterEngine(sampleRate: number) {
         if (phase >= 1) phase -= 1
       }
       ring[position & mask] = Number.isFinite(sample) ? Math.max(-1, Math.min(1, sample)) : 0
-      let a = 0, b = 0
+      let a = 0,
+        b = 0
       for (let i = 0; i < 4; i++) {
-        const r = readers[i]!, lane = p.lanes[i]!
+        const r = readers[i]!,
+          lane = p.lanes[i]!
         r.left += slew * (lane.left - r.left)
         r.right += slew * (lane.right - r.right)
         if (r.age === r.length) {
           // Stagger the first captures by a quarter grain, even if the size
           // changes while the input is filling the history buffer.
-          if (position < p.size + (r.length ? 0 : Math.floor(p.size * i / 4))) {
+          if (position < p.size + (r.length ? 0 : Math.floor((p.size * i) / 4))) {
             wave[i] = 0
             continue
           }
@@ -149,7 +183,8 @@ export function otterEngine(sampleRate: number) {
           if (!r.replay) r.peak = 0
         }
 
-        const length = r.length, age = r.age++
+        const length = r.length,
+          age = r.age++
         let y = r.saved[age]!
         if (!r.replay) {
           // One sample of latency on every crosspoint makes cycles and
@@ -235,15 +270,19 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
 
   if ('startRendering' in ctx || !ctx.audioWorklet) offline()
-  else void install(ctx).then(() => {
-    if (closed) return
-    const processor = new AudioWorkletNode(ctx, 'wf-fourotters', {
-      outputChannelCount: [2], processorOptions: flight(current),
-    })
-    send = next => processor.port.postMessage(next)
-    node = processor
-    input.connect(processor).connect(output)
-  }).catch(offline)
+  else
+    void install(ctx)
+      .then(() => {
+        if (closed) return
+        const processor = new AudioWorkletNode(ctx, 'wf-fourotters', {
+          outputChannelCount: [2],
+          processorOptions: flight(current),
+        })
+        send = next => processor.port.postMessage(next)
+        node = processor
+        input.connect(processor).connect(output)
+      })
+      .catch(offline)
 
   return {
     input,
@@ -252,7 +291,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       current = { ...p }
       send?.(flight(current))
     },
-    pulse() { /* Grain lengths follow the input sample clock. */ },
+    pulse() {
+      /* Grain lengths follow the input sample clock. */
+    },
     close() {
       if (closed) return
       closed = true
@@ -269,23 +310,56 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  tone: ['tone','frequency','grain', 'fade', 'spread', 'trim'],
-  id: 'fourotters', kind: 'effect', patterns: true, title: 'Otter Space', accent: '#80f6df',
+  tone: ['tone', 'frequency', 'grain', 'fade', 'spread', 'trim'],
+  id: 'fourotters',
+  kind: 'effect',
+  patterns: true,
+  title: 'Otter Space',
+  accent: '#80f6df',
   help: 'Pick a pilot to edit its grain stream. Light a socket to let the row pilot bend the column pilot’s speed. A muted pilot can still send FM.',
-  dials, create,
+  dials,
+  create,
   presets: [
     { name: 'Moon pool', patch: { ...initial } },
-    { name: 'Soda stars', patch: {
-      ...initial, grain: 855, fade: 0.68, repeat: 0.45, dropout: 0.26, spread: 1, trim: 4,
-      ...crew([2, 3.01, 4.5, 0.75], [1.25, 0.48, 0.62, 0.37], [0.2, 0.15, 0.12, 0.22], [8, 1, 2, 4]),
-    } },
-    { name: 'Deep orbit', patch: {
-      ...initial, grain: 9800, fade: 0.9, repeat: 0.62, dropout: 0.12, spread: -0.48, trim: 6,
-      ...crew([0.25, 0.37, 0.5, 1], [0.05, 0.1, 0.07, 0.4], [0.25, 0.2, 0.18, 0.08], [3, 4, 2, 5]),
-    } },
-    { name: 'Radio test', patch: {
-      ...initial, tone: 1, frequency: 241, grain: 4100, fade: 0.52, repeat: 0.2, dropout: 0, trim: 0,
-      ...crew([1, 1.01, 0.49, 1.5], [2.4, 0.7, 0.14, 0.13], [0.25, 0, 0.14, 0], [10, 4, 1, 1]),
-    } },
+    {
+      name: 'Soda stars',
+      patch: {
+        ...initial,
+        grain: 855,
+        fade: 0.68,
+        repeat: 0.45,
+        dropout: 0.26,
+        spread: 1,
+        trim: 4,
+        ...crew([2, 3.01, 4.5, 0.75], [1.25, 0.48, 0.62, 0.37], [0.2, 0.15, 0.12, 0.22], [8, 1, 2, 4]),
+      },
+    },
+    {
+      name: 'Deep orbit',
+      patch: {
+        ...initial,
+        grain: 9800,
+        fade: 0.9,
+        repeat: 0.62,
+        dropout: 0.12,
+        spread: -0.48,
+        trim: 6,
+        ...crew([0.25, 0.37, 0.5, 1], [0.05, 0.1, 0.07, 0.4], [0.25, 0.2, 0.18, 0.08], [3, 4, 2, 5]),
+      },
+    },
+    {
+      name: 'Radio test',
+      patch: {
+        ...initial,
+        tone: 1,
+        frequency: 241,
+        grain: 4100,
+        fade: 0.52,
+        repeat: 0.2,
+        dropout: 0,
+        trim: 0,
+        ...crew([1, 1.01, 0.49, 1.5], [2.4, 0.7, 0.14, 0.13], [0.25, 0, 0.14, 0], [10, 4, 1, 1]),
+      },
+    },
   ],
 }

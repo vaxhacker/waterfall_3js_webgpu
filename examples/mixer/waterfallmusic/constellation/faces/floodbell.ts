@@ -11,7 +11,7 @@ function hammer(pattern: number, tick: number) {
       const step = Math.floor(tick) + 16 - i
       const level = strikeLevel(pattern, step)
       if (!level) continue
-      const age = i + tick % 1
+      const age = i + (tick % 1)
       const side = step % 2 ? -1 : 1
       return {
         angle: side * level * 35 * Math.cos(age * 3.2) * Math.exp(-age * 0.96),
@@ -50,7 +50,8 @@ const metal = svg`<defs>
 
 const tower = svg`<g>
   <rect width="260" height="226" rx="6" fill="url(#dam-sky)"/>
-  ${[1, -1].map(sign => svg`<g transform=${`translate(${sign > 0 ? 0 : 260} 0) scale(${sign} 1)`}>
+  ${[1, -1].map(
+    sign => svg`<g transform=${`translate(${sign > 0 ? 0 : 260} 0) scale(${sign} 1)`}>
     <g fill="#ffe6ac">
       <path d="M23 19l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
       <circle cx="13" cy="47" r="1"/><circle cx="41" cy="13" r="1.1"/>
@@ -60,21 +61,32 @@ const tower = svg`<g>
     <path fill="#0c2131" d="M0 143h10v-9l6-14 6 14v40h14v-18l9-22 9 22v27h50v43H0Z"/>
     <path fill="#f9c770" d="M14 139h4v15h-4zM14 160h4v6h-4zM43 160h4v16h-4z"/>
     <path fill="#071822" stroke="#bb925c" d="M0 183h21v-5h9v8h36v40H0Z"/>
-    ${[6, 19, 32, 45].map(x => svg`<path fill="#30828b"
-      d=${`M${x} 221v-23a4 4 0 0 1 8 0v23z`}/>`)}
-  </g>`)}
+    ${[6, 19, 32, 45].map(
+      x => svg`<path fill="#30828b"
+      d=${`M${x} 221v-23a4 4 0 0 1 8 0v23z`}/>`,
+    )}
+  </g>`,
+  )}
   <circle cx="130" cy="105" r="101" fill="#08111b" stroke="#754024" stroke-width="2"/>
   <circle cx="130" cy="103" r="98" stroke="url(#dam-rim)" stroke-width="6" fill="#fbe2ac"/>
   <circle cx="130" cy="103" r="94" stroke="#452917" stroke-width="2" fill="#102834"/>
   <circle cx="130" cy="103" r="87" stroke="#c69556" fill="none"/>
-  ${Array.from({ length: 60 }, (_, i) => svg`<path transform=${`rotate(${i * 6} 130 103)`}
-    d=${i % 5 ? 'M130 11v3' : 'M130 11v5'} stroke="#f8d999" stroke-width=${i % 5 ? 1 : 2.6}/>`)}
-  ${hours.map((number, i) => svg`<text x=${130 + 76 * Math.sin(i * Math.PI / 6)}
-    y=${107 - 76 * Math.cos(i * Math.PI / 6)} text-anchor="middle"
-    fill="#ffe6af" font-family="Georgia,serif" font-size="12" font-weight="bold">${number}</text>`)}
+  ${Array.from(
+    { length: 60 },
+    (_, i) => svg`<path transform=${`rotate(${i * 6} 130 103)`}
+    d=${i % 5 ? 'M130 11v3' : 'M130 11v5'} stroke="#f8d999" stroke-width=${i % 5 ? 1 : 2.6}/>`,
+  )}
+  ${hours.map(
+    (number, i) => svg`<text x=${130 + 76 * Math.sin((i * Math.PI) / 6)}
+    y=${107 - 76 * Math.cos((i * Math.PI) / 6)} text-anchor="middle"
+    fill="#ffe6af" font-family="Georgia,serif" font-size="12" font-weight="bold">${number}</text>`,
+  )}
   <circle cx="130" cy="103" r="65" stroke="url(#dam-rim)" stroke-width="2" fill="url(#dam-dial)"/>
-  ${Array.from({ length: 32 }, (_, i) => svg`<path transform=${`rotate(${i * 11.25} 130 103)`}
-    d="M130 41l2 53h-4z" fill="#8fe1cf" opacity=".18"/>`)}
+  ${Array.from(
+    { length: 32 },
+    (_, i) => svg`<path transform=${`rotate(${i * 11.25} 130 103)`}
+    d="M130 41l2 53h-4z" fill="#8fe1cf" opacity=".18"/>`,
+  )}
 </g>`
 
 const dome = svg`<g>

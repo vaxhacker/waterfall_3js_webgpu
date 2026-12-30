@@ -1,4 +1,9 @@
-import { legoweltCycle, preparedSample, sampleNames, toneNames } from '@waterfallmusic/sdk/constellation/legowelt'
+import {
+  legoweltCycle,
+  preparedSample,
+  sampleNames,
+  toneNames,
+} from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const octaves = [10, 5, 4, 2, 1] as const
@@ -10,16 +15,20 @@ const tau = 2 * Math.PI
 
 // Slots 3–6 are saved tone cards. Keep the same numbering on hosts without the bank.
 const substitutes = [
-  { name: 'Brass', partials: [1, .72, .4, .25, .18, .11] },
-  { name: 'Wood', partials: [1, .14, .11, .41] },
-  { name: 'Vowel', partials: [1, .08, .48, .63, .21, .07, .19] },
-  { name: 'Pulse', partials: [1, .04, .33, .02, .2, .01, .14, 0, .11] },
+  { name: 'Brass', partials: [1, 0.72, 0.4, 0.25, 0.18, 0.11] },
+  { name: 'Wood', partials: [1, 0.14, 0.11, 0.41] },
+  { name: 'Vowel', partials: [1, 0.08, 0.48, 0.63, 0.21, 0.07, 0.19] },
+  { name: 'Pulse', partials: [1, 0.04, 0.33, 0.02, 0.2, 0.01, 0.14, 0, 0.11] },
 ]
 const cards = substitutes.map(({ partials }, i) =>
-  toneNames[i] ? Array.from(legoweltCycle(i, cycleSize)) : synthesize(partials))
+  toneNames[i] ? Array.from(legoweltCycle(i, cycleSize)) : synthesize(partials),
+)
 export const firstMeasured = 3 + cards.length
 export const waveNames = [
-  'Silk', 'Reed', 'Sine', ...substitutes.map(({ name }, i) => toneNames[i] ?? name),
+  'Silk',
+  'Reed',
+  'Sine',
+  ...substitutes.map(({ name }, i) => toneNames[i] ?? name),
   ...sampleNames.slice(0, 8).map(name => name + ' cycle'),
 ]
 const measured: number[][] = []
@@ -35,11 +44,11 @@ export function knot(p: Patch, i: number): Point {
 // The two wheels offset the flight centre. Shrink the excursion close to
 // either rail so each wheel can reach its endpoints without clipping a path.
 function shift(place: number, center: number) {
-  return center + (place - middle) * Math.min(center, 127 - center) / middle
+  return center + ((place - middle) * Math.min(center, 127 - center)) / middle
 }
 
 export function flight(p: Patch, tick: number): Point {
-  const phase = (tick / period(p) % 1 + 1) % 1 * knotCount
+  const phase = ((((tick / period(p)) % 1) + 1) % 1) * knotCount
   const i = Math.floor(phase)
   const a = knot(p, i)
   const b = knot(p, (i + 1) % knotCount)
@@ -64,7 +73,9 @@ export function hold({ x, y }: Point): Patch {
 
 export function pin(index: number, point: Point): Patch {
   return {
-    ...hold(point), ['x' + index]: bound(point.x), ['y' + index]: bound(point.y),
+    ...hold(point),
+    ['x' + index]: bound(point.x),
+    ['y' + index]: bound(point.y),
     slot: (index + 1) % knotCount,
   }
 }
@@ -81,7 +92,8 @@ export function target(p: Patch, tick: number, root: number, sampleRate: number)
 
 function synthesize(partials: number[]) {
   const table = Array.from({ length: cycleSize }, (_, i) =>
-    partials.reduce((sum, gain, k) => sum + gain * Math.sin(tau * (k + 1) * i / cycleSize), 0))
+    partials.reduce((sum, gain, k) => sum + gain * Math.sin((tau * (k + 1) * i) / cycleSize), 0),
+  )
   const peak = Math.max(...table.map(Math.abs))
   return table.map(v => v / peak)
 }
@@ -90,7 +102,7 @@ function harmonic(table: ArrayLike<number>, k: number) {
   let a = 0
   let b = 0
   for (let i = 0; i < table.length; i++) {
-    const t = tau * k * i / table.length
+    const t = (tau * k * i) / table.length
     a += table[i]! * Math.cos(t)
     b += table[i]! * Math.sin(t)
   }
@@ -105,15 +117,15 @@ export function measureCycle({ signal, rate, root }: ReturnType<typeof preparedS
   if (!(samples > 0 && last >= 0)) return synthesize([1])
   const power = Array<number>(24).fill(0)
   const folded = new Float64Array(cycleSize)
-  for (const seconds of [.01, .055, .16, .38]) {
+  for (const seconds of [0.01, 0.055, 0.16, 0.38]) {
     const start = Math.min(last, Math.round(seconds * rate))
     folded.fill(0)
     for (let i = 0; i < cycleSize * 3; i++) {
-      const x = start + samples * i / cycleSize
+      const x = start + (samples * i) / cycleSize
       const j = Math.floor(x)
       const v = signal[j]! + (x - j) * (signal[j + 1]! - signal[j]!)
       const bin = i % cycleSize
-      folded[bin] = folded[bin]! + v * (.5 - .5 * Math.cos(tau * i / (cycleSize * 3)))
+      folded[bin] = folded[bin]! + v * (0.5 - 0.5 * Math.cos((tau * i) / (cycleSize * 3)))
     }
     for (let k = 0; k < power.length; k++) {
       const { a, b } = harmonic(folded, k + 1)
@@ -124,7 +136,7 @@ export function measureCycle({ signal, rate, root }: ReturnType<typeof preparedS
   const total = partials.reduce((sum, v) => sum + v, 0)
   if (!Number.isFinite(total) || total < 1e-6) return synthesize([1])
   // Keep the played pitch audible even for noisy or inharmonic sources.
-  partials[0] = Math.max(partials[0]!, .2 * total)
+  partials[0] = Math.max(partials[0]!, 0.2 * total)
   return synthesize(partials)
 }
 
@@ -137,9 +149,10 @@ export function waveform(p: Patch) {
     return measured[index]!
   }
   return Array.from({ length: cycleSize }, (_, i) => {
-    const t = tau * i / cycleSize
+    const t = (tau * i) / cycleSize
     if (wave === 0) return Math.sin(t) + 0.16 * Math.sin(2 * t) + 0.08 * Math.cos(3 * t)
-    if (wave === 1) return Math.sin(t) + 0.45 * Math.sin(3 * t) + 0.17 * Math.sin(5 * t) + 0.09 * Math.sin(7 * t)
+    if (wave === 1)
+      return Math.sin(t) + 0.45 * Math.sin(3 * t) + 0.17 * Math.sin(5 * t) + 0.09 * Math.sin(7 * t)
     return Math.sin(t)
   })
 }
@@ -195,7 +208,7 @@ export function createKite(ctx: BaseAudioContext, output: AudioNode): Processor 
     const { step, seconds, time, root } = frame
     const slices = p.loop ? 8 : 1
     for (let i = 0; i < slices; i++) {
-      const at = time + seconds * i / slices
+      const at = time + (seconds * i) / slices
       if (at >= from) steer(p, step + i / slices, root, at)
     }
   }
@@ -229,8 +242,12 @@ export function createKite(ctx: BaseAudioContext, output: AudioNode): Processor 
     },
     update(p, root) {
       if (closed || onset === undefined) return
-      if (previous && previousRoot === root && (previous === p ||
-        Object.keys(p).every(key => p[key] === previous![key]))) return
+      if (
+        previous &&
+        previousRoot === root &&
+        (previous === p || Object.keys(p).every(key => p[key] === previous![key]))
+      )
+        return
       timbre(p)
       previous = p
       previousRoot = root
@@ -260,7 +277,14 @@ export function createKite(ctx: BaseAudioContext, output: AudioNode): Processor 
   }
 }
 
-function program(wave: number, scale: number, length: number, glide: number, volume: number, points: number[][]) {
+function program(
+  wave: number,
+  scale: number,
+  length: number,
+  glide: number,
+  volume: number,
+  points: number[][],
+) {
   const p: Patch = { wave, scale, length, glide, volume, loop: 1, slot: 0, cc1: middle, cc6: middle }
   points.forEach((pair, i) => {
     p['x' + i] = pair[0]!
@@ -270,7 +294,14 @@ function program(wave: number, scale: number, length: number, glide: number, vol
 }
 
 const initial = program(0, 3, 2, 34, 90, [
-  [87, 82], [101, 104], [76, 95], [49, 68], [28, 53], [54, 48], [73, 61], [90, 63],
+  [87, 82],
+  [101, 104],
+  [76, 95],
+  [49, 68],
+  [28, 53],
+  [54, 48],
+  [73, 61],
+  [90, 63],
 ])
 
 function dial(key: string, label: string, min: number, max: number, step: number, hidden = false): Dial {
@@ -285,7 +316,10 @@ export const device: Module = {
   kind: 'instrument',
   help: 'Drag the kite or use arrows to take over. Up raises pitch and right gets louder. Pick a knot, move it, then pin it. Fly loop replays the path.',
   dials: [
-    { ...dial('scale', 'Scale', 0, 4, 1), choices: octaves.map(n => n === 1 ? '1 octave' : n + ' octaves') },
+    {
+      ...dial('scale', 'Scale', 0, 4, 1),
+      choices: octaves.map(n => (n === 1 ? '1 octave' : n + ' octaves')),
+    },
     dial('volume', 'Volume', 0, 127, 1),
     dial('cc6', 'Pitch · CC6', 0, 127, 0.01),
     dial('cc1', 'Swell · CC1', 0, 127, 0.01),
@@ -293,22 +327,56 @@ export const device: Module = {
     { ...dial('length', 'Loop length', 0, 3, 1), choices: ['½ bar', '1 bar', '2 bars', '4 bars'] },
     dial('loop', 'Fly loop', 0, 1, 1, true),
     dial('slot', 'Knot', 0, knotCount - 1, 1, true),
-    { ...dial('wave', 'Waveform', 0, waveNames.length - 1, 1, true), choices: [...waveNames], sourceMenu: true },
+    {
+      ...dial('wave', 'Waveform', 0, waveNames.length - 1, 1, true),
+      choices: [...waveNames],
+      sourceMenu: true,
+    },
     ...Array.from({ length: knotCount }, (_, i) => [
       dial('x' + i, 'Knot ' + (i + 1) + ' swell', 0, 127, 0.01, true),
       dial('y' + i, 'Knot ' + (i + 1) + ' pitch', 0, 127, 0.01, true),
     ]).flat(),
   ],
   presets: [
-    { name: 'Skywriter', patch: program(2, 4, 1, 18, 78, [
-      [52, 38], [97, 63], [65, 110], [31, 83], [50, 45], [83, 30], [112, 68], [84, 97],
-    ]) },
-    { name: 'Steam whistle', patch: program(1, 2, 0, 14, 80, [
-      [8, 54], [114, 63], [97, 63], [7, 57], [10, 52], [105, 68], [85, 67], [37, 60],
-    ]) },
-    { name: 'Fog bank', patch: program(0, 1, 3, 126, 106, [
-      [93, 50], [112, 41], [60, 37], [27, 46], [55, 58], [86, 63], [48, 69], [14, 60],
-    ]) },
+    {
+      name: 'Skywriter',
+      patch: program(2, 4, 1, 18, 78, [
+        [52, 38],
+        [97, 63],
+        [65, 110],
+        [31, 83],
+        [50, 45],
+        [83, 30],
+        [112, 68],
+        [84, 97],
+      ]),
+    },
+    {
+      name: 'Steam whistle',
+      patch: program(1, 2, 0, 14, 80, [
+        [8, 54],
+        [114, 63],
+        [97, 63],
+        [7, 57],
+        [10, 52],
+        [105, 68],
+        [85, 67],
+        [37, 60],
+      ]),
+    },
+    {
+      name: 'Fog bank',
+      patch: program(0, 1, 3, 126, 106, [
+        [93, 50],
+        [112, 41],
+        [60, 37],
+        [27, 46],
+        [55, 58],
+        [86, 63],
+        [48, 69],
+        [14, 60],
+      ]),
+    },
   ],
   create: createKite,
 }

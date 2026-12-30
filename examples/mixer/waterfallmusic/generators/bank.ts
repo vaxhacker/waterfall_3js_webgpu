@@ -81,7 +81,7 @@ function patternGenerator(
         change,
         tick,
         length,
-        notes: drums ? notes : input ?? [],
+        notes: drums ? notes : (input ?? []),
         targets: [],
       }) ?? html``,
   }
@@ -185,7 +185,11 @@ type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'
 }
 
 export function generatorInput(
-  sequence: Grid, track: number, bar = 0, elapsedBars = Infinity, onDelay?: (bars: number) => void,
+  sequence: Grid,
+  track: number,
+  bar = 0,
+  elapsedBars = Infinity,
+  onDelay?: (bars: number) => void,
 ): Hit[] {
   const { steps, baseNote, durationMs } = sequence.notePattern(track)
   const { length, tempo } = sequence
@@ -215,14 +219,33 @@ export function generatorInput(
 }
 
 /** Keep the editor's raw attacks and processed notes in the same bar as playback. */
-export function generatorPreview(sequence: Grid, track: number, state: GeneratorState, bar = 0, elapsedBars = Infinity) {
+export function generatorPreview(
+  sequence: Grid,
+  track: number,
+  state: GeneratorState,
+  bar = 0,
+  elapsedBars = Infinity,
+) {
   const fromTrack = state.active && state.patches[state.active]?.stepSource
   const input = fromTrack ? generatorInput(sequence, track, bar, elapsedBars) : []
-  if (fromTrack && !input.length && sequence.notePattern(track).steps.slice(0, sequence.length).some(s => s.velocity))
+  if (
+    fromTrack &&
+    !input.length &&
+    sequence
+      .notePattern(track)
+      .steps.slice(0, sequence.length)
+      .some(s => s.velocity)
+  )
     return { input, notes: [] }
   return { input, notes: generate(state, sequence.length, fromTrack ? input : undefined) }
 }
 
-export function generateForTrack(sequence: Grid, track: number, state: GeneratorState, bar = 0, elapsedBars = Infinity): Hit[] {
+export function generateForTrack(
+  sequence: Grid,
+  track: number,
+  state: GeneratorState,
+  bar = 0,
+  elapsedBars = Infinity,
+): Hit[] {
   return generatorPreview(sequence, track, state, bar, elapsedBars).notes
 }

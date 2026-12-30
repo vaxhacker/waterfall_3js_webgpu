@@ -1,7 +1,18 @@
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
-  blend, corners, grid, lanes, memory, mutate, pathPoint, place, position, recall, store, weights,
+  blend,
+  corners,
+  grid,
+  lanes,
+  memory,
+  mutate,
+  pathPoint,
+  place,
+  position,
+  recall,
+  store,
+  weights,
 } from '@waterfallmusic/sdk/constellation/fourshores'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
@@ -10,7 +21,8 @@ const peach = '#ff956f'
 const mint = '#79f1cf'
 const ink = '#0a2a30'
 const enamel = 'background:linear-gradient(#265057,#12323a);border:1px solid #528186;color:#fff4d5'
-const plate = 'font:700 12px system-ui;padding:3px 5px;border-radius:7px;box-shadow:inset 0 1px #fff3,0 2px #041a22'
+const plate =
+  'font:700 12px system-ui;padding:3px 5px;border-radius:7px;box-shadow:inset 0 1px #fff3,0 2px #041a22'
 const digits = 'font:700 12px ui-monospace,monospace;font-variant-numeric:tabular-nums'
 const percent = (value: number) => Math.round(value * 100)
 const whole = (value: number) => percent(value) + '%'
@@ -19,9 +31,11 @@ function palm(transform: string) {
   return svg`<g transform=${transform} fill="#093c41">
     <path d="M-44 130Q-8 70-3-2L3-2Q0 76-28 130Z"/>
     <path d="M-31 109l9 3m-4-18 9 3m-4-16 9 2m-4-16 8 2m-4-15 8 2m-5-15 7 1m-4-13 5 1" stroke="#20706c" stroke-width="2"/>
-    ${[-24, 11, 54, 98, 151, 197].map((angle, i) => svg`
+    ${[-24, 11, 54, 98, 151, 197].map(
+      (angle, i) => svg`
       <path transform="rotate(${angle}) scale(${i % 2 ? 0.84 : 1})"
-        d="M-2 2Q41-31 71 22L59 13L60 18L48 8L48 14L36 4L37 11L25 3L26 9L13 4Z"/>`)}
+        d="M-2 2Q41-31 71 22L59 13L60 18L48 8L48 14L36 4L37 11L25 3L26 9L13 4Z"/>`,
+    )}
     <circle cx="-5" cy="4" r="5"/><circle cx="4" cy="7" r="6"/>
   </g>`
 }
@@ -75,26 +89,48 @@ function steer({ change, patch, tick }: Face) {
     } else if (!pad.hasPointerCapture(e.pointerId)) return
     // Keep the full life ring draggable when its center reaches the edge.
     const rect = pad.firstElementChild!.getBoundingClientRect()
-    if (rect.width && rect.height) change(place({
-      x: (e.clientX - rect.left) / rect.width,
-      y: (e.clientY - rect.top) / rect.height,
-    }))
+    if (rect.width && rect.height)
+      change(
+        place({
+          x: (e.clientX - rect.left) / rect.width,
+          y: (e.clientY - rect.top) / rect.height,
+        }),
+      )
   }
   const key = (e: KeyboardEvent) => {
     if (e.altKey || e.metaKey || e.ctrlKey) return
     let { x, y } = point
     const steps = e.shiftKey ? 10 : 1
     switch (e.key) {
-      case 'ArrowLeft': x -= steps / grid.x; break
-      case 'ArrowRight': x += steps / grid.x; break
-      case 'ArrowUp': y -= steps / grid.y; break
-      case 'ArrowDown': y += steps / grid.y; break
-      case 'Home': x = 0; break
-      case 'End': x = 1; break
-      case 'PageUp': y = 0; break
-      case 'PageDown': y = 1; break
-      case 'Enter': x = y = 0.5; break
-      default: return
+      case 'ArrowLeft':
+        x -= steps / grid.x
+        break
+      case 'ArrowRight':
+        x += steps / grid.x
+        break
+      case 'ArrowUp':
+        y -= steps / grid.y
+        break
+      case 'ArrowDown':
+        y += steps / grid.y
+        break
+      case 'Home':
+        x = 0
+        break
+      case 'End':
+        x = 1
+        break
+      case 'PageUp':
+        y = 0
+        break
+      case 'PageDown':
+        y = 1
+        break
+      case 'Enter':
+        x = y = 0.5
+        break
+      default:
+        return
     }
     e.preventDefault()
     e.stopPropagation()
@@ -107,11 +143,14 @@ function chart(state: Face) {
   const { patch: p, change } = state
   const { point, drag, key } = steer(state)
   const share = weights(point)
-  const route = p.loop ? Array.from({ length: 65 }, (_, i) => {
-    const { x, y } = pathPoint(p, i / 64)
-    return (x * 100).toFixed(2) + ',' + (y * 100).toFixed(2)
-  }).join(' ') : ''
-  const x = point.x * 100, y = point.y * 100
+  const route = p.loop
+    ? Array.from({ length: 65 }, (_, i) => {
+        const { x, y } = pathPoint(p, i / 64)
+        return (x * 100).toFixed(2) + ',' + (y * 100).toFixed(2)
+      }).join(' ')
+    : ''
+  const x = point.x * 100,
+    y = point.y * 100
   return html`<div style="position:relative;min-height:244px;flex:1.6 1 254px;min-width:0;user-select:none;
       border:4px solid #fff0c5;border-radius:9px;overflow:hidden;background:#177d81;box-shadow:0 2px 4px #03181a">
     ${postcard}
@@ -127,8 +166,12 @@ function chart(state: Face) {
           style="display:block;pointer-events:none" aria-hidden="true">
           <path d="M25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100" stroke="#fffad9" opacity=".27"
             vector-effect="non-scaling-stroke" stroke-width="1"/>
-          ${route ? svg`<polyline points=${route} fill="none" stroke="#10262e" opacity=".45" stroke-width="3" vector-effect="non-scaling-stroke"/>
-            <polyline points=${route} fill="none" stroke="#fffadc" stroke-dasharray="4 5" stroke-width="2" vector-effect="non-scaling-stroke"/>` : null}
+          ${
+            route
+              ? svg`<polyline points=${route} fill="none" stroke="#10262e" opacity=".45" stroke-width="3" vector-effect="non-scaling-stroke"/>
+            <polyline points=${route} fill="none" stroke="#fffadc" stroke-dasharray="4 5" stroke-width="2" vector-effect="non-scaling-stroke"/>`
+              : null
+          }
           <path d=${'M' + x + ' 0V100M0 ' + y + 'H100'} stroke="#fff9d5" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
         </svg>
         <svg viewBox="0 0 40 40" aria-hidden="true" width="36" height="36"
@@ -176,13 +219,17 @@ function bankEditor({ patch: p, tick, targets, change }: Face) {
   const corner = corners[p.corner!]!
   const point = position(p, tick)
   const mix = lanes.map(i => blend(p, point, i))
-  const linked = lanes.map(i => targets[i]?.name === 'Unassigned' ? undefined : targets[i]?.value)
+  const linked = lanes.map(i => (targets[i]?.name === 'Unassigned' ? undefined : targets[i]?.value))
   const mapped = linked.filter(value => value !== undefined).length
   const varied = !!(p.mask && p.amount)
   const same = !p.loop && lanes.every(i => p[memory(p.corner!, i)] === mix[i])
   const capture = mapped ? 'Capture assigned controls in ' + corner : 'Capture needs an assigned output'
   const save = same ? 'Mix already stored in ' + corner : 'Store current mix in ' + corner
-  const mutation = !p.mask ? 'No outputs selected' : !p.amount ? 'Variation is zero' : 'Mutate corner ' + corner
+  const mutation = !p.mask
+    ? 'No outputs selected'
+    : !p.amount
+      ? 'Variation is zero'
+      : 'Mutate corner ' + corner
   const layout = 'display:grid;grid-template-columns:45px minmax(0,1fr) 31px 37px;gap:5px;align-items:center'
   const edit = change
   return html`<div style="flex:1 1 204px;min-width:0;display:grid;gap:4px;padding:8px;border-radius:8px;
@@ -209,8 +256,12 @@ function bankEditor({ patch: p, tick, targets, change }: Face) {
       const active = !!(p.mask! & (1 << i))
       const value = p[key]!
       return html`<div style="${layout};text-align:center;row-gap:0" title=${name}>
-        ${linked[i] === undefined ? null : html`<span style="grid-column:2/-1;text-align:left;
-          font:600 11px/1.3 system-ui;color:#d7eee7;overflow-wrap:anywhere">${targets[i]!.name}</span>`}
+        ${
+          linked[i] === undefined
+            ? null
+            : html`<span style="grid-column:2/-1;text-align:left;
+          font:600 11px/1.3 system-ui;color:#d7eee7;overflow-wrap:anywhere">${targets[i]!.name}</span>`
+        }
         <button type="button" aria-pressed=${active} aria-label=${'Vary ' + name} @click=${() => change({ mask: p.mask! ^ (1 << i) })}
           style="${plate};display:flex;gap:5px;align-items:center;justify-content:center;
             grid-column:1;grid-row:1/3;align-self:stretch;

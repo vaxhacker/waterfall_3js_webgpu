@@ -8,7 +8,8 @@ const optics = sprayTools()
 const gems = ['#ffab66', '#ff99d8', '#68f4ef'] as const
 const knots = ['rise', 'body', 'fall'] as const
 const capital = (name: string) => name[0]!.toUpperCase() + name.slice(1)
-const panel = 'display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px;border-radius:9px;border:1px solid #9b648e;background:linear-gradient(125deg,#412039,#1d162e 70%);box-shadow:inset 0 2px #ffd5ea33,inset 0 -3px #09041877'
+const panel =
+  'display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px;border-radius:9px;border:1px solid #9b648e;background:linear-gradient(125deg,#412039,#1d162e 70%);box-shadow:inset 0 2px #ffd5ea33,inset 0 -3px #09041877'
 const rack = 'display:grid;gap:4px;grid-template-columns:31% repeat(3,minmax(0,1fr));align-items:stretch'
 const caption = 'font:600 11px/1.2 system-ui;letter-spacing:.15px;color:#f3cdeb'
 const number = 'font:bold 12px/1.35 ui-monospace,monospace;font-variant-numeric:tabular-nums'
@@ -49,26 +50,44 @@ function glass() {
 
 // Project a tiled hemisphere. The meridians taper into the two poles.
 function marble(tick: number, reverse: boolean) {
-  const colors = ['#e1fbff', '#d2429b', '#ae86ff', '#ffbd72', '#1e91be', '#f679cf',
-    '#8136a4', '#fff5cf', '#56fbeb', '#8949dc', '#fdb1c8', '#695cc2', '#5ce0de']
+  const colors = [
+    '#e1fbff',
+    '#d2429b',
+    '#ae86ff',
+    '#ffbd72',
+    '#1e91be',
+    '#f679cf',
+    '#8136a4',
+    '#fff5cf',
+    '#56fbeb',
+    '#8949dc',
+    '#fdb1c8',
+    '#695cc2',
+    '#5ce0de',
+  ]
   const vertex = (row: number, col: number) => {
-    const lat = Math.PI * (row / 11 - 0.5), lon = Math.PI * (col / 12 - 0.5)
+    const lat = Math.PI * (row / 11 - 0.5),
+      lon = Math.PI * (col / 12 - 0.5)
     const x = 66 * Math.sin(lon) * Math.cos(lat)
     const y = 66 * Math.sin(lat) + 8 * Math.cos(lon) * Math.cos(lat) ** 2
     return `${x.toFixed(1)},${y.toFixed(1)}`
   }
   const step = Math.floor(tick * 1.5) * (reverse ? -1 : 1)
   return svg`<g aria-hidden="true">
-    ${Array.from({ length: 19 }, (_, i) => svg`<path d="M77 99L324 ${47 + i * 12}L324 ${58 + i * 12}Z"
-      transform="rotate(${i * 17} 77 99)" fill=${gems[i % 3]} opacity=".09"/>`)}
+    ${Array.from(
+      { length: 19 },
+      (_, i) => svg`<path d="M77 99L324 ${47 + i * 12}L324 ${58 + i * 12}Z"
+      transform="rotate(${i * 17} 77 99)" fill=${gems[i % 3]} opacity=".09"/>`,
+    )}
     <path d="M77 0V27" stroke="#120a1c" stroke-width="6"/>
     <path d="M77 0V27" stroke="#f6cdee" stroke-dasharray="3 1" stroke-width="3"/>
     <rect x="68" y="24" width="18" height="12" rx="4" fill="url(#spray-edge)" stroke="#230c33" stroke-width="2"/>
     <g transform="translate(77 100) rotate(-12)">
       <circle r="68" fill="#1a0b26" stroke="url(#spray-edge)" stroke-width="2"/>
       ${Array.from({ length: 132 }, (_, i) => {
-        const row = Math.floor(i / 12), col = i % 12
-        const k = ((col + step) % 13 + 13) % 13
+        const row = Math.floor(i / 12),
+          col = i % 12
+        const k = (((col + step) % 13) + 13) % 13
         const paint = colors[(k * (row + 2) + row * 7 + k * k) % colors.length]!
         return svg`<polygon points="${vertex(row, col)} ${vertex(row, col + 1)} ${vertex(row + 1, col + 1)} ${vertex(row + 1, col)}"
           fill=${paint} stroke="#220b38" stroke-width="1.25"/>`
@@ -82,14 +101,18 @@ function marble(tick: number, reverse: boolean) {
 }
 
 export const face: Draw = ({ patch: p, tick, change }) => {
-  const reverse = !!p.reverse, lane = lanes[p.edit!]!, tone = gems[p.edit!]!
+  const reverse = !!p.reverse,
+    lane = lanes[p.edit!]!,
+    tone = gems[p.edit!]!
   const live = optics.settings(p, tick)
   const point = (t: number) => `${166 + t * 288},${158 - 120 * optics.windowAt(p, t)}`
   const path = 'M' + Array.from({ length: 97 }, (_, i) => point(i / 96)).join(' L')
   const write = (key: string, value: number) => change({ [key]: Math.round(value) })
 
-  function handle(key: typeof knots[number], i: number) {
-    const x = 238 + i * 72, y = 158 - 1.2 * p[key]!, min = i === 1 ? 5 : 0
+  function handle(key: (typeof knots)[number], i: number) {
+    const x = 238 + i * 72,
+      y = 158 - 1.2 * p[key]!,
+      min = i === 1 ? 5 : 0
     const set = (next: number) => write(key, Math.max(min, Math.min(100, next)))
     function move(e: PointerEvent) {
       const node = e.currentTarget as SVGGElement
@@ -110,8 +133,14 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     function adjust(e: KeyboardEvent) {
       const amount = e.shiftKey ? 10 : 1
       const steps: Record<string, number> = {
-        ArrowLeft: -amount, ArrowDown: -amount, ArrowRight: amount, ArrowUp: amount,
-        Home: -100, End: 100, PageUp: 10, PageDown: -10,
+        ArrowLeft: -amount,
+        ArrowDown: -amount,
+        ArrowRight: amount,
+        ArrowUp: amount,
+        Home: -100,
+        End: 100,
+        PageUp: 10,
+        PageDown: -10,
       }
       const delta = steps[e.key]
       if (typeof delta !== 'number') return
@@ -132,12 +161,13 @@ export const face: Draw = ({ patch: p, tick, change }) => {
 
   function shards() {
     const width = 4 + live.size / 15
-    const offset = tick / 6 * (reverse ? -1 : 1)
+    const offset = (tick / 6) * (reverse ? -1 : 1)
     return svg`<g clip-path="url(#spray-cut)" aria-hidden="true">
       ${Array.from({ length: 24 }, (_, i) => {
         const phase = i / 24 + offset
         const t = phase - Math.floor(phase)
-        const x = 166 + 288 * t, h = 130 * (0.35 + 0.65 * Math.abs(Math.cos(i * 0.8)))
+        const x = 166 + 288 * t,
+          h = 130 * (0.35 + 0.65 * Math.abs(Math.cos(i * 0.8)))
         const skew = (reverse ? -1 : 1) * (19 + live.pitch * 0.5)
         return svg`<g transform="translate(${x} 158)">
           <path d="M0 0L${skew} ${-h}L${width} 0Z" fill=${gems[i % 3]} opacity=".62"/>
@@ -154,7 +184,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   }
 
   function choose(i: number) {
-    const name = lanes[i]!, color = gems[i]!, active = name === lane
+    const name = lanes[i]!,
+      color = gems[i]!,
+      active = name === lane
     const unit = i === 1 ? ' st' : ' ms'
     const reading = Math.round(live[name]) + unit
     const values = `Live ${reading} · Base ${p[name]}${unit}`
@@ -177,13 +209,23 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   }
 
   function slider(suffix: string, label: string, unit: string, min: number, max: number) {
-    const field = lane + suffix, value = p[field]!
+    const field = lane + suffix,
+      value = p[field]!
     const name = capital(lane) + ' LFO ' + label.toLowerCase()
     return html`<label style="display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0;accent-color:${tone};align-items:center">
       <span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;${caption}">
         ${label}<output style="color:${tone};${number}">${value}${unit}</output></span>
-      ${rangeInput({ label, name, min, max, value, step: 1, tip: name,
-        unit: unit === '/16' ? 'sixteenths' : unit, change: n => write(field, n) })}
+      ${rangeInput({
+        label,
+        name,
+        min,
+        max,
+        value,
+        step: 1,
+        tip: name,
+        unit: unit === '/16' ? 'sixteenths' : unit,
+        change: n => write(field, n),
+      })}
     </label>`
   }
 
@@ -195,9 +237,11 @@ export const face: Draw = ({ patch: p, tick, change }) => {
       ${marble(tick, reverse)}
       <rect x="156" y="15" width="310" height="161" rx="12"
         fill="#150e24" fill-opacity=".93" stroke="#b476aa" stroke-width="1.6"/>
-      ${[0, 1, 2, 3, 4].map(i => svg`<path
+      ${[0, 1, 2, 3, 4].map(
+        i => svg`<path
         d="M166 ${38 + 30 * i}h288M${166 + 72 * i} 38v120"
-        fill="none" stroke="#9c749f" opacity=".44" stroke-dasharray="2 4"/>`)}
+        fill="none" stroke="#9c749f" opacity=".44" stroke-dasharray="2 4"/>`,
+      )}
       <clipPath id="spray-cut"><path d="${path}Z"/></clipPath>
       <path d="${path}Z" fill="url(#spray-trail)" opacity=".17"/>
       ${shards()}
@@ -210,8 +254,10 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     <div style="${rack};grid-template-columns:31% 11% repeat(3,15%);column-gap:0">
       ${toggle('reverse', '#ffbce2')}
       <span aria-hidden="true"></span>
-      ${knots.map((k, i) => html`<div style="text-align:center;padding-top:1px;${caption}">
-        ${capital(k)}<output style="display:block;color:${gems[i]};${number}">${p[k]}%</output></div>`)}
+      ${knots.map(
+        (k, i) => html`<div style="text-align:center;padding-top:1px;${caption}">
+        ${capital(k)}<output style="display:block;color:${gems[i]};${number}">${p[k]}%</output></div>`,
+      )}
     </div>
     <div style="border-top:1px solid #99698c;padding-top:6px;${rack}" role="group" aria-label="Grain LFO">
       <div style="display:grid;grid-template-rows:1fr auto;gap:3px">
@@ -223,8 +269,12 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(97px,100%),1fr));gap:8px 12px;
       background:#130e20;padding:8px;border-radius:5px;border-top:2px solid ${tone}">
       <label style="display:grid;min-width:0;gap:3px;${caption}">Wave
-        ${indexedSelect({ label: capital(lane) + ' LFO wave' }, ['Sine', 'Triangle', 'Ramp', 'Square'],
-          p[lane + 'Shape']!, n => write(lane + 'Shape', n))}
+        ${indexedSelect(
+          { label: capital(lane) + ' LFO wave' },
+          ['Sine', 'Triangle', 'Ramp', 'Square'],
+          p[lane + 'Shape']!,
+          n => write(lane + 'Shape', n),
+        )}
       </label>
       ${slider('Depth', 'Depth', '%', 0, 100)}
       ${slider('Period', 'Cycle', '/16', 1, 32)}

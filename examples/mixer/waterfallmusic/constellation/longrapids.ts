@@ -1,7 +1,7 @@
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const banks = ['A', 'B', 'C', 'D'] as const
-export type Bank = typeof banks[number]
+export type Bank = (typeof banks)[number]
 export const widths = [1, 2, 3, 4, 6, 8, 16] as const // quarter divisions
 export const steps = Array.from({ length: 16 }, (_, i) => i)
 const denominators = [1, 2, 4, 8, 16, 32, 64]
@@ -12,8 +12,7 @@ const wrap = (v: number) => (v - Math.floor(v)) % 1
 
 // The fraction belongs to the machine. Each memory keeps the complete contour,
 // its bounds and its timing in units of that fraction, independent of tempo.
-export const division = (p: Patch) =>
-  (16 * p.numerator! * feel[p.kind!]!) / denominators[p.denominator!]!
+export const division = (p: Patch) => (16 * p.numerator! * feel[p.kind!]!) / denominators[p.denominator!]!
 
 export function total(p: Patch, bank: Bank) {
   let sum = 0
@@ -22,7 +21,7 @@ export function total(p: Patch, bank: Bank) {
 }
 
 export function period(p: Patch, bank: Bank) {
-  return division(p) * (p[bank + 'lock']! || total(p, bank)) * p[bank + 'stretch']! / 400
+  return (division(p) * (p[bank + 'lock']! || total(p, bank)) * p[bank + 'stretch']!) / 400
 }
 
 // Invert the playhead warp once per boundary. Interpolation then lasts a
@@ -40,8 +39,7 @@ export function pattern(p: Patch, bank: Bank) {
   const unit = division(p) / ticks
   const count = p[bank + 'count']!
   const level = (i: number) => p[bank + 'level' + i]! / 100
-  const scale = (value: number) =>
-    (p[bank + 'low']! + (p[bank + 'high']! - p[bank + 'low']!) * value) / 100
+  const scale = (value: number) => (p[bank + 'low']! + (p[bank + 'high']! - p[bank + 'low']!) * value) / 100
   let offset = 0
   let end = 0
   const blocks = Array.from({ length: count }, (_, i) => {
@@ -49,13 +47,18 @@ export function pattern(p: Patch, bank: Bank) {
     const width = p[bank + 'width' + i]!
     offset += widths[width]!
     end = i === count - 1 ? 1 : boundary(offset / sum, p[bank + 'bend']!)
-    const ramp = Math.min(end - start, unit * p[bank + 'smooth']! / 100)
+    const ramp = Math.min(end - start, (unit * p[bank + 'smooth']!) / 100)
     return {
-      start, end, width, ramp, level: level(i),
-      from: scale(level((i + count - 1) % count)), to: scale(level(i)),
+      start,
+      end,
+      width,
+      ramp,
+      level: level(i),
+      from: scale(level((i + count - 1) % count)),
+      to: scale(level(i)),
     }
   })
-  return { bank, ticks, blocks, delay: wrap(unit * p[bank + 'shift']! / 100) }
+  return { bank, ticks, blocks, delay: wrap((unit * p[bank + 'shift']!) / 100) }
 }
 
 export type Pattern = ReturnType<typeof pattern>
@@ -101,20 +104,25 @@ function distribute(count: number, sum: number, random: () => number) {
   const ways: number[][] = [[1]]
   for (let n = 1; n <= count; n++) {
     const previous = ways[n - 1]!
-    ways.push(Array.from({ length: sum + 1 }, (_, s) =>
-      widths.reduce<number>((v, width) => v + (previous[s - width] ?? 0), 0)))
+    ways.push(
+      Array.from({ length: sum + 1 }, (_, s) =>
+        widths.reduce<number>((v, width) => v + (previous[s - width] ?? 0), 0),
+      ),
+    )
   }
   if ((ways[count]![sum] ?? 0) < 2) return
   let rank = Math.floor(random() * ways[count]![sum]!)
-  return Array.from({ length: count }, (_, i) => widths.findIndex(width => {
-    const options = ways[count - i - 1]![sum - width] ?? 0
-    if (rank < options) {
-      sum -= width
-      return true
-    }
-    rank -= options
-    return false
-  }))
+  return Array.from({ length: count }, (_, i) =>
+    widths.findIndex(width => {
+      const options = ways[count - i - 1]![sum - width] ?? 0
+      if (rank < options) {
+        sum -= width
+        return true
+      }
+      rank -= options
+      return false
+    }),
+  )
 }
 
 export type Edit = 'rollWidths' | 'rollLevels' | 'equal' | 'flat'
@@ -141,8 +149,17 @@ export function revise(p: Patch, bank: Bank, action: Edit) {
 }
 
 function roll(levels: number[], lengths: number[], settings: Patch) {
-  const result: Patch = { count: levels.length, lock: lengths.reduce((a, b) => a + b, 0),
-    stretch: 100, shift: 0, bend: 0, smooth: 18, low: 0, high: 100, ...settings }
+  const result: Patch = {
+    count: levels.length,
+    lock: lengths.reduce((a, b) => a + b, 0),
+    stretch: 100,
+    shift: 0,
+    bend: 0,
+    smooth: 18,
+    low: 0,
+    high: 100,
+    ...settings,
+  }
   for (const i of steps) {
     result['level' + i] = levels[i % levels.length]!
     result['width' + i] = widths.findIndex(w => w === (lengths[i] ?? 4))
@@ -152,12 +169,20 @@ function roll(levels: number[], lengths: number[], settings: Patch) {
 
 const reels = [
   roll([86, 42, 69, 23, 93, 57, 31, 65], [4, 2, 6, 3, 6, 2, 3, 6], {}),
-  roll([7, 26, 52, 79, 98, 63, 36], [2, 3, 3, 4, 8, 6, 2],
-    { bend: 42, smooth: 100, low: 12, high: 90 }),
-  roll([95, 12, 67, 19, 35, 93, 14, 59, 22, 64, 34, 76], [6, 2, 2, 6, 4, 4, 8, 2, 2, 6, 4, 2],
-    { shift: 50, smooth: 0, low: 8, high: 84 }),
-  roll([90, 65, 30, 20, 39, 85], [3, 6, 2, 8, 4, 1],
-    { bend: -37, smooth: 64, stretch: 200, high: 18, low: 91 }),
+  roll([7, 26, 52, 79, 98, 63, 36], [2, 3, 3, 4, 8, 6, 2], { bend: 42, smooth: 100, low: 12, high: 90 }),
+  roll([95, 12, 67, 19, 35, 93, 14, 59, 22, 64, 34, 76], [6, 2, 2, 6, 4, 4, 8, 2, 2, 6, 4, 2], {
+    shift: 50,
+    smooth: 0,
+    low: 8,
+    high: 84,
+  }),
+  roll([90, 65, 30, 20, 39, 85], [3, 6, 2, 8, 4, 1], {
+    bend: -37,
+    smooth: 64,
+    stretch: 200,
+    high: 18,
+    low: 91,
+  }),
 ]
 
 function program(name: string, bank: number, denominator: number, kind: number, chain = 0) {
@@ -174,17 +199,29 @@ const presets = [
   program('Ratchet', 2, 3, 2),
   program('Four spools', 0, 4, 0, 1),
 ]
-const dial = (key: string, label: string, max: number, min = 0, hidden = true): Dial =>
-  ({ key, label, min, max, step: 1, value: presets[0]!.patch[key]!, hidden })
+const dial = (key: string, label: string, max: number, min = 0, hidden = true): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  step: 1,
+  value: presets[0]!.patch[key]!,
+  hidden,
+})
 
 export const trims = [
-  ['stretch', 'Stretch', 400, 25], ['shift', 'Shift', 100, 0], ['bend', 'Bend', 100, -100],
-  ['smooth', 'Smooth', 100, 0], ['low', 'Range start', 100, 0], ['high', 'Range end', 100, 0],
+  ['stretch', 'Stretch', 400, 25],
+  ['shift', 'Shift', 100, 0],
+  ['bend', 'Bend', 100, -100],
+  ['smooth', 'Smooth', 100, 0],
+  ['low', 'Range start', 100, 0],
+  ['high', 'Range end', 100, 0],
 ] as const
 
 export const device: Module = {
   routable: banks.flatMap(b => trims.map(([key]) => b + key)),
-  patterns:true, tone: ['numerator', 'denominator', 'kind'],
+  patterns: true,
+  tone: ['numerator', 'denominator', 'kind'],
   id: 'longrapids',
   title: 'Rapids Stretch-O-Matic',
   kind: 'modulator',
@@ -193,12 +230,19 @@ export const device: Module = {
   presets,
   dials: [
     dial('numerator', 'Numerator', 16, 1, false),
-    { ...dial('denominator', 'Denominator', denominators.length - 1, 0, false), choices: denominators.map(String) },
+    {
+      ...dial('denominator', 'Denominator', denominators.length - 1, 0, false),
+      choices: denominators.map(String),
+    },
     { ...dial('kind', 'Division', 2, 0, false), choices: ['Straight', 'Dotted', 'Triplet'] },
-    dial('bank', 'Reel', 3), dial('chain', 'Chain', 1), dial('copy', 'Copy', 1),
-    dial('digits', 'Digits', 1), dial('seed', 'Roll seed', 4294967295),
+    dial('bank', 'Reel', 3),
+    dial('chain', 'Chain', 1),
+    dial('copy', 'Copy', 1),
+    dial('digits', 'Digits', 1),
+    dial('seed', 'Roll seed', 4294967295),
     ...banks.flatMap(b => [
-      dial(b + 'count', b + ' steps', 16, 1), dial(b + 'lock', b + ' locked quarters', 256),
+      dial(b + 'count', b + ' steps', 16, 1),
+      dial(b + 'lock', b + ' locked quarters', 256),
       ...trims.map(([key, name, max, min]) => dial(b + key, b + ' ' + name, max, min)),
       ...steps.flatMap(i => [
         dial(b + 'level' + i, b + ' level ' + (i + 1), 100),

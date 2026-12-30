@@ -4,17 +4,31 @@ import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
-  assign, clockAt, editSequence, jump, locals, localTargets, moveHeads, outputs, patternAt,
-  quantize, readerAt, reading, stepKey, stepValue, type Edit,
+  assign,
+  clockAt,
+  editSequence,
+  jump,
+  locals,
+  localTargets,
+  moveHeads,
+  outputs,
+  patternAt,
+  quantize,
+  readerAt,
+  reading,
+  stepKey,
+  stepValue,
+  type Edit,
 } from '@waterfallmusic/sdk/constellation/manymouths'
 
 const lights = ['#7af2d2', '#ffcc6a', '#ff92ad', '#8dc7ff'] as const
 const enamel = ['#f73856', '#ff663b', '#ff498a', '#e73567'] as const
-const panel = 'border:1px solid #638581;border-radius:7px;background:#09242a;box-shadow:inset 0 2px 4px #020d10'
+const panel =
+  'border:1px solid #638581;border-radius:7px;background:#09242a;box-shadow:inset 0 2px 4px #020d10'
 const row = 'display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap'
 const digits = 'font:700 12px/1.3 ui-monospace,monospace;font-variant-numeric:tabular-nums'
 const select = 'font:600 12px system-ui;padding:2px 3px;color:#fff2cd;background:#10262a;border-color:#768681'
-const badge = (index: number) => (index < 4 ? 'Output ' : 'Local ') + (index % 4 + 1)
+const badge = (index: number) => (index < 4 ? 'Output ' : 'Local ') + ((index % 4) + 1)
 const percent = (value: number) => Math.round(100 * value) + '%'
 const two = (n: number) => String(n).padStart(2, '0')
 const indices = (length: number) => Array.from({ length }, (_, i) => i)
@@ -48,12 +62,12 @@ function singer(i: number, value: number, selected: boolean, tick: number) {
     </defs>
     <path d="M5 91V57A55 55 0 0 1 115 57V91Z" fill=${'url(#' + lamp + ')'} stroke="#113334" stroke-width="2"/>
     <path d="M11 88V58A49 49 0 0 1 109 58V88Z" fill="#0a1b28" stroke="#284248" stroke-width="3"/>
-    <path d="M15 86V58A45 45 0 0 1 105 58V86Z" fill=${tint} opacity=${selected ? .22 : .07}/>
+    <path d="M15 86V58A45 45 0 0 1 105 58V86Z" fill=${tint} opacity=${selected ? 0.22 : 0.07}/>
     <g stroke=${tint} opacity=".22" fill="none">
       <path d="M16 78L60 55L26 29M37 21L60 55V14M83 21L60 55L94 29M104 78L60 55L104 49"/>
     </g>
     ${indices(13).map(k => {
-      const angle = k * Math.PI / 12
+      const angle = (k * Math.PI) / 12
       return svg`<circle cx=${60 - 49 * Math.cos(angle)} cy=${58 - 49 * Math.sin(angle)}
         r="2.1" fill=${selected || (k + Math.floor(tick)) % 3 === 0 ? '#fffbd5' : '#385556'}/>`
     })}
@@ -71,7 +85,7 @@ function singer(i: number, value: number, selected: boolean, tick: number) {
       <circle cx="-2" cy="22" r="1.7" fill="white"/>
     </g>
     <path d="M31 18l1.7 6.3L39 26l-6.3 1.7L31 34l-1.7-6.3L23 26l6.3-1.7ZM97 60l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"
-      fill="#fff2ba" opacity=${.5 + .5 * value}/>
+      fill="#fff2ba" opacity=${0.5 + 0.5 * value}/>
     <rect x="5" y="86" rx="2" width="110" height="5" fill=${'url(#' + lamp + ')'}/>
     <rect x="12" y="87" rx="1" width=${96 * value} height="3" fill=${tint}/>
   </svg>`
@@ -82,9 +96,11 @@ function mouths({ patch: p, change, tick, targets }: Face, bank: readonly number
   const mapped = locals.filter(i => p['map' + i]).length
   return html`<div style="display:flex;gap:6px;justify-content:center;align-items:center">
     <i style="flex:1;background:repeating-linear-gradient(#e9e0c6 0 2px,transparent 2px 5px);height:12px"></i>
-    ${['Outputs', 'Local · ' + mapped].map((label, k) => html`
+    ${['Outputs', 'Local · ' + mapped].map(
+      (label, k) => html`
       <button style="${keycap(local === !!k)};padding:4px 15px" aria-pressed=${local === !!k}
-        @click=${() => change({ reader: p.reader! % 4 + k * 4 })}>${label}</button>`)}
+        @click=${() => change({ reader: (p.reader! % 4) + k * 4 })}>${label}</button>`,
+    )}
     <i style="flex:1;background:repeating-linear-gradient(#e9e0c6 0 2px,transparent 2px 5px);height:12px"></i>
   </div>
   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px">
@@ -92,7 +108,7 @@ function mouths({ patch: p, change, tick, targets }: Face, bank: readonly number
       const head = reading(p, tick, i)
       const selected = p.reader === i
       const accent = lights[k]!
-      const target = local ? localTargets[p['map' + i]!]! : targets[i]?.name ?? 'Unassigned'
+      const target = local ? localTargets[p['map' + i]!]! : (targets[i]?.name ?? 'Unassigned')
       return html`<button aria-pressed=${selected} aria-label=${'Edit ' + badge(i) + ', ' + target}
         aria-description=${percent(head.value)}
         title=${badge(i) + ' · ' + target} @click=${() => change({ reader: i })}
@@ -112,15 +128,28 @@ function mouths({ patch: p, change, tick, targets }: Face, bank: readonly number
 function sliderKey(event: KeyboardEvent, n: number, max: number, move: (to: number) => void) {
   let next = n
   switch (event.key) {
-    case 'Home': next = 0; break
-    case 'End': next = max; break
+    case 'Home':
+      next = 0
+      break
+    case 'End':
+      next = max
+      break
     case 'ArrowDown':
-    case 'ArrowLeft': next--; break
+    case 'ArrowLeft':
+      next--
+      break
     case 'ArrowRight':
-    case 'ArrowUp': next++; break
-    case 'PageUp': next += 10; break
-    case 'PageDown': next -= 10; break
-    default: return
+    case 'ArrowUp':
+      next++
+      break
+    case 'PageUp':
+      next += 10
+      break
+    case 'PageDown':
+      next -= 10
+      break
+    default:
+      return
   }
   event.preventDefault()
   event.stopPropagation()
@@ -139,14 +168,14 @@ function strip({ patch: p, change, tick }: Face, i: number) {
       bar.setPointerCapture(event.pointerId)
     } else if (!bar.hasPointerCapture(event.pointerId)) return
     const { left, width } = bar.getBoundingClientRect()
-    const x = clamp(Math.floor((event.clientX - left) * count / width), count - 1)
+    const x = clamp(Math.floor(((event.clientX - left) * count) / width), count - 1)
     const rel = (x - start + count) % count
     // Snap hits in the gap to the nearer end of the wrapping loop.
     seek(rel < length ? rel : rel - length + 1 < count - rel ? length - 1 : 0)
   }
   return html`<div style="display:grid;align-items:center;grid-template-columns:12px 1fr 19px;gap:6px;
       color:${accent};${digits};text-align:center">
-    <b>${i % 4 + 1}</b>
+    <b>${(i % 4) + 1}</b>
     <div role="slider" tabindex="0" aria-label=${badge(i) + ' playhead'}
       aria-valuemin="1" aria-valuemax=${length} aria-valuenow=${position + 1} aria-valuetext=${'Step ' + (slot + 1)}
       @pointerdown=${scrub} @pointermove=${scrub}
@@ -179,24 +208,35 @@ function readerPanel({ patch: p, tick, change, targets }: Face) {
     return html`<label style="display:grid;min-width:0;accent-color:${accent};font-size:12px">
       <span style="${row};gap:0">${label}<output style="${digits};color:${accent}">
         ${current !== value ? '•' : ''}${current}${unit}</output></span>
-      ${rangeInput({ label, name: name + ' ' + label, min, max, step: 1, value, unit, tip: name + ' ' + label,
-        change: n => change({ [key]: label === 'Loop' && n === p.steps ? 0 : n }) })}
+      ${rangeInput({
+        label,
+        name: name + ' ' + label,
+        min,
+        max,
+        step: 1,
+        value,
+        unit,
+        tip: name + ' ' + label,
+        change: n => change({ [key]: label === 'Loop' && n === p.steps ? 0 : n }),
+      })}
     </label>`
   }
   return html`<section style="${panel};padding:5px 8px;display:grid;gap:5px">
     <div style="display:flex;align-items:center;gap:8px;color:${accent};font-size:12px">
       <b style="white-space:nowrap">${name}</b>
-      ${i < 4
-        ? html`<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff0d1">
+      ${
+        i < 4
+          ? html`<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff0d1">
             ${targets[i]?.name ?? 'Unassigned'}</span>`
-        : html`<select aria-label=${name + ' target'} style="${select};flex:1"
+          : html`<select aria-label=${name + ' target'} style="${select};flex:1"
             @change=${(e: Event) => change(assign(p, i, Number((e.currentTarget as HTMLSelectElement).value)))}>
             ${localTargets.map((target, n) => {
               const inactive = n > p.steps! && n <= 32
               return html`<option value=${n} ?disabled=${inactive} .selected=${p['map' + i] === n}>
                 ${target}${inactive ? ' · inactive' : ''}</option>`
             })}
-          </select>`}
+          </select>`
+      }
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:3px 10px">
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
@@ -228,16 +268,17 @@ function drawing({ patch: p, change }: Face, live: Patch) {
     const box = second && b ? b : a
     const first = second ? chunk : 0
     const count = second ? p.steps! - chunk : chunk
-    const cell = first + clamp(Math.floor((event.clientX - box.left) * count / box.width), count - 1)
+    const cell = first + clamp(Math.floor(((event.clientX - box.left) * count) / box.width), count - 1)
     const level = clamp((box.bottom - event.clientY) / box.height, 1)
-    const begin = event.type === 'pointerdown' || (b && b.top > a.top && first !== Number(surface.dataset.first))
+    const begin =
+      event.type === 'pointerdown' || (b && b.top > a.top && first !== Number(surface.dataset.first))
     const start = begin ? cell : Number(surface.dataset.cell)
     const previous = begin ? level : Number(surface.dataset.level)
     const update: Patch = { cell }
     // Fill crossed cells even when a fast drag skips several pointer events.
     const distance = Math.abs(cell - start)
     for (let j = distance ? 1 : 0; j <= distance; j++) {
-      const v = distance ? previous + (level - previous) * j / distance : level
+      const v = distance ? previous + ((level - previous) * j) / distance : level
       update[stepKey(start + Math.sign(cell - start) * j)] = Math.round(1000 * quantize(v, grid))
     }
     surface.dataset.cell = String(cell)
@@ -259,14 +300,21 @@ function drawing({ patch: p, change }: Face, live: Patch) {
         title=${target + ' · ' + percent(value)} aria-valuemin="0" aria-valuemax=${max}
         aria-valuenow=${Math.round(value * max)} aria-valuetext=${percent(value)}
         @focus=${() => change({ cell: n })}
-        @keydown=${focusedKey((e: KeyboardEvent) => sliderKey(e, Math.round(value * max), max,
-          v => change({ [stepKey(n)]: Math.round(1000 * v / max), cell: n })))}
+        @keydown=${focusedKey((e: KeyboardEvent) =>
+          sliderKey(e, Math.round(value * max), max, v =>
+            change({ [stepKey(n)]: Math.round((1000 * v) / max), cell: n }),
+          ),
+        )}
         style="flex:1;position:relative;background:${selected ? '#ffd47b26' : '#ffffff08'};border-radius:3px">
         <i style="position:absolute;left:0;bottom:0;width:100%;height:${100 * value}%;min-height:3px;
           background:linear-gradient(${tint},${tint}99);border-radius:3px 3px 0 0;
           box-shadow:inset 0 2px #fff6d9,inset 0 -2px #0002"></i>
-        ${value !== signal ? html`<i style="position:absolute;bottom:calc(${100 * signal}% - 1px);left:0;width:100%;
-          background:#ff90ac;height:3px;box-shadow:0 0 6px #ff90ac"></i>` : null}
+        ${
+          value !== signal
+            ? html`<i style="position:absolute;bottom:calc(${100 * signal}% - 1px);left:0;width:100%;
+          background:#ff90ac;height:3px;box-shadow:0 0 6px #ff90ac"></i>`
+            : null
+        }
       </div>`
     })}
   </div>`
@@ -288,8 +336,12 @@ function sequence(state: Face) {
         const value = Number((e.currentTarget as HTMLSelectElement).value)
         change(key === 'steps' ? { steps: value, cell: Math.min(value - 1, cell) } : { grid: value })
       }}>
-        ${indices(33).slice(key === 'steps' ? 1 : 0).map(n => html`
-          <option value=${n} .selected=${p[key] === n}>${n || 'Off'}</option>`)}
+        ${indices(33)
+          .slice(key === 'steps' ? 1 : 0)
+          .map(
+            n => html`
+          <option value=${n} .selected=${p[key] === n}>${n || 'Off'}</option>`,
+          )}
       </select>
     </label>`
   const actions: Edit[] = ['Double', 'Earlier', 'Later', 'Random']
@@ -303,9 +355,13 @@ function sequence(state: Face) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:5px">
       ${actions.map(action => {
         const disabled = action === 'Double' ? count > 16 : action !== 'Random' && count === 1
-        const help = action === 'Double' ? 'Repeat up to 16 steps' :
-          action === 'Random' ? 'Randomize step values' : 'Rotate two or more steps ' + action.toLowerCase()
-        return html`<button style="${keycap()};opacity:${disabled ? .55 : 1}"
+        const help =
+          action === 'Double'
+            ? 'Repeat up to 16 steps'
+            : action === 'Random'
+              ? 'Randomize step values'
+              : 'Rotate two or more steps ' + action.toLowerCase()
+        return html`<button style="${keycap()};opacity:${disabled ? 0.55 : 1}"
           title=${help} aria-description=${help} ?disabled=${disabled}
           @click=${() => change(editSequence(p, action))}>${action === 'Random' ? 'Reroll steps' : action}</button>`
       })}
@@ -324,10 +380,17 @@ export const face: Draw = state => {
     <div style="${panel};padding:3px 7px 8px">
       ${bank.map(i => strip(state, i))}
       <div style="${row};margin-top:4px">
-        ${['Align all heads', 'Shuffle all heads'].map((action, i) => html`<button style="${keycap()};flex:auto;opacity:${fixed ? .55 : 1}"
-          ?disabled=${fixed} title=${fixed ? 'All loops are one step' :
-            i ? 'Shuffle all playheads' : 'Return all playheads to their loop starts'}
-          @click=${() => change(moveHeads(p, tick, !!i))}>${action}</button>`)}
+        ${['Align all heads', 'Shuffle all heads'].map(
+          (action, i) => html`<button style="${keycap()};flex:auto;opacity:${fixed ? 0.55 : 1}"
+          ?disabled=${fixed} title=${
+            fixed
+              ? 'All loops are one step'
+              : i
+                ? 'Shuffle all playheads'
+                : 'Return all playheads to their loop starts'
+          }
+          @click=${() => change(moveHeads(p, tick, !!i))}>${action}</button>`,
+        )}
       </div>
     </div>
     ${readerPanel(state)}

@@ -231,6 +231,9 @@ export class MidiOutput extends EventTarget {
   private access?: MIDIAccess
   private port?: MIDIOutput
   private opening: MIDIOutput | undefined
+  // An earlier open can succeed while a second select awaits the same port.
+  // Keep it unarmed until that selection succeeds or drops its claim.
+  private provisional: MIDIOutput | undefined
   private channels = new Set<number>()
   private queue?: MidiQueue
   private generation = 0
@@ -294,7 +297,7 @@ export class MidiOutput extends EventTarget {
     const port = id === undefined ? undefined : this.access?.outputs.get(id)
     if (id !== undefined && port?.state !== 'connected') throw RangeError('Unknown MIDI output')
     const ticket = ++this.generation
-    this.release()
+    this.release(port)
     this.problem = ''
     this.opening = port
     this.busy = !!port
@@ -303,19 +306,30 @@ export class MidiOutput extends EventTarget {
     try {
       await port.open()
       // An older request must not close the device a newer one is opening or using.
-      if (ticket !== this.generation && (this.opening === port || this.port === port)) return
+      if (ticket !== this.generation) {
+        if (this.port === port) return
+        if (this.opening === port) {
+          this.provisional = port
+          return
+        }
+      }
       if (
         ticket !== this.generation ||
         port.state !== 'connected' ||
         this.access?.outputs.get(port.id) !== port
       ) {
+        if (this.provisional === port) this.provisional = undefined
         void port.close().catch(() => {})
         if (ticket === this.generation) this.problem = 'MIDI output disconnected.'
         return
       }
+      this.provisional = undefined
       this.port = port
     } catch {
-      if (ticket === this.generation) this.problem = 'Could not open MIDI output.'
+      if (ticket === this.generation) {
+        this.releaseProvisional()
+        this.problem = 'Could not open MIDI output.'
+      }
     } finally {
       if (ticket === this.generation) {
         this.opening = undefined
@@ -369,7 +383,13 @@ export class MidiOutput extends EventTarget {
       this.problem = 'Could not release the disconnected MIDI output.'
     }
   }
-  private release() {
+  private releaseProvisional() {
+    const pending = this.provisional
+    this.provisional = undefined
+    if (pending) void pending.close().catch(() => {})
+  }
+  private release(next?: MIDIOutput) {
+    if (this.provisional !== next) this.releaseProvisional()
     this.stop()
     this.channels.clear()
     if (this.port) void this.port.close().catch(() => {})

@@ -7,7 +7,7 @@ const unit = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
 
 /** The host clock is in sixteenths. The interval is a percentage of a quarter note. */
 export function position(interval: number, tick: number) {
-  const n = Math.max(0, tick) * 25 / interval
+  const n = (Math.max(0, tick) * 25) / interval
   const index = Math.floor(n)
   return { index, phase: n - index }
 }
@@ -58,10 +58,14 @@ export function transform(p: Patch, i: number, reading: number, target: number) 
   const base = unit(target)
   const value = scaled(p, i, reading)
   switch (p['mode' + i]) {
-    case 0: return value
-    case 1: return unit(base + value)
-    case 2: return base * value
-    default: return base
+    case 0:
+      return value
+    case 1:
+      return unit(base + value)
+    case 2:
+      return base * value
+    default:
+      return base
   }
 }
 
@@ -78,25 +82,68 @@ function route(i: number, mode: number, invert: number, low: number, high: numbe
 }
 
 const dials: Dial[] = [
-  { key: 'beforeDry', label: 'Strip tap', min: 0, max: 1, step: 1, value: 0, legacyValue: 0, choices: ['After Dry', 'Before Dry'] },
-  { key: 'source', label: 'Signal', min: 0, max: 1, step: 1, value: 1, choices: ['Strip', 'Noise'], hidden: true },
+  {
+    key: 'beforeDry',
+    label: 'Strip tap',
+    min: 0,
+    max: 1,
+    step: 1,
+    value: 0,
+    legacyValue: 0,
+    choices: ['After Dry', 'Before Dry'],
+  },
+  {
+    key: 'source',
+    label: 'Signal',
+    min: 0,
+    max: 1,
+    step: 1,
+    value: 1,
+    choices: ['Strip', 'Noise'],
+    hidden: true,
+  },
   { key: 'interval', label: 'Interval', min: 1, max: 100, step: 1, value: 25, unit: '% beat', hidden: true },
   { key: 'trim', label: 'Input gain', min: 0, max: 36, step: 1, value: 0, unit: 'dB', hidden: true },
   { key: 'cast', label: 'Noise seed', min: 1, max: 99, step: 1, value: 17, hidden: true },
   ...outputs.flatMap(i => {
     const label = 'Output ' + (i + 1)
     return [
-      { key: 'mode' + i, label: label + ' mode', min: 0, max: 3, step: 1, value: [0, 0, 1, 2][i]!, choices: modes, hidden: true },
+      {
+        key: 'mode' + i,
+        label: label + ' mode',
+        min: 0,
+        max: 3,
+        step: 1,
+        value: [0, 0, 1, 2][i]!,
+        choices: modes,
+        hidden: true,
+      },
       { key: 'invert' + i, label: label + ' invert', min: 0, max: 1, step: 1, value: i % 2, hidden: true },
-      { key: 'low' + i, label: label + ' low', min: 0, max: 1, step: 0.01, value: [0.12, 0.25, 0, 0.42][i]!, hidden: true },
-      { key: 'high' + i, label: label + ' high', min: 0, max: 1, step: 0.01, value: [0.88, 0.75, 0.22, 1][i]!, hidden: true },
+      {
+        key: 'low' + i,
+        label: label + ' low',
+        min: 0,
+        max: 1,
+        step: 0.01,
+        value: [0.12, 0.25, 0, 0.42][i]!,
+        hidden: true,
+      },
+      {
+        key: 'high' + i,
+        label: label + ' high',
+        min: 0,
+        max: 1,
+        step: 0.01,
+        value: [0.88, 0.75, 0.22, 1][i]!,
+        hidden: true,
+      },
     ]
   }),
 ]
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
 export const device: Module = {
-  routable: ['trim','interval','cast'],
+  routable: ['trim', 'interval', 'cast'],
   id: 'sounding',
   title: 'Sounding Line Bait Co.',
   kind: 'modulator',
@@ -107,20 +154,43 @@ export const device: Module = {
   modulate,
   presets: [
     { name: 'Flying fish', patch: { ...initial } },
-    { name: 'Deep trawl', patch: {
-      ...initial, source: 0, interval: 75, trim: 18,
-      ...route(0, 0, 0, 0.05, 0.95), ...route(1, 2, 1, 0.25, 1),
-      ...route(2, 0, 1, 0.1, 0.65), ...route(3, 1, 0, 0, 0.14),
-    } },
-    { name: 'Minnows', patch: {
-      ...initial, source: 0, interval: 8, trim: 6,
-      ...route(0, 2, 0, 0.55, 1), ...route(1, 1, 0, 0, 0.17),
-      ...route(2, 0, 1, 0.38, 0.67), ...route(3, 0, 0, 0.22, 0.58),
-    } },
-    { name: 'Night float', patch: {
-      ...initial, cast: 62, interval: 100,
-      ...route(0, 0, 1, 0.22, 0.62), ...route(1, 2, 0, 0.72, 1),
-      ...route(2, 1, 1, 0.03, 0.16), ...route(3, 0, 0, 0, 0.37),
-    } },
+    {
+      name: 'Deep trawl',
+      patch: {
+        ...initial,
+        source: 0,
+        interval: 75,
+        trim: 18,
+        ...route(0, 0, 0, 0.05, 0.95),
+        ...route(1, 2, 1, 0.25, 1),
+        ...route(2, 0, 1, 0.1, 0.65),
+        ...route(3, 1, 0, 0, 0.14),
+      },
+    },
+    {
+      name: 'Minnows',
+      patch: {
+        ...initial,
+        source: 0,
+        interval: 8,
+        trim: 6,
+        ...route(0, 2, 0, 0.55, 1),
+        ...route(1, 1, 0, 0, 0.17),
+        ...route(2, 0, 1, 0.38, 0.67),
+        ...route(3, 0, 0, 0.22, 0.58),
+      },
+    },
+    {
+      name: 'Night float',
+      patch: {
+        ...initial,
+        cast: 62,
+        interval: 100,
+        ...route(0, 0, 1, 0.22, 0.62),
+        ...route(1, 2, 0, 0.72, 1),
+        ...route(2, 1, 1, 0.03, 0.16),
+        ...route(3, 0, 0, 0, 0.37),
+      },
+    },
   ],
 }

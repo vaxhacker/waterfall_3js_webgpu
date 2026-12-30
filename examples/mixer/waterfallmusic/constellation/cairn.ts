@@ -5,7 +5,10 @@ export const lanes = [0, 1, 2, 3]
 
 // Four seven-bit coordinates occupy a single saved slot. Zero is a valid snapshot.
 export function pack(values: number[]) {
-  return lanes.reduce((n, lane) => n * 128 + Math.round(Math.min(1, Math.max(0, values[lane] ?? 0.5)) * 127), 0)
+  return lanes.reduce(
+    (n, lane) => n * 128 + Math.round(Math.min(1, Math.max(0, values[lane] ?? 0.5)) * 127),
+    0,
+  )
 }
 export function at(code: number, lane: number) {
   return ((code >>> (21 - lane * 7)) & 127) / 127
@@ -23,26 +26,55 @@ export function draw(seed: number, index: number) {
 
 function bank(stride: number, phase: number, start: number, patch: Patch) {
   const result: Patch = {
-    cell: start, order: 1, glide: 30, gaps: 1, seed: 39, spread: 68,
-    fast: 0, medium: 30, slow: 70, locks: 0, roll: 0, ...patch
+    cell: start,
+    order: 1,
+    glide: 30,
+    gaps: 1,
+    seed: 39,
+    spread: 68,
+    fast: 0,
+    medium: 30,
+    slow: 70,
+    locks: 0,
+    roll: 0,
+    ...patch,
   }
   for (const cell of cells) {
     const i = (cell + cells.length - start) % cells.length
-    result[`cell${cell}`] = i % stride === 0
-      ? pack(lanes.map(lane => 0.49 + 0.37 * Math.sin((lane + 1) * i * phase + lane * 2.3)))
-      : -1
+    result[`cell${cell}`] =
+      i % stride === 0
+        ? pack(lanes.map(lane => 0.49 + 0.37 * Math.sin((lane + 1) * i * phase + lane * 2.3)))
+        : -1
   }
   return result
 }
 
 const presets: Module['presets'] = [
   { name: 'Granite steps', patch: bank(4, 0.15, 0, {}) },
-  { name: 'Loose shale', patch: bank(1, 2.4, 3, {
-    order: 2, glide: 0, fast: 78, medium: 18, slow: 4, seed: 153, spread: 95
-  }) },
-  { name: 'Drift lines', patch: bank(7, 0.07, 9, {
-    order: 1, glide: 100, fast: 0, medium: 0, slow: 100, seed: 97, spread: 22
-  }) }
+  {
+    name: 'Loose shale',
+    patch: bank(1, 2.4, 3, {
+      order: 2,
+      glide: 0,
+      fast: 78,
+      medium: 18,
+      slow: 4,
+      seed: 153,
+      spread: 95,
+    }),
+  },
+  {
+    name: 'Drift lines',
+    patch: bank(7, 0.07, 9, {
+      order: 1,
+      glide: 100,
+      fast: 0,
+      medium: 0,
+      slow: 100,
+      seed: 97,
+      spread: 22,
+    }),
+  },
 ]
 
 function option(key: string, label: string, max: number, hidden = false): Dial {
@@ -92,7 +124,7 @@ export function locate(p: Patch, tick: number) {
   }
   const current = resolve(count)
   const previous = count && p.glide && p.order ? resolve(count - 1) : current
-  const x = p.glide ? Math.min(1, phase * 100 / p.glide) : 1
+  const x = p.glide ? Math.min(1, (phase * 100) / p.glide) : 1
   return { current, previous, cursor: choose(count), phase, fade: x * x * (3 - 2 * x), interval, durations }
 }
 
@@ -121,8 +153,8 @@ export const device: Module = {
     option('fast', 'Sixteenth weight', 100, true),
     option('medium', 'Eighth weight', 100, true),
     option('slow', 'Quarter weight', 100, true),
-    ...cells.map(i => ({ ...option(`cell${i}`, `Snapshot ${i + 1}`, 128 ** 4 - 1, true), min: -1 }))
+    ...cells.map(i => ({ ...option(`cell${i}`, `Snapshot ${i + 1}`, 128 ** 4 - 1, true), min: -1 })),
   ],
   presets,
-  modulate: (p, tick, index) => readLane(p, locate(p, tick), index)
+  modulate: (p, tick, index) => readLane(p, locate(p, tick), index),
 }

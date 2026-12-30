@@ -26,11 +26,35 @@ const dials: Dial[] = [
   { key: 'decay', label: 'Decay', min: 2, max: 1200, step: 1, value: 140, unit: ' ms' },
   { key: 'sustain', label: 'Sustain', min: 0, max: 100, step: 1, value: 48, unit: '%' },
   { key: 'release', label: 'Release', min: 5, max: 2400, step: 1, value: 330, unit: ' ms' },
-  { key: 'mode', label: 'Slope mode', min: 0, max: 2, step: 1, value: 2, choices: ['Free', 'Retrigger', 'Once'] },
+  {
+    key: 'mode',
+    label: 'Slope mode',
+    min: 0,
+    max: 2,
+    step: 1,
+    value: 2,
+    choices: ['Free', 'Retrigger', 'Once'],
+  },
   { key: 'length', label: 'Slope cycle', min: 1, max: 32, step: 1, value: 3, unit: ' steps' },
   { key: 'angle', label: 'Slope angle', min: -95, max: 95, step: 1, value: -75, unit: '%' },
-  { key: 'curve', label: 'Slope curve', min: 0, max: 1, step: 1, value: 1, choices: ['Linear', 'Exponential'] },
-  { key: 'signed', label: 'Slope range', min: 0, max: 1, step: 1, value: 0, choices: ['Unipolar', 'Bipolar'] },
+  {
+    key: 'curve',
+    label: 'Slope curve',
+    min: 0,
+    max: 1,
+    step: 1,
+    value: 1,
+    choices: ['Linear', 'Exponential'],
+  },
+  {
+    key: 'signed',
+    label: 'Slope range',
+    min: 0,
+    max: 1,
+    step: 1,
+    value: 0,
+    choices: ['Unipolar', 'Bipolar'],
+  },
   { key: 'jitter', label: 'Jitter', min: 0, max: 100, step: 1, value: 21, unit: '%' },
   { key: 'tone', label: 'Tone', min: 0, max: 100, step: 1, value: 66, unit: '%' },
   { key: 'space', label: 'Space', min: 0, max: 100, step: 1, value: 24, unit: '%' },
@@ -42,17 +66,40 @@ const dials: Dial[] = [
   { key: 'drone', label: 'Hold root', min: 0, max: 1, step: 1, value: 0, hidden: true },
   { key: 'edit', label: 'Edit strand', min: 0, max: 3, step: 1, value: 0, hidden: true },
   ...strands.flatMap((name, i) => [
-    { key: 'hits' + i, label: name + ' pulse mask', min: 0, max: 255, step: 1, hidden: true,
-      value: [0b01001001, 0b00010000, 0b00100100, 0b10000000][i]! },
+    {
+      key: 'hits' + i,
+      label: name + ' pulse mask',
+      min: 0,
+      max: 255,
+      step: 1,
+      hidden: true,
+      value: [0b01001001, 0b00010000, 0b00100100, 0b10000000][i]!,
+    },
     ...expression.map(({ key, label, ...range }, j) => ({
-      ...range, key: key + i, label: name + ' ' + label, step: 1, hidden: true,
+      ...range,
+      key: key + i,
+      label: name + ' ' + label,
+      step: 1,
+      hidden: true,
       value: [[0, 7, 12, 16][i]!, [0, 2, 0, -14][i]!, 0, [0, -20, 32, 58][i]!, 65][j]!,
     })),
   ]),
-  ...sources.flatMap((source, row) => outputs.map((out, column) => ({
-    key: source + out, label: source + ' to ' + out, min: -100, max: 100, step: 1, hidden: true,
-    value: [[0, 38, 30, 0], [17, 9, 0, 0], [0, 15, 24, 0], [0, 0, 0, 35]][row]![column]!,
-  }))),
+  ...sources.flatMap((source, row) =>
+    outputs.map((out, column) => ({
+      key: source + out,
+      label: source + ' to ' + out,
+      min: -100,
+      max: 100,
+      step: 1,
+      hidden: true,
+      value: [
+        [0, 38, 30, 0],
+        [17, 9, 0, 0],
+        [0, 15, 24, 0],
+        [0, 0, 0, 35],
+      ][row]![column]!,
+    })),
+  ),
 ]
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 const unit = (n: number) => Math.min(1, Math.max(0, n))
@@ -73,15 +120,16 @@ export function shape(p: Patch, phase: number) {
   const t = fract(u)
   const x = fract(t * p.sync!)
   const strength = p.bend! * 0.065
-  const sine = Math.sin(tau * x * (1 + strength) / (1 + strength * x))
+  const sine = Math.sin((tau * x * (1 + strength)) / (1 + strength * x))
   const q = 1 - Math.abs(2 * fract(2 * x) - 1)
-  const mirror = (x < 0.5 ? 1 : -1) * Math.sin(Math.PI / 2 * q * (3 + strength) / (1 + (2 + strength) * q))
+  const mirror =
+    (x < 0.5 ? 1 : -1) * Math.sin(((Math.PI / 2) * q * (3 + strength)) / (1 + (2 + strength) * q))
   let y = sine + (mirror - sine) * unit(p.fold! / 50)
   if (p.fold! > 50) y = 1 - Math.abs(4 * fract((y * (1 + (p.fold! - 50) * 0.08) + 1) / 4) - 2)
   const z = x * 128
   const noise = grain(Math.floor(z)) * (1 - fract(z)) + grain((Math.floor(z) + 1) % 128) * fract(z)
-  const window = 1 - (0.5 + 0.5 * Math.cos(tau * t)) * p.window! / 100
-  return (Math.floor(u) % 2 ? -1 : 1) * window * (y + (noise - y) * p.noise! / 100)
+  const window = 1 - ((0.5 + 0.5 * Math.cos(tau * t)) * p.window!) / 100
+  return (Math.floor(u) % 2 ? -1 : 1) * window * (y + ((noise - y) * p.noise!) / 100)
 }
 
 /** The scope and Fourier table share the same DC-free source. */
@@ -107,28 +155,33 @@ export function triggers(p: Patch, step: number) {
   if (p.drone) return [0]
   if (step % p.spacing!) return []
   const bit = 1 << ((step / p.spacing!) % 8)
-  return strands.flatMap((_, i) => p['hits' + i]! & bit ? [i] : [])
+  return strands.flatMap((_, i) => (p['hits' + i]! & bit ? [i] : []))
 }
 
 export function movement(p: Patch, i: number, step: number, age: number) {
   const pos = 3 * age
   const seed = (step * 4 + i) * 509 + Math.floor(pos)
-  const jitter = (grain(seed) * (1 - fract(pos)) + grain(seed + 1) * fract(pos)) * p.jitter! / 100
+  const jitter = ((grain(seed) * (1 - fract(pos)) + grain(seed + 1) * fract(pos)) * p.jitter!) / 100
   const ramp = slope(p, step + age, age)
-  const route = (name: typeof outputs[number]) =>
-    (p['Slope' + name]! * ramp + p['Jitter' + name]! * jitter +
-     p['Slide' + name]! * p['slide' + i]! / 100 + p['Pressure' + name]! * p['press' + i]! / 100) / 100
+  const route = (name: (typeof outputs)[number]) =>
+    (p['Slope' + name]! * ramp +
+      p['Jitter' + name]! * jitter +
+      (p['Slide' + name]! * p['slide' + i]!) / 100 +
+      (p['Pressure' + name]! * p['press' + i]!) / 100) /
+    100
   const cents = (p.drone ? 0 : 100 * p['note' + i]!) + p['fine' + i]! + p['pitch' + i]! + route('Pitch') * 100
   return {
-    ratio: 2 ** (cents / 1200), tone: unit(p.tone! / 100 + route('Tone')),
-    am: unit(p.am! / 100 + route('AM')), gain: unit(0.65 + route('Gain')),
+    ratio: 2 ** (cents / 1200),
+    tone: unit(p.tone! / 100 + route('Tone')),
+    am: unit(p.am! / 100 + route('AM')),
+    gain: unit(0.65 + route('Gain')),
   }
 }
 
 export function envelope(p: Patch, age: number, gate: number) {
   const t = 1000 * Math.min(age, gate)
   const held = t < p.attack! ? t / p.attack! : 1 - unit((t - p.attack!) / p.decay!) * (1 - p.sustain! / 100)
-  return held * (1 - unit((age - gate) * 1000 / p.release!)) ** 2
+  return held * (1 - unit(((age - gate) * 1000) / p.release!)) ** 2
 }
 
 // PeriodicWave lets the browser discard upper partials as notes ascend.
@@ -142,12 +195,13 @@ function tables(ctx: BaseAudioContext) {
     const cosine = new Float32Array(samples / 2)
     const sine = new Float32Array(samples / 2)
     for (let k = 1; k < cosine.length; k++) {
-      cosine[k] = 2 * re[k]! / samples
-      sine[k] = -2 * im[k]! / samples
+      cosine[k] = (2 * re[k]!) / samples
+      sine[k] = (-2 * im[k]!) / samples
     }
     return ctx.createPeriodicWave(cosine, sine, { disableNormalization: true })
   }
-  let shapeKey = '', feedback = -1
+  let shapeKey = '',
+    feedback = -1
   let carrier: PeriodicWave, mod: PeriodicWave
   return (p: Patch) => {
     const key = [p.bend, p.fold, p.sync, p.window, p.size, p.noise].join(',')
@@ -160,7 +214,7 @@ function tables(ctx: BaseAudioContext) {
       let y = 0
       const values = new Float32Array(samples)
       for (let i = 0; i < samples * 2; i++) {
-        y = Math.sin(tau * i / samples + 0.0098 * feedback * y)
+        y = Math.sin((tau * i) / samples + 0.0098 * feedback * y)
         values[i % samples] = y
       }
       mod = periodic(values)
@@ -172,14 +226,18 @@ function tables(ctx: BaseAudioContext) {
 /** Short stereo diffusion followed by four damped, recirculating reflections.
  * A final soft knee sees the sum of dry and reverberant signals. */
 function finish(ctx: BaseAudioContext, output: AudioNode) {
-  const input = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain()
-  const drive = ctx.createGain(), dirt = ctx.createWaveShaper(), trim = ctx.createGain()
+  const input = ctx.createGain(),
+    dry = ctx.createGain(),
+    wet = ctx.createGain()
+  const drive = ctx.createGain(),
+    dirt = ctx.createWaveShaper(),
+    trim = ctx.createGain()
   const diffuse = ctx.createConvolver()
   const ir = ctx.createBuffer(2, Math.ceil(ctx.sampleRate * 0.095), ctx.sampleRate)
   for (let c = 0; c < 2; c++) {
     const data = ir.getChannelData(c)
     for (let i = 0; i < data.length; i++)
-      data[i] = grain(i + c * ir.length) * Math.exp(-3 * i / data.length) * 3 / Math.sqrt(data.length)
+      data[i] = (grain(i + c * ir.length) * Math.exp((-3 * i) / data.length) * 3) / Math.sqrt(data.length)
   }
   diffuse.normalize = false
   diffuse.buffer = ir
@@ -192,7 +250,9 @@ function finish(ctx: BaseAudioContext, output: AudioNode) {
     return x - Math.sign(x) * Math.max(0, Math.abs(x) - 0.5) ** 2
   })
   const lines = [0.051, 0.063, 0.079, 0.097].map(size => {
-    const delay = ctx.createDelay(0.2), damping = ctx.createBiquadFilter(), send = ctx.createGain()
+    const delay = ctx.createDelay(0.2),
+      damping = ctx.createBiquadFilter(),
+      send = ctx.createGain()
     damping.Q.value = -4
     diffuse.connect(delay).connect(damping).connect(send).connect(delay)
     damping.connect(wet)
@@ -222,7 +282,8 @@ function finish(ctx: BaseAudioContext, output: AudioNode) {
     first = false
   }
   return {
-    input, update,
+    input,
+    update,
     close() {
       for (const line of lines) {
         line.send.disconnect()
@@ -246,13 +307,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const voices = new Set<Voice>()
   let drone: Voice | undefined
   function strike(p: Patch, f: Frame, index: number): Voice {
-    const osc = ctx.createOscillator(), mod = ctx.createOscillator()
-    const depth = ctx.createGain(), am = ctx.createGain(), filter = ctx.createBiquadFilter()
-    const amp = ctx.createGain(), safety = ctx.createGain()
+    const osc = ctx.createOscillator(),
+      mod = ctx.createOscillator()
+    const depth = ctx.createGain(),
+      am = ctx.createGain(),
+      filter = ctx.createBiquadFilter()
+    const amp = ctx.createGain(),
+      safety = ctx.createGain()
     filter.Q.value = -3
     osc.connect(am).connect(filter).connect(amp).connect(safety).connect(effects.input)
     mod.connect(depth).connect(am.gain)
-    const gate = p.drone ? Infinity : f.seconds * p.spacing! * p.gate! / 100
+    const gate = p.drone ? Infinity : (f.seconds * p.spacing! * p.gate!) / 100
     const duration = gate + p.release! / 1000
     let previous: ReturnType<typeof waves> | undefined
     function play(patch: Patch, frame: Frame) {
@@ -270,16 +335,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
           param.cancelScheduledValues(frame.time)
       }
       const count = Math.max(1, Math.min(300, Math.ceil((span - begin) / 0.011)))
-      const points = Array.from({ length: count + 1 }, (_, k) => begin + (span - begin) * k / count)
+      const points = Array.from({ length: count + 1 }, (_, k) => begin + ((span - begin) * k) / count)
       points.push(patch.attack! / 1000, (patch.attack! + patch.decay!) / 1000, gate)
       points.sort((a, b) => a - b)
       let last = -1
       for (const age of points) {
         if (age < begin || age > span || age === last) continue
         last = age
-        const steps = held
-          ? frame.step - f.step + (age - begin) / frame.seconds
-          : age / frame.seconds
+        const steps = held ? frame.step - f.step + (age - begin) / frame.seconds : age / frame.seconds
         const move = movement(patch, index, f.step, Math.max(0, steps))
         const env = envelope(patch, age, gate)
         const hz = frame.root * move.ratio
@@ -299,7 +362,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     }
     const voice = {
-      started: false, end: f.time + duration, play,
+      started: false,
+      end: f.time + duration,
+      play,
       releaseAt: Infinity,
       stop(at: number, fade: number) {
         if (fade === 0) {
@@ -308,7 +373,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
           return
         }
         const level = Number.isFinite(voice.releaseAt)
-          ? unit((voice.end - at) / (voice.end - voice.releaseAt)) : 1
+          ? unit((voice.end - at) / (voice.end - voice.releaseAt))
+          : 1
         safety.gain.cancelScheduledValues(at)
         safety.gain.setValueAtTime(level, at)
         safety.gain.linearRampToValueAtTime(0, at + fade)
@@ -366,26 +432,103 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
 export const device: Module = {
   tone: ['fold', 'noise', 'tone', 'space'],
-  id: 'foldwater', title: 'Foldwater Taffy', kind: 'instrument', accent: '#ff9db5',
+  id: 'foldwater',
+  title: 'Foldwater Taffy',
+  kind: 'instrument',
+  accent: '#ff9db5',
   help: 'Pull the ribbon sideways for Bend or up for Fold. Hold the root for a drone or punch out pulses for four strands.',
-  dials, create,
+  dials,
+  create,
   presets: [
     { name: 'Berry twist', patch: initial },
-    { name: 'Sea glass', patch: {
-      ...initial, drone: 1, bend: 13, fold: 62, sync: 1.17, window: 72, am: 47, ratio: -60,
-      attack: 180, sustain: 90, release: 1220, tone: 51, dirt: 7, space: 57, gravity: 82, trail: 86,
-      mode: 0, angle: 12, signed: 1, curve: 0, length: 16, SlopeTone: 19, SlopePitch: 5, jitter: 12,
-    } },
-    { name: 'Pepper snaps', patch: {
-      ...initial, bend: 72, fold: 77, sync: 1.42, size: 2, window: 100, am: 72, feedback: 89,
-      ratio: 17, noise: 8, attack: 2, decay: 48, sustain: 12, release: 78, gate: 67,
-      hits0: 153, hits1: 33, hits2: 84, hits3: 2, note3: 19, fine3: 2,
-      dirt: 69, space: 12, tone: 41, jitter: 45, length: 1, angle: -91,
-    } },
-    { name: 'Spun sugar', patch: {
-      ...initial, bend: 0, fold: 0, sync: 1, window: 0, am: 0, attack: 42, decay: 540, sustain: 64,
-      release: 780, tone: 95, dirt: 0, space: 34, hits0: 17, hits1: 65, hits2: 20, hits3: 136,
-      spacing: 2, gate: 210, mode: 1, SlopeAM: 0, SlideAM: 0, JitterPitch: 0,
-    } },
+    {
+      name: 'Sea glass',
+      patch: {
+        ...initial,
+        drone: 1,
+        bend: 13,
+        fold: 62,
+        sync: 1.17,
+        window: 72,
+        am: 47,
+        ratio: -60,
+        attack: 180,
+        sustain: 90,
+        release: 1220,
+        tone: 51,
+        dirt: 7,
+        space: 57,
+        gravity: 82,
+        trail: 86,
+        mode: 0,
+        angle: 12,
+        signed: 1,
+        curve: 0,
+        length: 16,
+        SlopeTone: 19,
+        SlopePitch: 5,
+        jitter: 12,
+      },
+    },
+    {
+      name: 'Pepper snaps',
+      patch: {
+        ...initial,
+        bend: 72,
+        fold: 77,
+        sync: 1.42,
+        size: 2,
+        window: 100,
+        am: 72,
+        feedback: 89,
+        ratio: 17,
+        noise: 8,
+        attack: 2,
+        decay: 48,
+        sustain: 12,
+        release: 78,
+        gate: 67,
+        hits0: 153,
+        hits1: 33,
+        hits2: 84,
+        hits3: 2,
+        note3: 19,
+        fine3: 2,
+        dirt: 69,
+        space: 12,
+        tone: 41,
+        jitter: 45,
+        length: 1,
+        angle: -91,
+      },
+    },
+    {
+      name: 'Spun sugar',
+      patch: {
+        ...initial,
+        bend: 0,
+        fold: 0,
+        sync: 1,
+        window: 0,
+        am: 0,
+        attack: 42,
+        decay: 540,
+        sustain: 64,
+        release: 780,
+        tone: 95,
+        dirt: 0,
+        space: 34,
+        hits0: 17,
+        hits1: 65,
+        hits2: 20,
+        hits3: 136,
+        spacing: 2,
+        gate: 210,
+        mode: 1,
+        SlopeAM: 0,
+        SlideAM: 0,
+        JitterPitch: 0,
+      },
+    },
   ],
 }

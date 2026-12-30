@@ -422,7 +422,12 @@ const renderKeys = [
 ]
 // A press leaves these alone. A program, an undo or another scene does not. Skip
 // the layer dials that a route can move, so a press still counts while one is moving.
-const movable = new Set(layerDials.flat().filter(d => !d.choices).map(d => d.key))
+const movable = new Set(
+  layerDials
+    .flat()
+    .filter(d => !d.choices)
+    .map(d => d.key),
+)
 const panel = dials.filter(d => d.hidden && d.key !== 'tap' && !movable.has(d.key)).map(d => d.key)
 export interface Shack extends Processor {
   /** All MIDI keys strike the same stack. Velocity is the MIDI byte 1–127. */

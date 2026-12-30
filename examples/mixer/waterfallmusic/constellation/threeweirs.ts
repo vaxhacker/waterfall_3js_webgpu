@@ -17,8 +17,15 @@ export const globalControls = [
   { key: 'wet', label: 'Treated', min: 0, max: 100, unit: '%', value: 90 },
 ] as const
 const dials: Dial[] = [
-  { key: 'clock', label: 'Launch grid', min: 0, max: 2, step: 1, value: 0,
-    choices: ['Host · 1/16', 'Double · 1/32', 'Free tape'] },
+  {
+    key: 'clock',
+    label: 'Launch grid',
+    min: 0,
+    max: 2,
+    step: 1,
+    value: 0,
+    choices: ['Host · 1/16', 'Double · 1/32', 'Free tape'],
+  },
   { key: 'edit', label: 'Selected reel', min: 1, max: 3, step: 1, value: 2, hidden: true },
   { key: 'slot', label: 'Tape set', min: 0, max: 99, step: 1, value: 0, hidden: true },
   ...globalControls.map(d => ({ ...d, step: 1, hidden: true })),
@@ -26,7 +33,12 @@ const dials: Dial[] = [
     { key: 'record' + i, label: 'Record ' + i, min: 0, max: 2, step: 1, value: 1, hidden: true },
     { key: 'reverse' + i, label: 'Reverse ' + i, min: 0, max: 1, step: 1, value: +(i === 2), hidden: true },
     ...controls.map(({ key, label, values, ...range }) => ({
-      ...range, key: key + i, label: label + ' ' + i, step: 1, value: values[i - 1]!, hidden: true,
+      ...range,
+      key: key + i,
+      label: label + ' ' + i,
+      step: 1,
+      value: values[i - 1]!,
+      hidden: true,
     })),
   ]),
 ]
@@ -49,17 +61,28 @@ type Command =
  * Free tape runs its grid from punch-in and leaves held takes unquantized. */
 export function threeWeirs(rate: number) {
   const mod = (n: number, size: number) => n - Math.floor(n / size) * size
-  const samples = (ms: number) => Math.round(ms * rate / 1000)
+  const samples = (ms: number) => Math.round((ms * rate) / 1000)
   const smooth = 1 - Math.exp(-1 / (0.003 * rate))
   const splice = 1 - Math.exp(-1 / (0.0009 * rate))
   const queue: Frame[] = []
-  let stepFrames = 1, mode = 0, limit = 1, dry = 0, wet = 0, next = 0, step = 0
-  let extra = Infinity, extraStep = 0, started = false, host = false
-  let wetTarget = 0, dryTarget = 0
+  let stepFrames = 1,
+    mode = 0,
+    limit = 1,
+    dry = 0,
+    wet = 0,
+    next = 0,
+    step = 0
+  let extra = Infinity,
+    extraStep = 0,
+    started = false,
+    host = false
+  let wetTarget = 0,
+    dryTarget = 0
 
   function reel(index: number) {
     const tape = (size = 0) => ({ left: new Float32Array(size), right: new Float32Array(size) })
-    let current = tape(), punch = tape()
+    let current = tape(),
+      punch = tape()
     // Grow in whole seconds on capacity edits, never in the sample loop.
     function reserve(frames: number) {
       if (frames <= current.left.length) return
@@ -73,16 +96,37 @@ export function threeWeirs(rate: number) {
       current = grow(current)
       punch = grow(punch)
     }
-    const delayL = new Float32Array(rate + 1), delayR = new Float32Array(rate + 1)
-    let write = 0, delay = 0, oldDelay = 0, blend = 1
-    let length = 1, offset = 0, start = 0, speed = 1, arm = 0, locked = false
-    let volume = 0, pan = 0, gain = 0, balance = 0
-    let count = 0, recorded = 0, head = 0, original = 0, free = 0
-    let left = 0, right = 0, joinL = 0, joinR = 0, join = true
-    let clipRate = rate, freeStep = 0
+    const delayL = new Float32Array(rate + 1),
+      delayR = new Float32Array(rate + 1)
+    let write = 0,
+      delay = 0,
+      oldDelay = 0,
+      blend = 1
+    let length = 1,
+      offset = 0,
+      start = 0,
+      speed = 1,
+      arm = 0,
+      locked = false
+    let volume = 0,
+      pan = 0,
+      gain = 0,
+      balance = 0
+    let count = 0,
+      recorded = 0,
+      head = 0,
+      original = 0,
+      free = 0
+    let left = 0,
+      right = 0,
+      joinL = 0,
+      joinR = 0,
+      join = true
+    let clipRate = rate,
+      freeStep = 0
     function rewind() {
       if (!count) return
-      const position = start * clipRate / rate
+      const position = (start * clipRate) / rate
       head = mod(speed < 0 ? count - 1 - position : position, count)
       original = 0
       join = true
@@ -109,7 +153,7 @@ export function threeWeirs(rate: number) {
         start = from
         if (mode === 2) rewind()
       }
-      const nextSpeed = (value('reverse') ? -1 : 1) * value('speed') / 100
+      const nextSpeed = ((value('reverse') ? -1 : 1) * value('speed')) / 100
       if (nextSpeed * speed < 0) join = true
       speed = nextSpeed
       volume = value('level') / 127
@@ -157,11 +201,17 @@ export function threeWeirs(rate: number) {
         punch.left[recorded] = inputL
         punch.right[recorded++] = inputR
       }
-      let a = 0, b = 0
+      let a = 0,
+        b = 0
       if (count) {
-        const i = Math.floor(head), j = i + 1 === count ? 0 : i + 1, f = head - i
-        const u = Math.floor(original), v = u + 1 === count ? 0 : u + 1, g = original - u
-        const l = current.left, r = current.right
+        const i = Math.floor(head),
+          j = i + 1 === count ? 0 : i + 1,
+          f = head - i
+        const u = Math.floor(original),
+          v = u + 1 === count ? 0 : u + 1,
+          g = original - u
+        const l = current.left,
+          r = current.right
         // The parallel bus carries recorded material only, including
         // the unity-speed reference take. The source strip owns live dry.
         a = wet * (l[i]! + f * (l[j]! - l[i]!)) + dry * (l[u]! + g * (l[v]! - l[u]!))
@@ -177,7 +227,7 @@ export function threeWeirs(rate: number) {
         b += joinR
         left = a
         right = b
-        head += speed * clipRate / rate
+        head += (speed * clipRate) / rate
         original += clipRate / rate
         if (head < 0 || head >= count) {
           head = mod(head, count)
@@ -207,18 +257,27 @@ export function threeWeirs(rate: number) {
       busR += (balance > 0 ? b + balance * a : (1 + balance) * b) * gain
     }
     return {
-      run, trigger, set, restore,
+      run,
+      trigger,
+      set,
+      restore,
       read: (): Reading => ({
-        recording: !!arm && !locked, seconds: count / clipRate, head: count ? head / count : 0,
+        recording: !!arm && !locked,
+        seconds: count / clipRate,
+        head: count ? head / count : 0,
       }),
       save: () => {
         const side = count ? current : punch
-        return { left: side.left.slice(0, count || recorded), right: side.right.slice(0, count || recorded),
-          rate: count ? clipRate : rate }
+        return {
+          left: side.left.slice(0, count || recorded),
+          right: side.right.slice(0, count || recorded),
+          rate: count ? clipRate : rate,
+        }
       },
     }
   }
-  let busL = 0, busR = 0
+  let busL = 0,
+    busR = 0
   const decks = [reel(1), reel(2), reel(3)]
   function send(message: Command) {
     if (message.type === 'pulse') {
@@ -267,14 +326,20 @@ export function threeWeirs(rate: number) {
       extra = Infinity
     }
   }
-  function render(first: number, l: Float32Array | undefined, r: Float32Array | undefined,
-    outL: Float32Array, outR: Float32Array) {
+  function render(
+    first: number,
+    l: Float32Array | undefined,
+    r: Float32Array | undefined,
+    outL: Float32Array,
+    outR: Float32Array,
+  ) {
     for (let k = 0; k < outL.length; k++) {
       clock(first + k)
       dry += (dryTarget - dry) * smooth
       wet += (wetTarget - wet) * smooth
       busL = busR = 0
-      const a = l?.[k] ?? 0, b = r?.[k] ?? a
+      const a = l?.[k] ?? 0,
+        b = r?.[k] ?? a
       for (const deck of decks) deck.run(a, b)
       outL[k] = Math.tanh(busL * 0.4)
       outR[k] = Math.tanh(busR * 0.4)
@@ -287,18 +352,30 @@ export function threeWeirs(rate: number) {
  * earlier sets are preserved without opening or importing audio files. */
 export function restoreTake(take: Take, rate: number): Take {
   const { left, right, rate: from } = take
-  if (!(left instanceof Float32Array) || !(right instanceof Float32Array) ||
-    !Number.isInteger(from) || from < 8000 || from > 384000 || !Number.isInteger(rate) ||
-    rate < 8000 || rate > 384000 || !left.length || left.length > 20 * from ||
-    left.length !== right.length || !left.every(Number.isFinite) || !right.every(Number.isFinite))
+  if (
+    !(left instanceof Float32Array) ||
+    !(right instanceof Float32Array) ||
+    !Number.isInteger(from) ||
+    from < 8000 ||
+    from > 384000 ||
+    !Number.isInteger(rate) ||
+    rate < 8000 ||
+    rate > 384000 ||
+    !left.length ||
+    left.length > 20 * from ||
+    left.length !== right.length ||
+    !left.every(Number.isFinite) ||
+    !right.every(Number.isFinite)
+  )
     throw Error('Invalid reel')
   if (rate === from) return take
-  const length = Math.max(1, Math.round(left.length * rate / from))
-  const convert = (data: Float32Array) => Float32Array.from({ length }, (_, i) => {
-    const pos = i * from / rate
-    const k = Math.floor(pos)
-    return data[k]! + (data[Math.min(k + 1, data.length - 1)]! - data[k]!) * (pos - k)
-  })
+  const length = Math.max(1, Math.round((left.length * rate) / from))
+  const convert = (data: Float32Array) =>
+    Float32Array.from({ length }, (_, i) => {
+      const pos = (i * from) / rate
+      const k = Math.floor(pos)
+      return data[k]! + (data[Math.min(k + 1, data.length - 1)]! - data[k]!) * (pos - k)
+    })
   return { rate, left: convert(left), right: convert(right) }
 }
 
@@ -325,7 +402,9 @@ function library(slot: number, files?: Take[], replace = false) {
 }
 
 declare const sampleRate: number, currentFrame: number
-declare class AudioWorkletProcessor { readonly port: MessagePort }
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort
+}
 declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void
 
 type Instruction = Command | { type: 'save'; ticket: number } | 'close'
@@ -340,7 +419,10 @@ function register(make: typeof threeWeirs) {
         if (data === 'close') this.closed = true
         else if (data.type === 'save') {
           const takes = this.engine.save()
-          this.port.postMessage({ ticket: data.ticket, takes }, takes.flatMap(t => [t.left.buffer, t.right.buffer]))
+          this.port.postMessage(
+            { ticket: data.ticket, takes },
+            takes.flatMap(t => [t.left.buffer, t.right.buffer]),
+          )
         } else this.engine.send(data)
       }
     }
@@ -373,9 +455,16 @@ type Panel = {
 const requests = new EventTarget()
 export function tapePanel(patch: Patch): Panel | undefined {
   let panel: Panel | undefined
-  requests.dispatchEvent(new CustomEvent('inspect', { detail: {
-    patch, receive: (p: Panel) => { panel = p },
-  } }))
+  requests.dispatchEvent(
+    new CustomEvent('inspect', {
+      detail: {
+        patch,
+        receive: (p: Panel) => {
+          panel = p
+        },
+      },
+    }),
+  )
   return panel
 }
 
@@ -385,11 +474,17 @@ const parked = new WeakMap<BaseAudioContext, Take[]>()
 export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   let patch: Patch | undefined
-  let closed = false, busy = false, replace = 0, generation = 0
-  let previous = '', status = ''
+  let closed = false,
+    busy = false,
+    replace = 0,
+    generation = 0
+  let previous = '',
+    status = ''
   let readings: Reading[] = []
   let waiting: Instruction[] = []
-  let send = (message: Instruction) => { waiting.push(message) }
+  let send = (message: Instruction) => {
+    waiting.push(message)
+  }
   let release = () => {}
   function connect(post: typeof send) {
     send = post
@@ -447,7 +542,10 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (!patch || detail.patch !== patch) return
     const slot = patch.slot!
     detail.receive({
-      readings, status, replace: !!slot && replace === slot, busy,
+      readings,
+      status,
+      replace: !!slot && replace === slot,
+      busy,
       store() {
         if (!slot || busy || closed || patch !== detail.patch) return
         busy = true
@@ -469,8 +567,13 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     const processor = ctx.createScriptProcessor(512, 2, 2)
     let first = Math.round(ctx.currentTime * ctx.sampleRate)
     processor.onaudioprocess = ({ inputBuffer: source, outputBuffer: dest }) => {
-      dsp.render(first, source.getChannelData(0), source.getChannelData(1),
-        dest.getChannelData(0), dest.getChannelData(1))
+      dsp.render(
+        first,
+        source.getChannelData(0),
+        source.getChannelData(1),
+        dest.getChannelData(0),
+        dest.getChannelData(1),
+      )
       first += source.length
       readings = dsp.read()
     }
@@ -487,29 +590,36 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     })
   }
   if ('startRendering' in ctx || !ctx.audioWorklet) buffered()
-  else void install(ctx).then(() => {
-    if (closed) return
-    const node = new AudioWorkletNode(ctx, 'waterfall-threeweirs', {
-      outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
-    })
-    node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[]; ticket: number }>) => {
-      if ('readings' in data) readings = data.readings
-      else void store(data.takes, data.ticket)
-    }
-    input.connect(node).connect(output)
-    release = () => {
-      node.disconnect()
-      node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[] }>) => {
-        if (!('takes' in data)) return
-        parked.set(ctx, data.takes)
-        node.port.postMessage('close')
-        node.port.onmessage = null
-        node.port.close()
-      }
-      node.port.postMessage({ type: 'save', ticket: 0 })
-    }
-    connect(message => node.port.postMessage(message))
-  }).catch(buffered)
+  else
+    void install(ctx)
+      .then(() => {
+        if (closed) return
+        const node = new AudioWorkletNode(ctx, 'waterfall-threeweirs', {
+          outputChannelCount: [2],
+          channelCount: 2,
+          channelCountMode: 'explicit',
+        })
+        node.port.onmessage = ({
+          data,
+        }: MessageEvent<{ readings: Reading[] } | { takes: Take[]; ticket: number }>) => {
+          if ('readings' in data) readings = data.readings
+          else void store(data.takes, data.ticket)
+        }
+        input.connect(node).connect(output)
+        release = () => {
+          node.disconnect()
+          node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[] }>) => {
+            if (!('takes' in data)) return
+            parked.set(ctx, data.takes)
+            node.port.postMessage('close')
+            node.port.onmessage = null
+            node.port.close()
+          }
+          node.port.postMessage({ type: 'save', ticket: 0 })
+        }
+        connect(message => node.port.postMessage(message))
+      })
+      .catch(buffered)
 
   return {
     input,
@@ -530,12 +640,16 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
       const takes = first ? parked.get(ctx) : undefined
       // An armed reel starts over. A held one goes on looping its take.
-      if (takes) send({
-        type: 'restore', takes: takes.map((t, i) => p['record' + (i + 1)] || !t.left.length ? null : t),
-      })
+      if (takes)
+        send({
+          type: 'restore',
+          takes: takes.map((t, i) => (p['record' + (i + 1)] || !t.left.length ? null : t)),
+        })
       if (first && p.slot) void load(p.slot)
     },
-    pulse(_p, frame) { send({ type: 'pulse', frame }) },
+    pulse(_p, frame) {
+      send({ type: 'pulse', frame })
+    },
     close() {
       closed = true
       generation++
@@ -550,21 +664,72 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  routable: ['dry','wet',...reels.flatMap(i => ['speed','pan','level'].map(key => key + i))],
-  tone: ['clock','dry','wet'],
-  id: 'threeweirs', title: 'Three Weirs Circus', accent: '#ffd282', kind: 'effect', patterns: true, create, dials,
+  routable: ['dry', 'wet', ...reels.flatMap(i => ['speed', 'pan', 'level'].map(key => key + i))],
+  tone: ['clock', 'dry', 'wet'],
+  id: 'threeweirs',
+  title: 'Three Weirs Circus',
+  accent: '#ffd282',
+  kind: 'effect',
+  patterns: true,
+  create,
+  dials,
   help: 'Select a reel to tune it. Punch out to loop its take, or keep recording to replace it each pass. Original replays the take at normal speed. Treated follows the reel settings.',
   presets: [
     { name: 'Trapeze', patch: initial },
-    { name: 'Quick change', patch: {
-      ...initial, clock: 1, length1: 3, length2: 5, length3: 7, offset1: 0, offset2: -2, offset3: 2,
-      speed1: 200, speed2: 100, speed3: 50, reverse1: 1, reverse2: 0, reverse3: 1,
-      start2: 12, start3: 30, delay1: 30, delay2: 90, delay3: 0, pan1: 5, pan3: 119, dry: 14, wet: 75,
-    } },
-    { name: 'Moon parade', patch: {
-      ...initial, clock: 2, limit: 8000, length1: 8, length2: 13, length3: 21, offset1: 0,
-      offset2: 3, offset3: -5, speed1: 50, speed2: 67, speed3: 33, reverse1: 1, reverse2: 0,
-      delay1: 95, delay2: 240, delay3: 510, start1: 180, start2: 500, start3: 700, dry: 20, wet: 80,
-    } },
+    {
+      name: 'Quick change',
+      patch: {
+        ...initial,
+        clock: 1,
+        length1: 3,
+        length2: 5,
+        length3: 7,
+        offset1: 0,
+        offset2: -2,
+        offset3: 2,
+        speed1: 200,
+        speed2: 100,
+        speed3: 50,
+        reverse1: 1,
+        reverse2: 0,
+        reverse3: 1,
+        start2: 12,
+        start3: 30,
+        delay1: 30,
+        delay2: 90,
+        delay3: 0,
+        pan1: 5,
+        pan3: 119,
+        dry: 14,
+        wet: 75,
+      },
+    },
+    {
+      name: 'Moon parade',
+      patch: {
+        ...initial,
+        clock: 2,
+        limit: 8000,
+        length1: 8,
+        length2: 13,
+        length3: 21,
+        offset1: 0,
+        offset2: 3,
+        offset3: -5,
+        speed1: 50,
+        speed2: 67,
+        speed3: 33,
+        reverse1: 1,
+        reverse2: 0,
+        delay1: 95,
+        delay2: 240,
+        delay3: 510,
+        start1: 180,
+        start2: 500,
+        start3: 700,
+        dry: 20,
+        wet: 80,
+      },
+    },
   ],
 }

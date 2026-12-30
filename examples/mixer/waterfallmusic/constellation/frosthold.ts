@@ -16,9 +16,9 @@ export function iceField() {
   function gain(p: Patch, k: number, tick: number) {
     if (p.mute! & (1 << band(k))) return 0
     // Prefer low bins when opening holes but keep isolated partials throughout the spectrum.
-    const rank = 0.6 * Math.log2(k + 1) / 9 + 0.4 * noise(k, p.seed!)
+    const rank = (0.6 * Math.log2(k + 1)) / 9 + 0.4 * noise(k, p.seed!)
     if (rank < p.holes! / 100) return 0
-    return 1 - p.scatter! / 100 * noise(k, p.seed! + Math.floor(tick) * 31)
+    return 1 - (p.scatter! / 100) * noise(k, p.seed! + Math.floor(tick) * 31)
   }
   function index(p: Patch, tick: number) {
     const step = Math.floor(tick / p.scan!)
@@ -41,7 +41,7 @@ export function frostDisplay(p: Patch, tick: number, gain = transfer.gain) {
     const values = group.map(bin => gain(p, bin, tick))
     const mean = values.reduce((sum, v) => sum + v, 0) / values.length
     const n = Math.min(values.length, 12)
-    const bars = Array.from({ length: n }, (_, i) => values[Math.floor((i + .5) * values.length / n)]!)
+    const bars = Array.from({ length: n }, (_, i) => values[Math.floor(((i + 0.5) * values.length) / n)]!)
     return { mean, bars }
   })
   return { bands, mean: bands.reduce((sum, band) => sum + band.mean, 0) / bands.length }
@@ -53,23 +53,41 @@ export function frostDisplay(p: Patch, tick: number, gain = transfer.gain) {
  * so phase differences survive a freeze even for perfectly anti-correlated signals.
  * All storage is local to one processor. This function also runs in an AudioWorklet.
  */
-export function frostKernel(rate: number, fft: typeof fourier, split: typeof separate, field: ReturnType<typeof iceField>) {
-  const size = 1024, hop = 256, half = 512
-  const win = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / size))
+export function frostKernel(
+  rate: number,
+  fft: typeof fourier,
+  split: typeof separate,
+  field: ReturnType<typeof iceField>,
+) {
+  const size = 1024,
+    hop = 256,
+    half = 512
+  const win = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size))
   const transform = fft(size)
-  const re = new Float64Array(size), im = new Float64Array(size)
-  const left = new Float32Array(size), right = new Float32Array(size)
-  const wetL = new Float32Array(size), wetR = new Float32Array(size)
-  const bins = new Float32Array((half + 1) * 4), previous = new Float32Array(bins.length)
+  const re = new Float64Array(size),
+    im = new Float64Array(size)
+  const left = new Float32Array(size),
+    right = new Float32Array(size)
+  const wetL = new Float32Array(size),
+    wetR = new Float32Array(size)
+  const bins = new Float32Array((half + 1) * 4),
+    previous = new Float32Array(bins.length)
   const current = new Float64Array(bins.length)
   // Per bin: complex L and R followed by cosine and sine of the common phase step.
   const bank = Array.from({ length: 8 }, () => new Float32Array((half + 1) * 6))
   const mask = new Float32Array(half + 1)
   const queue: { time: number; step: number }[] = []
   let patch: Patch | undefined
-  let cursor = 0, step = 0, count = 0, writing = -1, wait = 0, dirty = true
-  let blend = 1, attackEnergy = 0
-  let envelope = 1, decay = 1
+  let cursor = 0,
+    step = 0,
+    count = 0,
+    writing = -1,
+    wait = 0,
+    dirty = true
+  let blend = 1,
+    attackEnergy = 0
+  let envelope = 1,
+    decay = 1
 
   function capture() {
     writing = 0
@@ -85,7 +103,7 @@ export function frostKernel(rate: number, fft: typeof fourier, split: typeof sep
     blend = 1 - Math.exp(-hop / (rate * (0.0001 + (p.blur! / 100) ** 2 * 0.25)))
     // A nonzero duration is the time for a 60 dB drop. Hold restores the
     // captured level without changing the bank or requesting another take.
-    decay = p.decay ? Math.exp(Math.log(.001) * hop * 1000 / (rate * p.decay)) : 1
+    decay = p.decay ? Math.exp((Math.log(0.001) * hop * 1000) / (rate * p.decay)) : 1
     if (!p.decay) envelope = 1
     patch = p
     dirty = true
@@ -113,21 +131,29 @@ export function frostKernel(rate: number, fft: typeof fourier, split: typeof sep
       let energy = 0
       for (let i = 4; i < half * 4; i++) energy += bins[i]! * bins[i]!
       const keepAttack = !count && !wait && energy < attackEnergy * 0.125
-      if (!keepAttack) for (let k = 1; k < half; k++) {
-        const a = 4 * k, b = 6 * k
-        const l = bins[a]!, m = bins[a + 1]!, r = bins[a + 2]!, s = bins[a + 3]!
-        const u = previous[a]!, v = previous[a + 1]!, x = previous[a + 2]!, y = previous[a + 3]!
-        const dot = l * u + m * v + r * x + s * y
-        const cross = m * u - l * v + s * x - r * y
-        const norm = Math.sqrt(dot * dot + cross * cross)
-        dest[b] = l
-        dest[b + 1] = m
-        dest[b + 2] = r
-        dest[b + 3] = s
-        // Without a predecessor, advance a bin-centred sinusoid by a quarter window.
-        dest[b + 4] = norm > 1e-16 ? dot / norm : k % 2 ? 0 : k % 4 ? -1 : 1
-        dest[b + 5] = norm > 1e-16 ? cross / norm : k % 2 ? (k % 4 === 1 ? 1 : -1) : 0
-      }
+      if (!keepAttack)
+        for (let k = 1; k < half; k++) {
+          const a = 4 * k,
+            b = 6 * k
+          const l = bins[a]!,
+            m = bins[a + 1]!,
+            r = bins[a + 2]!,
+            s = bins[a + 3]!
+          const u = previous[a]!,
+            v = previous[a + 1]!,
+            x = previous[a + 2]!,
+            y = previous[a + 3]!
+          const dot = l * u + m * v + r * x + s * y
+          const cross = m * u - l * v + s * x - r * y
+          const norm = Math.sqrt(dot * dot + cross * cross)
+          dest[b] = l
+          dest[b + 1] = m
+          dest[b + 2] = r
+          dest[b + 3] = s
+          // Without a predecessor, advance a bin-centred sinusoid by a quarter window.
+          dest[b + 4] = norm > 1e-16 ? dot / norm : k % 2 ? 0 : k % 4 ? -1 : 1
+          dest[b + 5] = norm > 1e-16 ? cross / norm : k % 2 ? (k % 4 === 1 ? 1 : -1) : 0
+        }
       if (wait) attackEnergy = energy
       else {
         if (!writing) envelope = 1
@@ -143,9 +169,16 @@ export function frostKernel(rate: number, fft: typeof fourier, split: typeof sep
     const src = bank[Math.min(count - 1, field.index(p, step))]!
     re[0] = im[0] = re[half] = im[half] = 0
     for (let k = 1; k < half; k++) {
-      const a = 4 * k, b = 6 * k
-      const l = src[b]!, m = src[b + 1]!, r = src[b + 2]!, s = src[b + 3]!
-      const u = current[a]!, v = current[a + 1]!, x = current[a + 2]!, y = current[a + 3]!
+      const a = 4 * k,
+        b = 6 * k
+      const l = src[b]!,
+        m = src[b + 1]!,
+        r = src[b + 2]!,
+        s = src[b + 3]!
+      const u = current[a]!,
+        v = current[a + 1]!,
+        x = current[a + 2]!,
+        y = current[a + 3]!
       // Align the target to the running phase before interpolating the complex amplitudes.
       const dot = l * u + m * v + r * x + s * y
       const cross = l * v - m * u + r * y - s * x
@@ -158,7 +191,8 @@ export function frostKernel(rate: number, fft: typeof fourier, split: typeof sep
       const li = (l * d + m * c) * g + v * (1 - blend)
       const rr = (r * c - s * d) * g + x * (1 - blend)
       const ri = (r * d + s * c) * g + y * (1 - blend)
-      const cos = src[b + 4]!, sin = src[b + 5]!
+      const cos = src[b + 4]!,
+        sin = src[b + 5]!
       current[a] = lr * cos - li * sin
       current[a + 1] = lr * sin + li * cos
       current[a + 2] = rr * cos - ri * sin
@@ -172,7 +206,7 @@ export function frostKernel(rate: number, fft: typeof fourier, split: typeof sep
     transform(re, im)
     // Four overlapping squared Hann windows sum to 1.5.
     for (let i = 0; i < size; i++) {
-      const a = win[i]! * envelope / (size * 1.5)
+      const a = (win[i]! * envelope) / (size * 1.5)
       wetL[i] = wetL[i]! + re[i]! * a
       wetR[i] = wetR[i]! - im[i]! * a
     }
@@ -197,7 +231,13 @@ export function frostKernel(rate: number, fft: typeof fourier, split: typeof sep
       if (envelope < 1e-6) envelope = 0
     }
   }
-  function process(l: Float32Array | undefined, r: Float32Array | undefined, a: Float32Array, b: Float32Array, time: number) {
+  function process(
+    l: Float32Array | undefined,
+    r: Float32Array | undefined,
+    a: Float32Array,
+    b: Float32Array,
+    time: number,
+  ) {
     for (let i = 0; i < a.length; i++) {
       left[size - hop + cursor] = l?.[i] ?? 0
       right[size - hop + cursor] = r?.[i] ?? l?.[i] ?? 0
@@ -249,8 +289,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   type Event = { time: number; step: number } | { patch: Patch }
   let pending: Event[] = []
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
-  let send = (event: Event) => { pending.push(event) }
-  let closed = false, last: Patch | undefined
+  let send = (event: Event) => {
+    pending.push(event)
+  }
+  let closed = false,
+    last: Patch | undefined
   function connect(n: AudioWorkletNode | ScriptProcessorNode, post: (event: Event) => void) {
     node = n
     input.connect(n)
@@ -265,8 +308,13 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     const dsp = createFrostKernel(ctx.sampleRate)
     const script = ctx.createScriptProcessor(1024, 2, 2)
     script.onaudioprocess = ({ inputBuffer: from, outputBuffer: to, playbackTime }) => {
-      dsp.process(from.getChannelData(0), from.getChannelData(1), to.getChannelData(0),
-        to.getChannelData(1), playbackTime - from.length / ctx.sampleRate)
+      dsp.process(
+        from.getChannelData(0),
+        from.getChannelData(1),
+        to.getChannelData(0),
+        to.getChannelData(1),
+        playbackTime - from.length / ctx.sampleRate,
+      )
     }
     connect(script, e => {
       if ('patch' in e) dsp.configure(e.patch)
@@ -274,15 +322,19 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     })
   }
   if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else void install(ctx).then(() => {
-    if (closed) return
-    const live = new AudioWorkletNode(ctx, 'wf-frosthold', { outputChannelCount: [2] })
-    connect(live, event => live.port.postMessage(event))
-  }).catch(fallback)
+  else
+    void install(ctx)
+      .then(() => {
+        if (closed) return
+        const live = new AudioWorkletNode(ctx, 'wf-frosthold', { outputChannelCount: [2] })
+        connect(live, event => live.port.postMessage(event))
+      })
+      .catch(fallback)
   return {
     input,
     update(p) {
-      if (closed || (last && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key]))) return
+      if (closed || (last && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key])))
+        return
       last = { ...p }
       send({ patch: last })
     },
@@ -305,14 +357,37 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 const defaults = {
-  interval: 8, scan: 1, spacing: 2, holes: 12, scatter: 27, blur: 36, seed: 17,
-  auto: 1, order: 1, slot: 0, take: 0, empty: 0, mute: 0, spectrum: 1, decay: 0,
+  interval: 8,
+  scan: 1,
+  spacing: 2,
+  holes: 12,
+  scatter: 27,
+  blur: 36,
+  seed: 17,
+  auto: 1,
+  order: 1,
+  slot: 0,
+  take: 0,
+  empty: 0,
+  mute: 0,
+  spectrum: 1,
+  decay: 0,
 }
-function dial(key: keyof typeof defaults, label: string, min: number, max: number, unit = '', hidden = false): Dial {
+function dial(
+  key: keyof typeof defaults,
+  label: string,
+  min: number,
+  max: number,
+  unit = '',
+  hidden = false,
+): Dial {
   return { key, label, min, max, step: 1, value: defaults[key], unit, hidden }
 }
 export const device: Module = {
-  id: 'frosthold', title: 'Frosthold', kind: 'effect', accent: '#ff63b3',
+  id: 'frosthold',
+  title: 'Frosthold',
+  kind: 'effect',
+  accent: '#ff63b3',
   help: 'Capture freezes eight spectra. Frozen decay sets the time to fall by 60 dB after each capture. At zero, Hold sustains the sound while playback runs. Hide spectrum skips drawing the gain mask.',
   dials: [
     dial('interval', 'Capture every', 1, 32, ' steps'),
@@ -329,14 +404,27 @@ export const device: Module = {
     dial('empty', 'Clear memory', 0, 1, '', true),
     dial('mute', 'Muted bands', 0, 255, '', true),
     { ...dial('spectrum', 'Spectral display', 0, 1, '', true), legacyValue: 1 },
-    { ...dial('decay', 'Frozen decay', 0, 10000, ' ms'), step: 100, legacyValue: 0,
-      display: value => value ? value + ' ms' : 'Hold' },
+    {
+      ...dial('decay', 'Frozen decay', 0, 10000, ' ms'),
+      step: 100,
+      legacyValue: 0,
+      display: value => (value ? value + ' ms' : 'Hold'),
+    },
   ],
   presets: [
     { name: 'Pink ice', patch: defaults },
-    { name: 'Long winter', patch: { ...defaults, order: 0, interval: 32, spacing: 4, blur: 83, scatter: 6, holes: 0 } },
-    { name: 'Crystal dust', patch: { ...defaults, interval: 4, order: 2, seed: 102, spacing: 1, holes: 31, scatter: 84, blur: 15 } },
-    { name: 'Blue shelf', patch: { ...defaults, scan: 3, interval: 24, spacing: 5, mute: 195, holes: 0, blur: 61 } },
+    {
+      name: 'Long winter',
+      patch: { ...defaults, order: 0, interval: 32, spacing: 4, blur: 83, scatter: 6, holes: 0 },
+    },
+    {
+      name: 'Crystal dust',
+      patch: { ...defaults, interval: 4, order: 2, seed: 102, spacing: 1, holes: 31, scatter: 84, blur: 15 },
+    },
+    {
+      name: 'Blue shelf',
+      patch: { ...defaults, scan: 3, interval: 24, spacing: 5, mute: 195, holes: 0, blur: 61 },
+    },
   ],
   create,
 }

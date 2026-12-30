@@ -125,9 +125,8 @@ export function mount(id: Id) {
           }
         })
       }
-      const channel = mod && 'noteSource' in patch
-        ? (patch.noteSource ? slot.channel ?? 1 : 0)
-        : (slot.channel ?? 0)
+      const channel =
+        mod && 'noteSource' in patch ? (patch.noteSource ? (slot.channel ?? 1) : 0) : (slot.channel ?? 0)
       const noteMenu = spec.midi
         ? html`<label class="notes">Notes
           <select aria-label="Sequence input" @change=${(e: Event) => this.selectChannel(Number((e.currentTarget as HTMLSelectElement).value))}>
@@ -135,12 +134,13 @@ export function mount(id: Id) {
             ${Array.from({ length: 16 }, (_, i) => html`<option value=${i + 1} .selected=${channel === i + 1}>CH ${i + 1}</option>`)}
           </select></label>`
         : null
-      const inlet = effect || spec.sense
-        ? html`${noteMenu}<label>Input
+      const inlet =
+        effect || spec.sense
+          ? html`${noteMenu}<label>Input
         <select aria-label="Input strip" @change=${(e: Event) => this.edit({ source: (e.currentTarget as HTMLSelectElement).value as Slot['source'] })}>
          ${sources.map(s => html`<option .selected=${s === slot.source}>${s}</option>`)}
         </select></label>`
-        : noteMenu
+          : noteMenu
       const outlets = spec.modulate
         ? html`<div class="sockets">${slot.destinations.map((name, i) => {
             const to = destinations.get(name)
@@ -149,7 +149,11 @@ export function mount(id: Id) {
             <select @change=${(e: Event) => this.assign(i, (e.currentTarget as HTMLSelectElement).value)}>
               <option value="" .selected=${!name}>Unassigned</option>
               ${guard([name, ...occupied], () =>
-                Array.from(destinations, ([key, dest]) => html`<option value=${key} ?disabled=${occupied.has(key)} .selected=${key === name}>${dest.name}</option>`),
+                Array.from(
+                  destinations,
+                  ([key, dest]) =>
+                    html`<option value=${key} ?disabled=${occupied.has(key)} .selected=${key === name}>${dest.name}</option>`,
+                ),
               )}
             </select></label>`
           })}</div>`
@@ -166,7 +170,14 @@ export function mount(id: Id) {
         alert: on && status !== 'Running' && status !== 'Ready' ? status : '',
         toggle: () => this.edit({ on: !on }),
         level: { dial: levelDial(spec), value: slot.level, change: v => this.edit({ level: v }) },
-        art: draw({ patch, tick, targets, change, editor: this.editor ?? true, tempo: this.settings.audioTempo }),
+        art: draw({
+          patch,
+          tick,
+          targets,
+          change,
+          editor: this.editor ?? true,
+          tempo: this.settings.audioTempo,
+        }),
         programs: programs(
           spec,
           patch,

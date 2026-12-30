@@ -38,10 +38,7 @@ export function velocity(field: Current, x: number, y: number) {
 }
 
 function advance(a: Current, b: Current, dt: number): Current {
-  return [
-    a[0] + dt * b[0], a[1] + dt * b[1], a[2] + dt * b[2],
-    a[3] + dt * b[3], a[4] + dt * b[4],
-  ]
+  return [a[0] + dt * b[0], a[1] + dt * b[1], a[2] + dt * b[2], a[3] + dt * b[3], a[4] + dt * b[4]]
 }
 
 // Bounded random access. Even a seek hours into playback needs at most
@@ -85,7 +82,7 @@ export function currentAt(p: Patch, position: number): Current {
 export function positionAt(p: Patch, tick: number) {
   if (p.hold) return p.mark!
   const duration = 2 ** p.division!
-  const phase = (time: number) => p.sync ? Math.floor(time / duration) : time / duration
+  const phase = (time: number) => (p.sync ? Math.floor(time / duration) : time / duration)
   return wrap(p.mark! + (phase(tick) - phase(p.origin!)))
 }
 
@@ -107,7 +104,12 @@ export function modulate(p: Patch, tick: number, index: number) {
 }
 
 export function fullRange(): Patch {
-  return Object.fromEntries(outlets.flatMap(i => [['low' + i, 0], ['high' + i, 1]]))
+  return Object.fromEntries(
+    outlets.flatMap(i => [
+      ['low' + i, 0],
+      ['high' + i, 1],
+    ]),
+  )
 }
 
 const dials: Dial[] = [
@@ -120,12 +122,34 @@ const dials: Dial[] = [
   { key: 'origin', label: 'Origin', min: 0, max: 1e12, step: 0.001, value: 0, hidden: true },
   { key: 'mark', label: 'Position', min: 0, max: cycle, step: 0.001, value: 0, hidden: true },
   ...outlets.flatMap(i => [
-    { key: 'mode' + i, label: 'Output ' + (i + 1) + ' mode', min: 0, max: 4, step: 1, value: i,
-      choices: modes, hidden: true },
-    { key: 'low' + i, label: 'Output ' + (i + 1) + ' low', min: 0, max: 1, step: 0.01,
-      value: [0.04, 0.18, 0.23, 0.12][i]!, hidden: true },
-    { key: 'high' + i, label: 'Output ' + (i + 1) + ' high', min: 0, max: 1, step: 0.01,
-      value: [0.95, 0.85, 0.76, 0.98][i]!, hidden: true },
+    {
+      key: 'mode' + i,
+      label: 'Output ' + (i + 1) + ' mode',
+      min: 0,
+      max: 4,
+      step: 1,
+      value: i,
+      choices: modes,
+      hidden: true,
+    },
+    {
+      key: 'low' + i,
+      label: 'Output ' + (i + 1) + ' low',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: [0.04, 0.18, 0.23, 0.12][i]!,
+      hidden: true,
+    },
+    {
+      key: 'high' + i,
+      label: 'Output ' + (i + 1) + ' high',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: [0.95, 0.85, 0.76, 0.98][i]!,
+      hidden: true,
+    },
   ]),
 ]
 const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
@@ -140,9 +164,38 @@ export const device: Module = {
   dials,
   presets: [
     { name: 'Al dente', patch: { ...base } },
-    { name: 'Arrabbiata', patch: { ...base, ...fullRange(), seed: 319, coupling: 98, viscosity: 12,
-      sync: 1, division: 0, mode0: 4, mode1: 3, mode2: 0, mode3: 1 } },
-    { name: 'Slow simmer', patch: { ...base, seed: 82, coupling: 39, viscosity: 76, division: 3,
-      low0: 0.25, high0: 0.76, low1: 0.37, high1: 0.68, low3: 0.34, high3: 0.64, mode3: 4 } },
+    {
+      name: 'Arrabbiata',
+      patch: {
+        ...base,
+        ...fullRange(),
+        seed: 319,
+        coupling: 98,
+        viscosity: 12,
+        sync: 1,
+        division: 0,
+        mode0: 4,
+        mode1: 3,
+        mode2: 0,
+        mode3: 1,
+      },
+    },
+    {
+      name: 'Slow simmer',
+      patch: {
+        ...base,
+        seed: 82,
+        coupling: 39,
+        viscosity: 76,
+        division: 3,
+        low0: 0.25,
+        high0: 0.76,
+        low1: 0.37,
+        high1: 0.68,
+        low3: 0.34,
+        high3: 0.64,
+        mode3: 4,
+      },
+    },
   ],
 }

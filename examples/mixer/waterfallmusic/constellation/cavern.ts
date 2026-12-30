@@ -3,7 +3,20 @@ import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constel
 
 export const surfaces = ['Air', 'Oak', 'Bronze', 'Quartz']
 export const sockets = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2']
-export const blocks = ['Empty', 'Wire', 'Bus', 'Knock', 'Muffle', 'Edge', 'Echo', '× ½', 'Invert', '× 2', 'Abs', 'Drive']
+export const blocks = [
+  'Empty',
+  'Wire',
+  'Bus',
+  'Knock',
+  'Muffle',
+  'Edge',
+  'Echo',
+  '× ½',
+  'Invert',
+  '× 2',
+  'Abs',
+  'Drive',
+]
 export const intervals = [0, 4, 8, 16, 32]
 
 function dial(key: string, label: string, min: number, max: number, value: number, unit = ''): Dial {
@@ -21,15 +34,19 @@ const dials: Dial[] = [
   { ...dial('capsule', 'Microphone', 0, 2, 0), choices: ['Flat', 'Ribbon', 'Carbon'] },
   { ...dial('knocks', 'Auto knock', 0, 4, 0), choices: ['Off', '¼ note', '½ note', '1 bar', '2 bars'] },
   dial('strength', 'Auto level', 0, 100, 52, '%'),
-  panel('sx', 'Speaker X', 100, 19), panel('sy', 'Speaker Y', 100, 65),
-  panel('mx', 'Microphone X', 100, 77), panel('my', 'Microphone Y', 100, 34),
+  panel('sx', 'Speaker X', 100, 19),
+  panel('sy', 'Speaker Y', 100, 65),
+  panel('mx', 'Microphone X', 100, 77),
+  panel('my', 'Microphone Y', 100, 34),
   panel('surface', 'Medium', surfaces.length - 1, 0),
   panel('aim', 'Pickup angle', 180, 168, -180),
   panel('tilt', 'Contact tilt', 12, 0, -12),
   panel('fresh', 'Clear on strike', 1, 0),
   panel('clear', 'Clear tail', 65535, 0),
   panel('tap', 'Knock on cone', 65535, 0),
-  ...sockets.map((key, i) => panel(key, 'Socket ' + key.toUpperCase(), blocks.length - 1, [2, 3, 1, 6, 1, 0][i]!)),
+  ...sockets.map((key, i) =>
+    panel(key, 'Socket ' + key.toUpperCase(), blocks.length - 1, [2, 3, 1, 6, 1, 0][i]!),
+  ),
 ]
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
@@ -41,7 +58,8 @@ export function feeds(p: Patch) {
     return id === 0 ? 0 : id === 2 ? 1 : id === 3 ? 2 : mask
   }
   for (let i = 0; i < sockets.length; i += 2) {
-    const a = p[sockets[i]!]!, b = p[sockets[i + 1]!]!
+    const a = p[sockets[i]!]!,
+      b = p[sockets[i + 1]!]!
     const cancel = (a === 1 && b === 8) || (b === 1 && a === 8)
     mask = cancel ? 0 : through(a) | through(b)
   }
@@ -52,20 +70,22 @@ export function feeds(p: Patch) {
  * sources are mirror images in the ceiling and the far wall. */
 export function paths(p: Patch) {
   const width = p.span!
-  const x = width * p.sx! / 100, y = width * p.sy! / 250
-  const mx = width * p.mx! / 100, my = width * p.my! / 250
-  const angle = p.aim! * Math.PI / 180
+  const x = (width * p.sx!) / 100,
+    y = (width * p.sy!) / 250
+  const mx = (width * p.mx!) / 100,
+    my = (width * p.my!) / 250
+  const angle = (p.aim! * Math.PI) / 180
   const speed = [343, 940, 2480, 3360][p.surface!]!
   function ray(dx: number, dy: number, gain: number, pan: number) {
     const metres = Math.hypot(dx, dy)
     const facing = !metres || p.surface ? 1 : (dx * Math.cos(angle) + dy * Math.sin(angle)) / metres
-    const level = gain * (.56 + .44 * facing) / (1 + metres * .021)
+    const level = (gain * (0.56 + 0.44 * facing)) / (1 + metres * 0.021)
     return { metres, seconds: metres / speed, level, left: level * (1 - pan), right: level * (1 + pan) }
   }
   return [
-    ray(x - mx, y - my, .84, (p.mx! - 50) / 190),
-    ray(x - mx, -y - my, .28, -.63),
-    ray(2 * width - x - mx, y - my, .22, .68),
+    ray(x - mx, y - my, 0.84, (p.mx! - 50) / 190),
+    ray(x - mx, -y - my, 0.28, -0.63),
+    ray(2 * width - x - mx, y - my, 0.22, 0.68),
   ]
 }
 
@@ -73,19 +93,54 @@ export function paths(p: Patch) {
  * followed by signed amplitudes. The first sample is the contact itself. */
 const impulses = [
   [[0, 1]],
-  [[0, .62], [.87, .19], [1.92, -.21], [3.77, .18], [5.64, .12], [9.3, -.087], [16.4, .041]],
-  [[0, .5], [.42, -.29], [.84, .24], [1.26, -.19], [2.52, .17], [5.04, .15], [10.08, .11], [21, .09], [38.64, .04]],
-  [[0, .56], [.23, .27], [.83, -.21], [1.44, -.18], [2.89, .18], [4.3, .1], [8.62, .08], [12.9, .06]],
+  [
+    [0, 0.62],
+    [0.87, 0.19],
+    [1.92, -0.21],
+    [3.77, 0.18],
+    [5.64, 0.12],
+    [9.3, -0.087],
+    [16.4, 0.041],
+  ],
+  [
+    [0, 0.5],
+    [0.42, -0.29],
+    [0.84, 0.24],
+    [1.26, -0.19],
+    [2.52, 0.17],
+    [5.04, 0.15],
+    [10.08, 0.11],
+    [21, 0.09],
+    [38.64, 0.04],
+  ],
+  [
+    [0, 0.56],
+    [0.23, 0.27],
+    [0.83, -0.21],
+    [1.44, -0.18],
+    [2.89, 0.18],
+    [4.3, 0.1],
+    [8.62, 0.08],
+    [12.9, 0.06],
+  ],
 ]
 
 export function circuit(p: Patch, rate: number) {
   const tilt = p.surface ? p.tilt! : 0
   return {
     rays: paths(p).map(r => ({ ...r, delay: Math.max(1, r.seconds * rate) })),
-    taps: impulses[p.surface!]!.map(([ms, gain]) => ({ offset: Math.round(ms! * rate / 1000), gain: gain! })),
-    low: 10 ** (-Math.max(0, tilt) / 20), high: 10 ** (Math.min(0, tilt) / 20),
-    feedback: p.feedback! * .012, cone: p.cone!, mic: p.capsule!,
-    board: sockets.map(key => p[key]!), fresh: !!p.fresh, knock: p.strength! / 100,
+    taps: impulses[p.surface!]!.map(([ms, gain]) => ({
+      offset: Math.round((ms! * rate) / 1000),
+      gain: gain!,
+    })),
+    low: 10 ** (-Math.max(0, tilt) / 20),
+    high: 10 ** (Math.min(0, tilt) / 20),
+    feedback: p.feedback! * 0.012,
+    cone: p.cone!,
+    mic: p.capsule!,
+    board: sockets.map(key => p[key]!),
+    fresh: !!p.fresh,
+    knock: p.strength! / 100,
   }
 }
 
@@ -95,19 +150,34 @@ type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number }
 /** A single sound field per instance. Keep this kernel self contained so the
  * same sample loop can run in an AudioWorklet, offline, or in a numeric test. */
 export function cavernKernel(rate: number) {
-  const line = new Float32Array(Math.ceil(rate * .5))
-  const contact = new Float32Array(Math.ceil(rate * .04))
-  const echo = Array.from({ length: 6 }, () => new Float32Array(Math.ceil(rate * .019)))
-  const cutoff = (hz: number) => 1 - Math.exp(-2 * Math.PI * hz / rate)
+  const line = new Float32Array(Math.ceil(rate * 0.5))
+  const contact = new Float32Array(Math.ceil(rate * 0.04))
+  const echo = Array.from({ length: 6 }, () => new Float32Array(Math.ceil(rate * 0.019)))
+  const cutoff = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate)
   const filter = new Float64Array(6)
   const delays = new Float64Array(3)
   const events: number[] = []
-  const smooth = cutoff(8), boardTone = cutoff(850), split = cutoff(1300), dc = cutoff(28)
-  const cab = cutoff(3300), horn = cutoff(510), ribbon = cutoff(2100), carbon = cutoff(740)
+  const smooth = cutoff(8),
+    boardTone = cutoff(850),
+    split = cutoff(1300),
+    dc = cutoff(28)
+  const cab = cutoff(3300),
+    horn = cutoff(510),
+    ribbon = cutoff(2100),
+    carbon = cutoff(740)
   const decay = Math.exp(-250 / rate)
   let plan: Plan | undefined
-  let head = 0, tap = 0, pin = 0, seed = 1, noise = 0, manual = false
-  let cone = 0, body = 0, capsule = 0, mean = 0, pickup = 0
+  let head = 0,
+    tap = 0,
+    pin = 0,
+    seed = 1,
+    noise = 0,
+    manual = false
+  let cone = 0,
+    body = 0,
+    capsule = 0,
+    mean = 0,
+    pickup = 0
 
   function clear() {
     line.fill(0)
@@ -121,7 +191,7 @@ export function cavernKernel(rate: number) {
     if (plan?.fresh) clear()
     seed = 291
     manual = direct
-    noise = direct ? .7 : (plan?.knock ?? 0)
+    noise = direct ? 0.7 : (plan?.knock ?? 0)
   }
 
   function receive(event: Event) {
@@ -129,7 +199,10 @@ export function cavernKernel(rate: number) {
       events.push(event.time)
       return
     }
-    if (!plan) event.plan.rays.forEach((r, i) => { delays[i] = r.delay })
+    if (!plan)
+      event.plan.rays.forEach((r, i) => {
+        delays[i] = r.delay
+      })
     plan = event.plan
     if (event.clear) clear()
     if (event.tap) knock(true)
@@ -142,23 +215,40 @@ export function cavernKernel(rate: number) {
     const delayed = memory[pin]!
     memory[pin] = prev
     switch (code) {
-      case 1: return prev
-      case 2: return bus
-      case 3: return strike
-      case 4: return low
-      case 5: return prev - low
-      case 6: return delayed * .67
-      case 7: return prev * .5
-      case 8: return -prev
-      case 9: return prev * 2
-      case 10: return Math.abs(prev)
-      case 11: return Math.tanh(4 * prev)
-      default: return 0
+      case 1:
+        return prev
+      case 2:
+        return bus
+      case 3:
+        return strike
+      case 4:
+        return low
+      case 5:
+        return prev - low
+      case 6:
+        return delayed * 0.67
+      case 7:
+        return prev * 0.5
+      case 8:
+        return -prev
+      case 9:
+        return prev * 2
+      case 10:
+        return Math.abs(prev)
+      case 11:
+        return Math.tanh(4 * prev)
+      default:
+        return 0
     }
   }
 
-  function process(l: Float32Array | undefined, r: Float32Array | undefined,
-      left: Float32Array, right: Float32Array, time: number) {
+  function process(
+    l: Float32Array | undefined,
+    r: Float32Array | undefined,
+    left: Float32Array,
+    right: Float32Array,
+    time: number,
+  ) {
     if (!plan) {
       left.fill(0)
       right.fill(0)
@@ -166,16 +256,16 @@ export function cavernKernel(rate: number) {
     }
     const { rays, taps, board, feedback, low, high, cone: speaker, mic } = plan
     for (let i = 0; i < left.length; i++) {
-      while (events.length && (events[0]! - time) * rate <= i + .5) {
+      while (events.length && (events[0]! - time) * rate <= i + 0.5) {
         events.shift()
         knock(false)
       }
-      const input = ((l?.[i] ?? 0) + (r?.[i] ?? l?.[i] ?? 0)) * .5
+      const input = ((l?.[i] ?? 0) + (r?.[i] ?? l?.[i] ?? 0)) * 0.5
       const bus = Number.isFinite(input) ? Math.min(2, Math.max(-2, input)) : 0
       let strike = 0
-      if (noise > .0001) {
-        seed = Math.imul(seed, 1664525) + 1013904223 | 0
-        strike = seed / 2147483648 * noise
+      if (noise > 0.0001) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) | 0
+        strike = (seed / 2147483648) * noise
         noise *= decay
       }
       // Each pair of sockets receives the same previous sum.
@@ -190,8 +280,9 @@ export function cavernKernel(rate: number) {
       // close, fully coupled system. Feedback excludes the DC component.
       const drive = Math.tanh(feed + (manual ? strike : 0) + feedback * pickup)
       cone += (speaker === 1 ? cab : horn) * (drive - cone)
-      line[head] = speaker === 0 ? drive : speaker === 1 ? cone : drive - .84 * cone
-      let a = 0, b = 0
+      line[head] = speaker === 0 ? drive : speaker === 1 ? cone : drive - 0.84 * cone
+      let a = 0,
+        b = 0
       for (let j = 0; j < rays.length; j++) {
         const ray = rays[j]!
         const d = delays[j]! + smooth * (ray.delay - delays[j]!)
@@ -207,7 +298,7 @@ export function cavernKernel(rate: number) {
       }
       if (++head === line.length) head = 0
 
-      contact[tap] = (a + b) * .5
+      contact[tap] = (a + b) * 0.5
       let pressure = 0
       for (let j = 0; j < taps.length; j++) {
         const ir = taps[j]!
@@ -217,12 +308,12 @@ export function cavernKernel(rate: number) {
       body += split * (pressure - body)
       const tilted = body * low + (pressure - body) * high
       capsule += (mic === 1 ? ribbon : carbon) * (tilted - capsule)
-      const sound = mic === 0 ? tilted : mic === 1 ? capsule : tilted - .91 * capsule
+      const sound = mic === 0 ? tilted : mic === 1 ? capsule : tilted - 0.91 * capsule
       mean += dc * (sound - mean)
       pickup = Math.tanh(sound - mean)
-      const side = (a - b) * .21
-      left[i] = .7 * Math.tanh(pickup + side)
-      right[i] = .7 * Math.tanh(pickup - side)
+      const side = (a - b) * 0.21
+      left[i] = 0.7 * Math.tanh(pickup + side)
+      right[i] = 0.7 * Math.tanh(pickup - side)
     }
   }
   return { process, receive }
@@ -252,7 +343,9 @@ const load = audioModule(cavernSource)
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   const pending: Event[] = []
-  let send = (event: Event) => { pending.push(event) }
+  let send = (event: Event) => {
+    pending.push(event)
+  }
   let previous: Patch | undefined
   let closed = false
   let script: ScriptProcessorNode | undefined
@@ -271,18 +364,26 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     const kernel = cavernKernel(ctx.sampleRate)
     script = ctx.createScriptProcessor(512, 2, 2)
     script.onaudioprocess = ({ inputBuffer: src, outputBuffer: dest, playbackTime }) =>
-      kernel.process(src.getChannelData(0), src.getChannelData(1), dest.getChannelData(0),
-        dest.getChannelData(1), playbackTime - src.duration)
+      kernel.process(
+        src.getChannelData(0),
+        src.getChannelData(1),
+        dest.getChannelData(0),
+        dest.getChannelData(1),
+        playbackTime - src.duration,
+      )
     attach(script, kernel.receive)
   }
 
   if ('startRendering' in ctx || !ctx.audioWorklet) offline()
-  else void load(ctx).then(() => {
-    if (closed) return
-    const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
-    live = node
-    attach(node, event => node.port.postMessage(event))
-  }).catch(offline)
+  else
+    void load(ctx)
+      .then(() => {
+        if (closed) return
+        const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
+        live = node
+        attach(node, event => node.port.postMessage(event))
+      })
+      .catch(offline)
 
   return {
     input,
@@ -292,15 +393,16 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         plan: circuit(p, ctx.sampleRate),
         clear: !!previous && p.clear !== previous.clear,
         // A program, an undo or another scene restores its saved counter silently.
-        tap: !!previous && p.tap! > previous.tap! &&
+        tap:
+          !!previous &&
+          p.tap! > previous.tap! &&
           dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === previous![d.key]),
       })
       previous = { ...p }
     },
     pulse(p, frame) {
       const interval = intervals[p.knocks!]!
-      if (!closed && interval && frame.step % interval === 0 && feeds(p).knock)
-        send({ time: frame.time })
+      if (!closed && interval && frame.step % interval === 0 && feeds(p).knock) send({ time: frame.time })
     },
     close() {
       closed = true
@@ -321,16 +423,72 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
 export const device: Module = {
   tone: ['span', 'feedback', 'cone', 'capsule', 'knocks', 'strength'],
-  id: 'cavern', title: 'Cavern Clubhouse', kind: 'effect', patterns: true, accent: '#7de3cc',
+  id: 'cavern',
+  title: 'Cavern Clubhouse',
+  kind: 'effect',
+  patterns: true,
+  accent: '#7de3cc',
   help: 'Drag the speaker and hanging mic or use the arrow keys. Aim in air or tilt the tone on a surface. Each pair of sockets sends its sum to the right. Knock tests the cone directly.',
-  dials, create,
+  dials,
+  create,
   presets: [
     { name: 'Test cavern 6', patch: { ...initial } },
-    { name: 'Oak landing', patch: { ...initial, surface: 1, span: 48, tilt: -5, capsule: 1,
-      feedback: 73, sx: 75, sy: 29, mx: 40, my: 69, b1: 5, c2: 7, fresh: 1, knocks: 1 } },
-    { name: 'Bell foundry', patch: { ...initial, surface: 2, span: 11, tilt: 5, capsule: 2, cone: 2,
-      feedback: 94, sx: 44, sy: 48, mx: 65, my: 47, b1: 11, b2: 0, c1: 7, knocks: 3 } },
-    { name: 'Deep shaft', patch: { ...initial, span: 66, feedback: 100, cone: 0, sx: 28, sy: 14,
-      mx: 69, my: 79, aim: -147, a2: 0, b1: 4, c2: 6, knocks: 0 } },
+    {
+      name: 'Oak landing',
+      patch: {
+        ...initial,
+        surface: 1,
+        span: 48,
+        tilt: -5,
+        capsule: 1,
+        feedback: 73,
+        sx: 75,
+        sy: 29,
+        mx: 40,
+        my: 69,
+        b1: 5,
+        c2: 7,
+        fresh: 1,
+        knocks: 1,
+      },
+    },
+    {
+      name: 'Bell foundry',
+      patch: {
+        ...initial,
+        surface: 2,
+        span: 11,
+        tilt: 5,
+        capsule: 2,
+        cone: 2,
+        feedback: 94,
+        sx: 44,
+        sy: 48,
+        mx: 65,
+        my: 47,
+        b1: 11,
+        b2: 0,
+        c1: 7,
+        knocks: 3,
+      },
+    },
+    {
+      name: 'Deep shaft',
+      patch: {
+        ...initial,
+        span: 66,
+        feedback: 100,
+        cone: 0,
+        sx: 28,
+        sy: 14,
+        mx: 69,
+        my: 79,
+        aim: -147,
+        a2: 0,
+        b1: 4,
+        c2: 6,
+        knocks: 0,
+      },
+    },
   ],
 }

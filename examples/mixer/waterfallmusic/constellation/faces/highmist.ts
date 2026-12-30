@@ -6,13 +6,14 @@ import { bands, peakDefault, response, spectra } from '@waterfallmusic/sdk/const
 
 const colors = ['#7bf1de', '#ffe194', '#ffa8ce']
 const ink = '#1a1027'
-const repeat = (count: number, draw: (i: number) => unknown) => Array.from({ length: count }, (_, i) => draw(i))
-const signed = (n: number) => n > 0 ? '+' + n : String(n)
+const repeat = (count: number, draw: (i: number) => unknown) =>
+  Array.from({ length: count }, (_, i) => draw(i))
+const signed = (n: number) => (n > 0 ? '+' + n : String(n))
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
 const xAt = (frequency: number) => Math.log10(frequency / 20) / 3
-const yAt = (gain: number) => .5 - clamp(gain, -18, 18) / 36
+const yAt = (gain: number) => 0.5 - clamp(gain, -18, 18) / 36
 const hzAt = (x: number) => Math.round(20 * 1000 ** clamp(x, 0, 1))
-type Band = typeof bands[number]
+type Band = (typeof bands)[number]
 
 function hotel({ patch: p, tick }: Face) {
   const neon = p.freeze ? '#95faff' : '#ff80b5'
@@ -40,21 +41,27 @@ function hotel({ patch: p, tick }: Face) {
     <circle cx="392" cy="48" r="97" fill="url(#mist-moon)"/>
     <circle cx="392" cy="48" r="31" fill="${p.freeze ? '#cffaff' : '#fff1cc'}"/>
     <path d="M304 49h99m-23 7h110m-176 3h74" stroke="#fadaee" stroke-width="2" opacity=".54"/>
-    ${repeat(39, i => svg`<circle cx=${(23 + i * 109) % 537} cy=${(i * 41) % 68}
-      r=${.55 + .42 * (i % 3)} fill="#ffefff" opacity=${.4 + .2 * (i % 4)}/>`)}
+    ${repeat(
+      39,
+      i => svg`<circle cx=${(23 + i * 109) % 537} cy=${(i * 41) % 68}
+      r=${0.55 + 0.42 * (i % 3)} fill="#ffefff" opacity=${0.4 + 0.2 * (i % 4)}/>`,
+    )}
     <path d="M0 46l57 21 64-27 29 13 45-34 85 56 18-18 53 22 53-38 18 10 43-29 75 47v55H0Z" fill="#8651aa"/>
     <path d="M125 87l70-68-3 25 18-4 45 39m175-28 35-29-5 28 14 4 15 32" fill="#b47fc6"/>
     <path d="M0 43l36 16 28-13 84 48 75-49 47 31 47-9 52 13 55-27 28 10 42-20 46 14v73H0Z" fill="#492768"/>
     <path d="M0 56l66 22 63 16 81-26 85 32 60-9 25-3 98-25 62 4v63H0Z" fill="#291935"/>
-    ${repeat(30, i => svg`<use href="#mist-pine" fill="#28183a"
-      transform="translate(${(i * 53) % 555} ${79 - i * 11 % 28}) scale(${.71 + i % 5 * .09})"/>`)}
+    ${repeat(
+      30,
+      i => svg`<use href="#mist-pine" fill="#28183a"
+      transform="translate(${(i * 53) % 555} ${79 - ((i * 11) % 28)}) scale(${0.71 + (i % 5) * 0.09})"/>`,
+    )}
     <rect y="116" width="540" height="22" fill="url(#mist-road)"/>
     <path d="M184 123h140l-10 3H184zm164 0h75l26 5h-96zM49 131h108l-29 3H29z" fill="#af5999" opacity=".5"/>
     <path d="M146 79h342v39H146Z" fill="url(#mist-walls)" stroke="#1a0f2d" stroke-width="4"/>
     <path d="M136 89l14-18h334l13 18z" fill="#28153f" stroke="#1e0e31" stroke-width="3"/>
     <path d="M139 87h356" stroke=${neon} stroke-width="3"/>
     ${repeat(9, i => {
-      const lit = (i * 5 + Math.floor(tick)) % 7 < 2 + p.shimmer! * .04
+      const lit = (i * 5 + Math.floor(tick)) % 7 < 2 + p.shimmer! * 0.04
       return svg`<g transform="translate(${151 + i * 37} 92)">
         <path d="M0 26V1h10v25m3-9V1h18v16Z" fill="#251532"/>
         <rect x="15" y="3" width="14" height="12" fill=${lit ? glow : '#935084'}/>
@@ -77,8 +84,10 @@ function hotel({ patch: p, tick }: Face) {
       <path d="M0 0h141l-13 56H10Z" stroke=${neon} stroke-width="4" fill="none"/>
       <path d="M7 5h127l-10 45H15Z" stroke="#febfd9" stroke-width="1.5" fill="none"/>
       <g stroke-linejoin="round" stroke-linecap="round" fill="none">
-        ${[9, 4].map(w => svg`<path d="M29 14h14m-7 0v27m-7 0h14m13 0V14l20 27V14m15 27V14l20 27V14"
-          stroke=${w === 9 ? neon : '#fff3dd'} stroke-width=${w} opacity=${w === 9 ? '.55' : '1'}/>`)}
+        ${[9, 4].map(
+          w => svg`<path d="M29 14h14m-7 0v27m-7 0h14m13 0V14l20 27V14m15 27V14l20 27V14"
+          stroke=${w === 9 ? neon : '#fff3dd'} stroke-width=${w} opacity=${w === 9 ? '.55' : '1'}/>`,
+        )}
       </g>
       <path d="M19 57h100l-5 28H22Z" stroke="#160d27" stroke-width="4" fill="#21132d"/>
       <text x="69" y="79" text-anchor="middle" font-size="23" font-family="monospace" font-weight="bold" fill=${glow}>
@@ -87,10 +96,10 @@ function hotel({ patch: p, tick }: Face) {
       <use href="#mist-light" transform="translate(129 0) scale(2.3)" fill="#fffada"/>
     </g>
     ${repeat(9, i => {
-      const h = ((i / 9 + (p.freeze ? 0 : tick * .028 * Math.sign(p.pitch!))) % 1 + 1) % 1
+      const h = (((i / 9 + (p.freeze ? 0 : tick * 0.028 * Math.sign(p.pitch!))) % 1) + 1) % 1
       const x = 310 - 73 * h + 26 * Math.sin(i * 1.7 + h * 4)
       const y = 65 - h * 62
-      const size = .5 + p.shimmer! * .008 + (i % 3) * .24
+      const size = 0.5 + p.shimmer! * 0.008 + (i % 3) * 0.24
       return svg`<g transform="translate(${x} ${y}) scale(${size})">
         <circle r="11" fill="url(#mist-moon)"/><use href="#mist-light" fill=${glow}/>
       </g>`
@@ -119,11 +128,16 @@ function lamp({ patch, change }: Face, key: string, label: string, color: string
 
 function handle({ patch: p, change }: Face, band: Band, color: string) {
   const { key, label } = band
-  const hz = key + 'Hz', q = key + 'Q', bell = key === 'bell'
-  const frequency = p[hz]!, resonance = p[q]!, gain = bell ? p.gain! : 20 * Math.log10(resonance)
-  const setQ = (v: number) => clamp(Math.round(v * 100) / 100, .25, 8)
+  const hz = key + 'Hz',
+    q = key + 'Q',
+    bell = key === 'bell'
+  const frequency = p[hz]!,
+    resonance = p[q]!,
+    gain = bell ? p.gain! : 20 * Math.log10(resonance)
+  const setQ = (v: number) => clamp(Math.round(v * 100) / 100, 0.25, 8)
   const setGain = (v: number) => clamp(Math.round(v * 10) / 10, -18, 18)
-  const x = xAt(frequency), y = yAt(gain)
+  const x = xAt(frequency),
+    y = yAt(gain)
   function press(e: PointerEvent) {
     if (e.button !== 0 || !e.isPrimary) return
     const el = e.currentTarget as HTMLElement
@@ -159,8 +173,8 @@ function handle({ patch: p, change }: Face, band: Band, color: string) {
       const ratio = 2 ** (sign * (k.startsWith('Page') ? 1 : 1 / 12))
       change({ [hz]: clamp(Math.round(e.shiftKey ? frequency + sign : frequency * ratio), 20, 20000) })
     } else if (k === 'ArrowUp' || k === 'ArrowDown') {
-      if (bell && !e.altKey) change({ gain: setGain(gain + sign * (e.shiftKey ? .1 : 1)) })
-      else change({ [q]: setQ(resonance + sign * (e.shiftKey ? .01 : .1)) })
+      if (bell && !e.altKey) change({ gain: setGain(gain + sign * (e.shiftKey ? 0.1 : 1)) })
+      else change({ [q]: setQ(resonance + sign * (e.shiftKey ? 0.01 : 0.1)) })
     } else if (k === 'Delete' || k === 'Backspace') reset(true)
     else return
     e.stopPropagation()
@@ -179,8 +193,9 @@ function handle({ patch: p, change }: Face, band: Band, color: string) {
     <span style="pointer-events:none;display:grid;place-items:center;border:2px solid;border-radius:50%;
       background:#1c112e;width:23px;height:23px;box-shadow:0 0 7px currentColor,0 2px 3px #000">
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-        <path d=${bell ? 'M1 8H4L8 3L12 8H15M4 8L8 13L12 8' :
-          key === 'hp' ? 'M2 13Q4 3 9 3H15' : 'M1 3H7Q12 3 14 13'}
+        <path d=${
+          bell ? 'M1 8H4L8 3L12 8H15M4 8L8 13L12 8' : key === 'hp' ? 'M2 13Q4 3 9 3H15' : 'M1 3H7Q12 3 14 13'
+        }
           fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
       </svg>
     </span>
@@ -188,17 +203,18 @@ function handle({ patch: p, change }: Face, band: Band, color: string) {
 }
 
 function trace(bins: Float32Array, color: string) {
-  const points = Array.from(bins, (v, i) => `${(i + .5) * 4} ${(100 * (1 - v)).toFixed(2)}`).join(' L')
+  const points = Array.from(bins, (v, i) => `${(i + 0.5) * 4} ${(100 * (1 - v)).toFixed(2)}`).join(' L')
   return svg`<path d="M0 100L${points}L512 100Z" fill=${color} fill-opacity=".22" stroke=${color}
     stroke-opacity=".86" vector-effect="non-scaling-stroke"/>`
 }
 
 function plot(state: Face) {
   const p = state.patch
-  const bins = spectra(p), eq = response(p, bins?.rate)
+  const bins = spectra(p),
+    eq = response(p, bins?.rate)
   const curve = Array.from({ length: 193 }, (_, i) => {
     const y = yAt(eq(20 * 1000 ** (i / 192)))
-    return `${(512 * i / 192).toFixed(1)},${(100 * y).toFixed(2)}`
+    return `${((512 * i) / 192).toFixed(1)},${(100 * y).toFixed(2)}`
   }).join(' ')
   return html`<div style="background:linear-gradient(#140d21,#291439);border:1px solid #58426f;border-radius:6px;
     padding:7px 18px 0 26px;box-shadow:inset 0 3px 8px #0009">
@@ -207,33 +223,43 @@ function plot(state: Face) {
       ${lamp(state, 'dry', 'Dry trace', '#ddc6ff', 'Dry spectrum')}
       ${lamp(state, 'wet', 'Wet trace', '#7eeafa', 'Wet spectrum')}
     </div>
-    ${p.freeze ? html`<div role="status" style="color:#97f6ff;font:12px system-ui;margin-bottom:6px">
+    ${
+      p.freeze
+        ? html`<div role="status" style="color:#97f6ff;font:12px system-ui;margin-bottom:6px">
       Input frozen · ${!bins || !p.wet ? 'Wet trace unavailable' : bins.wet.some(v => v > 0) ? 'Tail held' : 'Wet trace silent'}
-    </div>` : null}
+    </div>`
+        : null
+    }
     <div style="position:relative;height:clamp(96px,23cqi,138px)">
       <svg aria-hidden="true" viewBox="0 0 512 100" preserveAspectRatio="none"
         style="position:absolute;width:100%;height:100%;overflow:hidden">
         <g stroke="#b795dc" stroke-width="1">
-          ${[0, 1, 2].map(d => repeat(9, i => {
-            const x = xAt((i + 2) * 10 ** (d + 1)) * 512
-            return svg`<path opacity=${i === 0 || i === 8 ? .26 : .11} d="M${x} 0v100"/>`
-          }))}
-          ${repeat(7, i => svg`<path d="M0 ${i * 100 / 6}h512" opacity=${i === 3 ? .47 : .15}/>`)}
+          ${[0, 1, 2].map(d =>
+            repeat(9, i => {
+              const x = xAt((i + 2) * 10 ** (d + 1)) * 512
+              return svg`<path opacity=${i === 0 || i === 8 ? 0.26 : 0.11} d="M${x} 0v100"/>`
+            }),
+          )}
+          ${repeat(7, i => svg`<path d="M0 ${(i * 100) / 6}h512" opacity=${i === 3 ? 0.47 : 0.15}/>`)}
         </g>
         ${bins && p.dry ? trace(bins.dry, '#ddc6ff') : null}
         ${bins && p.wet ? trace(bins.wet, '#7eeafa') : null}
         <polyline points=${curve} fill="none" stroke="#ffe3a6" stroke-width="2.2"
           vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
       </svg>
-      ${[18, 0, -18].map(g => html`<span aria-hidden="true"
+      ${[18, 0, -18].map(
+        g => html`<span aria-hidden="true"
         style="position:absolute;top:${yAt(g) * 100}%;right:calc(100% + 4px);transform:translateY(-50%);
-          font:10px monospace;color:#d9bce7;text-shadow:0 1px #000">${signed(g)}</span>`)}
+          font:10px monospace;color:#d9bce7;text-shadow:0 1px #000">${signed(g)}</span>`,
+      )}
       <span aria-hidden="true" style="position:absolute;right:calc(100% + 4px);top:8px;font:10px monospace;color:#d9bce7">dB</span>
       ${bands.map((b, i) => handle(state, b, colors[i]!))}
     </div>
     <div style="position:relative;height:30px;font:11px monospace;color:#cfb9e6">
-      ${[20, 100, 1000, 10000].map(f => html`<span style="position:absolute;bottom:5px;
-        left:${xAt(f) * 100}%;transform:translateX(-50%)">${f >= 1000 ? f / 1000 + 'k' : f}</span>`)}
+      ${[20, 100, 1000, 10000].map(
+        f => html`<span style="position:absolute;bottom:5px;
+        left:${xAt(f) * 100}%;transform:translateX(-50%)">${f >= 1000 ? f / 1000 + 'k' : f}</span>`,
+      )}
       <span style="position:absolute;bottom:5px;right:-12px">Hz</span>
     </div>
   </div>`
@@ -241,7 +267,8 @@ function plot(state: Face) {
 
 function strip(state: Face, band: Band, color: string) {
   const { patch: p, change } = state
-  const q = band.key + 'Q', hz = band.key + 'Hz'
+  const q = band.key + 'Q',
+    hz = band.key + 'Hz'
   return html`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:3px;accent-color:${color}">
     ${lamp(state, band.key, band.label, color)}
     <label style="display:flex;justify-content:center;align-items:center;gap:2px;background:#140f20;
@@ -250,15 +277,25 @@ function strip(state: Face, band: Band, color: string) {
         style="padding:1px 0;border:none;background:none;color:inherit;width:8ch;text-align:right;height:26px"
         .value=${String(p[hz])} @change=${(e: Event) => {
           const field = e.currentTarget as HTMLInputElement
-          const value = Number.isFinite(field.valueAsNumber) ? clamp(Math.round(field.valueAsNumber), 20, 20000) : p[hz]!
+          const value = Number.isFinite(field.valueAsNumber)
+            ? clamp(Math.round(field.valueAsNumber), 20, 20000)
+            : p[hz]!
           field.value = String(value)
           change({ [hz]: value })
         }}/>Hz
     </label>
     <label style="display:grid;grid-template-columns:minmax(0,1fr);color:#e0cfe9;text-align:center;font:12px monospace">
       <output>Q ${p[q]!.toFixed(2)}</output>
-      ${rangeInput({ label: band.label + ' Q', value: p[q]!, min: .25, max: 8, step: .01,
-        unit: '', tip: band.label + ' resonance', change: v => change({ [q]: v }) })}
+      ${rangeInput({
+        label: band.label + ' Q',
+        value: p[q]!,
+        min: 0.25,
+        max: 8,
+        step: 0.01,
+        unit: '',
+        tip: band.label + ' resonance',
+        change: v => change({ [q]: v }),
+      })}
     </label>
   </div>`
 }
@@ -280,8 +317,16 @@ export const face: Draw = state => {
       <label style="display:grid;grid-template-columns:auto minmax(0,1fr) 8ch;align-items:center;
         gap:6px;font:12px monospace;color:#ffe194;accent-color:#ffe194;padding:0 6px 5px">
         Peak gain
-        ${rangeInput({ label: 'Peak gain', value: p.gain!, min: -18, max: 18, step: .1, unit: 'dB',
-          tip: 'Cut or boost the wet peak', change: gain => change({ gain }) })}
+        ${rangeInput({
+          label: 'Peak gain',
+          value: p.gain!,
+          min: -18,
+          max: 18,
+          step: 0.1,
+          unit: 'dB',
+          tip: 'Cut or boost the wet peak',
+          change: gain => change({ gain }),
+        })}
         <output style="text-align:right">${signed(p.gain!)} dB</output>
       </label>
     </div>

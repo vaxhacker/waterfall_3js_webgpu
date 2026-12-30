@@ -51,8 +51,13 @@ function makeTape() {
 // First and second differences emphasize upper partials and broad noise respectively.
 function describe(tape: Float32Array, id: number, card = 0): Slice {
   const wave: number[] = []
-  let power = 0, slope = 0, rough = 0, time = 0
-  let last = 0, previous = 0, peak = 0
+  let power = 0,
+    slope = 0,
+    rough = 0,
+    time = 0
+  let last = 0,
+    previous = 0,
+    peak = 0
   for (let i = 0; i < length; i++) {
     const sample = tape[id * length + i] ?? 0
     power += sample ** 2
@@ -70,7 +75,7 @@ function describe(tape: Float32Array, id: number, card = 0): Slice {
   const feature = {
     edge: power ? Math.min(1, Math.sqrt(slope / power) * 1.35) : 0,
     breath: slope ? Math.min(1, Math.sqrt(rough / slope) / 1.75) : 0,
-    body: power ? Math.min(1, time / (length * power) * 3.7) : 0
+    body: power ? Math.min(1, (time / (length * power)) * 3.7) : 0,
   }
   return { id, card, feature, wave }
 }
@@ -84,11 +89,11 @@ function cut(card: number) {
   const sample = preparedSample(card - 1)
   const signal = new Float32Array(length)
   for (let i = 0; i < length; i++) {
-    const j = Math.floor(i * sample.rate / rate)
-    const next = Math.max(j + 1, Math.floor((i + 1) * sample.rate / rate))
+    const j = Math.floor((i * sample.rate) / rate)
+    const next = Math.max(j + 1, Math.floor(((i + 1) * sample.rate) / rate))
     let sum = 0
     for (let k = j; k < next; k++) sum += sample.signal[k] ?? 0
-    signal[i] = sum / (next - j) * Math.min(1, (length - i) / 64)
+    signal[i] = (sum / (next - j)) * Math.min(1, (length - i) / 64)
   }
   const pitch = 440 * 2 ** ((sample.root - 69) / 12)
   const entry = { signal, slice: describe(signal, 0, card), pitch }
@@ -106,13 +111,14 @@ export function point(cell: number) {
 // A small deterministic self-organizing map. Contract the neighborhood as
 // training progresses, then give each strike a unique, selectable home.
 function initialWeights() {
-  return cells.map(i => ({ edge: i % columns / (columns - 1), breath: 0.5, body: point(i).y / (rows - 1) }))
+  return cells.map(i => ({ edge: (i % columns) / (columns - 1), breath: 0.5, body: point(i).y / (rows - 1) }))
 }
 function train(weights: Feature[], slices: Slice[], shape: boolean, first: number, end: number) {
   for (let epoch = first; epoch < end; epoch++) {
     const reach = 3 * Math.exp(-epoch / 8) + 0.28
     for (const { feature } of slices) {
-      let winner = 0, best = Infinity
+      let winner = 0,
+        best = Infinity
       for (const [i, weight] of weights.entries()) {
         const error = distance(weight, feature, shape)
         if (error < best) {
@@ -133,9 +139,13 @@ function train(weights: Feature[], slices: Slice[], shape: boolean, first: numbe
   }
 }
 function assign(weights: Feature[], slices: Slice[], shape: boolean) {
-  const pairs = weights.flatMap((w, cell) => slices.map(slice => ({
-    slice, cell, error: distance(w, slice.feature, shape)
-  })))
+  const pairs = weights.flatMap((w, cell) =>
+    slices.map(slice => ({
+      slice,
+      cell,
+      error: distance(w, slice.feature, shape),
+    })),
+  )
   pairs.sort((a, b) => a.error - b.error)
   const taken = new Set<number>()
   const map: Slice[] = []
@@ -157,7 +167,14 @@ function build() {
   const envelope = initialWeights()
   train(timbre, slices, false, 0, initialPasses)
   train(envelope, slices, true, 0, initialPasses)
-  return { tape, slices, timbre, envelope, tone: assign(timbre, slices, false), shape: assign(envelope, slices, true) }
+  return {
+    tape,
+    slices,
+    timbre,
+    envelope,
+    tone: assign(timbre, slices, false),
+    shape: assign(envelope, slices, true),
+  }
 }
 
 // Only immutable PCM and its analysis are shared. Cursors and voices belong to the host instance.
@@ -175,7 +192,7 @@ function pack(w: Feature) {
   return code(w.edge) + radix * (code(w.breath) + radix * code(w.body))
 }
 function unpack(code: number): Feature {
-  const value = (place: number) => Math.floor(code / radix ** place) % radix / (radix - 1)
+  const value = (place: number) => (Math.floor(code / radix ** place) % radix) / (radix - 1)
   return { edge: value(0), breath: value(1), body: value(2) }
 }
 function memory(key: string, label: string, max: number): Dial {
@@ -186,8 +203,8 @@ const training = [
   ...cells.flatMap(i => [
     memory('card' + i, 'Slice source ' + (i + 1), sources.length - 1),
     memory('timbre' + i, 'Timbre weight ' + (i + 1), radix ** 3 - 1),
-    memory('envelope' + i, 'Envelope weight ' + (i + 1), radix ** 3 - 1)
-  ])
+    memory('envelope' + i, 'Envelope weight ' + (i + 1), radix ** 3 - 1),
+  ]),
 ]
 
 function restore(p: Patch) {
@@ -197,7 +214,13 @@ function restore(p: Patch) {
   })
   const timbre = cells.map(i => unpack(p['timbre' + i] ?? 0))
   const envelope = cells.map(i => unpack(p['envelope' + i] ?? 0))
-  return { slices, timbre, envelope, tone: assign(timbre, slices, false), shape: assign(envelope, slices, true) }
+  return {
+    slices,
+    timbre,
+    envelope,
+    tone: assign(timbre, slices, false),
+    shape: assign(envelope, slices, true),
+  }
 }
 
 // Cache only learned data. Host patches can be cloned or edited in place.
@@ -277,14 +300,46 @@ export function position(p: Patch, tick: number) {
 
 const start: Patch = {
   ...Object.fromEntries(training.map(d => [d.key, d.value])),
-  edit: 0, A: 8, B: 6, C: 39, D: 42, mode: 2, map: 0, speed: 1,
-  radius: 1.3, leg: 4, seed: 13, span: 85, attack: 4, motion: 0, width: 63
+  edit: 0,
+  A: 8,
+  B: 6,
+  C: 39,
+  D: 42,
+  mode: 2,
+  map: 0,
+  speed: 1,
+  radius: 1.3,
+  leg: 4,
+  seed: 13,
+  span: 85,
+  attack: 4,
+  motion: 0,
+  width: 63,
 }
 const presets = [
   { name: 'Amber channel', patch: start },
-  { name: 'Spray field', patch: { ...start, A: 21, mode: 1, speed: 0, radius: 3.2, span: 34, attack: 1, width: 95 } },
-  { name: 'Backwater', patch: { ...start, A: 40, B: 43, C: 46, D: 36, mode: 3, speed: 2, map: 1,
-    motion: 1, span: 100, radius: 0, attack: 12, width: 45 } }
+  {
+    name: 'Spray field',
+    patch: { ...start, A: 21, mode: 1, speed: 0, radius: 3.2, span: 34, attack: 1, width: 95 },
+  },
+  {
+    name: 'Backwater',
+    patch: {
+      ...start,
+      A: 40,
+      B: 43,
+      C: 46,
+      D: 36,
+      mode: 3,
+      speed: 2,
+      map: 1,
+      motion: 1,
+      span: 100,
+      radius: 0,
+      attack: 12,
+      width: 45,
+    },
+  },
 ]
 function dial(key: string, label: string, min: number, max: number, step = 1): Dial {
   return { key, label, min, max, step, value: start[key] ?? 0 }
@@ -310,7 +365,7 @@ export const device: Module = {
     dial('seed', 'Seed', 0, 999),
     { ...dial('edit', 'Edit point', 0, 3), hidden: true },
     ...anchors.map(key => ({ ...dial(key, `Point ${key}`, 0, cells.length - 1), hidden: true })),
-    ...training
+    ...training,
   ],
   presets,
   create(ctx, output) {
@@ -336,7 +391,7 @@ export const device: Module = {
         const sample = buffer(reverse, slice.card)
         const speed = Math.max(0.1, root / (slice.card ? cut(slice.card).pitch : reference))
         const full = length / rate
-        const duration = Math.min(full * (p.span ?? 85) / (100 * speed), seconds * interval * 1.42)
+        const duration = Math.min((full * (p.span ?? 85)) / (100 * speed), seconds * interval * 1.42)
         // Reverse the same window, including its transient, even for short notes.
         const startAt = slice.card ? 0 : slice.id * full
         const offset = reverse ? sample.length / rate - startAt - duration * speed : startAt
@@ -345,7 +400,7 @@ export const device: Module = {
         const pan = ctx.createStereoPanner()
         voice.buffer = sample
         voice.playbackRate.value = speed
-        pan.pan.value = (2 * point(cell).x / (columns - 1) - 1) * (p.width ?? 0) / 100
+        pan.pan.value = (((2 * point(cell).x) / (columns - 1) - 1) * (p.width ?? 0)) / 100
         const rise = Math.min((p.attack ?? 4) / 1000, duration * 0.32)
         gain.gain.setValueAtTime(0, time)
         gain.gain.linearRampToValueAtTime(0.24, time + rise)
@@ -369,7 +424,7 @@ export const device: Module = {
         }
         voices.clear()
         buffers.clear()
-      }
+      },
     }
-  }
+  },
 }

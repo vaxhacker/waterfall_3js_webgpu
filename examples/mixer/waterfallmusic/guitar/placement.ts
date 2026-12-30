@@ -144,19 +144,23 @@ class CabinetPlacement extends LitElement {
     </select>`
     const select = html`<select aria-label="Capsule" @change=${(event: Event) =>
       this.commit(fitMic(mix, n, Number((event.currentTarget as HTMLSelectElement).value)))}>
-      ${groups.map(group => html`<optgroup label=${group}>
-        ${capsules.map((c, i) => c.group === group
-          ? html`<option value=${i} .selected=${id === i}>${c.name}</option>`
-          : nothing)}
-      </optgroup>`)}
+      ${groups.map(
+        group => html`<optgroup label=${group}>
+        ${capsules.map((c, i) =>
+          c.group === group ? html`<option value=${i} .selected=${id === i}>${c.name}</option>` : nothing,
+        )}
+      </optgroup>`,
+      )}
     </select>`
     return html`
     <div class="top"><strong>Mic placement</strong><label>${preset}</label>
       <label>Listen <select aria-label="Listen" @change=${(event: Event) =>
         this.commit({ audioFieldRigListen: Number((event.currentTarget as HTMLSelectElement).value) })}>
         <option value="0" .selected=${!mix.audioFieldRigListen}>All stands</option>
-        ${stands.map(i => html`<option value=${i} .selected=${mix.audioFieldRigListen === i}
-          ?disabled=${!mix[micKey(i, 'Model')]}>Mic ${i}</option>`)}
+        ${stands.map(
+          i => html`<option value=${i} .selected=${mix.audioFieldRigListen === i}
+          ?disabled=${!mix[micKey(i, 'Model')]}>Mic ${i}</option>`,
+        )}
       </select></label>
     </div>
     <div class="stands">${stands.map(
@@ -178,7 +182,10 @@ class CabinetPlacement extends LitElement {
       ${
         id
           ? html`<label>Rail <select aria-label="Rail" @change=${(event: Event) =>
-            this.commit({ [micKey(n, 'Rail')]: (event.currentTarget as HTMLSelectElement).selectedIndex, [micKey(n, 'Depth')]: 0 })}>
+              this.commit({
+                [micKey(n, 'Rail')]: (event.currentTarget as HTMLSelectElement).selectedIndex,
+                [micKey(n, 'Depth')]: 0,
+              })}>
           ${rails.map((rail, i) => html`<option .selected=${p.rail === i}>${rail}</option>`)}
         </select></label>
       <button type="button" aria-pressed=${!!mix[mute]} @click=${() => this.commit({ [mute]: Number(!mix[mute]) })}>Mute</button>`

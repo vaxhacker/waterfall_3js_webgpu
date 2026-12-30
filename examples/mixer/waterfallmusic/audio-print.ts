@@ -225,7 +225,9 @@ export class MusicAudioPrint extends LitElement {
 
   private clearBlocked(slot: 0 | 1) {
     const { transport, clips } = this
-    return !!this.job || transport.playing || transport.starting || !!clips?.playing || !!clips?.tracks[slot].busy
+    return (
+      !!this.job || transport.playing || transport.starting || !!clips?.playing || !!clips?.tracks[slot].busy
+    )
   }
 
   private clear(slot: 0 | 1) {
@@ -352,15 +354,10 @@ export class MusicAudioPrint extends LitElement {
         }</label>
         <label>Print to ${
           this.clips
-            ? indexedSelect(
-                { label: 'Print to' },
-                ['Track 1', 'Track 2', 'WAV file'],
-                this.target,
-                n => {
-                  this.target = n
-                  this.refresh()
-                },
-              )
+            ? indexedSelect({ label: 'Print to' }, ['Track 1', 'Track 2', 'WAV file'], this.target, n => {
+                this.target = n
+                this.refresh()
+              })
             : html`<output>WAV file</output>`
         }</label>
         <button type="button" aria-label=${file ? 'Export pattern WAV' : 'Print pattern to Track ' + (this.target + 1)} @click=${this.print}>${busy ? 'Rendering…' : file ? 'Export pattern WAV' : 'Print pattern'}</button>

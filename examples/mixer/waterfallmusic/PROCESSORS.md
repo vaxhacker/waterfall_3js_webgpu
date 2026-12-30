@@ -5,11 +5,11 @@ entry works in a Node worker or a browser without mounting a desktop, registerin
 custom elements, opening an audio device or requesting MIDI access. Your host
 owns the clock, buffers and saved state. The examples below run without a DOM.
 
-| Choose a model | Look it up | Create independent state |
-| --- | --- | --- |
-| Track generator | `generators[id]` | `generatorDefaults(model)` |
-| MIDI or stereo channel device | `deviceBank.get(id)` | `patchFor(model, edits)` |
-| Constellation instrument, effect or modulator | `constellationDevices[id]` | `freshSlot(id)` |
+| Choose a model                                | Look it up                 | Create independent state   |
+| --------------------------------------------- | -------------------------- | -------------------------- |
+| Track generator                               | `generators[id]`           | `generatorDefaults(model)` |
+| MIDI or stereo channel device                 | `deviceBank.get(id)`       | `patchFor(model, edits)`   |
+| Constellation instrument, effect or modulator | `constellationDevices[id]` | `freshSlot(id)`            |
 
 Treat the catalogs as read-only. Keep the family alongside the ID when storing
 a selection. For example, `deviceBank.get('millwheel')` generates notes and
@@ -19,22 +19,31 @@ a selection. For example, `deviceBank.get('millwheel')` generates notes and
 
 ```ts
 import {
-  checkedGenerator, deviceBank, generate, generatorDefaults,
-  generators, patchFor, processDevice, type Score,
-} from '@waterfallmusic/sdk/processors'
+	checkedGenerator,
+	deviceBank,
+	generate,
+	generatorDefaults,
+	generators,
+	patchFor,
+	processDevice,
+	type Score,
+} from "@waterfallmusic/sdk/processors";
 
-const model = generators.rill
-const brush = deviceBank.get('airbrush')
-if (!model || !brush) throw Error('Missing processor')
-const rill = generatorDefaults(model)
-rill.root = 48
-const state = checkedGenerator({ active: 'rill', patches: { rill } })
+const model = generators.rill;
+const brush = deviceBank.get("airbrush");
+if (!model || !brush) throw Error("Missing processor");
+const rill = generatorDefaults(model);
+rill.root = 48;
+const state = checkedGenerator({ active: "rill", patches: { rill } });
 const score: Score = {
-  channel: 2, tempo: 120, length: 16,
-  notes: generate(state, 16), controls: [],
-}
-const fixed = patchFor(brush, { floor: 54, ceiling: 54, amount: 100 })
-const result = processDevice(brush, fixed, score)
+	channel: 2,
+	tempo: 120,
+	length: 16,
+	notes: generate(state, 16),
+	controls: [],
+};
+const fixed = patchFor(brush, { floor: 54, ceiling: 54, amount: 100 });
+const result = processDevice(brush, fixed, score);
 // Each note in result has velocity 54. The original score is still available.
 ```
 
@@ -52,19 +61,24 @@ root and available sources.
 ## Save and route a Constellation rack
 
 ```ts
-import { freshSlot, readRack, routed, type Rack } from '@waterfallmusic/sdk/processors'
+import {
+	freshSlot,
+	readRack,
+	routed,
+	type Rack,
+} from "@waterfallmusic/sdk/processors";
 
-const voice = freshSlot('foreverfalls')
-const curve = freshSlot('cascade8')
-voice.on = true
-curve.on = true
-curve.destinations[0] = 'foreverfalls/pitch'
-curve.patch.point0_0 = 100
-const rack: Rack = { foreverfalls: voice, cascade8: curve }
-const saved = JSON.stringify(rack)
-const copy = readRack(JSON.parse(saved))
-if (!copy) throw Error('Missing rack')
-const frame = routed(copy, 0)
+const voice = freshSlot("foreverfalls");
+const curve = freshSlot("cascade8");
+voice.on = true;
+curve.on = true;
+curve.destinations[0] = "foreverfalls/pitch";
+curve.patch.point0_0 = 100;
+const rack: Rack = { foreverfalls: voice, cascade8: curve };
+const saved = JSON.stringify(rack);
+const copy = readRack(JSON.parse(saved));
+if (!copy) throw Error("Missing rack");
+const frame = routed(copy, 0);
 // frame.foreverfalls holds the modulated patch for tick zero.
 // copy.foreverfalls still holds the musician's original settings.
 ```
@@ -80,21 +94,31 @@ in its optional top-level `constellation` field.
 ## Process a block without speakers
 
 ```ts
-import { createGuitarProcessor, liftKernel } from '@waterfallmusic/sdk/processors'
+import {
+	createGuitarProcessor,
+	liftKernel,
+} from "@waterfallmusic/sdk/processors";
 
-const rate = 48000
-const voice = liftKernel(rate)
-voice.update({ rate: 3, dropoff: 32, pitch: 60, interval: 12, gain: 0.8, root: 110 })
-const pedal = createGuitarProcessor('Pedal', { audioPedalMix: 60 }, rate)
-const left = new Float32Array(128)
-const right = new Float32Array(128)
+const rate = 48000;
+const voice = liftKernel(rate);
+voice.update({
+	rate: 3,
+	dropoff: 32,
+	pitch: 60,
+	interval: 12,
+	gain: 0.8,
+	root: 110,
+});
+const pedal = createGuitarProcessor("Pedal", { audioPedalMix: 60 }, rate);
+const left = new Float32Array(128);
+const right = new Float32Array(128);
 
 function nextBlock() {
-  voice.process(left)
-  right.set(left)
-  pedal.process(left, right)
+	voice.process(left);
+	right.set(left);
+	pedal.process(left, right);
 }
-nextBlock()
+nextBlock();
 ```
 
 Keep the instances for successive blocks to preserve oscillator phase and

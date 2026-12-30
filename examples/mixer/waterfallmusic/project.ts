@@ -206,7 +206,7 @@ export class MusicProject extends EventTarget {
   constellationReceivers() {
     return constellationInstruments.map(([id, device]) => {
       const slot = this.rack[id]
-      return { id, title: device.title, channel: slot?.on ? slot.channel ?? 0 : 0 }
+      return { id, title: device.title, channel: slot?.on ? (slot.channel ?? 0) : 0 }
     })
   }
   receiveConstellation(id: string, channel: number) {
@@ -214,7 +214,7 @@ export class MusicProject extends EventTarget {
       throw RangeError('Unknown Constellation instrument')
     if (channel !== 0) this.sequence.channel(channel)
     const slot = this.rack[id]
-    if ((slot?.on ? slot.channel ?? 0 : 0) === channel) return
+    if ((slot?.on ? (slot.channel ?? 0) : 0) === channel) return
     // Removing a receiver must not start its internal pattern. The patch and
     // every modulation connection remain available for the next assignment.
     this.setConstellation({

@@ -5,7 +5,12 @@ import {
   type PulseGenerator,
   type PulsePattern,
 } from '@waterfallmusic/sdk/constellation/parameters'
-import { addDrum, preparedBuffer, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import {
+  addDrum,
+  preparedBuffer,
+  preparedSample,
+  sampleDial,
+} from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 export type { Pulse } from '@waterfallmusic/sdk/constellation/parameters'
 

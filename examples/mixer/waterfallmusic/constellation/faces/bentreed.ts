@@ -1,7 +1,16 @@
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
-  center, inputAt, last, mirror, nullCurve, outputAt, randomize, smooth, stroke, transfer,
+  center,
+  inputAt,
+  last,
+  mirror,
+  nullCurve,
+  outputAt,
+  randomize,
+  smooth,
+  stroke,
+  transfer,
 } from '@waterfallmusic/sdk/constellation/bentreed'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
@@ -11,7 +20,7 @@ const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).t
 
 // Two chased sunbursts, mesa silhouettes and a clock glint in a ten-hole comb.
 function mouthpiece(tick: number) {
-  const glint = Math.floor((tick % 16) * 10 / 16)
+  const glint = Math.floor(((tick % 16) * 10) / 16)
   return html`<svg aria-hidden="true" viewBox="0 0 600 104" width="100%" style="display:block">
     <defs>
       <linearGradient id="reed-brass" x2="0" y2="1">
@@ -35,32 +44,40 @@ function mouthpiece(tick: number) {
     </defs>
     <rect x="2" y="46" width="596" height="58" rx="8" fill="url(#reed-facet)"/>
     <rect x="7" y="62" width="586" height="37" rx="5" fill="#522b1b" stroke="#ffe2a5"/>
-    ${Array.from({ length: 10 }, (_, i) => svg`<g transform=${'translate(' + (20 + i * 56) + ' 65)'}>
+    ${Array.from(
+      { length: 10 },
+      (_, i) => svg`<g transform=${'translate(' + (20 + i * 56) + ' 65)'}>
       <rect width="55" height="33" rx="2" fill="url(#reed-facet)"/>
       <rect x="5" width="45" height="29" rx="3" stroke="#eec075" stroke-width="2" fill="#170f13"/>
       <path d="M11 3h33l2 19H9z" fill=${glint === i ? '#568c7e' : 'url(#reed-reed)'}/>
       <path d="M12 21h31" stroke-width="3" stroke=${glint === i ? jade : '#efb676'}/>
       <path d="M6 3h43v5H6z" fill="#1f110e99"/>
-    </g>`)}
+    </g>`,
+    )}
     <path d="M3 66Q1 31 17 12Q25 2 48 2h504q23 0 31 10q16 19 14 54Z"
       fill="url(#reed-brass)" stroke="#321717" stroke-width="2"/>
     <path d="M33 13Q42 9 76 9H524Q558 9 567 13M10 60H590"
       stroke="#fff3bb" stroke-width="2" fill="none"/>
-    ${[false, true].map(right => svg`<g transform=${right ? 'translate(600 0) scale(-1 1)' : ''}>
+    ${[false, true].map(
+      right => svg`<g transform=${right ? 'translate(600 0) scale(-1 1)' : ''}>
       <path d="M63 52Q73 47 76 36L83 36L85 28L100 28L105 39L116 42L123 38L128 24L138 24L140 19L153 19L159 37L175 45L178 52Z"
         fill="#b46c36"/>
       <path d="M49 53Q77 40 98 49Q121 34 141 44L175 50V53Z" fill="#754024"/>
       <path d="M117 45V23m0 10q-8 0-8-5v-1m9 11q7 0 7-6v-1" stroke="#58301f" stroke-width="4" stroke-linecap="round" fill="none"/>
       <circle cx="64" cy="28" r="10" fill="#bc562d"/>
-      ${Array.from({ length: 12 }, (_, i) => svg`<path transform=${'rotate(' + i * 30 + ' 64 28)'}
-        d="M64 15v-3" stroke="#9e4a22" stroke-width="2"/>`)}
+      ${Array.from(
+        { length: 12 },
+        (_, i) => svg`<path transform=${'rotate(' + i * 30 + ' 64 28)'}
+        d="M64 15v-3" stroke="#9e4a22" stroke-width="2"/>`,
+      )}
       <path d="M193 14L199 28L215 29L203 38L206 52L193 44L180 52L183 38L171 29L187 28Z"
         fill="#20695a" stroke="#5a301b" stroke-width="2"/>
       <path d="M193 18V35L179 30L192 34L182 48L194 35L203 48L195 34L208 30L194 32Z" fill="#80d7ab"/>
       <circle cx="30" cy="38" r="10" fill="#592816" stroke="#fde2ac"/>
       <circle cx="30" cy="38" r="8" fill="url(#reed-screw)"/>
       <path d="M24 42l12-8" stroke="#593320" stroke-width="3"/>
-    </g>`)}
+    </g>`,
+    )}
     <g font-family="Georgia,serif" font-weight="900" text-anchor="middle" font-size="29" letter-spacing="2">
       <text x="300" y="44" fill="#fff0a9" textLength="152" lengthAdjust="spacingAndGlyphs">SALOON</text>
       <text x="300" y="42" fill="#552212" textLength="152" lengthAdjust="spacingAndGlyphs">SALOON</text>
@@ -72,8 +89,8 @@ function mouthpiece(tick: number) {
 const edge = 24
 const size = 256
 const span = 2 * edge + size
-const x = (i: number) => edge + i * size / last
-const y = (v: number) => edge + (1 - v) * size / 2
+const x = (i: number) => edge + (i * size) / last
+const y = (v: number) => edge + ((1 - v) * size) / 2
 const limit = (v: number) => Math.max(0, Math.min(last, v))
 
 function pane({ patch: p, change }: Face) {
@@ -91,11 +108,15 @@ function pane({ patch: p, change }: Face) {
     } else if (node.dataset.pointer !== String(e.pointerId) || !node.hasPointerCapture(e.pointerId)) return
     const box = node.getBoundingClientRect()
     if (!box.width || !box.height) return
-    const index = limit(Math.round(((e.clientX - box.left) * span / box.width - edge) * last / size))
-    const level = Math.min(1, Math.max(-1, 1 - ((e.clientY - box.top) * span / box.height - edge) * 2 / size))
-    const edit = e.type === 'pointerdown' || !node.dataset.point
-      ? stroke(index, level, index, level)
-      : stroke(Number(node.dataset.point), Number(node.dataset.level), index, level)
+    const index = limit(Math.round(((((e.clientX - box.left) * span) / box.width - edge) * last) / size))
+    const level = Math.min(
+      1,
+      Math.max(-1, 1 - ((((e.clientY - box.top) * span) / box.height - edge) * 2) / size),
+    )
+    const edit =
+      e.type === 'pointerdown' || !node.dataset.point
+        ? stroke(index, level, index, level)
+        : stroke(Number(node.dataset.point), Number(node.dataset.level), index, level)
     node.dataset.point = String(index)
     node.dataset.level = String(level)
     change(edit)
@@ -104,8 +125,13 @@ function pane({ patch: p, change }: Face) {
     const stride = e.shiftKey ? 4 : 1
     const next = e.key === 'ArrowLeft' ? cursor - stride : e.key === 'ArrowRight' ? cursor + stride : cursor
     const values: Record<string, number> = {
-      ArrowUp: value + stride / 64, ArrowDown: value - stride / 64,
-      PageUp: value + 0.25, PageDown: value - 0.25, Home: -1, End: 1, Delete: input,
+      ArrowUp: value + stride / 64,
+      ArrowDown: value - stride / 64,
+      PageUp: value + 0.25,
+      PageDown: value - 0.25,
+      Home: -1,
+      End: 1,
+      Delete: input,
     }
     if (next === cursor && !Object.hasOwn(values, e.key)) return
     e.preventDefault()
@@ -114,10 +140,11 @@ function pane({ patch: p, change }: Face) {
     else change(stroke(cursor, value, cursor, values[e.key]!))
   }
 
-  const path = (offset: number) => Array.from({ length: center + 1 }, (_, i) => {
-    const index = offset + i
-    return x(index) + ',' + y(outputAt(p, index)).toFixed(2)
-  }).join(' ')
+  const path = (offset: number) =>
+    Array.from({ length: center + 1 }, (_, i) => {
+      const index = offset + i
+      return x(index) + ',' + y(outputAt(p, index)).toFixed(2)
+    }).join(' ')
   const line = (offset: number, color: string) => {
     const trace = 'M' + path(offset)
     return svg`<path d=${trace + 'V152H' + x(offset) + 'Z'} fill=${color} opacity=".1"/>
@@ -136,8 +163,11 @@ function pane({ patch: p, change }: Face) {
       style="display:block;touch-action:none;cursor:crosshair;user-select:none;border-radius:11px;outline-offset:-2px">
       <title>Transfer curve · Input across, output up</title>
       <g stroke="#94e7c5" opacity=".23" stroke-width="1">
-        ${Array.from({ length: 17 }, (_, i) => svg`<path opacity=${i % 2 ? 0.42 : 1}
-          d=${'M24 ' + x(i * 4) + 'h256M' + x(i * 4) + ' 24v256'}/>`)}
+        ${Array.from(
+          { length: 17 },
+          (_, i) => svg`<path opacity=${i % 2 ? 0.42 : 1}
+          d=${'M24 ' + x(i * 4) + 'h256M' + x(i * 4) + ' 24v256'}/>`,
+        )}
       </g>
       <path d="M24 152h256M152 24v256" stroke="#95d9be" stroke-width="1.4" opacity=".7"/>
       <path d="M24 280L280 24" stroke="#e8ddbb" stroke-width="1.2" stroke-dasharray="4 6" opacity=".48"/>
@@ -166,10 +196,11 @@ function readout({ patch: p, tick }: Face) {
   // A reference sine, not a bus meter. The dot follows one cycle per host bar.
   const sine = (t: number) => 0.4 * Math.sin(t * Math.PI * 2)
   const height = (sample: number) => 30 - 24 * sample
-  const wave = (shape: boolean) => Array.from({ length: 193 }, (_, i) => {
-    const u = sine(i / 192)
-    return (4 + i) + ',' + height(shape ? transfer(p, u) : u).toFixed(2)
-  }).join(' ')
+  const wave = (shape: boolean) =>
+    Array.from({ length: 193 }, (_, i) => {
+      const u = sine(i / 192)
+      return 4 + i + ',' + height(shape ? transfer(p, u) : u).toFixed(2)
+    }).join(' ')
   const phase = (tick / 16) % 1
   const meter = (label: string, v: number) => html`<span>
     <span style="display:block;letter-spacing:1px;color:#d6c99e;font:700 11px system-ui">${label}</span>
@@ -192,7 +223,14 @@ function readout({ patch: p, tick }: Face) {
 }
 
 function keys({ patch: p, change }: Face) {
-  const key = (label: string, description: string, action: () => void, tone: string, icon: string, detail = '') =>
+  const key = (
+    label: string,
+    description: string,
+    action: () => void,
+    tone: string,
+    icon: string,
+    detail = '',
+  ) =>
     html`<button type="button" title=${description} aria-description=${description} @click=${action}
       style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 5px;
       padding:5px 2px;min-height:39px;color:#321810;font:bold clamp(12px,2.6cqi,15px)/1.15 Georgia,serif;
@@ -204,17 +242,39 @@ function keys({ patch: p, change }: Face) {
       </svg><span>${label}${detail ? html`<span style="display:block;font:700 11px/1.2 system-ui">${detail}</span>` : null}</span>
     </button>`
   return html`<div style="display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))">
-    ${key('Mirror', 'Mirror positive inputs onto negative inputs', () => change(mirror(p, 1)),
-      honey, 'M2 18Q8 18 11 10Q14 2 20 2M15 13h6m-3-3v6', 'from +')}
-    ${key('Mirror', 'Mirror negative inputs onto positive inputs', () => change(mirror(p, -1)),
-      jade, 'M2 18Q8 18 11 10Q14 2 20 2M1 7h6', 'from −')}
-    ${key('Smooth', 'Average neighboring points', () => change(smooth(p)),
-      '#f6ce90', 'M2 13Q6 2 11 10T20 7')}
-    ${key('Linear', 'Restore the diagonal and zero dB drive', () => change(nullCurve()),
-      '#f6ce90', 'M3 18L19 2', 'Drive 0 dB')}
+    ${key(
+      'Mirror',
+      'Mirror positive inputs onto negative inputs',
+      () => change(mirror(p, 1)),
+      honey,
+      'M2 18Q8 18 11 10Q14 2 20 2M15 13h6m-3-3v6',
+      'from +',
+    )}
+    ${key(
+      'Mirror',
+      'Mirror negative inputs onto positive inputs',
+      () => change(mirror(p, -1)),
+      jade,
+      'M2 18Q8 18 11 10Q14 2 20 2M1 7h6',
+      'from −',
+    )}
+    ${key('Smooth', 'Average neighboring points', () => change(smooth(p)), '#f6ce90', 'M2 13Q6 2 11 10T20 7')}
+    ${key(
+      'Linear',
+      'Restore the diagonal and zero dB drive',
+      () => change(nullCurve()),
+      '#f6ce90',
+      'M3 18L19 2',
+      'Drive 0 dB',
+    )}
     <div style="grid-column:1/-1;display:grid">
-      ${key('Random', 'Randomize the curve within ±0.25', () => change(randomize(p)),
-        '#f19b77', 'M3 3H19V17H3ZM7 7h.6m3.2 3h.6m3.2 3h.6')}
+      ${key(
+        'Random',
+        'Randomize the curve within ±0.25',
+        () => change(randomize(p)),
+        '#f19b77',
+        'M3 3H19V17H3ZM7 7h.6m3.2 3h.6m3.2 3h.6',
+      )}
     </div>
   </div>`
 }

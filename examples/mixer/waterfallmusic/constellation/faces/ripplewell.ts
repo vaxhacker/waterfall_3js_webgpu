@@ -1,11 +1,24 @@
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  cells, contour, intervals, potential, potentials, projections, seed, seeds, sketch, snapshot, type Well,
+  cells,
+  contour,
+  intervals,
+  potential,
+  potentials,
+  projections,
+  seed,
+  seeds,
+  sketch,
+  snapshot,
+  type Well,
 } from '@waterfallmusic/sdk/constellation/ripplewell'
 
 const nodes = Array.from({ length: seeds }, (_, i) => i)
-const phrase = [[0, 1, 2, 3], [4, 5, 6, 7]]
+const phrase = [
+  [0, 1, 2, 3],
+  [4, 5, 6, 7],
+]
 const accent = { a: '#ffbc51', b: '#5fe6d5' }
 
 function drawSeed(e: PointerEvent, well: Well, { patch, change }: Face) {
@@ -16,14 +29,17 @@ function drawSeed(e: PointerEvent, well: Well, { patch, change }: Face) {
   let last = -1
   const paint = (p: PointerEvent) => {
     if (p.pointerId !== e.pointerId) return
-    const x = (p.clientX - rect.left) * 256 / rect.width
-    const index = Math.max(0, Math.min(seeds - 1, Math.round((x - 8) * seeds / 240)))
-    const value = Math.min(100, Math.max(-100, Math.round((66 - (p.clientY - rect.top) * 132 / rect.height) * 100 / 52)))
+    const x = ((p.clientX - rect.left) * 256) / rect.width
+    const index = Math.max(0, Math.min(seeds - 1, Math.round(((x - 8) * seeds) / 240)))
+    const value = Math.min(
+      100,
+      Math.max(-100, Math.round(((66 - ((p.clientY - rect.top) * 132) / rect.height) * 100) / 52)),
+    )
     if (last >= 0) {
       const delta = index - last
       const start = levels[last] ?? 0
       for (let i = 1; i < Math.abs(delta); i++) {
-        levels[last + i * Math.sign(delta)] = start + (value - start) * i / Math.abs(delta)
+        levels[last + i * Math.sign(delta)] = start + ((value - start) * i) / Math.abs(delta)
       }
     }
     levels[index] = value
@@ -48,8 +64,11 @@ function surface(state: Face, well: Well, phase: number) {
   const energy = snapshot(patch, well, phase)
   const height = (patch[`${well}depth`] ?? 0) / 100
   const center = (patch[`${well}center`] ?? 0) / 100
-  const path = (size: number, lookup: (i: number) => number) => Array.from({ length: size + 1 },
-    (_, i) => `${8 + 240 * i / size},${(66 - 52 * lookup(i % size)).toFixed(2)}`).join(' ')
+  const path = (size: number, lookup: (i: number) => number) =>
+    Array.from(
+      { length: size + 1 },
+      (_, i) => `${8 + (240 * i) / size},${(66 - 52 * lookup(i % size)).toFixed(2)}`,
+    ).join(' ')
   // Keep Capture in the projected domain. Tone controls then apply once
   // to the new seed, even when a stepped waveform is on screen.
   const shaped = contour(patch, energy)
@@ -57,10 +76,15 @@ function surface(state: Face, well: Well, phase: number) {
   const original = shaped === energy ? null : path(cells, i => energy[i] ?? 0)
   const environment = path(cells, i => potential(patch[mode] ?? 0, i / cells, center) * height)
   const start = path(seeds, i => (patch[well + i] ?? 0) / 100)
-  const capture = () => change({
-    ...sketch(well, nodes.map(i => (energy[i * cells / seeds] ?? 0) * 100)),
-    [view]: 0, [`${well}speed`]: 0,
-  })
+  const capture = () =>
+    change({
+      ...sketch(
+        well,
+        nodes.map(i => (energy[(i * cells) / seeds] ?? 0) * 100),
+      ),
+      [view]: 0,
+      [`${well}speed`]: 0,
+    })
   const pick = (key: string, label: string, choices: string[]) => html`
     <label style="display:grid;gap:3px;min-width:0;font-size:12px;color:#bfcdd8">${label}
       <select aria-label=${`${name} ${label}`} style="width:100%;padding:4px;color:#f2f3f4"
@@ -92,33 +116,43 @@ function surface(state: Face, well: Well, phase: number) {
         <polyline points=${trace} fill="none" stroke=${color} opacity=".12" stroke-width="7" stroke-linejoin="round"/>
         <polyline points=${trace} fill="none" stroke=${color} stroke-width="2.1" stroke-linejoin="round"/>
         <polyline points=${start} fill="none" stroke="#eee" opacity=".6" stroke-dasharray="3 4"/>
-        ${nodes.map(i => svg`<circle cx=${8 + i * 15} cy=${66 - (patch[well + i] ?? 0) * 0.52}
-          r="2.6" stroke="#fff" fill="#1b2830"/>`)}
+        ${nodes.map(
+          i => svg`<circle cx=${8 + i * 15} cy=${66 - (patch[well + i] ?? 0) * 0.52}
+          r="2.6" stroke="#fff" fill="#1b2830"/>`,
+        )}
       </svg>
-      ${original ? html`<div style="display:flex;flex-wrap:wrap;gap:4px 12px;color:#b9caec;font:11px monospace;margin:5px 0">
+      ${
+        original
+          ? html`<div style="display:flex;flex-wrap:wrap;gap:4px 12px;color:#b9caec;font:11px monospace;margin:5px 0">
         <span>─ Capture</span><span style="color:${color}">━ Shaped</span>
-      </div>` : null}
+      </div>`
+          : null
+      }
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0">
         ${pick(view, 'Projection', projections)}${pick(mode, 'Potential', potentials)}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:4px">
-        ${(['sine', 'packet', 'twin'] as const).map(kind => html`
+        ${(['sine', 'packet', 'twin'] as const).map(
+          kind => html`
           <button type="button" style="font-size:12px;flex:1;text-transform:capitalize"
             aria-label=${`Seed ${name} with ${kind}`}
-            @click=${() => change(seed(well, kind))}>${kind}</button>`)}
+            @click=${() => change(seed(well, kind))}>${kind}</button>`,
+        )}
       </div>
       <section aria-label="Well ${name} seed points">
         <div style="display:flex;justify-content:space-between;gap:4px;margin:10px 0 4px;font:11px monospace">
           <span style="color:#eee">SEED POINTS</span><span style="color:#ff8972">POTENTIAL</span>
         </div>
         <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px 2px">
-          ${nodes.map(i => html`<label style="display:grid;justify-items:center;gap:2px;min-width:0;background:#151f29;border-radius:3px;padding:3px 0">
+          ${nodes.map(
+            i => html`<label style="display:grid;justify-items:center;gap:2px;min-width:0;background:#151f29;border-radius:3px;padding:3px 0">
             <span style="font:11px monospace">${String(i + 1).padStart(2, '0')}</span>
             <input type="range" min="-100" max="100" step="1" .value=${String(patch[well + i])}
               aria-label=${`${name} seed point ${i + 1}`}
               style="writing-mode:vertical-lr;direction:rtl;min-width:0;margin:0;width:100%;height:66px;accent-color:${color};cursor:ns-resize"
               @input=${(e: Event) => change({ [well + i]: (e.target as HTMLInputElement).valueAsNumber })}>
-          </label>`)}
+          </label>`,
+          )}
         </div>
       </section>
     </section>`
@@ -127,7 +161,7 @@ function surface(state: Face, well: Well, phase: number) {
 export const face: Draw = state => {
   const { tick, patch, change } = state
   const pulse = patch.pulse ?? 4
-  const phase = Math.min(1, (tick % pulse) / (pulse * (patch.span ?? 100) / 100))
+  const phase = Math.min(1, (tick % pulse) / ((pulse * (patch.span ?? 100)) / 100))
   const playing = Math.floor(tick / pulse) % 8
 
   return html`
@@ -137,7 +171,8 @@ export const face: Draw = state => {
     </div>
     <div style="padding:9px 0;color:#bac9d3;font:11px monospace">PITCH · SEMITONES</div>
     <div style="display:flex;flex-wrap:wrap;gap:4px">
-      ${phrase.map(group => html`<div style="display:grid;min-width:0;flex:1 1 212px;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
+      ${phrase.map(
+        group => html`<div style="display:grid;min-width:0;flex:1 1 212px;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
         ${group.map(i => {
           const key = `note${i}`
           const index = patch[key] ?? 2
@@ -152,6 +187,7 @@ export const face: Draw = state => {
             ${value}
           </button>`
         })}
-      </div>`)}
+      </div>`,
+      )}
     </div>`
 }

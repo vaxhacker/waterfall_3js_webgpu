@@ -130,7 +130,7 @@ function processBlocks(script, effect) {
   for (let offset = 0; offset + size <= l.length; offset += size) {
     const start = offset - 4096
     if (effect && start >= 0) {
-      inputBuffer.planes.forEach((data, i) => data.set([l, r][i].subarray(start, start + size)))
+      inputBuffer.planes.forEach((data, i) => { data.set([l, r][i].subarray(start, start + size)) })
     }
     for (const data of outputBuffer.planes) data.fill(0)
     script.context.currentTime = offset / rate

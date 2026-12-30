@@ -10,16 +10,21 @@ const tau = Math.PI * 2
 const slices = 32
 
 export function sketch(well: Well, levels: number[]): Patch {
-  return Object.fromEntries(levels.map((level, i) => [well + i, Math.max(-100, Math.min(100, Math.round(level))) + 0]))
+  return Object.fromEntries(
+    levels.map((level, i) => [well + i, Math.max(-100, Math.min(100, Math.round(level))) + 0]),
+  )
 }
 
 export function seed(well: Well, type: 'sine' | 'packet' | 'twin'): Patch {
-  return sketch(well, Array.from({ length: seeds }, (_, i) => {
-    const angle = i * tau / seeds
-    if (type === 'packet') return 100 * Math.cos(2 * angle) * Math.exp(-(((i - 4) / 2.8) ** 2))
-    if (type === 'twin') return 70 * Math.sin(angle) + 30 * Math.sin(3 * angle + 0.9)
-    return 100 * Math.sin(angle)
-  }))
+  return sketch(
+    well,
+    Array.from({ length: seeds }, (_, i) => {
+      const angle = (i * tau) / seeds
+      if (type === 'packet') return 100 * Math.cos(2 * angle) * Math.exp(-(((i - 4) / 2.8) ** 2))
+      if (type === 'twin') return 70 * Math.sin(angle) + 30 * Math.sin(3 * angle + 0.9)
+      return 100 * Math.sin(angle)
+    }),
+  )
 }
 
 export function potential(mode: number, x: number, center: number): number {
@@ -44,11 +49,11 @@ function field(patch: Patch, well: Well) {
   const center = (patch[`${well}center`] ?? 50) / 100
   const height = (patch[`${well}depth`] ?? 0) / 100
   for (let i = 0; i < cells; i++) {
-    const x = i * seeds / cells
+    const x = (i * seeds) / cells
     const k = Math.floor(x)
     const y = (patch[well + k] ?? 0) * (1 - x + k) + (patch[well + ((k + 1) % seeds)] ?? 0) * (x - k)
     real[i] = y / 100
-    const angle = potential(mode, i / cells, center) * height * dt / 2
+    const angle = (potential(mode, i / cells, center) * height * dt) / 2
     cos[i] = Math.cos(angle)
     sin[i] = Math.sin(angle)
   }
@@ -81,7 +86,8 @@ function field(patch: Patch, well: Well) {
     }
   }
   return {
-    real, imag,
+    real,
+    imag,
     advance() {
       if (dt === 0) return
       diagonal()
@@ -125,7 +131,7 @@ export function contour(patch: Patch, table: Float32Array) {
   const steps = patch.steps ?? 0
   const peaks = patch.peaks ?? 0
   if (!steps && !peaks) return table
-  const slope = 2 ** (3 * peaks / 100)
+  const slope = 2 ** ((3 * peaks) / 100)
   const result = new Float32Array(table.length)
   let sum = 0
   for (let i = 0; i < table.length; i++) {
@@ -160,7 +166,7 @@ function bandLimit(frequency: number, rate: number) {
     let sum = 1
     for (let k = 1; k < cutoff; k++) {
       const weight = k < 0.8 * cutoff ? 1 : 0.5 - 0.5 * Math.cos(5 * Math.PI * (1 - k / cutoff))
-      sum += 2 * weight * Math.cos(tau * k * i / cells)
+      sum += 2 * weight * Math.cos((tau * k * i) / cells)
     }
     return sum / cells
   })
@@ -181,8 +187,14 @@ function bandLimit(frequency: number, rate: number) {
 }
 
 function addVoice(
-  out: Float32Array, patch: Patch, well: Well, frequency: number, rate: number, gain: number,
-  fm = 0, previousGain = 1,
+  out: Float32Array,
+  patch: Patch,
+  well: Well,
+  frequency: number,
+  rate: number,
+  gain: number,
+  fm = 0,
+  previousGain = 1,
 ) {
   if (gain === 0) return
   const state = field(patch, well)
@@ -192,11 +204,11 @@ function addVoice(
   const cycle = () => limit(contour(patch, project(state, mode)))
   let current = cycle()
   let phase = 0
-  const increment = cells * frequency / rate
+  const increment = (cells * frequency) / rate
   for (let n = 1, i = 0; n <= slices; n++) {
     state.advance()
     const next = cycle()
-    const end = Math.floor(n * out.length / slices)
+    const end = Math.floor((n * out.length) / slices)
     const start = i
     for (; i < end; i++) {
       const fade = (i - start) / (end - start)
@@ -221,24 +233,37 @@ const bounded = (v: number, min: number, max: number) =>
   Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : 0
 
 export function articulate(
-  patch: Patch, input: Articulation, map: ExpressionMap = standardMap,
+  patch: Patch,
+  input: Articulation,
+  map: ExpressionMap = standardMap,
 ): { bend: number; patch: Patch } {
   const pressure = bounded(input.pressure ?? 0, 0, 1)
   const slide = bounded(input.slide ?? 0, -1, 1)
   const bend = bounded(input.bend ?? 0, -1, 1) * bounded(map.bendRange ?? 0, -48, 48)
   const adjust = (key: keyof Depths, min: number, max: number) =>
-    bounded((patch[key] ?? 0) + pressure * (map.pressure?.[key] ?? 0) +
-      slide * (map.slide?.[key] ?? 0), min, max)
+    bounded(
+      (patch[key] ?? 0) + pressure * (map.pressure?.[key] ?? 0) + slide * (map.slide?.[key] ?? 0),
+      min,
+      max,
+    )
   return {
     bend,
-    patch: { ...patch, fm: adjust('fm', 0, 100), peaks: adjust('peaks', -100, 100),
-      steps: Math.round(adjust('steps', 0, 16)) },
+    patch: {
+      ...patch,
+      fm: adjust('fm', 0, 100),
+      peaks: adjust('peaks', -100, 100),
+      steps: Math.round(adjust('steps', 0, 16)),
+    },
   }
 }
 
 export function renderNote(
-  out: Float32Array, initial: Patch, frame: Frame, rate: number,
-  expression?: Articulation, map?: ExpressionMap,
+  out: Float32Array,
+  initial: Patch,
+  frame: Frame,
+  rate: number,
+  expression?: Articulation,
+  map?: ExpressionMap,
 ) {
   out.fill(0)
   const voice = expression ? articulate(initial, expression, map) : undefined
@@ -260,7 +285,7 @@ export function renderNote(
     addVoice(out, patch, 'a', hz, rate, 1 - balance)
     addVoice(out, patch, 'b', upper, rate, balance)
   }
-  const attack = Math.max(1, out.length * (patch.attack ?? 10) / 100)
+  const attack = Math.max(1, (out.length * (patch.attack ?? 10)) / 100)
   for (let i = 0; i < out.length; i++) {
     const env = i < attack ? i / attack : Math.max(0, (out.length - 1 - i) / (out.length - attack))
     out[i] = (out[i] ?? 0) * 0.2 * env * (2 - env)
@@ -272,11 +297,27 @@ function melody(values: number[]): Patch {
 }
 
 const defaults: Patch = {
-  ...seed('a', 'twin'), ...seed('b', 'packet'),
+  ...seed('a', 'twin'),
+  ...seed('b', 'packet'),
   ...melody([2, 5, 3, 7, 6, 5, 1, 3]),
-  afield: 2, acenter: 33, adepth: 48, aspeed: 42, aview: 0,
-  bfield: 3, bcenter: 72, bdepth: 37, bspeed: 23, bview: 2,
-  pulse: 4, span: 120, attack: 11, mix: 34, interval: 7, steps: 0, peaks: 0, fm: 0,
+  afield: 2,
+  acenter: 33,
+  adepth: 48,
+  aspeed: 42,
+  aview: 0,
+  bfield: 3,
+  bcenter: 72,
+  bdepth: 37,
+  bspeed: 23,
+  bview: 2,
+  pulse: 4,
+  span: 120,
+  attack: 11,
+  mix: 34,
+  interval: 7,
+  steps: 0,
+  peaks: 0,
+  fm: 0,
 }
 
 function dial(key: string, label: string, min: number, max: number, hidden = false): Dial {
@@ -296,33 +337,88 @@ function controls(well: Well) {
 }
 
 export const device: Module = {
-  id: 'ripplewell', title: 'Ripple Well', kind: 'instrument', accent: '#ffb951',
-  tone: ['mix', 'attack', 'aspeed', 'adepth', 'acenter', 'bspeed', 'bdepth', 'bcenter', 'steps', 'peaks', 'fm'],
+  id: 'ripplewell',
+  title: 'Ripple Well',
+  kind: 'instrument',
+  accent: '#ffb951',
+  tone: [
+    'mix',
+    'attack',
+    'aspeed',
+    'adepth',
+    'acenter',
+    'bspeed',
+    'bdepth',
+    'bcenter',
+    'steps',
+    'peaks',
+    'fm',
+  ],
   help: 'Two evolving waves color an eight-step phrase. Shape their peaks and amplitude levels. B can modulate the frequency of A even when its own mix is down.',
   dials: [
-    dial('mix', 'A / B mix', 0, 100), dial('interval', 'B interval', -12, 12),
-    dial('pulse', 'Pulse', 1, 8), { ...dial('span', 'Length', 15, 170), unit: '%' },
+    dial('mix', 'A / B mix', 0, 100),
+    dial('interval', 'B interval', -12, 12),
+    dial('pulse', 'Pulse', 1, 8),
+    { ...dial('span', 'Length', 15, 170), unit: '%' },
     { ...dial('attack', 'Attack', 1, 50), unit: '%' },
-    ...controls('a'), ...controls('b'),
+    ...controls('a'),
+    ...controls('b'),
     ...Array.from({ length: 8 }, (_, i) => dial(`note${i}`, `Pitch ${i + 1}`, 0, intervals.length - 1, true)),
-    { ...dial('steps', 'Amplitude steps', 0, 16), legacyValue: 0,
-      display: n => n ? (2 * n + 1) + ' levels' : 'Off' },
-    { ...dial('peaks', 'Peak shape', -100, 100), legacyValue: 0,
-      display: n => n ? Math.abs(n) + (n < 0 ? '% wide' : '% narrow') : 'Natural' },
+    {
+      ...dial('steps', 'Amplitude steps', 0, 16),
+      legacyValue: 0,
+      display: n => (n ? 2 * n + 1 + ' levels' : 'Off'),
+    },
+    {
+      ...dial('peaks', 'Peak shape', -100, 100),
+      legacyValue: 0,
+      display: n => (n ? Math.abs(n) + (n < 0 ? '% wide' : '% narrow') : 'Natural'),
+    },
     { ...dial('fm', 'B → A FM', 0, 100), legacyValue: 0, unit: '%' },
   ],
   presets: [
     { name: 'Amber pools', patch: defaults },
-    { name: 'Wire lattice', patch: {
-      ...defaults, ...seed('a', 'packet'), ...seed('b', 'sine'), ...melody([0, 2, 0, 3, 5, 0, 3, 1]),
-      afield: 3, adepth: 76, aspeed: 87, aview: 1, bfield: 1, bview: 0, bspeed: 50,
-      pulse: 2, span: 82, attack: 2, mix: 58, interval: 0,
-    } },
-    { name: 'Violet shelf', patch: {
-      ...defaults, ...seed('a', 'sine'), ...seed('b', 'twin'), ...melody([2, 4, 6, 3, 5, 7, 8, 5]),
-      afield: 4, adepth: 31, aspeed: 27, bfield: 2, bview: 1, bspeed: 12,
-      pulse: 8, span: 160, attack: 35, mix: 55, interval: -12,
-    } },
+    {
+      name: 'Wire lattice',
+      patch: {
+        ...defaults,
+        ...seed('a', 'packet'),
+        ...seed('b', 'sine'),
+        ...melody([0, 2, 0, 3, 5, 0, 3, 1]),
+        afield: 3,
+        adepth: 76,
+        aspeed: 87,
+        aview: 1,
+        bfield: 1,
+        bview: 0,
+        bspeed: 50,
+        pulse: 2,
+        span: 82,
+        attack: 2,
+        mix: 58,
+        interval: 0,
+      },
+    },
+    {
+      name: 'Violet shelf',
+      patch: {
+        ...defaults,
+        ...seed('a', 'sine'),
+        ...seed('b', 'twin'),
+        ...melody([2, 4, 6, 3, 5, 7, 8, 5]),
+        afield: 4,
+        adepth: 31,
+        aspeed: 27,
+        bfield: 2,
+        bview: 1,
+        bspeed: 12,
+        pulse: 8,
+        span: 160,
+        attack: 35,
+        mix: 55,
+        interval: -12,
+      },
+    },
   ],
   create(context, output) {
     const voices = new Set<AudioBufferSourceNode>()
@@ -333,7 +429,7 @@ export const device: Module = {
       pulse(patch, frame) {
         const period = patch.pulse ?? 4
         if (frame.step % period !== 0) return
-        const duration = Math.min(5, frame.seconds * period * (patch.span ?? 100) / 100)
+        const duration = Math.min(5, (frame.seconds * period * (patch.span ?? 100)) / 100)
         const count = Math.max(2, Math.round(duration * context.sampleRate))
         const buffer = context.createBuffer(1, count, context.sampleRate)
         renderNote(buffer.getChannelData(0), patch, frame, context.sampleRate)

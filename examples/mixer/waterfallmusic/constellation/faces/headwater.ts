@@ -1,8 +1,18 @@
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, nothing, svg } from 'lit'
 import {
-  bar, capture, oscillator, period, points, position, readTape, sampled, scale, tapePosition,
-  transport, waves,
+  bar,
+  capture,
+  oscillator,
+  period,
+  points,
+  position,
+  readTape,
+  sampled,
+  scale,
+  tapePosition,
+  transport,
+  waves,
 } from '@waterfallmusic/sdk/constellation/headwater'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
@@ -10,10 +20,14 @@ const aqua = '#93f6fa'
 const amber = '#ffbc6d'
 const red = '#ff6243'
 const mono = 'font:600 11px/1.3 ui-monospace,monospace;font-variant-numeric:tabular-nums'
-const well = 'border:2px solid #373638;border-radius:4px;box-shadow:inset 0 2px 6px #000a,0 1px #fff9,0 -1px #60584c'
-const wood = 'repeating-linear-gradient(93deg,#39160943 0 1px,transparent 1px 4px),linear-gradient(100deg,#542912,#bd7943 6%,#67381c 44%,#ad6e42 97%,#452414)'
-const silver = 'repeating-linear-gradient(#fff2 0 1px,#00000008 1px 2px),linear-gradient(115deg,#afaba0,#f0eadb 25%,#c2beb3 68%,#e2d9c8)'
-const glass = 'linear-gradient(115deg,#a8f7ff0f 13%,transparent 13.3% 21%,#c0f7ff0a 21.3% 39%,transparent 39.3%),radial-gradient(ellipse at bottom,#0d4155,#051620 90%)'
+const well =
+  'border:2px solid #373638;border-radius:4px;box-shadow:inset 0 2px 6px #000a,0 1px #fff9,0 -1px #60584c'
+const wood =
+  'repeating-linear-gradient(93deg,#39160943 0 1px,transparent 1px 4px),linear-gradient(100deg,#542912,#bd7943 6%,#67381c 44%,#ad6e42 97%,#452414)'
+const silver =
+  'repeating-linear-gradient(#fff2 0 1px,#00000008 1px 2px),linear-gradient(115deg,#afaba0,#f0eadb 25%,#c2beb3 68%,#e2d9c8)'
+const glass =
+  'linear-gradient(115deg,#a8f7ff0f 13%,transparent 13.3% 21%,#c0f7ff0a 21.3% 39%,transparent 39.3%),radial-gradient(ellipse at bottom,#0d4155,#051620 90%)'
 const increments = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 function tuner({ patch: p, tick, change }: Face) {
@@ -29,13 +43,19 @@ function tuner({ patch: p, tick, change }: Face) {
     if (e.type === 'pointerdown' && e.button === 0) el.setPointerCapture(e.pointerId)
     if (!el.hasPointerCapture(e.pointerId)) return
     const b = el.getBoundingClientRect()
-    tune((e.clientX - b.left) / b.width * scale)
+    tune(((e.clientX - b.left) / b.width) * scale)
   }
   const key = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 16 : 1
     const steps: Record<string, number> = {
-      ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step,
-      Home: -scale, End: scale, PageUp: 16, PageDown: -16,
+      ArrowLeft: -step,
+      ArrowDown: -step,
+      ArrowRight: step,
+      ArrowUp: step,
+      Home: -scale,
+      End: scale,
+      PageUp: 16,
+      PageDown: -16,
     }
     if (!Object.hasOwn(steps, e.key)) return
     e.preventDefault()
@@ -56,12 +76,16 @@ function tuner({ patch: p, tick, change }: Face) {
       aria-valuenow=${p.tune} aria-valuetext=${value} @pointerdown=${drag} @pointermove=${drag} @keydown=${focusedKey(key)}
       style="cursor:ew-resize;touch-action:none;position:relative;user-select:none;margin:4px 10px 1px;height:43px">
       <svg width="100%" height="20" viewBox="0 0 400 20" preserveAspectRatio="none" style="display:block" aria-hidden="true">
-        ${increments(81).map(i => svg`<path d=${'M' + i * 5 + ' 2v' + (i % 16 === 0 ? 18 : i % 4 === 0 ? 12 : 6)}
-          stroke=${i % 4 ? '#609da8' : '#ccffff'} vector-effect="non-scaling-stroke"/>`)}
+        ${increments(81).map(
+          i => svg`<path d=${'M' + i * 5 + ' 2v' + (i % 16 === 0 ? 18 : i % 4 === 0 ? 12 : 6)}
+          stroke=${i % 4 ? '#609da8' : '#ccffff'} vector-effect="non-scaling-stroke"/>`,
+        )}
       </svg>
-      ${['¼', '1', '4', '16', '64', '256'].map((n, i) => html`
-        <span style="${mono};position:absolute;top:22px;left:${20 * i}%;transform:translateX(-50%);color:#c4f6ff">${n}</span>`)}
-      <i aria-hidden="true" style="position:absolute;left:${p.tune! * 100 / scale}%;top:0;width:2px;height:20px;transform:translateX(-50%);background:#ffeaca;box-shadow:0 0 2px 1px ${red},0 0 8px 2px ${red}">
+      ${['¼', '1', '4', '16', '64', '256'].map(
+        (n, i) => html`
+        <span style="${mono};position:absolute;top:22px;left:${20 * i}%;transform:translateX(-50%);color:#c4f6ff">${n}</span>`,
+      )}
+      <i aria-hidden="true" style="position:absolute;left:${(p.tune! * 100) / scale}%;top:0;width:2px;height:20px;transform:translateX(-50%);background:#ffeaca;box-shadow:0 0 2px 1px ${red},0 0 8px 2px ${red}">
         <span style="position:absolute;top:-2px;left:-4px;height:4px;width:10px;background:${red}"></span>
       </i>
     </div>`
@@ -72,13 +96,13 @@ function display({ patch: p, tick }: Face) {
   const at = p.hold ? p.stamp! : tick
   const live = p.hold ? { ...p, hold: 0 } : p
   const start = Math.floor((at + 4) / bar) * bar - 4
-  const x = (at - start) * 400 / bar
+  const x = ((at - start) * 400) / bar
   const y = (v: number) => 54 - v * 46
   const raw: string[] = []
   const shaped: string[] = []
   for (let i = 0; i <= 256; i++) {
-    const t = position(live, start + bar * i / 256)
-    const left = (400 * i / 256).toFixed(1)
+    const t = position(live, start + (bar * i) / 256)
+    const left = ((400 * i) / 256).toFixed(1)
     raw.push(left + ',' + y(sampled(live, t)).toFixed(1))
     shaped.push(left + ',' + y(oscillator(live, t)).toFixed(1))
   }
@@ -108,10 +132,12 @@ function reel(angle: number, radius: number) {
     <circle cx="38" cy="38" r=${radius} fill="#522719" stroke="#9f5a31" stroke-width="2"/>
     <g transform=${'rotate(' + angle + ' 38 38)'}>
       <circle cx="38" cy="38" r="33" fill="#e6dbb3" fill-opacity=".1" stroke="#ccc8b6" stroke-width="2"/>
-      ${increments(3).map(i => svg`<g transform=${'rotate(' + i * 120 + ' 38 38)'}>
+      ${increments(3).map(
+        i => svg`<g transform=${'rotate(' + i * 120 + ' 38 38)'}>
         <path d="M33 33L31 7Q38 4 45 7L43 33Z" fill="#c9c5b6" stroke="#e5e4d5"/>
         <circle cx="38" cy="14" r="3.2" fill="#3c3934"/>
-      </g>`)}
+      </g>`,
+      )}
       <circle cx="38" cy="38" r="13" fill="#343437" stroke="#e1dbca" stroke-width="3"/>
       <path d="M30 38h16M34 31l8 14M34 45l8-14" stroke="#d8d4cc" stroke-width="3"/>
       <circle cx="38" cy="38" r="4.5" fill="#181713"/>
@@ -130,7 +156,9 @@ function deck({ patch: p, tick, change }: Face) {
     if (stroke) {
       const count = Math.abs(i - index)
       for (let n = 1; n < count; n++) {
-        values['cell' + (index + Math.sign(i - index) * n)] = Math.round(value + (target - value) * n / count)
+        values['cell' + (index + Math.sign(i - index) * n)] = Math.round(
+          value + ((target - value) * n) / count,
+        )
       }
     }
     change(values)
@@ -141,25 +169,42 @@ function deck({ patch: p, tick, change }: Face) {
     if (e.type === 'pointerdown' && e.button === 0) el.setPointerCapture(e.pointerId)
     if (!el.hasPointerCapture(e.pointerId)) return
     const b = el.getBoundingClientRect()
-    const i = Math.max(0, Math.min(points - 1, Math.floor(points * (e.clientX - b.left) / b.width)))
+    const i = Math.max(0, Math.min(points - 1, Math.floor((points * (e.clientX - b.left)) / b.width)))
     edit(i, (0.5 - (e.clientY - b.top) / b.height) * 2400, e.type === 'pointermove')
   }
   const key = (e: KeyboardEvent) => {
     const amount = e.shiftKey ? 100 : 10
     switch (e.key) {
-      case 'ArrowLeft': change({ head: (index + points - 1) % points }); break
-      case 'ArrowRight': change({ head: (index + 1) % points }); break
-      case 'ArrowUp': edit(index, value + amount); break
-      case 'ArrowDown': edit(index, value - amount); break
-      case 'Home': edit(index, -1000); break
-      case 'End': edit(index, 1000); break
-      case 'Enter': edit(index, 0); break
-      default: return
+      case 'ArrowLeft':
+        change({ head: (index + points - 1) % points })
+        break
+      case 'ArrowRight':
+        change({ head: (index + 1) % points })
+        break
+      case 'ArrowUp':
+        edit(index, value + amount)
+        break
+      case 'ArrowDown':
+        edit(index, value - amount)
+        break
+      case 'Home':
+        edit(index, -1000)
+        break
+      case 'End':
+        edit(index, 1000)
+        break
+      case 'Enter':
+        edit(index, 0)
+        break
+      default:
+        return
     }
     e.preventDefault()
     e.stopPropagation()
   }
-  const plot = increments(points + 1).map(i => i + ',' + (24 - 20 * readTape(p, i * bar / points))).join(' ')
+  const plot = increments(points + 1)
+    .map(i => i + ',' + (24 - 20 * readTape(p, (i * bar) / points)))
+    .join(' ')
   return html`
     <div style="${well};display:grid;align-items:center;gap:4px;grid-template-columns:min(19%,72px) minmax(0,1fr) min(19%,72px);padding:5px;color:#eee5cc;background:linear-gradient(#38342e,#100f10)">
       ${reel(playhead * 720, 30 - playhead * 9)}
@@ -191,11 +236,19 @@ function keys({ patch: p, tick, change }: Face) {
       style="padding:3px 1px;height:39px;line-height:1;font:700 11px system-ui;outline-color:#28799b;letter-spacing:.01em;border-radius:3px;
       color:${pressed ? '#ecffff' : '#282725'};background:${pressed ? 'linear-gradient(#1d272a,#30494e)' : 'linear-gradient(#fffdf6,#d8d3c8 57%,#b4aea4 90%,#8f887d)'};
       border:1px solid #484744;box-shadow:${pressed ? 'inset 0 3px 6px #0009' : '0 2px 1px #0006,inset 1px 1px #fff9'}">
-      ${pressed === undefined ? nothing : html`<span aria-hidden="true" style="display:block;height:4px;width:16px;
+      ${
+        pressed === undefined
+          ? nothing
+          : html`<span aria-hidden="true" style="display:block;height:4px;width:16px;
         border-radius:2px;margin:0 auto 3px;background:${pressed ? aqua : '#605d56'};
-        box-shadow:${pressed ? '0 0 5px #61ffffad' : 'inset 0 1px 1px #0006'}"></span>`}
-      ${name === 'Print LFO' ? html`<span aria-hidden="true" style="display:inline-block;width:7px;height:7px;
-        margin-right:4px;border-radius:50%;background:#912e20;box-shadow:inset 0 1px 2px #470e00,0 1px #fff9"></span>` : nothing}${name}
+        box-shadow:${pressed ? '0 0 5px #61ffffad' : 'inset 0 1px 1px #0006'}"></span>`
+      }
+      ${
+        name === 'Print LFO'
+          ? html`<span aria-hidden="true" style="display:inline-block;width:7px;height:7px;
+        margin-right:4px;border-radius:50%;background:#912e20;box-shadow:inset 0 1px 2px #470e00,0 1px #fff9"></span>`
+          : nothing
+      }${name}
     </button>`
   return html`<div style="display:flex;flex-wrap:wrap;gap:6px">
     <div style=${group}>
@@ -206,7 +259,9 @@ function keys({ patch: p, tick, change }: Face) {
     <div style=${group}>
       ${button('Hold', () => change(transport(p, tick, { hold: 1 - p.hold! })), !!p.hold)}
       ${button('Cue', () => change(transport(p, tick, {}, true)))}
-      ${button('Print LFO', () => { if (window.confirm('Replace Tape with four beats of the LFO?')) change(capture(p, tick)) })}
+      ${button('Print LFO', () => {
+        if (window.confirm('Replace Tape with four beats of the LFO?')) change(capture(p, tick))
+      })}
     </div>
   </div>`
 }

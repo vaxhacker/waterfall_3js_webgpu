@@ -1,6 +1,18 @@
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
-import { curve, grid, interpolate, lanes, modulate, phase, pointKey, readCurve, reroll, triggerAt, type NoteEvent } from '@waterfallmusic/sdk/constellation/cascade8'
+import {
+  curve,
+  grid,
+  interpolate,
+  lanes,
+  modulate,
+  phase,
+  pointKey,
+  readCurve,
+  reroll,
+  triggerAt,
+  type NoteEvent,
+} from '@waterfallmusic/sdk/constellation/cascade8'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
 const amber = '#ffc155'
@@ -40,20 +52,28 @@ function triggerStrip({ patch: p, change, sockets }: Face) {
           <option value="1" .selected=${!!source}>MIDI</option>
         </select>
       </label>
-      ${source ? html`<label style="display:grid;gap:3px;min-width:0">Trigger note
+      ${
+        source
+          ? html`<label style="display:grid;gap:3px;min-width:0">Trigger note
         <select aria-label="Trigger note" style="width:100%;min-height:36px"
           @change=${(e: Event) => change({ noteFilter: value(e) })}>
           <option value="-1" .selected=${note < 0}>Any note</option>
           ${noteLabels.map((label, i) => html`<option value=${i} .selected=${i === note}>${label}</option>`)}
         </select>
-      </label>` : null}
+      </label>`
+          : null
+      }
     </div>
-    ${source ? html`<label style="min-width:0;display:grid;gap:2px">
+    ${
+      source
+        ? html`<label style="min-width:0;display:grid;gap:2px">
       <span>Velocity depth <output style="color:${cyan}">${depth}%</output></span>
       <input type="range" min="0" max="100" step="1" aria-label="Velocity depth"
         aria-valuetext=${depth + ' percent'} style="width:100%;height:32px;margin:0"
         .value=${String(depth)} @input=${(e: Event) => change({ velocityDepth: value(e) })}>
-    </label>${sockets?.('velocityDepth')}` : null}
+    </label>${sockets?.('velocityDepth')}`
+        : null
+    }
   </div>`
 }
 
@@ -79,8 +99,8 @@ export const face: Draw = (state: Face & { noteEvent?: NoteEvent }) => {
     if (e.type === 'pointerdown' && e.button === 0) panel.setPointerCapture(e.pointerId)
     if (!panel.hasPointerCapture(e.pointerId)) return
     const rect = panel.getBoundingClientRect()
-    const x = ((e.clientX - rect.left) / rect.width * 412 - 6) / 400
-    const y = bound(112 * (rect.bottom - e.clientY) / rect.height - 6)
+    const x = (((e.clientX - rect.left) / rect.width) * 412 - 6) / 400
+    const y = bound((112 * (rect.bottom - e.clientY)) / rect.height - 6)
     let nearest = 0
     for (let i = 1; i < nodes.length; i++) {
       if (Math.abs(nodes[i]!.x - x) < Math.abs(nodes[nearest]!.x - x)) nearest = i
@@ -93,13 +113,26 @@ export const face: Draw = (state: Face & { noteEvent?: NoteEvent }) => {
   const keys = (e: KeyboardEvent) => {
     const delta = e.shiftKey ? 10 : 1
     switch (e.key) {
-      case 'ArrowLeft': change({ node: (index + last) % (last + 1) }); break
-      case 'ArrowRight': change({ node: (index + 1) % (last + 1) }); break
-      case 'ArrowUp': change({ [edit]: bound(100 * chosen.y + delta) }); break
-      case 'ArrowDown': change({ [edit]: bound(100 * chosen.y - delta) }); break
-      case 'Home': change({ [edit]: 0 }); break
-      case 'End': change({ [edit]: 100 }); break
-      default: return
+      case 'ArrowLeft':
+        change({ node: (index + last) % (last + 1) })
+        break
+      case 'ArrowRight':
+        change({ node: (index + 1) % (last + 1) })
+        break
+      case 'ArrowUp':
+        change({ [edit]: bound(100 * chosen.y + delta) })
+        break
+      case 'ArrowDown':
+        change({ [edit]: bound(100 * chosen.y - delta) })
+        break
+      case 'Home':
+        change({ [edit]: 0 })
+        break
+      case 'End':
+        change({ [edit]: 100 })
+        break
+      default:
+        return
     }
     e.stopPropagation()
     e.preventDefault()
@@ -131,19 +164,26 @@ export const face: Draw = (state: Face & { noteEvent?: NoteEvent }) => {
         <span>${preview ? 'Start' : 'Now'} ${bound(100 * head)}%</span>
       </div>
       <button type="button" @pointerdown=${move} @pointermove=${move} @keydown=${focusedKey(keys)}
-        @click=${(e: MouseEvent) => { if (!e.detail) change({ [edit]: -1 }) }}
+        @click=${(e: MouseEvent) => {
+          if (!e.detail) change({ [edit]: -1 })
+        }}
         aria-label="Curve ${selected + 1}, point ${index + 1} at ${bound(chosen.y * 100)} percent."
         aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"
         style="display:block;width:100%;height:clamp(110px,29vw,154px);padding:0;touch-action:none;cursor:crosshair;background:#080a0c;border:1px solid #515661">
         <svg viewBox="-6 -6 412 112" aria-hidden="true" preserveAspectRatio="none" style="display:block;width:100%;height:100%;overflow:visible;pointer-events:none">
-          ${Array.from({ length: divisions + 1 }, (_, i) => svg`
-            <path d="M${400 * i / divisions} 0v100" stroke=${i % (divisions / 4) === 0 ? '#464c54' : '#23292e'} stroke-width=".7"/>`)}
+          ${Array.from(
+            { length: divisions + 1 },
+            (_, i) => svg`
+            <path d="M${(400 * i) / divisions} 0v100" stroke=${i % (divisions / 4) === 0 ? '#464c54' : '#23292e'} stroke-width=".7"/>`,
+          )}
           ${[0, 25, 50, 75, 100].map(y => svg`<path d="M0 ${y}h400" stroke="#363d42" stroke-width=".65"/>`)}
           <path d="${trace} L400 100H0Z" fill=${ink} opacity=".10"/>
           <path d=${trace} stroke=${ink} stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none"/>
           <g stroke-linecap="round">
-            ${nodes.map((n, i) => svg`<path d="M${n.x * 400} ${100 - n.y * 100}h.01"
-              stroke=${index === i ? 'white' : ink} stroke-width=${index === i ? 9 : 7} vector-effect="non-scaling-stroke"/>`)}
+            ${nodes.map(
+              (n, i) => svg`<path d="M${n.x * 400} ${100 - n.y * 100}h.01"
+              stroke=${index === i ? 'white' : ink} stroke-width=${index === i ? 9 : 7} vector-effect="non-scaling-stroke"/>`,
+            )}
             <path d="M${400 * pos} 0v100" stroke="white" opacity=".74" vector-effect="non-scaling-stroke"/>
             <path d="M${pos * 400} ${100 - head * 100}h.01" stroke="white" stroke-width="9" vector-effect="non-scaling-stroke"/>
             <path d="M${pos * 400} ${100 - head * 100}h.01" stroke="#0e1318" stroke-width="5" vector-effect="non-scaling-stroke"/>
@@ -163,12 +203,19 @@ export const face: Draw = (state: Face & { noteEvent?: NoteEvent }) => {
             @change=${(e: Event) => change({ manual: Number((e.target as HTMLInputElement).checked), scan: Math.round(pos * 1000) })}>
           Manual
         </label>
-        ${p.manual ? html`
+        ${
+          p.manual
+            ? html`
           <input type="range" min="0" max="1000" aria-label="Scan all curves" style="width:0;flex:1;accent-color:${ink}"
             .value=${String(p.scan)} @input=${(e: Event) => change({ scan: (e.target as HTMLInputElement).valueAsNumber })}>
           ${(pos * 100).toFixed(1)}%
-        ` : html`<span style="color:#bcc6cf">${preview ? 'Note start preview' :
-          (trigger ? 'MIDI ' + trigger.note + ' · ' : 'Cycle · ') + Math.round(pos * 100) + '%'}</span>`}
+        `
+            : html`<span style="color:#bcc6cf">${
+                preview
+                  ? 'Note start preview'
+                  : (trigger ? 'MIDI ' + trigger.note + ' · ' : 'Cycle · ') + Math.round(pos * 100) + '%'
+              }</span>`
+        }
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:5px;${digits}">
         ${lanes.slice(0, 4).map(i => {

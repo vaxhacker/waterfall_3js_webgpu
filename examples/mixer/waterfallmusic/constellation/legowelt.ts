@@ -1,4 +1,4 @@
-const local = {"rate":32000,"kits":[],"cuts":[],"tones":[]}
+const local = { rate: 32000, kits: [], cuts: [], tones: [] }
 
 // Every host shares the same prepared cards. Official builds carry an empty
 // catalog. A private build can supply mono hits and single-cycle spectra.

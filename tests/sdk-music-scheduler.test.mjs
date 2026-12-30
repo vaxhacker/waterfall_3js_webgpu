@@ -70,7 +70,7 @@ function fixture(t) {
   }
   const strips = {}
   const mix = {
-    input(bus) { return strips[bus] ??= node() },
+    input(bus) { strips[bus] ??= node(); return strips[bus] },
     tap(bus, stage) {
       const reader = { node: node(), bus, stage, closed: false, close() { this.closed = true } }
       taps.push(reader)

@@ -12,7 +12,7 @@ const key = (index: number) => 'y' + index
 
 /** Zero is an anchor. Even a hand-drawn rectifier must go quiet with its source. */
 export function outputAt(patch: Patch, index: number): number {
-  return index === center ? 0 : patch[key(index)] ?? inputAt(index)
+  return index === center ? 0 : (patch[key(index)] ?? inputAt(index))
 }
 
 export function curve(sample: (x: number, index: number) => number): Patch {
@@ -43,7 +43,7 @@ export function stroke(from: number, a: number, to: number, b: number): Patch {
 }
 
 export function mirror(patch: Patch, source: 1 | -1) {
-  return curve((x, i) => x * source > 0 ? outputAt(patch, i) : -outputAt(patch, last - i))
+  return curve((x, i) => (x * source > 0 ? outputAt(patch, i) : -outputAt(patch, last - i)))
 }
 
 export function smooth(patch: Patch) {
@@ -72,20 +72,31 @@ export function nullCurve() {
   return { drive: 0, ...curve(x => x) }
 }
 
-const program = (drive: number, sample: (x: number) => number): Patch =>
-  ({ drive, seed: 0, cursor: 40, ...curve(sample) })
+const program = (drive: number, sample: (x: number) => number): Patch => ({
+  drive,
+  seed: 0,
+  cursor: 40,
+  ...curve(sample),
+})
 // A second knee on positive peaks keeps both mirror directions audible on first use.
-const brass = program(6, x => x < 0
-  ? 0.83 * Math.tanh(2.6 * x)
-  : 0.38 * Math.tanh(6 * x) + 0.285 * (Math.tanh(8 * (x - 0.58)) + Math.tanh(4.64)))
+const brass = program(6, x =>
+  x < 0
+    ? 0.83 * Math.tanh(2.6 * x)
+    : 0.38 * Math.tanh(6 * x) + 0.285 * (Math.tanh(8 * (x - 0.58)) + Math.tanh(4.64)),
+)
 
 const dials: Dial[] = [
   { key: 'drive', label: 'Drive', min: 0, max: 24, step: 0.5, value: brass.drive!, unit: ' dB' },
   { key: 'cursor', label: 'Input point', min: 0, max: last, step: 1, value: brass.cursor!, hidden: true },
   { key: 'seed', label: 'Random seed', min: 0, max: 65535, step: 1, value: 0, hidden: true },
   ...editable.map(i => ({
-    key: key(i), label: 'Output at ' + inputAt(i), min: -1, max: 1,
-    step: quantum, value: brass[key(i)]!, hidden: true,
+    key: key(i),
+    label: 'Output at ' + inputAt(i),
+    min: -1,
+    max: 1,
+    step: quantum,
+    value: brass[key(i)]!,
+    hidden: true,
   })),
 ]
 
@@ -155,9 +166,13 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  id: 'bentreed', title: 'Bent Reed Saloon', kind: 'effect', accent: '#ffcb81',
+  id: 'bentreed',
+  title: 'Bent Reed Saloon',
+  kind: 'effect',
+  accent: '#ffcb81',
   help: 'The drawn curve maps input level to output level. Zero stays silent. Drive pushes the signal into the bends.',
-  dials, create,
+  dials,
+  create,
   presets: [
     { name: 'Brass bend', patch: brass },
     { name: 'Soft clip', patch: program(6, x => Math.tanh(2.5 * x)) },

@@ -1,6 +1,6 @@
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
-export const centers = Array.from({ length: 32 }, (_, i) => 31.25 * 2 ** (9 * i / 31))
+export const centers = Array.from({ length: 32 }, (_, i) => 31.25 * 2 ** ((9 * i) / 31))
 export const divisions = ['1/64', '1/32', '1/16', '1/8', '1/4', '1/2', '1', '2', '4', '8', '16', '32']
 export const shapes = ['Sine', 'Triangle', 'Ramp', 'Square', 'Random']
 export const destinations = ['Offset', 'Invert', 'Gravity']
@@ -8,8 +8,15 @@ const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n))
 const wrap = (n: number) => n - Math.floor(n)
 const tau = 2 * Math.PI
 const lanes = [0, 1, 2, 3]
-const field = (key: string, label: string, value: number, max: number, min = 0, step = 1): Dial =>
-  ({ key, label, min, max, step, value, hidden: true })
+const field = (key: string, label: string, value: number, max: number, min = 0, step = 1): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  step,
+  value,
+  hidden: true,
+})
 
 const dials: Dial[] = [
   { key: 'multiply', label: 'Multiply', min: 0.25, max: 10, step: 0.05, value: 3.35, unit: '×' },
@@ -20,8 +27,15 @@ const dials: Dial[] = [
   { key: 'agility', label: 'Agility', min: 0, max: 100, step: 1, value: 84, unit: '%' },
   { key: 'release', label: 'Release', min: 0, max: 650, step: 1, value: 32, unit: ' ms' },
   { key: 'slope', label: 'Slope', min: 0, max: 8, step: 0.1, value: 2.5, unit: ' bands' },
-  { key: 'spread', label: 'Stereo spread', min: 0, max: 3, step: 1, value: 3,
-    choices: ['Mono', 'Subtle', 'Medium', 'Wide'] },
+  {
+    key: 'spread',
+    label: 'Stereo spread',
+    min: 0,
+    max: 3,
+    step: 1,
+    value: 3,
+    choices: ['Mono', 'Subtle', 'Medium', 'Wide'],
+  },
   { key: 'width', label: 'Width', min: 0, max: 100, step: 1, value: 95, unit: '%' },
   { key: 'bass', label: 'Mono below', min: 0, max: 500, step: 1, value: 116, unit: ' Hz' },
   field('display', 'View bands', 0, 1),
@@ -44,11 +58,13 @@ const dials: Dial[] = [
       field('dotted' + i, name + ' dotted', 0, 1),
       field('reverse' + i, name + ' reverse', 0, 1),
       field('phase' + i, name + ' phase memory', 0, 65536, 0, 0.000001),
-      ...(i ? [
-        field('shape' + i, name + ' waveform', i - 1, shapes.length - 1),
-        field('route' + i, name + ' destinations', 1 << (i - 1), 7),
-        field('depth' + i, name + ' range', [0, 27, 0, 11][i]!, 100),
-      ] : []),
+      ...(i
+        ? [
+            field('shape' + i, name + ' waveform', i - 1, shapes.length - 1),
+            field('route' + i, name + ' destinations', 1 << (i - 1), 7),
+            field('depth' + i, name + ' range', [0, 27, 0, 11][i]!, 100),
+          ]
+        : []),
     ]
   }),
 ]
@@ -80,7 +96,8 @@ export function phase(p: Patch, lane: number, tick: number, seconds: number) {
 /** A free-running lane keeps its position when the host changes tempo. Feed every
  * tick in order. The result is the cycles to add to each lane in Hz mode. */
 export function carry() {
-  let shift = lanes.map(() => 0), last = 0
+  let shift = lanes.map(() => 0),
+    last = 0
   return (p: Patch, tick: number, seconds: number) => {
     if (last && last !== seconds) {
       shift = shift.map((n, i) => n + travel(p, i, tick, last) - travel(p, i, tick, seconds))
@@ -91,7 +108,8 @@ export function carry() {
 }
 export function shifted(p: Patch, shift: readonly number[]) {
   const values: Patch = {}
-  for (const i of lanes) if (p['mode' + i] && shift[i]) values['phase' + i] = memory(p['phase' + i]! + shift[i]!)
+  for (const i of lanes)
+    if (p['mode' + i] && shift[i]) values['phase' + i] = memory(p['phase' + i]! + shift[i]!)
   return { ...p, ...values }
 }
 
@@ -118,14 +136,18 @@ export function resizeWindow(p: Patch, key: 'low' | 'high', band: number): Patch
 export function oscillator(shape: number, cycles: number, lane: number) {
   const x = wrap(cycles)
   switch (shape) {
-    case 1: return 1 - 4 * Math.abs(x - 0.5)
-    case 2: return 2 * x - 1
-    case 3: return x < 0.5 ? 1 : -1
+    case 1:
+      return 1 - 4 * Math.abs(x - 0.5)
+    case 2:
+      return 2 * x - 1
+    case 3:
+      return x < 0.5 ? 1 : -1
     case 4: {
       const n = Math.imul(Math.floor(cycles) + 997 * lane, 0x45d9f3b)
       return Math.imul(n ^ (n >>> 16), 0x45d9f3b) / 2147483648
     }
-    default: return Math.sin(tau * x)
+    default:
+      return Math.sin(tau * x)
   }
 }
 
@@ -138,7 +160,7 @@ export function motion(p: Patch, tick: number, seconds: number) {
   for (let i = 1; i <= 3; i++) {
     const signal = oscillator(p['shape' + i]!, phase(p, i, tick, seconds), i)
     signals.push(signal)
-    const amount = signal * p['depth' + i]! / 100
+    const amount = (signal * p['depth' + i]!) / 100
     const mask = p['route' + i]!
     if (mask & 1) offset += amount / 2
     if (mask & 2) invert += amount
@@ -146,7 +168,9 @@ export function motion(p: Patch, tick: number, seconds: number) {
   }
   return {
     position: wrap(phase(p, 0, tick, seconds) + offset),
-    invert: clamp(invert, -1, 1), gravity: clamp(gravity, -1, 1), signals,
+    invert: clamp(invert, -1, 1),
+    gravity: clamp(gravity, -1, 1),
+    signals,
   }
 }
 
@@ -221,8 +245,11 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
     filter.connect(mono).connect(middle)
     nodes.push(filter, side, mono)
     return {
-      side: side.gain, mono: mono.gain, active: frequency <= ctx.sampleRate * 0.46,
-      lastSide: 0, lastMono: 0,
+      side: side.gain,
+      mono: mono.gain,
+      active: frequency <= ctx.sampleRate * 0.46,
+      lastSide: 0,
+      lastMono: 0,
     }
   })
 
@@ -256,7 +283,7 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
       parts = Math.max(parts, Math.ceil(6 * Math.abs(travel(p, i, 1, seconds))))
     }
     for (let i = 0; i < parts; i++) {
-      const at = time + seconds * i / parts
+      const at = time + (seconds * i) / parts
       if (at >= start) paint(p, at, step + i / parts, seconds)
     }
   }
@@ -298,17 +325,74 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
 }
 
 export const device: Module = {
-  id: 'shoal', title: 'Shoal Patrol', kind: 'effect', accent: '#67ead6',
+  id: 'shoal',
+  title: 'Shoal Patrol',
+  kind: 'effect',
+  accent: '#67ead6',
   help: 'Drag across the sonar to shift the wave. Freeze a color, move its frequency window or steer it with the three LFOs. Return blends the filtered signal with the playing strip.',
   dials,
   presets: [
-    { name: 'Flying fish', patch: { ...defaults, multiply: 6.1, ripple: 72, rate0: 5, triplet0: 1,
-      low: 7, high: 30, depth1: 11, depth2: 65, shape2: 3, rate2: 4, release: 12, display: 1 } },
-    { name: 'Kelp forest', patch: { ...defaults, mode0: 1, hz0: 0.09, reverse0: 1, multiply: 1.55,
-      scan: 80, ripple: 86, agility: 24, release: 135, depth1: 47, depth3: 35, shape3: 4, rate3: 6,
-      low: 0, high: 20, slope: 6, spread: 2, width: 70, link: 1 } },
-    { name: 'Amber glass', patch: { ...defaults, freeze: 1, phase0: 0.45, multiply: 4.7, invert: -94,
-      low: 8, high: 25, link: 1, slope: 1, floor: 9, ceiling: 9, equal: 1, spread: 1, bass: 260 } },
+    {
+      name: 'Flying fish',
+      patch: {
+        ...defaults,
+        multiply: 6.1,
+        ripple: 72,
+        rate0: 5,
+        triplet0: 1,
+        low: 7,
+        high: 30,
+        depth1: 11,
+        depth2: 65,
+        shape2: 3,
+        rate2: 4,
+        release: 12,
+        display: 1,
+      },
+    },
+    {
+      name: 'Kelp forest',
+      patch: {
+        ...defaults,
+        mode0: 1,
+        hz0: 0.09,
+        reverse0: 1,
+        multiply: 1.55,
+        scan: 80,
+        ripple: 86,
+        agility: 24,
+        release: 135,
+        depth1: 47,
+        depth3: 35,
+        shape3: 4,
+        rate3: 6,
+        low: 0,
+        high: 20,
+        slope: 6,
+        spread: 2,
+        width: 70,
+        link: 1,
+      },
+    },
+    {
+      name: 'Amber glass',
+      patch: {
+        ...defaults,
+        freeze: 1,
+        phase0: 0.45,
+        multiply: 4.7,
+        invert: -94,
+        low: 8,
+        high: 25,
+        link: 1,
+        slope: 1,
+        floor: 9,
+        ceiling: 9,
+        equal: 1,
+        spread: 1,
+        bass: 260,
+      },
+    },
   ],
   create: createShoal,
 }

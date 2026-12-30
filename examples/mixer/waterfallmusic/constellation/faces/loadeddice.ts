@@ -3,7 +3,11 @@ import { html, svg } from 'lit'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  histogram, historySize, points, spillAt, uniform,
+  histogram,
+  historySize,
+  points,
+  spillAt,
+  uniform,
 } from '@waterfallmusic/sdk/constellation/loadeddice'
 
 type Spill = ReturnType<typeof spillAt>
@@ -13,11 +17,9 @@ const pink = '#ff8893'
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v))
 
 function pips(count: number, transform: string, ink: string) {
-  const dots = [
-    [], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8],
-  ]
+  const dots = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
   return svg`<g transform=${transform} fill=${ink} stroke="#43112566" stroke-width=".9">
-    ${dots[count]!.map(i => svg`<circle cx=${(i % 3 - 1) * 11} cy=${(Math.floor(i / 3) - 1) * 11} r="3.7"/>`)}
+    ${dots[count]!.map(i => svg`<circle cx=${((i % 3) - 1) * 11} cy=${(Math.floor(i / 3) - 1) * 11} r="3.7"/>`)}
   </g>`
 }
 
@@ -93,8 +95,8 @@ function paint(e: PointerEvent, change: Face['change']) {
   } else if (!node.hasPointerCapture(e.pointerId)) return
   const rect = node.getBoundingClientRect()
   if (!(rect.width && rect.height)) return
-  const i = clamp(Math.floor((e.clientX - rect.left) / rect.width * points.length), points.length - 1)
-  const y = clamp(Math.round(2 * (110 - (e.clientY - rect.top) / rect.height * 120)) / 2, 100)
+  const i = clamp(Math.floor(((e.clientX - rect.left) / rect.width) * points.length), points.length - 1)
+  const y = clamp(Math.round(2 * (110 - ((e.clientY - rect.top) / rect.height) * 120)) / 2, 100)
   const prev = begin ? i : Number(node.dataset.bar)
   const old = begin ? y : Number(node.dataset.height)
   if (!begin && i === prev && old === y) return
@@ -102,7 +104,7 @@ function paint(e: PointerEvent, change: Face['change']) {
   const distance = Math.abs(i - prev)
   for (let k = 1; k < distance; k++) {
     const j = prev + k * Math.sign(i - prev)
-    edit[points[j]!] = Math.round(2 * (old + (y - old) * k / distance)) / 2
+    edit[points[j]!] = Math.round(2 * (old + ((y - old) * k) / distance)) / 2
   }
   node.dataset.bar = String(i)
   node.dataset.height = String(y)
@@ -112,8 +114,14 @@ function paint(e: PointerEvent, change: Face['change']) {
 function key(e: KeyboardEvent, i: number, value: number, change: Face['change']) {
   const delta = e.shiftKey ? 5 : 0.5
   const values: Patch = {
-    Home: 0, End: 100, ArrowUp: value + delta, ArrowDown: value - delta,
-    ArrowRight: value + delta, ArrowLeft: value - delta, PageUp: value + 10, PageDown: value - 10,
+    Home: 0,
+    End: 100,
+    ArrowUp: value + delta,
+    ArrowDown: value - delta,
+    ArrowRight: value + delta,
+    ArrowLeft: value - delta,
+    PageUp: value + 10,
+    PageDown: value - 10,
   }
   if (!Object.hasOwn(values, e.key)) return
   e.preventDefault()
@@ -123,7 +131,7 @@ function key(e: KeyboardEvent, i: number, value: number, change: Face['change'])
 
 function editor({ patch, change }: Face, state: Spill) {
   const bars = points.map(p => patch[p]!)
-  const coords = bars.map((v, i) => (20 + i * 40) + ',' + (110 - v)).join(' ')
+  const coords = bars.map((v, i) => 20 + i * 40 + ',' + (110 - v)).join(' ')
   const x = 20 + 320 * state.roll
   const y = 110 - state.draw * 100
   const brush = (e: PointerEvent) => paint(e, change)
@@ -147,27 +155,33 @@ function editor({ patch, change }: Face, state: Spill) {
       </defs>
       <path d="M2 10H358M2 35H358M2 60H358M2 85H358M2 110H358" stroke="#fbffc0" stroke-opacity=".23"
         stroke-dasharray="3 4"/>
-      ${bars.map((v, i) => svg`<g transform=${'translate(' + (4 + 40 * i) + ' 0)'}>
+      ${bars.map(
+        (v, i) => svg`<g transform=${'translate(' + (4 + 40 * i) + ' 0)'}>
         <rect width="32" y="10" height="100" rx="2" fill="#000" opacity=".13"/>
         <rect width="32" y=${110 - v} height=${v} fill="url(#spill-stack)"/>
         <rect width="32" y=${110 - v} height=${v} fill="url(#spill-groove)"/>
-      </g>`)}
+      </g>`,
+      )}
       <polyline points=${coords} stroke="#381f14" stroke-width="4" fill="none" stroke-linejoin="round"/>
       <polyline points=${coords} stroke="#fff1ac" stroke-width="2" fill="none" stroke-linejoin="round"/>
-      ${bars.map((v, i) => svg`<g transform=${'translate(' + (20 + i * 40) + ' ' + (110 - v) + ')'}>
+      ${bars.map(
+        (v, i) => svg`<g transform=${'translate(' + (20 + i * 40) + ' ' + (110 - v) + ')'}>
         <rect x="-15" y="-4" width="30" height="9" rx="2" fill="#c97d3f" stroke="#432517"/>
         <rect x="-15" y="-4" width="30" height="6" rx="2" fill="#ffdf90"/>
         <path d="M-13 -3H13" stroke="#fffbd5"/><path d="M-4 -2V1M0 -2V1M4 -2V1" stroke="#a3592a"/>
-      </g>`)}
+      </g>`,
+      )}
       <path d=${'M' + x + ' 119V' + y + 'H1'} fill="none" stroke=${pink} stroke-dasharray="4 3"
         stroke-width="1.5" vector-effect="non-scaling-stroke"/>
       <path transform=${'translate(' + x + ' ' + y + ')'} d="M0 -8L7 0L0 8L-7 0Z" fill="#ed1546" stroke="#fff7df" stroke-width="2"/>
     </svg>
-    ${bars.map((v, i) => html`<div role="slider" tabindex="0" aria-orientation="vertical"
+    ${bars.map(
+      (v, i) => html`<div role="slider" tabindex="0" aria-orientation="vertical"
       aria-label=${'Curve at ' + i * 12.5 + '%'} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${v}
       aria-valuetext=${v + '%'} title=${i * 12.5 + '% roll · ' + v + '% draw'}
       style="position:relative;border-radius:4px;outline-offset:-2px;outline-color:${jade}"
-      @keydown=${focusedKey((e: KeyboardEvent) => key(e, i, v, change))}></div>`)}
+      @keydown=${focusedKey((e: KeyboardEvent) => key(e, i, v, change))}></div>`,
+    )}
   </div>`
 }
 
@@ -213,7 +227,7 @@ export const face: Draw = state => {
         style="padding:2px 0 4px;color:#ffe5a7;font:bold 12px system-ui;letter-spacing:.07em;
           border-radius:10px;border-color:#ffc272;
           background:radial-gradient(ellipse at center,#b62756,#510823);box-shadow:0 3px #320a17,inset 0 1px 2px #fff5"
-        @click=${() => change({ seed: (patch.seed! + 136) % 999 + 1 })}>
+        @click=${() => change({ seed: ((patch.seed! + 136) % 999) + 1 })}>
         ${dice(spill)}Reseed
       </button>
       <div style="display:grid;gap:clamp(10px,2.3cqw,18px)">

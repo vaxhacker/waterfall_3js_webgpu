@@ -8,7 +8,15 @@ const lanes = ['A', 'B', 'C']
 const mod1 = (turn: number) => turn - Math.floor(turn)
 const speed = (y: number) => Math.pow(2, (y - 50) / 50)
 
-function dial(key: string, label: string, value: number, min: number, max: number, unit = '', hidden = true): Dial {
+function dial(
+  key: string,
+  label: string,
+  value: number,
+  min: number,
+  max: number,
+  unit = '',
+  hidden = true,
+): Dial {
   return { key, label, min, max, step: 1, value, unit, hidden }
 }
 
@@ -35,7 +43,7 @@ const dials: Dial[] = [
 
 // Store phase, never wall time. Replaying the same transport tick gives the same orbit.
 export function turn(p: Patch, tick: number, i: number): number {
-  return mod1(tick * speed(p.y!) / p[`cycle${i}`]! + p[`phase${i}`]! / 360 + p[`anchor${i}`]! / 1e6)
+  return mod1((tick * speed(p.y!)) / p[`cycle${i}`]! + p[`phase${i}`]! / 360 + p[`anchor${i}`]! / 1e6)
 }
 
 export function move(p: Patch, tick: number, edit: Patch): Patch {
@@ -50,7 +58,7 @@ export function move(p: Patch, tick: number, edit: Patch): Patch {
 }
 
 function sine(p: Patch, tick: number, i: number): number {
-  return Math.sin(tau * turn(p, tick, i)) * p[`radius${i}`]! / 100
+  return (Math.sin(tau * turn(p, tick, i)) * p[`radius${i}`]!) / 100
 }
 
 function combine(p: Patch, tick: number, path: number): number {
@@ -79,11 +87,10 @@ export function signal(p: Patch, tick: number, index: number): number {
   const i = index % 4
   const shape = p[`shape${i}`]!
   const at = shape & 1 ? Math.floor(tick / p.interval!) * p.interval! : tick
-  const value = combine(p, at, p[`path${i}`]!) * (p.x! / 50)
-    + noise(Math.floor(at), i) * p.jitter! / 100
+  const value = combine(p, at, p[`path${i}`]!) * (p.x! / 50) + (noise(Math.floor(at), i) * p.jitter!) / 100
   const raw = Math.max(-1, Math.min(1, value))
   const shaped = shape >= 2 ? (raw >= p.threshold! / 50 - 1 ? 1 : -1) : raw
-  return Math.max(0, Math.min(1, 0.5 + p.bias! / 100 + shaped * p[`depth${i}`]! / 200))
+  return Math.max(0, Math.min(1, 0.5 + p.bias! / 100 + (shaped * p[`depth${i}`]!) / 200))
 }
 
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
@@ -97,14 +104,67 @@ export const device: Module = {
   dials,
   presets: [
     { name: 'Three currents', patch: defaults },
-    { name: 'Tide gates', patch: { ...defaults, cycle0: 8, cycle1: 5, cycle2: 12, interval: 3,
-      path0: 0, path1: 6, path2: 2, path3: 4, shape0: 2, shape1: 3, shape2: 1, shape3: 2,
-      depth1: -84, depth2: 73, threshold: 58, spring: 1 } },
-    { name: 'Long drift', patch: { ...defaults, cycle0: 48, cycle1: 43, cycle2: 31, phase1: 63,
-      radius2: 89, path0: 6, path1: 7, path2: 3, path3: 1, depth1: -100, shape3: 0, x: 72, y: 26 } },
-    { name: 'Pebble steps', patch: { ...defaults, cycle0: 7, cycle1: 9, cycle2: 4,
-      shape0: 1, shape1: 1, shape2: 3, shape3: 1, path0: 2, path3: 0, depth0: -90,
-      interval: 2, jitter: 24, x: 68, y: 67 } },
+    {
+      name: 'Tide gates',
+      patch: {
+        ...defaults,
+        cycle0: 8,
+        cycle1: 5,
+        cycle2: 12,
+        interval: 3,
+        path0: 0,
+        path1: 6,
+        path2: 2,
+        path3: 4,
+        shape0: 2,
+        shape1: 3,
+        shape2: 1,
+        shape3: 2,
+        depth1: -84,
+        depth2: 73,
+        threshold: 58,
+        spring: 1,
+      },
+    },
+    {
+      name: 'Long drift',
+      patch: {
+        ...defaults,
+        cycle0: 48,
+        cycle1: 43,
+        cycle2: 31,
+        phase1: 63,
+        radius2: 89,
+        path0: 6,
+        path1: 7,
+        path2: 3,
+        path3: 1,
+        depth1: -100,
+        shape3: 0,
+        x: 72,
+        y: 26,
+      },
+    },
+    {
+      name: 'Pebble steps',
+      patch: {
+        ...defaults,
+        cycle0: 7,
+        cycle1: 9,
+        cycle2: 4,
+        shape0: 1,
+        shape1: 1,
+        shape2: 3,
+        shape3: 1,
+        path0: 2,
+        path3: 0,
+        depth0: -90,
+        interval: 2,
+        jitter: 24,
+        x: 68,
+        y: 67,
+      },
+    },
   ],
   modulate: signal,
 }

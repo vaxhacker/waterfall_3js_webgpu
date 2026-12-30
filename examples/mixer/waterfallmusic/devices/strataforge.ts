@@ -88,7 +88,6 @@ const assignment: Schema = {
   cycle: [0, 1],
   speed: [0, 5],
 }
-const output: Schema = { out: [0, 2], address: [0, 119], low: [0, 127], high: [0, 127] }
 const segment: Schema = Object.fromEntries(eight.map(i => ['v' + i, [-31, 31]]))
 const sceneOptions: Schema = {
   seed: [0, 65535],
@@ -262,7 +261,6 @@ for (const s of eight) {
       cycle: 1,
       speed: 2,
     })
-    init(key + 'out', title + ' output', output, { address: 16 + l, low: 12, high: 112 })
     for (const half of [0, 1]) {
       const values: Patch = {}
       for (const n of eight) {
@@ -295,7 +293,7 @@ function lane(p: Patch, s: number, l: number) {
   const key = track(s, l)
   const left = read(p, key + 'v0'),
     right = read(p, key + 'v1')
-  const config: Patch = { ...read(p, key + 'mod'), ...read(p, key + 'out') }
+  const config: Patch = read(p, key + 'mod')
   return { config, values: sixteen.map(n => (n < 8 ? left : right)['v' + (n % 8)]!) }
 }
 type Lane = ReturnType<typeof lane>
@@ -350,7 +348,6 @@ function select(p: Patch, h: Hit) {
   const n = h.note - channelNote(p)
   return !p.transpose && n >= 0 && n < 8 ? n : p.scene! - 1
 }
-const external = 'strataforge-control'
 function process(p: Patch, score: Score) {
   const notes: Hit[] = []
   const controls: Control[] = score.controls.slice(0, 1024)
@@ -366,38 +363,6 @@ function process(p: Patch, score: Score) {
         velocity: at % 4 === 0 ? 118 : at % 2 ? 81 : 101,
         length: Math.min(1.65, score.length - at),
       })
-    }
-  }
-  const count = notes.length
-  const lanes = new Map<number, Lane[]>()
-  for (let i = 0; i < count; i++) {
-    const h = notes[i]!,
-      s = select(p, h)
-    // Only input triggers delimit lanes. Appended MIDI sends start at notes[count].
-    const end = i + 1 < count ? notes[i + 1]!.at : score.length
-    if (!lanes.has(s))
-      lanes.set(
-        s,
-        four.map(j => lane(p, s, j)),
-      )
-    for (const l of lanes.get(s)!) {
-      const c = l.config
-      if (!c.out) continue
-      const step = speeds[c.speed!]!
-      const interval = step / (c.out === 1 && c.smooth ? 4 : 1)
-      const last = c.cycle ? end : Math.min(end, h.at + step * (1 + Math.abs(c.to! - c.from!)))
-      for (let t = h.at; t < last - 1e-7; t += interval) {
-        const value = Math.round(c.low! + (c.high! - c.low!) * (0.5 + 0.5 * signal(l, t - h.at)))
-        if (c.out === 1 && controls.length < 1024) controls.push({ at: t, cc: c.address!, value })
-        if (c.out === 2 && notes.length < 512)
-          notes.push({
-            at: t,
-            length: Math.min(0.72 * interval, last - t),
-            note: value,
-            velocity: Math.max(1, c.address!),
-            articulation: external,
-          })
-      }
     }
   }
   return { notes: notes.sort((a, b) => a.at - b.at), controls: controls.sort((a, b) => a.at - b.at) }
@@ -603,7 +568,6 @@ function render(p: Patch, f: AudioFrame) {
   f.left.fill(0)
   f.right.fill(0)
   const hits = (f.scheduled ? f.notes : process(p, f).notes)
-    .filter(h => h.articulation !== external)
     .slice(0, noteLimit(f))
     .sort((a, b) => a.at - b.at)
   if (!hits.length) return
@@ -770,7 +734,7 @@ function face(state: Face) {
     opt = prefix(s) + 'opts'
   const [min, max] = controls[k]!
   const clock = state.tick
-  const h = process(p, state).notes.findLast(h => h.articulation !== external && h.at <= clock)
+  const h = process(p, state).notes.findLast(h => h.at <= clock)
   const on = (state.now?.() ?? -1) >= 0 && h ? select(p, h) : -1
   const current = clock - (h?.at ?? clock)
   const patches = (key: string) => (n: number) => change({ [key]: n })
@@ -809,8 +773,8 @@ function face(state: Face) {
       format(k, bank.limits[side + i]!),
     )
   const laneField = (label: string, id: string) => {
-    const [a, b] = (assignment[id] ?? output[id])!
-    return range(label, config[id]!, a, b, word(key + (id in assignment ? 'mod' : 'out'), id))
+    const [a, b] = assignment[id]!
+    return range(label, config[id]!, a, b, word(key + 'mod', id))
   }
   const sliders = p.page
     ? null
@@ -897,11 +861,6 @@ function face(state: Face) {
     )}</div>
     <div class="sf-fields">${laneField('Start', 'from')}${laneField('End', 'to')}${laneField('Depth', 'depth')}
       ${laneField('Spread', 'spread')}${laneField('Smooth', 'smooth')}</div>
-    <div class="sf-divider">MIDI output</div>
-    <div class="sf-fields">
-      ${menu('MIDI output', config.out!, ['Internal', 'Send CC', 'Send notes'], word(key + 'out', 'out'))}
-      ${laneField(config.out === 2 ? 'Velocity' : 'CC', 'address')}${laneField('Low', 'low')}${laneField('High', 'high')}
-    </div>
   </div>`
   const offsets = html`<div class="sf-box">
     <strong>Global offsets</strong>

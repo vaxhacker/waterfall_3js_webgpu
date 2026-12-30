@@ -27,8 +27,10 @@ function puller(x: number, tick: number, color: string) {
     <circle r="36" fill="url(#fw-gold)" stroke="#4f293b" stroke-width="2"/>
     <g transform="rotate(${tick * 45})">
       <circle r="30" fill=${color} stroke="#58223c" stroke-width="4"/>
-      ${positions.map(i => svg`<path d="M0 -7Q19 -10 10 -28L0 -30Q9 -13 -6 -4Z"
-        fill="#fff4d9" transform="rotate(${i * 45})"/>`)}
+      ${positions.map(
+        i => svg`<path d="M0 -7Q19 -10 10 -28L0 -30Q9 -13 -6 -4Z"
+        fill="#fff4d9" transform="rotate(${i * 45})"/>`,
+      )}
       <circle r="12" fill="url(#fw-gold)" stroke="#9a4e42" stroke-width="3"/>
       <path d="M-6 0H6" stroke="#632d3d" stroke-width="4" stroke-linecap="round"/>
     </g>
@@ -39,10 +41,11 @@ function puller(x: number, tick: number, color: string) {
 function pullerScope({ patch: p, tick, change }: Face) {
   const wave = cycle(p)
   const at = (t: number) => 102 - 60 * wave[Math.floor(t * wave.length) % wave.length]!
-  const trace = Array.from({ length: 513 }, (_, i) =>
-    (i ? 'L' : 'M') + (52 + 456 * i / 512).toFixed(1) + ' ' + at(i / 512).toFixed(1),
+  const trace = Array.from(
+    { length: 513 },
+    (_, i) => (i ? 'L' : 'M') + (52 + (456 * i) / 512).toFixed(1) + ' ' + at(i / 512).toFixed(1),
   ).join('')
-  const phase = ((tick / (p.spacing! * 8)) % 1 + 1) % 1
+  const phase = (((tick / (p.spacing! * 8)) % 1) + 1) % 1
   const cursor = 52 + 456 * phase
   const pull = (event: PointerEvent) => {
     const target = event.currentTarget as SVGSVGElement
@@ -54,19 +57,28 @@ function pullerScope({ patch: p, tick, change }: Face) {
     const rect = target.getBoundingClientRect()
     const percent = (v: number) => Math.round(100 * Math.min(1, Math.max(0, v)))
     change({
-      bend: percent(((event.clientX - rect.left) * 560 / rect.width - 52) / 456),
-      fold: percent((162 - (event.clientY - rect.top) * 200 / rect.height) / 120),
+      bend: percent((((event.clientX - rect.left) * 560) / rect.width - 52) / 456),
+      fold: percent((162 - ((event.clientY - rect.top) * 200) / rect.height) / 120),
     })
   }
   const nudge = (e: KeyboardEvent) => {
     const delta = e.shiftKey ? 10 : 1
     const move = (n: number) => Math.min(100, Math.max(0, n))
     switch (e.key) {
-      case 'ArrowLeft': change({ bend: move(p.bend! - delta) }); break
-      case 'ArrowRight': change({ bend: move(p.bend! + delta) }); break
-      case 'ArrowUp': change({ fold: move(p.fold! + delta) }); break
-      case 'ArrowDown': change({ fold: move(p.fold! - delta) }); break
-      default: return
+      case 'ArrowLeft':
+        change({ bend: move(p.bend! - delta) })
+        break
+      case 'ArrowRight':
+        change({ bend: move(p.bend! + delta) })
+        break
+      case 'ArrowUp':
+        change({ fold: move(p.fold! + delta) })
+        break
+      case 'ArrowDown':
+        change({ fold: move(p.fold! - delta) })
+        break
+      default:
+        return
     }
     e.preventDefault()
     e.stopPropagation()
@@ -96,14 +108,24 @@ function pullerScope({ patch: p, tick, change }: Face) {
     <rect y="14" width="560" height="171" fill="url(#fw-glass)" stroke="#93514d" stroke-width="4"/>
     <path d="M0 16H560M0 184H560" stroke="#ffcd88" stroke-width="3"/>
     <g stroke="#f1ae9e" fill="none">
-      ${Array.from({ length: 33 }, (_, i) => svg`<path d=${`M${52 + i * 14.25} 17v${i % 4 ? 6 : 13}m0 ${i % 4 ? 154 : 140}v${i % 4 ? 6 : 13}`}
-        stroke-width=${i % 4 ? 1 : 2} opacity=".8"/>`)}
+      ${Array.from(
+        { length: 33 },
+        (
+          _,
+          i,
+        ) => svg`<path d=${`M${52 + i * 14.25} 17v${i % 4 ? 6 : 13}m0 ${i % 4 ? 154 : 140}v${i % 4 ? 6 : 13}`}
+        stroke-width=${i % 4 ? 1 : 2} opacity=".8"/>`,
+      )}
       ${positions.slice(1).map(i => svg`<path d=${`M${52 + i * 57} 34V166`} stroke-dasharray="2 4" opacity=".34"/>`)}
       <path d="M52 102H508M52 42H508M52 162H508" stroke-dasharray="4 6" opacity=".48"/>
     </g>
     <path d="M0 17H560V31L0 89Z" fill="#ffe1c4" opacity=".045"/>
-    ${tick > 0 ? svg`<path d=${`M${cursor - 8} 17h16l-8 13Z`} fill="#7ce6cf"/>
-      <path d=${`M${cursor} 28V177`} stroke="#7ce6cf" stroke-width="2" opacity=".64"/>` : null}
+    ${
+      tick > 0
+        ? svg`<path d=${`M${cursor - 8} 17h16l-8 13Z`} fill="#7ce6cf"/>
+      <path d=${`M${cursor} 28V177`} stroke="#7ce6cf" stroke-width="2" opacity=".64"/>`
+        : null
+    }
     <g stroke-linecap="round" stroke-linejoin="round" fill="none">
       <path d=${trace} stroke="#1e0c22" opacity=".6" stroke-width="15" transform="translate(0 5)"/>
       <path d=${trace} stroke="#c13459" stroke-width="13"/>
@@ -130,16 +152,20 @@ function controls({ patch: p, change }: Face) {
       style="min-width:0;width:100%;height:32px;margin:0;display:block"
       @input=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })}/>`
   const path = Array.from({ length: 89 }, (_, n) => {
-    const t = p.length! * n / 88
-    return (n ? 'L' : 'M') + (4 + n) + ' ' + (p.signed ? 16 - 12 * slope(p,t,t) : 28 - 24 * slope(p,t,t))
+    const t = (p.length! * n) / 88
+    return (n ? 'L' : 'M') + (4 + n) + ' ' + (p.signed ? 16 - 12 * slope(p, t, t) : 28 - 24 * slope(p, t, t))
   }).join('')
   return html`<section style="border-top:1px solid #754052;accent-color:${colors[i]}">
     <h3 style=${heading}>${p.drone ? 'Root' : 'Strand ' + strands[i]} · Tuning &amp; expression</h3>
-    ${expression.map(({ key, label, min, max, unit }) => p.drone && key === 'note' ? null : html`
+    ${expression.map(({ key, label, min, max, unit }) =>
+      p.drone && key === 'note'
+        ? null
+        : html`
       <label style="display:grid;grid-template-columns:72px minmax(0,1fr) 56px;align-items:center;gap:5px">
         ${label}${slider(key + i, min, max, strands[i] + ' ' + label, unit)}
         <output style="text-align:right;font:12px monospace;color:${colors[i]}">${p[key + i]}${unit}</output>
-      </label>`)}
+      </label>`,
+    )}
   </section>
   <section style="border-top:1px solid #754052;accent-color:#74e5cb">
     <div style=${row}>
@@ -154,7 +180,8 @@ function controls({ patch: p, change }: Face) {
         <td style="width:clamp(56px,13cqi,76px)"></td>
         ${outputs.map(dest => html`<th scope="col" style="padding:4px 0">${dest}</th>`)}
       </tr></thead>
-      <tbody>${sources.map(source => html`<tr style="border-top:1px solid #754052">
+      <tbody>${sources.map(
+        source => html`<tr style="border-top:1px solid #754052">
         <th scope="row" style="text-align:left;color:#9df0d6">${source}</th>
         ${outputs.map(dest => {
           const unit = dest === 'Pitch' ? ' ct' : '%'
@@ -163,7 +190,8 @@ function controls({ patch: p, change }: Face) {
             <output>${p[source + dest]}${unit}</output>
           </td>`
         })}
-      </tr>`)}</tbody>
+      </tr>`,
+      )}</tbody>
     </table>
   </section>`
 }
@@ -173,7 +201,8 @@ export const face: Draw = state => {
   const now = tick > 0 ? Math.floor(tick / p.spacing!) % 8 : -1
   const btn = 'flex:1 1 0;padding:4px 2px;min-height:36px;font-weight:700;border-radius:6px;'
   const grid = 'display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(2px,2cqi - 3px,7px)'
-  const panel = 'display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:8px clamp(3px,10cqi - 23px,8px);color:#ffe8ca;font-size:12px'
+  const panel =
+    'display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:8px clamp(3px,10cqi - 23px,8px);color:#ffe8ca;font-size:12px'
   return html`<section style="border:1px solid #ab6d65;border-radius:9px;overflow:hidden;background:linear-gradient(#622f45,#2e1b2b)">
     <div style="${row};padding:7px 10px;background:${cream};color:${ink};font:bold clamp(12px,3.1cqw,17px) Georgia,serif">
       <span>Bend ${p.bend}%</span><span>Fold ${p.fold}%</span><span>Sync ${p.sync!.toFixed(2)}×</span>
@@ -184,10 +213,13 @@ export const face: Draw = state => {
         <button type="button" style=${btn} aria-pressed=${!p.drone} @click=${() => change({ drone: 0 })}>Pulses</button>
         <button type="button" style=${btn} aria-pressed=${!!p.drone} @click=${() => change({ drone: 1 })}>Hold root</button>
       </div>
-      ${!p.drone ? html`<div style=${grid}>
+      ${
+        !p.drone
+          ? html`<div style=${grid}>
         <span aria-hidden="true"></span>
         ${positions.map(n => html`<span style="text-align:center;color:${n === now ? '#fff1cb' : '#dcacac'};font:bold 12px monospace">${n + 1}</span>`)}
-        ${strands.map((name, i) => html`
+        ${strands.map(
+          (name, i) => html`
           <button type="button" aria-label=${'Edit strand ' + name} aria-pressed=${i === p.edit}
             style="padding:0;border-radius:50%;border:1px solid ${colors[i]};color:${i === p.edit ? ink : colors[i]};background:${i === p.edit ? colors[i] : '#261223'};font-weight:bold"
             @click=${() => change({ edit: i })}>${name}</button>
@@ -199,8 +231,11 @@ export const face: Draw = state => {
               background:linear-gradient(#fff3,transparent 45%,#0002),${active ? colors[i] : '#3d2336'};
               box-shadow:inset 0 -3px #1a0b244d,0 2px 1px #220a1f;color:${active ? ink : '#b7808c'};font-size:14px"
               @click=${() => change({ [key]: p[key]! ^ (1 << n), edit: i })}>${active ? '●' : '·'}</button>`
-          })}`)}
-      </div>` : html`<div style="text-align:center;color:#9df0d6">Strand A · Sustained root</div>`}
+          })}`,
+        )}
+      </div>`
+          : html`<div style="text-align:center;color:#9df0d6">Strand A · Sustained root</div>`
+      }
       <div>${controls(state)}</div>
     </div>
   </section>`

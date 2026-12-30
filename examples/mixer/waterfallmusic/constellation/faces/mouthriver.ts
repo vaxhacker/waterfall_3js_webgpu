@@ -2,7 +2,14 @@ import { html, svg } from 'lit'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
-  cells, hold, phonemes, position, readCell, rest, shape, subdivision,
+  cells,
+  hold,
+  phonemes,
+  position,
+  readCell,
+  rest,
+  shape,
+  subdivision,
 } from '@waterfallmusic/sdk/constellation/mouthriver'
 
 const name = (n: number) => shape(n)?.[0] ?? (n === hold ? 'hold' : 'rest')
@@ -38,7 +45,8 @@ const scenery = svg`<defs>
   </radialGradient>
 </defs>
 <rect width="288" height="222" rx="9" fill="url(#choir-sky)"/>
-${[-1, 1].map(side => svg`<g transform=${side < 0 ? 'translate(288 0) scale(-1 1)' : ''}>
+${[-1, 1].map(
+  side => svg`<g transform=${side < 0 ? 'translate(288 0) scale(-1 1)' : ''}>
   <path d="M75 5l16 1 127 183H93Z" fill="#fff6c7" opacity=".085"/>
   <path d="M101 10h5l51 160h-41Z" fill="#fff3af" opacity=".08"/>
   <path d="M0 0h84Q58 62 23 88Q44 147 42 183H0Z" fill="url(#choir-velvet)"/>
@@ -46,16 +54,31 @@ ${[-1, 1].map(side => svg`<g transform=${side < 0 ? 'translate(288 0) scale(-1 1
   <path d="M0 93l27-12 4 10L0 105Z" fill=${brass}/>
   <path d="M23 88q-6 17 3 32l-5 11 12-2-7-10" fill=${brass} stroke="#edb952"/>
   <path d="M0 0h144v23Q115 54 75 23Q36 61 0 34Z" fill="url(#choir-velvet)" stroke="#ffaf4a" stroke-width="2"/>
-  ${[[39, 62], [100, 65], [69, 130], [122, 48], [76, 46]].map(([x, y], i) => svg`
+  ${[
+    [39, 62],
+    [100, 65],
+    [69, 130],
+    [122, 48],
+    [76, 46],
+  ].map(
+    ([x, y], i) => svg`
     <path transform=${`translate(${x} ${y}) scale(${i % 2 ? 0.67 : 1})`}
-      d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8" fill="#ffe392"/>`)}
-</g>`)}
+      d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8" fill="#ffe392"/>`,
+  )}
+</g>`,
+)}
 <path d="M0 184Q144 147 288 184V222H0Z" fill="#783b41" stroke="#df7651" stroke-width="2"/>
-${Array.from({ length: 11 }, (_, i) => svg`<path stroke="#4a2137" stroke-width="2"
-  d=${`M${34 + i * 22} ${164 + (i - 5) ** 2 * 0.42}L${-54 + i * 39.6} 222`}/>`)}
+${Array.from(
+  { length: 11 },
+  (_, i) => svg`<path stroke="#4a2137" stroke-width="2"
+  d=${`M${34 + i * 22} ${164 + (i - 5) ** 2 * 0.42}L${-54 + i * 39.6} 222`}/>`,
+)}
 <path d="M0 202Q144 219 288 202V222H0Z" fill="#26142d" stroke=${brass} stroke-width="2"/>
-${Array.from({ length: 16 }, (_, i) => svg`
-  <circle cx=${9 + 18 * i} cy=${216 - (i - 7.5) ** 2 * 0.13} r="5.5" fill="url(#choir-lamp)"/>`)}
+${Array.from(
+  { length: 16 },
+  (_, i) => svg`
+  <circle cx=${9 + 18 * i} cy=${216 - (i - 7.5) ** 2 * 0.13} r="5.5" fill="url(#choir-lamp)"/>`,
+)}
 <rect x="1.5" y="1.5" width="285" height="219" rx="8" fill="none" stroke=${brass} stroke-width="3"/>
 <path d="M74 8h140l-8 13 8 14H74l8-14Z" fill="#74233b" stroke=${brass}/>
 <rect x="89" y="5" width="110" height="34" rx="8" stroke=${brass} stroke-width="2.5" fill="#24142f"/>
@@ -99,12 +122,12 @@ function theatre(p: Patch, tick: number) {
   }
   const note = readCell(p, current)
   const sound = shape(note)
-  const phase = tick / subdivision(p) % 1
+  const phase = (tick / subdivision(p)) % 1
   const vowel = sound && !sound[5]
-  const open = !sound || !p.bend ? 0 : vowel
-    ? Math.min(1, sound[1] / 840) : ties ? 0 : 0.57 * (1 - phase) ** 3
+  const open =
+    !sound || !p.bend ? 0 : vowel ? Math.min(1, sound[1] / 840) : ties ? 0 : 0.57 * (1 - phase) ** 3
   const rounded = sound && sound[2] < 1200
-  const sway = Math.sin(tick * Math.PI / 2)
+  const sway = Math.sin((tick * Math.PI) / 2)
   const width = rounded ? 0.72 : 0.98
   const sign = !sound ? 'REST' : name(note).toUpperCase() + ' · ' + note
   return svg`<svg viewBox="0 0 288 222" width="100%" style="display:block" aria-hidden="true">
@@ -123,7 +146,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   const index = p.cursor!
   const selected = readCell(p, index)
   const playing = tick > 0 ? position(p, tick) : -1
-  const audition = () => change({ tap: p.tap! % 65535 + 1 })
+  const audition = () => change({ tap: (p.tap! % 65535) + 1 })
   function pad(note: number) {
     const down = selected === note
     const extra = note === hold || note === rest
@@ -137,7 +160,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         background:linear-gradient(${down ? '#91223f,#bf2c48' : color});
         color:${down ? '#fff6e8' : ink};border:1px solid ${down ? '#fff1b7' : edge};border-radius:7px;
         box-shadow:${down ? 'inset 0 3px 5px #4a0c31' : 'inset 0 1px #fff9,inset 0 -3px ' + edge + ',0 2px 3px #0b061e'}`}>
-      ${extra ? note === hold ? 'Hold' : 'Rest' : name(note)}
+      ${extra ? (note === hold ? 'Hold' : 'Rest') : name(note)}
       ${extra ? null : html`<span style="display:block;font:700 10px/1 monospace">${note}</span>`}
     </button>`
   }
@@ -168,9 +191,11 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     <div style="display:flex;flex-wrap:wrap;gap:6px">
       <div role="group" aria-label="Phrase"
         style="display:grid;min-width:0;flex:4 1 300px;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));gap:3px">
-        ${[0, 4].map(start => html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px">
+        ${[0, 4].map(
+          start => html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px">
           ${cells.slice(start, start + 4).map((key, i) => step(key, i + start))}
-        </div>`)}
+        </div>`,
+        )}
       </div>
       <div role="group" aria-label="Step timing" style="display:grid;flex:1 1 90px;grid-template-columns:1fr 1fr;gap:4px">
         ${pad(hold)}${pad(rest)}
@@ -184,8 +209,13 @@ export const face: Draw = ({ patch: p, tick, change }) => {
           style=${`font:700 12px system-ui;color:#ffe4a5;border-radius:6px;border:1px solid #c58357;
             background:linear-gradient(#842943,#541934);box-shadow:inset 0 1px #f37f6f,0 2px 3px #170b1e;
             ${shape(selected) ? '' : 'cursor:default;opacity:.8'}`}>
-          ${shape(selected) ? 'Audition ' + name(selected) + ' · ' + selected
-            : selected === hold ? 'Hold · no new note' : 'Rest · silent'}
+          ${
+            shape(selected)
+              ? 'Audition ' + name(selected) + ' · ' + selected
+              : selected === hold
+                ? 'Hold · no new note'
+                : 'Rest · silent'
+          }
         </button>
       </div>
       <div style="display:grid;gap:6px">

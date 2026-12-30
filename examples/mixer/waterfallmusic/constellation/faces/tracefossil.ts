@@ -6,7 +6,19 @@ import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
-  address, fragment, frames, imprint, listen, periods, position, resize, retime, source, steps, valueAt, waves,
+  address,
+  fragment,
+  frames,
+  imprint,
+  listen,
+  periods,
+  position,
+  resize,
+  retime,
+  source,
+  steps,
+  valueAt,
+  waves,
 } from '@waterfallmusic/sdk/constellation/tracefossil'
 
 const gold = '#ffd28d'
@@ -15,8 +27,9 @@ const ink = '#192726'
 const cream = '#fff0c9'
 const rail = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap'
 const meter = 'font:600 clamp(11px,2.4cqw,13px) ui-monospace,monospace'
-const switchStyle = 'min-height:36px;padding:4px 6px;font:700 12px system-ui;border-radius:5px;border:1px solid #181e19;'
-  + 'box-shadow:inset 0 1px #fffc,inset 0 -3px #33241540,0 2px 2px #0007;outline-offset:-3px;'
+const switchStyle =
+  'min-height:36px;padding:4px 6px;font:700 12px system-ui;border-radius:5px;border:1px solid #181e19;' +
+  'box-shadow:inset 0 1px #fffc,inset 0 -3px #33241540,0 2px 2px #0007;outline-offset:-3px;'
 const shell = switchStyle + 'color:#152523;background:linear-gradient(#fff4d1,#dfb980);color-scheme:light'
 const coral = switchStyle + 'color:#2c1b16;background:linear-gradient(#ffbf8b,#f77b53)'
 const jade = switchStyle + 'color:#10221f;background:linear-gradient(#b3fced,#69beaf)'
@@ -95,13 +108,28 @@ function move(e: PointerEvent) {
 function shift(e: KeyboardEvent, value: number, max: number, set: (n: number) => void) {
   const delta = e.shiftKey ? 10 : 1
   switch (e.key) {
-    case 'ArrowUp': case 'ArrowRight': value += delta; break
-    case 'ArrowDown': case 'ArrowLeft': value -= delta; break
-    case 'PageUp': value += Math.ceil(max / 8); break
-    case 'PageDown': value -= Math.ceil(max / 8); break
-    case 'Home': value = 0; break
-    case 'End': value = max; break
-    default: return
+    case 'ArrowUp':
+    case 'ArrowRight':
+      value += delta
+      break
+    case 'ArrowDown':
+    case 'ArrowLeft':
+      value -= delta
+      break
+    case 'PageUp':
+      value += Math.ceil(max / 8)
+      break
+    case 'PageDown':
+      value -= Math.ceil(max / 8)
+      break
+    case 'Home':
+      value = 0
+      break
+    case 'End':
+      value = max
+      break
+    default:
+      return
   }
   e.preventDefault()
   e.stopPropagation()
@@ -131,8 +159,11 @@ const platter = svg`
   <path d="M0 0L-87 -22A90 90 0 0 1 -66 -61ZM0 0L84 32A90 90 0 0 1 58 69Z"
     fill="#b2ece1" opacity=".11"/>
   <path d="M0 0L-79 -42L-74 -51ZM0 0L75 50L67 60Z" fill="#fffbdf" opacity=".12"/>
-  ${Array.from({ length: 19 }, (_, i) => svg`<circle r=${41 + i * 2.5} fill="none"
-    stroke=${i % 5 === 0 ? '#dfc590' : '#78b6af'} opacity=${i % 5 === 0 ? .42 : .26} stroke-width=".86"/>`)}`
+  ${Array.from(
+    { length: 19 },
+    (_, i) => svg`<circle r=${41 + i * 2.5} fill="none"
+    stroke=${i % 5 === 0 ? '#dfc590' : '#78b6af'} opacity=${i % 5 === 0 ? 0.42 : 0.26} stroke-width=".86"/>`,
+  )}`
 
 const ammonite = svg`
   <circle r="38" fill="url(#fr-shell)" stroke="#060b0e" stroke-width="3"/>
@@ -149,8 +180,8 @@ function record({ patch, tick, change }: Face, phase: number) {
   const set = (at: number) => change(retime(patch, tick, {}, at))
   const scrub = (e: PointerEvent) => {
     const point = move(e)
-    if (!point || Math.hypot(point.x - .5, point.y - .5) < .09) return
-    set((1.25 + Math.atan2(point.y - .5, point.x - .5) / (2 * Math.PI)) % 1)
+    if (!point || Math.hypot(point.x - 0.5, point.y - 0.5) < 0.09) return
+    set((1.25 + Math.atan2(point.y - 0.5, point.x - 0.5) / (2 * Math.PI)) % 1)
   }
   // One key press stores n / 360, which can read back just below n.
   const degree = Math.floor(phase * 360 + 1e-6) % 360
@@ -187,14 +218,14 @@ function trace(p: Patch, lane: number, base: number) {
   const points = count || 192
   let path = ''
   for (let i = 0; i < points; i++) {
-    const x = coord(i * 256 / points)
-    const h = y(out(count ? (i + .5) / points : i / points))
+    const x = coord((i * 256) / points)
+    const h = y(out(count ? (i + 0.5) / points : i / points))
     path += (i ? 'L' : 'M') + x + ' ' + h
-    if (count) path += 'H' + coord((i + 1) * 256 / points)
+    if (count) path += 'H' + coord(((i + 1) * 256) / points)
   }
   if (!count) path += 'L256 ' + y(out(1 - 1e-8))
-  return svg`<path d="M0 ${y(p.relative ? base : .5)}H256" stroke=${foam} opacity=".65" stroke-dasharray="3 3"/>
-      <path d="${path}V${y(p.relative ? base : .5)}H0Z" fill=${gold} opacity=".13"/>
+  return svg`<path d="M0 ${y(p.relative ? base : 0.5)}H256" stroke=${foam} opacity=".65" stroke-dasharray="3 3"/>
+      <path d="${path}V${y(p.relative ? base : 0.5)}H0Z" fill=${gold} opacity=".13"/>
       <path d=${path} stroke=${gold} stroke-width="5" opacity=".15" fill="none" vector-effect="non-scaling-stroke"/>
       <path d=${path} stroke=${gold} stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>`
 }
@@ -202,7 +233,7 @@ function trace(p: Patch, lane: number, base: number) {
 function monitor({ patch: p, targets }: Face, phase: number) {
   const assigned = firstLane(targets)
   const lane = Math.max(0, assigned)
-  const base = assigned < 0 ? .5 : targets[lane]!.value
+  const base = assigned < 0 ? 0.5 : targets[lane]!.value
   const value = valueAt(p, phase, lane, base)
   const stroke = phase * 256
   return html`<div style="background:linear-gradient(145deg,#172d2a,#061d1d);border:1px solid #bc9966;border-radius:6px;
@@ -226,7 +257,8 @@ function waveform(p: Patch) {
   // Render the signed extrema in temporal order to keep single-sample clicks visible.
   let line = ''
   for (let i = 0; i < frames; i += 4) {
-    let low = i, high = i
+    let low = i,
+      high = i
     for (let j = i + 1; j < i + 4; j++) {
       if (source(p, j) < source(p, low)) low = j
       if (source(p, j) > source(p, high)) high = j
@@ -286,11 +318,23 @@ function transport({ patch: p, change, tick }: Face) {
       <option value="0" .selected=${!p.relative}>Map · 50%</option>
     </select>
   </div>
-  ${p.period === periods.length - 1 ? html`<label style="${rail};${meter};color:${cream}">
-    Free ${rangeInput({ label: 'Free rate', tip: 'Continuous cycles per beat', min: .001, max: 1,
-      step: .001, unit: 'cycles per beat', value: p.free!, change: free => change(retime(p, tick, { free })) })}
+  ${
+    p.period === periods.length - 1
+      ? html`<label style="${rail};${meter};color:${cream}">
+    Free ${rangeInput({
+      label: 'Free rate',
+      tip: 'Continuous cycles per beat',
+      min: 0.001,
+      max: 1,
+      step: 0.001,
+      unit: 'cycles per beat',
+      value: p.free!,
+      change: free => change(retime(p, tick, { free })),
+    })}
     <output>${p.free!.toFixed(3)} / beat</output>
-  </label>` : null}`
+  </label>`
+      : null
+  }`
 }
 
 export const face: Draw = state => {
@@ -324,8 +368,16 @@ export const face: Draw = state => {
       ${overview(state, phase)}
       <label style="display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;${meter};color:${gold};min-height:30px">
         Zoom
-        ${rangeInput({ label: 'Zoom', value: p.zoom!, min: 0, max: 7, step: .01, unit: 'octaves',
-          tip: 'Zoom around the center of the fragment', change: v => change(resize(p, v)) })}
+        ${rangeInput({
+          label: 'Zoom',
+          value: p.zoom!,
+          min: 0,
+          max: 7,
+          step: 0.01,
+          unit: 'octaves',
+          tip: 'Zoom around the center of the fragment',
+          change: v => change(resize(p, v)),
+        })}
         <output>${(frames / length).toFixed(2)}×</output>
       </label>
     </div>

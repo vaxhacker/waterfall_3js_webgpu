@@ -2,7 +2,15 @@ import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  currentAt, divisions, fullRange, levelAt, modes, outlets, positionAt, retime, velocity,
+  currentAt,
+  divisions,
+  fullRange,
+  levelAt,
+  modes,
+  outlets,
+  positionAt,
+  retime,
+  velocity,
   type Current,
 } from '@waterfallmusic/sdk/constellation/eddyfield'
 
@@ -28,7 +36,7 @@ function noodle(field: Current, index: number, position: number) {
     let b = y
     for (let i = 0; i < 16; i++) {
       const v = vector(a, b)
-      const mid = vector(a + sign * v.dx / 2, b + sign * v.dy / 2)
+      const mid = vector(a + (sign * v.dx) / 2, b + (sign * v.dy) / 2)
       a += sign * mid.dx
       b += sign * mid.dy
       if (sign > 0) points.push([a, b])
@@ -103,7 +111,8 @@ function dish(field: Current, position: number) {
   </svg>`
 }
 
-const key = 'padding:4px 6px;font:bold 13px system-ui;min-height:36px;border:1px solid #54291a;' +
+const key =
+  'padding:4px 6px;font:bold 13px system-ui;min-height:36px;border:1px solid #54291a;' +
   'box-shadow:inset 0 2px 0 #ffffff40,0 2px 0 #49231b;border-radius:7px;background:#fff0c9;color:#56291b;'
 const litKey = (on: number) => key + (on ? 'background:#155b4b;color:#fffbd7;' : '')
 
@@ -116,8 +125,11 @@ function plate(state: Face, field: Current, position: number) {
       title="Hold all five currents" @click=${() => toggle('hold')}
       style="display:block;position:relative;width:100%;max-width:340px;padding:0;background:transparent;border:0;box-shadow:none">
       ${dish(field, position)}
-      <span style=${litKey(p.hold!) + 'position:absolute;bottom:1%;left:50%;transform:translateX(-50%);' +
-        'display:flex;gap:7px;align-items:center;padding-inline:14px;border-radius:22px'}>
+      <span style=${
+        litKey(p.hold!) +
+        'position:absolute;bottom:1%;left:50%;transform:translateX(-50%);' +
+        'display:flex;gap:7px;align-items:center;padding-inline:14px;border-radius:22px'
+      }>
         <span style="display:block;width:8px;height:11px;border-inline:3px solid currentColor"></span>Hold
       </span>
     </button>
@@ -143,8 +155,13 @@ function limit({ patch: p, change }: Face, index: number, high: boolean) {
     <span>${name} <span style="font:600 12px monospace">${value.toFixed(2)}</span></span>
     <span style="display:flex;justify-content:center;min-width:0;height:28px">
       ${rangeInput({
-        label, value, min: high ? p['low' + index]! : 0, max: high ? 1 : p['high' + index]!,
-        step: 0.01, unit: '', tip: label,
+        label,
+        value,
+        min: high ? p['low' + index]! : 0,
+        max: high ? 1 : p['high' + index]!,
+        step: 0.01,
+        unit: '',
+        tip: label,
         change: v => change({ [field]: v }),
       })}
     </span>
@@ -170,8 +187,12 @@ function output(state: Face, field: Current, i: number) {
         ${modes.map((letter, j) => html`<option .selected=${p[mode] === j}>${letter}</option>`)}
       </select>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 37px;align-items:center;gap:2px 5px">
-        ${target && target !== 'Unassigned' ? html`<span style="grid-column:1 / -1;margin-left:6px;
-          overflow-wrap:anywhere;font:600 12px/1.25 system-ui">${target}</span>` : null}
+        ${
+          target && target !== 'Unassigned'
+            ? html`<span style="grid-column:1 / -1;margin-left:6px;
+          overflow-wrap:anywhere;font:600 12px/1.25 system-ui">${target}</span>`
+            : null
+        }
         <div style="position:relative;margin-inline:6px;height:9px;
           background:#decdb2;box-shadow:inset 0 1px 2px #62442d88;border-radius:5px">
           <span style=${`position:absolute;left:${100 * lo}%;width:${100 * (hi - lo)}%;

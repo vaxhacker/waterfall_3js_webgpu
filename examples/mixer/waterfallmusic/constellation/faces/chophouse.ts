@@ -3,14 +3,26 @@ import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
-  capacity, column, copy, gate, height, mapAt, paint, paste, phase, resize, roll, selection,
+  capacity,
+  column,
+  copy,
+  gate,
+  height,
+  mapAt,
+  paint,
+  paste,
+  phase,
+  resize,
+  roll,
+  selection,
 } from '@waterfallmusic/sdk/constellation/chophouse'
 
 const ink = '#163b3e'
 const red = '#ae302a'
 const cream = '#fff6db'
 const colors = ['#ff856d', '#ffc461', '#63dfc2', '#87cafa']
-const checks = 'height:14px;background:conic-gradient(#17363a 25%,#fff4d5 0 50%,#17363a 0 75%,#fff4d5 0) 0 0/14px 14px'
+const checks =
+  'height:14px;background:conic-gradient(#17363a 25%,#fff4d5 0 50%,#17363a 0 75%,#fff4d5 0) 0 0/14px 14px'
 const tools = [
   ['Step', 'M1 14V6H9V13H16V2H23'],
   ['Bend', 'M1 14C18 14 7 2 23 2'],
@@ -27,7 +39,7 @@ function keycap(active = false, enabled = true) {
 }
 
 function cup(tick: number) {
-  const steam = Math.sin(tick * Math.PI / 2)
+  const steam = Math.sin((tick * Math.PI) / 2)
   return html`<svg viewBox="0 0 100 73" aria-hidden="true" style="width:clamp(58px,18cqi,95px);display:block">
     <path d="M4 25Q45 8 91 22L69 65H23Z" fill="#f5bb56"/>
     <path d="M7 27l2 8 7 2-7 2-2 8-2-8-5-2 5-2ZM82 5l2 8 7 2-7 2-2 8-2-8-7-2 7-2Z" fill=${red}/>
@@ -40,8 +52,10 @@ function cup(tick: number) {
       <ellipse cx="45" cy="30" rx="21" ry="3.4" fill="#5f301e" stroke="none"/>
       <path d="M24 36Q26 47 32 51M54 53Q61 51 64 44" fill="none" stroke-linecap="round" stroke=${cream}/>
       <path d="M45 38l2 6 6 1-6 2-2 6-2-6-6-2 6-1Z" stroke="none" fill=${cream}/>
-      ${[33, 44, 55].map((x, i) => svg`<path fill="none" stroke-linecap="round"
-        d=${`M${x} 20c${9 * steam} -7 ${-9 * steam} -9 0 ${i === 1 ? -18 : -13}`}/>`)}
+      ${[33, 44, 55].map(
+        (x, i) => svg`<path fill="none" stroke-linecap="round"
+        d=${`M${x} 20c${9 * steam} -7 ${-9 * steam} -9 0 ${i === 1 ? -18 : -13}`}/>`,
+      )}
     </g>
   </svg>`
 }
@@ -73,8 +87,16 @@ function ticket({ patch: p, tick, change }: Face) {
   <label style="display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) max-content;justify-items:stretch;
     font-weight:700;gap:6px;accent-color:${red};color-scheme:light">
     Complexity
-    ${rangeInput({ label: 'Complexity', value: p.complexity!, min: 0, max: 100, step: 1, unit: '%',
-      tip: 'Density, ghost steps and fills on the next roll', change: complexity => change({ complexity }) })}
+    ${rangeInput({
+      label: 'Complexity',
+      value: p.complexity!,
+      min: 0,
+      max: 100,
+      step: 1,
+      unit: '%',
+      tip: 'Density, ghost steps and fills on the next roll',
+      change: complexity => change({ complexity }),
+    })}
     <output style="text-align:right;font:bold 13px monospace;color:${red}">${p.complexity}%</output>
   </label>`
 }
@@ -89,8 +111,10 @@ function keyboard(e: KeyboardEvent, { patch: p, change }: Face) {
     const cursor = Math.min(p.length! - 1, Math.max(0, i + dir))
     change({ cursor, anchor: e.shiftKey ? p.anchor! : cursor })
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End') {
-    const value = p.tool === 1 ? ((bend || 7) - 7 + dir) * 100 / 12 + 50
-      : level + dir * (p.tool === 2 ? 1 : 100 / p.rows!)
+    const value =
+      p.tool === 1
+        ? (((bend || 7) - 7 + dir) * 100) / 12 + 50
+        : level + dir * (p.tool === 2 ? 1 : 100 / p.rows!)
     const y = e.key === 'Home' ? 0 : e.key === 'End' ? 100 : value
     change(paint(p.tool === 3 ? { ...p, tool: 0 } : p, i, y, i, y))
   } else if (e.key === ' ' || e.key === 'Enter') {
@@ -115,7 +139,7 @@ function board(state: Face) {
   const cursor = Math.min(p.cursor!, count - 1)
   const { level, bend } = column(p, cursor)
   const tool = tools[p.tool!]![0]!
-  const status = p.tool === 1 ? bend ? 'Bend ' + (bend - 7) : 'Flat' : level + '%'
+  const status = p.tool === 1 ? (bend ? 'Bend ' + (bend - 7) : 'Flat') : level + '%'
 
   function draw(e: PointerEvent) {
     const node = e.currentTarget as HTMLDivElement
@@ -128,11 +152,11 @@ function board(state: Face) {
     const box = node.getBoundingClientRect()
     const perRow = pair && box.width >= 2 * minStrip ? 2 * group : group
     const rows = Math.ceil(count / perRow)
-    const y = Math.max(0, Math.min(rows * 120 - 0.001, rows * 120 * (e.clientY - box.top) / box.height))
-    const col = Math.min(perRow - 1, Math.max(0, Math.floor((e.clientX - box.left) * perRow / box.width)))
+    const y = Math.max(0, Math.min(rows * 120 - 0.001, (rows * 120 * (e.clientY - box.top)) / box.height))
+    const col = Math.min(perRow - 1, Math.max(0, Math.floor(((e.clientX - box.left) * perRow) / box.width)))
     const step = Math.min(count - 1, Math.floor(y / 120) * perRow + col)
-    const value = Math.min(100, Math.max(0, Math.round(110 - y % 120)))
-    const from = start ? e.shiftKey && p.tool === 3 ? p.anchor! : step : Number(node.dataset.col)
+    const value = Math.min(100, Math.max(0, Math.round(110 - (y % 120))))
+    const from = start ? (e.shiftKey && p.tool === 3 ? p.anchor! : step) : Number(node.dataset.col)
     const lastValue = start ? value : Number(node.dataset.level)
     if (!start && from === step && lastValue === value && p.tool !== 3) return
     node.dataset.col = String(p.tool === 3 ? from : step)
@@ -146,20 +170,30 @@ function board(state: Face) {
     const playing = i === Math.floor(x)
     const cell = column(p, i)
     const top = 110 - cell.level
-    const curve = !cell.bend ? `M2 ${top}H${w - 2}` : Array.from({ length: 17 }, (_, n) => {
-      const y = 110 - height(p, i, n / 16)
-      return `${n ? 'L' : 'M'}${2 + (w - 4) * n / 16} ${y.toFixed(2)}`
-    }).join('')
+    const curve = !cell.bend
+      ? `M2 ${top}H${w - 2}`
+      : Array.from({ length: 17 }, (_, n) => {
+          const y = 110 - height(p, i, n / 16)
+          return `${n ? 'L' : 'M'}${2 + ((w - 4) * n) / 16} ${y.toFixed(2)}`
+        }).join('')
     return svg`<g transform=${`translate(${(i % group) * w} 0)`}>
       <rect y="3" width=${w - 1} height="113" fill=${playing ? '#fff6d326' : selected ? '#ffbc7624' : '#ffffff05'}/>
       <path d="M0 6V114" stroke=${i % 4 ? '#487273' : '#85abaa'} stroke-width=${i % 4 ? 0.5 : 1.5}/>
       <path d=${curve + `V112H2Z`} fill=${color} fill-opacity=${playing ? 1 : 0.82}/>
       <path d=${curve} fill="none" stroke=${playing ? cream : color} stroke-width="3" stroke-linejoin="round"/>
       <path d=${`M4 ${top + 2}V110`} stroke="#fff" opacity=".24" stroke-width="2"/>
-      ${selected ? svg`<rect x="1" y="3" width=${w - 2} height="113" stroke=${cream} stroke-width="1.7"
-        stroke-dasharray="4 3" fill="none"/>` : null}
-      ${playing ? svg`<path transform=${`translate(${(x % 1) * w} 0)`} d="M0 1V118"
-        stroke="#fff6c7" stroke-width="2"/>` : null}
+      ${
+        selected
+          ? svg`<rect x="1" y="3" width=${w - 2} height="113" stroke=${cream} stroke-width="1.7"
+        stroke-dasharray="4 3" fill="none"/>`
+          : null
+      }
+      ${
+        playing
+          ? svg`<path transform=${`translate(${(x % 1) * w} 0)`} d="M0 1V118"
+        stroke="#fff6c7" stroke-width="2"/>`
+          : null
+      }
       ${p.tool === 1 ? svg`<circle cx=${w / 2} cy=${110 - height(p, i, 0.5)} r="4.5" fill=${cream} stroke=${ink}/>` : null}
     </g>`
   }
@@ -174,12 +208,18 @@ function board(state: Face) {
       aria-valuemax=${p.tool === 1 ? 13 : 100} aria-valuenow=${p.tool === 1 ? bend : level} aria-valuetext=${status}
       @keydown=${focusedKey((e: KeyboardEvent) => keyboard(e, state))} @pointerdown=${draw} @pointermove=${draw}
       style="display:grid;grid-template-columns:${columns};cursor:crosshair;touch-action:none;user-select:none">
-      ${Array.from({ length: strips }, (_, row) => html`<svg aria-hidden="true" viewBox=${`0 0 ${width} 120`}
+      ${Array.from(
+        { length: strips },
+        (_, row) => html`<svg aria-hidden="true" viewBox=${`0 0 ${width} 120`}
         preserveAspectRatio="none" style="display:block;width:100%;min-width:0;height:${size}">
-        ${Array.from({ length: p.rows! + 1 }, (_, i) => svg`<path d=${`M0 ${10 + 100 * i / p.rows!}H${width}`}
-          stroke="#bde2d0" stroke-opacity=".17" stroke-width=".8"/>`)}
+        ${Array.from(
+          { length: p.rows! + 1 },
+          (_, i) => svg`<path d=${`M0 ${10 + (100 * i) / p.rows!}H${width}`}
+          stroke="#bde2d0" stroke-opacity=".17" stroke-width=".8"/>`,
+        )}
         ${Array.from({ length: Math.min(group, count - row * group) }, (_, i) => bar(row * group + i))}
-      </svg>`)}
+      </svg>`,
+      )}
     </div>
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;color:${cream};
       font:bold 11px monospace;border-top:1px solid #4a6866;padding:5px 2px 1px">
@@ -227,13 +267,15 @@ export const face: Draw = state => {
       background:linear-gradient(118deg,#fffcf1,#fff2ce);font:clamp(11px,2.6cqi,13px)/1.3 system-ui">
       ${ticket(state)}
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px" role="group" aria-label="Gate tools">
-        ${tools.map(([name, path], tool) => html`<button type="button" style="${keycap(p.tool === tool)};display:flex;
+        ${tools.map(
+          ([name, path], tool) => html`<button type="button" style="${keycap(p.tool === tool)};display:flex;
           align-items:center;justify-content:center;gap:3px;flex-direction:column" aria-pressed=${p.tool === tool}
           @click=${() => change({ tool })}>
           <svg viewBox="0 0 24 16" width="21" height="14" aria-hidden="true">
             <path d=${path} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
           </svg>${name}
-        </button>`)}
+        </button>`,
+        )}
       </div>
       ${board(state)}
       <div style="display:grid;grid-template-columns:1fr 1.3fr 1.2fr;gap:5px">

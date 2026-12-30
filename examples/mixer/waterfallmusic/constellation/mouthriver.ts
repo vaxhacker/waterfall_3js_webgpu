@@ -59,8 +59,8 @@ export function phrase(p: Patch, step: number) {
 const rate = 24000
 
 function resonator(hz: number, width: number) {
-  const angle = 2 * Math.PI * hz / rate
-  const radius = Math.exp(-Math.PI * width / rate)
+  const angle = (2 * Math.PI * hz) / rate
+  const radius = Math.exp((-Math.PI * width) / rate)
   const feedback = 2 * radius * Math.cos(angle)
   const drive = (1 - radius) * Math.sin(angle)
   let a = 0
@@ -91,7 +91,9 @@ export function articulate(note: number, root: number) {
   let peak = 0
   for (let i = loop ? -length : 0; i < length; i++) {
     const t = i / length
-    const phase = loop ? cycles * t + 0.046 * Math.sin(t * Math.PI * 2) : (pitch * i / rate) * (1 - t * 0.04)
+    const phase = loop
+      ? cycles * t + 0.046 * Math.sin(t * Math.PI * 2)
+      : ((pitch * i) / rate) * (1 - t * 0.04)
     const buzz = 2 * (phase - Math.floor(phase)) - 1
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     const breath = seed / 2147483648 - 1
@@ -100,7 +102,8 @@ export function articulate(note: number, root: number) {
     const filtered = throat(input) + 1.35 * tongue(input) + 0.83 * lips(input)
     if (i < 0) continue
     const edge = Math.min(1, t * (stop ? 50 : 9), (1 - t) * 5)
-    const contour = loop ? 0.93 + 0.07 * Math.cos(2 * Math.PI * t)
+    const contour = loop
+      ? 0.93 + 0.07 * Math.cos(2 * Math.PI * t)
       : edge * (stop ? Math.exp(-3.2 * t) : 1 - 0.32 * t)
     data[i] = filtered * contour
     peak = Math.max(peak, Math.abs(data[i]!))
@@ -142,7 +145,14 @@ export function advance(cursor: number, speed: number, elapsed: number, duration
   return loop ? ((next % duration) + duration) % duration : Math.max(0, Math.min(duration, next))
 }
 
-function sing(ctx: BaseAudioContext, output: AudioNode, p: Patch, start: number, gate: number, bank: Buffers) {
+function sing(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  p: Patch,
+  start: number,
+  gate: number,
+  bank: Buffers,
+) {
   const { rise, end, level } = envelope(p, gate)
   const amp = ctx.createGain()
   const trim = ctx.createGain()
@@ -188,7 +198,7 @@ function sing(ctx: BaseAudioContext, output: AudioNode, p: Patch, start: number,
       if (!bank.loop && elapsed > 0 && ((speed > 0 && cursor >= length) || (speed < 0 && cursor <= 0))) return
       speed = next
       changed = time
-      if (speed && backwards !== (speed < 0)) {
+      if (speed && backwards !== speed < 0) {
         backwards = !backwards
         if (time === start) cursor = backwards ? last : 0
         head.splice.gain.cancelScheduledValues(time)
@@ -249,7 +259,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (!previous || p.wheel !== previous.wheel || p.resonance !== previous.resonance) {
       const { hz, q } = filterSettings(p, ctx.sampleRate)
       const gain = hz === 0 ? 0 : 10 ** (-Math.max(0, q) / 20)
-      for (const [param, value] of [[low.frequency, hz], [low.Q, q], [pad.gain, gain]] as const) {
+      for (const [param, value] of [
+        [low.frequency, hz],
+        [low.Q, q],
+        [pad.gain, gain],
+      ] as const) {
         if (previous) param.setTargetAtTime(value, now, 0.009)
         else param.value = value
       }
@@ -258,8 +272,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     // Only a press raises the counter and leaves the panel alone. A program,
     // an undo or another scene restores its saved counter silently.
     const before = previous
-    if (before && p.tap! > before.tap! &&
-      device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])) {
+    if (
+      before &&
+      p.tap! > before.tap! &&
+      device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])
+    ) {
       play(p, readCell(p, p.cursor!), root, now, 0.5)
     }
     previous = { ...p }
@@ -292,7 +309,14 @@ function sequence(notes: number[]): Patch {
 
 const initial: Patch = {
   ...sequence([40, hold, 55, 36, 60, 44, hold, 49]),
-  cursor: 0, tap: 0, bend: 1, wheel: 94, resonance: 0.28, attack: 8, release: 68, span: 1,
+  cursor: 0,
+  tap: 0,
+  bend: 1,
+  wheel: 94,
+  resonance: 0.28,
+  attack: 8,
+  release: 68,
+  span: 1,
 }
 function hidden(key: string, label: string, min: number, max: number): Dial {
   return { key, label, value: initial[key]!, min, max, step: 1, hidden: true }
@@ -306,7 +330,15 @@ export const device: Module = {
   kind: 'instrument',
   help: 'Pick a step, then give it a sound. Hold extends the previous step. Bend through zero to reverse the voices. The mod wheel opens the filter.',
   dials: [
-    { key: 'span', label: 'Step length', min: 0, max: 2, step: 1, value: initial.span!, choices: ['1/16', '1/8', '1/4'] },
+    {
+      key: 'span',
+      label: 'Step length',
+      min: 0,
+      max: 2,
+      step: 1,
+      value: initial.span!,
+      choices: ['1/16', '1/8', '1/4'],
+    },
     { key: 'bend', label: 'Pitch bend', min: -1, max: 1, step: 0.01, value: initial.bend!, unit: '×' },
     { key: 'wheel', label: 'Mod wheel', min: 0, max: 127, step: 1, value: initial.wheel! },
     { key: 'resonance', label: 'Resonance', min: 0, max: 0.99, step: 0.01, value: initial.resonance! },
@@ -318,12 +350,43 @@ export const device: Module = {
   ],
   presets: [
     { name: 'Velvet lips', patch: { ...initial } },
-    { name: 'Tap shoes', patch: { ...initial, ...sequence([61, 52, 60, rest, 63, 53, 62, 55]),
-      span: 0, attack: 2, release: 17, wheel: 121, resonance: 0.44 } },
-    { name: 'Undertow', patch: { ...initial, ...sequence([44, hold, hold, 58, 38, hold, 45, 65]),
-      span: 2, bend: -0.75, attack: 47, release: 330, wheel: 31, resonance: 0.56 } },
-    { name: 'Long breath', patch: { ...initial, ...sequence([36, hold, hold, hold, hold, hold, hold, hold]),
-      span: 2, attack: 420, release: 550, wheel: 57, resonance: 0.19 } },
+    {
+      name: 'Tap shoes',
+      patch: {
+        ...initial,
+        ...sequence([61, 52, 60, rest, 63, 53, 62, 55]),
+        span: 0,
+        attack: 2,
+        release: 17,
+        wheel: 121,
+        resonance: 0.44,
+      },
+    },
+    {
+      name: 'Undertow',
+      patch: {
+        ...initial,
+        ...sequence([44, hold, hold, 58, 38, hold, 45, 65]),
+        span: 2,
+        bend: -0.75,
+        attack: 47,
+        release: 330,
+        wheel: 31,
+        resonance: 0.56,
+      },
+    },
+    {
+      name: 'Long breath',
+      patch: {
+        ...initial,
+        ...sequence([36, hold, hold, hold, hold, hold, hold, hold]),
+        span: 2,
+        attack: 420,
+        release: 550,
+        wheel: 57,
+        resonance: 0.19,
+      },
+    },
   ],
   create,
 }

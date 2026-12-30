@@ -12,8 +12,8 @@ const riceReadout: Record<string, (n: number) => string> = {
   scan: n => Number((n / 256).toFixed(3)) + '×',
   window: n => Math.max(2, 2 * n) + ' ms',
   rate: n => Number((n / 128).toFixed(3)) + '×/grain',
-  amount: n => Math.round(100 * n / 512) + '%',
-  stereo: n => Math.round(100 * n / 512) + '%',
+  amount: n => Math.round((100 * n) / 512) + '%',
+  stereo: n => Math.round((100 * n) / 512) + '%',
 }
 
 function slider(key: string, label: string, value: number, max = 512, min = 0, step = 1, unit = ''): Dial {
@@ -27,16 +27,20 @@ const dials: Dial[] = [
   slider('window', 'Window', 384),
   slider('size', 'Grain size', 174, 500, 0, 1, ' ms'),
   slider('fade', 'Crossfade', 68, 500, 0, 1, ' ms'),
-  slider('pitch', 'Pitch', 1, 5, -3, .01, '×'),
-  slider('scatter', 'Random pitch', .08, 4, 0, .01),
+  slider('pitch', 'Pitch', 1, 5, -3, 0.01, '×'),
+  slider('scatter', 'Random pitch', 0.08, 4, 0, 0.01),
   slider('rate', 'Mod speed', 128),
   slider('low', 'Mod min', 20, 127),
   slider('high', 'Mod max', 112, 127),
   slider('amount', 'Mod amount', 220),
   slider('stereo', 'Random stereo', 394),
-  slider('wet', 'Wet grains', .9, 1, 0, .01),
-  slider('dry', 'Dry grains', 0, 1, 0, .01),
-  ...['freeze', 'mess', 'offset'].map((k, i) => ({ ...slider(k, ['Freeze', 'Mess', 'Offset'][i]!, i ? 1 : 0, 1), ...(i?{}:{choices:['Live','Frozen']}), hidden: true })),
+  slider('wet', 'Wet grains', 0.9, 1, 0, 0.01),
+  slider('dry', 'Dry grains', 0, 1, 0, 0.01),
+  ...['freeze', 'mess', 'offset'].map((k, i) => ({
+    ...slider(k, ['Freeze', 'Mess', 'Offset'][i]!, i ? 1 : 0, 1),
+    ...(i ? {} : { choices: ['Live', 'Frozen'] }),
+    hidden: true,
+  })),
   ...ricePoints.map((k, i) => ({ ...slider(k, 'Pitch point ' + (i + 1), arch[i]!, 127), hidden: true })),
 ]
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
@@ -46,14 +50,23 @@ const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 export function ricePlan(p: Patch) {
   const depth = p.mess ? (p.offset ? p.amount! / 512 : 1) : 0
   const curve = ricePoints.map(key => {
-    const level = p.low! + (p.high! - p.low!) * p[key]! / 127
-    return (level - 64) / 64 * depth
+    const level = p.low! + ((p.high! - p.low!) * p[key]!) / 127
+    return ((level - 64) / 64) * depth
   })
   return {
-    frozen: !!p.freeze, windowMs: Math.max(2, 2 * p.window!), sizeMs: p.size!, fadeMs: p.fade!,
-    grainsPerSecond: p.speed! / 8, scan: p.scan! / 256,
-    pitch: p.pitch!, scatter: p.scatter!, curve, cycles: p.rate! / 128,
-    stereo: p.stereo! / 512, wet: p.wet!, dry: p.dry!,
+    frozen: !!p.freeze,
+    windowMs: Math.max(2, 2 * p.window!),
+    sizeMs: p.size!,
+    fadeMs: p.fade!,
+    grainsPerSecond: p.speed! / 8,
+    scan: p.scan! / 256,
+    pitch: p.pitch!,
+    scatter: p.scatter!,
+    curve,
+    cycles: p.rate! / 128,
+    stereo: p.stereo! / 512,
+    wet: p.wet!,
+    dry: p.dry!,
   }
 }
 
@@ -67,14 +80,29 @@ export function riceKernel(sampleRate: number) {
   const ring = new Float32Array(Math.round(1024 * ms))
   const warmup = Math.round(18 * ms)
   const glide = 1 - Math.exp(-1 / (4 * ms))
-  const dc = 1 - Math.exp(-2 * Math.PI * 12 / sampleRate)
-  let write = 0, filled = 0, cursor = 0, clock = 1
-  let wet = 0, dry = 0, meanL = 0, meanR = 0
+  const dc = 1 - Math.exp((-2 * Math.PI * 12) / sampleRate)
+  let write = 0,
+    filled = 0,
+    cursor = 0,
+    clock = 1
+  let wet = 0,
+    dry = 0,
+    meanL = 0,
+    meanR = 0
   let seed = 0x7c341e
   // Up to 64 starts/s × 500 ms. One spare slot covers the boundary sample.
   const voices = Array.from({ length: 33 }, () => ({
-    age: 0, plain: 0, pitch: 0, position: 0, size: 0, ramp: 0, phase: 0, rate: 0,
-    left: 0, right: 0, curve: [] as number[],
+    age: 0,
+    plain: 0,
+    pitch: 0,
+    position: 0,
+    size: 0,
+    ramp: 0,
+    phase: 0,
+    rate: 0,
+    left: 0,
+    right: 0,
+    curve: [] as number[],
   }))
   let count = 0
 
@@ -103,7 +131,7 @@ export function riceKernel(sampleRate: number) {
   function launch(p: Plan) {
     if (!p.sizeMs || count === voices.length) return
     const g = voices[count++]!
-    const pan = (1 + p.stereo * random()) * Math.PI / 4
+    const pan = ((1 + p.stereo * random()) * Math.PI) / 4
     g.left = Math.cos(pan)
     g.right = Math.sin(pan)
     g.pitch = p.pitch + p.scatter * random()
@@ -142,7 +170,9 @@ export function riceKernel(sampleRate: number) {
       }
       wet += (p.wet - wet) * glide
       dry += (p.dry - dry) * glide
-      let l = 0, r = 0, weight = 0
+      let l = 0,
+        r = 0,
+        weight = 0
       for (let j = count - 1; j >= 0; j--) {
         const g = voices[j]!
         const x = g.phase * (g.curve.length - 1)
@@ -154,7 +184,7 @@ export function riceKernel(sampleRate: number) {
         g.plain = wrap(g.plain, length)
         // The dry layer follows the same granular gates and scan at unity rate.
         // Neither layer passes a copy of the live mixer bus to the return.
-        const sample = wet * read(g.age, length) + (dry > .00001 ? dry * read(g.plain, length) : 0)
+        const sample = wet * read(g.age, length) + (dry > 0.00001 ? dry * read(g.plain, length) : 0)
         g.age += moving - (g.pitch + bend)
         g.plain += moving - 1
         const edge = Math.min(g.position, g.size - 1 - g.position)
@@ -203,7 +233,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   input.channelCount = 1
   input.channelCountMode = 'explicit'
-  let last = initial, plan = ricePlan(last)
+  let last = initial,
+    plan = ricePlan(last)
   let live: AudioWorkletNode | undefined
   let script: ScriptProcessorNode | undefined
   let closed = false
@@ -217,13 +248,19 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     script.connect(output)
   }
   if ('startRendering' in ctx || !ctx.audioWorklet) offline()
-  else void install(ctx).then(() => {
-    if (closed) return
-    const node = new AudioWorkletNode(ctx, 'wf-wildrice', { outputChannelCount: [2], processorOptions: plan })
-    input.connect(node)
-    node.connect(output)
-    live = node
-  }).catch(offline)
+  else
+    void install(ctx)
+      .then(() => {
+        if (closed) return
+        const node = new AudioWorkletNode(ctx, 'wf-wildrice', {
+          outputChannelCount: [2],
+          processorOptions: plan,
+        })
+        input.connect(node)
+        node.connect(output)
+        live = node
+      })
+      .catch(offline)
 
   return {
     input,
@@ -233,7 +270,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       plan = ricePlan(p)
       live?.port.postMessage(plan)
     },
-    pulse() { /* The sample clock drives continuous capture, even between host pulses. */ },
+    pulse() {
+      /* The sample clock drives continuous capture, even between host pulses. */
+    },
     close() {
       if (closed) return
       closed = true
@@ -252,20 +291,71 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  tone: ['freeze','window', 'size', 'fade', 'scatter', 'stereo', 'wet', 'dry'],
-  id: 'wildrice', title: 'Wild Rice Cooker', kind: 'effect', patterns: true, accent: '#ffbb75',
+  tone: ['freeze', 'window', 'size', 'fade', 'scatter', 'stereo', 'wet', 'dry'],
+  id: 'wildrice',
+  title: 'Wild Rice Cooker',
+  kind: 'effect',
+  patterns: true,
+  accent: '#ffbb75',
   help: 'Tap the cooker to freeze the last window. Draw a pitch curve for each grain. Mess enables the curve and Offset scales it by Mod amount. Dry grains replay the capture at normal pitch.',
-  dials, create,
+  dials,
+  create,
   presets: [
     { name: 'Ginger steam', patch: { ...initial } },
-    { name: 'Puffed rice', patch: { ...initial, speed: 336, scan: 288, window: 100, size: 38, fade: 9,
-      pitch: 1.6, scatter: .67, stereo: 512, amount: 316, rate: 206,
-      ...shape([116, 98, 75, 57, 35, 23, 15, 8, 0]) } },
-    { name: 'Black sesame', patch: { ...initial, speed: 56, scan: 46, window: 512, size: 420, fade: 161,
-      pitch: -.67, scatter: .02, stereo: 231, amount: 172, rate: 64, dry: .2,
-      ...shape([48, 22, 16, 7, 27, 60, 100, 112, 84]) } },
-    { name: 'Sticky rice', patch: { ...initial, speed: 87, scan: 0, window: 135, size: 120, fade: 24,
-      pitch: 1, scatter: 0, dry: .28, stereo: 114, offset: 0, low: 52, high: 101, rate: 256,
-      ...shape([60, 60, 32, 32, 94, 94, 20, 20, 60]) } },
+    {
+      name: 'Puffed rice',
+      patch: {
+        ...initial,
+        speed: 336,
+        scan: 288,
+        window: 100,
+        size: 38,
+        fade: 9,
+        pitch: 1.6,
+        scatter: 0.67,
+        stereo: 512,
+        amount: 316,
+        rate: 206,
+        ...shape([116, 98, 75, 57, 35, 23, 15, 8, 0]),
+      },
+    },
+    {
+      name: 'Black sesame',
+      patch: {
+        ...initial,
+        speed: 56,
+        scan: 46,
+        window: 512,
+        size: 420,
+        fade: 161,
+        pitch: -0.67,
+        scatter: 0.02,
+        stereo: 231,
+        amount: 172,
+        rate: 64,
+        dry: 0.2,
+        ...shape([48, 22, 16, 7, 27, 60, 100, 112, 84]),
+      },
+    },
+    {
+      name: 'Sticky rice',
+      patch: {
+        ...initial,
+        speed: 87,
+        scan: 0,
+        window: 135,
+        size: 120,
+        fade: 24,
+        pitch: 1,
+        scatter: 0,
+        dry: 0.28,
+        stereo: 114,
+        offset: 0,
+        low: 52,
+        high: 101,
+        rate: 256,
+        ...shape([60, 60, 32, 32, 94, 94, 20, 20, 60]),
+      },
+    },
   ],
 }

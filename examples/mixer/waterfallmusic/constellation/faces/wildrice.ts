@@ -3,16 +3,21 @@ import { html, svg } from 'lit'
 import { ricePlan, ricePoints } from '@waterfallmusic/sdk/constellation/wildrice'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
-const ink = '#392727', butter = '#fff1c8'
+const ink = '#392727',
+  butter = '#fff1c8'
 const spark = 'M0 -8Q1 -1 6 0Q1 1 0 8Q-1 1 -6 0Q-1 -1 0 -8'
-const cap = 'border:1px solid #3f251e;border-radius:7px;box-shadow:inset 0 2px #fff8,0 3px #482c24,0 4px 3px #291f1b99'
+const cap =
+  'border:1px solid #3f251e;border-radius:7px;box-shadow:inset 0 2px #fff8,0 3px #482c24,0 4px 3px #291f1b99'
 
 function flower(x: number, flip: number) {
   return svg`<g transform="translate(${x} 116) scale(${flip} 1)">
     <path d="M-13 16Q-1 22 0 4Q4 17 13 14Q7 24 0 18Q-10 26 -13 16" fill="#2b796b"/>
     <path d="M-10 12Q-19 8 -15 1Q-6 1 -10 12M6 10Q3 2 12 0Q15 7 6 10" fill="#60a789"/>
-    ${Array.from({ length: 6 }, (_, i) => svg`<ellipse rx="3.1" ry="5.7" cy="-6"
-      transform="rotate(${i * 60 + 10})" fill=${i % 2 ? '#bd402b' : '#f57331'}/>`)}
+    ${Array.from(
+      { length: 6 },
+      (_, i) => svg`<ellipse rx="3.1" ry="5.7" cy="-6"
+      transform="rotate(${i * 60 + 10})" fill=${i % 2 ? '#bd402b' : '#f57331'}/>`,
+    )}
     <circle r="4.1" fill="#ffa836" stroke=${butter}/>
   </g>`
 }
@@ -52,21 +57,29 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
         <path d=${spark} transform="translate(39 16) scale(.7)"/>
         <circle cx="31" cy="36" r="2"/><circle cx="173" cy="43" r="1.8"/>
       </g>
-      ${hold ? svg`<g fill="#adfcff">
-        ${[54, 104, 148].map((x, i) => svg`<path transform="translate(${x} ${i === 1 ? 16 : 28})"
-          d="M-9 0H9M-4 -8L4 8M-4 8L4 -8" stroke="#adfcff" stroke-width="2" stroke-linecap="round"/>`)}
-      </g>` : svg`<g fill="#fff8d7" stroke-linecap="round">
-        ${[58, 103, 146].map((x, i) => svg`<path transform="translate(${x} ${i === 1 ? 29 : 49})"
+      ${
+        hold
+          ? svg`<g fill="#adfcff">
+        ${[54, 104, 148].map(
+          (x, i) => svg`<path transform="translate(${x} ${i === 1 ? 16 : 28})"
+          d="M-9 0H9M-4 -8L4 8M-4 8L4 -8" stroke="#adfcff" stroke-width="2" stroke-linecap="round"/>`,
+        )}
+      </g>`
+          : svg`<g fill="#fff8d7" stroke-linecap="round">
+        ${[58, 103, 146].map(
+          (x, i) => svg`<path transform="translate(${x} ${i === 1 ? 29 : 49})"
           fill="none" opacity=".42" stroke="#fff5cc" stroke-width="4"
-          d="M0 0c-10 -11 13 -14 3 -25"/>`)}
+          d="M0 0c-10 -11 13 -14 3 -25"/>`,
+        )}
         ${Array.from({ length: 18 }, (_, i) => {
-          const t = (i * .382 + tick * .21) % 1
+          const t = (i * 0.382 + tick * 0.21) % 1
           const x = [58, 103, 146][i % 3]! + Math.sin(8 * t + i * 2) * 10
           const y = (i % 3 === 1 ? 36 : 55) - t * 45
           return svg`<ellipse rx="2.5" ry="5" transform="translate(${x} ${y}) rotate(${i * 103 + t * 140})"
             opacity=${1 - t}/>`
         })}
-      </g>`}
+      </g>`
+      }
       <g stroke=${ink} stroke-linejoin="round" stroke-width="3">
         <path d="M46 138l4 17h16l5 -17M137 138l5 17h16l4 -17" fill="#55403a"/>
         <path d="M38 77H14Q5 77 9 87L16 99Q19 102 35 102M170 77h24Q203 77 199 87L192 99Q189 102 173 102"
@@ -97,7 +110,7 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
 }
 
 const pointX = (index: number) => 18 + 36 * index
-const pointY = (value: number) => 112 - 98 * value / 127
+const pointY = (value: number) => 112 - (98 * value) / 127
 const bounded = (value: number) => Math.max(0, Math.min(127, Math.round(value)))
 
 function graph({ patch: p, change }: Face) {
@@ -112,17 +125,18 @@ function graph({ patch: p, change }: Face) {
       if (event.button !== 0 || !event.isPrimary) return
       panel.setPointerCapture(event.pointerId)
     } else if (!panel.hasPointerCapture(event.pointerId)) return
-    const x = (event.clientX - rect.left) * 324 / rect.width
-    const y = (event.clientY - rect.top) * 146 / rect.height
+    const x = ((event.clientX - rect.left) * 324) / rect.width
+    const y = ((event.clientY - rect.top) * 146) / rect.height
     const i = Math.max(0, Math.min(points.length - 1, Math.round((x - 18) / 36)))
-    const v = bounded((112 - y) * 127 / 98)
+    const v = bounded(((112 - y) * 127) / 98)
     const values: Face['patch'] = { [ricePoints[i]!]: v }
     // Pointer events can be further apart than two handles during a quick swipe.
-    const last = Number(panel.dataset.index), from = Number(panel.dataset.value)
+    const last = Number(panel.dataset.index),
+      from = Number(panel.dataset.value)
     if (!start && Number.isFinite(last) && last !== i) {
       for (let k = 1; k < Math.abs(i - last); k++) {
         const key = ricePoints[last + k * Math.sign(i - last)]!
-        values[key] = bounded(from + (v - from) * k / Math.abs(i - last))
+        values[key] = bounded(from + ((v - from) * k) / Math.abs(i - last))
       }
     }
     panel.dataset.index = String(i)
@@ -131,10 +145,17 @@ function graph({ patch: p, change }: Face) {
   }
 
   function keydown(event: KeyboardEvent, i: number) {
-    const v = points[i]!, step = event.shiftKey ? 8 : 1
+    const v = points[i]!,
+      step = event.shiftKey ? 8 : 1
     const keys: Record<string, number> = {
-      ArrowUp: v + step, ArrowDown: v - step, ArrowLeft: v - step, ArrowRight: v + step,
-      PageUp: v + 16, PageDown: v - 16, Home: 0, End: 127,
+      ArrowUp: v + step,
+      ArrowDown: v - step,
+      ArrowLeft: v - step,
+      ArrowRight: v + step,
+      PageUp: v + 16,
+      PageDown: v - 16,
+      Home: 0,
+      End: 127,
     }
     if (!Object.hasOwn(keys, event.key)) return
     event.preventDefault()
@@ -153,16 +174,23 @@ function graph({ patch: p, change }: Face) {
         <stop offset="1" stop-color="#ffe990" stop-opacity=".04"/>
       </linearGradient>
     </defs>
-    ${Array.from({ length: 17 }, (_, i) => svg`<path d="M${18 + i * 18} 8v108"
-      stroke="#c4eecc" opacity=${i % 2 ? .08 : .24}/>`)}
-    ${Array.from({ length: 5 }, (_, i) => svg`<path d="M9 ${14 + i * 24.5}h306"
-      stroke="#c4eecc" opacity=${i === 2 ? .46 : .18} stroke-dasharray=${i === 2 ? '5 4' : 'none'}/>`)}
-    <g opacity=${p.mess ? 1 : .38}>
+    ${Array.from(
+      { length: 17 },
+      (_, i) => svg`<path d="M${18 + i * 18} 8v108"
+      stroke="#c4eecc" opacity=${i % 2 ? 0.08 : 0.24}/>`,
+    )}
+    ${Array.from(
+      { length: 5 },
+      (_, i) => svg`<path d="M9 ${14 + i * 24.5}h306"
+      stroke="#c4eecc" opacity=${i === 2 ? 0.46 : 0.18} stroke-dasharray=${i === 2 ? '5 4' : 'none'}/>`,
+    )}
+    <g opacity=${p.mess ? 1 : 0.38}>
       <path d="M${trace}L306 116H18Z" fill="url(#riceGlow)"/>
       <path d="M${trace}" stroke="#ff9c38" stroke-width="8" stroke-linejoin="round" opacity=".22" fill="none"/>
       <path d="M${trace}" stroke="#ffbd55" stroke-width="3" stroke-linejoin="round" fill="none"/>
     </g>
-    ${points.map((v, i) => svg`<g role="slider" tabindex="0" aria-label=${'Pitch point ' + (i + 1)}
+    ${points.map(
+      (v, i) => svg`<g role="slider" tabindex="0" aria-label=${'Pitch point ' + (i + 1)}
       aria-orientation="vertical" aria-valuemin="0" aria-valuemax="127" aria-valuenow=${v}
       @keydown=${focusedKey((event: KeyboardEvent) => keydown(event, i))} style="outline-offset:-2px">
       <title>Pitch point ${i + 1} · ${v}</title>
@@ -171,7 +199,8 @@ function graph({ patch: p, change }: Face) {
         fill=${p.mess ? butter : '#b1c8b6'} stroke="#342818" stroke-width="1.6"/>
       <text x=${pointX(i)} y="137" fill="#c5f2d7" text-anchor="middle"
         style="font:700 clamp(14px,22px - 1.2cqi,18px) monospace">${v}</text>
-    </g>`)}
+    </g>`,
+    )}
   </svg>`
 }
 

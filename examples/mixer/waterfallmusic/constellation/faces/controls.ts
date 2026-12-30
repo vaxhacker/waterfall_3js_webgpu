@@ -1,4 +1,8 @@
-import { deviceDefaults, deviceProgram, type DeviceDefinition } from '@waterfallmusic/sdk/constellation/parameters'
+import {
+  deviceDefaults,
+  deviceProgram,
+  type DeviceDefinition,
+} from '@waterfallmusic/sdk/constellation/parameters'
 import { css, html } from 'lit'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 
