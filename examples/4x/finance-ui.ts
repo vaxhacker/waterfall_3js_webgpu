@@ -66,7 +66,7 @@ type Pair = [string, number | string]
 export function figures(...items: Pair[]) {
   return html`<div class="figures">${items.map(
     ([label, value]) => html`<div>
-    <small>${label}</small><b>${typeof value === 'number' ? fmt(value) : value}</b></div>`,
+    <small>${label}</small><b class=${String(value).startsWith('-') ? 'loss' : ''}>${typeof value === 'number' ? fmt(value) : value}</b></div>`,
   )}</div>`
 }
 

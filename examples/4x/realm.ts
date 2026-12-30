@@ -165,7 +165,7 @@ export function realmApp(d: Desk): DesktopApp {
         <div class="ticker"><h2>${p.name}</h2><strong>${f.name}</strong></div>
         <small>${p.climate} · ${f.species} · ${c.comfort}% habitability · ${p.focus}</small>
         <div class="card">
-          <div class="ticker"><h3>${p.population} pops · ${signed(a.growth)} next month</h3><small>${w.employed} working</small></div>
+          <div class="ticker"><h3>${p.population} pops · ${a.growth === 0 ? 'stable' : signed(a.growth) + ' / mo'}</h3><small>${w.employed} working</small></div>
           ${figures(['Credits / mo', signed(a.credits)], ['Ore / mo', signed(a.ore)], ['Science / mo', signed(a.science)])}
           ${warnings.length ? html`<small class="danger">${warnings.join(' ')}</small>` : null}
         </div>
