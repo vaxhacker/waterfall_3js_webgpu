@@ -61,6 +61,7 @@ export const deviceChecks = {
   plumbline: () => import('./plumbline.mjs'),
   rucksack: () => import('./rucksack.mjs'),
   tidegate: () => import('./tidegate.mjs'),
+  fingerpier: () => import('./fingerpier.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
