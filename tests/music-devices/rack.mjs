@@ -42,6 +42,7 @@ export const deviceChecks = {
   strataforge: () => import('./strataforge.mjs'),
   vitreous: () => import('./vitreous.mjs'),
   cracklebank: () => import('./cracklebank.mjs'),
+  sluicebeat: () => import('./sluicebeat.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
