@@ -56,6 +56,9 @@ export interface ShapeInfo extends Shape {
   start: { u: number; v: number };
   /** Name of the second number in the tray, where the shape uses one. */
   mName: string;
+  /** How many waves the surface can have over the whole of each coordinate, where it has more than the
+   *  shapes themselves (a morph with ripples, say). Measuring takes steps small enough for them. */
+  detail?: { u: number; v: number };
   /** +1 if (d point/du) × (d point/dv) points out of the shape (or up for a flat one), else -1. */
   outward: 1 | -1;
 }

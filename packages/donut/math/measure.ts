@@ -6,6 +6,7 @@ import { pitsOf, roundFlips, SHAPES, wrapPosition, type ShapeInfo } from '@water
 import { storedPair, type Term } from '@waterfallsim/donut/math/sum';
 import { turnAlong, cyclesAlong, POSITIONS_CEILING } from '@waterfallsim/donut/math/analyse';
 import { POSITIONS_PER_CYCLE } from '@waterfallsim/donut/math/limits';
+import { rayEnd } from '@waterfallsim/donut/math/ray';
 import { ringCentre, spreadNow, spreadGNow, spreadOffsets, dirOf, shortWay } from '@waterfallsim/donut/math/rings';
 
 export interface UV { u: number; v: number }
@@ -351,74 +352,9 @@ export function smallCircle(shape: ShapeInfo, at: UV, size: number, steps = 720)
 export function circlePoint(shape: ShapeInfo, at: UV, size: number, f: number): UV {
   const t = 2 * Math.PI * f;
   const c = Math.cos(t), s = Math.sin(t);
-  // A morph keeps the family of its first shape, but no longer its size or its joins.
-  const own = SHAPES[shape.id];
-  if (own.point === shape.point) return offsetPoint(shape, at, size, c, s);
-  return morphedPoint(shape, own, at, size, c, s);
-}
-
-/** How finely a ray of the circle is followed over a morphing surface. */
-const RAY_STEPS = 5;
-
-/** The last position's own directions, shared by every angle of one circle. */
-let lastFrame: { shape: ShapeInfo; u: number; v: number; size: number; here: readonly number[]; e: number; n: number; shear: number } | undefined;
-
-/** The circle on a morphing surface: a ray leaves the position at each angle, true on the surface
- *  there, and ends where its length on the surface is `size`, or at an edge of the surface. */
-function morphedPoint(shape: ShapeInfo, own: ShapeInfo, at: UV, size: number, c: number, s: number): UV {
-  const move = (x: number, y: number): UV => {
-    const r = Math.hypot(x, y);
-    const p = r === 0 ? { ...at } : offsetPoint(own, at, r, x / r, y / r);
-    for (const k of ['u', 'v'] as const) {
-      const now = shape[k];
-      if (now.wraps) continue;
-      // An open seam is an edge. Stay on the side the position is on.
-      const native = own[k];
-      const q = native.wraps ? at[k] + shortWay(p[k] - at[k]) : p[k];
-      p[k] = clamp(q, now.min, now.max);
-    }
-    return p;
-  };
-  const place = (p: UV) => {
-    const q = wrapPosition(shape, p);
-    return shape.point(q.u, q.v);
-  };
-  const spot = (x: number, y: number) => place(move(x, y));
-  const onEdge = (p: UV) => (['u', 'v'] as const).some((k) => !shape[k].wraps && (p[k] <= shape[k].min || p[k] >= shape[k].max));
-  const apart = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
-  let frame = lastFrame;
-  if (!frame || frame.shape !== shape || frame.u !== at.u || frame.v !== at.v || frame.size !== size) {
-    // The two tangents along the first shape's own east and north. At an edge only one side can move.
-    const h = size * 1e-3, here = spot(0, 0);
-    const tangent = (x: number, y: number) => {
-      const p = spot(x * h, y * h), q = spot(-x * h, -y * h);
-      const span = Number(apart(p, here) > 0) + Number(apart(q, here) > 0);
-      return [0, 1, 2].map((k) => (p[k]! - q[k]!) / (Math.max(1, span) * h));
-    };
-    const E = tangent(1, 0), N = tangent(0, 1);
-    const inner = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
-    // Where a direction has collapsed to a point, keep it to at least a twentieth, as on the horn torus.
-    const e = Math.max(0.05, Math.sqrt(inner(E, E)));
-    const shear = inner(E, N) / e;
-    const n = Math.max(0.05, Math.sqrt(Math.max(0, inner(N, N) - shear * shear)));
-    lastFrame = frame = { shape, u: at.u, v: at.v, size, here, e, n, shear };
-  }
-  const { here, e, n, shear } = frame;
-  const y = s / n, x = (c - y * shear) / e;
-  let from = here, left = size, r = 0, speed = 1;
-  for (let i = 0; i < 2 * RAY_STEPS && left > size * 1e-9; i++) {
-    const step = Math.min(size / RAY_STEPS, left) / speed;
-    const next = move((r + step) * x, (r + step) * y);
-    // Past an edge the ray keeps its last speed, so the circle follows the edge without a jump.
-    if (onEdge(next)) { r += left / speed; break; }
-    const to = place(next), d = apart(from, to);
-    if (d >= left) { r += (step * left) / d; break; }
-    r += step;
-    left -= d;
-    from = to;
-    speed = clamp(d / step, 0.05, 20);
-  }
-  return move(r * x, r * y);
+  // A morph keeps the family of its first shape, but no longer its size or its joins. Its rays are
+  // followed over the surface as it is now.
+  return SHAPES[shape.id].point === shape.point ? offsetPoint(shape, at, size, c, s) : rayEnd(shape, at, size, c, s);
 }
 
 /** The position `size` away on one of the shapes themselves, c east and s north. */

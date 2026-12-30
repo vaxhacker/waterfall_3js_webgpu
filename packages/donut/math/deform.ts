@@ -109,6 +109,17 @@ export function morphPoint(m:ShapeTransition,p:UV):[number,number,number] {
   return deformXYZ(style,unit.u,unit.v,localMix(style,t,unit.u,unit.v),...a,...b)
 }
 
+/** The most waves a morph can put over the whole of each coordinate. A front that runs over the surface
+ * counts by how steep it is. */
+function waviness(style:MorphStyle) {
+  const steep = style.front==='Together' ? 0 : 1/(1-style.delay/100)
+  const [u,v] = {
+    Together:[0,0],'Along U':[1,0],'Along V':[0,1],Diagonal:[.5,.5],'From center':[1.5,1.5],'From edges':[1.5,1.5],
+    Wave:[Math.PI*style.waves,0],
+  }[style.front] as [number,number]
+  return {u:3+(style.ripple?style.waves:0)+steep*u,v:3+Math.abs(style.twist)/360+steep*v}
+}
+
 /** Only identify edges when both surfaces and the deformation agree.
  * An opening seam remains two distinct edges for picking and measuring. */
 export function transitionChart(m:ShapeTransition): ShapeInfo {
@@ -122,5 +133,5 @@ export function transitionChart(m:ShapeTransition): ShapeInfo {
   const wrapsU = a.u.wraps && (swap?b.v:b.u).wraps && !alongU && (!strip || mirror)
   const wrapsV = a.v.wraps && (swap?b.u:b.v).wraps && !alongV && !style.twist && !strip
   return {...a, family:a.family==='strip' && !wrapsU?'tube':a.family,
-    u:{...a.u,wraps:wrapsU},v:{...a.v,wraps:wrapsV},point:(u,v)=>morphPoint(m,{u,v})}
+    u:{...a.u,wraps:wrapsU},v:{...a.v,wraps:wrapsV},detail:waviness(style),point:(u,v)=>morphPoint(m,{u,v})}
 }

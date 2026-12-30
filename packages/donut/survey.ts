@@ -38,8 +38,8 @@ export function compassPoint(s: Scene, degrees: number) {
 export function arcRoute(s: Scene, full = false, segments = 512) {
   if (!Number.isInteger(segments) || segments < 2 || segments > 65536) throw RangeError('Invalid arc resolution')
   const sweep = full ? 360 : s.arcSweep
-  const routeAt = (f:number) => compassPoint(s,s.arcStart+f*sweep)
   const sh = sceneShape(s)
+  const routeAt = (f:number) => circlePoint(sh,s.probe,s.loopSize,(s.arcStart+f*sweep)/360)
   const pointAt = (f:number) => wrapPosition(sh,routeAt(f))
   return { routeAt,pointAt,points:Array.from({length:segments+1},(_,i) => routeAt(i/segments)) }
 }
