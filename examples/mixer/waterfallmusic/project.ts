@@ -1,3 +1,4 @@
+import { connectWaves } from '@waterfallmusic/sdk/devices/one-state'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { InstrumentInputs } from '@waterfallmusic/sdk/gates'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
@@ -161,6 +162,7 @@ export class MusicProject extends EventTarget {
   }
   readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24M(() => this.settings.audioSwing)
+  private readonly disconnectWaves = connectWaves(this.sequence)
   readonly sampler = new MidiSampler()
   readonly receiver = new Wf33Receiver(this.sequence)
   readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))
@@ -331,6 +333,7 @@ export class MusicProject extends EventTarget {
     }
   }
   close() {
+    this.disconnectWaves()
     this.sequence.removeEventListener('change', this.changed)
     this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)

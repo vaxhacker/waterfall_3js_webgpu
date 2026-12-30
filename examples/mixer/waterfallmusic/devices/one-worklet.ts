@@ -1,0 +1,48 @@
+import { Reader } from '@waterfallmusic/sdk/devices/one-engine'
+import type { PreviewMessage } from '@waterfallmusic/sdk/devices/one-preview'
+
+declare const sampleRate: number
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort
+}
+declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void
+
+if (typeof AudioWorkletProcessor !== 'undefined') {
+  class OneWaveProcessor extends AudioWorkletProcessor {
+    private reader: Reader | undefined
+    private revision = 0
+    private count = 0
+
+    constructor() {
+      super()
+      this.port.onmessage = ({ data }: MessageEvent<PreviewMessage>) => {
+        if (data.type !== 'load') {
+          this.reader?.receive(data)
+          return
+        }
+        const audio = data.audio ?? this.reader?.audio
+        if (!audio) return
+        this.revision = data.revision
+        this.count = 0
+        this.reader = new Reader(sampleRate, data.concertA)
+        this.reader.receive({ type: 'load', audio, bank: data.bank, s: data.s })
+        // Restore the current controls before the next strike, even on the first gesture.
+        this.reader.receive(data.expression)
+      }
+    }
+
+    process(_inputs: Float32Array[][], outputs: [[Float32Array, Float32Array]]) {
+      if (!this.reader) return true
+      const [left, right] = outputs[0]
+      this.reader.render(left, right)
+      const count = this.reader.voices.length
+      if (count !== this.count) {
+        this.count = count
+        this.port.postMessage({ revision: this.revision, count })
+      }
+      return true
+    }
+  }
+
+  registerProcessor('one-wave', OneWaveProcessor)
+}

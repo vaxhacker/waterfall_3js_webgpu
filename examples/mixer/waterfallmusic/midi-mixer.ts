@@ -1,3 +1,4 @@
+import { localWavesAvailable } from '@waterfallmusic/sdk/devices/one-assets'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
@@ -205,7 +206,7 @@ export class MidiChannelMixer extends SequencePanel {
     const chain = this.sequence.chain(n)
     const order = chain.order
     const available = [...devices, ...deviceBank.keys()]
-      .filter(id => !order.includes(id))
+      .filter(id => !order.includes(id) && (id !== 'onewave' || localWavesAvailable()))
       .map(id => {
         const d = deviceBank.get(id)
         return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'MIDI' }
@@ -261,7 +262,7 @@ export class MidiChannelMixer extends SequencePanel {
           <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
           <div class="face" ?data-off=${off}>
           ${toggleButton({ text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off }, () => this.sequence.editChain(n, { bypass: id, off: !off }))}
-          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now) : spec.fields.map(field => this.control(n, chain, field))}
+          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, project?.receiver.tuning, this.input) : spec.fields.map(field => this.control(n, chain, field))}
           </div>
         </rack-device>`
               },

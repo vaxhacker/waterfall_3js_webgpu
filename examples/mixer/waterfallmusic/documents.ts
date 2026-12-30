@@ -1,3 +1,4 @@
+import { initialWave, originalWaveKeys } from '@waterfallmusic/sdk/devices/one-model'
 import { checkDestination, type AudioDestination } from '@waterfallmusic/sdk/project'
 import {
   type MidiChain,
@@ -160,7 +161,12 @@ function readSong(text: string) {
   }
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
-    sequence.setChain(n, song.chains[n - 1]!)
+    const chain = song.chains[n - 1]!
+    // Older One Wave patches ended at pan. Upgrade complete legacy patches
+    // only, leaving the normal strict checks in place for other documents.
+    const wave = chain?.patches?.onewave
+    if (wave && fields(wave, originalWaveKeys)) Object.assign(wave, { ...initialWave, ...wave })
+    sequence.setChain(n, chain)
     checkDestination(song.audioTo[n - 1]!)
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
@@ -250,6 +256,7 @@ export class MusicDocuments extends EventTarget {
     const previous = JSON.stringify(current)
     checkSize(previous)
     const { project, transport } = this
+    project.sampler.cancelPendingLoads()
     transport.stop()
     project.batch(() => {
       project.hold({})

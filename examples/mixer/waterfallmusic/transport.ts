@@ -1,3 +1,4 @@
+import { prepareWaves, stopWaves } from '@waterfallmusic/sdk/devices/one-state'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
@@ -119,6 +120,7 @@ export class MusicTransport extends EventTarget {
   private voices: ReturnType<typeof clips> | undefined
   private span: number
   private readonly beforePreview = () => {
+    stopWaves(this.project.sequence)
     this.project.sampler.stopAudition()
     if (this.playing || this.starting) this.halt(0, false)
   }
@@ -136,6 +138,7 @@ export class MusicTransport extends EventTarget {
     project.clips.events.addEventListener('preview', this.beforePreview)
     project.clips.events.addEventListener('clips-change', this.clipsChanged)
     project.sequence.addEventListener('change', this.invalidateNotes)
+    project.sequence.addEventListener('wave-ready', this.waveReady)
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
   }
@@ -197,6 +200,10 @@ export class MusicTransport extends EventTarget {
   private notify() {
     this.dispatchEvent(new Event('change'))
   }
+  private waveReady = () => {
+    this.invalidateNotes()
+    this.edited()
+  }
   private edited = () => {
     const tempo = this.project.sequence.tempo
     if (this.tempo !== tempo || this.span !== this.project.sequence.seconds) {
@@ -254,6 +261,7 @@ export class MusicTransport extends EventTarget {
   }
   async play() {
     if (this.closed || this.playing || this.starting) return
+    stopWaves(this.project.sequence)
     this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = 0
     if (this.project.clips.playbackContext())
@@ -265,7 +273,7 @@ export class MusicTransport extends EventTarget {
     this.notify()
     if (ticket !== this.ticket) return
     try {
-      await audio.resume()
+      await Promise.all([audio.resume(), prepareWaves(this.project.sequence)])
       if (ticket !== this.ticket) return
       const ctx = audio.context!
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
@@ -328,6 +336,7 @@ export class MusicTransport extends EventTarget {
   }
   pause = () => this.halt(this.position, true)
   stop = () => {
+    stopWaves(this.project.sequence)
     this.project.sampler.stopAudition()
     this.project.clips.events.dispatchEvent(new Event('stop-preview'))
     this.project.clips.stop()
@@ -347,6 +356,7 @@ export class MusicTransport extends EventTarget {
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
+    this.project.sequence.removeEventListener('wave-ready', this.waveReady)
     this.project.sampler.removeEventListener('change', this.invalidateNotes)
     this.project.removeEventListener('change', this.edited)
   }
@@ -385,6 +395,7 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   let releaseParts: (() => void) | undefined
   let release: ReturnType<typeof clips> | undefined
   try {
+    await prepareWaves(sequence)
     update()
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
     releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)

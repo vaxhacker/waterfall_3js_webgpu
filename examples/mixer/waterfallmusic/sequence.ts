@@ -167,6 +167,7 @@ export class StepSequence extends EventTarget {
     this.bpm = source.bpm
     this.span = source.span
     this.held.clear()
+    this.dispatchEvent(new Event('song-replaced'))
     this.changed()
   }
   clock(tempo: number, length = this.span) {
@@ -196,11 +197,13 @@ export class StepSequence extends EventTarget {
   }
   setChain(n: number, chain: MidiChain) {
     this.chains[address(n)] = readMidiChain(chain)
+    this.dispatchEvent(new CustomEvent('chain-edited', { detail: n }))
     this.changed()
   }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
     this.chains[i] = editMidiChain(this.chains[i]!, edit)
+    this.dispatchEvent(new CustomEvent('chain-edited', { detail: n }))
     this.changed()
   }
   effects(n: number): MidiEffects {

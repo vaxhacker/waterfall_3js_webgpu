@@ -1,7 +1,9 @@
+import { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
+import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
-const installed: Device[] = []
+const installed: Device[] = [oneWave]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
 
@@ -23,6 +25,10 @@ export function patchFor(d: Device, values: Patch): Patch {
     )
       throw RangeError(d.title + ' · ' + key)
     full[key] = value
+  }
+  if (d === oneWave) {
+    const checked = normalizeWave(full)
+    if (Object.keys(full).some(k => full[k] !== checked[k])) throw RangeError('Invalid One Wave patch')
   }
   return full
 }

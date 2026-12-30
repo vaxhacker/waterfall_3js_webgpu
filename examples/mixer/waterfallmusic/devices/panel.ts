@@ -1,3 +1,4 @@
+import '@waterfallmusic/sdk/devices/one-panel'
 import { html, svg } from 'lit'
 import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
 import { defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
@@ -13,7 +14,11 @@ export function devicePanel(
   tick: number,
   patch: Patch,
   now: () => number,
+  concertA = 440,
+  input?: import('@waterfallsim/studio/controls/midi-input').MidiInputs,
 ) {
+  if (d.id === 'onewave')
+    return html`<one-wave-panel .input=${input} .tempo=${sequence.tempo} .sequence=${sequence} .channel=${n} .concertA=${concertA}></one-wave-panel>`
   const change = (values: Patch, expected?: Patch) => {
     const chain = sequence.chain(n)
     if (!chain.order.includes(d.id)) return
