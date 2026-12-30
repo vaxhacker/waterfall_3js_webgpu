@@ -1,4 +1,5 @@
-import type { Device, Face } from '@waterfallmusic/sdk/devices/types'
+import { padField, padSettings, plain, PadVoice, response } from '@waterfallmusic/sdk/devices/pad-voice'
+import type { Device, Face, AudioFrame, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const names = ['Ruby Dub', 'Miami Laser', 'FM Arcade']
 const labels = [
@@ -59,8 +60,6 @@ const labels = [
 ]
 export const id = 'legowelt'
 const first = 36
-export const isHat = (note: number) => note === 40 || note === 41
-const rows = [12, 8, 4, 0].flatMap(start => [start, start + 1, start + 2, start + 3])
 
 // The local edition supplies PCM in preset order before loading the app.
 // The published desk has no recordings, no network request and no empty insert.
@@ -87,54 +86,99 @@ function recordings(): AudioBuffer[] | undefined {
   })
 }
 
-function waveform(buffer: AudioBuffer) {
-  const data = buffer.getChannelData(0)
-  const peaks = Array<number>(84).fill(0)
-  for (let i = 0; i < data.length; i++) {
-    const x = Math.floor((i * peaks.length) / data.length)
-    peaks[x] = Math.max(peaks[x]!, Math.abs(data[i]!))
-  }
-  const scale = 14 / Math.max(...peaks, 0.001)
-  return peaks.map((v, i) => `M${i * 2} ${15 - v * scale}v${1 + v * scale * 2}`).join('')
+const samples = recordings()
+
+export function channels(sound: AudioBuffer) {
+  return Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i))
+}
+export function padSound(preset: number, note: number) {
+  if (!Number.isInteger(note) || note < first || note >= first + 16) return
+  return samples?.[16 * preset + note - first]
 }
 
-const samples = recordings()
-const waves = samples?.map(waveform)
-
-function face({ html, patch, change, channel, notes, now }: Face) {
-  const index = patch.preset!
-  const time = now?.() ?? -1
-  return html`<section class="legowelt" aria-label="Legowelt pads">
-    <label>Preset
-      <select aria-label="Preset" @change=${(e: Event) => change({ preset: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
-        ${names.map((name, i) => html`<option .selected=${i === index}>${name}</option>`)}
-      </select>
-    </label>
-    <div class="rubber">
-      ${rows.map(i => {
-        const note = first + i
-        const label = labels[index]![i]!
-        const playing = notes.some(hit => hit.note === note && hit.at <= time && hit.at + 0.65 > time)
-        const strike = (event: Event) => {
-          const pad = event.currentTarget as HTMLButtonElement
-          pad.dispatchEvent(
-            new CustomEvent('kit-strike', { bubbles: true, composed: true, detail: { channel, note } }),
-          )
+function renderPads(sounds: readonly AudioBuffer[], patch: Patch, frame: AudioFrame) {
+  const { rate, tempo, left, right, opening } = frame
+  const frames = (rate * 15) / tempo
+  const turns = new Uint32Array(16)
+  const settings = Array.from({ length: 16 }, (_, i) => padSettings(patch, 16 * patch.preset! + i))
+  const hits = frame.notes.flatMap(hit => {
+    const i = hit.note - first
+    const p = settings[i]
+    if (!p || !response(p, hit.velocity)) return []
+    const start = Math.round(hit.at * frames)
+    return [
+      {
+        hit,
+        i,
+        p,
+        start,
+        turn: turns[i]!++,
+        end: Math.max(1, Math.round((hit.at + hit.length) * frames) - start),
+      },
+    ]
+  })
+  const a = new Float32Array(512),
+    b = new Float32Array(512)
+  for (const [index, { hit, i, p, start, turn, end }] of hits.entries()) {
+    const sound = sounds[16 * patch.preset! + i]!
+    const audio = channels(sound)
+    const raw = plain(p)
+    let count = 0
+    let max = (opening ? 2 : 1) * left.length - start
+    for (let j = index + 1; j < hits.length * (opening ? 2 : 1); j++) {
+      const other = hits[j % hits.length]!
+      if ((p.group && p.group === other.p.group) || (other.i === i && ++count >= p.voices!)) {
+        max = Math.min(max, other.start + (j >= hits.length ? left.length : 0) - start)
+        break
+      }
+    }
+    const voice = raw
+      ? undefined
+      : new PadVoice(rate, {
+          audio,
+          patch: p,
+          note: hit.note,
+          velocity: hit.velocity,
+          turn,
+          tempo,
+          root: frame.root,
+          hit,
+          frames: end,
+        })
+    const gain = hit.velocity / 127
+    if (raw) max = Math.min(max, Math.ceil((sound.length * rate) / sound.sampleRate))
+    let cursor = 0,
+      cc = 0
+    const wheel = voice ? (frame.controls ?? []).filter(c => c.cc === 1) : []
+    while (cursor < max && (!voice || voice.active)) {
+      const at = start + cursor
+      while (cc < wheel.length && Math.round(wheel[cc]!.at * frames) <= at) {
+        voice!.message({ type: 'expression', wheel: (wheel[cc++]!.value * 100) / 127, bend: 0, pressure: 0 })
+      }
+      if (cursor === end) voice?.message({ type: 'up' })
+      const size = Math.min(
+        a.length,
+        max - cursor,
+        cursor < end ? end - cursor : Infinity,
+        cc < wheel.length ? Math.round(wheel[cc]!.at * frames) - at : Infinity,
+      )
+      if (voice) voice.render(a.subarray(0, size), b.subarray(0, size))
+      for (let j = 0; j < size; j++) {
+        const k = Math.floor(((cursor + j) * sound.sampleRate) / rate)
+        const l = voice ? a[j]! : audio[0]![k]! * gain
+        const r = voice ? b[j]! : (audio[1] ?? audio[0]!)[k]! * gain
+        const sample = at + j
+        if (opening && sample < left.length) {
+          opening.left[sample] = opening.left[sample]! + l
+          opening.right[sample] = opening.right[sample]! + r
         }
-        return html`<button type="button" data-note=${note} ?data-hit=${playing} aria-label=${label + ', note ' + note}
-          @pointerdown=${(e: PointerEvent) => {
-            if (e.button === 0) strike(e)
-          }}
-          @click=${(e: MouseEvent) => {
-            if (e.detail === 0) strike(e)
-          }}>
-          <span><b>${String(i + 1).padStart(2, '0')}</b><small>${note}</small></span>
-          <svg viewBox="0 0 168 31" aria-hidden="true" preserveAspectRatio="none"><path d=${waves?.[16 * index + i]}/></svg>
-          <strong>${label}</strong>
-        </button>`
-      })}
-    </div>
-  </section>`
+        const t = sample % left.length
+        left[t] = left[t]! + l
+        right[t] = right[t]! + r
+      }
+      cursor += size
+    }
+  }
 }
 
 export function padInstrument(sounds: readonly AudioBuffer[]): Device {
@@ -144,42 +188,16 @@ export function padInstrument(sounds: readonly AudioBuffer[]): Device {
     title: 'Legowelt Pads',
     kind: 'instrument',
     fixedPresets: true,
-    help: 'Choose a preset and play notes 36–51 on this strip.',
-    accent: '#f29559',
-    surface: '#242326',
+    rings: true,
+    help: 'Play notes 36–51. Select a pad to edit its sound.',
+    accent: '#ff8769',
+    surface: '#20282d',
     dials: [{ key: 'preset', label: 'Preset', min: 0, max: 2, step: 1, value: 0, choices: names }],
+    fieldForKey: padField,
     presets: names.map((name, preset) => ({ name, patch: { preset } })),
-    face,
-    render(patch, frame) {
-      // The mixer has already selected the channel and applied its MIDI chain.
-      // A later hat cuts the earlier one at the exact sample of its attack.
-      let nextHat = frame.left.length
-      for (let i = frame.notes.length - 1; i >= 0; i--) {
-        const { note, velocity, at } = frame.notes[i]!
-        if (note < first || note >= first + 16 || !velocity) continue
-        const start = Math.round((at * 15 * frame.rate) / frame.tempo)
-        const sound = sounds[patch.preset! * 16 + note - first]!
-        const stop = Math.min(
-          isHat(note) ? nextHat : frame.left.length,
-          start + Math.round((sound.length * frame.rate) / sound.sampleRate),
-        )
-        if (isHat(note)) nextHat = start
-        const l = sound.getChannelData(0),
-          r = sound.numberOfChannels === 2 ? sound.getChannelData(1) : l
-        const gain = velocity / 127
-        for (let j = start; j < stop; j++) {
-          const k = Math.floor(((j - start) * sound.sampleRate) / frame.rate)
-          frame.left[j] = frame.left[j]! + gain * l[k]!
-          frame.right[j] = frame.right[j]! + gain * r[k]!
-        }
-      }
-    },
+    face: (state: Face) =>
+      state.html`<legowelt-drum class="legowelt" .face=${state} .kits=${names} .labels=${labels} .sounds=${sounds}></legowelt-drum>`,
+    render: (patch, frame) => renderPads(sounds, patch, frame),
   }
 }
-
 export const pads = samples && padInstrument(samples)
-
-export function padSound(preset: number, note: number) {
-  if (!Number.isInteger(note) || note < first || note >= first + 16) return
-  return samples?.[16 * preset + note - first]
-}

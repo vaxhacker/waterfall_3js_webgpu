@@ -72,6 +72,9 @@
 		"./devices/one-mod": "./waterfallmusic/devices/one-mod.ts",
 		"./devices/one-model": "./waterfallmusic/devices/one-model.ts",
 		"./devices/one-warp": "./waterfallmusic/devices/one-warp.ts",
+		"./devices/pad-voice": "./waterfallmusic/devices/pad-voice.ts",
+		"./devices/pad-view": "./waterfallmusic/devices/pad-view.ts",
+		"./devices/pad-worklet": "./waterfallmusic/devices/pad-worklet.ts",
 		"./devices/pad-input": "./waterfallmusic/devices/pad-input.ts",
 		"./devices/legowelt-pads": "./waterfallmusic/devices/legowelt-pads.ts",
 		"./devices/lightlog": "./waterfallmusic/devices/lightlog.ts"
@@ -100,6 +103,7 @@
 		"waterfallmusic/editors.ts",
 		"transport.ts",
 		"waterfallmusic/midi-mixer.css",
+		"waterfallmusic/devices/pad-view.css",
 		"waterfallmusic/music.svg",
 		"waterfallmusic/music-tile.svg",
 		"waterfallmusic/README.md",
@@ -156,6 +160,9 @@
 		"waterfallmusic/devices/one-mod.ts",
 		"waterfallmusic/devices/one-model.ts",
 		"waterfallmusic/devices/one-warp.ts",
+		"waterfallmusic/devices/pad-voice.ts",
+		"waterfallmusic/devices/pad-view.ts",
+		"waterfallmusic/devices/pad-worklet.ts",
 		"waterfallmusic/devices/pad-input.ts",
 		"waterfallmusic/devices/legowelt-pads.ts",
 		"waterfallmusic/devices/lightlog.ts"

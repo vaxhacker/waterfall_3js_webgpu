@@ -40,7 +40,7 @@ export function patchFor(d: Device, values: Patch): Patch {
     throw TypeError('Expected a device patch')
   const full = defaultsFor(d)
   for (const [key, value] of Object.entries(values)) {
-    const field = d.dials.find(f => f.key === key)
+    const field = d.dials.find(f => f.key === key) ?? d.fieldForKey?.(key)
     if (
       !field ||
       !Number.isFinite(value) ||

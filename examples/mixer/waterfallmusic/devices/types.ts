@@ -80,6 +80,8 @@ export interface Device {
   continuous?: (patch: Patch) => boolean
   /** Use the device's own fixed preset selector in place of the patch editor. */
   fixedPresets?: boolean
+  /** Optional sparse controls, such as edits to one pad inside a fixed kit. */
+  fieldForKey?: (key: string) => Dial | undefined
   help: string
   accent: string
   surface: string
