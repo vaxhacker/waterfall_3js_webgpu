@@ -1582,5 +1582,16 @@
     ],
     "use": "Turn transients into a trail of tiny reversed fragments.",
     "lore": "The mirror ball throws last night back at the dance floor."
+  },
+  "eddyfield": {
+    "words": "waterfall modulator small fluid simulation move several related controls",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "modulator",
+      "eddyfield"
+    ],
+    "use": "Use a small fluid simulation to move several related controls.",
+    "lore": "Four little eddies chase the same fork."
   }
 }

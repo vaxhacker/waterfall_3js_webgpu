@@ -132,6 +132,11 @@ export const soundApps = [
     active: s => s.constellation?.sprayglass?.on ? 'Spray Glass Disco' : '',
   }),
   defineApp({
+    id: 'eddyfield', group: 'Sound', element: 'eddyfield-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.eddyfield?.on ? 'Eddy Spaghetti' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

@@ -23,6 +23,7 @@ import { face as icesieve } from '@waterfallsim/studio/ui/constellation/icesieve
 import { face as chophouse } from '@waterfallsim/studio/ui/constellation/chophouse'
 import { face as highmist } from '@waterfallsim/studio/ui/constellation/highmist'
 import { face as sprayglass } from '@waterfallsim/studio/ui/constellation/sprayglass'
+import { face as eddyfield } from '@waterfallsim/studio/ui/constellation/eddyfield'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
@@ -51,4 +52,5 @@ export const faces: Record<string, Draw> = {
   chophouse,
   highmist,
   sprayglass,
+  eddyfield,
 }
