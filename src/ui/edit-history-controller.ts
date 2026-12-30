@@ -167,6 +167,9 @@ export class EditHistoryController implements ReactiveController {
    * screen is the next step. */
   async recover(show: (found: Recovered) => void) {
     try {
+      // A link may have opened before the disk answers. Remember which
+      // visit it started even if the first paint consumes the hint.
+      const linked = this.expect === 'link' ? this.shell.edited.owner : undefined
       const { store, kept } = await HistoryStore.open()
       // Too late to go back if someone is already at work. Both histories stay.
       this.store = kept && this.history?.size ? await store.renew() : store
@@ -196,7 +199,8 @@ export class EditHistoryController implements ReactiveController {
       // An update has brought the scene back by itself. While muted, one from
       // someone else has the volume it was saved with there.
       const { edited } = this.shell
-      if (found.shared && edited.owner.shared && edited.index === found.index &&
+      if (edited.owner === linked) this.expect = 'link'
+      else if (!this.expect && found.shared && edited.owner.shared && edited.index === found.index &&
         !difference(found.settings, edited.settings, 'audioLevel').size) this.recovered()
       show({ ...found, link, ceiling })
     } catch {
@@ -265,6 +269,8 @@ export class EditHistoryController implements ReactiveController {
     this.saving ||= window.setTimeout(this.save, 250)
   }
   private readonly save = () => {
+    // The tab may go away before the frame that records the last release.
+    this.gesture.flush()
     clearTimeout(this.saving)
     this.saving = 0
     const { store, history, whole } = this
@@ -362,6 +368,7 @@ export class EditHistoryController implements ReactiveController {
     if (!history) {
       history = firstStep(scene)
       this.begin(history, scene.owner)
+      this.expect = undefined
       if (!scene.mix) return
     }
     if (scene.moving) {
@@ -444,7 +451,13 @@ export class EditHistoryController implements ReactiveController {
     const skip = limit !== undefined && (held === undefined || held === this.volume) &&
       settings.audioLevel === (held ?? Math.min(line.seen.audioLevel, limit)) ? 'audioLevel' : undefined
     let given = this.shell.given(owner)
-    if (index === line.visit.index && !this.moved && (place.owner === owner || this.unchanged(line, settings))) {
+    // Explicit loads and deck replacements start a new visit even when its
+    // settings match. A score restore can replace a deck but keep its token.
+    const replaced = place.owner !== owner && sceneToken(place.owner) !== sceneToken(owner)
+    const opened = replaced && (this.expect !== undefined || this.sides !== undefined)
+    if (opened || index !== line.visit.index || ((replaced || this.moved) && difference(line.seen, settings).size)) {
+      history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
+    } else if (!this.moved) {
       // A scene that a tour has just opened is not known there yet. The step before has it.
       given ??= this.given.get(line.at)
       const { running, went } = this
@@ -471,9 +484,7 @@ export class EditHistoryController implements ReactiveController {
           else this.runs.set(line, line.at)
         }
       }
-    } else if (index !== line.visit.index || !this.unchanged(line, settings))
-      history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
-    else given ??= this.given.get(line.at)
+    } else given ??= this.given.get(line.at)
     this.given.set(line.at, given)
     const step = checkpoint(history, line)
     // Only a no-op or a joined drag that removed its own step rolled back.
@@ -483,9 +494,6 @@ export class EditHistoryController implements ReactiveController {
     else rememberArrivals(step, sceneToken(owner))
     place.owner = owner
     line.seen = settings
-  }
-  private unchanged(line: Line, settings: Settings) {
-    return !difference(line.seen, settings).size
   }
 
   private lookAtMix(history: EditHistory, mix: Crossfader) {
@@ -541,7 +549,9 @@ export class EditHistoryController implements ReactiveController {
     if (!history || !before || !sides) return
     // A mix from a link or an update was not made of the scene before it. Its
     // side A can be what is left. Anything else is a scene of its own.
-    const kept = [before, sides.A].find(({ line }) =>
+    const visit = sceneToken(edited.owner)
+    const fromA = visit !== sceneToken(before.owner) && visit === sceneToken(sides.A.owner)
+    const kept = (fromA ? [sides.A, before] : [before, sides.A]).find(({ line }) =>
       line.visit.index === edited.index && !difference(line.seen, edited.settings, 'audioLevel').size)
     this.place = kept ?? before
     const { line } = this.place
@@ -551,7 +561,6 @@ export class EditHistoryController implements ReactiveController {
       kept.owner = edited.owner
       // A shared visit token may have been edited in the mix. Recover
       // the earlier balance before creating the surviving listener step.
-      const visit = sceneToken(edited.owner)
       restoreArrivals(checkpoint(history, line), visit)
       // Only the listener can differ from the original scene here.
       // Keep that gesture reversible without reopening the cancelled mix.

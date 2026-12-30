@@ -328,7 +328,9 @@ export class EditHistory extends EventTarget {
   } = {}) {
     const change = difference(line.seen, now, skip)
     line.seen = now
-    if (!change.size) return false
+    // A Match mix can keep this deck's settings but acquire the other
+    // deck's shared status. Undo must also restore the listener limit.
+    if (!change.size && (kind !== 'mix' || !shared || this.shared(line.at))) return false
     const last = this.steps.get(line.at)
     if (join && last?.kind === 'edit' && last.id === line.made && line.at === line.tip && this.joins(last, change.after, join === 'all')) {
       const before = { ...change.before, ...last.before }

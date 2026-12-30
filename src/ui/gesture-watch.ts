@@ -43,6 +43,7 @@ const memory = 2000
 export class GestureWatch {
   private readonly pointers = new Set<number>()
   private listeners: AbortController | undefined
+  private pending: (() => void) | undefined
   private began = 0
   private from = { x: 0, y: 0 }
   private dragged = false
@@ -55,7 +56,7 @@ export class GestureWatch {
   serial = 0
   cancelled = false
 
-  /** Called one frame after the last finger or button is up. */
+  /** Called after release, before the next gesture or by the next frame. */
   constructor(private readonly ended: () => void) {}
 
   get held() {
@@ -98,7 +99,13 @@ export class GestureWatch {
     this.pointers.clear()
   }
 
+  /** Settle a released gesture without ending a press still in progress. */
+  flush() {
+    this.pending?.()
+  }
+
   private start(event: Event, input: Origin['input'], nudge = false) {
+    this.flush()
     this.cancelled = false
     const path = event.composedPath()
     if (!nudge || input !== this.input) this.serial++
@@ -136,7 +143,13 @@ export class GestureWatch {
   private afterRelease() {
     this.at = performance.now()
     // Allow a click after release, or a control's rollback on cancel or blur.
-    requestAnimationFrame(() => { if (!this.held) this.ended() })
+    const finish = () => {
+      if (this.pending !== finish) return
+      this.pending = undefined
+      this.ended()
+    }
+    this.pending = finish
+    requestAnimationFrame(finish)
   }
   private readonly release = () => {
     if (!this.held) return
