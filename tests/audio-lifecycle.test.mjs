@@ -537,6 +537,14 @@ test('blend protection counts a final loss reading and discards losses across a 
   assert.equal(clock(true, 140), false)
   clock(false, 280)
   assert.equal(clock(true, 500), true)
+  // Subtracting two clock readings can round to just under the limit.
+  for (const start of [0, 1]) {
+    const device = { currentTime: start }, lag = watchBlends(device)
+    assert.equal(lag(true, 0), false)
+    device.currentTime = start + .05
+    assert.equal(lag(true, 150), false)
+    assert.equal(lag(true, 300), true, `from ${start} s`)
+  }
 })
 
 test('blend protection adds up short losses exactly and stops counting once one deck plays', () => {

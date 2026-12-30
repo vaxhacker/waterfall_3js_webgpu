@@ -1608,6 +1608,40 @@ test('hiding a blend ends its loss measurement when one deck is left', t => {
   assert.deepEqual(readings.slice(drawn), [false])
 })
 
+test('a blend that ends just before the page hides stops measuring once its first deck has closed', t => {
+  const a = { ...m.defaults, ...silent, audioLevel: 60 }, b = { ...a, audioRoar: a.audioRoar + 5 }
+  for (const end of ['complete', 'cancel']) {
+    const { ctx, mixer, run } = desk(t, settings => ({ settings, distance: 8, time: 0 }))
+    const readings = [], markers = []
+    mixer.strained = both => { readings.push(both); return false }
+    // atAudioTime waits for a silent source to end.
+    const create = ctx.createConstantSource
+    ctx.createConstantSource = () => {
+      const marker = create()
+      marker.stop = at => markers.push([at ?? 0, marker])
+      return marker
+    }
+    run(.1, a)
+    mixer.transition(a, { target: b, mode: 'Soft morph', progress: .9, incoming: true, complete: false })
+    run(.1, a)
+    if (end === 'cancel') mixer.cancelTransition()
+    else {
+      mixer.transition(a, { target: b, mode: 'Soft morph', progress: 1, incoming: true, complete: true })
+      run(.02, b)
+    }
+    assert.equal(readings.at(-1), true)
+    assert.equal(mixer.voices.filter(Boolean).length, 2)
+    const drawn = readings.length
+    // No picture from here on. Only the audio clock goes on.
+    ctx.currentTime += 1
+    for (const [at, marker] of markers) if (at <= ctx.currentTime) marker.onended?.()
+    mixer.settleBlend()
+    assert.equal(mixer.voices.filter(Boolean).length, 1)
+    assert.deepEqual(readings.slice(drawn), [false], end)
+    mixer.close()
+  }
+})
+
 test('the room view follows the physical deck through the midpoint, swap and replacement', t => {
   const first = { ...m.defaults, ...silent, audioArea: 100, airTemp: 2 }
   const second = { ...first, airTemp: 30 }

@@ -609,6 +609,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.note('released')
     this.levels.hold()
     this.releaseAt = 0
+    // One deck is left. What it loses later is not the fault of the blend.
+    // A hidden page may not draw the frame that would end the measurement.
+    this.strained?.(false)
   }
   private settle(incoming: boolean, seconds: number) {
     if (incoming) this.active = this.other

@@ -150,7 +150,7 @@ export function watchBlends(ctx: PlaybackDevice) {
     // clocks alone gets another 45 ms of slack.
     const reported = (lost ?? 0) - (before ?? 0)
     // Adding up many short losses can round to just under the limit.
-    if (reported >= 0.2 - 1e-6 || behind >= 0.25) {
+    if (reported >= 0.2 - 1e-6 || behind >= 0.25 - 1e-6) {
       until = now + rest
       rest *= 4
       wall = undefined
