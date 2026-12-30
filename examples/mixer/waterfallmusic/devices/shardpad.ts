@@ -888,7 +888,7 @@ function face(state: Face) {
             <path d=${scope} fill="none" stroke="#93ffcf" stroke-width=".8"></path>
             <path d=${'M' + (index * 32 + 0.32 * current.trim) + ' 0v48'} stroke="#ffab89" stroke-width="1.6"></path>
           </svg>`
-              : html`<div class="sp-missing">Sampler · empty pads are silent</div>`
+              : html`<div class="sp-missing">Rack · built-in pad</div>`
           }
           <div class="sp-xy" role="group" tabindex="0"
             aria-label=${'X onset ' + xy.x + '%, Y repeats ' + roll(xy.y) + '. Arrow keys adjust position.'}
