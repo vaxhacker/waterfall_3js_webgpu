@@ -1187,6 +1187,17 @@
     "use": "Set the scum, sludge and glow of sewage and toxic waste.",
     "lore": "Outfall 2 was closed years ago. The night shift says it still hums."
   },
+  "treez": {
+    "words": "pine pines pine trees evergreens evergreen fir spruce conifers treez forest woodland needles branches trunk crown snow grove wind tree",
+    "glyph": "M12 2 7 9l3-1-6 7 5-1-7 6 10-2 10 2-7-6 5 1-6-7 3 1Z M12 14v8m-3 0h6",
+    "tags": [
+      "trees",
+      "evergreen",
+      "forests"
+    ],
+    "use": "Plant pines along the banks. Turn a sample tree to inspect its boughs, bark and snow.",
+    "lore": "A whorl of branches marks a good year on the ridge."
+  },
   "underwater": {
     "words": "underwater optics submerge dive particles sediment cloudiness visibility depth water color ambient scattering absorption bubbles light shafts caustics",
     "glyph": "M2 6q2.5-2.5 5 0t5 0 5 0 5 0M9 9 3 18m10-9-3 12m7-12 2 6m1 4a1.5 1.5 0 1 0 0 .01",

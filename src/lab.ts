@@ -29,6 +29,7 @@ import { sceneMask } from '@waterfallsim/studio/scene/scene-signals'
 import { pictureMask } from '@waterfallsim/studio/scene/scene-sensors'
 import type { ScopeReader } from '@waterfallsim/studio/graphics/color-scope'
 import { LoupeMonitor } from '@waterfallsim/studio/graphics/loupe'
+import { PineMonitor } from '@waterfallsim/studio/graphics/pine-monitor'
 import { PalmMonitor } from '@waterfallsim/studio/graphics/palm-monitor'
 import { MossMonitor } from '@waterfallsim/studio/graphics/moss-monitor'
 import { MoonfallMonitor } from '@waterfallsim/studio/graphics/moonfall-monitor'
@@ -659,7 +660,7 @@ export class Lab {
     })) this.lastPicture = now
   }
 
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PineMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
   private recordingFeed: VideoRecorderFeed | undefined
   recordPicture(canvas: HTMLCanvasElement) {
     const feed = new VideoRecorderFeed(canvas.width, canvas.height)
@@ -678,6 +679,7 @@ export class Lab {
     const scene = view && !('view' in view) ? view : undefined
     const monitor = !view ? new VideoMonitor(canvas, 'wide', canvas.hasAttribute('data-preview-bus')) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
       : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'tank' in view ? new TankMonitor(canvas, view) : 'mud' in view ? view.open(canvas) : 'outfall' in view ? view.open(canvas)
+      : 'pines' in view ? new PineMonitor(canvas, view)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
@@ -2135,6 +2137,7 @@ export class Lab {
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
+          else if (monitor instanceof PineMonitor) renderer.paintPines(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
           else if (monitor instanceof ShroomMonitor) renderer.paintShrooms(monitor, refreshMonitors)
           else if (monitor instanceof TankMonitor) renderer.paintTank(monitor, refreshMonitors)

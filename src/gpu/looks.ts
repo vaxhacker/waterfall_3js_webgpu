@@ -15,6 +15,7 @@ export type Look =
   | 'poppies'
   | 'poppy window'
   | 'palms'
+  | 'pine window'
   | 'palm window'
   | 'moss'
   | 'lichen'
@@ -55,6 +56,7 @@ const patient: ReadonlySet<Look> = new Set<Look>([
   'wet rock',
   'lava fire',
   'poppy window',
+  'pine window',
   'palm window',
   'mushroom window',
   'tank window',
@@ -75,6 +77,7 @@ export class Looks {
   /** Set by a frame without the look. A window can always wait, and redwoods come up when they are ready. */
   private readonly without = new Set<Look>([
     'poppy window',
+    'pine window',
     'palm window',
     'mushroom window',
     'tank window',

@@ -123,7 +123,7 @@ export async function checkControlStyles(page) {
 
 /** Exercise the frame itself, without rendering sixteen live instruments. */
 export async function checkInstrumentWindows(page) {
-  const sizes = { frondz: [930, 1000], shroomz: [860, 820], fathomz: [860, 800], mudd: [880, 820],
+  const sizes = { treez: [940, 704], frondz: [930, 1000], shroomz: [860, 820], fathomz: [860, 800], mudd: [880, 820],
     toxic: [980, 824], oldgrowth: [924, 1060], openwide: [1060, 900], pelt: [1016, 964] }
   const side = ['flood', 'icicle', 'spheres']
   const flush = [...side, 'puremoods', 'beatdevil', 'wf2080', 'wf33', 'leakypipe']
