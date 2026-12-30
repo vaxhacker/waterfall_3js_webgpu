@@ -167,6 +167,11 @@ export const soundApps = [
     active: s => s.constellation?.fourshores?.on ? 'Four Shores Resort' : '',
   }),
   defineApp({
+    id: 'tracefossil', group: 'Sound', element: 'tracefossil-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.tracefossil?.on ? 'Fossil Record Co.' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

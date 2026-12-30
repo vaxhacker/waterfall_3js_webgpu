@@ -30,6 +30,7 @@ import { face as headwater } from '@waterfallsim/studio/ui/constellation/headwat
 import { face as loadeddice } from '@waterfallsim/studio/ui/constellation/loadeddice'
 import { face as sounding } from '@waterfallsim/studio/ui/constellation/sounding'
 import { face as fourshores } from '@waterfallsim/studio/ui/constellation/fourshores'
+import { face as tracefossil } from '@waterfallsim/studio/ui/constellation/tracefossil'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
@@ -65,4 +66,5 @@ export const faces: Record<string, Draw> = {
   loadeddice,
   sounding,
   fourshores,
+  tracefossil,
 }
