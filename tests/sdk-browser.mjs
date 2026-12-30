@@ -498,7 +498,6 @@ async function duet(page, mobile) {
 async function musicInstruments(page, mobile) {
   const button = name => page.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.sequence.describe())
-  await button('MIDI Mixer').click()
   const midi=page.locator('midi-channel-mixer')
   await midi.waitFor()
   assert.equal(await midi.getByRole('slider',{name:'Data wheel'}).count(),0)
@@ -518,7 +517,6 @@ async function musicInstruments(page, mobile) {
   if(process.env.SDK_PICTURES)
     await page.screenshot({path:resolve(process.env.SDK_PICTURES,mobile?'hardware-phone.png':'hardware.png')})
   await button('Close MIDI Mixer').click()
-  await button('Close PX-24M').click()
   await button('Apps').click()
   const search=page.getByRole('combobox',{name:'Find an app'})
   await search.fill('px24')
@@ -535,7 +533,7 @@ async function musicInstruments(page, mobile) {
   await button('Play mix').click()
   await page.waitForFunction(()=>{
     const {project,transport}=window.waterfallMusic
-    return transport.playing && project.audio.meterLevels('Wf33').some(x=>x>.0001) &&
+    return transport.playing && project.audio.meterLevels(project.destination(16,'Wf33')).some(x=>x>.0001) &&
       project.audio.meterLevels('Master').some(x=>x>.0001)
   })
   await button('Pause mix').click()
@@ -639,6 +637,7 @@ async function musicInstruments(page, mobile) {
 }
 
 async function checkMusicMapping(page) {
+  await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('px24-studio')
   await face.locator('step-values').first().waitFor()
   assert.equal(await face.locator('step-values:not([dials])').count(), 3)

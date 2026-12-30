@@ -1,22 +1,25 @@
+import { channelRouting, routingStyles } from '@waterfallmusic/sdk/midi-routing'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
-import { html, svg } from 'lit'
+import { css, html, svg } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import { trim, makerPlate, parameters, programs } from '@waterfallsim/studio/ui/constellation/controls'
+import { trim, parameters, programs } from '@waterfallsim/studio/ui/constellation/controls'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 import {
+  generate,
   generatorIds,
   generators,
   generatorDefaults,
   type GeneratorId,
 } from '@waterfallmusic/sdk/generators/bank'
 
-function downloadClip(model: string, notes: Hit[], length: number, tempo: number) {
+function downloadClip(model: string, notes: Hit[], length: number, tempo: number, channel: number) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([clipBytes(notes, length, tempo)], { type: 'audio/midi' }))
+  a.href = URL.createObjectURL(new Blob([clipBytes(notes, length, tempo, channel)], { type: 'audio/midi' }))
   a.download = model + '.mid'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
@@ -38,7 +41,27 @@ function roll(notes: Hit[], length: number, position: number) {
 }
 
 export class GeneratorPanel extends SequencePanel {
-  static override styles = trim
+  static override styles = [
+    trim,
+    routingStyles,
+    css`
+    .generator-strip {
+      display:grid;
+      grid-template-columns: 1fr 1fr 1.5fr 1.6fr auto;
+      align-items:end;
+      gap:8px;
+      padding:8px var(--pad);
+      background:#111e25;
+    }
+    .generator-strip button {font-weight:600}
+    .generator-strip select {padding-inline:5px;font-size:12px}
+    .generator-strip button[aria-pressed=true] {background:#8debd4;color:#0b2824}
+    @container (width < 525px) {
+      .generator-strip {grid-template-columns:1fr 1fr auto; gap:6px}
+      .generator-strip button {grid-column:3;grid-row:1 / 3;align-self:stretch}
+    }
+  `,
+  ]
   static override properties = {
     sequence: { attribute: false },
     transport: { attribute: false },
@@ -46,7 +69,7 @@ export class GeneratorPanel extends SequencePanel {
   }
   declare transport: MusicTransport
   declare model: GeneratorId
-  private track = 1
+  private track?: number
   constructor() {
     super()
     new VisibleMeter(this, 50, () => !!this.transport?.playing)
@@ -56,20 +79,24 @@ export class GeneratorPanel extends SequencePanel {
     super.connectedCallback()
     this.sequence?.addEventListener('generator-patch', this.clockChange)
     this.transport?.addEventListener('change', this.clockChange)
+    this.transport?.project.addEventListener('change', this.clockChange)
   }
   override disconnectedCallback() {
     this.sequence?.removeEventListener('generator-patch', this.clockChange)
     this.transport?.removeEventListener('change', this.clockChange)
+    this.transport?.project.removeEventListener('change', this.clockChange)
     super.disconnectedCallback()
   }
   protected override render() {
-    const { sequence, model, track, transport } = this
+    const { sequence, model, transport } = this
     const spec = generators[model]!
     if (!spec || !sequence || !transport) return html``
+    const track = (this.track ??= channelNumbers.find(n => sequence.generator(n).active === model) ?? 1)
+    const channel = sequence.track(track).channel
     const state = sequence.generator(track)
     const active = state.active === model
     const patch = state.patches[model] ?? generatorDefaults(spec)
-    const notes = spec.generate(patch, sequence.length)
+    const notes = generate({ active: model, patches: { [model]: patch } }, sequence.length)
     const tick = active && transport.playing ? sequence.generatorPosition(transport.position) : 0
     const label = state.active ? generators[state.active]!.title : 'Steps'
     const change = (edits: Patch) => {
@@ -79,30 +106,39 @@ export class GeneratorPanel extends SequencePanel {
       this.requestUpdate()
     }
     return html`<article style=${'--accent:' + spec.accent}>
-      ${makerPlate}
-        <div class="topline">
-        <span class="model">MIDI generator</span><strong>${spec.title}</strong>
-        <button aria-pressed=${active}
-          @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
-          Generator</button>
-      </div>
-      <div class="switches">
-        <select aria-label="Generator track" @change=${(e: Event) => {
-          this.track = Number((e.currentTarget as HTMLSelectElement).value)
-          this.requestUpdate()
-        }}>
-          ${channelNumbers.map(
-            n => html`<option value=${n} ?selected=${n === track}>
-            Track ${n} · CH ${sequence.track(n).channel} ${sequence.generator(n).active === model ? ' · ' + spec.title : ''}
-          </option>`,
+      <div class="generator-strip">
+        <label class="routing">Track
+          ${indexedSelect(
+            { label: 'Generator track' },
+            channelNumbers.map(
+              n => 'T' + String(n).padStart(2, '0') + (sequence.generator(n).active === model ? ' •' : ''),
+            ),
+            track,
+            n => {
+              this.track = n
+              this.requestUpdate()
+            },
+            1,
           )}
-        </select>
-        <span>CH ${sequence.track(track).channel} · ${label}</span>
+        </label>
+        <label class="routing">Send
+          ${indexedSelect(
+            { label: 'Generator send channel' },
+            channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0')),
+            channel,
+            n => sequence.setTrack(track, { channel: n }),
+            1,
+          )}
+        </label>
+        ${channelRouting(transport.project, channel, 'Generator')}
+        <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on track ' + track}
+          @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
+          ${active ? 'On' : 'Enable'}</button>
       </div>
       <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
         !active
-          ? 'Preview only'
+          ? 'Preview · ' + label
           : !sequence.enabled(track) || !sequence.track(track).velocityScale
             ? 'Muted'
             : transport.playing
@@ -116,7 +152,7 @@ export class GeneratorPanel extends SequencePanel {
       ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
       <div class="switches">
         <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
-        <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo)}>Export .mid</button>
+        <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>
       </div>
     </article>`
   }

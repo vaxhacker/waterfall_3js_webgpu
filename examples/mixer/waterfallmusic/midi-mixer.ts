@@ -4,7 +4,7 @@ import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
-import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
+import { audioLabel, channelRouting, listeners, routingStyles } from '@waterfallmusic/sdk/midi-routing'
 import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
@@ -21,13 +21,11 @@ import {
 } from '@waterfallmusic/sdk/midi-effects'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { audioDestinations } from '@waterfallmusic/sdk/project'
 import { channelNumbers, midiDials, midiFields, type MidiDial } from '@waterfallmusic/sdk/sequence'
 import styles from './midi-mixer.css'
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
-const choices = ['Instrument', ...mixerBuses.map(({ name }, i) => digits(i + 1) + ' · ' + name)]
 const devices = Object.keys(midiDevices) as MidiDevice[]
 const data = (n: number, k: MidiDial) =>
   k === 'pan' ? (n === 64 ? 'C' : n < 64 ? 'L' + digits(64 - n) : 'R' + digits(n - 64)) : digits(n, 3)
@@ -39,7 +37,7 @@ export class MidiChannelMixer extends SequencePanel {
     transport: { attribute: false },
     input: { attribute: false },
   }
-  static override styles = [styles]
+  static override styles = [styles, routingStyles]
   declare output?: MidiOutput
   declare transport?: MusicTransport
   declare input?: MidiInputs
@@ -152,11 +150,11 @@ export class MidiChannelMixer extends SequencePanel {
   private strip(n: number) {
     const p = this.sequence.channel(n)
     const project = this.transport?.project
-    const target = project ? audioDestinations.indexOf(project.audioTo(n)) : 0
     const active = n === this.selected
     const chain = this.sequence.chain(n)
     return html`<section class="strip" ?data-selected=${active} @focusin=${() => this.select(n)} @pointerdown=${() => this.select(n)}>
       <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${chain.order.length}</small></button>
+      ${project ? channelRouting(project, n) : nothing}
       ${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
@@ -178,13 +176,6 @@ export class MidiChannelMixer extends SequencePanel {
         })}<b>${digits(p.volume, 3)}</b></label>
       </div>
       <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}</div>
-      ${
-        project
-          ? html`<label class="routing" title=${choices[target]} data-route=${target ? `Strip ${digits(target)}` : 'Native'}>Audio To
-        ${indexedSelect({ label: name(n) + ' Audio To' }, choices, target, i => project.routeAudio(n, audioDestinations[i]!))}
-      </label>`
-          : nothing
-      }
     </section>`
   }
   private control(n: number, chain: MidiChain, key: MidiControl) {
@@ -214,13 +205,6 @@ export class MidiChannelMixer extends SequencePanel {
       ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
       : 0
     const project = this.transport?.project
-    const receivers = project
-      ? [
-          ...(project.receiver.channel === n ? ['WF-33'] : []),
-          ...(project.sampler.routing.channel === n ? ['Sampler'] : []),
-          ...mixerBuses.filter(b => project.gateRouting().get(b.id) === n).map(b => b.name + ' gate'),
-        ]
-      : []
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
       <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span></h2>
       <rack-add .channel=${name(n)} .choices=${available}
@@ -262,13 +246,13 @@ export class MidiChannelMixer extends SequencePanel {
             )
           : html`<div class="empty">No MIDI effects</div>`
       }
-      ${project ? html`<div class="receivers"><span>Listening</span>${receivers.join(' · ') || 'No instrument'}<span>Audio To</span>${choices[audioDestinations.indexOf(project.audioTo(n))]}</div>` : nothing}
+      ${project ? html`<div class="receivers"><span>Listening</span>${listeners(project, n).join(' · ') || 'No instrument'}<span>Audio To</span>${audioLabel(project, n)}</div>` : nothing}
     </section>`
   }
   protected override render() {
     const n = this.selected
     return html`<article>
-      <header><strong>WM<span>16</span></strong> MIDI MIXER
+      <header><strong>WM<span>16</span></strong> CHANNELS
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
         <small>${this.sequence.tempo} BPM</small></header>
       <main><div class="strips">${channelNumbers.map(i => this.strip(i))}</div></main>

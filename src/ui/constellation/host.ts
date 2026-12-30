@@ -57,7 +57,6 @@ function roll(
 export function mount(id: Id) {
   const spec = devices[id]!
   const initial = fresh(id)
-  const musicInitial: Slot = { ...initial, source: 'Wf33' }
   const draw = faces[id]!
   const mod = spec.kind === 'modulator'
   const effect = spec.kind === 'effect'
@@ -67,11 +66,13 @@ export function mount(id: Id) {
     static override styles = trim
     static override properties = {
       editor: { attribute: false },
+      inputStrip: { attribute: false },
       settings: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
     }
     declare editor?: boolean
+    declare inputStrip?: string
     declare settings: Settings
     declare running?: boolean
     declare readTick?: () => number | undefined
@@ -81,7 +82,10 @@ export function mount(id: Id) {
     }
 
     private get deviceSlot() {
-      return this.settings?.constellation?.[id] ?? (this.editor ? musicInitial : initial)
+      const slot = this.settings?.constellation?.[id]
+      if (slot || !this.editor) return slot ?? initial
+      const source = sources.find(s => s === this.inputStrip) ?? 'Wf33'
+      return { ...initial, source }
     }
     private edit(values: Partial<Slot>) {
       const slot = { ...this.deviceSlot, ...values }

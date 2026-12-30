@@ -12,7 +12,7 @@ export function devicePanel(d: Device, sequence: StepSequence, n: number, tick: 
   const program = programs.findIndex(p => d.dials.every(f => p[f.key] === patch[f.key]))
   const before = sequence.score(n, d.id)
   return html`<div class="unit" data-model=${d.id} style=${'--light:' + d.accent + ';--surface:' + d.surface}>
-    <div class="identity"><div><small>WATERFALL · ${d.kind}</small><h3>${d.title}</h3></div>
+    <div class="identity"><div><small>${d.kind}</small></div>
       <label>Program ${indexedSelect(
         { label: d.title + ' program' },
         ['Custom', ...d.presets.map(p => p.name)],

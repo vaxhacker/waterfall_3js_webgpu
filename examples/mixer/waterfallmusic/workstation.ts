@@ -133,8 +133,8 @@ export function createWorkstation(
   const sound = createRef<SoundMixer>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
-  shell.initialApp = 'steps'
-  shell.shortcuts = ['steps', 'midi', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
+  shell.initialApp = 'midi'
+  shell.shortcuts = ['midi', 'steps', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
   const available = new Set<AppId>(['mixer', 'input', 'bindings', ...musicInstruments])
   shell.artworkFor = id =>
     id === 'steps' ? appIcon('px24', 18) : available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined
@@ -181,7 +181,7 @@ export function createWorkstation(
     if (moduleIds.includes(id)) {
       const tag = unsafeStatic(id + '-studio')
       return fixedTag`<${tag} .settings=${project.settings} .running=${transport.playing}
-        .readTick=${audio.readTick} .editor=${true}></${tag}>`
+        .readTick=${audio.readTick} .inputStrip=${project.destination(receiver.channel, 'Wf33')} .editor=${true}></${tag}>`
     }
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
@@ -208,7 +208,7 @@ export function createWorkstation(
       id: 'midi',
       title: 'MIDI Mixer',
       icon: 'sliders',
-      width: 1340,
+      width: 1530,
       view: () =>
         html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },

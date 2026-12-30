@@ -2,7 +2,8 @@ import type { Hit } from '@waterfallmusic/sdk/generators/types'
 
 /** Standard MIDI file, format 0. One sixteenth is 120 ticks. Preserve the
  * selection's full length, including an upbeat or trailing silence. */
-export function clipBytes(notes: readonly Hit[], length: number, tempo: number) {
+export function clipBytes(notes: readonly Hit[], length: number, tempo: number, channel = 1) {
+  if (!Number.isInteger(channel) || channel < 1 || channel > 16) throw RangeError('Invalid MIDI channel')
   if (!Number.isInteger(length) || length < 1 || length > 24 || !(tempo >= 4 && tempo <= 999))
     throw RangeError('Invalid clip clock')
   const stop = length * 120
@@ -24,10 +25,10 @@ export function clipBytes(notes: readonly Hit[], length: number, tempo: number) 
       throw RangeError('Invalid generator note')
     const tick = Math.min(stop - 1, Math.round(at * 120))
     events.push(
-      { tick, status: 144, note, velocity },
+      { tick, status: 0x90 | (channel - 1), note, velocity },
       {
         tick: Math.min(stop, Math.max(tick + 1, Math.round((at + duration) * 120))),
-        status: 128,
+        status: 0x80 | (channel - 1),
         note,
         velocity: 0,
       },

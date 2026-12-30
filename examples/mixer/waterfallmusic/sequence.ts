@@ -84,7 +84,7 @@ export class StepSequence extends EventTarget {
       !!before.layer === !!next.layer &&
       JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))
     ) {
-      this.revision++
+      this.previewEdits++
       this.dispatchEvent(new Event('generator-patch'))
     } else this.changed()
   }
@@ -124,13 +124,14 @@ export class StepSequence extends EventTarget {
   private bpm = 120
   private span = 16
   private revision = 0
+  private previewEdits = 0
   private holds = 0
   /** Includes transient controller holds. The saved document revision excludes them. */
   get performanceVersion() {
     return this.revision + this.holds
   }
   get version() {
-    return this.revision
+    return this.revision + this.previewEdits
   }
   get tempo() {
     return this.bpm

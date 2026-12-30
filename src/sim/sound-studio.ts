@@ -216,7 +216,9 @@ export function createStudio(
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
   const inputs = patchSources?.(mixer.inputs) ?? mixer.inputs
-  const rack = createRack(ctx, inputs, id => mixer.strip(id).output)
+  // Parallel returns stay on the mixer. A gated native source can be sent
+  // to the strip monitored by an effect, so its return cannot follow that gate.
+  const rack = createRack(ctx, mixer.inputs, id => mixer.strip(id).output)
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
   // The Master tone and peak guard that the other strips share would bend

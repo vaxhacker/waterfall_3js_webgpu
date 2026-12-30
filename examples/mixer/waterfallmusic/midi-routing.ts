@@ -1,0 +1,86 @@
+import { css, html } from 'lit'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
+import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
+import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
+
+const number = (n: number) => String(n).padStart(2, '0')
+const buses = ['Instrument', ...mixerBuses.map((b, i) => number(i + 1) + ' · ' + b.name)]
+const gates = mixerBuses.filter(b => b.id !== 'Wf33')
+
+export function listeners(project: MusicProject, n: number) {
+  return [
+    ...(project.receiver.channel === n ? ['WF-33'] : []),
+    ...(project.sampler.routing.channel === n ? ['Sampler'] : []),
+    ...gates.filter(b => project.channel(b.id) === n).map(b => b.name + ' gate'),
+  ]
+}
+
+export function audioLabel(project: MusicProject, n: number) {
+  return buses[audioDestinations.indexOf(project.audioTo(n))]
+}
+
+// A channel can feed several instruments. Moving a receiver never clears its
+// neighbours or changes the track sends, audio mix or external port grants.
+export function channelRouting(project: MusicProject, n: number, label = 'MIDI channel ' + n) {
+  const attached = listeners(project, n)
+  const summary = attached.length > 1 ? attached[0] + ' +' + (attached.length - 1) : (attached[0] ?? 'None')
+  const input = (id: string, title: string, channel: number, gate = false) =>
+    html`<option value=${id} ?disabled=${channel === n && !gate}>
+      ${channel === n ? (gate ? 'Remove ' : '✓ ') + title : channel ? title + ' · move from CH ' + number(channel) : title}
+    </option>`
+  const target = audioDestinations.indexOf(project.audioTo(n))
+  return html`<label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>MIDI To
+    <select aria-label=${label + ' MIDI To'} @change=${(e: Event) => {
+      const select = e.currentTarget as HTMLSelectElement
+      const id = select.value
+      select.value = ''
+      if (id === 'Sampler') project.sampler.route({ channel: n })
+      else if (id === 'Wf33') project.receive('Wf33', n)
+      else {
+        const gate = gates.find(b => b.id === id)
+        if (gate) project.receive(gate.id, project.channel(gate.id) === n ? 0 : n)
+      }
+    }}>
+      <option value="" selected disabled>${summary}</option>
+      <optgroup label="Instruments">
+        ${input('Wf33', 'WF-33', project.receiver.channel)}
+        ${input('Sampler', 'Sampler', project.sampler.routing.channel)}
+      </optgroup>
+      <optgroup label="Velocity gates">
+        ${gates.map(b => input(b.id, b.name, project.channel(b.id), true))}
+      </optgroup>
+    </select>
+  </label>
+  <label class="routing" title=${buses[target]}>Audio To
+    ${indexedSelect({ label: label + ' Audio To' }, buses, target, i => project.routeAudio(n, audioDestinations[i]!))}
+  </label>`
+}
+
+export const routingStyles = css`
+  .routing {
+    display:grid;
+    min-width:0;
+    gap:3px;
+    color:#bccbd2;
+    font:600 10px/1.2 system-ui,sans-serif;
+    letter-spacing:.03em;
+  }
+  .routing select {
+    width:100%;
+    min-width:0;
+    min-height:32px;
+    padding:4px 2px;
+    text-overflow:ellipsis;
+    color:#e0e8ef;
+    background:#122027;
+    font:600 11px system-ui,sans-serif;
+    border:1px solid #4b5c65;
+    border-radius:4px;
+    color-scheme:dark;
+    box-shadow:none;
+  }
+  .midi-to select {color:#8debd4}
+  .routing option,.routing optgroup {color:#e0e8ef;background:#122027;font-size:13px}
+  .routing option:disabled {color:#9faeb9}
+  .routing select:hover,.routing select:focus-visible {border-color:#8debd4}
+`

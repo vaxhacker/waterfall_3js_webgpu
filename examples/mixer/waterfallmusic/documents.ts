@@ -34,6 +34,7 @@ export interface MusicSong {
   channels: MidiChannel[]
   chains?: MidiChain[]
   audioTo?: AudioDestination[]
+  samplerChannel?: number
   tracks: (MidiTrack & {
     steps: Step[]
     pattern: Pattern
@@ -123,6 +124,7 @@ function readSong(text: string) {
   if (object(song) && !Object.hasOwn(song, 'audioTo')) song.audioTo = channelNumbers.map(() => 'source')
   if (
     !fields(song, [
+      ...(object(song) && Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
       'chains',
       'audioTo',
       'format',
@@ -163,6 +165,7 @@ function readSong(text: string) {
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24M()
+  if (song.samplerChannel !== undefined) sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
   for (const id of buses) {
     const channel = song.inputs[id]
@@ -245,6 +248,7 @@ export class MusicDocuments extends EventTarget {
       format: 'WaterfallMusic',
       version: 1,
       ...score(sequence),
+      samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
       concertA: receiver.tuning,
@@ -274,6 +278,8 @@ export class MusicDocuments extends EventTarget {
       for (const bus of buses) {
         if (project.channel(bus) !== song.inputs[bus]) project.receive(bus, song.inputs[bus])
       }
+      // Older files left the sampler's routing on the local desk.
+      if (song.samplerChannel !== undefined) project.sampler.route({ channel: song.samplerChannel })
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
