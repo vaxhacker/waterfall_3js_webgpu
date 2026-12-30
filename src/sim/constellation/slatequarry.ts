@@ -395,6 +395,7 @@ export function createQuarry(context: BaseAudioContext, output: AudioNode, taps:
   })
   const active = new Map<AudioBufferSourceNode, StereoPannerNode>()
   const history: Print[] = []
+  const latest: Float32Array[] = []
   let closed = false
   const levels: number[] = []
   function update(p: Patch) {
@@ -418,10 +419,11 @@ export function createQuarry(context: BaseAudioContext, output: AudioNode, taps:
         let tape: Float32Array = stone
         if (hit.lane === 4) tape = sampleKit(history, time, rate, Math.min(0.6, frame.seconds * 2))
         if (hit.lane === 3 && p.reel) {
-          tape = history.findLast(h => h.lane === p.reel! - 1 && h.time <= time)?.signal ?? stone
+          tape = latest[p.reel - 1] ?? stone
         }
         const signal = renderStrike(hit, frame.root, rate, tape, p)
         if (hit.lane < 4) {
+          latest[hit.lane] = signal
           history.push({ lane: hit.lane, time, signal, level: p['level' + hit.lane]! / 100 })
           if (history.length > 64) history.shift()
         }
