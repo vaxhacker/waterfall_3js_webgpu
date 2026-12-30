@@ -95,6 +95,9 @@ class CalderaDisplay extends LitElement {
     return html`<div class="field" style=${drop}>
       <canvas width=${frame.width} height=${frame.height} aria-hidden="true"></canvas>
       ${this.sample ? html`<span class="sample">Magma preview</span>` : nothing}
+      ${tracked ? html`<span class="front-key" aria-hidden="true">
+        <b>Saved ${Math.round(this.target)}%</b><b>Live ${Math.round(front)}%</b>
+      </span>` : nothing}
       <div class="rail" aria-hidden="true">
         <span class="lip">Lip</span><span class="pool">Pool</span>
         ${tracked ? html`<span class="live" style=${`top:${front}%`}></span>` : nothing}
@@ -106,7 +109,7 @@ class CalderaDisplay extends LitElement {
       </div>
       <input type="range" aria-orientation="vertical" aria-label="Cooling front on the falls"
         .value=${String(this.target)} min=${lo} max=${hi} step=${step}
-        aria-valuetext=${`${Math.round(this.target)}% from lip to pool`} aria-description=${tip} data-tip=${tip}
+        aria-valuetext=${`${Math.round(this.target)}% from lip to pool` + (tracked ? `, live ${Math.round(front)}%` : '')} aria-description=${tip} data-tip=${tip}
         @input=${(event: Event) => this.set((event.currentTarget as HTMLInputElement).valueAsNumber)}
         @dblclick=${() => this.set(defaults.magmaFront)}>
     </div>`

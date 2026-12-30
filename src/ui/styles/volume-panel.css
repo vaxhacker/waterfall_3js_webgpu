@@ -31,6 +31,7 @@
   width: min(82px, 100%);
 }
 .panel .state { grid-row: 2; }
+.panel tape-jog { grid-column: 1 / -1; }
 .panel[data-split] .send { grid-column: 2; }
 .panel[data-split] .state.send { color: var(--aqua); }
 .stream {

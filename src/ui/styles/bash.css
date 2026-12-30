@@ -360,10 +360,11 @@ footer small {
   }
 }
 @container (width < 350px) {
-  header { grid-template-columns: minmax(0,1fr); justify-items: center; }
-  .brand { width: min(100%,218px); }
-  .power { justify-self: center; grid-row: 2; }
-  preset-picker { grid-row: 3; width: 100%; }
+  .brand span { display: none; }
+  .brand { min-width: 0; }
+  .monitor { width: min(100% - 6px, 192px); padding: 6px; }
+  .pattern .number-entry { gap: 2px; }
+  .pattern .number-entry precise-value { --input-width: 6ch; }
   .performance { grid-template-columns: minmax(0,1fr) minmax(113px,1fr); }
   @media (height >= 655px) {
     .deck { grid-template-columns: minmax(0,1fr) minmax(113px,1fr); }
@@ -371,6 +372,13 @@ footer small {
   .axes { grid-template-columns: minmax(0,1fr); }
   .deck { --knob: 44px; }
   .pattern { --knob: 48px; }
+  .pattern button { align-self: start; margin-top: 17px; }
+}
+@container (width < 275px) {
+  header { grid-template-columns: minmax(0,1fr); justify-items: center; }
+  .brand { width: min(100%,218px); }
+  .power { justify-self: center; grid-row: 2; }
+  preset-picker { grid-row: 3; width: 100%; }
   video-joystick, video-tbar { margin-inline: 6px; }
 }
 @media (forced-colors: active) {

@@ -1,3 +1,4 @@
+import { readStoppedVoices } from '@waterfallsim/studio/scene/voice-power'
 import { memoryKeys } from '@waterfallsim/studio/scene/video-router'
 import { readBank } from '@waterfallsim/studio/scene/router-bank'
 import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
@@ -63,7 +64,7 @@ import { debrisForms, debrisLimit, type DebrisForm } from '@waterfallsim/studio/
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from '@waterfallsim/studio/scene/dynamics'
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { sceneChoices } from '@waterfallsim/studio/scene/core-settings'
-import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { channels, motionDefaults, controls, defaults, earlierWiring, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // Wild draws once per eligible choice in this order. Keep it independent of
 // the startup settings so a seed still gives the same scene when JSON keys move.
@@ -321,7 +322,9 @@ function inheritCrickets(settings: Record<string, unknown>, saved: Record<string
 }
 
 /** Values that a patch leaves out although they are not those of its scene. */
-const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
+const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({
+  ...earlierWiring(index), ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''],
+}))
 /** The settings of a scene that a patch always writes, edited or not. */
 const alwaysWritten = eachScene((index) => {
   const original = presetView(index), left = leftOut(index)
@@ -501,6 +504,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'vintageFX') result[key] = readVintageFX(value)
     else if (key === 'vintageEQ') result[key] = readVintage(value)
+    else if (key === 'stoppedVoices') result[key] = readStoppedVoices(value)
     else if (key === 'fallsOff') {
       if (value !== null && value !== true) throw Error('Invalid Falls power')
       result[key] = value

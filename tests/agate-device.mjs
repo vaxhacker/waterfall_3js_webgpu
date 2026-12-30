@@ -305,6 +305,21 @@ export async function checkAgate(page, pictures = false) {
       assert.equal(await read('audioRing3Rotation'), 12)
     }
 
+    // Move the first hit of each ring without rewriting the number of pulses.
+    const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+    for (const [id, radius] of [[1, .42], [2, .305], [3, .19]]) {
+      const rotation = 'audioRing' + id + 'Rotation'
+      const pulses = 'audioRing' + id + 'Pulses'
+      const countBefore = await read(pulses)
+      await phase(id).press('Home')
+      await phase(id).press('ArrowRight')
+      assert.equal(await read(rotation), 1)
+      if (touch) await page.touchscreen.tap(cx, cy + plate.width * radius)
+      else await page.mouse.click(cx, cy + plate.width * radius)
+      assert.ok(await read(rotation) > 1)
+      assert.equal(await read(pulses), countBefore)
+    }
+
     await preset.selectOption('Four floor')
     assert.equal(await host.evaluate(el => el.reads), 0)
     await host.evaluate(el => { el.running = true })

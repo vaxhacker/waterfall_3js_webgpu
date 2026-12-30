@@ -2,9 +2,9 @@
 
 A stereo delay network can keep a note in the air for several minutes. Open **Mixer**, select a source, return or Master, then choose **Add effect → BLKH0LE**. Playback and sound are separate switches. Browsing sounds and effects leaves both switches alone.
 
-[![Hold closing the input on Wide · Ice shelf](../reviews/blkhole-hold/hole-hold.webp)](../reviews/blkhole-hold/hole-hold.webp)
+[![The input status, Hold pedal and tuning controls in BLKH0LE](../studio/blkhole-890.webp)](../studio/blkhole-890.webp)
 
-[Compare Hold, Freeze, the six vintage programs and narrow layouts in the screenshot gallery.](../reviews/blkhole-hold/README.md)
+[The earlier design gallery shows Hold, Freeze and the six vintage programs before the note pads were removed.](../reviews/blkhole-hold/README.md)
 
 ## Freeze, Hold and Infinite
 
@@ -26,10 +26,10 @@ Play a recording in **APOLLO** with Master audio on. Add **BLKH0LE** on the APOL
 
 1. Use a short, clear source such as Steel pan. Set **Mix** near 25% on that source. Try **Glass pulsar** and listen to the pitched sound that follows each strike.
 2. Choose **Photon ring** and let one note ring out. Raise **Duck** to hear the dry strike ahead of the cloud. **Recovery** sets how quickly the cloud rises after a strike.
-3. Try the five pads with the source turned down and the strip still audible. They inject notes directly into the network, bypassing **Predelay**. **Root** transposes the set. **Resonance** emphasizes open fifths and octaves.
+3. Send a short sound through the effect. Turn **Root** to tune the resonators and raise **Resonance** to emphasize open fifths and octaves. A silent input cannot start a new tail.
 4. Press **Freeze** to close the input and sustain the tail. Release it to let new sounds in and resume decay. **Mix** at zero returns the unprocessed signal and retires the tail.
 
-With [separate speaker and stream volumes](../TWITCH.md#speaker-and-stream-volume), **Stream only** means the audience can hear the pads while your speakers are silent. Muting both outputs disables the pads.
+With [separate speaker and stream volumes](../TWITCH.md#speaker-and-stream-volume), **Stream only** means the effect is audible to the audience while your speakers are muted.
 
 | Sound | Starting point | What to listen for |
 | --- | --- | --- |

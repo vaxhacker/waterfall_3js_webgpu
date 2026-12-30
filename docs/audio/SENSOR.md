@@ -40,12 +40,12 @@ With two scenes in the Mixer, Sens0R follows the scene on screen. If you try to 
 
 | Button | What happens when you click it |
 | --- | --- |
-| **Signals** | Watch ten readings from the world and choose one to map. |
+| **Signals** | Watch the scene readings and choose one to map. |
 | **Matrix** | See all the sidechains in this scene. Choose another reading or edit a saved row. |
 | **[Synesthesia](SYNESTHESIA.md)** | Pick an area of the picture and measure its light, color or movement. The same Map button and rows appear here. |
 | **Water pickup** | Adjust the blend of flowing water, impacts and reflections. |
 | **Contacts** | Set which impacts matter and where the pickup listens. |
-| **Open Input ↗** | Open the [Input app](INPUT.md) to test and connect a file, microphone, tab or mixer. Opening it leaves the connections alone. |
+| **Apps → Input** | Test and connect a file, microphone, tab or mixer in the [Input app](INPUT.md). Opening it leaves the connections alone. |
 
 **Level** follows the strength of a reading over time. **Trigger** sends a pulse when the sensor detects an event. Selecting either one changes what the next Map button will use. Already connected dials keep their sources.
 
@@ -81,11 +81,19 @@ On a phone, press **Choose reading** to see the keys above the live meter.
 
 ## When to connect Water
 
-**Water pickup** has two built-in sound controls. **Mix volume** lets weak flow or distance turn down the mix. **Water tone** changes the brightness of Falls. Both work with Input disconnected. The amount on each of these controls sets how strongly it responds.
+To make the sound of the falls follow the river, map **Flow level** to **Water signal** in **Sens0R → Water pickup**. **Water volume** changes the level of Falls and Field. **Water tone** changes the brightness of Falls. The other instruments keep their levels. Disconnect the mapping and leave **Water signal** at zero for steady water sound.
+
+For underwater filtering, map **Dive level** to **Immersion signal**. With that input at zero and no mapping, moving the camera underwater leaves the filter dry. Both measurements work without connecting the shared Input.
 
 Use **Signals** to map Crest, Impact or Spray individually, even with a microphone connected. To send the whole pickup through the shared input instead, open **Water pickup** or **Contacts** and press **Connect Water**. If another source is active, the button names the source it will replace. Switching releases that source and redirects its input mappings. Reconnecting a device or tab can require permission again.
 
 **Water mix** follows the whole pickup. **Water · Crest**, **Water · Impact** and **Water · Spray** isolate parts of it. With a file connected, those four choices become **File level**, **Bass**, **Midrange** and **Treble**. Disconnecting Input leaves its mapped rows visible. **Full input** on a disconnected row means it will follow the next source you connect.
+
+## Trace a strike from the scene
+
+Open **The Drowned Forge** and look for **Forge trigger → Belfry hammer strike** on **Signals**. The wheel drives the hammer. Each new contact sends one trigger, even when its envelope overlaps the previous hit. Disconnect that row. The wheel keeps turning and any ringing fades away. Save and reopen to keep the row disconnected.
+
+In **Macaw Crossing**, follow **Flock trigger → Macaw strike**. A crossing gives Aviary one chance to call. The chance control and the rest between calls can leave some crossings quiet. Raising a source can still leave it silent if its Mixer strip is muted.
 
 ## Make rain throw spray
 

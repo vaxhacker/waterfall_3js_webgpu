@@ -77,9 +77,11 @@ patient-view { position: absolute; inset: 0; }
   position: absolute;
   inset: auto 0 62px;
   width: fit-content;
+  display: grid;
+  gap: 3px;
   min-height: 44px;
   margin: auto;
-  padding: 0 26px;
+  padding: 7px 26px;
   border: 0;
   border-radius: 22px;
   color: #fff;
@@ -87,6 +89,7 @@ patient-view { position: absolute; inset: 0; }
   box-shadow: 0 5px 12px #0b2f2566;
   font: 650 15px/1 var(--desk-font);
 }
+.carve small { font: 500 12px/1.2 var(--desk-font); }
 .carve:is(:hover, :focus-visible) { background: #d8503f; }
 
 /* White enamel cabinets on the wall. */

@@ -21,7 +21,7 @@ Open **Apps → GR1PH4ND** on any scene. Select **Waterline** in the shot menu. 
 | Keep crossing | Turn on **Repeat dive**. With height −1.45 m and **Surface travel** 2.36 m, the camera rises to +0.91 m. Set **Dive period** to 14 s. Switching repeat off finishes the cycle. |
 | See more of the sky | Raise the framing target while the lens is submerged. Roll the camera and the waterline turns with the horizon. |
 | Clear the glass | Lower **Wet lens** for fainter drops or shorten **Drip drying**. Either at zero clears the glass immediately. |
-| Hear the crossing | With sound already on, adjust **Underwater muffle** and **Underwater low-pass**. Zero muffle leaves the mix alone. |
+| Hear the crossing | In **Sens0R → Water pickup**, map **Dive level** to **Immersion signal**. With sound on, adjust **Underwater muffle** and **Underwater low-pass**. Zero muffle leaves the mix dry. |
 | Go back | Switch **Waterline camera** off to return to the current path. **Reset shot** restores the scene’s original framing. |
 
 The nine dials take macro, LFO and sidechain assignments. Camera lock protects the whole group when shuffling. The three links above use ordinary saved settings. **Copy URL** and scene JSON include the phase of a repeating shot, the entry position and the remaining water on the glass. Reduced motion places the camera at the requested height and stops the cycle.
@@ -49,7 +49,7 @@ The camera follows connected water between the banks. The bed limits descent to 
 - The [camera](../../src/sim/dive.ts) samples the same tide, flood stage and long waves as floating objects. The [near-plane intersection](../../src/gpu/dive-optics.wgsl) moves with the lens and the wave slope. This addresses the partial immersion problem described in [Crest’s underwater guide](https://crest.readthedocs.io/en/4.15/user/underwater.html).
 - The [surface shader](../../src/gpu/dive-surface.wgsl) computes the two Fresnel polarizations as light exits the liquid. At an index of 1.333, the half-angle is about 48.6°. Beyond the critical angle the transmitted term vanishes. The moving wave normals break up the edge. [North Star’s ocean shader notes](https://github.com/oculus-samples/Unity-NorthStar/blob/main/Documentation/OceanShader.md) discuss related underwater rendering techniques.
 - Screen-space rays search the opaque scene. For missing directions the shader uses the sky or diffuse light from the bed. Color falls off with travel through the liquid. A short integration estimates shafts from the sun. See also the [single-layer water model](https://dev.epicgames.com/documentation/unreal-engine/single-layer-water-shading-model-in-unreal-engine) for depth and background sampling.
-- The [listener](../../src/sim/dive-audio.ts) uses the actual camera at render time. The mix reaches its full setting at 75 cm below the surface. Diving leaves sound permission and playback state alone.
+- The [Dive sensor](../../src/sim/sidechain.ts) measures 34% at the waterline and 100% at 75 cm below it, before trim and smoothing. The [filter](../../src/sim/dive-audio.ts) multiplies **Immersion signal** by **Underwater muffle**. For example, 50% signal and 80% muffle give 40% mix. With no mapping and the signal at zero, moving the lens leaves the mix dry.
 
 The underwater view has limits. Screen-space rays can lose offscreen objects, the small capillary grid stays on the GPU and the camera follows the larger waves. Bubble clusters approximate entrained air. Ground clearance uses the terrain collision surface. An overhang or moving ornament can enter the shot.
 

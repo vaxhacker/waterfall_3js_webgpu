@@ -161,7 +161,7 @@ export class AppHost {
       .owner=${seen && instrumentOwner(id, seen.owner)} .editVisit=${frame?.visit}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
-      .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}
+      .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running' && (!needs.includes('jog') || !frame?.broadcast?.speakersMuted)}
       .watchVideo=${error ? undefined : lab.watchVideo} .watchSky=${error ? undefined : lab.watchSky}
       .watchPool=${frame && needs.includes('watchPool') && !error ? lab.watchPool : undefined}
       .readTime=${id === 'lfo' || id === 'px24' || (frame && id === 'waterfallscript') ? this.readSignalTime : this.readSimTime}

@@ -1,14 +1,42 @@
 # WaterfallScript
 
-Open **Apps → WaterfallScript**. Type `flow()` at `WS>` and press Enter. The answer includes a slider tied to the current scene. Drag it, or run `flow(17, 4)` to reach 17 m³/s over four seconds. Type `undo()` on a fresh line to go back one scene edit.
+## Drive the running scene
 
-The first example puts a button next to a live control in the transcript. Clicking an example fills the prompt. Press **Enter** to execute it. On touch screens, **Run** and **New line** appear when you start typing.
+Open **Apps → WaterfallScript**. Select **Explore simulator commands**, then **Run**. Choose an example and select **Run** again. This works with a mouse or touch. To get the list back, select **help()**, **Run**, **Simulator commands**, then **Run**.
+
+Start with **Tap the pool**. A ring spreads from the point you chose if there is open water there. **Move the camera** sets the view to an azimuth of 35° and an elevation of 12°.
+
+For a visible surge, select the call that loads **Victoria Falls** and choose **Run**. This switches scenes. Once the falls are running, choose **Send a surge** and **Run**. A single push goes down the falls, leaving the flow rate alone. You can also send a surge in your current scene. If the falls cannot show it, the reply tells you which setting is in the way.
+
+WaterfallScript uses the [public Studio catalog](../src/webmcp/tools.ts). Select an operation under **All simulator operations** and choose **Run** to see its description, arguments and a ready-made call. Selecting the call fills the prompt for review. Tab also completes operation names, option names and choices.
+
+| What you want to do | WaterfallScript |
+| --- | --- |
+| Read the current scene name | `get_status().scene` |
+| Check the saved and live flow readings | `get_settings({ keys: ["flow"] })` |
+| Send one push to the left of center | `send_surge({ across: -30, size: 1.5 })` |
+| Draw a ring in the pool | `tap_pool({ x: 0, z: 3 })` |
+| Skip a stone | `do_action({ action: "skip" })` |
+| Read the current camera | `get_status().camera` |
+| Ease flow and rain together | `change_settings({ settings: { flow: 16, rain: 35 }, seconds: 4 })` |
+| Fade into an existing scene | `morph_scene({ scene: "Hidden Sanctuary", seconds: 6 })` |
+| Compare two scenes at the midpoint | `mix_scenes({ scene: "Hidden Sanctuary", position: 50 })` |
+| Return to the original scene | `finish_mix({ action: "cancel" })` |
+
+Reads such as `get_status()` return ordinary script data. A script can decide what to do with it. This one sends a push only when the water is running.
 
 ```ts
-column(slider("flow"), button("Surge", () => flow(17)))
+const liveScene = get_status()
+if (!liveScene.paused) send_surge({ across: -30, size: 1.5 })
 ```
 
-Press **Surge** to change the water. The arrow function delays the edit until you press the button. Use `embed("Mixer")` for a working instrument here or `open("Mixer")` for its own window. Some editors, including ON AIR and Tour Editor, give you an Open button.
+For full scene files, `read_scene()` reports the document size in the terminal and returns the JSON to the SDK. The file can exceed the session’s memory limit, so this call leaves `_` alone. Use `open_scene(read_scene())` to reload the current scene, or keep a copy outside the interpreter with the SDK.
+
+Use one simulator action at the end of a submission. Submit ordinary edits, playback or history moves separately. WaterfallScript checks the script before sending the action. Actions, picture probes and encyclopedia requests report in the transcript. A delayed reply returns to the original entry even if you have switched tabs. If a request fails after dispatch, the simulator reports the failure there.
+
+For a live slider, use `flow()`. To reach 17 m³/s over four seconds, use `flow(17, 4)`. A separate `undo()` goes back one scene edit. A splash or a camera movement may have no corresponding history entry.
+
+An external client can use the [Core SDK connection](../packages/sdk/README.md#waterfallscript) on the same page. It shares the active scene with the terminal. Each session has its own variables and functions.
 
 ## At the prompt
 
@@ -42,7 +70,7 @@ The `tabs(...)` layout in a script groups controls inside one answer. The termin
 
 Open the palette beside the docking arrow. Choose **Ocean**, **Phosphor**, **Amber** or **Orchid**. Slide **Opacity** from 100% down to 20% to see the waterfall through the transcript. Text and controls stay solid. When the system requests reduced transparency or forced colors, the background stays opaque.
 
-Each terminal starts in Ocean at 100%. **Reset** in the palette restores that look without changing your code. **Done** or **Escape** closes the controls. Reopening a terminal brings its colors back. Reloading the page clears the sessions.
+Each terminal starts in Ocean at 100%. **Reset** in the palette restores that look without changing your code. Click the palette again or press **Escape** to close the controls. Reopening a terminal brings its colors back. Reloading the page clears the sessions.
 
 ## Make a reusable control
 

@@ -1,0 +1,39 @@
+body { background: linear-gradient(#02151722, #06181c44), url('./preview.webp') center / cover fixed; overflow: hidden }
+duet-desktop:not(:defined) { visibility: hidden }
+duet-desktop > * { margin: 0; width: 100%; max-width: none; padding: 12px 14px 20px; container: panel / inline-size }
+duet-desktop header > div:first-child { display: none }
+duet-desktop header .row { gap: 7px; flex-wrap: wrap; width: 100% }
+duet-desktop header button { flex: 1 0 auto }
+duet-desktop button, duet-desktop select, duet-desktop input { min-height: 37px; font-size: .87rem }
+duet-desktop section { background: #04131588; border-color: #ffffff26; border-top: 2px solid var(--accent); padding: 12px; border-radius: 10px }
+duet-desktop [data-track="1"] { --accent: var(--orange) }
+duet-desktop :is(button,select) { background: #1e393e; border-color: #ffffff2e }
+duet-desktop .desk { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+duet-desktop .row button[aria-pressed] { min-width: 4rem; padding-inline: 7px }
+duet-desktop .message:empty { display: none }
+duet-desktop footer { margin-top: 10px; padding-top: 10px }
+duet-desktop .hint { margin-top: 10px }
+duet-desktop .tabs button { flex: 1 }
+duet-desktop .tabs { margin-bottom: 10px }
+duet-desktop .eq-link { display: block; width: 100%; padding: 0; margin-top: 8px; background: #0e1217; color: var(--accent) }
+duet-desktop .eq-link:hover { border-color: var(--accent) }
+duet-desktop .eq-link figure { margin: 0; padding: 0 }
+duet-desktop .eq-link svg { height: clamp(54px, 10dvh, 96px) }
+duet-desktop .eq-link span { display: block; padding: 5px; font-size: .82rem }
+duet-desktop .eq-link :is(figcaption,.scale) { display: none }
+duet-desktop [slot=history] section { margin-bottom: 12px }
+duet-desktop ol { list-style: none; margin: 10px 0 0; padding: 0; max-height: 19vh; overflow: auto }
+duet-desktop li button { width: 100%; text-align: left; background: transparent; border: 0 }
+duet-desktop li button[aria-current=true] { color: var(--accent); background: #ffffff14 }
+duet-desktop li button[aria-current=true]::before { content: '● '; }
+@container panel (width < 642px) {
+  duet-desktop .desk { grid-template-columns: minmax(0, 1fr) }
+  duet-desktop header button { padding-inline: 6px }
+  duet-desktop .hint { justify-content: center }
+}
+@container panel (width < 338px) {
+  duet-desktop .level label, duet-desktop .pan label { grid-template-columns: 2.6rem minmax(0, 1fr) 3.4rem; gap: 4px }
+  duet-desktop :is(.level,.pan,.track-heading) { gap: 5px }
+  duet-desktop .pick { padding-inline: 6px }
+  duet-desktop footer button { flex-basis: 42% }
+}

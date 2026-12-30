@@ -2,6 +2,10 @@ shot-scope {
   height: clamp(140px, 25dvh, 200px);
   --pad-ink: #baf4ff;
 }
+/* Leave the three starting values in view in the half-height tool window. */
+@media (width < 360px) {
+  shot-scope { height: 140px; }
+}
 .exposure {
   line-height: 0;
   background: #151120;

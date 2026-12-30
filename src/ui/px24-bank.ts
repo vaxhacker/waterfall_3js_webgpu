@@ -14,7 +14,7 @@ export function recallPattern(settings: Settings, patch: Partial<Settings>) {
 export const bank = px24Presets.map<Recipe>(program => ({
   name: program.name, description: program.description,
   resolve: s => ({ px24: loadProgram(s.px24 ?? starter, program) }),
-  patch: { px24: { ...starter, division: program.division, swing: program.swing, lanes: program.lanes } },
+  patch: { px24: { ...starter, division: program.division, lanes: program.lanes } },
   matches: s => matchesProgram(s.px24 ?? starter, program),
 }))
 

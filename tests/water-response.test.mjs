@@ -5,11 +5,11 @@ const result = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { presets, presetView } from './src/sim/settings'
     export { waterTone } from './src/sim/water-response'
-    export { waterLevel, deckLoudness } from './src/sim/deck-level'
+    export { waterLevel, mixResponse, deckLoudness } from './src/sim/deck-level'
   ` },
   loader: { '.bin':'binary' }, write: false, bundle: true, platform: 'node', format: 'esm',
 })
-const { waterLevel, deckLoudness, waterTone, presets, presetView } = await import(
+const { waterLevel, mixResponse, deckLoudness, waterTone, presets, presetView } = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 test('every existing scene inherits the previous response for both destinations', () => {
   for (const [index, { name }] of presets.entries()) {
@@ -18,7 +18,7 @@ test('every existing scene inherits the previous response for both destinations'
     assert.equal(waterTone(s), s.audioResponse / 100, name)
   }
 })
-test('water tone and mix level bypass independently', () => {
+test('water tone and water level bypass independently', () => {
   const old = { audioResponse: 88 }
   assert.equal(waterTone(old), .88)
   const s = { ...old, audioWaterTone: 15, audioWaterMuteLevel: 1 }
@@ -28,16 +28,17 @@ test('water tone and mix level bypass independently', () => {
   assert.equal(waterLevel({ ...s, audioWaterMuteLevel: 0 }), .88)
 })
 
-test('the deck and level-sensitive Master effects agree on pickup bypass and listener ceiling', () => {
+test('water response stays upstream of the deck and Master', () => {
   const scene = { audioLevel: 92, audioResponse: 100 }
   const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12)
-  near(deckLoudness(scene, 0, 0), 0)
-  near(deckLoudness(scene, 17, 0, 55), .77)
-  near(deckLoudness(scene, 17, 10, 55), .77 / 1.33)
+  near(mixResponse(scene, 0), 0)
+  near(deckLoudness(scene, 55), .77)
+  near(mixResponse(scene, 1 / 1.33), 1 / 1.33)
   for (const flow of [0, 2, 17, 45]) for (const distance of [0, 12, 140]) {
     const bypass = { ...scene, audioWaterMuteLevel: 1 }
-    near(deckLoudness(bypass, flow, distance, 55), .77)
-    near(deckLoudness({ ...bypass, audioLevel: 0 }, flow, distance), 0)
+    near(mixResponse(bypass, flow / (45 + distance)), 1)
+    near(deckLoudness(bypass, 55), .77)
+    near(deckLoudness({ ...bypass, audioLevel: 0 }), 0)
     near(waterTone(bypass), 1)
   }
 })

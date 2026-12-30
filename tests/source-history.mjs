@@ -1,5 +1,71 @@
 import assert from 'node:assert/strict'
 
+// The first paint of a full rack has every heading. During construction,
+// close and reopen it, then scroll to both ends without rebuilding controls.
+export async function checkLongChain(app, page) {
+  const frame = app.locator('studio-window#metal')
+  const chain = frame.locator('header button.chain')
+  const cards = frame.locator('rack-device[data-device]')
+  await page.setViewportSize({ width: 1180, height: 820 })
+  const effects = await app.evaluate(async el => {
+    await el.showStudio('metal')
+    const s = el.lab.settings
+    const Metal = window.toolbarEffects('Metal')
+    el.lab.settings = { ...s, effectChains: { ...s.effectChains, Metal } }
+    el.requestUpdate()
+    await el.updateComplete
+    return Metal
+  })
+  assert.ok(effects.length > 15)
+  assert.equal(await cards.count(), 0)
+  const building = await frame.evaluate(async el => {
+    const button = el.shadowRoot.querySelector('button.chain')
+    const view = el.querySelector('instrument-view')
+    button.click()
+    await view.updateComplete
+    const loading = view.shadowRoot.querySelectorAll('rack-device[aria-busy=true]').length
+    button.click()
+    await view.updateComplete
+    return loading
+  })
+  assert.ok(building > 0)
+  assert.equal(await cards.count(), 0)
+  await chain.click()
+  await cards.last().waitFor({ state: 'attached' })
+  await frame.locator('rack-device[aria-busy=true]').first().waitFor({ state: 'detached', timeout: 20000 })
+  assert.deepEqual(await cards.evaluateAll(rows => rows.map(row => row.dataset.device)), effects)
+  const first = await cards.first().elementHandle()
+  const content = frame.locator('#content').first()
+  assert.ok(await content.evaluate(async el => {
+    const end = el.scrollHeight - el.clientHeight
+    if (end < 4 * el.clientHeight || el.scrollWidth > el.clientWidth + 1) return false
+    for (const top of [end, 0, end, 0]) {
+      el.scrollTo({ top, behavior: 'instant' })
+      await new Promise(requestAnimationFrame)
+      if (Math.abs(el.scrollTop - top) > 2) return false
+    }
+    return true
+  }))
+  assert.ok(await first.evaluate(el => el.isConnected))
+
+  // A scene can replace the entire chain without changing instruments.
+  // Rebuilding removed faces must still be spread over several paints.
+  const replace = Metal => app.evaluate(async (el, Metal) => {
+    const s = el.lab.settings
+    el.lab.settings = { ...s, effectChains: { ...s.effectChains, Metal } }
+    el.requestUpdate()
+    await el.updateComplete
+    const view = el.shadowRoot.querySelector('studio-window#metal instrument-view')
+    await view.updateComplete
+    return view.shadowRoot.querySelectorAll('rack-device[aria-busy=true]').length
+  }, Metal)
+  await replace([])
+  assert.equal(await cards.count(), 0)
+  assert.ok(await replace(effects) > 0, 'restored rack stages its controls')
+  await frame.locator('rack-device[aria-busy=true]').first().waitFor({ state: 'detached', timeout: 20000 })
+  assert.deepEqual(await cards.evaluateAll(rows => rows.map(row => row.dataset.device)), effects)
+}
+
 // Exercise real preset changes, A/B deck selection and keyboard Undo in
 // the paused window tree. The fixture opens no renderer or audio context.
 export async function checkSourceHistory(app, page) {
@@ -219,6 +285,58 @@ export async function checkSourceHistory(app, page) {
     await undo(depth)
     assert.deepEqual(await metal(), [[level, wire], b])
     await checkPitchHistory({ app, page, source, settle, show, bank, read, undo })
+    // Park the mixer on B, then follow a standalone instrument playing on A.
+    // Navigation must neither touch a setting nor leave an edit aimed at B.
+    await bank('B')
+    const before = await metal()
+    await app.evaluate(async el => { await el.showStudio('metal') })
+    const instrument = app.locator('studio-window#metal')
+    const channel = instrument.locator('.channel-name button')
+    const chain = instrument.locator('header button.chain')
+    const strip = instrument.locator('mix-strip')
+    assert.equal(await chain.getAttribute('aria-expanded'), 'false')
+    assert.equal(await strip.count(), 0)
+    await chain.click()
+    await settle()
+    assert.equal(await chain.getAttribute('aria-expanded'), 'true')
+    assert.ok(await strip.isVisible())
+    const firstStrip = await strip.elementHandle()
+    await channel.click()
+    assert.equal(await channel.getAttribute('aria-expanded'), 'false')
+    await chain.click()
+    await settle()
+    assert.equal(await chain.getAttribute('aria-expanded'), 'false')
+    assert.equal(await instrument.locator('mix-strip, rack-add, rack-device').count(), 0)
+    assert.ok(await instrument.locator('instrument-view').isVisible())
+    await instrument.evaluate(el => { el.folded = true })
+    await chain.press('Enter')
+    await settle()
+    assert.equal(await channel.getAttribute('aria-expanded'), 'true')
+    assert.ok(await channel.evaluate(el => el.matches(':focus')))
+    assert.ok(await strip.isVisible())
+    assert.ok(await firstStrip.evaluate(el => el.isConnected), 'the same strip reopens')
+    await firstStrip.dispose()
+    assert.equal(await chain.getAttribute('aria-expanded'), 'true')
+    const add = instrument.locator('rack-add').getByRole('combobox')
+    await add.click()
+    await instrument.locator('rack-add [role="option"]').first().waitFor()
+    await page.keyboard.press('Escape')
+    assert.equal(await mixer.evaluate(el => el.side), 'B')
+    await instrument.locator('header button.to-mixer').click()
+    await page.waitForFunction(() => {
+      const desk = document.querySelector('toolbar-fixture').shadowRoot.querySelector('#mixer sound-mixer')
+      return desk.side === 'A' && desk.deck === desk.mix.active && desk.track === 'Metal'
+    })
+    await settle()
+    assert.deepEqual(await metal(), before)
+    await app.evaluate(async el => { await el.showStudio('wf33') })
+    const consoleWindow = app.locator('studio-window#wf33')
+    assert.equal(await consoleWindow.locator('.app-chain, .to-mixer').count(), 0)
+    assert.equal(await consoleWindow.locator('header button.chain').getAttribute('aria-expanded'), null)
+    await consoleWindow.locator('header button.chain').click()
+    await page.waitForFunction(() =>
+      document.querySelector('toolbar-fixture').shadowRoot.querySelector('#mixer sound-mixer').track === 'Wf33')
+    assert.deepEqual(await metal(), before)
     assert.deepEqual(await app.evaluate(el => {
       const mix = el.lab.crossfader
       return [mix.side, mix.position, mix.slot('A') !== mix.slot('B'), el.lab.sim.paused]

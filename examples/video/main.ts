@@ -10,6 +10,8 @@ const canvas = find<HTMLCanvasElement>('canvas')
 const start = find<HTMLButtonElement>('#start')
 const camera = find<HTMLButtonElement>('#camera')
 const stop = find<HTMLButtonElement>('#stop')
+const freeze = find<HTMLButtonElement>('#freeze')
+const save = find<HTMLButtonElement>('#save')
 const bypass = find<HTMLButtonElement>('#bypass')
 const source = find('#source')
 const status = find('[role=status]')
@@ -26,6 +28,7 @@ const groups: Partial<Record<keyof VideoEffectValues, string>> = {
 }
 let bypassed = false
 let processor: VideoEffects | undefined
+let repaint = () => {}
 
 function panel() {
   render(Object.entries(looks).map(([name, look]) => html`
@@ -52,6 +55,7 @@ function setBypass(enabled: boolean) {
   if (enabled !== bypassed) processor?.forget()
   bypassed = enabled
   bypass.setAttribute('aria-pressed', String(enabled))
+  repaint()
 }
 bypass.onclick = () => setBypass(!bypassed)
 panel()
@@ -73,18 +77,21 @@ function finish(message: string) {
   session++
   release()
   release = () => {}
+  repaint = () => {}
   processor = undefined
+  ctx.clearRect(0, 0, input.width, input.height)
   setBypass(false)
   document.body.classList.remove('running', 'camera')
   source.textContent = 'Standby'
   start.disabled = false
-  camera.disabled = stop.disabled = bypass.disabled = true
+  start.onclick = begin
+  camera.disabled = stop.disabled = bypass.disabled = freeze.disabled = save.disabled = true
   camera.textContent = 'Use camera'
-  camera.onclick = null
+  camera.onclick = freeze.onclick = save.onclick = null
   status.textContent = message
 }
 
-start.onclick = async () => {
+async function begin() {
   const id = ++session
   start.disabled = true
   stop.disabled = false
@@ -106,12 +113,19 @@ start.onclick = async () => {
     const effects = new VideoEffects(device)
     processor = effects
     let frame = 0
+    let frozen = false
+    let time = 0
+    let capture = false
     let stream: MediaStream | undefined
+    repaint = () => {
+      if (!frame) frame = requestAnimationFrame(draw)
+    }
     function closeCamera() {
       stream?.getTracks().forEach(track => { track.stop() })
       stream = undefined
       video.srcObject = null
-      ctx.clearRect(0, 0, input.width, input.height)
+      document.body.classList.remove('camera')
+      camera.textContent = 'Use camera'
     }
     release = () => {
       cancelAnimationFrame(frame)
@@ -126,16 +140,47 @@ start.onclick = async () => {
 
     function pattern(message = 'Camera off. Choose a look or adjust the controls.') {
       closeCamera()
+      ctx.clearRect(0, 0, input.width, input.height)
+      frozen = false
+      start.disabled = freeze.disabled = true
       effects.forget()
-      document.body.classList.remove('camera')
       source.textContent = 'Test pattern'
       camera.disabled = false
-      camera.textContent = 'Use camera'
       status.textContent = message
+      repaint()
+    }
+    start.onclick = () => pattern()
+    freeze.onclick = () => {
+      // Keep the last input in the local canvas. Edits repaint it on
+      // demand, with the SDK clock stopped and no camera track running.
+      frozen = true
+      closeCamera()
+      freeze.disabled = true
+      start.disabled = false
+      source.textContent = 'Frozen'
+      status.textContent = 'Camera off. Edit this frame or choose a source to resume.'
+    }
+    save.onclick = () => {
+      save.disabled = true
+      capture = true
+      repaint()
+    }
+    function download(blob: Blob | null) {
+      if (id !== session) return
+      save.disabled = false
+      if (!blob) {
+        status.textContent = 'Could not save the frame. Try again.'
+        return
+      }
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'signal-desk.png'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
     }
     camera.onclick = async () => {
       if (stream) return pattern()
-      camera.disabled = true
+      camera.disabled = freeze.disabled = start.disabled = true
       status.textContent = 'Waiting for camera permission…'
       try {
         const next = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
@@ -147,50 +192,72 @@ start.onclick = async () => {
         video.srcObject = next
         await video.play()
         if (id === session && stream === next) {
+          frozen = false
           effects.forget()
           document.body.classList.add('camera')
           source.textContent = 'Camera'
           camera.textContent = 'Camera off'
           camera.disabled = false
           status.textContent = 'Live camera · processed locally without audio. Switching tabs stops the camera.'
+          repaint()
         }
       } catch (e) {
         if (id === session) pattern('Camera unavailable. Showing the test pattern. ' + String(e))
       }
     }
     document.body.classList.add('running')
-    bypass.disabled = false
+    bypass.disabled = save.disabled = false
     pattern()
     function draw(ms: number) {
+      frame = 0
       try {
-        if (stream && video.readyState >= 2) {
-          const scale = Math.max(input.width / video.videoWidth, input.height / video.videoHeight)
-          const w = video.videoWidth * scale, h = video.videoHeight * scale
-          ctx.drawImage(video, (input.width - w) / 2, (input.height - h) / 2, w, h)
-        } else {
-          const width = input.width / bars.length
-          bars.forEach((color, i) => {
-            ctx.fillStyle = color
-            ctx.fillRect(i * width, 0, width + 1, input.height)
-          })
-          ctx.fillStyle = '#151921'
-          ctx.fillRect((ms * .22) % input.width, 60, 60, input.height - 120)
+        if (!frozen) {
+          time = ms / 1000
+          if (freeze.disabled && !camera.disabled) freeze.disabled = false
+          drawInput(ms)
         }
         const output = surface!.getCurrentTexture()
         device.queue.copyExternalImageToTexture({ source: input }, { texture: effects.input(output) },
           [input.width, input.height])
         const cmd = device.createCommandEncoder()
-        effects.draw(cmd, output, bypassed ? clean : values, ms / 1000, false)
+        effects.draw(cmd, output, bypassed ? clean : values, time, frozen)
         device.queue.submit([cmd.finish()])
-        frame = requestAnimationFrame(draw)
+        // Read the processed surface before the browser presents it.
+        if (capture) {
+          capture = false
+          canvas.toBlob(download)
+        }
+        if (!frozen) repaint()
       } catch (e) { fail(e) }
     }
-    frame = requestAnimationFrame(draw)
+    function drawInput(ms: number) {
+      if (stream && video.readyState >= 2) {
+        const scale = Math.max(input.width / video.videoWidth, input.height / video.videoHeight)
+        const w = video.videoWidth * scale, h = video.videoHeight * scale
+        ctx.drawImage(video, (input.width - w) / 2, (input.height - h) / 2, w, h)
+      } else {
+        const width = input.width / bars.length
+        bars.forEach((color, i) => {
+          ctx.fillStyle = color
+          ctx.fillRect(i * width, 0, width + 1, input.height)
+        })
+        ctx.fillStyle = '#151921'
+        ctx.fillRect((ms * .22) % input.width, 60, 60, input.height - 120)
+      }
+    }
   } catch (e) { if (id === session) finish(String(e)) }
 }
 
+start.onclick = begin
 stop.onclick = () => finish('Stopped · camera off')
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && processor && (camera.disabled || video.srcObject)) finish('Stopped · camera off')
 })
 window.addEventListener('pagehide', () => finish('Stopped · camera off'))
+// Hiding a desktop window can leave its iframe document visible to the
+// Page Visibility API. Release both pending and live sessions in that case.
+if (window !== window.top) {
+  new IntersectionObserver(entries => {
+    if (!entries.at(-1)?.isIntersecting && !stop.disabled) finish('Stopped · camera off')
+  }).observe(document.documentElement)
+}

@@ -8,7 +8,6 @@ import { PlaybackSample, report } from '@waterfallsim/studio/app/analytics'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from '@waterfallsim/studio/graphics/first-device'
 import { appleMobile, mobileStart, type MobileStart } from '@waterfallsim/studio/graphics/mobile-start'
 import { GraphicsWatch } from '@waterfallsim/studio/graphics/graphics-watch'
-import { diveAudio } from '@waterfallsim/studio/scene/dive-audio'
 import { logger } from '@waterfallsim/studio/scene/event-log'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
@@ -24,7 +23,6 @@ import { placeRocks } from '@waterfallsim/studio/graphics/placed-rocks'
 import type { PrepareTerrain } from '@waterfallsim/studio/placement/world'
 import { seatRocks } from '@waterfallsim/studio/scene/rock-seat'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
-import { weatherActive } from '@waterfallsim/studio/scene/forecast-cycle'
 import type { GradePreview } from '@waterfallsim/studio/scene/zones'
 import { PictureReader } from '@waterfallsim/studio/graphics/picture-reader'
 import { sceneMask } from '@waterfallsim/studio/scene/scene-signals'
@@ -49,7 +47,6 @@ import type { SkyFeed, SkyMonitor } from '@waterfallsim/studio/graphics/sky-moni
 import type { PoolFeed, PoolMonitor } from '@waterfallsim/studio/graphics/pool-monitor'
 import type { Reading } from '@waterfallsim/studio/graphics/probe'
 import type { ProbeRequest } from '@waterfallsim/studio/scene/eyedropper'
-import { riverFlow } from '@waterfallsim/studio/scene/environment'
 import { STEP, type Body } from '@waterfallsim/studio/scene/dynamics'
 import { stainActive } from '@waterfallsim/studio/scene/water-stain'
 import { PageRest } from '@waterfallsim/studio/app/page-rest'
@@ -77,7 +74,6 @@ import { TourScrub } from '@waterfallsim/studio/graphics/tour-scrub'
 import type { TourPosition } from '@waterfallsim/studio/scene/tour-scrub'
 import { SceneStills, warmSkipPreview } from '@waterfallsim/studio/graphics/scene-stills'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
-import { areaResponse, needsArea } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from '@waterfallsim/studio/scene/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
 import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
@@ -247,10 +243,7 @@ export class Lab {
     return {
       settings,
       time: sim.time,
-      impact: sim.forge.sound(settings, sim.time),
-      distance: camera.radius,
-      listener: diveAudio(settings, camera.dive),
-      area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
+      area: this.chain.measureArea(settings, sim, camera.camera),
     }
   }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id), () => this.crossfader?.active)
   readonly chain = new Sidechain(
@@ -337,6 +330,18 @@ export class Lab {
       if (slot.before) slot.before.settings = apply(slot.before.settings)
     }
   }
+  // Ordinary edits stay on the tape. A new scene always starts fresh,
+  // even if the previous wheel gesture has not been reported yet.
+  resetSpeakerTape() {
+    this.audio.jog?.move({ type: 'scene' })
+  }
+  /** Hand the old instruments and inserts to the outgoing deck. The
+   * mixer starts the fade when the new scene is ready to be heard. */
+  cutTo(target: Settings) {
+    this.resetSpeakerTape()
+    this.audio.jump(this.settings, target)
+    this.settings = target
+  }
   /** Pass a ceiling for a scene from someone else, usually ownLevel. */
   applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
     const saved: unknown = JSON.parse(text)?.crossfader
@@ -351,8 +356,12 @@ export class Lab {
     this.crossfader = mix
     this.index = index
     // The file has the blend. A mix is drawn on the land of its near deck.
-    mix?.display(settings)
-    this.settings = mix?.frame().settings ?? settings
+    if (mix) {
+      // The crossfader owns both decks and restores their relative gain.
+      this.resetSpeakerTape()
+      mix.display(settings)
+      this.settings = mix.frame().settings
+    } else this.cutTo(settings)
     this.audio.ceiling = ceiling
     this.holdVolume()
     this.audio.clearTail()
@@ -1664,6 +1673,7 @@ export class Lab {
     const settings = renderSettings(scene, sim, chain)
     chain.syncWater(sim, settings)
     if (!last.recorded) navigate(camera, dt, settings, this.keys)
+    chain.observeListener(camera.radius, camera.dive)
     chain.observeArea(settings, sim, camera.camera)
     const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
     if (!last.recorded) camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
@@ -1892,6 +1902,7 @@ export class Lab {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
   private soundFailed = false
+  get audioUpdateFailed() { return this.soundFailed }
   private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause
@@ -2050,6 +2061,7 @@ export class Lab {
       const playback = this.paths.current
       const moving = pilot ? pilot.advance(elapsed, this.sim.terrain)
         : !playback && navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
+      this.chain.observeListener(this.camera.radius, this.camera.dive)
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -2090,9 +2102,9 @@ export class Lab {
         // The LFO may have got there in these steps.
         this.keepLand(live)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, (pilot ?? playback)?.eye, elapsed)
-        // Match each fresh sensor edge to the dial value from the same
-        // physics tick, including pool contacts under a clear sky.
-        if (this.audio.enabled && (this.chain.scene || live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
+        // Sensor levels and triggers now include every completed weather
+        // step. Deliver the same routed sample that this frame displays.
+        if (this.audio.enabled) {
           audible = live
           if (this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
             this.chain.observeArea(live, this.sim, this.camera.camera)
@@ -2188,20 +2200,16 @@ export class Lab {
       }
       this.heard = undefined
       if (this.audio.enabled) {
-        const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
+        const { audio, crossfader, chain: { area }, sim: { time } } = this
         const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
           // A fault in the sound does not stop the picture, nor the next try.
           try {
-            audio.update(
-              riverFlow(settings) * (1 - settings.freeze / 100),
-              radius,
+            audio.updateScene(
               paused,
               settings,
               time,
               area,
               crossfader,
-              forge.sound(settings, time),
-              diveAudio(settings, dive),
               waiting,
             )
             this.soundFailed = false

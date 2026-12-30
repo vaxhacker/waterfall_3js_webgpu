@@ -91,6 +91,20 @@ async function checkStripUpdates(mixer) {
     const base = el.base
     const editor = el.shadowRoot.querySelector('.editor mix-strip[horizontal]')
     const bank = [...el.shadowRoot.querySelectorAll('.console mix-strip')]
+    // With classic scrollbars the generator bank reserves a gutter. Headless
+    // browsers hide scrollbars, so reserve the same space explicitly.
+    const generators = el.shadowRoot.querySelector('.generators')
+    const haptic = el.shadowRoot.querySelector('haptic-strip')
+    const returnB = bank.find(strip => strip.track === 'TapeB')
+    const bottom = node => node.getBoundingClientRect().bottom
+    try {
+      for (const gutter of [0, 10]) {
+        generators.style.paddingBottom = gutter + 'px'
+        if (Math.abs(bottom(haptic) - bottom(returnB)) > 1) throw Error('Haptics extends into the scrollbar')
+      }
+    } finally {
+      generators.style.removeProperty('padding-bottom')
+    }
     let renders = 0
     const hook = { hostUpdated() { renders++ } }
     const strips = new Set()
@@ -524,7 +538,13 @@ export async function checkRack(page) {
       assert.deepEqual(labels, ['Fixed', 'Insert', 'Insert'], width + 'px')
     }
     await page.setViewportSize(originalSize)
-    await mixer.locator('.chain-title').click()
+    const firstEQ = await mixer.locator('rack-device[data-device=EQ]').elementHandle()
+    const toggle = mixer.locator('.chain-title')
+    await toggle.click()
+    assert.equal(await mixer.locator('.editor').count(), 0)
+    await toggle.click()
+    assert.ok(await firstEQ.evaluate(row => row.isConnected), 'Strips only restores the same effect controls')
+    await toggle.click()
     assert.equal(await mixer.locator('.editor').count(), 0)
     for (const [key, face] of [
       ['audioMixBirdsMid', 'eq-studio'], ['audioFxBirdsGlueMix', 'master-compressor'],

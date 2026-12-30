@@ -33,6 +33,15 @@ export async function checkToolFit(app, page) {
         const { controls, lost, over } = await shell.evaluate(outOfSight)
         const at = `${id} at ${width} × ${height}`
         assert.ok(controls >= 3, `${at} has its controls`)
+        if (id === 'drop') {
+          const sockets = await shell.locator('.tool-dials flow-slider [part=sockets]').evaluateAll(rows =>
+            rows.map(row => {
+              const box = row.getBoundingClientRect()
+              return box.top + box.height / 2
+            }))
+          assert.equal(sockets.length, 3)
+          assert.ok(Math.max(...sockets) - Math.min(...sockets) <= 1, `${at} offsets the Release height sockets`)
+        }
         if (lost.length) wrong.push(`${at}, out of sight: ${lost.join(', ')}`)
         if (over.length) wrong.push(`${at} lies over ${over.join(', ')}`)
         await close(app, id)

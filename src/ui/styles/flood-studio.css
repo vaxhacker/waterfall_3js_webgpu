@@ -70,3 +70,6 @@ maker-mark { --maker-ink: #ff9dc0; --maker-font: var(--flood-font); --maker-weig
   .strip { order: 1; flex: 1 0 100%; justify-content: space-between; }
   .strip p { text-align: left; }
 }
+@container (width < 370px) {
+  flow-slider::part(label) { min-height: 28px; white-space: normal; }
+}

@@ -94,7 +94,6 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
             ${this.routing(k.audioWarmModel, 'Vintage model')}
           </div>
           <div class="stones">${this.knobs('audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed')}</div>
-          ${this.pictures('audioWarmBands', bands)}
           <div class="way">
             ${this.slider(k.audioWarmHP, 'Input low cut')}${this.slider(k.audioWarmBleed, 'Crosstalk')}${this.slider(k.audioWarmNoise, 'Desk noise')}
             ${this.slider(k.audioWarmCeiling, 'Ceiling')}${this.slider(k.audioWarmOutput, 'Output')}${this.slider(k.audioWarmMix, 'Mix')}
@@ -110,12 +109,15 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
               .bands=${three ? ranges : full} .start=${three ? 2 : 1}></reduction-meter>
           </div>
         </div>
-        <div class="stones times">${this.knobs('audioWarmKnee', 'audioWarmRelease', 'audioWarmLowHz', 'audioWarmHighHz')}</div>
+        <div class="split">
+          ${this.pictures('audioWarmBands', bands)}
+          <div class="stones times">${this.knobs('audioWarmKnee', 'audioWarmRelease', 'audioWarmLowHz', 'audioWarmHighHz')}</div>
+        </div>
       </section>
       <div class="band-title"><h3>Three bands</h3>
-        <span>${three ? 'Limit offsets the −14 dB threshold' : 'Select Three bands above to hear splits and band settings'}</span>
+        <span>${three ? 'Limit offsets the −14 dB threshold' : 'Stored · choose Three bands to hear these controls'}</span>
       </div>
-      <div class="bands">
+      <div class="bands" ?data-stored=${!three}>
         ${ranges.map(range => html`<section aria-label=${range + ' band'} class="stones">
           ${this.knobs(`audioWarm${range}Limit`, `audioWarm${range}Release`, `audioWarm${range}Bend`)}
         </section>`)}

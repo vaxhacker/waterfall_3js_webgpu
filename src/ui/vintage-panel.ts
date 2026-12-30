@@ -187,7 +187,7 @@ export class VintagePanel extends LitElement {
     this.slots.set(prev.id, prev)
     const next = this.slots.get(id) ?? initial(vintageUnits.find((u) => u.id === id)!)
     this.write({ ...next, on: this.fitted?.on ?? true })
-    this.dialog.scrollTop = 0
+    if (!this.inline) this.dialog.scrollTop = 0
   }
   private startHandle(e: PointerEvent, h: Handle, v: Vintage) {
     if (e.button || !e.isPrimary) return
@@ -317,6 +317,16 @@ export class VintagePanel extends LitElement {
       const raw = Number((e.currentTarget as HTMLInputElement).value)
       set(d.log ? Math.round(d.min * (d.max / d.min) ** (raw / 2000)) : raw)
     }
+    // Distinguish the color stage from the two-position placement switch.
+    // Use the board's own stop values, including nonconsecutive valve codes.
+    if (this.inline && d.stops && d.titles && (d.key === 'color' || d.key === 'pre')) {
+      const { titles } = d
+      return html`<div class="control stops" data-key=${d.key} role="group" aria-label=${name}>
+        <span>${d.label}</span>
+        <div>${d.stops.map((n, i) => html`<button type="button" aria-pressed=${n === x}
+          @click=${() => set(n)}>${titles[i]}</button>`)}</div>
+      </div>`
+    }
     const wide = d.unit === 'dB/oct' || d.titles?.some((t) => t.length > 6)
     return html`<div class=${wide ? 'control wide' : 'control'} data-key=${d.key}>
       <span>${d.label}</span>
@@ -352,7 +362,7 @@ export class VintagePanel extends LitElement {
     const electronics = v.values.color === 5 || v.values.sat
     const [group, ...controls] = u.groups.at(-1)!
     if (this.inline) models ??= vintageUnits.map(modelChoice)
-    const actions = html`<footer><p>${u.guide}</p>
+    const actions = html`<footer class="actions"><p>${u.guide}</p>
         <div><button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>
         <button @click=${() => this.write({ ...v, values: starting(u) })}>Reset</button>
         <button @click=${() => {
@@ -390,6 +400,7 @@ export class VintagePanel extends LitElement {
         ${this.inline ? nothing : html`<button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>`}
       </header>
       ${guard([u, this.rate, v.on, ...u.dials.map((d) => (colorOnly.has(d.key) ? undefined : v.values[d.key]))], () => this.plot(v))}
+      ${this.inline ? actions : nothing}
       <section>${u.groups.slice(0, -1).map(
         ([group, ...dials]) => html`<fieldset style=${this.inline ? '--dials:' + dials.length : nothing}><legend>${group}</legend>
         ${dials.map((d) => this.dial(v, group, d))}</fieldset>`,
@@ -415,7 +426,7 @@ export class VintagePanel extends LitElement {
             ? 'Cathode sets the valve bias. Sag controls supply droop. The socket shows idle voltage and current.'
             : 'Drive sets the input level. Age shifts components and supply recovery. L/R drift sets the stereo tolerance.'}
         Try 4× on bright, overdriven sounds. It takes about twice the CPU. The plot shows the nominal linear response.</small>` : nothing}
-      ${this.inline ? html`<details class="actions"><summary>Compare, reset &amp; tips</summary>${actions}</details>` : actions}
+      ${this.inline ? nothing : actions}
     </article>`
   }
   protected override render() {

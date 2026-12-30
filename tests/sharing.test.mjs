@@ -140,6 +140,32 @@ test('Smart placement saves editable positions even when the channel changes bef
 // No current serializer or generated settings table supplies the input.
 const wire = (kind, data) => '#' + kind + '=1.' + deflateSync(JSON.stringify(data)).toString('base64url')
 
+test('Bass Fissure keeps its pulse and preserves the original mix in edited links and tour stops', async () => {
+  const name = 'Bass Fissure', index = presetIndex(name)
+  const fresh = preset(index)
+  const before = {
+    audioGrains: 39, audioGrainSize: 56, audioDensity: 23, audioReverse: 79, audioResonance: 71,
+    audioEmbers: 54, audioFireRate: 1.45, audioSynthTone: 1320, audioSynthSweep: 91,
+    audioSynthFM: 26, audioSynthPeak: 7.8, audioRing2Level: 75, audioRing3Level: 57,
+  }
+  assert.deepEqual([fresh.audioTempo, fresh.audioRoot, fresh.audioSynthTune], [144, 98, -12])
+  assert.ok(fresh.audioGrains <= 12 && fresh.audioGrainSize >= 200 && fresh.audioDensity <= 10)
+  const fields = s => Object.fromEntries(Object.keys(before).map(k => [k, s[k]]))
+  const invalid = () => Error('Invalid Bass Fissure edit')
+  const patch = { $mix: 1, audioEmbers: 0, bloom: 11 }
+  const { camera } = JSON.parse(sceneJSON(fresh, new CameraRig(), new Simulation(), index))
+  const saved = JSON.parse(await readShare(wire('scene', [name, patch, camera, 0, 0, 0, false])))
+  for (const restored of [saved.settings, restorePatch(index, patch, invalid, name),
+    { ...fresh, ...readTourPatch(patch, name) }]) {
+    assert.deepEqual(fields(restored), { ...before, audioEmbers: 0 })
+    assert.equal(restored.bloom, 11)
+  }
+  const edited = { ...fresh, audioGrains: 7 }
+  const written = presetPatch(index, edited)
+  assert.deepEqual(fields(restorePatch(index, written, invalid, name)), fields(edited))
+  assert.deepEqual(fields({ ...fresh, ...readTourPatch(written, name) }), fields(edited))
+})
+
 test('Retired Bitcrusher filter slots remain readable in old links and tours', async () => {
   const { preset: name, camera } = JSON.parse(await readShare('#p=lgc8c5'))
   const old = {}
@@ -658,6 +684,16 @@ test('The Sun columns dial follows all 1.16 settings without renumbering the lig
   }
 })
 
+test('the four scene inputs follow the 1.23 controls and saved settings', () => {
+  for (const [table, count] of [[controls, 25106], [defaults, 25290]]) {
+    const keys = Object.keys(table)
+    for (const input of ['audioHammerStrike', 'audioMacawStrike', 'audioDiveInput', 'audioWaterInput']) {
+      assert.ok(keys.indexOf(input) >= count, input)
+      assert.equal(laterDefaults[input], 0)
+    }
+  }
+})
+
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
   const keys = Object.keys(controls).filter(assignable)
   // LFO A to D and the sidechain are the bits of one number. A lane is a
@@ -833,7 +869,7 @@ test('older edits of live scenes open without the depth and glow of 1.8', async 
       'tour link': tour.cues[0].settings,
       'saved tour': shelf.tours[0].cues[0].settings,
     }
-    const gaps = name === 'The Sunken Forum' ? { fallGap: -26 } : {}
+    const gaps = name === 'The Sunken Forum' ? { fallGap: -26, routes: {}, chainLanes: {}, routeAmounts: {} } : {}
     for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, ...gaps, bloom: 0.41 }, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
@@ -923,7 +959,10 @@ test('old edits keep omitted scene values and new shares retain the current fram
     'Pinholes in the Cream': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
     'Pepper in the Pink': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
     'The Drowned Arcade': { sideJets: 1 },
-    'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
+    'Parrot Patrol': {
+      skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37,
+      routes: {}, routeAmounts: {}, chainLanes: {},
+    },
     'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
     'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
     'After the Test Card': {
@@ -1064,7 +1103,8 @@ test('narrower factory gaps keep the original ribbon spacing in edited links, A/
   ]) {
     assert.equal(preset(presetIndex(name)).fallGap, current, name)
     assert.equal(readTourPatch({ $mix: 1, fallGap: 7 }, name).fallGap, 7, name)
-    await checkEarlierScene(name, { fallGap: previous }, { fallGap: 7 }, saved[name])
+    const wiring = name === 'The Sunken Forum' ? { routes: {}, chainLanes: {}, routeAmounts: {} } : {}
+    await checkEarlierScene(name, { fallGap: previous, ...wiring }, { fallGap: 7 }, saved[name])
   }
   // These quest scenes start from the Forum and October Narrows respectively.
   assert.equal(preset(presetIndex('The Silent Bell')).fallGap, 35)

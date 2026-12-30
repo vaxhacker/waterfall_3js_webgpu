@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
+import { deferred } from './deferred.mjs'
 
 const { outputFiles } = await build({
   plugins: [litStyles],
@@ -9,7 +10,12 @@ const { outputFiles } = await build({
     contents: `
       export { Devices } from './src/controls/devices'
       export { SceneScript } from './src/ui/scene-script'
-      export { agentTools, runTool } from './src/webmcp/tools'
+      export { agentTools, runTool, simulatorCommands } from './src/webmcp/tools'
+      export { connectWaterfallScript } from '@waterfallsim/sdk/script'
+      export { createWaterfallScript } from './src/script'
+      export { ScriptTerminals } from './src/ui/script-terminals'
+      export { examples, documentation } from './src/ui/script-help'
+      export { Simulation } from './src/sim/dynamics'
       export { offerTools } from './src/webmcp/register'
       export { controls, defaults } from './src/sim/settings'
       export { availableTarget, targetValue } from './src/sim/macros'
@@ -38,7 +44,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { SceneScript, Devices, agentTools, runTool, offerTools, controls, availableTarget, targetValue, validateSettings, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, readRocks, effectOrder, responses, randomScene } =
+const { simulatorCommands, connectWaterfallScript, createWaterfallScript, ScriptTerminals, examples, documentation, Simulation, SceneScript, Devices, agentTools, runTool, offerTools, controls, availableTarget, targetValue, validateSettings, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, readRocks, effectOrder, responses, randomScene } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function shell(more = {}) {
@@ -271,11 +277,31 @@ test('settings follow the water and the music', async () => {
   assert.match((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'rain' })).notes[0], /sceneDepth is 0/)
 })
 
+test('automation publishes units without display spacing and accepts preexisting clients', async () => {
+  const { calls, host, use } = shell()
+  const key = 'tideDrive'
+  const [description] = await use('get_settings', { keys: [key] })
+  assert.equal(description.unit, 'rpm')
+  const args = { key, source: 'A', from: 1, to: 3 }
+  const before = host.settings
+  for (const unit of ['Hz', 'RPM', 'rpm ']) {
+    const invalid = await use('automate_setting', { ...args, unit })
+    assert.match(invalid.error, /Incompatible route units.*rpm endpoints/)
+  }
+  assert.equal(calls.length, 0)
+  assert.equal(host.settings, before)
+  for (const [unit, to] of [[description.unit, 3], [' rpm', 4]]) {
+    const result = await use('automate_setting', { ...args, unit, to })
+    assert.ok(!result.error, result.error)
+    assert.deepEqual(host.settings.routeRanges[key][1], { min: 1, max: to, curve: 1, scale: 1 })
+  }
+})
+
 test('automation can require the advertised endpoint unit without changing an incompatible mix', async () => {
   const { calls, host, use } = shell()
   const args = { key: 'audioEqAGain', source: 'A', from: -12, to: -3 }
   const before = host.settings
-  for (const unit of ['dBFS', 'LUFS', 'dBTP', 'Hz']) {
+  for (const unit of ['dBFS', 'LUFS', 'dBTP', 'Hz', ' dB', 'dB ']) {
     const mismatch = await use('automate_setting', { ...args, unit })
     assert.match(mismatch.error, /Incompatible route units.*dB endpoints/)
   }
@@ -1170,4 +1196,275 @@ test('a batch saves once, survives reload and reports when a new edit is session
   assert.equal(writes,2)
   restored.restore()
   assert.equal(restored.routes[source][1].amount,32)
+})
+
+function connectedScene(more = {}) {
+  const devices = new Devices(() => {})
+  const { calls, host, use } = shell({
+    bindings: { read: () => devices.state(), save: p => devices.install(p), async show() {} },
+    ...more,
+  })
+  const controller = new AbortController()
+  const waterfallScript = createWaterfallScript(host, {
+    signal: controller.signal, view: () => ({ tours: () => tours }),
+    playback: play => calls.push(['playback', play]),
+  })
+  const api = connectWaterfallScript({ waterfallScript })
+  const language = new SceneScript()
+  const enter = text => language.run(text, host.settings, { automation: simulatorCommands(host, controller.signal) })
+  return { host, api, use, enter, calls, controller }
+}
+
+test('the Core connection, script prompt and Studio use the same command catalog and validations', async () => {
+  const { api, use, enter, host } = connectedScene()
+  assert.throws(() => connectWaterfallScript(null), /running/)
+  assert.deepEqual(api.commands.map(c => c.name), agentTools.map(c => c.name))
+  const choices = documentation('simulator').flatMap(item => item.picks ?? []).map(pick => pick.text)
+  for (const { name, inputSchema, readOnly } of api.commands) {
+    assert.ok(choices.includes(name), name)
+    assert.equal(readOnly, !!agentTools.find(tool => tool.name === name).annotations.readOnlyHint)
+    assert.ok(examples[name], name)
+    assert.ok(documentation(name)[0].fill, name)
+    assert.equal(enter(name).errorOffset, undefined, name)
+    assert.deepEqual(Object.keys(inputSchema.properties), Object.keys(agentTools.find(tool => tool.name === name).inputSchema.properties))
+  }
+  const copy = api.commands.find(c => c.name === 'do_action')
+  copy.inputSchema.properties.action.enum.push('secret')
+  assert.ok(!api.commands.find(c => c.name === 'do_action').inputSchema.properties.action.enum.includes('secret'))
+  await assert.rejects(api.call('constructor'), /Unknown simulator/)
+  const view = await api.call('get_status')
+  view.camera.target[0] = 33
+  assert.equal(host.view.target[0], 0)
+  assert.deepEqual(await use('get_status'), await api.call('get_status'))
+  assert.equal(enter('get_status().camera.target[1]').lines[0].text, '2')
+  assert.equal(enter('get_status().scene').lines[0].text, '"Golden Hour"')
+  assert.equal(enter('get_status({ extra: 3 })').lines[0].wrong, true)
+  assert.equal(enter('get_status({ extra: 3 })').lines[0].text.endsWith((await use('get_status', { extra: 3 })).error), true)
+  assert.match(new SceneScript().run('get_status()', defaults).lines[0].text, /running WaterfallSim/)
+})
+
+test('every simulator help example runs through a public SDK session in a compatible scene', async () => {
+  for (const { name } of agentTools) {
+    const { api } = connectedScene({
+      tour: { name: tours[0].name, scene: 1, scenes: tours[0].cues.length, held: false },
+      playing: tours[0], history: new EditHistory(0, { ...defaults }),
+      mix: { a: 'A', b: 'B', position: 0, moving: false },
+      ...(name === 'use_dye' && { settings: { ...defaults, riverEnabled: true, dyeEnabled: true } }),
+    })
+    const session = api.session()
+    if (name === 'stop_automation') await session.run(examples.automate_setting)
+    await assert.doesNotReject(session.run(examples[name]), name)
+  }
+})
+
+test('real pool impacts and surge uniforms come from the same WaterfallSim actions at the prompt and in the SDK', async () => {
+  const sim = new Simulation()
+  const settings = { ...defaults, hardFloor: false, surgePattern: '' }
+  const { api, enter } = connectedScene({
+    settings, tapPool: (x,z) => sim.touchPool(x,z,settings),
+    surge: (across, size) => sim.sendSurge(across, size, settings),
+  })
+  assert.equal(sim.impacts.length, 0)
+  assert.equal(enter('tap_pool({ x: 0, z: 3 })').errorOffset, undefined)
+  assert.equal(sim.impacts.length, 1)
+  const script = api.session()
+  assert.deepEqual((await script.run('send_surge({ across: -30, size: 1.5 })')).value.sent, { across: -30, size: 1.5 })
+  // Far enough apart for both to start in the same frame.
+  await api.call('send_surge', { across: 90, size: .5 })
+  // A newly sent push appears only after the water has advanced.
+  sim.advance(1 / 60, settings)
+  const pulses = sim.surges.uniforms(settings, sim.transit.cycles, sim.transit.seconds)
+  assert.deepEqual([pulses[8], pulses[10], pulses[12], pulses[14]], [-.3, 1.5, .9, .5])
+  assert.ok(pulses[9] > 0 && pulses[13] > 0)
+  assert.equal(settings.flow, defaults.flow)
+})
+
+test('interactive and SDK sessions share live state, never bindings or raw host objects', async () => {
+  const { api, enter, calls, host } = connectedScene()
+  const a = api.session(), b = api.session()
+  const init = a.run('const desired = 15')
+  const change = a.run('flow(desired)')
+  await init
+  assert.equal((await change).value, 15)
+  assert.equal(enter('flow()').lines[0].text, 'flow 15 m³/s')
+  await assert.rejects(b.run('desired'), /Unknown name/)
+  assert.equal(enter('desired').lines[0].wrong, true)
+  assert.equal((await b.run('get_settings({keys:["flow"]})[0].value')).value, 15)
+  await api.call('change_settings', { settings: { flow: 10 } })
+  assert.equal((await a.run('flow()')).value, 10)
+  await a.run('if (!get_status().paused) move_camera({ azimuth: 35, target: [1,2,3] })')
+  assert.equal(host.view.azimuth, 35)
+  assert.deepEqual((await b.run('get_status().camera.target')).value, [1,2,3])
+  await b.run('const storm = (n) => repeat_surges({ pushes: [{ across: n, moment: 50 }], round_seconds: 8 })')
+  await b.run('storm(12)')
+  assert.equal(host.settings.surgeRound, 8)
+  assert.ok(host.settings.surgePattern)
+  await b.run('flow(20, 3)')
+  assert.equal(calls.at(-1)[0], 'glide')
+  assert.deepEqual(calls.at(-1)[1].get('flow'), { to: 20, seconds: 3 })
+  await a.run('mix_scenes({scene:"Hidden Sanctuary",position:25})')
+  assert.deepEqual(calls.at(-1), ['moveMix', .25])
+  await a.run('finish_mix({action:"cancel"})')
+  assert.equal(host.mix, undefined)
+  await a.run('play("The Grand Tour")')
+  assert.equal(calls.at(-1)[1].tour.name, 'The Grand Tour')
+  assert.equal((await a.run('() => flow()')).value, undefined)
+  await assert.rejects(a.run('slider("flow")'), /window/)
+})
+
+test('a failed script cannot dispatch an action, smuggle a callback or bypass a blocked scene', async () => {
+  const { api, calls, host, controller, enter } = connectedScene()
+  const session = api.session()
+  for (const source of [
+    'send_surge(); missing()', 'rain(20); send_surge()', 'send_surge(); send_surge()',
+    'do_action({ action: "splash" }); flow(-100)', 'move_camera({target:[1,2]})',
+    'send_surge({ across: 101 })', 'send_surge({ size: undefined })',
+    'send_surge({ size: () => 1 })', 'tap_pool({x:0,z:slider("flow")})',
+    'send_surge({ __proto__: 1 })', 'send_surge({ surprise: 1 })',
+    'let big = "x"; for (let i = 0; i < 17; i++) big = [big,big]; place_boulders({boulders:big})',
+  ]) await assert.rejects(session.run(source), undefined, source)
+  host.blocked = 'Busy picture'
+  await assert.rejects(session.run('let hidden=1; flow(16)'), /Busy picture/)
+  await assert.rejects(session.run('hidden'), /Unknown name/)
+  await assert.rejects(api.call('tap_pool', { x: 0, z: 3 }), /Busy picture/)
+  assert.match(enter('send_surge()').lines[0].text, /Busy picture/)
+  assert.equal((await session.run('get_status().scene')).value, host.scene)
+  host.blocked = undefined
+  host.waitingForMix = true
+  await assert.rejects(session.run('send_surge()'), /other side/)
+  controller.abort()
+  await assert.rejects(session.run('flow(15)'), /ended/)
+  await assert.rejects(api.call('get_status'), /ended/)
+  assert.deepEqual(calls, [])
+})
+
+test('normal prompt edits respect the same host, mix and lifetime checks as commands and SDK edits', async () => {
+  const { api, calls, host, controller, enter } = connectedScene()
+  const session = api.session()
+  host.blocked = 'Picture in use'
+  for (const source of ['flow(12)', 'rain(70, 3)', 'scene("Victoria Falls")', 'open("events")']) {
+    const answer = enter(source)
+    assert.match(answer.lines[0].text, /Picture in use/, source)
+    assert.deepEqual(answer.patch, {})
+    await assert.rejects(session.run(source), /Picture in use/)
+  }
+  host.blocked = undefined
+  host.waitingForMix = true
+  assert.match(enter('const pendingChange = 1; flow(15)').lines[0].text, /other side/)
+  assert.match(enter('pendingChange').lines[0].text, /Unknown name/)
+  assert.equal(enter('get_status().loading').lines[0].text, 'true')
+  await assert.rejects(session.run('flow(15)'), /other side/)
+  host.waitingForMix = false
+  assert.equal(enter('flow(15)').patch.flow, 15)
+  controller.abort()
+  assert.match(enter('flow(16)').lines[0].text, /cancelled|ended/)
+  assert.deepEqual(calls, [])
+})
+
+test('non-record SDK inputs cannot silently dispatch actions with default arguments', async () => {
+  const { api, calls } = connectedScene()
+  for (const input of [null, [], new Map([['size', 9]]), new Date(), new Set(['size'])]) {
+    await assert.rejects(api.call('send_surge', input), /object/)
+  }
+  assert.deepEqual(calls, [])
+})
+
+test('SDK scene JSON can round-trip realistic files without expanding the language budget', async () => {
+  const json = JSON.stringify({ version: 1, settings: { data: 'x'.repeat(200_000) } })
+  const { api, enter, calls } = connectedScene({ json: () => json })
+  const session = api.session()
+  const doc = await session.run('read_scene()')
+  assert.equal(doc.value.json, json)
+  assert.equal(doc.lines.length, 1)
+  assert.ok(doc.lines[0].length < 512)
+  assert.equal((await session.run('read_scene().json.length')).value, json.length)
+  await assert.rejects(session.run('const saved = read_scene()'), /Session too large/)
+  await assert.rejects(session.run('print(read_scene().json)'), /Work limit|too large/i)
+  await assert.rejects(session.run('read_scene({ extra: 2 })'), /extra/)
+  await assert.rejects(session.run('open_scene({ json: read_scene().json, extra: 1 })'))
+  await assert.rejects(session.run('open_scene(read_scene()); missing()'))
+  assert.deepEqual(calls, [])
+  assert.equal(enter(examples.open_scene).errorOffset, undefined)
+  await session.run('open_scene(read_scene())')
+  assert.deepEqual(calls, [['openScene', json], ['openScene', json]])
+})
+
+test('SDK scene reads capture the view when called, even if another client moves it immediately', async () => {
+  const { api } = connectedScene()
+  const earlier = api.call('get_status')
+  const move = api.call('move_camera', { azimuth: 45 })
+  assert.equal((await earlier).camera.azimuth, 10)
+  assert.equal((await move).azimuth, 45)
+})
+
+test('disconnect during a slow command releases the session queue without running its next edit', { timeout: 5000 }, async () => {
+  const started = deferred()
+  const pending = deferred()
+  const { api, controller, calls, host } = connectedScene({
+    async act() {
+      started.resolve()
+      await pending.promise
+      throw Error('The old host returned late.')
+    },
+  })
+  const session = api.session()
+  const first = session.run('do_action({ action: "splash" })')
+  const second = session.run('flow(17)')
+  await started.promise
+  const direct = api.call('do_action', { action: 'skip' })
+  controller.abort()
+  const results = await Promise.allSettled([first, second, direct])
+  for (const result of results) {
+    assert.equal(result.status, 'rejected')
+    assert.match(result.reason.message, /cancelled|ended/)
+  }
+  pending.resolve()
+  assert.equal(host.settings.flow, defaults.flow)
+  assert.deepEqual(calls, [])
+})
+
+test('SDK controller selection also cancels on disconnect and preserves test levels', { timeout: 5000 }, async () => {
+  const { api, host, controller } = connectedScene()
+  const started = deferred(), pending = deferred()
+  const views = []
+  host.bindings.show = async view => {
+    views.push(view)
+    if (view.test === null) {
+      started.resolve()
+      await pending.promise
+    }
+  }
+  const session = api.session()
+  await session.run('showBinding("pad:b7", 0)')
+  const closing = session.run('showBinding("pad:b7", null)')
+  await started.promise
+  controller.abort()
+  await assert.rejects(closing, /cancelled|ended/)
+  pending.resolve()
+  assert.deepEqual(views, [{ source: 'pad:b7', test: 0 }, { source: 'pad:b7', test: null }])
+})
+
+test('async replies stay with the entry that requested them, even after a switch or clear', async () => {
+  let resolve
+  const { api, host } = connectedScene({ act: () => new Promise(done => { resolve = done }) })
+  const tabs = new ScriptTerminals()
+  const app = { automation: simulatorCommands(host) }
+  const first = tabs.selected
+  const submit = source => tabs.enter(source, host.settings, app)
+  const action = submit('do_action({action:"splash"})')
+  submit('flow()')
+  tabs.apply({ action: 'add' })
+  resolve()
+  await action.pending
+  assert.match(first.entries[0].lines[0].text, /"done":"splash"/)
+  assert.match(first.entries[1].lines[0].text, /flow/)
+  assert.equal(tabs.selected.entries.length, 0)
+  const cleared = submit('do_action({action:"skip"})')
+  submit('clear()')
+  resolve()
+  await cleared.pending
+  assert.equal(tabs.selected.entries.length, 0)
+  await assert.rejects(api.session().run('do_action({action:"wrong"})'), /one of/)
+  const reading = await api.session().run('read_picture_at({ x: 50, y: 50 })')
+  assert.equal(reading.value.colour, '#336699')
 })

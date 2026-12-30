@@ -1,7 +1,7 @@
-import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, unsafeStatic } from 'lit/static-html.js'
 import type { DebrisMark } from '@waterfallsim/studio/scene/debris'
 import type { PropertyDeclarations } from 'lit'
+import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
 import type { AppNeed } from '@waterfallsim/studio/ui/app-definition'
@@ -16,7 +16,7 @@ import type { SkyFeed } from '@waterfallsim/studio/graphics/sky-monitor'
 import type { PoolFeed } from '@waterfallsim/studio/graphics/pool-monitor'
 import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
 import { emit } from '@waterfallsim/studio/ui/events'
-import { mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixKey } from '@waterfallsim/studio/scene/mixer'
 import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
 import { trackName } from '@waterfallsim/studio/scene/insert-design'
 import rackStyles from './styles/app-rack.css'
@@ -79,6 +79,7 @@ export class InstrumentView extends AudioPanel {
     renderer: { attribute: false },
     broadcast: { attribute: false },
     missing: { state: true },
+    chainOpen: { state: true },
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
@@ -93,6 +94,7 @@ export class InstrumentView extends AudioPanel {
   /** Stands for the scene or tour that was opened last. */
   declare readOpened?: () => object
   declare standalone?: boolean
+  declare chainOpen?: boolean
   declare app: InstrumentId
   declare doused?: boolean
   declare playing: boolean
@@ -185,13 +187,17 @@ export class InstrumentView extends AudioPanel {
   protected override get audioView() {
     return this.spec.bus
   }
-  private async showChannel(track: Bus) {
-    if (this.spec.console) {
+  async showChannel(inMixer = false) {
+    const track = this.spec.bus
+    if (!this.standalone || !track) return
+    if (inMixer || this.spec.console) {
       emit(this, 'open-mixer', mixKey(track, 'Dry'))
       return
     }
+    this.chainOpen = true
     this.effects.openStrip(track)
     await this.updateComplete
+    if (!this.isConnected || this.spec.bus !== track || !this.standalone || !this.chainOpen) return
     const heading = this.renderRoot.querySelector<HTMLButtonElement>('.channel-name button')
     heading?.focus({ preventScroll: true })
     heading?.scrollIntoView({ block: 'start', inline: 'nearest' })
@@ -204,19 +210,24 @@ export class InstrumentView extends AudioPanel {
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
     if (!this.standalone || !track) return this.instrument()
-    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel(track)}>
+    if (this.spec.console) return html`<div class="console-face">${this.instrument()}</div>`
+    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel()}>
       <span>${trackName(track)}</span>
-      <strong>${this.spec.console ? `Open ${appTitles.mixer} ↗` : 'Channel & FX ↓'}</strong>
+      <strong>Channel &amp; FX ↓</strong>
     </button>`
-    if (this.spec.console) return html`<div class="console-face">${jump}${this.instrument()}</div>`
+    // Only a framed editor has a title button. Keep unframed tools accessible
+    // and keep the instrument mounted when its separate rack is hidden.
+    const visible = this.chainOpen || this.parentElement?.localName !== 'studio-window'
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${jump}
       ${this.instrument()}
-      ${this.effects.channel(track, {
-        localRoutes: true, scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.sourceAudio?.meterLevels,
-        enabled: this.audible, paused: !this.playing,
-      })}
-      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.sourceAudio?.meterLevels)}
+      ${cache(visible ? html`
+        ${this.effects.channel(track, {
+          localRoutes: true, scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.sourceAudio?.meterLevels,
+          enabled: this.audible, paused: !this.playing,
+        })}
+        ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.sourceAudio?.meterLevels)}
+      ` : html``)}
     </section>`
   }
   /** Resolve only the inputs the editor declares. A preview can request a
@@ -226,6 +237,9 @@ export class InstrumentView extends AudioPanel {
     let preview = false
     for (const need of needs) {
       switch (need) {
+        case 'jog': inputs.jog = this.standalone ? this.audio?.jog : undefined; break
+        case 'muted': inputs.muted = !this.audible; break
+        case 'paused': inputs.paused = !this.playing; break
         case 'preview': preview = !this.standalone; break
         case 'live': inputs.live = this.settings; break
         case 'running': inputs.running = this.playing; break

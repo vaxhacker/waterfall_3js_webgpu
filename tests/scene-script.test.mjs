@@ -326,21 +326,34 @@ test('omitted and mistyped options cannot clear connections', () => {
   assert.deepEqual(scene.routes, { flow: 1 })
 })
 
-test('the guide’s examples build working panels and a reusable counter', async () => {
+test('the guide uses the simulator API and preserves the reusable counter example', async () => {
   const { readFile } = await import('node:fs/promises')
   const guide = await readFile(new URL('../docs/WATERFALLSCRIPT.md', import.meta.url), 'utf8')
   const examples = [...guide.matchAll(/```ts\n([\s\S]*?)\n```/g)]
   assert.ok(examples.length >= 2)
   const repl = new m.SceneScript()
-  const run = (source, callback) => repl.run(source, m.defaults, {}, callback)
+  const sent = []
+  const automation = {
+    beforeEdit() {},
+    call(name, input) {
+      if (name === 'get_status') return { paused: false }
+      sent.push([name, input])
+    },
+  }
+  const run = (source, callback) => repl.run(source, m.defaults, { automation }, callback)
   for (const [, source] of examples) {
     const answer = run(source)
     assert.equal(answer.errorOffset, undefined, first(answer))
+    if (source.includes('send_surge')) {
+      assert.deepEqual(sent, [['send_surge', { across: -30, size: 1.5 }]])
+      continue
+    }
     const action = answer.lines[0].shown.panel.children[1].action
     const firstPress = run(action.source, action)
     assert.equal(firstPress.patch.flow, source.includes('stepper') ? 12 : 17)
     if (source.includes('stepper')) assert.equal(run(action.source, action).patch.flow, 14)
   }
+  assert.equal(sent.length, 1)
 })
 
 test('a reusable tab group keeps stable items, order and one recoverable close', () => {

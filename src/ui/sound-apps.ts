@@ -14,6 +14,16 @@ export const soundApps = [
     needs: [],
   }),
   defineApp({
+    id: 'scrubz',
+    group: 'Sound',
+    element: 'scrubz-studio',
+    windowLayout: 'flush',
+    opaque: true,
+    console: true,
+    keys: [],
+    needs: ['jog', 'muted', 'paused', 'preview'],
+  }),
+  defineApp({
     id: 'grains',
     group: 'Sound',
     element: 'grain-studio',

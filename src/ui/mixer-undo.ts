@@ -23,6 +23,7 @@ export function mixerUndo(base: Settings, patch: Patch, applied: Settings, level
   const keys = (Object.keys(patch) as Key[]).filter(key => base[key] !== applied[key])
   // An audible preset can wake routed Falls without naming the power flag.
   if (base.fallsOff !== applied.fallsOff && !keys.includes('fallsOff')) keys.push('fallsOff')
+  if (base.stoppedVoices !== applied.stoppedVoices && !keys.includes('stoppedVoices')) keys.push('stoppedVoices')
   const links = new EditLinks()
   const after = pick(applied, keys)
   links.record(base, after)

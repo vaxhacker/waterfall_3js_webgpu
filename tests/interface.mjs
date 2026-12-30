@@ -15,8 +15,10 @@ import { checkMacroLooks } from './macro-looks.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
+import { runUI, uiShard } from './ui-shard.mjs'
 import { explorerRows } from './explorer-rows.mjs'
 
+const shard = uiShard(import.meta.url)
 const preflight = process.argv.includes('--release-preflight')
 if (preflight) {
   assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
@@ -40,6 +42,8 @@ const { outputFiles } = await build({
    import {mixerPath,mixerAddress} from './src/ui/mixer-address'
    import {availableEffects} from './src/sim/effect-chains'
    import {createInsert} from './src/sim/insert'
+   import {deviceControls} from './src/sim/processor-routing'
+   import {vintageUnits,starting} from './src/sim/vintage-design'
    import {channelIds,deviceKeys} from './src/sim/insert-design'
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
    import './src/ui/color-console'
@@ -66,6 +70,7 @@ const { outputFiles } = await build({
    import {createDidgeridoo} from './src/sim/didgeridoo'
    import {createVoiceRack,voiceBuilders} from './src/sim/voice-rack'
    import {SoundMixer} from './src/sim/sound-morph'
+   import {editRack} from './src/sim/rack-edit'
    import './src/ui/studio-launch'
    import {updateWindowStyle} from './src/ui/window-theme'
    import {colorTargets} from './src/sim/color'
@@ -99,7 +104,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,deviceControls,vintageUnits,starting,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -120,7 +125,7 @@ const { outputFiles } = await build({
    import {showPicture} from './src/ui/live-picture'
    import * as iceLayout from './src/ui/ice-layout'
    import {skipUnused} from './src/sim/config'
-   Object.assign(window.model,iceLayout,{skipUnused,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   Object.assign(window.model,iceLayout,{skipUnused,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer,editRack})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -455,6 +460,7 @@ const instruments = bench(async (page) => {
   await (await import('./landscape-effects.mjs')).checkLandscapeEffects(page)
   await (await import('./studio-options.mjs')).checkStudioOptions(page)
   await (await import('./valve-panels.mjs')).checkValvePanels(page)
+  await (await import('./passive-inserts.mjs')).checkPassiveInserts(page)
   await (await import('./multitap-render.mjs')).checkMultitapRender(page)
   await (await import('./multitap-device.mjs')).checkMultitapDevice(page, outputFiles[0].text)
   await (await import('./carrier-device.mjs')).checkCarrier(page)
@@ -2206,7 +2212,7 @@ if (preflight) {
   }
   await runParts({ alone: { tension, navigation } })
   result = { tension: true }
-} else await runParts({
+} else await runUI(shard, runParts, {
   // The three longest graphics groups benefit from WebGL on the card.
   vulkan: process.env.CASCADE_INTERFACE_GPU === '1' ? [river, plants, boulder] : [],
   // These listen to sound as it plays or measure time.
@@ -2217,29 +2223,31 @@ if (preflight) {
     ...jumpCases, settings, equations, settingJumps, tension,
   },
 })
-const { locations, appPaths } = result
-delete result.locations
-delete result.appPaths
-if (process.argv.includes('--write-paths')) {
-  const groups = {}
-  const others = []
-  const label = path => appPaths[path]?.label ?? path
-  const alternate = path => appPaths[path] ? `{ app: ${JSON.stringify(appPaths[path].id)} }` : JSON.stringify(path)
-  for (const [key, [path, ...more]] of Object.entries(locations)) {
-    groups[path] ??= []
-    groups[path].push(key)
-    if (more.length) others.push(`  ${JSON.stringify(key)}: [${more.map(alternate).join(',')}],`)
+if (!shard) {
+  const { locations, appPaths } = result
+  delete result.locations
+  delete result.appPaths
+  if (process.argv.includes('--write-paths')) {
+    const groups = {}
+    const others = []
+    const label = path => appPaths[path]?.label ?? path
+    const alternate = path => appPaths[path] ? `{ app: ${JSON.stringify(appPaths[path].id)} }` : JSON.stringify(path)
+    for (const [key, [path, ...more]] of Object.entries(locations)) {
+      groups[path] ??= []
+      groups[path].push(key)
+      if (more.length) others.push(`  ${JSON.stringify(key)}: [${more.map(alternate).join(',')}],`)
+    }
+    const data = Object.entries(groups)
+      .sort(([a], [b]) => label(a).localeCompare(label(b)))
+      .map(([path, keys]) => {
+        const name = appPaths[path] ? `[appLocation(${JSON.stringify(appPaths[path].id)})]` : JSON.stringify(path)
+        return `  ${name}: ${JSON.stringify(keys.join(' '))},`
+      })
+      .join('\n')
+    await writeFile(
+      'src/ui/setting-locations.ts',
+      `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nimport { additionalLocations, appLocation } from './setting-paths'\n\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const { otherLocations, fallbackApps } = additionalLocations({\n${others.sort().join('\n')}\n})\n`,
+    )
   }
-  const data = Object.entries(groups)
-    .sort(([a], [b]) => label(a).localeCompare(label(b)))
-    .map(([path, keys]) => {
-      const name = appPaths[path] ? `[appLocation(${JSON.stringify(appPaths[path].id)})]` : JSON.stringify(path)
-      return `  ${name}: ${JSON.stringify(keys.join(' '))},`
-    })
-    .join('\n')
-  await writeFile(
-    'src/ui/setting-locations.ts',
-    `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nimport { additionalLocations, appLocation } from './setting-paths'\n\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const { otherLocations, fallbackApps } = additionalLocations({\n${others.sort().join('\n')}\n})\n`,
-  )
+  console.log('Lit controls passed', result)
 }
-console.log('Lit controls passed', result)

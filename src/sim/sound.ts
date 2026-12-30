@@ -1,10 +1,7 @@
 import { HapticMix } from '@waterfallsim/studio/scene/haptic-mix'
-import type { DiveAudio } from '@waterfallsim/studio/scene/dive-audio'
 import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
-import type { EchoTest } from '@waterfallsim/studio/scene/echo'
 import type {ChannelId, TrackId} from '@waterfallsim/studio/scene/insert-design'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
-import type { HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { choosePlayback, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
 import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
@@ -27,7 +24,7 @@ export { createStudio, grainPitch, grainShape, joinLoop } from '@waterfallsim/st
 export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
-  'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
+  'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'hole' | 'glue' | 'eqScope' |
   'sampleRate' | 'readImage' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'rotor' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
@@ -89,7 +86,6 @@ export class FallsAudio {
       flight: id => id === 'Master' ? this.flight(id) : deck()?.insert(id)?.flight,
       warmth: id => id === 'Master' ? this.warmth(id) : deck()?.insert(id)?.warmth,
       gate: id => id === 'Master' ? this.gate(id) : deck()?.insert(id)?.gate,
-      ping: test => test.track === 'Master' ? this.ping(test) : !!deck()?.ping(test),
       tapeMeter: id => id === 'Tape' ? this.tapeMeter(id) : deck()?.tapeMeter(id),
       tapMeter: () => deck()?.tapMeter(),
       roomValves: id => id === 'Master' ? this.roomValves(id) : deck()?.roomValves(id),
@@ -132,7 +128,6 @@ export class FallsAudio {
   readonly spectrum: SpectrumReader = (id, bins) =>
     this.state === 'running' && !!this.studio?.spectrum(id, bins)
   readonly scopeTap = (id: MeterId) => this.state === 'running' ? this.studio?.scopeTap(id) : undefined
-  readonly ping = (test:EchoTest) => this.state === 'running' && !!this.studio?.ping(test)
   readonly monitor = (id: Bus) =>
     this.state === 'running' && this.studio ? this.studio.monitor(id) : undefined
   hole(id: TrackId) {
@@ -194,6 +189,12 @@ export class FallsAudio {
       master: timing.master,
     }
   }
+  debugState() {
+    return {
+      state: this.state, enabled: this.enabled, timing: this.timing,
+      secondsBehind: this.jog?.secondsBehind, ...this.studio?.debugState(),
+    }
+  }
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }
@@ -201,6 +202,7 @@ export class FallsAudio {
   readonly readTick = (surface?: Settings) => this.state === 'running' ? this.studio?.readTick(surface) : undefined
   readonly readPulse = (surface?: Settings) => this.state === 'running' ? this.studio?.readPulse(surface) : undefined
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
+  get jog() { return this.studio?.levels.jog }
   get output() {
     return this.studio?.output
   }
@@ -307,16 +309,16 @@ export class FallsAudio {
     this.studio?.cancelTransition()
   }
 
-  update(
-    flow: number,
-    distance: number,
+  /** The offline render API still accepts the old two positional arguments. */
+  update(_flow: number, _distance: number, ...args: Parameters<FallsAudio['updateScene']>) {
+    this.updateScene(...args)
+  }
+  updateScene(
     paused: boolean,
     design: SoundScene = audioDefaults,
     sceneTime = 0,
     area?: AreaResponse,
     mix?: Crossfader,
-    impact?: HammerBlow,
-    listener?: DiveAudio,
     waiting?: boolean,
   ) {
     if (!this.studio || !this.enabled) return
@@ -324,7 +326,8 @@ export class FallsAudio {
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running') {
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+      this.studio.updateScene(design, sceneTime, area, mix, waiting)
+      if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()
       this.haptics.update(this.studio.ctx, this.studio.hapticSources)
     }
   }

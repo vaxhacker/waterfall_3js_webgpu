@@ -281,6 +281,7 @@ stereo-meter {
 @container (width < 536px) {
   article {
     display:grid;
+    reading-flow:grid-rows;
     grid-template-columns:repeat(3,minmax(0,1fr));
     gap:12px 5px;
     padding-bottom:15px;
@@ -318,11 +319,12 @@ stereo-meter {
   .meter strong { font-size:10px; letter-spacing:.04em; }
   article { --knob:60px; }
 }
-@container (width < 366px) {
+@container (width < 404px) {
   article { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .audioNoise { grid-area:4/2; }
-  .audioMetalRatio { grid-area:4/1; }
-  footer { grid-area:2/1/3/3; gap:6px; padding:0; }
+  /* Keep the entire dBFS scale on one line beside the peak readout. */
+  .audioMetalRatio { grid-area:2/2; }
+  footer { grid-area:3/1/4/3; gap:6px; padding:0; min-width:0; }
+  [role=status] { min-width:0; }
   header > span { max-width:115px; }
   h2 svg { width:clamp(88px,37cqi,112px); }
   .scale strong { font-size:10px; letter-spacing:.05em; }

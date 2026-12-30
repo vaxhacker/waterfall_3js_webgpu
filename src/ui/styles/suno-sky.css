@@ -46,10 +46,24 @@ svg {
   width: 100%;
   border-radius: 10px 10px 0 0;
 }
+.halos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  color: #ffc16e;
+  font: 600 11px/1.25 ui-monospace, monospace;
+  text-align: center;
+  padding: 4px 0;
+  border-top: 1px solid #8badb452;
+}
+:where(.halos) span + span { color: #9bece3; border-left: 1px solid #8badb452; }
+.halos b { font-size: 12px; }
+@container (width < 224px) {
+  .halos b { display: block; }
+}
 figcaption {
   display: flex;
   justify-content: space-between;
-  padding: 9px 11px;
+  padding: 5px 11px;
   gap: 3px;
   border-top: 1px solid #8badb452;
   font: 600 12px/1.15 ui-monospace, monospace;

@@ -1,7 +1,7 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import '@waterfallsim/studio/ui/span-slider'
-import { emit } from '@waterfallsim/studio/ui/events'
+import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
 import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
 import slider from './styles/ab-slider.css'
 
@@ -49,7 +49,8 @@ export class ABSlider extends LitElement {
   }
 
   focusSlider() {
-    this.renderRoot.querySelector('input')?.focus({ preventScroll: true })
+    const handle = this.renderRoot.querySelector('input')
+    if (handle) focusWindow(handle)
   }
 
   protected override render() {

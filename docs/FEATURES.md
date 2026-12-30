@@ -24,7 +24,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 98 real falls by map, size or date, and read 11 articles on rivers and cascades, 29 articles on how waterfalls form and work and 19 on magma and lava. Ten diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
   - [x] [Calculator](WATERFALL-CALCULATOR.md) in the Encascada toolbar. Estimate flight, thickness, speed and power from flow, brink depth, launch speed or throw. Compare a sheet and an isolated drop, inspect the assumptions and try a different flow.
 
-- [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
+- [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries as the camera rises. To hear the crossing, map Dive level to Immersion signal in Sens0R.
 
 - [x] Browse [named tours](CATALOG.md#tours) and hold an opening before playing or editing it. Visits without a tour link start on a single scene.
 - [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb, [BLKH0LE](audio/BLKH0LE.md), the moving filter [FUMAR0LE](audio/FUMAR0LE.md), the warmer [AUDIOWARMER](audio/AUDIOWARMER.md) and a [Gate](audio/GATE.md). [Check the signal path](STUDIO-MAP.md).
@@ -42,7 +42,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [The Rain Camera](rain-camera.md) introduces eight slow scenes and five synthesized figures.
 - [x] [Mixer](audio/TAPE.md) adds two tape returns, independent sends, a master tape machine and tube stages. The [EQ](audio/EQ.md) offers eight editable bands, mid and side processing, solo and a live analyzer. [Bus glue and signal routing](audio/MULTIBAND.md) connect internal, external and environmental sources.
 - [x] [Lights and motion](LIGHTS-AND-MOTION.md) covers adjustable fluorescent fixtures, the mill and the three-monitor installation.
-- [x] [The Drowned Forge](FORGE.md) couples the wheel, hammer, water, sparks, light and sound. [The WebGPU study](WEBGPU-AUDIT.md) covers draw costs and matched-image checks.
+- [x] [The Drowned Forge](FORGE.md) drives the hammer with a water wheel. Its editable Sens0R connection plays Belfry on each new blow. [The WebGPU study](WEBGPU-AUDIT.md) covers draw costs and matched-image checks.
 
 - [x] [Living Score](LIVING-SCORE.md) lets a [pigment front](DYE.md), a [new fork](BRANCHES.md) or a [changing wet surface](WET-PATTERNS.md) play the instruments. [Grains](audio/GRAINS.md) can read the current waterfall. Visual parameters can listen to those notes in turn.
 - [x] [Reverse Label](REVERSE-LABEL.md) couples canyon falls, three drum parts and indexed paint cycles. [The Big Drip](SPILLWAY.md) sends individual drips from the carved mouth to the pool.

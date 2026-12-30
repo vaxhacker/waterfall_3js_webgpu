@@ -74,7 +74,7 @@ i::before {
 .end:hover::after { background: #fff; }
 .names {
   position: relative;
-  height: 18px;
+  height: var(--life-labels, 18px);
   font: 12px/18px system-ui, sans-serif;
   color: #b7a6b6;
 }
@@ -85,12 +85,16 @@ i::before {
   white-space: nowrap;
 }
 .names [data-now] { color: #fff3f1; font-weight: 600; }
-/* A narrow strip has no room for the two short ages. Each takes the place of
-   the green pod while it is the present one. */
-@container (width < 440px) {
-  .names :is(:nth-child(3), :nth-child(5)):not([data-now]),
-  .names:has(:is(:nth-child(3), :nth-child(5))[data-now]) :nth-child(4) { display: none; }
-  .names :last-child { left: auto; right: 0; translate: none; }
+/* Stagger the two middle labels instead of losing the short ages when the
+   strip narrows. The x positions still follow the actual stage intervals. */
+.names :last-child { left: auto; right: 1px; translate: none; }
+@container (width < 480px) {
+  .names :nth-child(even) { top: 18px; }
+  .names :nth-child(3) { left: 59%; }
+}
+@container (width < 265px) {
+  .names { font-size: 11px; }
+  .names :nth-child(3) { left: 53%; }
 }
 @media (forced-colors: active) {
   i, .end::after { background: Highlight; forced-color-adjust: none; }

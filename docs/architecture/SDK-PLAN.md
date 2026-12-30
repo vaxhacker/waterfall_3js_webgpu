@@ -12,11 +12,16 @@ The SDK builds independently of the site release process.
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
-| `npm run test:sdk:studio` | Rebuild the actual development host and two small graphics apps from installed archives |
-| `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, run its strict type check and exercise offline startup in Chrome with WebGPU disabled |
+| `npm run test:sdk:studio` | Rebuild the development host, Duet desktop, viewer and tools from installed archives |
+| `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
 controls, DOM helpers, parameters, document history, input and standard EQ.
+The [WaterfallScript connection](../../packages/sdk/README.md#waterfallscript)
+lets a client discover and call operations on a running simulator. The
+[Studio host](../../packages/studio/README.md#waterfallscript-on-a-live-host)
+provides the interpreter and shares its command handlers with the in-app
+terminal and WebMCP.
 The build copies the small host apps into separate projects and installs
 the SDK archive. Only UI templates need the additional Lit peer.
 
@@ -27,8 +32,9 @@ the SDK archive. Only UI templates need the additional Lit peer.
 - [Pad Check](../../examples/input/main.ts) shows the physical reading
   beside the values the host receives. Open `input.html` and step through
   a connection, neutral position, diagonal and disconnect. Try the arrow
-  keys, drag the virtual stick, adjust the dead zone or choose Use gamepad.
-- [Duet](../../examples/mixer/main.ts) combines five imports. Open
+  keys, drag the virtual stick or simulate 12% drift. Choose Use gamepad
+  with one standard controller and measure drift to suggest a dead zone.
+- [Duet](../../examples/mixer/main.ts) combines the audio, control and history modules. Open
   `mixer.html`, put one local clip on each track, select an EQ preset and
   change the trim. Each track has its own undo history, response graph,
   pan, mute, solo and saved EQ. Seek on the waveform to audition a section.
@@ -49,13 +55,28 @@ Serve `local/` on localhost, for example with
   [shell](../../src/main.ts), two startup scripts, terrain and designer
   worker entry points, page, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
+  The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
+  It registers Duet, Signal desk, Daybook and Pad Check in Apps. Search
+  for a title or choose a shortcut. Each tool opens its standalone page
+  in a separate window on demand. The normal site omits this registration.
+- `duet.html` is a single offline file. The [desktop](../../examples/mixer/desktop.ts)
+  is also written to `.cache/sdk/duet.html` in the original checkout. It
+  uses the Studio Apps orb, title bars, folding and resize controls. Select
+  a track’s graph to open Equalizer. History lets you compare changes on
+  either track. Show desktop clears the windows and restores them on a
+  second press. Closing Mixer pauses playback and keeps the clips in memory.
+  The transport schedules slower EQs earlier so both tracks reach the
+  listener together. A latency change re-cues playback at the current position.
+  Export trims the common processing delay to keep the original clip length.
+  The background is the bundled waterfall preview.
 - `waterfall.html` uses [a single canvas](../../examples/waterfall/main.ts)
   and the Studio runtime. Choose a scene, pause, step one frame or save a
   PNG. Without WebGPU, browse the shipped gallery. The runtime uses shared caches and browser
   storage. Use one per page.
 - `video.html` uses [Signal desk](../../examples/video/main.ts). Start a
   test pattern, try a preset, adjust Mosaic and Feedback, then optionally enable a
-  camera. Stop releases the stream. No microphone is requested. Its bundle
+  camera. Freeze releases the camera and keeps the frame for further edits.
+  Save a processed PNG or use Stop to end the session. Its bundle
   excludes the scene settings, runtime and editor modules.
 
 The host imports only declared SDK entries, Lit and Three.js. The optional
@@ -68,8 +89,8 @@ it includes the assets for all exported features. Bundlers can select a
 smaller graph. Editors can still depend on shared scene and window services.
 
 Studio modules use public names to call one another, including modules in
-the same directory. Core has seven main entry points and individually
-importable parts. The [Core map](../../packages/sdk/package.json) defines
+the same directory. Core has individually importable parts.
+The [Core map](../../packages/sdk/package.json) defines
 the archive paths. In the checkout each one has one matching TypeScript
 source alias. Studio uses package self-references. The external build
 has no aliases or symlinks to project sources.
@@ -82,12 +103,18 @@ gallery fallback. Signal desk starts with the camera off.
 
 | App | Desktop (1152 × 768) | Phone (360 × 780) |
 | --- | --- | --- |
-| Duet | [Preview](sdk-examples/mixer-desktop-before.png) · [Current](sdk-examples/mixer-desktop-after.png) | [Preview](sdk-examples/mixer-phone-before.png) · [Current](sdk-examples/mixer-phone-after.png) |
+| Duet desktop | [Mixer and EQ](sdk-examples/duet-desktop-after.png) · [Apps](sdk-examples/launcher-desktop-after.png) | [Mixer](sdk-examples/duet-phone-after.png) · [Apps](sdk-examples/launcher-phone-after.png) |
+| Installed simulator | [Default Apps](sdk-examples/duet-default-menu.png) · [With tools](sdk-examples/duet-menu.png) · [Duet](sdk-examples/duet-hosted.png) | [Search](sdk-examples/duet-menu-phone.png) · [Signal desk](sdk-examples/duet-hosted-phone.png) |
+| Duet with Core alone | [Preview](sdk-examples/mixer-desktop-before.png) · [Current](sdk-examples/mixer-desktop-after.png) | [Preview](sdk-examples/mixer-phone-before.png) · [Current](sdk-examples/mixer-phone-after.png) |
 | Gradient Press | [Preview](sdk-examples/controls-desktop-before.png) · [Current](sdk-examples/controls-desktop-after.png) | [Preview](sdk-examples/controls-phone-before.png) · [Current](sdk-examples/controls-phone-after.png) |
 | Daybook | [Preview](sdk-examples/notes-desktop-before.png) · [Current](sdk-examples/notes-desktop-after.png) | [Preview](sdk-examples/notes-phone-before.png) · [Current](sdk-examples/notes-phone-after.png) |
 | Pad Check | [Preview](sdk-examples/input-desktop-before.png) · [Current](sdk-examples/input-desktop-after.png) | [Preview](sdk-examples/input-phone-before.png) · [Current](sdk-examples/input-phone-after.png) |
 | Waterfall viewer | [Preview](sdk-examples/waterfall-desktop-before.png) · [Current](sdk-examples/waterfall-desktop-after.png) | [Preview](sdk-examples/waterfall-phone-before.png) · [Current](sdk-examples/waterfall-phone-after.png) |
 | Signal desk | [Preview](sdk-examples/video-desktop-before.png) · [Current](sdk-examples/video-desktop-after.png) | [Preview](sdk-examples/video-phone-before.png) · [Current](sdk-examples/video-phone-after.png) |
+
+The installed simulator captures use Chrome’s software WebGPU adapter.
+The browser test pauses the scene and scales its canvas from a quarter
+of the viewport width and height. It keeps the interface at full resolution.
 
 ## Enforcing public imports
 

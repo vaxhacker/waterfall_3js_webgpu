@@ -5,12 +5,12 @@
   --rack-peak-width: clamp(64px, 21cqi, 108px);
   --rack-compact-width: clamp(48px, 100cqi - 143px, 128px);
 }
-/* The standalone console needs the shortcut, but only a signal chain has rack rails. */
+/* Only an instrument with its own strip can jump to Channel & FX. */
 .console-face { container-type: inline-size; }
 .channel-jump { display: none; }
 @container (width < 600px) {
   .channel-jump {
-    display: flex;
+    display: var(--channel-jump-display, flex);
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -25,7 +25,6 @@
   }
   .channel-jump span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
   .channel-jump strong { color: var(--aqua); white-space: nowrap; }
-  .console-face .channel-jump { margin-bottom: 6px; }
 }
 .app-chain {
   container: studio-chain / inline-size;

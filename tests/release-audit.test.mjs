@@ -3037,7 +3037,7 @@ test('a fault in the sound leaves the picture running and is reported once until
   }
   const faults = () => eventLog.events.reduce((sum, { source, count }) => sum + (source === 'Sound' && count), 0)
   audio.enabled = true
-  audio.update = () => {
+  audio.updateScene = () => {
     calls++
     if (broken) throw Error('no sound today')
   }
@@ -3582,6 +3582,102 @@ test('with its output lost, sound can still be muted, and an instrument leaves i
   assert.deepEqual(warnings, [])
 })
 
+test('scene history and validated imports hand off decks, ordinary Undo and rejected imports do not', () => {
+  const { shell, lab } = watching()
+  const cuts = [], tape = []
+  lab.audio.jump = (before, after) => cuts.push([before.audioApollo, after.audioApollo])
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  const file = lab.json()
+  shell.edits.look()
+  shell.change({ detail: { audioApollo: 76, effectChains: { Apollo: ['BLKH0LE', 'EQ'] } } })
+  shell.edits.look()
+  shell.edits.undo()
+  shell.edits.redo()
+  assert.equal(lab.settings.audioApollo, 76)
+  assert.throws(() => shell.applyShared('{"settings":null}'))
+  assert.deepEqual([cuts, tape], [[], []])
+  shell.load(4)
+  shell.edits.look()
+  shell.edits.undo()
+  assert.equal(lab.settings.audioApollo, 76)
+  assert.deepEqual(lab.settings.effectChains.Apollo, ['BLKH0LE', 'EQ'])
+  shell.edits.redo()
+  shell.edits.undo()
+  shell.applyShared(file)
+  assert.deepEqual(cuts, [[76, 0], [0, 76], [76, 0], [0, 76], [76, 0]])
+  assert.deepEqual(tape, Array(5).fill('scene'))
+})
+
+test('a saved A/B mix returns to live speakers without collapsing the two decks', () => {
+  const { shell, lab } = watching()
+  Object.defineProperty(shell, 'fader', { value: undefined })
+  lab.stage.scrub = () => {}
+  shell.openMix(5)
+  lab.crossfader.seek(0.8)
+  shell.syncMix()
+  const file = lab.json(), tape = []
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  lab.audio.jump = () => assert.fail('A/B mix already owns both decks')
+  shell.applyShared(file)
+  assert.deepEqual(tape, ['scene'])
+  assert.equal(lab.crossfader.slot('B').index, 5)
+  assert.equal(lab.crossfader.active, lab.crossfader.slot('B'))
+})
+
+test('manual and automatic tour changes reset the tape but invalid seeks keep it', () => {
+  const { shell, lab, run } = watching(briefly('Four', 0, 4, true))
+  const tape = []
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  run(2.5)
+  assert.ok(tape.length > 0 && tape.every(action => action === 'scene'))
+  tape.length = 0
+  shell.jumpToCue(-1)
+  assert.deepEqual(tape, [])
+  shell.jumpToCue(0)
+  assert.deepEqual(tape, ['scene'])
+  shell.stepCue(1)
+  assert.deepEqual(tape, ['scene', 'scene'])
+})
+
+test('manual scene picks return delayed speakers to live while an instrument edit keeps replay', () => {
+  for (const pick of [shell => shell.randomScene(), shell => shell.stepScene(1), shell => shell.load(3)]) {
+    const { shell, lab } = watching()
+    const moves = []
+    const jog = { delayed: true, move: action => moves.push(action) }
+    Object.defineProperty(lab.audio, 'jog', { value: jog })
+    shell.change({ detail: { audioApollo: 76 } })
+    assert.deepEqual(moves, [])
+    pick(shell)
+    assert.deepEqual(moves, [{ type: 'scene' }])
+    // A second selection can immediately follow a backward step. The
+    // audio thread has not yet reported that the head is behind.
+    jog.delayed = false
+    jog.move({ type: 'step', seconds: -1 })
+    shell.load(2)
+    assert.deepEqual(moves.slice(1), [{ type: 'step', seconds: -1 }, { type: 'scene' }])
+  }
+})
+
+test('manual scene cuts hand the previous instrument chain to the mixer before replacing the picture', () => {
+  for (const move of [shell => shell.stepScene(1), shell => shell.stepScene(-1), shell => shell.load(4),
+    shell => shell.shuffle({ detail: { wild: false, strength: 50, tilt: 0, shape: 50, includeDisplay: false } })]) {
+    const { shell, lab } = controller()
+    lab.settings = { ...lab.settings, audioApollo: 76, effectChains: { Apollo: ['BLKH0LE', 'EQ'] } }
+    const old = lab.settings
+    let next
+    lab.audio.jump = (from, to) => {
+      assert.equal(from, old)
+      assert.equal(lab.settings, old)
+      assert.equal(next, undefined)
+      next = to
+    }
+    move(shell)
+    assert.equal(lab.settings, next)
+    assert.notEqual(lab.settings, old)
+    shell.change({ detail: { audioLevel: 17 } })
+  }
+})
+
 test('a scene that takes over at once ends the echo of the last one, and an edit keeps it', () => {
   const { shell, lab } = controller()
   const cleared = []
@@ -4069,7 +4165,7 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   const heard = []
   lab.audio.enabled = true
   // The cut of a tour is for the next scene, so the sound has to know which one this is.
-  lab.audio.update = (_flow, _distance, paused, settings, _time, _area, _mix, _impact, _listener, waiting) =>
+  lab.audio.updateScene = (paused, settings, _time, _area, _mix, waiting) =>
     heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo, !!waiting])
   lab.audio.holdFrame = () => heard.push('held')
   shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })
@@ -4688,7 +4784,7 @@ test('SCRIPTURE lets go of the chosen word when another reading is on show', () 
   assert.equal(show({}), -1)
 })
 
-test('a preset of PAN•FORD picked in a gap plays one first note, and a new pitch still plays one', async (t) => {
+test('a PAN•FORD preset starts its phrase once and a pitch edit in a gap stays silent', async (t) => {
   const { setTimeout: never } = labWindow
   labWindow.setTimeout = setTimeout
   t.after(() => { labWindow.setTimeout = never })
@@ -4701,9 +4797,12 @@ test('a preset of PAN•FORD picked in a gap plays one first note, and a new pit
   studio.load({ detail: 'Far bank' })
   await later()
   assert.deepEqual(sent, ['begin-voice'])
+  const edits = []
+  studio.addEventListener('tune', event => edits.push(event.detail))
   studio.choose('audioPanFordRoot', 7)
   await later()
-  assert.deepEqual(sent, ['begin-voice', 'instrument-note'])
+  assert.deepEqual(edits, [{ audioPanFordRoot: 7 }])
+  assert.deepEqual(sent, ['begin-voice'])
 })
 
 test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volume', () => {
@@ -4726,9 +4825,13 @@ test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volu
     show()
     const moves = Object.keys(routes).length > 0, name = `${id} ${JSON.stringify(routes)}`
     press(studio)
-    assert.deepEqual([base[volume], base[mute], loudest()], [0, +moves, 0], `${name} off`)
+    assert.deepEqual([base[volume], base[mute], loudest()], [0, 0, 0], `${name} off without changing mixer mute`)
+    assert.equal(!!base.stoppedVoices?.includes(volume), moves, `${name} suspend routed level`)
+    assert.deepEqual(base.routes, routes)
     press(studio)
     assert.deepEqual([base[volume], base[mute]], [40, 0], `${name} on`)
+    assert.equal(!!base.stoppedVoices?.includes(volume), false)
+    assert.deepEqual(base.routes, routes)
     press(studio)
     studio.tune({ [volume]: 25 })
     assert.deepEqual([base[volume], base[mute]], [25, 0], `${name} raised by hand`)
@@ -4752,7 +4855,7 @@ test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volu
     assert.deepEqual([base[volume], base[mute]], [45, 1], `${name} muted by hand`)
   }
   // The LFO has it at zero when another sound is chosen. The scene keeps its own volume.
-  const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, routes: { audioWf2080: 1 } }, sent = []
+  const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, audioWf2080Sound: 0, routes: { audioWf2080: 1 } }, sent = []
   Object.assign(studio, { running: true, base, settings: { ...base, audioWf2080: 0 } })
   studio.addEventListener('tune', ({ detail }) => sent.push(detail))
   studio.press(1)
@@ -4780,25 +4883,25 @@ test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', 
       }
       studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
       show()
-      return { studio, state: () => [base[volume], base[mute]], go: (time) => { at = time; show() } }
+      return { studio, state: () => [base[volume], base[mute], !!base.stoppedVoices?.includes(volume)], go: (time) => { at = time; show() } }
     }
     const playing = open()
     pick(playing.studio)
-    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound`)
+    assert.deepEqual(playing.state(), [0, 0, false], `${name}: another sound`)
     for (const back of [high, low]) {
       flip(playing.studio)
-      assert.deepEqual(playing.state(), [0, 1], `${name} off`)
+      assert.deepEqual(playing.state(), [0, 0, true], `${name} off`)
       playing.go(back)
       flip(playing.studio)
-      assert.deepEqual(playing.state(), [0, 0], `${name} on again at ${back} s`)
+      assert.deepEqual(playing.state(), [0, 0, false], `${name} on again at ${back} s`)
       playing.go(high)
     }
     flip(playing.studio)
     pick(playing.studio)
-    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound while it is off`)
+    assert.deepEqual(playing.state(), [0, 0, false], `${name}: another sound while it is off`)
     const silent = open(false)
     flip(silent.studio)
-    assert.deepEqual(silent.state(), [0, 0], `${name}: begun with the sound off`)
+    assert.deepEqual(silent.state(), [0, 0, false], `${name}: begun with the sound off`)
   }
 })
 

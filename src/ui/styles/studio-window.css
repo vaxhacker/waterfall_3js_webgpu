@@ -137,6 +137,21 @@ small {
 :host([front]) {
   z-index: 6;
 }
+:host(.desktop-app) {
+  --window-width: var(--desktop-width);
+  --window-height: calc(100dvh - 88px);
+  top: min(12vh, 80px + var(--desktop-slot) * 25px);
+  left: clamp(8px, 5vw + var(--desktop-slot) * 42px, 100vw - var(--window-width) - 8px);
+}
+:host(.desktop-app) #content:not([hidden]) { padding: 0; flex: 1; }
+:host(.desktop-app) ::slotted(size-grip) { position: absolute; bottom: 5px; right: 5px; }
+:host(.desktop-app) ::slotted(iframe) {
+  display: block;
+  border: none;
+  width: 100%;
+  height: min(780px, var(--own-height, var(--window-height)) - 46px, var(--window-height) - 46px);
+}
+:host(.desktop-app) ::slotted([slot=wordmark]) { display: inline-flex; align-items: center; gap: 8px; }
 :host(#color) {
   --window-width: 778px;
   top: clamp(10px, 11vh, 102px);
@@ -330,6 +345,8 @@ small {
   left: clamp(8px, 1vw, 18px);
   top: var(--works-top);
 }
+/* Keep the gate mode and the full control bank on short laptop screens. */
+:host(#headworks) { --works-top: clamp(8px, 100dvh - 700px, 88px); }
 /* The drawing shares the available height with the controls. */
 :host(#river) { --window-width: clamp(320px, 46vw, min(700px, max(100dvh - 264px, 540px))); }
 :host(#river) section:has(#content:not([hidden])) { height: min(852px, var(--window-height)); }
@@ -340,6 +357,7 @@ small {
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;
   }
+  :host(#headworks) { --works-top: clamp(26dvh, 100dvh - 610px, 34dvh); }
   :host(#river) { --works-top: clamp(8px, 100dvh - 726px, 34dvh); }
 }
 /* Commands change the scene, so the falls stay in view beside the prompt. */
@@ -784,3 +802,13 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
 @container app-title (width < 520px) {
   button.used-routes span { display: none; }
 }
+@container app-title (width < 310px) {
+  /* A wordmark and the routes control can leave only a sliver of the subtitle. */
+  :host(:is(#whitewater, #color)) header small { display: none; }
+}
+/* Let the scene name give way first. A long app name cannot paint across
+   Used routes or Fold, even when a theme changes the heading font. */
+header .handle { overflow: hidden; }
+header .app-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+header small { flex: 1 1 0; min-width: 0; }
+header .handle > slot > svg { flex: none; }

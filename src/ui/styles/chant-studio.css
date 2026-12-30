@@ -332,7 +332,9 @@ p {
   .bank { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bank flow-slider:nth-child(4) { border-inline-start: 1px solid #f8d19c1c; }
   .bank flow-slider:nth-child(odd) { border: 0; }
-  .hints .root { display: none; }
+  .hints { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .hints span:last-child { text-align: right; }
+  .hints .root { grid-area: 2 / 1 / 3 / -1; text-align: center; }
   .mark svg { width: 26px; height: 26px; }
   .ruler { padding-inline: 22px; }
   .track span { font-size: 13px; }

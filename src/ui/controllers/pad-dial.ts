@@ -22,6 +22,7 @@ export class PadDial extends LitElement {
     div:has(:focus-visible) { outline:2px solid #c4f4ff; }
     output { color:var(--mint); font:600 11px/1.3 ui-monospace,monospace; }
     .warm { color:var(--amber); }
+    .caption { display:grid; place-items:center; text-align:center; min-height:var(--pad-label-height, 1lh); }
     :host([compact]) label { gap:0; font:bold 10px/10px Arial,sans-serif; color:inherit; }
     :host([compact]) div { width:26px; }
     :host([compact]) output { font:10px/10px Arial,sans-serif; }
@@ -60,7 +61,7 @@ export class PadDial extends LitElement {
     const db = this.unit === ' dB'
     const display = db && this.value <= this.min ? 'Off' : String(this.value) + (this.unit ?? '%')
     const reading = db && this.value > this.min ? this.value.toFixed(1).replace(/\.0$/, '') : display
-    return html`<label title=${`${this.hint} · ${display}`}>${this.caption ?? this.label}
+    return html`<label title=${`${this.hint} · ${display}`}><span class="caption">${this.caption ?? this.label}</span>
       <div><canvas width="144" height="144" aria-hidden="true"></canvas>
         <input aria-label=${this.label} type="range" min=${this.min} max=${this.max} step=${this.step ?? 1}
           aria-valuetext=${display} .value=${String(this.value)}

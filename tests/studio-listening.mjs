@@ -27,7 +27,6 @@ export async function checkSoundLibrary(page) {
       const audio = saveAudio ? await stat(`${target}.wav`).catch(() => null) : undefined
       if (
         stored?.name === scene.name && stored.processors &&
-        (!stored.settings?.audioHammer || stored.hammerStrikes) &&
         (!saveAudio || audio?.size === 44 + stored.rate * stored.seconds * 4)
       ) {
         summary.push(stored)
@@ -36,7 +35,7 @@ export async function checkSoundLibrary(page) {
     }
     const report = await page.evaluate(
       async ({ scene, saveAudio, long, cd }) => {
-        const { preset, liveSettings, SoundMixer, mixerBuses, areaResponse, riverFlow, ForgeDrive } = window.mixes
+        const { preset, liveSettings, SoundMixer, mixerBuses, areaResponse, riverFlow } = window.mixes
         const base = preset(scene.index)
         const rate = cd ? 44100 : long ? 48000 : 32000
         const seconds = long ? 36 : 12
@@ -56,8 +55,6 @@ export async function checkSoundLibrary(page) {
         const mixer = new SoundMixer(ctx)
         const processors = new Set()
         const clock = { value: 0, readTick: mixer.readTick }
-        const forge = new ForgeDrive()
-        const strikes = new Set()
         try {
           await mixer.ready
           const area = base.audioArea ? areaResponse(base) : undefined
@@ -65,11 +62,9 @@ export async function checkSoundLibrary(page) {
             const t = i / 25
             const time = t * base.timeScale
             const s = liveSettings(base, { signalTime: t, time }, clock)
-            const impact = forge.sound(s, time)
-            if (impact) strikes.add(Math.round(impact.at * 1000))
             // Match the discharge and frozen fraction used by Lab and both
             // decks. Raw Flow can hide a silent patch on a frozen river.
-            mixer.update(riverFlow(s) * (1 - s.freeze / 100), s.frameRadius || 10, s, time, area, undefined, impact)
+            mixer.update(riverFlow(s) * (1 - s.freeze / 100), s.frameRadius || 10, s, time, area)
             mixer.schedule(t)
             await window.checkStudio(mixer, processors)
           }
@@ -126,7 +121,6 @@ export async function checkSoundLibrary(page) {
             rate,
             seconds,
             impulses,
-            hammerStrikes: strikes.size,
             processors: [...processors],
             levels,
             master: window.statistics(buffer, 0, 1),
@@ -166,6 +160,9 @@ export async function checkSoundLibrary(page) {
     const { master } = report
     assert.ok(Number.isFinite(master.rms) && master.rms > -140, `${scene.name} has a silent or invalid master`)
     assert.equal(report.limitedSamples, 0, `${scene.name} hit the safety limiter`)
+    // A burst of short grains can sound like clipping well below the limiter.
+    if (scene.name === 'Bass Fissure' && !long)
+      assert.ok(report.maxJump < 0.1, `Bass Fissure sample step ${report.maxJump}`)
     if (saveAudio) await saveRecording(page, `${target}.wav`, report)
     await writeFile(`${target}.json`, JSON.stringify(report, null, 2))
     summary.push(report)

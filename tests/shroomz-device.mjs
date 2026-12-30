@@ -59,6 +59,12 @@ export async function checkShroomz(page) {
     assert.ok(await focused(kind('Mixed grove')))
     assert.equal(await panel.getByRole('radio', { checked: true }).count(), 1)
     assert.equal(await panel.locator('shroom-row svg').count(), 9)
+    for (const pageName of ['Shape', 'Color', 'Grove']) {
+      await button(pageName).click()
+      assert.equal(await panel.locator('.caption strong').textContent(), 'Mixed grove')
+      assert.equal(await panel.locator('shroom-row').evaluate(el => el.kind), 'Mixed grove')
+    }
+    assert.deepEqual(await asked(), [], 'changing pages preserves the selected specimen')
 
     // The black light belongs to the picture. The scene never hears of it.
     await button('Black light').click()

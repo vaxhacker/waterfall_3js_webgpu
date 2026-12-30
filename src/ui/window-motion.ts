@@ -234,7 +234,7 @@ export class WindowMotion implements ReactiveController {
     const hint =
       'Drag or use arrow keys to move. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
     return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
-      aria-description=${hint} data-tip=${hint} @pointerdown=${this.begin} @pointermove=${this.move}
+      aria-description=${hint} data-tip=${label + ' · ' + hint} @pointerdown=${this.begin} @pointermove=${this.move}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}
       @keydown=${inputDispatcher.focused(this.keys)}>
       <span class="grip" aria-hidden="true"></span>${content}

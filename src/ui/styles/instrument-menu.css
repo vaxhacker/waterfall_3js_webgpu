@@ -2,52 +2,19 @@
   display: block;
   flex: none;
 }
-.trigger {
-  position: relative;
-  --orb-size: 56px;
-  width: var(--orb-size);
-  height: var(--orb-size);
-  margin: -11px -1px;
-  border-radius: 50%;
-  background: transparent;
+.extensions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 8px;
 }
-/* Leave the button, focus outline and achievement animation independent. */
-.trigger::after {
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 1px solid #abfff2a6;
-  box-shadow: 0 0 5px #5cefd94d, inset 0 0 3px #73ead538;
-  opacity: 0;
+.extensions button {
+  background: var(--ui-hover);
+  white-space: nowrap;
+  padding: 7px 10px;
 }
-:host([rendering]) .trigger::after { opacity: .78; }
-@media (prefers-reduced-motion: no-preference) {
-  .trigger::after { transition: opacity .2s ease-out; }
-  :host([rendering]) .trigger::after {
-    animation: preparing-scene 2.4s ease-in-out infinite alternate;
-  }
-}
-@keyframes preparing-scene {
-  from { opacity: .52; }
-  to { opacity: .93; }
-}
-.trigger:not([data-finish='glass']) {
-  border-radius: 0;
-}
-.trigger:where(:enabled):hover { background: transparent; }
-.trigger:is(:hover, [aria-expanded='true']) waterfall-orb { box-shadow: 0 0 0 2px #defefe, 0 0 12px #00e0ff8c; }
-.trigger:not([data-finish='glass']):is(:hover, [aria-expanded='true']) waterfall-orb { box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff; }
-@media (prefers-reduced-motion: no-preference) {
-  waterfall-orb { transition: transform .16s ease-out; }
-  .trigger[data-finish='glass']:is(:hover, :focus-visible) waterfall-orb { transform: translateY(-1px) scale(1.04); }
-  .trigger:active waterfall-orb { transform: scale(.955); }
-}
-@media (forced-colors: active) {
-  waterfall-orb { forced-color-adjust: none; }
-  .trigger:focus-visible { outline: 2px solid Highlight; }
-}
+.extensions button:hover { color: var(--aqua); }
 #launcher {
   /* Hover feedback follows the pointer, including in the folder and shortcut controls. */
   --button-fade: 0s;
@@ -361,12 +328,6 @@ p { margin: 22px auto; }
   /* The columns stand below each other, so their headings keep the usual gap. */
   .column:not(:first-child) { --first: var(--apart, 10px); }
   [role='option'] { min-height: 43px; font-size: 14px; }
-}
-@media (max-width: 810px), (max-height: 550px) {
-  .trigger { --orb-size: 44px; height: 48px; margin: -7px 0; }
-}
-@media (max-width: 359px) {
-  .trigger { --orb-size: 36px; }
 }
 .browser {
   display: grid;
@@ -730,14 +691,6 @@ h3 .stars {
     .sift { flex-wrap: nowrap; overflow: auto; scrollbar-width: thin; }
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes settle {
-    0% { scale: .955; }
-    65% { scale: 1.018; }
-    100% { scale: 1; }
-  }
-  .trigger[aria-expanded=true] waterfall-orb { animation: settle .24s ease-out; }
-}
 .browser[data-folder][data-view=list] [role=option] { min-height: 48px; }
 .browser[data-folder][data-view=list] .about { white-space: normal; }
 .browser[data-folder][data-view=list] .entry { border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
@@ -746,6 +699,8 @@ h3 .stars {
     .start { margin-block-start: 5px; padding-block-end: 5px; }
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }
     .browser:not([data-folders])[data-view=grid] .app-icon { height: 19px; }
+    /* Six headings share the last column. Keep each row's hit area intact. */
+    .browser:not([data-folders])[data-view=grid] .groups { --apart: 1px; }
     .browser:not([data-folders])[data-view=grid] .groups h3 { line-height: 20px; }
   }
 }
@@ -786,4 +741,10 @@ h3 .stars {
   .entry .app-icon { stroke-width: 1.4; }
   .entry .name { flex: none; width: 100%; }
   .entry .reveal { border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+}
+@container (max-width: 430px) {
+  .find { gap: 5px; }
+  .find > label { flex-basis: 112px; padding-inline: 6px; gap: 4px; }
+  .find input[type='search'] { min-width: 0; }
+  .find > label svg { display: none; }
 }

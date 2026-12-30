@@ -73,6 +73,18 @@ export async function checkReverbDevice(page) {
     assert.equal(await preset.inputValue(), '')
     assert.equal(await writes(), 0)
 
+    const slot = host.locator('.motion .pair > :last-child')
+    const idle = await slot.boundingBox()
+    assert.match(await slot.innerText(), /Raise Mod depth/)
+    const savedRate = await read('audioWanderRate')
+    await dial('Mod depth').press('ArrowRight')
+    await dial('Modulation rate').waitFor()
+    const active = await slot.boundingBox()
+    assert.ok(Math.abs(active.x - idle.x) <= 1 && Math.abs(active.width - idle.width) <= 1)
+    await dial('Mod depth').press('Home')
+    assert.equal(await dial('Modulation rate').count(), 0)
+    assert.equal(await read('audioWanderRate'), savedRate)
+
     // Every preset is a single scoped write. A scene program keeps both
     // the impulse and modulation rate from the last impulse program.
     const programs = await preset.locator('optgroup option').allTextContents()
@@ -311,14 +323,6 @@ export async function checkReverbDevice(page) {
     await host.evaluate((el) => {
       el.track = 'Birds'
       el.settings = { ...el.settings, audioFxBirdsReverbMix: 27, audioFxBirdsRoom: 5 }
-      el.addEventListener('get-audio', (event) =>
-        event.detail({
-          ping(test) {
-            el.audition = { track: test.track, delay: test.area.predelay }
-            return true
-          },
-        }),
-      )
     })
     assert.equal(await writes(), start)
     const local = field('Reverb insert preset')
@@ -343,10 +347,9 @@ export async function checkReverbDevice(page) {
     assert.equal(await read('audioFxBirdsReverbMix'), 27)
     await dial('Pre-delay').press('End')
     const map = host.locator('echo-map')
-    await map.getByRole('button', { name: 'Ping mix', exact: true }).click()
-    const ping = await host.evaluate((el) => el.audition)
-    assert.equal(ping.track, 'Birds')
-    assert.equal(ping.delay, 1)
+    await map.locator('svg').waitFor()
+    assert.equal(await map.getByRole('button', { name: /ping/i }).count(), 0)
+    await page.waitForFunction(el => el.area.predelay === 1, await map.elementHandle())
     assert.equal(await read('audioArea'), 99.9)
     assert.equal(await read('audioRoom'), 19)
     assert.equal(await read('audioTail'), 0)
@@ -378,7 +381,7 @@ export async function checkReverbDevice(page) {
       await host.screenshot({ path: '.cache/reverb-insert-' + width + '.png' })
     }
     // A selected rack can see a different survey from the main simulation.
-    // The return, the local insert and the click must all agree with the scope.
+    // The return, the local insert and the map must all agree with the scope.
     await host.evaluate(el => {
       const { areaResponse } = window.model
       el.remove()
@@ -388,21 +391,20 @@ export async function checkReverbDevice(page) {
       el.editVisit = {}
       el.settings = { ...el.settings, audioArea: 100 }
       const area = areaResponse({ ...el.settings, audioEchoLeft: 0, audioImmersion: 0, airTemp: 34 })
-      el.deck = { area, ping: test => { el.heard = test.area; return true } }
+      el.deck = { area }
       el.addEventListener('get-rack-audio', event => event.detail(() => el.deck))
       document.body.append(el)
     })
     assert.equal(await scope.locator('.reflection').count(), 5)
     assert.ok(await map.evaluate(node => node.area === document.querySelector('#reverb-test').deck.area))
-    await map.getByRole('button', { name: 'Ping mix', exact: true }).click()
-    assert.ok(await host.evaluate(el => el.heard === el.deck.area))
     await host.evaluate(el => {
       el.track = 'Birds'
       el.settings = { ...el.settings, audioFxBirdsArea: 100, audioFxBirdsEchoLeft: 100, audioFxBirdsImmersion: 0 }
     })
-    await map.getByRole('button', { name: 'Ping mix', exact: true }).click()
-    assert.ok(await host.evaluate(el => el.heard !== el.deck.area && el.heard.taps[0].gain > 0 &&
-      el.heard.speed === el.deck.area.speed))
+    await page.waitForFunction(node => {
+      const { deck } = document.querySelector('#reverb-test')
+      return node.area !== deck.area && node.area.taps[0].gain > 0 && node.area.speed === deck.area.speed
+    }, await map.elementHandle())
     await host.evaluate(el => {
       el.track = undefined
       el.editVisit = {}

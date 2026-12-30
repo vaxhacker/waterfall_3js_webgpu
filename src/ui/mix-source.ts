@@ -35,7 +35,7 @@ export class MixSourceRow extends LitElement {
     const name = letter + ' ' + label
     const shape = (key: 'attack' | 'release' | 'manual', text: string, max: number) =>
       numberField(letter + ' ' + text, source[key], 0, max, text, n => this.change({ [key]: n }), false, undefined, true)
-    return html`<div class="row" style="--tint:${this.color}">
+    return html`<div class="row" style="--signal-tint:${this.color}">
       <button class="name" aria-label="Replace ${name}" aria-expanded=${this.choosing}
         @click=${() => this.dispatchEvent(new Event('replace-source'))}>
         <b>${letter}</b><span>${label}</span>⌄

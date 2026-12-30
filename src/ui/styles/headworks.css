@@ -106,21 +106,23 @@ h2 {
   font-size: 16px;
   margin-bottom: 7px;
 }
-.gate-kind { gap: 3px; }
-.gate-kind select {
-  min-width: 0;
-  max-width: 100%;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.2;
-  color: var(--navy);
-  background: #e4f4ff;
-  border: 1px solid #92b0c4;
-  border-radius: 2px;
-  padding: 2px 4px;
-  cursor: pointer;
+.gate-kind {
+  display: grid;
+  grid-template-columns: minmax(186px, 38%) auto 1fr;
+  gap: 4px;
+  align-items: center;
+  padding: 3px var(--pad);
+  background: #ebf5fa;
+  border-bottom: 1px solid var(--line);
+  --desk-pick: var(--navy);
+  --desk-pick-text: white;
+  --ui-stroke: 1px solid #92b0c4;
 }
-.gate-kind .pin { flex: none; }
+.gate-kind span { font-size: 12px; text-align: end; font-weight: 600; }
+@container (width < 500px) {
+  .gate-kind { grid-template-columns: 1fr auto; }
+  .gate-kind span { grid-column: 1 / -1; text-align: center; }
+}
 h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 flow-slider { margin-top: 4px; }
 flow-slider::part(label) { font-weight: 550; }
@@ -192,4 +194,15 @@ flow-slider::part(socket):hover { border-color: var(--water); }
   .power { gap: 2px; }
   .power button:first-child { min-width: 50px; gap: 3px; font-size: 12px; }
   .power svg { width: 15px; }
+}
+@container (width > 775px) {
+  header { padding-block: 5px; }
+  .controls section { padding-block: 6px; }
+  h2 { margin-bottom: 3px; }
+  flow-slider { margin-top: 1px; }
+}
+@media (orientation: landscape) and (height <= 440px) {
+  .works { display: flex; flex-direction: column; }
+  .gate-kind { order: 1; }
+  .controls { order: 2; }
 }

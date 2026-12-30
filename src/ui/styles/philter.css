@@ -261,7 +261,8 @@ footer::after {
 @container (width < 329px) {
   article { --pad: 5px; }
   header { flex-wrap: wrap; justify-content: center; gap: 5px; }
-  .power { margin: 0; }
+  .field { gap: 3px; }
+  .field span { letter-spacing: 0; }
   .character { grid-template-columns: 24% 1fr; gap: 8px; }
   .character span { font-size: 12px; }
   .monitor figcaption { gap: 4px; }

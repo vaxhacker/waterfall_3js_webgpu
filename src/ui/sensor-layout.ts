@@ -8,7 +8,7 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 export const contactKeys = Object.keys(contactDefaults) as (keyof typeof contactDefaults)[]
 export const sensorKeys = [
-  'audioResponse', 'audioWaterMuteLevel', 'audioWaterTone', 'audioWaterMuteTone',
+  'audioWaterInput', 'audioDiveInput', 'diveMuffle', 'diveCutoff', 'audioResponse', 'audioWaterMuteLevel', 'audioWaterTone', 'audioWaterMuteTone',
   ...Object.keys(sceneDials.controls), ...Object.keys(waterfallInput.controls), ...contactKeys,
 ] as Parameter[]
 
@@ -22,6 +22,9 @@ export function quietReason(lane: number, s: Settings) {
   switch (sceneSensors[sensorIndex(lane)]?.name) {
     case 'Rain': return !rainStrikes(s, 1) ? s.weather === 'Clear' ? 'Clear sky' : 'No rain strikes' : ''
     case 'Lightning': return s.lightning ? '' : 'Lightning off'
+    case 'Flock': return !s.birds ? 'No birds' : !s.flight ? 'Flight stopped' : ''
+    case 'Dive': return s.diveEnabled ? '' : 'Dive off'
+    case 'Forge': return !s.oreForge ? 'Forge off' : !s.tideWheel || !s.tideDrive ? 'Wheel stopped' : ''
     case 'Fire': return s.fire || (s.barrelCount && s.barrelFlame) ? '' : 'No fire detected'
     case 'Wind': return s.wind ? '' : 'No crosswind'
     case 'Crest': return !s.senseLip ? 'Lip trim zero' : s.freeze >= 100 ? 'Frozen' : ''

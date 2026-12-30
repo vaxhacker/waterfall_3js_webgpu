@@ -161,8 +161,9 @@ preset-picker { width: min(100%, 233px); }
   .sounds .device-choice select { grid-area: auto; }
 }
 @container (width < 465px) {
-  .sounds .device-choice { grid-template-columns: 1fr auto; gap: 4px; }
-  .sounds .device-choice parameter-routes { grid-area: 1 / 2; }
+  header .device-choice { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  header .device-choice parameter-routes { grid-area: 3 / 1; justify-self: start; }
+  .sounds { border-top: var(--desk-ruler); padding-top: 9px; }
 }
 section { display: grid; gap: 0; }
 .bank {
@@ -223,7 +224,6 @@ footer {
   .clock { font-size: 11px; }
   .brand span { font-size: 8px; }
   .device-choice { gap: 2px; }
-  .device-choice parameter-routes { grid-area: 3 / 1 / 4 / -1; }
   preset-picker { align-self: start; }
   header { gap: 5px 8px; }
 }
@@ -236,7 +236,6 @@ footer {
   .clock { gap: 1px; justify-items: start; }
   .clock strong { font-family: var(--desk-font); letter-spacing: -.01em; }
   .status::before { display: none; }
-  .device-choice parameter-routes { justify-self: end; }
 }
 @container (width < 292px) {
   header { grid-template-columns: minmax(0, 1fr); padding-block: 6px 10px; }
@@ -245,7 +244,6 @@ footer {
   .brand h2 { display: inline; margin-right: 7px; }
   .clock { display: flex; width: 100%; justify-content: space-between; }
   .device-choice { gap: 3px; }
-  .device-choice parameter-routes { grid-area: 1 / 2; }
 }
 @container (width >= 750px) {
   .case {

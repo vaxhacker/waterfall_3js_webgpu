@@ -25,7 +25,7 @@ const tabs = [
   { id: 'Signals', help: 'Choose a scene reading. Follow its strength or get a pulse per event.' },
   { id: 'Matrix', help: 'Choose what to map and edit all connections, including picture readings.' },
   { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
-  { id: 'Water pickup', help: 'Set how flow and distance affect mix volume and water tone. Adjust the six pickup levels.' },
+  { id: 'Water pickup', help: 'Set water volume and tone response to a mapped signal. Adjust the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
 type View = (typeof tabs)[number]['id']
@@ -193,7 +193,7 @@ export class SensorStudio extends RouteEditor {
   private waterRoute(tone: boolean) {
     const amount = tone ? 'audioWaterTone' : 'audioResponse'
     const mute = tone ? 'audioWaterMuteTone' : 'audioWaterMuteLevel'
-    const label = tone ? 'Water tone' : 'Mix volume'
+    const label = tone ? 'Water tone' : 'Water volume'
     const value = tone ? toneAmount(this.base) : this.base.audioResponse
     const bypass = this.base[mute] >= .5
     const linked = this.base.audioWaterTone < 0
@@ -220,11 +220,14 @@ export class SensorStudio extends RouteEditor {
     const saved = this.base.senseFalls
     const s = this.settings
     const water = this.chain?.mode === 'Water'
-    return html`<h3>Water → sound <span>Flow and camera distance</span></h3>
+    return html`<h3>Water → sound</h3>
+    ${this.slider('audioWaterInput')}
     ${this.waterRoute(false)}
-    <small>Weak flow or distance can lower all music. At 100%, stopped water silences the mix.</small>
+    <small>Map Flow level to Water signal to follow discharge. Only Falls and Field respond.</small>
     ${this.waterRoute(true)}
-    <small>Changes the brightness of Falls. Both responses work without Input.</small>
+    ${this.slider('audioDiveInput')}
+    <div class="pairs">${this.sliders('diveMuffle', 'diveCutoff')}</div>
+    <small>Map Dive level to Immersion signal to use the underwater filter.</small>
     <h3>Water pickup</h3>
     <div class="line">
       <preset-picker instant compact subject="Water pickup" .bank=${appBanks.sensor} .settings=${this.base}></preset-picker>
@@ -239,7 +242,7 @@ export class SensorStudio extends RouteEditor {
       : 'Connect Water to use this mix as Input. The individual scene readings already use these trims.'}</small>
     <div class="pairs">${this.sliders('senseFalls', 'senseContacts', 'senseReflections', ...sensors)}</div>
     ${s.senseRiver && !s.riverEnabled ? html`<small>Upper river off</small>` : nothing}
-    <button class="link" aria-description="Edit the reflection paths in Mixer." @click=${() => emit(this, 'open-mixer', 'audioArea')}>Mixer · Area acoustics ↗</button>`
+    <small>Reflection paths follow Area acoustics in Mixer.</small>`
   }
   private contacts() {
     const s = this.settings
@@ -268,13 +271,12 @@ export class SensorStudio extends RouteEditor {
     return html`<section class="links">
       ${this.view === 'Water pickup' ? html`<environmental-meter></environmental-meter>` : nothing}
       ${water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
-        <button class="link" @click=${() => emit(this,'open-input','chainDepth')}>Input depth · ${this.settings.chainDepth}% ↗</button>` : nothing}
+        <small>Input depth · ${this.settings.chainDepth}%</small>` : nothing}
       ${scene.targets.length && !this.settings.sceneDepth ? html`<small>Scene depth zero · ${scene.targets.length} targets</small>` : nothing}
       <input-targets matrix .origin=${this.setup ? undefined : this.lane} .version=${this.version}
         .inputOnly=${this.setup} .savedOnly=${this.setup && !water}
         .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}></input-targets>
-      ${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
-          ${g.name} · ${signalName(g.lane, this.chain?.mode)} ↗</button>`)}
+      ${glue.map(g => html`<small>${g.name} · ${signalName(g.lane, this.chain?.mode)}</small>`)}
         ${this.view === 'Synesthesia' ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>`}
     </section>`
   }

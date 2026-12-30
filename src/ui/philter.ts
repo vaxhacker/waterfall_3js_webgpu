@@ -65,12 +65,6 @@ export class PhilterStudio extends InstrumentPanel {
           <path d="M22 18 34 0h8L30 18l12 18h-8Z" fill="#40ebc9"/>
         </svg>${appTitles.philter}</h2>
         <span class="legend">Display processor</span>
-        <div class="power">
-          <device-power field="philterBypass" label="Filter" accessible="${appTitles.philter} power"
-            .enabled=${on} .hint=${power} @power-change=${(e: CustomEvent<boolean>) =>
-              this.tune(displayPower(s, e.detail))}></device-power>
-          ${this.pin('philterBypass', 'Bypass PHiLTER')}
-        </div>
       </header>
       <figure class="monitor">
         <div class="glass">
@@ -87,6 +81,12 @@ export class PhilterStudio extends InstrumentPanel {
         <div class="field">
           <span>Display format</span>
           ${this.pin('filter', 'Filter')}
+          <div class="power">
+            <device-power field="philterBypass" label="Filter" accessible="${appTitles.philter} power"
+              .enabled=${on} .hint=${power} @power-change=${(e: CustomEvent<boolean>) =>
+                this.tune(displayPower(s, e.detail))}></device-power>
+            ${this.pin('philterBypass', 'Bypass PHiLTER')}
+          </div>
         </div>
         <face-picker frames setting="filter" label="Video filter format"
           .hint=${guide} .value=${filter} .options=${displays.options}

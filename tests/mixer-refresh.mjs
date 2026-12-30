@@ -31,7 +31,7 @@ export async function checkMixerRefresh(app) {
       const hole = face('blkhole-device')
       const voice = face('synth-studio')
       const status = () => voice.shadowRoot.querySelector('.status').textContent.trim()
-      const message = () => hole.shadowRoot.querySelector('.notes span').textContent.trim()
+      const message = () => hole.shadowRoot.querySelector('.input-state').textContent.trim()
       const watch = (node, key) => node.addController({ hostUpdated() { edits.push(key) } })
       watch(view, 'host')
       for (const row of view.shadowRoot.querySelectorAll('rack-device')) watch(row.firstElementChild, row.dataset.device)
@@ -167,11 +167,11 @@ async function checkEQControls(app) {
       filter.dispatchEvent(new CustomEvent('choose', { detail: '1' }))
       select('EQ mode', '2')
       await eq.updateComplete
-      select('Edit curve', '1')
+      find('Edit Right').click()
       await eq.updateComplete
       eq.settings = { ...eq.settings, audioEqMode: 0 }
       await eq.updateComplete
-      return { written, playing, edits, lane: find('Edit curve').value, solo: !!find('Solo curve') }
+      return { written, playing, edits, lane: find('Edit curve').querySelector('[aria-pressed=true]').dataset.lane, solo: !!find('Solo curve') }
     } finally {
       eq.remove()
     }
@@ -333,9 +333,7 @@ async function checkRackOwnership(app) {
       await frame()
       const face = name => view.shadowRoot.querySelector(name).shadowRoot
       const eq = face('eq-studio')
-      const choose = eq.querySelector('[aria-label="Curve action"]')
-      choose.value = 'copy'
-      choose.dispatchEvent(new Event('change'))
+      eq.querySelector('.curve-actions .copy').click()
       const copy = edits.at(-1)
       await frame(copy)
       eq.querySelector('[aria-label="Undo EQ edit"]').click()
@@ -389,7 +387,7 @@ async function checkRackOwnership(app) {
       await frame({ ...zero, ...set(0) })
       const empty = power()
       const reasons = () => [
-        face('blkhole-device').querySelector('.notes span').textContent,
+        face('blkhole-device').querySelector('.input-state').textContent,
         face('reverb-device').querySelector('.feedback .signal').textContent,
         face('tape-studio').querySelector('tape-meters').status,
       ]
