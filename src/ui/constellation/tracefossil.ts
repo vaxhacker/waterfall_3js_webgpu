@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { AsyncDirective, directive } from 'lit/async-directive.js'
@@ -154,7 +155,7 @@ function record({ patch, tick, change }: Face, phase: number) {
   return html`<svg viewBox="-102 -102 204 204" tabindex="0" role="slider" aria-label="Record position"
     aria-valuemin="0" aria-valuemax="359" aria-valuenow=${Math.floor(phase * 360)} aria-valuetext=${percent(phase)}
     @pointerdown=${scrub} @pointermove=${scrub}
-    @keydown=${(e: KeyboardEvent) => shift(e, Math.floor(phase * 360), 359, n => set(n / 360))}
+    @keydown=${focusedKey((e: KeyboardEvent) => shift(e, Math.floor(phase * 360), 359, n => set(n / 360)))}
     style="width:100%;display:block;cursor:grab;touch-action:none;user-select:none;outline-offset:-3px;border-radius:8%">
     ${platter}
     <g transform="rotate(${phase * 360})">${ammonite}</g>
@@ -253,7 +254,7 @@ function overview({ patch: p, change, targets }: Face, phase: number) {
     preserveAspectRatio="none" style="display:block;width:100%;height:clamp(48px,13cqw,75px);background:#132a2a;
       touch-action:${max ? 'none' : 'auto'};cursor:${max ? 'ew-resize' : 'default'};border:1px solid #ba985e;border-radius:4px;user-select:none"
     @pointerdown=${max ? scroll : null} @pointermove=${max ? scroll : null}
-    @keydown=${(e: KeyboardEvent) => shift(e, start, max, set)}>
+    @keydown=${focusedKey((e: KeyboardEvent) => shift(e, start, max, set))}>
     <defs>
       <path id="fr-trace" d=${guard([p], () => waveform(p))} fill="none" vector-effect="non-scaling-stroke"/>
       <clipPath id="fr-cut"><rect x=${x} y="0" width=${width} height="72"/></clipPath></defs>

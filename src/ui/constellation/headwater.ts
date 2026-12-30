@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, nothing, svg } from 'lit'
 import {
   bar, capture, oscillator, period, points, position, readTape, sampled, scale, tapePosition,
@@ -52,7 +53,7 @@ function tuner({ patch: p, tick, change }: Face) {
       </div>
     </div>
     <div role="slider" tabindex="0" aria-label="Period in beats" aria-valuemin="0" aria-valuemax=${scale}
-      aria-valuenow=${p.tune} aria-valuetext=${value} @pointerdown=${drag} @pointermove=${drag} @keydown=${key}
+      aria-valuenow=${p.tune} aria-valuetext=${value} @pointerdown=${drag} @pointermove=${drag} @keydown=${focusedKey(key)}
       style="cursor:ew-resize;touch-action:none;position:relative;user-select:none;margin:4px 10px 1px;height:43px">
       <svg width="100%" height="20" viewBox="0 0 400 20" preserveAspectRatio="none" style="display:block" aria-hidden="true">
         ${increments(81).map(i => svg`<path d=${'M' + i * 5 + ' 2v' + (i % 16 === 0 ? 18 : i % 4 === 0 ? 12 : 6)}
@@ -170,7 +171,7 @@ function deck({ patch: p, tick, change }: Face) {
           aria-valuemin="-1000" aria-valuemax="1000" aria-valuenow=${value} aria-valuetext=${value / 10 + '%'}
           aria-description="Left and right select a point. Up and down change its level. Enter centers it."
           style="touch-action:none;cursor:crosshair;background:#130f0c;box-shadow:0 1px #7772"
-          @pointerdown=${draw} @pointermove=${draw} @keydown=${key}>
+          @pointerdown=${draw} @pointermove=${draw} @keydown=${focusedKey(key)}>
           <svg viewBox="0 0 64 48" preserveAspectRatio="none" width="100%" height="46" style="display:block" aria-hidden="true">
             <path d="M0 24h64M16 0v48M32 0v48M48 0v48" stroke="#59442f" vector-effect="non-scaling-stroke"/>
             <polyline points=${plot} fill="none" stroke=${amber} stroke-width="1.8" vector-effect="non-scaling-stroke"/>

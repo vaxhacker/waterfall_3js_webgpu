@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import {
@@ -154,7 +155,7 @@ function glass(state: Face) {
     <div style="position:relative">
       <svg viewBox="0 0 516 190" width="100%" role="slider" tabindex="0" aria-label="Threshold"
         aria-valuemin="-96" aria-valuemax="0" aria-valuenow=${p.threshold} aria-valuetext=${p.threshold + ' dB'}
-        aria-orientation="vertical" @pointerdown=${drag} @pointermove=${drag} @keydown=${adjust}
+        aria-orientation="vertical" @pointerdown=${drag} @pointermove=${drag} @keydown=${focusedKey(adjust)}
         style="display:block;touch-action:none;cursor:ns-resize;user-select:none;border-radius:9px">
         <title>Gate threshold in dB · Test bursts by FFT bin</title>
         ${preview(state)}${floatGlass(state)}

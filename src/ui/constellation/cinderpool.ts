@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import {
@@ -108,7 +109,7 @@ function table({ patch: p, change, tick, sockets }: Face, right: boolean) {
       style="display:block;cursor:crosshair;touch-action:none;border-radius:10px;user-select:none;background:${right ? '#67422c' : '#614035'}"
       aria-label=${xTitle + ' ' + xValue + ', ' + yTitle + ' ' + yValue + '. Arrow keys move. Home resets.'}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home"
-      @pointerdown=${pointer} @pointermove=${pointer} @keydown=${keyboard}>
+      @pointerdown=${pointer} @pointermove=${pointer} @keydown=${focusedKey(keyboard)}>
       <rect x="2" y="2" width="196" height="136" rx="10" stroke="#f6b977" fill="none"/>
       <rect x="8" y="8" width="184" height="124" rx="7" fill=${right ? '#502130' : '#103d32'} stroke="#241613" stroke-width="2"/>
       <rect x="13" y="13" width="174" height="114" rx="5" fill=${right ? '#7d3040' : '#11705e'} stroke=${color} stroke-opacity=".43"/>

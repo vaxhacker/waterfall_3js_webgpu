@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import {
@@ -95,7 +96,7 @@ function knob({ patch: p, tick, change }: Face, i: number) {
     @lostpointercapture=${(e: PointerEvent) => {
       delete (e.currentTarget as Grip).hand
     }}
-    @keydown=${adjust} @click=${(e: MouseEvent) => {
+    @keydown=${focusedKey(adjust)} @click=${(e: MouseEvent) => {
       if (!e.detail) change({ lane: i })
     }}>
     <svg viewBox="-42 -41 84 78" style="display:block;width:100%;max-height:98px;pointer-events:none" aria-hidden="true">
@@ -181,7 +182,7 @@ function trace({ patch: p, tick, change }: Face) {
   </div>
   <button type="button" role="slider" aria-label=${'Draw gesture ' + letters[lane] + ', left and right select a point'}
     aria-valuemin="0" aria-valuemax="100" aria-valuenow=${current} aria-valuetext=${'Point ' + (cursor + 1) + ', ' + current + '%'}
-    @pointerdown=${draw} @pointermove=${draw} @pointerup=${draw} @keydown=${adjust}
+    @pointerdown=${draw} @pointermove=${draw} @pointerup=${draw} @keydown=${focusedKey(adjust)}
     @lostpointercapture=${(e: PointerEvent) => {
       delete (e.currentTarget as Grip).hand
     }}

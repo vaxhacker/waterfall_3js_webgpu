@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import {
@@ -268,7 +269,7 @@ function display(state: Face, paths: Point[][]) {
     <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" width="100%" tabindex="0"
       role="group" aria-label="Path ${n} time and height editor. ${hint}" data-drawing="${n}/${p.tool}/${line(points)}"
       @pointerdown=${(e: PointerEvent) => begin(e, state, points)}
-      @keydown=${(e: KeyboardEvent) => move(e, state, points, index)}
+      @keydown=${focusedKey((e: KeyboardEvent) => move(e, state, points, index))}
       style="display:block;height:clamp(148px,46cqi,244px);touch-action:none;cursor:crosshair;
         background:linear-gradient(#071424,#0c2631);outline-offset:-2px;border-radius:4px">
       <title>${hint}</title>

@@ -96,7 +96,9 @@ test('apps open and close by name, together with the rest of the line', () => {
   for (const [line, id] of [['open("event viewer")', 'events'], ['open("Event")', 'events'], ['open("waterfallscript")', 'waterfallscript'], ['open("infinity")', 'infinity'], ['open("∞")', 'infinity'], ['open("undo redo")', 'history']])
     assert.deepEqual(windows(line), [[id, true]], line)
   for (const [id, { title }] of Object.entries(m.appDirectory)) assert.deepEqual(windows(`open(${JSON.stringify(title)})`), [[id, true]], title)
-  const some = repl.run('flow(3); open("ice")', m.defaults)
+  // Ice is now a whole word in Ice Sieve Fizz. Use the shared prefix of
+  // Sluice and Sluicebox Arithmetic to exercise ambiguity.
+  const some = repl.run('flow(3); open("slu")', m.defaults)
   assert.ok(some.lines.length > 2 && some.lines[1].fill.startsWith('open("'))
   assert.deepEqual([some.patch, some.windows.size], [{}, 0])
   assert.match(first(repl.run('open("zzqq")', m.defaults)), /No app is called/)

@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import { pads, scales, stroke, strokeAt, voicingSeed } from '@waterfallsim/studio/scene/constellation/tinharp'
@@ -135,7 +136,7 @@ function plate(state: Face, right: boolean) {
     <button type="button"
       aria-label=${top + ' ' + horizontal + ', ' + bottom + ' ' + vertical + '. Arrow keys move. Home centers.'}
       aria-keyshortcuts="ArrowLeft ArrowUp ArrowDown ArrowRight Home"
-      @pointerdown=${move} @pointermove=${move} @keydown=${steer}
+      @pointerdown=${move} @pointermove=${move} @keydown=${focusedKey(steer)}
       @click=${(e: MouseEvent) => {
         if (e.detail === 0) set(50, 50)
       }}

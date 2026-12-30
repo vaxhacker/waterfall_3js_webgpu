@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { ricePlan, ricePoints } from '@waterfallsim/studio/scene/constellation/wildrice'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -163,7 +164,7 @@ function graph({ patch: p, change }: Face) {
     </g>
     ${points.map((v, i) => svg`<g role="slider" tabindex="0" aria-label=${'Pitch point ' + (i + 1)}
       aria-orientation="vertical" aria-valuemin="0" aria-valuemax="127" aria-valuenow=${v}
-      @keydown=${(event: KeyboardEvent) => keydown(event, i)} style="outline-offset:-2px">
+      @keydown=${focusedKey((event: KeyboardEvent) => keydown(event, i))} style="outline-offset:-2px">
       <title>Pitch point ${i + 1} · ${v}</title>
       <rect x=${pointX(i) - 17} y="4" width="34" height="138" fill="transparent"/>
       <ellipse rx="9" ry="5" transform="translate(${pointX(i)} ${pointY(v)}) rotate(-38)"

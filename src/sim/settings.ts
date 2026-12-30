@@ -109,6 +109,7 @@ import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { sphereShapes } from '@waterfallsim/studio/scene/liquid-forms'
 import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
@@ -244,6 +245,8 @@ const sensorBank = {
   },
   defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
+const afterSphere = settingGroups.indexOf(sphereShapes) + 1
+const deviceBank = { controls: {}, defaults: { constellation: null } }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
@@ -259,7 +262,9 @@ const storedGroups = [
   machineBank,
   ...settingGroups.slice(afterHorses, afterCoast),
   sensorBank,
-  ...settingGroups.slice(afterCoast),
+  ...settingGroups.slice(afterCoast, afterSphere),
+  deviceBank,
+  ...settingGroups.slice(afterSphere),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,
@@ -280,7 +285,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof deviceBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -781,7 +786,6 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
-  constellation: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

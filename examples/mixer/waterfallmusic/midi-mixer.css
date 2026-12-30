@@ -500,7 +500,7 @@ input::-moz-range-thumb {
   width: max-content;
   min-width: 100%;
 }
-.strips[data-routing] :is(section,aside) {
+.strips[data-routing] :is(section, aside) {
   grid-template-rows: 23px 40px 22px 27px 17px 120px 20px 23px;
 }
 .strips[data-routing] .midi-to {
@@ -509,10 +509,14 @@ input::-moz-range-thumb {
   min-width: 0;
   padding: 0 3px;
 }
-.strips[data-routing] .midi-to span {display:none}
+.strips[data-routing] .midi-to span {
+  display: none;
+}
 .strips[data-routing] .midi-to select {
-  font: 600 11px system-ui,sans-serif;
-  color:var(--ink);
+  font:
+    600 11px system-ui,
+    sans-serif;
+  color: var(--ink);
   width: 100%;
   max-width: 100px;
   min-width: 0;
@@ -520,6 +524,6 @@ input::-moz-range-thumb {
   border-radius: 3px;
   border: 1px solid #285660;
   padding: 3px;
-  text-overflow:ellipsis;
+  text-overflow: ellipsis;
   min-height: 34px;
 }

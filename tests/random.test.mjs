@@ -54,6 +54,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     'fallsOff',
     'stoppedVoices',
     'effectChains',
+    'constellation',
     'vintageEQ',
     'vintageFX',
     ...Object.keys(chainDefaults),
@@ -175,14 +176,15 @@ test('text and numeric seeds replay without reading ambient randomness or mutati
 test('shuffle protects the fitted boards without changing the seed sequence', () => {
   const [low, high] = [vintageUnits[0], vintageUnits.at(-1)]
   const board = (unit, on) => ({ id: unit.id, on, values: { ...starting(unit), ...unit.example } })
-  const source = { ...preset(0), vintageEQ: { Field: board(low, true) },
+  const source = { ...preset(0), constellation: { ripplewell: { on: true, patch: { mix: 35 } } }, vintageEQ: { Field: board(low, true) },
     vintageFX: { Master: { Glue: board(high, false) } } }
   for (const flags of [{}, { wild: true }, { remix: true, currentIndex: 0 }]) {
     const options = { ...shuffleDefaults, seed: 0, includeAudio: true, ...flags }
     const { settings, index } = randomScene(source, options)
     const plain = randomScene(preset(0), options)
     assert.equal(index, plain.index)
-    assert.deepEqual(settings, { ...plain.settings, vintageEQ: source.vintageEQ, vintageFX: source.vintageFX })
+    assert.deepEqual(settings, { ...plain.settings, constellation: source.constellation, vintageEQ: source.vintageEQ, vintageFX: source.vintageFX })
+    assert.notEqual(settings.constellation.ripplewell.patch, source.constellation.ripplewell.patch)
     assert.notEqual(settings.vintageEQ.Field.values, source.vintageEQ.Field.values)
     assert.notEqual(settings.vintageFX.Master.Glue.values, source.vintageFX.Master.Glue.values)
   }

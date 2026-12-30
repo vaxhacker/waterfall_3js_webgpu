@@ -220,7 +220,9 @@ const standardMap: ExpressionMap = { pressure: { fm: 100 }, slide: { peaks: 100 
 const bounded = (v: number, min: number, max: number) =>
   Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : 0
 
-export function articulate(patch: Patch, input: Articulation, map: ExpressionMap = standardMap) {
+export function articulate(
+  patch: Patch, input: Articulation, map: ExpressionMap = standardMap,
+): { bend: number; patch: Patch } {
   const pressure = bounded(input.pressure ?? 0, 0, 1)
   const slide = bounded(input.slide ?? 0, -1, 1)
   const bend = bounded(input.bend ?? 0, -1, 1) * bounded(map.bendRange ?? 0, -48, 48)

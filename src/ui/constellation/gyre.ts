@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { move, paths, shapes, signal, turn } from '@waterfallsim/studio/scene/constellation/gyre'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -45,7 +46,7 @@ function dialPad({ patch: p, tick, change }: Face) {
       style="display:block;width:100%;max-width:220px;aspect-ratio:1;height:auto;touch-action:none;padding:0;cursor:crosshair;background:#0b1518;border:1px solid #33494b;border-radius:8px"
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home Enter"
       @pointerdown=${drag} @pointermove=${drag} @lostpointercapture=${release}
-      @keydown=${arrows} @keyup=${(e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) release() }}
+      @keydown=${focusedKey(arrows)} @keyup=${focusedKey((e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) release() })}
       @click=${(e: MouseEvent) => { if (!e.detail) home() }}>
       <svg viewBox="0 0 220 220" aria-hidden="true" style="display:block;width:100%;pointer-events:none">
         <circle cx="110" cy="110" r="98" fill="#101f23" stroke="#253e41"/>

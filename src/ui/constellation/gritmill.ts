@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import {
@@ -92,7 +93,7 @@ function roller({ patch: p, change, tick }: Face) {
     aria-label="Start offset" aria-valuemin="0" aria-valuemax="999" aria-valuenow=${p.position!}
     aria-valuetext=${(p.position! / 10).toFixed(1) + '%'}
     style="display:block;touch-action:none;cursor:crosshair;outline-offset:-3px"
-    @pointerdown=${slide} @pointermove=${slide} @keydown=${key}>
+    @pointerdown=${slide} @pointermove=${slide} @keydown=${focusedKey(key)}>
     <defs>
       <linearGradient id="gritBrass" x2="0" y2="100%">
         <stop stop-color="#ffeda8"/><stop offset=".36" stop-color="#e6a148"/>
@@ -168,7 +169,7 @@ function windows({ patch: p, change, sockets }: Face) {
         aria-valuemin="0" aria-valuemax="100" aria-valuenow=${x} aria-valuetext=${'X ' + x + ' and Y ' + y}
         aria-description="Left and right adjust X. Up and down adjust Y. Shift for single units."
         style="display:block;touch-action:none;cursor:crosshair;border-radius:7px;outline-offset:-2px"
-        @pointerdown=${slide} @pointermove=${slide} @keydown=${key}>
+        @pointerdown=${slide} @pointermove=${slide} @keydown=${focusedKey(key)}>
         <rect width="180" height="128" rx="7" fill="#091e24" stroke="#85ac92" stroke-width="2"/>
         ${Array.from(
           { length: 5 },

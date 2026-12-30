@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { curve, grid, interpolate, lanes, modulate, phase, pointKey, readCurve, reroll, triggerAt, type NoteEvent } from '@waterfallsim/studio/scene/constellation/cascade8'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -129,7 +130,7 @@ export const face: Draw = (state: Face & { noteEvent?: NoteEvent }) => {
         <span>Point ${index + 1} · ${bound(chosen.y * 100)}%</span>
         <span>${preview ? 'Start' : 'Now'} ${bound(100 * head)}%</span>
       </div>
-      <button type="button" @pointerdown=${move} @pointermove=${move} @keydown=${keys}
+      <button type="button" @pointerdown=${move} @pointermove=${move} @keydown=${focusedKey(keys)}
         @click=${(e: MouseEvent) => { if (!e.detail) change({ [edit]: -1 }) }}
         aria-label="Curve ${selected + 1}, point ${index + 1} at ${bound(chosen.y * 100)} percent."
         aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"

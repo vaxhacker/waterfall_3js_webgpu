@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { intervals, scatter, spans, taps, tapTime } from '@waterfallsim/studio/scene/constellation/bloomtap'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -37,7 +38,7 @@ function pad({ patch: p, change }: Face, right: boolean) {
     <button type="button" style="display:block;padding:0;width:100%;max-width:116px;aspect-ratio:1;touch-action:none;background:#13181e;cursor:crosshair;line-height:0"
       aria-label=${`${side} timing. Bias ${p[x]}, bend ${p[y]}.${p.link ? ' Both sides linked.' : ''}`}
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"
-      @keydown=${key} @pointerdown=${steer} @pointermove=${steer}
+      @keydown=${focusedKey(key)} @pointerdown=${steer} @pointermove=${steer}
       @click=${(event: MouseEvent) => { if (event.detail === 0) move(0, 0) }}>
       <svg viewBox="0 0 100 100" style="width:100%;pointer-events:none" aria-hidden="true">
         <path d="M8 16V8H16 M84 8H92V16 M92 84V92H84 M16 92H8V84 M8 50H92 M50 8V92"

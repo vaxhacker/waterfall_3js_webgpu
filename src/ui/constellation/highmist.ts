@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -170,7 +171,7 @@ function handle({ patch: p, change }: Face, band: Band, color: string) {
     aria-valuemin="20" aria-valuemax="20000" aria-valuenow=${frequency} aria-valuetext=${summary}
     aria-description=${bell ? 'Up and down adjust gain. Alt adjusts Q.' : 'Up and down adjust Q.'}
     title=${label + ' · ' + summary + ' · Alt-drag for Q'}
-    @pointerdown=${press} @pointermove=${move} @keydown=${keyboard}
+    @pointerdown=${press} @pointermove=${move} @keydown=${focusedKey(keyboard)}
     @dblclick=${(e: MouseEvent) => reset(e.metaKey || e.ctrlKey || !bell)}
     style="position:absolute;left:${100 * x}%;top:${100 * y}%;width:34px;height:34px;transform:translate(-50%,-50%);
       cursor:move;touch-action:none;display:grid;place-items:center;user-select:none;border-radius:50%;

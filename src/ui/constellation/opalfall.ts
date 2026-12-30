@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { opalBoard } from '@waterfallsim/studio/scene/constellation/opalfall'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
@@ -93,12 +94,12 @@ export const face: Draw = ({ patch: p, change, tick }) => {
     return svg`<g transform="translate(${x} ${y})" role="button" tabindex="0" aria-label=${caption}
         aria-pressed=${String(selected && on)} style="cursor:pointer;touch-action:manipulation"
         @click=${() => choose(i)}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${focusedKey((e: KeyboardEvent) => {
           if (e.key !== ' ' && e.key !== 'Enter') return
           e.preventDefault()
           e.stopPropagation()
           choose(i)
-        }}>
+        })}>
       <title>${caption}</title>
       <circle r="39" fill="transparent"/>
       <circle r="36" cy="3" fill="#070913"/>

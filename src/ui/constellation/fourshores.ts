@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
   blend, corners, grid, lanes, memory, mutate, pathPoint, place, position, recall, store, weights,
@@ -118,7 +119,7 @@ function chart(state: Face) {
       aria-valuemin="0" aria-valuemax=${grid.x} aria-valuenow=${Math.round(point.x * grid.x)}
       aria-valuetext=${'X ' + whole(point.x) + ', Y ' + whole(point.y)}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Home End PageUp PageDown"
-      @keydown=${key} @pointerdown=${drag} @pointermove=${drag}
+      @keydown=${focusedKey(key)} @pointerdown=${drag} @pointermove=${drag}
       style="position:absolute;inset:38px 5px;cursor:crosshair;touch-action:none">
       <div style="position:absolute;inset:18px;border-radius:2px;pointer-events:none;
           box-shadow:0 0 0 1px #fffee390,0 0 0 2px #042f392b">

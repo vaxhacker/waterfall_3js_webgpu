@@ -45,6 +45,29 @@ test('each launcher has one model, title and public control key per parameter', 
   }
 })
 
+test('Ripple Well expression preserves the note pattern and voice settings', async () => {
+  const { articulate, renderNote, seed } = await api(
+    'src',
+    "export * from '@waterfallsim/studio/scene/constellation/ripplewell'",
+  )
+  const patch = Object.freeze({
+    ...seed('a', 'sine'), ...seed('b', 'twin'), mix: 35, interval: 7, attack: 5,
+    pulse: 4, note0: 3, fm: 1, peaks: -1, steps: 0,
+  })
+  const expression = { pressure: 0.1, slide: 0.25, bend: 0.5 }
+  const adjusted = { ...patch, fm: 11, peaks: 24 }
+  assert.deepEqual(articulate(patch, expression), { bend: 1, patch: adjusted })
+  for (const rate of [44100, 48000]) {
+    const actual = new Float32Array(4096)
+    const expected = new Float32Array(actual.length)
+    const frame = { step: 0, time: 0, seconds: actual.length / rate, root: 440 }
+    renderNote(actual, patch, frame, rate, expression)
+    renderNote(expected, adjusted, { ...frame, root: frame.root * 2 ** (1 / 12) }, rate)
+    assert.ok(actual.some(sample => sample !== 0))
+    assert.ok(actual.every((sample, i) => Math.abs(sample - expected[i]) < 1e-5))
+  }
+})
+
 for (const [id, spec] of Object.entries(generators)) {
   test(id + ' runs without MIDI, repeats and gives back the unmodified steps', () => {
     const s = new StepSequence()

@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -149,7 +150,7 @@ function strip({ patch: p, change, tick }: Face, i: number) {
     <div role="slider" tabindex="0" aria-label=${badge(i) + ' playhead'}
       aria-valuemin="1" aria-valuemax=${length} aria-valuenow=${position + 1} aria-valuetext=${'Step ' + (slot + 1)}
       @pointerdown=${scrub} @pointermove=${scrub}
-      @keydown=${(e: KeyboardEvent) => sliderKey(e, position, length - 1, seek)}
+      @keydown=${focusedKey((e: KeyboardEvent) => sliderKey(e, position, length - 1, seek))}
       style="height:32px;display:flex;gap:clamp(1px,.4cqw,3px);align-items:center;touch-action:none;cursor:ew-resize">
       ${indices(count).map(n => {
         const inLoop = (n - start + count) % count < length
@@ -258,8 +259,8 @@ function drawing({ patch: p, change }: Face, live: Patch) {
         title=${target + ' · ' + percent(value)} aria-valuemin="0" aria-valuemax=${max}
         aria-valuenow=${Math.round(value * max)} aria-valuetext=${percent(value)}
         @focus=${() => change({ cell: n })}
-        @keydown=${(e: KeyboardEvent) => sliderKey(e, Math.round(value * max), max,
-          v => change({ [stepKey(n)]: Math.round(1000 * v / max), cell: n }))}
+        @keydown=${focusedKey((e: KeyboardEvent) => sliderKey(e, Math.round(value * max), max,
+          v => change({ [stepKey(n)]: Math.round(1000 * v / max), cell: n })))}
         style="flex:1;position:relative;background:${selected ? '#ffd47b26' : '#ffffff08'};border-radius:3px">
         <i style="position:absolute;left:0;bottom:0;width:100%;height:${100 * value}%;min-height:3px;
           background:linear-gradient(${tint},${tint}99);border-radius:3px 3px 0 0;

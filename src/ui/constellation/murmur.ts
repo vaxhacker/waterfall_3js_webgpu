@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { callAt, flock, sensor, sensors } from '@waterfallsim/studio/scene/constellation/murmur'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
@@ -39,7 +40,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     <button type="button" aria-label="Nest position. Across ${p.homeX} percent, height ${p.homeY} percent"
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"
       style="padding:0;border:0;display:block;width:100%;cursor:crosshair;line-height:0;overflow:hidden;border-radius:0"
-      @click=${place} @keydown=${move}>
+      @click=${place} @keydown=${focusedKey(move)}>
       <svg viewBox="0 0 480 176" style="display:block;width:100%;height:auto" aria-hidden="true">
         <defs>
           <linearGradient id="murmurSky" x2="0" y2="1">

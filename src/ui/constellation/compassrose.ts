@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import {
@@ -126,7 +127,7 @@ function compass({ patch: p, change }: Face, reading: Reading) {
   const travel = Math.sign(speed(p, 'read'))
   return html`<svg viewBox="-142 -142 284 284" class="compass" role="slider" tabindex="0"
     aria-label="Read position" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(read * 100)}
-    aria-valuetext=${name + ' · ' + percent(read) + ' of lap'} @keydown=${key}
+    aria-valuetext=${name + ' · ' + percent(read) + ' of lap'} @keydown=${focusedKey(key)}
     @pointerdown=${scrub} @pointermove=${scrub}
     style="display:block;width:100%;max-width:308px;align-self:center;justify-self:center;touch-action:none;cursor:crosshair;outline-offset:-2px">
     ${engraving}

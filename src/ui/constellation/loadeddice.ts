@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -166,7 +167,7 @@ function editor({ patch, change }: Face, state: Spill) {
       aria-label=${'Curve at ' + i * 12.5 + '%'} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${v}
       aria-valuetext=${v + '%'} title=${i * 12.5 + '% roll · ' + v + '% draw'}
       style="position:relative;border-radius:4px;outline-offset:-2px;outline-color:${jade}"
-      @keydown=${(e: KeyboardEvent) => key(e, i, v, change)}></div>`)}
+      @keydown=${focusedKey((e: KeyboardEvent) => key(e, i, v, change))}></div>`)}
   </div>`
 }
 
