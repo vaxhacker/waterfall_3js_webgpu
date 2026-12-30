@@ -13,7 +13,16 @@ export const oneWave: Device = {
   presets: [],
   render(patch, frame) {
     const audio = getWave(idFor(patch))
-    if (audio) renderWave(patch, frame, audio)
+    if (!audio) return
+    renderWave(patch, frame, audio)
+    // The pass can loop while notes still sound. Close it over two milliseconds.
+    const { left, right, rate } = frame
+    const edge = Math.min(left.length, Math.round(rate * 0.002))
+    for (let i = 0; i < edge; i++) {
+      const at = left.length - 1 - i
+      left[at] = (left[at]! * i) / edge
+      right[at] = (right[at]! * i) / edge
+    }
   },
   face: ({ html }) => html`One Wave`,
 }

@@ -237,10 +237,15 @@ export function connectWaves(sequence: StepSequence) {
 export function stopWaves(sequence: StepSequence) {
   for (const state of channels.get(sequence)?.values() ?? []) state.dispatchEvent(new Event('stop'))
 }
+/** Wait for the recordings this pass will play. Muted parts and parts silenced
+ * by a solo are not rendered, so a missing recording there cannot stop the song. */
 export async function prepareWaves(sequence: StepSequence) {
   const ids = new Set<string>()
-  for (let n = 1; n <= 16; n++) {
-    const chain = sequence.chain(n)
+  const parts = Array.from({ length: 16 }, (_, i) => sequence.channel(i + 1))
+  const anySolo = parts.some(part => part.solo)
+  for (const [i, part] of parts.entries()) {
+    if (part.mute || (anySolo && !part.solo)) continue
+    const chain = sequence.chain(i + 1)
     if (chain.order.includes(device) && !chain.bypassed.includes(device))
       ids.add(idFor(chain.patches?.[device] ?? initialWave))
   }

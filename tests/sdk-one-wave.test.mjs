@@ -1146,3 +1146,93 @@ test('hot chords stay within full scale and keep the stereo level ratio', () => 
     near(right[i],-left[i]/2)
   }
 })
+
+// The device and its song checks run against a stand-in for the recordings.
+const library = new Map()
+globalThis.oneWaveRecordings = library
+const { oneWave, prepareWaves, StepSequence } = await build({
+  stdin: {
+    contents: `export * from '@waterfallmusic/sdk/devices/one-wave'
+      export { prepareWaves } from '@waterfallmusic/sdk/devices/one-state'
+      export { StepSequence } from '@waterfallmusic/sdk/sequence'`,
+    resolveDir: resolve('examples/mixer'),
+  },
+  plugins: [
+    {
+      name: 'recordings',
+      setup(b) {
+        b.onResolve({ filter: /devices\/one-assets$/ }, () => ({ path: 'recordings', namespace: 'test' }))
+        b.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
+          contents: `const all = globalThis.oneWaveRecordings
+            export const getWave = id => all.get(id)
+            export const holdWave = () => {}
+            export const loadCatalog = async () => []
+            export const localWavesAvailable = () => false
+            export const loadWave = async id => { if (!all.has(id)) throw Error('missing'); return all.get(id) }`,
+        }))
+      },
+    },
+  ],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
+}).then(
+  (r) => import('data:text/javascript;base64,' + Buffer.from(r.outputFiles[0].contents).toString('base64')),
+)
+
+test('a note held to the end of the pass closes in two milliseconds and leaves the rest alone', () => {
+  const id = idFor(patch)
+  library.set(id, tone)
+  const held = { at: 0, length: 16, note: 36, velocity: 127 }
+  for (const [mode, tempo] of [0, 1, 2].flatMap((mode) => [60, 120, 137].map((tempo) => [mode, tempo]))) {
+    const size = Math.ceil((sr * 15 * 16) / tempo)
+    const pass = (render) => {
+      const frame = {
+        length: 16,
+        tempo,
+        rate: sr,
+        root: 440,
+        channel: 1,
+        controls: [],
+        notes: mode ? [held] : [{ ...held, at: 15.5, length: 0.5 }],
+        left: new Float32Array(size),
+        right: new Float32Array(size),
+        sources: [],
+      }
+      render({ ...initialWave, ...patch, mode }, frame)
+      return [frame.left, frame.right]
+    }
+    const open = pass((p, f) => renderWave(p, f, tone))
+    const closed = pass(oneWave.render)
+    for (const c of [0, 1]) {
+      assert.ok(rms(open[c].subarray(-480)) > 0.01, 'the note should still sound at the end')
+      assert.deepEqual(closed[c].subarray(0, size - 96), open[c].subarray(0, size - 96))
+      for (let i = 0; i < 96; i++) near(closed[c][size - 1 - i], (open[c][size - 1 - i] * i) / 96)
+      // The seam to the next lap is no larger than an ordinary step inside the pass.
+      let inside = 0
+      for (let i = 1; i < size; i++) inside = Math.max(inside, Math.abs(closed[c][i] - closed[c][i - 1]))
+      assert.ok(Math.abs(closed[c][0] - closed[c][size - 1]) <= inside)
+    }
+  }
+  library.delete(id)
+})
+
+test('only audible parts wait for their recordings', async () => {
+  const s = new StepSequence()
+  s.editChain(3, { add: 'onewave' })
+  await assert.rejects(prepareWaves(s), /missing recording lw-/)
+  s.setChannel(3, { mute: true })
+  await prepareWaves(s)
+  s.setChannel(3, { mute: false })
+  await assert.rejects(prepareWaves(s), /missing recording/)
+  s.setChannel(1, { solo: true })
+  await prepareWaves(s)
+  s.setChannel(3, { solo: true })
+  await assert.rejects(prepareWaves(s), /missing recording/)
+  s.setChannel(3, { mute: true })
+  await prepareWaves(s)
+  s.setChannel(3, { mute: false })
+  s.editChain(3, { bypass: 'onewave', off: true })
+  await prepareWaves(s)
+})
