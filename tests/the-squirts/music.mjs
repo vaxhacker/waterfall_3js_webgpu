@@ -12,7 +12,14 @@ import {wavePrograms} from './one-wave-bank.mjs'
 import {checkOneWave} from './one-wave.mjs'
 import {measure,validate,columns} from './response.mjs'
 
-const {values:{only,out,quick,focused}}=parseArgs({options:{only:{type:'string'},out:{type:'string'},quick:{type:'boolean'},focused:{type:'boolean'}}})
+const {values:{only,out,quick,focused,grid}}=parseArgs({options:{only:{type:'string'},out:{type:'string'},quick:{type:'boolean'},focused:{type:'boolean'},grid:{type:'string'}}})
+let shard
+if(grid!==undefined){
+  if(!focused||only!=='onewave'||!/^\d+:[1-9]\d*$/.test(grid))
+    throw Error('Use --only onewave --focused --grid FIRST:COUNT with nonnegative FIRST and positive COUNT')
+  const [start,length]=grid.split(':').map(BigInt)
+  shard={start,length}
+}
 const bundle=await build({
   alias:{'@waterfallmusic/sdk/devices/one-assets':resolve('tests/the-squirts/one-wave-bank.mjs')},
   stdin:{contents:`
@@ -130,7 +137,7 @@ for(const d of deviceBank.values()){
   try{
     const oneWave=d.id==='onewave'
     if(focused){
-      if(oneWave)report.focused=await checkOneWave(kit,d)
+      if(oneWave)report.focused=await checkOneWave(kit,d,shard)
       else await deviceChecks[d.id]()
     }
     const programs=oneWave?wavePrograms:d.presets

@@ -53,16 +53,16 @@ class OneWavePanel extends LitElement {
   }
   private pressure = 0
   private wheel = 0
-  private bend = 0
+  private hardwareBend = 0
+  private readonly bendKeys = new Map<string, number>()
+  private get bend() {
+    return [...this.bendKeys.values()].at(-1) ?? this.hardwareBend
+  }
   private readonly sustained = new Set<string>()
   private pedal = false
-  private live(bend: number, wheel: number) {
-    this.wheel = wheel
-    this.bend = bend
-    this.preview.expression(bend, wheel, this.pressure)
-    this.requestUpdate()
+  private express() {
+    this.preview.expression(this.bend, this.wheel, this.pressure)
   }
-  private readonly center = () => this.live(0, this.wheel)
   private readonly listen = (sample: ControlSample | undefined) => {
     if (!this.audition) return
     if (!sample) {
@@ -84,35 +84,38 @@ class OneWavePanel extends LitElement {
       }
     } else if (ctl === 'pressure') {
       this.pressure = v
-      this.live(this.bend, this.wheel)
-    } else if (ctl === 'cc1') this.live(this.bend, 100 * v)
-    else if (ctl === 'bend+' || ctl === 'bend-') this.live((ctl === 'bend+' ? 100 : -100) * v, this.wheel)
-    else if (ctl.startsWith('note')) {
+      this.express()
+    } else if (ctl === 'cc1') {
+      this.wheel = 100 * v
+      this.express()
+    } else if (ctl === 'bend+' || ctl === 'bend-') {
+      this.hardwareBend = (ctl === 'bend+' ? 100 : -100) * v
+      this.express()
+    } else if (ctl.startsWith('note')) {
       const key = sample.source
       if (v > 0 && this.enabled()) {
         this.sustained.delete(key)
         const midi = Number(ctl.slice(4))
-        this.pressed.set(key, midi - this.state.patch.root! - 12 * this.octave)
+        this.pressed.add(key)
         this.preview.down(key, midi, Math.round(127 * v))
       } else if (this.pressed.delete(key)) {
         if (this.pedal) this.sustained.add(key)
         else this.preview.up(key)
       }
-      this.requestUpdate()
     }
   }
   private state: WaveState | undefined
   private readonly preview = new WavePreview()
-  private octave = 0
-  private velocity = 106
-  private readonly pressed = new Map<string, number>()
+  private readonly pressed = new Set<string>()
   private readonly stop = () => {
     this.programs.cancel()
     this.pressure = 0
     this.pressed.clear()
     this.sustained.clear()
     this.pedal = false
-    this.live(0, 0)
+    this.hardwareBend = this.wheel = 0
+    this.bendKeys.clear()
+    this.express()
     this.preview.stop()
     this.requestUpdate()
   }
@@ -134,7 +137,8 @@ class OneWavePanel extends LitElement {
     this.pressed.clear()
     this.unsubscribe?.()
     this.unsubscribe = undefined
-    this.bend = this.wheel = 0
+    this.hardwareBend = this.wheel = 0
+    this.bendKeys.clear()
     this.pedal = this.audition = false
     this.sustained.clear()
     this.preview.close()
@@ -153,6 +157,10 @@ class OneWavePanel extends LitElement {
       this.refresh()
     } else if (changed.has('concertA') || changed.has('tempo')) this.refresh()
     if (changed.has('input') || !this.unsubscribe) {
+      if (changed.has('input') && this.audition) {
+        this.stop()
+        this.audition = false
+      }
       this.unsubscribe?.()
       this.unsubscribe = this.input?.monitor(this.listen)
     }
@@ -178,21 +186,15 @@ class OneWavePanel extends LitElement {
   private down(key: string, index: number) {
     const s = this.state
     if (!s?.audio || this.pressed.has(key) || !this.enabled()) return
-    this.pressed.set(key, index)
-    this.preview.down(
-      key,
-      Math.max(0, Math.min(127, s.patch.root! + index + this.octave * 12)),
-      this.velocity,
-    )
-    this.requestUpdate()
+    this.pressed.add(key)
+    this.preview.down(key, Math.max(0, Math.min(127, s.patch.root! + index)), 106)
   }
   private up(key: string) {
     if (!this.pressed.delete(key)) return
     this.preview.up(key)
-    this.requestUpdate()
   }
   private readonly keyUp = (e: KeyboardEvent) => {
-    if (e.key === '[' || e.key === ']') this.center()
+    if (this.bendKeys.delete(e.code)) this.express()
     this.up(e.code)
   }
   private keyboard(e: KeyboardEvent) {
@@ -216,9 +218,11 @@ class OneWavePanel extends LitElement {
     if (e.key === '[' || e.key === ']') {
       e.preventDefault()
       e.stopPropagation()
-      this.live(e.key === '[' ? -100 : 100, this.wheel)
+      this.bendKeys.set(e.code, e.key === '[' ? -100 : 100)
+      this.express()
       return
     }
+    if (e.key.length !== 1) return
     const index = keys.indexOf(e.key.toLowerCase())
     if (index < 0) return
     e.preventDefault()
@@ -229,46 +233,6 @@ class OneWavePanel extends LitElement {
     if (!row) return
     this.stop()
     void this.state?.select(row)
-  }
-  private performanceRow() {
-    return html`<div class="keyboard">
-     <div class="row">
-     ${this.canPlay ? nothing : html`<small role="status">Audition muted</small>`}
-       <button aria-label="Octave down" ?disabled=${this.octave <= -2} @click=${() => {
-         this.octave--
-         this.requestUpdate()
-       }}>−</button>
-       <span>KEYS ${this.octave > 0 ? '+' : ''}${this.octave}</span>
-       <button aria-label="Octave up" ?disabled=${this.octave >= 2} @click=${() => {
-         this.octave++
-         this.requestUpdate()
-       }}>+</button>
-       <label>Strike <input type="range" min="1" max="127" aria-label="Strike strength" .value=${String(this.velocity)}
-       @input=${(e: Event) => {
-         this.velocity = (e.target as HTMLInputElement).valueAsNumber
-         this.requestUpdate()
-       }}>${this.velocity}</label>
-       <label title="Hold [ or ] to bend the preview. Release to center.">Bend
-        <input aria-label="Pitch bend" type="range" min="-100" max="100" .value=${String(this.bend)}
-         @input=${(e: Event) => this.live((e.target as HTMLInputElement).valueAsNumber, this.wheel)}
-         @pointerup=${this.center} @pointercancel=${this.center} @blur=${this.center} @keyup=${this.center}>
-         ${+((this.bend * (this.state?.patch.bendRange ?? 2)) / 100).toFixed(1)} st</label>
-       <label>Mod <input type="range" min="0" max="100" aria-label="Mod wheel" .value=${String(this.wheel)}
-         @input=${(e: Event) => this.live(this.bend, (e.target as HTMLInputElement).valueAsNumber)}></label>
-       ${
-         this.input
-           ? html`<button aria-label="MIDI audition" title="Preview an enabled controller on this channel" aria-pressed=${this.audition}
-        @click=${() => {
-          this.stop()
-          this.audition = !this.audition
-          this.requestUpdate()
-        }}>MIDI audition</button>`
-           : nothing
-       }
-       <button aria-label="Stop all" class="stop" @click=${this.stop}>■ Stop all</button>
-     </div>
-     <button class="launch" aria-label="Open MIDI Piano" @click=${() => this.dispatchEvent(new CustomEvent('open-midi-piano', { bubbles: true, composed: true, detail: this.channel }))}>MIDI Piano ↗</button>
-   </div>`
   }
   protected override render() {
     const s = this.state
@@ -296,8 +260,21 @@ class OneWavePanel extends LitElement {
         this.rotary,
         this.tempo,
       )}
-      ${this.performanceRow()}
-      <footer>${row?.credit ?? ''}${row?.pack === 'roland-juno106' ? ' · ©2012 Pacific Micro International Software' : ''} · Local library <span>A – K Play　 [ ] Bend　 Esc Stop</span></footer>
+      <footer>${row?.credit ?? ''}${row?.pack === 'roland-juno106' ? ' · ©2012 Pacific Micro International Software' : ''} · Local library
+      <span class="connections">
+       ${this.canPlay ? nothing : html`<small role="status">Audition muted</small>`}
+       ${
+         this.input
+           ? html`<button aria-label="MIDI audition" title="Preview an enabled controller on this channel" aria-pressed=${this.audition}
+        @click=${() => {
+          this.stop()
+          this.audition = !this.audition
+          this.requestUpdate()
+        }}>MIDI audition</button>`
+           : nothing
+       }
+     <button class="launch" aria-label="Open MIDI Piano" @click=${() => this.dispatchEvent(new CustomEvent('open-midi-piano', { bubbles: true, composed: true, detail: this.channel }))}>MIDI Piano ↗</button>
+      </span></footer>
      </main>
    </section>`
   }

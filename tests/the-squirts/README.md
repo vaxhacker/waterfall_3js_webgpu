@@ -16,6 +16,8 @@ The lab supplies generated signals at the recording lookup boundary. The product
 
 Read `onewave.json` for the per-program response, event counts and first failures. With `--focused`, the lab also compares the rendered oscillator spectrum at 32 positions, removes each modulation route in turn, changes sustain on a held note and measures pitch and pressure. It checks out-of-order selection, unavailable signals, reset, undo and independent channels. A simulated MIDI port exercises all 16 piano channels, held-key cleanup, muted output and disarming. These runs use no sound library, speakers or physical ports. Browser loading and hands-on listening need separate checks.
 
+See [One Wave control journeys](one-wave-journeys.md) for the isolated browser run, individual audio comparisons, coverage counts, replay ranges and installed desk checks.
+
 ## Run the release check
 
 Every production build checks the 42 factory patches, a short speaker tape and silent effects before writing `dist/version.json`. Recording a release with `WATERFALL_RECORD_PACKAGE=1 npm run build` also runs the hardware switching tests, the full deep plan, pair validation, the offline map and blind listening exports before issuing a package receipt. A failure exits nonzero. Development servers and browser test builds skip this step.

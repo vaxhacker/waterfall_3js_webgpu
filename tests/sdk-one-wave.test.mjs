@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { patchGrid } from './the-squirts/one-wave-cross.mjs'
 
 const result = await build({
   stdin: {
@@ -1235,4 +1236,55 @@ test('only audible parts wait for their recordings', async () => {
   s.setChannel(3, { mute: false })
   s.editChain(3, { bypass: 'onewave', off: true })
   await prepareWaves(s)
+})
+
+test('Every region has one grid index and both terminal positions are reachable', () => {
+  const grid = patchGrid([
+    { key: 'start', min: 0, max: 0.2, step: 0.1 },
+    { key: 'end', min: 1, max: 1.2, step: 0.1 },
+    { key: 'reverse', min: 0, max: 1, step: 1 },
+    { key: 'loopStart', min: 0, max: 3, step: 1 },
+    { key: 'loopEnd', min: 2, max: 5, step: 1 },
+  ])
+  const visited = new Set()
+  for (let i = 0n; i < grid.size; i++) {
+    const p = grid.at(i)
+    assert.ok(p.start + 1 <= p.end && p.loopStart + 2 <= p.loopEnd)
+    visited.add(JSON.stringify(p))
+  }
+  assert.equal(visited.size, 6 * 2 * 10)
+  assert.equal(grid.size, BigInt(visited.size))
+  assert.deepEqual(grid.at(0n), {
+    start: 0,
+    end: 1,
+    reverse: 0,
+    loopStart: 0,
+    loopEnd: 2,
+  })
+  assert.deepEqual(grid.at(grid.size - 1n), {
+    start: 0.2,
+    end: 1.2,
+    reverse: 1,
+    loopStart: 3,
+    loopEnd: 5,
+  })
+  assert.throws(() => grid.at(-1n), RangeError)
+  assert.throws(() => grid.at(grid.size), RangeError)
+})
+
+test('An index well beyond safe integer precision replays exactly', () => {
+  const controls = Array.from({ length: 80 }, (_, i) => ({
+    key: 'b' + i,
+    min: -1,
+    max: 1,
+    step: 2,
+  }))
+  const grid = patchGrid(controls)
+  assert.equal(grid.size, 2n ** 80n)
+  const id = 2n ** 72n
+  const a = grid.at(id),
+    b = grid.at(id + 1n)
+  assert.equal(a.b72, 1)
+  assert.equal(a.b0, -1)
+  assert.deepEqual(b, { ...a, b0: 1 })
 })

@@ -18,7 +18,7 @@ export const faceStyles = css`
  button:disabled{opacity:.49;cursor:default}
  button:focus-visible,input:focus-visible,select:focus-visible,.ow-trace:focus-visible{outline:2px solid var(--lamp);outline-offset:1px}
  button[aria-pressed=true],.ow-controls button[aria-pressed=true]{color:var(--lamp);background:#151e27;border-color:#070e16;box-shadow:inset 0 1px 5px #050a10,0 1px #e1eeff31}
- .head,.keyboard,.tools,.program,.find,.pages,.row,.item,.banks{display:flex;align-items:center;gap:5px}
+ .head,.connections,.tools,.program,.find,.pages,.item,.banks{display:flex;align-items:center;gap:5px}
  .head{background:linear-gradient(102deg,#485666,#5a6a7b 50%,#394652);box-shadow:inset 0 1px #e3f5ff55,0 1px #8799ab45;
   gap:14px;justify-content:space-between;margin:0 -10px 7px;padding:7px 11px;border-bottom:1px solid #15202b;position:relative}
  .mark{font:italic 950 clamp(18px,2.2cqi,28px)/1 Arial,sans-serif;letter-spacing:-1.5px;white-space:nowrap;
@@ -130,14 +130,8 @@ export const faceStyles = css`
  .ow-env-shape{gap:1px}
  .ow-env-slider input[type=range]{height:18px}
  .ow-mod{margin:0 0 7px;padding-top:6px;border:0}
- .keyboard{gap:10px;border-top:1px solid #536273;padding:6px 0}
- .row{flex:1;gap:5px}
- .row label,.row span,.keyboard button,footer{font:600 11px var(--mono);white-space:nowrap}
- .row label{display:flex;align-items:center;gap:6px;padding-inline:3px}
- .row input{accent-color:var(--lamp);width:72px;height:18px;margin:0}
- .stop{margin-left:auto}
- .keyboard .launch{color:#a9edff}
- footer{display:flex;gap:8px;justify-content:space-between;color:#bccbdd;font-size:10px;font-weight:450;flex-wrap:wrap;padding:0 0 6px;white-space:normal}
+ .connections .launch{color:#a9edff}
+ footer{font:450 10px var(--mono);border-top:1px solid #536273;align-items:center;display:flex;gap:8px;justify-content:space-between;color:#bccbdd;flex-wrap:wrap;padding:5px 0;white-space:normal}
  .error{padding:7px;color:#ffb996}
  @media(max-width:590px){
    .sounds{grid-template-columns:minmax(0,1fr)}
@@ -177,7 +171,7 @@ export const faceStyles = css`
    .ow-knob b{min-width:0}
  }
  @container panel (width<930px){
-   .head{gap:6px}.mark small{display:none}.row,.keyboard{flex-wrap:wrap}.row{flex:1 0 auto;width:100%}.row label{flex:1;justify-content:center}
+   .head{gap:6px}.mark small{display:none}
  }
  @container panel (width<715px){
    .head{flex-wrap:wrap}.program{order:3;max-width:none;flex-basis:100%}.title b{font-size:14px}
@@ -187,7 +181,7 @@ export const faceStyles = css`
    .mark{font-size:16px}.mark i,.number{display:none}.head{padding:6px}.title small{font-size:10px}
    main{padding:0 5px}.head{margin-inline:-5px}.instrument{padding:3px}.selector{gap:5px}
    .tools button{font-size:10px;padding:1px 4px}.tools{gap:3px}.mark{letter-spacing:-1px}
-   .row label{order:3}.row input{width:57px}.row{gap:4px}.row button{padding:4px 5px}
+
  }
- @media(pointer:coarse){.ow-controls button,.item button,.banks button,.keyboard button{min-height:35px}.ow-controls .ow-slider input[type=range]{height:28px}}
+ @media(pointer:coarse){.ow-controls button,.item button,.banks button,.connections button{min-height:35px}.ow-controls .ow-slider input[type=range]{height:28px}}
 `

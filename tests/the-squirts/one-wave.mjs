@@ -1,6 +1,8 @@
+import { effectTests } from './one-wave-effect.mjs'
 // Keep the signal clock independent of the three output clocks in music.mjs.
 import assert from 'node:assert/strict'
 import { wavePrograms } from './one-wave-bank.mjs'
+import { checkCross } from './one-wave-cross.mjs'
 import { checkWarp } from './one-wave-warp.mjs'
 import { measure, validate } from './response.mjs'
 
@@ -280,17 +282,19 @@ async function pianoTests({ StepSequence, PianoController, MidiOutput }) {
   return { channels: 16, resets }
 }
 
-export async function checkOneWave(kit, device) {
+export async function checkOneWave(kit, device, shard) {
   for (const { key, min, max, step } of device.dials) {
     for (const value of [Number.NaN, min - step, max + step])
       assert.throws(() => kit.patchFor(device, { [key]: value }), RangeError, key)
   }
   const audio = [recording()]
   kit.bank.audio.set(kit.idFor(kit.defaultsFor(device)), audio)
+  const effects = effectTests(kit,device,audio)
+  const grid = checkCross(kit, device, audio, shard)
   const render = renderTests(kit, device, audio)
   const warp = checkWarp(kit, device)
   const live = liveTests(kit, audio)
   const selection = await selectionTests(kit, device, audio)
   const piano = await pianoTests(kit)
-  return { invalidValues: device.dials.length * 3, render, warp, live, selection, piano }
+  return { effects, grid, invalidValues: device.dials.length * 3, render, warp, live, selection, piano }
 }
