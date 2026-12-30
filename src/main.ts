@@ -2293,9 +2293,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (updated && Array.isArray(state.reset)) {
       this.loadedScenes.restore(this.sceneOwners, this.resetBases.map((base, i) => {
         const reset = state.reset[i]
-        if (!reset) return
+        if (!reset) return undefined
         // A retired setting must not prevent the live scene from returning.
-        try { return validateSettings({ ...base, ...reset }) } catch { return }
+        try { return validateSettings({ ...base, ...reset }) } catch { return undefined }
       }))
     } else this.loadedScenes.restore(this.sceneOwners, state.loaded)
     if (mix) {

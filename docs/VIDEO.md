@@ -96,6 +96,10 @@ The five lower faders adjust Bash damage, analog rack mix, delay mix, filter str
 
 Open **Routing matrix**. Each row takes one source. The upper two rows repeat the Program and Preview buttons. The others patch the tape, the final video effects and the recorder independently. For example, choose **REC → Cam** to record the camera while cutting effects on the main screen. Select **REC → PGM** to record the performance again. The recorder row also feeds Instant replay.
 
+**Render photo** follows Program and the T-bar. A print has no previous frames, so **FX → FX** starts from Filter. The live returns stay in place while the photo renders.
+
+You can browse scenes and tours while recording. Instant replay keeps its original frame shape when you rotate the screen. The new view fits inside that frame with dark bars where needed.
+
 | Source | Picture |
 | --- | --- |
 | Cam | A reference print from the camera before film and damage |

@@ -528,7 +528,10 @@ test('foreground seconds accumulate but hiding, pausing, activity and sleep inte
   studio(({ watch, got, done }) => {
     let time = 0
     const run = seconds => {
-      for (let i = 0; i < seconds; i++) watch.tick(time += 1000)
+      for (let i = 0; i < seconds; i++) {
+        time += 1000
+        watch.tick(time)
+      }
     }
     for (let i = 0; i < 5; i++) {
       watch.tick(time)

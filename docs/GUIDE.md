@@ -975,7 +975,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 
 ## Print a frozen frame
 
-Open the camera or press **Shift+P** when the water is in the right place. The picture, tour and simulation hold together. **Quick PNG** saves a regular picture. For a larger print, choose a size, set the number of samples and select **Render photo**. When it finishes, select **Save PNG**. **Change settings** lets you render another version of the same moment.
+Open the camera or press **Shift+P** when the water is in the right place. The picture, tour and simulation hold together. **Quick PNG** saves the held frame at the live device limit and returns to the scene. For a larger print, choose a size, set the number of samples and select **Render photo**. When it finishes, select **Save PNG**. **Change settings** lets you render another version of the same moment.
 
 | Control | What changes |
 | --- | --- |

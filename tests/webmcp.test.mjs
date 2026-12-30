@@ -1406,7 +1406,7 @@ test('SDK scene JSON can round-trip realistic files without expanding the langua
 test('invalid arguments of asynchronous commands roll back script names and captured counters before dispatch', async () => {
   const { api, enter, calls } = connectedScene()
   const session = api.session()
-  const setup = 'function counter() { let n = 0; return () => ++n } const next = counter(); let tally = 0'
+  const setup = 'function counter() { let n = 0; return () => ++n } const advanceCounter = counter(); let tally = 0'
   await session.run(setup)
   assert.equal(enter(setup).errorOffset, undefined)
   for (const command of [
@@ -1414,15 +1414,15 @@ test('invalid arguments of asynchronous commands roll back script names and capt
     'use_loupe({x:5})', 'read_picture_at({x:5,y:200})',
     'show_binding({source:"pad:b7",level:150})', 'find_articles({limit:0})', 'read_article({id:42})',
   ]) {
-    const source = 'let tmp = next(); tally = tally + 1; ' + command
+    const source = 'let tmp = advanceCounter(); tally = tally + 1; ' + command
     const prompt = enter(source)
     assert.equal(prompt.pending, undefined, command)
     assert.match(prompt.lines[0].text, /Line 1, column/, command)
     await assert.rejects(session.run(source), /Line 1, column/, command)
   }
   assert.deepEqual(calls, [])
-  assert.equal(enter('tally + next()').lines[0].text, '1')
-  assert.equal((await session.run('tally + next()')).value, 1)
+  assert.equal(enter('tally + advanceCounter()').lines[0].text, '1')
+  assert.equal((await session.run('tally + advanceCounter()')).value, 1)
   assert.match(enter('tmp').lines[0].text, /Unknown name/)
   await assert.rejects(session.run('tmp'), /Unknown name/)
 })
