@@ -1,8 +1,11 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
 import { lanes, sprayTools } from '@waterfallmusic/sdk/constellation/sprayglass'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
+
+const waveNames = ['Sine', 'Triangle', 'Ramp', 'Square']
 
 const optics = sprayTools()
 const gems = ['#ffab66', '#ff99d8', '#68f4ef'] as const
@@ -269,12 +272,16 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(97px,100%),1fr));gap:8px 12px;
       background:#130e20;padding:8px;border-radius:5px;border-top:2px solid ${tone}">
       <label style="display:grid;min-width:0;gap:3px;${caption}">Wave
-        ${indexedSelect(
-          { label: capital(lane) + ' LFO wave' },
-          ['Sine', 'Triangle', 'Ramp', 'Square'],
-          p[lane + 'Shape']!,
-          n => write(lane + 'Shape', n),
-        )}
+        ${
+          illustratedDial(
+            { label: capital(lane) + ' LFO wave', key: lane + 'Shape', choices: waveNames },
+            p[lane + 'Shape']!,
+            n => write(lane + 'Shape', n),
+          ) ??
+          indexedSelect({ label: capital(lane) + ' LFO wave' }, waveNames, p[lane + 'Shape']!, n =>
+            write(lane + 'Shape', n),
+          )
+        }
       </label>
       ${slider('Depth', 'Depth', '%', 0, 100)}
       ${slider('Period', 'Cycle', '/16', 1, 32)}

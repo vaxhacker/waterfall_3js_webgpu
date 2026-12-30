@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
@@ -44,10 +45,13 @@ function choose({ patch, change }: Face, key: string, caption: string) {
   const d = field(key)
   return html`<label style=${fieldStyle}>
     ${caption}
-    <select aria-label=${d.label} style=${selectStyle}
+    ${
+      illustratedDial(d, patch[key]!, v => change({ [key]: v })) ??
+      html`<select aria-label=${d.label} style=${selectStyle}
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
       ${d.choices!.map((name, i) => html`<option value=${i} .selected=${patch[key] === i}>${name}</option>`)}
-    </select>
+    </select>`
+    }
   </label>`
 }
 

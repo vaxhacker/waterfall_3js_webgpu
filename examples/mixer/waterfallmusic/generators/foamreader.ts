@@ -748,10 +748,11 @@ function edit(state: Face, d: Dial, prefix: string) {
     </span>
     ${
       d.choices
-        ? html`<select aria-label=${label} style="background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade"
+        ? (state.illustratedDial?.({ ...d, key }, value, n => change({ [key]: n }), label) ??
+          html`<select aria-label=${label} style="background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade"
       @change=${read}>
       ${d.choices.map((name, j) => html`<option value=${j} .selected=${j === value}>${name}</option>`)}
-    </select>`
+    </select>`)
         : html`<input aria-label=${label} type="range" min=${d.min} max=${maximum}
       ?disabled=${maximum === d.min} title=${maximum === d.min ? 'Two steps required' : label}
       step="1" .value=${String(value)} aria-valuetext=${shown} @input=${read}

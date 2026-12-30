@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
@@ -60,7 +61,7 @@ function drawPanel(
     registerGuitar()
     const before = deviceView(d, score, tick, now)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
-      ${d.face({ ...before, html, svg, patch, change })}
+      ${d.face({ ...before, html, svg, illustratedDial, patch, change })}
     </div>`
   }
   // Custom faces can own all edits while the host supplies program recall.
@@ -82,6 +83,8 @@ function drawPanel(
       const name = d.title + ' ' + field.label
       const set = (v: number) => change({ [field.key]: v })
       if (field.choices) {
+        const picture = illustratedDial(field, value, set, name)
+        if (picture) return html`<label class="selector"><span>${field.label}</span>${picture}</label>`
         const index = value - field.min
         return html`<label class="selector" title=${name}>
           <span>${field.label}</span>
@@ -144,7 +147,7 @@ function drawPanel(
     </div>`
         : null
     }
-    <div class="art">${d.face({ ...before, html, svg, patch, change })}</div>
+    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change })}</div>
     ${ownControls ? null : controls(false)}
     ${ownControls ? null : controls(true)}
   </div>`

@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -186,8 +187,9 @@ function control(f: Face, key: string, text?: string) {
     </span>
     ${
       d.choices
-        ? html`<select style="width:100%;font-size:12px;padding:3px;background:#132433"
-      aria-label=${d.label} @change=${update}>${d.choices.map((s, n) => html`<option value=${n} .selected=${n === value}>${s}</option>`)}</select>`
+        ? (illustratedDial(d, value, n => f.change({ [key]: n })) ??
+          html`<select style="width:100%;font-size:12px;padding:3px;background:#132433"
+      aria-label=${d.label} @change=${update}>${d.choices.map((s, n) => html`<option value=${n} .selected=${n === value}>${s}</option>`)}</select>`)
         : html`<input type="range" min=${d.min} max=${d.max} step="1" .value=${String(value)} @input=${update}
         style="width:100%;margin:0;height:25px" aria-label=${d.label} aria-valuetext=${formatted}>`
     }

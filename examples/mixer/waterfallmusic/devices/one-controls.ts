@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
 import { envelopes, envelopeStyles } from '@waterfallmusic/sdk/devices/one-envelopes'
 import { modulationPanel, modulationStyles } from '@waterfallmusic/sdk/devices/one-matrix'
@@ -9,6 +10,9 @@ import { waveDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 
+const filterNames = ['Low-pass', 'High-pass', 'Band-pass', 'Notch']
+const slopes = ['12 dB', '24 dB']
+const fmShapes = ['Sine', 'Triangle', 'Saw', 'Square']
 const fields = new Map(waveDials.map(d => [d.key, d]))
 const peaks = new WeakMap<WaveAudio, Map<number, string>>()
 
@@ -150,10 +154,13 @@ export function waveControls(
   }
   const choice = (key: string, label: string, options: string[]) => {
     const { min } = fields.get(key)!
-    return html`<select aria-label=${label} title=${label} data-select=${key}
+    return (
+      illustratedDial({ key, label, min, choices: options }, patch[key]!, n => change(key, n)) ??
+      html`<select aria-label=${label} title=${label} data-select=${key}
       @change=${(e: Event) => change(key, Number((e.target as HTMLSelectElement).value))}>
       ${options.map((option, i) => html`<option value=${i + min} .selected=${patch[key] === i + min}>${option}</option>`)}
     </select>`
+    )
   }
   const toggle = (key: string, text: string, hint: string) =>
     toggleButton({ text, setting: key, hint, pressed: !!patch[key] }, () =>
@@ -299,8 +306,8 @@ export function waveControls(
       <section aria-label="Filter controls">
         <div class="ow-switches">
           ${toggle('filter', 'Filter', 'Enable the filter')}
-          ${choice('filterType', 'Filter type', ['Low-pass', 'High-pass', 'Band-pass', 'Notch'])}
-          ${choice('slope', 'Slope', ['12 dB', '24 dB'])}
+          ${choice('filterType', 'Filter type', filterNames)}
+          ${choice('slope', 'Slope', slopes)}
         </div>
         <div class="ow-dials">
          ${dial('cutoff', 'Cutoff')}${dial('res', 'Resonance')}${dial('drive', 'Drive')}${dial('keyTrack', 'Key tracking', 'Key track')}${dial('filterVel', 'Filter velocity', 'Velocity')}
@@ -309,7 +316,7 @@ export function waveControls(
       <section aria-label="FM controls">
         <div class="ow-switches">
           ${toggle('fm', 'FM', 'Modulate the playback frequency')}
-          ${choice('fmShape', 'FM shape', ['Sine', 'Triangle', 'Saw', 'Square'])}
+          ${choice('fmShape', 'FM shape', fmShapes)}
           ${choice('fmFixed', 'FM tuning', ['Ratio', 'Fixed Hz'])}
         </div>
         <div class="ow-dials">
@@ -523,6 +530,11 @@ export const waveStyles = css`
   .ow-tone section .ow-row { --ow-fill:var(--ow-gold); gap:10px; grid-template-columns:repeat(3,minmax(0,1fr)) }
   .ow-tone section + section .ow-row { --ow-fill:#c9b9ff }
   .ow-tone section .ow-row:last-child {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ow-controls face-picker {
+    flex:1 1 110px; --desk-field-bg:#172630; --desk-field-ink:#ffefd0;
+    --aqua:var(--ow-fill); --menu-picture-width:24%;
+  }
+  .ow-controls face-picker::part(trigger) { min-height:44px; padding:1px 4px; gap:4px }
   .ow-tone .ow-switches select {flex:1 1 auto; font:inherit; padding:3px}
   .ow-tone section + section button[aria-pressed=true] {color:#d6c4ff; border-color:#806da2; background:#332e48}
   @container wave (max-width: 787px) {

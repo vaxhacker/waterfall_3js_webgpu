@@ -578,7 +578,7 @@ function selectPage(e: Event) {
     page.hidden = tab.dataset.sv !== page.dataset.sv
 }
 
-function rotary({ html, patch: p, change }: Face, key: string) {
+function rotary({ html, patch: p, change, illustratedDial }: Face, key: string) {
   const d = fields.get(key)!
   const v = p[key]!
   const name = 'Spectra Veil ' + d.label
@@ -590,9 +590,10 @@ function rotary({ html, patch: p, change }: Face, key: string) {
     <span>${d.label}</span>
     ${
       d.choices
-        ? html`<select aria-label=${name} @change=${update}>
+        ? (illustratedDial?.(d, v, n => change({ [key]: n }), name) ??
+          html`<select aria-label=${name} @change=${update}>
       ${d.choices.map((option, i) => html`<option value=${i} .selected=${v === i}>${option}</option>`)}
-    </select>`
+    </select>`)
         : html`<span class="sv-cap"><i></i></span><output>${text}</output>
       <input type="range" aria-label=${name} aria-valuetext=${text} min=${d.min} max=${d.max}
         step=${d.step} .value=${String(v)} @input=${update}>`

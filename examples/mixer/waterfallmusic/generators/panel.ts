@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
 import {
@@ -153,6 +154,7 @@ export class GeneratorPanel extends SequencePanel {
       const face = spec.face({
         html,
         svg,
+        illustratedDial,
         patch,
         change,
         tick,
@@ -174,6 +176,7 @@ export class GeneratorPanel extends SequencePanel {
       const art = spec.face({
         html,
         svg,
+        illustratedDial,
         patch,
         change,
         tick,
@@ -203,7 +206,7 @@ export class GeneratorPanel extends SequencePanel {
           @click=${toggle}>
           ${active ? 'On' : 'Enable'}</button>
       </div>
-      <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
+      <div class="scope">${spec.face({ html, svg, illustratedDial, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
         !active ? 'Preview · ' + label : muted ? 'Muted' : transport.playing ? 'Playing' : 'Ready'
       } · ${sequence.tempo} BPM

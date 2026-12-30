@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { css, html } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Dial, Patch } from '@waterfallmusic/sdk/generators/types'
@@ -20,6 +21,8 @@ export const trim = css`
   button,select,input {font:inherit;color:inherit;max-width:100%;min-width:0}
   button,select {border:1px solid #525961;background:#272d35;min-height:32px;border-radius:4px;padding:5px 9px}
   button {cursor:pointer}
+  article face-picker { width:100%; --menu-picture-width:24%; --desk-field-bg:#19272c; --aqua:var(--accent) }
+  article face-picker::part(trigger) { gap:4px; min-height:44px; padding:1px 5px }
   button:hover,select:hover {border-color:var(--accent);color:white}
   button:disabled {opacity:.55;cursor:default}
   button[aria-pressed=true],button[aria-selected=true]{color:#10151a;background:var(--accent);border-color:transparent}
@@ -57,11 +60,14 @@ export const trim = css`
 
 export function control(d: Dial, value: number, change: (n: number) => void) {
   const { min, max, step, label, choices } = d
-  if (choices)
+  if (choices) {
+    const picture = illustratedDial(d, value, change)
+    if (picture) return html`<label><span>${label}</span>${picture}</label>`
     return html`<label><span>${label}</span><select aria-label=${label}
     @change=${(e: Event) => change(Number((e.currentTarget as HTMLSelectElement).value))}>
     ${choices.map((s, i) => html`<option value=${min + i * step} .selected=${min + i * step === value}>${s}</option>`)}
   </select></label>`
+  }
   return html`<label><span>${label}<output>${d.display?.(value) ?? Number(value.toFixed(4))}${d.unit ?? ''}</output></span>
     ${rangeInput({ label, value, min, max, step, unit: d.unit ?? '', tip: label, change })}</label>`
 }

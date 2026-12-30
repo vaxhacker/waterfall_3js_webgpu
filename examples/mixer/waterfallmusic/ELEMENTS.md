@@ -215,3 +215,21 @@ registers `@waterfallsim/studio/ui/face-picker` when it mounts the workstation.
 A browser host can import that module once with the Studio CSS loader to
 enable the same diagrams, keyboard controls and popovers. Without it, a
 native select commits the same choice IDs. Browsing never changes a patch.
+
+For a numeric dial, import `illustratedDial` from `@waterfallmusic/sdk/elements`.
+Pass the complete, immutable choice list in the instrument's original order.
+Keep the existing selector as a fallback for unregistered hosts and lists
+without a full set of pictures.
+
+```ts
+const field = { key: 'filter', label: 'Filter', choices: ['Low pass', 'Band pass', 'High pass'] }
+const draw = (value: number, change: (value: number) => void) =>
+  illustratedDial(field, value, change) ?? indexedSelect({ label: field.label }, field.choices, value, change)
+```
+
+The host imports `indexedSelect` from `@waterfallsim/sdk/controls`. The picture
+menu uses the dial's minimum and step to recover numeric codes, with defaults
+of 0 and 1. Share immutable options across renders. Supply the current value
+and edit callback on every render. For sparse codes use `illustratedMenu`
+with explicit IDs. Keep disabled options and action menus on their existing
+controls.

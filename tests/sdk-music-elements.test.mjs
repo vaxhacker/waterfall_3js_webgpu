@@ -244,3 +244,52 @@ test('two standalone rack editors isolate gesture lanes without opening a MIDI o
   api.render(api.nothing, b)
   assert.deepEqual(listeners, [])
 })
+
+test('illustrated dials keep numeric IDs and the latest host callback without registering the picker', t => {
+  const { api, window, roots: [a, b] } = fixture(t)
+  const choices = Object.freeze(['Low pass', 'High pass', 'Band pass', 'Notch'])
+  const field = { key: 'filter', label: 'Filter type', min: -2, step: 2, choices }
+  const unexpected = () => assert.fail('stale or invalid edit')
+  assert.equal(api.illustratedDial(field, 0, unexpected), undefined)
+  window.customElements.define('face-picker', class extends window.HTMLElement {})
+  assert.equal(api.illustratedDial({ ...field, choices: ['Low pass', 'Custom'] }, 0, unexpected), undefined)
+  assert.equal(api.illustratedDial({ ...field, choices: ['Play', 'Hold'] }, 0, unexpected), undefined)
+  assert.equal(api.illustratedDial({ ...field, choices: ['Sine', 'High pass'] }, 0, unexpected), undefined)
+  assert.equal(api.illustratedDial(field, 1, unexpected), undefined)
+  const edits = []
+  const draw = (root, value, change) => api.render(api.illustratedDial(field, value, change), root)
+  draw(a, 0, unexpected)
+  draw(b, -2, unexpected)
+  const picker = a.querySelector('face-picker')
+  const peer = b.querySelector('face-picker')
+  assert.equal(picker.options, peer.options)
+  assert.equal(picker.setting, 'filter')
+  assert.deepEqual(Array.from(picker.options, o => o.id), ['-2', '0', '2', '4'])
+  assert.ok(picker.options.every(o => o.thumbnail && o.diagram))
+  draw(a, 2, n => edits.push(n))
+  assert.equal(a.querySelector('face-picker'), picker)
+  assert.equal(peer.value, '-2')
+  for (const detail of ['missing', '', '2', '0']) picker.dispatchEvent(new window.CustomEvent('choose', { detail }))
+  assert.deepEqual(edits, [0])
+})
+
+test('rack picture menus retain each model’s original code for the same filter', t => {
+  const { api, window, roots: [root] } = fixture(t)
+  window.customElements.define('face-picker', class extends window.HTMLElement {})
+  const score = { notes: [], controls: [], channel: 1, tempo: 120, length: 16 }
+  for (const [id, key, code] of [['rushcut', 'kickFilter', 2], ['spectraveil', 'mode', 1], ['ionbath', 'filter', 2], ['rivetroll', 'filter', 1], ['stonejar', 'filter', 2]]) {
+    const device = api.deviceBank.get(id)
+    const patch = { ...api.defaultsFor(device), [key]: 0 }
+    const edits = []
+    api.render(api.rackPanel(device, score, patch, value => edits.push(value)), root)
+    const selectors = root.querySelectorAll('face-picker[data-setting="' + key + '"]')
+    assert.ok(selectors.length, id)
+    for (const picker of selectors) {
+      const row = picker.options.find(o => o.label === 'Band pass')
+      assert.equal(row.id, String(code), id)
+      picker.dispatchEvent(new window.CustomEvent('choose', { detail: row.id }))
+      assert.deepEqual({ ...edits.pop() }, { [key]: code }, id)
+      assert.equal(patch[key], 0)
+    }
+  }
+})

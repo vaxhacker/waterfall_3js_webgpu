@@ -1,4 +1,9 @@
-export { illustratedChoice, illustratedMenu } from '@waterfallmusic/sdk/illustrated'
+export {
+  illustratedChoice,
+  illustratedMenu,
+  illustratedDial,
+  type IllustratedDial,
+} from '@waterfallmusic/sdk/illustrated'
 export { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 export { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 export { registerOneWave, OneWavePanel } from '@waterfallmusic/sdk/devices/one-panel'

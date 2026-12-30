@@ -682,9 +682,10 @@ function face(s: Face) {
     return html`<label class="rc-param"><span>${caption}</span>
       ${
         d.choices
-          ? html`<select aria-label=${name} @change=${pick}>
+          ? (s.illustratedDial?.(d, value, v => set(key, v), name) ??
+            html`<select aria-label=${name} @change=${pick}>
       ${d.choices.map((str, i) => html`<option value=${i} .selected=${value === i}>${str}</option>`)}
-      </select>`
+      </select>`)
           : html`<output>${value}${d.unit}</output>
       <input aria-label=${name} type="range" min=${d.min} max=${d.max} step="1"
        .value=${String(value)} @input=${pick}>`
@@ -958,7 +959,7 @@ function face(s: Face) {
         background:linear-gradient(#2c4a85,#182f62);
         box-shadow:inset 1px 1px #ffffff23;
       }
-      .rcut .rc-param select,.rcut .rc-param input {grid-column:1/-1;margin:0;width:100%;min-height:28px;accent-color:#79f5ff}
+      .rcut .rc-param face-picker,.rcut .rc-param select,.rcut .rc-param input {grid-column:1/-1;margin:0;width:100%;min-height:28px;accent-color:#79f5ff}
       .rcut .rc-param input {
         --ridge:linear-gradient(90deg,#6781a1,#f3faff 23%,#173d63 39%,#52feff 42% 58%,#173d63 61%,#bdd7ef 74%,#294a75);
         appearance:none;

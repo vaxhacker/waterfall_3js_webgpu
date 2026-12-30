@@ -81,6 +81,7 @@ export interface AudioFrame extends Score {
   sources: readonly Source[]
 }
 export interface Face extends Score {
+  illustratedDial?: typeof import('@waterfallmusic/sdk/illustrated').illustratedDial
   html: typeof html
   svg: typeof svg
   patch: Patch

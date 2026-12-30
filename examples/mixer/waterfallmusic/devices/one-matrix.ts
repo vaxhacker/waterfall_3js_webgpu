@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { waveDials } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
@@ -56,6 +57,7 @@ export function modulationPanel(p: Patch, change: (patch: Patch) => void): Templ
     if (value(key) !== next) change({ [key]: next })
   }
   const choice = (key: string, names: string[], hint?: string) =>
+    illustratedDial({ key, label: field(key).label, choices: names }, value(key), next => set(key, next)) ??
     indexedSelect({ label: field(key).label, setting: key, hint }, names, value(key), next => set(key, next))
 
   const slider = (key: string, text: string, unit: string, tip: string) => {

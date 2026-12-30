@@ -15,6 +15,7 @@ export interface Hit {
 }
 export interface Face {
   // Let non-browser hosts load the generator bank without Lit.
+  illustratedDial?: typeof import('@waterfallmusic/sdk/illustrated').illustratedDial
   html: typeof html
   svg: typeof svg
   dialField?: typeof import('@waterfallsim/studio/ui/panel-dial').dialField

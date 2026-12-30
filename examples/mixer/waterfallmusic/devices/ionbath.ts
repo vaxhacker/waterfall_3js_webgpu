@@ -555,9 +555,12 @@ function face(state: Face) {
   }
   const select = (key: string) => {
     const field = fields.get(key)!
-    return html`<select aria-label=${field.label} title=${field.label} @change=${set(key)}>
+    return (
+      state.illustratedDial?.(field, p[key]!, n => change({ [key]: n })) ??
+      html`<select aria-label=${field.label} title=${field.label} @change=${set(key)}>
       ${field.choices!.map((name, i) => html`<option value=${i} .selected=${p[key] === i}>${name}</option>`)}
     </select>`
+    )
   }
   const toggle = (key: string, label?: string) => {
     const switchIt = () => {

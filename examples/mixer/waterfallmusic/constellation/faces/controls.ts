@@ -1,3 +1,4 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import {
   deviceDefaults,
   deviceProgram,
@@ -72,6 +73,16 @@ export const trim = css`
   .channel {min-width:0;flex:1 1 170px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:8px 10px 9px;
     background:linear-gradient(165deg,color-mix(in srgb,var(--accent) 10%,var(--hull)),var(--hull) 72%);
     box-shadow:inset 0 1px #ffffff21,inset -1px -2px #03090d30}
+  article face-picker {
+    width:100%; --desk-field-bg:var(--hull, #10222c); --desk-field-ink:var(--light,#f2f4ef);
+    --desk-corner:var(--corner,4px); --menu-picture-width:24%; --aqua:var(--accent);
+  }
+  article face-picker::part(trigger) {
+    min-height:44px; gap:4px; padding:1px 5px; border-color:var(--seam,#647884);
+  }
+  article face-picker::part(trigger):focus-visible {
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
   .channel label{min-width:0;display:grid;gap:3px;align-content:start;height:100%}
   .channel label>span{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;justify-content:space-between;
     font:var(--legend);letter-spacing:.2px;line-height:16px;overflow-wrap:anywhere}
@@ -322,6 +333,11 @@ export function control(
 ) {
   const { min, max, step, label, choices } = d
   if (choices) {
+    const picture = illustratedDial(d, value, change)
+    if (picture)
+      return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}>
+      <span>${label}</span>${picture}
+    </label></div>`
     const selected = choices[Math.round((value - min) / step)] ?? ''
     return html`<div class="channel"><label data-key=${d.key} ?data-level=${trim}>
     <span>${label}</span><select aria-label=${label} title=${selected}

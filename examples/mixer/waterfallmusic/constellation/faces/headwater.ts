@@ -1,3 +1,4 @@
+import { illustratedMenu } from '@waterfallmusic/sdk/illustrated'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, nothing, svg } from 'lit'
 import {
@@ -12,9 +13,21 @@ import {
   scale,
   tapePosition,
   transport,
+  waveform,
   waves,
 } from '@waterfallmusic/sdk/constellation/headwater'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+
+// Use a fixed phase window of the modulation function for each trace.
+const waveOptions = waves.map((label, i) => {
+  const points = Array.from(
+    { length: 161 },
+    (_, n) => (n * 0.6).toFixed(1) + ',' + (18 - waveform(i, (n / 160) * (i >= 4 ? 8 : 2)) * 14).toFixed(2),
+  ).join(' ')
+  const diagram = svg`<svg aria-hidden="true" viewBox="-2 0 100 36"><polyline points=${points}
+    fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>`
+  return { id: String(i), label, diagram, thumbnail: diagram }
+})
 
 const aqua = '#93f6fa'
 const amber = '#ffbc6d'
@@ -64,10 +77,9 @@ function tuner({ patch: p, tick, change }: Face) {
   }
   return html`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-      <select aria-label="Waveform" style="width:min(54%,153px);padding:3px 2px;font:600 12px system-ui;color:#f4f7ec;background:#0c2631;border-color:#58777b"
-        @change=${(e: Event) => change({ wave: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${waves.map((name, i) => html`<option value=${i} .selected=${p.wave === i}>${name}</option>`)}
-      </select>
+      <div style="width:min(54%,170px)">
+        ${illustratedMenu({ label: 'Waveform', setting: 'wave', value: p.wave, options: waveOptions }, v => change({ wave: Number(v) }))}
+      </div>
       <div style="${mono};color:#abccd3;text-align:right">PERIOD<br>
         <output style="color:${aqua};font-size:12px;white-space:nowrap;text-shadow:0 0 6px #1de8ff99">${value}</output>
       </div>
