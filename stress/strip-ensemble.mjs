@@ -5,6 +5,7 @@ import { appendFileSync } from 'node:fs'
 import { devices, fresh, destinations, random, readRack } from './strip-dsp.mjs'
 import { generators, deviceBank } from './strip-midi.mjs'
 import { patches } from './strip-combos.mjs'
+const repeats = process.argv.includes('--repeat')
 const dest = process.argv[2],
   randomize = random(1973),
   targets = [...destinations.keys()]
@@ -93,7 +94,7 @@ try {
     for (const d of Object.values(generators)) parts.push({ id: d.id, patch: get(d) })
     for (const d of deviceBank.values()) chain.push({ id: d.id, patch: get(d) })
     const data = await page.evaluate(
-      async ({ parts, rack, chain, index }) => {
+      async ({ parts, rack, chain, index, repeats }) => {
         const w = window.waterfallMusic,
           p = w.project,
           s = w.sequence
@@ -151,6 +152,13 @@ try {
           }
         }
         if (open.size) throw Error('unreleased notes')
+        // A silent in-memory strip extends the bounce to three passes.
+        // No imported file or active device is needed.
+        if (repeats) {
+          w.transport.loop = false
+          const length = Math.floor(3 * s.seconds * 48000)
+          p.clips.loadBuffer(0, new AudioBuffer({ numberOfChannels: 2, sampleRate: 48000, length }))
+        }
         window.results.length = 0
         const { blob } = await w.encode(),
           a = new Int16Array(await blob.arrayBuffer(), 44)
@@ -162,9 +170,10 @@ try {
         }
         const mix = window.results.findLast(r => r.rate === 48000 && r.frames === a.length / 2)
         if (!mix) throw Error('Missing final PCM')
+        if (repeats && Math.abs(mix.frames - 3 * s.seconds * 48000) > 1) throw Error('missing repeats')
         return { length, attacks, messages: wire.length, pcmPeak: peak, rail, mix }
       },
-      { parts, rack, chain, index },
+      { parts, rack, chain, index, repeats },
     )
     const r = { index, mode, ...data }
     console.log(mode, r.attacks, r.pcmPeak, r.rail, r.mix.peak, r.mix.overs, r.mix.invalid)

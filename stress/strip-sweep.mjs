@@ -141,10 +141,14 @@ for (const [kind, list] of Object.entries({
           const left = part ? sig.l.slice() : new Float32Array(sig.l.length)
           const right = part ? sig.r.slice() : new Float32Array(sig.l.length)
           const sources = [1, 2, 3, 4].map(n => ({ id: 'pad-' + n, rate, left: sig.l, right: sig.r }))
+          const opening = d.rings
+            ? { left: new Float32Array(left.length), right: new Float32Array(right.length) }
+            : undefined
           d.render(patch, {
             ...score,
             scheduled: true,
-            loop: index % 2 === 1,
+            opening,
+            loop: !!opening,
             left,
             right,
             rate,
@@ -165,6 +169,11 @@ for (const [kind, list] of Object.entries({
               ordinary++
               summary.aboveFullScale++
             }
+          }
+          if (opening) {
+            const first = measure(sig, { l: opening.left, r: opening.right, stop: sig.stop }, rate)
+            validate(first, 'active')
+            report({ opening: d.id, mode, probe, rate, row: first })
           }
           report({ audio: d.id, mode, probe, rate, row })
         }

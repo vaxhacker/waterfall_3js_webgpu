@@ -1,17 +1,22 @@
 # WaterfallMusic · TheSquirts · PR #865
 
-Tested on WaterfallSim 1.27.0. The app build at `9dc78b2ddb` is unchanged in `0f0b7da187`, which only updates the installed file picker test. [View the app changes](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/865) or [check the 64 source revisions](sources.tsv). The three columns are the PR number, the original stack tip and the reviewed tip.
+Tested on WaterfallSim 1.27.0. At `4285ee5eb4` we reran the Music programs, parameter sweep, all channel pairings, live MIDI sessions and combined exports. The earlier control interaction log and individual Studio audio measurements at `9dc78b2ddb` apply to the unchanged control surfaces and Studio implementations. [View the app changes](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/865) or [check the 64 source revisions](sources.tsv). The three columns are the PR number, the original stack tip and the reviewed tip.
 
 | Exercise | Result |
 | --- | --- |
 | [Music bank](programs.log) | 60 default and factory programs, 1,440 MIDI patterns and 624 stereo probes. |
-| [Parameter sweep](sweep.jsonl) | 8,293 control fields across 62 devices. All 20,845 cases passed, with 285,384 paired note attacks, 850 audio probes and 72,936 modulation readings. |
+| [Parameter sweep](sweep.jsonl) | 8,293 control fields across 62 devices. All 20,845 cases passed, with 285,384 paired note attacks, 850 audio probes, 422 additional measurements of the first pass and 72,936 modulation readings. |
 | [Every generator paired with every channel device](pairs.jsonl) | 180 pairings, 2,520 cases and 199,197 paired attacks. Every bypass matched the original wire events. Adjacent channels stayed unchanged. |
 | [Live edits](live.jsonl) | 96 simulated sessions, 48,768 edits, 666 stalls and 192 channel disarms. All 84,117 attacks released. Both timestamped and locally buffered ports finished with no queued notes, pressure, bend or sustain. |
 | [Browser controls](ui.jsonl) | 10,494 native range changes and 2,944 keyboard events on custom sliders across the 62 device faces and the mixer. All 4,096 fader, program, pan and expression values matched the sequencer. |
 | [Offline Web Audio](replay.jsonl) | 25 Studio audio units, 16,292 patch updates, 785 renders, 70,876,800 stereo frames. Three sample rates from 44.1 to 96 kHz. |
 | [Combined output](ensemble.jsonl) | All 62 devices enabled in each of 23 offline renders. 23,060 note attacks, 1,331,887 stereo frames. Highest sample 0.59375. Peak signed PCM magnitude 19,456. No invalid samples or samples at either PCM limit. |
+| [Three passes per export](repeats.jsonl) | 23 further mixes, 3,995,631 stereo frames. Highest sample 0.59375. Peak PCM magnitude 19,456. No invalid samples or samples at either PCM limit. |
 | [Independent deep rack run](deep.json) | 42 original processors, 1,764 ordered pairs, 12,758 trials and 26,418 stages. Zero failures. |
+
+## Repeating notes
+
+Glassfin, Rain Weir and Moss Grid render the initial pass separately so the end of the pattern cannot sound before the first strike. On every later pass the previous tail overlaps the new attacks. [Two transport regressions](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/4285ee5eb4ddc9b39b328a07066b52fcdc215d40/tests/sdk-music.test.mjs#L660) exercise the clock, a seek, edits and a stateful effect. The repeated export check uses a silent in-memory buffer to extend the bounce to three passes. The per-device table counts a first pass and its paired repeating pass as one render.
 
 ## Peaks before and after the mixer
 
@@ -42,9 +47,9 @@ The controls column counts declared parameters including fields behind grids, al
 | negspace | 19 | 106 | 13 | — | — |
 | braided | 66 | 200 | 8 | — | — |
 | fishladder | 218 | 504 | 32 | — | — |
-| glassfin | 27 | 123 | 21 | 123 | 0.998343 |
-| rainweir | 33 | 136 | 18 | 136 | 0.675508 |
-| mossgrid | 47 | 163 | 43 | 163 | 0.577947 |
+| glassfin | 27 | 123 | 21 | 123 | 0.999758 |
+| rainweir | 33 | 136 | 18 | 136 | 0.678141 |
+| mossgrid | 47 | 163 | 43 | 163 | 0.620484 |
 | soundings | 67 | 203 | 52 | 203 | 0.677778 |
 | frostmill | 78 | 225 | 74 | 225 | 0.514848 |
 | stairwell | 8 | 85 | 4 | — | — |
@@ -92,7 +97,7 @@ The controls column counts declared parameters including fields behind grids, al
 
 ## Reproduce
 
-Use a checkout of `0f0b7da187` with repository dependencies installed, Node 24 and local Chrome. Copy the eight `strip-*.mjs` files from this folder into the checkout’s `.cache` directory. Run the commands at the repository root. Use a fresh output directory for every run. The JSONL writers append. The browser runs use a local build, offline Chrome and muted audio. Signals are synthetic or generated inside WaterfallMusic. No MIDI port, external audio file, external preset or speaker is needed.
+Use a checkout of `4285ee5eb4` with repository dependencies installed, Node 24 and local Chrome. Copy the eight `strip-*.mjs` files from this folder into the checkout’s `.cache` directory. Run the commands at the repository root. Use a fresh output directory for every run. The JSONL writers append. The browser runs use a local build, offline Chrome and muted audio. Signals are synthetic or generated inside WaterfallMusic. No MIDI port, external audio file, external preset or speaker is needed.
 
 ```sh
 out=$(mktemp -d .cache/wfm-squirts-XXXXXX)
@@ -105,6 +110,7 @@ npm run test:sdk:studio -- --keep
 node .cache/strip-ui.mjs "$out/ui.jsonl"
 node .cache/strip-audio.mjs "$out/replay.jsonl" --replay
 node .cache/strip-ensemble.mjs "$out/ensemble.jsonl"
+node .cache/strip-ensemble.mjs "$out/repeats.jsonl" --repeat
 node tests/the-squirts/run.mjs --suite deep --seed 1973 --out "$out/deep.jsonl"
 node tests/the-squirts/map.mjs "$out/deep.jsonl" "$out/map.html"
 ```
