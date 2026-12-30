@@ -1,0 +1,453 @@
+build,state,viewport,preset,app dock,bar area (%),overlap with other bars (sq px),item,left,top,width,height,grip left,grip top,grip width,grip height,visible pins,all pins
+baseline,desk-off0,1440x900,Original,off,10.7,,scene,224.8,30.8,696.2,46,225.8,30.8,22,46,0,0
+baseline,desk-off0,1440x900,Original,off,10.7,,utilities,931,23,483,61.6,939,29,22,49.6,0,0
+baseline,desk-off0,1440x900,Original,off,10.7,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-off0,1440x900,Original,off,10.7,,tools,365.4,800,709.1,74,374.4,809,22,56,0,0
+baseline,desk-off0,1440x900,Original,off,10.7,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-off1,1440x900,Tools left,off,10.0,,scene,274.8,23,702.2,46,275.8,23,22,46,0,0
+baseline,desk-off1,1440x900,Tools left,off,10.0,,utilities,987,23,427,46,995,29,22,34,0,0
+baseline,desk-off1,1440x900,Tools left,off,10.0,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-off1,1440x900,Tools left,off,10.0,,tools,8,125,89,562,17,134,71,22,0,0
+baseline,desk-off1,1440x900,Tools left,off,10.0,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-off1,1440x900,Tools left,off,10.0,,orb,12,12,56,56,,,,,0,0
+baseline,desk-off2,1440x900,Tools right,off,10.0,,scene,224.8,23,702.2,46,225.8,23,22,46,0,0
+baseline,desk-off2,1440x900,Tools right,off,10.0,,utilities,937,23,427,46,945,29,22,34,0,0
+baseline,desk-off2,1440x900,Tools right,off,10.0,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-off2,1440x900,Tools right,off,10.0,,tools,1343,169,89,562,1352,178,71,22,0,0
+baseline,desk-off2,1440x900,Tools right,off,10.0,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-off2,1440x900,Tools right,off,10.0,,orb,1372,12,56,56,,,,,0,0
+baseline,desk-off3,1440x900,Low bar,off,10.6,,scene,334.2,23,771.6,46,335.2,23,22,46,0,0
+baseline,desk-off3,1440x900,Low bar,off,10.6,,utilities,507,836,427,56,515,847,22,34,0,0
+baseline,desk-off3,1440x900,Low bar,off,10.6,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-off3,1440x900,Low bar,off,10.6,,tools,1343,169,89,562,1352,178,71,22,0,0
+baseline,desk-off3,1440x900,Low bar,off,10.6,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-off3,1440x900,Low bar,off,10.6,,orb,12,832,56,56,,,,,0,0
+baseline,desk-on0,1440x900,Original,on,12.5,,scene,224.8,30.8,696.2,46,225.8,30.8,22,46,0,0
+baseline,desk-on0,1440x900,Original,on,12.5,,utilities,931,23,483,61.6,939,29,22,49.6,0,0
+baseline,desk-on0,1440x900,Original,on,12.5,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-on0,1440x900,Original,on,12.5,,apps,508.5,710,423,56,514.5,716,22,44,0,0
+baseline,desk-on0,1440x900,Original,on,12.5,,tools,365.4,800,709.1,74,374.4,809,22,56,0,0
+baseline,desk-on0,1440x900,Original,on,12.5,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-on1,1440x900,Tools left,on,11.8,,scene,274.8,23,702.2,46,275.8,23,22,46,0,0
+baseline,desk-on1,1440x900,Tools left,on,11.8,,utilities,987,23,427,46,995,29,22,34,0,0
+baseline,desk-on1,1440x900,Tools left,on,11.8,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-on1,1440x900,Tools left,on,11.8,,apps,1376,239,56,423,1382,245,44,22,0,0
+baseline,desk-on1,1440x900,Tools left,on,11.8,,tools,8,125,89,562,17,134,71,22,0,0
+baseline,desk-on1,1440x900,Tools left,on,11.8,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-on1,1440x900,Tools left,on,11.8,,orb,12,12,56,56,,,,,0,0
+baseline,desk-on2,1440x900,Tools right,on,11.8,,scene,224.8,23,702.2,46,225.8,23,22,46,0,0
+baseline,desk-on2,1440x900,Tools right,on,11.8,,utilities,937,23,427,46,945,29,22,34,0,0
+baseline,desk-on2,1440x900,Tools right,on,11.8,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-on2,1440x900,Tools right,on,11.8,,apps,8,239,56,423,14,245,44,22,0,0
+baseline,desk-on2,1440x900,Tools right,on,11.8,,tools,1343,169,89,562,1352,178,71,22,0,0
+baseline,desk-on2,1440x900,Tools right,on,11.8,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-on2,1440x900,Tools right,on,11.8,,orb,1372,12,56,56,,,,,0,0
+baseline,desk-on3,1440x900,Low bar,on,12.4,,scene,334.2,23,771.6,46,335.2,23,22,46,0,0
+baseline,desk-on3,1440x900,Low bar,on,12.4,,utilities,507,836,427,56,515,847,22,34,0,0
+baseline,desk-on3,1440x900,Low bar,on,12.4,,readouts,26,705,348.1,46,26,705,22,46,0,0
+baseline,desk-on3,1440x900,Low bar,on,12.4,,apps,8,239,56,423,14,245,44,22,0,0
+baseline,desk-on3,1440x900,Low bar,on,12.4,,tools,1343,169,89,562,1352,178,71,22,0,0
+baseline,desk-on3,1440x900,Low bar,on,12.4,,corner,1236,828,178,46,1242,834,22,34,0,0
+baseline,desk-on3,1440x900,Low bar,on,12.4,,orb,12,832,56,56,,,,,0,0
+baseline,compact-off0,820x556,Original,off,22.8,,scene,57,23.8,397,46,58,23.8,22,46,0,0
+baseline,compact-off0,820x556,Original,off,22.8,,utilities,459,16,343,61.6,464,22,22,49.6,0,0
+baseline,compact-off0,820x556,Original,off,22.8,,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-off0,820x556,Original,off,22.8,,tools,126.4,464,567.1,74,135.4,473,22,56,0,0
+baseline,compact-off0,820x556,Original,off,22.8,,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-off1,820x556,Tools left,off,18.8,,scene,115,16,394,46,116,16,22,46,0,0
+baseline,compact-off1,820x556,Tools left,off,18.8,,utilities,514,16,288,46,519,22,22,34,0,0
+baseline,compact-off1,820x556,Tools left,off,18.8,tools 2622,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-off1,820x556,Tools left,off,18.8,readouts 2622 | orb 2184,tools,8,29,67,498,17,38,49,22,0,0
+baseline,compact-off1,820x556,Tools left,off,18.8,,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-off1,820x556,Tools left,off,18.8,tools 2184,orb,12,12,56,56,,,,,0,0
+baseline,compact-off2,820x556,Tools right,off,18.8,,scene,57,16,394,46,58,16,22,46,0,0
+baseline,compact-off2,820x556,Tools right,off,18.8,,utilities,456,16,288,46,461,22,22,34,0,0
+baseline,compact-off2,820x556,Tools right,off,18.8,,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-off2,820x556,Tools right,off,18.8,corner 2622 | orb 2184,tools,745,29,67,498,754,38,49,22,0,0
+baseline,compact-off2,820x556,Tools right,off,18.8,tools 2622,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-off2,820x556,Tools right,off,18.8,tools 2184,orb,752,12,56,56,,,,,0,0
+baseline,compact-off3,820x556,Low bar,off,21.3,,scene,143.4,16,533.2,46,144.4,16,22,46,0,0
+baseline,compact-off3,820x556,Low bar,off,21.3,,utilities,266,492,288,56,271,503,22,34,0,0
+baseline,compact-off3,820x556,Low bar,off,21.3,,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-off3,820x556,Low bar,off,21.3,corner 2622,tools,745,29,67,498,754,38,49,22,0,0
+baseline,compact-off3,820x556,Low bar,off,21.3,tools 2622,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-off3,820x556,Low bar,off,21.3,,orb,12,488,56,56,,,,,0,0
+baseline,compact-on0,820x556,Original,on,26.4,,scene,57,23.8,397,46,58,23.8,22,46,0,0
+baseline,compact-on0,820x556,Original,on,26.4,,utilities,459,16,343,61.6,464,22,22,49.6,0,0
+baseline,compact-on0,820x556,Original,on,26.4,apps 7374.4,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-on0,820x556,Original,on,26.4,readouts 7374.4,apps,198.5,374,423,56,204.5,380,22,44,0,0
+baseline,compact-on0,820x556,Original,on,26.4,,tools,126.4,464,567.1,74,135.4,473,22,56,0,0
+baseline,compact-on0,820x556,Original,on,26.4,,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-on1,820x556,Tools left,on,22.6,,scene,115,16,394,46,116,16,22,46,0,0
+baseline,compact-on1,820x556,Tools left,on,22.6,,utilities,514,16,288,46,519,22,22,34,0,0
+baseline,compact-on1,820x556,Tools left,on,22.6,tools 2622,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-on1,820x556,Tools left,on,22.6,,apps,594,99,48,359,600,105,36,22,0,0
+baseline,compact-on1,820x556,Tools left,on,22.6,readouts 2622 | orb 2184,tools,8,29,67,498,17,38,49,22,0,0
+baseline,compact-on1,820x556,Tools left,on,22.6,,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-on1,820x556,Tools left,on,22.6,tools 2184,orb,12,12,56,56,,,,,0,0
+baseline,compact-on2,820x556,Tools right,on,22.6,,scene,57,16,394,46,58,16,22,46,0,0
+baseline,compact-on2,820x556,Tools right,on,22.6,,utilities,456,16,288,46,461,22,22,34,0,0
+baseline,compact-on2,820x556,Tools right,on,22.6,,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-on2,820x556,Tools right,on,22.6,,apps,384,99,48,359,390,105,36,22,0,0
+baseline,compact-on2,820x556,Tools right,on,22.6,corner 2622 | orb 2184,tools,745,29,67,498,754,38,49,22,0,0
+baseline,compact-on2,820x556,Tools right,on,22.6,tools 2622,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-on2,820x556,Tools right,on,22.6,tools 2184,orb,752,12,56,56,,,,,0,0
+baseline,compact-on3,820x556,Low bar,on,25.1,,scene,143.4,16,533.2,46,144.4,16,22,46,0,0
+baseline,compact-on3,820x556,Low bar,on,25.1,,utilities,266,492,288,56,271,503,22,34,0,0
+baseline,compact-on3,820x556,Low bar,on,25.1,,readouts,18,372,348.1,46,18,372,22,46,0,0
+baseline,compact-on3,820x556,Low bar,on,25.1,,apps,384,99,48,359,390,105,36,22,0,0
+baseline,compact-on3,820x556,Low bar,on,25.1,corner 2622,tools,745,29,67,498,754,38,49,22,0,0
+baseline,compact-on3,820x556,Low bar,on,25.1,tools 2622,corner,660,406,142,46,666,412,22,34,0,0
+baseline,compact-on3,820x556,Low bar,on,25.1,,orb,12,488,56,56,,,,,0,0
+baseline,small-off0,320x568,Original,off,20.5,,scene,30,14.8,197,42,31,14.8,22,42,0,0
+baseline,small-off0,320x568,Original,off,20.5,,utilities,229,12,87,47.6,231,16,22,39.6,0,0
+baseline,small-off0,320x568,Original,off,20.5,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-off0,320x568,Original,off,20.5,,tools,6.5,512,307,52,11.5,517,22,42,0,0
+baseline,small-off1,320x568,Tools left,off,24.3,,scene,74,12,189,42,75,12,22,42,0,0
+baseline,small-off1,320x568,Tools left,off,24.3,,utilities,265,12,51,42,267,16,22,34,0,0
+baseline,small-off1,320x568,Tools left,off,24.3,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-off1,320x568,Tools left,off,24.3,,tools,8,118,54,434,13,123,44,22,0,0
+baseline,small-off1,320x568,Tools left,off,24.3,,orb,8,8,36,48,,,,,0,0
+baseline,small-off2,320x568,Tools right,off,24.3,,scene,30,12,189,42,31,12,22,42,0,0
+baseline,small-off2,320x568,Tools right,off,24.3,,utilities,221,12,51,42,223,16,22,34,0,0
+baseline,small-off2,320x568,Tools right,off,24.3,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-off2,320x568,Tools right,off,24.3,,tools,258,118,54,434,263,123,44,22,0,0
+baseline,small-off2,320x568,Tools right,off,24.3,,orb,276,8,36,48,,,,,0,0
+baseline,small-off3,320x568,Low bar,off,26.9,,scene,30,12,284,42,31,12,22,42,0,0
+baseline,small-off3,320x568,Low bar,off,26.9,,utilities,135,504,51,56,137,515,22,34,0,0
+baseline,small-off3,320x568,Low bar,off,26.9,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-off3,320x568,Low bar,off,26.9,,tools,258,118,54,434,263,123,44,22,0,0
+baseline,small-off3,320x568,Low bar,off,26.9,,orb,8,512,36,48,,,,,0,0
+baseline,small-on0,320x568,Original,on,27.8,,scene,30,14.8,197,42,31,14.8,22,42,0,0
+baseline,small-on0,320x568,Original,on,27.8,,utilities,229,12,87,47.6,231,16,22,39.6,0,0
+baseline,small-on0,320x568,Original,on,27.8,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-on0,320x568,Original,on,27.8,,apps,9.5,412,301,44,15.5,418,22,32,0,0
+baseline,small-on0,320x568,Original,on,27.8,,tools,6.5,512,307,52,11.5,517,22,42,0,0
+baseline,small-on1,320x568,Tools left,on,34.4,,scene,74,12,189,42,75,12,22,42,0,0
+baseline,small-on1,320x568,Tools left,on,34.4,,utilities,265,12,51,42,267,16,22,34,0,0
+baseline,small-on1,320x568,Tools left,on,34.4,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-on1,320x568,Tools left,on,34.4,,apps,262,118,49.5,371,268,124,37.5,22,0,0
+baseline,small-on1,320x568,Tools left,on,34.4,,tools,8,118,54,434,13,123,44,22,0,0
+baseline,small-on1,320x568,Tools left,on,34.4,,orb,8,8,36,48,,,,,0,0
+baseline,small-on2,320x568,Tools right,on,34.4,,scene,30,12,189,42,31,12,22,42,0,0
+baseline,small-on2,320x568,Tools right,on,34.4,,utilities,221,12,51,42,223,16,22,34,0,0
+baseline,small-on2,320x568,Tools right,on,34.4,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-on2,320x568,Tools right,on,34.4,,apps,8,118,49.5,371,14,124,37.5,22,0,0
+baseline,small-on2,320x568,Tools right,on,34.4,,tools,258,118,54,434,263,123,44,22,0,0
+baseline,small-on2,320x568,Tools right,on,34.4,,orb,276,8,36,48,,,,,0,0
+baseline,small-on3,320x568,Low bar,on,37.0,,scene,30,12,284,42,31,12,22,42,0,0
+baseline,small-on3,320x568,Low bar,on,37.0,,utilities,135,504,51,56,137,515,22,34,0,0
+baseline,small-on3,320x568,Low bar,on,37.0,,readouts,4,66,262,34,4,66,22,34,0,0
+baseline,small-on3,320x568,Low bar,on,37.0,,apps,8,115,49.5,371,14,121,37.5,22,0,0
+baseline,small-on3,320x568,Low bar,on,37.0,,tools,258,118,54,434,263,123,44,22,0,0
+baseline,small-on3,320x568,Low bar,on,37.0,,orb,8,512,36,48,,,,,0,0
+baseline,phone-off0,390x844,Original,off,13.6,,scene,38,16.8,243,42,39,16.8,22,42,0,0
+baseline,phone-off0,390x844,Original,off,13.6,,utilities,284,12,99,51.6,286,16,22,43.6,0,0
+baseline,phone-off0,390x844,Original,off,13.6,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-off0,390x844,Original,off,13.6,,tools,10.7,781,368.6,56,17.7,788,22,42,0,0
+baseline,phone-off1,390x844,Tools left,off,15.8,,scene,89,12,236,42,90,12,22,42,0,0
+baseline,phone-off1,390x844,Tools left,off,15.8,,utilities,328,12,55,42,330,16,22,34,0,0
+baseline,phone-off1,390x844,Tools left,off,15.8,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-off1,390x844,Tools left,off,15.8,,tools,8,174,58,496,15,181,44,22,0,0
+baseline,phone-off1,390x844,Tools left,off,15.8,,orb,8,8,44,48,,,,,0,0
+baseline,phone-off2,390x844,Tools right,off,15.8,,scene,38,12,236,42,39,12,22,42,0,0
+baseline,phone-off2,390x844,Tools right,off,15.8,,utilities,277,12,55,42,279,16,22,34,0,0
+baseline,phone-off2,390x844,Tools right,off,15.8,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-off2,390x844,Tools right,off,15.8,,tools,324,174,58,496,331,181,44,22,0,0
+baseline,phone-off2,390x844,Tools right,off,15.8,,orb,338,8,44,48,,,,,0,0
+baseline,phone-off3,390x844,Low bar,off,17.4,,scene,38,12,342,42,39,12,22,42,0,0
+baseline,phone-off3,390x844,Low bar,off,17.4,,utilities,168,780,55,56,170,791,22,34,0,0
+baseline,phone-off3,390x844,Low bar,off,17.4,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-off3,390x844,Low bar,off,17.4,,tools,324,174,58,496,331,181,44,22,0,0
+baseline,phone-off3,390x844,Low bar,off,17.4,,orb,8,788,44,48,,,,,0,0
+baseline,phone-on0,390x844,Original,on,19.2,,scene,38,16.8,243,42,39,16.8,22,42,0,0
+baseline,phone-on0,390x844,Original,on,19.2,,utilities,284,12,99,51.6,286,16,22,43.6,0,0
+baseline,phone-on0,390x844,Original,on,19.2,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-on0,390x844,Original,on,19.2,,apps,9.5,679.5,371,49.5,15.5,685.5,22,37.5,0,0
+baseline,phone-on0,390x844,Original,on,19.2,,tools,10.7,781,368.6,56,17.7,788,22,42,0,0
+baseline,phone-on1,390x844,Tools left,on,23.0,,scene,89,12,236,42,90,12,22,42,0,0
+baseline,phone-on1,390x844,Tools left,on,23.0,,utilities,328,12,55,42,330,16,22,34,0,0
+baseline,phone-on1,390x844,Tools left,on,23.0,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-on1,390x844,Tools left,on,23.0,,apps,326,211,56,423,332,217,44,22,0,0
+baseline,phone-on1,390x844,Tools left,on,23.0,,tools,8,174,58,496,15,181,44,22,0,0
+baseline,phone-on1,390x844,Tools left,on,23.0,,orb,8,8,44,48,,,,,0,0
+baseline,phone-on2,390x844,Tools right,on,23.0,,scene,38,12,236,42,39,12,22,42,0,0
+baseline,phone-on2,390x844,Tools right,on,23.0,,utilities,277,12,55,42,279,16,22,34,0,0
+baseline,phone-on2,390x844,Tools right,on,23.0,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-on2,390x844,Tools right,on,23.0,,apps,8,211,56,423,14,217,44,22,0,0
+baseline,phone-on2,390x844,Tools right,on,23.0,,tools,324,174,58,496,331,181,44,22,0,0
+baseline,phone-on2,390x844,Tools right,on,23.0,,orb,338,8,44,48,,,,,0,0
+baseline,phone-on3,390x844,Low bar,on,24.6,,scene,38,12,342,42,39,12,22,42,0,0
+baseline,phone-on3,390x844,Low bar,on,24.6,,utilities,168,780,55,56,170,791,22,34,0,0
+baseline,phone-on3,390x844,Low bar,on,24.6,,readouts,7,66,262,34,7,66,22,34,0,0
+baseline,phone-on3,390x844,Low bar,on,24.6,,apps,8,211,56,423,14,217,44,22,0,0
+baseline,phone-on3,390x844,Low bar,on,24.6,,tools,324,174,58,496,331,181,44,22,0,0
+baseline,phone-on3,390x844,Low bar,on,24.6,,orb,8,788,44,48,,,,,0,0
+baseline,land-off0,844x390,Original,off,26.1,,scene,112.8,16.8,529.2,42,113.8,16.8,22,42,0,0
+baseline,land-off0,844x390,Original,off,26.1,,utilities,646,12,186,51.6,650,16,22,43.6,0,0
+baseline,land-off0,844x390,Original,off,26.1,,readouts,12,66,375.1,46,12,66,22,46,0,0
+baseline,land-off0,844x390,Original,off,26.1,,tools,158.4,308,527.1,70,165.4,315,22,56,0,0
+baseline,land-off1,844x390,Tools left,off,23.1,,scene,157.8,13,529.2,42,158.8,13,22,42,0,0
+baseline,land-off1,844x390,Tools left,off,23.1,,utilities,691,13,141,42,695,17,22,34,0,0
+baseline,land-off1,844x390,Tools left,off,23.1,,readouts,128,66,375.1,46,128,66,22,46,0,0
+baseline,land-off1,844x390,Tools left,off,23.1,,tools,8,73,99,288,15,80,85,22,0,0
+baseline,land-off1,844x390,Tools left,off,23.1,,orb,8,8,44,48,,,,,0,0
+baseline,land-off2,844x390,Tools right,off,23.1,,scene,111.8,13,529.2,42,112.8,13,22,42,0,0
+baseline,land-off2,844x390,Tools right,off,23.1,,utilities,645,13,141,42,649,17,22,34,0,0
+baseline,land-off2,844x390,Tools right,off,23.1,,readouts,12,66,375.1,46,12,66,22,46,0,0
+baseline,land-off2,844x390,Tools right,off,23.1,,tools,737,73,99,288,744,80,85,22,0,0
+baseline,land-off2,844x390,Tools right,off,23.1,,orb,792,8,44,48,,,,,0,0
+baseline,land-off3,844x390,Low bar,off,23.7,,scene,157.4,13,529.2,42,158.4,13,22,42,0,0
+baseline,land-off3,844x390,Low bar,off,23.7,,utilities,352,326,141,56,356,337,22,34,0,0
+baseline,land-off3,844x390,Low bar,off,23.7,,readouts,12,66,375.1,46,12,66,22,46,0,0
+baseline,land-off3,844x390,Low bar,off,23.7,,tools,737,51,99,288,744,58,85,22,0,0
+baseline,land-off3,844x390,Low bar,off,23.7,,orb,8,334,44,48,,,,,0,0
+baseline,land-on0,844x390,Original,on,33.3,,scene,112.8,16.8,529.2,42,113.8,16.8,22,42,0,0
+baseline,land-on0,844x390,Original,on,33.3,,utilities,646,12,186,51.6,650,16,22,43.6,0,0
+baseline,land-on0,844x390,Original,on,33.3,,readouts,12,66,375.1,46,12,66,22,46,0,0
+baseline,land-on0,844x390,Original,on,33.3,,apps,210.5,214,423,56,216.5,220,22,44,0,0
+baseline,land-on0,844x390,Original,on,33.3,,tools,158.4,308,527.1,70,165.4,315,22,56,0,0
+baseline,land-on1,844x390,Tools left,on,27.1,,scene,157.8,13,529.2,42,158.8,13,22,42,0,0
+baseline,land-on1,844x390,Tools left,on,27.1,apps 600,utilities,691,13,141,42,695,17,22,34,0,0
+baseline,land-on1,844x390,Tools left,on,27.1,,readouts,128,66,375.1,46,128,66,22,46,0,0
+baseline,land-on1,844x390,Tools left,on,27.1,utilities 600,apps,792,40,44,311,798,46,32,22,0,0
+baseline,land-on1,844x390,Tools left,on,27.1,,tools,8,73,99,288,15,80,85,22,0,0
+baseline,land-on1,844x390,Tools left,on,27.1,,orb,8,8,44,48,,,,,0,0
+baseline,land-on2,844x390,Tools right,on,27.3,,scene,111.8,13,529.2,42,112.8,13,22,42,0,0
+baseline,land-on2,844x390,Tools right,on,27.3,,utilities,645,13,141,42,649,17,22,34,0,0
+baseline,land-on2,844x390,Tools right,on,27.3,,readouts,128,66,375.1,46,128,66,22,46,0,0
+baseline,land-on2,844x390,Tools right,on,27.3,,apps,8,40,44,311,14,46,32,22,0,0
+baseline,land-on2,844x390,Tools right,on,27.3,,tools,737,73,99,288,744,80,85,22,0,0
+baseline,land-on2,844x390,Tools right,on,27.3,,orb,792,8,44,48,,,,,0,0
+baseline,land-on3,844x390,Low bar,on,27.9,,scene,157.4,13,529.2,42,158.4,13,22,42,0,0
+baseline,land-on3,844x390,Low bar,on,27.9,,utilities,352,326,141,56,356,337,22,34,0,0
+baseline,land-on3,844x390,Low bar,on,27.9,,readouts,128,66,375.1,46,128,66,22,46,0,0
+baseline,land-on3,844x390,Low bar,on,27.9,,apps,66,40,44,311,72,46,32,22,0,0
+baseline,land-on3,844x390,Low bar,on,27.9,,tools,737,51,99,288,744,58,85,22,0,0
+baseline,land-on3,844x390,Low bar,on,27.9,,orb,8,334,44,48,,,,,0,0
+updated,desk-off0,1440x900,Original,off,10.7,,scene,224.8,30.8,696.2,46,225.8,30.8,22,46,0,0
+updated,desk-off0,1440x900,Original,off,10.7,,utilities,931,23,483,61.6,939,29,22,49.6,0,0
+updated,desk-off0,1440x900,Original,off,10.7,,readouts,26,705,348.1,46,26,705,22,46,0,0
+updated,desk-off0,1440x900,Original,off,10.7,,tools,365.4,800,709.1,74,374.4,809,22,56,0,0
+updated,desk-off0,1440x900,Original,off,10.7,,corner,1236,828,178,46,1242,834,22,34,0,0
+updated,desk-off1,1440x900,Tools left,off,10.0,,scene,274.8,23,702.2,46,275.8,23,22,46,0,0
+updated,desk-off1,1440x900,Tools left,off,10.0,,utilities,987,23,427,46,995,29,22,34,0,0
+updated,desk-off1,1440x900,Tools left,off,10.0,,readouts,122,705,348.1,46,122,705,22,46,0,0
+updated,desk-off1,1440x900,Tools left,off,10.0,,tools,8,169,89,562,17,178,71,22,0,0
+updated,desk-off1,1440x900,Tools left,off,10.0,,corner,1236,828,178,46,1242,834,22,34,0,0
+updated,desk-off1,1440x900,Tools left,off,10.0,,orb,12,12,56,56,,,,,0,0
+updated,desk-off2,1440x900,Tools right,off,10.0,,scene,224.8,23,702.2,46,225.8,23,22,46,0,0
+updated,desk-off2,1440x900,Tools right,off,10.0,,utilities,937,23,427,46,945,29,22,34,0,0
+updated,desk-off2,1440x900,Tools right,off,10.0,,readouts,26,705,348.1,46,26,705,22,46,0,0
+updated,desk-off2,1440x900,Tools right,off,10.0,,tools,1343,169,89,562,1352,178,71,22,0,0
+updated,desk-off2,1440x900,Tools right,off,10.0,,corner,1140,828,178,46,1146,834,22,34,0,0
+updated,desk-off2,1440x900,Tools right,off,10.0,,orb,1372,12,56,56,,,,,0,0
+updated,desk-off3,1440x900,Low bar,off,10.6,,scene,334.2,23,771.6,46,335.2,23,22,46,0,0
+updated,desk-off3,1440x900,Low bar,off,10.6,,utilities,507,836,427,56,515,847,22,34,0,0
+updated,desk-off3,1440x900,Low bar,off,10.6,,readouts,26,705,348.1,46,26,705,22,46,0,0
+updated,desk-off3,1440x900,Low bar,off,10.6,,tools,1343,169,89,562,1352,178,71,22,0,0
+updated,desk-off3,1440x900,Low bar,off,10.6,,corner,1140,828,178,46,1146,834,22,34,0,0
+updated,desk-off3,1440x900,Low bar,off,10.6,,orb,12,832,56,56,,,,,0,0
+updated,desk-on0,1440x900,Original,on,12.5,,scene,224.8,30.8,696.2,46,225.8,30.8,22,46,0,0
+updated,desk-on0,1440x900,Original,on,12.5,,utilities,931,23,483,61.6,939,29,22,49.6,0,0
+updated,desk-on0,1440x900,Original,on,12.5,,readouts,26,705,348.1,46,26,705,22,46,0,0
+updated,desk-on0,1440x900,Original,on,12.5,,apps,508.5,710,423,56,514.5,716,22,44,0,0
+updated,desk-on0,1440x900,Original,on,12.5,,tools,365.4,800,709.1,74,374.4,809,22,56,0,0
+updated,desk-on0,1440x900,Original,on,12.5,,corner,1236,828,178,46,1242,834,22,34,0,0
+updated,desk-on1,1440x900,Tools left,on,11.8,,scene,274.8,23,702.2,46,275.8,23,22,46,0,0
+updated,desk-on1,1440x900,Tools left,on,11.8,,utilities,987,23,427,46,995,29,22,34,0,0
+updated,desk-on1,1440x900,Tools left,on,11.8,,readouts,122,705,348.1,46,122,705,22,46,0,0
+updated,desk-on1,1440x900,Tools left,on,11.8,,apps,1376,239,56,423,1382,245,44,22,0,0
+updated,desk-on1,1440x900,Tools left,on,11.8,,tools,8,169,89,562,17,178,71,22,0,0
+updated,desk-on1,1440x900,Tools left,on,11.8,,corner,1140,828,178,46,1146,834,22,34,0,0
+updated,desk-on1,1440x900,Tools left,on,11.8,,orb,12,12,56,56,,,,,0,0
+updated,desk-on2,1440x900,Tools right,on,11.8,,scene,224.8,23,702.2,46,225.8,23,22,46,0,0
+updated,desk-on2,1440x900,Tools right,on,11.8,,utilities,937,23,427,46,945,29,22,34,0,0
+updated,desk-on2,1440x900,Tools right,on,11.8,,readouts,122,705,348.1,46,122,705,22,46,0,0
+updated,desk-on2,1440x900,Tools right,on,11.8,,apps,8,239,56,423,14,245,44,22,0,0
+updated,desk-on2,1440x900,Tools right,on,11.8,,tools,1343,169,89,562,1352,178,71,22,0,0
+updated,desk-on2,1440x900,Tools right,on,11.8,,corner,1140,828,178,46,1146,834,22,34,0,0
+updated,desk-on2,1440x900,Tools right,on,11.8,,orb,1372,12,56,56,,,,,0,0
+updated,desk-on3,1440x900,Low bar,on,12.4,,scene,334.2,23,771.6,46,335.2,23,22,46,0,0
+updated,desk-on3,1440x900,Low bar,on,12.4,,utilities,507,836,427,56,515,847,22,34,0,0
+updated,desk-on3,1440x900,Low bar,on,12.4,,readouts,122,705,348.1,46,122,705,22,46,0,0
+updated,desk-on3,1440x900,Low bar,on,12.4,,apps,8,239,56,423,14,245,44,22,0,0
+updated,desk-on3,1440x900,Low bar,on,12.4,,tools,1343,169,89,562,1352,178,71,22,0,0
+updated,desk-on3,1440x900,Low bar,on,12.4,,corner,1140,828,178,46,1146,834,22,34,0,0
+updated,desk-on3,1440x900,Low bar,on,12.4,,orb,12,832,56,56,,,,,0,0
+updated,compact-off0,820x556,Original,off,22.8,,scene,57,23.8,397,46,58,23.8,22,46,0,0
+updated,compact-off0,820x556,Original,off,22.8,,utilities,459,16,343,61.6,464,22,22,49.6,0,0
+updated,compact-off0,820x556,Original,off,22.8,,readouts,18,372,348.1,46,18,372,22,46,0,0
+updated,compact-off0,820x556,Original,off,22.8,,tools,126.4,464,567.1,74,135.4,473,22,56,0,0
+updated,compact-off0,820x556,Original,off,22.8,,corner,660,406,142,46,666,412,22,34,0,0
+updated,compact-off1,820x556,Tools left,off,20.0,,scene,115,16,394,46,116,16,22,46,0,0
+updated,compact-off1,820x556,Tools left,off,20.0,,utilities,514,16,288,46,519,22,22,34,0,0
+updated,compact-off1,820x556,Tools left,off,20.0,,readouts,114,372,348.1,46,114,372,22,46,0,0
+updated,compact-off1,820x556,Tools left,off,20.0,,tools,8,80,86,396,17,89,68,22,0,0
+updated,compact-off1,820x556,Tools left,off,20.0,,corner,660,406,142,46,666,412,22,34,0,0
+updated,compact-off1,820x556,Tools left,off,20.0,,orb,12,12,56,56,,,,,0,0
+updated,compact-off2,820x556,Tools right,off,20.0,,scene,57,16,394,46,58,16,22,46,0,0
+updated,compact-off2,820x556,Tools right,off,20.0,,utilities,456,16,288,46,461,22,22,34,0,0
+updated,compact-off2,820x556,Tools right,off,20.0,,readouts,18,372,348.1,46,18,372,22,46,0,0
+updated,compact-off2,820x556,Tools right,off,20.0,,tools,726,80,86,396,735,89,68,22,0,0
+updated,compact-off2,820x556,Tools right,off,20.0,,corner,564,406,142,46,570,412,22,34,0,0
+updated,compact-off2,820x556,Tools right,off,20.0,,orb,752,12,56,56,,,,,0,0
+updated,compact-off3,820x556,Low bar,off,22.0,,scene,143.4,16,533.2,46,144.4,16,22,46,0,0
+updated,compact-off3,820x556,Low bar,off,22.0,,utilities,266,492,288,56,271,503,22,34,0,0
+updated,compact-off3,820x556,Low bar,off,22.0,,readouts,18,372,348.1,46,18,372,22,46,0,0
+updated,compact-off3,820x556,Low bar,off,22.0,,tools,726,80,86,396,735,89,68,22,0,0
+updated,compact-off3,820x556,Low bar,off,22.0,,corner,564,406,142,46,570,412,22,34,0,0
+updated,compact-off3,820x556,Low bar,off,22.0,,orb,12,488,56,56,,,,,0,0
+updated,compact-on0,820x556,Original,on,28.0,,scene,57,23.8,397,46,58,23.8,22,46,0,0
+updated,compact-on0,820x556,Original,on,28.0,,utilities,459,16,343,61.6,464,22,22,49.6,0,0
+updated,compact-on0,820x556,Original,on,28.0,,readouts,18,296,348.1,46,18,296,22,46,0,0
+updated,compact-on0,820x556,Original,on,28.0,,apps,198.5,374,423,56,204.5,380,22,44,0,0
+updated,compact-on0,820x556,Original,on,28.0,,tools,126.4,464,567.1,74,135.4,473,22,56,0,0
+updated,compact-on0,820x556,Original,on,28.0,,corner,660,406,142,46,666,412,22,34,0,0
+updated,compact-on1,820x556,Tools left,on,23.8,,scene,115,16,394,46,116,16,22,46,0,0
+updated,compact-on1,820x556,Tools left,on,23.8,,utilities,514,16,288,46,519,22,22,34,0,0
+updated,compact-on1,820x556,Tools left,on,23.8,,readouts,114,372,348.1,46,114,372,22,46,0,0
+updated,compact-on1,820x556,Tools left,on,23.8,,apps,764,99,48,359,770,105,36,22,0,0
+updated,compact-on1,820x556,Tools left,on,23.8,,tools,8,80,86,396,17,89,68,22,0,0
+updated,compact-on1,820x556,Tools left,on,23.8,,corner,564,406,142,46,570,412,22,34,0,0
+updated,compact-on1,820x556,Tools left,on,23.8,,orb,12,12,56,56,,,,,0,0
+updated,compact-on2,820x556,Tools right,on,23.8,,scene,57,16,394,46,58,16,22,46,0,0
+updated,compact-on2,820x556,Tools right,on,23.8,,utilities,456,16,288,46,461,22,22,34,0,0
+updated,compact-on2,820x556,Tools right,on,23.8,,readouts,114,372,348.1,46,114,372,22,46,0,0
+updated,compact-on2,820x556,Tools right,on,23.8,,apps,8,99,48,359,14,105,36,22,0,0
+updated,compact-on2,820x556,Tools right,on,23.8,,tools,726,80,86,396,735,89,68,22,0,0
+updated,compact-on2,820x556,Tools right,on,23.8,,corner,564,406,142,46,570,412,22,34,0,0
+updated,compact-on2,820x556,Tools right,on,23.8,,orb,752,12,56,56,,,,,0,0
+updated,compact-on3,820x556,Low bar,on,25.8,,scene,143.4,16,533.2,46,144.4,16,22,46,0,0
+updated,compact-on3,820x556,Low bar,on,25.8,,utilities,266,492,288,56,271,503,22,34,0,0
+updated,compact-on3,820x556,Low bar,on,25.8,,readouts,114,372,348.1,46,114,372,22,46,0,0
+updated,compact-on3,820x556,Low bar,on,25.8,,apps,8,99,48,359,14,105,36,22,0,0
+updated,compact-on3,820x556,Low bar,on,25.8,,tools,726,80,86,396,735,89,68,22,0,0
+updated,compact-on3,820x556,Low bar,on,25.8,,corner,564,406,142,46,570,412,22,34,0,0
+updated,compact-on3,820x556,Low bar,on,25.8,,orb,12,488,56,56,,,,,0,0
+updated,small-off0,320x568,Original,off,20.5,,scene,30,14.8,197,42,31,14.8,22,42,0,0
+updated,small-off0,320x568,Original,off,20.5,,utilities,229,12,87,47.6,231,16,22,39.6,0,0
+updated,small-off0,320x568,Original,off,20.5,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-off0,320x568,Original,off,20.5,,tools,6.5,512,307,52,11.5,517,22,42,0,0
+updated,small-off1,320x568,Tools left,off,24.3,,scene,74,12,189,42,75,12,22,42,0,0
+updated,small-off1,320x568,Tools left,off,24.3,,utilities,265,12,51,42,267,16,22,34,0,0
+updated,small-off1,320x568,Tools left,off,24.3,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-off1,320x568,Tools left,off,24.3,,tools,8,118,54,434,13,123,44,22,0,0
+updated,small-off1,320x568,Tools left,off,24.3,,orb,8,8,36,48,,,,,0,0
+updated,small-off2,320x568,Tools right,off,24.3,,scene,30,12,189,42,31,12,22,42,0,0
+updated,small-off2,320x568,Tools right,off,24.3,,utilities,221,12,51,42,223,16,22,34,0,0
+updated,small-off2,320x568,Tools right,off,24.3,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-off2,320x568,Tools right,off,24.3,,tools,258,118,54,434,263,123,44,22,0,0
+updated,small-off2,320x568,Tools right,off,24.3,,orb,276,8,36,48,,,,,0,0
+updated,small-off3,320x568,Low bar,off,26.9,,scene,30,12,284,42,31,12,22,42,0,0
+updated,small-off3,320x568,Low bar,off,26.9,,utilities,135,504,51,56,137,515,22,34,0,0
+updated,small-off3,320x568,Low bar,off,26.9,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-off3,320x568,Low bar,off,26.9,,tools,258,118,54,434,263,123,44,22,0,0
+updated,small-off3,320x568,Low bar,off,26.9,,orb,8,512,36,48,,,,,0,0
+updated,small-on0,320x568,Original,on,27.8,,scene,30,14.8,197,42,31,14.8,22,42,0,0
+updated,small-on0,320x568,Original,on,27.8,,utilities,229,12,87,47.6,231,16,22,39.6,0,0
+updated,small-on0,320x568,Original,on,27.8,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-on0,320x568,Original,on,27.8,,apps,9.5,412,301,44,15.5,418,22,32,0,0
+updated,small-on0,320x568,Original,on,27.8,,tools,6.5,512,307,52,11.5,517,22,42,0,0
+updated,small-on1,320x568,Tools left,on,34.4,,scene,74,12,189,42,75,12,22,42,0,0
+updated,small-on1,320x568,Tools left,on,34.4,,utilities,265,12,51,42,267,16,22,34,0,0
+updated,small-on1,320x568,Tools left,on,34.4,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-on1,320x568,Tools left,on,34.4,,apps,262,118,49.5,371,268,124,37.5,22,0,0
+updated,small-on1,320x568,Tools left,on,34.4,,tools,8,118,54,434,13,123,44,22,0,0
+updated,small-on1,320x568,Tools left,on,34.4,,orb,8,8,36,48,,,,,0,0
+updated,small-on2,320x568,Tools right,on,34.4,,scene,30,12,189,42,31,12,22,42,0,0
+updated,small-on2,320x568,Tools right,on,34.4,,utilities,221,12,51,42,223,16,22,34,0,0
+updated,small-on2,320x568,Tools right,on,34.4,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-on2,320x568,Tools right,on,34.4,,apps,8,118,49.5,371,14,124,37.5,22,0,0
+updated,small-on2,320x568,Tools right,on,34.4,,tools,258,118,54,434,263,123,44,22,0,0
+updated,small-on2,320x568,Tools right,on,34.4,,orb,276,8,36,48,,,,,0,0
+updated,small-on3,320x568,Low bar,on,37.0,,scene,30,12,284,42,31,12,22,42,0,0
+updated,small-on3,320x568,Low bar,on,37.0,,utilities,135,504,51,56,137,515,22,34,0,0
+updated,small-on3,320x568,Low bar,on,37.0,,readouts,4,66,262,34,4,66,22,34,0,0
+updated,small-on3,320x568,Low bar,on,37.0,,apps,8,115,49.5,371,14,121,37.5,22,0,0
+updated,small-on3,320x568,Low bar,on,37.0,,tools,258,118,54,434,263,123,44,22,0,0
+updated,small-on3,320x568,Low bar,on,37.0,,orb,8,512,36,48,,,,,0,0
+updated,phone-off0,390x844,Original,off,13.6,,scene,38,16.8,243,42,39,16.8,22,42,0,0
+updated,phone-off0,390x844,Original,off,13.6,,utilities,284,12,99,51.6,286,16,22,43.6,0,0
+updated,phone-off0,390x844,Original,off,13.6,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-off0,390x844,Original,off,13.6,,tools,10.7,781,368.6,56,17.7,788,22,42,0,0
+updated,phone-off1,390x844,Tools left,off,15.8,,scene,89,12,236,42,90,12,22,42,0,0
+updated,phone-off1,390x844,Tools left,off,15.8,,utilities,328,12,55,42,330,16,22,34,0,0
+updated,phone-off1,390x844,Tools left,off,15.8,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-off1,390x844,Tools left,off,15.8,,tools,8,174,58,496,15,181,44,22,0,0
+updated,phone-off1,390x844,Tools left,off,15.8,,orb,8,8,44,48,,,,,0,0
+updated,phone-off2,390x844,Tools right,off,15.8,,scene,38,12,236,42,39,12,22,42,0,0
+updated,phone-off2,390x844,Tools right,off,15.8,,utilities,277,12,55,42,279,16,22,34,0,0
+updated,phone-off2,390x844,Tools right,off,15.8,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-off2,390x844,Tools right,off,15.8,,tools,324,174,58,496,331,181,44,22,0,0
+updated,phone-off2,390x844,Tools right,off,15.8,,orb,338,8,44,48,,,,,0,0
+updated,phone-off3,390x844,Low bar,off,17.4,,scene,38,12,342,42,39,12,22,42,0,0
+updated,phone-off3,390x844,Low bar,off,17.4,,utilities,168,780,55,56,170,791,22,34,0,0
+updated,phone-off3,390x844,Low bar,off,17.4,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-off3,390x844,Low bar,off,17.4,,tools,324,174,58,496,331,181,44,22,0,0
+updated,phone-off3,390x844,Low bar,off,17.4,,orb,8,788,44,48,,,,,0,0
+updated,phone-on0,390x844,Original,on,19.2,,scene,38,16.8,243,42,39,16.8,22,42,0,0
+updated,phone-on0,390x844,Original,on,19.2,,utilities,284,12,99,51.6,286,16,22,43.6,0,0
+updated,phone-on0,390x844,Original,on,19.2,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-on0,390x844,Original,on,19.2,,apps,9.5,679.5,371,49.5,15.5,685.5,22,37.5,0,0
+updated,phone-on0,390x844,Original,on,19.2,,tools,10.7,781,368.6,56,17.7,788,22,42,0,0
+updated,phone-on1,390x844,Tools left,on,23.0,,scene,89,12,236,42,90,12,22,42,0,0
+updated,phone-on1,390x844,Tools left,on,23.0,,utilities,328,12,55,42,330,16,22,34,0,0
+updated,phone-on1,390x844,Tools left,on,23.0,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-on1,390x844,Tools left,on,23.0,,apps,326,211,56,423,332,217,44,22,0,0
+updated,phone-on1,390x844,Tools left,on,23.0,,tools,8,174,58,496,15,181,44,22,0,0
+updated,phone-on1,390x844,Tools left,on,23.0,,orb,8,8,44,48,,,,,0,0
+updated,phone-on2,390x844,Tools right,on,23.0,,scene,38,12,236,42,39,12,22,42,0,0
+updated,phone-on2,390x844,Tools right,on,23.0,,utilities,277,12,55,42,279,16,22,34,0,0
+updated,phone-on2,390x844,Tools right,on,23.0,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-on2,390x844,Tools right,on,23.0,,apps,8,211,56,423,14,217,44,22,0,0
+updated,phone-on2,390x844,Tools right,on,23.0,,tools,324,174,58,496,331,181,44,22,0,0
+updated,phone-on2,390x844,Tools right,on,23.0,,orb,338,8,44,48,,,,,0,0
+updated,phone-on3,390x844,Low bar,on,24.6,,scene,38,12,342,42,39,12,22,42,0,0
+updated,phone-on3,390x844,Low bar,on,24.6,,utilities,168,780,55,56,170,791,22,34,0,0
+updated,phone-on3,390x844,Low bar,on,24.6,,readouts,7,66,262,34,7,66,22,34,0,0
+updated,phone-on3,390x844,Low bar,on,24.6,,apps,8,211,56,423,14,217,44,22,0,0
+updated,phone-on3,390x844,Low bar,on,24.6,,tools,324,174,58,496,331,181,44,22,0,0
+updated,phone-on3,390x844,Low bar,on,24.6,,orb,8,788,44,48,,,,,0,0
+updated,land-off0,844x390,Original,off,26.1,,scene,112.8,16.8,529.2,42,113.8,16.8,22,42,0,0
+updated,land-off0,844x390,Original,off,26.1,,utilities,646,12,186,51.6,650,16,22,43.6,0,0
+updated,land-off0,844x390,Original,off,26.1,,readouts,12,66,375.1,46,12,66,22,46,0,0
+updated,land-off0,844x390,Original,off,26.1,,tools,158.4,308,527.1,70,165.4,315,22,56,0,0
+updated,land-off1,844x390,Tools left,off,23.1,,scene,157.8,13,529.2,42,158.8,13,22,42,0,0
+updated,land-off1,844x390,Tools left,off,23.1,,utilities,691,13,141,42,695,17,22,34,0,0
+updated,land-off1,844x390,Tools left,off,23.1,,readouts,128,66,375.1,46,128,66,22,46,0,0
+updated,land-off1,844x390,Tools left,off,23.1,,tools,8,73,99,288,15,80,85,22,0,0
+updated,land-off1,844x390,Tools left,off,23.1,,orb,8,8,44,48,,,,,0,0
+updated,land-off2,844x390,Tools right,off,23.1,,scene,111.8,13,529.2,42,112.8,13,22,42,0,0
+updated,land-off2,844x390,Tools right,off,23.1,,utilities,645,13,141,42,649,17,22,34,0,0
+updated,land-off2,844x390,Tools right,off,23.1,,readouts,12,66,375.1,46,12,66,22,46,0,0
+updated,land-off2,844x390,Tools right,off,23.1,,tools,737,73,99,288,744,80,85,22,0,0
+updated,land-off2,844x390,Tools right,off,23.1,,orb,792,8,44,48,,,,,0,0
+updated,land-off3,844x390,Low bar,off,23.7,,scene,157.4,13,529.2,42,158.4,13,22,42,0,0
+updated,land-off3,844x390,Low bar,off,23.7,,utilities,352,326,141,56,356,337,22,34,0,0
+updated,land-off3,844x390,Low bar,off,23.7,,readouts,12,66,375.1,46,12,66,22,46,0,0
+updated,land-off3,844x390,Low bar,off,23.7,,tools,737,51,99,288,744,58,85,22,0,0
+updated,land-off3,844x390,Low bar,off,23.7,,orb,8,334,44,48,,,,,0,0
+updated,land-on0,844x390,Original,on,33.3,,scene,112.8,16.8,529.2,42,113.8,16.8,22,42,0,0
+updated,land-on0,844x390,Original,on,33.3,,utilities,646,12,186,51.6,650,16,22,43.6,0,0
+updated,land-on0,844x390,Original,on,33.3,,readouts,12,66,375.1,46,12,66,22,46,0,0
+updated,land-on0,844x390,Original,on,33.3,,apps,210.5,214,423,56,216.5,220,22,44,0,0
+updated,land-on0,844x390,Original,on,33.3,,tools,158.4,308,527.1,70,165.4,315,22,56,0,0
+updated,land-on1,844x390,Tools left,on,26.8,,scene,157.8,13,529.2,42,158.8,13,22,42,0,0
+updated,land-on1,844x390,Tools left,on,26.8,,utilities,691,13,141,42,695,17,22,34,0,0
+updated,land-on1,844x390,Tools left,on,26.8,,readouts,128,66,375.1,46,128,66,22,46,0,0
+updated,land-on1,844x390,Tools left,on,26.8,,apps,792,73,44,279,798,79,32,22,0,0
+updated,land-on1,844x390,Tools left,on,26.8,,tools,8,73,99,288,15,80,85,22,0,0
+updated,land-on1,844x390,Tools left,on,26.8,,orb,8,8,44,48,,,,,0,0
+updated,land-on2,844x390,Tools right,on,26.8,,scene,111.8,13,529.2,42,112.8,13,22,42,0,0
+updated,land-on2,844x390,Tools right,on,26.8,,utilities,645,13,141,42,649,17,22,34,0,0
+updated,land-on2,844x390,Tools right,on,26.8,,readouts,128,66,375.1,46,128,66,22,46,0,0
+updated,land-on2,844x390,Tools right,on,26.8,,apps,8,73,44,279,14,79,32,22,0,0
+updated,land-on2,844x390,Tools right,on,26.8,,tools,737,73,99,288,744,80,85,22,0,0
+updated,land-on2,844x390,Tools right,on,26.8,,orb,792,8,44,48,,,,,0,0
+updated,land-on3,844x390,Low bar,on,27.4,,scene,157.4,13,529.2,42,158.4,13,22,42,0,0
+updated,land-on3,844x390,Low bar,on,27.4,,utilities,352,326,141,56,356,337,22,34,0,0
+updated,land-on3,844x390,Low bar,on,27.4,,readouts,128,66,375.1,46,128,66,22,46,0,0
+updated,land-on3,844x390,Low bar,on,27.4,,apps,66,56,44,279,72,62,32,22,0,0
+updated,land-on3,844x390,Low bar,on,27.4,,tools,737,51,99,288,744,58,85,22,0,0
+updated,land-on3,844x390,Low bar,on,27.4,,orb,8,334,44,48,,,,,0,0
