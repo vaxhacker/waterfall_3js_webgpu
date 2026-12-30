@@ -5,7 +5,12 @@ import { wf33Kernel, wf33Shape, wf33Rows, wf33Frame } from '@waterfallsim/studio
 import { wf33Way, wf33Blend } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
-import { modulate, respectSourcePower, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
+import {
+  modulate,
+  respectSourcePower,
+  type ChainSignal,
+  type MappingEdit,
+} from '@waterfallsim/studio/scene/modulation'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
