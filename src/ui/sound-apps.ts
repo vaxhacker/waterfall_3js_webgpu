@@ -112,6 +112,11 @@ export const soundApps = [
     active: s => s.constellation?.bentreed?.on ? 'Bent Reed Saloon' : '',
   }),
   defineApp({
+    id: 'icesieve', group: 'Sound', element: 'icesieve-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.icesieve?.on ? 'Ice Sieve Fizz' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

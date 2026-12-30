@@ -19,6 +19,7 @@ import { device as fourotters } from '@waterfallsim/studio/scene/constellation/f
 import { device as wildrice } from '@waterfallsim/studio/scene/constellation/wildrice'
 import { device as millwheel } from '@waterfallsim/studio/scene/constellation/millwheel'
 import { device as bentreed } from '@waterfallsim/studio/scene/constellation/bentreed'
+import { device as icesieve } from '@waterfallsim/studio/scene/constellation/icesieve'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -43,6 +44,7 @@ export const devices: Record<string, Module> = {
   wildrice,
   millwheel,
   bentreed,
+  icesieve,
 }
 
 export type Id = string

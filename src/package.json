@@ -2548,6 +2548,7 @@
     "./scene/constellation/wildrice": "./sim/constellation/wildrice.ts",
     "./scene/constellation/millwheel": "./sim/constellation/millwheel.ts",
     "./scene/constellation/bentreed": "./sim/constellation/bentreed.ts",
+    "./scene/constellation/icesieve": "./sim/constellation/icesieve.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2568,7 +2569,8 @@
     "./ui/constellation/fourotters": "./ui/constellation/fourotters.ts",
     "./ui/constellation/wildrice": "./ui/constellation/wildrice.ts",
     "./ui/constellation/millwheel": "./ui/constellation/millwheel.ts",
-    "./ui/constellation/bentreed": "./ui/constellation/bentreed.ts"
+    "./ui/constellation/bentreed": "./ui/constellation/bentreed.ts",
+    "./ui/constellation/icesieve": "./ui/constellation/icesieve.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",

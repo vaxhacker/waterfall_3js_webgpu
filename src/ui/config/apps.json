@@ -1538,5 +1538,16 @@
     ],
     "use": "Draw how quiet and loud parts of a waveform distort.",
     "lore": "A bent reed still knows how to sing."
+  },
+  "icesieve": {
+    "words": "waterfall effect spectral gate pull sustained tones noisy water",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "effect",
+      "icesieve"
+    ],
+    "use": "Use a spectral gate to pull sustained tones out of noisy water.",
+    "lore": "One last layer of ice clings to the rocks."
   }
 }
