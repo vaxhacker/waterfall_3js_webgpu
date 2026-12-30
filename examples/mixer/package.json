@@ -43,7 +43,8 @@
 		"./devices/stairwell": "./waterfallmusic/devices/stairwell.ts",
 		"./devices/cleave": "./waterfallmusic/devices/cleave.ts",
 		"./devices/jetsteps": "./waterfallmusic/devices/jetsteps.ts",
-		"./devices/canyonchoir": "./waterfallmusic/devices/canyonchoir.ts"
+		"./devices/canyonchoir": "./waterfallmusic/devices/canyonchoir.ts",
+		"./devices/rockecho": "./waterfallmusic/devices/rockecho.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -96,7 +97,8 @@
 		"waterfallmusic/devices/stairwell.ts",
 		"waterfallmusic/devices/cleave.ts",
 		"waterfallmusic/devices/jetsteps.ts",
-		"waterfallmusic/devices/canyonchoir.ts"
+		"waterfallmusic/devices/canyonchoir.ts",
+		"waterfallmusic/devices/rockecho.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
