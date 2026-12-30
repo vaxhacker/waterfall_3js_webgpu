@@ -234,6 +234,7 @@ test('every defined app stands in the menu once, and its element is loaded', asy
     const app = m.definedApps.find(item => item.id === id)
     assert.equal(app?.title, spec.title, id)
     assert.equal(app.element, id + '-studio')
+    assert.equal(app.windowLayout, 'flush', id)
     assert.equal(typeof m.faces[id], 'function', id)
     assert.ok(customElements.get(app.element), app.element + ' is not registered')
   }
