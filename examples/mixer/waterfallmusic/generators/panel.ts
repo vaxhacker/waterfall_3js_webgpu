@@ -1,4 +1,4 @@
-import { channelRouting, routingStyles } from '@waterfallmusic/sdk/midi-routing'
+import { routingStyles } from '@waterfallmusic/sdk/midi-routing'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg } from 'lit'
@@ -47,7 +47,7 @@ export class GeneratorPanel extends SequencePanel {
     css`
     .generator-strip {
       display:grid;
-      grid-template-columns: 1fr 1fr 1.5fr 1.6fr auto;
+      grid-template-columns: minmax(0,220px) auto;
       align-items:end;
       gap:8px;
       padding:8px var(--pad);
@@ -56,10 +56,6 @@ export class GeneratorPanel extends SequencePanel {
     .generator-strip button {font-weight:600}
     .generator-strip select {padding-inline:5px 16px;font-size:12px}
     .generator-strip button[aria-pressed=true] {background:#8debd4;color:#0b2824}
-    @container (width < 525px) {
-      .generator-strip {grid-template-columns:1fr 1fr auto; gap:6px}
-      .generator-strip button {grid-column:3;grid-row:1 / 3;align-self:stretch}
-    }
   `,
   ]
   static override properties = {
@@ -80,13 +76,11 @@ export class GeneratorPanel extends SequencePanel {
     this.sequence?.addEventListener('generator-patch', this.clockChange)
     this.transport?.addEventListener('change', this.clockChange)
     this.transport?.project.addEventListener('change', this.clockChange)
-    this.transport?.project.addEventListener('audio-name', this.clockChange)
   }
   override disconnectedCallback() {
     this.sequence?.removeEventListener('generator-patch', this.clockChange)
     this.transport?.removeEventListener('change', this.clockChange)
     this.transport?.project.removeEventListener('change', this.clockChange)
-    this.transport?.project.removeEventListener('audio-name', this.clockChange)
     super.disconnectedCallback()
   }
   protected override render() {
@@ -125,17 +119,6 @@ export class GeneratorPanel extends SequencePanel {
             1,
           )}
         </label>
-        <label class="routing">Send
-          ${indexedSelect(
-            { label: 'Generator send channel' },
-            sequence.channelLabels(),
-            channel,
-            n => this.sendTo(track, n, 'Generator send channel'),
-            1,
-          )}
-        </label>
-        ${this.routeWarning(track) ? html`<span role="alert">${this.routeWarning(track)}</span>` : ''}
-        ${channelRouting(transport.project, channel, 'Generator', edit => this.changeDestination(track, edit))}
         <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on track ' + track}
           @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
           ${active ? 'On' : 'Enable'}</button>

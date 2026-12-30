@@ -245,6 +245,12 @@ export class MidiChannelMixer extends SequencePanel {
       const [kind, id] = select.value.split(':')
       select.value = value
       const source = Number(id)
+      if (id === undefined && kind) {
+        // Move the track's primary send, or return it to its own channel.
+        const track = Number(kind)
+        const target = song.track(track).channel === n ? track : n
+        return this.editRoute(() => song.setTrack(track, { channel: target }))
+      }
       if (!source) return this.setFeed(n)
       if (kind === 'layer')
         return this.editRoute(() => {
@@ -284,12 +290,23 @@ export class MidiChannelMixer extends SequencePanel {
         <select aria-label=${label + ' MIDI From'} @change=${choose}>
           ${option('', 'No Input')}
           <optgroup label="MIDI channels">${channelNumbers.filter(i => i !== n).map(i => option('channel:' + i, song.channelLabel(i)))}</optgroup>
-          <optgroup label="PX tracks">${channelNumbers
+          <optgroup label="Monitor PX tracks">${channelNumbers
             .filter(i => i !== n)
             .map(i => {
               const id = song.generator(i).active
               return option('track:' + i, 'PX ' + digits(i) + (id ? ' · ' + generators[id]!.title : ''))
             })}</optgroup>
+          <optgroup label="Move PX track here">${channelNumbers.map(i => {
+            const current = song.track(i).channel
+            const track = 'PX ' + digits(i)
+            const action =
+              current === n
+                ? i === n
+                  ? '✓ ' + track
+                  : 'Return ' + track + ' to ' + song.channelLabel(i)
+                : track + ' · move from ' + song.channelLabel(current)
+            return html`<option value=${i} ?disabled=${current === n && i === n}>${action}</option>`
+          })}</optgroup>
           <optgroup label="Layer PX after track FX">${channelNumbers
             .filter(i => song.track(i).channel !== n)
             .map(i =>

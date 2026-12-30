@@ -15,7 +15,6 @@ import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
@@ -34,7 +33,6 @@ import {
   instrumentFor,
   instrumentIds,
   instruments,
-  type InstrumentSpec,
   type InstrumentId,
 } from '@waterfallsim/studio/ui/instrument-catalog'
 import { appIcon } from '@waterfallsim/studio/ui/app-activity'
@@ -65,15 +63,6 @@ const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(sou
 export const musicOrb = { glass: image(glass), tile: image(tile) }
 
 export type InputJump = InputDestination | { picture: number | null } | { matrix: true }
-
-export function midiInput(project: MusicProject, bus: Bus) {
-  const wf = bus === 'Wf33'
-  const labels = project.sequence.channelLabels()
-  return html`<div class="patch"><b>MIDI IN</b>
-  ${indexedSelect({ label: 'Receive channel' }, ['Off', ...labels], project.channel(bus), n => project.receive(bus, n))}
-  <small>${wf ? 'Notes · Program · CC 7 / 10 / 11 · SC from dry Clip 2' : 'Velocity gate · CC 7 / 10 / 11'}</small>
-  </div>`
-}
 
 export function createWorkstation(
   shell: DuetDesktop,
@@ -182,10 +171,7 @@ export function createWorkstation(
       const instrument = rackInstruments.find(i => i.model === id)
       const ch = instrument ? project.channel(instrument.id) : 0
       return fixedTag`<${tag} .settings=${project.settings} .running=${transport.playing}
-        .gateChannel=${ch} .outputStrip=${ch ? project.destination(ch, 'Synth') : 'Synth'}
-        @receive-midi=${(e: CustomEvent<number>) => {
-          if (instrument) project.receive(instrument.id, e.detail)
-        }}
+        .outputStrip=${ch ? project.destination(ch, 'Synth') : 'Synth'}
         .readTick=${audio.readTick} .inputStrip=${receiver.channel ? project.destination(receiver.channel, 'Wf33') : undefined} .editor=${true}></${tag}>`
     }
     // Host the matrix directly so its public commands need no access to
@@ -196,10 +182,8 @@ export function createWorkstation(
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button>
     <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
-    const spec: InstrumentSpec = instruments[id]
     const s = project.settings
-    return html`${spec.bus ? midiInput(project, spec.bus) : null}
-    <instrument-view ${ref(editors.get(id)!)} standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
+    return html`<instrument-view ${ref(editors.get(id)!)} standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
     .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
     .readTime=${project.readTime}></instrument-view>`
   }

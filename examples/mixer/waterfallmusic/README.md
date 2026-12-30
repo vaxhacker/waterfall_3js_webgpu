@@ -12,7 +12,7 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. A new song opens on 16 empty channels in MIDI Mixer. On channel 1 choose **Instrument → WF-33** and **Audio To → Audio 06**. Open PX-24M, send track 1 to channel 1 and add a note. A velocity of zero is a rest.
+1. A new song opens on 16 empty channels in MIDI Mixer. On channel 1 choose **Instrument → WF-33** and **Audio To → Audio 06**. Open PX-24M and add a note to track 1. It already plays on channel 1. A velocity of zero is a rest.
 2. Press Play on the bottom toolbar. Playback, tempo, swing, loop, position, tuning and mix export stay available when you switch apps or close MIDI Mixer. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
 3. Select the channel number in MIDI Mixer. **Audio 06 · Audio FX** opens the receiving strip in Audio Mixer. Add an EQ there. Move the MIDI channel's Audio To setting to Audio 03. The instrument moves and the EQ stays on Audio 06.
 4. **Instrument** adds instruments to the MIDI channel. For WF-33 and Sampler, choose the connected instrument again to remove it or select it elsewhere to move it. Each listens on one channel at a time. Clocked Studio instruments keep their own tuning and use notes as gates. A source without a MIDI assignment stays silent in a new song.
@@ -69,7 +69,7 @@ Choose the source track in MIDI Effects. After transpose and velocity scaling, i
 
 ## Route a channel
 
-Every numbered strip has its own I/O controls. In MIDI Mixer, a new channel has **No Input**, **Monitor Auto**, **Instrument None** and **MIDI To** set to **No Output**. A PX track can still feed the strip using its Send control. Choose a channel in **MIDI To** to send the processed notes through a second channel. Several channels can play the same instrument this way.
+Every numbered strip has its own I/O controls. In MIDI Mixer, a new channel has **No Input**, **Monitor Auto**, **Instrument None** and **MIDI To** set to **No Output**. Each PX track initially plays on the matching channel. To move track 9 to channel 3, choose **MIDI From → Move PX track here → PX 09** on channel 3. Select that track again to return it to channel 9. This changes the primary send and leaves the monitor setting alone. Choose a channel in **MIDI To** to send the processed notes through a second channel. Several channels can play the same instrument this way.
 
 Solo the receiving channel to hear all its inputs. Solo a sender to hear only its notes through the receiving channels. Mute still silences a send. When **MIDI To** and the receiving strip’s **Post FX** input select the same connection, the monitored input plays once through the receiver’s track effects. Other senders and separate Pre FX taps remain independent.
 
@@ -77,7 +77,7 @@ Use **Instrument** to load a receiver on the channel. **Audio To** now chooses t
 
 **Instrument** shows the devices listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected receiver or gate to disconnect it. Rack instruments can be bypassed or removed in the chain. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
 
-The generator window shows its track, the send channel, instrument and current output. Changing Send affects that track only. Changing MIDI To or Audio To affects every track on the displayed channel. Enable selects the generator for that track. Layer steps keeps its original sequence playing alongside it. Export .mid saves the generator preview on the chosen channel before track and channel processing.
+The generator window selects a track. Set its input, instrument and destination on the MIDI Mixer strip. Changing MIDI To or Audio To affects every track on the displayed channel. Enable selects the generator for that track. Layer steps keeps its original sequence playing alongside it. Export .mid saves the generator preview on the chosen channel before track and channel processing.
 
 Songs store the sampler’s MIDI input alongside the instrument routing. Opening an older file without that field keeps an existing sampler assignment or falls back to the old default of channel 10. External MIDI requires a separate connection and explicit channel selection.
 

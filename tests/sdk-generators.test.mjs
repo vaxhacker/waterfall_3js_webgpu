@@ -306,6 +306,28 @@ test('timed CC volume and expression do not silence the gate that triggered them
   assert.deepEqual(gateEnvelope(1, s.messages()), before)
 })
 
+test('reading a queued recall through a send and a monitored channel leaves the current loop intact', () => {
+  const score = new StepSequence()
+  const original = generatorDefaults(generators.onedrop)
+  const choose = patch => score.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
+  choose(original)
+  score.setRouting(1, { to: 2 })
+  score.setRouting(3, { feed: { source: 2, stage: 'channel', monitor: 'in', armed: false, onStrip: true } })
+  const current = score.messages()
+  const first = () => score.messages().find(e => e.bytes[0] === 0x92).bytes[1]
+  assert.equal(first(), 50)
+  choose({ ...original, cue: 2, armed: 15, boundary: 16 })
+  assert.equal(score.nextLap(first), 47)
+  assert.deepEqual(score.messages(), current)
+  assert.throws(() => score.nextLap(() => {
+    assert.equal(first(), 47)
+    throw Error('Cancelled render')
+  }), /Cancelled render/)
+  choose(original)
+  assert.deepEqual(score.messages(), current)
+  assert.equal(score.nextLap(first), undefined)
+})
+
 test('a queued recall schedules the built-in receiver at the same boundary and can be cancelled', async () => {
   const { MusicTransport } = await api(
     'examples/mixer',

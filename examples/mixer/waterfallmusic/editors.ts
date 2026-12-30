@@ -48,9 +48,6 @@ const styles = [
  }
  `,
 ]
-function port(labels: string[], label: string, value: number, change: (n: number) => void) {
-  return indexedSelect({ label }, labels, value, change, 1)
-}
 function field(
   label: string,
   value: number,
@@ -160,9 +157,6 @@ export class MidiSteps extends MusicPanel {
    },
    1,
  )}
- <label>Send ${port(song.channelLabels(), 'Send channel', route.channel, channel => this.sendTo(t, channel, 'Send channel'))}</label>
- ${this.routeWarning(t) ? html`<span role="alert">${this.routeWarning(t)}</span>` : ''}
- <label>WF-33 in ${indexedSelect({ label: 'WF-33 input' }, ['Off', ...song.channelLabels()], this.receiver.channel, n => this.receiver.receive(n))}</label>
  <button aria-pressed=${route.mute} @click=${() => song.setTrack(t, { mute: !route.mute })}>Mute</button>
  <button aria-pressed=${route.solo} @click=${() => song.setTrack(t, { solo: !route.solo })}>Solo</button>
  <span role="status" aria-label="Mix transport">${state[0]!.toUpperCase() + state.slice(1)}${song.enabled(t) ? '' : ' · Track silent'}</span>
