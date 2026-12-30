@@ -47,9 +47,9 @@ svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .handle:hover b, .handle:focus-visible b, .handle[data-manual-hold] b {
   background: #fff2b9;
   color: #351808;
-  border-color: white;
-  box-shadow: 0 0 0 2px #bd4538, 0 0 10px #ff7054;
 }
+/* The split tags are already bright at rest. Invert them for keyboard focus. */
+.split:focus-visible b { background: #761b18; color: #fff2b9; }
 .scale { position: relative; height: 16px; }
 .scale span { position: absolute; top: 5px; transform: translateX(-50%); }
 .scale span:first-child { transform: none; }
