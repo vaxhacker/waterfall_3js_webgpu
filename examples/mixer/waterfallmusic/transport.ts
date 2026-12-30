@@ -137,7 +137,7 @@ export class MusicTransport extends EventTarget {
     this.prepareRecall()
   }
   private stopVoice: ReturnType<typeof startParts> | undefined
-  private upcoming?: { at: number; release: ReturnType<typeof startParts> }
+  private upcoming: { at: number; release: ReturnType<typeof startParts> } | undefined
   private cancelRecall() {
     if (!this.upcoming) return
     this.upcoming.release()

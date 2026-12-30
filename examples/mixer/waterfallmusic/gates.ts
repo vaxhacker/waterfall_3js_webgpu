@@ -22,6 +22,10 @@ interface Edge {
   seconds: number
   level: number
 }
+interface GateSchedule {
+  current: Edge[]
+  next: Edge[] | undefined
+}
 
 /** One envelope per MIDI part. An overlapping release must leave the
  * loudest remaining note in control, even for unison notes on two tracks. */
@@ -110,7 +114,7 @@ export class InstrumentInputs {
  * lookahead and never decide whether an individual note will sound. */
 export class MidiGates {
   private routed = new Set<InputId>()
-  private strips = new Map<AudioParam, { current: Edge[]; next?: Edge[] }>()
+  private strips = new Map<AudioParam, GateSchedule>()
   private until = 0
   private dirty = true
   private invalidate = () => {
@@ -153,7 +157,7 @@ export class MidiGates {
       if (!routes.size) return
       const messages = sequence.messages()
       const upcoming = sequence.nextLap(() => sequence.messages())
-      const cache = new Map<number, { current: Edge[]; next?: Edge[] }>()
+      const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(nativeBus(id))
         const destination = this.mixer.input(this.project.destination(ch, nativeBus(id)))
