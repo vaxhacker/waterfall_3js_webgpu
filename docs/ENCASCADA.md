@@ -1,16 +1,16 @@
 # Encascada
 
-Open **Apps → Educational → Encascada**. The book has 157 articles. 98 are about waterfalls, on every continent and one under the sea. 11 follow rivers and cascades, 29 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of ten interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book has 167 articles. 98 are about waterfalls, on every continent and one under the sea. 11 follow rivers and cascades, 29 tell how falls work and how they form, 19 are about magma and lava and 10 explore modeling. You can search the articles, play a picture or try any of eleven interactive diagrams without changing the scene behind the book.
 
 ![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
 ## Look something up
 
-**Contents** opens first. Pick **How falls work**, **Rivers and cascades**, **How falls form**, **Magma and lava** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
+**Contents** opens first. Pick **How falls work**, **Rivers and cascades**, **Modeling**, **How falls form**, **Magma and lava** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
 
 Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya** to find Victoria Falls. Press **Enter** for the top match. With a title focused, use the arrow keys or type an initial to move through the list. Choose **A–Z** in the order menu for alphabetical browsing.
 
-**All media** can narrow the list to articles with diagrams or simulator scenes. The **Diagrams** tab takes you straight to the ten models.
+**All media** can narrow the list to articles with diagrams or simulator scenes. The **Diagrams** tab takes you straight to all eleven models.
 
 | View | Use it to |
 | --- | --- |
@@ -25,6 +25,18 @@ Links in the text lead to another article, a scene, an app or a control. **Optio
 ## Follow the river
 
 Under **Rivers and cascades**, start with **Gauging a river on a bend**. Trace a pulse of dye to a shoal, compare a standing wave with a hydraulic jump and work out how far the water leaves the cliff in **Drawdown at the brink**. The last five articles follow the sheet into ribbons, spray, foam and the wet mark on a rock. Each has worked numbers and sources.
+
+## Modeling
+
+In **Contents → Modeling**, start with **A waterfall on a table**. Both views fill the picture. The ticks on the cliff stand a meter apart and the squares on the model grid are 5 cm across. At **1:25**, the 10 m fall fits on a 40 cm bench model. At a river speed of 5 m/s the pump supplies 8 L/s. Lower the river speed to 4 m/s and both jets hit the shelf. Changing the scale alone preserves the shape of the arc. **Field examples** links the lessons to six waterfalls, from the springs at Burney to the two steps at Gullfoss.
+
+| Question | Articles to compare |
+| --- | --- |
+| Which measurements can you trust? | **A gorge from two photographs** uses the footbridge at Multnomah. **A current between samples** shows how the spacing of measurements changes the estimated flow. |
+| Where will the water land? | **Two arcs to the same pool** includes a worksheet for the sloping ledge. **Time steps and a missing splash** tests a numerical prediction against free fall. |
+| What happens between drops? | **Two flights down one cliff** separates the flights. **A pulse through a pool** accounts for the water held between them. |
+| What can a picture tell you about flow? | **How much of the curtain is air?** compares liquid thickness with the visible veil. **Where a split curtain lands** follows two edges to the pool. |
+| How well does the calculation hold up? | **What does a close match prove?** checks five laboratory runs and shows why a good match near the lip can still leave the landing point uncertain. |
 
 ## Calculate a waterfall
 
@@ -49,6 +61,7 @@ Drag the grip on a picture, move a slider or press **Play**. The figures and the
 | Power from a fall | Drag the gate to share the river between the pipe and the fall. Set the flow and head of Churchill Falls or Niagara. | One efficiency stands for the whole plant. |
 | A year of water | Run through twelve months on the Rhine, the Merced and the Niagara. | The picture is one imaginary fall for all three rivers. |
 | The second path to the eye | Lower the eye until the gold line skims the pool. Follow the reflection point and the reflected fraction. | A flat surface, unpolarized light and one stationary grain. |
+| A waterfall on a table | Change the scale and compare pump flow, speed and flight time. | A level launch under gravity keeps the same relative reach. Surface tension and spray do not scale with the drawing. |
 | Ten meters of sunlit mist | Change extinction, viewing angle and forward bias. Compare the green and gold curves. | The sunlight stays constant and scatters once. |
 
 ## Follow the light
@@ -95,11 +108,11 @@ The words live apart from the parts that show them.
 
 Put new facts about real waterfalls and lava here. A guide or a report says what the simulator does and names the article for the rest.
 
-1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form and for lava, beside it in `water.ts`, `rivers.ts`, `rock.ts` or `lava.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
+1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or in the matching subject file beside it, such as [`modeling.ts`](../src/encyclopedia/modeling.ts). [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
 2. Another article has to lead to the new one, in its text or under **See also**. Keep a title that begins with “Falls” for a real fall, or a search for *Horseshoe Falls* will find the wrong page first.
 3. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
 4. Run `node --test tests/encyclopedia.test.mjs`. It follows every link, checks sources, ranges, coordinates and dates, and compares the numbers of articles given here, in the README and in the feature list with the book. `tests/encyclopedia-models.test.mjs` compares what an article says of its scene with the scene.
 
-A new diagram needs a model in [`src/encyclopedia/models/`](../src/encyclopedia/models) with [its sums tested](../tests/encyclopedia-models.test.mjs), a picture in [`src/ui/encascada/pictures/`](../src/ui/encascada/pictures) and an element in [`src/ui/encascada/models/`](../src/ui/encascada/models) that extends [`BenchModel`](../src/ui/reference/bench-model.ts). [`benches.ts`](../src/ui/encascada/benches.ts) gives it a place. Add it to [`encascada-motion.mjs`](../tests/encascada-motion.mjs), which works every view, slider, grip and label with the water running.
+A new diagram needs a model in [`src/encyclopedia/models/`](../src/encyclopedia/models) with [its sums tested](../tests/encyclopedia-models.test.mjs), a picture in [`src/ui/encascada/pictures/`](../src/ui/encascada/pictures) and an element in [`src/ui/encascada/models/`](../src/ui/encascada/models) that extends [`BenchModel`](../src/ui/reference/bench-model.ts). [`benches.ts`](../src/ui/encascada/benches.ts) pairs it with its article. Add it to [`encascada-motion.mjs`](../tests/encascada-motion.mjs), which works every view, slider, grip and label with the water running.
 
 The [Contents index](../src/encyclopedia/contents.ts) groups the subjects in reading order and the waterfalls by region. A new subject needs a title in `entry.ts`, a place in `contents.ts`, its articles in `index.ts` and, if it is to have colors of its own, a line in [`keys.ts`](../src/ui/encascada/pictures/keys.ts). The [Lit reader](../src/ui/encascada) shares its [navigation, charts, maps and diagram controls](../src/ui/reference) between views. The [browser checks](../tests/encascada-device.mjs) cover search, keyboard and pointer navigation, history, phone layouts and every diagram. Run `npm run play -- --test --background --startup --network` to check that opening the book loads it once, that a diagram can send a setting to Explorer and that the [offline edition](../tests/encascada-window.mjs) can open an article and a diagram without a connection.

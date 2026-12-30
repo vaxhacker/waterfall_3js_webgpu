@@ -18,6 +18,7 @@ const notes: Record<Diagram, string> = {
   power: 'Open the gates of a power station and compare it with real ones.',
   year: 'Turn the months on three measured rivers.',
   reflection: 'Lower your eye to the water and follow one grain of pollen in the mirror.',
+  miniature: 'Shrink a ten-meter waterfall to fit a bench. Will both streams clear the shelf?',
   haze: 'Change the mist and the viewing angle. Watch a beam brighten as the bank fades.',
 }
 

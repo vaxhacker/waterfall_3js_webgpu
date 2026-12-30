@@ -5,6 +5,7 @@ export const subjects = {
   falls: { title: 'Falls of the world', note: 'Famous falls, place by place' },
   water: { title: 'How falls work', note: 'Falling water, pools, spray, light and power' },
   rivers: { title: 'Rivers and cascades', note: 'Follow a current from bank to brink and through the pool' },
+  modeling: { title: 'Modeling', note: 'Build a smaller fall, predict its path and test the result' },
   rock: { title: 'How falls form', note: 'Rock, ice and the way a fall moves' },
   lava: { title: 'Magma and lava', note: 'Melted rock, how it moves and falls, and what it leaves' },
 } as const
@@ -33,6 +34,7 @@ export const diagrams = {
   power: 'Power from a fall',
   year: 'A year of water',
   reflection: 'The second path to the eye',
+  miniature: 'A waterfall on a table',
   haze: 'Ten meters of sunlit mist',
 } as const
 export type Diagram = keyof typeof diagrams
