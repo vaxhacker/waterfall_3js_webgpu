@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { audit, diagnostic, hostFiles } from './sdk-check.mjs'
 
 export { hostFiles }
-export const examples = ['waterfall', 'video', 'mixer', 'input', 'notes']
+export const examples = ['calculator', 'controls', 'waterfall', 'video', 'mixer', 'input', 'notes', 'phosphor', 'map']
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, '.cache/sdk')
 const read = async path => JSON.parse(await readFile(join(root, path), 'utf8'))
@@ -38,14 +38,21 @@ export async function studioPlan() {
       }
     }
   }
+  // Core can also serve standalone example hosts. Studio still ships only
+  // modules reachable from the product and never includes the examples.
+  const exampleCore = new Set()
+  for (const [source, edges] of graph) {
+    if (!source.startsWith('examples/')) continue
+    for (const { id } of edges) if (rules.core.has(id)) exampleCore.add(id)
+  }
   const exports = {}
   for (const [id, file] of rules.targets) {
-    if (!reachable.has(file)) throw Error('WaterfallSim does not use ' + id)
+    if (!reachable.has(file) && !exampleCore.has(id)) throw Error('WaterfallSim does not use ' + id)
     if (!rules.core.has(id)) exports['.' + id.slice(manifest.name.length)] = './' + file
   }
   return { files, imports, manifest: {
     ...manifest,
-    exports: { ...exports, './styles': './build/styles.mjs', './assets': './src/assets.d.ts' },
+    exports: { ...exports, './styles': './build/styles.mjs', './audio-archive': './build/studio-audio.mjs', './assets': './src/assets.d.ts' },
   } }
 }
 
@@ -54,7 +61,7 @@ export async function packStudio() {
   await mkdir(output, { recursive: true })
   const work = await mkdtemp(join(output, 'studio-'))
   try {
-    for (const file of [...files, 'build/styles.mjs', 'LICENSE', 'public/THIRD-PARTY-NOTICES.txt']) {
+    for (const file of [...files, 'build/styles.mjs', 'build/studio-audio.mjs', 'LICENSE', 'public/THIRD-PARTY-NOTICES.txt']) {
       await mkdir(dirname(join(work, file)), { recursive: true })
       await copyFile(join(root, file), join(work, file))
     }

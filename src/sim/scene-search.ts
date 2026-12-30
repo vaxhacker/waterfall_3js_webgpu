@@ -1,3 +1,4 @@
+import { match, route } from '@waterfallsim/studio/scene/waterway'
 import { lakeLand, oceanAmplitude } from '@waterfallsim/studio/scene/lake-cliff'
 import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
 import { rackActive, rackVoices } from '@waterfallsim/studio/scene/video-rack'
@@ -36,14 +37,14 @@ const groupTags: Record<string, string[]> = {
 
 // Include the effects that are active, never the inactive controls' defaults.
 // In particular a scene without a planet still has a planet type and phase.
-export function settingTags(s: Settings) {
+export function settingTags(s: Settings, labels: readonly string[] = []) {
   const tags: string[] = [s.region, s.bed, s.sky, s.weather, s.look, s.space, s.theme]
   const add = (...values: string[]) => tags.push(...values)
   if (s.backdrop !== 'Landscape') add(s.backdrop, 'skybox', 'panorama')
   if (s.backdrop === 'Red eclipse' || s.backdrop === 'Blood firmament') add('occult', 'red sky')
   if (s.backdrop === 'Red eclipse') add('eclipse')
   if (s.backdrop === 'Milky Way') add('galaxy', 'stars')
-  if (s.backdrop === 'Aurora') add('northern lights')
+  if (s.backdrop === 'Aurora' && !labels.includes('southern lights')) add('northern lights')
   if (s.backdrop === 'Violet dusk') add('classic twilight')
   if (s.horizonStyle !== 'None') add(s.horizonStyle)
   if (s.shelter !== 'Landscape') add(s.shelter)
@@ -92,7 +93,7 @@ export function settingTags(s: Settings) {
   if (s.oreForge) add('forge', 'crucible', 'furnace', 'molten iron')
   if (s.oreForge && s.tideWheel) add('tilt hammer', 'headrace', 'overshot')
   if (s.jetty) add('jetty', 'pier', 'dock')
-  if (s.skiff) add('skiff', 'boat')
+  if (s.skiff) add('skiff', 'boat', 'rowing boat')
   if (s.region === 'Lunar surface') add('moon', 'lunar')
   if (s.region === 'Cedar ravine') add('forest', 'cedar')
   if (s.region === 'Bamboo grove') add('jungle', 'bamboo')
@@ -106,7 +107,7 @@ export function settingTags(s: Settings) {
   const vines = s.foliage && (climbing || s.vineDrop)
   if (s.growSeconds || s.propGrowth || s.mossCover > 1 || s.lichen || s.mold || s.fungus || vines || forks)
     add('growth')
-  if (s.growSeconds) add('time lapse', 'timelapse')
+  if (s.growSeconds || (s.iceGrowth && s.airTemp)) add('time lapse', 'timelapse')
   if (s.growSeconds && s.growCycle) add('regrowth')
   if (s.propGrowth) add('overgrown', 'reclaimed')
   const materials = blendNames(s)
@@ -125,6 +126,11 @@ export function settingTags(s: Settings) {
   if (s.flow && !s.fallDirection) add('suspended', 'stopped time')
   if (s.flow >= 16) add('flood', 'high flow')
   if (s.riverEnabled) add('river', 'upstream', 'rapids', 'headwaters')
+  if (s.riverEnabled || s.waterwayEntry !== 'Match') {
+    const { entry, source } = match(route(s))
+    if (source !== 'Hidden') add(source)
+    add(entry)
+  }
   if (s.riverEnabled && s.dyeEnabled) {
     add('dye', 'pigment', 'tracer', 'flow printing')
     if (s.dyePaper) add('marbled paper', 'marbling')
@@ -142,6 +148,17 @@ export function settingTags(s: Settings) {
   if (s.fogClouds) add('fog machine', 'nozzle')
   if (s.fire) add('fire', 'campfire', 'embers', 'flame')
   if (s.altar) add('altar', 'ritual', 'occult')
+  if (sceneBase(s) === 'landscape') {
+    if (Math.round(s.barrelCount) > 0 && s.barrelFlame) add('fire', 'flame', 'burning barrels')
+    if (s.deer) add('deer', s.deerKind, 'wildlife', 'animals')
+    if (s.xmasTrees) add('christmas tree', s.xmasKind, 'trees')
+    if (s.redwoods) add('redwoods', s.redwoodKind, 'trees')
+    if (s.poppies) {
+      add('poppy', 'poppies', 'flowers')
+      if (s.poppyShare < 100) add(s.poppyKind)
+      if (s.poppyShare > 0) add(s.poppyOther)
+    }
+  }
   if (s.ash) add('ash')
   if (s.glitter) add('glitter', 'sparkles')
   if (s.fireflies) add('fireflies', 'insects')
@@ -178,7 +195,9 @@ export function settingTags(s: Settings) {
   if (s.bats) add('bats')
   const fish = s.fish || s.aquarium
   if (s.birds || s.bats || fish || s.jellies || s.rays) add('wildlife', 'animals')
-  if (fish || s.jellies || s.rays) add('marine life', 'ocean life', 'underwater', 'reef', 'aquarium')
+  if (fish || s.jellies || s.rays) add('underwater')
+  const pond = !s.hardFloor && (s.lilyPads || s.lilyBlooms)
+  if (s.aquarium || s.jellies || s.rays || (s.fish && !pond)) add('marine life', 'ocean life', 'reef', 'aquarium')
   if (fish) add('fish', 'school')
   if (!s.hardFloor) {
     if (s.floodEnabled) add('flood memory', 'wet banks', 'high water')
@@ -191,7 +210,7 @@ export function settingTags(s: Settings) {
   }
   if (s.jellies) add('jellyfish', 'jellies')
   if (s.rays) add('manta rays', 'rays')
-  if ((s.fungi && s.bioGlow > 0.5) || (s.jellies && s.seaGlow)) add('bioluminescence', 'glow')
+  if ((s.fungi && s.bioGlow > 0.5) || ((s.jellies || s.rays || s.fish) && s.seaGlow)) add('bioluminescence', 'glow')
   if (tags.includes('bioluminescence')) add('bioluminescent')
   if (s.sky === 'Moonlight') add('night', 'moonlit')
   if (s.sky === 'Sunset') add('dusk', 'evening')
@@ -205,6 +224,13 @@ export function settingTags(s: Settings) {
   if (moon) add('moon', s.moonType)
   if (planet || moon || s.sky === 'Nebula' || s.region === 'Outer space') add('space', 'stars')
   if (s.gravity < 6) add('low gravity')
+  if (s.lunarRadius) {
+    add('moon', 'great moon', 'lunar')
+    if (!s.lunarPhase) add('full moon')
+  }
+  if (Math.round(s.shardCount) > 0) add('crystal', 'crystals', 'shards')
+  if (s.sunBPower || s.sunCPower) add('multiple suns')
+  if (s.monoMix === 1 && !s.monoTint && !s.glowInk) add('monochrome')
   if (s.sundogs) add('sundogs', 'sun dogs')
   if (s.sundogs || s.halo) add('halo')
   if (s.flare || s.lampFlare) {
@@ -254,11 +280,17 @@ export function settingTags(s: Settings) {
   if (s.lattice) add('vector tunnel', 'tunnel')
   if (s.ribbons) add('ribbons', 'trails')
   if (s.aquarium) add('desktop aquarium', 'shoals')
-  if (s.hypercube) add('hypercube', 'tesseract', '4d', 'four dimensions')
+  const screens = Math.round(s.crtCount) > 0
+  const lit = screens && s.crtPower > 0
+  // A fully routed cube disappears when the scope replaces the monitor feed.
+  const cube = s.hypercube && (!screens || s.crtFeed < 100 || (lit && s.crtScope < 100))
+  if (screens) add('CRT', 'video wall')
+  if (lit && s.crtScope) add('oscilloscope')
+  if (cube) add('hypercube', 'tesseract', '4d', 'four dimensions')
   if (s.soap) add('bubbles', 'soap', 'thin film')
   if (s.interference) add('plasma', 'moiré', 'interference')
   const desktop =
-    s.hypercube ||
+    screens || cube ||
     s.soap ||
     s.interference ||
     s.toasters ||
@@ -271,7 +303,8 @@ export function settingTags(s: Settings) {
     s.ribbons ||
     s.aquarium
   if (desktop || s.checkerBall || s.checkerFloor) add('screensaver', 'desktop', 'retro')
-  if (s.checkerBall || s.checkerFloor) add('Amiga', 'checkerboard', 'boing ball', 'checkerball', 'demoscene')
+  if (s.checkerBall || s.checkerFloor) add('Amiga', 'checkerboard', 'demoscene')
+  if (s.checkerBall) add('boing ball', 'checkerball')
   if (s.demo !== 'Off' && !s.demoBypass) add(s.demo, 'demo')
   if (s.pattern !== 'None') add(s.pattern, 'deformation')
   if (s.space === 'Möbius strip') add('moebius')
@@ -315,7 +348,11 @@ export function settingTags(s: Settings) {
     if (phrase?.startsWith('Thai')) add('Thai', 'Thai chant')
     if (phrase?.startsWith('Gregorian')) add('Gregorian', 'Gregorian chant')
   }
-  if (s.audioInfinity || s.audioBeat || s.audioEuclid || s.audioSynth || s.audioBells || s.audioChant || s.audioChoir)
+  if (s.audioApollo && s.audioApolloGenesis >= .5) add('Apollo 8', 'Genesis')
+  if (
+    s.audioInfinity || s.audioBeat || s.audioEuclid || s.audioSynth || s.audioBells || s.audioChant || s.audioChoir ||
+    s.audioBrin || s.audioDidgeridoo || s.audioSankyoku || s.audioWf2080 || s.audioPanFord
+  )
     add('music', `${s.audioTempo} bpm`, `${s.audioTempo}bpm`)
   if (s.audioInfinity) add('infinity', 'big bud', 'downtempo', 'atmospheric', 'drum and bass', 'breakbeat')
   if (s.audioInfinity || s.audioBeat || s.audioEuclid) add('beat', 'drums', 'rhythm', 'percussion')
@@ -349,6 +386,8 @@ type SceneInfo = Pick<(typeof presets)[number], 'name' | 'description' | 'tags'>
 
 // Common spelling variants should find the work without becoming visible labels.
 const aliases: Record<string, string[]> = {
+  'mirror ball': ['mirrorball', 'disco ball'],
+  'fog horn': ['foghorn'],
   Synesthesia: ['Synethesia', 'Synaesthesia', 'color sidechain', 'colour sidechain', 'ducking'],
   'The Seven Fields of Aphelion': ['Seven Fields of Aphelion', 'TSFOA', 'Maureen Boyle', 'Maux Boyle'],
   'Black Moth Super Rainbow': ['BMSR', 'Tobacco', 'Tom Fec'],
@@ -366,7 +405,7 @@ export function sceneEntry({ name, description, tags }: SceneInfo, s: Settings) 
   const labels = [
     ...tags,
     ...tags.flatMap((term) => aliases[term] ?? []),
-    ...settingTags(s),
+    ...settingTags(s, tags),
     group,
     ...(groupTags[group] ?? []),
   ]

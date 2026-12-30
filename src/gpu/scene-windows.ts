@@ -6,9 +6,10 @@ import type { DeerMonitor } from '@waterfallsim/studio/graphics/deer-monitor'
 import type { Looks } from '@waterfallsim/studio/graphics/looks'
 import { coatPlants, MossCoat, strandsGrow } from '@waterfallsim/studio/graphics/moss-coat'
 import type { MossFrame, MossMonitor } from '@waterfallsim/studio/graphics/moss-monitor'
+import type { PineMonitor } from '@waterfallsim/studio/graphics/pine-monitor'
 import type { PalmMonitor } from '@waterfallsim/studio/graphics/palm-monitor'
 import type { PoppyMonitor } from '@waterfallsim/studio/graphics/poppy-monitor'
-import { mushroomProp, seaProp, sporeProp } from '@waterfallsim/studio/graphics/props'
+import { mushroomProp, pineProp, seaProp, sporeProp } from '@waterfallsim/studio/graphics/props'
 import type { RedwoodMonitor } from '@waterfallsim/studio/graphics/redwood-monitor'
 import { RedwoodGrove } from '@waterfallsim/studio/graphics/redwoods/grove'
 import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
@@ -33,6 +34,14 @@ export class SceneWindows {
     private readonly objects: SceneObjects,
     private readonly looks: Looks,
   ) {}
+
+  pines(frame: WindowFrame, screen: PineMonitor, force: boolean) {
+    const { device, p } = this.context
+    screen.deferred = !this.looks.shows('pine window', true, '', false, () =>
+      p.ready(() => p.warmProp(pineProp)),
+    )
+    if (!screen.deferred) screen.paint(device, frame, p.prop(pineProp), force)
+  }
 
   /** A few palms of their own, for a window. */
   palms(frame: WindowFrame, screen: PalmMonitor, force: boolean) {

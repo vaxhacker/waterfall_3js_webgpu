@@ -24,6 +24,7 @@ const studies = [
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
+  'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
@@ -155,10 +156,12 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   assert.equal(new Set(entries).size, entries.length, 'A test group is listed twice')
   const browser = scripts['test:browser'].match(/^node (\S+\.mjs) .*--test\b/)?.[1]
   assert.ok(browser, 'Identify the browser test entry point')
+  const pages = scripts['test:pages'].match(/^node (tests\/[-\w./]+\.mjs)$/)?.[1]
+  assert.ok(pages, 'Identify the Pages test entry point')
   // The launcher imports this hook from the worker's generated entry.
   const hook = 'tests/worker-ready.mjs'
   const { metafile } = await build({
-    entryPoints: [...entries, browser, hook, ...studies], bundle: true, platform: 'node', format: 'esm',
+    entryPoints: [...entries, browser, pages, hook, ...studies], bundle: true, platform: 'node', format: 'esm',
     packages: 'external', write: false, metafile: true, outdir: 'out',
   })
   function reachable(roots, dynamic) {
@@ -214,7 +217,7 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   // Browser and review scripts load helpers on demand. Include the ES
   // modules in browser fixture strings which are bundled a second time.
-  const helpers = reachable([...entries, browser, hook, ...studies], true)
+  const helpers = reachable([...entries, browser, pages, hook, ...studies], true)
   for (const file of [...helpers]) {
     const source = await readFile(file, 'utf8')
     for (const [, fixture] of source.matchAll(/^\s*import [^\n]+ from ['"]\.\/(tests\/[^'"]+\.mjs)['"]/gm))

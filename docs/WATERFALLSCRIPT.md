@@ -1,8 +1,19 @@
 # WaterfallScript
 
+## Try one edit and undo it
+
+Wait for a scene to load outside a tour or A/B mix. Open **Apps → WaterfallScript**. At the `WS>` prompt, run each command separately with **Enter** or **Run**.
+
+1. Run `get_status().scene`. The terminal prints the scene name in quotes.
+2. Run `flow()`. Note the rate in m³/s. If the slider keeps moving, run `get_settings({ keys: ["flow"] })` and note `value`. A separate `live` reading can show the effect of a macro or LFO.
+3. Run `flow(17)`. If the rate was already 17, use `flow(12)` instead. Look for `flow 17 m³/s` or `flow 12 m³/s` in the reply.
+4. Once the edit succeeds, run `undo()` and then `flow()` to check the original rate.
+
+If a command fails, correct it in the prompt. Skip `undo()` if nothing changed. It acts on the latest [scene edit](HISTORY.md) across all windows.
+
 ## Drive the running scene
 
-Open **Apps → WaterfallScript**. Select **Explore simulator commands**, then **Run**. Choose an example and select **Run** again. This works with a mouse or touch. To get the list back, select **help()**, **Run**, **Simulator commands**, then **Run**.
+To browse without typing, select **help()**, **Run**, **Simulator commands**, then **Run**. In a fresh terminal, **Explore simulator commands** followed by **Run** opens the same list. Select an example to fill the prompt, then choose **Run** to try it.
 
 Start with **Tap the pool**. A ring spreads from the point you chose if there is open water there. **Move the camera** sets the view to an azimuth of 35° and an elevation of 12°.
 
@@ -34,9 +45,13 @@ For full scene files, `read_scene()` reports the document size in the terminal a
 
 Use one simulator action at the end of a submission. Submit ordinary edits, playback or history moves separately. WaterfallScript checks the script before sending the action. Actions, picture probes and encyclopedia requests report in the transcript. A delayed reply returns to the original entry even if you have switched tabs. If a request fails after dispatch, the simulator reports the failure there.
 
-For a live slider, use `flow()`. To reach 17 m³/s over four seconds, use `flow(17, 4)`. A separate `undo()` goes back one scene edit. A splash or a camera movement may have no corresponding history entry.
+To change flow gradually, use `flow(17, 4)` to reach 17 m³/s over four seconds. This counts as a scene edit. A splash or a camera movement may have no corresponding history entry.
 
-An external client can use the [Core SDK connection](../packages/sdk/README.md#waterfallscript) on the same page. It shares the active scene with the terminal. Each session has its own variables and functions.
+## Read the same scene from your app
+
+In the [Studio example project](../examples/README.md#studio-examples), `local/index.html` hosts the simulator and its `cascade-lab` element. The [SDK connection example](../packages/sdk/README.md#waterfallscript) runs in the page’s JavaScript. Its first call, `await sim.call('get_status')`, returns the full status. The second, `await session.run('get_status().scene')`, repeats the first terminal command. Compare `report.value` with the scene name in the terminal.
+
+Reuse a session to keep its variables and functions. Each session shares the scene with the terminal. Use the terminal for interactive panels.
 
 ## At the prompt
 

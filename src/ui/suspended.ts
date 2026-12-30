@@ -4,14 +4,14 @@ import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 export const sphereBank: ParameterBankSpec = {
   title: 'suspended spheres and ribbons',
   instant:true,
-  help: 'Ribbon count turns the first spheres into hoops. Set one half twist for a Möbius band. Aim through its opening or strike the edge.',
+  help: 'Use Shape to grow spikes or open rings. Inspect measures the group. Aim a pour through a ring or strike its edge.',
   base: suspension.defaults,
   recipes: sphereRecipes,
   fields: ['orbCount', 'orbRibbons', 'orbRadius', 'orbDrip', 'orbSpread', 'orbSatellites', 'orbSeed'],
   groups: [
     {title:'Ribbons and Möbius bands', fields:['orbHalfTurns','orbBandWidth','orbBandDepth','orbBandTilt','orbBandYaw','orbBandPhase','orbBandTurn','orbBandRoll']},
     {title:'Dripping',fields:['orbDripRadius','orbDripSites','orbDripLength','orbDripVar','orbDripSpread','orbDripKick']},
-    {title:'Surface shimmer',fields:['orbShimmer','orbShimmerSize','orbShimmerHz']},
+    {title:'Shape and shimmer',fields:['orbMorph','orbSpikes','orbSpikeCount','orbMorphHz','orbShimmer','orbShimmerSize','orbShimmerHz']},
     {
       title: 'Lip & river',
       recipes: [

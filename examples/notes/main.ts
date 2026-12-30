@@ -1,9 +1,10 @@
+import { appAutomation, command, offerPage, scriptDialog } from '@waterfallsim/sdk/automation'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 
 const key = 'waterfallsim.sdk.examples.notes.v1'
 const ids = ['field', 'ideas', 'list'] as const
-type Note = typeof ids[number]
+type Note = (typeof ids)[number]
 
 const find = requiredElements(document)
 const editor = find<HTMLTextAreaElement>('#editor')
@@ -21,7 +22,7 @@ let active: Note = 'field'
 let notes = {
   field: new DocumentHistory<string>(''),
   ideas: new DocumentHistory<string>(''),
-  list: new DocumentHistory<string>('')
+  list: new DocumentHistory<string>(''),
 }
 let autosave = true
 let saved: string | null = null
@@ -83,9 +84,11 @@ function refresh() {
   find('#earlier').hidden = !note.canRedo
   find('#excerpt').textContent = note.canRedo ? latest || 'Empty note' : ''
   restore.disabled = note.value === latest
-  find('#warning').textContent = !note.canRedo ? '' : restore.disabled
-    ? 'This text matches the latest revision.'
-    : 'Editing keeps this draft and every later revision.'
+  find('#warning').textContent = !note.canRedo
+    ? ''
+    : restore.disabled
+      ? 'This text matches the latest revision.'
+      : 'Editing keeps this draft and every later revision.'
   find<HTMLButtonElement>('#text').disabled = !note.value
   showList()
 }
@@ -101,7 +104,9 @@ function changed() {
       const next = encode()
       localStorage.setItem(key, next)
       saved = next
-    } catch { disableAutosave() }
+    } catch {
+      disableAutosave()
+    }
   }
 }
 
@@ -111,13 +116,12 @@ function showNote() {
   editor.focus()
 }
 
-for (const id of ids) {
-  button(id).onclick = () => {
-    notes[active].commit()
-    active = id
-    showNote()
-  }
+function selectNote(id: Note) {
+  notes[active].commit()
+  active = id
+  showNote()
 }
+for (const id of ids) button(id).onclick = () => selectNote(id)
 search.oninput = showList
 
 function seek(at?: number) {
@@ -210,7 +214,8 @@ function download(name: string, contents: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 save.onclick = () => download('daybook.json', encode(), 'application/json')
-find('#text').onclick = () => download(`${button(active).ariaLabel}.txt`, notes[active].value, 'text/plain;charset=utf-8')
+find('#text').onclick = () =>
+  download(`${button(active).ariaLabel}.txt`, notes[active].value, 'text/plain;charset=utf-8')
 find<HTMLButtonElement>('#load').onclick = () => file.click()
 file.onchange = async () => {
   const selected = file.files?.[0]
@@ -236,3 +241,87 @@ try {
 }
 editor.value = notes[active].value
 refresh()
+
+// Return revision metadata only. Text, searches and previews remain local.
+const noteId = { type: 'string', enum: ids }
+function historyState() {
+  const note = notes[active]
+  const { at, values } = note.snapshot()
+  return {
+    active,
+    revision: at + 1,
+    count: values.length,
+    canUndo: note.canUndo,
+    canRedo: note.canRedo,
+    autosave,
+  }
+}
+export const automation = appAutomation({
+  prefix: 'daybook',
+  commands: [
+    command(
+      'history',
+      'Read revision history',
+      'Read the current notebook position and undo availability without sharing note text.',
+      {},
+      [],
+      historyState,
+      { readOnly: true },
+    ),
+    command(
+      'select_note',
+      'Select a note',
+      'Switch to a named page and finish the current typing group.',
+      { note: noteId },
+      ['note'],
+      ({ note }) => {
+        selectNote(note as Note)
+        return historyState()
+      },
+    ),
+    command(
+      'append',
+      'Append text',
+      'Append an undoable revision to the active note. The note ID must still match. Older drafts and later revisions are retained.',
+      { note: noteId, text: { type: 'string', minLength: 1, maxLength: 2048 } },
+      ['note', 'text'],
+      ({ note, text }) => {
+        if (note !== active) throw Error('Select that note first.')
+        const target = notes[active].canRedo ? keepDraft() : notes[active]
+        target.commit()
+        target.edit(target.value + String(text))
+        showNote()
+        return historyState()
+      },
+    ),
+    command(
+      'visit',
+      'Visit a revision',
+      'Move to a one-based revision number in the current note without deleting any revisions.',
+      { revision: { type: 'integer', minimum: 1 } },
+      ['revision'],
+      args => {
+        seek(Number(args.revision) - 1)
+        showNote()
+        return historyState()
+      },
+    ),
+    command('undo', 'Undo note edit', 'Visit the preceding revision of this note.', {}, [], () => {
+      move(false)
+      return historyState()
+    }),
+    command('redo', 'Redo note edit', 'Visit the following revision of this note.', {}, [], () => {
+      move(true)
+      return historyState()
+    }),
+    command('restore', 'Keep a draft', 'Preserve the current draft as a new latest revision.', {}, [], () => {
+      if (notes[active].canRedo) {
+        keepDraft()
+        showNote()
+      }
+      return historyState()
+    }),
+  ],
+})
+offerPage(automation)
+find<HTMLButtonElement>('#script').onclick = scriptDialog(automation, 'history()')

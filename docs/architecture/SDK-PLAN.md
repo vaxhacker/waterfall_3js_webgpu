@@ -2,17 +2,22 @@
 
 ## Local SDK preview
 
+Use the [example app guide](../../examples/README.md) to pick a project, build it and try a first edit. For example, [add a window to the simulator](../../examples/waterfallsim/README.md) or [filter stick drift without a controller](../../examples/input/README.md).
+
 Run these commands from the checkout after installing the project dependencies.
 The SDK builds independently of the site release process.
 
 | Command | Result |
 | --- | --- |
+| `npm run calculator` | Install Core and CalculatorSimulator, check types and build CalculatorSimulator.html, CalculatorSimulator.js and DotMatrix.js in `.cache/sdk/` |
+| `npm run test:calculator` | Run the calculator unit tests, isolated build and offline desktop and touch checks |
 | `npm run check:sdk` | Reject every private code import and write diagnostics to `.cache/sdk/architecture.json` |
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
-| `npm run test:sdk:studio` | Rebuild the development host, Duet desktop, viewer and tools from installed archives |
+| `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, Phosphor, MapSimulator, Duet, viewer and tools from installed archives |
+| `npm run sdk:hosted` | Prepare the eleven example pages for the site build |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
@@ -23,8 +28,14 @@ lets a client discover and call operations on a running simulator. The
 provides the interpreter and shares its command handlers with the in-app
 terminal and WebMCP.
 The build copies the small host apps into separate projects and installs
-the SDK archive. Only UI templates need the additional Lit peer.
+the SDK archive. The examples install the optional parser peers for scripting
+and use the Lit peer for UI templates.
 
+- [CalculatorSimulator](../../examples/calculator/README.md) opens on an editable color graph.
+  Its display, input controls, history and WaterfallScript interpreter come from Core.
+  Install `@calculatorsimulator/sdk` for graph analysis, the calculation tape or the whole Lit app.
+  The [headless consumer](../../tests/calculator-consumer.ts) computes a root and renders a frame
+  with only the two archives installed. The SDK browser checks also mount the portable ES module.
 - [Gradient Press](../../examples/controls/main.ts) edits CSS gradients with
   custom colors, presets, a swap action and a host-defined dial bank. Open `controls.html`.
 - [Daybook](../../examples/notes/main.ts) keeps three independent documents
@@ -44,25 +55,101 @@ Open the generated HTML files directly, including offline.
 These development archives are for local installation. No registry
 release or stable compatibility guarantee is implied.
 
+## One automation path for the examples
+
+Open WaterfallScript from Apps on a desktop or press **ƒx** on a small page.
+In Phosphor, open **WaterfallScript** at the bottom of **Light sculptor**.
+Use `help()` for the script vocabulary and `help("name")` for its arguments.
+Inspect a single control with `help("adjust", "vtMosaic")` in Signal desk.
+Use `help("tune_eq", "values", "audioEqTrim")` to inspect the nested EQ trim
+in Duet or WaterfallMusic.
+The standalone page exposes `window.waterfallAutomation` even on browsers
+without a tool registry. Use `list()` for the current schema. Try scripts
+locally with `run(source)` or in isolation with the namespaced `run_script` tool.
+
+```mermaid
+flowchart LR
+  Editor["Script editor"] --> Interpreter["Core WaterfallScript"]
+  Agent["Browser agent"] --> Registry["Core WebMCP registrar"]
+  Registry --> Dispatcher["Validated command catalog"]
+  Dispatcher -->|run_script| Interpreter
+  Interpreter --> Host["Host commands and staged edits"]
+  Dispatcher --> Host
+  UI["UI controls"] --> State["Public project or control API"]
+  Host --> State
+  State --> View["Rendered state and history"]
+```
+
+| Example | WebMCP prefix | WaterfallScript to try |
+| --- | --- | --- |
+| CalculatorSimulator | `calculator_` | `value(1, 0.5)` |
+| Gradient Press | `gradient_` | `edit({angle:210, midpoint:60})` |
+| Daybook | `daybook_` | `history()` |
+| Pad Check | `pad_` | `simulate({x:0.12, y:0})` |
+| Duet, either host | `duet_` | `mix_clip({track:1, pan:-15})` |
+| Signal desk | `video_` | `apply_look({name:"Prism"})` |
+| Waterfall viewer | `waterfall_` | `catalog({offset:0})` |
+| WaterfallMusic | `music_` | `track(16, {channel:14}); channel(14)` |
+| Phosphor | `phosphor_` | `look({name:"Split geode"})` |
+| MapSimulator | `map_` | `get_status()` |
+
+Daybook shares revision positions and accepts undoable appends. It keeps note
+contents local. Camera, MIDI, file and export permissions stay with the player.
+A page can be embedded without registering a second catalog in the parent.
+See the [Core command API](../../packages/sdk/README.md#waterfallscript-and-webmcp)
+for the schema, transaction and teardown contracts. The simulator uses its own
+scene vocabulary and the same SDK registrar and interpreter.
+
+### Use one client across the running examples
+
+On any standalone example, `window.waterfallAutomation.waterfallScript`
+offers unprefixed commands, `call` and `session`. An embedded desk exposes the
+same connection under `desk.automation.waterfallScript`. Use `commands` to
+discover the host's operations. In a music desk, for example,
+
+```js
+const client = window.waterfallAutomation.waterfallScript
+const session = client.session()
+await session.run('const original = clock().tempo')
+await client.call('set_clock', {tempo: 128})
+const result = await session.run('clock().tempo - original')
+console.log(result.lines, result.value)
+await session.run('clock(original)')
+```
+
+The [phone command list](sdk-examples/controls-script.png) and
+[map console](sdk-examples/mapsimulator-script.png) use the same interpreter.
+A build check requires a single installed copy of each shared module in the
+simulator and every standalone app. The browser tests enumerate the registered
+tools and run `help` for every script command. They reject unknown fields
+and check that scripts update the view, clean up registrations, and leave
+camera and file selection under user control. The Core unit suite checks that
+remote calls cannot see or overwrite local script variables.
+
 ## WaterfallSim as an SDK consumer
 
 Run `npm run test:sdk:studio -- --keep` and change to the printed directory.
 Run `npm run check` for strict typing and `npm run build` to rebuild it.
 Serve `local/` on localhost, for example with
-`python3 -m http.server 5174 --bind 127.0.0.1 --directory local`.
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory local`.
 
 - `index.html` runs the real development shell. The consumer owns the
   [shell](../../src/main.ts), two startup scripts, terrain and designer
   worker entry points, page, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
-  It registers Duet, Signal desk, Daybook and Pad Check in Apps. Search
+  It registers WaterfallMusic, Phosphor, MapSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
   for a title or choose a shortcut. Each tool opens its standalone page
   in a separate window on demand. The normal site omits this registration.
+- [Phosphor](../../examples/phosphor/README.md) opens in `phosphor.html`.
+  Press **Play** to drive the picture from a local track. **Boost** changes
+  Sens0R input independently of playback volume. Try **Split geode** with
+  **Ricochet**, then open **Performance** to inspect the render budget.
 - `duet.html` is a single offline file. The [desktop](../../examples/mixer/desktop.ts)
   is also written to `.cache/sdk/duet.html` in the original checkout. It
-  uses the Studio Apps orb, title bars, folding and resize controls. Select
-  a track’s graph to open Equalizer. History lets you compare changes on
+  uses the Studio Apps orb, title bars, folding and resize controls. The
+  track graphs show the current response. Choose Equalizer in Apps and
+  select a track to edit it. History lets you compare changes on
   either track. Show desktop clears the windows and restores them on a
   second press. Closing Mixer pauses playback and keeps the clips in memory.
   The transport schedules slower EQs earlier so both tracks reach the
@@ -95,7 +182,98 @@ the archive paths. In the checkout each one has one matching TypeScript
 source alias. Studio uses package self-references. The external build
 has no aliases or symlinks to project sources.
 
+## Installing the example SDKs
+
+[Phosphor](../../examples/phosphor/README.md), [MapSimulator](../../examples/map/README.md) and
+[WaterfallMusic](../../examples/mixer/waterfallmusic/README.md) can run
+outside the repository or supply parts to another host. Run
+`npm run test:sdk:studio -- --keep --check --browser`. Open `local/phosphor.html`, `local/map.html`
+or `local/waterfallmusic.html` in the generated folder. The same files
+are also written to `.cache/sdk/` beside their installable archives.
+
+```mermaid
+flowchart TB
+  M[MapSimulator launcher] --> MS["@mapsimulator/sdk"]
+  W[WaterfallMusic launcher] --> WS["@waterfallmusic/sdk"]
+  P[Phosphor launcher] --> PS["@phosphor/sdk"]
+  PS --> H
+  PS --> S
+  PS --> V["Studio · Sens0R, display budgets and video"]
+  D[Duet and Core mixer] --> WS
+  MS --> H["Core · history and controls"]
+  MS --> S["Studio · Apps, desktop, windows and dials"]
+  WS --> H
+  WS --> S
+  WS --> A["Studio · controllers, audio, instruments and effects"]
+  F[WaterfallSim] --> S
+  F --> H
+  F --> A
+```
+
+The consumer contains just the example launchers, page assets and
+installed packages. Its compiler runs without checkout aliases. The
+package build checks every library module against an explicit export.
+Use `@phosphor/sdk/music`, `@mapsimulator/sdk/model` or `@waterfallmusic/sdk/sequence` to work
+without desktop startup. The Core mixer only needs the clip modules,
+Core and Lit. Importing its library leaves the host document alone.
+
+### Reuse an app without its launcher
+
+The [music host](../../examples/mixer/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, sampler, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
+
+```mermaid
+flowchart LR
+  K["Keyboard · MIDI · gamepad"] --> C["KEYBINDINGZ"]
+  C --> P["MusicProject"]
+  E["PX-24M and MIDI Effects"] --> Q["16-track score"]
+  S["WaterfallScript"] --> Q
+  S --> P
+  J["Song Files"] <--> P
+  P <--> Q
+  Q --> M["MIDI Mixer · 16 parts"]
+  M --> N["WF-33 · Sampler"]
+  L["Linked WAVs · 80 Legowelt mappings"] --> B["SampleLibrary · local verification"]
+  B --> N
+  S --> B
+  M --> G["Scheduled velocity gates"]
+  N --> I["Studio mixer inputs"]
+  G --> I
+  A["Clips and native instruments"] --> I
+  I --> O["Inserts · sends · master"]
+  O --> V["SPECTRASCOPE"]
+  O --> W["Playback and WAV export"]
+```
+
+The [map model](../../examples/map/model.ts) owns document edits, validation, routes, placement rules and history. A host can replace the desktop and keep the same map data. The [drawing surface](../../examples/map/surface.ts) owns pointer capture. The [session](../../examples/map/apps.ts) computes unit positions and the desktop schedules repaints while a piece is moving. Replaying a move never writes a second edit.
+
+```mermaid
+flowchart LR
+  A["Atlas · Terrain · Connections"] --> D["Map document"]
+  B["City Designer · Unit Designer"] --> D
+  C["Movement"] --> R["Route planner"]
+  R --> D
+  D <--> H["Core document history"]
+  D --> F["Map Files · JSON"]
+  D --> S["Map surface"]
+  P["Projection"] --> S
+  S --> I["Desktop and PNG"]
+```
+
+### Supply a release
+
+Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk`, `@phosphor/sdk` and `@waterfallmusic/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
+
 ## Example gallery
+
+### Installed desktop applications
+
+| App | Desktop (1280 × 811) | Phone (360 × 780) |
+| --- | --- | --- |
+| WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [Sampler](sdk-examples/waterfallmusic-sampler.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
+| Phosphor | [Flux spiral](sdk-examples/phosphor/desktop-after.jpg) · [Split geode](sdk-examples/phosphor/desktop-geode.jpg) · [Glass loom](sdk-examples/phosphor/desktop-loom.jpg) · [Double helix](sdk-examples/phosphor/desktop-helix.jpg) · [WaterfallScript](sdk-examples/phosphor/desktop-script.jpg) | [Light sculptor](sdk-examples/phosphor/phone-after.jpg) · [WaterfallScript](sdk-examples/phosphor/phone-script.jpg) · [Split geode](sdk-examples/phosphor/phone-geode.jpg) |
+| MapSimulator | [Atlas](sdk-examples/mapsimulator-atlas.png) · [Unit Designer](sdk-examples/mapsimulator-units.png) · [Star chart](sdk-examples/mapsimulator-stars.png) | [Movement](sdk-examples/mapsimulator-phone.png) |
+
+### Core examples and installed host
 
 Compare the first SDK previews with the current examples at the same
 viewport size. Each capture includes the full page. The viewer shows its
@@ -125,10 +303,18 @@ of the viewport width and height. It keeps the interface at full resolution.
    calls and path references fail. The check reads no Git history. The
    default is strict, even if a shortcut already exists on main.
 2. The [host bundler](../../build/host.mjs) rejects relative code imports
-   from the simulator or its libraries, including on watch rebuilds.
+   from the simulator, its libraries and every example folder during
+   initial builds and watch rebuilds.
    Studio can load CSS, WGSL, JSON, WebP, SVG and binary data by file name.
-   Example apps may own their own local code, such as the mixer transport.
-   They reach WaterfallSim through the same public package exports.
+   Example SDKs use package imports even for their own components. Thin
+   launchers consume those same exports. No example may reach into the
+   simulator, another example’s private code or node_modules by path.
+   Examples may inspect their own Lit view. The syntax check rejects
+   direct reads of another element's `shadowRoot` or `renderRoot`.
+   Use typed Lit references and public editor methods instead. The
+   `Desktop.open(id, ready)` callback allows a host to reveal a setting
+   after mounting. Its `current()` guard prevents an older request from
+   taking back focus.
 3. The [Core packer](../../build/sdk.mjs) emits one JS file and declaration
    per entry. Sibling dependencies stay public, subject to the
    [dependency rules](../../build/sdk-boundary.mjs). A control cannot
@@ -137,9 +323,10 @@ of the viewport width and height. It keeps the interface at full resolution.
    product entry points. Every exported code module must be reachable.
    It rejects duplicate paths, wildcard exports and exports of the host or
    a second copy of Core. The [consumer](../../build/sdk-waterfallsim.mjs)
-   installs both archives outside the checkout. It checks every installed
-   export and rejects deep imports. The only project sources outside
-   installed dependencies are the five host files and two graphics demos.
+   installs Core, Studio and both example archives outside the checkout.
+   It checks every installed export and rejects deep imports. TypeScript
+   must see only the five product entry points, the example launchers,
+   the host's Apps registration and files from installed dependencies.
 5. The [PR workflow](../../.github/workflows/sdk.yml) runs the checks and
    the simulator test groups. It type-checks and lints the checkout,
    builds and tests the installed examples,
@@ -181,7 +368,9 @@ WaterfallSim. This preserves other settings, routing and rack order. An
 absent EQ stays out of the rack. The tool rejects A/B scenes, edits that
 change inherited settings on other tracks and existing output paths.
 
-## Implementation plan
+## Original implementation plan
+
+This section records the initial extraction order. For current APIs, install commands and test coverage, use the examples and gates above.
 
 The sections below describe the original sequence and acceptance criteria.
 The working previews above cover parts of multiple stages. Rebuilding the

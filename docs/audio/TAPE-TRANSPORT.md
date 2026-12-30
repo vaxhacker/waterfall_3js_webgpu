@@ -4,6 +4,8 @@ Turn the wheel slowly. You should hear the direction change. Throw it hard and y
 
 This is a listening target. The measurements below can catch particular defects. Only a level-matched listening review can decide whether a sound is pleasant.
 
+For the wider study, start with [wire, tape materials and multitrack recording](TAPE-MEDIA.md). Then try [the head geometry bench and speed experiments](TAPE-PHYSICS.md) or follow a [PDP-11 and VAX drive between records](TAPE-DATA.md).
+
 ## Follow the tape
 
 1. The supply reel pays out tape. The take-up reel collects it. As the radius of a pack changes, its angular speed changes even at constant tape speed. With no slip, angular speed in radians per second equals tape speed divided by pack radius. The motors manage tension and braking. A conventional capstan and pinch roller set the linear speed across the heads. Some transports use a different drive arrangement. [Tape machines and alignment](https://www.soundonsound.com/techniques/analogue-tape-machines) and the [Ampex ATR-100 manual](https://ampex.sufficiently.com/files/Ampex_ATR-100/ATR-100-1-MASTER.pdf#page=19) give useful contrasting examples.

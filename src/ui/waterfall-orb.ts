@@ -1,4 +1,4 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, type PropertyValues } from 'lit'
 import { desktopFor } from '@waterfallsim/studio/scene/desktops'
 import styles from './styles/waterfall-orb.css'
 
@@ -43,11 +43,23 @@ const tile = html`<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false" 
   <path fill="var(--stream)" d="M1 16H4V17H1ZM6 17H12V18H6ZM14 16H18V17H14ZM13 18H16V19H13Z"/>
 </svg>`
 
+/** Image URLs supplied by one desktop. Square themes can use a separate tile. */
+export interface OrbArtwork {
+  readonly glass: string
+  readonly tile?: string
+}
+
 /** A small landscape. Each shadow root owns its gradient IDs. */
 export class WaterfallOrb extends LitElement {
   static override styles = styles
-  static override properties = { finish: { type: String } }
+  static override properties = { finish: { type: String }, artwork: { attribute: false } }
   declare finish?: ReturnType<typeof launcherFinish>
+  declare artwork?: OrbArtwork
+  private failed: string | undefined
+
+  protected override willUpdate(changed: PropertyValues) {
+    if (changed.has('artwork') || changed.has('finish')) this.failed = undefined
+  }
 
   private glow?: Animation
   celebrate() {
@@ -64,7 +76,13 @@ export class WaterfallOrb extends LitElement {
   }
 
   protected override render() {
-    if (this.finish && this.finish !== 'glass') return tile
+    const square = this.finish && this.finish !== 'glass'
+    const url = square ? this.artwork?.tile ?? this.artwork?.glass : this.artwork?.glass
+    if (url && this.failed !== url) {
+      return html`<img alt="" draggable="false" src=${url}
+        @error=${() => { this.failed = url; this.requestUpdate() }}>`
+    }
+    if (square) return tile
     return html`<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
       <defs>
         <clipPath id="glass"><circle cx="48" cy="48" r="45" /></clipPath>

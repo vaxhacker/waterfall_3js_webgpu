@@ -1,15 +1,4 @@
-type Client = Pick<Navigator, 'maxTouchPoints' | 'platform' | 'userAgent'>
-
-/** iPadOS can ask for the desktop site and report a fine pointer when a
- * trackpad is connected. A MacBook trackpad reports no screen contacts. */
-export function appleMobile(client: Client | undefined = globalThis.navigator): boolean {
-  if (!client) return false
-  const { platform, userAgent, maxTouchPoints } = client
-  return (
-    /iPhone|iPad|iPod/i.test(userAgent) ||
-    (maxTouchPoints > 1 && (/^Mac/.test(platform) || /Macintosh/i.test(userAgent)))
-  )
-}
+export { appleMobile } from '@waterfallsim/studio/scene/texture-budget'
 
 const openingKey = 'waterfallsim.graphics-opening'
 const recent = 5 * 60_000

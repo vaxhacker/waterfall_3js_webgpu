@@ -14,16 +14,18 @@ fn metalPower(cosine: f32) -> f32 {
   return sat(.5 * (y - x) / (y + x) * (1. + (z - x * sin2) / (z + x * sin2)));
 }
 
-fn silverLight(n: vec3f, v: vec3f, rough: f32, radiance: vec3f, visibility: f32) -> vec3f {
+// Keep the same lamp reflections on the pool, falling cords and free drops.
+fn silverLight(p: vec3f, n: vec3f, v: vec3f, rough: f32, radiance: vec3f, visibility: f32) -> vec3f {
   let surf = select(-n, n, dot(n, v) > 0.);
   let f = metalPower(dot(surf, v));
   let lit = ggx(surf, v, max(.056, rough), metalPower(1.)) * lightColor() * visibility;
-  return g.quicksilver.z * (radiance * f + min(vec3f(14.), lit));
+  let incident = radiance + fixtureReflection(p, reflect(-v, n), rough);
+  return g.quicksilver.z * (incident * f + min(vec3f(14.), lit));
 }
 
-fn silverBead(n: vec3f, v: vec3f, visibility: f32) -> vec3f {
+fn silverBead(p: vec3f, n: vec3f, v: vec3f, visibility: f32) -> vec3f {
   let rough = g.quicksilver.y;
-  return silverLight(n, v, rough, environment(reflect(-v, n), rough), visibility);
+  return silverLight(p, n, v, rough, environment(reflect(-v, n), rough), visibility);
 }
 
 // The bow is evaluated on individual airborne droplets. A reflected

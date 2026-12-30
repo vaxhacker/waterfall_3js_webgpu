@@ -32,9 +32,10 @@ test('the drum strikes once for every fall of the water', () => {
   }
 })
 
-test('every fall is higher than the one before, and its drum is deeper', () => {
+test('every fall is higher than the one before, with a deeper drum and a later echo', () => {
   for (let i = 1; i < stops.length; i++) {
     assert.ok(stops[i].s.realHeight > stops[i - 1].s.realHeight, stops[i].cue.scene)
+    assert.ok(stops[i].s.audioPredelay > stops[i - 1].s.audioPredelay, stops[i].cue.scene)
     if (stops[i].s.audioRing1Pulses) assert.ok(stops[i].s.audioRing1Pitch < stops[i - 1].s.audioRing1Pitch, stops[i].cue.scene)
   }
 })

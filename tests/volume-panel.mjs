@@ -449,6 +449,30 @@ export async function checkSpeakerTape(fixture, page) {
   const wheel = panel.getByRole('slider', { name: 'Tape position' })
   const app = fixture.locator('studio-window#scrubz')
   const deck = app.getByRole('slider', { name: 'Tape position' })
+  const checkFace = async () => {
+    const face = app.locator('scrubz-studio')
+    const hint = await face.locator('p').boundingBox()
+    const frame = await app.boundingBox()
+    assert.ok(hint.y + hint.height <= frame.y + frame.height, 'gesture hint clipped by the window')
+    const grid = await face.evaluate(el => {
+      const box = name => el.shadowRoot.querySelector(name).getBoundingClientRect()
+      const rows = [...el.shadowRoot.querySelectorAll('label')].map(label => {
+        const dial = label.querySelector('.dial').getBoundingClientRect()
+        const name = label.querySelector('.name').getBoundingClientRect()
+        return [dial.x + dial.width / 2, dial.y + dial.height / 2, name.left, name.right]
+      })
+      return { rows, edges: ['.mechanism', '.dials', '.keys'].map(name => [box(name).left, box(name).right]) }
+    })
+    assert.equal(grid.rows.length, 4)
+    const [first, second] = grid.rows
+    for (const [i, [x, y, left]] of grid.rows.entries()) {
+      assert.ok(Math.abs(y - first[1]) < 1 && Math.abs(x - first[0] - i * (second[0] - first[0])) < 1, JSON.stringify(grid))
+      if (i) assert.ok(left > grid.rows[i - 1][3], 'dial labels overlap')
+    }
+    for (const [left, right] of grid.edges) {
+      assert.ok(Math.abs(left - grid.edges[0][0]) < 1 && Math.abs(right - grid.edges[0][1]) < 1, JSON.stringify(grid))
+    }
+  }
   const capture = async name => {
     if (process.env.PICTURES) await app.screenshot({ path: process.env.PICTURES + '/scrubz-' + name + '.png' })
   }
@@ -506,7 +530,11 @@ export async function checkSpeakerTape(fixture, page) {
     const reel = app.getByRole('button', { name: 'Reel', exact: true })
     assert.equal(await vinyl.getAttribute('aria-pressed'), 'true')
     assert.equal(await deck.getAttribute('aria-valuenow'), replay)
+    await checkFace()
     await capture('replay')
+    await page.setViewportSize({ width: 820, height: 600 })
+    await checkFace()
+    await page.setViewportSize({ width: 1420, height: 810 })
     await reel.click()
     assert.equal(await deck.getAttribute('aria-valuenow'), replay)
     await app.getByRole('button', { name: 'Return to live sound' }).click()
@@ -531,6 +559,7 @@ export async function checkSpeakerTape(fixture, page) {
     }
     await reel.tap()
     await app.getByRole('button', { name: 'Reel', pressed: true }).waitFor()
+    await checkFace()
     await capture('reel-320')
     await vinyl.tap()
     await app.getByRole('button', { name: 'Vinyl', pressed: true }).waitFor()
@@ -553,6 +582,28 @@ export async function checkSpeakerTape(fixture, page) {
     await app.getByRole('button', { name: 'Glide' }).tap()
     await app.getByRole('button', { name: 'Glide', pressed: true }).waitFor()
     assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
+
+    // A new scene starts a fresh tape. The wheel keeps its settings
+    // and Back can remember a new position within the new scene.
+    await deck.press('ArrowLeft')
+    await page.waitForFunction(el => el.position.behind >= .99, await app.locator('tape-jog').elementHandle())
+    await fixture.evaluate(el => el.stepScene(-1))
+    await app.locator('.roller[aria-disabled=true]').waitFor()
+    const back = app.getByRole('button', { name: 'Back to previous tape position' })
+    assert.equal(await back.count(), 0)
+    // The toolbar fixture has no frame loop to signal the end of the fade.
+    await fixture.evaluate(el => el.lab.audio.jog.recordScene())
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    await page.waitForFunction(el => el.position.available > 1.1, await app.locator('tape-jog').elementHandle())
+    await deck.press('ArrowLeft')
+    await page.waitForFunction(el => el.position.behind >= .99, await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
+    await back.click()
+    await page.waitForFunction(el => el.position.behind >= .99, await app.locator('tape-jog').elementHandle())
+    assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
+    assert.equal(await vinyl.getAttribute('aria-pressed'), 'true')
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
 
     // Measure the commands from real pointer drags, before the motor adds
     // momentum or the read head runs into an end of the tape.

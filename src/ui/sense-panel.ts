@@ -21,7 +21,7 @@ const strength = ['Off', 'Light', 'Medium', 'Firm']
 
 export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
   speaker: (useDefault: boolean) => void, speakerStatus: string, port?: number) {
-  const { triggers: hid, effects } = d
+  const { triggers: hid, take: effects } = d
   const target = hid.connected || hid.busy ? d.ports.hidPort : port
   const s = { ...d.program(target).sense }
   const save = () => {
@@ -66,6 +66,11 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
     <div class="sense-grid">
       <section>
         <h3>Motion & touch</h3>
+        ${d.host ? html`
+          ${toggle('motion', 'Gyro control')}
+          ${range('sensitivity', 'Sensitivity', 10, 200, 'Scale the gyroscope response.')}
+          ${select('touch', 'Touchpad', ['Off', 'Effects'])}
+          <small>${d.host.motionHint}</small>` : html`
         ${toggle('motion', 'Gyro aim')}
         ${toggle('bank', 'Tilt to bank in PATHFINDER')}
         ${range('sensitivity', 'Sensitivity', 10, 200, 'Scale gyro aim, tilt and effects.')}
@@ -75,12 +80,12 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
         <small>${s.gyroEffect === 'Off' ? 'Tilt can also control a mixer dial.' :
           s.gyroEffect === 'Filter' ? 'Tilt right to boost the Master high shelf. Tilt left to cut it.' :
           s.gyroEffect === 'Distortion' ? 'Add Tape to Master and tilt right to raise saturation.' :
-          'Send sound to Return B and tilt right to raise its level.'}</small>
+          'Send sound to Return B and tilt right to raise its level.'}</small>`}
       </section>
       <section>
         <h3>Triggers & feedback</h3>
-        ${select('triggers', 'Triggers', Object.keys(modes))}
-        <small>${d.monitor ? 'PATHFINDER owns the triggers in flight.' : modes[s.triggers]}</small>
+        ${d.host ? html`<small>Map both triggers in the gamepad editor.</small>` : html`${select('triggers', 'Triggers', Object.keys(modes))}
+        <small>${d.monitor ? 'PATHFINDER owns the triggers in flight.' : modes[s.triggers]}</small>`}
         <label>Resistance<select aria-label="Trigger resistance" @change=${(e: Event) => {
           s.resistance = (e.currentTarget as HTMLSelectElement).selectedIndex * 2
           hid.setStrength(s.resistance)
@@ -93,8 +98,8 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
           <span role="status">${hid.haptics.status || 'Optional. Requires a four-channel DualSense audio output.'}</span>
         </div>` : nothing}
         ${toggle('beat', 'Pulse on the beat')}
-        ${toggle('lights', 'Scene light bar')}
-        <small>Amber while loading, green when ready and red while recording. Storms can flash the light.</small>
+        ${toggle('lights', d.host ? 'Status light bar' : 'Scene light bar')}
+        ${d.host ? nothing : html`<small>Amber while loading, green when ready and red while recording. Storms can flash the light.</small>`}
       </section>
     </div>
     <section class="take">
@@ -107,7 +112,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
         <button ?disabled=${!taking} @click=${() => effects.stop()}>Stop</button>
         <button ?disabled=${taking || !effects.duration} @click=${() => effects.clear()}>Clear</button>
       </div>
-      <small>Records live effects and Hold routes for this session. Use PATHFINDER to record a camera move.</small>
+      <small>Records live effects and Hold routes for this session. ${d.host ? '' : 'Use PATHFINDER to record a camera move.'}</small>
     </section>
     <div class="connection">
       <button ?disabled=${speakerStatus === 'Choosing…'} @click=${() => speaker(false)}>Choose speaker</button>

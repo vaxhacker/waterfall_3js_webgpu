@@ -205,6 +205,8 @@ export const bank13 = {
   },
   'The House Lights Go Down': {
     ...bare,
+    // Leave an unbroken hem across the gold floor.
+    terrainSeed: 21,
     mist: 0,
     spray: 0,
     region: 'Open highlands',

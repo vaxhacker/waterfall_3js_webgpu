@@ -41,6 +41,7 @@
     section { padding: clamp(1.25rem, 3.5vw, 2.5rem); display: grid; gap: 1.5rem }
     .colors { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .65rem; align-items: center }
     .colors > div { display: grid; gap: .5rem; grid-template-columns: 100% }
+    #script { min-width: 2.75rem }
     #swap { padding: 0; width: 2.75rem; font-size: 1.5rem; border-radius: 50%; margin-bottom: 1.25rem }
     .swatch { position: relative; display: grid; place-items: center; height: 4rem; border-radius: .5rem; box-shadow: inset 0 0 0 1px #191c2122 }
     .swatch input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer }
@@ -62,6 +63,7 @@
     code { font: 1rem/1.6 monospace; user-select: all; overflow-wrap: anywhere }
     small { display: block; min-height: 1.5rem; margin-top: .5rem; text-align: right }
     @media (max-width: 48rem) {
+      header { gap: .5rem }
       .studio { grid-template-columns: 100%; margin: 1rem 0 }
       .pairs { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem }
       .pairs button { flex-direction: column; padding: .4rem 0; border-radius: .7rem; font-size: .8rem; gap: .15rem }

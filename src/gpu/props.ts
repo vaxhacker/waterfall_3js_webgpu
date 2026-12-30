@@ -281,6 +281,12 @@ export const sceneProps: readonly SceneProp[] = propCatalog.map(prop =>
 )
 
 const propNamed = (id: string) => sceneProps.find(prop => prop.id === id)!
+export const pineProp = propNamed('evergreen')
+/** The scene and the specimen window use the same trunk and bough layout. */
+export function drawPines(pass: GPURenderPassEncoder, first: number, count: number, detail: number) {
+  pass.draw(6 * (64 + 8 * 84 * detail), count, (detail - 1) * 16384, first)
+}
+
 /** The passes that a window with its own mushrooms borrows. */
 export const mushroomProp = propNamed('grove'),
   sporeProp = propNamed('spore')
@@ -318,7 +324,7 @@ function plantGrid(
     const level = i === count ? 0 : levelAt(i)
     if (level === previous) continue
     if (previous) {
-      if (pine) pass.draw(6 * (64 + 8 * 84 * previous), i - first, (previous - 1) * 16384, first)
+      if (pine) drawPines(pass, first, i - first, previous)
       else drawGrove(previous, first, i - first)
     }
     first = i

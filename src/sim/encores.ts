@@ -319,7 +319,7 @@ const features: Feature[] = [
   {
     name: 'Dune Builder',
     description: 'Voxel · Sand blocks',
-    note: 'Sand cliffs rise in square steps. Lower the block width to cut finer terraces into the banks.',
+    note: 'Five streams fall below the stepped pyramids. Lower Block width for a finer pattern on the sand.',
     options: {
       audioField: 16,
       audioRoar: 53,
@@ -503,7 +503,7 @@ const features: Feature[] = [
   {
     name: 'Mode 13h',
     description: 'VGA · Low orbit',
-    note: 'A small blue Earth crosses an indexed-color sky. Look for the gray ramp along the falling water.',
+    note: 'Earth hangs above the ice in an indexed-color sky. Look for the gray ramp along the falling water.',
     options: {
       ...soundBeds.digital,
       ...keys('Glass splice', 65, 92, 51),

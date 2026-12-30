@@ -243,7 +243,7 @@ const scenes: { name: string; description: string; note: string; options: Partia
   },
   {
     name: 'Blood Moon',
-    description: 'Lunar eclipse · Scarlet tide',
+    description: 'Ember moon · Scarlet tide',
     note: 'Crimson highlights ripple beneath a darkening moon as the rim light turns around the basin.',
     options: {
       ...soundBeds.orbit,

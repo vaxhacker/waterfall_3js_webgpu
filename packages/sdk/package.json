@@ -123,16 +123,48 @@
       "types": "./types/parameters/dials.d.ts",
       "import": "./parameters/dials.js"
     },
+    "./automation": {
+      "types": "./types/automation.d.ts",
+      "import": "./automation.js"
+    },
+    "./script/runtime": {
+      "types": "./types/script/runtime.d.ts",
+      "import": "./script/runtime.js"
+    },
+    "./webmcp": {
+      "types": "./types/webmcp.d.ts",
+      "import": "./webmcp.js"
+    },
     "./script": {
       "types": "./types/script.d.ts",
       "import": "./script.js"
+    },
+    "./dot-matrix": {
+      "types": "./types/dot-matrix.d.ts",
+      "import": "./dot-matrix.js"
+    },
+    "./dot-matrix/frame": {
+      "types": "./types/dot-matrix/frame.d.ts",
+      "import": "./dot-matrix/frame.js"
+    },
+    "./dot-matrix/controls": {
+      "types": "./types/dot-matrix/controls.d.ts",
+      "import": "./dot-matrix/controls.js"
     }
   },
   "peerDependencies": {
-    "lit": "^3.3.3"
+    "lit": "^3.3.3",
+    "@babel/parser": "^7.28.6",
+    "@babel/types": "^7.29.20"
   },
   "peerDependenciesMeta": {
     "lit": {
+      "optional": true
+    },
+    "@babel/parser": {
+      "optional": true
+    },
+    "@babel/types": {
       "optional": true
     }
   }

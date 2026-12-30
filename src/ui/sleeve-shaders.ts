@@ -73,7 +73,7 @@ uniform sampler2D paper; uniform vec4 near[32]; uniform int nearby;
 uniform float density,unit,spine,edge,gap,clock,glint,scale;
 uniform vec4 liquid,hue,finish,film; // index mirror absorption local | hue spread amount glow | rough ripple light split | strength thickness shimmer spacing
 uniform vec4 band,turn; // width thickness major twist | tilt cos sin, heading cos sin
-uniform float bandPhase;
+uniform float bandPhase; uniform vec2 spikes;
 ${ink}
 int first,count,kind;
 struct Drop{ vec3 c; vec3 ax; float soft; };
@@ -84,10 +84,18 @@ float smin(float a,float b,float q){ if(q<=0.) return min(a,b); float e=max(q-ab
 float strip(vec3 p,Drop d){
   vec3 q=(p-d.c)/d.ax; q.y=-q.y;
   float x=q.x*turn.z-q.z*turn.w,e=q.x*turn.w+q.z*turn.z,y=q.y*turn.x+e*turn.y,z=e*turn.x-q.y*turn.y;
-  float radial=length(vec2(x,z)),off=radial-band.z,a=bandPhase+atan(z,x)*band.w,c=cos(a),s=sin(a);
+  float radial=length(vec2(x,z)),off=radial-band.z,u=radial>1e-7?atan(z,x):0.,a=bandPhase+u*band.w,c=cos(a),s=sin(a);
   float f=c*off+s*y,g=c*y-s*off,ga=f/(band.x*band.x),gb=g/(band.y*band.y),m=sqrt(f*ga+g*gb);
   float gu=band.w*(ga*g-gb*f)/max(1e-4,radial),l=length(vec3(ga,gb,gu)),tube=length(vec2(off,y))-band.x;
-  return max(tube,l>1e-5?(m-1.)*m/l:-band.y)*min(d.ax.x,d.ax.y);
+  float height=0.;
+  if(spikes.x>0. && off>0.){
+    float v=atan(y,off),a=.5*spikes.y*u+(abs(v)>.523598776?1.570796327:0.);
+    float left=max(0.,1.-length(sin(vec2(a,3.*v))));
+    height=spikes.x*left*left;
+  }
+  float gap=l>1e-5?(m-1.-height)*m/l:-band.y;
+  // The cone can be nearer than the smooth core, even in a valley.
+  return max(tube-spikes.x*band.x,gap)*min(d.ax.x,d.ax.y);
 }
 // Same neck profile as dripBody in gpu/drips.wgsl. Sleeve Y points down.
 // A subpixel thread gets a half-pixel radius so it cannot flicker in and out.
@@ -101,7 +109,8 @@ float attached(vec3 p,Drop b,int row){
   float widening=foot*exp(-max(0.,down)/flare)*(1.-t*t);
   float steep=widening/flare+2.*foot*t/max(reach,foot);
   float neck=(across-max(least,mix(lineData.z,lineData.w,t)+widening))/sqrt(1.+steep*steep);
-  neck=max(neck,max(-down,down-reach));
+  if(down<0.) neck=length(vec2(across,down))-max(least,lineData.z+foot);
+  else if(down>reach) neck=length(vec2(max(0.,neck),down-reach));
   vec4 beads=texelFetch(drops,ivec2(4,row),0);
   for(int i=0;i<2;i++){
     vec2 bead=i==0?beads.xy:beads.zw;
@@ -148,7 +157,7 @@ void main(){
     vec2 e=(at-a.c.xy)/a.ax.xy; float r=length(e),w=fwidth(r); alpha=clamp((1.-r)/w,0.,1.); if(alpha<=0.) discard;
     e*=min(1.,.9995/max(r,1e-5)); q=a.c+vec3(e*a.ax.xy,a.ax.z*sqrt(max(0.,1.-dot(e,e)))); m=normalize((q-a.c)/(a.ax*a.ax));
   } else {
-    float low=1e5,tl=0.,ease=kind==2?.7:.9; bool hit=false;
+    float low=1e5,tl=0.,ease=kind==2?.7/(1.+spikes.x*min(6.,.44*spikes.y)):.9; bool hit=false;
     for(int i=0;i<(kind==2?120:80);i++){ float e=map(p+d*t); if(e<low){low=e;tl=t;} if(e<.08){hit=true;break;} t+=max(e*ease,.12); if(t>deep*2.) break; }
     if(!hit){ alpha=1.-low/px; if(alpha<=0.) discard; t=tl; } q=p+d*t; m=slope(q); if(m.z<.02) m=normalize(vec3(m.xy,.02));
   }

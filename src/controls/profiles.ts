@@ -1,4 +1,4 @@
-import { defaults, isCommand, route, shapes, slider, validTarget, type Route, type Routes, type Target } from '@waterfallsim/studio/controls/bindings'
+import { defaults, hostDial, hostTarget, isTrigger, type ControllerTargets, route, shapes, slider, validTarget, type Route, type Routes, type Target } from '@waterfallsim/studio/controls/bindings'
 import { validSource } from '@waterfallsim/sdk/input'
 
 export interface Profile {
@@ -33,23 +33,23 @@ export interface BindingHost {
   show(view: BindingView): Promise<string | undefined>
 }
 
-function readRoute(data: unknown): Route | undefined {
+function readRoute(data: unknown, targets?: ControllerTargets): Route | undefined {
   if (!data || typeof data !== 'object') return
   const { target, amount, shape, attack, release, mode } = data as Route
-  if (typeof target !== 'string' || !validTarget(target) || !shapes.includes(shape) ||
-      !Number.isInteger(amount) || amount < (isCommand(target) ? 1 : 0) || amount > 100 ||
+  if (typeof target !== 'string' || !(targets ? hostTarget(target, targets) : validTarget(target)) || !shapes.includes(shape) ||
+      !Number.isInteger(amount) || amount < (isTrigger(target) ? 1 : 0) || amount > 100 ||
       ![attack, release].every(ms => Number.isInteger(ms) && ms >= 0 && ms <= 4000) ||
-      (mode !== 'Hold' && mode !== 'Adjust')) return
+      (mode !== 'Hold' && mode !== 'Adjust' && mode !== 'Absolute')) return
   return { target, amount, shape, attack, release, mode }
 }
 
-export function readRoutes(data: unknown, legacy: boolean): Routes | undefined {
+export function readRoutes(data: unknown, legacy: boolean, targets?: ControllerTargets): Routes | undefined {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return
   const valid: Routes = {}
   for (const [id, set] of Object.entries(data)) {
     if (!validSource(id)) return
     if (legacy) {
-      if (typeof set !== 'string' || !validTarget(set)) return
+      if (targets || typeof set !== 'string' || !validTarget(set)) return
       // v1 only offered permanent slider edits at full rate.
       valid[id] = [route(set, /^[+-]/.test(set) ? { mode: 'Adjust', amount: 100 } : {})]
       continue
@@ -57,7 +57,7 @@ export function readRoutes(data: unknown, legacy: boolean): Routes | undefined {
     if (!Array.isArray(set) || !set.length) return
     const links: Route[] = []
     for (const item of set) {
-      const link = readRoute(item)
+      const link = readRoute(item, targets)
       if (!link || links.some(current => current.target === link.target)) return
       links.push(link)
     }
@@ -73,7 +73,11 @@ export function sourceId(value: unknown) {
   return value
 }
 
-function targetId(value: unknown): Target {
+function targetId(value: unknown, targets?: ControllerTargets): Target {
+  if (targets) {
+    if (typeof value === 'string' && hostTarget(value, targets)) return value
+    throw Error('Choose a target from the active controller catalog.')
+  }
   if (typeof value !== 'string' || !validTarget(value))
     throw Error('Use a command, motion or signed slider ID such as pause, closer, +spray or -mist.')
   return value
@@ -85,24 +89,24 @@ export function integer(value: unknown, key: string, min: number, max: number) {
   return value
 }
 
-const fields = {
+export const bindingFields = {
   set: ['source', 'target', 'amount', 'shape', 'attack', 'release', 'mode'],
   remove: ['source', 'target'], clear: ['source'], move: ['source', 'to'],
   gamepads: ['enabled', 'deadZone'], reset: [],
 }
-export const actions = Object.keys(fields)
+export const actions = Object.keys(bindingFields)
 export const batchLimit = 64
 
 /** Copy on write. Only the changed groups get new identities, so another
  * open editor can keep its draft when a different input changes. */
-export function editProfile(profile: Profile, edit: unknown): Profile {
+export function editProfile(profile: Profile, edit: unknown, targets?: ControllerTargets & { defaults: Routes }): Profile {
   if (!edit || typeof edit !== 'object' || Array.isArray(edit)) throw Error('Each binding edit needs an action.')
   const data = edit as Record<string, unknown>
   const { action } = data
-  if (typeof action !== 'string' || !Object.hasOwn(fields, action)) throw Error(`Choose an action from ${actions.join(', ')}.`)
-  const keys: readonly string[] = fields[action as keyof typeof fields]
+  if (typeof action !== 'string' || !Object.hasOwn(bindingFields, action)) throw Error(`Choose an action from ${actions.join(', ')}.`)
+  const keys: readonly string[] = bindingFields[action as keyof typeof bindingFields]
   for (const key of Object.keys(data)) if (key !== 'action' && !keys.includes(key)) throw Error(`${action} does not take ${key}.`)
-  if (action === 'reset') return defaultProfile()
+  if (action === 'reset') return targets ? { ...defaultProfile(), routes: { ...targets.defaults } } : defaultProfile()
   const { enabled, deadZone, routes: current } = profile
   if (action === 'gamepads') {
     if (!('enabled' in data || 'deadZone' in data)) throw Error('Supply enabled or deadZone in percent.')
@@ -122,17 +126,17 @@ export function editProfile(profile: Profile, edit: unknown): Profile {
     }
     delete routes[source]
   } else {
-    const target = targetId(data.target)
+    const target = targetId(data.target, targets)
     const old = group.find(link => link.target === target)
     if (action === 'remove') {
       if (!old) throw Error(`${source} has no output to ${target}.`)
       if (group.length === 1) delete routes[source]
       else routes[source] = group.filter(link => link !== old)
     } else {
-      if ('mode' in data && !slider(target)) throw Error('Only sliders have Hold or Adjust mode.')
-      if (isCommand(target) && ('attack' in data || 'release' in data)) throw Error('Commands use a trigger threshold and no attack or release.')
-      const link = readRoute({ ...(old ?? route(target)), ...data })
-      if (!link) throw Error(`Use amount ${isCommand(target) ? 1 : 0}–100%, shape ${shapes.join('/')}, attack and release 0–4000 ms, and mode Hold or Adjust.`)
+      if ('mode' in data && !hostDial(target) && !slider(target)) throw Error('Only sliders have Hold, Adjust or Absolute mode.')
+      if (isTrigger(target) && ('attack' in data || 'release' in data)) throw Error('Commands use a trigger threshold and no attack or release.')
+      const link = readRoute({ ...(old ?? route(target)), ...data }, targets)
+      if (!link) throw Error(`Use amount ${isTrigger(target) ? 1 : 0}–100%, shape ${shapes.join('/')}, attack and release 0–4000 ms, and mode Hold, Adjust or Absolute.`)
       routes[source] = old ? group.map(row => row === old ? link : row) : [...group, link]
     }
   }

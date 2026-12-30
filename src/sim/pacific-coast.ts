@@ -4,7 +4,7 @@ import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 // Lake cliff terrain, pool controls and Shore wash field recording.
 const coast = shoot({
   region: 'Lake cliff', backdrop: 'Open fields', sideJets: 0, basin: 40,
-  audioFieldTake: 2, audioField: 53, audioRoar: 48, audioSpray: 23, audioDrops: 9,
+  audioFieldTake: 3, audioField: 53, audioRoar: 48, audioSpray: 23, audioDrops: 9,
   audioSwell: 39, audioCycle: 9.5, audioRoom: 2, audioResponse: 25,
   foliage: true, grass: 0, cliffTrees: 12, cliffSeeps: 16, cliffCaves: 14,
   drift: 0.08, push: 0.02, panArc: 1.8, tiltArc: 0.6,
