@@ -252,31 +252,10 @@ export function createWorkstation(
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
   if (pads) {
-    // Use the desk's existing thumbnails. No extra artwork fetch or
-    // wallpaper decoding on each pad repaint.
-    const falls = [
-      'Campfire',
-      'Amber gorge',
-      'Havasu Falls',
-      'Waterfall',
-      'Seljalandsfoss',
-      'Dusk',
-      'Victoria Falls',
-      'Ice',
-      'Waterfall',
-      'Lightning',
-      'Jog Falls',
-      'Ice Cathedral',
-      'Velvet Meridian',
-      'Glass Observatory',
-      'Temple of Tides',
-      'The River Stops',
-    ]
-    falls.forEach((name, i) => {
-      const still = pictures[name]
-      const url = typeof still === 'string' ? still : still?.preview
-      if (url) shell.style.setProperty('--legowelt-water-' + i, 'url(' + JSON.stringify(url) + ')')
-    })
+    // One continuous print under the transparent pad faces.
+    const picture = pictures.Seljalandsfoss ?? pictures.Waterfall
+    const still = typeof picture === 'string' ? picture : picture?.preview
+    if (still) shell.style.setProperty('--drumwelt-print', 'url(' + JSON.stringify(still) + ')')
     connectPads(shell, controls.devices.midi, transport, scope.signal)
   }
   // Navigation belongs to the launcher. An open editor may show a status

@@ -10,6 +10,7 @@ import {
 } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
+import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import styles from './pad-view.css'
 
 const tabs = ['Sample', 'Loop', 'Warp', 'Chop', 'Filter', 'Mod', 'Velocity']
@@ -203,7 +204,7 @@ class LegoweltDrum extends LitElement {
         name = this.labels[this.kit]![i]!
       const pressed = this.face.notes.some(h => h.note === n && h.at <= time && h.at + 0.65 > time)
       const key = 'k' + i
-      return html`<button type="button" style=${'--cap:' + colors[i >> 2] + ';--fall:var(--legowelt-water-' + i + ',none)'} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
+      return html`<button type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
         aria-pressed=${String(i === this.pad)} ?data-hit=${pressed}
         @pointerdown=${(e: PointerEvent) => {
           if (e.button !== 0) return
@@ -284,12 +285,12 @@ class LegoweltDrum extends LitElement {
        target.setPointerCapture(e.pointerId)
        move(e)
      }} @pointermove=${move}>
-    ${Array.from({ length: 15 }, (_, j) => svg`<path d=${'M' + 40 * (j + 1) + ' 0V100'} stroke="#263139"/>`)}
+    ${Array.from({ length: 15 }, (_, j) => svg`<path d=${'M' + 40 * (j + 1) + ' 0V100'} class="division"/>`)}
     <rect x=${6.4 * l} width=${6.4 * (r - l)} height="100" fill="currentColor" opacity=".15"/>
     <path d=${waveform(this.tone, 320)} fill="none" stroke="currentColor" stroke-width="1.5"/>
-    <rect width=${6.4 * a} height="100" fill="#0a1115aa"/>
-    <rect x=${6.4 * b} width=${6.4 * (100 - b)} height="100" fill="#0a1115aa"/>
-    ${marks.map((v, j) => svg`<path d=${'M' + 6.4 * v + ' 0V100m0 -99h' + (j === marks.length - 1 ? -8 : 8) + 'v6'} stroke="#eef9eb" stroke-width="2" fill="none"/>`)}
+    <rect width=${6.4 * a} height="100" class="outside"/>
+    <rect x=${6.4 * b} width=${6.4 * (100 - b)} height="100" class="outside"/>
+    ${marks.map((v, j) => svg`<path d=${'M' + 6.4 * v + ' 0V100m0 -99h' + (j === marks.length - 1 ? -8 : 8) + 'v6'} class="marker" stroke-width="2" fill="none"/>`)}
     </svg>`
   }
   private envelope(prefix: string) {
@@ -427,17 +428,18 @@ class LegoweltDrum extends LitElement {
   protected override render() {
     const p = this.p
     const linked = padsFor(this.face.patch, padNote(this.face.patch, this.pad)).filter(i => i !== this.pad)
-    return html`<section style=${'--cap:' + colors[this.pad >> 2] + ';--falls:var(--legowelt-water-' + [10, 6, 11][this.kit] + ',none)'}>
-    <header><strong><i>///</i> LEGOWELT</strong><label>Preset <select aria-label="Preset" @change=${(
-      e: Event,
-    ) => {
-      this.releaseAll()
-      this.last = ''
-      this.playedSlice = undefined
-      this.face.change({ preset: (e.target as HTMLSelectElement).selectedIndex })
-    }}>${this.kits.map((v, i) => html`<option .selected=${this.kit === i}>${v}</option>`)}</select></label>
-     <output>${this.last || 'CH ' + digits(this.face.channel) + '  ·  16 PADS'}</output></header>
-    <div class="layout"><div>${this.pads()}</div>
+    return html`<section style=${'--cap:' + colors[this.pad >> 2]}>
+    <header>
+     <div class="badge"><strong>DRUM<i>WELT</i></strong><span>Digital drum sampler</span></div>
+     <div class="stripe" aria-hidden="true"></div>
+     <label>Preset <select aria-label="Preset" @change=${(e: Event) => {
+       this.releaseAll()
+       this.last = ''
+       this.playedSlice = undefined
+       this.face.change({ preset: (e.target as HTMLSelectElement).selectedIndex })
+     }}>${this.kits.map((v, i) => html`<option .selected=${this.kit === i}>${v}</option>`)}</select></label>
+     <output ?data-live=${!!this.last}>${this.last || 'CH ' + digits(this.face.channel) + '  ·  16 PADS'}</output></header>
+    <div class="layout"><div>${this.pads()}<footer>${waterfallMark}</footer></div>
      <div class="panel"><div class="title"><b>${digits(this.pad + 1)}</b><strong>${this.label}</strong><span>${linked.length ? 'WITH ' + linked.map(i => digits(i + 1)).join(' · ') : ''}</span>
      <span>${Math.round(this.tone.length / 48)} ms</span></div>
      ${this.tuning()}${this.scope()}

@@ -55,9 +55,10 @@ out.disconnect();
 
 For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port.
 
-## Legowelt Pads
+## DRUMWELT
 
-The private listening edition opens on MIDI Mixer strip 4. Select **Ruby Dub**,
+The private listening edition opens on MIDI Mixer strip 4.
+DRUMWELT plays three fixed Legowelt kits. Select **Ruby Dub**,
 **Miami Laser** or **FM Arcade** from **Preset**. Each kit has sixteen fixed
 sounds. By default, notes 36–51 play in order from the lower left, four per row. Play the
 strip's existing MIDI input or strike a pad higher for more velocity. Incoming

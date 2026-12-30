@@ -193,7 +193,7 @@ export function padInstrument(sounds: readonly AudioBuffer[]): Device {
   if (sounds.length !== 48) throw RangeError('Expected 48 pad sounds')
   return {
     id,
-    title: 'Legowelt Pads',
+    title: 'DRUMWELT',
     kind: 'instrument',
     fixedPresets: true,
     rings: true,
