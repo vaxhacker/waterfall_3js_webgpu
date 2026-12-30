@@ -107,6 +107,11 @@ export const soundApps = [
     active: s => s.constellation?.millwheel?.on ? 'Millwheel Meltdown' : '',
   }),
   defineApp({
+    id: 'bentreed', group: 'Sound', element: 'bentreed-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.bentreed?.on ? 'Bent Reed Saloon' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

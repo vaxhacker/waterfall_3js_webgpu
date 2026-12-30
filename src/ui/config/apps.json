@@ -1527,5 +1527,16 @@
     ],
     "use": "Sequence filter cutoff and resonance in two separate rows.",
     "lore": "The old wooden wheel turns two machines at once."
+  },
+  "bentreed": {
+    "words": "waterfall effect draw quiet loud parts waveform distort",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "effect",
+      "bentreed"
+    ],
+    "use": "Draw how quiet and loud parts of a waveform distort.",
+    "lore": "A bent reed still knows how to sing."
   }
 }
