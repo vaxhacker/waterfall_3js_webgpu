@@ -12,12 +12,16 @@ const hint = find('#hint')
 const unfiltered = new GamepadSampler()
 const sampler = new GamepadSampler()
 const keys = new Set<string>()
+const virtualMessages = {
+  drift: 'Simulated drift · The stick rests 12% to the right.',
+  script: 'Virtual stick · WaterfallScript',
+  drag: 'Virtual stick · Release to return to center.',
+}
 let live = false
 let frame = 0
 let step = 0
 let pointer: number | undefined
-let virtual: PadSnapshot | undefined
-let scripted = false
+let virtual: { source: keyof typeof virtualMessages; reading: PadSnapshot } | undefined
 let device = ''
 let measurement: { start: number; peak: number } | undefined
 
@@ -122,11 +126,11 @@ drift.onclick = () => {
     drift.disabled = true
     hint.textContent = 'Measuring for 2 seconds. Leave the stick at rest.'
   } else {
-    const running = !!virtual && pointer === undefined
+    const running = virtual?.source === 'drift'
     stop()
     if (running) return show([], 'Drift test stopped.')
     sampler.sample([pad(0, 0, false)])
-    virtual = pad(0.12, 0, false)
+    virtual = { source: 'drift', reading: pad(0.12, 0, false) }
     drift.textContent = 'Stop test'
     hint.textContent = 'Move the slider below 12% to let the drift through.'
     showVirtual()
@@ -143,7 +147,6 @@ function stop() {
   if (pointer !== undefined && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer)
   pointer = undefined
   virtual = undefined
-  scripted = false
   resetDrift()
   cancelAnimationFrame(frame)
   sampler.reset()
@@ -191,15 +194,7 @@ function pad(x: number, y: number, pressed: boolean): PadSnapshot {
 
 // Mouse and touch follow the same connection path as the keyboard and demo.
 function showVirtual() {
-  if (virtual)
-    show(
-      [virtual],
-      scripted
-        ? 'Virtual stick · WaterfallScript'
-        : pointer === undefined
-          ? 'Simulated drift · The stick rests 12% to the right.'
-          : 'Virtual stick · Release to return to center.',
-    )
+  if (virtual) show([virtual.reading], virtualMessages[virtual.source])
 }
 
 function drag(event: PointerEvent) {
@@ -208,7 +203,7 @@ function drag(event: PointerEvent) {
   if (!matrix) return
   const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
   const scale = Math.max(50, Math.hypot(point.x, point.y))
-  virtual = pad(point.x / scale, point.y / scale, false)
+  virtual = { source: 'drag', reading: pad(point.x / scale, point.y / scale, false) }
   showVirtual()
 }
 stick.onpointerdown = event => {
@@ -248,12 +243,13 @@ function keyboard(event: KeyboardEvent) {
   const source = event.type === 'keyup' ? 'key:' + event.key.toLowerCase() : keySource(event)
   if (live || !source || !(source.startsWith('key:arrow') || source === 'key: ')) return
   if (event.type === 'keydown') {
-    if (
-      event.repeat ||
-      event.target === zone ||
-      (source === 'key: ' && event.target instanceof HTMLButtonElement)
-    )
+    const path = event.composedPath()
+    if (path.includes(zone) || path.some(node => node instanceof HTMLDialogElement)) return
+    if (source === 'key: ' && path[0] instanceof HTMLButtonElement) return
+    if (event.repeat) {
+      if (keys.has(source)) event.preventDefault()
       return
+    }
     if (!keys.size) {
       stop()
       sampler.sample([pad(0, 0, false)])
@@ -321,8 +317,7 @@ export const automation = appAutomation({
       ({ x, y, pressed }) => {
         stop()
         sampler.sample([pad(0, 0, false)])
-        scripted = true
-        virtual = pad(Number(x), Number(y), pressed === true)
+        virtual = { source: 'script', reading: pad(Number(x), Number(y), pressed === true) }
         showVirtual()
         return { active: Object.fromEntries(sampler.levels) }
       },
