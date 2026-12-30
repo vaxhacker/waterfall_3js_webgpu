@@ -56,7 +56,12 @@ export const mineralFiles = minerals.map(({ rock, patches }): MineralLayer[] => 
 const firstMineral = hempIndex + 1
 const gorgeIndex = firstMineral + minerals.length
 const cliffIndex = gorgeIndex + 1
-export const needsCliffMap = (s: Settings) => lakeLand(s) && (s.cliffGrain > 0 || s.cliffLichen > 0)
+// bankLook leaves scanned minerals and detailed glacial ice untouched.
+export function needsCliffMap(s: Settings) {
+  if (!lakeLand(s) || (s.cliffGrain <= 0 && s.cliffLichen <= 0) || mineralIndex(s.bed) >= 0) return false
+  return s.bed !== 'Glacial ice' || (s.look !== 'Photorealistic' && s.look !== 'Ultra photorealistic')
+}
+
 export function mineralIndex(bed: Settings['bed']) {
   return minerals.findIndex(entry => entry.bed === bed)
 }
