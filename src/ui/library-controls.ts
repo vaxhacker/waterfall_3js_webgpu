@@ -4,29 +4,47 @@ import { tagKey } from '@waterfallsim/studio/scene/library-search'
 import { mostStars } from '@waterfallsim/studio/scene/star-ratings'
 import { icon } from '@waterfallsim/studio/ui/icons'
 
+/** Choices that storage refused, by key. They stay until the document closes
+ * and are written along with the next choice that gets through. */
+const refused = new Map<string, ReadonlyMap<string, boolean>>()
+
 /** The storage key and validation belong to each catalog. A failed read or
  * a read-only browser must never prevent the local controls from working. */
 export function loadStars<Id extends string>(key: string, decode: (data: string | null) => Set<Id>) {
+  let saved: Set<Id>
   try {
-    return decode(localStorage.getItem(key))
+    saved = decode(localStorage.getItem(key))
   } catch {
-    return new Set<Id>()
+    saved = new Set<Id>()
   }
+  for (const [id, on] of refused.get(key) ?? []) {
+    if (on) saved.add(id as Id)
+    else saved.delete(id as Id)
+  }
+  return saved
+}
+
+/** Apply the intended changes to the latest list from every tab. */
+function storeStars(key: string, changes: ReadonlyMap<string, boolean>, aliases?: ReadonlyMap<string, string>) {
+  const stored = choiceIds(localStorage.getItem(key), aliases)
+  for (const [id, on] of changes) {
+    if (on) stored.add(id)
+    else stored.delete(id)
+  }
+  const text = JSON.stringify([...stored])
+  localStorage.setItem(key, text)
+  refused.delete(key)
+  return text
 }
 
 export function toggleStar<Id extends string>(
   key: string, saved: ReadonlySet<Id>, id: Id, decode: (data: string | null) => Set<Id>, aliases?: ReadonlyMap<string, Id>,
 ) {
+  const changes = new Map(refused.get(key)).set(id, !saved.has(id))
   try {
-    // Apply the button's intended change to the latest list from every tab.
-    const stored = choiceIds(localStorage.getItem(key), aliases)
-    if (saved.has(id)) stored.delete(id)
-    else stored.add(id)
-    const text = JSON.stringify([...stored])
-    localStorage.setItem(key, text)
-    return decode(text)
+    return decode(storeStars(key, changes, aliases))
   } catch {
-    // Keep the temporary set until the document closes.
+    refused.set(key, changes)
     return toggleChoice(saved, id)
   }
 }
@@ -34,9 +52,9 @@ export function toggleStar<Id extends string>(
 /** Add several at once, from a shared list. False if nothing could be saved. */
 export function addStars(key: string, ids: Iterable<string>, aliases?: ReadonlyMap<string, string>) {
   try {
-    const stored = choiceIds(localStorage.getItem(key), aliases)
-    for (const id of ids) stored.add(id)
-    localStorage.setItem(key, JSON.stringify([...stored]))
+    const changes = new Map(refused.get(key))
+    for (const id of ids) changes.set(id, true)
+    storeStars(key, changes, aliases)
     return true
   } catch {
     return false

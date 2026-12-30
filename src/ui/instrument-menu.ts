@@ -283,7 +283,7 @@ export class InstrumentMenu extends LitElement {
     const launches = key === recentKey || key === null
     if (favorites) this.stars = loadStars(storageKey, savedApps)
     const previous = this.recent
-    if (launches) this.recent = loadStars(recentKey, savedApps)
+    if (launches) this.recent = new Set([...this.launched, ...loadStars(recentKey, savedApps)])
     if (!this.expanded || !((favorites && this.starred) || (launches && this.order === 'Recent first'))) return
     const id = this.results.ids[this.current]
     this.results = this.find()
@@ -361,14 +361,18 @@ export class InstrumentMenu extends LitElement {
     const opened = [...now].filter((id) => !before.has(id))
     if (opened.length) this.opened(...opened)
   }
+  /** Launches that storage has refused so far, latest first. */
+  private launched: AppId[] = []
   private opened(...ids: AppId[]) {
+    this.launched = [...new Set([...ids, ...this.launched])]
     try {
       const stored = choiceIds(localStorage.getItem(recentKey))
-      const text = JSON.stringify([...new Set([...ids, ...stored])])
+      const text = JSON.stringify([...new Set([...this.launched, ...stored])])
       localStorage.setItem(recentKey, text)
       this.recent = savedApps(text)
+      this.launched = []
     } catch {
-      this.recent = new Set([...ids, ...this.recent])
+      this.recent = new Set([...this.launched, ...this.recent])
     }
   }
   private readonly activity = new Map<AppId, string>()

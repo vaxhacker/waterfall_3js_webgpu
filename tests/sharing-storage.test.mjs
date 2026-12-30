@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { SharePanel } from './src/ui/share-panel'
+      export { CommunityPanel } from './src/ui/community-panel'
       export { keepFollow, keepTours } from './src/ui/tours'
       export { defaults, preset, presets } from './src/sim/settings'
       export { CameraRig } from './src/sim/camera'
@@ -43,7 +44,7 @@ const { outputFiles } = await build({
     class ResizeObserver { observe() {} disconnect() {} }
     const addEventListener = window.addEventListener.bind(window)
     const customElements = { define() {} }
-    const location = { protocol: 'file:' }
+    const location = { protocol: 'file:', pathname: '/', origin: 'https://test.invalid' }
   ` },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text + '\n//# sourceURL=sharing.mjs').toString('base64'))
@@ -171,6 +172,61 @@ test('read-only browser storage keeps favorites and recent launches usable in me
   assert.deepEqual([...menu.recent], ['agate', 'lens'])
   assert.deepEqual([...menu.stars], ['agate'])
   assert.equal(store.size, 0)
+})
+
+test('favorites and launches made while storage was full are saved with the next one', t => {
+  const store = memory(t)
+  const write = localStorage.setItem, full = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  const recent = 'waterfallsim.app-recent.v1', favorites = 'waterfallsim.app-stars.v1'
+  const read = key => JSON.parse(store.get(key))
+  const menu = new m.InstrumentMenu()
+  menu.focusSearch = () => {}
+  for (const id of ['speed', 'agate']) menu.favorite(id)
+  menu.opened('speed')
+  localStorage.setItem = full
+  menu.opened('lens')
+  menu.favorite('lens')
+  menu.favorite('speed')
+  // Another tab clears one and adds one in the meantime.
+  store.set(favorites, JSON.stringify(['speed', 'mixer']))
+  store.set(recent, JSON.stringify(['mixer', 'speed']))
+  for (const key of [favorites, recent]) menu.libraryChanged({ key })
+  assert.deepEqual([...menu.stars].sort(), ['lens', 'mixer'])
+  assert.deepEqual([...menu.recent], ['lens', 'mixer', 'speed'])
+  assert.deepEqual([...new m.InstrumentMenu().stars].sort(), ['lens', 'mixer'], 'a second menu shows the same')
+  localStorage.setItem = write
+  menu.opened('agate')
+  menu.favorite('bash')
+  assert.deepEqual(read(recent), ['agate', 'lens', 'mixer', 'speed'])
+  assert.deepEqual([...menu.recent], read(recent))
+  assert.deepEqual(read(favorites).sort(), ['bash', 'lens', 'mixer'])
+  assert.deepEqual([...menu.stars].sort(), ['bash', 'lens', 'mixer'])
+  // Once saved, another tab decides again.
+  store.set(favorites, '["bash"]')
+  menu.favorite('agate')
+  assert.deepEqual(read(favorites), ['bash', 'agate'])
+  localStorage.setItem = full
+  menu.favorite('bash')
+  localStorage.setItem = write
+  assert.ok(m.addStars(favorites, ['bash']))
+  assert.deepEqual(read(favorites).sort(), ['agate', 'bash'], 'a shared list added later wins')
+})
+
+test('a slower Share copy cannot replace a scene link copied in Community', async t => {
+  const writes = [], had = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async text => { writes.push(text) } } } })
+  t.after(() => Object.defineProperty(globalThis, 'navigator', had))
+  const settle = () => new Promise(setImmediate)
+  const panel = new m.SharePanel(), community = new m.CommunityPanel()
+  let finish
+  panel.url = new Promise(resolve => { finish = resolve })
+  const slow = panel.copyLink()
+  community.copy('abc')
+  await settle()
+  finish('old link')
+  await slow
+  assert.deepEqual(writes, ['https://test.invalid/#community=abc'])
+  assert.equal(community.notice, 'Scene link copied.')
 })
 
 test('older catalogs keep unknown favorites on disk while removing renamed scenes by their current name', t => {

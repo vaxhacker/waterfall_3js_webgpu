@@ -9,6 +9,7 @@ import { publicScene, readPublicScene } from '@waterfallsim/studio/scene/communi
 import { SharingError, type SharedScene } from '@waterfallsim/studio/scene/shared-document'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { beginCopy } from '@waterfallsim/studio/ui/clipboard'
 import { saveJSON } from '@waterfallsim/studio/ui/json-files'
 import { counted } from '@waterfallsim/studio/ui/sharing-text'
 import { average, list, getScene, publish, unpublish, canRemove, count, failure, offlineMessage, totals,
@@ -211,14 +212,14 @@ export class CommunityPanel extends LitElement {
   private copy(id: string) {
     const url = new URL(location.pathname, location.origin)
     url.hash = 'community=' + id
-    const current = this.sequence
+    const current = this.sequence, latest = beginCopy()
     this.clear()
     void (async () => {
       try {
         await navigator.clipboard.writeText(url.href)
-        if (current === this.sequence) this.notice = 'Scene link copied.'
+        if (current === this.sequence && latest()) this.notice = 'Scene link copied.'
       } catch {
-        if (current === this.sequence) this.manual = url.href
+        if (current === this.sequence && latest()) this.manual = url.href
       }
       this.requestUpdate()
     })()
