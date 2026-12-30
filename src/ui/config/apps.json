@@ -1472,5 +1472,16 @@
     ],
     "use": "Draw separate patterns for what enters a delay and which echoes get out.",
     "lore": "The ticket booth and exit gate keep their own hours."
+  },
+  "shoal": {
+    "words": "waterfall effect move wave across fixed filter bands freeze favorite color",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "effect",
+      "shoal"
+    ],
+    "use": "Move a wave across fixed filter bands and freeze it on a favorite color.",
+    "lore": "A shoal changes color as it passes under a wave."
   }
 }

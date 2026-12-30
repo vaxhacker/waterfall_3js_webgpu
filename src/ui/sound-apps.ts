@@ -82,6 +82,11 @@ export const soundApps = [
     active: s => s.constellation?.spillway?.on ? 'Spillway Drive-In' : '',
   }),
   defineApp({
+    id: 'shoal', group: 'Sound', element: 'shoal-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.shoal?.on ? 'Shoal Patrol' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
