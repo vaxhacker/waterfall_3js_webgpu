@@ -1,3 +1,4 @@
+import { once } from '@waterfallsim/studio/scene/once'
 import type { LandPart } from '@waterfallsim/studio/scene/land-parts'
 import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
 import { xmasPasses } from '@waterfallsim/studio/graphics/christmas/passes'
@@ -74,6 +75,15 @@ export const firstParts = {
 export type FirstPass = keyof typeof firstParts
 export const firstPasses = Object.keys(firstParts) as FirstPass[]
 export type OpeningDetails = Record<FirstPass, boolean>
+
+// The first water pipeline can start compiling while JavaScript assembles
+// the scenery. Variants keep the exact descriptor used by the base pass.
+function corePasses<K extends string>(recipes: Record<K, () => GPURenderPipelineDescriptor>) {
+  const passes = {} as Record<K, GPURenderPipelineDescriptor>
+  for (const key of Object.keys(recipes) as K[])
+    Object.defineProperty(passes, key, { enumerable: true, get: once(recipes[key]) })
+  return passes
+}
 
 /**
  * Build the shared descriptors in startup order. Optional passes stay as
@@ -207,11 +217,13 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       blend: item.transparent ? 'over' : undefined,
     })
   const drawing = (output: GPUTextureFormat) => post('finish', { extra: finish, output, drawing: true })
-  const rayGridSpec: GPUComputePipelineDescriptor = {
-    label: 'Refracting surface',
-    layout: 'auto',
-    compute: { module: surface.module('prepareRays'), entryPoint: 'prepareRays' },
-  }
+  const rayGridSpec = once(
+    (): GPUComputePipelineDescriptor => ({
+      label: 'Refracting surface',
+      layout: 'auto',
+      compute: { module: surface.module('prepareRays'), entryPoint: 'prepareRays' },
+    }),
+  )
   // A pass with one public name is available both as a lazy property
   // on the library and as a warm-up hint with exactly the same recipe.
   const named = {
@@ -694,42 +706,48 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
   }
   // Queue the large water and bank shaders first. Build exactly the same
   // descriptors for asynchronous startup and immediate offscreen rendering.
-  const core = {
-    pool: descriptor(surface, 'poolVS', 'poolFS', {
-      frame: poolFrame,
-      without: initial('pool', 'stain', 'lake'),
-      extra: water,
-    }),
-    rocks: descriptor(env, 'rockVS', 'rockFS', {
-      without: initial('rocks', ...everyPart),
-      flooding: false,
-      buffers: [geo],
-      depth: 'write',
-      extra: bankPhase,
-    }),
-    spray: descriptor(drops, 'sprayVS', 'particleFS', {
-      without: initial('spray'),
-      depth: 'read',
-      blend: 'over',
-      extra: airDepth,
-    }),
-    sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read', extra: panorama }),
-    output: post('finish', { drawing: false, extra: finish, output: format }),
-    captureSky: descriptor(env, 'quad', 'captureSky', {
-      frame: skyFrame,
-      without: initial('captureSky'),
-      extra: panorama,
-    }),
-    scanned: descriptor(env, 'scanVS', 'scanFS', {
-      without: initial('scanned'),
-      flooding: false,
-      buffers: [geo, instanceLayout],
-      depth: 'write',
-      extra: bankPhase,
-    }),
-    filterSky: descriptor(env, 'quad', 'filterSky', { frame: skyFrame, extra: panorama }),
-    bloom: post('bloomFS', { extra: poolCover }),
-  }
+  const core = corePasses({
+    pool: () =>
+      descriptor(surface, 'poolVS', 'poolFS', {
+        frame: poolFrame,
+        without: initial('pool', 'stain', 'lake'),
+        extra: water,
+      }),
+    rocks: () =>
+      descriptor(env, 'rockVS', 'rockFS', {
+        without: initial('rocks', ...everyPart),
+        flooding: false,
+        buffers: [geo],
+        depth: 'write',
+        extra: bankPhase,
+      }),
+    spray: () =>
+      descriptor(drops, 'sprayVS', 'particleFS', {
+        without: initial('spray'),
+        depth: 'read',
+        blend: 'over',
+        extra: airDepth,
+      }),
+    sky: () =>
+      descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read', extra: panorama }),
+    output: () => post('finish', { drawing: false, extra: finish, output: format }),
+    captureSky: () =>
+      descriptor(env, 'quad', 'captureSky', {
+        frame: skyFrame,
+        without: initial('captureSky'),
+        extra: panorama,
+      }),
+    scanned: () =>
+      descriptor(env, 'scanVS', 'scanFS', {
+        without: initial('scanned'),
+        flooding: false,
+        buffers: [geo, instanceLayout],
+        depth: 'write',
+        extra: bankPhase,
+      }),
+    filterSky: () => descriptor(env, 'quad', 'filterSky', { frame: skyFrame, extra: panorama }),
+    bloom: () => post('bloomFS', { extra: poolCover }),
+  })
   /** Restore optional code for a variant while retaining its layouts and render state. */
   function withFeatures(
     { fragment, ...spec }: GPURenderPipelineDescriptor,
@@ -810,7 +828,9 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     boilingSpec,
     propDescriptor,
     drawing,
-    rayGridSpec,
+    get rayGridSpec() {
+      return rayGridSpec()
+    },
     mist,
     boilingMist,
     strandSteps,

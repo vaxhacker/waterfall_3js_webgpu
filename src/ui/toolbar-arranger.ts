@@ -26,7 +26,7 @@ export class ToolbarArranger extends LitElement {
   declare config: ToolbarConfig | undefined
   declare current: ToolbarLayout | undefined
   declare private selection: ArrangementTarget | undefined
-  private targets: readonly ArrangementTarget[] = []
+  private targets: readonly ArrangementTarget[] | undefined
   private readonly popup = createRef<HTMLDivElement>()
 
   async show(targets: readonly ArrangementTarget[]) {
@@ -47,7 +47,7 @@ export class ToolbarArranger extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this.targets = []
+    this.targets = undefined
     this.selection = undefined
   }
 
@@ -63,6 +63,8 @@ export class ToolbarArranger extends LitElement {
   }
 
   protected override render() {
+    // The picker and its layout diagrams are only needed after the first open.
+    if (!this.targets) return nothing
     const current = this.selection
     const side = (edge: Edge) => html`<button aria-label=${'Dock ' + edge} title=${'Dock ' + edge}
       @click=${() => { this.close(); current?.dock(edge) }}>
@@ -75,7 +77,7 @@ export class ToolbarArranger extends LitElement {
       ${this.config ? html`<toolbar-layouts .config=${this.config} .current=${this.current}></toolbar-layouts>` : nothing}
       <strong>Move one control</strong>
       <select aria-label="Control to move" @change=${(event: Event) => {
-        this.selection = this.targets[(event.currentTarget as HTMLSelectElement).selectedIndex - 1]
+        this.selection = this.targets?.[(event.currentTarget as HTMLSelectElement).selectedIndex - 1]
       }}>
         <option ?selected=${!current}>Apps orb</option>
         ${this.targets.map(bar => html`<option ?selected=${bar === current}>${bar.name}</option>`)}

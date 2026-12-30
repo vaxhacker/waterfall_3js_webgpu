@@ -2,6 +2,7 @@ import { reliefMask, reliefOrder, reliefSources, reliefZoom } from '@waterfallsi
 import { horizons, type Settings } from '@waterfallsim/studio/scene/settings'
 import { materialSides, type MaterialSide } from '@waterfallsim/studio/scene/texture-budget'
 import { compactGalaxy, compactLayers, galaxy, layers } from '@waterfallsim/studio/graphics/material-files'
+import { takeStarter } from '@waterfallsim/studio/graphics/first-device'
 import type { Cinematic, Geology } from '@waterfallsim/studio/scene/geometry-detail'
 import redCliff from '../materials/geology/rock_face.webp'
 import slabs from '../materials/geology/rock_face_04.webp'
@@ -86,7 +87,15 @@ export function streamedMaps(maps: GPUTexture) {
 async function decode(src: string, side = 0, patch?: Patch) {
   // Browsers decode a file off the page thread. createImageBitmap(<img>)
   // decodes a second time on that thread, which stops the page.
-  const file = await (await fetch(src, { priority: 'low', signal: AbortSignal.timeout(15_000) })).blob()
+  if (src.startsWith('offline-material/')) {
+    const data = document.getElementById(src)?.textContent
+    if (!data?.startsWith('data:image/webp;base64,')) throw Error('Missing texture ' + src)
+    src = data
+  }
+  const early = src === starter ? takeStarter(src) : undefined
+  const file = early
+    ? await early
+    : await (await fetch(src, { priority: 'low', signal: AbortSignal.timeout(15_000) })).blob()
   const bitmapOf = (options: ImageBitmapOptions) =>
     patch
       ? createImageBitmap(file, patch.x, patch.y, patch.side, patch.side, options)

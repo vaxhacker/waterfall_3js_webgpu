@@ -1,4 +1,4 @@
-import { html, nothing } from 'lit'
+import { html, nothing, render } from 'lit'
 import { ref } from 'lit/directives/ref.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { arrowStep, PressDrag } from '@waterfallsim/studio/ui/press-drag'
@@ -234,16 +234,19 @@ export class DockBar {
     this.save(this.moveTo(left + step[0] * 8, top - step[1] * 8, along ? edge : undefined))
   }
 
-  private readonly menu = (e: MouseEvent) => {
+  private menu(e: MouseEvent, edit?: () => void) {
     if (e.detail && this.moved) return
     const grip = e.currentTarget as HTMLElement
     const menu = grip.nextElementSibling as HTMLElement
     if (menu.matches(':popover-open')) return menu.hidePopover()
+    // Keep the grip available at startup. Build its commands synchronously
+    // on demand, before the popover is measured or focused.
+    render(this.commands(edit), menu)
     menu.showPopover()
     const box = grip.getBoundingClientRect()
-    menu.style.left = clamp(box.left + box.width / 2 - menu.offsetWidth / 2, innerWidth - menu.offsetWidth) + 'px'
-    menu.style.top = clamp(box.bottom + menu.offsetHeight < innerHeight ? box.bottom : box.top - menu.offsetHeight,
-      innerHeight - menu.offsetHeight) + 'px'
+    const width = menu.offsetWidth, height = menu.offsetHeight
+    menu.style.left = clamp(box.left + box.width / 2 - width / 2, innerWidth - width) + 'px'
+    menu.style.top = clamp(box.bottom + height < innerHeight ? box.bottom : box.top - height, innerHeight - height) + 'px'
     if (!e.detail) menu.querySelector('button')?.focus()
   }
 
@@ -261,18 +264,20 @@ export class DockBar {
     return html`<button type="button" class="dock-grip" aria-label=${label} aria-haspopup="dialog" data-count=${count || nothing}
       title=${label + ' · ' + hint} aria-description=${hint} ${ref(this.bind)}
       @pointerdown=${this.start}
-      @click=${this.menu} @keydown=${inputDispatcher.focused(this.keys)}></button>
+      @click=${(e: MouseEvent) => this.menu(e, edit)} @keydown=${inputDispatcher.focused(this.keys)}></button>
       <div class="dock-menu glass" role="dialog" aria-label=${this.name + ' position'} popover="auto"
-        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => e.stopPropagation())}>
-        <strong>${this.name}</strong>
-        ${this.restore ? nothing : html`<div>${edges.map(edge => html`<button type="button"
-          aria-label=${'Dock ' + edge} title=${'Dock ' + edge} @click=${(e: MouseEvent) => this.choose(e, edge)}>
-          ${icon(edge === 'top' ? 'up' : edge === 'bottom' ? 'down' : edge, 18)}</button>`)}</div>`}
-        <button type="button" @click=${(e: MouseEvent) => this.choose(e)}>Reset position</button>
-        ${edit ? html`<button type="button" class="edit-bar" @click=${(e: MouseEvent) => {
-          (e.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')!.hidePopover()
-          edit()
-        }}>${icon('plus', 15)} Customize bar</button>` : nothing}
-      </div>`
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => e.stopPropagation())}></div>`
+  }
+
+  private commands(edit?: () => void) {
+    return html`<strong>${this.name}</strong>
+      ${this.restore ? nothing : html`<div>${edges.map(edge => html`<button type="button"
+        aria-label=${'Dock ' + edge} title=${'Dock ' + edge} @click=${(e: MouseEvent) => this.choose(e, edge)}>
+        ${icon(edge === 'top' ? 'up' : edge === 'bottom' ? 'down' : edge, 18)}</button>`)}</div>`}
+      <button type="button" @click=${(e: MouseEvent) => this.choose(e)}>Reset position</button>
+      ${edit ? html`<button type="button" class="edit-bar" @click=${(e: MouseEvent) => {
+        (e.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')!.hidePopover()
+        edit()
+      }}>${icon('plus', 15)} Customize bar</button>` : nothing}`
   }
 }

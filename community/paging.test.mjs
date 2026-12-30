@@ -1,16 +1,44 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test as nodeTest } from 'node:test'
 import { deflateSync } from 'node:zlib'
+import { transform } from 'esbuild'
 import { handle } from './worker.mjs'
 
 const test = isBuiltin('node:sqlite') ? nodeTest : nodeTest.skip
 const origin = 'http://127.0.0.1:5197'
 const id = n => 'pub-00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 const receipt = n => n.toString(16).padStart(64, '0')
+
+nodeTest('leaving a Community view cancels its page, preview and totals without cancelling the next view', async () => {
+  const source = readFileSync(new URL('../src/ui/community-client.ts', import.meta.url), 'utf8')
+  const { code } = await transform(source, { loader: 'ts', format: 'esm' })
+  const page = `
+    const globalThis = { document: { querySelector: () => ({ content: '/v1' }) } }
+    export const calls = []
+    const fetch = (url, { signal }) => new Promise((resolve, reject) => {
+      calls.push({ url, resolve: () => resolve(Response.json([])) })
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    })
+  `
+  const client = await import('data:text/javascript;base64,' + Buffer.from(page + code).toString('base64'))
+  const visit = new AbortController()
+  const page2 = client.list('new', { id: id(1), created_ms: 123 }, visit.signal)
+  const preview = client.getScene(id(1), visit.signal)
+  const totals = client.totals([id(1)], visit.signal)
+  const next = client.list('top', undefined, new AbortController().signal)
+  assert.deepEqual(client.calls.map(call => call.url), [
+    '/v1/presets?sort=new&after=123&id=' + id(1), '/v1/presets/' + id(1),
+    '/v1/stats?ids=' + id(1), '/v1/presets?sort=top',
+  ])
+  visit.abort()
+  client.calls.at(-1).resolve()
+  await Promise.all([page2, preview, totals].map(value => assert.rejects(value, { name: 'AbortError' })))
+  assert.deepEqual(await next, [])
+})
 
 async function fixture(t) {
   const { openDatabase } = await import('./local-db.mjs')

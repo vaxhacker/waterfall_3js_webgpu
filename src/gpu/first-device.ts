@@ -2,8 +2,8 @@ import { appleMobile, handheldScreen, softwareAdapter } from '@waterfallsim/stud
 export { handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
 import type { startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
-// The hosted build can acquire its single GPU device while the script is in
-// flight. Offline, dev, and restrictive CSP pages take the same path in Lab.
+// Acquire one device while the hosted script downloads or the standalone
+// page parses its archives. Lab can also start without the early loader.
 type Plan = ReturnType<typeof startPlan>
 interface Graphics {
   adapter: GPUAdapter
@@ -12,6 +12,7 @@ interface Graphics {
 interface Pending {
   graphics?: Promise<Graphics>
   terrain?: Worker
+  starter?: { url: string; file: Promise<Blob>; controller: AbortController }
   pipelines?: Promise<Plan | undefined>
 }
 type Page = typeof globalThis & { waterfallOpening?: Pending }
@@ -63,33 +64,60 @@ async function openAdapter(adapter: GPUAdapter) {
   return { adapter, device }
 }
 
-export function startOpening() {
+/** Run prepare-worker.ts from the site or the embedded standalone copy. */
+export function startWorker() {
+  if (typeof Worker === 'undefined') return
+  const text = document.getElementById('terrain-code')?.textContent
+  const own = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
+  const url = own || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
+  try {
+    return url ? new Worker(url) : undefined
+  } finally {
+    if (own) URL.revokeObjectURL(own)
+  }
+}
+
+export function startOpening(starter?: string) {
   // On mobile, establish the recovery marker and budget before GPU or
   // worker creation. The normal Lab path acquires the same single device.
-  if (!navigator.gpu?.requestAdapter || location.protocol === 'file:' || appleMobile()) return
+  if (!navigator.gpu?.requestAdapter || appleMobile()) return
+  if (location.protocol === 'file:' && !document.getElementById('terrain-code')) return
   const page = globalThis as Page
   const pending: Pending = { graphics: requestGraphics() }
   page.waterfallOpening = pending
   // The app reports the actual error when it claims this same promise.
-  void pending.graphics?.catch(() => pending.terrain?.terminate())
-  const url = document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
-  if (url && typeof Worker !== 'undefined') {
-    try {
-      const worker = new Worker(url)
+  void pending.graphics?.catch(() => {
+    pending.terrain?.terminate()
+    pending.starter?.controller.abort()
+    delete pending.starter
+  })
+  try {
+    const worker = startWorker()
+    if (worker) {
       pending.terrain = worker
       worker.onerror = () => {
         worker.terminate()
         delete pending.terrain
       }
-    } catch {
-      // LandscapeWorker also supports a local CPU fallback.
     }
+  } catch {
+    // LandscapeWorker also supports a local CPU fallback.
+  }
+  if (starter) {
+    const url = new URL(starter, document.baseURI).href
+    const controller = new AbortController()
+    const file = fetch(url, { priority: 'low', signal: controller.signal }).then(response => response.blob())
+    pending.starter = { url, file, controller }
+    // Keep the original rejection for the loading screen, even if the
+    // download fails before the app has finished evaluating.
+    void file.catch(() => {})
   }
   document.addEventListener(
     'DOMContentLoaded',
     () => {
       if (globalThis.customElements?.get('cascade-lab')) return
       pending.terrain?.terminate()
+      pending.starter?.controller.abort()
       void pending.graphics?.then(
         ({ device }) => device.destroy(),
         () => {},
@@ -98,6 +126,17 @@ export function startOpening() {
     },
     { once: true },
   )
+}
+
+/** Only the first matching material stream owns this download. As with a
+ * normal fetch, start the timeout when the renderer asks for the atlas. */
+export function takeStarter(src: string) {
+  const early = (globalThis as Page).waterfallOpening
+  if (!early?.starter || early.starter.url !== new URL(src, document.baseURI).href) return
+  const { file, controller } = early.starter
+  delete early.starter
+  const timer = setTimeout(() => controller.abort(), 15_000)
+  return file.finally(() => clearTimeout(timer))
 }
 
 export function takeGraphics() {

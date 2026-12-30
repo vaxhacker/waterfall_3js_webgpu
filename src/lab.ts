@@ -78,7 +78,7 @@ import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { atDrive } from '@waterfallsim/studio/scene/output-levels'
 import { AutoFit, readFitHint, saveFitHint } from '@waterfallsim/studio/scene/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
-import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
+import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, presetView, preparationQueue, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
 import { stillTime } from '@waterfallsim/studio/scene/still-time'
 
 const log = logger('Sound')
@@ -94,6 +94,7 @@ interface SceneLoad extends Selection {
   scene: string
   terrain: 'resident' | 'cached' | 'requested'
   terrainReadyMs?: number
+  terrainEffectsReadyMs?: number
   effectsReadyMs?: number
   waitingAtOneSecond?: string[]
   preparedMs?: number
@@ -1017,8 +1018,15 @@ export class Lab {
   private previewPacer = new PreviewPacer()
   /** A single search result can be opened with Enter without ever hovering
    * its card. Prepare the same full-size cut as a sustained hover. */
-  readonly preparePick = (index: number) => {
-    if (!this.ready || this.disposed || this.recovering || !this.renderer || !this.obscured() ||
+  readonly preparePick = (index: number) => this.obscured() ? this.prepareCut(index) : undefined
+  /** The user has held the pointer over a browse button. Keep the
+   * worker free for active selections, transitions and recordings. */
+  prepareStep(direction: -1 | 1) {
+    if (!this.drawing || !this.stage.single || this.stage.preparing || this.crossfader) return
+    return this.prepareCut((this.index + direction + presets.length) % presets.length)
+  }
+  private prepareCut(index: number) {
+    if (!this.ready || this.disposed || this.recovering || !this.renderer ||
         this.handheld || this.compact || this.pacer.software || index === this.index || !presets[index]) return
     const next = preset(index, this.settings)
     landscapes.prefetch(next)
@@ -1042,8 +1050,16 @@ export class Lab {
     const track = new SlideTrack()
     let options = slides?.()
     let current = index
-    const source = opening ?? (targetIndex === undefined ? preset(index) : this.settings)
-    let base: Settings = { ...source, quality: 'Low' }
+    const source = opening ?? (targetIndex === undefined ? undefined : this.settings)
+    const shot = (scene: number) => {
+      const settings: Settings = scene === index && source ? { ...source } : preset(scene)
+      settings.quality = 'Low'
+      return settings
+    }
+    let base = shot(index)
+    // Each return to the starting shot gets fresh controls, without
+    // spreading every setting on each frame of the hold and transition.
+    let returning: Settings | undefined
     // Only a plain preset has public pixels. A morph can contain edits.
     const publicOpening = !opening && !slides && targetIndex === undefined
     context.configure({
@@ -1077,6 +1093,7 @@ export class Lab {
       if (publicOpening) destination = this.preparePick(index)
       if (!destination) landscapes.prefetch(opening ?? preset(targetIndex ?? index, this.settings))
     }
+    const pending = destination && landscapes.lookup(destination)
     const pace = this.previewPacer
     pace.software = this.pacer.software
     pace.compact = this.compact
@@ -1096,7 +1113,7 @@ export class Lab {
       }
       before = now
       // The last rock strike is known only after the full mesh arrives.
-      if (destination && landscapes.terrain(destination)) {
+      if (destination && pending?.()) {
         void landscapes.shaders(destination)
         destination = undefined
       }
@@ -1108,17 +1125,20 @@ export class Lab {
           track.reset()
           stage.cancel()
           present(canvas)
-          base = { ...(current === index ? source : preset(current)), quality: 'Low' }
+          base = shot(current)
+          returning = undefined
         }
+        if (current !== index && targetIndex !== undefined) returning ??= shot(index)
         const frame = track.advance(
           Math.min(0.2, elapsed),
           current,
           base,
           selected,
           current === index ? (targetIndex ?? index + 1) : index,
-          current !== index && targetIndex !== undefined ? { ...source, quality: 'Low' } : undefined,
+          returning,
         )
         if (frame) {
+          if (frame.swap) returning = undefined
           base = frame.settings
           current = frame.index
           stage.transition(frame, stage.arriving ? undefined : shots.get(fieldKey(frame.target)))
@@ -1163,6 +1183,7 @@ export class Lab {
         await Promise.all([landscapes.shaders(settings), stage.renderer?.prefetch(settings, 'cut')])
       } else {
         await landscapes.shaders(settings)
+        if (this.disposed || signal.aborted) return
         await stage.renderer?.compileScene(settings)
       }
       if (this.disposed || signal.aborted) return
@@ -1177,6 +1198,7 @@ export class Lab {
         if (prepared) shots.set(fieldKey(settings), prepared)
         const other = preset(targetIndex ?? (index + 1) % presets.length, base)
         const partner = await this.miniatures.build(other, signal)
+        if (this.disposed || signal.aborted) return
         await landscapes.shaders(other)
         if (this.disposed || signal.aborted) return
         if (partner) shots.set(fieldKey(other), partner)
@@ -1355,11 +1377,13 @@ export class Lab {
     if (cut && this.device && (sceneMask(settings) & pictureMask)) this.preparePicture(this.device)
     const resident = renderer.matches(settings)
     const load = this.sceneLoad
+    const pending = load && !resident ? landscapes.lookup(settings) : undefined
     if (load) {
-      load.terrain = resident ? 'resident' : landscapes.terrain(settings) ? 'cached' : 'requested'
+      load.terrain = resident ? 'resident' : pending?.() ? 'cached' : 'requested'
       if (load.terrain !== 'requested') load.terrainReadyMs = 0
     }
     const landscape = resident ? undefined : landscapes.request(settings)
+    if (load && !landscape) load.terrainEffectsReadyMs = 0
     // Drawing a new effect compiles it on the thread that presents the page,
     // and everything stops. Compile it in the background and keep the last
     // picture until then. A phone's immediate cut still compiles as it draws.
@@ -1374,9 +1398,13 @@ export class Lab {
     void effects?.then(compiled, compiled)
     const other = this.otherDeck()
     if (landscape || effects || other?.()) return () => {
-      if (load && load.terrainReadyMs === undefined && landscapes.terrain(settings))
+      if (load && load.terrainReadyMs === undefined && pending?.())
         load.terrainReadyMs = Math.round(performance.now() - load.start)
-      return !!landscape?.() || !!other?.() || compiling
+      if (landscape?.()) return true
+      // The terrain worker can finish before the passes that use its data.
+      if (load && load.terrainEffectsReadyMs === undefined)
+        load.terrainEffectsReadyMs = Math.round(performance.now() - load.start)
+      return !!other?.() || compiling
     }
   }
   /** Whether a mix still waits for the deck behind the near one. The worker
@@ -1636,6 +1664,7 @@ export class Lab {
   }
   // A tour can nominate its next landscape. Never let an adjacent but
   // unrelated catalog entry evict the next cue from the worker queue.
+  hasNextCue: () => boolean = () => false
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   /** What the last picture showed, if that was a single scene. */
@@ -1750,6 +1779,7 @@ export class Lab {
   private ahead: {
     slow: number[]
     quick: number[]
+    scan: () => boolean
     /** The effect that compiles, and the frames finished meanwhile. */
     job?: { frames: number; last: number; longest: number } | undefined
     /** Frames have been seen to go on while an effect compiled. */
@@ -1784,7 +1814,7 @@ export class Lab {
     const { renderer, fit } = this
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
-    this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, stops: false, mixed: false, from: -1, known: new WeakSet() }
+    this.ahead ??= { ...preparationQueue(this.index), smooth: false, stops: false, mixed: false, from: -1, known: new WeakSet() }
     const { ahead } = this
     const start = performance.now()
     const begin = (settings: Settings) => {
@@ -1816,11 +1846,16 @@ export class Lab {
       }
       return
     }
-    while (!ahead.job && performance.now() - start < 1) {
+    while (!ahead.stops && !ahead.job && performance.now() - start < 1) {
+      // Scan until the preferred queue has a candidate or the catalog is
+      // exhausted. Count discovery against the same budget as prediction.
+      if (!(ahead.smooth ? ahead.slow : ahead.quick).length && ahead.scan()) continue
       const scenes = ahead.smooth && ahead.slow.length ? ahead.slow : ahead.quick
       const [scene] = scenes
       if (scene === undefined) return
-      if (!begin(preset(scene))) scenes.shift()
+      // Shader hints only read settings. A full editable copy can take
+      // longer than this frame's entire background budget.
+      if (!begin(presetView(scene))) scenes.shift()
     }
   }
   /** Frames should be coming, one after the other. */
@@ -1977,9 +2012,10 @@ export class Lab {
       if (load && !load.waitingAtOneSecond && performance.now() - load.start >= 1000) {
         const pending = []
         if (load.terrainReadyMs === undefined) pending.push('terrain')
+        else if (load.terrainEffectsReadyMs === undefined) pending.push('terrain effects')
         if (load.effectsReadyMs === undefined) pending.push('effects')
         if (cameraPending) pending.push('camera path')
-        if (!pending.length) pending.push('terrain effects')
+        if (!pending.length) pending.push('other deck')
         load.waitingAtOneSecond = pending
         console.info('Scene load pending', { scene: load.scene, source: load.source, terrain: load.terrain, pending })
       }
@@ -2226,15 +2262,22 @@ export class Lab {
       }
       if (now - this.report >= 400) {
         // A morph to the next scene needs other passes once the water is stained.
-        const guess = `${this.index} ${stainActive(this.settings)}`
+        const planned = this.hasNextCue()
+        const guess = `${this.index} ${stainActive(this.settings)} ${planned}`
         const settled = this.ready && !this.stage.preparing
         const looked = this.lastPrefetch === guess
-        if (settled && !looked) {
+        // A driver can block a reload on outstanding pipeline work. Wait
+        // for the scene to hold its pace before guessing. A tour already
+        // knows what it needs and has a deadline to meet.
+        const spare = this.governor.calm > 1 && (!this.fit || this.fit.useGovernor) && this.drawing
+        if (settled && !looked && (planned || spare)) {
           this.lastPrefetch = guess
           const next = this.suggestedScene()
           if (next) {
             landscapes.prefetch(next)
-            if (!landscapes.compact) {
+            // Leave unrequested shaders to lookAhead, which starts only
+            // one at a time and observes how it affects playback.
+            if (planned && !landscapes.compact) {
               const job = this.renderer?.compileScene(this.budget.render(next), false, true)
               this.guessing = job
               const done = () => { if (this.guessing === job) this.guessing = undefined }
@@ -2256,10 +2299,12 @@ export class Lab {
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
         this.budget.rays.sample(this.fps, this.pacer.gpuMs, this.budget.rayTarget,
           measuring && this.measuringFrame && !this.besideEffect && requested.trace, this.gpuIdle)
+        if (this.budget.rays.approachingUltra && !this.handheld && !this.compact && !this.pacer.software)
+          this.renderer?.prepareWaterSurvey()
         this.compiled = this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job
-        else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
+        else if (settled && looked && !this.renderer?.compilingAny && this.governor.calm > 1) this.lookAhead()
         else if (this.ready && this.stage.staged && !this.renderer?.compilingAny && this.governor.calm > 1) this.lookAhead(true)
         this.frames = 0
         this.report = now

@@ -14,7 +14,7 @@ import '@waterfallsim/studio/ui/toolbar-editor'
 import type { ToolbarEditor, ToolbarEditorModel } from '@waterfallsim/studio/ui/toolbar-editor'
 
 const title = (id: AppId) => appDirectory[id].title
-const catalog = (Object.keys(appDirectory) as AppId[]).sort((a,b) => title(a).localeCompare(title(b)))
+let catalog: AppId[] | undefined
 const color = (id: AppId) => '--family:' + families[familyOf(id)]
 
 /** Additional launcher buttons belong to the bar, independently of the
@@ -196,6 +196,7 @@ export class ToolbarApps {
   private model(bar: DockBar): ToolbarEditorModel<AppId> {
     const visible = this.bars.filter(other => other.visible)
     const commands = this.orders.get(bar)?.controls() ?? []
+    catalog ??= (Object.keys(appDirectory) as AppId[]).sort((a,b) => title(a).localeCompare(title(b)))
     return {
       bars: visible.map(other => other.name), selected: visible.indexOf(bar),
       select: index => this.edit(visible[index]!),

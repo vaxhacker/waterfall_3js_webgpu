@@ -51,12 +51,13 @@ function path(id: string) {
   return '/presets/' + id
 }
 
-async function request<T>(route: string, method = 'GET', data?: object, token?: string): Promise<T> {
+async function request<T>(route: string, method = 'GET', data?: object, token?: string, cancel?: AbortSignal): Promise<T> {
   checkService()
+  const timeout = AbortSignal.timeout(8000)
   const response = await fetch(base + route, {
     // Writes need the site origin for the Worker's origin check. Never send a page path.
     method, credentials: 'omit', referrerPolicy: data ? 'strict-origin' : 'no-referrer', redirect: 'error',
-    signal: AbortSignal.timeout(8000), cache: 'no-store',
+    signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout, cache: 'no-store',
     ...(data ? { headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Turnstile-Token': token } : {}) },
       body: JSON.stringify(data) } : {}),
   })
@@ -73,16 +74,18 @@ async function request<T>(route: string, method = 'GET', data?: object, token?: 
   return response.json()
 }
 
-export function list(order: 'new' | 'top', after?: Card): Promise<Card[]> {
+const get = <T>(route: string, signal?: AbortSignal) => request<T>(route, 'GET', undefined, undefined, signal)
+
+export function list(order: 'new' | 'top', after?: Card, signal?: AbortSignal): Promise<Card[]> {
   const query = new URLSearchParams({ sort: order })
   if (after) {
     query.set('after', String(order === 'new' ? after.created_ms : after.score))
     query.set('id', after.id)
   }
-  return request('/presets?' + query)
+  return get('/presets?' + query, signal)
 }
-export const getScene = (id: string) => request<Detail & { body: string }>(path(id))
-export const totals = (ids: string[]) => request<Summary[]>('/stats?ids=' + ids.join(','))
+export const getScene = (id: string, signal?: AbortSignal) => get<Detail & { body: string }>(path(id), signal)
+export const totals = (ids: string[], signal?: AbortSignal) => get<Summary[]>('/stats?ids=' + ids.join(','), signal)
 
 /** The public average is the same for an author, voter or first-time visitor. */
 export const average = ({ total, votes }: Pick<Summary, 'total' | 'votes'>) =>

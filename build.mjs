@@ -1,5 +1,6 @@
+import { packScans } from './build/pack-scans.mjs'
 import { studioAudio } from './build/studio-audio.mjs'
-import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
+import { isAsset, assetsIn, offlineMaterials, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { communityPages } from './build/community.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
@@ -70,6 +71,7 @@ if (verified) {
   console.log(`${brand.name} → http://127.0.0.1:${port}`)
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
+  const textures = offlineMaterials()
   const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
@@ -85,6 +87,7 @@ if (verified) {
     }),
     build({
       ...options,
+      plugins: [...options.plugins, textures.plugin],
       loader: { ...options.loader, '.webp': 'dataurl' },
       write: false,
       logLevel: 'silent',
@@ -114,6 +117,12 @@ if (verified) {
   const starter = asset('src/materials/start.webp')
   const geometry = asset('src/materials/field.bin')
   if (!starter || !geometry) throw Error('Missing startup assets')
+  // Browsers without gzip streams still use the regular site asset.
+  const mesh = await readFile(destination + '/' + geometry)
+  const packed = packScans(mesh)
+  const packedName = 'assets/field-delta-' + createHash('sha256').update(packed).digest('hex').slice(0, 12) + '.bin'
+  await writeFile(destination + '/' + packedName, packed)
+  outputs.push(packedName)
   // Give the shader modules first use of the connection. Keep app-only
   // dependencies in parallel and leave dynamic imports for their callers.
   const imports = (file) => site.metafile.outputs[`${destination}/${file}`].imports
@@ -125,12 +134,13 @@ if (verified) {
   // The app can prepare its own pipelines if the early script is late.
   const startup = [
     `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
-    `<script>${opening}</script>`,
+    // The loader consumes one real response. A second fetch preload can
+    // lose the atlas body on an immediate retry in Chrome.
+    `<link id="field-scans" rel="preload" as="fetch" crossorigin fetchpriority="low" data-raw="${geometry}" data-packed="${packedName}" data-size="${mesh.length}">`,
+    `<script data-starter="${starter}">${opening}</script>`,
+    '<link rel="preload" as="image" href="preview.webp" fetchpriority="high">',
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
-    // Let the material loader fetch the atlas itself. Chrome can lose the
-    // body of a preloaded atlas on an immediate retry after a network error.
-    `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${geometry}">`,
     `<script type="module" src="${script}"></script>`,
   ].join('')
   const marker = '<script defer src="app.js"></script>'
@@ -196,14 +206,14 @@ if (verified) {
     standalone.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script><script>${opening}</script>${textures.archive()}${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   // Share the CI browser build with the Pages check. Local browser suites
   // skip packaging the SDKs unless they also need the hosted examples.
   const includeExamples = !test || process.env.WATERFALL_BUILD_EXAMPLES === '1'
   const examples = includeExamples
-    ? await (await import('./build/example-pages.mjs')).buildExamplePages(destination, workerName)
+    ? await (await import('./build/example-pages.mjs')).buildExamplePages(destination, workerName, outputs)
     : []
   await writeFile(
     'dist/site.json',

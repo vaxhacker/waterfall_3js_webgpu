@@ -279,8 +279,11 @@ test('while a scene plays, the effects of another compile one at a time', async 
   const { drawn, jobs } = gated(device)
   const rock = m.preset(4)
   try {
+    // A prediction reads inherited defaults. The actual cut gets a full
+    // editable copy and must find every pass already prepared.
+    const predict = () => renderer.compileAhead(m.presetView(4))
     let count = 0
-    for (let job = renderer.compileAhead(rock); job; job = renderer.compileAhead(rock)) {
+    for (let job = predict(); job; job = predict()) {
       assert.equal(jobs.length, ++count)
       assert.equal(await settled(job), false)
       jobs.at(-1).finish()

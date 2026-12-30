@@ -102,6 +102,40 @@ for (const [label, cut, expected] of [
   }
 })
 
+test('frame grades follow live edits, inherited controls and temporary inspection', () => {
+  const { device, maps, output, renderer, rig, sim, s } = setup({ ...m.gradeDefaults, paletteAmount: 65 })
+  const live = m.draftFrame(s)
+  const check = (preview) => {
+    renderer.gradePreview = preview
+    device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, live, 0)
+    const main = device.log.uniforms.find(data => data.length === globalsLength)
+    const actual = main.slice(m.globalOffset.gradeMaster, m.globalOffset.printCurve)
+    assert.deepEqual(actual, Float32Array.from(m.gradeUniforms(live, preview)))
+  }
+  try {
+    check()
+    live.flow += 1
+    check()
+    live.eq2Shift = 12
+    check()
+    live.eq2Shift = 18
+    live.zoneSkyBrightness = 1
+    check()
+    check()
+    live.paletteReverse = true
+    check({ kind: 'band', band: 2 })
+    check()
+    delete live.eq2Shift
+    check()
+    check()
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
 test('the copies of these numbers have the same room', () => {
   for (const name of ['renderer', 'local-reflection', 'window-stage']) {
     const code = readFileSync(`src/gpu/${name}.ts`, 'utf8')

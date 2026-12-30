@@ -228,7 +228,15 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
   target: 'es2022',
-  loader: { '.bin': 'binary', '.wgsl': 'text', '.webp': 'empty' },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  // A material import is a distinct URL string in the browser. Stand in for
+  // each with its path, as in the native gallery, without embedding the image.
+  plugins: [{
+    name: 'material-paths',
+    setup(builder) {
+      builder.onLoad({ filter: /[.]webp$/ }, ({ path }) => ({ contents: path, loader: 'text' }))
+    },
+  }],
   write: false,
 })
 export const m = await import(

@@ -1,4 +1,5 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { presets } from '@waterfallsim/studio/scene/settings'
 import { sceneIndex } from '@waterfallsim/studio/scene/tours'
@@ -22,7 +23,7 @@ import styles from './styles/community-panel.css'
 
 type Review = { scene: SharedScene; body: string; card?: Detail }
 
-const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+let date: Intl.DateTimeFormat | undefined
 const baseIndex = (card: Card) => card.base ? sceneIndex(card.base) : -1
 const suggested = (index: number) => (presets[index]?.tags ?? []).map(tagKey)
   .map(tag => tag.slice(1)).filter(tag => tag.length > 0 && tag.length <= 24).slice(0, 3)
@@ -49,6 +50,7 @@ export class CommunityPanel extends LitElement {
   private query = ''
   private publicationError = ''
   private check: AbortController | undefined
+  private reading: AbortController | undefined
   private sequence = 0
   private again: (() => void) | undefined
   private timer: number | undefined
@@ -62,24 +64,36 @@ export class CommunityPanel extends LitElement {
     this.timer = window.setInterval(this.updateTotals, 60_000)
   }
 
+  // A navigation supersedes any active read. Publication and voting have
+  // separate lifetimes and must still be able to save their receipts.
+  private readSignal() {
+    this.reading = new AbortController()
+    return this.reading.signal
+  }
+
   // One small request per visible page. Preserve list positions while
   // someone is choosing a scene and never let an old read undo a new vote.
   private updateTotals = async () => {
     if (document.hidden || this.busy || this.updating || this.problem || !this.getClientRects().length) return
     const review = this.review, card = review?.card, sequence = this.sequence
     if (review && (!card || this.editing)) return
-    const library = this.renderRoot.querySelector('.library')?.getBoundingClientRect()
-    const visible = library && !review ? Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.entry'))
-      .filter(el => {
+    const library = !review && this.renderRoot.querySelector('.library')?.getBoundingClientRect()
+    const visible: string[] = []
+    if (library) {
+      // The grid fills in row order. Stop at the first row below the viewport.
+      for (const el of this.renderRoot.querySelectorAll<HTMLElement>('.entry')) {
         const row = el.getBoundingClientRect()
-        return row.bottom > library.top && row.top < library.bottom
-      }).map(el => el.dataset.id ?? '').slice(0, 20) : []
+        if (row.top >= library.bottom) break
+        if (row.bottom > library.top && el.dataset.id) visible.push(el.dataset.id)
+        if (visible.length === 20) break
+      }
+    }
     if (!card && !visible.length) return
     this.updating = true
     this.requestUpdate()
     try {
       if (card && review) {
-        const [updated] = await totals([card.id])
+        const [updated] = await totals([card.id], this.readSignal())
         if (sequence !== this.sequence || review.card !== card) return
         if (!updated) {
           this.refresh()
@@ -90,11 +104,11 @@ export class CommunityPanel extends LitElement {
         this.items = this.items.map(item => item.id === card.id ? { ...item, ...updated } : item)
       } else {
         const previous = this.items
-        const rows = await totals(visible)
+        const rows = await totals(visible, this.readSignal())
         if (sequence !== this.sequence || previous !== this.items) return
         const changes = new Map(rows.map(row => [row.id, row]))
         this.items = this.items.filter(row => !visible.includes(row.id) || changes.has(row.id))
-          .map(row => ({ ...row, ...changes.get(row.id) }))
+          .map(row => changes.has(row.id) ? { ...row, ...changes.get(row.id) } : row)
       }
       this.stale = false
     } catch {
@@ -118,6 +132,7 @@ export class CommunityPanel extends LitElement {
     }
   }
   override disconnectedCallback() {
+    this.reading?.abort()
     this.check?.abort()
     window.clearInterval(this.timer)
     document.removeEventListener('visibilitychange', this.updateTotals)
@@ -133,6 +148,7 @@ export class CommunityPanel extends LitElement {
   }
   private async task<T>(label: string, work: () => Promise<T>, accept: (value: T) => void) {
     const current = ++this.sequence
+    this.reading?.abort()
     this.stale = false
     this.clear()
     this.busy = label
@@ -164,7 +180,7 @@ export class CommunityPanel extends LitElement {
       this.more = false
     }
     const cursor = append ? this.items.at(-1) : undefined
-    void this.task('Loading scenes…', () => list(this.order, cursor), rows => {
+    void this.task('Loading scenes…', () => list(this.order, cursor, this.readSignal()), rows => {
       const known = new Set(this.items.map(card => card.id))
       this.items = this.items.concat(rows.filter(row => !known.has(row.id)))
       this.more = rows.length === 20 && this.items.at(-1)?.id !== cursor?.id
@@ -188,7 +204,9 @@ export class CommunityPanel extends LitElement {
     this.editing = false
     this.review = undefined
     void this.task('Opening the preview…', async () => {
-      const { body, ...card } = await getScene(id)
+      const signal = this.readSignal()
+      const { body, ...card } = await getScene(id, signal)
+      signal.throwIfAborted()
       return { card, body, scene: await readPublicScene(body) }
     }, review => { this.review = review })
   }
@@ -250,19 +268,20 @@ export class CommunityPanel extends LitElement {
       }}>#${tag}</button>`)}</div>` : nothing
   }
   private posted(card: Card) {
+    date ??= new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
     const when = new Date(card.created_ms)
     return html`<time datetime=${when.toISOString()} title=${when.toLocaleString()}>Posted ${date.format(when)}</time>`
   }
   private counts(card: Card) {
     return html`<span>${counted(card.uses, 'use')} · ${counted(card.downloads, 'download')}</span>`
   }
-  private tile(card: Card) {
+  private tile(card: Card, mine: boolean) {
     const index = baseIndex(card)
     return html`<article class="tile" data-id=${card.id} aria-label=${card.title}>
       <button class="entry card" data-id=${card.id} ?disabled=${!!this.busy}
         aria-pressed=${this.review?.card?.id === card.id} @click=${() => this.inspect(card.id)}>
         ${index >= 0 ? html`<scene-thumb class="picture" .index=${index}></scene-thumb>` : icon('gallery', 26)}
-        ${canRemove(card.id) ? html`<span class="mine">Published here</span>` : nothing}
+        ${mine ? html`<span class="mine">Published here</span>` : nothing}
         <span class="caption"><strong>${card.title}</strong><small>${this.posted(card)}</small></span>
       </button>
       ${this.stars(card, true)}
@@ -282,8 +301,9 @@ export class CommunityPanel extends LitElement {
         <button class="reload" @click=${() => this.refresh()}>Check again</button>
       </div>`
     }
-    const words = this.query.trim().toLowerCase().split(/\s+/)
-    const visible = this.items.filter(card => words.every(word =>
+    const query = this.query.trim().toLowerCase()
+    const words = query.split(/\s+/)
+    const visible = !query ? this.items : this.items.filter(card => words.every(word =>
       word.startsWith('#') ? (card.tags || '').split(' ').some(tag => tag.startsWith(word.slice(1)))
         : [card.title, card.base, card.tags].some(text => text?.toLowerCase().includes(word))))
     return html`<div class="catalog">
@@ -295,7 +315,12 @@ export class CommunityPanel extends LitElement {
         ${!this.review && this.items.length ? this.refreshButton() : nothing}
       </div>
       <div class="library">
-        ${visible.length ? html`<div class="grid">${repeat(visible, card => card.id, card => this.tile(card))}</div>`
+        ${visible.length ? html`<div class="grid">${repeat(visible, card => card.id, card => {
+          // A vote replaces just its own card. Receipts may also change in another tab.
+          const mine = canRemove(card.id)
+          const tag = this.query.startsWith('#') ? this.query : ''
+          return guard([card, mine, !!this.busy, this.review?.card?.id === card.id, tag], () => this.tile(card, mine))
+        })}</div>`
           : !this.busy && !this.problem ? html`<p>No matches in the loaded scenes.</p>` : nothing}
         ${this.more ? html`<div class="buttons"><button ?disabled=${!!this.busy} @click=${() => this.refresh(true)}>Load more</button></div>` : nothing}
       </div>

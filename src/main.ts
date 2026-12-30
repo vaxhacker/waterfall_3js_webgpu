@@ -169,6 +169,7 @@ import { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
 import type { SentSurge } from '@waterfallsim/studio/ui/lip-launcher'
 import type { PoolTap } from '@waterfallsim/studio/ui/pool-basin'
 import { prepareBehindOpening } from '@waterfallsim/studio/ui/behind-opening'
+import { once } from '@waterfallsim/studio/scene/once'
 import { warmFonts } from '@waterfallsim/studio/ui/warm-fonts'
 import { handheldScreen } from '@waterfallsim/studio/graphics/first-device'
 import type { InstrumentMenu } from '@waterfallsim/studio/ui/instrument-menu'
@@ -1581,8 +1582,19 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
   /** Nobody is watching. Viewers of a stream still are when the tab is hidden. */
   private get away() { return document.hidden && !this.broadcast.active }
+  private stepTimer: number | undefined
+  private readonly hintStep = (direction?: -1 | 1) => {
+    clearTimeout(this.stepTimer)
+    if (!direction || this.popup || this.tour || this.destination !== null) return
+    const from = this.index
+    this.stepTimer = window.setTimeout(() => {
+      if (this.isConnected && from === this.index && !this.popup && !this.tour && this.destination === null)
+        this.lab.prepareStep(direction)
+    }, 120)
+  }
   /** Step through the scenes, from the one a morph is heading for. */
   private stepScene(direction: -1 | 1) {
+    clearTimeout(this.stepTimer)
     if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction, 'browse')
     const { length } = presets
     const target = ((this.afterMorph ?? this.destination) + direction + length) % length
@@ -2426,6 +2438,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     // Viewers cannot see the library, so the falls keep running behind it.
     this.lab.obscured = () => this.replay.reviewing ||
       !this.broadcast.showingScene && (this.popup === 'presets' || this.popup === 'tours')
+    this.lab.hasNextCue = () => !!this.tour || this.randomScenes.after(this.lab.index) !== undefined
     const adjacent = this.lab.suggestedScene
     this.lab.suggestedScene = () => {
       if (this.lab.crossfader || this.track.active) return
@@ -2476,14 +2489,17 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.lab.invalidate()
     })
     const launch = this.querySelector<LaunchStatus>('launch-status')
+    // Leave the connection and main thread to the first picture. Opening
+    // an editor directly still requests it immediately.
+    const prepareEditors = once(prepareBehindOpening)
     let revealed = 0
     this.lab.onStats = () => {
       if (this.tour && !this.broadcast.active) this.keepScene()
       if (!revealed && this.lab.ready) {
         revealed = performance.now()
         report('ready', revealed)
-        // Phones and tablets keep the opening's memory for the first picture.
-        if (handheldScreen()) prepareBehindOpening()
+        // Mobile devices and visits without a live preview start here.
+        prepareEditors()
         const shown = launch?.reveal(!this.lab.pacer.software)
         if (openingNotice) void Promise.resolve(shown).then(() => {
           // A newer warning takes precedence. The restore was already logged.
@@ -2502,6 +2518,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.requestUpdate()
     }
     this.lab.onLoadingView = (visible, finished) => {
+      if (visible && !revealed && !handheldScreen()) prepareEditors()
       // A superseded opening has no full picture behind it yet.
       if (!revealed && !finished) launch?.toggleAttribute('live', visible)
       this.loadingView = visible
@@ -2569,7 +2586,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (this.isConnected) await this.lab.start(this.canvas)
     }
     void startup().catch((error) => this.lab.onError(String(error), error))
-    if (!handheldScreen()) prepareBehindOpening()
     this.connectInputs()
     window.addEventListener('resize', this.updateLayout)
     document.addEventListener('fullscreenchange', this.updateLayout)
@@ -2588,6 +2604,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.removeEventListener('scene-picture', this.requestPicture)
     this.pictures.dispose()
     this.lab.dispose()
+    clearTimeout(this.stepTimer)
     clearTimeout(this.timer)
     this.disconnectInputs()
     window.removeEventListener('resize', this.updateLayout)
@@ -3675,7 +3692,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         loading: this.waiting && this.lab.switching,
         macrosOpen: this.macrosOpen, toggleMacros: this.toggleMacros, openMix: () => this.openMix(),
         random: this.presenting ? nothing : this.randomButton(),
-        stepScene: direction => this.stepScene(direction), stepCue: this.stepCue, jumpToCue: this.jumpToCue,
+        hintStep: this.hintStep, stepScene: direction => this.stepScene(direction), stepCue: this.stepCue, jumpToCue: this.jumpToCue,
         menu: (name, event) => this.menu(name, event),
         holdTour: this.holdTour, followTour: next => this.followTour(next), stopTour: this.stopTour,
       })}
