@@ -213,16 +213,19 @@ function probe(id, t, length, channel, setup) {
     const ticks = parseClip(clipBytes(hits, length, t.tempo), length, t.tempo)
     const expected = []
     const seconds = 15 / t.tempo
-    const messages = new Map(
-      score
-        .messages()
-        .filter(m => m.voice !== undefined)
-        .map(m => [m.voice * 2 + (m.bytes[0] >> 4 === 8 ? 1 : 0), m]),
-    )
+    // Voice identifiers survive edits and are opaque. Match the scheduler's
+    // chronological attacks to the score, then use each actual voice for its
+    // release. Equal-time hits retain the generator's insertion order.
+    const messages = score.messages().filter(m => m.voice !== undefined)
+    const starts = messages.filter(m => m.bytes[0] >> 4 === 9)
+    const ends = new Map(messages.filter(m => m.bytes[0] >> 4 === 8).map(m => [m.voice, m]))
+    assert.equal(starts.length, hits.length, 'Attack count')
+    assert.equal(ends.size, hits.length, 'Release count')
     let roundingTies = 0
-    for (const [i, h] of hits.entries()) {
-      const start = messages.get((1024 + i) * 2),
-        end = messages.get((1024 + i) * 2 + 1)
+    for (const [i, h] of [...hits].sort((a, b) => a.at - b.at).entries()) {
+      const start = starts[i],
+        end = ends.get(start.voice)
+      assert(end, 'Missing release for voice ' + start.voice)
       assert.deepEqual(start.bytes, [143 + (h.channelOverride ?? channel), h.note, h.velocity])
       assert.deepEqual(end.bytes, [127 + (h.channelOverride ?? channel), h.note, 0])
       assert(Math.abs(h.at * seconds - start.seconds) < 1e-9)
@@ -247,7 +250,7 @@ function probe(id, t, length, channel, setup) {
         ],
       )
     }
-    assert.equal(messages.size, 2 * hits.length)
+    assert.equal(messages.length, 2 * hits.length)
     result.roundingTies = roundingTies
     for (let i = 1; i < ticks.length; i++) {
       const [tick, status] = ticks[i]
