@@ -62,6 +62,40 @@ test('the tail of a room matches plain convolution for any block size, with sile
     assert.ok(worst(play(player(room), sound, sizes), expected) < 1e-5, `${sizes}`)
 })
 
+test('a long room keeps each transform in its own callback even across a slice boundary', () => {
+  // Scale 4096 frames down to 64, keeping the 32 callbacks and 81 partitions
+  // of a seven-second room at 48 kHz. Count work without timing the machine.
+  const slices = 81, width = 4 * (slice + 1), quantum = slice / 32
+  const transform = m.fourier(2 * slice)
+  let transforms = 0, products = 0
+  const dsp = m.roomKernel(slices, slice, (re, im) => {
+    transforms++
+    transform(re, im)
+  }, m.separate)
+  const response = new Float32Array(slices * width)
+  dsp.load(response)
+  play(dsp, ears(slice * slices, () => .125), [slice])
+  dsp.load(new Proxy(response, { get(data, key) {
+    if (Number(key) % width === 0) products++
+    return data[key]
+  } }))
+  // Shorten a single callback so the following slice starts mid-block.
+  for (const first of [quantum, quantum - 1, quantum]) {
+    let count = 0, total = 0
+    for (let i = 0; i < 32; i++) {
+      transforms = products = 0
+      const n = i ? quantum : first
+      dsp.process(...ears(n, () => .125), ...ears(n, () => 0))
+      assert.ok(transforms <= 1)
+      assert.ok(transforms ? products === 0 : products <= 3)
+      count += transforms
+      total += products
+    }
+    assert.equal(count, 2)
+    assert.equal(total, slices)
+  }
+})
+
 test('a bad sample does not stay in the room, and a silent room is exactly silent', () => {
   const room = ears(head + 5 * slice, () => noise() * 0.1), dsp = player(room)
   const sound = ears(4000, noise)
