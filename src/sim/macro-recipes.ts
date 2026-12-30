@@ -1,10 +1,7 @@
-import { processorRoute } from '@waterfallsim/studio/scene/processor-routing'
+import { returnPasses } from '@waterfallsim/studio/scene/processor-routing'
 import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
-import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { drumVelocityKeys } from '@waterfallsim/studio/scene/break-score'
 import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
-import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
-import { hasTaps } from '@waterfallsim/studio/scene/multitap-design'
 import { laneKey, lanes } from '@waterfallsim/studio/scene/rhythm'
 import { firstSceneLane, sensorIndex } from '@waterfallsim/studio/scene/scene-detectors'
 import { anySolo, busAudible, mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
@@ -266,21 +263,6 @@ const partStrips = {
   reverse: 'Grains', scatter: 'Grains', focus: 'Grains', answers: 'Birds', birds: 'Birds',
   crickets: 'Crickets', fire: 'Fire', canopy: 'Birds', balance: 'Falls', surge: 'Falls',
 } as const satisfies Partial<Record<Player, Bus>>
-
-const returnProcessors = { TapeA: processorRoute('TapeA'), TapeB: processorRoute('TapeB') }
-
-// A bypassed return generator passes a parallel feed only when tone or
-// an insert is actually processing it. A blank multitap pattern stays wet
-// and silent, even with processors after it.
-function returnPasses(s: Settings, id: TapeReturn) {
-  if (id === 'TapeA' && s.audioReturnEchoBypass < .5) return s.audioReturnEchoMode < .5 || hasTaps(s)
-  if (id === 'TapeB' && s.audioReturnReverbBypass < .5) return true
-  // The fixed EQ+ stays in circuit independently of the tone switch.
-  if (s.vintageEQ?.[id]?.on) return true
-  const tone = analogKeys(id)
-  if (s[tone.Bypass] < .5 && (Math.round(s[tone.Model]) || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
-  return effectOrder(s, id).some(name => returnProcessors[id](s, name))
-}
 
 // A route can remain assigned while its amount or detector depth is zero.
 // Score lanes have their own clock, independent of both depth controls.
