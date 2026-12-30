@@ -230,7 +230,9 @@ export function threeWeirs(rate: number) {
       queue.push(message.frame)
       host = true
     } else if (message.type === 'restore') {
-      decks.forEach((d, i) => d.restore(message.takes[i]!))
+      decks.forEach((d, i) => {
+        d.restore(message.takes[i]!)
+      })
     } else {
       const p = message.patch
       mode = p.clock!
