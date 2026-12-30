@@ -79,16 +79,17 @@ export function createVoiceRack(
           if (voice) live.set(id, voice)
         }
       } else if (voice) {
-        // A busy frame can itself take half a second. Start the grace
-        // period when the voice actually receives its first fade command.
-        if (slot.quietSince === Infinity) slot.quietSince = now
+        // An earlier voice can take half a second to build. Start the grace
+        // period when this voice actually receives its first fade command.
+        if (slot.quietSince === Infinity) slot.quietSince = nodes.ctx.currentTime
         else if (now - slot.quietSince >= 0.5) {
           const retired = voice
           parts.end(id, () => retired.close())
           live.delete(id)
           voice = undefined
         }
-      }
+      } else if (!slot.strike) continue
+      // A dormant strike listener still consumes edges while the voice is off.
       parts.run(id, () => {
         voice?.update(s, sceneTime)
         slot.strike?.(s, voice, now, reset)

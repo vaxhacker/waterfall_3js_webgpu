@@ -82,7 +82,13 @@ async function readSound(ctx: BaseAudioContext, file: string, signal: AbortSigna
   if (!url) throw Error('Missing audio file')
   const response = await fetch(url, { signal })
   if (!response.ok) throw Error(file)
-  return ctx.decodeAudioData(await response.arrayBuffer())
+  const bytes = await response.arrayBuffer()
+  signal.throwIfAborted()
+  // Decoding has no abort signal. A closed mixer must not assemble
+  // the loop or populate the room cache when its result arrives.
+  const buffer = await ctx.decodeAudioData(bytes)
+  signal.throwIfAborted()
+  return buffer
 }
 
 function reverseSample(ctx: BaseAudioContext, sample: AudioBuffer) {

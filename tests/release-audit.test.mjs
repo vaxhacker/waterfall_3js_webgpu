@@ -4196,15 +4196,21 @@ for (const [scene, patch] of [['the last scene', {}], ['a last scene with an LFO
 test(`a pause and the volume reach ${scene} while its picture waits for the next one`, async () => {
   const { lab, shell } = controller()
   const heard = []
+  const edits = []
   lab.audio.enabled = true
   // The cut of a tour is for the next scene, so the sound has to know which one this is.
-  lab.audio.updateScene = (paused, settings, _time, _area, _mix, waiting) =>
+  lab.audio.updateScene = (paused, settings, _time, _area, _mix, waiting) => {
+    if (waiting) edits.push(settings)
     heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo, !!waiting])
+  }
   lab.audio.holdFrame = () => heard.push('held')
   shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })
   lab.animate(20)
   const [, flow, level] = heard.at(-1)
   assert.deepEqual(heard.at(-1), [false, 3.21, 40, 97, false])
+  // The outgoing frame can have tens of thousands of settings. A volume
+  // move should only override the level and leave the frame intact.
+  const last = lab.heard.settings
   let ready
   lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
   shell.load(4)
@@ -4223,6 +4229,11 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   lab.sim.paused = false
   frames(140, 160)
   assert.deepEqual(heard, [[false, flow, 12, 97, true]])
+  for (const edit of edits) {
+    assert.deepEqual(Object.keys(edit), ['audioLevel'])
+    assert.equal(Object.getPrototypeOf(edit), last)
+  }
+  assert.equal(last.audioLevel, level)
   ready()
   await new Promise(setImmediate)
   heard.length = 0

@@ -7,11 +7,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `export * from './src/sim/audio-module'
+      export { audioNodes } from './src/sim/audio-nodes'
       export { stripWorklet } from './src/sim/strip-worklet'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
-const { audioModule, nextScene, sceneFailure, stripWorklet } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { audioModule, audioNodes, nextScene, sceneFailure, stripWorklet } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('audio modules load through one helper, which alone knows about pages opened as files', async () => {
   const files = (await readdir('src', { recursive: true })).filter(name => name.endsWith('.ts'))
@@ -81,6 +82,44 @@ test('an effect that failed waits for the next scene', () => {
   assert.equal(failure.lasts, true)
   nextScene(ctx)
   assert.equal(failure.lasts, false)
+})
+
+test('a rejected glide leaves the previous target intact and the next frame can retry', () => {
+  const ctx = { currentTime: 1 }, nodes = audioNodes(ctx)
+  const events = []
+  const gain = {
+    setTargetAtTime(value, at, slope) {
+      if (slope < 0) throw new RangeError('negative time constant')
+      events.push([value, at, slope])
+    },
+  }
+  nodes.initialize(gain, 1)
+  assert.throws(() => nodes.set(gain, 0, -.01), RangeError)
+  ctx.currentTime = 2
+  nodes.set(gain, 0, .01)
+  for (let i = 0; i < 60; i++) nodes.set(gain, 0, .01)
+  assert.deepEqual(events, [[0, 2, .01]], 'only the accepted glide should be cached')
+  assert.throws(() => nodes.set(gain, 1, -.01), RangeError)
+  nodes.set(gain, 0, .01)
+  assert.equal(events.length, 1, 'a rejected edit cannot restart the current fade')
+})
+
+test('a retiring layer samples the clock once per update and stops polling after its fade', () => {
+  let now = 1, reads = 0, connected = false
+  const ctx = { get currentTime() { reads++; return now } }
+  const source = { connect() { connected = true }, disconnect() { connected = false } }
+  const layer = audioNodes(ctx).layer([source, {}])
+  layer(true)
+  for (let i = 0; i < 30; i++) {
+    now = 1 + i / 60
+    layer(false)
+    assert.equal(connected, true)
+  }
+  now = 1.5
+  layer(false)
+  assert.equal(connected, false)
+  layer(false)
+  assert.equal(reads, 31)
 })
 
 test('bypassing a pending strip cancels only its activation and keeps the shared module', async t => {

@@ -612,6 +612,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
   }
   jump(from: Settings, to: Settings) {
+    // An unscoped press belongs to the outgoing scene. A/B requests
+    // carry their own slot and survive swaps until that slot is replaced.
+    this.beginnings.delete(undefined)
     this.begin(from, to, 'cut', 1, true)
   }
   transition(from: Settings, frame: SlideFrame) {
@@ -666,7 +669,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       // The old scene plays on until the next one is ready. The cut is for that
       // one, and any mix ended with it.
       this.passage = undefined
-      this.updateScene(design, time, area)
+      this.updateScene(design, time, area, undefined, true)
       this.passage = next
       return
     }
@@ -787,7 +790,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
       if (timing) retiring?.align(timing)
       active.updateScene(design, time, area, timing)
-      this.begins(mix)
+      // A volume edit can replay the old frame during a load. It must
+      // leave a new press for the first frame of the requested scene.
+      if (!waiting) this.begins(mix)
       this.view.refresh()
       return
     }
@@ -870,6 +875,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.view.refresh()
   }
   silence() {
+    this.beginnings.clear()
     this.levels.pause()
     this.releasePads()
     this.eqSolo = undefined

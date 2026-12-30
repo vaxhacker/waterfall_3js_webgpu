@@ -203,8 +203,9 @@ export function audioNodes(ctx: BaseAudioContext) {
     // seconds. One time constant closes about 63% of the gap.
     const last = targets.get(param)
     if (last === value) return
-    targets.set(param, value)
+    // A rejected glide must leave the previous target intact for the next frame.
     param.setTargetAtTime(value, start(last), transition)
+    targets.set(param, value)
   }
   function gain(value: number) {
     const g = ctx.createGain()
@@ -246,8 +247,9 @@ export function audioNodes(ctx: BaseAudioContext) {
       if (heard) quietSince = Infinity
       if (heard === joined) return
       if (!heard) {
-        quietSince = Math.min(quietSince, ctx.currentTime)
-        if (ctx.currentTime - quietSince < 0.5 + lead) return
+        const now = ctx.currentTime
+        quietSince = Math.min(quietSince, now)
+        if (now - quietSince < 0.5 + lead) return
       }
       for (const [from, to] of cords) {
         if (heard) from.connect(to)

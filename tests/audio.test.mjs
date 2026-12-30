@@ -25,6 +25,7 @@ const { outputFiles, metafile } = await build({
   stdin: {
     contents: `
       export * from './src/sim/sound'
+      export { soundLibrary } from './src/sim/sound-studio'
       export * from './src/sim/audio-design'
       export * from './src/sim/audio-playback'
       export { tapeSource } from './src/sim/tape-processor'
@@ -734,6 +735,46 @@ test('the loop crossfade joins both channels without a full-scale jump', () => {
   })
   assert.equal(start, 0.35)
   for (const samples of tracks) assert.ok(Math.abs(samples.at(-1) - samples[350]) < 0.01)
+})
+
+test('closing the shared sound library skips late decodes and loop assembly', async t => {
+  const old = globalThis.document
+  globalThis.document = { getElementById: () => undefined }
+  t.after(() => {
+    if (old === undefined) delete globalThis.document
+    else globalThis.document = old
+  })
+  let bytes
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, arrayBuffer: () => bytes }))
+  for (const phase of ['read', 'decode', 'playing']) {
+    let calls = 0, joins = 0, finish
+    const wait = new Promise(resolve => { finish = resolve })
+    bytes = phase === 'read' ? wait : Promise.resolve(new ArrayBuffer(8))
+    const ctx = {
+      sampleRate: 8000,
+      createBuffer(numberOfChannels, length, sampleRate) {
+        const tracks = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+        return { numberOfChannels, length, sampleRate, getChannelData: i => tracks[i] }
+      },
+      async decodeAudioData() {
+        calls++
+        if (phase === 'decode') await wait
+        const buffer = ctx.createBuffer(2, 16000, 8000), get = buffer.getChannelData
+        buffer.getChannelData = i => { joins++; return get(i) }
+        return buffer
+      },
+    }
+    const library = model.soundLibrary(ctx)
+    const result = library.recording
+    await new Promise(resolve => setImmediate(resolve))
+    if (phase !== 'playing') library.close()
+    finish(new ArrayBuffer(8))
+    const clip = await result
+    assert.equal(calls, phase === 'read' ? 0 : 1)
+    assert.equal(joins, phase === 'playing' ? 2 : 0)
+    assert.equal(!!clip, phase === 'playing')
+    if (phase === 'playing') library.close()
+  }
 })
 
 test('a short quad recording computes the loop fade once per frame and preserves each channel', t => {

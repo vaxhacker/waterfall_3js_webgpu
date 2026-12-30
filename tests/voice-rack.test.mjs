@@ -156,6 +156,34 @@ test('instrument editors never create sound, new voices enter their own strip an
   assert.equal(history.filter(([ev]) => ev === 'close').length, 2)
   assert.equal(rack.read('Steel'), undefined)
 })
+
+test('building an earlier voice cannot spend the next voice’s fade time', () => {
+  const ctx = { currentTime: 0 }, fades = [], closed = []
+  const rack = createVoiceRack({ ctx }, {}, {
+    Steel() {
+      // The audio clock advances while a newly enabled voice is constructed.
+      ctx.currentTime += .75
+      return { update() {}, close() {} }
+    },
+    Didgeridoo: () => ({
+      update(s) { if (!s.audioDidgeridoo) fades.push(ctx.currentTime) },
+      close() { closed.push(ctx.currentTime) },
+    }),
+  })
+  rack.update({ audioDidgeridoo: 30 }, 0)
+  const swapped = { audioSteel: 30, audioDidgeridoo: 0 }
+  rack.update(swapped, 1)
+  assert.deepEqual(fades, [.75])
+  for (ctx.currentTime of [.751, 1.249]) {
+    rack.update(swapped, 2)
+    assert.deepEqual(closed, [])
+  }
+  ctx.currentTime = 1.25
+  rack.update(swapped, 3)
+  assert.deepEqual(closed, [1.25])
+  rack.close()
+})
+
 test('deck clocks retain swing timing and exclude late play, schedule and pause calls after disposal', () => {
   const { rack, history } = suite()
   const s = { audioSteel: 21 }
@@ -367,6 +395,23 @@ test('held signals never strike on startup, pause, scene rewind, rerouting or op
   sample(t, s)
   sample(t + 1, s, 1)
   assert.equal(hits.length, 3)
+})
+
+test('a retired voice consumes a strike that stays high until it returns', () => {
+  const { sample, rack, hits } = performanceRack()
+  const on = { ...playable, routes: { audioSteelStrike: 16 } }
+  const off = { ...on, audioSteel: 0 }
+  sample(0, on)
+  sample(.1, off)
+  sample(.7, off)
+  assert.ok(!rack.loadedVoices.includes('Steel'))
+  sample(.8, off, 1)
+  sample(.9, on, 1)
+  assert.deepEqual(hits, [])
+  sample(1, on)
+  sample(1.1, on, 1)
+  assert.deepEqual(hits, [['pan', 18]])
+  rack.close()
 })
 
 test('simultaneous square LFO and sidechain crossings share one hand strike and sample pitch at the edge', () => {

@@ -371,6 +371,28 @@ test('sound comes back on focus after a call whose end iOS does not announce', a
   stop()
 })
 
+test('a late resume rejection cannot clear a newer request for the same clock', async () => {
+  const { ctx, counts, state, signal, events, stop } = fixture()
+  const requests = []
+  ctx.resume = () => {
+    counts.resume++
+    return new Promise((_, reject) => requests.push(reject))
+  }
+  state('interrupted')
+  state('suspended')
+  signal(events, 'focus')
+  assert.equal(counts.resume, 2)
+  requests[0](Error('old request refused'))
+  await settle()
+  signal(events, 'focus')
+  assert.equal(counts.resume, 2)
+  requests[1](Error('new request refused'))
+  await settle()
+  signal(events, 'focus')
+  assert.equal(counts.resume, 3)
+  stop()
+})
+
 test('a healthy clock never restarts over 24 hours, a frozen one gets one recovery per stall', async () => {
   const { ctx, counts, poll, stop } = fixture()
   for (let i = 0; i < 43200; i++) {
@@ -389,6 +411,24 @@ test('a healthy clock never restarts over 24 hours, a frozen one gets one recove
     ctx.currentTime += 1
     poll()
   }
+  stop()
+})
+
+test('a resumed device that reports running but never advances still gets one clock reset', async () => {
+  const { ctx, counts, state, poll, stop } = fixture()
+  state('interrupted')
+  await settle()
+  assert.equal(ctx.state, 'running')
+  assert.equal(counts.resume, 1)
+  poll()
+  assert.equal(counts.suspend, 0)
+  poll()
+  await settle()
+  assert.equal(counts.suspend, 1)
+  assert.equal(counts.resume, 2)
+  for (let i = 0; i < 100; i++) poll()
+  await settle()
+  assert.equal(counts.suspend, 1, 'the same stall cannot keep cycling the device')
   stop()
 })
 

@@ -15,8 +15,9 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   const listeners = new AbortController()
   const { signal } = listeners
   let away = false
-  let pending = false
+  let pending: symbol | undefined
   let attempted = -1
+  let cycled = -1
   let lastClock = ctx.currentTime
   let unchanged = 0
   let opening: { checks: number } | undefined
@@ -31,9 +32,15 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
 
   const visible = () => !signal.aborted && !away && !document.hidden
   async function recover(stalled: boolean) {
-    if (pending || outputFailed(ctx) || !visible() || attempted === ctx.currentTime) return
-    attempted = ctx.currentTime
-    pending = true
+    if (pending || outputFailed(ctx) || !visible()) return
+    // A successful resume can report "running" without advancing the
+    // clock. Allow one suspend/resume cycle at that same frozen time.
+    const now = ctx.currentTime
+    if ((stalled ? cycled : attempted) === now) return
+    attempted = now
+    if (stalled) cycled = now
+    const request = Symbol()
+    pending = request
     try {
       // A running context ignores resume(). Cycle it only after repeated
       // evidence of a stopped audio clock, never from a silent signal.
@@ -43,7 +50,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
       // The browser can require another user gesture. Leave the ordinary
       // Resume control available instead of retrying every display frame.
     } finally {
-      pending = false
+      if (pending === request) pending = undefined
     }
   }
   // The device failed. Try again on each check, hidden or not, once the last
@@ -132,7 +139,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   // After a call or an alarm, iOS can leave resume() unanswered. A new state ends
   // that attempt, so that coming back to the page can ask again.
   function changed() {
-    pending = false
+    pending = undefined
     sync()
   }
   function wake() {
