@@ -12,6 +12,7 @@ type WindowHost = HTMLElement & ReactiveControllerHost & { folded: boolean }
 
 interface Grab {
   readonly pointer: number
+  readonly composite: boolean
   readonly x: number
   readonly y: number
   limits?: { viewWidth: number; viewHeight: number; width: number; height: number }
@@ -23,6 +24,7 @@ interface Grab {
 export class WindowMotion implements ReactiveController {
   static readonly styles = styles
   private grab: Grab | undefined
+  private slide: { left: number; top: number } | undefined
   private readonly observer = new ResizeObserver(changes => {
     if (this.bounds && changes.some(change => change.target === this.bounds)) this.follow()
     else this.fit()
@@ -59,7 +61,7 @@ export class WindowMotion implements ReactiveController {
   private bind(panel?: HTMLElement) {
     if (panel === this.panel) return
     this.observer.disconnect()
-    this.grab = undefined
+    this.finishDrag()
     this.panel = panel
     // Ordinary fixed windows use the viewport. An embedded desktop can
     // position its windows absolutely inside a local containing block.
@@ -124,9 +126,33 @@ export class WindowMotion implements ReactiveController {
     }
     const left = Math.max(space, Math.min(x, right)), top = Math.max(space, Math.min(y, bottom))
     const clear = this.belowApps(left, top)
-    host.style.left = left + 'px'
-    host.style.top = (clear ?? top) + 'px'
-    this.held = clear === undefined ? undefined : top + 'px'
+    const yOnScreen = clear ?? top
+    this.held = clear === undefined ? undefined : `${top}px`
+    // Keep the drawn surface for the length of the gesture. Moving a
+    // fractional layout edge otherwise rasterizes the entire editor again.
+    if (grab?.composite) {
+      if (!this.slide) {
+        host.setAttribute('dragging', '')
+        host.style.left = '0px'
+        host.style.top = '0px'
+      }
+      this.slide = { left, top: yOnScreen }
+      host.style.transform = `translate(${left}px, ${yOnScreen}px)`
+    } else {
+      this.commitPosition()
+      host.style.left = `${left}px`
+      host.style.top = `${yOnScreen}px`
+    }
+  }
+  // Fixed menus use the viewport again as soon as the drag ends.
+  private commitPosition() {
+    const host = this.panel
+    if (!host || !this.slide) return
+    host.style.left = `${this.slide.left}px`
+    host.style.top = `${this.slide.top}px`
+    host.style.removeProperty('transform')
+    host.removeAttribute('dragging')
+    this.slide = undefined
   }
   /** Where a folded window goes if its title bar would cover the Apps
    * button. An open window may use the whole height of a short screen. */
@@ -154,6 +180,7 @@ export class WindowMotion implements ReactiveController {
   private readonly fit = () => {
     const host = this.panel
     if (!host) return
+    this.commitPosition()
     if (this.grab) {
       delete this.grab.limits
       delete this.grab.neighbors
@@ -180,7 +207,7 @@ export class WindowMotion implements ReactiveController {
   private readonly dock = () => {
     const host = this.panel
     if (!host) return
-    this.grab = undefined
+    this.finishDrag()
     this.held = undefined
     host.removeAttribute('beside')
     host.style.removeProperty('--beside-room')
@@ -230,12 +257,18 @@ export class WindowMotion implements ReactiveController {
     element.setPointerCapture(event.pointerId)
     this.grab = {
       pointer: event.pointerId,
+      // The probe and any host with its own transform keep layout positioning.
+      composite: !this.panelSelector && !this.panel.style.transform && getComputedStyle(this.panel).transform === 'none',
       x: event.clientX - left,
       y: event.clientY - top,
     }
   }
+  private finishDrag() {
+    this.commitPosition()
+    this.grab = undefined
+  }
   private readonly end = (event: PointerEvent) => {
-    if (this.grab?.pointer === event.pointerId) this.grab = undefined
+    if (this.grab?.pointer === event.pointerId) this.finishDrag()
   }
   private readonly move = (event: PointerEvent) => {
     if (this.grab?.pointer !== event.pointerId) return
@@ -268,7 +301,7 @@ export class WindowMotion implements ReactiveController {
         .some((node) => node instanceof HTMLButtonElement || node instanceof HTMLInputElement)
     )
       return
-    this.grab = undefined
+    this.finishDrag()
     this.host.folded = !this.host.folded
   }
   foldControl(label: string, content?: string) {
