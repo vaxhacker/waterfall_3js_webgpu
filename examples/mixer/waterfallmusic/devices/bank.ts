@@ -11,7 +11,6 @@ import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
 import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
 import { device as lightlog } from '@waterfallmusic/sdk/devices/lightlog'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
 const installed: Device[] = [
@@ -58,7 +57,7 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
   const notes: Hit[] = []
   const controls: Control[] = []
   for (const hit of events.notes) {
-    if (notes.length >= noteLimit(score)) break
+    if (notes.length >= 512) break
     if (
       !Number.isFinite(hit.at) ||
       !Number.isFinite(hit.length) ||

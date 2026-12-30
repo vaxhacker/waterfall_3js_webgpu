@@ -1,5 +1,4 @@
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 type Axis = 'pressure' | 'timbre' | 'bend'
 type Finger = Hit & { curves?: Partial<Record<Axis, number[]>> }
@@ -66,11 +65,11 @@ function process(values: Patch, score: Score) {
   const end = timeKey(score.length)
   const candidates: { hit: Finger; pass: number }[] = []
   const input = score.notes
-    .slice(0, noteLimit(score))
+    .slice(0, 512)
     .filter(h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0)
   // Keep dry events first in the budget. One generation at a time prevents a
   // single long feedback chain from consuming every available voice.
-  for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < noteLimit(score); n++) {
+  for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < 512; n++) {
     if (n && p.skip! & (1 << (n - 1))) continue
     const level = n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1
     if (!level) break
@@ -85,7 +84,7 @@ function process(values: Patch, score: Score) {
         pass: n,
         hit: n ? repeat(source, n, p, at, note, length, velocity) : { ...source, length },
       })
-      if (candidates.length === noteLimit(score)) break
+      if (candidates.length === 512) break
     }
   }
   // Same-key attacks share a MIDI channel. Prefer the original if taps coincide,

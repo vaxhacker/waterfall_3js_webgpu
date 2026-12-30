@@ -1,5 +1,4 @@
 import type { AudioFrame, Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const tau = 2 * Math.PI
 const limit = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v))
@@ -167,7 +166,7 @@ function schedule(frame: AudioFrame, p: Patch) {
   const scale = (frame.rate * 15) / frame.tempo
   const tail = Math.round((p.release! * frame.rate) / 1000)
   const notes = frame.notes
-    .slice(0, noteLimit(frame))
+    .slice(0, 512)
     .filter(
       n =>
         Number.isFinite(n.at + n.length + n.note + n.velocity + (n.bend ?? 0)) &&

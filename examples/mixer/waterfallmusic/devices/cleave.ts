@@ -1,5 +1,4 @@
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const manual = 16
 const cells = Array.from({ length: 16 }, (_, i) => 'cell' + (i + 1))
@@ -56,7 +55,7 @@ function process(p: Patch, s: Score) {
   const notes: Hit[] = []
   if (!cuts.length) return { notes }
   const inputs = s.notes
-    .slice(0, noteLimit(s))
+    .slice(0, 512)
     .filter(
       h =>
         h.at >= 0 &&
@@ -70,14 +69,14 @@ function process(p: Patch, s: Score) {
         h.velocity <= 127,
     )
   // Share the budget between the notes, so a busy pass gets coarser cuts instead of a silent end.
-  const share = Math.max(1, Math.floor(noteLimit(s) / inputs.length))
+  const share = Math.max(1, Math.floor(512 / inputs.length))
   const picks =
     cuts.length > share
       ? Array.from({ length: share }, (_, i) => cuts[Math.floor((i * cuts.length) / share)]!)
       : cuts
   const spans = inputs.map(h => ({ h, end: clippedEnd(h, s.length), i: 0 }))
   // Merge by actual subdivision time so a dense chord cannot exhaust the budget on its first key.
-  while (notes.length < noteLimit(s)) {
+  while (notes.length < 512) {
     let at = Infinity
     let selected: (typeof spans)[number] | undefined
     for (const span of spans) {

@@ -626,14 +626,12 @@ export class StepSequence extends EventTarget {
             if (!velocity || note < 0 || note > 127) continue
             const next = Math.min(this.length, this.onset(i + 1, j + 1))
             const delay = (bank.delayMs + (s.delayMs ?? 0)) / 1000
-            // A delay past the end of the cycle lands in the next pass.
-            const due = (offset + start) * tick + delay
-            const wrap = Math.floor(due / this.seconds) * this.seconds
-            const at = due - wrap
+            const at = (offset + start) * tick + delay
+            if (at >= this.seconds) continue
             const gate = ((next - start) * s.gate) / 100
             const end = pattern.durationMs
               ? at + (pattern.durationMs * (s.time ?? 1)) / 1000
-              : (offset + start + gate * (s.time ?? 1)) * tick + delay - wrap
+              : (offset + start + gate * (s.time ?? 1)) * tick + delay
             send(i, voiceBase + i * voiceCount * 2 + j, {
               note,
               velocity,

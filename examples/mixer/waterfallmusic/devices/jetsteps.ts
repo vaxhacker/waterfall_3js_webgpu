@@ -1,5 +1,4 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const control = (key: string, label: string, min: number, max: number, value: number, unit = ''): Dial => ({
   key,
@@ -31,7 +30,7 @@ function combine(score: Score, generated: Hit[]) {
   const pitch = generated[0]?.note
   const kept: Hit[] = []
   let row: Hit[] = []
-  for (const input of score.notes.slice(0, noteLimit(score))) {
+  for (const input of score.notes.slice(0, 512)) {
     const from = input.at
     const end = Math.min(score.length, from + input.length)
     if (
@@ -66,7 +65,7 @@ function combine(score: Score, generated: Hit[]) {
       if (input.at < block.at) next.push({ ...input, length: block.at - input.at })
       if (end > until) next.push({ ...input, at: until, length: end - until })
     }
-    if (kept.length + next.length >= noteLimit(score)) continue
+    if (kept.length + next.length >= 512) continue
     kept.push(block)
     const previous = row
     row = next

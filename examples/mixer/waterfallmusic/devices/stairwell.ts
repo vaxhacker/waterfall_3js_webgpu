@@ -1,5 +1,4 @@
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const styles = [
   'Rise',
@@ -140,7 +139,7 @@ function process(p: Patch, s: Score) {
   const notes: Hit[] = []
   let period = intervals[p.rate!]!
   const input = s.notes
-    .slice(0, noteLimit(s))
+    .slice(0, 512)
     .filter(
       h =>
         h.at >= 0 &&
@@ -163,10 +162,10 @@ function process(p: Patch, s: Score) {
   // Block needs a note per held key on each pulse. Slow down rather than fall silent before the end.
   if (p.style === 15) {
     const held = input.reduce((sum, h) => sum + Math.min(h.length, s.length - h.at), 0)
-    while (held / period > noteLimit(s) && period < 4) period *= 2
+    while (held / period > 512 && period < 4) period *= 2
   }
   const held = new Set<number>()
-  for (let j = 0; j < events.length && notes.length < noteLimit(s); ) {
+  for (let j = 0; j < events.length && notes.length < 512; ) {
     const start = events[j]!.at
     while (j < events.length && events[j]!.at === start) {
       const e = events[j++]!
@@ -180,15 +179,15 @@ function process(p: Patch, s: Score) {
     const block = p.style === 15
     let walk = path(p.style!, group.length, p.seed!)
     const cycle = block ? 1 : walk.length
-    const pulses = Math.min(noteLimit(s), Math.ceil((stop - start) / period - 1e-10))
-    for (let k = 0; k < pulses && notes.length < noteLimit(s); k++) {
+    const pulses = Math.min(512, Math.ceil((stop - start) / period - 1e-10))
+    for (let k = 0; k < pulses && notes.length < 512; k++) {
       const flight = Math.floor(k / cycle)
       if (k && k % cycle === 0 && p.style! >= 16) walk = path(p.style!, group.length, p.seed! + flight)
       const distance = (flight % (1 + p.steps!)) * p.distance!
       const at = start + k * period
       const length = Math.min(period * p.gate! * 0.01, stop - at)
       if (!(length > 0)) continue
-      for (let m = 0; m < (block ? group.length : 1) && notes.length < noteLimit(s); m++) {
+      for (let m = 0; m < (block ? group.length : 1) && notes.length < 512; m++) {
         const h = group[block ? m : walk[k % cycle]!]!
         const pitch = shift(h.note, distance, p)
         notes.push({ ...h, at, length, note: Math.min(127, Math.max(0, pitch)) })

@@ -1,5 +1,4 @@
 import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const field = (
@@ -70,7 +69,7 @@ function data(p: Patch, score: Score) {
   const env = contour(p),
     interval = p.interval!
   const notes = score.notes
-    .slice(0, noteLimit(score))
+    .slice(0, 512)
     .map(h => {
       const start = p.align ? Math.ceil(h.at / interval) * interval : h.at
       return {
@@ -121,7 +120,7 @@ function data(p: Patch, score: Score) {
   return { notes, marks, sample }
 }
 function process(p: Patch, score: Score) {
-  const notes = score.notes.slice(0, noteLimit(score)).map(n => ({ ...n }))
+  const notes = score.notes.slice(0, 512).map(n => ({ ...n }))
   const map = routes(p)
   const original = score.controls
     .slice(0, 1024)

@@ -1,5 +1,4 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const dial = (key: string, label: string, min: number, max: number, value: number, unit = ''): Dial => ({
   key,
@@ -118,13 +117,13 @@ function source(s: Score) {
         h.velocity > 0 &&
         h.velocity <= 127,
     )
-    .slice(0, noteLimit(s))
+    .slice(0, 512)
     .sort((a, b) => a.at - b.at)
 }
 // Reserve all roots before scheduling any strum. Only audible voices can close a note.
 function arrange(p: Patch, score: Score, input: Hit[], preview?: number): Part[] {
   const output: Part[] = []
-  let space = noteLimit(score) - input.length
+  let space = 512 - input.length
   // Skip earlier chords when the current voice count cannot depend on their choices.
   if (preview !== undefined && input[preview] && (space === 0 || space >= (preview + 1) * slots.length)) {
     return parts(p, score, input[preview], preview, space)
