@@ -245,8 +245,8 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
         </select>
         <button type="button" style=${keyStyle + 'color:' + paint + ';padding:3px 5px;background:#362642;border:1px solid #75627b'}
           ?disabled=${count === 1} aria-label=${'Rotate ' + label + ' by one slot, now ' + origin}
-          title="Rotate by one slot. Shift-click to go back."
-          @click=${(e: MouseEvent) => change({ [lane + 'Start']: wrap(origin + (e.shiftKey ? -1 : 1), count) })}>↻${origin}</button>`}
+          title="Rotate one slot"
+          @click=${(e: MouseEvent) => change({ [lane + 'Start']: wrap(origin + (e.shiftKey ? -1 : 1), count) })}>Rotate ${origin}</button>`}
     </div>
     <div style=${'position:relative;padding:7px clamp(8px,4cqw,26px) 11px;background:#191322;border-radius:42px;border:2px solid ' +
       paint + ';box-shadow:inset 0 0 13px ' + paint + '44,0 0 5px ' + paint + '44'}>
@@ -286,7 +286,7 @@ function face(state: Face) {
     const steps = range(size)
     return html`<div style="display:grid;gap:5px;margin-top:8px;min-width:0">
       <div style=${strip}>
-        <strong style="margin-right:auto">${a.label}</strong>
+        <strong style="margin-right:auto">${a.label}${a.key === 'force' ? '' : ' (st)'}</strong>
         ${select(a.key + 'Count', a.label + ' length', 1, range(a.initial.length).map(i => '×' + (i + 1)))}
         ${select(a.key + 'Div', a.label + ' advance', 0, ['Off', ...range(16).map(i => (i + 1) + (i ? ' slots' : ' slot'))])}
       </div>
@@ -332,13 +332,12 @@ function face(state: Face) {
     ${stage ? null : html`<div style=${strip + 'justify-content:space-around;font-size:11px;color:#ffe2cf'}>
       <span>− Rest</span><span>● Hit</span><span>! Accent</span><span>⌒ Tie</span><span>×2 Double</span>
     </div>
-    <details>
-      <summary style="cursor:pointer;color:#fff4d7;padding:7px 4px;font-weight:650;border-block:1px solid #77516e">
+    <section aria-label="Transpose and velocity">
+      <div style="color:#fff4d7;padding:7px 4px;font-weight:650;border-block:1px solid #77516e">
         Transpose &amp; velocity · ${auxiliary.filter(a => p[a.key + 'Div']).length} active
-      </summary>
-      <div style="padding:6px 0">Offsets add in semitones. Each list advances after the selected number of rhythm slots. Velocity defaults to 92 when off.</div>
+      </div>
       ${auxiliary.map(stripEditor)}
-    </details>`}
+    </section>`}
     <div style=${strip + 'justify-content:space-between;gap:7px'}>
       <div style=${strip}>
         <button type="button" title=${'Move back ' + (stage ? next : 1) + ' slots'} aria-label=${stage ? 'Previous phrase' : 'Shift back one slot'}
@@ -351,10 +350,10 @@ function face(state: Face) {
       </div>
       <div style=${strip}>
         <button type="button" style=${action(same ? '#887b92' : red)} ?disabled=${same}
-          title="Keep the live lists, starting slot and performance dials in this patch"
+          title="Capture current setup"
           @click=${() => change(capture(p, length))}>${same ? 'Caught' : p.caught ? 'Replace' : 'Catch'}</button>
         <button type="button" style=${action(!p.caught || same ? '#887b92' : ivory)} ?disabled=${!p.caught || same}
-          title="Exchange this setup with the caught one. The host loop length stays unchanged."
+          title="Swap current and captured setups"
           @click=${() => change(swap(p, length))}>Swap${p.caught ? ' · ' + p.caught : ''}</button>
       </div>
     </div>
