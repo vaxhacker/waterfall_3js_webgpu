@@ -1,8 +1,9 @@
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
+import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
-const installed: Device[] = [glassfin]
+const installed: Device[] = [glassfin, rainweir]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
 

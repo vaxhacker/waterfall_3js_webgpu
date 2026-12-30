@@ -35,7 +35,8 @@
 		"./devices/bank": "./waterfallmusic/devices/bank.ts",
 		"./devices/audio": "./waterfallmusic/devices/audio.ts",
 		"./devices/panel": "./waterfallmusic/devices/panel.ts",
-		"./devices/glassfin": "./waterfallmusic/devices/glassfin.ts"
+		"./devices/glassfin": "./waterfallmusic/devices/glassfin.ts",
+		"./devices/rainweir": "./waterfallmusic/devices/rainweir.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -80,7 +81,8 @@
 		"waterfallmusic/devices/bank.ts",
 		"waterfallmusic/devices/audio.ts",
 		"waterfallmusic/devices/panel.ts",
-		"waterfallmusic/devices/glassfin.ts"
+		"waterfallmusic/devices/glassfin.ts",
+		"waterfallmusic/devices/rainweir.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
