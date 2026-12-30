@@ -10,13 +10,22 @@ class Element {
     return selector.split(',').includes(this.tag)
   }
 }
-globalThis.HTMLElement = Element
 const { outputFiles } = await build({
   entryPoints: ['src/controls/focused-key.ts'],
   bundle: true, write: false, format: 'esm', target: 'es2022',
 })
 const { editsText } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const pressed = (...path) => editsText({ composedPath: () => [...path, {}] })
+// Other suites share this process. Lend the class only while the check runs.
+function pressed(...path) {
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')
+  Object.defineProperty(globalThis, 'HTMLElement', { value: Element, configurable: true, writable: true })
+  try {
+    return editsText({ composedPath: () => [...path, {}] })
+  } finally {
+    if (own) Object.defineProperty(globalThis, 'HTMLElement', own)
+    else delete globalThis.HTMLElement
+  }
+}
 
 test('only text fields keep Undo for themselves', () => {
   for (const type of ['text', 'number', 'search', 'password']) assert.equal(pressed(new Element('input', type)), true, type)
