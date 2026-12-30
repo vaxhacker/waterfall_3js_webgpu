@@ -1,4 +1,3 @@
-import { dot, scale, subtract } from '@waterfallsim/sdk/geometry'
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
@@ -270,6 +269,9 @@ export function wrapDegrees(x: number) {
 export const advance = (start: number, cycles: number) => wrapDegrees(start + 360 * (cycles % 1))
 
 export type Axis = readonly [number, number, number]
+const dot = (a: Axis, b: Axis) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const subtract = (a: Axis, b: Axis): Axis => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const scale = (v: Axis, k: number): Axis => [v[0] * k, v[1] * k, v[2] * k]
 const unit = (v: Axis): Axis => scale(v, 1 / Math.max(1e-12, Math.sqrt(dot(v, v))))
 export const separation = (a: Axis, b: Axis) => 2 * Math.asin(clamp(Math.hypot(...subtract(a, b)) / 2))
 
