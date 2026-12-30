@@ -1062,6 +1062,19 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   await checkEarlierScene('Hemp Garden', far)
 })
 
+test('older curtain and macaw edits keep their original stage and flight in links, tours and A/B slots', async () => {
+  for (const [name, earlier, override] of [
+    ['The House Lights Go Down', { terrainSeed: 0 }, { terrainSeed: 14 }],
+    ['Rinse Until Blue', { spacing: 1.2, flight: .5 }, { spacing: .7 }],
+  ]) {
+    const index = presets.findIndex(p => p.name === name)
+    // These scenes already wrote their newer lighting and instrument controls in 1.25.
+    const saved = presetPatch(index, formerWildlife({ ...preset(index), ...fitted, ...earlier }))
+    for (const key of Object.keys(earlier)) assert.ok(!Object.hasOwn(saved, key), key)
+    await checkEarlierScene(name, earlier, override, saved)
+  }
+})
+
 test('earlier Gold Visor edits keep their original projection and spray', async () => {
   await checkEarlierScene('Water Supply, Oxygen, One Gold Visor',
     { reach: 1, fallSpread: .12, rockSpray: 0 }, { reach: 1.1, rockSpray: .3 })
