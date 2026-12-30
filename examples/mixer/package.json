@@ -74,7 +74,8 @@
 		"./devices/orbitrain": "./waterfallmusic/devices/orbitrain.ts",
 		"./devices/turnstile": "./waterfallmusic/devices/turnstile.ts",
 		"./devices/talus": "./waterfallmusic/devices/talus.ts",
-		"./devices/inkreef": "./waterfallmusic/devices/inkreef.ts"
+		"./devices/inkreef": "./waterfallmusic/devices/inkreef.ts",
+		"./devices/crossferry": "./waterfallmusic/devices/crossferry.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -163,7 +164,8 @@
 		"waterfallmusic/devices/orbitrain.ts",
 		"waterfallmusic/devices/turnstile.ts",
 		"waterfallmusic/devices/talus.ts",
-		"waterfallmusic/devices/inkreef.ts"
+		"waterfallmusic/devices/inkreef.ts",
+		"waterfallmusic/devices/crossferry.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
