@@ -429,7 +429,15 @@ export class MidiChannelMixer extends SequencePanel {
             )
           : html`<div class="empty">No MIDI effects</div>`
       }
-      ${project ? html`<div class="receivers"><span>Listening</span>${listeners(project, n).join(' · ') || 'No instrument'}<span>Audio To</span>${audioLabel(project, n)}</div>` : nothing}
+      ${
+        project
+          ? html`<div class="receivers"><span>Instrument</span>${listeners(project, n).join(' · ') || 'Choose an instrument in MIDI To'}
+      <button type="button" ?disabled=${project.audioTo(n) === 'source'}
+        @click=${() => this.dispatchEvent(new CustomEvent('open-audio-strip', { detail: project.audioTo(n) }))}>
+        ${audioLabel(project, n)} · Audio FX
+      </button></div>`
+          : nothing
+      }
     </section>`
   }
   /** Read the same track assignments and channel chains used by the wire.

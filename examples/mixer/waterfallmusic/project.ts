@@ -153,6 +153,8 @@ export class Px24M extends StepSequence {
   }
 }
 
+export const audioStripName = (id: Bus) =>
+  'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
 export type AudioDestination = Bus | 'source'
 export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id)]
 export function checkDestination(id: AudioDestination) {
@@ -212,29 +214,68 @@ export class MusicProject extends EventTarget {
     const id = this.audioTo(n)
     return id === 'source' ? source : id
   }
-  /** Keep externally driven strips visible in the audio mixer's active view. */
+  // Audio strip IDs remain stable settings keys. Nothing is plugged into a
+  // numbered strip until an instrument, recording or upstream strip feeds it.
+  private clipOutputs: [Bus, Bus] = [mixerBuses[0].id, mixerBuses[1].id]
+  clipTo(index: 0 | 1) {
+    return this.clipOutputs[index]
+  }
+  routeClip(index: 0 | 1, bus: Bus) {
+    if ((index !== 0 && index !== 1) || !mixerBuses.some(b => b.id === bus))
+      throw RangeError('Unknown recording or audio strip')
+    if (this.clipOutputs[index] === bus) return
+    this.clipOutputs[index] = bus
+    this.dispatchEvent(new Event('clip-route'))
+    this.changed()
+  }
+  audioInputs() {
+    const inputs = new Map<Bus, string[]>()
+    const feed = (bus: Bus, title: string) => {
+      const names = inputs.get(bus) ?? []
+      names.push(title)
+      inputs.set(bus, names)
+    }
+    for (const { id } of mixerBuses) {
+      const to = this.paths[id]
+      if (to && to !== 'sends') feed(to, audioStripName(id))
+    }
+    const add = (ch: number, bus: Bus, name: string) => {
+      if (ch) feed(this.destination(ch, bus), 'MIDI ' + String(ch).padStart(2, '0') + ' · ' + name)
+    }
+    add(this.receiver.channel, 'Wf33', 'WF-33')
+    add(this.sampler.routing.channel, 'Grains', 'Sampler')
+    for (const { id, name } of musicInputs) {
+      const ch = this.inputs.get(id)
+      if (ch) add(ch, nativeBus(id), name)
+    }
+    for (const ch of channelNumbers) {
+      const chain = this.sequence.chain(ch)
+      for (const id of chain.order) {
+        const device = deviceBank.get(id)
+        if (device?.render && device.kind !== 'effect' && !chain.bypassed.includes(id))
+          add(ch, 'Synth', device.title)
+      }
+    }
+    for (const slot of [0, 1] as const) {
+      if (!this.clips.clipBuffer(slot)) continue
+      const source = slot === 0 ? 'Field' : 'Grains'
+      const gate = this.instruments.legacy && this.channel(source)
+      feed(gate ? this.destination(gate, source) : this.clipTo(slot), 'Clip ' + (slot + 1))
+    }
+    if (this.instruments.legacy) {
+      for (const { id, name, sources } of mixerBuses)
+        if (id !== 'Wf33' && !this.channel(id) && sources.some(key => this.settings[key] > 0))
+          feed(id, name + ' (legacy)')
+    }
+    return inputs
+  }
   routedStrips(): Bus[] {
-    return [
-      ...new Set([
-        ...mixerBuses.flatMap(({ id }) => {
-          const to = this.paths[id]
-          return to ? (to === 'sends' ? [id] : [id, to]) : []
-        }),
-        this.destination(this.receiver.channel, 'Wf33'),
-        this.destination(this.sampler.routing.channel, 'Grains'),
-        ...[...this.inputs].map(([id, ch]) => this.destination(ch, nativeBus(id))),
-        ...channelNumbers.flatMap(ch => {
-          const chain = this.sequence.chain(ch)
-          const ready = chain.order.some(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
-          return ready ? [this.destination(ch, 'Synth')] : []
-        }),
-      ]),
-    ]
+    return [...new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])]
   }
   readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24M(() => this.settings.audioSwing)
-  readonly sampler = new MidiSampler()
-  readonly receiver = new Wf33Receiver(this.sequence)
+  readonly sampler = new MidiSampler(undefined, 0)
+  readonly receiver = new Wf33Receiver(this.sequence, 0)
   readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))
   readonly chain: Sidechain = new Sidechain(
     () => this.audio.keyTap,
@@ -311,7 +352,7 @@ export class MusicProject extends EventTarget {
       this.receiver.setScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
       else if (next.audioSwing !== s.audioSwing) this.sequence.timingChanged()
-      if (updateProgram && patch.audioWf33Sound !== undefined)
+      if (updateProgram && this.receiver.channel && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
   }
@@ -394,6 +435,8 @@ export class MusicProject extends EventTarget {
     return {
       sequence: this.sequence.describe(),
       audioTo: this.destinations.slice(),
+      clipOutputs: [...this.clipOutputs] as [Bus, Bus],
+      legacySources: this.instruments.legacy,
       submix: { ...this.paths },
       sendModes: this.modes,
       receiver: this.receiver.describe(),

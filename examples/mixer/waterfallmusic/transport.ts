@@ -15,32 +15,53 @@ function input(mix: PatchBay, bus: Bus) {
 function clips(
   mix: PatchBay,
   ctx: BaseAudioContext,
-  inputs: MusicProject['instruments'],
+  song: MusicProject,
   deck: ClipDeck,
   start: number,
   offset: number,
   live: boolean,
   cycle = 0,
 ) {
-  return deck.patchClips(
-    ctx,
-    [inputs.source(input(mix, 'Field')), inputs.source(input(mix, 'Grains'))],
-    start,
-    offset,
-    live,
-    cycle,
-  )
+  if (song.instruments.legacy) {
+    return deck.patchClips(
+      ctx,
+      [song.instruments.source(input(mix, 'Field')), song.instruments.source(input(mix, 'Grains'))],
+      start,
+      offset,
+      live,
+      cycle,
+    )
+  }
+  const sends: [GainNode, GainNode] = [ctx.createGain(), ctx.createGain()]
+  const route = () => {
+    for (const index of [0, 1] as const) {
+      sends[index].disconnect()
+      sends[index].connect(input(mix, song.clipTo(index)))
+    }
+  }
+  route()
+  const voices = deck.patchClips(ctx, sends, start, offset, live, cycle)
+  if (live) song.addEventListener('clip-route', route)
+  return {
+    schedule: voices.schedule,
+    close() {
+      song.removeEventListener('clip-route', route)
+      voices.close()
+      for (const send of sends) send.disconnect()
+    },
+  }
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderParts(song: MusicProject, sources = song) {
-  const rendered: RenderedPart[] = [
-    {
+  const rendered: RenderedPart[] = []
+  if (song.receiver.channel) {
+    rendered.push({
       source: 'Wf33',
       channel: song.receiver.channel,
       buffer: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
-    },
-  ]
+    })
+  }
   const sampler = sources.sampler.render(song.sequence)
   if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
   return { song, score: song.sequence, voices: renderDevices(song, sources, rendered) }
@@ -286,7 +307,7 @@ export class MusicTransport extends EventTarget {
       this.voices = clips(
         audio,
         ctx,
-        this.project.instruments,
+        this.project,
         this.project.clips,
         this.start,
         this.offset,
@@ -373,6 +394,8 @@ export async function renderSong(
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
   const song = new MusicProject()
+  song.instruments.legacy = project.instruments.legacy
+  for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const mix = new SoundMixer(
     ctx,
     undefined,
@@ -412,7 +435,7 @@ export async function renderSong(
     }
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
     releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
-    release = clips(mix, ctx, song.instruments, project.clips, 0, 0, false)
+    release = clips(mix, ctx, song, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.

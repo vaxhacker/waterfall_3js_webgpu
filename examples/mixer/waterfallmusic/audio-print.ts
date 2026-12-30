@@ -7,8 +7,9 @@ import { wave } from '@waterfallmusic/sdk/clip-transport'
 import { download } from '@waterfallmusic/sdk/clips'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
+import { audioStripName } from '@waterfallmusic/sdk/project'
 
-const sources = ['Main', ...mixerBuses.map((bus, i) => String(i + 1).padStart(2, '0') + ' · ' + bus.name)]
+const sources = ['Main', ...mixerBuses.map(bus => audioStripName(bus.id))]
 const stages = ['pre', 'post', 'mixer'] as const
 const taps = ['Pre FX', 'Post FX', 'Post Mixer']
 const details = [
@@ -147,7 +148,11 @@ export class MusicAudioPrint extends LitElement {
       } else {
         const { blob, clipped } = wave(buffer, 0)
         if (save) save(blob)
-        else download(blob, 'waterfallmusic-' + (bus ? bus.id + '-' + stages[stage] : 'main') + '.wav')
+        else
+          download(
+            blob,
+            'waterfallmusic-' + (bus ? 'audio-' + source + '-' + stages[stage] : 'main') + '.wav',
+          )
         this.warning = clipped
         this.message =
           name + (clipped ? ' · WAV clipped. Reduce the source level.' : ' · Stereo WAV exported.')
@@ -203,6 +208,19 @@ export class MusicAudioPrint extends LitElement {
             .selected=${live(current === bus.id)}>${sources[i + 1]}</option>`,
           )}
         </select></label>
+        ${
+          project.instruments.legacy
+            ? null
+            : ([0, 1] as const).map(
+                slot =>
+                  html`<label>Clip ${slot + 1} output ${indexedSelect(
+                    { label: 'Clip ' + (slot + 1) + ' output' },
+                    sources.slice(1),
+                    mixerBuses.findIndex(bus => bus.id === project.clipTo(slot)),
+                    i => project.routeClip(slot, mixerBuses[i]!.id),
+                  )}</label>`,
+              )
+        }
         ${send('TapeA', 'Send A · all strips')}
         ${send('TapeB', 'Send B · all strips')}
       </fieldset>

@@ -101,7 +101,7 @@ export class DuetDesktop extends LitElement {
     @media(max-width:840px){nav button[data-id=octopus], nav button[data-id=lfo],nav button[data-id=notes]{display:none}}
     @media(max-width:650px){nav b{display:none}}
     @media (max-width: 580px) {
-      :host([data-music]) nav > button:is([title="Mixer"],[title="Show desktop"],[title="Restore windows"]) { display:none; }
+      :host([data-music]) nav > button:is([data-id=mixer],[title="Show desktop"],[title="Restore windows"]) { display:none; }
     }
     @media (max-width: 415px) {
       :host([data-music]) nav button:not(.trigger) { padding-inline: 6px; }

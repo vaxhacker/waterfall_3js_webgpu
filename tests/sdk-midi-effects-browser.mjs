@@ -118,6 +118,7 @@ export async function channelChainChecks(page) {
   await control('slider','MIDI channel 1 Pitch').press('ArrowRight')
   await control('button','Move Note range up').click()
   await control('button','Bypass Note range').click()
+  await control('combobox','MIDI channel 1 MIDI To').selectOption('Wf33')
   await control('combobox','MIDI channel 1 Audio To').selectOption('12')
   const result=await page.evaluate(async()=>{
     const {documents,sequence,controls,project,encode,transport}=window.waterfallMusic
@@ -125,6 +126,11 @@ export async function channelChainChecks(page) {
     sequence.setStep(1,1,{note:63,velocity:96})
     const save=documents.save()
     const old=JSON.parse(save)
+    old.version=1
+    old.samplerChannel=10
+    delete old.routing
+    delete old.legacySources
+    delete old.clipOutputs
     delete old.audioTo
     delete old.chains
     documents.load(JSON.stringify(old))
@@ -174,7 +180,8 @@ export async function stripRoutingChecks(page) {
   const current = el => el.evaluate(select => select.selectedOptions[0].textContent.trim())
   assert.equal(await mixer.locator('.strip').count(), 16)
   for (let n = 1; n <= 16; n++) {
-    assert.equal(await current(midi(n)), n === 1 ? 'WF-33' : n === 10 ? 'Sampler' : 'None')
+    assert.equal(await current(midi(n)), 'None')
+    assert.equal(await current(audio(n)), 'Audio ' + String(n).padStart(2,'0'))
     assert.equal(await audio(n).inputValue(), String(n))
   }
   const inside = el => el.evaluate(select => {
@@ -182,6 +189,15 @@ export async function stripRoutingChecks(page) {
     return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight
   })
   assert.ok(await inside(midi(1)) && await inside(audio(1)))
+  await page.evaluate(() => window.waterfallMusic.desktop.open('mixer'))
+  const outputs = page.locator('sound-mixer')
+  await outputs.waitFor()
+  const strips = outputs.locator('.generators mix-strip')
+  assert.equal(await strips.count(),31)
+  assert.deepEqual(await strips.evaluateAll(list => list.map(el=>el.audioStrip.input)),Array(31).fill(''))
+  assert.equal(await outputs.locator('sound-studio,[data-device="Source"]').count(),0)
+  assert.equal(await outputs.locator('rack-add').count(),1)
+  await page.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
   await midi(3).selectOption('Wf33')
   await midi(3).selectOption('Rings')
   assert.equal(await current(midi(1)), 'None')
@@ -189,6 +205,15 @@ export async function stripRoutingChecks(page) {
   await midi(3).selectOption('Rings')
   assert.equal(await current(midi(3)), 'WF-33')
   await audio(3).selectOption('12')
+  await mixer.getByRole('button',{name:'Select MIDI channel 3',exact:true}).click()
+  await mixer.getByRole('button',{name:'Audio 12 · Audio FX',exact:true}).click()
+  await outputs.getByRole('region',{name:'Audio 12 signal chain'}).waitFor()
+  assert.equal(await strips.nth(11).evaluate(el=>el.audioStrip.input),'MIDI 03 · WF-33')
+  assert.equal(await strips.nth(2).evaluate(el=>el.audioStrip.input),'')
+  await page.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
+  await midi(3).selectOption('Wf33')
+  assert.equal(await current(midi(3)), 'None')
+  await midi(3).selectOption('Wf33')
   await midi(16).selectOption('Sampler')
   assert.equal(await current(midi(10)), 'None')
   assert.equal(await current(midi(16)), 'Sampler')

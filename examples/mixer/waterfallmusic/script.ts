@@ -32,7 +32,7 @@ export const musicFunctions = {
   tuning: 'tuning() reads reference A in Hz. tuning(440) sets it.',
   loop: 'loop() reads repeat mode. loop(true) repeats playback.',
   buses: 'buses() lists Studio audio inputs.',
-  receive: 'receive("Wf33") reads a channel. receive("Wf33", 3) sets it. Use 0 to disconnect a gate.',
+  receive: 'receive("Wf33") reads a channel. receive("Wf33", 3) sets it. Use 0 to disconnect the input.',
   position: 'position() reads the transport time in seconds.',
   seek: 'seek(0) cues a position in seconds.',
   play: 'play() starts the transport.',
@@ -168,7 +168,7 @@ export class MusicScript {
             const wfChannel = inputs.get('Wf33') ?? project.receiver.channel
             if (name === 'get') {
               if (key === 'audioTempo') return score(false).tempo
-              if (key === 'audioWf33Sound') {
+              if (key === 'audioWf33Sound' && wfChannel) {
                 const program = score(false).channel(wfChannel, false).program
                 return program < wf33Sounds.length ? program : (edits[key] ?? project.receiver.authoredSound)
               }
@@ -186,7 +186,7 @@ export class MusicScript {
             if (key === 'audioTempo') score(true).clock(n)
             else {
               edits[key] = n
-              if (key === 'audioWf33Sound') score(true).setChannel(wfChannel, { program: n })
+              if (key === 'audioWf33Sound' && wfChannel) score(true).setChannel(wfChannel, { program: n })
             }
             return n
           }
@@ -239,7 +239,7 @@ export class MusicScript {
             if (!mixerBuses.some(b => b.id === bus)) throw Error('Unknown input. Use buses().')
             if (args.length === 2) {
               const channel = numeric(y)
-              if (channel !== 0 || bus === 'Wf33') project.sequence.channel(channel)
+              if (channel !== 0) project.sequence.channel(channel)
               inputs.set(bus, channel)
             }
             return inputs.get(bus) ?? project.channel(bus)

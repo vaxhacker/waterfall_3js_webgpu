@@ -3,11 +3,11 @@ import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackInstruments } from '@waterfallmusic/sdk/gates'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
-import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
+import { audioStripName, audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
 
 const number = (n: number) => String(n).padStart(2, '0')
-const buses = ['Instrument', ...mixerBuses.map((b, i) => number(i + 1) + ' · ' + b.name)]
-const names = ['Instrument', ...mixerBuses.map(b => b.name)]
+const names = mixerBuses.map(b => audioStripName(b.id))
+const legacyNames = ['Legacy output', ...names]
 const nativeGates = mixerBuses.filter(b => b.id !== 'Wf33')
 const gates = [...rackInstruments, ...nativeGates]
 const instruments = [...deviceBank.values()].filter(d => d.render && d.kind !== 'effect')
@@ -26,7 +26,7 @@ export function listeners(project: MusicProject, n: number) {
 }
 
 export function audioLabel(project: MusicProject, n: number) {
-  return buses[audioDestinations.indexOf(project.audioTo(n))]
+  return legacyNames[audioDestinations.indexOf(project.audioTo(n))]
 }
 
 // A channel can feed several instruments. Moving a receiver never clears its
@@ -35,9 +35,9 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
   const attached = listeners(project, n)
   const chain = project.sequence.chain(n)
   const summary = attached.length > 1 ? attached[0] + ' +' + (attached.length - 1) : (attached[0] ?? 'None')
-  const input = (id: string, title: string, channel: number, gate = false) =>
-    html`<option value=${id} ?disabled=${channel === n && !gate}>
-      ${channel === n ? (gate ? 'Remove ' : '✓ ') + title : channel ? title + ' · move from CH ' + number(channel) : title}
+  const input = (id: string, title: string, channel: number) =>
+    html`<option value=${id}>
+      ${channel === n ? 'Remove ' + title : channel ? title + ' · move from CH ' + number(channel) : title}
     </option>`
   const target = audioDestinations.indexOf(project.audioTo(n))
   return html`<label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>MIDI To
@@ -45,8 +45,8 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
       const select = e.currentTarget as HTMLSelectElement
       const id = select.value
       select.value = ''
-      if (id === 'Sampler') project.sampler.route({ channel: n })
-      else if (id === 'Wf33') project.receive('Wf33', n)
+      if (id === 'Sampler') project.sampler.route({ channel: project.sampler.routing.channel === n ? 0 : n })
+      else if (id === 'Wf33') project.receive('Wf33', project.receiver.channel === n ? 0 : n)
       else if (id.startsWith('device:')) {
         const key = id.slice(7)
         if (!instruments.some(d => d.id === key)) return
@@ -73,15 +73,15 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
         })}
       </optgroup>
       <optgroup label="Instrument gates">
-        ${rackInstruments.map(b => input(b.id, b.name, project.channel(b.id), true))}
+        ${rackInstruments.map(b => input(b.id, b.name, project.channel(b.id)))}
       </optgroup>
-      <optgroup label="Strip gates">
-        ${nativeGates.map(b => input(b.id, b.name, project.channel(b.id), true))}
+      <optgroup label="Studio instruments">
+        ${nativeGates.map(b => input(b.id, b.name, project.channel(b.id)))}
       </optgroup>
     </select>
   </label>
-  <label class="routing" title=${buses[target]}><span>Audio To <b>${target ? number(target) : ''}</b></span>
-    ${indexedSelect({ label: label + ' Audio To' }, names, target, i => project.routeAudio(n, audioDestinations[i]!))}
+  <label class="routing" title=${legacyNames[target]}><span>Audio To</span>
+    ${indexedSelect({ label: label + ' Audio To' }, target ? names : legacyNames, target, i => project.routeAudio(n, audioDestinations[i]!), target ? 1 : 0)}
   </label>`
 }
 

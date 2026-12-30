@@ -97,7 +97,6 @@ export function applyExpression(buffer: AudioBuffer, initial: number, changes: r
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
  * leave it on the local patch. CCs scale the voice before it enters Mixer. */
 export class Wf33Receiver extends EventTarget {
-  private input = 1
   private concert = standardA
   private patch: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
   constructor(
@@ -105,8 +104,10 @@ export class Wf33Receiver extends EventTarget {
       readonly hasAutomation?: boolean
       automate?(out: Settings, seconds: number, input: ChainSignal, base: Settings): void
     },
+    private input = 1,
   ) {
     super()
+    if (input !== 0) sequence.channel(input)
   }
   get channel() {
     return this.input
@@ -121,7 +122,7 @@ export class Wf33Receiver extends EventTarget {
     return structuredClone(this.patch)
   }
   get settings() {
-    const pc = this.sequence.channel(this.input).program
+    const pc = this.input ? this.sequence.channel(this.input).program : this.patch.audioWf33Sound
     return {
       ...this.patch,
       tempo: this.sequence.tempo,
@@ -139,7 +140,7 @@ export class Wf33Receiver extends EventTarget {
     this.dispatchEvent(new Event('change'))
   }
   receive(channel: number) {
-    this.sequence.channel(channel)
+    if (channel !== 0) this.sequence.channel(channel)
     this.input = channel
     this.changed()
   }
@@ -163,7 +164,7 @@ export class Wf33Receiver extends EventTarget {
         throw RangeError(id)
       values[key] = value
     }
-    if (values.audioWf33Sound !== undefined)
+    if (this.input && values.audioWf33Sound !== undefined)
       this.sequence.setChannel(this.input, { program: Math.round(values.audioWf33Sound) })
     this.patch = { ...this.patch, ...values }
     this.changed()

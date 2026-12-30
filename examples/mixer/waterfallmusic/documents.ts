@@ -1,4 +1,6 @@
 import {
+  mixerBuses,
+  type Bus,
   checkedSends,
   legacySends,
   type SendModes,
@@ -58,11 +60,19 @@ interface SongData {
   settings: Partial<Settings>
 }
 
-/** Write v2 for internal MIDI feeds, takes or audio submixes.
+/** V3 distinguishes unassigned instruments from older native-source projects.
  * Older readers reject that version to prevent loss of the routes. */
 type SongVersion =
   | { version: 1; routing?: never; submix?: never; sendModes?: never }
   | { version: 2; routing: TrackRouting[]; submix?: Submix; sendModes?: SendModes }
+  | {
+      version: 3
+      routing: TrackRouting[]
+      submix?: Submix
+      sendModes?: SendModes
+      clipOutputs: [Bus, Bus]
+      legacySources: boolean
+    }
 
 export type MusicSong = SongData & SongVersion
 
@@ -156,8 +166,8 @@ function readSong(text: string) {
       throw TypeError('Invalid song data.')
     return value
   })
-  if (!object(song) || (song.version !== 1 && song.version !== 2))
-    throw TypeError('Choose a WaterfallMusic version 1 or 2 song.')
+  if (!object(song) || (song.version !== 1 && song.version !== 2 && song.version !== 3))
+    throw TypeError('Choose a WaterfallMusic version 1, 2 or 3 song.')
   // Older files mixed each receiver on its instrument strip.
   if (song.version === 1) {
     if (!Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
@@ -165,10 +175,11 @@ function readSong(text: string) {
   }
   if (
     !fields(song, [
-      ...(song.version === 2 ? ['routing'] : []),
-      ...(song.version === 2 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
-      ...(song.version === 2 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
-      ...(song.version === 2 || Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
+      ...(song.version === 3 ? ['clipOutputs', 'legacySources'] : []),
+      ...(song.version !== 1 ? ['routing'] : []),
+      ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
+      ...(song.version !== 1 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
+      ...(song.version !== 1 || Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
       'chains',
       'audioTo',
       'format',
@@ -212,11 +223,23 @@ function readSong(text: string) {
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24M()
-  if (song.samplerChannel !== undefined) sequence.channel(song.samplerChannel)
+  if (song.version === 3) {
+    if (
+      typeof song.legacySources !== 'boolean' ||
+      !Array.isArray(song.clipOutputs) ||
+      song.clipOutputs.length !== 2 ||
+      !song.clipOutputs.every(id => mixerBuses.some(bus => bus.id === id))
+    )
+      throw TypeError('Expected two recording outputs and a valid input mode.')
+    if (song.legacySources && (song.clipOutputs[0] !== 'Field' || song.clipOutputs[1] !== 'Grains'))
+      throw TypeError('Legacy clip outputs must match the original patch.')
+  }
+  if (song.samplerChannel !== undefined && (song.samplerChannel !== 0 || song.version !== 3))
+    sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
   for (const id of buses) {
     const channel = inputChannel(song, id)
-    if (channel !== 0 || id === 'Wf33') sequence.channel(channel)
+    if (channel !== 0 || (song.version !== 3 && id === 'Wf33')) sequence.channel(channel)
   }
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
@@ -247,7 +270,7 @@ function readSong(text: string) {
     throw TypeError('Incomplete or unexpected MIDI or PX-24M fields.')
   // A channel tap depends on every track's final output assignment. Validate
   // the full graph here, before stopping playback or updating swap history.
-  if (song.version === 2) {
+  if (song.version !== 1) {
     sequence.replaceRouting(song.routing)
     if (song.submix !== undefined) {
       song.submix = checkedSubmix(song.submix)
@@ -257,8 +280,12 @@ function readSong(text: string) {
       song.sendModes = checkedSends(song.sendModes)
       if (same(song.sendModes, legacySends)) throw TypeError('Expected an edited send mode.')
     }
-    if (!same(savedRouting(sequence, song.submix, song.sendModes).routing, song.routing))
-      throw TypeError('Expected nonempty MIDI routing or takes.')
+    const normalized = savedRouting(sequence, song.submix, song.sendModes)
+    const expected =
+      song.version === 3 && !normalized.routing
+        ? channelNumbers.map(n => sequence.routing(n))
+        : normalized.routing
+    if (!same(expected, song.routing)) throw TypeError('Expected nonempty MIDI routing or takes.')
   }
   song.settings = checkedPatch(song.settings)
   return { song, sequence }
@@ -340,9 +367,14 @@ export class MusicDocuments extends EventTarget {
     const { sequence, receiver } = this.project
     const patch = receiver.authored
     const changes = patchKeys.filter(key => !same(patch[key], defaults[key]))
+    const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
     return {
       format: 'WaterfallMusic',
-      ...savedRouting(sequence, this.project.submix, this.project.sendModes),
+      ...routes,
+      version: 3,
+      legacySources: this.project.instruments.legacy,
+      clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
+      routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
       ...score(sequence),
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
@@ -369,14 +401,17 @@ export class MusicDocuments extends EventTarget {
     transport.stop()
     project.batch(() => {
       project.hold({})
+      project.instruments.legacy = song.version !== 3 || song.legacySources
+      const outputs = song.version === 3 ? song.clipOutputs : (['Field', 'Grains'] as const)
+      for (const slot of [0, 1] as const) project.routeClip(slot, outputs[slot])
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {
         const channel = inputChannel(song, bus)
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
-      // Older files left the sampler's routing on the local desk.
-      if (song.samplerChannel !== undefined) project.sampler.route({ channel: song.samplerChannel })
+      // The original empty desk listened on 10 when no local sampler input was set.
+      project.sampler.route({ channel: song.samplerChannel ?? (project.sampler.routing.channel || 10) })
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
       project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends)
       transport.loop = song.loop
@@ -411,7 +446,7 @@ function meter(label: string, song: Summary) {
       </div>`,
       )}
     </div>
-    <footer>${notes} source notes · ${tracks} tracks · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
+    <footer>${notes} source notes · ${tracks} tracks · WF-33 ${song.receiver ? 'CH ' + song.receiver : 'off'} · A ${song.concertA} Hz</footer>
     ${song.audio ? html`<div>Strip routes ${song.audio.paths} · Send A ${song.audio.TapeA} · Send B ${song.audio.TapeB}</div>` : null}
     ${song.routes ? html`<div>MIDI feeds ${song.routes.feeds} · Takes ${song.routes.takes} · Active ${song.routes.active}</div>` : null}
   </section>`

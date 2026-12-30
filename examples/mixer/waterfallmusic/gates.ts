@@ -61,6 +61,9 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
 /** Independent source taps keep a gate upstream of the destination's
  * inserts. Two senders can share a destination without gating one another. */
 export class InstrumentInputs {
+  // Only pre-v3 songs implicitly connected every native WaterfallSim source.
+  // Keep their graph on load. New projects connect sources via MIDI gates.
+  legacy = false
   private paths = new WeakMap<GainNode, { source: GainNode; destination: GainNode; pan?: StereoPannerNode }>()
   private racks = new WeakMap<GainNode, Map<InputId, GainNode>>()
   readonly patch = (strips: Record<Bus, GainNode>) => {
@@ -70,7 +73,7 @@ export class InstrumentInputs {
     this.racks.set(strips.Synth, rack)
     const tap = (key: GainNode, destination: GainNode) => {
       const source = destination.context.createGain()
-      source.connect(destination)
+      if (this.legacy) source.connect(destination)
       this.paths.set(key, { source, destination })
       return source
     }
@@ -79,7 +82,7 @@ export class InstrumentInputs {
     // attenuate the sum of other rack instruments or a wet return.
     for (const { id, model } of rackInstruments) {
       const source = strips.Synth.context.createGain()
-      source.connect(strips.Synth)
+      if (this.legacy) source.connect(strips.Synth)
       this.paths.set(source, { source, destination: strips.Synth })
       rack.set(id, source)
       rackInputs.set(model, source)
@@ -105,7 +108,7 @@ export class InstrumentInputs {
       if (pan !== undefined) {
         path.pan = strip.context.createStereoPanner()
         path.source.connect(path.pan).connect(destination)
-      } else path.source.connect(destination)
+      } else if (this.legacy) path.source.connect(destination)
     }
     if (path.pan && pan !== undefined) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
     return path.source.gain

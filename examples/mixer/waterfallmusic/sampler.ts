@@ -105,15 +105,19 @@ function librarySlot(bank: string, slot: number, { preset, buffer }: SampleMatch
 /** Pad addresses are 1-based. Headless callers can load a decoded buffer and
  * print a cycle without mounting the panel or starting a playback clock. */
 export class MidiSampler extends EventTarget {
-  private history = new DocumentHistory<Bank>({
-    channel: 10,
-    baseNote: 36,
-    keyPad: 0,
-    pads: padNumbers.map(() => null),
-  })
+  private history: DocumentHistory<Bank>
 
-  constructor(readonly library = new SampleLibrary(legoweltBanks)) {
+  constructor(
+    readonly library = new SampleLibrary(legoweltBanks),
+    input = 10,
+  ) {
     super()
+    this.history = new DocumentHistory<Bank>({
+      channel: integer('Channel', input, 0, 16),
+      baseNote: 36,
+      keyPad: 0,
+      pads: padNumbers.map(() => null),
+    })
   }
 
   /** Changing banks keeps the current MIDI channel, the score and the mixer intact. */
@@ -237,7 +241,7 @@ export class MidiSampler extends EventTarget {
   route(changes: Partial<SamplerRouting>) {
     const current = this.routing
     const next = patch(current, changes)
-    integer('Channel', next.channel, 1, 16)
+    integer('Channel', next.channel, 0, 16)
     integer('Base note', next.baseNote, 0, 112)
     integer('Key pad', next.keyPad, 0, 16)
     if (
@@ -285,7 +289,7 @@ export class MidiSampler extends EventTarget {
 
   render(sequence: StepSequence): AudioBuffer | undefined {
     const bank = this.history.value
-    if (!bank.pads.some(Boolean)) return
+    if (!bank.channel || !bank.pads.some(Boolean)) return
     return this.renderPart(decodePart(bank.channel, sequence.messages()), sequence.seconds)
   }
 
@@ -643,14 +647,13 @@ export class SamplerPanel extends SequencePanel {
         : 'Off · Keys uses pad ' + digits(keyPad)
       : 'Note ' + (baseNote + pad - 1)
     return html`<article aria-label="MIDI sampler">
-      <header><strong>S / 16</strong><span>SAMPLER</span><span>Output · Grains</span></header>
+      <header><strong>S / 16</strong><span>SAMPLER</span><span>${channel ? 'MIDI CH ' + digits(channel) : 'No MIDI input'}</span></header>
       <div class="ports">
         <label>Receive ${indexedSelect(
           { label: 'Sampler MIDI input' },
-          channelNumbers.map(n => 'CH ' + digits(n)),
+          ['Off', ...channelNumbers.map(n => 'CH ' + digits(n))],
           channel,
           v => bank.route({ channel: v }),
-          1,
         )}</label>
         <label>Map ${indexedSelect(
           { label: 'Sampler mapping' },

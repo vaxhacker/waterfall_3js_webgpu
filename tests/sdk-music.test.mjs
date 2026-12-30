@@ -839,3 +839,41 @@ test('undo of a primary move restores a deduplicated layer and preserves later m
   s.undoRouting()
   assert.deepEqual(s.layerChannels(1), [2, 4])
 })
+
+test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audio strips', async () => {
+  const {outputFiles} = await build({
+    stdin: {contents:"export {MusicProject} from '@waterfallmusic/sdk/project'", resolveDir:entry},
+    bundle:true, write:false, platform:'node', format:'esm',
+    loader:{'.css':'text','.webp':'dataurl','.bin':'dataurl','.wgsl':'text'},
+  })
+  const {MusicProject} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  const project = new MusicProject()
+  try {
+    assert.equal(project.receiver.channel,0)
+    assert.equal(project.sampler.routing.channel,0)
+    assert.deepEqual(project.routedStrips(),[])
+    project.sequence.setStep(3,1,{note:62,velocity:100})
+    project.tune({audioRoar:90})
+    assert.equal(project.audioInputs().size,0)
+    project.receive('Wf33',3)
+    project.routeAudio(3,'Drone')
+    assert.deepEqual([...project.audioInputs()],[['Drone',['MIDI 03 · WF-33']]])
+    project.sampler.route({channel:3})
+    assert.deepEqual(project.audioInputs().get('Drone'),['MIDI 03 · WF-33','MIDI 03 · Sampler'])
+    project.routeAudio(3,'Birds')
+    assert.deepEqual(project.routedStrips(),['Birds'])
+    project.receive('Wf33',0)
+    project.sampler.route({channel:0})
+    assert.deepEqual(project.routedStrips(),[])
+    project.sequence.editChain(3,{add:'glassfin'})
+    assert.deepEqual(project.audioInputs().get('Birds'),['MIDI 03 · Glassfin'])
+    project.sequence.editChain(3,{bypass:'glassfin',off:true})
+    assert.deepEqual(project.routedStrips(),[])
+    project.routeClip(0,'Drums')
+    assert.equal(project.clipTo(0),'Drums')
+    assert.throws(()=>project.routeClip(1,'unknown'))
+    assert.equal(project.audioInputs().size,0,'A recording output alone is not an input')
+  } finally {
+    project.close()
+  }
+})

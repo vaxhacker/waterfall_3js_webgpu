@@ -43,11 +43,11 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
-import { type Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
-import { MusicProject } from '@waterfallmusic/sdk/project'
+import { audioStripName, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/editors'
@@ -69,7 +69,7 @@ export function midiInput(project: MusicProject, bus: Bus) {
   const wf = bus === 'Wf33'
   const labels = channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0'))
   return html`<div class="patch"><b>MIDI IN</b>
-  ${indexedSelect({ label: 'Receive channel' }, wf ? labels : ['Off', ...labels], project.channel(bus), n => project.receive(bus, n), wf ? 1 : 0)}
+  ${indexedSelect({ label: 'Receive channel' }, ['Off', ...labels], project.channel(bus), n => project.receive(bus, n))}
   <small>${wf ? 'Notes · Program · CC 7 / 10 / 11 · SC from dry Clip 2' : 'Velocity gate · CC 7 / 10 / 11'}</small>
   </div>`
 }
@@ -123,6 +123,7 @@ export function createWorkstation(
     },
   }
   const print = () => {
+    if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
     clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
@@ -189,7 +190,7 @@ export function createWorkstation(
         @receive-midi=${(e: CustomEvent<number>) => {
           if (instrument) project.receive(instrument.id, e.detail)
         }}
-        .readTick=${audio.readTick} .inputStrip=${project.destination(receiver.channel, 'Wf33')} .editor=${true}></${tag}>`
+        .readTick=${audio.readTick} .inputStrip=${receiver.channel ? project.destination(receiver.channel, 'Wf33') : undefined} .editor=${true}></${tag}>`
     }
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
@@ -218,7 +219,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
+        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
           <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .save=${save}></music-audio-print>
         </midi-channel-mixer>`,
     },
@@ -239,12 +240,22 @@ export function createWorkstation(
     },
     {
       id: 'mixer',
-      title: 'Mixer',
+      title: 'Audio Mixer',
       icon: 'sound',
       width: 1180,
       view: () => {
         const s = project.settings
-        return html`<sound-mixer ${ref(sound)} externalTransport .routedSources=${project.routedStrips()} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        const inputs = project.audioInputs()
+        const strips = new Map(
+          mixerBuses.map(({ id }) => [
+            id,
+            {
+              name: audioStripName(id),
+              input: inputs.get(id)?.join(' + ') ?? '',
+            },
+          ]),
+        )
+        return html`<sound-mixer ${ref(sound)} externalTransport .audioStrips=${strips} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
       },
     },

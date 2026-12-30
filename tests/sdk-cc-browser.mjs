@@ -9,6 +9,7 @@ export async function timedCCChecks(page) {
     const project = new Project()
     const { sequence, sampler, receiver } = project
     try {
+      project.receive('Wf33',1)
       sequence.clock(100, 2)
       sequence.setChannel(1, { volume: 127 })
       sequence.setStep(1, 1, { note: 60, velocity: 127, gate: 100 })

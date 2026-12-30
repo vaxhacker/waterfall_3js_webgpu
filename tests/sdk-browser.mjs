@@ -529,7 +529,7 @@ async function musicInstruments(page, mobile) {
   await page.getByLabel('Send channel',{exact:true}).selectOption('16')
   await button('Add note').click()
   await button('Print WF-33 to Track 1').click()
-  await page.getByText(/No notes on channel 1\./).waitFor()
+  await page.getByText(/Choose WF-33 on a MIDI Mixer channel/).waitFor()
   await page.getByLabel('WF-33 input',{exact:true}).selectOption('16')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.audioTo(16)),'Steel')
   // A print, file input or second device here would conceal broken live playback.
@@ -706,7 +706,7 @@ async function checkMusicMapping(page) {
   await map.click()
   await page.getByRole('button', { name: 'Apps', exact: true }).click()
   const search = page.getByRole('combobox', { name: 'Find an app' })
-  await search.fill('Mixer')
+  await search.fill('Audio Mixer')
   await search.press('Enter')
   const fader = page.locator('sound-mixer .console input[data-setting="audioMixWf33Dry"]').first()
   const read = () => page.evaluate(() => {
@@ -719,7 +719,7 @@ async function checkMusicMapping(page) {
   assert.equal((await lane(1)).key, 'audioMixWf33Dry')
   assert.equal((await lane(16)).key, original.key)
   assert.deepEqual(await read(), before)
-  await page.getByRole('button', { name: 'Close Mixer', exact: true }).click()
+  await page.getByRole('button', { name: 'Close Audio Mixer', exact: true }).click()
   await face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ }).click()
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })
   const { toggleSidechain } = await import('./sidechain-controls.mjs')
@@ -763,7 +763,7 @@ async function studioMusic(page) {
   assert.ok(count>=31)
   for(const id of ['synth','sankyoku','didgeridoo','infinity','apollo','scripture','field','sensor','tekher','spectra','drums'])
     assert.ok(apps.includes(id),id)
-  for(const [name,selector] of [['Agate','rhythm-studio pulse-rings'],['Octopus','octopus-studio'],['LFO Studio','lfo-rack'],['Mixer','sound-mixer']]){
+  for(const [name,selector] of [['Agate','rhythm-studio pulse-rings'],['Octopus','octopus-studio'],['LFO Studio','lfo-rack'],['Audio Mixer','sound-mixer']]){
     await page.getByRole('button',{name:'Apps',exact:true}).click()
     const field=page.getByRole('combobox',{name:'Find an app'})
     await field.fill(name)
@@ -783,15 +783,23 @@ async function studioMusic(page) {
       const {blob}=await encode()
       return new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
     }
+    const empty=await peak()
+    project.receive('Wf33',1)
     const wf=await peak()
     project.tune({audioMixFallsMute:1})
     const muted=await peak()
     project.tune({audioEuclid:70})
+    const unpatched=await peak()
+    project.routeAudio(1,'Field')
+    project.receive('Wf33',0)
+    project.receive('Rings',1)
     const agate=await peak()
     project.receive('Rings',2)
     const gated=await peak()
-    return {wf,muted,agate,gated,independent}
+    return {empty,wf,muted,unpatched,agate,gated,independent}
   })
+  assert.equal(proof.empty,0)
+  assert.equal(proof.unpatched,0)
   assert.ok(proof.independent&&proof.wf>0&&proof.agate>0)
   assert.equal(proof.muted,0)
   assert.equal(proof.gated,0)

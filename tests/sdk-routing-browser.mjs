@@ -99,6 +99,7 @@ async function audioTapChecks(page) {
     const clip = new AudioBuffer({ length: 24000, numberOfChannels: 2, sampleRate: 48000 })
     clip.getChannelData(0)[4800] = 0.25
     clip.getChannelData(1)[9600] = -0.125
+    project.routeClip(0, 'Field')
     project.clips.loadBuffer(0, clip)
     project.tune({
       audioMixFieldBypass: 0, audioFxFieldEqTrim: -6, audioFxFieldEqMix: 100,
@@ -128,7 +129,7 @@ async function audioTapChecks(page) {
     await target.selectOption({ label: 'WAV file' })
     const main = await peak()
     assert.ok(main > 0, 'Main did not contain the imported recording')
-    await source.selectOption({ label: '02 · Recording' })
+    await source.selectOption({ label: 'Audio 02' })
     await stage.selectOption({ label: 'Pre FX' })
     const pre = await peak()
     await stage.selectOption({ label: 'Post FX' })
@@ -136,7 +137,7 @@ async function audioTapChecks(page) {
     await stage.selectOption({ label: 'Post Mixer' })
     const mixed = await peak()
     // The clip itself has its own gain. Compare ratios between adjacent taps.
-    assert.ok(pre > 100, 'No input on Recording')
+    assert.ok(pre > 100, 'No input on Audio 02')
     assert.ok(Math.abs(post - pre * 10 ** (-6 / 20)) < 3, JSON.stringify({ pre, post }))
     assert.ok(Math.abs(mixed - post * 10 ** (-12 / 20)) < 3, JSON.stringify({ post, mixed }))
     await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixFieldMute: 1 }))
@@ -152,12 +153,12 @@ async function audioTapChecks(page) {
       audioMixFieldMute: 0, audioMixBirdsDry: 0, audioMixBirdsPan: 0, audioMixBirdsTapeA: -60,
       audioMixBirdsTapeB: -60, audioMixBirdsMute: 0, audioMixBirdsBypass: 1,
     }))
-    await strip.selectOption({ label: '02 · Recording' })
+    await strip.selectOption({ label: 'Audio 02' })
     await output.selectOption('Birds')
-    await source.selectOption({ label: '03 · Birds' })
+    await source.selectOption({ label: 'Audio 03' })
     await stage.selectOption({ label: 'Pre FX' })
     assert.equal(await peak(), mixed, 'Submix input must receive the previous dry output')
-    await strip.selectOption({ label: '03 · Birds' })
+    await strip.selectOption({ label: 'Audio 03' })
     await output.selectOption('Field')
     await panel.getByText(/Audio routing cycle/).waitFor()
     assert.equal(await output.inputValue(), 'main')
