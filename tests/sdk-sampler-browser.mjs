@@ -396,6 +396,8 @@ export async function samplerChecks(page) {
   await move(0.05)
   await page.mouse.down()
   await move(0.25)
+  await wave.dispatchEvent('pointercancel', { pointerType: 'touch', pointerId: 97 })
+  await wave.dispatchEvent('lostpointercapture', { pointerType: 'touch', pointerId: 97 })
   await page.mouse.up()
   assert.ok(Math.abs((await state()).pads[15].start - 120) < 4)
   await button('Undo').click()

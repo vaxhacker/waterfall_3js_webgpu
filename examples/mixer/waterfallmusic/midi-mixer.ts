@@ -1,5 +1,6 @@
-import { html } from 'lit'
-import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { html, type PropertyValues } from 'lit'
+import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
+import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { channelNumbers, midiDials, midiFields, type MidiDial } from '@waterfallmusic/sdk/sequence'
 import styles from './midi-mixer.css'
@@ -11,6 +12,8 @@ const data = (n: number, key: MidiDial) =>
 
 /** Standalone 16-part surface. There is deliberately no reference to an audio bus. */
 export class MidiChannelMixer extends SequencePanel {
+  static override properties = { ...SequencePanel.properties, output: { attribute: false } }
+  declare output?: MidiOutput
   static override styles = [styles]
   private selected = 1
   private field: MidiDial = 'volume'
@@ -67,7 +70,7 @@ export class MidiChannelMixer extends SequencePanel {
   private wheel(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement
     if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0) return
+      if (this.drag || !e.isPrimary || e.button !== 0) return
       el.setPointerCapture(e.pointerId)
       this.drag = { id: e.pointerId, y: e.clientY, initial: this.sequence.channel(this.selected)[this.field] }
     } else if (this.drag?.id === e.pointerId)
@@ -89,6 +92,41 @@ export class MidiChannelMixer extends SequencePanel {
     e.stopPropagation()
     this.turn(d[e.key]!)
   }
+  private refreshOutput = () => this.requestUpdate()
+  override connectedCallback() {
+    super.connectedCallback()
+    this.output?.addEventListener('change', this.refreshOutput)
+  }
+  override disconnectedCallback() {
+    this.output?.removeEventListener('change', this.refreshOutput)
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (changed.has('output')) {
+      changed.get('output')?.removeEventListener('change', this.refreshOutput)
+      this.output?.addEventListener('change', this.refreshOutput)
+    }
+  }
+  private sends(out: MidiOutput) {
+    const ports = out.ports()
+    const { armed, connected } = out.describe()
+    const selected = ports.findIndex(p => p.id === out.selected)
+    return html`<details class="output">
+      <summary>MIDI OUT <span>${out.error || (out.pending ? 'Connecting…' : connected ? (armed.length ? 'CH ' + armed.map(n => digits(n)).join(' · ') : 'Select channels') : 'Off')}</span></summary>
+      <div class="ports">
+        <button ?disabled=${out.pending} @click=${() => out.connect()}>${out.hasAccess ? 'Rescan outputs' : 'Connect MIDI output'}</button>
+        ${out.hasAccess && !out.pending ? (ports.length ? indexedSelect({ label: 'MIDI output port' }, ['Choose output', ...ports.map(p => p.name)], selected + 1, i => out.select(ports[i - 1]?.id)) : html`<span role="status">No outputs connected</span>`) : null}
+        ${out.hasAccess || out.pending ? html`<button @click=${() => out.disconnect()}>Disconnect output</button>` : null}
+      </div>
+      ${
+        connected
+          ? html`<p>Choose channels to send notes, program and CC 7, 10 and 11 during playback. Use a dedicated output. Stop clears its queued messages.</p>
+      <div class="sends" role="group" aria-label="MIDI sends">${channelNumbers.map(n => toggleButton({ text: digits(n), label: 'Send MIDI channel ' + n, pressed: armed.includes(n) }, () => out.arm(n, !armed.includes(n))))}</div>`
+          : null
+      }
+    </details>`
+  }
   protected override render() {
     const n = this.selected
     const [title, cc, reset] = midiDials[this.field]
@@ -109,8 +147,8 @@ export class MidiChannelMixer extends SequencePanel {
  <div role="slider" aria-label="Data wheel" tabindex="0" aria-valuemin="0" aria-valuemax="127" aria-valuenow=${value}
  aria-valuetext=${name(n) + ' ' + title + ' ' + data(value, this.field)}
  title="Drag up or down. Hold Shift for fine steps. Double-click for default." class="wheel" style=${'--angle:' + (value * 2.5 - 160) + 'deg'}
- @pointerdown=${this.wheel} @pointermove=${this.wheel} @lostpointercapture=${() => {
-   delete this.drag
+ @pointerdown=${this.wheel} @pointermove=${this.wheel} @lostpointercapture=${(e: PointerEvent) => {
+   if (this.drag?.id === e.pointerId) delete this.drag
  }}
  @keydown=${this.keys} @dblclick=${() => this.put(reset)}
  @wheel=${(e: WheelEvent) => {
@@ -120,7 +158,7 @@ export class MidiChannelMixer extends SequencePanel {
  <div class="adjust"><button aria-label="Decrement" @click=${() => this.turn(-1)}>−</button><button aria-label="Increment" @click=${() => this.turn(1)}>+</button></div>
  </div>
  <div class="pads">${channelNumbers.map(i => html`<button aria-label=${'Part ' + i} aria-pressed=${n === i} @click=${() => this.select(i)}>${digits(i)}</button>`)}</div></div>
- </main></article>`
+ </main>${this.output ? this.sends(this.output) : null}</article>`
   }
 }
 customElements.define('midi-channel-mixer', MidiChannelMixer)

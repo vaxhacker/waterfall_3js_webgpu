@@ -6,7 +6,7 @@ import { hostChecks } from './sdk-music-host-browser.mjs'
 import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
-import { musicSessionChecks, musicTimingChecks } from './sdk-music-browser.mjs'
+import { musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -54,6 +54,11 @@ async function controls(page, mobile) {
   await page.locator('#reset').click()
   assert.equal(await css.innerText(), initial)
   assert.equal(await motion.getAttribute('aria-pressed'), 'false')
+  await page.evaluate(() => window.waterfallAutomation.run('edit({start:"#FF482E",end:"#FfEa83"})'))
+  assert.equal(await css.innerText(), initial)
+  assert.equal(await page.getByRole('button', { name: 'Sunrise' }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('#start option:checked').innerText(), 'Poppy')
+  assert.equal(await page.locator('#end option:checked').innerText(), 'Lemon')
   assert.deepEqual(errors, [])
   if (process.env.SDK_PICTURES) {
     await page.screenshot({ path: resolve(process.env.SDK_PICTURES, mobile ? 'phone.png' : 'desktop.png'), fullPage: true })
@@ -117,6 +122,12 @@ async function notes(page, mobile) {
   assert.match(await editor.inputValue(), /herons/)
   await timeline.fill('1')
   assert.equal(await page.locator('#excerpt').innerText(), 'A new draft')
+  page.once('dialog', dialog => dialog.dismiss())
+  await input.setInputFiles(path)
+  await status.getByText(/Open canceled/).waitFor()
+  await page.reload()
+  assert.equal(await page.locator('#excerpt').innerText(), 'A new draft')
+  page.once('dialog', dialog => dialog.accept())
   await input.setInputFiles(path)
   await status.getByText('Opened notebook').waitFor()
   assert.equal(await editor.inputValue(), text)
@@ -352,6 +363,10 @@ async function input(page, mobile) {
   assert.equal(await reading(active), 'Idle')
   await page.keyboard.down('ArrowLeft')
   assert.match(await reading(active), /Left stick/)
+  const repeatCanceled = await page.evaluate(() => !document.activeElement.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowLeft', repeat: true, bubbles: true, cancelable: true }),
+  ))
+  assert.ok(repeatCanceled, 'Held stick keys must suppress page scrolling')
   await page.keyboard.down('Control')
   await page.keyboard.up('ArrowLeft')
   await page.keyboard.up('Control')
@@ -375,7 +390,15 @@ async function input(page, mobile) {
   await page.locator('#connect').click()
   assert.match(await page.locator('#status').innerText(), /unavailable/)
   assert.equal(await page.locator('#connect').getAttribute('aria-pressed'), 'false')
+  await page.locator('#script').click()
+  const dialog = page.getByRole('dialog', { name: 'WaterfallScript' })
+  await dialog.getByRole('textbox').fill('simulate({x:0.75,y:0})')
+  await dialog.getByRole('button', { name: 'Run', exact: true }).press('Space')
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  assert.match(await physical.locator('output').innerText(), /X 0\.75/)
   await page.locator('#drift').click()
+  assert.match(await physical.locator('output').innerText(), /X 0\.12/)
+  assert.equal(await page.locator('#drift').innerText(), 'Stop test')
   await page.locator('#zone').fill('11')
   assert.match(await reading(active), /Left stick/)
   await page.locator('#zone').fill('12')
@@ -961,7 +984,13 @@ export async function checkStudioBrowser(folder) {
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'gpu', { value: undefined })
+      let gpu
+      if (location.pathname.endsWith('/waterfall.html')) {
+        // Hold both the first adapter request and its retry through a cached navigation.
+        const pending = new Promise(resolve => { window.noAdapter = () => resolve(null) })
+        gpu = { requestAdapter: () => pending }
+      }
+      Object.defineProperty(navigator, 'gpu', { value: gpu })
       window.cameraRequests = 0
       Object.defineProperty(navigator, 'mediaDevices', { value: {
         getUserMedia: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
@@ -1053,6 +1082,8 @@ export async function checkStudioBrowser(folder) {
         await open('waterfallmusic')
         await musicTimingChecks(page)
         await open('waterfallmusic')
+        await musicMidiOutputChecks(page)
+        await open('waterfallmusic')
         await samplerChecks(page)
         await open('waterfallmusic')
         await documentChecks(page)
@@ -1080,7 +1111,14 @@ export async function checkStudioBrowser(folder) {
     }
     await page.setViewportSize({ width: 1152, height: 768 })
     await open('waterfall')
+    assert.ok(await page.locator('select').isDisabled())
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+      window.noAdapter()
+    })
     await page.getByText(/WebGPU is unavailable/).waitFor()
+    assert.ok(await page.locator('select').isEnabled())
     const initial = await page.locator('h2').innerText()
     await page.locator('#next').click()
     assert.notEqual(await page.locator('h2').innerText(), initial)

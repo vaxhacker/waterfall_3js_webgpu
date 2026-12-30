@@ -418,6 +418,27 @@ test('single-scene frames skip browser statistics except when finishing a blend'
   assert.equal(reads, 2)
 })
 
+test('blend protection counts a final loss reading and discards losses across a long gap', () => {
+  const { watchBlends } = load({})
+  for (const [gap, brief] of [[80, true], [6000, false]]) {
+    const stats = { totalDuration: 5, underrunEvents: 0, underrunDuration: 0 }
+    const ctx = { currentTime: 1, playbackStats: stats }
+    const check = watchBlends(ctx)
+    assert.equal(check(true, 0), false)
+    stats.underrunDuration = .16
+    assert.equal(check(true, 160), false)
+    stats.underrunDuration = .24
+    check(false, 160 + gap)
+    assert.equal(check(true, 8000), brief)
+    assert.equal(check(true, 310000), false)
+  }
+  const clock = watchBlends({ currentTime: 1 })
+  assert.equal(clock(true, 0), false)
+  assert.equal(clock(true, 140), false)
+  clock(false, 280)
+  assert.equal(clock(true, 500), true)
+})
+
 test('128 BPM stays on the sixteenth grid overnight and skips elapsed pairs on a long wake', () => {
   const { PulseClock, scheduleAhead } = load({})
   const clock = new PulseClock()

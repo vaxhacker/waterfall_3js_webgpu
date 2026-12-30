@@ -7,11 +7,16 @@ import { build } from 'esbuild'
 // Resolve through the example package map. A browser or simulated document
 // here would hide an unwanted dependency on desktop startup in the wire model.
 const entry = resolve('examples/mixer')
-const result = await build({
-  stdin: {contents:"export * from '@waterfallmusic/sdk/sequence'",resolveDir:entry},
-  bundle:true,write:false,platform:'node',format:'esm',metafile:true,
-})
-const {StepSequence,channelNumbers}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+async function musicModule(contents, expectedInputs) {
+  const { outputFiles, metafile } = await build({
+    stdin: { contents, resolveDir: entry },
+    bundle: true, write: false, platform: 'node', format: 'esm', metafile: true,
+  })
+  if (expectedInputs !== undefined)
+    assert.equal(Object.keys(metafile.inputs).length, expectedInputs, contents)
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+}
+const {StepSequence,channelNumbers}=await musicModule("export * from '@waterfallmusic/sdk/sequence'", 3)
 const notes=s=>s.messages().filter(e=>e.voice!==undefined)
 
 test('the SDK has explicit subpaths and the wire model loads without UI or audio',async()=>{
@@ -19,7 +24,6 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
   for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
-  assert.equal(Object.keys(result.metafile.inputs).length,3)
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
   assert.deepEqual(notes(new StepSequence()),[])
 })
@@ -162,28 +166,12 @@ test('replacing a sequence publishes once, owns its cells and leaves physical ho
   assert.equal(snapshots.length,1)
 })
 
-async function sampleModules() {
-  const lib = await build({
-    stdin: {
-      contents: "export * from '@waterfallmusic/sdk/legowelt';export * from '@waterfallmusic/sdk/library'",
-      resolveDir: entry,
-    },
-    bundle: true,
-    write: false,
-    platform: 'node',
-    format: 'esm',
-    metafile: true,
-  })
-  assert.equal(
-    Object.keys(lib.metafile.inputs).length,
-    3,
-    'Reading a bank should not pull in Studio, the UI or a player',
-  )
-  return import('data:text/javascript;base64,' + Buffer.from(lib.outputFiles[0].contents).toString('base64'))
-}
+// Reading a bank should not pull in Studio, the UI or a player.
+const { legoweltBanks, SampleLibrary } = await musicModule(
+  "export * from '@waterfallmusic/sdk/legowelt';export * from '@waterfallmusic/sdk/library'", 3,
+)
 
 test('the six Legowelt banks identify 80 individual sounds from 19 packs without audio or local paths', async () => {
-  const { legoweltBanks, SampleLibrary } = await sampleModules()
   const library = new SampleLibrary(legoweltBanks)
   assert.deepEqual(
     library.describe().map(b => b.total),
@@ -214,7 +202,6 @@ test('the six Legowelt banks identify 80 individual sounds from 19 packs without
 })
 
 test('a local library rejects unusable mappings before requesting a decoder', async () => {
-  const { legoweltBanks, SampleLibrary } = await sampleModules()
   const first = legoweltBanks[0]
   for (const wrong of [
     { id: 'pas/th' },
@@ -248,4 +235,337 @@ test('a local library rejects unusable mappings before requesting a decoder', as
   library.clear()
   await assert.rejects(earlier, { name: 'AbortError' })
   assert.equal(library.describe()[0].linked, 0)
+})
+
+// Record graph scheduling and WAV length without opening a device or rendering PCM.
+class ClipContext {
+  currentTime = 0
+  starts = []
+  constructor(channels, length, rate) {
+    this.result = this.createBuffer(channels, length, rate)
+    this.sampleRate = rate
+    this.destination = this.createGain()
+  }
+  createBuffer(numberOfChannels, length, sampleRate) {
+    const data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+    return { numberOfChannels, length, sampleRate, duration: length / sampleRate, getChannelData: i => data[i] }
+  }
+  createGain() {
+    const param = () => ({ setTargetAtTime() {} })
+    return { context: this, connect: node => node, disconnect() {}, gain: param(), pan: param(), delayTime: param() }
+  }
+  createDelay() { return this.createGain() }
+  createStereoPanner() { return this.createGain() }
+  createConvolver() { return this.createGain() }
+  createBufferSource() {
+    return { ...this.createGain(), stop() {}, start: (time, offset) => this.starts.push([time, offset]) }
+  }
+  async startRendering() { return this.result }
+}
+
+const { createClipDeck, outputEQDefaults } = await musicModule(
+  "export * from '@waterfallmusic/sdk/clip-transport';export {outputEQDefaults} from '@waterfallsim/sdk/audio/eq'",
+)
+const dry = { ...outputEQDefaults, audioEqBypass: 1 }
+const linear = { ...outputEQDefaults, audioEqBypass: 0, audioEqMix: 100, audioEqEngine: 3 }
+
+test('hosted clips align through linear EQ on export, seek and subsequent laps', () => {
+  const deck = createClipDeck()
+  const ctx = new ClipContext(2, 48000, 48000)
+  deck.loadBuffer(0, ctx.createBuffer(1, 4800, 48000))
+  deck.loadBuffer(1, ctx.createBuffer(1, 4800, 48000))
+  deck.setStrip(0, linear, 1, 0, false)
+  deck.setStrip(1, dry, 1, 0, false)
+  assert.equal(deck.leadFrames(48000), 4096)
+  const lead = 4096 / 48000
+  const dest = [ctx.destination, ctx.destination]
+  deck.patchClips(ctx, dest, lead, 0, false).close()
+  assert.deepEqual(ctx.starts, [[0, 0], [lead, 0]])
+  ctx.starts.length = 0
+  const patch = deck.patchClips(ctx, dest, .2, .03, true, .25)
+  assert.equal(ctx.starts.length, 4)
+  for (const [i, [time, offset]] of ctx.starts.entries()) {
+    const downbeat = i < 2 ? .2 : .42
+    assert.ok(Math.abs(time + (i % 2 ? 0 : lead) - downbeat) < 1e-9)
+    assert.ok(Math.abs(offset - (i < 2 ? .03 : 0)) < 1e-9)
+  }
+  let recues = 0
+  deck.events.addEventListener('clips-change', () => recues++)
+  deck.setStrip(0, linear, .5, 0, false)
+  assert.equal(recues, 0)
+  deck.setStrip(0, dry, .5, 0, false)
+  assert.equal(recues, 1)
+  patch.close()
+  deck.loadBuffer(0, ctx.createBuffer(1, 4800, 48000), true)
+  deck.setStrip(0, linear, 1, 0, false)
+  assert.equal(deck.leadFrames(48000), 0)
+  assert.equal(deck.leadFrames(48000, true), 4096)
+})
+
+test('clip WAV spans the longest duration across input rates and removes EQ preroll', async t => {
+  const before = globalThis.OfflineAudioContext
+  globalThis.OfflineAudioContext = ClipContext
+  t.after(() => {
+    if (before) globalThis.OfflineAudioContext = before
+    else delete globalThis.OfflineAudioContext
+  })
+  const ctx = new ClipContext(2, 1, 48000)
+  const deck = createClipDeck()
+  deck.setStrip(0, linear, 1, 0, false)
+  deck.setStrip(1, dry, 1, 0, false)
+  for (const rate of [96000, 48000, 44100]) {
+    deck.loadBuffer(0, ctx.createBuffer(1, rate, rate))
+    // A shorter clip can have more frames.
+    deck.loadBuffer(1, ctx.createBuffer(1, 72000, 96000))
+    const { blob } = await deck.mixdown()
+    const header = new DataView(await blob.arrayBuffer())
+    assert.equal(header.getUint32(24, true), 48000)
+    assert.equal(header.getUint32(40, true), 48000 * 4)
+  }
+})
+
+const {MidiQueue,MidiOutput}=await musicModule("export * from '@waterfallmusic/sdk/midi-output'")
+
+// Model the timestamped port independently of the scheduler. clear() drops
+// only unsent messages, making duplicate attacks and stuck notes observable.
+function midiPort() {
+  let time=0
+  const sent=[]
+  const queued=[]
+  return {
+    id:'test-only', name:'Lab output', state:'connected', sent, queued, opens:0,
+    async open(){this.opens++}, async close(){this.opens--},
+    send(bytes,at=time){
+      const item={bytes:[...bytes],at}
+      if(at<=time)sent.push(item)
+      else queued.push(item)
+    },
+    advance(ms){
+      time=ms
+      while(queued.length && queued[0].at<=ms)sent.push(queued.shift())
+    },
+    clear(){queued.length=0},
+  }
+}
+
+test('MIDI output follows every post-FX note, sends setup once and truncates a partial last lap',()=>{
+  for (const [tempo,length] of [[300,1],[117,7],[133,24]]) {
+    const score=new StepSequence(), port=midiPort()
+    score.clock(tempo,length)
+    score.setChannel(16,{program:71,pan:33})
+    for(const track of [1,2]){
+      score.setTrack(track,{channel:16,transpose:track})
+      for(let step=1;step<=length;step++)score.setStep(track,step,{note:52,velocity:90,gate:100})
+    }
+    score.setEffects(2,{offsetMs:3,gateScale:50})
+    score.setStep(4,1,{velocity:99})
+    const origin=.055,end=origin+score.seconds*3.5
+    const queue=new MidiQueue(port,score,{origin,start:origin,end},new Set([16]))
+    for(let ms=0;ms<end*1000;ms+=17) {
+      port.advance(ms)
+      queue.schedule(ms/1000,ms)
+    }
+    port.advance(end*1000+1)
+    queue.stop(end*1000+1)
+    const events=score.messages().filter(e=>(e.bytes[0]&15)===15)
+    assert.deepEqual(port.sent.slice(0,4).map(e=>e.bytes),events.slice(0,4).map(e=>e.bytes))
+    const expected=[]
+    for(let lap=0;lap<4;lap++){
+      const base=origin+lap*score.seconds
+      const live=new Set()
+      for(const e of events.slice(4)){
+        if(e.bytes[0]>>4===9){
+          if(base+e.seconds>=end-1e-9)continue
+          live.add(e.voice)
+        }else if(!live.has(e.voice))continue
+        expected.push({bytes:e.bytes,at:Math.min(base+e.seconds,end)*1000})
+      }
+    }
+    const actual=port.sent.slice(4)
+    const canonical=rows=>rows.map(e=>[Math.round(e.at*1e4),...e.bytes].join('/')).sort()
+    assert.deepEqual(canonical(actual),canonical(expected))
+    assert.ok(port.sent.every((e,i)=>!i||e.at>=port.sent[i-1].at))
+    assert.equal(port.queued.length,0)
+  }
+})
+
+test('MIDI seek chases held unisons, then fader, mute, late refill and stop respect live ownership',()=>{
+  const score=new StepSequence(), port=midiPort()
+  score.clock(60,2)
+  for(const track of [1,2]){
+    score.setTrack(track,{channel:3})
+    score.setStep(track,1,{note:43,velocity:90,gate:100})
+  }
+  const queue=new MidiQueue(port,score,{origin:-.05,start:.05,end:Infinity},new Set([3]))
+  const run=ms=>{port.advance(ms);queue.schedule(ms/1000,ms)}
+  const notes=()=>port.sent.filter(e=>[8,9].includes(e.bytes[0]>>4)).map(e=>e.bytes)
+  run(0)
+  assert.deepEqual(port.sent,[])
+  run(60)
+  const on=[146,43,90],off=[130,43,0]
+  assert.deepEqual(notes(),[on,on])
+  score.setChannel(3,{volume:29})
+  run(90)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.deepEqual(notes(),[on,on])
+  score.hold([{field:'volume',channel:3,value:75}])
+  run(92)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,75])
+  score.hold([])
+  run(95)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.deepEqual(notes(),[on,on])
+  score.setTrack(1,{mute:true})
+  run(105)
+  assert.deepEqual(notes(),[on,on,off])
+  run(500)
+  assert.deepEqual(notes(),[on,on,off,off,on])
+  queue.stop(510)
+  port.advance(2000)
+  assert.deepEqual(notes(),[on,on,off,off,on,off])
+  assert.equal(port.queued.length,0)
+})
+
+test('MIDI output requires a port and armed channels, forgets a hot unplug and contains send errors',async()=>{
+  const score=new StepSequence(), port=midiPort(), output=new MidiOutput(score)
+  const clock={origin:0,start:0,end:Infinity}
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  assert.equal(port.opens,0)
+  assert.throws(()=>output.arm(1,true))
+  await assert.rejects(output.select('unknown'),RangeError)
+  await output.select(port.id)
+  assert.equal(port.opens,1)
+  output.schedule(clock,0,0)
+  assert.equal(port.sent.length,0)
+  assert.throws(()=>output.arm(17,true),RangeError)
+  output.arm(1,true)
+  assert.deepEqual(output.describe(),{connected:true,armed:[1]})
+  output.schedule(clock,0,0)
+  assert.equal(port.sent.length,4)
+  port.state='disconnected'
+  access.dispatchEvent(new Event('statechange'))
+  assert.equal(port.opens,0)
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+  port.state='connected'
+  access.dispatchEvent(new Event('statechange'))
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+  await output.select(port.id)
+  output.arm(2,true)
+  port.send=()=>{throw Error('unplug')}
+  output.schedule(clock,0,0)
+  assert.match(output.error,/failed/)
+  assert.equal(port.opens,0)
+  let finish
+  const late=output.connect(()=>new Promise(resolve=>{finish=resolve}))
+  output.disconnect()
+  finish(access)
+  await late
+  assert.deepEqual(output.ports(),[])
+  await output.connect(async()=>{throw Error('denied')})
+  assert.match(output.error,/permission/)
+  assert.equal(output.pending,false)
+  output.disconnect()
+})
+
+test('partial disarm cancels queued attacks and releases only its own held notes between refills',async t=>{
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  const score=new StepSequence(), port=midiPort(), output=new MidiOutput(score)
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  await output.select(port.id)
+  for(const channel of [1,2]){
+    score.setStep(channel,1,{velocity:90,gate:100})
+    output.arm(channel,true)
+  }
+  const clock={origin:.055,start:.055,end:Infinity}
+  const advance=ms=>{
+    now=ms
+    port.advance(ms)
+  }
+  output.schedule(clock,0)
+  advance(53)
+  output.arm(1,false)
+  advance(64)
+  const notes=()=>port.sent.filter(e=>[8,9].includes(e.bytes[0]>>4))
+  assert.deepEqual(notes(),[{at:55,bytes:[145,60,90]}])
+  output.arm(1,true)
+  output.schedule(clock,.064)
+  advance(70)
+  output.arm(1,false)
+  advance(200)
+  assert.deepEqual(notes().map(e=>[Math.round(e.at),...e.bytes]),[
+    [55,145,60,90],[64,144,60,90],[70,128,60,0],[180,129,60,0],
+  ])
+  output.disconnect()
+})
+
+test('a port without queue cancellation never receives a future attack after Stop',async()=>{
+  const s=new StepSequence()
+  s.setStep(1,1,{velocity:85,gate:100})
+  const log=[]
+  const port={send(bytes,at){assert.equal(at,undefined);log.push([...bytes])}}
+  const q=new MidiQueue(port,s,{origin:.025,start:.025,end:1},new Set([1]))
+  q.schedule(0)
+  assert.deepEqual(log,[])
+  q.stop()
+  await new Promise(resolve=>setTimeout(resolve,40))
+  assert.deepEqual(log,[])
+  q.schedule(.04)
+  assert.deepEqual(log.at(-1),[144,60,85])
+  q.stop()
+  assert.deepEqual(log.at(-1),[128,60,0])
+})
+
+test('a timer-backed MIDI port also drops a disarmed channel before the next refill',async()=>{
+  const score=new StepSequence(), sent=[]
+  for(const channel of [1,2])score.setStep(channel,1,{velocity:100})
+  const channels=new Set([1,2])
+  const q=new MidiQueue({send(bytes){sent.push(bytes)}},score,{origin:.025,start:.025,end:1},channels)
+  q.schedule(0)
+  channels.delete(1)
+  q.invalidate()
+  await new Promise(resolve=>setTimeout(resolve,45))
+  q.stop()
+  assert.deepEqual(sent.map(bytes=>bytes[0]&15),[1,1,1,1,1,1])
+})
+
+test('opening a MIDI port can be cancelled before it finishes',async()=>{
+  const output=new MidiOutput(new StepSequence()),port=midiPort()
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  let finish
+  port.open=()=>new Promise(resolve=>{port.opens++;finish=resolve})
+  const selecting=output.select(port.id)
+  output.disconnect()
+  finish()
+  await selecting
+  assert.equal(port.opens,0)
+  assert.equal(output.pending,false)
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+})
+
+test('a release and the next downbeat share a window across 924 tempo, length, seek and origin combinations',()=>{
+  for(const tempo of [30,90,113,117,120,137,144,200,240,299,300]) for(const length of [1,2,3,7,16,23,24]){
+    const s=new StepSequence()
+    s.clock(tempo,length)
+    for(let i=1;i<=length;i++)s.setStep(1,i,{velocity:80,gate:100})
+    for(const skip of [0,1,3,13]) for(const start of [0,.055,7.002]){
+      const span=s.seconds
+      const clock={origin:start-span*skip,start,end:start+span*5}
+      const notes=[]
+      const queue=new MidiQueue({
+        send([status],ms){if([8,9].includes(status>>4))notes.push([status>>4,ms])},
+        clear(){},
+      },s,clock,new Set([1]))
+      for(let ms=0;ms<5*span*1000;ms+=20)queue.schedule(start+ms/1000,ms)
+      const where=JSON.stringify({tempo,length,skip,start})
+      assert.equal(notes.length,length*10,where)
+      for(const [i,[cmd,ms]] of notes.entries()){
+        assert.equal(cmd,i%2?8:9,where)
+        assert.ok(Math.abs(ms-Math.ceil(i/2)*15000/tempo)<1e-6,where)
+      }
+    }
+  }
 })

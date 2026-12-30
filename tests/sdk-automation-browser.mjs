@@ -82,12 +82,16 @@ async function withRegistry(browser, folder, checks) {
   }
 }
 
-async function submit(page,source) {
+async function openScript(page) {
   const launcher=page.getByRole('button',{name:'WaterfallScript',exact:true})
   const target=await launcher.boundingBox()
   assert.ok(target && target.width>=44 && target.height>=44, 'Script button touch target ' + JSON.stringify(target))
   await launcher.click()
-  const dialog=page.getByRole('dialog',{name:'WaterfallScript'})
+  return page.getByRole('dialog',{name:'WaterfallScript'})
+}
+
+async function submit(page,source) {
+  const dialog=await openScript(page)
   const input=dialog.getByRole('textbox')
   await input.fill(source)
   await dialog.getByRole('button',{name:'Run',exact:true}).click()
@@ -142,6 +146,27 @@ export async function coreAutomationChecks(browser,folder){
     assert.ok((await notes.request('visit',{revision:99999})).error)
     assert.equal(await page.locator('#editor').inputValue(),'Local words.')
 
+    const dialog = await openScript(page)
+    const input = dialog.getByRole('textbox')
+    await input.fill('append({note:"ideas",text:"!"})')
+    await input.press('Control+Enter')
+    await input.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: true })
+    await input.dispatchEvent('keydown', { key: 'Enter', ctrlKey: true, isComposing: true })
+    await input.evaluate(el => {
+      const handled = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, cancelable: true })
+      handled.preventDefault()
+      el.dispatchEvent(handled)
+    })
+    assert.equal(await page.locator('#editor').inputValue(), 'Local words.!')
+    const long = `${'undo()'.padEnd(8192)} + 5`
+    await input.fill('')
+    await page.keyboard.insertText(long)
+    await dialog.getByRole('button', { name: 'Run', exact: true }).click()
+    assert.equal(await input.inputValue(), long)
+    assert.match(await dialog.getByRole('status').innerText(), /8192/)
+    assert.equal(await page.locator('#editor').inputValue(), 'Local words.!')
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+
     const duet=await enter('mixer','duet',10)
     await clips(page,duet)
     await submit(page,'mix_clip({track:1,pan:60})')
@@ -193,6 +218,7 @@ export async function studioAutomationChecks(browser,folder) {
     const {run,request,script}=await enter('waterfallmusic','music',35)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
+    assert.deepEqual((await run('get_status')).midiOutput,{connected:false,armed:[]})
     assert.equal((await run('get_channels')).length,16)
     await run('set_clock',{tempo:132,length:24,swing:35})
     assert.equal(await local('clock().swing'),'35')

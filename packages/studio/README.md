@@ -59,12 +59,15 @@ import { Lab } from '@waterfallsim/studio/runtime'
 
 const lab = new Lab()
 lab.onError = reason => console.error(reason)
-window.addEventListener('pagehide', () => lab.dispose(), { once: true })
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) lab.dispose()
+})
 void lab.start(document.querySelector('canvas')!)
 ```
 
 Give the canvas a CSS width and height. Serve the development assets and
 the terrain worker alongside it. The generated viewer demonstrates this.
+Keep the same Lab when the browser caches the page for Back or Forward.
 Use one Lab per page. It shares landscape caches and browser preferences.
 An independent offscreen renderer with isolated caches remains future work.
 

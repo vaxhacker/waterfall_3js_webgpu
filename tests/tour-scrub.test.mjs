@@ -29,7 +29,9 @@ test('scrub redraws both clocks, reuses the two sides of a cut and leaves the pl
     assert.deepEqual([view.image.width, view.image.height], [896, 504])
     scrub.draw(renderer, output, device, view)
     assert.equal(scrub.pending, undefined)
-    assert.equal(scrub.stage.sim.signalTime, offset)
+    const age = offset + (index ? m.transitionDuration(tour.cues[index - 1]) : 0)
+    assert.equal(scrub.stage.sim.signalTime, age)
+    assert.equal(scrub.stage.camera.arrival, age)
     assert.equal(device.log.draws.at(-1)[1], 'spatialFS')
   }
   await draw(0, 1.75)

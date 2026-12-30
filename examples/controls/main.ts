@@ -201,9 +201,12 @@ export const automation = appAutomation({
       },
       [],
       args => {
-        for (const key of ['start', 'end'])
-          if (key in args && !/^#[0-9a-f]{6}$/i.test(String(args[key])))
-            throw Error('Use #rrggbb for colors.')
+        for (const key of ['start', 'end']) {
+          if (!(key in args)) continue
+          const color = String(args[key]).toLowerCase()
+          if (!/^#[0-9a-f]{6}$/.test(color)) throw Error('Use #rrggbb for colors.')
+          args[key] = color
+        }
         edit(args)
         return readDesign()
       },

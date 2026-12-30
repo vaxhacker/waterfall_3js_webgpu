@@ -199,7 +199,8 @@ export function createWorkstation(
       title: 'MIDI Mixer',
       icon: 'sliders',
       width: 1010,
-      view: () => html`<midi-channel-mixer .sequence=${sequence}></midi-channel-mixer>`,
+      view: () =>
+        html`<midi-channel-mixer .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -362,6 +363,8 @@ export function createWorkstation(
       if (!e.persisted) close()
       else {
         transport.pause()
+        transport.midi.disconnect()
+        project.sampler.stopAudition()
         disconnect()
       }
     },

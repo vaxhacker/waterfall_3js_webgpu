@@ -90,6 +90,7 @@ const math = new Map<string, (...args: number[]) => number>([
   ['min', Math.min], ['max', Math.max], ['pow', Math.pow], ['sqrt', Math.sqrt], ['sign', Math.sign],
   ['sin', Math.sin], ['cos', Math.cos], ['tan', Math.tan], ['atan2', Math.atan2], ['log', Math.log], ['exp', Math.exp],
 ])
+const mathOperation = (name: string) => name.startsWith('Math.') ? math.get(name.slice(5)) : undefined
 const constants = new Fields(new Map<string, Value>([
   ['PI', Math.PI], ['E', Math.E], ...[...math.keys()].map((name): [string, Value] => [name, new Builtin('Math.' + name)]),
 ]))
@@ -290,9 +291,11 @@ export class WaterfallScript {
         const id = left.type === 'VariableDeclaration' && left.declarations[0]?.id
         if (!id || id.type !== 'Identifier' || left.type !== 'VariableDeclaration' || !Array.isArray(values))
           throw Error('Use for (const item of array).')
+        const type = annotation(id)
         for (const value of values) {
           const local = new Scope(scope)
-          this.define(local, id.name, value, left.kind === 'const', '', left)
+          this.at = id.start ?? 0
+          this.define(local, id.name, value, left.kind === 'const', type, left)
           const signal = this.statement(node.body, local)
           if (signal === 'break') break
           if (signal instanceof Return) return signal
@@ -448,9 +451,11 @@ export class WaterfallScript {
       return items.concat(fn)
     }
     if (!(fn instanceof ScriptFunction || fn instanceof Builtin)) throw Error(`${method} needs a callback or is unavailable.`)
-    // Array methods pass only the declared parameters. In particular,
-    // [1, 2].map(flow) must never use the array index as a glide time.
-    const callback = (...values: Value[]) => this.call(fn, values.slice(0, fn instanceof ScriptFunction ? fn.node.params.length : 1))
+    // Binary math reducers need the accumulator and the item. Only script
+    // functions can ask for an index, which flow() would treat as a glide time.
+    const arity = fn instanceof ScriptFunction ? fn.node.params.length :
+      method === 'reduce' ? mathOperation(fn.name)?.length ?? 1 : 1
+    const callback = (...values: Value[]) => this.call(fn, values.slice(0, arity))
     if (method === 'reduce' && args.length === 2)
       return items.reduce<Value>((a, b, i) => callback(a, b, i), initial)
     if (args.length === 1) {
@@ -468,8 +473,8 @@ export class WaterfallScript {
   private call(fn: Value, args: Value[], direct = false): Value {
     this.spend(4)
     if (fn instanceof Builtin) {
-      if (fn.name.startsWith('Math.')) {
-        const operation = math.get(fn.name.slice(5))!
+      const operation = mathOperation(fn.name)
+      if (operation) {
         if (!args.length || (!['Math.min','Math.max'].includes(fn.name) && args.length !== operation.length))
           throw Error(`Check the arguments to ${fn.name}.`)
         return finite(operation(...args.map(numeric)))

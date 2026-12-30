@@ -49,7 +49,7 @@ const {
   cue,
   cueSettings,
   parseTour,
-  atTime, tourTiming, trimHold, splitJoin,
+  atTime, liveOffset, tourTiming, trimHold, splitJoin,
   tourShelf,
   saveTour, cueView, compactTour, sameTour,
   preset, presets, modulate, presetIndex, formerScene, category, tourFlashes,
@@ -818,6 +818,28 @@ test('all built-in timelines match player hold and departure clocks', () => {
   }
 })
 
+test('Random Follow keeps the last hold on the ruler clock when the next tour is queued', () => {
+  const last = cue('Victoria Falls', 10, 'Soft morph', 1, 2)
+  const tour = { name: 'Follow', loop: false, after: {}, cues: [last] }
+  const player = new TourPlayer(tour)
+  const [item] = tourTiming(tour).intervals
+  player.tick(5)
+  assert.equal(liveOffset(player, item), 5)
+  player.follow = { tour: example, exit: last }
+  assert.equal(liveOffset(player, item), 5)
+  player.playAt(0, 8)
+  player.playAt(0, liveOffset(player, item))
+  assert.equal(player.elapsedHold, 8)
+  player.tick(2.5)
+  assert.equal(player.tour, example)
+  assert.equal(liveOffset(player, tourTiming(example).intervals[0]), 0)
+
+  const loop = new TourPlayer({ ...tour, after: undefined, loop: true })
+  loop.tick(11)
+  assert.equal(liveOffset(loop, tourTiming(loop.tour).intervals[0]), 11)
+  assert.equal(liveOffset({ entering: false, progress: .8 }, item), 8)
+})
+
 test('playhead addresses any hold or transition without reapplying elapsed time', () => {
   const from = sceneIndex(example.cues[0].scene)
   const to = sceneIndex(example.cues[1].scene)
@@ -915,6 +937,34 @@ test('revisiting a marker restores shot, water travel, camera, LFO and partner c
   assert.ok(Math.abs(sample(7.4).signalTime - .25) < 1e-8)
   stage.camera.reducedMotion = true
   assert.equal(sample(1).radius, sample(5).radius)
+})
+
+test('seeking across the end of an entrance keeps the world running and starts the shot at zero', () => {
+  const world = () => ({ camera: new CameraRig(), sim: { mossGrowth: { clear() {} } }, arriving: null })
+  const stage = { ...world(), arriving: world() }
+  const cursor = new TourCursor(preset(0)), path = new ShotPath()
+  const settings = { ...preset(0), path: 'Orbit', drift: .3, timeScale: .25, frameRadius: 14 }
+  const second = { ...example.cues[1], settings, shot: shots['Slow push'] }
+  for (const [mode, age] of [['Fade', 2], ['Soft morph', 2.5], ['Cut', .4], ['Cut', 0]]) {
+    const first = { ...example.cues[0], mode, hold: 4, out: .5, in: 2, cutZoom: age ? 12 : 0, cutRelease: .4 }
+    const tour = { ...example, cues: [first, second] }
+    const timing = tourTiming(tour)
+    const visit = seconds => {
+      const { index, start } = atTime(timing, seconds)
+      const { cue, previous, base, offset, frame } = cursor.sample({ tour, index, offset: seconds - start })
+      positionShot(stage, path, cue, base, offset, frame, previous)
+      return frame && !frame.swap ? stage.arriving : stage
+    }
+    const boundary = timing.intervals[1].start
+    for (const delta of age ? [-.01, 0, .01, 0, -.01] : [0, .01]) {
+      const { sim, camera } = visit(boundary + delta)
+      assert.ok(Math.abs(sim.signalTime - (age + delta)) < 1e-8, mode)
+      assert.equal(sim.time, sim.signalTime * settings.timeScale)
+      assert.equal(camera.clock, sim.signalTime * settings.drift)
+      if (!delta) assert.equal(camera.radius, settings.frameRadius)
+    }
+    assert.equal(visit(0).camera.arrival, 0)
+  }
 })
 
 test('a bad ruler event never interrupts the current shot, and wrap belongs to looping tours only', () => {

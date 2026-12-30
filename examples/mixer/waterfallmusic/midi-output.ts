@@ -1,0 +1,345 @@
+import { channelNumbers, type MidiEvent, type StepSequence } from '@waterfallmusic/sdk/sequence'
+
+type Bytes = MidiEvent['bytes']
+type Packet = { key: string; bytes: Bytes }
+type State = Map<string, Bytes>
+// origin + (lap + 1) * span and (origin + lap * span) + span can differ
+// by a fraction of a sample. Classify both edges in the same window.
+const epsilon = 1e-9
+export interface MidiDestination {
+  send(bytes: number[], at?: number): void
+  clear?(): void
+}
+/** All three boundaries are absolute AudioContext seconds, including after a seek. */
+export interface MidiClock {
+  origin: number
+  start: number
+  end: number
+}
+
+function apply(state: State, { key, bytes }: Packet) {
+  if (bytes[0] >> 4 === 8) state.delete(key)
+  else state.set(key, bytes)
+}
+function release(key: string, bytes: Bytes): Packet {
+  return { key, bytes: [bytes[0] - 16, bytes[1], 0] }
+}
+function packet(event: MidiEvent, lap: number): Packet {
+  const { voice, bytes } = event
+  // Two identical pitches can belong to separate tracks. Include the lap
+  // so a stalled tab can't mistake last bar's note for this bar's attack.
+  const key =
+    voice === undefined ? [bytes[0], bytes.length === 3 ? bytes[1] : ''].join(':') : lap + '/' + voice
+  return { key, bytes }
+}
+
+/** A dedicated, timestamped output. No DOM, MIDI permission or audio device
+ * is required by the scheduler. The host supplies both clocks at each refill. */
+export class MidiQueue {
+  private heard: State = new Map()
+  private future: { at: number; message: Packet }[] = []
+  private planned: State = new Map()
+  private through = -Infinity
+  private revision = -1
+  private events: MidiEvent[] = []
+  private lastTime = 0
+  private timer?: ReturnType<typeof setTimeout>
+  constructor(
+    readonly port: MidiDestination,
+    readonly score: StepSequence,
+    readonly clock: MidiClock,
+    private readonly channels: ReadonlySet<number>,
+    private readonly failed?: (error: unknown) => void,
+  ) {
+    if (
+      !Number.isFinite(clock.origin) ||
+      !Number.isFinite(clock.start) ||
+      clock.origin > clock.start ||
+      !(clock.end > clock.start)
+    )
+      throw RangeError('Invalid MIDI clock')
+    for (const channel of channels) score.channel(channel)
+  }
+  private settle(now: number) {
+    let count = 0
+    for (const event of this.future) {
+      if (event.at > now) break
+      if (!this.port.clear) this.port.send(event.message.bytes)
+      apply(this.heard, event.message)
+      count++
+    }
+    if (count) this.future.splice(0, count)
+  }
+  // Some Web MIDI implementations accept timestamps but cannot clear the
+  // device queue. Keep future events local in that case so Stop is final.
+  private wake = () => {
+    delete this.timer
+    try {
+      this.settle(performance.now())
+      this.wait()
+    } catch (error) {
+      if (this.failed) this.failed(error)
+      else throw error
+    }
+  }
+  private wait() {
+    const next = this.future[0]
+    if (!this.port.clear && next && this.timer === undefined)
+      this.timer = setTimeout(this.wake, Math.max(0, next.at - performance.now()))
+  }
+  private cancel(now: number) {
+    clearTimeout(this.timer)
+    delete this.timer
+    if (this.port.clear) {
+      this.settle(now)
+      if (this.future.length) this.port.clear()
+    }
+    this.future = []
+    this.planned = new Map(this.heard)
+    this.lastTime = now
+  }
+  /** Cancel pending attacks and release just the notes owned by this performance. */
+  stop(now = performance.now()) {
+    this.cancel(now)
+    for (const [key, bytes] of this.heard) if (bytes[0] >> 4 === 9) this.port.send(release(key, bytes).bytes)
+    this.heard.clear()
+    this.planned.clear()
+    this.through = -Infinity
+  }
+  private armed(bytes: Bytes) {
+    return this.channels.has((bytes[0] & 15) + 1)
+  }
+  /** Apply revoked sends immediately. Web MIDI clears the entire port, so
+   * preserve the timestamps and active voices of still-armed channels. */
+  invalidate(now = performance.now()) {
+    this.revision = -1
+    if (this.port.clear) this.settle(now)
+    const pending = this.future.filter(event => this.armed(event.message.bytes))
+    if (this.port.clear && pending.length !== this.future.length) {
+      this.port.clear()
+      for (const { message, at } of pending) this.port.send(message.bytes, at)
+    }
+    this.future = pending
+    for (const [key, bytes] of this.heard) {
+      if (this.armed(bytes)) continue
+      if (bytes[0] >> 4 === 9) this.port.send(release(key, bytes).bytes)
+      this.heard.delete(key)
+    }
+  }
+  schedule(seconds: number, now = performance.now()) {
+    const { start, end, origin } = this.clock
+    if (!Number.isFinite(seconds) || !Number.isFinite(now)) throw RangeError('Invalid MIDI time')
+    if (seconds >= end) return this.stop(now)
+    if (this.port.clear || this.through >= seconds) this.settle(now)
+    const until = Math.min(end, seconds + 0.12)
+    if (until < start) return
+    const span = this.score.seconds
+    const send = (message: Packet, time: number) => {
+      const at = Math.max(this.lastTime, now + (time - seconds) * 1000)
+      if (this.port.clear) this.port.send(message.bytes, at)
+      else if (at <= now) this.port.send(message.bytes)
+      this.lastTime = at
+      apply(this.planned, message)
+      if (at <= now) apply(this.heard, message)
+      else this.future.push({ at, message })
+    }
+    if (this.through + epsilon < seconds || this.revision !== this.score.performanceVersion) {
+      this.cancel(now)
+      this.revision = this.score.performanceVersion
+      const messages = this.score.messages().filter(e => this.armed(e.bytes))
+      this.events = messages.filter(e => e.voice !== undefined)
+      this.through = Math.max(start, seconds)
+      const phase = this.score.patternTime(this.through - origin)
+      const lap = Math.round((this.through - origin - phase) / span)
+      const desired: State = new Map()
+      for (const event of messages) {
+        if (event.seconds > phase + epsilon) break
+        apply(desired, packet(event, lap))
+      }
+      // Seek into a held chord, silence a muted part, or replace a pending
+      // note. A controller edit alone must leave sounding notes untouched.
+      for (const [key, bytes] of this.heard) {
+        const next = desired.get(key)
+        if (bytes[0] >> 4 === 9 && (!next || next[0] !== bytes[0] || next[1] !== bytes[1]))
+          send(release(key, bytes), this.through)
+      }
+      for (const [key, bytes] of desired) {
+        const old = this.planned.get(key)
+        if (!old || (bytes[0] >> 4 !== 9 && bytes.some((n, i) => n !== old[i])))
+          send({ key, bytes }, this.through)
+      }
+    }
+    if (until <= this.through) return this.wait()
+    // Adjacent windows are (previous, next]. Include the old lap's final
+    // release before a new lap's downbeat, even in a one-cell pattern.
+    const first = Math.floor((this.through - origin + epsilon) / span)
+    if (!Number.isSafeInteger(first)) throw RangeError('MIDI time out of range')
+    for (let lap = first; origin + lap * span <= until + epsilon; lap++) {
+      const base = origin + lap * span
+      for (const event of this.events) {
+        const time = base + Math.min(span, event.seconds)
+        if (time <= this.through + epsilon) continue
+        if (time > until + epsilon || time >= end - epsilon) break
+        send(packet(event, lap), time)
+      }
+    }
+    if (until === end) {
+      for (const [key, bytes] of this.planned) if (bytes[0] >> 4 === 9) send(release(key, bytes), end)
+    }
+    this.through = until
+    this.wait()
+  }
+}
+
+/** Session-only port and channel grants. The project, script and automation
+ * descriptions never contain port IDs or permission handles. */
+export class MidiOutput extends EventTarget {
+  private access?: MIDIAccess
+  private port?: MIDIOutput
+  private channels = new Set<number>()
+  private queue?: MidiQueue
+  private generation = 0
+  private busy = false
+  private problem = ''
+  constructor(readonly score: StepSequence) {
+    super()
+  }
+  get pending() {
+    return this.busy
+  }
+  get hasAccess() {
+    return !!this.access
+  }
+  get error() {
+    return this.problem
+  }
+  get selected() {
+    return this.port?.id
+  }
+  ports() {
+    return Array.from(this.access?.outputs.values() ?? [])
+      .filter(p => p.state === 'connected')
+      .map(({ id, name }, i) => ({ id, name: name || 'Output ' + (i + 1) }))
+  }
+  describe() {
+    return { connected: !!this.port, armed: channelNumbers.filter(n => this.channels.has(n)) }
+  }
+  private changed = () => this.dispatchEvent(new Event('change'))
+  private sync = () => {
+    if (
+      this.port &&
+      (this.port.state !== 'connected' || this.access?.outputs.get(this.port.id) !== this.port)
+    ) {
+      this.release()
+      this.problem = 'MIDI output disconnected. Choose a port again.'
+    }
+    this.changed()
+  }
+  async connect(request = () => navigator.requestMIDIAccess({ sysex: false })) {
+    this.disconnect()
+    const ticket = ++this.generation
+    this.busy = true
+    this.changed()
+    try {
+      const access = await request()
+      if (ticket !== this.generation) return
+      this.access = access
+      access.addEventListener('statechange', this.sync)
+    } catch {
+      if (ticket === this.generation)
+        this.problem = 'MIDI output unavailable. Check browser support and permission.'
+    } finally {
+      if (ticket === this.generation) {
+        this.busy = false
+        this.changed()
+      }
+    }
+  }
+  async select(id?: string) {
+    const port = id === undefined ? undefined : this.access?.outputs.get(id)
+    if (id !== undefined && port?.state !== 'connected') throw RangeError('Unknown MIDI output')
+    const ticket = ++this.generation
+    this.release()
+    this.problem = ''
+    this.busy = !!port
+    this.changed()
+    if (!port) return
+    try {
+      await port.open()
+      if (
+        ticket !== this.generation ||
+        port.state !== 'connected' ||
+        this.access?.outputs.get(port.id) !== port
+      ) {
+        if (this.port !== port) void port.close().catch(() => {})
+        if (ticket === this.generation) this.problem = 'MIDI output disconnected.'
+        return
+      }
+      this.port = port
+    } catch {
+      if (ticket === this.generation) this.problem = 'Could not open MIDI output.'
+    } finally {
+      if (ticket === this.generation) {
+        this.busy = false
+        this.changed()
+      }
+    }
+  }
+  arm(channel: number, on: boolean) {
+    this.score.channel(channel)
+    if (!this.port) throw Error('Choose a MIDI output first')
+    if (this.channels.has(channel) === on) return
+    if (on) this.channels.add(channel)
+    else this.channels.delete(channel)
+    try {
+      if (this.channels.size) this.queue?.invalidate()
+      else this.stop()
+    } catch {
+      return this.failure()
+    }
+    this.changed()
+  }
+  schedule(clock: MidiClock, seconds: number, now = performance.now()) {
+    if (!this.port || !this.channels.size) return
+    try {
+      const old = this.queue?.clock
+      if (!old || old.start !== clock.start || old.end !== clock.end || old.origin !== clock.origin) {
+        this.stop()
+        this.queue = new MidiQueue(this.port, this.score, clock, this.channels, this.failure)
+      }
+      this.queue!.schedule(seconds, now)
+    } catch {
+      this.failure()
+    }
+  }
+  private failure = () => {
+    this.release()
+    this.problem = 'MIDI output failed. Choose a port again.'
+    this.changed()
+  }
+  stop() {
+    const queue = this.queue
+    delete this.queue
+    // A physical unplug can invalidate both clear and send immediately.
+    try {
+      queue?.stop()
+    } catch {
+      this.problem = 'Could not release the disconnected MIDI output.'
+    }
+  }
+  private release() {
+    this.stop()
+    this.channels.clear()
+    if (this.port) void this.port.close().catch(() => {})
+    delete this.port
+  }
+  disconnect() {
+    this.generation++
+    this.access?.removeEventListener('statechange', this.sync)
+    delete this.access
+    this.release()
+    this.busy = false
+    this.problem = ''
+    this.changed()
+  }
+}

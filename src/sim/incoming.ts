@@ -1,7 +1,8 @@
 import { parseGist, readGist, readGistHash, type Fetcher, type GistRef } from '@waterfallsim/studio/scene/gist'
 import { pngSignature, sceneFromPNG } from '@waterfallsim/studio/scene/png'
 import { readShare, readTourLink } from '@waterfallsim/studio/scene/share'
-import { maxDocument, plainNames, readCredit, readDocument, SharingError, tooLarge, type SharedDocument } from '@waterfallsim/studio/scene/shared-document'
+import { checkSize, SharingError } from '@waterfallsim/studio/scene/document-size'
+import { plainNames, readCredit, readDocument, type SharedDocument } from '@waterfallsim/studio/scene/shared-document'
 
 export type Incoming =
   | { kind: 'gist'; gist: GistRef }
@@ -105,7 +106,7 @@ export async function openFile(file: Blob): Promise<SharedDocument> {
     }
     return readDocument(scene)
   }
-  if (file.size > maxDocument) throw tooLarge()
+  checkSize(file)
   const text = await file.text()
   if (!/^\s*\{/.test(text)) throw new SharingError('This file is not a WaterfallSim scene, tour or photo.')
   return readDocument(text)

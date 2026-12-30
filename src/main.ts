@@ -127,7 +127,7 @@ import {
   sameTour,
   TourPlayer,
   tours,
-  parseTour,
+  readTourEntry,
   sceneIndex,
   cueSettings,
   type Cue,
@@ -1242,12 +1242,13 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.lab.clear()
     if (offset !== undefined) {
       const cue = player.current
-      positionShot(this.lab.stage, this.shotPath, cue, target, offset)
+      const previous = player.tour.cues[position - 1]
+      positionShot(this.lab.stage, this.shotPath, cue, target, offset, undefined, previous)
       const next = player.next
       if (next && offset >= cue.hold) {
         // Compile the destination while both cameras load. Only the join
         // needs to wait for them, at the exact offset the editor requested.
-        this.pendingShot = { cue, target, offset }
+        this.pendingShot = { cue, target, offset, previous }
         void landscapes.shaders(this.planned(next))
       }
     }
@@ -1590,7 +1591,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
-  private pendingShot: { cue: Cue; target: Settings; offset: number } | undefined
+  private pendingShot: { cue: Cue; target: Settings; offset: number; previous: Cue | undefined } | undefined
   /** Time of the tour that has passed for its transition while that still waits. */
   private owed = 0
   /** Ask for all that the next scene is drawn with. This waits for it, and is
@@ -1920,7 +1921,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const frame = this.stepTour(shot ? 0 : dt, !!shot, cameraPending)
     if (frame && shot && this.pendingShot === shot) {
       this.pendingShot = undefined
-      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame)
+      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame, shot.previous)
       this.lab.invalidate()
     }
     // Also sample after a paused seek. Output, recording and Program share this pass.
@@ -2187,6 +2188,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
   private session = () => JSON.stringify({
     ...this.snapshot(), loaded: undefined, originalGiven: undefined,
+    tour: this.tour?.sessionEntry,
     byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
   })
   /** The scene, or both sides of a mix, as edited now. */
@@ -2288,7 +2290,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     // retired automatic show. Explicitly chosen named tours can continue.
     if (state.tour && !(updated && (state.gallery || state.welcoming || state.tour.name === 'Showcase'))) {
       try {
-        const tour = updated ? { ...parseTour(JSON.stringify(state.tour)), shared: unknown || !!state.tour.shared } : state.tour
+        const tour = updated ? { ...readTourEntry(state.tour), shared: unknown || !!state.tour.shared } : state.tour
         const player = new TourPlayer(tour, !!state.manual)
         if (!state.entering && (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index))
           throw Error('Unavailable cue')

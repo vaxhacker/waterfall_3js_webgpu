@@ -1185,6 +1185,14 @@ export class TourPlayer {
   setFollow(follow: Follow) {
     this.tour = withFollow(this.tour, follow)
   }
+  // Checkpoints move the playhead often. Edits, Follow changes and queued
+  // tours replace the tour, so only those need to compact the stops again.
+  private saved?: { source: Tour; entry: ReturnType<typeof tourEntry> }
+  get sessionEntry() {
+    const { tour } = this
+    if (this.saved?.source !== tour) this.saved = { source: tour, entry: tourEntry(tour) }
+    return { ...this.saved.entry, shared: tour.shared }
+  }
   get position() {
     return Math.max(0, this.index)
   }

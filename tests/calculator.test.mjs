@@ -42,8 +42,9 @@ const {
   scatterPlot,
   windowBounds,
   CalculationTape,
+  CalculatorSimulator,
 } = await load(
-  ['math', 'model', 'plot', 'script', 'tools', 'graph', 'home']
+  ['math', 'model', 'plot', 'script', 'tools', 'graph', 'home', 'app']
     .map(m => `export * from '@calculatorsimulator/sdk/${m}'`)
     .join('\n'),
 )
@@ -100,6 +101,12 @@ test('EOS order, angular units, functions and explicit variables', () => {
   assert.ok(Number.isNaN(compile('tan(90)', true)(0)))
   for (const input of ['sin(', 'window', 'constructor()', 'x => x', '1 2', ';', '2+'.repeat(2000)])
     assert.throws(() => compile(input))
+})
+test('both forms of nCr preserve integer coefficients through floor and comparison', () => {
+  assert.equal(compile('floor(11 nCr 5)')(0), 462)
+  assert.equal(compile('nCr(11,6) = 462')(0), 1)
+  assert.equal(compile('56 nCr 28')(0), 7648690600760440)
+  assert.equal(compile('11 nPr 5')(0), 55440)
 })
 test('guidebook box example, all seven operations and domain failures', () => {
   const g = presets.get('Box with lid')
@@ -191,6 +198,10 @@ test('lists, regression, singular matrices and pivoting', () => {
   assert.equal(summary.intercept, 1)
   assert.equal(summary.r, 1)
   assert.throws(() => statistics('1 2', '4'))
+  assert.equal(statistics('1, 2  3', '').summary.mean, 2)
+  for (const list of [',', ',1', '1,2,3,', '1, ,2', '1,,2']) assert.throws(() => statistics(list, ''))
+  assert.throws(() => scatterPlot('1 2 3', '4,5,'))
+  assert.throws(() => matrix('1,;3,4'))
   assert.deepEqual(matrix('0 1;1 0'), {
     det: -1,
     inverse: [
@@ -199,6 +210,8 @@ test('lists, regression, singular matrices and pivoting', () => {
     ],
   })
   assert.equal(matrix('1 2;2 4').det, 0)
+  assert.deepEqual(matrix('1 2 3;4 5 6;7 8 9'), { det: 0, inverse: [] })
+  assert.deepEqual(matrix('1e-20 0;0 1').inverse, [[1e20, 0], [0, 1]])
   assert.throws(() => matrix('1 2;3'))
 })
 
@@ -275,6 +288,125 @@ test('scripted display updates are validated and isolated with graph edits', () 
   assert.equal(state.display.skin, 'Aurora')
 })
 
+test('script Undo and Redo include phase and trace at the instant of the edit', () => {
+  const app = new CalculatorSimulator()
+  app.seek(0.25)
+  app.trace(-1)
+  const before = app.snapshot
+  assert.equal(app.canUndo, false)
+  app.run('phase(2); trace(3)')
+  const moved = app.snapshot
+  assert.deepEqual([moved.phase, moved.cursor], [2, 3])
+  assert.deepEqual(Object.keys(moved), Object.keys(before))
+  app.undo()
+  assert.deepEqual(app.snapshot, before)
+  assert.equal(app.canUndo, false)
+  app.restore(before)
+  assert.ok(app.canRedo)
+  app.redo()
+  assert.deepEqual(app.snapshot, moved)
+  app.run('plot(1, "X"); phase(1); trace(0)')
+  const mixed = app.snapshot
+  app.undo()
+  assert.deepEqual(app.snapshot, moved)
+  app.redo()
+  assert.deepEqual(app.snapshot, mixed)
+  app.setWindow([-4, 4, -4, 4])
+  app.seek(0.5)
+  app.undo()
+  assert.equal(app.snapshot.phase, 0.5)
+})
+
+test('the latest file choice owns both import results and diagnostics', async () => {
+  const app = new CalculatorSimulator()
+  const file = cursor => JSON.stringify({ ...app.snapshot, cursor })
+  const read = text => app.read({ currentTarget: { files: [{ size: 100, text }] } })
+  let finish
+  const slow = read(() => new Promise(resolve => { finish = resolve }))
+  await read(async () => file(2))
+  finish(file(1))
+  await slow
+  assert.equal(app.snapshot.cursor, 2)
+  const failed = read(() => new Promise((_, reject) => { finish = reject }))
+  await read(async () => file(3))
+  finish(Error('retired read'))
+  await failed
+  assert.equal(app.error, '')
+  assert.equal(app.snapshot.cursor, 3)
+  await read(async () => '{}')
+  assert.match(app.error, /Cannot open/)
+  assert.equal(app.snapshot.cursor, 3)
+})
+
+test('a late image read cannot reinstate a removed background', async () => {
+  const original = globalThis.FileReader
+  let reader
+  globalThis.FileReader = class {
+    readAsDataURL() { reader = this }
+  }
+  try {
+    const app = new CalculatorSimulator()
+    const image = new Blob(['image'], { type: 'image/png' })
+    const pending = app.setBackground(image)
+    await app.setBackground()
+    reader.result = 'old image'
+    reader.onload()
+    await pending
+    assert.equal(app.picture, '')
+    assert.equal(app.canUndo, false)
+    const failed = app.setBackground(image)
+    app.setDisplay({ background: 'Stars' })
+    reader.onerror()
+    await failed
+    assert.equal(app.snapshot.display.background, 'Stars')
+  } finally {
+    if (original) globalThis.FileReader = original
+    else delete globalThis.FileReader
+  }
+})
+
+function handler(template, name) {
+  return template.values[template.strings.findIndex(s => s.endsWith('@' + name + '='))]
+}
+
+test('the script editor keeps a long paste intact for validation and blocks invalid saves', () => {
+  const app = new CalculatorSimulator()
+  app.show('script')
+  const editor = app.contents()
+  assert.doesNotMatch(editor.strings.join(''), /maxlength/i)
+  const value = 'clear()'.padEnd(8192) + ' + 5'
+  handler(editor, 'input')({ currentTarget: { value } })
+  handler(editor, 'click')()
+  assert.match(app.error, /8192/)
+  assert.equal(app.canUndo, false)
+  app.save()
+  assert.match(app.error, /before saving/)
+})
+
+test('a second touch cannot drag or terminate the active graph trace', () => {
+  const app = new CalculatorSimulator()
+  app.renderRoot = { querySelector: () => ({ focus() {} }) }
+  const graph = app.matrixView()
+  const currentTarget = {
+    setPointerCapture() {},
+    hasPointerCapture: () => true,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 16, height: 10 }),
+  }
+  function send(name, pointerId, clientX) {
+    handler(graph, name)({ currentTarget, pointerId, clientX, clientY: 0,
+      isPrimary: pointerId === 1, composedPath: () => [] })
+  }
+  send('pointerdown', 1, 8)
+  send('pointermove', 2, 5)
+  assert.equal(app.snapshot.cursor, 0)
+  send('lostpointercapture', 2)
+  send('pointermove', 1, 9)
+  assert.equal(app.snapshot.cursor, 1)
+  send('lostpointercapture', 1)
+  send('pointermove', 1, 10)
+  assert.equal(app.snapshot.cursor, 1)
+})
+
 test('public graph operations share the calculator row numbering and keep separate documents', () => {
   const sheet = createWorkspace('Quadratics')
   const second = createWorkspace('Quadratics')
@@ -313,6 +445,8 @@ test('tape evaluation has separate recording, register and copy semantics', () =
   assert.equal(a.submit('6*7'), 42)
   a.store('B')
   assert.equal(a.evaluate('B+Ans'), 84)
+  assert.equal(a.evaluate('2B'), 84)
+  assert.equal(a.evaluate('1E2'), 100)
   assert.equal(a.evaluate('sin(90)', { degrees: true }), 1)
   assert.equal(a.submit('B+X+A', { phase: 1, cursor: 2 }), 45)
   assert.throws(() => a.submit('1/0'))

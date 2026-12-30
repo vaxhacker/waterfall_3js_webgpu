@@ -2,6 +2,7 @@ import { css, html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { selectField } from '@waterfallsim/sdk/controls'
+import { claimed } from '@waterfallsim/sdk/input/focus'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import type { mapAutomation } from '@mapsimulator/sdk/automation'
 
@@ -101,10 +102,11 @@ export function mapScriptApp(automation: ReturnType<typeof mapAutomation>, refre
   }
 
   function key(e: KeyboardEvent) {
-    if (e.isComposing) return
+    if (claimed(e)) return
     const input = e.currentTarget as HTMLTextAreaElement
-    if (e.key === 'Enter' && !e.shiftKey) submit()
-    else if (
+    if (e.key === 'Enter' && !e.shiftKey) {
+      if (!e.repeat) submit()
+    } else if (
       (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
       !e.shiftKey &&
       !draft.includes('\n') &&
@@ -147,7 +149,7 @@ export function mapScriptApp(automation: ReturnType<typeof mapAutomation>, refre
       return html`<section class="instrument" data-panel="script">
         <div class="map-prompt">
           <label>WaterfallScript input
-            <textarea ${ref(editor)} rows="4" maxlength="8192" autocomplete="off" autocapitalize="off"
+            <textarea ${ref(editor)} rows="4" autocomplete="off" autocapitalize="off"
               spellcheck="false" aria-label="WaterfallScript input" .value=${live(draft)}
               @input=${(e: Event) => {
                 draft = (e.currentTarget as HTMLTextAreaElement).value

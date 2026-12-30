@@ -63,7 +63,10 @@ const storage = {
 }
 const { outputFiles } = await build({
   plugins: [storage, litStyles],
-  banner: { js: 'const elements = new Map(), customElements = { define: (tag, editor) => elements.set(tag, editor) }' },
+  banner: { js: `
+    const elements = new Map(), customElements = { define: (tag, editor) => elements.set(tag, editor) }
+    class HTMLElement {} class HTMLButtonElement {} class HTMLSelectElement {}
+  ` },
   stdin: {
     contents: `
       export { EditHistoryController } from './src/ui/edit-history-controller'
@@ -217,6 +220,39 @@ async function mixerHistory() {
   look()
   return { shell, edits, mix, a, b, look, pan, arrivals }
 }
+
+test('two drags and a pagehide between frames keep both finished edits separate', async () => {
+  const shell = await start(), { edits } = shell
+  const page = globalThis.historyPage, frames = []
+  page.frame = done => frames.push(done)
+  const pointer = type => page.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, isPrimary: true }))
+  const drag = patch => {
+    pointer('pointerdown')
+    shell.put({ settings: applyPatch(shell.scene.settings, patch) })
+    edits.hostUpdated()
+    pointer('pointerup')
+  }
+  edits.hostConnected()
+  try {
+    const { mist, flow } = shell.scene.settings
+    drag({ flow: 7 })
+    drag({ mist: 55 })
+    assert.equal(edits.history.size, 1, 'the second press settled the first drag')
+    frames.shift()()
+    assert.equal(edits.history.size, 1, 'the old frame cannot settle a newer drag')
+    page.dispatchEvent(new Event('pagehide'))
+    const again = await reload()
+    assert.equal(again.edits.history.size, 2)
+    assert.deepEqual([again.scene.settings.flow, again.scene.settings.mist], [7, 55])
+    again.edits.undo()
+    assert.deepEqual([again.scene.settings.flow, again.scene.settings.mist], [7, mist])
+    again.edits.undo()
+    assert.equal(again.scene.settings.flow, flow)
+  } finally {
+    edits.hostDisconnected()
+    delete page.frame
+  }
+})
 
 test('window blur lets the control roll back before history settles, but keeps a committed adjustment', async () => {
   const shell = await start(), { edits } = shell
@@ -611,6 +647,20 @@ test('an applied mix with something shared in it stays limited', async () => {
   copied.save()
   assert.equal((await reload()).scene.owner.shared, false, 'nor after it is stored again')
 })
+test('a shared Match mix can change the listener limit without changing a dial', async () => {
+  const shell = await start()
+  const before = shell.tune({ audioLevel: 20 })
+  const mixed = shell.mix(true, {})
+  assert.notEqual(mixed, before)
+  shell.save()
+  const again = await reload()
+  assert.equal(again.scene.owner.shared, true)
+  again.edits.undo()
+  assert.equal(again.scene.owner.shared, false)
+  again.edits.redo()
+  assert.equal(again.scene.owner.shared, true)
+})
+
 test('a history that is found late never erases the stored one', async () => {
   const first = await start()
   first.tune({ flow: 4 })
@@ -645,6 +695,87 @@ test('a history that is found late never erases the stored one', async () => {
   moved.shell.edits.undo()
   assert.deepEqual([moved.shell.scene.index, moved.shell.scene.settings.mist], [0, 44])
 })
+test('a link or file with identical settings starts a visit with its own Reset and sharing state', async () => {
+  const shell = await start()
+  const original = shell.scene.settings.flow
+  shell.tune({ flow: 7 })
+  const check = (it, kind, shared, reset) => {
+    const { history } = it.edits
+    assert.equal(history.step(history.line.at).kind, kind)
+    assert.equal(!!it.scene.owner.shared, shared)
+    assert.equal(it.scene.settings.flow, 7)
+    assert.equal(history.loaded(history.line.visit, it.scene.settings).flow, reset)
+  }
+  shell.edits.expect = 'link'
+  shell.open(0, { ...shell.scene.settings }, true)
+  check(shell, 'link', true, 7)
+  shell.save()
+  const again = await reload()
+  check(again, 'link', true, 7)
+  again.edits.undo()
+  check(again, 'edit', false, original)
+  again.edits.redo()
+  check(again, 'link', true, 7)
+  again.edits.expect = 'import'
+  again.open(0, { ...again.scene.settings })
+  check(again, 'import', false, 7)
+})
+
+test('replacing a deck with the same preset starts a visit, swapping the decks does not', async () => {
+  const { edits, mix, look } = await mixerHistory()
+  mix.choose('B', 1)
+  look()
+  const { history } = edits
+  const before = history.size
+  const token = m.sceneToken(mix.slot('B'))
+  mix.choose('B', 1)
+  mix.slot('B').token = token
+  look()
+  assert.equal(history.size, before, 'a score restored this deck with its original token')
+  mix.choose('B', 1)
+  look()
+  assert.equal(history.size, before + 1)
+  mix.swap()
+  look()
+  assert.equal(history.size, before + 1)
+})
+
+test('cancelling a linked mix keeps the linked deck when it matches the previous scene', async () => {
+  const shell = await start(), { edits } = shell
+  shell.tune({ flow: 7 })
+  const mix = new m.Crossfader({ index: 0, settings: { ...shell.scene.settings } }, 1)
+  const a = mix.slot('A')
+  a.shared = true
+  edits.expect = 'link'
+  shell.put({ mix, owner: a, settings: a.settings, heldVolume: shell.level })
+  edits.look()
+  const linked = edits.history.line.at
+  // Cancel with no local pre-mix snapshot carries A back to the single scene.
+  shell.put({ mix: undefined, owner: { shared: true, token: m.sceneToken(a) } })
+  edits.mixCancelled()
+  assert.equal(edits.history.line.at, linked)
+  shell.save()
+  assert.equal((await reload()).scene.owner.shared, true)
+})
+
+test('following a matching link on startup has a fresh Reset point even after a shared visit', async () => {
+  const shell = await start()
+  shell.open(1, preset(1), true)
+  shell.tune({ flow: 7 })
+  shell.save()
+  const linked = new Shell()
+  linked.put({ ...structuredClone(shell.scene), owner: { shared: true } })
+  linked.edits.expect = 'link'
+  const recovering = linked.edits.recover(() => {})
+  linked.edits.look()
+  linked.edits.look()
+  await recovering
+  linked.edits.look()
+  const { history } = linked.edits
+  assert.equal(history.step(history.line.at).kind, 'link')
+  assert.equal(history.loaded(history.line.visit, linked.scene.settings).flow, 7)
+})
+
 test('an update while a loud scene from someone else is open and muted is no step', async () => {
   const shell = await start()
   shell.tune({ audioLevel: 20 })
