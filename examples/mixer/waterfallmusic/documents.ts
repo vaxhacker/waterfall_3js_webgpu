@@ -338,6 +338,10 @@ export class MusicDocuments extends EventTarget {
 
 type Summary = ReturnType<MusicDocuments['describe']>
 
+function noteCount(count: number) {
+  return count + (count === 1 ? ' note' : ' notes')
+}
+
 function meter(label: string, song: Summary) {
   const notes = song.hits.reduce((sum, n) => sum + n, 0)
   const channels = song.hits.filter(n => n > 0).length
@@ -346,12 +350,12 @@ function meter(label: string, song: Summary) {
       <span>${song.loop ? 'Loop' : 'One pass'}</span></header>
     <div class="meter" aria-hidden="true">
       ${song.hits.map(
-        (n, i) => html`<div title=${`MIDI channel ${i + 1} · ${n} notes`}>
+        (n, i) => html`<div title=${`MIDI channel ${i + 1} · ${noteCount(n)}`}>
         <i style=${'height:' + (100 * n) / song.length + '%'}></i>${String(i + 1).padStart(2, '0')}
       </div>`,
       )}
     </div>
-    <footer>${notes} notes · ${channels} channels · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
+    <footer>${noteCount(notes)} · ${channels} ${channels === 1 ? 'channel' : 'channels'} · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
   </section>`
 }
 

@@ -40,7 +40,7 @@ function roll(
       ${medallion(id, playing ? tick : 0, color)}
       <label style="display:grid;min-width:0;gap:4px;flex:1"><b style="font:600 11px monospace;letter-spacing:.12em;color:var(--accent)">PULSE LEVELS</b>
       <select aria-label="Rhythm" @change=${(e: Event) => choose(Number((e.currentTarget as HTMLSelectElement).value))}>
-        ${rhythms.map((v, n) => html`<option value=${n} ?selected=${n === index}>${v.name}</option>`)}
+        ${rhythms.map((v, n) => html`<option value=${n} .selected=${n === index}>${v.name}</option>`)}
       </select></label>
     </header>
     <svg viewBox="0 0 480 104" width="100%" style="display:block" role="img" aria-label=${pattern.name + ' pulse levels'}>
@@ -154,7 +154,7 @@ export function mount(id: Id) {
             effect || spec.sense
               ? html`<label class="switches">Source
                 <select aria-label="Input strip" @change=${(e: Event) => this.edit({ source: (e.currentTarget as HTMLSelectElement).value as Slot['source'] })}>
-                  ${sources.map(s => html`<option ?selected=${s === slot.source}>${s}</option>`)}
+                  ${sources.map(s => html`<option .selected=${s === slot.source}>${s}</option>`)}
                 </select> → ${effect ? 'Grains return' : 'Control signal'}</label>`
               : null
           }
@@ -179,8 +179,8 @@ export function mount(id: Id) {
                 const enabled = to && this.settings?.constellation?.[to.id]?.on
                 return html`<label>Output ${i + 1} · ${to ? (enabled ? 'Mapped' : 'Destination off') : 'Free'}
             <select @change=${(e: Event) => this.assign(i, (e.currentTarget as HTMLSelectElement).value)}>
-              <option value="" ?selected=${!name}>Unassigned</option>
-              ${Array.from(destinations, ([key, dest]) => html`<option value=${key} ?disabled=${occupied.has(key)} ?selected=${key === name}>${dest.name}</option>`)}
+              <option value="" .selected=${!name}>Unassigned</option>
+              ${Array.from(destinations, ([key, dest]) => html`<option value=${key} ?disabled=${occupied.has(key)} .selected=${key === name}>${dest.name}</option>`)}
             </select></label>`
               })}</div>`
             : null

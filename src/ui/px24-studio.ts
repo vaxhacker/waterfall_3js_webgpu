@@ -314,6 +314,9 @@ class PX24Studio extends LitElement {
 
   protected override render() {
     const p = this.pattern
+    const status = this.externalTransport
+      ? p.on ? this.running ? 'Lanes on' : 'Lanes idle' : 'Lanes off'
+      : p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'
     return html`<article style=${plateStyle}>
       <header>
         <div class="model"><h2>${this.model ?? appTitles.px24}</h2><span>${this.subtitle ?? 'Parameter Sequencer'}</span></div>
@@ -332,7 +335,7 @@ class PX24Studio extends LitElement {
       <slot name="performance"></slot>
       ${this.presets()}
       <div class="matrix">
-        <div class="ruler"><strong ?data-on=${p.on && this.running}>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>
+        <div class="ruler"><strong ?data-on=${p.on && this.running}>${status}</strong>
           <div>${Array.from({ length: steps }, (_, i) => html`<span>${pad(i + 1)}</span>`)}</div>
         </div>
         ${p.lanes.map((lane, i) => this.row(lane, i))}

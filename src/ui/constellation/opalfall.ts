@@ -168,7 +168,7 @@ export const face: Draw = ({ patch: p, change, tick }) => {
         <label style="${line};flex:1">Edit
           <select style="padding:3px;flex:1" aria-label="Edit chord"
             @change=${(e: Event) => change({ edit: value(e) })}>
-            ${chords.map(i => html`<option value=${i} ?selected=${i === row}>${letter(i)}</option>`)}
+            ${chords.map(i => html`<option value=${i} .selected=${i === row}>${letter(i)}</option>`)}
           </select>
         </label>
         <button type="button" style="${key}" title="Play this chord and stop automatic transitions"
@@ -188,13 +188,13 @@ export const face: Draw = ({ patch: p, change, tick }) => {
           <select style="padding:4px;flex:1" aria-label="Change chord every"
             @change=${(e: Event) => change({ walk: value(e) })}>
             ${['Hold', '2 steps', '4 steps', '8 steps', '16 steps', '32 steps'].map((label, i) =>
-              html`<option value=${i} ?selected=${i === p.walk}>${label}</option>`)}
+              html`<option value=${i} .selected=${i === p.walk}>${label}</option>`)}
           </select>
         </label>
         <label style="${line}">Repeat ${letter(row)}
           <select style="padding:3px" aria-label=${'Repeat chord ' + letter(row)}
             @change=${(e: Event) => change({ ['repeat' + row]: value(e) })}>
-            ${colors.map((_, i) => html`<option value=${i + 1} ?selected=${p['repeat' + row] === i + 1}>${i + 1}×</option>`)}
+            ${colors.map((_, i) => html`<option value=${i + 1} .selected=${p['repeat' + row] === i + 1}>${i + 1}×</option>`)}
           </select>
         </label>
       </div>

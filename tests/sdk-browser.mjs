@@ -719,7 +719,7 @@ async function checkXXL(page, mobile) {
   })
   await face.getByRole('heading', { name:'PX-24XXL' }).waitFor()
   assert.equal(await face.getByRole('button',{name:/^(Play|Pause|Stop|Run|Mute|Solo)$/}).count(),0)
-  assert.equal(await face.locator('.strip, .midi-to, .routing').count(),0)
+  assert.equal(await face.getByLabel(/Sequencer track|Send channel|WF-33 input|MIDI To|Audio To|Mix transport/).count(),0)
   await tap('Add note')
   const live = await playing()
   await tap('Copy')

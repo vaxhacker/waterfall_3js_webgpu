@@ -10,11 +10,34 @@ export interface RenderedPart {
   buffer: AudioBuffer
 }
 const rate = 48000
-/** Render once for an entire pass. Both transport and bounce call this path.
- * Original recordings and all sibling channels remain read-only. */
-export function renderDevices(song: MusicProject, sources: MusicProject, parts: RenderedPart[]) {
+type Render = { key: string; left: Float32Array; right: Float32Array }
+type Cache = { pool: Source[]; slots: Map<string, Render> }
+const renders = new WeakMap<MusicProject, Cache>()
+
+/** Cache dry instrument signals only. A mix edit reuses them, but every
+ * effect still sees the current audio. Bound storage to 32 MiB per project. */
+function remember(slots: Map<string, Render>, slot: string, render: Render) {
+  slots.delete(slot)
+  slots.set(slot, render)
+  let bytes = 0
+  for (const { left, right } of slots.values()) bytes += left.byteLength + right.byteLength
+  for (const [id, { left, right }] of slots) {
+    if (bytes <= 32 * 1024 * 1024) break
+    slots.delete(id)
+    bytes -= left.byteLength + right.byteLength
+  }
+}
+
+/** Keep one signal per original bus through the effect chain. With Audio To
+ * set to Instrument, receivers on the same MIDI channel keep their own faders. */
+export function renderDevices(
+  song: MusicProject,
+  sources: MusicProject,
+  parts: RenderedPart[],
+  loop = false,
+) {
   const { sequence } = song
-  let pool: Source[] | undefined
+  let cache = renders.get(song)
   const anySolo = channelNumbers.some(ch => sequence.channel(ch).solo)
   for (const channel of channelNumbers) {
     const part = sequence.channel(channel)
@@ -22,53 +45,72 @@ export function renderDevices(song: MusicProject, sources: MusicProject, parts: 
     const chain = sequence.chain(channel)
     const processors = chain.order.filter(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
     if (!processors.length) continue
-    const output = new AudioBuffer({
-      length: Math.ceil(rate * sequence.seconds),
-      numberOfChannels: 2,
-      sampleRate: rate,
-    })
-    const left = output.getChannelData(0),
-      right = output.getChannelData(1)
     const score = sequence.score(channel)
-    for (let index = parts.length - 1; index >= 0; index--) {
-      const item = parts[index]!
-      if (item.channel !== channel) continue
-      const l = item.buffer.getChannelData(0),
-        r = item.buffer.getChannelData(1)
-      for (let i = 0; i < Math.min(l.length, left.length); i++) {
-        left[i] = left[i]! + l[i]!
-        right[i] = right[i]! + r[i]!
-      }
-      parts.splice(index, 1)
-    }
     const gain = (part.expression * part.volume) / (127 * 127)
     const pan = (part.pan - 64) / (part.pan < 64 ? 64 : 63)
-    pool ??= sources.sampler.instrumentSources()
+    const pool = sources.sampler.instrumentSources()
+    if (!cache || cache.pool !== pool) {
+      cache = { pool, slots: new Map() }
+      renders.set(song, cache)
+    }
+    const length = Math.ceil(rate * sequence.seconds)
+    const signals = new Map<Bus, AudioBuffer>()
+    const signal = (source: Bus) => {
+      let output = signals.get(source)
+      if (!output) {
+        output = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate })
+        signals.set(source, output)
+      }
+      return output
+    }
+    if (processors.some(id => deviceBank.get(id)!.kind === 'effect')) {
+      for (let index = parts.length - 1; index >= 0; index--) {
+        const item = parts[index]!
+        if (item.channel !== channel) continue
+        const output = signal(item.source)
+        for (let side = 0; side < 2; side++) {
+          const input = item.buffer.getChannelData(side)
+          const target = output.getChannelData(side)
+          for (let i = 0; i < Math.min(input.length, length); i++) target[i] = target[i]! + input[i]!
+        }
+        parts.splice(index, 1)
+      }
+    }
+    const frame = { ...score, scheduled: true, loop, rate, root: song.receiver.tuning, sources: pool }
     for (const id of processors) {
       const d = deviceBank.get(id)!
       const params = chain.patches?.[id] ?? defaultsFor(d)
-      const fx = d.kind === 'effect'
-      const l = fx ? left : new Float32Array(left.length)
-      const r = fx ? right : new Float32Array(right.length)
-      d.render!(params, {
-        ...score,
-        scheduled: true,
-        left: l,
-        right: r,
-        rate,
-        root: song.receiver.tuning,
-        sources: pool,
-      })
-      for (let i = 0; i < left.length; i++) {
-        if (!Number.isFinite(l[i]) || !Number.isFinite(r[i]))
-          throw RangeError(d.title + ' produced invalid samples')
-        if (!fx) {
-          left[i] = left[i]! + l[i]! * gain * Math.min(1, 1 - pan)
-          right[i] = right[i]! + r[i]! * gain * Math.min(1, 1 + pan)
-        }
+      if (d.kind === 'effect') {
+        for (const output of signals.values())
+          d.render!(params, { ...frame, left: output.getChannelData(0), right: output.getChannelData(1) })
+        continue
+      }
+      const slot = channel + '/' + id
+      const key = JSON.stringify([params, score, frame.root, loop])
+      let dry = cache.slots.get(slot)
+      if (dry?.key !== key) {
+        const left = new Float32Array(length)
+        const right = new Float32Array(length)
+        d.render!(params, { ...frame, left, right })
+        dry = { key, left, right }
+        remember(cache.slots, slot, dry)
+      }
+      const output = signal('Synth')
+      const left = output.getChannelData(0)
+      const right = output.getChannelData(1)
+      for (let i = 0; i < length; i++) {
+        left[i] = left[i]! + dry.left[i]! * gain * Math.min(1, 1 - pan)
+        right[i] = right[i]! + dry.right[i]! * gain * Math.min(1, 1 + pan)
       }
     }
-    parts.push({ channel, source: 'Synth', buffer: output })
+    for (const [source, buffer] of signals) {
+      if (
+        !buffer.getChannelData(0).every(Number.isFinite) ||
+        !buffer.getChannelData(1).every(Number.isFinite)
+      )
+        throw RangeError('Invalid samples on MIDI channel ' + channel)
+      parts.push({ channel, source, buffer })
+    }
   }
   return parts
 }

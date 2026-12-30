@@ -704,3 +704,87 @@ test('moving a sounding track releases its old channel without retriggering its 
   assert.deepEqual(notes().slice(4), [[129, 60, 0], [130, 60, 0]])
   assert.equal(port.queued.length, 0)
 })
+
+test('a last-moment One Drop recall replaces the already queued downbeat exactly once', async () => {
+  const bank = await build({
+    stdin: { contents: "export * from '@waterfallmusic/sdk/generators/bank'", resolveDir: entry },
+    bundle: true, write: false, platform: 'node', format: 'esm',
+  })
+  const { generators, generatorDefaults } = await import('data:text/javascript;base64,' + Buffer.from(bank.outputFiles[0].contents).toString('base64'))
+  for (const length of [15, 16, 24]) {
+    const score = new StepSequence(), port = midiPort()
+    score.clock(120, length)
+    const original = generatorDefaults(generators.onedrop)
+    const choose = patch => score.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
+    choose(original)
+    const queue = new MidiQueue(port, score, { origin: 0, start: 0, end: Infinity }, new Set([1]))
+    const lap = score.seconds * 1000
+    const refill = ms => {
+      port.advance(ms)
+      score.advanceGenerators(ms / 1000)
+      queue.schedule(ms / 1000, ms)
+    }
+    for (let ms = 0; ms < lap - 25; ms += 20) refill(ms)
+    const downbeat = rows => rows.filter(e => Math.abs(e.at - lap) < .001 && e.bytes[0] === 144).map(e => e.bytes[1])
+    assert.deepEqual(downbeat(port.queued), [50])
+    const queued = { ...original, cue: 2, armed: length - .1, boundary: length }
+    choose(queued)
+    refill(lap - 12)
+    assert.deepEqual(downbeat(port.queued), [47])
+    assert.equal(score.generator(1).patches.onedrop.cue, 2)
+    choose(original)
+    refill(lap - 8)
+    assert.deepEqual(downbeat(port.queued), [50])
+    choose(queued)
+    refill(lap - 4)
+    refill(lap + 2)
+    assert.deepEqual(downbeat(port.sent), [47])
+    assert.equal(score.generator(1).patches.onedrop.cue, 0)
+    queue.stop(lap + 2)
+  }
+})
+
+test('edits before held notes in a rack do not reattack either unison', () => {
+  const score = new StepSequence(), port = midiPort()
+  score.editChain(1, { add: 'lightlog' })
+  for (const track of [1, 2]) {
+    score.setTrack(track, { channel: 1 })
+    score.setStep(track, 3, { note: 62, velocity: 97, gate: 100 })
+  }
+  const queue = new MidiQueue(port, score, { origin: 0, start: 0, end: Infinity }, new Set([1]))
+  queue.schedule(.26, 0)
+  const attacks = () => port.sent.filter(e => e.bytes[0] === 144).length
+  assert.equal(attacks(), 2)
+  for (let i = 1; i <= 8; i++) {
+    score.setStep(1, 1, { note: 60, velocity: i % 2 ? 80 : 0 })
+    port.advance(i)
+    queue.schedule(.26 + i / 1000, i)
+    assert.equal(attacks(), 2)
+  }
+  queue.stop(10)
+  assert.equal(port.sent.filter(e => e.bytes[0] === 128).length, 2)
+})
+
+test('Stop, disarm and device removal release sustain and restore strip volume', () => {
+  for (const action of ['stop', 'disarm', 'remove']) {
+    const score = new StepSequence(), port = midiPort()
+    score.setStep(1, 1, { velocity: 100, gate: 100 })
+    score.editChain(1, { add: 'tideglass' })
+    score.editChain(1, { configure: 'tideglass', patch: { route1: 65, route2: 8, base: 0 } })
+    const queue = new MidiQueue(port, score, { origin: 0, start: 0, end: Infinity }, new Set([1]))
+    queue.schedule(0, 0)
+    port.advance(36)
+    const cc = n => port.sent.findLast(e => e.bytes[0] === 176 && e.bytes[1] === n)?.bytes[2]
+    assert.ok(cc(64) > 0)
+    assert.notEqual(cc(7), 100)
+    if (action === 'stop') queue.stop(36)
+    if (action === 'disarm') queue.disarm(1, 36)
+    if (action === 'remove') {
+      score.editChain(1, { remove: 'tideglass' })
+      queue.schedule(.036, 36)
+    }
+    port.advance(200)
+    assert.equal(cc(64), 0, action)
+    assert.equal(cc(7), score.channel(1).volume, action)
+  }
+})

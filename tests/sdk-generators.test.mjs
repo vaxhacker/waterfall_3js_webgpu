@@ -221,3 +221,139 @@ test('generated and layered notes share the receiving channel rack and input met
   assert.deepEqual(wire('input'), input)
   assert.deepEqual(wire('output'), [])
 })
+
+test('a shared effect preserves receiver buses and cannot overwrite reusable dry signals', async t => {
+  const { renderDevices, deviceBank } = await api(
+    'examples/mixer',
+    "export * from '@waterfallmusic/sdk/devices/audio'; export { deviceBank } from '@waterfallmusic/sdk/devices/bank'",
+  )
+  class Buffer {
+    constructor({ length }) {
+      this.data = [new Float32Array(length), new Float32Array(length)]
+    }
+    getChannelData(n) {
+      return this.data[n]
+    }
+  }
+  const old = globalThis.AudioBuffer
+  globalThis.AudioBuffer = Buffer
+  t.after(() => {
+    if (old) globalThis.AudioBuffer = old
+    else delete globalThis.AudioBuffer
+  })
+  const sequence = new StepSequence()
+  sequence.clock(120, 2)
+  const pool = []
+  const project = { sequence, receiver: { tuning: 440 }, sampler: { instrumentSources: () => pool } }
+  const make = (source, value) => {
+    const buffer = new Buffer({ length: 12000 })
+    buffer.getChannelData(0)[0] = value
+    return { channel: 1, source, buffer }
+  }
+  const a = make('Wf33', .25)
+  const b = make('Grains', .5)
+  const passes = []
+  const effect = deviceBank.get('frostmill')
+  const instrument = deviceBank.get('glassfin')
+  t.mock.method(effect, 'render', (_, f) => { f.left[0] *= .5 })
+  t.mock.method(instrument, 'render', (_, f) => {
+    passes.push(f.loop)
+    f.left[0] = 1
+  })
+  const run = loop => Object.fromEntries(renderDevices(project, project, [a, b], loop)
+    .map(r => [r.source, r.buffer.getChannelData(0)[0]]))
+  sequence.editChain(1, { add: 'glassfin' })
+  const dry = run(true)
+  assert.deepEqual([dry.Wf33, dry.Grains], [.25, .5])
+  sequence.editChain(1, { add: 'frostmill' })
+  const wet = run(true)
+  assert.deepEqual([wet.Wf33, wet.Grains, wet.Synth], [.125, .25, dry.Synth / 2])
+  assert.deepEqual(run(true), wet)
+  assert.deepEqual(passes, [true])
+  sequence.setChannel(1, { volume: 50 })
+  assert.equal(run(true).Synth, wet.Synth / 2)
+  assert.deepEqual(passes, [true])
+  run(false)
+  sequence.setStep(1, 1, { velocity: 64 })
+  run(false)
+  assert.deepEqual(passes, [true, false, false])
+  assert.deepEqual([a.buffer.data[0][0], b.buffer.data[0][0]], [.25, .5])
+})
+
+test('timed CC volume and expression do not silence the gate that triggered them', async () => {
+  const { gateEnvelope } = await api('examples/mixer', "export { gateEnvelope } from '@waterfallmusic/sdk/gates'")
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 110, gate: 80 })
+  const before = gateEnvelope(1, s.messages())
+  assert.ok(before.some(e => e.level > 0))
+  s.editChain(1, { add: 'tideglass' })
+  s.editChain(1, { configure: 'tideglass', patch: { route1: 8, route2: 12, base: 0 } })
+  assert.ok(s.messages().some(e => e.automation && e.bytes[2] === 0))
+  assert.deepEqual(gateEnvelope(1, s.messages()), before)
+})
+
+test('a queued recall schedules the built-in receiver at the same boundary and can be cancelled', async () => {
+  const { MusicTransport } = await api(
+    'examples/mixer',
+    "export { MusicTransport } from '@waterfallmusic/sdk/transport'",
+    { '.css': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
+  )
+  const sequence = new StepSequence()
+  const original = generatorDefaults(generators.onedrop)
+  const choose = patch => sequence.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
+  choose(original)
+  const starts = [], mutes = []
+  let stops = 0
+  const context = {
+    currentTime: sequence.seconds - .06,
+    createGain: () => ({ connect() {}, disconnect() {} }),
+    createBufferSource: () => ({
+      connect() {}, disconnect() {}, stop() { stops++ },
+      start(at, phase) { starts.push([at, phase, this.buffer.pitch]) },
+    }),
+  }
+  const project = Object.assign(new EventTarget(), {
+    sequence, audio: { context, input: () => ({}) },
+    clips: { events: new EventTarget(), clipBuffer() {} },
+    sampler: Object.assign(new EventTarget(), { render() {} }),
+    destination: (_, source) => source,
+    receiver: {
+      channel: 1,
+      render: () => ({ pitch: sequence.messages().find(e => e.bytes[0] === 144).bytes[1] }),
+    },
+  })
+  const transport = new MusicTransport(project)
+  transport.clock = { start: 0, origin: 0, end: Infinity }
+  transport.state = 'playing'
+  transport.stopVoice = Object.assign(() => {}, { muteAt: at => mutes.push(at) })
+  choose({ ...original, cue: 2, armed: 15, boundary: 16 })
+  assert.deepEqual(starts, [[sequence.seconds, 0, 47]])
+  assert.equal(sequence.generator(1).patches.onedrop.cue, 2)
+  choose(original)
+  assert.deepEqual(mutes, [sequence.seconds, undefined])
+  assert.equal(stops, 1)
+})
+
+test('PX and generator notes keep distinct voices across all sixteen bars and MIDI channels', () => {
+  const sequence = new StepSequence()
+  sequence.clock(120, 24)
+  sequence.setStep(1, 1, { velocity: 80, bar: 16, shift: 15 })
+  const layer = { active: 'onedrop', layer: true, patches: { onedrop: generatorDefaults(generators.onedrop) } }
+  for (const channel of [2, 16]) {
+    sequence.setGenerator(channel, layer)
+    sequence.setStep(channel, 24, { note: 50, velocity: 98 })
+  }
+  sequence.editChain(16, { add: 'lightlog' })
+  const attacks = () => sequence.messages().filter(event => event.bytes[0] >> 4 === 9)
+  const wire = attacks()
+  const ids = wire.map(event => event.voice)
+  assert.equal(sequence.bars, 16)
+  assert.equal(new Set(ids).size, ids.length)
+  for (const channel of [2, 16]) {
+    const part = wire.filter(event => event.bytes[0] === 0x90 + channel - 1)
+    assert.ok(part.length > 16)
+    assert.equal(new Set(part.map(event => Math.floor(event.seconds / 3))).size, 16)
+  }
+  sequence.setStep(1, 2, { velocity: 80 })
+  assert.deepEqual(attacks().filter(event => event.bytes[0] !== 0x90), wire.filter(event => event.bytes[0] !== 0x90))
+})

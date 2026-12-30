@@ -119,6 +119,17 @@ const silent: NotePattern = {
   durationMs: 0,
   steps: Array.from({ length: voiceCount }, () => ({ note: 60, velocity: 0, gate: 85 })),
 }
+
+// A list index changes when a neighbouring step is edited. Give generated
+// voices their own track/time/pitch address, including separate unisons.
+// Reserve 1024 grid voices per bar, then 2^18 ticks per source or device
+// lane. A 16-bar cycle at 24 steps and 480 ticks per step uses 184320 ticks.
+function voiceAddress(used: Set<number>, lane: number, at: number, pitch: number) {
+  let id = 16384 + (lane * 262144 + Math.round(at * 480)) * 128 + pitch
+  while (used.has(id)) id += 2 ** 32
+  used.add(id)
+  return id
+}
 function integer(n: number, lo: number, hi: number) {
   if (!Number.isInteger(n) || n < lo || n > hi)
     throw RangeError('Expected an integer from ' + lo + ' to ' + hi)
@@ -192,6 +203,12 @@ export class StepSequence extends EventTarget {
       JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))
     ) {
       this.previewEdits++
+      // A queued recall (or its cancellation) changes the upcoming lap even
+      // while this lap is identical. Refill pending messages immediately.
+      if (next.active && generators[next.active]!.advance) {
+        this.recallEdits++
+        this.dispatchEvent(new Event('generator-recall'))
+      }
       this.dispatchEvent(new Event('generator-patch'))
     } else this.changed()
   }
@@ -207,6 +224,23 @@ export class StepSequence extends EventTarget {
           ...state,
           patches: { ...state.patches, [state.active]: { ...p, ...delta } },
         })
+    }
+  }
+  /** Read the score of the lap after this one. A recall queued now lands on that
+   * downbeat, before a transport callback can run. Undefined when nothing is due. */
+  nextLap<T>(read: () => T): T | undefined {
+    const current = this.sources
+    const next = current.map(state => {
+      const p = state.active ? state.patches[state.active] : undefined
+      const delta = p && generators[state.active!]!.advance?.(p, 0)
+      return delta ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...delta } } } : state
+    })
+    if (next.every((state, i) => state === current[i])) return
+    this.sources = next
+    try {
+      return read()
+    } finally {
+      this.sources = current
     }
   }
   generatorPosition(seconds: number) {
@@ -236,6 +270,10 @@ export class StepSequence extends EventTarget {
   private span = 16
   private revision = 0
   private previewEdits = 0
+  private recallEdits = 0
+  get scheduleVersion() {
+    return this.performanceVersion + this.recallEdits
+  }
   private holds = 0
   /** Includes transient controller holds. The saved document revision excludes them. */
   get performanceVersion() {
@@ -562,18 +600,20 @@ export class StepSequence extends EventTarget {
         if (track.channel !== n || !this.enabled(i + 1, input)) return
         const source = this.sources[i]!
         const generated = source.active ? generate(source, this.length) : []
+        const used = new Set<number>()
         const bank = this.banks[i]!
         const pattern = this.row(i + 1, bank.playing)
         for (let bar = 0; bar < this.bars; bar++) {
           const offset = bar * this.length
-          const voiceBase = bar * 65536
-          generated.forEach((hit, event) => {
+          const voiceBase = bar * 1024
+          generated.forEach(hit => {
             const note = hit.note + track.transpose
             const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
             if (!velocity || note < 0 || note > 127) return
             const start = (offset + this.generatorOnset(hit.at)) * tick
             const end = (offset + this.generatorOnset(hit.at + hit.length)) * tick
-            if (end > start) send(i, voiceBase + 1024 + i * 512 + event, { note, velocity, start, end })
+            if (end > start)
+              send(i, voiceAddress(used, i, offset + hit.at, hit.note), { note, velocity, start, end })
           })
           if (source.active && !source.layer) continue
           for (let j = 0; j < this.length * 2; j++) {
@@ -609,8 +649,9 @@ export class StepSequence extends EventTarget {
           channel: n,
           controls: [],
         })
-        result.notes.forEach((hit, i) => {
-          const voice = 1024 + 512 * (channelNumbers.length + channel) + i
+        const used = new Set<number>()
+        result.notes.forEach(hit => {
+          const voice = voiceAddress(used, channelNumbers.length + channel, hit.at, hit.note)
           events.push(
             { seconds: hit.at * tick, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
             {
