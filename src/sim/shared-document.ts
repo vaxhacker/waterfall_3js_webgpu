@@ -143,14 +143,15 @@ export function sceneText(json: string) {
   const { title: _title, by: _by, ...scene }: Fields = JSON.parse(json)
   return checkedText(prettyScene(scene))
 }
-export function tourText(tour: Tour, format: 'gist' | 'file' = 'gist') {
-  // Prefer the full Tour Editor format when saving a file. The editor opens
-  // any stop count within the size limit, so it can also save it again.
-  if (format === 'file') {
+/** Open refuses more than 2,000 stops, so a shared file does as well. The Tour
+ * Editor opens any count within the size limit and must be able to save it. */
+export function tourText(tour: Tour, format: 'gist' | 'file' | 'editor' = 'gist') {
+  if (format !== 'editor' && tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
+  // Prefer the full Tour Editor format when saving a file.
+  if (format !== 'gist') {
     const full = JSON.stringify(plainTour(tour), skipUnused, 2)
     if (fitsDocument(full)) return full
   }
-  if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
   return checkedText(readable(tourEntry(tour)))
 }
 export interface PackContents {

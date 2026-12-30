@@ -476,7 +476,7 @@ export class TourEditor extends LitElement {
   }
   private text(tour: Tour) {
     try {
-      return tourText(tour, 'file')
+      return tourText(tour, 'editor')
     } catch (error) {
       // Stay on the draft rather than offer the previous version for download.
       this.message = reason(error)

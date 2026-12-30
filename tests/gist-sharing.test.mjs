@@ -16,7 +16,7 @@ const { outputFiles } = await build({
       export { plainText } from './src/sim/plain-text'
       export * from './src/sim/incoming'
       export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
-      export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
+      export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour, sceneIndex } from './src/sim/tours'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
       export { earlierScenes } from './src/sim/earlier-scenes'
@@ -663,9 +663,16 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
     const text = m.tourText(tour, format)
     assert.ok(m.sameTour(m.readDocument(text).tours[0], tour))
   }
-  await fails(() => m.tourText(large, 'gist'), /2000 stops/)
-  const file = m.tourText(large, 'file')
+  for (const format of ['gist', 'file']) await fails(() => m.tourText(large, format), /2000 stops/)
+  const file = m.tourText(large, 'editor')
   assert.ok(m.sameTour(m.parseTour(file), large), 'a file that the editor can open can be saved again')
+  await fails(() => m.readDocument(file), /2000 stops/)
+  // Written out in full, a few dozen edited stops exceed the size limit.
+  const settings = { ...m.preset(m.sceneIndex(tour.cues[0].scene)), flow: 7.25 }
+  const mixed = { ...large, cues: large.cues.map((cue, i) => i < 1200 ? { ...cue, settings } : cue) }
+  const written = m.tourText(mixed, 'editor')
+  assert.equal(JSON.parse(written).shots.length, 2001)
+  assert.ok(m.sameTour(m.parseTour(written), mixed), 'the compact form takes over at any stop count')
   const padding = '水'.repeat(Math.ceil(m.maxDocument / 3))
   await fails(() => m.sceneText(JSON.stringify({ notes: padding })), /8 MB/)
   await fails(() => m.tourText({ ...tour, name: padding }, 'file'), /8 MB/)
