@@ -187,7 +187,7 @@ import '@waterfallsim/studio/ui/browser'
 import { randomScene, type Shuffle } from '@waterfallsim/studio/scene/config'
 import '@waterfallsim/studio/ui/studio'
 import '@waterfallsim/studio/ui/scene-sharing'
-import type { SceneSharing, SharingHost } from '@waterfallsim/studio/ui/scene-sharing'
+import type { SceneSharing, SharingHost, CommunityVisit } from '@waterfallsim/studio/ui/scene-sharing'
 import '@waterfallsim/studio/ui/image-preview'
 import type { ImagePreview } from '@waterfallsim/studio/ui/image-preview'
 import type { SceneStudio, StudioMode } from '@waterfallsim/studio/ui/studio'
@@ -305,6 +305,15 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     return this.audioExport?.opened || this.imagePreview.opened || this.sharing.showing || !!this.studio.shadowRoot?.querySelector('dialog[open]')
   }
   private readonly sharingHost: SharingHost = {
+    browseCommunity: visit => {
+      if (!visit) {
+        if (this.communityDraft) this.menu(null)
+        return
+      }
+      if (this.popup !== 'presets') this.menu('presets')
+      this.communityDraft = { ...visit, scene: this.sharingHost.scene() }
+      this.requestUpdate()
+    },
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
     openTour: tour => this.openTour({ ...tour, shared: true }),
@@ -328,6 +337,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     },
   }
   private share() {
+    if (this.communityDraft) this.menu(null)
     this.popup = null
     this.clearKeys()
     this.sharing.share(this.tour?.tour)
@@ -736,6 +746,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (detail) this.change(new CustomEvent('tune', { detail }))
   }
   private popup: Popup = null
+  private communityDraft: (CommunityVisit & { scene: string }) | undefined
   private magnifying = false
   private loupeSettings = { ...loupeDefaults }
   private helpSection: HelpSection = 'Controls'
@@ -2166,6 +2177,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const hash = location.hash
     const current = () => this.isConnected && visit === this.navigation && opened === this.opened && location.hash === hash
     if (this.sharing.follow(hash)) return
+    if (hash.startsWith('#community=')) return this.hint('This Community link is invalid or unavailable.', 'Warning')
     if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
       if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
@@ -2588,6 +2600,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.requestUpdate()
   }
   private menu(name: Popup, e?: MouseEvent) {
+    if (this.communityDraft) this.sharing.clearCommunityLink()
+    this.communityDraft = undefined
     this.helpSection = 'Controls'
     if (name && this.probing) this.toggleProbe()
     if (this.popup === 'tours') this.focusTours()
@@ -3966,7 +3980,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         .copyFrame=${() => this.lab.snapshot(true)}
         @shuffle=${this.shuffle}
       ></scene-studio>
-      <scene-sharing .host=${this.sharingHost}></scene-sharing>
+      <scene-sharing ?hidden=${this.popup === 'presets'} .host=${this.sharingHost}></scene-sharing>
       <canvas
         tabindex="0"
         aria-label=${this.probing
@@ -4089,7 +4103,15 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
                 }
                 ${
                   this.popup === 'presets'
-                    ? html`<preset-browser
+                    ? this.communityDraft ? html`<community-panel browser .scene=${this.communityDraft.scene}
+                        .linked=${this.communityDraft.linked} .publishFirst=${this.communityDraft.publishFirst}
+                        @show-builtins=${() => { this.sharing.clearCommunityLink(); this.communityDraft = undefined; this.requestUpdate() }}
+                        @keep-mine=${() => this.menu(null)}
+                        @use-community=${({ detail }: CustomEvent<{ id: string; title: string; scene: string }>) => {
+                          this.sharing.useCommunity(detail)
+                          this.menu(null)
+                        }}></community-panel>` : html`<preset-browser
+                        @browse-community=${() => this.sharing.community()}
                         .preview=${lab.ready ? lab.preview : undefined}
                         .preparePick=${lab.ready && !this.tourPicker && !this.mixPicker ? lab.preparePick : undefined}
                         @dismiss=${() => this.menu(null)}

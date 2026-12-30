@@ -1,6 +1,7 @@
 import { studioAudio } from './build/studio-audio.mjs'
 import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
+import { communityPages } from './build/community.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { development, pageWithStyles, publicImports } from './build/host.mjs'
 import { brand } from './build/identity.mjs'
@@ -29,6 +30,8 @@ if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableP
 const { shaderText } = await import('./build/shader-text.mjs')
 const { html: pageHTML, cover } = await pageWithStyles(version, develop)
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
+// Validate hosted settings before copying public/index.html into the output directory.
+const { hostedHTML, standaloneHTML } = communityPages(pageHTML, destination === 'dist' && !verified ? process.env : {})
 if (!verified) {
   await checkConfig()
   await mkdir(destination, { recursive: true })
@@ -67,7 +70,6 @@ if (verified) {
   console.log(`${brand.name} → http://127.0.0.1:${port}`)
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
-  const html = pageHTML
   const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
@@ -156,7 +158,7 @@ if (verified) {
   const museumJSON = JSON.stringify(museum)
   const release = createHash('sha256')
     .update(Buffer.concat(identity))
-    .update(html)
+    .update(hostedHTML)
     .update(workerName)
     .update(startup)
     .update(audioJSON)
@@ -175,7 +177,7 @@ if (verified) {
     await checkRelease({ version, release, revision: start?.head, full: record })
   }
   await writeFile('dist/version.json', JSON.stringify(release))
-  const siteHTML = html.replace(
+  const siteHTML = hostedHTML.replace(
     '<head>',
     `<head><meta name="terrain-worker" content="${workerName}"><meta name="cascade-version" content="${release}">`,
   )
@@ -183,7 +185,7 @@ if (verified) {
   // The cover and two Lit stylesheets use the same poster. Give the
   // standalone page one copy that also reaches the shadow roots.
   const poster = (text) => text.replaceAll('url(preview.webp)', 'var(--offline-preview)')
-  const standalone = poster(html)
+  const standalone = poster(standaloneHTML)
     .replace('<style>', `<style>:root{--offline-preview:url(data:image/webp;base64,${preview.toString('base64')})}`)
     .replace('href="icon.svg"', `href="data:image/svg+xml;base64,${identity[0].toString('base64')}"`)
     .replace('href="icon-180.png"', `href="data:image/png;base64,${identity[1].toString('base64')}"`)
