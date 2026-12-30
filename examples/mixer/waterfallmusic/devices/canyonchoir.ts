@@ -69,10 +69,14 @@ function parts(p: Patch, score: Score, h: Hit, ordinal: number, space: number): 
       delete event.bend
       delete event.pressure
       delete event.timbre
-    }
-    if (p.mode && event.bend) {
-      const bent = voice(p, note, rounded(event.bend, -24, 24))
-      event.bend = Math.min(127, Math.max(0, bent)) - note
+      delete event.curves
+    } else if (p.mode) {
+      const resolve = (bend: number) => {
+        const bent = voice(p, note, rounded(bend, -24, 24))
+        return Math.min(127, Math.max(0, bent)) - note
+      }
+      if (event.bend) event.bend = resolve(event.bend)
+      if (event.curves?.bend) event.curves = { ...event.curves, bend: event.curves.bend.map(resolve) }
     }
     row.push({ id, event })
   }
@@ -236,45 +240,144 @@ export const device: Device = {
       const on = !!part && tick >= part.event.at && tick < part.event.at + part.event.length
       return { id, offset, midi, odds, muted, on, clash, part }
     })
+    const toneName = (n: number) => (n < 0 || n > 127 ? '—' : pitchNames[n % 12]! + (Math.floor(n / 12) - 1))
+    const delay = (h: Hit) => ((h.at - (anchor?.at ?? 0)) * 15000) / state.tempo
+    const duration = Math.max(1, ...row.map(({ event }) => delay(event)))
+    const paints = ['#f9dab1', '#ffb471', '#f39467', '#d97f87', '#cb94b5', '#ad99ce', '#91b8db']
+    const height = (n: number) => clampY(55 - (n - pitch) * 1.42)
     return html`<style>
-   .canyonchoir{container-type:inline-size;background:linear-gradient(156deg,#562b32,#281a28 65%);border:1px solid #955b52;padding:10px;border-radius:12px;color:#ffe8c2;font:600 12px/1.3 system-ui}
-   .canyonchoir .cc-menu{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-   .canyonchoir .cc-menu b{font:italic bold 18px Georgia,serif;color:#ffd58e}
-   .canyonchoir button{font:inherit;color:#fff2d5;background:#633039;cursor:pointer;min-height:44px;border:1px solid #ae6857;border-radius:6px;min-width:0;padding:4px 8px}
-   .canyonchoir button:disabled{opacity:.6;cursor:default}.canyonchoir button:focus-visible{outline:2px solid #ffffdc;outline-offset:2px}
-   .canyonchoir button:hover{border-color:#ffc695}
-   .canyonchoir .cc-rock{display:block;width:100%;height:clamp(112px,34cqi,195px);margin:9px 0;border-radius:6px;background:#28182b}
-   .canyonchoir .cc-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-   .canyonchoir .cc-tiles button{display:grid;gap:2px;background:#33202a;font:600 11px/1.2 monospace;padding:7px 3px}
-   .canyonchoir .cc-tiles button[aria-pressed=true]{background:#ffcb93;color:#401f22;border-color:#ffe2bd}
-   .canyonchoir .cc-tiles strong{font-size:17px}
-   .canyonchoir .cc-tiles button[data-live=true]{box-shadow:inset 0 -4px #bb4125}
-   .canyonchoir .cc-key{font:500 12px/1.5 ui-monospace,monospace;margin-top:8px;color:#f4cfc4}
-   @container(max-width:355px){.canyonchoir .cc-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+   .canyonchoir{container-type:inline-size;isolation:isolate;position:relative;
+     color:#fff0d3;font:650 12px/1.3 system-ui,sans-serif;padding:clamp(8px,1.4cqi,15px);border:1px solid #210f18;border-radius:16px;
+     background:repeating-linear-gradient(3deg,#24071414 0 1px,transparent 1px 5px),
+     repeating-linear-gradient(174deg,#ffbc8b0b 0 2px,transparent 3px 8px),
+     linear-gradient(115deg,#713833,#a45943 5%,#733334 19%,#612c32 64%,#914437 91%,#632328);
+     box-shadow:inset 0 2px #ffcc9496,inset 0 -3px #36101e,inset -3px 0 4px #491623,inset 3px 0 5px #ff945930,0 3px 6px #1e0916}
+   .canyonchoir *{min-width:0;box-sizing:border-box}
+   .canyonchoir .cc-menu{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+     background:linear-gradient(#411c26,#2c1823);border-radius:10px 10px 0 0;padding:7px 10px;box-shadow:inset 0 2px 4px #110415}
+   .canyonchoir .cc-menu b{font:italic bold clamp(18px,3cqi,25px)/1.15 Georgia,serif;color:#ffd58e}
+   .canyonchoir .cc-menu .cc-root{display:flex;align-items:baseline;gap:9px;flex:1;white-space:nowrap}
+   .canyonchoir .cc-menu .cc-root span{color:#f2c191;font:600 12px/1.2 ui-monospace,monospace}
+   .canyonchoir button{font:inherit;cursor:pointer;min-height:42px;border:1px solid #2b1321;
+     padding:6px 11px;border-radius:6px;color:#ffeaca;
+     background:linear-gradient(#975b47,#6a3437 51%,#532534 55%,#743c3f);
+     box-shadow:inset 0 1px #ffa9758c,inset 0 -3px #401529,0 1px 2px #1e0c14}
+   .canyonchoir button:disabled{color:#e0b298;cursor:default;background:#4a2c30;box-shadow:inset 0 1px #d3a3865c}
+   .canyonchoir button:focus-visible{outline:2px solid #ffffdc;outline-offset:2px}
+   .canyonchoir button:hover:enabled{border-color:#ffc695}
+   .canyonchoir .cc-menu button:last-child:enabled{background:linear-gradient(#fff0d8,#e7bc85 51%,#db9966 56%,#efa976);color:#2a1221}
+   .canyonchoir .cc-stage{position:relative;isolation:isolate;overflow:hidden;height:clamp(150px,30cqi,239px);
+     background:linear-gradient(90deg,#321426e6,#832f3452 30%,#f08a465e 63%,#401429c4),
+       linear-gradient(#19132da1,transparent 62%,#691f35b3),var(--cascade) center 47%/cover;
+     box-shadow:inset 0 4px 12px #100419cc,inset 0 0 0 2px #1f0f1c}
+   .canyonchoir .cc-rock{display:block;position:absolute;width:100%;height:100%;left:0;top:0}
+   .canyonchoir .cc-pipe{position:absolute;width:12.3%;bottom:-9px;border:1px solid #2e1521;isolation:isolate;
+     display:flex;flex-direction:column;align-items:center;padding:10px 2px 0;
+     border-radius:50% 50% 3px 3px / 8px 8px 2px 2px;
+     background:linear-gradient(90deg,#220f208c,#48203166 13%,#fffad87a 23%,#fffbe625 36%,#6b2b3522 52%,#1807279c 80%,#ffc98570),var(--cc-pipe);
+     box-shadow:inset 0 2px 1px #ffecbda6,inset 0 -17px 9px #31091e8c,0 2px 5px #210e1e}
+   .canyonchoir .cc-pipe::before{content:'';position:absolute;top:1px;left:4%;width:92%;height:8px;border-radius:50%;
+     background:linear-gradient(#482632,#160b1e 65%);box-shadow:inset 0 1px 1px #160c0a,0 2px 1px #ffe7bda3}
+   .canyonchoir .cc-pipe::after{content:'';position:absolute;bottom:21%;width:100%;height:11px;z-index:-1;
+     background:linear-gradient(transparent 4%,#72333463 15%,#ffdeb56e 26%,#38152770 37%,transparent 38% 74%,#ffc9945e 80%,#4c293d80 88%,transparent 95%)}
+   .canyonchoir .cc-pipe[data-off=true]{opacity:.4;box-shadow:none}
+   .canyonchoir .cc-pipe[data-live=true]{box-shadow:inset 0 3px #fff6c8,inset 0 0 11px #fff2a2,0 0 9px #ffc78d;outline:1px solid #ffedae}
+   .canyonchoir .cc-pipe strong{background:#321729dd;color:#ffecd8;padding:2px 4px;border-radius:4px;text-align:center;
+     font:700 clamp(11px,1.9cqi,17px)/1.1 ui-monospace,monospace;min-width:70%;margin:6px 0 3px}
+   .canyonchoir .cc-pipe[data-live=true] strong{background:#fff1c6;color:#391427;box-shadow:0 0 6px #fff1c1}
+   .canyonchoir .cc-pipe small{display:block;background:#46182c;color:#fbebcb;border-radius:3px;font:700 11px/1.4 monospace;
+     padding:0 3px;white-space:nowrap}
+   .canyonchoir .cc-timeline{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:5px 9px;
+     background:#2b1422;color:#f9d5a7;box-shadow:inset 0 1px #efb88f44;border-radius:0 0 8px 8px;
+     font:600 11px/1.3 ui-monospace,monospace}
+   .canyonchoir .cc-timeline svg{display:block;width:100%;height:25px}
+   .canyonchoir .cc-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;
+     margin-top:9px;padding:7px;border-radius:8px;background:linear-gradient(104deg,#280f1e,#3c1d28);box-shadow:inset 0 2px 5px #120613,0 1px #f1a87573}
+   .canyonchoir .cc-tiles button{display:grid;gap:3px;color:#f7e5d8;background:linear-gradient(145deg,#68444b,#3e2631 66%);
+     font:650 11px/1.2 ui-monospace,monospace;padding:7px 3px 10px;position:relative;
+     box-shadow:inset 0 2px #a47672,inset 0 -5px #220d1a,0 2px 2px #130611}
+   .canyonchoir .cc-tiles button[aria-pressed=true]{color:#2f1322;border-color:var(--cc-pipe);
+     background:linear-gradient(#fff0d787,transparent 42%,#69232d47 47%,transparent 60%),var(--cc-pipe);
+     box-shadow:inset 0 1px #ffe6c9,inset 0 -4px #612b3c69,0 3px 4px #1c0912}
+   .canyonchoir .cc-tiles button::before{content:'';justify-self:center;background:#220f1d;
+     width:39%;height:4px;border-radius:4px;box-shadow:0 1px #fff2;}
+   .canyonchoir .cc-tiles button[data-live=true]::before{background:#fff5c4;box-shadow:0 0 6px #fff49c}
+   .canyonchoir .cc-tiles strong{font:800 18px/1.1 system-ui,sans-serif}
+   .canyonchoir .cc-key{font:600 12px/1.5 ui-monospace,monospace;margin-top:7px;color:#ffead9;text-shadow:0 1px #3c1328}
+   @container (width<475px){
+     .canyonchoir .cc-menu{padding:6px;gap:5px}
+     .canyonchoir .cc-menu button{padding-inline:6px}
+     .canyonchoir .cc-menu .cc-root{flex-direction:column;gap:1px}
+     .canyonchoir .cc-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+     .canyonchoir .cc-tiles button{grid-template-columns:1fr 1fr;gap:3px;align-items:center;padding:6px 3px 8px}
+     .canyonchoir .cc-tiles button::before{grid-column:1/-1}
+     .canyonchoir .cc-tiles strong{grid-row:2/4;grid-column:1}
+     .canyonchoir .cc-tiles span{grid-column:2}
+     .canyonchoir .cc-pipe small{display:none}
+     .canyonchoir .cc-pipe strong{padding-inline:1px;width:96%}
+     .canyonchoir .cc-key{font-size:11px}}
+   @container (width<315px){
+     .canyonchoir .cc-menu .cc-root{white-space:normal;flex:1 1 100%;flex-direction:row;align-items:center;gap:6px}
+     .canyonchoir .cc-menu button{flex:1}
+     .canyonchoir .cc-tiles{padding:4px;gap:4px}
+     .canyonchoir .cc-tiles strong{font-size:15px}
+     .canyonchoir .cc-tiles span{font-size:10px}
+     .canyonchoir .cc-pipe strong{font-size:10px}}
    </style>
    <section class="canyonchoir" aria-label="Interval choir">
-   <div class="cc-menu"><b>${anchor ? 'Root ' + pitch : 'No notes'}</b>
+   <div class="cc-menu"><div class="cc-root"><b>${anchor ? toneName(pitch) : 'No notes'}</b>${anchor ? html`<span>Root ${pitch}</span>` : null}</div>
    <button type="button" @click=${() => change({ strum: -p.strum! })} ?disabled=${!p.strum}>${p.strum! < 0 ? 'Reverse' : p.strum ? 'Forward' : 'Together'} · ${Math.abs(p.strum!)} ms</button>
-   <button type="button" ?disabled=${!first} title="Needs two overlapping pitches" @click=${() => {
+   <button type="button" ?disabled=${!first} title=${first ? 'Learn the first held intervals' : 'Needs two overlapping pitches'} @click=${() => {
      if (first) change(first)
    }}>Learn</button></div>
-   <svg viewBox="0 0 364 126" preserveAspectRatio="none" class="cc-rock" role="img" aria-label="Pitch cliffs for the root and six voices">
-    <circle cx="292" cy="34" r="24" fill="#cb7960" opacity=".58"/>
-    <path d="M0 43L29 34 53 56 81 48 127 82 180 71 199 79 279 59 341 55 364 40V126H0Z" fill="#623445"/>
-    <path d="M0 89L44 92 112 70 153 99 240 95 312 64 364 83V126H0Z" fill="#874339"/>
-    ${contour.map(({ id, midi, muted, on, part }) => {
-      const x = id * 52 + 26,
-        y = clampY(59 - (midi - pitch) * 1.45)
-      return svg`<g transform="translate(${x} ${y})" opacity="${muted ? 0.46 : 1}">
-       <path fill="${on ? '#ffe4b6' : part ? '#d57547' : '#583542'}" stroke="#f5b583" d="M-25 126L-19 11 -12 0H14L21 10 25 126Z"/>
-       <path fill="#582231" opacity=".65" d="M-14 126L-11 9 13 9 18 126Z"/>
-       <path stroke="#ffc488" stroke-width="2" d="M-12 0H14"/>
-       <text y="24" text-anchor="middle" font-size="11" fill="#fff1d4">${muted ? '·' : midi}</text></g>`
-    })}
+   <div class="cc-stage" role="img" aria-label=${anchor ? 'Chord · ' + row.map(q => toneName(q.event.note)).join(' ') : 'Waiting for notes'}>
+   <svg viewBox="0 0 364 126" preserveAspectRatio="none" class="cc-rock" aria-hidden="true">
+     <path d="M0 27L17 22 32 36 38 36 54 48 78 38 86 40 112 73 136 76 156 97 180 105 202 91 221 87 240 61 253 58 271 35 297 28 312 40 329 21 344 25 364 15V126H0Z" fill="#48203b" fill-opacity=".68"></path>
+     <path d="M0 47L19 44 38 75 65 72 77 84 91 79 148 102 202 95 260 69 272 74 309 54 351 51 364 32V126H0Z" fill="#a14939" fill-opacity=".6"></path>
+     ${Array.from(
+       { length: 13 },
+       (
+         _,
+         i,
+       ) => svg`<path d=${'M' + (135 + i * 3) + ' ' + (32 + (i % 3) * 3) + ' Q' + (155 + i * 3) + ' 32 ' + (160 + i * 3) + ' 63 T' + (165 + i * 3) + ' 98 L' + (173 + i * 2) + ' 104'}
+        fill="none" stroke="#ffddc4" stroke-width=${i % 4 ? 1.1 : 2.3} opacity=${0.2 + 0.2 * (i % 3)}></path>`,
+     )}
+     ${[0, 1, 2].map(i => svg`<ellipse cx="181" cy="105" rx=${28 + i * 16} ry=${4 + i * 3} fill="none" stroke="#ffd4b3" stroke-opacity=".52"></ellipse>`)}
    </svg>
+   ${contour.map(
+     ({
+       id,
+       midi,
+       muted,
+       on,
+       part,
+     }) => html`<div aria-hidden="true" class="cc-pipe" data-off=${String(muted)} data-live=${String(on)}
+      style=${'--cc-pipe:' + paints[id] + ';left:' + ((100 / 7) * (id + 0.5) - 6.15) + '%;top:' + height(midi) / 1.4 + '%'}>
+      <strong>${part ? midi : '·'}</strong>${part ? html`<small>${toneName(midi)}</small>` : null}
+   </div>`,
+   )}
+   </div>
+   <div class="cc-timeline">
+    <span>Strum</span>
+    <svg viewBox="0 0 270 25" preserveAspectRatio="none" role="img" aria-label=${'Attack times in milliseconds · ' + row.map(q => Math.round(delay(q.event))).join(', ')}>
+      <path d="M1 23H269" stroke="#deb49965" vector-effect="non-scaling-stroke"></path>
+      ${row.map(({ event, id }, i) => {
+        const x = 5 + (delay(event) / duration) * 260
+        const h = 2 + (event.velocity / 127) * 20
+        return svg`<rect x=${x - 3} y=${23 - h} width="6" height=${h} rx="1" fill=${paints[id]}></rect>
+         ${
+           i
+             ? svg`<path d=${'M' + (5 + (delay(row[i - 1]!.event) / duration) * 260) + ' ' + (21 - (row[i - 1]!.event.velocity / 127) * 20) + ' L' + x + ' ' + (23 - h)}
+           fill="none" stroke="#ffeab79c" vector-effect="non-scaling-stroke"></path>`
+             : null
+         }`
+      })}
+    </svg>
+    <span>${row.length > 1 ? Math.round(delay(row.at(-1)!.event)) : 0} ms</span>
+   </div>
    <div class="cc-tiles">${contour.slice(1).map(
      ({ id, offset, midi, odds, clash, on }) => html`<button type="button"
-      aria-label="Voice ${id} chance ${odds} percent" aria-pressed="${!!odds}" data-live="${on}"
+      aria-label="Voice ${id} chance ${odds} percent" aria-pressed="${!!odds}" data-live="${on}" style=${'--cc-pipe:' + paints[id]}
       @click=${() => change({ ['chance' + id]: odds ? 0 : 100 })}>
       <span>V${id}</span><strong>${signed(offset)}</strong>
       <span>${!odds ? 'Off' : clash ? 'Repeat' : midi < 0 || midi > 127 ? 'Range' : odds + '%'}</span>

@@ -253,3 +253,14 @@ console.log(
 	"strum at 120",
 	f.map((n) => n.at),
 );
+
+// Root only applies equally to sampled expression and its static values.
+const curves = {bend: [0,1,2], pressure:[0,89,0], timbre:[43,20,60]}
+const expressionInput = {...pressure, curves}
+const soloExpression = voice({expression:0},expressionInput)
+assert.deepEqual(soloExpression[0].curves,curves)
+assert(soloExpression.slice(1).every(h=>h.curves===undefined))
+assert(voice({expression:1},expressionInput).every(h=>JSON.stringify(h.curves)===JSON.stringify(curves)))
+const scaleCurve = voice({mode:1, shift1:2, shift2:4},expressionInput)
+assert.deepEqual(scaleCurve.map(h => h.curves.bend), [[0,1,2], [0,1,3], [0,2,4]])
+assert.deepEqual(scaleCurve[2].curves.pressure, curves.pressure)
