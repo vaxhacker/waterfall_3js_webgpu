@@ -227,7 +227,7 @@ function waveStrip({ patch: p, change }: Face) {
       </svg>
       <select aria-label="Waveform" style="font-weight:700;background:${cream};color:${ink};font-size:12px;padding:3px"
         @change=${(e: Event) => change({ wave: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${waveNames.map((name, i) => html`<option value=${i} ?disabled=${i === 3 && !p.loaded} ?selected=${p.wave === i}>${name}</option>`)}
+        ${waveNames.map((name, i) => html`<option value=${i} ?disabled=${i === 3 && !p.loaded} .selected=${p.wave === i}>${name}</option>`)}
       </select>
       <button type="button" style="background:${red};color:white;font:bold 12px system-ui;padding:4px 8px;border-color:#ffb78a"
         title="Use one cycle from the first five seconds of a local sound, up to 8 MB"
@@ -263,7 +263,7 @@ export const face: Draw = state => {
               const slot = Number((e.currentTarget as HTMLSelectElement).value)
               change({ ...hold(knot(p, slot)), slot })
             }}>
-            ${knots.map(i => html`<option value=${i} ?selected=${p.slot === i}>Knot ${i + 1}</option>`)}
+            ${knots.map(i => html`<option value=${i} .selected=${p.slot === i}>Knot ${i + 1}</option>`)}
           </select>
           <button type="button" title="Store the current pitch and swell here, then select the next knot"
             style="${button}background:${ink}" @click=${() => change(pin(p.slot!, point))}>Pin here</button>
