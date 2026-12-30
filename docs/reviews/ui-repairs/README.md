@@ -1,6 +1,6 @@
-# WaterfallSim instrument repairs
+# WaterfallSim instrument repairs · 1.23 to 1.24
 
-[Original review and mockups](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/762) · [Control counts](controls.tsv) · [Measured positions](geometry.tsv)
+[Current 1.25 atlas](../ui-atlas/README.md) · [Original 1.23 review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/6b80df67f092d32ee5864966c0552cdfeb9db3af/docs/reviews/ui-atlas/README.md) · [Control counts](controls.tsv) · [Measured positions](geometry.tsv)
 
 Try three moves. In Drop, compare the knobs and socket strips under the two-line Release height label. In Tape, press 7.5, type 8 into Speed and see that no standard key remains pressed. In ALT4R, turn the slab, restore its dimensions, then reset Shape. Only the last action should undo the turn.
 
@@ -13,7 +13,7 @@ Try three moves. In Drop, compare the knobs and socket strips under the two-line
 
 ## Read the comparisons
 
-Select an instrument name to see its new capture. **Change** identifies a specific control, layout or feedback change. **Check** names an interaction or rendering property to preserve. Some of those rows have new tests. A picture by itself cannot establish that the interaction works. **Separate work** identifies the one panel with a parallel redesign.
+Select an instrument name to see its new capture. **Change** identifies a specific control, layout or feedback change. **Check** names an interaction or rendering property to preserve. Some of those rows have new tests. A picture by itself cannot establish that the interaction works. **Separate work** links to the released PX-24. The comparison measurements on this page retain the earlier build.
 
 The tables cover the original 125 entries in Apps, twelve desktop and library views, the Monolith variant and 23 Mixer inserts. The desktop fixture uses the production window tree with the scene renderer stopped. Scene history uses a paused preset and an actual texture drag. Inserts use the Master chain at the stated panel width, including the area reached by scrolling. A blank live feed in this fixture says nothing about the scene on a running GPU.
 
@@ -162,7 +162,7 @@ The original review used 1.23. These captures include the 1.24 desktop. On an in
 
 | Instrument | Review | What to look for |
 | --- | --- | --- |
-| [PX-24](390/px24.webp) | Separate work | [PR #765](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/765) replaces Dials with bars at all widths. The image here records the version on this branch. |
+| [PX-24](../ui-atlas/390/px24.webp) | Separate work | Both lanes use bars in 1.25. Compare [desktop](../ui-atlas/1420/px24.webp), [390 px](../ui-atlas/390/px24.webp) and [320 px](../ui-atlas/320/px24.webp). The [earlier capture](390/px24.webp) predates [#765](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/765). |
 | [LFO Studio](390/lfo.webp) | Check | Keep independent wave, rate and depth for each oscillator. |
 | [Octopus](390/octopus.webp) | Change | Keep Bypass by Result. Preserve the selected Mix mode in each theme and leave signal setup in its owning app. If a setting is occupied, typing its exact key should explain why it cannot be selected. |
 | [Sens0R](320/sensor.webp) | Change | Align the tabs and shorten the scope on phones. Show input depth and reflection routing locally. |
