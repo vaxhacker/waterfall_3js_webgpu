@@ -108,7 +108,7 @@ import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
 import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
-import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { expansionKeys, insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
 import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
@@ -191,6 +191,7 @@ function splitAudio<T extends object>(table: T) {
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
   const original = {}, machine = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
+    if (expansionKeys.has(key)) continue
     if (/^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key)) {
       Reflect.set(machine, key, value)
       continue
@@ -260,6 +261,10 @@ const storedGroups = [
   ...settingGroups.slice(afterHorses, afterCoast),
   sensorBank,
   ...settingGroups.slice(afterCoast),
+  {
+    controls: Object.fromEntries(Object.entries(insertControls).filter(([key]) => expansionKeys.has(key))),
+    defaults: Object.fromEntries(Object.entries(insertDefaults).filter(([key]) => expansionKeys.has(key))),
+  },
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,

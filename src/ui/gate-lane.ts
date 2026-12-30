@@ -82,7 +82,7 @@ export class GateLane extends InsertPad {
     this.gauge.label = values ? 'Gate gain' : 'Gate gain preview'
     const edgeX = 34, lane = w - 10, span = lane - edgeX
     const y = heightOf(threshold, h)
-    const shut = heightOf(Math.max(lowest, threshold - 4), h)
+    const shut = heightOf(Math.max(lowest, threshold - this.shown[this.keys.audioGateGap]), h)
     c.clearRect(0, 0, w, h)
     this.graticule(c, edgeX, span, h)
     c.save()
@@ -111,7 +111,8 @@ export class GateLane extends InsertPad {
       // Match the kernel's exponential time constants. No invented input history.
       const attack = s[k.audioGateAttack], hold = s[k.audioGateHold]
       const release = s[k.audioGateRelease], floor = s[k.audioGateFloor]
-      const base = floor <= lowest ? 0 : 10 ** (floor / 20)
+      const shutGain = floor <= lowest ? 0 : 10 ** (floor / 20)
+      const base = 1 - s[k.audioGateMix] / 100 * (1 - shutGain)
       const duration = attack + hold + release * 2
       const peak = 1 - (1 - base) * Math.exp(-3 * (attack + hold) / attack)
       for (let i = 0; i <= span; i++) {
@@ -213,7 +214,7 @@ export class GateLane extends InsertPad {
     c.fillStyle = '#ffda93'
     c.textAlign = 'center'
     c.font = 'bold 11px ui-monospace, monospace'
-    const open = `Open ${threshold.toFixed(1)}`, close = `Close ${(threshold - 4).toFixed(1)} dBFS`
+    const open = `Open ${threshold.toFixed(1)}`, close = `Close ${(threshold - this.shown[this.keys.audioGateGap]).toFixed(1)} dBFS`
     if (stacked) {
       c.fillText(open + ' dBFS', mid, top + 10, width - 8)
       c.fillText(close, mid, top + 24, width - 8)
@@ -239,7 +240,7 @@ export class GateLane extends InsertPad {
   protected override render() {
     const db = this.settings[this.field]
     return html`<canvas tabindex="0" role="slider" aria-orientation="vertical" aria-label=${this.label}
-        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`Open ${db} dBFS, close ${+(db - 4).toFixed(1)} dBFS`}
+        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`Open ${db} dBFS, close ${+(db - this.settings[this.keys.audioGateGap]).toFixed(1)} dBFS`}
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
         @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>
