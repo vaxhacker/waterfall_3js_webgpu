@@ -7,6 +7,7 @@ import { northAmerica } from '@waterfallsim/studio/encyclopedia/falls/north-amer
 import { oceania } from '@waterfallsim/studio/encyclopedia/falls/oceania'
 import { southAmerica } from '@waterfallsim/studio/encyclopedia/falls/south-america'
 import { lava } from '@waterfallsim/studio/encyclopedia/lava'
+import { modeling } from '@waterfallsim/studio/encyclopedia/modeling'
 import { rivers } from '@waterfallsim/studio/encyclopedia/rivers'
 import { rock } from '@waterfallsim/studio/encyclopedia/rock'
 import { fold } from '@waterfallsim/studio/encyclopedia/search'
@@ -16,7 +17,7 @@ const letters = new Intl.Collator('en')
 /** Every article, in the order of the alphabet. ʻAkaka stands under A. */
 export const entries: readonly Entry[] = [
   ...northAmerica, ...southAmerica, ...europe, ...africa, ...asia, ...oceania, ...iceAndSea,
-  ...water, ...rivers, ...rock, ...lava,
+  ...water, ...rivers, ...modeling, ...rock, ...lava,
 ].sort((a, b) => letters.compare(fold(a.title), fold(b.title)))
 const byId = new Map(entries.map((entry) => [entry.id, entry]))
 export const entryOf = (id: string) => byId.get(id)

@@ -44,15 +44,23 @@ export interface Source {
   left: Float32Array
   right: Float32Array
 }
+export interface Stereo {
+  left: Float32Array
+  right: Float32Array
+}
 export interface AudioFrame extends Score {
   /** Use the notes delivered after the channel's MIDI processors. */
   scheduled?: boolean
-  /** Let sounds cross the seam only for repeating playback. */
+  /** The transport will repeat this score. */
   loop?: boolean
   rate: number
   root: number
   left: Float32Array
   right: Float32Array
+  /** Only for a device that `rings`, while the pass repeats. Arrives silent.
+   * Write the first pass here with an uncut end. Add what rings past that end
+   * to the start of left and right, which hold every later pass. */
+  opening?: Stereo
   sources: readonly Source[]
 }
 export interface Face extends Score {
@@ -80,5 +88,7 @@ export interface Device {
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
   /** Write the full stereo result into frame.left and frame.right. */
   render?: (patch: Patch, frame: AudioFrame) => void
+  /** Notes can outlast the pass. The render also fills frame.opening. */
+  rings?: boolean
   face: (state: Face) => TemplateResult
 }

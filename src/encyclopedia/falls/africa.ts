@@ -81,6 +81,7 @@ const victoria: Fall = {
       formula: 'critical-depth',
       text: [
         'At the mean flow each meter of lip gets 1,100 / 1,700 = 0.65 m³/s. The critical depth is (0.65² / 9.81)^⅓ = 0.35 m, and the sheet at the edge is about 25 cm thick. In the flood of 1958 the same sum gives 1.1 m. In truth the lip is uneven, and the deep channels take more than their share.',
+        'At low water, spreading 262 m³/s over 1,700 m gives just 0.15 m³/s per meter. Suppose the [wet strips](channel-strips) add up to just a quarter of that width, 425 m. Each wet meter then carries 0.62 m³/s on average, close to the 0.65 above. A dry gap can sit beside a vigorous fall.',
       ],
     },
   ],
@@ -219,6 +220,12 @@ const augrabies: Fall = {
         'The park knows the steps by heart. At 1,900 m³/s waves wash over the lookout where the river enters the gorge. At 2,500 the path to the walkways is under water. Above 3,000 the river runs between the second and third decks, and the fourth is too slippery to stand on. In January 2022 the spray could be seen 15 km away, and the wind from the gorge was so strong that people could not look down with their eyes open. A row of extra falls came down the northern bank. It is one of the places where [discharge](discharge) can be read off the furniture.',
       ],
     },
+    {
+      title: 'A test at the walkway',
+      text: [
+        'Imagine adjusting a model of the gorge until waves wash over the lookout at 1,900 m³/s. Now raise the flow without changing the shape of the gorge. Does the model put water over the path at 2,500 m³/s? The park’s second landmark gives us a way to [check the prediction](checking-models).',
+      ],
+    },
   ],
   technical: [
     {
@@ -345,6 +352,7 @@ const boyoma: Fall = {
       title: 'Seven steps and a flat river',
       text: [
         'Sixty meters over 100 km is a slope of 0.6 m in every kilometer. Seven steps of 5 m at most take up to 35 of them. The rest, 25 m or more, is spread over nearly 100 km, about 25 cm to the kilometer. That is a calm river that trips seven times. [Khone](khone) on the Mekong is built the same way.',
+        'Try drawing the river as a [staircase](cascade-stages) with seven equal drops and level stretches between. Each drop would have to be 60 / 7 = 8.6 m, taller than any cataract here. The drawing gets both ends of the river right and every step wrong.',
       ],
     },
   ],

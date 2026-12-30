@@ -12,6 +12,7 @@ export const examplePages = [
   { slug: scope('mixer'), title: 'WaterfallMusic', detail: 'Sequence a pattern and mix instruments on a MIDI workstation.', art: 'music' },
   { slug: scope('phosphor'), title: 'Phosphor', detail: 'Play a track and sculpt the light with music and video.', art: 'phosphor' },
   { slug: scope('map'), title: 'MapSimulator', detail: 'Explore the atlas, design a unit and chart its course.', art: 'map' },
+  { slug: scope('4x'), title: '4XSimulator', detail: 'Chart a galaxy, rule an empire and replay your first decade.', art: 'galaxy' },
   { slug: 'donut', title: 'Donut Simulator', detail: 'Morph a torus into a sphere and measure the arc between pins.', art: 'donut' },
   { slug: scope('cala'), title: 'Cala', detail: 'An offline ceramic pattern studio and a TypeScript kit for building your own' },
   { slug: 'waterfall', title: 'Waterfall viewer', detail: 'Browse scenes, step through the flow and save a still.' },
@@ -43,7 +44,7 @@ export async function writeExamplePages(inputs, destination, workerName) {
     paths.push(path)
   }
   for (const { slug } of examplePages) {
-    assert.match(slug, /^[a-z][a-z0-9-]*$/)
+    assert.match(slug, /^[a-z0-9][a-z0-9-]*$/)
     let html = await readFile(join(inputs, slug + '.html'), 'utf8')
     if (slug === 'waterfall') {
       assert.ok(html.includes('content="terrain-dev.js"'))

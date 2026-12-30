@@ -39,23 +39,27 @@ function reference(input, sections) {
 }
 
 test('Minified recursive EQ preserves both phases, channel isolation and state across unequal blocks', () => {
-  for (const factor of [1, 2]) {
-    const sections = [
-      { type: 'peaking', hz: 1250, gain: 6, q: 3 },
-      { type: 'lowshelf', hz: 590, gain: -8, q: .7 },
-    ].map(point => masterCoefficients(point, 48000 * factor))
+  for (const factor of [1, 2]) for (const count of [1, 2, 3, 8]) {
+    const sections = Array.from({ length: count }, (_, i) => masterCoefficients(i % 2
+      ? { type: 'lowshelf', hz: 590 + i * 50, gain: -8, q: .7 }
+      : { type: 'peaking', hz: 1250 + i * 90, gain: 6, q: 3 }, 48000 * factor))
     const node = create(sections, factor === 2, 2)
     const source = Float32Array.from({ length: 512 }, (_, i) => Math.sin(i * .05))
     const expected = reference(Float64Array.from({ length: 512 * factor },
       (_, i) => i % factor === 0 ? source[i / factor] : 0), sections)
+    // A partial quantum and the final single frame of a larger callback
+    // must be emitted immediately, with no extra rounding at block edges.
+    const whole = Array.from({ length: factor }, () => [new Float32Array(source.length)])
+    create(sections, factor === 2, 1).process([[source]], whole)
     let offset = 0
-    for (const length of [64, 192, 256]) {
+    for (const length of [1, 63, 191, 257]) {
       const input = source.subarray(offset, offset + length)
       const output = Array.from({ length: factor }, () => [new Float32Array(length), new Float32Array(length)])
       assert.equal(node.process([[input, new Float32Array(length)]], output), true)
       for (let phase = 0; phase < factor; phase++) {
         const [left, right] = output[phase]
         assert.ok(right.every(sample => sample === 0))
+        assert.deepEqual(left, whole[phase][0].subarray(offset, offset + length))
         assert.ok(left.every((value, i) => Math.abs(value - expected[(offset + i) * factor + phase]) < 1e-6))
       }
       offset += length

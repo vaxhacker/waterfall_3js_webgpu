@@ -17,6 +17,12 @@
   border-radius: var(--desk-round, 12px);
   font-size: var(--ui-label);
 }
+::slotted(community-stars) { width: 164px; flex: none; }
+@media (max-width: 640px) {
+  .glass { flex-wrap: wrap; row-gap: 0; }
+  span { flex: 1; }
+  ::slotted(community-stars) { order: 1; width: 100%; }
+}
 span {
   min-width: 0;
   overflow: hidden;

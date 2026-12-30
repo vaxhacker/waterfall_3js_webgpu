@@ -269,12 +269,15 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   t.mock.method(effect, 'render', (_, f) => { f.left[0] *= .5 })
   t.mock.method(instrument, 'render', (_, f) => {
     passes.push(f.loop)
+    assert.equal(!!f.opening, f.loop)
+    if (f.opening) f.opening.left[0] = .5
     f.left[0] = 1
   })
   const run = loop => Object.fromEntries(renderDevices(project, project, [a, b], loop)
     .map(r => [r.source, r.buffer.getChannelData(0)[0]]))
   sequence.editChain(1, { add: 'glassfin' })
   const dry = run(true)
+  assert.ok(dry.Synth > 0)
   assert.deepEqual([dry.Wf33, dry.Grains], [.25, .5])
   sequence.editChain(1, { add: 'frostmill' })
   const wet = run(true)

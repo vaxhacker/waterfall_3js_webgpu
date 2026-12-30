@@ -133,8 +133,11 @@ export function grainKernel(rate: number) {
     const count = capturing ? Math.min(block, freezeAt - begin) : 0
     let write = begin % capacity
     for (let i = 0; i < count; i++) {
-      left[write] = captureL?.[i] ?? 0
-      right[write] = captureR?.[i] ?? left[write]!
+      // A frozen capture can send one bad sample through every later
+      // resonator. Replace it once, in the affected channel only.
+      const l = captureL?.[i] ?? 0, r = captureR?.[i] ?? l
+      left[write] = Number.isFinite(l) ? l : 0
+      right[write] = Number.isFinite(r) ? r : 0
       if (++write === capacity) write = 0
     }
     written += count
@@ -160,11 +163,14 @@ export function grainKernel(rate: number) {
       const end = Math.min(block, v.delay + v.length - v.age, cut ? v.delay + Math.ceil(v.fade / cut) : block)
       let pos = v.pos
       for (let i = v.delay; i < end; i++) {
-        const x = Math.floor(pos)
+        // Both table indices fit in signed 32 bits. The ring position
+        // stays nonnegative, so truncation picks the earlier sample.
+        const x = pos | 0
         const y = x === capacity - 1 ? 0 : x + 1
         const t = pos - x
-        let l = left[x]! + (left[y]! - left[x]!) * t
-        let r = right[x]! + (right[y]! - right[x]!) * t
+        const xl = left[x]!, xr = right[x]!
+        let l = xl + (left[y]! - xl) * t
+        let r = xr + (right[y]! - xr) * t
         if (v.b) {
           const a = v.b * l, b = v.b * r
           l = a + v.l1
@@ -177,7 +183,7 @@ export function grainKernel(rate: number) {
         // With rise .5 and no hold, 2049 samples span 2048 intervals. Shift
         // another identical window by 1024 frames and the gains sum to 1
         // throughout the overlap because sin²θ + cos²θ = 1.
-        const amp = slope[Math.round(Math.min(v.age * v.attack, (v.length - 1 - v.age) * v.release, v.fade))]!
+        const amp = slope[Math.round(Math.min(v.age * v.attack, (v.length - 1 - v.age) * v.release, v.fade)) | 0]!
         v.fade -= cut
         outL[i] = outL[i]! + amp * (v.l * l + v.rl * r)
         outR[i] = outR[i]! + amp * (v.r * r + v.lr * l)

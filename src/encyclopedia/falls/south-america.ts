@@ -61,14 +61,15 @@ const iguazu: Fall = {
       title: 'Water on the lip',
       formula: 'critical-depth',
       text: [
-        'Spread 1,500 m³/s evenly over 2,700 m and each meter of edge gets 0.56 m³/s. Water goes over at the critical depth, (q² / g)^⅓ = (0.56² / 9.81)^⅓ = 0.32 m. At 47,000 m³/s it is 17.4 m³/s a meter and (17.4² / 9.81)^⅓ = 3.1 m. Thirty times the water is only ten times as deep. The real edge is uneven, so some of it is dry and some is far deeper than either figure.',
+        'Imagine one smooth rectangular channel as wide as the whole line of falls. Spread 1,500 m³/s evenly over 2,700 m and each meter gets 0.56 m³/s. The critical depth is 0.32 m. At 47,000 m³/s each meter gets 17.4 m³/s and the critical depth reaches 3.1 m. In a slow approach to a free drop the water passes through that depth a little [upstream of the lip](brink).',
+        'Now put the islands back. Suppose only half the line carries the same 1,500 m³/s. Each wet meter gets 1.11 m³/s on average and the same channel model gives a critical depth of 0.50 m. To find where the river runs deepest, [divide the crest into strips](channel-strips) and measure each opening separately.',
       ],
     },
     {
       title: 'Two clocks for one canyon',
       text: [
         'To cut 18 km in 20,000 years the falls would have to move 18,000 / 20,000 = 0.9 m a year. That is about the old pace of [Niagara](niagara), where the cap lies on soft shale. Here it is basalt all the way down.',
-        'At 14 to 21 mm a year the same canyon takes 18,000 / 0.021 = 860,000 to 18,000 / 0.014 = 1.3 million years. The two answers differ by a factor of about fifty, and only one of them can be right.',
+        'At 14 to 21 mm a year the same canyon takes 18,000 / 0.021 = 860,000 to 18,000 / 0.014 = 1.3 million years. The two clocks differ by a factor of about fifty. The second assumes the falls kept the same pace for all 18 km.',
       ],
     },
   ],
@@ -234,7 +235,8 @@ const kaieteur: Fall = {
       formula: 'discharge',
       text: [
         'Brown printed a width of 402 ft and a greatest depth of 20.2 ft, taken 200 yards above the edge in flood, and a speed of 4.09 miles an hour just above it. In meters that is 122.5, 6.16 and 1.83 m/s. If the river were a box as deep as its deepest point, it would carry 122.5 × 6.16 × 1.83 = 1,380 m³/s.',
-        'A river bed is rounded, and two thirds of the box is a fairer guess: 920 m³/s. That is a flood in the wettest part of a wet year, guessed from one line across the river and one speed. Even so it makes 663 m³/s look like a high flow and not an average.',
+        'Give the bed a rounded shape that leaves two thirds of the box full and the estimate falls to 920 m³/s. Both guesses use a speed from near the lip with a depth from farther upstream. One flood tells us little about the yearly mean.',
+        'At the brink Brown found the river only 369 ft wide. If the same flow passes both lines, each foot of the narrower one carries 402 / 369 times as much water on average, about 9% more. To tell how much of that comes from extra speed, we would need [depths and speeds across each line](channel-strips).',
       ],
     },
     {
@@ -342,6 +344,7 @@ const gocta: Fall = {
       title: 'Two drops',
       text: [
         'The upper fall is 231 m and the lower is 540 m, one above the other on a wall that the village of Cocachimba looks straight at. From below they seem to join. The cliff is sandstone. December to April brings the most water, and May to November the best paths.',
+        'Draw the cliff at [one millimeter for every meter](model-scale). On a drawing 77.1 cm tall the break comes just 23.1 cm down from the top. The lower fall takes up the remaining 54 cm. The heights add neatly on paper. To follow the water through [both drops](cascade-stages), we also need to know how it leaves the ledge between them.',
       ],
     },
     {

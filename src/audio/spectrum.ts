@@ -13,11 +13,15 @@ export function stereoLines(size: number) {
   const pairs = new Float32Array((half + 1) * 4)
   const left = new Float32Array(half + 1), right = new Float32Array(half + 1)
   // Periodic Blackman. Derive the scale from the actual window.
-  const window = Float64Array.from({ length: size }, (_, i) => {
+  const window = new Float64Array(size)
+  let sum = 0
+  for (let i = 0; i < size; i++) {
     const angle = 2 * Math.PI * i / size
-    return .42 - .5 * Math.cos(angle) + .08 * Math.cos(2 * angle)
-  })
-  const scale = 2 / window.reduce((a, b) => a + b, 0)
+    const weight = .42 - .5 * Math.cos(angle) + .08 * Math.cos(2 * angle)
+    window[i] = weight
+    sum += weight
+  }
+  const scale = 2 / sum
   function read(l: Float32Array, r: Float32Array) {
     if (l.length !== size || r.length !== size) throw new RangeError('Expected one frame per channel')
     let haveL = false, haveR = false

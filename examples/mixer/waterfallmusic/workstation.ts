@@ -3,6 +3,7 @@ import { ids as moduleIds } from '@waterfallsim/studio/scene/constellation/bank'
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import { rackInstruments } from '@waterfallmusic/sdk/gates'
 import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
+import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
@@ -80,7 +81,7 @@ export function createWorkstation(
   clips: MusicMixer,
   save: (blob: Blob) => void,
   project = new MusicProject(clips.deck),
-  pictures: Record<string, string> = {},
+  pictures: DesktopPictures = {},
   attachControllers = true,
 ) {
   if (project.clips !== clips.deck) throw Error('Mount Clips with the project clip deck')
@@ -123,11 +124,12 @@ export function createWorkstation(
       save((await encode()).blob)
     },
   }
-  const print = () => {
+  const sampleWF33 = () => {
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
+    return receiver.render(project.clips.clipBuffer(1))
   }
+  const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
@@ -137,11 +139,24 @@ export function createWorkstation(
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = ['midi', 'steps', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
-  const available = new Set<AppId>(['mixer', 'input', 'bindings', ...musicInstruments])
+  shell.shortcuts = [
+    'midi',
+    'steps',
+    'mixer',
+    'wf33',
+    'agate',
+    'octopus',
+    'lfo',
+    'notes',
+    'bindings',
+    'interface',
+    'wallpaper',
+  ]
+  const available = new Set<AppId>(['mixer', 'input', 'bindings', 'interface', ...musicInstruments])
   shell.artworkFor = id =>
     id === 'steps' ? appIcon('px24', 18) : available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined
-  shell.menu = () => html`<instrument-menu .settings=${project.settings} .artwork=${desktop.artwork}
+  shell.menu =
+    () => html`<instrument-menu .settings=${appearance.menuSettings(project.settings)} .artwork=${desktop.artwork}
     .open=${new Set([...available].filter(id => desktop.isOpen(id)))}
     .available=${available} .mixerOpen=${desktop.isOpen('mixer')} .inputOpen=${desktop.isOpen('input')}
     .audio=${audio} .extensions=${desktop.apps.filter(a => !available.has(a.id as AppId))}
@@ -150,22 +165,8 @@ export function createWorkstation(
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
-    html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}`
+    html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
-  let backdrop = 'Waterfall'
-  const wallpaper = {
-    get current() {
-      return backdrop
-    },
-    get choices() {
-      return ['Waterfall', ...Object.keys(pictures), 'SPECTRASCOPE']
-    },
-    show(name: string) {
-      if (!this.choices.includes(name)) throw RangeError('Unknown desktop picture')
-      backdrop = name
-      shell.requestUpdate()
-    },
-  }
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
     ?projection=${projection} class=${projection ? 'backdrop' : ''} ?inert=${projection}
     .settings=${project.settings} .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
@@ -174,12 +175,7 @@ export function createWorkstation(
       scopeSettings = e.detail
       shell.requestUpdate()
     }}></spectra-scope>`
-  shell.background = () =>
-    backdrop === 'SPECTRASCOPE'
-      ? scopeView(true)
-      : pictures[backdrop]
-        ? html`<img class="backdrop" style="filter:blur(4px) brightness(.75);transform:scale(1.03)" alt="" src=${pictures[backdrop]}>`
-        : html``
+  shell.background = () => appearance.background(() => scopeView(true))
   const panel = (id: InstrumentId) => {
     if (moduleIds.includes(id)) {
       const tag = unsafeStatic(id + '-studio')
@@ -198,7 +194,7 @@ export function createWorkstation(
       return html`<sensor-studio ${ref(sensor)} .owner=${scene} .settings=${project.live} .authored=${project.settings}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
-      return html`<div class="patch"><button aria-pressed=${backdrop === 'SPECTRASCOPE'} @click=${() => wallpaper.show(backdrop === 'SPECTRASCOPE' ? 'Waterfall' : 'SPECTRASCOPE')}>Show on desktop</button>
+      return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button>
     <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
     const spec: InstrumentSpec = instruments[id]
     const s = project.settings
@@ -208,7 +204,7 @@ export function createWorkstation(
     .readTime=${project.readTime}></instrument-view>`
   }
   desktop.install(
-    samplerApp(project.sampler, sequence),
+    samplerApp(project.sampler, sequence, sampleWF33),
     midiEffectsApp(sequence),
     ...generatorApps(sequence, transport),
     documentsApp(documents),
@@ -256,15 +252,8 @@ export function createWorkstation(
         html`<side-chain ${ref(input)} .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
     },
   )
-  desktop.install({
-    id: 'wallpaper',
-    title: 'Desktop pictures',
-    icon: 'gallery',
-    width: 620,
-    view: () => html`<div class="wallpapers">
-    ${wallpaper.choices.map(name => html`<button aria-pressed=${backdrop === name} @click=${() => wallpaper.show(name)}>${pictures[name] ? html`<img alt="" src=${pictures[name]}>` : null}${name}</button>`)}
-    </div>`,
-  })
+  const appearance = installAppearance(shell, pictures, attachControllers)
+  const { wallpaper } = appearance
   for (const id of musicInstruments) {
     desktop.install({
       id,

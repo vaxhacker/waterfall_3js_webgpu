@@ -240,26 +240,6 @@ export function generate(p: Patch, length: number): Hit[] {
   return mix
 }
 
-// Share a score between independent receiver tracks through a user copy and paste.
-// Never overwrite the destination track's voice selector or its editor focus.
-const scoreFields = dials.filter(d => !['out', 'voice', 'row', 'page'].includes(d.key))
-export function scoreCode(p: Patch) {
-  return 'BB1.' + scoreFields.map(d => (p[d.key]! - d.min).toString(36)).join('.')
-}
-export function readScore(code: string): Patch | undefined {
-  const [version, ...values] = code.trim().split('.')
-  if (version !== 'BB1' || values.length !== scoreFields.length) return
-  const edits: Patch = {}
-  for (const [i, { key, min, max }] of scoreFields.entries()) {
-    const token = values[i]!
-    if (!/^[0-9a-z]{1,4}$/.test(token)) return
-    const n = parseInt(token, 36) + min
-    if (n > max) return
-    edits[key] = n
-  }
-  return edits
-}
-
 const silk = ['#fe5446', '#69b6ff', '#ffeece', '#ff8871', '#95daff']
 const ink = '#142639'
 const brass = '#fdd081'
@@ -395,36 +375,6 @@ function rhythm(state: Face, time: number) {
   })
 }
 
-function scoreTransfer({ html, patch, change }: Face) {
-  const load = (event: Event) => {
-    event.preventDefault()
-    const form = event.currentTarget as HTMLFormElement
-    const input = form.elements.namedItem('score') as HTMLInputElement
-    const data = readScore(input.value)
-    if (!data) {
-      input.setCustomValidity('Invalid score · BB1 format required.')
-      input.reportValidity()
-      return
-    }
-    form.reset()
-    change(data)
-  }
-  return html`<section aria-label="Track score" style="display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:6px 8px;font-size:12px">
-    <label style="display:grid;min-width:0;gap:3px;color:${brass}">
-      <span style=${caption}>Current score</span>
-      <input aria-label="Current score" readonly style="${optionStyle};min-width:0;font:12px monospace;cursor:text"
-        .value=${scoreCode(patch)} @focus=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}
-        @click=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}/>
-    </label>
-    <form @submit=${load} style="display:flex;flex-wrap:wrap;gap:5px">
-      <input name="score" aria-label="New score" placeholder="New score"
-        style="${optionStyle};min-width:0;flex:1 1 120px;font:12px monospace;cursor:text" maxlength="512" required autocomplete="off" spellcheck="false"
-        @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}/>
-      <button style="${darkKey};width:auto;flex:1 1 80px" type="submit">Load score</button>
-    </form>
-  </section>`
-}
-
 function face(state: Face) {
   const { html, patch: p, change, tick, length } = state
   const time = mod(tick, grids[p.sync!] || length)
@@ -520,7 +470,6 @@ function face(state: Face) {
         })}
       </div>
     </div>
-    ${scoreTransfer(state)}
   </div>`
 }
 

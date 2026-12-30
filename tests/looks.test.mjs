@@ -514,7 +514,8 @@ const cliff = { region: 'Lake cliff', cliffTrees: 0 }
 // A slide has no falling sheet for frame() to name.
 const draw = ({ during, renderer, output, rig, sim, s }) => during(() => renderer.render(output, rig, sim, s, 0))
 const ofLake = ({ fragment }) => ['rockFS', 'poolFS'].includes(fragment?.entryPoint) && /fn lake(CliffStone|Waves)\(/.test(fragment.module.code)
-const ofObjects = ({ fragment }) => fragment?.entryPoint === 'rockFS' && /fn stationFinish\(/.test(fragment.module.code)
+// Altar stone is common to all object passes. A lake or gorge has no station.
+const ofObjects = ({ fragment }) => fragment?.entryPoint === 'rockFS' && /fn altarSurface\(/.test(fragment.module.code)
 const station = { region: 'Power station' }
 const withObjects = [station, { region: 'Pyramids' }, { region: 'Bamboo grove' }, { altar: true }, { ...cliff, altar: true }]
 /** Every draw of the banks, by every renderer, has the code for the mesh it draws. */
@@ -701,7 +702,11 @@ test('a scene with a station, pyramids, bamboo or the altar opens with their sto
     for (const land of withObjects) {
       const scene = await running({ altar: false, ...patch, ...land }), own = scene.built.filter(ofObjects), name = JSON.stringify({ ...patch, ...land })
       assert.equal(own.length, 1 + !!patch.hardFloor + !!patch.floodEnabled + m.slides(scene.s) * (1 + !!patch.floodEnabled), name)
-      for (const { fragment } of own) assert.equal(/fn lakeCliffStone\(/.test(fragment.module.code), land.region === 'Lake cliff', name)
+      for (const { fragment } of own) {
+        const lake = land.region === 'Lake cliff'
+        assert.equal(/fn lakeCliffStone\(/.test(fragment.module.code), lake, name)
+        assert.equal(/fn stationFinish\(/.test(fragment.module.code), !lake, name)
+      }
       draw(scene)
       assert.deepEqual(scene.late, [], name)
       scene.end()

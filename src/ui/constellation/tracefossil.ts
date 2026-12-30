@@ -80,42 +80,6 @@ function statusLine(e: Event) {
   return (e.currentTarget as HTMLElement).closest('section')!.querySelector<HTMLElement>('[role="status"]')!
 }
 
-type Picker = HTMLInputElement & { ownerPatch: Patch }
-async function readFile(e: Event, file: File | undefined, { change, patch }: Face) {
-  if (!file) return
-  const picker = (e.currentTarget as HTMLElement).closest('section')!.querySelector<Picker>('input[type=file]')!
-  if (picker.disabled) return
-  picker.value = ''
-  const message = statusLine(e)
-  if (!/\.wav$/i.test(file.name) || file.size > 8 * 1024 * 1024) {
-    message.textContent = 'WAV only, up to 8 MB.'
-    return
-  }
-  picker.disabled = true
-  message.textContent = 'Reading WAV…'
-  try {
-    const ctx = new OfflineAudioContext(1, 1, 48000)
-    const clip = await ctx.decodeAudioData(await file.arrayBuffer())
-    if (!picker.isConnected) return
-    if (picker.ownerPatch !== patch) {
-      message.textContent = 'Patch changed. WAV discarded.'
-      return
-    }
-    // Mix every channel, as Capture strip does.
-    const mono = new Float32Array(clip.length)
-    for (let c = 0; c < clip.numberOfChannels; c++) {
-      const channel = clip.getChannelData(c)
-      for (let i = 0; i < mono.length; i++) mono[i]! += channel[i]! / clip.numberOfChannels
-    }
-    change(imprint(mono))
-    message.textContent = ''
-  } catch {
-    message.textContent = 'Silent or unreadable WAV. Imprint unchanged.'
-  } finally {
-    picker.disabled = false
-  }
-}
-
 function move(e: PointerEvent) {
   const panel = e.currentTarget as SVGSVGElement
   if (!e.isPrimary) return
@@ -333,13 +297,7 @@ export const face: Draw = state => {
   const { patch: p, tick, change } = state
   const phase = position(p, tick)
   const { start, length } = fragment(p)
-  const file = (e: Event) => readFile(e, (e.currentTarget as HTMLInputElement).files?.[0], state)
-  const drop = (e: DragEvent) => {
-    e.preventDefault()
-    void readFile(e, e.dataTransfer?.files[0], state)
-  }
-  return html`<section @dragover=${(e: DragEvent) => e.preventDefault()} @drop=${drop}
-    style="display:grid;gap:9px;padding:clamp(7px,2cqw,13px);border-radius:7px;border:1px solid #ac946d;
+  return html`<section style="display:grid;gap:9px;padding:clamp(7px,2cqw,13px);border-radius:7px;border:1px solid #ac946d;
       background:radial-gradient(#fbe0a514 .9px,transparent 1px) 0 0/5px 4px,
         repeating-linear-gradient(161deg,#15363514 1px,#070d0f23 3px,transparent 5px 11px),
         linear-gradient(145deg,#62736a,#324640 35%,#243633 73%,#495954);
@@ -356,9 +314,6 @@ export const face: Draw = state => {
           ${waves.map((name, i) => html`<option value=${i} .selected=${p.wave === i} ?disabled=${i === 3 && !p.stored}>${name}</option>`)}
         </select>
         ${captureButton(state)}
-        <button type="button" aria-label="Load WAV" title="Load a WAV up to 8 MB" style=${shell}
-          @click=${(e: Event) => (e.currentTarget as HTMLElement).parentElement!.querySelector('input')!.click()}>WAV</button>
-        <input type="file" hidden accept=".wav,audio/wav" .ownerPatch=${p} @change=${file}>
       </div>
       <div style="${rail};justify-content:space-between;${meter};color:${foam}">
         <span>FRAGMENT</span><output>${start + 1} – ${start + length}</output>

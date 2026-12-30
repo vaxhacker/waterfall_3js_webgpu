@@ -44,6 +44,8 @@ for (const [part, limit] of Object.entries(parts))
     if (part.startsWith('src/ui/'))
       assert.ok(!files.includes('src/controls/input-dispatcher.ts'), 'Standalone controls loaded the app dispatcher')
     assert.ok(!files.includes('src/sim/settings.ts'), 'settings.ts came along')
+    if (part === 'src/sim/dynamics.ts')
+      assert.ok(!files.includes('src/sim/lake-cliff.ts'), 'Standalone flow loaded the cliff mesh')
     if (part === 'src/first-pipelines.ts') {
       for (const heavy of ['src/gpu/opening.ts', 'src/sim/machines.ts'])
         assert.ok(!files.includes(heavy), 'Opening pipelines imported ' + heavy)

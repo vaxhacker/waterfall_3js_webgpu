@@ -59,6 +59,12 @@
 :host([floating]) section.glass:has(> header .handle:active) {
   backdrop-filter: none;
 }
+/* While the desktop is moving, also pause the stationary frames and the
+   individual blur strips around an opaque console. */
+@container window-drag not style(--window-filter: none) {
+  .edge, .bands i, section.glass { backdrop-filter: none; }
+  section.glass > header { --window-filter: none; }
+}
 /* An opaque face hides what is behind it, so only the title bar is glass. A
    blur behind the whole window is worked out again on every frame in which
    anything on that face moves. */
@@ -369,6 +375,16 @@ small {
    theme under the transcript would hide the scene at every setting. */
 :host(#waterfallscript) section.glass { background: transparent; backdrop-filter: none; }
 :host(#waterfallscript) section.glass > header { background: var(--desk-panel, var(--glass-surface)); }
+/* Keep text readable over other controls when CSS blur is paused.
+   The terminal needs the backing only under its title. */
+@media not (prefers-reduced-transparency: reduce) {
+  @container window-drag not style(--window-filter: none) {
+    section.glass,
+    :host(#waterfallscript) section.glass > header {
+      background: var(--desk-panel, var(--glass-surface) hsl(var(--tint) 10% / var(--opacity)));
+    }
+  }
+}
 @media (prefers-reduced-transparency: reduce) {
   :host(#waterfallscript) section.glass > header { background: var(--desk-paper, #081d33); }
 }

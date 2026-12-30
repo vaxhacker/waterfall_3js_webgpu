@@ -3,9 +3,51 @@ import { checkSourceBindings } from './source-bindings.mjs'
 import { checkLinkedPresetUndo } from './octopus-mixer.mjs'
 import { checkEQLinks } from './eq-links.mjs'
 
+// The send can change its picture during a drag. Its native range owns
+// capture and keyboard focus for the whole gesture, including a reset.
+export async function checkSendFaces(app) {
+  const result = await app.evaluate(async () => {
+    const dial = document.createElement('pad-dial')
+    Object.assign(dial, { label: 'Send', unit: ' dB', min: -60, max: 6, initial: -6, step: .1, value: -6 })
+    dial.addEventListener('dial-value', e => { dial.value = e.detail })
+    document.body.append(dial)
+    try {
+      await dial.updateComplete
+      const root = dial.shadowRoot
+      const input = root.querySelector('input')
+      const image = async () => {
+        await dial.updateComplete
+        const picture = root.querySelector('img')
+        await picture.decode()
+        return picture.src
+      }
+      const start = await image()
+      input.value = '-9.2'
+      input.dispatchEvent(new Event('input'))
+      await dial.updateComplete
+      const changed = root.querySelector('canvas')?.width
+      const reading = input.getAttribute('aria-valuetext')
+      dial.value = dial.min
+      const off = await image()
+      dial.warm = true
+      const amber = await image()
+      dial.warm = false
+      input.dispatchEvent(new MouseEvent('dblclick'))
+      const reset = await image()
+      return { changed, reading, colors: off !== amber, positions: start !== off,
+        restored: reset === start, same: input === root.querySelector('input'), value: input.value }
+    } finally {
+      dial.remove()
+    }
+  })
+  assert.deepEqual(result, { changed: 144, reading: '-9.2 dB', colors: true, positions: true,
+    restored: true, same: true, value: '-6' })
+}
+
 // Count real Lit commits on the same mounted faces. A routed value can
 // stay fixed while the author changes the underlying knob.
 export async function checkMixerRefresh(app) {
+  await checkSendFaces(app)
   const changes = await app.evaluate(async el => {
     const view = document.createElement('instrument-view')
     view.standalone = view.playing = view.audible = true

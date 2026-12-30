@@ -1,7 +1,8 @@
+import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { adoptStyles } from 'lit'
 import { download, mountClips } from '@waterfallmusic/sdk/clips'
 import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { MusicProject } from '@waterfallmusic/sdk/project'
 import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
 import clipStyles from '../clips.css'
 
@@ -10,8 +11,8 @@ export interface MusicHostOptions {
   page?: boolean
   /** Embedded desks leave focus where it was. Page mode starts with MIDI Mixer. */
   initialApp?: string | false
-  /** Explicit labels and URLs for the wallpaper picker. */
-  pictures?: Record<string, string>
+  /** Picture names and URLs, optionally with lightweight thumbnails. */
+  pictures?: DesktopPictures
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
   /** Receive song and preview WAVs in place of the browser download. */
@@ -41,7 +42,17 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   adoptStyles(root, clipStyles)
   const shell = new DuetDesktop()
   shell.setAttribute('data-music', '')
+  shell.setAttribute('data-internal-sources', '')
   shell.toggleAttribute('data-embedded', !page)
+  // File drops must never navigate away from an unsaved performance.
+  const blockFile = (event: DragEvent) => {
+    if (!event.dataTransfer?.types.includes('Files')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'none'
+    event.stopPropagation()
+  }
+  shell.addEventListener('dragover', blockFile, true)
+  shell.addEventListener('drop', blockFile, true)
   root.append(shell)
   const slot = (name: string, tag = 'aside') => {
     const element = document.createElement(tag)
@@ -57,10 +68,11 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const deliver = (blob: Blob) => {
     if (!closed) save(blob)
   }
-  const clips = mountClips(main, project?.clips, deliver)
+  const deskProject = project ?? new MusicProject()
+  const clips = mountClips(main, deskProject.clips, deliver)
   let studio: WaterfallMusic
   try {
-    studio = createWorkstation(shell, clips, deliver, project, options.pictures, page)
+    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page)
   } catch (error) {
     clips.close()
     throw error

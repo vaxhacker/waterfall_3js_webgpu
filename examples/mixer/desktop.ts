@@ -38,11 +38,22 @@ export class DuetDesktop extends LitElement {
     #desktop-history:not([floating]) { top: 160px; }
     :is(#desktop-bindings,#desktop-midi,#desktop-steps,#desktop-wf33):not([floating]) { left: max(8px, (100% - var(--window-width)) / 2); }
     :host([data-music]) nav button:not(.trigger) {padding:0 8px;font-size:13px}
-    @media (max-width: 1190px) {
-      :host([data-music]) nav button:not(.trigger) span { display: none; }
+    :host([data-music]) nav b {font-family:var(--display,inherit);font-variant-caps:var(--caps,normal)}
+    :host([data-music]) nav button[data-open] {box-shadow:inset 0 -2px var(--aqua)}
+    :host([data-music]) nav button[data-active] {background:color-mix(in srgb,var(--aqua) 13%,transparent)}
+    :host([data-music]) nav .line {background:currentColor;opacity:.28}
+    :host([data-music]) nav button[data-id=interface] {margin-left:5px}
+    @media (max-width: 1679px) {
+      :host([data-music]) nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
+    }
+    @media (max-width: 1319px) {
+      :host([data-music]) nav button[data-id]:not([data-id=interface],[data-id=wallpaper]) span { display: none; }
+    }
+    @media (max-width: 1039px) {
+      :host([data-music]) nav button:not(.trigger) span {display:none}
     }
     @media (max-width: 580px) {
-      :host([data-music]) nav > button:is([title="History"],[title="Equalizer"],[title="WF-33"]) { display:none; }
+      :host([data-music]) nav > button:is([data-id=wf33],[data-id=mixer]) { display:none; }
     }
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
     :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--transport-height,54px) - 28px)}
@@ -63,7 +74,13 @@ export class DuetDesktop extends LitElement {
     :host([data-embedded]) desktop-window[sized] {
       --window-height:calc(100cqh - var(--music-top,86px) - var(--transport-height,54px) - 28px) !important;
     }
-    @container desk (width < 1191px) {
+    @container desk (width < 1680px) {
+      nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
+    }
+    @container desk (width < 1320px) {
+      nav button[data-id]:not([data-id=interface],[data-id=wallpaper]) span {display:none}
+    }
+    @container desk (width < 1040px) {
       nav button:not(.trigger) span {display:none}
     }
     @container desk (width < 841px) {
@@ -72,13 +89,16 @@ export class DuetDesktop extends LitElement {
       :host([data-embedded]) desktop-window:not([floating]) {--music-top:64px;top:64px}
     }
     @container desk (width < 581px) {
-      nav > button:is([data-id=mixer],[data-id=wf33],[title="Show desktop"],[title="Restore windows"]) {display:none}
+      nav > button:is([data-id=mixer],[data-id=wf33]) {display:none}
     }
-    @container desk (width < 400px) {
+    @container desk (width < 425px) {
       nav button[data-id=agate] {display:none}
     }
-    :host([data-music]) .patch { display:flex;flex-wrap:wrap;gap:10px;align-items:center; padding:9px 14px; background:#16272be8; border-bottom:1px solid #ffffff21 }
-    .music-script {display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;background:#102226}
+    @container desk (width < 360px) {
+      nav button[data-id=bindings] {display:none}
+    }
+    :host([data-music]) .patch { display:flex;flex-wrap:wrap;gap:10px;align-items:center; padding:9px 14px; color:#f3fbfc; background:#16272be8; border-bottom:1px solid #ffffff21 }
+    .music-script {color:#f3fbfc;display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;background:#102226}
     .music-script .examples,.music-script .prompt {display:flex;gap:6px}
     .music-script .examples {flex-wrap:wrap}
     .music-script button{background:#224248;padding:7px;border-radius:7px;font:13px monospace}
@@ -93,17 +113,39 @@ export class DuetDesktop extends LitElement {
     .patch select {background:#0a1619;color:var(--aqua);border:1px solid #ffffff38;border-radius:5px;padding:4px}
     .patch small {color:#b1c8d0}
     .backdrop {position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-    .wallpapers {display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:9px;padding:12px}
-    .wallpapers button {display:grid;gap:6px;width:100%;padding:6px 6px 10px;background:#172f32}
-    .wallpapers img {width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
-    .wallpapers [aria-pressed=true],.patch [aria-pressed=true] {background:#95f0cf;color:#102a27}
+    .pictures {container-type:inline-size;color:var(--desk-face,#f3fbfc)}
+    .picture-bar {display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;border-bottom:var(--ui-stroke)}
+    .picture-bar strong {min-width:min(160px,46%);text-align:center;overflow-wrap:anywhere}
+    .picture-bar small {display:block;min-height:1.4em;font-weight:500;font-variant-numeric:tabular-nums}
+    .picture-bar button {width:36px;height:36px;flex:none;background:var(--desk-button-surface,#ffffff12);box-shadow:var(--desk-bevel);color:var(--desk-field-ink,inherit)}
+    .picture-bar button:hover {background:var(--desk-pick,var(--aqua));color:var(--desk-pick-text,#092426)}
+    .wallpapers {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:15px 15px 23px}
+    @container (width < 735px) {.wallpapers {grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @container (width < 525px) {.wallpapers {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px 10px 20px}}
+    @container (width < 270px) {.wallpapers {grid-template-columns:minmax(0,1fr)}}
+    .wallpapers button {position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:0;overflow:hidden;
+      font-size:13px;font-weight:600;border-radius:var(--desk-corner,9px);background:var(--desk-paper,#06181d99);
+      box-shadow:0 0 0 1px color-mix(in srgb,currentColor 20%,transparent)}
+    .wallpapers button:hover {outline:1px solid currentColor;outline-offset:2px}
+    .wallpapers button:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+    .wallpapers :is(img,.scope-art,.plain-art) {width:100%;aspect-ratio:16/9;object-fit:cover;background:#0c2229}
+    .wallpapers :is(.scope-art,.plain-art) {display:grid;place-items:center;color:#99ffde}
+    .wallpapers .scope-art {background:radial-gradient(ellipse at bottom,#296361,transparent 70%),linear-gradient(145deg,#160f30,#152e4d)}
+    .picture-name {padding:7px 3px;overflow-wrap:anywhere}
+    .wallpapers button[aria-pressed=true], .wallpapers .chosen {background:var(--desk-pick,var(--aqua));color:var(--desk-pick-text,#092426)}
+    .wallpapers button[aria-pressed=true] {box-shadow:0 0 0 2px var(--desk-pick,var(--aqua))}
+    .wallpapers .chosen {position:absolute;right:7px;top:7px;border-radius:50%;display:grid;place-items:center;width:24px;height:24px;box-shadow:0 1px 5px #0007}
+    .pictures p,interface-studio + p {margin:6px 12px}
+    .pictures p button {text-decoration:underline;min-height:36px}
+    .patch [aria-pressed=true] {background:#95f0cf;color:#102a27}
     .patch input[type=number]{max-width:64px}
     @media(max-width:840px){nav button[data-id=octopus], nav button[data-id=lfo],nav button[data-id=notes]{display:none}}
     @media(max-width:650px){nav b{display:none}}
-    @media (max-width: 580px) {
-      :host([data-music]) nav > button:is([title="Mixer"],[title="Show desktop"],[title="Restore windows"]) { display:none; }
+    @media (max-width: 359px) {
+      nav button[data-id=bindings] {display:none}
     }
-    @media (max-width: 415px) {
+    @media (max-width: 424px) {
+      nav button[data-id=agate] {display:none}
       :host([data-music]) nav button:not(.trigger) { padding-inline: 6px; }
     }
     @media (min-width: 1120px) and (max-width: 1254px) {
@@ -153,7 +195,7 @@ export class DuetDesktop extends LitElement {
         title: this.hasAttribute('data-music') ? 'Clips' : 'Mixer',
         icon: 'sound',
         description: this.hasAttribute('data-music')
-          ? 'Load and mix two clips'
+          ? 'Preview and mix printed takes'
           : 'Load clips and export a stereo WAV',
         width: 760,
         view: () => html`<slot name="mixer"></slot>`,
@@ -249,8 +291,8 @@ export class DuetDesktop extends LitElement {
       `,
       )}
       <div class="line"></div>
-      <button title=${this.cleared ? 'Restore windows' : 'Show desktop'} aria-label="Show desktop"
-        aria-pressed=${this.cleared} @click=${this.toggleDesktop}>${icon('layers', 19)}<span>Desktop</span></button>
+      <button title=${this.cleared ? 'Restore windows' : 'Show desktop'} aria-label=${this.cleared && this.hasAttribute('data-music') ? 'Restore windows' : 'Show desktop'}
+        aria-pressed=${this.cleared} @click=${this.toggleDesktop}>${icon('layers', 19)}<span>${this.cleared ? 'Restore' : 'Desktop'}</span></button>
     </nav>
     ${
       this.menu

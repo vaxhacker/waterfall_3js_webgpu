@@ -187,8 +187,12 @@ function hitList(p: Patch, length: number) {
 // echo train. Four bounces bound the work even on a fully populated field.
 function render(values: Patch, f: AudioFrame) {
   const p = controls(values)
-  const { rate, root, left, right } = f
+  const { rate, root, left, right, opening } = f
   const size = Math.min(left.length, right.length)
+  // A repeating pass rings on past its end, for at most one more pass.
+  const end = opening ? 2 * size : size
+  const wetL = opening ? new Float32Array(end) : left
+  const wetR = opening ? new Float32Array(end) : right
   left.fill(0)
   right.fill(0)
   const step = (rate * 15) / f.tempo
@@ -210,7 +214,7 @@ function render(values: Patch, f: AudioFrame) {
     const turn = (Math.sin((tau * hit.at) / (span * p.tide!)) * p.motion!) / 100
     const duration = ((0.06 + 0.047 * read(p.decay!, lane)) * p.sustain!) / 100
     const voiceFrames = Math.ceil(rate * duration + step * hit.length * 0.34)
-    const body = Math.min(f.loop ? size : size - start, voiceFrames)
+    const body = Math.min(end - start, voiceFrames)
     const fade = Math.exp(-5 / Math.max(1, voiceFrames))
     const width = Math.min(body, Math.round(rate * (0.011 + 0.018 * read(p.window!, lane))))
     const send = p.dry! & (1 << lane) ? 0 : read(p.send!, lane) / 3
@@ -230,9 +234,9 @@ function render(values: Patch, f: AudioFrame) {
       const tone = Math.sin(phase + fm * partial * (0.15 * env + 1.7 * bend)) * (1 - ring + ring * partial)
       const value = tone * drive
       const sound = (attack * env * value) / Math.sqrt(1 + value * value)
-      const t = (start + k) % size
-      left[t] = left[t]! + sound * dryL
-      right[t] = right[t]! + sound * dryR
+      const t = start + k
+      wetL[t] = wetL[t]! + sound * dryL
+      wetR[t] = wetR[t]! + sound * dryR
       if (k < width) grain[k] = sound
       bend *= transient
       env *= fade
@@ -247,29 +251,38 @@ function render(values: Patch, f: AudioFrame) {
     let gain = wet * trim
     for (let echo = 1; echo <= 4 && gain > 0.0001; echo++) {
       const origin = start + lag * echo
-      if ((f.loop ? lag * echo : origin) >= size) break
+      if (origin >= end) break
       const side = echo % 2 ? 1 - pan : pan
       const gainL = Math.sqrt(1 - side) * gain,
         gainR = Math.sqrt(side) * gain
       let lp = 0
-      for (let j = 0; j < grainFrames && (f.loop || origin + j < size); j++) {
+      for (let j = 0; j < grainFrames && origin + j < end; j++) {
         const index = j * speed
         const a = Math.min(width - 2, Math.floor(index))
         const sample = grain[a]! + (grain[a + 1]! - grain[a]!) * (index - a)
         lp += alpha * (sample - lp)
         const value = lp * Math.min(1, ((grainFrames - j - 1) * 6) / grainFrames)
-        const t = (origin + j) % size
-        left[t] = left[t]! + value * gainL
-        right[t] = right[t]! + value * gainR
+        const t = origin + j
+        wetL[t] = wetL[t]! + value * gainL
+        wetR[t] = wetR[t]! + value * gainR
       }
       gain *= decay
     }
   }
   for (let i = 0; i < size; i++) {
-    const edge = f.loop ? 1 : Math.min(1, ((size - 1 - i) * 350) / rate)
-    const gain = edge / Math.sqrt(1 + left[i]! ** 2 + right[i]! ** 2)
-    left[i] = left[i]! * gain
-    right[i] = right[i]! * gain
+    let l = wetL[i]!,
+      r = wetR[i]!
+    if (opening) {
+      const gain = 1 / Math.sqrt(1 + l ** 2 + r ** 2)
+      opening.left[i] = l * gain
+      opening.right[i] = r * gain
+      l += wetL[size + i]!
+      r += wetR[size + i]!
+    }
+    const edge = opening ? 1 : Math.min(1, ((size - 1 - i) * 350) / rate)
+    const gain = edge / Math.sqrt(1 + l ** 2 + r ** 2)
+    left[i] = l * gain
+    right[i] = r * gain
   }
 }
 
@@ -451,6 +464,7 @@ export const device: Device = {
   id: 'mossgrid',
   title: 'Moss Grid',
   kind: 'generator',
+  rings: true,
   surface: '#10241f',
   accent: '#c7ec7f',
   help: 'Replaces this channel’s step notes. Leaves seed eight percussion voices. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
