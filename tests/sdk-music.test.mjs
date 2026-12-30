@@ -1130,12 +1130,29 @@ async function loadStudio() {
   if (publicStudio) return publicStudio
   const {outputFiles}=await build({
     plugins:[studioPlugin],
-    stdin:{contents:"export * from '@waterfallmusic/sdk/transport';export * from '@waterfallmusic/sdk/project';export * from '@waterfallmusic/sdk/devices/bank'",resolveDir:entry},
+    stdin:{contents:"export * from '@waterfallmusic/sdk/transport';export * from '@waterfallmusic/sdk/project';export * from '@waterfallmusic/sdk/devices/bank';export {createClipDeck} from '@waterfallmusic/sdk/clip-transport'",resolveDir:entry},
     bundle:true,write:false,platform:'node',format:'esm',logLevel:'error',loader:{'.css':'text','.svg':'text','.webp':'dataurl','.bin':'dataurl','.wgsl':'text'},
   })
   publicStudio=import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
   return publicStudio
 }
+
+test('a Music project refuses outside audio even on a deck that allowed it', async () => {
+  const {MusicProject,createClipDeck} = await loadStudio()
+  const deck = createClipDeck()
+  const file = {arrayBuffer() { throw Error('The file must never be read') }}
+  // Duet keeps its file import. A stub in place of the decoder shows the deck really tries to read.
+  const before = globalThis.OfflineAudioContext
+  globalThis.OfflineAudioContext = class { decodeAudioData() {} }
+  try {
+    await assert.rejects(deck.loadClip(0,file),/must never be read/)
+    const project = new MusicProject(deck)
+    try {
+      for (const slot of [0,1]) await assert.rejects(project.clips.loadClip(slot,file),/internal recordings only/)
+    } finally { project.close() }
+    await assert.rejects(deck.loadClip(0,file),/internal recordings only/,'Closing the project must not allow files again')
+  } finally { globalThis.OfflineAudioContext = before }
+})
 
 test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audio strips', async () => {
   const {MusicProject} = await loadStudio()
