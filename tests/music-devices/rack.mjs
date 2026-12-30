@@ -43,6 +43,7 @@ export const deviceChecks = {
   vitreous: () => import('./vitreous.mjs'),
   cracklebank: () => import('./cracklebank.mjs'),
   sluicebeat: () => import('./sluicebeat.mjs'),
+  rivetroll: () => import('./rivetroll.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
