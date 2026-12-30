@@ -25,13 +25,21 @@ The orb opens the searchable list of apps. Focus the hall for movement keys. On 
 
 Press L to open Lantern. Append `#app=light`, `#app=inventory`, `#app=magic` or `#app=creature-0` to the standalone page address to launch directly into that window. The ID must already exist in the current campaign. Drag either brass knob up or right to increase its setting. On a phone, drag sideways so you can still scroll vertically. Hold Shift for finer pointer motion. Arrow keys change by one, Shift with an arrow steps by ten, and Home and End select the limits. Click a readout to enter a whole number. Undo reverses a drag. A step unit is three milliseconds. The five flame gems change the torch color immediately.
 
-In Inventory and Spellbook, turn the hero selector to switch among living party members. You can also pick a name from the selector’s list. The two needles in Inventory show the party’s pack weight and bulk. Equipping gear unloads it from the pack. Dominion shows raid risk and research. The carved shield in each app sits between two live readings. In each creature editor the four dials control health, attack, armor and bounty. Larger ranges give more travel to low values.
+In Inventory and Spellbook, turn the hero selector to switch among living party members. You can also pick a name from the selector’s list. The two needles in Inventory show the party’s pack weight and bulk. Equipping gear unloads it from the pack. Dominion shows raid risk and research. The carved shield in each app sits between two live readings. In each creature editor the four dials control health, attack, armor and bounty. Sentry, Leech and Reaver load combat stats in one edit. The first-strike preview uses the sample fighter at standard danger. Larger ranges give more travel to low values.
+
+## Try an encounter
+
+Open Tactics with T or use `#app=tactics`. Turn Practice opponent to select any creature, including one you just cloned. Press Practice battle. Click a bright plus to move, or pick a ready hero by crest. Crosses mark the enemy’s reach. A melee strike needs an adjacent square. Offensive magic reaches five squares. Each hero acts once per round.
+
+Open Discussion with `#app=discussion`. Select a speaker and press Rehearse discussion. Check the price of a reply, follow any branches, then try a different path with Undo test. Both test modes start with a rested copy of the current party, including its equipment, spells, treasury and research. Restart test resets the copy. End test discards it. Changing the main campaign ends the test. A live encounter always takes priority.
+
+In Map, select a charted floor, turn Zoom and inspect any tile by touch or with the arrow keys. Set pin marks an explored square temporarily. Find party returns to your current position. In Dominion, turn Seasons ahead to preview up to 24 seasons of tribute, raids and outpost losses. The forecast spends no turns or resources.
 
 ## Build and play
 
 - In Dungeon, tap one tile or drag a brush. Undo reverses a stroke. Select an enemy, inscription, cache or event brush and choose its catalog entry. Visit moves the party to a clear test position. Entrance changes the starting tile on the first floor. Pair Down with Up on the next floor. A stair selects the first opposite stair in row order. The survey checks structural reachability with a permanent key. It ignores combat, traps and keys from dialogue.
 - World edits the objective, ending, damage, treasury, guild and rival. Lantern changes each floor’s material and light. Guild edits the starting heroes, attributes and classes. Party chooses ranks. Use Spellcraft and Armory to make spells and items. Spellbook prepares a different spell per hero.
-- Open Icon Studio to paint a 14×14 sprite for any item or spell. Every stroke updates open apps. Undo reverses one stroke, Restore resets the icon, and Save SVG downloads a transparent vector copy. Your icons travel with the world. Components.html also offers the original 12 icons for individual download.
+- Open Icon Studio to paint a 14×14 sprite for any item or spell. The brush dial switches between Point, Cross, Fill and Sample. Reflect flips horizontally and Spin rotates a quarter turn. Every stroke updates open apps. Undo reverses one stroke, Restore resets the icon, and Save SVG downloads a transparent vector copy. Your icons travel with the world. Components.html also offers the original 12 icons for individual download.
 - Every creature type has an app. Clone a type in Bestiary to add an independent app to the launcher. Change its name, portrait, health, behavior, attack, armor or rewards. All placements of a type share the design. Each placement keeps its own wounds.
 - Encounters authors the speaker, response, cost, consequence, reply and next speaker. Each event needs a free ending. An event fires once per expedition. Discussion opens when you reach it. Inscriptions are repeatable clues.
 - Dominion turns gold into outposts and exploration. Each rank pays income and one lore every eight turns. Spend lore on better arms and slower rival progress. A raid removes one rank or costs ten gold. Market tiles turn the floor panel in Inventory into a shop.
@@ -58,6 +66,9 @@ The TypeScript package `@sorcerersimulator/sdk` exposes the following paths to a
 | project                                | Immutable document history, transactional edits, saves and restores. Needs WaterfallSim Core.    |
 | projection, art, gpu, renderer         | Camera and depth tests, original artwork, WebGPU pipeline and compositing                        |
 | elements, inventory, icons, creature   | Reusable Lit elements and a creature app factory                                                 |
+| atlas, dominion, grimoire              | Survey and pin tools, seasonal forecasts and prepared spells                                     |
+| battle, company, parley                | Tactical field, illustrated roster and dialogue choices. Also exported by elements.              |
+| rehearsal                              | Isolated practice projects with independent undo history                                         |
 | apps, style, studio                    | Window factories, desktop appearance and mount function                                          |
 | exchange, expedition                   | MapSimulator chart import and export, optional colony mission helper                             |
 | automation                             | Local WaterfallScript and optional WebMCP tools                                                  |
@@ -127,6 +138,9 @@ Rules mutate the supplied run. For immutable snapshots create a Project and call
 | defineElements       | creature-portrait | creature                                     | display only                             |
 | defineElements       | discussion-card   | card, gold                                   | choose-answer index                      |
 | defineElements       | turn-ledger       | lines                                        | newest string first                      |
+| defineAtlas          | vault-atlas       | book                                         | local inspection and zoom only           |
+| defineDominion       | realm-council     | book                                         | policy-pick with policy name             |
+| defineGrimoire       | rune-grimoire     | book                                         | prepare-spell index or cast-spell        |
 | defineInstruments    | brass-dial        | label, min, max, value, unit, compact, stops | dial-input with integer value            |
 | defineInstruments    | brass-meter       | label, value, max, unit                      | display only                             |
 | defineHeraldry       | guild-plate       | device, left, reading, right, result         | display only                             |
@@ -134,6 +148,19 @@ Rules mutate the supplied run. For immutable snapshots create a Project and call
 | defineIcons          | icon-painter      | kind, pixels                                 | pixels-change with pixels or undefined   |
 | defineInventory      | inventory-panel   | book                                         | transfer with op and i                   |
 | defineCreatureEditor | creature-editor   | creature                                     | creature-change with revised record      |
+
+The encounter helper works without a renderer. Keep the returned Project separate from your campaign. Bind its state to a battle-grid or pass its current event card and gold to a discussion-card.
+
+```ts
+import { rehearse } from "@sorcerersimulator/sdk/rehearsal";
+import { tactics } from "@sorcerersimulator/sdk/rules";
+import { Project } from "@sorcerersimulator/sdk/project";
+
+const campaign = new Project();
+const practice = rehearse(campaign.state, "tactics", 0);
+practice.edit(({ world, run }) => tactics(world, run, "wait"));
+practice.undo();
+```
 
 A custom icon is a 196-character row-major string. A dot is transparent. Each other character is a key of `inks`. Assign the `pixels` property to override a default `kind`. Handle `pixels-change` by saving `event.detail.pixels`, deleting the field when undefined. `iconSvg(kind, pixels)` returns a standalone SVG string. See parts.html for the shared editor and inventory example.
 

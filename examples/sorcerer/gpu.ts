@@ -48,33 +48,35 @@ fn material(uv:vec2f,layer:i32)->vec3f{
   if(hit!=0u){
     let uv=vec2f(fract(select(point.y,point.x,side)),(.72+slope*dist)/1.26);
     tex=material(uv,select(0,i32(hit),hit>=2u));
-    let pillar=abs(uv.x-.5);
-    if(hit==1u&&pillar>.426){
-      tex=material(vec2f(uv.x*2.,uv.y*.52),0)*(.75+sin(44.*(pillar-.426))*.55);
-      if(uv.y<.18||uv.y>.84){tex*=1.32;}
-    }
-    shade=select(.88,1.12,side)*(.5+.5*smoothstep(0.,.18,min(uv.y,1.-uv.y)));
-    let diff=(uv-vec2f(.5,.425))*vec2f(1.,1.25);
-    lamp=.43/(1.+14.*dot(diff,diff));
+    // Match the sconce spacing in the sprite pass. Keep unlit bays cool.
+    let sconce=hit==1u && select(p.y,p.x,side)%3==0;
+    let diff=(uv-vec2f(.5,.39))*vec2f(1.,1.26);
+    lamp=select(.24,1.55,sconce)/(1.+13.*dot(diff,diff));
+    shade=select(.88,1.12,side)*(.48+.52*smoothstep(0.,.17,min(uv.y,1.-uv.y)));
   }else{
-    tex=material(point,select(1,0,ceiling));
-    shade=select(.87,.36,ceiling);
-    let sides=fract(point);
-    let edge=min(sides,1.-sides);
-    if(!ceiling){
-      let gloss=pow(max(0.,1.-abs(sides.x-.5)*2.),3.);
-      shade+=.22*gloss;
-      lamp=.29*pow(1.-min(edge.x,edge.y),4.);
-    }
+    tex=material(point,1);
+    shade=select(.96,.42,ceiling);
+    // The two nearest edges can cast a contact shadow and reflect torchlight.
+    let offset=fract(point)-.5;
+    let edge=.5-abs(offset);
+    let near=vec2i(sign(offset));
+    let walls=vec2u(tile(p+vec2i(near.x,0)),tile(p+vec2i(0,near.y)));
+    let shadow=select(vec2f(1.),edge,walls>vec2u(0));
+    shade*=.54+.46*smoothstep(0.,.14,min(shadow.x,shadow.y));
+    let d2=edge*edge+offset.yx*offset.yx;
+    let spill=(1.-2.*edge)/(1.+8.*d2);
+    let xLight=select(0.,spill.x,p.y%3==0 && walls.x==1u);
+    let yLight=select(0.,spill.y,p.x%3==0 && walls.y==1u);
+    lamp=select(.92,.4,ceiling)*(xLight+yLight);
   }
   let attenuation=1./(1.+dist*.19+dist*dist*.042);
-  let fog=vec3f(.047,.096,.135)*f.tint.rgb;
+  let fog=(.071+.133/(1.+20.*slope*slope))*f.tint.rgb;
   let pulse=.94+.04*sin(f.map.w*7.)+.03*cos(f.map.w*11.);
-  var light=f.tint.rgb*(.92+dist*.14)+f.fire.rgb*(lamp*2.2*pulse+.26/(1.+dist));
-  let film=tex*shade*light*1.47*f.map.z;
+  let light=f.tint.rgb*(.92+dist*.14)+f.fire.rgb*(lamp*pulse+.26/(1.+dist));
+  let film=tex*shade*light*1.47;
   let uv=pixel.xy/f.screen.xy-.5;
   let vignette=1.-dot(uv,uv)*1.13;
-  return vec4f(mix(fog,film,attenuation)*vignette,1.);
+  return vec4f(mix(fog,film,attenuation)*vignette*f.map.z,1.);
 }`
 export interface DungeonGPU {
   draw(l: Layout, c: Lens, seconds: number): void

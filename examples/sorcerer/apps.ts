@@ -4,9 +4,13 @@ import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { scriptPanel, type AppAutomation } from '@waterfallsim/sdk/automation'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
-import { defineInstruments, dial, meter, selector } from '@sorcerersimulator/sdk/instruments'
+import { defineInstruments, dial, selector } from '@sorcerersimulator/sdk/instruments'
 import { defineHeraldry, plate } from '@sorcerersimulator/sdk/heraldry'
 import { creatureApp } from '@sorcerersimulator/sdk/creature'
+import { defineAtlas } from '@sorcerersimulator/sdk/atlas'
+import { defineDominion } from '@sorcerersimulator/sdk/dominion'
+import { defineGrimoire } from '@sorcerersimulator/sdk/grimoire'
+import { rehearse, type Encounter } from '@sorcerersimulator/sdk/rehearsal'
 import { defineInventory } from '@sorcerersimulator/sdk/inventory'
 import { appendFloor, paint, type Project, type Book } from '@sorcerersimulator/sdk/project'
 import { campaign, generate, blankWorld } from '@sorcerersimulator/sdk/generate'
@@ -18,7 +22,7 @@ import {
   deploy,
   govern,
   holdings,
-  policies,
+  distance,
   tactics,
   target,
   transfer,
@@ -77,6 +81,9 @@ export class Workshop {
     defineInstruments()
     defineHeraldry()
     defineInventory()
+    defineAtlas()
+    defineDominion()
+    defineGrimoire()
     this.console = scriptPanel(automation, 'status()')
   }
   run(fn: () => void) {
@@ -101,6 +108,12 @@ export class Workshop {
     const { r, w } = this,
       area = w.floors[r.z]!,
       hero = r.party[r.active]!
+    if ((id === 'tactics' || id === 'discussion') && this.trials[id]?.source === this.project.state) {
+      const test = this.trials[id]!.game.state.run
+      return id === 'tactics'
+        ? plate(id, 'Practice', test.battle?.round ?? 'Over', 'Standing', test.party.filter(m => m.hp).length)
+        : plate(id, 'Test purse', test.gold + ' g', 'Test lore', test.lore)
+    }
     const face = (left: string, reading: string | number, right: string, result: string | number) =>
       plate(id, left, reading, right, result)
     switch (id) {
@@ -324,25 +337,109 @@ export class Workshop {
       )}
       <p>Front fighters intercept attacks on rear spellcasters in the hall. Rear melee deals half damage. Every 40 XP adds one level.</p>`
   }
-  private tactics() {
-    const { w, r } = this,
-      b = r.battle,
-      foe = target(w, r)
-    if (!b || !foe)
-      return html`<b>${foe?.enemy.name ?? 'No adjacent opponent'}</b>
-      <p>Walk into a creature to deploy automatically. Or face it one step away and deploy to fight on the field. Strike and Cast in the hall resolve individual attacks directly.</p>
-      ${this.button('Deploy party', () => this.project.edit(v => deploy(v.world, v.run)), !foe || !alive(r))}`
+  private choices: Record<Encounter, number> = { tactics: 0, discussion: 0 }
+  private trials: Partial<Record<Encounter, { source: Book; game: Project }>> = {}
+
+  private encounter(kind: Encounter) {
+    const source = this.project.state,
+      { world: w, run: r } = source
+    const combat = kind === 'tactics'
+    // Any new campaign revision retires the old cast of characters, including on load.
+    if (this.trials[kind]?.source !== source) delete this.trials[kind]
+    const practice = this.trials[kind]?.game
+    const game = practice ?? this.project
+    const { run, world } = game.state
+    const opponent = target(w, r)
+    const stops = combat ? w.enemies.map(e => e.name) : w.events.map(e => e.speaker)
+    const index = Math.min(this.choices[kind], stops.length - 1)
+    const start = () => {
+      this.trials[kind] = { source, game: rehearse(source, kind, index) }
+    }
+    const active = combat ? !!run.battle : run.discussion >= 0
+    const card = world.events[run.discussion]
+    const table = active
+      ? combat
+        ? this.tactics(game)
+        : html`
+          <discussion-card .card=${card} .gold=${run.gold}
+            @choose-answer=${(e: CustomEvent<number>) => this.run(() => game.edit(b => answer(b.world, b.run, e.detail)))}>
+          </discussion-card>
+          <small>${run.gold} gold · ${run.lore} lore · Choose a reply to continue.</small>`
+      : nothing
+    if (practice)
+      return html`
+      <aside class="rehearsal">
+        <strong>${combat ? 'Practice' : 'Rehearsal'} · ${stops[index]}</strong>
+        <small>Separate from your expedition. Campaign changes end this test.</small>
+        <div class="row">
+          ${this.button('Undo test', () => practice.undo(), !practice.canUndo)}
+          ${this.button('Restart test', start)}
+          ${this.button('End test', () => {
+            delete this.trials[kind]
+          })}
+        </div>
+      </aside>
+      ${table}
+      ${!active || !combat ? html`<p role="status">${run.log[0]}</p>` : nothing}
+      ${!active ? html`<b>Test complete</b><small>${run.gold} gold · ${run.lore} lore · ${run.threat}% raid risk · ${run.key ? 'Key held' : 'No key'}</small>` : nothing}`
+    if (active) return html`${table}`
+    const enemy = w.enemies[index]!
+    return html`
+      ${
+        combat
+          ? html`
+        <b>${opponent?.enemy.name ?? 'No adjacent opponent'}</b>
+        ${
+          opponent
+            ? this.button(
+                'Deploy party',
+                () => this.project.edit(b => deploy(b.world, b.run)),
+                !alive(r) || r.discussion >= 0 || r.won,
+              )
+            : html`<small>Face a creature one step away to deploy your party. Walking into it starts battle.</small>`
+        }`
+          : html`<b>Last entry</b><p>${r.log[0]}</p>`
+      }
+      <aside class="rehearsal">
+        <strong>${combat ? 'Practice field' : 'Rehearse an event'}</strong>
+        ${selector(combat ? 'Practice opponent' : 'Speaker', stops, index, n => {
+          this.choices[kind] = n
+          this.refresh()
+        })}
+        ${
+          combat
+            ? html`<div class="duel"><creature-portrait .creature=${enemy}></creature-portrait>
+          <div><strong>${enemy.name}</strong><small>${enemy.hp} HP · ${enemy.attack} attack · ${enemy.armor} armor</small></div></div>`
+            : nothing
+        }
+        ${this.button(combat ? 'Practice battle' : 'Rehearse discussion', start)}
+        <small>Test your design with a fully rested copy of your party. Gold, turns and injuries stay here.</small>
+      </aside>`
+  }
+  private tactics(game: Project) {
+    const { world: w, run: r } = game.state,
+      b = r.battle!,
+      foe = target(w, r)!.enemy,
+      hero = r.party[r.active]!,
+      s = w.spells[hero.spell]!,
+      reach = distance(b.positions[r.active]!, b.foe),
+      spent = b.used[r.active]!,
+      hp = foe.hp - r.wounds[r.z]![b.enemy]!
     const order = (action: Parameters<typeof tactics>[2], cell = 0) =>
-      this.edit(v => tactics(v.world, v.run, action, cell))
-    const s = w.spells[r.party[r.active]!.spell]!
-    return html`<div class="duel"><creature-portrait .creature=${foe.enemy}></creature-portrait>
-      <div><strong>Round ${b.round} · ${foe.enemy.name}</strong>
-      <progress max=${foe.enemy.hp} value=${foe.enemy.hp - r.wounds[r.z]![b.enemy]!}></progress> ${foe.enemy.hp - r.wounds[r.z]![b.enemy]!} HP</div></div>
-      <battle-grid .book=${this.project.state}
-       @hero-pick=${(e: CustomEvent<number>) => this.run(() => this.project.choose(e.detail))}
-       @battle-step=${(e: CustomEvent<number>) => order('move', e.detail)}></battle-grid><b>${w.heroes[r.active]!.name} · ${r.party[r.active]!.mana} MP</b>
-      <div class="row">${this.button('Strike', () => order('strike'))}${this.button(s.name + ' · ' + s.cost, () => order('cast'))}${this.button('Wait', () => order('wait'))}${this.button('Withdraw', () => order('withdraw'))}</div>
-      <p>Choose a hero or step onto a + square. Strike at range 1 or cast within 5. The foe acts after all heroes.</p><p>${r.log[0]}</p>`
+      this.run(() => game.edit(v => tactics(v.world, v.run, action, cell)))
+    return html`<div class="duel"><creature-portrait .creature=${foe}></creature-portrait>
+      <div><strong>Round ${b.round} · ${foe.name}</strong>
+      <progress aria-label="Enemy health" max=${foe.hp} value=${hp}></progress> ${hp} HP</div></div>
+      <battle-grid .book=${game.state}
+       @hero-pick=${(e: CustomEvent<number>) => this.run(() => game.choose(e.detail))}
+       @battle-step=${(e: CustomEvent<number>) => order('move', e.detail)}></battle-grid>
+      <b>${w.heroes[r.active]!.name} · ${hero.mana} MP</b>
+      <div class="orders">${this.button('Strike', () => order('strike'), spent || reach > 1)}
+        ${this.button(s.name + ' · ' + s.cost, () => order('cast'), spent || hero.mana < s.cost || (s.effect !== 'mend' && reach > 5))}
+        ${this.button('Wait', () => order('wait'), spent)}${this.button('Withdraw', () => order('withdraw'))}</div>
+      <p role="status">${r.log[0]}</p>
+      <small>${spent ? 'Choose a hero who has not acted.' : 'Strike at range 1. Offensive spells reach 5 squares. The foe acts after all heroes.'}
+      ${hero.mana < s.cost ? 'You need ' + s.cost + ' MP to cast.' : ''}</small>`
   }
   private heroes() {
     const i = Math.min(this.hero, this.w.heroes.length - 1),
@@ -430,17 +527,12 @@ export class Workshop {
     )}`
   }
   private spells() {
-    const { w, r } = this,
-      m = r.party[r.active]!
-    return html`${this.active()}<div class="spell-list">${w.spells.map(
-      (s, i) => html`<button class="entry" aria-pressed=${i === m.spell} @click=${() =>
+    return html`${this.active()}<rune-grimoire .book=${this.project.state}
+      @prepare-spell=${(e: CustomEvent<number>) =>
         this.edit(b => {
-          b.run.party[r.active]!.spell = i
-        })}>
-      <relic-icon kind=${s.effect} .pixels=${s.pixels}></relic-icon><span>${s.name}<small>${s.effect} · power ${s.power} · ${s.cost} MP</small></span>${m.spell === i ? 'Ready' : 'Prepare'}</button>`,
-    )}
-      </div><p>Blast and drain reach four spaces down the hall. Mend restores the whole company. Drain heals the caster for half the damage dealt.</p>
-      ${this.button('Cast prepared spell', () => this.project.move('cast'), !!r.battle || r.discussion >= 0)}`
+          b.run.party[b.run.active]!.spell = e.detail
+        })}
+      @cast-spell=${() => this.run(() => this.project.move('cast'))}></rune-grimoire>`
   }
   private forge(magic: boolean) {
     const key = magic ? 'spells' : 'items',
@@ -635,14 +727,9 @@ export class Workshop {
     <p>Place an event on the plan. The party must have at least one free way out.</p>`
   }
   private realm() {
-    const { r, w } = this,
-      total = holdings(r)
-    return html`<b>${w.faction} · ${r.gold} gold</b><p>${total} outpost ranks · +${total * w.income} gold and +${total} lore in ${8 - (r.turn % 8)} turns</p>
-    <strong>${w.rival}</strong><div class="meters">${meter('Raid risk', r.threat, 100, '%')}${meter('Research', r.tech, 10)}</div>
-    <p>At 100% a raid costs one outpost rank or 10 gold. Research adds one damage and slows the rival by one point per season.</p>
-    <b>${r.lore} lore</b>
-    ${policies.map((action, i) => this.button(['Found or upgrade outpost · 10 gold', 'Research arms · 5 lore', 'Buy truce · 5 gold', 'Recall to entrance · 4 gold'][i]!, () => this.project.edit(b => govern(b.world, b.run, action))))}
-    <p>Settle clear ground to survey five by five tiles. Outposts have three ranks.</p>`
+    return html`<realm-council .book=${this.project.state}
+      @policy-pick=${(e: CustomEvent<Parameters<typeof govern>[2]>) =>
+        this.edit(b => govern(b.world, b.run, e.detail))}></realm-council>`
   }
   private world() {
     const w = this.w
@@ -742,7 +829,7 @@ export class Workshop {
   apps(): DesktopApp[] {
     const app = this.app.bind(this)
     return [
-      app('party', 'Party', 'list', 365, 'Heroes, health and ranks', () => this.party()),
+      app('party', 'Party', 'list', 396, 'Heroes, health and ranks', () => this.party()),
       app(
         'inventory',
         'Inventory',
@@ -752,29 +839,26 @@ export class Workshop {
         () => html`${this.active()}<inventory-panel .book=${this.project.state}
         @transfer=${(e: CustomEvent<{ op: Transfer; i: number }>) => this.edit(b => transfer(b.world, b.run, e.detail.op, e.detail.i))}></inventory-panel>`,
       ),
-      app('spellbook', 'Spellbook', 'star', 385, 'Prepare magic and cast', () => this.spells()),
-      app('tactics', 'Tactics', 'focus', 438, 'Deploy and fight a grid battle', () => this.tactics()),
+      app('spellbook', 'Spellbook', 'star', 415, 'Prepare magic and cast', () => this.spells()),
+      app('tactics', 'Tactics', 'focus', 438, 'Deploy the party or practice a battle', () =>
+        this.encounter('tactics'),
+      ),
       app(
         'map',
         'Map',
         'layers',
-        400,
+        432,
         'Explored tiles and holdings',
-        () =>
-          html`<b>${this.w.floors[this.r.z]!.name}</b><dungeon-grid .book=${this.project.state} fog></dungeon-grid><p>Arrow · party　⚑ · outpost　? · event　✦ · relic</p><p>${this.w.quest}</p>`,
+        () => html`<vault-atlas .book=${this.project.state}></vault-atlas>`,
       ),
       app('plan', 'Dungeon', 'gallery', 620, 'Paint levels, encounters and loot', () => this.dungeon()),
       app('archive', 'Chronicle', 'copy', 404, 'Save, load, exchange, generate or restart', () =>
         this.archive(),
       ),
-      app('realm', 'Dominion', 'pin', 399, 'Outposts, tribute, research and diplomacy', () => this.realm()),
-      app('discussion', 'Discussion', 'similar', 410, 'Talk to the local inhabitants', () => {
-        const c = this.w.events[this.r.discussion]
-        return c
-          ? html`<discussion-card .card=${c} .gold=${this.r.gold} @choose-answer=${(e: CustomEvent<number>) => this.edit(b => answer(b.world, b.run, e.detail))}></discussion-card>
-        <small>${this.r.gold} gold · Choose a reply to resume.</small>`
-          : html`<b>Conversation log</b><p>${this.r.log[0]}</p>`
-      }),
+      app('realm', 'Dominion', 'pin', 440, 'Outposts, tribute, research and diplomacy', () => this.realm()),
+      app('discussion', 'Discussion', 'similar', 428, 'Talk to inhabitants or rehearse an event', () =>
+        this.encounter('discussion'),
+      ),
       app(
         'journal',
         'Journal',

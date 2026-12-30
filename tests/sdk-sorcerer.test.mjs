@@ -6,6 +6,7 @@ import { build } from "esbuild";
 
 const entries = [
 	"project",
+	"rehearsal",
 	"pixels",
 	"metal",
 	"generate",
@@ -437,4 +438,66 @@ test("the Studio lathe generates an isolated transparent face for every consumer
 	assert.ok(one.data[center] > one.data[center + 2]);
 	one.data.fill(0);
 	assert.equal(sdk.brassFace().data[center + 3], 255);
+});
+
+test("rehearsals use a rested copy, local undo and real tactics for each creature", () => {
+	const p = new Project();
+	p.edit(({ world, run }) => {
+		transfer(world, run, "use", 0);
+		run.party[0].hp = 1;
+		run.party[0].mana = 0;
+		run.party[0].xp = 43;
+		run.tech = 3;
+	});
+	const saved = p.save();
+	const { world, run } = p.state;
+	for (const [index, enemy] of world.enemies.entries()) {
+		const testGame = sdk.rehearse(p.state, "tactics", index);
+		const copy = testGame.state.run;
+		assert.equal(copy.party[0].weapon, run.party[0].weapon);
+		assert.equal(copy.party[0].hp, world.heroes[0].hp);
+		assert.equal(copy.party[0].mana, world.heroes[0].mana);
+		assert.equal(copy.party[0].xp, 43);
+		assert.equal(copy.tech, 3);
+		assert.deepEqual(copy.bag, run.bag);
+		assert.equal(sdk.target(testGame.state.world, copy).enemy.name, enemy.name);
+		assert.equal(testGame.canUndo, false);
+		testGame.edit((b) => tactics(b.world, b.run, "move", 24));
+		assert.equal(testGame.state.run.battle.positions[0], 24);
+		testGame.undo();
+		assert.deepEqual(testGame.state.run, copy);
+		testGame.edit((b) => tactics(b.world, b.run, "withdraw"));
+		assert.equal(testGame.state.run.battle, null);
+		assert.equal(p.save(), saved);
+	}
+	assert.throws(() => sdk.rehearse(p.state, "tactics", world.enemies.length));
+	p.undo();
+	assert.equal(p.state.run.party[0].weapon, -1);
+});
+
+test("conversation rehearsals follow authored branches without spending real gold or lore", () => {
+	const p = new Project();
+	p.edit(({ world, run }) => {
+		run.gold = 8;
+		run.lore = 4;
+		const event = structuredClone(world.events[0]);
+		world.events.push(event);
+		Object.assign(world.events[0].choices[0], {
+			cost: 3,
+			next: world.events.length - 1,
+			reward: "lore",
+			amount: 2,
+		});
+	});
+	const saved = p.save();
+	const stage = sdk.rehearse(p.state, "discussion", 0);
+	stage.edit((b) => answer(b.world, b.run, 0));
+	assert.equal(stage.state.run.discussion, p.state.world.events.length - 1);
+	assert.equal(stage.state.run.gold, 5);
+	assert.equal(stage.state.run.lore, 6);
+	stage.undo();
+	assert.equal(stage.state.run.gold, 8);
+	assert.equal(stage.state.run.discussion, 0);
+	assert.throws(() => sdk.rehearse(p.state, "discussion", -1));
+	assert.equal(p.save(), saved);
 });

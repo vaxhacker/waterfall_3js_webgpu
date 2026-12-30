@@ -1,9 +1,11 @@
 import { LitElement, css, html, nothing } from 'lit'
-import { fittings } from '@sorcerersimulator/sdk/finish'
+import { BattleGrid } from '@sorcerersimulator/sdk/battle'
+import { PartyRoster } from '@sorcerersimulator/sdk/company'
+import { DiscussionCard } from '@sorcerersimulator/sdk/parley'
 import { Renderer } from '@sorcerersimulator/sdk/renderer'
 import { monster } from '@sorcerersimulator/sdk/art'
-import { at, level, target, distance } from '@sorcerersimulator/sdk/rules'
-import { glyphs, type Enemy, type EventCard } from '@sorcerersimulator/sdk/world'
+import { at } from '@sorcerersimulator/sdk/rules'
+import { glyphs, type Enemy } from '@sorcerersimulator/sdk/world'
 import type { Book } from '@sorcerersimulator/sdk/project'
 
 function send(target: HTMLElement, type: string, detail: number) {
@@ -169,54 +171,7 @@ export class DungeonGrid extends LitElement {
       })}</section>`
   }
 }
-export class PartyRoster extends LitElement {
-  static override properties = { book: { attribute: false } }
-  declare book: Book | undefined
-  static override styles = [
-    common,
-    css`
-    ${fittings}
-    :host{display:grid;gap:9px}
-    button{display:grid;text-align:left;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;padding:10px 14px}
-    strong{font:600 19px Georgia,serif;color:#ffe1a5}small{color:#e2d4c0;font:12px/1.3 system-ui;font-variant-numeric:tabular-nums}
-    meter{width:100%;height:10px;background:#150e0a;box-shadow:0 0 0 1px #745230,inset 0 2px 2px #060300;border-radius:12px;overflow:hidden;--vial:linear-gradient(#fed7b8,#ce5141 44%,#701f20)}
-    meter+small+meter{--vial:linear-gradient(#d4f8ff,#59b2ef 44%,#20407e)}
-    meter::-webkit-meter-bar{background:#110e0a;height:10px;border:0}meter::-webkit-meter-optimum-value{background:var(--vial)}
-    meter::-moz-meter-bar{background:var(--vial)}
-    button[aria-pressed=true]{border-left:3px solid #ffd197}
-  `,
-  ]
-  protected override render() {
-    if (!this.book) return nothing
-    const { world: w, run: r } = this.book
-    return html`${w.heroes.map((h, i) => {
-      const m = r.party[i]!
-      return html`<button ?disabled=${!m.hp} aria-pressed=${r.active === i} @click=${() => send(this, 'hero-pick', i)}>
-      <strong>${h.name}</strong><small>${m.rear ? 'Rear' : 'Front'} · Lv ${level(m)}</small><span>${h.role}</span><small>${m.xp} XP</small>
-      <meter min="0" max=${h.hp} value=${m.hp}></meter><small>${m.hp} / ${h.hp} HP</small>
-      <meter min="0" max=${h.mana || 1} value=${m.mana}></meter><small>${m.mana} / ${h.mana} MP</small></button>`
-    })}`
-  }
-}
-export class DiscussionCard extends LitElement {
-  static override properties = { card: { attribute: false }, gold: { type: Number } }
-  declare card: EventCard | undefined
-  declare gold: number
-  static override styles = [
-    common,
-    css`
-    ${fittings}
-    :host{display:grid;gap:10px}strong{color:#ffdc8f;font:24px Georgia,serif;text-align:center}
-    p{font:18px/1.5 Georgia,serif;margin:4px 0 10px;background:var(--grain,none),linear-gradient(120deg,#cba268,#ffe7b6 48%,#c7995d);color:#361908;box-shadow:inset 0 0 14px #6b3c1a8f,0 2px 4px #0007;padding:18px 20px;border:3px double #85502a;text-wrap:pretty}button{display:flex;justify-content:space-between;gap:8px;padding:14px;text-align:left}
-    small{color:#ffdb88;text-align:right;font:13px/1.35 system-ui}
-  `,
-  ]
-  protected override render() {
-    const e = this.card
-    if (!e) return nothing
-    return html`<strong>${e.speaker}</strong><p>${e.line}</p>${e.choices.map((c, i) => html`<button ?disabled=${c.cost > this.gold} @click=${() => send(this, 'choose-answer', i)}>${c.label}<small>${c.cost ? c.cost + ' gold' : 'Free'} · ${c.reward} ${c.amount}</small></button>`)}`
-  }
-}
+export { BattleGrid, PartyRoster, DiscussionCard }
 export class TurnLedger extends LitElement {
   static override properties = { lines: { attribute: false } }
   declare lines: readonly string[] | undefined
@@ -226,43 +181,6 @@ export class TurnLedger extends LitElement {
   ]
   protected override render() {
     return html`<ol reversed>${this.lines?.map(line => html`<li>${line}</li>`)}</ol>`
-  }
-}
-export class BattleGrid extends LitElement {
-  static override properties = { book: { attribute: false } }
-  declare book: Book | undefined
-  static override styles = [
-    common,
-    css`.field{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:5px;border:3px double #bd965c;background:#1a0e09;box-shadow:0 3px 7px #100904}
-.field button{aspect-ratio:1;padding:0;min-height:0;font-size:12px;background:var(--grain,none),linear-gradient(135deg,#533021,#33221b);border:1px solid #251506;box-shadow:inset 1px 1px #ffe5b922}
-.field button:nth-child(odd){background:var(--grain,none),linear-gradient(135deg,#81593f,#5d402d)}
-.field button:disabled{opacity:1;color:#c7a680}
-.field button[aria-pressed=true]{background:radial-gradient(#426454,#15372f);z-index:1}
-.field button:enabled:not(:has(span)){background:radial-gradient(#a07941,#53371d);color:#fff3b6}
-.field button:has(span) span{width:90%;border-radius:50%;box-shadow:0 0 0 1px #dfbc7e,inset 0 0 5px #000a,0 1px 4px #0008;background:linear-gradient(#29443e,#121a17);padding-block:2px;color:#ffe7a3;font:600 12px/1.2 Georgia,serif}
-
-   creature-portrait{width:100%}
-   button{display:grid;place-items:center;border-radius:3px}
-   button:enabled{color:#ffda92;border-color:#bf955f}
-   button[aria-pressed=true]{outline:2px solid #ebbb67}
-   button[disabled] span{color:#928f92}
-   `,
-  ]
-  protected override render() {
-    if (!this.book) return nothing
-    const { world: w, run: r } = this.book,
-      b = r.battle,
-      foe = target(w, r)
-    if (!b || !foe) return nothing
-    return html`<div class="field">${Array.from({ length: 42 }, (_, i) => {
-      const j = b.positions.indexOf(i),
-        p = w.heroes[j],
-        near = distance(b.positions[r.active]!, i) === 1
-      return html`<button aria-label=${p?.name ?? (i === b.foe ? foe.enemy.name : 'Square ' + i)}
-          ?disabled=${j >= 0 ? b.used[j] || !r.party[j]!.hp : !near || i === b.foe}
-          aria-pressed=${j === r.active} @click=${() => (j >= 0 ? send(this, 'hero-pick', j) : send(this, 'battle-step', i))}>
-          ${i === b.foe ? html`<creature-portrait .creature=${foe.enemy}></creature-portrait>` : p ? html`<span>${p.name.slice(0, 3)}<br>${r.party[j]!.hp}</span>` : near ? '＋' : '·'}</button>`
-    })}</div>`
   }
 }
 export function defineElements() {

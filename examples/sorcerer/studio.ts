@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, svg } from 'lit'
 import { Desktop } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
@@ -38,6 +38,52 @@ const keys: Record<string, Move> = {
   x: 'next',
 }
 const available = new Set<never>()
+
+// A fixed card like the map. Only the enamel lance turns with the party.
+const compassRose = html`<svg aria-hidden="true" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="helm-brass" x2=".68" y2="1">
+      <stop stop-color="#683a16"/><stop offset=".24" stop-color="#ffe8a6"/>
+      <stop offset=".42" stop-color="#a76728"/><stop offset=".65" stop-color="#e5b669"/>
+      <stop offset=".82" stop-color="#542c11"/><stop offset="1" stop-color="#f1ca86"/>
+    </linearGradient>
+    <radialGradient id="helm-ink" cx=".43" cy=".4" r=".6">
+      <stop stop-color="#21534e"/><stop offset=".68" stop-color="#102425"/><stop offset="1" stop-color="#070d10"/>
+    </radialGradient>
+    <radialGradient id="helm-stone" cx=".3" cy=".23" r=".74">
+      <stop stop-color="#fffbd1"/><stop offset=".36" stop-color="#77f3cb"/><stop offset="1" stop-color="#0c504d"/>
+    </radialGradient>
+  </defs>
+  <circle cx="60" cy="60" r="58" fill="url(#helm-brass)" stroke="#241307" stroke-width="2"/>
+  <circle cx="60" cy="60" r="54" fill="none" stroke="#5f3714"/>
+  <circle cx="60" cy="60" r="50" fill="url(#helm-ink)" stroke="#2e1b0d" stroke-width="3"/>
+  <circle cx="60" cy="60" r="48" fill="none" stroke="#e4b663"/>
+  <circle cx="60" cy="60" r="29" fill="none" stroke="#e9c583" stroke-opacity=".45"/>
+  <g stroke="#e9c583" stroke-width="1.3">
+    ${Array.from({ length: 48 }, (_, i) => svg`<path transform=${'rotate(' + i * 7.5 + ' 60 60)'} d=${i % 3 ? 'M60 13v3' : 'M60 13v6'}/>`)}
+  </g>
+  ${directions.map(
+    (_, i) => svg`<g transform=${'rotate(' + (45 + i * 90) + ' 60 60)'}>
+    <path d="M60 23L68 60H52Z" fill="#8b622e" stroke="#e4c084"/>
+    <path d="M60 23V60H52Z" fill="#ffe6ad"/>
+    <circle cx="60" cy="5" r="3" fill="url(#helm-brass)" stroke="#3b210f"/>
+    <path d="M58 6L62 4" stroke="#311708" stroke-width="1.5"/>
+  </g>`,
+  )}
+  <g fill="#ffedbb" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="16">
+    <text x="60" y="31">N</text><text x="95" y="65">E</text>
+    <text x="60" y="101">S</text><text x="25" y="65">W</text>
+  </g>
+  <g class="needle">
+    <path d="M60 33L71 64L60 60L49 64Z M60 84L54 65L60 63L66 65Z" fill="#188880" stroke="#110d09" stroke-width="4"/>
+    <path d="M60 33L71 64L60 60L49 64Z" fill="#178d83" stroke="#ceffdb" stroke-width="1.6"/>
+    <path d="M60 33V60L49 64Z" fill="#a1ffda"/>
+    <path d="M60 84L54 65L60 63L66 65Z" fill="url(#helm-brass)" stroke="#ffda83"/>
+  </g>
+  <circle cx="60" cy="60" r="8" fill="url(#helm-brass)" stroke="#191007"/>
+  <circle cx="60" cy="60" r="5" fill="url(#helm-stone)" stroke="#342013"/>
+</svg>`
+
 const badge = {
   glass:
     'data:image/svg+xml,' +
@@ -61,6 +107,7 @@ export class SorcererDesktop extends LitElement {
   private renderer = 'Starting'
   private storageWarning = ''
   private lastDiscussion = -1
+  private quarterTurns = 0
   private revoke: (() => void) | undefined
   private publish = false
   constructor(options: Options = {}) {
@@ -90,6 +137,9 @@ export class SorcererDesktop extends LitElement {
   }
   private changed = () => {
     const { w, r } = this.workshop
+    // Cross north by a quarter turn, including on undo and redo.
+    const difference = r.d - (((this.quarterTurns % 4) + 4) % 4)
+    this.quarterTurns += difference > 2 ? difference - 4 : difference < -2 ? difference + 4 : difference
     if (this.signature !== JSON.stringify(w.enemies.map(e => e.name))) {
       const old = this.desktop
       this.desktop = this.makeDesktop()
@@ -115,6 +165,7 @@ export class SorcererDesktop extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
+    this.quarterTurns = this.workshop.r.d
     if (this.publish) this.enableWebMCP()
     this.project.addEventListener('change', this.changed)
     this.addEventListener('keydown', this.key)
@@ -187,16 +238,33 @@ export class SorcererDesktop extends LitElement {
     e.preventDefault()
   }
   private step(m: Move, glyph: Icon, label: string, key: string) {
-    return html`<button title=${label + ' · ' + key} aria-label=${label} @click=${() => this.move(m)}>${icon(glyph, 18)}<kbd>${key}</kbd></button>`
+    return html`<button class="step" title=${label + ' · ' + key} aria-label=${label} @click=${() => this.move(m)}>
+      ${icon(glyph, 18)}<kbd>${key}</kbd><small>${label}</small></button>`
+  }
+  private roster() {
+    const { w, r } = this.workshop
+    return html`<div class="partybar" role="group" aria-label="Choose active hero">${w.heroes.map((v, i) => {
+      const { hp, mana } = r.party[i]!
+      return html`<button aria-pressed=${i === r.active} ?disabled=${!hp}
+        title=${v.name + ' · ' + v.role + ' · ' + hp + '/' + v.hp + ' HP · ' + mana + '/' + v.mana + ' MP'}
+        @click=${() => this.project.choose(i)}>
+        <span>${v.name}</span>
+        <small>${hp} HP<progress aria-hidden="true" value=${hp} max=${v.hp}></progress></small>
+        <small class="mana">${mana} MP<progress aria-hidden="true" value=${mana} max=${Math.max(1, v.mana)}></progress></small>
+      </button>`
+    })}</div>`
   }
   protected override render() {
     const { w, r } = this.workshop,
       h = r.party[r.active]!,
       spell = w.spells[h.spell]!,
       f = w.floors[r.z]!,
-      foe = target(w, r, 4)
+      foe = target(w, r, 4),
+      foeHealth = foe ? Math.max(0, foe.enemy.hp - r.wounds[r.z]![foe.index]!) : 0
     const end = r.won || !alive(r),
-      pending = r.discussion >= 0 ? 'discussion' : r.battle ? 'tactics' : ''
+      pending = r.discussion >= 0 ? 'discussion' : r.battle ? 'tactics' : '',
+      column = (r.p % f.width) + 1,
+      row = Math.floor(r.p / f.width) + 1
     return html`<sorcerer-view tabindex="0" .book=${this.project.state} @pointerdown=${(e: Event) => (e.currentTarget as HTMLElement).focus()}
       @renderer-ready=${(e: CustomEvent<{ mode: string }>) => {
         this.renderer = e.detail.mode
@@ -221,17 +289,34 @@ export class SorcererDesktop extends LitElement {
     <button class="optional" title="Field Guide · G" aria-label="Field Guide" @click=${() => this.open('guide')}>${icon('keys', 18)}</button>
     </nav>
     <div class="hud"><small>Depth ${r.z + 1} · ${w.name}</small><strong>${f.name}</strong></div>
-    <div class="compass"><span>✧ ${directions[r.d]} ✧</span><small>${(r.p % f.width) + 1} / ${Math.floor(r.p / f.width) + 1}</small></div>
-    ${foe ? html`<div class="aim">${foe.enemy.name}<progress value=${foe.enemy.hp - r.wounds[r.z]![foe.index]!} max=${foe.enemy.hp}></progress><small>${foe.distance} ${foe.distance === 1 ? 'step' : 'steps'}</small></div>` : nothing}
-    <div class="partybar">${w.heroes.map(
-      (
-        v,
-        i,
-      ) => html`<button aria-pressed=${i === r.active} ?disabled=${!r.party[i]!.hp} @click=${() => this.project.choose(i)}>
-    ${v.name}<small>${r.party[i]!.hp} HP · ${r.party[i]!.mana} MP</small><progress value=${r.party[i]!.hp} max=${v.hp}></progress></button>`,
-    )}</div>
+    <div class="compass" role="img" aria-label=${'Facing ' + directions[r.d] + ', column ' + column + ', row ' + row}
+      style=${'--bearing:' + this.quarterTurns * 90 + 'deg;--travel:' + w.stride * 3 + 'ms'}>
+      <div><span>${directions[r.d]}</span><small>${column} / ${row}</small></div>
+      ${compassRose}
+    </div>
+    ${
+      foe
+        ? html`<div class="aim"><span>${foe.enemy.name}</span>
+      <progress aria-label="Enemy health" value=${foeHealth} max=${foe.enemy.hp}></progress>
+      <small>${foeHealth} HP · ${foe.distance} ${foe.distance === 1 ? 'step' : 'steps'}</small></div>`
+        : nothing
+    }
+    <div class="notice">
+      <div>
+        ${
+          r.key
+            ? html`<svg role="img" aria-label="Brass key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="7" cy="7" r="5"/><path d="M11 11L22 22M16 16L19 13M19 19L22 16"/></svg>`
+            : nothing
+        }
+        <relic-icon kind="gold"></relic-icon>${r.gold} gold · Turn ${r.turn}
+      </div>
+      <small class=${this.storageWarning ? 'warning' : ''}>${this.storageWarning || this.renderer}</small>
+    </div>
+    <div class="deck">
     <div class="story" role="status">${end ? html`<b>${r.won ? 'Relic recovered' : 'Company fallen'}</b>` : nothing}${r.log[0]}</div>
-    <div class="actionbar">
+    ${this.roster()}
+    <div class="actionbar" role="group" aria-label="Travel and combat">
     ${
       end
         ? html`<button @click=${() => this.project.restart()}>New expedition</button>`
@@ -242,11 +327,13 @@ export class SorcererDesktop extends LitElement {
       ${this.step('back', 'down', 'Back', 'S')}
       ${this.step('west', 'left', 'Strafe left', 'Q')}
       <button class="primary" title="Use or strike · Space" @click=${() => this.move('use')}>${foe?.distance === 1 ? 'Strike' : ['up', 'down'].includes(at(w, r).kind) ? 'Stairs' : 'Use'}<kbd>Space</kbd></button>
-      <button title=${spell.name + ' · C'} aria-label="Cast" @click=${() => this.move('cast')}><relic-icon kind=${spell.effect} .pixels=${spell.pixels}></relic-icon><span>${spell.name}</span><kbd>C</kbd></button>
+      <button class="spell" title=${spell.name + ' · ' + spell.cost + ' MP · C'} aria-label="Cast" @click=${() => this.move('cast')}>
+        <relic-icon kind=${spell.effect} .pixels=${spell.pixels}></relic-icon>
+        <span>${spell.name}</span><span class="compact">Cast</span><kbd>C</kbd></button>
       ${this.step('east', 'right', 'Strafe right', 'E')}`
     }
     </div>
-    <div class="notice">${r.key ? '⚿　' : ''}${r.gold} gold · Turn ${r.turn}<small>${this.storageWarning || this.renderer}</small></div>
+    </div>
     ${this.desktop.windows(this.hiddenWindows)}`
   }
 }

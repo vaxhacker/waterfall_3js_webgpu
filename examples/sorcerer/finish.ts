@@ -78,10 +78,12 @@ desktop-window [slot=wordmark] svg{color:#f8ce7d;flex:none}
 .sheet .row>relic-icon{flex:0 0 48px;--icon-size:43px;padding:3px;box-shadow:inset 0 0 9px #0007,0 0 0 1px #a17b46;background:#1b110c;border-radius:5px}
 .sheet .entry>span{flex:1;text-align:left;min-width:0}
 .sheet .entry>span::first-line{color:#ffe6ae;font:18px Georgia,serif}
-.sheet .spell-list{display:grid;gap:7px}
-.sheet .spell-list .entry{padding:10px;--icon-size:39px}
-.sheet .spell-list .entry[aria-pressed=true]{background:linear-gradient(120deg,#452249,#201320);box-shadow:inset 3px 0 #ebacff,inset 0 0 20px #bb65ce2b,0 2px #140813}
-.sheet .spell-list .entry[aria-pressed=true] relic-icon{filter:drop-shadow(0 0 5px #f4a4ff66)}
+.sheet .rehearsal{display:grid;gap:10px;min-width:0;padding:14px 12px;
+  border:3px double #ac844d;background:var(--grain,none),linear-gradient(115deg,#301817,#140f0e);
+  box-shadow:inset 0 1px 9px #0009,0 2px 5px #09070680}
+.sheet .rehearsal>strong{color:#ffcf8f;text-align:center;font-variant:small-caps;letter-spacing:.06em;font-size:19px}
+.sheet .rehearsal button{padding-inline:6px}
+.sheet .orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .sheet .entry:not(button){background:#0e0c1877;border-block:1px solid #97724392;padding:7px 8px}
 .sheet label::first-letter{text-transform:uppercase}
 .sheet .pair,.plan,.tools,.meters{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}

@@ -3,11 +3,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SorcererSimulator · Component example</title>
 <style>
-body{margin:0 auto;max-width:1060px;padding:22px;color:#f1e5cc;background:radial-gradient(at 50% 0,#3d2a1c,#100e0b 74%);font:15px/1.4 system-ui,sans-serif}
+body{margin:0 auto;max-width:1100px;padding:clamp(8px,2vw,22px);color:#f1e5cc;background:radial-gradient(at 50% 0,#3d2a1c,#100e0b 74%);font:15px/1.4 system-ui,sans-serif}
 h1,h2{font:normal 26px Georgia,serif;color:#ffda99;margin:8px 0 15px}
 h1{font-size:34px}
-main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
-section{background:linear-gradient(135deg,#413123,#1b1714);padding:18px;border:3px double #b88b50;box-shadow:0 6px 12px #070604;--enamel:#335f5c;--jewel:#c3ffe5;min-width:0}
+main{display:grid;align-items:start;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+section{overflow-wrap:anywhere;background:linear-gradient(135deg,#413123,#1b1714);padding:18px;border:3px double #b88b50;box-shadow:0 6px 12px #070604;--enamel:#335f5c;--jewel:#c3ffe5;min-width:0}
 sorcerer-view{height:300px} .lab{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;margin-top:14px}guild-plate{margin-bottom:12px}
 button{background:linear-gradient(#6e5136,#281b11);border:1px solid #bc9657;color:inherit;font:inherit;padding:9px 13px;cursor:pointer}
 nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
@@ -15,11 +15,17 @@ nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #icons a{background:#0b1220;border:1px solid #4d5a70;padding:10px;display:grid;gap:5px;justify-items:center;color:inherit;--icon-size:42px;text-decoration:none}
 #icons a:hover{border-color:#f7bb63}
 output{color:#ffd498;display:block;margin:10px 0}
+section:has(rune-grimoire),section:has(icon-painter){--enamel:#673780;--jewel:#edc7ff;background:linear-gradient(130deg,#3c273a,#1d131e)}
+section:has(realm-council),section:has(vault-atlas){background:linear-gradient(130deg,#1e4037,#181a15)}
+section:has(party-roster){background:linear-gradient(130deg,#24394b,#181921)}
+button:enabled:hover{border-color:#ffdd8e;color:#ffe0a9}
+button:disabled{opacity:.65;cursor:default}
+@media(max-width:420px){section{padding:10px}h1{font-size:26px}}
 @media(max-width:810px){main{grid-template-columns:1fr}}
 </style>
 </head><body>
 <h1>SorcererSimulator · Lit components</h1>
-<p>These elements share one Project. Change the creature’s aura to see it in the hall. Pick a hero to change who receives the next item.</p>
+<p>These elements share one Project. Change the creature’s aura to see it in the hall. Pick a hero to change whose spells and equipment you see. Try a policy and watch the map, or turn the forecast dial to look ahead without spending a turn.</p>
 <main>
 <section><h2>Dungeon view</h2>
 <guild-plate device="light" left="Stone" reading="Basalt" right="Level" result="1"></guild-plate><sorcerer-view></sorcerer-view>
@@ -29,14 +35,21 @@ output{color:#ffd498;display:block;margin:10px 0}
 </section>
 <section><h2>Creature editor</h2><creature-editor></creature-editor></section>
 <section><h2>Inventory</h2><output></output><inventory-panel></inventory-panel></section>
-<section><h2>Plan</h2><dungeon-grid></dungeon-grid></section>
+<section><h2>Spellbook</h2><rune-grimoire></rune-grimoire></section>
+<section><h2>Survey map</h2><vault-atlas></vault-atlas></section>
+<section><h2>Dominion</h2><realm-council></realm-council></section>
 <section><h2>Saltsteel icon</h2><icon-painter kind="blade"></icon-painter></section>
 <section><h2>Pixel icons</h2><p>Select an icon to download its SVG.</p><div id="icons"></div></section>
+<section><h2>Dungeon plan</h2><dungeon-grid></dungeon-grid></section>
+<section><h2>Turn history</h2><turn-ledger></turn-ledger></section>
 </main>
 <script type="module">
-import { iconKinds, iconSvg, Project, defineCreatureEditor, defineInventory, transfer } from './Sorcerer.js'
+import { iconKinds, iconSvg, Project, defineCreatureEditor, defineInventory, transfer, defineAtlas, defineGrimoire, defineDominion, govern } from './Sorcerer.js'
 defineCreatureEditor()
 defineInventory()
+defineAtlas()
+defineDominion()
+defineGrimoire()
 const p = new Project()
 const find = selector => document.querySelector(selector)
 const editor = find('creature-editor')
@@ -60,13 +73,19 @@ function present() {
   light.value=find('brass-meter').value=p.state.world.floors[0].light
   find('guild-plate').reading=p.state.world.floors[0].palette
   painter.pixels = p.state.world.items[0].pixels
-  for (const el of document.querySelectorAll('sorcerer-view,party-roster,dungeon-grid,inventory-panel')) el.book = p.state
+  for (const el of document.querySelectorAll('sorcerer-view,party-roster,dungeon-grid,inventory-panel,vault-atlas,realm-council,rune-grimoire')) el.book = p.state
+  find('turn-ledger').lines = p.state.run.log
+  find('#undo').disabled = !p.canUndo
+  find('#redo').disabled = !p.canRedo
   editor.creature = p.state.world.enemies[0]
   find('output').textContent = p.state.run.log[0]
 }
 p.addEventListener('change',present)
 editor.addEventListener('creature-change',e=>p.edit(b=>{b.world.enemies[0]=e.detail},e.group))
 find('party-roster').addEventListener('hero-pick',e=>p.choose(e.detail))
+find('rune-grimoire').addEventListener('prepare-spell',e=>p.edit(({run})=>{run.party[run.active].spell=e.detail}))
+find('rune-grimoire').addEventListener('cast-spell',()=>p.move('cast'))
+find('realm-council').addEventListener('policy-pick',e=>p.edit(b=>govern(b.world,b.run,e.detail)))
 find('inventory-panel').addEventListener('transfer',e=>{
   try { p.edit(b=>transfer(b.world,b.run,e.detail.op,e.detail.i)) }
   catch(error){find('output').textContent=error.message}

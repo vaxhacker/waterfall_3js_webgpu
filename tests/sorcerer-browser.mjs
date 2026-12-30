@@ -121,6 +121,75 @@ try {
 		await exact.press("Enter");
 		assert.equal(await light(), 77);
 		await close("light");
+		// Every instrument can be inspected without changing a save.
+		const save = () => page.evaluate(() => window.sorcerer.project.save());
+		const undo = () => page.evaluate(() => window.sorcerer.project.undo());
+		const initial = await save();
+		await open("map");
+		const chart = page.locator("vault-atlas");
+		await click("Set pin");
+		const fog = chart.locator(".fog").first();
+		assert.match(await fog.getAttribute("title"), /Unexplored/);
+		await fog.click();
+		await click("Find pin");
+		assert.equal(
+			await chart.locator("[data-pin]").getAttribute("aria-selected"),
+			"true",
+		);
+		await chart.locator("input[type=range]").last().press("ArrowRight");
+		await shot("map");
+		await close("map");
+		await open("realm");
+		await page.locator("realm-council input[type=range]").press("End");
+		await shot("dominion");
+		assert.equal(await save(), initial);
+		await page.locator("realm-council [data-policy=settle]").click();
+		assert.equal((await state()).gold, 2);
+		await undo();
+		await close("realm");
+		await open("party");
+		await page.locator("party-roster button").nth(1).click();
+		assert.equal((await state()).active, 1);
+		await shot("party");
+		await undo();
+		await close("party");
+		await open("spellbook");
+		await page.locator("rune-grimoire .entry").nth(2).click();
+		assert.equal((await state()).party[0].spell, 2);
+		await shot("spellbook");
+		await undo();
+		await click("Cast prepared spell");
+		assert.equal((await state()).turn, 1);
+		await undo();
+		await close("spellbook");
+		await open("tactics");
+		await page
+			.locator("#desktop-tactics input[type=range]")
+			.press("ArrowRight");
+		await click("Practice battle");
+		const practice = page.locator("#desktop-tactics battle-grid");
+		assert.equal(await practice.locator(".field button").count(), 42);
+		const step = practice.locator(".field button").nth(24);
+		if (mobile) await step.tap();
+		else await step.click();
+		assert.equal(
+			await practice.evaluate((el) => el.book.run.battle.positions[0]),
+			24,
+		);
+		await click("Undo test");
+		assert.equal(
+			await practice.evaluate((el) => el.book.run.battle.positions[0]),
+			31,
+		);
+		await click("End test");
+		await close("tactics");
+		await open("discussion");
+		await click("Rehearse discussion");
+		await page.locator("discussion-card button").first().click();
+		await page.getByText("Test complete", { exact: true }).waitFor();
+		await click("End test");
+		await close("discussion");
+		assert.equal(await save(), initial);
 		await click("Inventory");
 		await page.locator("inventory-panel").waitFor();
 		await shot("inventory");
@@ -136,6 +205,14 @@ try {
 		const design = () =>
 			page.evaluate(() => window.sorcerer.project.state.world.items[0].pixels);
 		assert.equal((await design())[0], "g");
+		const drawn = await design();
+		await click("Reflect");
+		assert.equal((await design())[13], "g");
+		await click("Spin");
+		assert.equal((await design())[195], "g");
+		await undo();
+		await undo();
+		assert.equal(await design(), drawn);
 		await click("Restore");
 		assert.equal(await design(), undefined);
 		await close("icons");
