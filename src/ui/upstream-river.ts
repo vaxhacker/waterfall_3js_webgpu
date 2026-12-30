@@ -13,6 +13,7 @@ import '@waterfallsim/studio/ui/river-block'
 import { previewPicture } from '@waterfallsim/studio/ui/preview-picture'
 import cutaway from './samples/river.inline.webp'
 import '@waterfallsim/studio/ui/river-seal'
+import { olderPicker, waterwayLayouts } from '@waterfallsim/studio/ui/older-layouts'
 import { channelStyle } from '@waterfallsim/studio/ui/water-style'
 import stylePicker from './styles/water-style.css'
 import styles from './styles/upstream-river.css'
@@ -36,6 +37,7 @@ const text = (s: Settings, key: Parameter) => {
 /** The river that feeds the falls, as a plate from the Waterfall Co. field catalog.
  * It has no state of its own. Every stop, ruler and figure is an ordinary edit. */
 export class UpstreamRiver extends SettingsPanel {
+  private readonly older = waterwayLayouts()
   declare preview?: boolean
   static override properties = { preview: { type: Boolean }, live: { attribute: false } }
   static override styles = [...super.styles, stylePicker, styles]
@@ -148,6 +150,9 @@ export class UpstreamRiver extends SettingsPanel {
       <footer class=${this.settings.riverLinked ? 'shared' : 'own'}>${this.settings.riverLinked
         ? html`<span>Feed ${this.exact('riverSpeed', 'Feed', s)}</span><em>Shared</em>${abroad.map(([key, label]) => this.away(key, label, text(s, key)))}`
         : water.map(([key, label]) => html`<span>${label} ${this.exact(key, label, s)}</span>`)}</footer>
+      ${this.preview ? nothing : olderPicker('Waterway',
+        'Layouts set the channel, the entrance and the place together. Presets set the channel and entrance styles.',
+        this.older, change => this.tune(change(this.settings)))}
     </article>`
   }
 }

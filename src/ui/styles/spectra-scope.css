@@ -262,6 +262,8 @@ dd b {
   color: var(--left);
 }
 
+.older { max-width: 380px; padding: 0 0 12px; }
+.older::after { bottom: 28px; }
 @container (width < 830px) {
   dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -387,7 +389,7 @@ dd b {
 
 /* A host can use a second, non-interactive instance as a live desktop. */
 :host([projection]) { pointer-events: none; }
-:host([projection]) :is(header, footer, .controls, .legend) { display: none; }
+:host([projection]) :is(header, footer, .controls, .legend, .older) { display: none; }
 :host([projection]) :is(article, .screen, .trace) {
   height: 100%;
   padding: 0;

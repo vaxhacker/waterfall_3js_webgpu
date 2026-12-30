@@ -40,6 +40,15 @@ export class SpectraDisplay {
 
   end() { this.drag.end() }
 
+  /** Values from elsewhere land on the nearest step of each dial. */
+  recall(display: Partial<Display>) {
+    for (const [id, value] of Object.entries(display) as [Dial, number][]) {
+      const [, , min, max, step] = dials[id]
+      const snapped = min + Math.round((Math.min(max, Math.max(min, value)) - min) / step) * step
+      this.values[id] = Number(Math.min(max, snapped).toFixed(3))
+    }
+  }
+
   render(view: SpectraView, repaint: () => void) {
     return html`<div class="dials" role="group" aria-label="Display">
       ${repeat(controls(view), id => id, id => {
