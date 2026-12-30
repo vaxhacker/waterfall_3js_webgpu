@@ -1,15 +1,15 @@
-import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
 /**
  * The sandstone shore of the Lake cliff formation: its settings, its shape and
  * the numbers its shader reads.
  */
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
-import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/coastal-water'
 import { rockNoise, rockOut, type RockProfile } from '@waterfallsim/studio/scene/rock-profile'
 import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from '@waterfallsim/studio/scene/river-line'
 import { slideFront, slides, slideTop } from '@waterfallsim/studio/scene/rock-slide'
 import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+export { coastalWater, hasLakeCliff, lakeLand, oceanAmplitude } from '@waterfallsim/studio/scene/coastal-water'
 
 /** The sandstone shore of the Lake cliff formation. No other formation reads
  * these, so they can hold a finished cliff instead of zeros. */
@@ -41,10 +41,6 @@ export const cliffSettings = settingGroup({
   ground: shoreTerrain,
   words: 'sandstone lake shore headland',
 })
-
-export const hasLakeCliff = (s: Pick<Settings, 'region'>) => s.region === 'Lake cliff'
-/** False where a city or a machine has taken the land away. */
-export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
 
 // Append these as their own group. Saved links already address the groups
 // that follow the original cliff controls by position.
@@ -79,10 +75,6 @@ export const cliffSurfaceSettings = settingGroup({
 
 /** The mesh and its ice ledges depend on these. Grain, stripes and lichen can change live. */
 export const lakeCliffTerrain = [...shoreTerrain, ...surfaceTerrain] as const
-
-/** A hard floor has its own water thickness, including dry cells. */
-export const coastalWater = (s: Settings) => !s.hardFloor && lakeLand(s) && sceneBase(s) === 'landscape'
-export const oceanAmplitude = (s: Settings) => s.oceanSwell && coastalWater(s) ? s.oceanSwell : 0
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
