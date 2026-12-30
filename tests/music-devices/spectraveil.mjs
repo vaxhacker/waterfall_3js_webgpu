@@ -71,11 +71,12 @@ assert.deepEqual(render(JSON.parse(JSON.stringify(draft)), []), start)
 assert(difference(start.left, render({ ...draft, seed: 484 }, []).left) > 0.01)
 assert.deepEqual(render({ play: 1 }), render({ play: 2 }))
 assert.equal(energy(render({ play: 0 }, []).left), 0)
-assert.equal(energy(render({ input: 1 }, [hit()], { channel: 2 }).left), 0)
+// The strip decides which notes arrive. The device plays whatever it is given.
+assert(!device.dials.some(d => d.key === 'input' || /channel/i.test(d.label) && d.key !== 'play'))
+for (const channel of [1, 2, 16]) assert(energy(render({}, [hit()], { channel }).left) > 0.01)
 assert.equal(energy(render({ mute: 1 }).left), 0)
 assert.equal(energy(render({ low: 70 }).left), 0)
 assert.equal(energy(render({ high: 68 }).left), 0)
-assert(energy(render({ input: 16 }, [hit()], { channel: 16 }).left) > 0.01)
 
 const dry = {
   levelA: 0, levelB: 0, stringA: 0, stringB: 0, echo: 0, room: 0,

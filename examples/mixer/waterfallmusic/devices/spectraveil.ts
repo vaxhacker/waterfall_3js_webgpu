@@ -59,7 +59,6 @@ const dials: Dial[] = [
   dial('filterFm', 'Filter FM', 9),
   choose('mode', 'Filter', 0, ['Low pass', 'Band pass', 'High pass', 'Notch']),
   dial('contour', 'Filter sweep', 29, -100),
-  dial('input', 'MIDI channel · 0 any', 0, 0, 16, ''),
   choose('mute', 'Sound', 0, ['On', 'Mute']),
   dial('low', 'Lowest note', 0, 0, 127, ''),
   dial('high', 'Highest note', 127, 0, 127, ''),
@@ -108,7 +107,7 @@ function random(seed: number) {
 }
 
 function keys(p: Patch, s: Score): Hit[] {
-  if (p.mute || (p.input && p.input !== s.channel)) return []
+  if (p.mute) return []
   const allow = (h: Hit) => h.note >= p.low! && h.note <= p.high! && h.velocity > 0 && h.length > 0
   if (s.notes.length || !p.play) return s.notes.slice(0, 512).filter(allow)
   const lead = { at: 0, note: p.keyNote!, length: s.length, velocity: 101 }
@@ -562,7 +561,7 @@ const pages: [string, string[]][] = [
   ['Tables', ['coarseA', 'fineA', 'brightA', 'fmA', 'scanA', 'coarseB', 'fineB', 'brightB', 'fmB', 'scanB']],
   ['Strings', ['strike', 'damping', 'wireTune', 'attack', 'tail', 'glide']],
   ['Filter', ['mode', 'cutoff', 'resonance', 'filterFm', 'contour']],
-  ['Notes', ['input', 'mute', 'low', 'high', 'priority', 'legato', 'bendRange']],
+  ['Notes', ['mute', 'low', 'high', 'priority', 'legato', 'bendRange']],
   ['Stream', ['play', 'keyNote', 'scale', 'step', 'chance', 'reach', 'gate', 'seed']],
   ['Motion', ['waveRate', 'wavePhase', 'echoRate', 'echoPhase', 'roomRate', 'roomPhase']],
   ['Echo', ['sync', 'time', 'beat', 'grain', 'pong', 'drift', 'feedback', 'highpass', 'lowpass']],
@@ -583,12 +582,11 @@ function rotary({ html, patch: p, change }: Face, key: string) {
   const v = p[key]!
   const name = 'Spectra Veil ' + d.label
   const update = (e: Event) => change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })
-  const label = key === 'input' ? 'MIDI channel' : d.label
   const color = key.endsWith('B') || key.startsWith('room') || key === 'diffuse' ? '#e2bfff' : '#8effe5'
   const percent = clamp((v - d.min) / (d.max - d.min))
-  const text = !v && key === 'input' ? 'Any' : String(Number(v.toFixed(4))) + (d.unit || '')
+  const text = String(Number(v.toFixed(4))) + (d.unit || '')
   return html`<label class="sv-dial" style=${`--sv-color:${color};--sv-angle:${percent * 270 - 135}deg`}>
-    <span>${label}</span>
+    <span>${d.label}</span>
     ${
       d.choices
         ? html`<select aria-label=${name} @change=${update}>
