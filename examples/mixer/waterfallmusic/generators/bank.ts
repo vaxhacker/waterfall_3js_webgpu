@@ -1,6 +1,9 @@
+import { generator as catchwater } from '@waterfallmusic/sdk/generators/catchwater'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
-export const generators: Record<string, Generator> = {}
+export const generators: Record<string, Generator> = {
+  catchwater,
+}
 
 export type GeneratorId = string
 export type GeneratorState = {
