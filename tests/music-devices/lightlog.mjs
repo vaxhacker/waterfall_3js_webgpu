@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-const name = process.argv[1].split("/").pop().split(".")[0];
+const name = new URL(import.meta.url).pathname.split("/").pop().split(".")[0];
 const { device: d } = await import(
 	pathToFileURL(
 		process.cwd() + "/examples/mixer/waterfallmusic/devices/" + name + ".ts",
