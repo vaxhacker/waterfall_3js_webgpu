@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+
+// Exercise a channel with two tracks and an independent neighbour. The
+// first attack has the longest gate, so release order reverses the chord.
+export function checkRack(StepSequence) {
+  const score = new StepSequence()
+  score.clock(137, 8)
+  score.setTrack(6, { channel: 4 })
+  score.setStep(4, 1, { note: 53, velocity: 84, gate: 81 })
+  score.setStep(6, 1, { note: 54, velocity: 97, gate: 21 })
+  score.setStep(5, 1, { note: 53, velocity: 70, gate: 96 })
+  const edit = event => score.editChain(4, event)
+  const pitches = n => score.score(n).notes.map(note => note.note)
+  edit({ add: 'pitch' })
+  edit({ add: 'range' })
+  edit({ set: { semitones: 7, lowNote: 60, highNote: 60 } })
+  assert.deepEqual(pitches(4), [60])
+  assert.deepEqual(pitches(5), [53])
+  edit({ move: 'range', to: 0 })
+  assert.deepEqual(pitches(4), [])
+  edit({ bypass: 'range', off: true })
+  assert.deepEqual(pitches(4), [60, 61])
+  assert.deepEqual(score.messages().filter(e => e.bytes[0] === 0x83).map(e => e.bytes[1]), [61, 60])
+}
+
+// Each installed device supplies a focused run with its own assertions.
+export const deviceChecks = {
+  cleave: () => import('./cleave.mjs'),
+  stairwell: () => import('./stairwell.mjs'),
+  frostmill: () => import('./frostmill.mjs'),
+  soundings: () => import('./soundings.mjs'),
+  mossgrid: () => import('./mossgrid.mjs'),
+  rainweir: () => import('./rainweir.mjs'),
+  glassfin: () => import('./glassfin.mjs'),
+}
