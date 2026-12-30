@@ -41,7 +41,8 @@
 		"./generators/splitcurrent": "./waterfallmusic/generators/splitcurrent.ts",
 		"./generators/forklight": "./waterfallmusic/generators/forklight.ts",
 		"./generators/floodgate": "./waterfallmusic/generators/floodgate.ts",
-		"./generators/springheads": "./waterfallmusic/generators/springheads.ts"
+		"./generators/springheads": "./waterfallmusic/generators/springheads.ts",
+		"./generators/onedrop": "./waterfallmusic/generators/onedrop.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -92,7 +93,8 @@
 		"waterfallmusic/generators/splitcurrent.ts",
 		"waterfallmusic/generators/forklight.ts",
 		"waterfallmusic/generators/floodgate.ts",
-		"waterfallmusic/generators/springheads.ts"
+		"waterfallmusic/generators/springheads.ts",
+		"waterfallmusic/generators/onedrop.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
