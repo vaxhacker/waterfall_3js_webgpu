@@ -21,7 +21,9 @@ export function capturePointer(element: HTMLElement, id: number) {
  * entry. Do that first, so the drag starts from the typed number. */
 function leaveField(event: Event) {
   for (const node of event.composedPath()) {
-    const field = (node as Partial<ShadowRoot>).activeElement
+    let field = (node as Partial<ShadowRoot>).activeElement
+    // The field may be in another window of the desktop, with a root of its own.
+    while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement
     if (field?.matches('input[type="number"]')) (field as HTMLElement).blur()
   }
 }

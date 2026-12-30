@@ -929,12 +929,19 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
     assert.equal(book.saved.design.grout, 8, rotary ? 'dial' : 'slider')
     book.undo()
     assert.equal(book.design.grout, 6)
-    // The same from the field of another control.
+    // The same from the field of another control, in another window.
     typing(45, 'shade')
+    root.activeElement = { shadowRoot: { activeElement: root.activeElement }, matches: () => false }
     press.handleEvent(pointer)
     control.adjust('grout', 7)
     control.end(pointer)
     assert.deepEqual([book.saved.design.shade, book.saved.design.grout], [45, 7])
+    // A number typed while the thumb is held still ends the drag.
+    press.handleEvent(pointer)
+    type(4)
+    control.adjust('grout', 8)
+    control.end(pointer)
+    assert.deepEqual([book.saved.design.grout, book.previewing], [4, false])
     // A second finger leaves the field alone, and so does a press on the field itself.
     typing(9)
     press.handleEvent({ ...pointer, isPrimary: false })
