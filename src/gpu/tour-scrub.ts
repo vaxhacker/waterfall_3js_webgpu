@@ -153,7 +153,7 @@ export class TourScrub {
     // A cut may be crossed repeatedly in either direction. Set both clocks
     // explicitly and never promote or tear down the user's renderer.
     if (frame && !frame.complete) stage.transition(frame.swap ? { ...frame, swap: false } : frame, partner)
-    positionShot(stage, this.path, cue, base, offset, frame)
+    positionShot(stage, this.path, cue, base, offset, frame, sample.previous)
     const live = renderSettings(settings, stage.sim)
     renderer.syncTerrain(live, stage.sim, fieldKey(live) === fieldKey(settings) ? primary : undefined)
     const path = savedPath(cue.scene)

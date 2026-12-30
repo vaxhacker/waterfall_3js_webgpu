@@ -1242,12 +1242,13 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.lab.clear()
     if (offset !== undefined) {
       const cue = player.current
-      positionShot(this.lab.stage, this.shotPath, cue, target, offset)
+      const previous = player.tour.cues[position - 1]
+      positionShot(this.lab.stage, this.shotPath, cue, target, offset, undefined, previous)
       const next = player.next
       if (next && offset >= cue.hold) {
         // Compile the destination while both cameras load. Only the join
         // needs to wait for them, at the exact offset the editor requested.
-        this.pendingShot = { cue, target, offset }
+        this.pendingShot = { cue, target, offset, previous }
         void landscapes.shaders(this.planned(next))
       }
     }
@@ -1590,7 +1591,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
-  private pendingShot: { cue: Cue; target: Settings; offset: number } | undefined
+  private pendingShot: { cue: Cue; target: Settings; offset: number; previous: Cue | undefined } | undefined
   /** Time of the tour that has passed for its transition while that still waits. */
   private owed = 0
   /** Ask for all that the next scene is drawn with. This waits for it, and is
@@ -1920,7 +1921,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const frame = this.stepTour(shot ? 0 : dt, !!shot, cameraPending)
     if (frame && shot && this.pendingShot === shot) {
       this.pendingShot = undefined
-      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame)
+      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame, shot.previous)
       this.lab.invalidate()
     }
     // Also sample after a paused seek. Output, recording and Program share this pass.

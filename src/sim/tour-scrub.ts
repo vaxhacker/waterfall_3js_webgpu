@@ -4,6 +4,7 @@ import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { ShotPath } from '@waterfallsim/studio/scene/shot'
 import { isBlend, SlideTrack, type SlideFrame } from '@waterfallsim/studio/scene/slides'
+import { transitionDuration } from '@waterfallsim/studio/scene/transition'
 import { cueSettings, sceneIndex, tourBlackout, type Cue, type Tour } from '@waterfallsim/studio/scene/tours'
 
 export interface TourPosition {
@@ -32,19 +33,22 @@ function position(world: World, s: Settings, elapsed: number) {
   sim.mossGrowth.clear(s)
 }
 
-/** Used both by the isolated drag and by the real player on release.
- * During a blend both worlds are running. An iris or fade starts its new
- * world at the handoff. A punch cut starts it at the start of the exit. */
+// A blend or punch cut starts B immediately. A fade or iris waits for the swap.
+function incomingTime(cue: Cue, elapsed = transitionDuration(cue)) {
+  return isBlend(cue.mode) || cue.mode === 'Cut' ? elapsed : Math.max(0, elapsed - cue.out)
+}
+
+/** The arriving world keeps its clocks when the previous transition ends.
+ * The directed camera move still starts at the beginning of its own hold. */
 export function positionShot(
-  world: World, path: ShotPath, cue: Cue, base: Settings, offset: number, frame?: SlideFrame,
+  world: World, path: ShotPath, cue: Cue, base: Settings, offset: number, frame?: SlideFrame, previous?: Cue,
 ) {
-  const exit = Math.max(0, offset - cue.hold)
-  const incoming = isBlend(cue.mode) || cue.mode === 'Cut' ? exit : Math.max(0, exit - cue.out)
+  const incoming = incomingTime(cue, Math.max(0, offset - cue.hold))
   if (frame?.swap) {
     position(world, frame.target, incoming)
     return
   }
-  position(world, base, offset)
+  position(world, base, offset + (previous ? incomingTime(previous) : 0))
   if (cue.shot && cue.hold > 0)
     path.advance(world.camera, base, cue.shot, 0, Math.min(1, offset / cue.hold))
   if (frame && world.arriving) position(world.arriving, frame.target, incoming)
@@ -76,6 +80,6 @@ export class TourCursor {
     const frame = next && offset >= cue.hold
       ? this.track.advance(offset, sceneIndex(cue.scene), base, cue, sceneIndex(next.scene), this.settings(next))
       : undefined
-    return { cue, next, base, offset, frame, blackout: tourBlackout(tour, index, offset) }
+    return { cue, previous: tour.cues[index - 1], next, base, offset, frame, blackout: tourBlackout(tour, index, offset) }
   }
 }

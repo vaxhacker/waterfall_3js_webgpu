@@ -18,7 +18,7 @@ export type Track = Frame[]
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 // A preset can start beyond a guard rail. Let the pilot steer back into
 // range without snapping the shot to a limit on the first input.
-const steer = (from: number, to: number, low: number, high: number) =>
+export const steer = (from: number, to: number, low: number, high: number) =>
   clamp(to, Math.min(from, low), Math.max(from, high))
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 export const duration = (track?: Track) => track?.at(-1)?.t ?? 0

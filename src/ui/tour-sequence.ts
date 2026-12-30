@@ -286,6 +286,9 @@ export class TourSequence extends LitElement {
     this.requestUpdate()
   }
   private cancel = () => this.end(undefined, true)
+  private cancelPointer(e: PointerEvent) {
+    this.end(e, true)
+  }
   /** While a trim shortens the tour, keep the scroll range. The browser would
    * otherwise pull the strip along under the pointer. */
   private get room() {
@@ -380,7 +383,7 @@ export class TourSequence extends LitElement {
         <span>${icon('layers', 15)}Exit</span>
       </div>
       <nav aria-label="Tour scenes" @keydown=${inputDispatcher.focused(this.key)} @pointermove=${this.drag}
-        @pointerup=${this.end} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel}>
+        @pointerup=${this.end} @pointercancel=${this.cancelPointer} @lostpointercapture=${this.cancelPointer}>
         <div class="channel" style=${`width:${this.pixels}px;border-right-width:${this.room}px;--tick:${scale(this.pixels, this.length) * this.pixels / this.length}px`}>
           <div class="ruler" aria-hidden="true">${this.tickMarks()}</div>
           <input aria-label="Tour playhead" aria-keyshortcuts="Enter" type="range" min="0" max=${total} step="any"
