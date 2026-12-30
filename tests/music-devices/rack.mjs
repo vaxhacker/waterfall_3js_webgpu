@@ -48,6 +48,7 @@ export const deviceChecks = {
   stonejar: () => import('./stonejar.mjs'),
   chalkline: () => import('./chalkline.mjs'),
   cirrusbay: () => import('./cirrusbay.mjs'),
+  brackish: () => import('./brackish.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
