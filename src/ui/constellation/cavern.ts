@@ -146,7 +146,7 @@ function breadboard({ patch: p, change }: Face) {
             <select aria-label=${'Column ' + letter + ', socket ' + (j + 1)} title=${'Column ' + letter + ', socket ' + (j + 1)}
               style="width:100%;min-width:0;padding:2px;background:#15252a;color:${ink};border-color:#907054;font:bold clamp(11px,2.4cqi,13px) system-ui"
               @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-              ${blocks.map((name, index) => html`<option value=${index} ?selected=${value === index}>${name}</option>`)}
+              ${blocks.map((name, index) => html`<option value=${index} .selected=${value === index}>${name}</option>`)}
             </select>`
         })}
       </div>`)}
@@ -183,8 +183,8 @@ export const face: Draw = state => {
         aria-label="Knock on cone" title="Send a fixed burst straight to the speaker during playback" @click=${() => change({ tap: p.tap! % 65535 + 1 })}>Knock</button>
       <select aria-label="Echo memory on each knock" style="padding:3px"
         @change=${(e: Event) => change({ fresh: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        <option value="0" ?selected=${!p.fresh}>Keep tail</option>
-        <option value="1" ?selected=${!!p.fresh}>New tail</option>
+        <option value="0" .selected=${!p.fresh}>Keep tail</option>
+        <option value="1" .selected=${!!p.fresh}>New tail</option>
       </select>
       <button type="button" style="padding:3px" title="Empty all echo and contact memory" @click=${() => change({ clear: p.clear! % 65535 + 1 })}>Clear tail</button>
     </div>
