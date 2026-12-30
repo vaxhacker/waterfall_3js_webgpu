@@ -24,7 +24,7 @@ test('pines preserve bark and snow under foliage tint and keep their outline up 
           if(id.x == 0u) {
             samples.bark = vec4f(pineTint(vec3f(.125, .0625, .03125), seed, 0.), 1.);
           }
-          if(id.x == 384u) {
+          if(id.x == 396u) {
             samples.needles = vec4f(pineTint(vec3f(.125), seed, 0.), 1.);
             samples.snow = vec4f(pineTint(vec3f(1.), seed, 1.), 1.);
           }
@@ -39,7 +39,7 @@ test('pines preserve bark and snow under foliage tint and keep their outline up 
     globalSpan(data, 'roots').set(root, 5 * 4)
     globalSpan(data, 'needles').set([1, 0, 3, 2])
     const uniform = device.createBuffer({ size: data.byteLength, usage: B.UNIFORM | B.COPY_DST })
-    // firstVertex selects the finer mesh. Only the sprays double in size.
+    // firstVertex selects the finer mesh. Both the boughs and their sprays double in size.
     const near = 16384, trunk = 384, vertices = near + 2 * pine.geometry.vertices - trunk
     const size = (3 + vertices) * 16
     const storage = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
@@ -68,6 +68,20 @@ test('pines preserve bark and snow under foliage tint and keep their outline up 
       const at = i => points.subarray(4 * i, 4 * i + 4)
       for (let i = 0; i < count * 16; i++) {
         const far = trunk + 3 * i, close = near + trunk + 6 * i
+        if (i % 16 < 4) {
+          assert.equal(at(far)[3], -2, 'the exposed branch is wood')
+          if (i % 16 === 0) {
+            const [x, y, z] = at(close + 5)
+            assert.equal(x, root[0])
+            assert.equal(z, root[2])
+            assert.ok(y >= root[1] + 5 * skirt && y <= root[1] + 5)
+            assert.deepEqual(at(close + 1), at(close + 12), 'wood meets at the elbow')
+            assert.deepEqual(at(close + 10), at(close + 23))
+            assert.deepEqual(at(far + 1), at(close + 1))
+            assert.deepEqual(at(far + 2), at(close + 10))
+          }
+          continue
+        }
         const tip = at(far + 2)
         assert.ok(tip.every(Number.isFinite) && tip[3] >= 0)
         assert.deepEqual(at(close), at(far))
@@ -75,12 +89,6 @@ test('pines preserve bark and snow under foliage tint and keep their outline up 
         assert.deepEqual(at(close + 2), tip)
         assert.deepEqual(at(close + 5), tip)
         assert.deepEqual(at(close + 1), at(close + 3), 'the fold has no seam')
-        if (i % 16 === 12 || i % 16 === 13) {
-          const [x, y, z] = at(close + 1)
-          assert.equal(x, root[0])
-          assert.equal(z, root[2])
-          assert.ok(y >= root[1] + 5 * skirt && y <= root[1] + 5)
-        }
       }
       if (count < 84) assert.equal(at(trunk + count * 48)[3], -1, 'no extra bough')
       read.unmap()
