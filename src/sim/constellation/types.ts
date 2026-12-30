@@ -1,3 +1,8 @@
+/** A host with a project-specific reference can supply its effective root on
+ * the playback frame. It is never part of a device patch or a saved scene. */
+export const rackRoot = Symbol('rackRoot')
+export type RackPlayback = { [rackRoot]?: number }
+
 export type Patch = Record<string, number>
 export interface Dial {
   key: string
