@@ -50,7 +50,15 @@ export function renderDevices(song: MusicProject, sources: MusicProject, parts: 
       const fx = d.kind === 'effect'
       const l = fx ? left : new Float32Array(left.length)
       const r = fx ? right : new Float32Array(right.length)
-      d.render!(params, { ...score, left: l, right: r, rate, root: song.receiver.tuning, sources: pool })
+      d.render!(params, {
+        ...score,
+        scheduled: true,
+        left: l,
+        right: r,
+        rate,
+        root: song.receiver.tuning,
+        sources: pool,
+      })
       for (let i = 0; i < left.length; i++) {
         if (!Number.isFinite(l[i]) || !Number.isFinite(r[i]))
           throw RangeError(d.title + ' produced invalid samples')

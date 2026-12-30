@@ -9,6 +9,8 @@ export interface Dial {
   value: number
   unit?: string
   choices?: string[]
+  /** Stored state that the instrument face normally edits directly. */
+  advanced?: boolean
 }
 /** Notes are paired and expressed in sixteenths from the start of the loop. */
 export interface Hit {
@@ -16,6 +18,10 @@ export interface Hit {
   length: number
   note: number
   velocity: number
+  /** Keep the triggering pad through transposition and velocity changes. */
+  lane?: number
+  articulation?: string
+  curves?: Partial<Record<'bend' | 'pressure' | 'timbre', number[]>>
   bend?: number
   pressure?: number
   timbre?: number
@@ -39,6 +45,8 @@ export interface Source {
   right: Float32Array
 }
 export interface AudioFrame extends Score {
+  /** Use the notes delivered after the channel's MIDI processors. */
+  scheduled?: boolean
   rate: number
   root: number
   left: Float32Array
@@ -49,13 +57,17 @@ export interface Face extends Score {
   html: typeof html
   svg: typeof svg
   patch: Patch
-  change: (values: Patch) => void
+  change: (values: Patch, expected?: Patch) => void
+  /** Sample transport position at gesture time. Stopped is -1. */
+  now?: () => number
   tick: number
 }
 export interface Device {
   id: string
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
+  /** A continuous instrument may sound without incoming notes. */
+  continuous?: (patch: Patch) => boolean
   help: string
   accent: string
   surface: string

@@ -571,3 +571,10 @@ rack-device {
 .face[data-off] .unit {
   border-style: dashed;
 }
+.unit summary {
+  padding: 12px 4px;
+  margin-top: 6px;
+  cursor: pointer;
+  color: var(--light);
+  font: 600 13px system-ui;
+}
