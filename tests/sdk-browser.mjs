@@ -817,6 +817,7 @@ export async function checkXXL(page, mobile) {
 }
 
 async function checkMusicMapping(page) {
+  await fillTracks(page)
   await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('px24-studio')
   await face.locator('step-values').first().waitFor()
