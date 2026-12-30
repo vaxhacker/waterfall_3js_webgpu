@@ -1406,5 +1406,16 @@
     ],
     "use": "Steer pitch and loudness with a finger on a two-axis pad.",
     "lore": "A kite tugs the tune from your hand."
+  },
+  "mouthriver": {
+    "words": "waterfall instrument sequence sustained synthetic vowels short consonant bursts",
+    "glyph": "M2 11Q7 6 12 8Q17 6 22 11Q12 24 2 11ZM2 11q10 5 20 0",
+    "tags": [
+      "audio",
+      "instrument",
+      "mouthriver"
+    ],
+    "use": "Sequence sustained synthetic vowels and short consonant bursts.",
+    "lore": "A chorus warms up behind the velvet curtain."
   }
 }

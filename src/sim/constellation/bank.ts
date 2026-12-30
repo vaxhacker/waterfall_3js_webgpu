@@ -7,6 +7,7 @@ import { device as beaconrock } from '@waterfallsim/studio/scene/constellation/b
 import { device as slatequarry } from '@waterfallsim/studio/scene/constellation/slatequarry'
 import { device as facets } from '@waterfallsim/studio/scene/constellation/facets'
 import { device as windover } from '@waterfallsim/studio/scene/constellation/windover'
+import { device as mouthriver } from '@waterfallsim/studio/scene/constellation/mouthriver'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -19,6 +20,7 @@ export const devices: Record<string, Module> = {
   slatequarry,
   facets,
   windover,
+  mouthriver,
 }
 
 export type Id = string

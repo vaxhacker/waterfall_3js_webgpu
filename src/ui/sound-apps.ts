@@ -52,6 +52,11 @@ export const soundApps = [
     active: s => s.constellation?.windover?.on ? 'Breezy Boardwalk' : '',
   }),
   defineApp({
+    id: 'mouthriver', group: 'Sound', element: 'mouthriver-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.mouthriver?.on ? 'Gurgle Choir' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
