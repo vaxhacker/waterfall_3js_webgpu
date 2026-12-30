@@ -1,8 +1,7 @@
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
-import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
 import {
-  flight, flyLoop, hold, interval, knot, knotCount, octaves, sampleWave,
+  flight, flyLoop, hold, interval, knot, knotCount, octaves,
   period, pin, position, waveform, waveNames, type Point,
 } from '@waterfallsim/studio/scene/constellation/windover'
 
@@ -47,38 +46,6 @@ function keyboard(e: KeyboardEvent, point: Point, change: Face['change']) {
   e.preventDefault()
   e.stopPropagation()
   change(hold(next))
-}
-
-type WaveInput = HTMLInputElement & { patchAtLoad: Patch }
-
-async function loadWave(e: Event, change: Face['change']) {
-  const input = e.currentTarget as WaveInput
-  const patch = input.patchAtLoad
-  const file = input.files?.[0]
-  if (!file) return
-  input.value = ''
-  const status = input.parentElement!.querySelector<HTMLElement>('[role="status"]')!
-  const button = input.parentElement!.querySelector('button')!
-  button.disabled = true
-  status.textContent = 'Reading waveform…'
-  try {
-    if (file.size > 8 * 1024 * 1024) throw Error('Choose a clip up to 8 MB.')
-    const ctx = new OfflineAudioContext(1, 1, 44100)
-    const decoded = await ctx.decodeAudioData(await file.arrayBuffer())
-    const data = sampleWave(decoded)
-    if (!input.isConnected) return
-    if (patch !== input.patchAtLoad) {
-      status.textContent = 'The patch changed. Load the file again to apply it.'
-      return
-    }
-    status.textContent = ''
-    change(data)
-  } catch (error) {
-    status.textContent = error instanceof Error && error.message.startsWith('Choose ')
-      ? error.message : 'Could not read the clip. Try a short WAV file.'
-  } finally {
-    button.disabled = false
-  }
 }
 
 function wheel(tick: number) {
@@ -218,7 +185,7 @@ function playingArea(state: Face, point: Point) {
 function waveStrip({ patch: p, change }: Face) {
   const trace = waveform(p).map((v, i) => i + ',' + (18 - 14 * v)).join(' ')
   return html`
-    <div style="display:grid;grid-template-columns:minmax(40px,1fr) auto auto;gap:6px;align-items:center;background:${ink};padding:6px">
+    <div style="display:grid;grid-template-columns:minmax(40px,1fr) auto;gap:6px;align-items:center;background:${ink};padding:6px">
       <svg viewBox="0 0 127 36" preserveAspectRatio="none" role="img"
         aria-label=${waveNames[p.wave!] + ' waveform'}
         style="display:block;width:100%;height:32px;background:#092737;border-radius:4px;box-shadow:0 1px #ffffff58">
@@ -227,15 +194,8 @@ function waveStrip({ patch: p, change }: Face) {
       </svg>
       <select aria-label="Waveform" style="font-weight:700;background:${cream};color:${ink};font-size:12px;padding:3px"
         @change=${(e: Event) => change({ wave: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${waveNames.map((name, i) => html`<option value=${i} ?disabled=${i === 3 && !p.loaded} .selected=${p.wave === i}>${name}</option>`)}
+        ${waveNames.map((name, i) => html`<option value=${i} .selected=${p.wave === i}>${name}</option>`)}
       </select>
-      <button type="button" style="background:${red};color:white;font:bold 12px system-ui;padding:4px 8px;border-color:#ffb78a"
-        title="Use one cycle from the first five seconds of a local sound, up to 8 MB"
-        @click=${(e: Event) => (e.currentTarget as HTMLElement).parentElement!.querySelector('input')!.click()}>Load wave</button>
-      <input hidden type="file" accept="audio/*" .patchAtLoad=${p}
-        @change=${(e: Event) => loadWave(e, change)}>
-      <div role="status" style="grid-column:1/-1;font-size:12px;color:${cream};margin-bottom:-6px"></div>
-      ${p.loaded ? html`<small style="grid-column:1/-1;color:${cream}">One cycle stored. A new program or reset clears it.</small>` : null}
     </div>`
 }
 
