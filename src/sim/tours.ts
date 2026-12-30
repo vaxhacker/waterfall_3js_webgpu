@@ -1,3 +1,4 @@
+import { ConfigHive } from '@waterfallsim/studio/app/config-hive'
 import { scored, sensorScores } from '@waterfallsim/studio/scene/collections/sensor-patches'
 import { inOneBreath } from '@waterfallsim/studio/scene/in-one-breath'
 import { readShot, shots, type ShotMove } from '@waterfallsim/studio/scene/shot'
@@ -854,8 +855,9 @@ export const tours: Tour[] = programs.map((tour) => ({
   }),
 }))
 
+export const tourConfig = new ConfigHive('tour', tours, readTourEntry)
 export function parseTour(source: string): Tour {
-  return readTourEntry(JSON.parse(source))
+  return tourConfig.read(JSON.parse(source))
 }
 
 const validTransition = (c: Morph, cue = false) =>

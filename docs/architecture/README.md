@@ -108,6 +108,8 @@ When a manual switch waits a second, look for **Scene load pending** in the cons
 
 ## Controls and tours
 
+[Configuration ownership](CONFIGURATION.md) traces scene edits, local workspace preferences and tour documents from Lit controls to storage and playback.
+
 ![A slider edit and a timed tour can each update Lab.settings. Scene saves use these base values. LFOs and the detector shape Lab.live for playback.](settings.svg)
 
 [`Devices`](../../src/controls/devices.ts) reads ordinary buttons and sticks. The optional [DualSense connection](../CONTROLLERS.md#dualsense) retains only the latest full sensor report. Once per frame, [`SenseController`](../../src/controls/sense-controller.ts) adds motion to the current camera or pilot input, sends touch and pressure to the water tools and combines effect gestures with the existing Hold routes in `ControlFrame`. Playback stores those temporary offsets for the session. Camera angles belong to the shot, while device preferences belong to the browser.

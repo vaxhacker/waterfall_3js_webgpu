@@ -56,3 +56,29 @@ button > * { pointer-events: none; }
 .slot[data-drop] svg, button[aria-pressed=true] svg { color: inherit; }
 
 [role=status] { max-width: 105px; font-size: 12px; }
+
+:host([dock]) { flex: none; }
+:host([dock]) small { position: absolute; bottom: 100%; background: var(--desk-panel-color, #102126); }
+.pins { display: flex; flex-direction: var(--app-axis, row); gap: 1px; }
+button.shortcut {
+  flex: none;
+  position: relative;
+  width: var(--app-size, 44px);
+  height: var(--app-size, 44px);
+  min-height: 0;
+  background: transparent;
+  touch-action: none;
+  padding: 0;
+  border-radius: var(--desk-round, 10px);
+  -webkit-touch-callout: none;
+}
+.shortcut:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--aqua) 18%, transparent); }
+.shortcut[data-open]::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  width: 12px;
+  height: 3px;
+  background: var(--aqua);
+  border-radius: 4px;
+}

@@ -1,4 +1,6 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import type { Bounds } from '@waterfallsim/studio/ui/window-regions'
+import { magneticPosition, neighbors } from '@waterfallsim/studio/ui/dock-layout'
 import { watchStack } from '@waterfallsim/studio/ui/window-stack'
 import { titleStripes } from '@waterfallsim/studio/ui/title-stripes'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -12,7 +14,9 @@ interface Grab {
   readonly pointer: number
   readonly x: number
   readonly y: number
-  limits?: { right: number; bottom: number }
+  limits?: { viewWidth: number; viewHeight: number; width: number; height: number }
+  neighbors?: ReturnType<typeof neighbors>
+  free?: boolean
 }
 
 /** Shared title-bar movement. CSS owns the initial position and the restored dock. */
@@ -74,7 +78,7 @@ export class WindowMotion implements ReactiveController {
   }
   /** Translate a viewport measurement once, before calculating a drag
    * offset. Pointer moves can then keep using cached local limits. */
-  private local(rect: DOMRect) {
+  private local(rect: Bounds) {
     const parent = this.bounds
     if (!parent) return rect
     const frame = parent.getBoundingClientRect()
@@ -105,11 +109,19 @@ export class WindowMotion implements ReactiveController {
     // Reading offsetWidth after every pointer move forces layout between
     // consecutive samples even when the browser hasn't painted yet.
     const limits = grab?.limits ?? {
-      right: this.width - host.offsetWidth - space,
-      bottom: this.height - host.offsetHeight - space,
+      viewWidth: this.width, viewHeight: this.height,
+      width: host.offsetWidth, height: host.offsetHeight,
     }
     if (grab) grab.limits = limits
-    const { right, bottom } = limits
+    const { viewWidth, viewHeight, width, height } = limits
+    const right = viewWidth - width - space, bottom = viewHeight - height - space
+    if (grab && !grab.free && !this.panelSelector) {
+      // Embedded desktops share the same local origin for snapping and clamping.
+      grab.neighbors ??= this.bounds ? neighbors(host).map(box => this.local(box)) : neighbors(host)
+      const point = magneticPosition(x, y, width, height, viewWidth, viewHeight, grab.neighbors)
+      x = point.x
+      y = point.y
+    }
     const left = Math.max(space, Math.min(x, right)), top = Math.max(space, Math.min(y, bottom))
     const clear = this.belowApps(left, top)
     host.style.left = left + 'px'
@@ -127,7 +139,8 @@ export class WindowMotion implements ReactiveController {
     const button = this.local(rect)
     if (left >= button.right || left + host.offsetWidth <= button.left) return
     if (top >= button.bottom || top + host.offsetHeight <= button.top) return
-    return Math.ceil(button.bottom) + 8
+    const below = Math.ceil(button.bottom) + 8
+    return below + host.offsetHeight <= this.height - 8 ? below : Math.max(8, Math.floor(button.top) - host.offsetHeight - 8)
   }
   /** A docked window that a small screen pushed up comes back down with the room. */
   private readonly follow = () => {
@@ -141,7 +154,10 @@ export class WindowMotion implements ReactiveController {
   private readonly fit = () => {
     const host = this.panel
     if (!host) return
-    if (this.grab) delete this.grab.limits
+    if (this.grab) {
+      delete this.grab.limits
+      delete this.grab.neighbors
+    }
     if (!host.offsetWidth || !host.offsetHeight) return
     if (this.held !== undefined) {
       host.style.top = this.held
@@ -223,6 +239,7 @@ export class WindowMotion implements ReactiveController {
   }
   private readonly move = (event: PointerEvent) => {
     if (this.grab?.pointer !== event.pointerId) return
+    this.grab.free = event.altKey
     this.float(event.clientX - this.grab.x, event.clientY - this.grab.y, this.grab)
   }
   private readonly keys = (event: KeyboardEvent) => {
@@ -263,7 +280,7 @@ export class WindowMotion implements ReactiveController {
   }
   handle(label: string, content: unknown) {
     const hint =
-      'Drag or use arrow keys to move. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
+      'Drag or use arrow keys to move. Alt-drag skips snapping. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
     return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
       aria-description=${hint} data-tip=${label + ' · ' + hint} @pointerdown=${this.begin} @pointermove=${this.move}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}

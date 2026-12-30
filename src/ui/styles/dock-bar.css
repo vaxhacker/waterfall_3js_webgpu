@@ -1,0 +1,72 @@
+/* Keep a full-height grip inside the leading end of the strip. Icon
+   reordering can assign negative order values to the other buttons. */
+button.dock-grip {
+  order: -1000;
+  align-self: stretch;
+  flex: none;
+  flex-direction: column;
+  width: 22px;
+  min-height: 32px;
+  gap: 2px;
+  padding: 0;
+  touch-action: none;
+  cursor: grab;
+  color: var(--ui-muted);
+  background: transparent;
+}
+.dock-grip::before {
+  content: '';
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentColor 1.1px, transparent 1.4px) center / 5px 5px;
+}
+.readouts > .dock-grip { background: var(--desk-panel-color, #102126bb); }
+button.dock-grip:is(:hover, :focus-visible, :active) {
+  color: var(--aqua);
+  background: var(--ui-hover);
+}
+.dock-grip:active { cursor: grabbing; }
+[data-vertical]:not(.preset) > button.dock-grip {
+  flex-direction: row;
+  width: auto;
+  min-width: 32px;
+  min-height: 0;
+  height: 22px;
+}
+[data-vertical]:not(.preset) > .dock-grip::before { width: 15px; height: 10px; }
+/* Scenes keeps its trigger and menus together inside the chooser. */
+.preset:has(> .dock-grip) .chooser { padding-inline-start: 24px; }
+.preset > button.dock-grip {
+  position: absolute;
+  inset: 0 auto 0 1px;
+  z-index: 1;
+  height: 100%;
+}
+.dock-menu {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  padding: 10px;
+  border-radius: var(--desk-round, 14px);
+  background-color: var(--desk-panel-color, #102126);
+  color: var(--desk-face, #f2fbfc);
+  font: inherit;
+  font-size: var(--ui-label);
+}
+.dock-menu:popover-open { display: grid; gap: 5px; }
+.dock-menu > strong { padding-inline: 8px; }
+.dock-menu div { display: flex; gap: 3px; }
+.dock-menu div button { width: 38px; }
+.dock-menu > button { width: 100%; padding: 0 8px; }
+.dock-menu button { height: 36px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.dock-menu button:is(:hover, :focus-visible) { background: var(--aqua); color: var(--ui-on-accent); }
+/* Trace the moving group, including transparent gaps. A dark keyline
+   keeps the outline visible against bright water without changing its size. */
+[data-moving] {
+  cursor: grabbing;
+  outline: 2px dashed var(--aqua);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #05161be6, 0 7px 24px #001e2580;
+}
+[data-moving][data-edge] { outline-style: solid; }
+[data-moving] > button.dock-grip { color: var(--aqua); }

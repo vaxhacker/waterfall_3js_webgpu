@@ -758,6 +758,33 @@ h3 .stars {
   .entry .name { flex: none; width: 100%; }
   .entry .reveal { border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 }
+
+.pin-dock, .arrange-key {
+  gap: 5px;
+  border: var(--ui-stroke);
+  padding-inline: 9px;
+  height: 36px;
+  font-size: var(--ui-label);
+}
+@container (max-width: 720px) {
+  .pin-dock span, .arrange-key span { display: none; }
+  .pin-dock, .arrange-key { padding-inline: 6px; }
+}
+:host([data-orb]) { display: flex; }
+:host([data-orb]) .trigger { margin: 0; }
+.trigger { touch-action: none; -webkit-touch-callout: none; }
+:host([data-lifting]) .trigger { cursor: grabbing; }
+#launcher:has(> .dock-grip) .find > label { margin-inline-start: 22px; }
+#launcher > .dock-grip {
+  position: absolute;
+  top: 12px;
+  left: 8px;
+  height: 40px;
+}
+#launcher[data-moved] {
+  max-width: max(min(1140px, 100vw - 16px), 78vw);
+  max-height: max(min(500px, 100dvh - 16px), 78dvh);
+}
 @container (max-width: 430px) {
   .find { gap: 5px; }
   .find > label { flex-basis: 112px; padding-inline: 6px; gap: 4px; }
