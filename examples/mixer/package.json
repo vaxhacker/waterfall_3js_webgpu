@@ -94,7 +94,8 @@
 		"./devices/conduit": "./waterfallmusic/devices/conduit.ts",
 		"./devices/reedgate": "./waterfallmusic/devices/reedgate.ts",
 		"./devices/cliffshift": "./waterfallmusic/devices/cliffshift.ts",
-		"./devices/dicefall": "./waterfallmusic/devices/dicefall.ts"
+		"./devices/dicefall": "./waterfallmusic/devices/dicefall.ts",
+		"./devices/basinmap": "./waterfallmusic/devices/basinmap.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -203,7 +204,8 @@
 		"waterfallmusic/devices/conduit.ts",
 		"waterfallmusic/devices/reedgate.ts",
 		"waterfallmusic/devices/cliffshift.ts",
-		"waterfallmusic/devices/dicefall.ts"
+		"waterfallmusic/devices/dicefall.ts",
+		"waterfallmusic/devices/basinmap.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

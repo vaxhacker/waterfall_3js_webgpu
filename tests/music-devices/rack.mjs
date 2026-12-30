@@ -73,6 +73,7 @@ export const deviceChecks = {
   reedgate: () => import('./reedgate.mjs'),
   cliffshift: () => import('./cliffshift.mjs'),
   dicefall: () => import('./dicefall.mjs'),
+  basinmap: () => import('./basinmap.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

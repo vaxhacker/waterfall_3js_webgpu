@@ -46,6 +46,7 @@ import { device as conduit } from '@waterfallmusic/sdk/devices/conduit'
 import { device as reedgate } from '@waterfallmusic/sdk/devices/reedgate'
 import { device as cliffshift } from '@waterfallmusic/sdk/devices/cliffshift'
 import { device as dicefall } from '@waterfallmusic/sdk/devices/dicefall'
+import { device as basinmap } from '@waterfallmusic/sdk/devices/basinmap'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -110,6 +111,7 @@ const installed: Device[] = [
   reedgate,
   cliffshift,
   dicefall,
+  basinmap,
   glassfin,
   rainweir,
   mossgrid,
