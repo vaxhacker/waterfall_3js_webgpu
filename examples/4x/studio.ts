@@ -1,8 +1,9 @@
+import { planetApp, planetStyles } from '@4xsimulator/sdk/planet-ui'
+import { genealogyApp, genealogyStyles } from '@4xsimulator/sdk/genealogy'
 import { shortcut, mapStyles, selection, mapTools } from '@4xsimulator/sdk/map-tools'
 import { overviewStyles } from '@4xsimulator/sdk/navigator'
 import { windowStyles, windowSwitcher } from '@4xsimulator/sdk/windows'
 import { instrumentStyles } from '@4xsimulator/sdk/instruments'
-import { planetApp, planetStyles } from '@4xsimulator/sdk/planet-ui'
 import { feudalApps } from '@4xsimulator/sdk/fealty-ui'
 import { reconcileWars } from '@4xsimulator/sdk/fealty'
 import { configurations, replaceGalaxy } from '@4xsimulator/sdk/actions'
@@ -14,7 +15,6 @@ import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { review } from '@4xsimulator/sdk/honours'
 import { orderApps, achievementApp } from '@4xsimulator/sdk/orders'
 import { landingApp } from '@4xsimulator/sdk/board'
-import { genealogyApp, genealogyStyles } from '@4xsimulator/sdk/genealogy'
 import { courtApps } from '@4xsimulator/sdk/court'
 import { institutionApps } from '@4xsimulator/sdk/institutions-ui'
 import { societyApps } from '@4xsimulator/sdk/society-ui'
@@ -215,18 +215,20 @@ event-viewer{height:min(520px,100dvh - 145px)}
 .timeline button[data-off]{opacity:.73}
 .changes{margin:0;white-space:pre-wrap;max-height:130px;overflow:auto;scrollbar-width:thin}
 @container(max-width:315px){.instrument .rank{grid-template-columns:minmax(0,1fr) repeat(3,43px);font-size:12px}}
-@media(max-width:1410px){
+@media(max-width:1460px){
   .bar,.pins,.dock{gap:2px}
   .pins button,.dock button{padding-inline:7px}
   .brand{font-size:17px;gap:5px}
-}
-@media(max-width:1210px){
   .pins button{width:auto;min-width:62px;font-size:11px;flex-direction:column;gap:3px;min-height:48px}
   .pins button span{white-space:nowrap}
   .pins button svg{width:19px;height:19px}
   .dock>button span{display:none}
 }
-@media(max-width:990px){
+@media(max-width:1190px) and (min-width:806px){
+  .brand>span{display:none}
+  .dock .clock em{display:none}
+}
+@media(max-width:1080px){
   .bar,footer{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
   .bar{grid-template-columns:auto 1fr auto}
   .pins{justify-content:center}
@@ -237,7 +239,7 @@ event-viewer{height:min(520px,100dvh - 145px)}
   .dock .clock{padding-inline:8px;gap:6px}
   .line{margin-inline:3px}
 }
-@media(max-width:760px){
+@media(max-width:805px){
   .pins button:nth-child(n+5){display:none}
   footer{display:flex;justify-content:space-evenly;gap:4px}
   .dock{flex:1;justify-content:space-between}
@@ -245,6 +247,7 @@ event-viewer{height:min(520px,100dvh - 145px)}
   .dock .clock svg{display:none}
   .dock .clock{font-size:13px}
 }
+@media(max-width:702px) and (min-width:576px), (max-width:441px){.brand>span{display:none}}
 @media(max-width:575px){
   .bar{display:flex;justify-content:space-between}
   .bar .history>button{width:34px}
@@ -253,6 +256,16 @@ event-viewer{height:min(520px,100dvh - 145px)}
   .instrument :is(input,select){font-size:16px}
   desktop-window:not([floating]){--offset:8px}
 }
+@media(max-width:560px){
+  .dock .clock em,.dock .line{display:none}
+  .dock .pace{font-size:12px;padding:0 3px}
+  .dock .clock{padding:0 5px;font-size:12px}
+}
+@media(max-width:435px){
+  .dock button.single-step{display:none}
+  footer button{min-width:31px;padding-inline:4px}
+}
+@media(max-width:385px){.dock .pace{display:none}}
 @media(max-width:415px){
   footer button{padding-inline:4px;min-width:31px}
   .history>.line{display:none}
@@ -260,9 +273,10 @@ event-viewer{height:min(520px,100dvh - 145px)}
 }
 @media(max-width:360px){
   .bar .history>button{width:31px}
-  .bar,.brand{gap:0}
+  .bar{gap:0}
+  .brand{gap:4px}
   .brand{font-size:14px}
-  .brand b{margin-right:1px}
+  .design-pin button{padding-inline:6px}
   .dock .clock{padding-inline:4px;gap:4px;font-size:11px}
   footer button{min-width:29px;padding-inline:3px}
   .clock em{font-size:11px}
@@ -272,11 +286,6 @@ event-viewer{height:min(520px,100dvh - 145px)}
   :host{--head:calc(48px + env(safe-area-inset-top));--foot:calc(46px + env(safe-area-inset-bottom))}
   .bar instrument-menu::after{display:none}
 }
-@media(max-width:1400px){.brand>span,.dock button span{display:none}}
-@media(max-width:1050px){.brand .design-pin button::after{display:none}}
-@media(max-width:920px){.dock .clock em,.dock .line,.dock .clock svg{display:none}}
-@media(max-width:600px){.pins,.dock .pace{display:none}.dock button{padding-inline:4px}}
-@media(max-width:390px){.dock .single-step{display:none}.dock .clock{padding-inline:3px;font-size:11px}}
 @media(pointer:coarse){.instrument :is(button,select){min-height:44px}}
 `
 
@@ -299,10 +308,10 @@ export class FourXDesktop extends LitElement implements Desk {
     ...foundation,
     styles,
     financeStyles,
+    instrumentStyles,
     designerStyles,
     genealogyStyles,
     planetStyles,
-    instrumentStyles,
     mapStyles,
     overviewStyles,
     windowStyles,
@@ -363,11 +372,6 @@ export class FourXDesktop extends LitElement implements Desk {
     this.system = home(initial)
     this.app.info('4XSimulator ready', initial.systems.length + ' systems · Seed ' + initial.seed)
     this.record(initial)
-    this.addEventListener('size-window', e => {
-      // A manual resize releases a previous tile's height cap.
-      if ((e as CustomEvent).detail && e.target instanceof HTMLElement)
-        e.target.closest('desktop-window')?.style.removeProperty('--arranged-height')
-    })
     this.addEventListener('keydown', e => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return
       const target = e.composedPath()[0]
@@ -599,6 +603,11 @@ export class FourXDesktop extends LitElement implements Desk {
     this.automation.close()
   }
   protected override firstUpdated() {
+    // Listen inside the desktop so the event target is the grip, even after tiling.
+    this.renderRoot.addEventListener('size-window', e => {
+      if (e.target instanceof HTMLElement)
+        e.target.closest<HTMLElement>('desktop-window')?.style.removeProperty('--arranged-height')
+    })
     this.bind()
   }
   private bind() {
@@ -669,7 +678,7 @@ export class FourXDesktop extends LitElement implements Desk {
       if (other.offsetLeft + other.offsetWidth / 2 > this.clientWidth / 2) right++
       else left++
     }
-    const onRight = id === 'system' || (id !== 'orbit' && left > right)
+    const onRight = id === 'system' || id === 'designer' || (id !== 'orbit' && id !== 'time' && left > right)
     target.dataset.side = onRight ? 'right' : 'left'
     target.style.setProperty('--offset', 12 + ((onRight ? right : left) % 5) * 26 + 'px')
   }
@@ -1123,14 +1132,15 @@ export class FourXDesktop extends LitElement implements Desk {
   <nav class="bar" aria-label="Galaxy apps">
    <div class="brand"><instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
-   <span><b>4X</b>Simulator</span><div class="design-pin">${this.pin('designer')}</div></div>
+   <span><b>4X</b>Simulator</span>
+        <div class="design-pin">${this.pin('designer')}</div></div>
    <div class="pins">${['factions', 'galaxy', 'planet', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>
     <button title="Redo" aria-label="Redo" ?disabled=${!this.history.canRedo} @click=${() => this.travel('redo')}>${icon('redo', 17)}</button>
     <i class="line"></i>
-    ${windowSwitcher(this, this.desktop, id => this.open(id), this.masked)}
+    ${windowSwitcher(this, this.renderRoot, this.desktop, id => this.open(id), this.masked)}
     <button title="Hide or restore windows" aria-label="Desktop" aria-pressed=${this.masked} @click=${() => {
       this.masked = !this.masked
       this.app.info(this.masked ? 'Hid desktop windows' : 'Restored desktop windows')
