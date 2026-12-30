@@ -31,7 +31,7 @@ Press **Play** to continue from the cursor.
 longest clip, with the current mute and solo choices. If the mix clips,
 lower **Level** on the tracks and export again.
 
-[main.ts](main.ts) keeps an edit history per track.
+[clips.ts](clips.ts) keeps an edit history per track.
 [transport.ts](transport.ts) connects the same EQ, pan and gain stages for
 playback and stereo WAV export. [desktop.ts](desktop.ts) pauses playback
 when you close **Mixer** on the Duet desktop. Reopen it and press **Play**

@@ -8,9 +8,11 @@ If the tools are missing, leave any folder, select **All** and clear the
 search, favorites and ratings filters in **Apps**.
 
 The [host build](build.mjs) adds `tools.js` to this copy of the simulator.
-[tools.ts](tools.ts) registers four windows. Each loads a page in an iframe
+[tools.ts](tools.ts) registers seven windows. Each loads a page in an iframe
 when you first open it. Daybook uses `notes.html`, Pad Check uses `input.html`,
-Signal desk uses `video.html` and Duet uses `mixer.html`. The separate
+Signal desk uses `video.html` and Duet uses `mixer.html`. WaterfallMusic,
+MapSimulator and Phosphor use `waterfallmusic.html`, `map.html` and
+`phosphor.html` respectively. The separate
 [Duet desktop](../mixer/README.md) runs from `duet.html`.
 
 ## Add a shot list

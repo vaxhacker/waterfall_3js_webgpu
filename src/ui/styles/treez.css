@@ -40,7 +40,7 @@ button:hover:enabled { border-color: var(--gold); color: #ffe1a5; }
 button[aria-pressed=true], .planting button:enabled { background: var(--gold); color: #182e24; border-color: var(--gold); }
 button[aria-pressed=true]:hover, .planting button:hover:enabled { color: #182e24; background: #ffdb98; }
 @media (forced-colors: none) {
-  button:enabled:focus-visible { background: #b9f3e0; color: #102f26; }
+  button:enabled:focus-visible, .planting button:enabled:focus-visible { background: #b9f3e0; color: #102f26; }
 }
 .plate {
   position: relative;

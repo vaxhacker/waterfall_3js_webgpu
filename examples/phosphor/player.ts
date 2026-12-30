@@ -30,6 +30,7 @@ export class Player {
   private tap?: MusicSensors | undefined
   private source?: AudioBufferSourceNode | undefined
   private buffer?: AudioBuffer
+  private pending?: MediaStream | undefined
   private shared?:
     | { stream: MediaStream; source: MediaStreamAudioSourceNode; sensors: MusicSensors }
     | undefined
@@ -130,7 +131,6 @@ export class Player {
     this.picking = true
     const request = ++this.ticket
     this.update()
-    let granted: MediaStream | undefined
     try {
       const ctx = this.device()
       // Both requests run inside the button gesture. Only a successful
@@ -139,15 +139,19 @@ export class Player {
         () => true,
         () => false,
       )
-      granted = await tabAudio(navigator.mediaDevices)
-      if (request !== this.ticket || !(await resumed) || request !== this.ticket || !granted.active)
-        throw Error('Tab sharing ended')
-      const stream = granted
+      const stream = await tabAudio(navigator.mediaDevices)
+      if (request !== this.ticket) {
+        for (const track of stream.getTracks()) track.stop()
+        return
+      }
+      // A folded window must release the grant even if resume never settles.
+      this.pending = stream
+      if (!(await resumed) || request !== this.ticket || !stream.active) throw Error('Tab sharing ended')
       const source = ctx.createMediaStreamSource(stream)
       const sensors = new MusicSensors(ctx, source)
       this.stop(this.position)
       this.shared = { stream, source, sensors }
-      granted = undefined
+      this.pending = undefined
       stream.getAudioTracks()[0]!.addEventListener(
         'ended',
         () => {
@@ -158,17 +162,23 @@ export class Player {
     } catch (error) {
       if (request === this.ticket) this.error = tabFailure(error)
     } finally {
-      if (granted) for (const track of granted.getTracks()) track.stop()
       if (request === this.ticket) {
+        this.releasePending()
         this.picking = false
         this.update()
       }
     }
   }
+  private releasePending() {
+    if (!this.pending) return
+    for (const track of this.pending.getTracks()) track.stop()
+    this.pending = undefined
+  }
   unshare() {
     if (this.picking) {
       this.picking = false
       this.ticket++
+      this.releasePending()
     }
     const shared = this.shared
     this.shared = undefined

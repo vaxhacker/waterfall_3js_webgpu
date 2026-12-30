@@ -670,6 +670,25 @@ test('compact stops leave unused instrument strips on the preset and keep explic
   assert.throws(() => readTourPatch({ $mix: 1, audioWf33X: -101 }, name), /invalid number/)
 })
 
+test('Spheres keeps a zero morph distinct from a missing 1.25 value in both slots and tour stops', () => {
+  const name = presets[0].name
+  const old = { preset: name, patch: { $mix: 1 } }
+  const zero = { preset: name, patch: { $mix: 1, orbMorph: 0 } }
+  for (const [a, b, expected] of [[old, zero, [100, 0]], [zero, old, [0, 100]]]) {
+    const mix = Crossfader.restore({ a, b, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false })
+    const shots = [a, b].map(({ patch }) => ({ scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }))
+    const shelf = tourShelf(JSON.stringify([{ name: 'Spheres', loop: false, format: 2, shots }]))
+    assert.deepEqual(['A', 'B'].map(side => mix.slot(side).settings.orbMorph), expected)
+    assert.deepEqual(shelf.tours[0].cues.map(cue => cue.settings.orbMorph), expected)
+  }
+})
+
+test('the four Spheres controls follow the last 1.25 input and stored setting', () => {
+  for (const [bank, count, last] of [[controls, 25110, 'audioWaterInput'], [defaults, 25295, 'stoppedVoices']]) {
+    assert.deepEqual(Object.keys(bank).slice(count - 1, count + 4), [last, 'orbMorph', 'orbSpikes', 'orbSpikeCount', 'orbMorphHz'])
+  }
+})
+
 test('The Sun columns dial follows all 1.16 settings without renumbering the light or mixer controls', () => {
   assert.equal(Object.keys(controls)[229], 'sunRelief')
   assert.equal(Object.keys(defaults)[246], 'contactShade')

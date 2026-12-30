@@ -3,7 +3,7 @@
     "version": "1.26.0",
     "title": "Twist a sphere, route video and try eleven SDK examples",
     "changes": [
-      "Open Apps → Spheres → Shape and choose Torus, Möbius or Spikes. Raise Morph amount to watch the shape change. Turn on Loop to keep it moving after you close the window.",
+      "Open Apps → Spheres → Shape and choose Torus, Möbius or Spikes. Turn Morph amount down to 0%, then raise it slowly. Turn on Loop to keep it moving after you close the window.",
       "Video Router puts the effects beside the preview or below it on a phone. Set Recording source to Original to save clean video while you watch the effects. Same as screen follows your live changes.",
       "SCRUBZ has a walnut cabinet, a brushed dial plate and amber keys. All four knobs fit on a phone.",
       "At Upper Whitewater Falls the stream clears the rock at the first drop. In Soft Landing the reflection follows the falling metal into the copper pool.",
@@ -11,7 +11,7 @@
       "Gallery cards wait for the deer to appear. Search results distinguish visible subjects from controls that have no effect in the scene.",
       "Eight Ways to Say No keeps the stone in frame through each dissolve. In Rinse Until Blue the macaws fly past on the beat. Count Until It Lands gives the sixth echo more time to answer.",
       "Open /examples/ on the website to try eleven standalone apps. Shape light with music in Phosphor, plot a curve in CalculatorSimulator or plan a route in MapSimulator.",
-      "The examples use the public SDK and expose commands through WebMCP and WaterfallScript. WaterfallMusic can send armed tracks to a MIDI output you choose. Stopping or disarming a track releases its held notes."
+      "The examples use the public SDK and expose commands through WebMCP and WaterfallScript. Choose a MIDI output in WaterfallMusic and arm the channels you want to send. Stop releases all held notes. Disarming one channel releases only its notes."
     ]
   },
   {
