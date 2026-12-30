@@ -9,7 +9,7 @@ import { SampleLibrary, type SampleMatch } from '@waterfallmusic/sdk/library'
 import { legoweltBanks } from '@waterfallmusic/sdk/legowelt'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 export { decodeSample } from '@waterfallmusic/sdk/library'
 
@@ -637,15 +637,8 @@ export class SamplerPanel extends SequencePanel {
         : 'Off · Keys uses pad ' + digits(keyPad)
       : 'Note ' + (baseNote + pad - 1)
     return html`<article aria-label="MIDI sampler">
-      <header><strong>S / 16</strong><span>SAMPLER</span><span>Output · Grains</span></header>
+      <header><strong>S / 16</strong><span>SAMPLER</span><span>CH ${digits(channel)} · Output · Grains</span></header>
       <div class="ports">
-        <label>Receive ${indexedSelect(
-          { label: 'Sampler MIDI input' },
-          channelNumbers.map(n => 'CH ' + digits(n)),
-          channel,
-          v => bank.route({ channel: v }),
-          1,
-        )}</label>
         <label>Map ${indexedSelect(
           { label: 'Sampler mapping' },
           ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],
