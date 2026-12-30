@@ -5,7 +5,7 @@ import { toolbarStyles } from '../src/ui/toolbar-styles'
 import { ToolbarWorkspace } from '../src/ui/toolbar-workspace'
 
 // A second consumer with one bar, one custom command and no simulator shell.
-class ToolbarHost extends LitElement {
+export class ToolbarHost extends LitElement {
   static styles = [...foundation, ...toolbarStyles, css`
     :host { display: block; padding: 12px; }
     .utilities { display: flex; gap: 4px; }
@@ -31,4 +31,3 @@ class ToolbarHost extends LitElement {
     </div>${bars.panels()}</header>`
   }
 }
-customElements.define('toolbar-host', ToolbarHost)

@@ -595,7 +595,14 @@ async function checkIndependentHosts(page) {
   // A fresh document catches implicit dependencies on the simulator's
   // element registrations, global styles or initialization.
   const bundle = await build({
-    entryPoints: ['tests/toolbar-host.mjs'], plugins: [litStyles],
+    plugins: [litStyles],
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        import { ToolbarHost } from './tests/toolbar-host.mjs'
+        customElements.define('toolbar-host', ToolbarHost)
+      `,
+    },
     bundle: true, write: false, metafile: true, target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
   })
