@@ -101,7 +101,13 @@ async function readFile(e: Event, file: File | undefined, { change, patch }: Fac
       message.textContent = 'Patch changed. WAV discarded.'
       return
     }
-    change(imprint(clip.getChannelData(0)))
+    // Mix every channel, as Capture strip does.
+    const mono = new Float32Array(clip.length)
+    for (let c = 0; c < clip.numberOfChannels; c++) {
+      const channel = clip.getChannelData(c)
+      for (let i = 0; i < mono.length; i++) mono[i]! += channel[i]! / clip.numberOfChannels
+    }
+    change(imprint(mono))
     message.textContent = ''
   } catch {
     message.textContent = 'Silent or unreadable WAV. Imprint unchanged.'
@@ -182,10 +188,12 @@ function record({ patch, tick, change }: Face, phase: number) {
     if (!point || Math.hypot(point.x - .5, point.y - .5) < .09) return
     set((1.25 + Math.atan2(point.y - .5, point.x - .5) / (2 * Math.PI)) % 1)
   }
+  // One key press stores n / 360, which can read back just below n.
+  const degree = Math.floor(phase * 360 + 1e-6) % 360
   return html`<svg viewBox="-102 -102 204 204" tabindex="0" role="slider" aria-label="Record position"
-    aria-valuemin="0" aria-valuemax="359" aria-valuenow=${Math.floor(phase * 360)} aria-valuetext=${percent(phase)}
+    aria-valuemin="0" aria-valuemax="359" aria-valuenow=${degree} aria-valuetext=${percent(phase)}
     @pointerdown=${scrub} @pointermove=${scrub}
-    @keydown=${focusedKey((e: KeyboardEvent) => shift(e, Math.floor(phase * 360), 359, n => set(n / 360)))}
+    @keydown=${focusedKey((e: KeyboardEvent) => shift(e, degree, 359, n => set(n / 360)))}
     style="width:100%;display:block;cursor:grab;touch-action:none;user-select:none;outline-offset:-3px;border-radius:50%">
     ${platter}
     <g transform="rotate(${phase * 360})">${ammonite}</g>
