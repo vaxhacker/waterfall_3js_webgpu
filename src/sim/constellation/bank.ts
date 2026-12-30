@@ -12,6 +12,7 @@ import { device as mangrove } from '@waterfallsim/studio/scene/constellation/man
 import { device as cavern } from '@waterfallsim/studio/scene/constellation/cavern'
 import { device as threeweirs } from '@waterfallsim/studio/scene/constellation/threeweirs'
 import { device as opalfall } from '@waterfallsim/studio/scene/constellation/opalfall'
+import { device as spillway } from '@waterfallsim/studio/scene/constellation/spillway'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -29,6 +30,7 @@ export const devices: Record<string, Module> = {
   cavern,
   threeweirs,
   opalfall,
+  spillway,
 }
 
 export type Id = string

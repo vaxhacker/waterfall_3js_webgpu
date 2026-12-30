@@ -1461,5 +1461,16 @@
     ],
     "use": "Give successive echoes different pitches and chances of appearing.",
     "lore": "Light flashes a different color at every bounce."
+  },
+  "spillway": {
+    "words": "waterfall effect draw separate patterns what enters delay which echoes",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "effect",
+      "spillway"
+    ],
+    "use": "Draw separate patterns for what enters a delay and which echoes get out.",
+    "lore": "The ticket booth and exit gate keep their own hours."
   }
 }

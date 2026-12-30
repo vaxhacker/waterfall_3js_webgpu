@@ -77,6 +77,11 @@ export const soundApps = [
     active: s => s.constellation?.opalfall?.on ? 'Opal Falls Arcade' : '',
   }),
   defineApp({
+    id: 'spillway', group: 'Sound', element: 'spillway-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.spillway?.on ? 'Spillway Drive-In' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
