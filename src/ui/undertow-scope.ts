@@ -80,6 +80,9 @@ class UndertowScope extends LitElement {
     const [label, min, max, step, unit] = undertow.controls[key]
     const value = this.hands.value(field, this.base[field])
     const hz = this.edges[n + 1]!
+    // When a neighbour has covered the saved split, the first edit
+    // should reopen the band from the visible boundary.
+    const from = split ? Math.max(value, this.edges[n]!) : value
     const caption = hz >= 1000 ? +(hz / 1000).toFixed(1) + 'k' : Math.round(hz)
     const apply = (next: number) => {
       const v = Math.max(min, Math.min(max, +next.toFixed(split ? 0 : 1)))
@@ -93,9 +96,6 @@ class UndertowScope extends LitElement {
       target.setPointerCapture(e.pointerId)
       target.focus({ preventScroll: true })
       this.edit(key)
-      // When a neighbour has covered the saved split, the first drag
-      // should reopen the band from the visible boundary.
-      const from = split ? Math.max(value, this.edges[n]!) : value
       const width = this.width
       const drag = (move: PointerEvent) => {
         if (!this.hands.owns(field, move.pointerId)) return
@@ -119,8 +119,8 @@ class UndertowScope extends LitElement {
         if (!this.hands.key(e, field, value) || e.defaultPrevented) return
         e.preventDefault()
         const up = e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'PageUp'
-        const amount = e.key.startsWith('Page') ? (split ? Math.max(10, value / 10) : 3) : step
-        apply(e.key === 'Home' ? min : e.key === 'End' ? max : value + (up ? amount : -amount))
+        const amount = e.key.startsWith('Page') ? (split ? Math.max(10, from / 10) : 3) : step
+        apply(e.key === 'Home' ? min : e.key === 'End' ? max : from + (up ? amount : -amount))
       })}><b>${split ? caption : n + 1}</b></div>`
   }
 

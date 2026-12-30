@@ -52,8 +52,8 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
   }
   // Four fixed regions shape the generated harmonics, even when they
   // extend beyond the original input band. Each stereo lane owns its history.
-  const shelf = (hz: number) => corner(hz) / (1 + corner(hz))
-  const bass = shelf(160), mid = corner(800), bite = corner(3200), air = shelf(8000)
+  const shelf = (g: number) => g / (1 + g)
+  const bass = corner(160), mid = corner(800), bite = corner(3200), air = corner(8000)
   const decayFast = ease(16), follow = ease(42)
   function ear() {
     const resample = half(weights), samples = new Float64Array(span * 2)
@@ -183,11 +183,16 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
     const key = `audioTow${id}` as const, index = id - 1
     function targets(s: UndertowFrame, heard: boolean) {
       const drive = gain(s[`${key}Gain`])
+      // A cut is the exact inverse of the same boost: its shelf corner
+      // moves by the gain, and its bell widens by it.
+      const cut = (name: 'Bass' | 'Mid' | 'Bite' | 'Air') => Math.min(1, gain(s[`${key}${name}`] ?? 0))
       return {
         threshold: gain(s[`${key}Threshold`]), attack: ease(s[`${key}Attack`]), release: ease(s[`${key}Release`]),
         depth: s[`${key}Depth`] / 100, shape: s[`${key}Shape`] * s[`${key}Body`] / 10000,
         bass: gain(s[`${key}Bass`] ?? 0) - 1, mid: gain(s[`${key}Mid`] ?? 0) - 1,
         bite: gain(s[`${key}Bite`] ?? 0) - 1, air: gain(s[`${key}Air`] ?? 0) - 1,
+        low: shelf(bass / cut('Bass')), high: shelf(air * cut('Air')),
+        midWidth: 1 / cut('Mid'), biteWidth: 1 / cut('Bite'),
         strike: gain(s[`${key}Strike`] ?? 0) - 1,
         drive, pad: .55 / Math.sqrt(Math.max(1, drive * .5)),
         alt: s[`${key}Alt`] / 100, bias: s[`${key}Bias`] / 100,
@@ -236,16 +241,16 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
         edge.clear()
       }
       function equalize(y: number) {
-        const low = bottom + bass * (y - bottom)
+        const low = bottom + v.low * (y - bottom)
         bottom = 2 * low - bottom
         y += v.bass * low
-        // At unit damping the band-pass component is half the
-        // difference between the dry and all-pass outputs.
-        middle.tick(y, mid, 1)
+        // The band-pass component is half the difference between
+        // the dry and all-pass outputs at any damping.
+        middle.tick(y, mid, v.midWidth)
         y += v.mid * .5 * (y - middle.all())
-        edge.tick(y, bite, 1)
+        edge.tick(y, bite, v.biteWidth)
         y += v.bite * .5 * (y - edge.all())
-        const round = top + air * (y - top)
+        const round = top + v.high * (y - top)
         top = 2 * round - top
         return y + v.air * (y - round)
       }
