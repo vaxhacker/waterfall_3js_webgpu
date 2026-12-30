@@ -43,8 +43,9 @@ export class ControlLayout {
     // cannot displace another bar. Refit without saving intermediate states.
     for (const bar of this.bars) if (!bar.edge) bar.fit()
     // A second pass lets rails use space vacated by another rail.
-    for (let pass = 0; pass < 2; pass++)
-      for (const bar of this.bars) if (bar.edge) bar.fit()
+    const rails = this.bars.filter(bar => bar.edge && bar.element)
+    for (const bar of rails) bar.fit()
+    if (rails.length > 1) for (const bar of rails) bar.fit()
     this.update()
   }
 
@@ -64,7 +65,8 @@ export class ControlLayout {
         const rim = Math.min(x, innerWidth - x) < 20 && Math.min(y, innerHeight - y) < 20
         next = (inBar || overIcon) && !rim ? undefined :
           corners[(x < innerWidth / 2 ? 0 : 1) + (y < innerHeight / 2 ? 0 : 2)]
-        targets.dataset.target = next ?? 'utilities'
+        const target = next ?? 'utilities'
+        if (targets.dataset.target !== target) targets.dataset.target = target
         utilities.toggleAttribute('data-return', !next && !!this.corner)
         return !!next || !!this.corner
       },

@@ -3660,7 +3660,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     return action('camera', d.hint('photo', 'Photo'), this.takePhoto, 19,
       'Freeze this shot and render up to 16K' + d.prompt('png', 'for a quick PNG') + d.prompt('copy', 'to copy'))
   }
-  private top(live: Settings) {
+  private top(live: Settings, openApps: () => ReadonlySet<AppId>) {
     const full = !!document.fullscreenElement
     const enabled = this.lab.audio.enabled
     const soundLabel = enabled ? 'Mute waterfall'
@@ -3672,7 +3672,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       ${sceneChooser({
         grip: this.presenting ? nothing : this.barApps.grip(this.bars.scene),
         icons: this.presenting ? undefined : this.icons.scene,
-        pins: this.presenting ? nothing : this.barApps.buttons(this.bars.scene, this.readOpenApps),
+        pins: this.presenting ? nothing : this.barApps.buttons(this.bars.scene, openApps),
         devices: this.devices,
         tour, live, index: this.index, popup: this.popup, presenting: this.presenting,
         mixing: !!this.lab.crossfader, mixCollapsed: this.mixCollapsed, ready: this.lab.ready,
@@ -3709,17 +3709,17 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
               </button>`
             : nothing
         }
-        ${this.presenting ? nothing : this.barApps.buttons(this.bars.utilities, this.readOpenApps)}
+        ${this.presenting ? nothing : this.barApps.buttons(this.bars.utilities, openApps)}
         ${this.presenting ? nothing : this.barApps.grip(this.bars.utilities)}
       </div>
       ${this.presenting ? nothing : this.arrangement.panel(Object.values(this.bars), this.barApps.edit)}
       ${this.presenting ? nothing : this.barApps.render()}
     </header>`
   }
-  private dock(live: Settings) {
+  private dock(live: Settings, openApps: () => ReadonlySet<AppId>) {
     const { tool, sim, settings, recovering } = this.lab
     return toolDock({
-      grip: html`${this.barApps.buttons(this.bars.tools, this.readOpenApps)}${this.barApps.grip(this.bars.tools)}`, icons: this.icons.tools,
+      grip: html`${this.barApps.buttons(this.bars.tools, openApps)}${this.barApps.grip(this.bars.tools)}`, icons: this.icons.tools,
       devices: this.devices, hint: t => this.toolHint(t),
       tool, sim, live, recovering, fire: !!settings.fire, message: this.message,
       magnifying: this.magnifying, probing: this.probing,
@@ -3879,6 +3879,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   protected override render() {
     const { lab } = this
     const sim = lab.sim
+    // Share one snapshot for this render only. With no pins or dock
+    // the shell never needs to enumerate windows for the toolbars.
+    let listed: ReadonlySet<AppId> | undefined
+    const openApps = () => listed ??= this.readOpenApps()
     // Open windows spread their settings and get a whole scene, copied for the first of them.
     const live = lab.glance
     let whole: Settings | undefined
@@ -4122,7 +4126,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
               </button>
               ${this.message ? html`<div class="glass capture-status" role="status">${this.message}</div>` : nothing}`
             : html`
-                ${this.top(live)}
+                ${this.top(live, openApps)}
                 ${
                   this.popup === 'tours'
                     ? html`<tour-library
@@ -4226,7 +4230,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
                       .pressed=${this.replay?.armed ?? false}
                       @click=${this.showReplay}
                     ></flow-action>
-                    ${this.barApps.buttons(this.bars.readouts, this.readOpenApps)}
+                    ${this.barApps.buttons(this.bars.readouts, openApps)}
                     ${this.barApps.grip(this.bars.readouts)}
                   </div>
                   <div class=${lab.budget.active ? 'stats limited' : 'stats'}>
@@ -4247,11 +4251,11 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
                         @choose-endpoint=${this.chooseEndpoint}
                         @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
                       ></scene-crossfader>`
-                    : this.dock(live)
+                    : this.dock(live, openApps)
                 }
                 ${this.showAppDock && !this.presenting ? html`<div class="glass app-dock" role="toolbar" aria-label="App dock">
                   ${this.barApps.grip(this.bars.apps)}
-                  <app-shortcuts dock .lift=${this.barApps.fromDock} .open=${this.readOpenApps()} @open-app=${this.openApp}
+                  <app-shortcuts dock .lift=${this.barApps.fromDock} .open=${openApps()} @open-app=${this.openApp}
                     @choose-shortcut=${(e: CustomEvent<number>) =>
                       this.renderRoot.querySelector<InstrumentMenu>('instrument-menu')?.editShortcut(e.detail)}>
                   </app-shortcuts>
@@ -4272,7 +4276,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
                   ${action('focus', this.devices.hint('home', 'Reset camera'), () => this.home())}
                   ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}
                   ${action('hide', this.devices.hint('hide', 'Hide interface'), () => this.hide())}
-                  ${this.barApps.buttons(this.bars.corner, this.readOpenApps)}
+                  ${this.barApps.buttons(this.bars.corner, openApps)}
                   ${this.barApps.grip(this.bars.corner)}
                 </div>
                 ${this.popup === 'help' ? this.shortcuts() : nothing}

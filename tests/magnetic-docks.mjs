@@ -40,6 +40,24 @@ export async function checkDocks(root, page) {
   await drag(grip(readouts), { x: 510, y: 360 }, false)
   assert.equal(await outline(readouts), 'dashed')
   assert.equal(await mathName.isVisible(), labelVisible)
+  await settle()
+  // Check DOM reads on actual pointer events, independent of machine speed.
+  const sizes = await readouts.evaluateHandle(bar => {
+    const measure = { reads: 0 }
+    for (const key of ['offsetWidth', 'offsetHeight']) {
+      const get = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key).get
+      Object.defineProperty(bar, key, { configurable: true, get() { measure.reads++; return get.call(bar) } })
+    }
+    return measure
+  })
+  await page.mouse.move(610, 372, { steps: 10 })
+  const reads = await readouts.evaluate((bar, counter) => {
+    delete bar.offsetWidth
+    delete bar.offsetHeight
+    return counter.reads
+  }, sizes)
+  await sizes.dispose()
+  assert.ok(reads <= 2, 'steady drag should reuse its dimensions, saw ' + reads + ' size reads')
   await page.mouse.up()
   assert.equal(await outline(readouts), 'none')
   assert.notEqual(await readouts.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
@@ -50,7 +68,38 @@ export async function checkDocks(root, page) {
   await page.mouse.up()
   assert.equal(await outline(readouts), 'none')
   assert.deepEqual(await readouts.boundingBox(), floatingReadouts)
+  // The gap belongs to the surface, while its grip captures directly.
+  // Losing capture in either case must retire the temporary outline.
+  const handle = await grip(readouts).boundingBox()
+  const origin = await readouts.boundingBox()
+  await page.mouse.move(handle.x + handle.width + 3, handle.y + handle.height / 2)
+  await readouts.evaluate(bar => bar.addEventListener('gotpointercapture', event => {
+    bar.dataset.capture = String(event.pointerId)
+  }, { once: true }))
+  await page.mouse.down()
+  await page.mouse.move(460, 240, { steps: 4 })
+  assert.equal(await outline(readouts), 'dashed')
+  await readouts.evaluate(bar => {
+    bar.releasePointerCapture(Number(bar.dataset.capture))
+    delete bar.dataset.capture
+  })
+  await page.mouse.move(455, 240)
+  await page.mouse.up()
+  assert.equal(await outline(readouts), 'none')
+  assert.deepEqual(await readouts.boundingBox(), origin)
   await grip(readouts).press('Home')
+  const desktop = page.viewportSize()
+  await drag(grip(readouts), { x: desktop.width - 8, y: 340 }, false)
+  assert.equal(await readouts.getAttribute('data-edge'), 'right')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await settle()
+  const held = await readouts.boundingBox()
+  assert.ok(Math.abs(held.x + held.width - 382) <= 1, 'resize refits a held bar before the pointer moves')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await readouts.getAttribute('data-moved'), null)
+  await page.setViewportSize(desktop)
+  await settle()
   await menu.trigger.click()
   await menu.dialog.locator('.pin-dock').click()
   await menu.dialog.waitFor({ state: 'hidden' })
@@ -337,6 +386,12 @@ async function checkArrangement(root, page, drag, settle) {
   await layout()
   await panel.getByRole('button', { name: 'Bottom left' }).click()
   assert.equal(await position(), 'bottom-left')
+  await settle()
+  const detached = await trigger.boundingBox()
+  await drag(utilities.locator(':scope > .dock-grip'), { x: 530, y: 350 }, false)
+  assert.deepEqual(await trigger.boundingBox(), detached, 'a detached orb stays fixed while Utilities moves')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
   for (const [width, height] of [[1420, 810], [390, 844], [320, 568], [844, 390]]) {
     await page.setViewportSize({ width, height })
     await settle()
@@ -438,15 +493,20 @@ export async function checkToolbarApps(root, page) {
   const location = await bar.boundingBox()
   await tools.locator('[data-pin=interface]').click()
   await ui.waitFor()
+  const openPins = root.locator('[data-pin=interface][data-open]')
+  assert.equal(await openPins.count(), 4)
   assert.equal(await ui.locator('toolbar-layouts').count(), 0)
   await button(ui,'Close UI Settings').click()
   await ui.waitFor({ state: 'detached' })
+  assert.equal(await openPins.count(), 0)
   await trigger.click({ button: 'right' })
   await layouts.waitFor()
   assert.equal(await picker.innerText(), 'Custom')
   await layouts.getByRole('textbox').fill('My bars')
   await button(layouts,'Save layout').click()
   assert.equal(await picker.innerText(), 'My bars')
+  const layoutList = layouts.locator('face-picker')
+  const choices = await layoutList.evaluateHandle(node => node.options)
   await picker.click()
   const images = await layouts.getByRole('option').locator('svg').evaluateAll(nodes => nodes.map(n => n.outerHTML))
   assert.equal(new Set(images).size, 5, 'a distinct picture for each choice, including the saved positions')
@@ -474,7 +534,10 @@ export async function checkToolbarApps(root, page) {
   assert.deepEqual(await bar.boundingBox(), location)
   assert.ok(!await move.isVisible())
   assert.equal(await skip(bar).count(),1)
+  assert.ok(await layoutList.evaluate((node, options) => node.options === options, choices))
   await button(layouts,'Remove layout My bars').click()
+  assert.ok(await layoutList.evaluate((node, options) => node.options !== options, choices))
+  await choices.dispose()
   assert.equal(await picker.innerText(), 'Custom')
   await choose('Original')
   await picker.click()

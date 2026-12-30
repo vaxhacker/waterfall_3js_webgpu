@@ -27,6 +27,7 @@ export class DockBar {
   private readonly drag = new PressDrag()
   private surface?: AbortController
   private size?: ResizeObserver
+  private refitDrag: (() => void) | undefined
   private moved = false
   private release: (() => void) | undefined
 
@@ -52,21 +53,23 @@ export class DockBar {
       if (!grip.isConnected || !bar) return
       this.bar = bar
       this.size ??= new ResizeObserver(this.fit)
-      this.size.observe(bar)
+      this.size.observe(bar, { box: 'border-box' })
+      // Pointer capture targets either the grip or the padding. Listen
+      // once on their common surface, including for the Apps popup.
+      this.surface = new AbortController()
+      const options = { signal: this.surface.signal }
+      bar.addEventListener('pointermove', this.drag.move, options)
+      bar.addEventListener('pointerup', this.drag.end, options)
+      bar.addEventListener('pointercancel', this.drag.cancel, options)
+      bar.addEventListener('lostpointercapture', this.drag.cancel, options)
       if (!this.restore) {
         // The exposed padding and separators are also handles. Buttons keep
         // their own pointer capture, including holds, sliders and icon drags.
-        this.surface = new AbortController()
-        const options = { signal: this.surface.signal }
         bar.addEventListener('pointerdown', e => {
           const hit = e.composedPath()[0]
           if (hit === bar || hit instanceof HTMLElement && hit.matches('.chooser,.line,.studio-actions'))
             this.start(e)
         }, options)
-        bar.addEventListener('pointermove', this.drag.move, options)
-        bar.addEventListener('pointerup', this.drag.end, options)
-        bar.addEventListener('pointercancel', this.drag.cancel, options)
-        bar.addEventListener('lostpointercapture', this.drag.cancel, options)
       }
       window.addEventListener('resize', this.fit)
       this.fit()
@@ -107,7 +110,8 @@ export class DockBar {
 
   readonly fit = () => {
     const bar = this.bar
-    if (!bar || this.drag.dragging) return
+    if (!bar) return
+    if (this.drag.dragging) return this.refitDrag?.()
     if (!this.place) {
       if (!bar.hasAttribute('data-moved')) return
       this.automatic(bar)
@@ -117,14 +121,28 @@ export class DockBar {
     this.positionBar(this.place)
   }
 
-  private positionBar(place: Place) {
+  // Moving makes a bar fixed, and turning it changes its dimensions.
+  // Read once after that change. Resize notifications invalidate the
+  // measurement even during capture, including when content changes.
+  private measure(edge?: Edge, centerGrip = false) {
+    const bar = this.bar!
+    bar.toggleAttribute('data-moved', true)
+    if (bar.dataset.edge !== edge) {
+      if (edge) bar.dataset.edge = edge
+      else bar.removeAttribute('data-edge')
+    }
+    bar.toggleAttribute('data-vertical', edge === 'left' || edge === 'right')
+    const grip = centerGrip ? bar.querySelector<HTMLElement>(':scope > .dock-grip') : null
+    return {
+      edge, width: bar.offsetWidth, height: bar.offsetHeight,
+      gripX: grip && grip.offsetLeft + grip.offsetWidth / 2,
+      gripY: grip && grip.offsetTop + grip.offsetHeight / 2,
+    }
+  }
+
+  private positionBar(place: Place, { width, height } = this.measure(place.edge)) {
     const bar = this.bar!
     const { edge } = place
-    bar.setAttribute('data-moved', '')
-    if (edge) bar.dataset.edge = edge
-    else bar.removeAttribute('data-edge')
-    bar.toggleAttribute('data-vertical', edge === 'left' || edge === 'right')
-    const width = bar.offsetWidth, height = bar.offsetHeight
     const x = innerWidth - width, y = innerHeight - height
     const at = (room: number, value: number) => room < 2 * inset ? room / 2 : inset + (room - 2 * inset) * clamp(value, 1)
     const left = at(x, edge === 'left' ? 0 : edge === 'right' ? 1 : place.x)
@@ -141,13 +159,10 @@ export class DockBar {
     }
   }
 
-  private moveTo(x: number, y: number, edge?: Edge) {
-    const bar = this.bar!
-    bar.setAttribute('data-moved', '')
-    bar.toggleAttribute('data-vertical', edge === 'left' || edge === 'right')
+  private moveTo(x: number, y: number, edge?: Edge, { width, height } = this.measure(edge)) {
     return {
-      x: fraction(x, innerWidth - bar.offsetWidth - 2 * inset),
-      y: fraction(y, innerHeight - bar.offsetHeight - 2 * inset), edge,
+      x: fraction(x, innerWidth - width - 2 * inset),
+      y: fraction(y, innerHeight - height - 2 * inset), edge,
     }
   }
 
@@ -158,13 +173,21 @@ export class DockBar {
     const dx = e.clientX - box.left, dy = e.clientY - box.top
     const previous = this.place
     let next = previous
+    let size: ReturnType<DockBar['measure']> | undefined
     let nearby: ReturnType<typeof neighbors> = []
     this.moved = false
     this.drag.start(e, {
       begin: () => {
         this.moved = true
-        bar.setAttribute('data-moving', '')
         if (!this.restore) nearby = neighbors(bar)
+        bar.setAttribute('data-moving', '')
+        // Keep the unsaved preview on screen if the viewport changes
+        // while the pointer is stationary. Escape still owns the origin.
+        this.refitDrag = () => {
+          size = undefined
+          if (!this.restore) nearby = neighbors(bar)
+          if (next) this.positionBar(next)
+        }
         this.release = inputDispatcher.register('drag', this.drag.escape)
       },
       move: (_, __, event) => {
@@ -180,18 +203,16 @@ export class DockBar {
         // the leading grip moves from the left end to the top or back.
         const turned = edge === 'left' || edge === 'right'
         const wasVertical = previous?.edge === 'left' || previous?.edge === 'right'
-        bar.toggleAttribute('data-vertical', turned)
-        bar.setAttribute('data-moved', '')
-        const grip = wasVertical !== turned ? bar.querySelector<HTMLElement>(':scope > .dock-grip') : null
-        const left = x - (grip ? grip.offsetLeft + grip.offsetWidth / 2 : dx)
-        const top = y - (grip ? grip.offsetTop + grip.offsetHeight / 2 : dy)
+        if (!size || size.edge !== edge) size = this.measure(edge, wasVertical !== turned)
+        const left = x - (size.gripX ?? dx), top = y - (size.gripY ?? dy)
         const point = event.altKey || this.restore ? { x: left, y: top } :
-          magneticPosition(left, top, bar.offsetWidth, bar.offsetHeight, innerWidth, innerHeight, nearby)
-        next = this.moveTo(point.x, point.y, edge)
-        this.positionBar(next)
+          magneticPosition(left, top, size.width, size.height, innerWidth, innerHeight, nearby)
+        next = this.moveTo(point.x, point.y, edge, size)
+        this.positionBar(next, size)
       },
       undo: () => { next = previous },
       end: () => {
+        this.refitDrag = undefined
         this.release?.()
         this.release = undefined
         bar.removeAttribute('data-moving')
@@ -239,8 +260,7 @@ export class DockBar {
     const hint = 'Drag to move · Alt to skip snapping · Arrows to nudge · Home to reset'
     return html`<button type="button" class="dock-grip" aria-label=${label} aria-haspopup="dialog" data-count=${count || nothing}
       title=${label + ' · ' + hint} aria-description=${hint} ${ref(this.bind)}
-      @pointerdown=${this.start} @pointermove=${this.drag.move} @pointerup=${this.drag.end}
-      @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
+      @pointerdown=${this.start}
       @click=${this.menu} @keydown=${inputDispatcher.focused(this.keys)}></button>
       <div class="dock-menu glass" role="dialog" aria-label=${this.name + ' position'} popover="auto"
         @keydown=${inputDispatcher.focused((e: KeyboardEvent) => e.stopPropagation())}>

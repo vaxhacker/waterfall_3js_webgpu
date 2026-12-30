@@ -100,11 +100,6 @@ scene-probe:is([sampling], [compact]) ~ .app-dock { visibility: hidden; }
   .readouts:not([data-vertical]) .math-button svg:last-child { margin-inline-start: 0; }
 }
 
-/* Keep the optional second row off the Readouts buttons. */
-@media (min-width: 811px) and (max-width: 1210px) and (min-height: 551px) {
-  .info:has(~ .app-dock:not([data-moved])) { bottom: calc(var(--edge) + 162px); }
-}
-
 /* Reserve a lane for side rails on short desktops. The orb must leave
    the grab handle exposed even when pausing adds a step button. */
 @media (min-width: 811px) and (min-height: 551px) and (max-height: 940px) {

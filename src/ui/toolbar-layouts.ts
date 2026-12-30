@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import '@waterfallsim/studio/ui/face-picker'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { barIds, type BarId, type ToolbarConfig, type ToolbarLayout } from '@waterfallsim/studio/ui/toolbar-config'
@@ -46,6 +47,8 @@ class ToolbarLayouts extends LitElement {
   static override properties = { config: { attribute: false }, current: { attribute: false } }
   declare config: ToolbarConfig
   declare current: ToolbarLayout
+  private catalog?: ToolbarConfig['catalog']
+  private options: FaceChoice[] = []
   private error = ''
 
   private changed() {
@@ -66,11 +69,17 @@ class ToolbarLayouts extends LitElement {
   protected override render() {
     const config = this.config
     const selected = config.selected
-    const options = config.catalog.presets.map(p => {
-      const image = miniature(p.layout)
-      return { id: p.name, label: p.name, diagram: image, thumbnail: image,
-        group: config.personal.includes(p) ? 'Saved layouts' : '' }
-    })
+    if (this.catalog !== config.catalog) {
+      // Saving or removing a layout replaces the catalog. Selecting,
+      // dragging and undoing only change which diagram is active.
+      const saved = new Set(config.personal)
+      this.catalog = config.catalog
+      this.options = config.catalog.presets.map(p => {
+        const image = miniature(p.layout)
+        return { id: p.name, label: p.name, diagram: image, thumbnail: image,
+          group: saved.has(p) ? 'Saved layouts' : '' }
+      })
+    }
     return html`<section aria-label="Toolbar layouts">
       <header><strong>Toolbar layout</strong>
         ${config.canUndo ? html`<button aria-label="Undo layout" @click=${() => {
@@ -81,7 +90,7 @@ class ToolbarLayouts extends LitElement {
       <div class="row">
         <face-picker label="Toolbar layout" .value=${selected?.name} placeholder="Custom"
           .placeholderImage=${selected ? undefined : miniature(this.current)}
-          .options=${options} @choose=${(event: CustomEvent<string>) => {
+          .options=${this.options} @choose=${(event: CustomEvent<string>) => {
             event.stopPropagation()
             config.choose(event.detail)
             this.changed()

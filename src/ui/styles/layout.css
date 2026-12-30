@@ -5,11 +5,18 @@ studio-window#mixer:has(> sound-mixer[short]) {
    longer room for both on one row. Compact layouts use the top row. */
 @media (min-width: 811px) and (max-width: 1490px) and (min-height: 551px) {
   :host { --dock-lift: 86px; }
+  /* The default App dock adds a second row. Keep its clearance
+     consistent for Readouts, Live math and the Explorer above them. */
+  @media (max-width: 1210px) {
+    :is(.info, studio-window#explorer:not([floating])):has(~ .app-dock:not([data-moved])) {
+      --dock-lift: 162px;
+    }
+  }
   .info {
     bottom: calc(var(--edge) + var(--dock-lift));
   }
   live-math {
-    max-height: calc(100dvh - 284px);
+    max-height: calc(100dvh - 198px - var(--dock-lift));
   }
 }
 @media (max-width: 1160px) {

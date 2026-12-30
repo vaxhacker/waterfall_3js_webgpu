@@ -161,14 +161,18 @@ export class ToolbarApps {
   }
 
   grip(bar: DockBar) {
-    return bar.grip(() => this.edit(bar), this.list(bar).length)
+    const count = this.list(bar).length
+    return html`${guard([bar, count], () => bar.grip(() => this.edit(bar), count))}`
   }
 
   buttons(bar: DockBar, getOpen: () => ReadonlySet<AppId>) {
     const pins = this.list(bar)
     if (!pins.length) return nothing
     const open = getOpen()
-    return html`${repeat(pins, id => id, id => html`<button class="bar-pin" type="button"
+    // Pin edits replace the array. Only the open indicators can change
+    // while the same buttons stay mounted.
+    return html`${guard([bar, pins, ...pins.map(id => open.has(id))], () =>
+      repeat(pins, id => id, id => html`<button class="bar-pin" type="button"
       data-pin=${id} title=${title(id)} aria-label=${'Open ' + title(id)} ?data-open=${open.has(id)}
       aria-description="Drag to rearrange or move to another toolbar. F2 to customize, Delete to remove."
       style=${color(id)}
@@ -183,7 +187,7 @@ export class ToolbarApps {
           bar.element?.querySelector<HTMLElement>('.dock-grip')?.focus({ preventScroll: true })
         }
       })}
-      @click=${() => this.launch(id)}>${appIcon(id,19)}</button>`)}`
+      @click=${() => this.launch(id)}>${appIcon(id,19)}</button>`))}`
   }
 
   private editor(bar: DockBar) {
