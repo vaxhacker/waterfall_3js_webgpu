@@ -8,7 +8,7 @@ const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
 const { targets } = policy(read('packages/sdk'), read('src'))
 const { outputFiles, metafile } = await build({
   stdin: {
-    contents: ['player', 'music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation']
+    contents: ['player', 'music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation', 'editor', 'orbit-pass']
       .map(id => "export * from '@phosphor/sdk/" + id + "'")
       .concat(
         "export * from '@waterfallsim/studio/scene/display-control'",
@@ -28,6 +28,8 @@ const { outputFiles, metafile } = await build({
 const {
   Player,
   Picture,
+  Editor,
+  DepthGate,
   pictureCommands,
   DisplayControl,
   unrestricted,
@@ -721,4 +723,190 @@ test('standalone output respects manual caps, restores Auto fit and never writes
   assert.ok(!phone.choices.includes('8K'))
   phone.select('8K')
   assert.equal(phone.size, 'Auto')
+})
+
+const storage = (t, first) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const map = new Map(first ? [['phosphor.scene.v2', JSON.stringify(first)]] : [])
+  const store = { full: false, getItem: k => map.get(k) ?? null, setItem(k, v) {
+    if (this.full) throw Error('full')
+    map.set(k, v)
+  }, pins: () => JSON.parse(map.get('phosphor.scene.v2')).pins }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store })
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before)
+    else delete globalThis.localStorage
+  })
+  return store
+}
+
+test('two tabs keep each other’s pinned looks', t => {
+  const store = storage(t)
+  const one = new Picture(() => {}), two = new Picture(() => {})
+  one.edit({ twist: 11 })
+  one.pin()
+  two.edit({ twist: 22 })
+  two.pin()
+  one.edit({ fold: 33 })
+  assert.deepEqual(store.pins().map(p => p.twist), [11, 22])
+  one.edit(one.presets.at(-1).values)
+  one.pin()
+  two.edit({ fold: 44 })
+  assert.deepEqual(store.pins().map(p => p.twist), [11], 'an unpinned look stays unpinned')
+  store.full = true
+  two.edit({ twist: 55 })
+  two.pin()
+  two.edit({ fold: 45 })
+  assert.ok(two.presets.some(p => p.values.twist === 55), 'a pin survives while storage is full')
+})
+
+test('one damaged pin costs neither the other pins nor its own data', t => {
+  const good = looks[0].values
+  const damaged = { ...good, twist: 'left' }
+  const { model, strength } = dials.defaults
+  const store = storage(t, { scene: { ...good, twist: 7, model, strength }, pins: [good, damaged, { ...good, fold: 9 }], classic: [80, 65, 75] })
+  const picture = new Picture(() => {})
+  assert.equal(picture.value.twist, 7)
+  assert.equal(picture.presets.length, looks.length + 2)
+  assert.match(picture.warning, /could not be read/)
+  picture.edit({ twist: 8 })
+  assert.equal(store.pins().length, 3)
+  assert.deepEqual(store.pins()[2], damaged)
+})
+
+const blank = new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : blank), apply: () => blank, set: () => true })
+function page(t) {
+  const target = new EventTarget()
+  const video = () => Object.assign(new EventTarget(), {
+    readyState: 4, videoWidth: 160, videoHeight: 90, async play() {}, load() {}, pause() {}, removeAttribute() {},
+  })
+  const canvas = () => ({ width: 156, height: 96, getContext: () => blank, toDataURL: () => 'data:' })
+  const globals = {
+    document: Object.assign(target, { createElement: name => (name === 'video' ? video() : canvas()) }),
+    window: { setTimeout },
+    ImageData: class { constructor(w, h) { this.data = new Uint8ClampedArray(w * h * 4) } },
+  }
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]))
+  }
+  return target
+}
+
+test('Escape ends a slider drag even while the browser keeps moving the thumb', t => {
+  storage(t)
+  const target = page(t)
+  const picture = new Picture(() => {})
+  picture.edit({ palette: 3 })
+  picture.travel(false)
+  const { trail } = picture.value
+  const editor = new Editor(picture, {}, {}, () => {}, () => {}, () => {})
+  const slider = {
+    value: '50', matches: () => true, setPointerCapture() {}, hasPointerCapture: () => false,
+    closest: () => ({ dataset: { key: 'trail' } }),
+  }
+  editor.begin({ button: 0, isPrimary: true, pointerId: 1, target: slider })
+  editor.set('trail', 50)
+  assert.equal(picture.value.trail, 50)
+  editor.finish()
+  target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
+  for (const n of [51, 52]) editor.set('trail', n)
+  assert.equal(picture.value.trail, trail)
+  assert.equal(slider.value, String(trail))
+  assert.equal(picture.history.canUndo, false)
+  assert.equal(picture.history.canRedo, true)
+  target.dispatchEvent(new Event('pointerup'))
+  editor.set('trail', 60)
+  assert.equal(picture.value.trail, 60, 'the next change counts')
+})
+
+test('a video that ends takes only itself away', async t => {
+  page(t)
+  const device = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+  t.after(() => (device ? Object.defineProperty(navigator, 'mediaDevices', device) : delete navigator.mediaDevices))
+  const grants = []
+  const ask = () => new Promise(resolve => grants.push(resolve))
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: ask, getDisplayMedia: ask } })
+  const stream = () => {
+    const track = Object.assign(new EventTarget(), {
+      readyState: 'live', getSettings: () => ({ displaySurface: 'browser' }), stop() { this.readyState = 'ended' },
+    })
+    return { track, getTracks: () => [track], getVideoTracks: () => [track] }
+  }
+  const ended = ({ track }) => {
+    track.readyState = 'ended'
+    track.dispatchEvent(new Event('ended'))
+  }
+  const input = new VideoInput(() => {})
+  const tab = stream(), camera = stream(), late = stream()
+  let opening = input.open('Tab')
+  grants.pop()(tab)
+  await opening
+  // The picture on screen ends while the next source is still being chosen.
+  opening = input.open('Camera')
+  ended(tab)
+  assert.equal(input.feed, undefined)
+  assert.ok(input.pending)
+  grants.pop()(camera)
+  await opening
+  assert.equal(input.feed.name, 'Camera')
+  // A replacement ends before its first frame. The picture on screen stays.
+  const element = document.createElement
+  let fail
+  document.createElement = name => Object.assign(element(name), { play: () => new Promise((_, reject) => { fail = reject }) })
+  opening = input.open('Tab')
+  grants.pop()(late)
+  await new Promise(setImmediate)
+  ended(late)
+  fail(Error('AbortError'))
+  await opening
+  assert.equal(input.feed.name, 'Camera')
+  assert.equal(camera.track.readyState, 'live')
+  assert.equal(input.pending, undefined)
+})
+
+test('closing the player during a load leaves nothing busy', async t => {
+  const before = globalThis.OfflineAudioContext
+  let decode
+  globalThis.OfflineAudioContext = class {
+    decodeAudioData() {
+      return new Promise(resolve => { decode = resolve })
+    }
+  }
+  t.after(() => { globalThis.OfflineAudioContext = before })
+  const player = new Player(() => {})
+  const loading = player.load({ name: 'two.wav', arrayBuffer: async () => new ArrayBuffer(1) })
+  await new Promise(setImmediate)
+  assert.equal(player.busy, true)
+  player.close()
+  assert.equal(player.busy, false)
+  decode({ duration: 3, length: 240, numberOfChannels: 1, getChannelData: () => new Float32Array(240) })
+  await loading
+  assert.equal(player.name, 'Afterglow')
+})
+
+test('a kick never flips a deep fractal between the two readers', () => {
+  let limited = 0
+  for (const height of [900, 1080]) for (let fractal = 1; fractal < fractals.length; fractal++) for (const depth of [2, 5, 8, 12, 13]) {
+    const scene = { ...dials.defaults, fractal, depth, model: 0, strength: 92 }
+    const gate = new DepthGate()
+    let last, flips = 0
+    for (let i = 0; i < 1200; i++) {
+      const age = (i % 30) / 60
+      const levels = { ...silence(), bass: .75 * Math.exp(-age / .2), bassHit: Math.exp(-Math.log(20) * age / .26), mid: .3 }
+      const t = 1.5 + i / 60 * scene.drift / 48
+      const fine = gate.fine(orbitFrame(height, fractals[fractal].value, scene, respond(models[0], levels, scene.strength), t), scene, 1 / 60)
+      if (last !== undefined && fine !== last) flips++
+      last = fine
+    }
+    if (last) limited++
+    assert.ok(flips <= 1, fractals[fractal].name + ' ' + depth + ' ' + flips)
+  }
+  assert.ok(limited > 20, 'the sweep reaches the limit')
+  const deep = { ...dials.defaults, fractal: 1, depth: 16 }, wide = { ...deep, depth: 0 }
+  const gate = new DepthGate()
+  const at = scene => gate.fine({ scale: scene === deep ? 1e-9 : 1e-3, centerX: 0, centerY: 0 }, scene, 1 / 60)
+  assert.equal(at(deep), true)
+  assert.equal(at(wide), false, 'a new depth is judged at once')
 })

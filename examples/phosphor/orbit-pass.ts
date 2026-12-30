@@ -265,7 +265,26 @@ function createPass() {
   }
 }
 
+/** Deep orbits can lose neighbouring coordinates in a 32-bit fragment. Use the
+ * double-precision reader there even when a GPU is available. Music and drift
+ * move the view across that limit, so stay with the reader until the view has
+ * been clear of it for a while. A new orbit, depth or zoom is judged afresh. */
+export class DepthGate {
+  private view = ''
+  private rest = 0
+  fine(f: Pick<ReturnType<typeof orbitFrame>, 'scale' | 'centerX' | 'centerY'>, scene: Scene, dt: number) {
+    const view = [scene.fractal, scene.depth, scene.zoom].join()
+    if (view !== this.view) this.rest = 0
+    this.view = view
+    if (f.scale < Math.max(1, Math.abs(f.centerX), Math.abs(f.centerY)) * 2 ** -22) this.rest = settle
+    else this.rest = Math.max(0, this.rest - dt)
+    return this.rest > 0
+  }
+}
+const settle = 12
+
 export class OrbitPass {
+  private readonly gate = new DepthGate()
   private pass: ReturnType<typeof createPass>
   private failed = false
   private rejected = 0
@@ -277,9 +296,7 @@ export class OrbitPass {
     const edge = Math.max(ctx.canvas.width, ctx.canvas.height)
     if (this.rejected && edge >= this.rejected) return false
     const f = orbitFrame(ctx.canvas.height, o, scene, m, t)
-    // Deep orbits can lose neighbouring coordinates in a 32-bit fragment.
-    // Use the double-precision reader there even when a GPU is available.
-    if (f.scale < Math.max(1, Math.abs(f.centerX), Math.abs(f.centerY)) * 2 ** -22) return false
+    if (this.gate.fine(f, scene, dt)) return false
     try {
       this.pass ??= createPass()
       if (!this.pass || !this.pass.draw(ctx.canvas, o, scene, f, t, dt, m)) {

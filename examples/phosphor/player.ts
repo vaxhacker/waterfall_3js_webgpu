@@ -309,6 +309,7 @@ export class Player {
     return this.volume ? levels : silence()
   }
   close() {
+    this.busy = false
     this.unshare()
     ++this.ticket
     this.stop(this.position)

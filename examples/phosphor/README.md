@@ -65,7 +65,9 @@ Open the meter beside **Hold**. Its **Graphics**, **Monitor** and
   choose **Blue seahorse**, then select **4K** or **8K**. At any detail
   level, **WebGL 2** indicates a native fractal pass, including refraction
   of a camera, tab or video. At extreme magnification a double-precision
-  CPU pass preserves neighboring orbit coordinates. Unavailable WebGL
+  CPU pass preserves neighboring orbit coordinates. It stays on until the
+  view has been clear of that limit for 12 seconds, so a beat or a slow
+  drift cannot switch passes back and forth. Unavailable WebGL
   and unsupported canvas sizes use that fallback too.
 - **FX** reports the smaller raster used by downstream CPU inserts.
   At unrestricted UHD settings these use up to 1280 × 720 during motion

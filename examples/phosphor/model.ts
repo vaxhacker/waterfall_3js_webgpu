@@ -106,6 +106,9 @@ export class Picture {
   readonly history: DocumentHistory<Scene>
   private preview?: Scene | undefined
   private pinned: Partial<Scene>[] = []
+  /** Stored pins this version cannot read. Written back as they were. */
+  private unread: unknown[] = []
+  private unsaved = false
   private classic = [80, 65, 75]
   private readonly bank = [...models]
   warning = ''
@@ -117,8 +120,8 @@ export class Picture {
       if (raw) {
         const data = JSON.parse(raw)
         const { scene, pins } = data
-        if (!Array.isArray(pins) || pins.length > 12) throw TypeError()
         const legacy = !saved
+        this.collect(pins, legacy)
         const classic = legacy ? bands.map(k => scene[k]) : data.classic
         if (
           !Array.isArray(classic) ||
@@ -126,9 +129,6 @@ export class Picture {
           !classic.every(n => Number.isInteger(n) && n >= 0 && n <= 100)
         )
           throw TypeError()
-        const library = pins.map(item =>
-          read(legacy ? { ...effects, ...item } : { depth: 0, ...item }, visual),
-        )
         if (legacy) {
           const old = { ...scene }
           for (const key of bands) delete old[key]
@@ -138,11 +138,11 @@ export class Picture {
           ) as Scene
         } else initial = read({ depth: 0, ...scene }, keys) as Scene
         if (classic.some(Boolean)) this.classic = classic
-        this.pinned = library
       }
     } catch {
-      this.warning = 'Could not restore local looks.'
+      this.warning = 'Could not restore the last picture.'
     }
+    if (this.unread.length) this.warning = 'Some pinned looks could not be read. They stay in this browser.'
     // Keep the previous installation's depths as its Classic model.
     const old = this.bank[classicIndex]!
     this.bank[classicIndex] = {
@@ -150,6 +150,30 @@ export class Picture {
       moves: old.moves.map(([band, key], i) => [band, key, this.classic[i]! / 100]),
     }
     this.history = new DocumentHistory(initial)
+  }
+  /** One damaged pin never costs the others. */
+  private collect(pins: unknown, legacy = false) {
+    this.pinned = []
+    this.unread = []
+    if (!Array.isArray(pins)) return
+    for (const item of pins) {
+      try {
+        if (this.full) throw RangeError()
+        this.pinned.push(read(legacy ? { ...effects, ...item } : { depth: 0, ...item }, visual))
+      } catch {
+        this.unread.push(item)
+      }
+    }
+  }
+  /** Another tab may have pinned or unpinned a look since this one last saved. */
+  private refresh() {
+    if (this.unsaved) return
+    try {
+      const pins = JSON.parse(localStorage.getItem(storageKey) ?? 'null')?.pins
+      if (Array.isArray(pins)) this.collect(pins)
+    } catch {
+      /* Keep the pins this tab has. */
+    }
   }
   get response(): Model {
     return this.bank[this.value.model]!
@@ -178,21 +202,35 @@ export class Picture {
     this.edit({ ...dials.defaults, trail: 0, model, strength })
   }
   pin() {
+    const wanted = this.match >= looks.length
+    this.refresh()
     const index = this.match
+    // Another tab already did the same thing.
+    if (wanted !== index >= looks.length) {
+      this.save()
+      return
+    }
     if (index >= looks.length) this.pinned.splice(index - looks.length, 1)
     else if (index < 0 && !this.full) {
       this.pinned.push(Object.fromEntries(visual.map(key => [key, this.value[key]])))
     }
-    this.save()
+    this.save(false)
   }
-  private save() {
+  private save(refresh = true) {
+    if (refresh) this.refresh()
     try {
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ scene: this.history.value, pins: this.pinned, classic: this.classic }),
+        JSON.stringify({
+          scene: this.history.value,
+          pins: [...this.pinned, ...this.unread],
+          classic: this.classic,
+        }),
       )
+      this.unsaved = false
       this.warning = ''
     } catch {
+      this.unsaved = true
       this.warning = 'Storage unavailable. Edits last until this tab closes.'
     }
     this.update()

@@ -18,11 +18,14 @@ import { bands, triggers } from '@phosphor/sdk/music'
 import { fractals } from '@phosphor/sdk/programs'
 import { thumbnail } from '@phosphor/sdk/light'
 
+const releases = ['pointerup', 'pointercancel', 'keydown']
+
 export class Editor {
   private samples = forms.map((_, form) => thumbnail({ ...dials.defaults, form }))
   private lenses: string[] = []
   private page = 0
   private contact: { id: number; target: HTMLElement; pad: boolean } | undefined
+  private dropped: HTMLInputElement | undefined
 
   constructor(
     private picture: Picture,
@@ -34,6 +37,7 @@ export class Editor {
   ) {}
 
   private begin = (event: PointerEvent) => {
+    this.dropped = undefined
     if (this.contact || event.button !== 0 || !event.isPrimary) return
     const target = event.target as HTMLElement
     const pad = target.id === 'lens'
@@ -61,7 +65,28 @@ export class Editor {
     const grab = this.contact
     this.contact = undefined
     this.picture.finish(cancel)
+    if (cancel && grab && !grab.pad) this.drop(grab.target as HTMLInputElement)
     if (grab?.target.hasPointerCapture(grab.id)) grab.target.releasePointerCapture(grab.id)
+  }
+  /** The browser keeps moving a held slider after a cancel. Ignore it until the release. */
+  private drop(slider: HTMLInputElement) {
+    this.dropped = slider
+    const over = (event: Event) => {
+      if (event.type === 'keydown' && (event as KeyboardEvent).key === 'Escape') return
+      for (const type of releases) document.removeEventListener(type, over, true)
+      if (this.dropped !== slider) return
+      this.dropped = undefined
+      this.restore(slider)
+    }
+    for (const type of releases) document.addEventListener(type, over, true)
+  }
+  private set(key: Key, n: number) {
+    if (this.dropped) this.restore(this.dropped)
+    else this.picture.edit({ [key]: n })
+  }
+  private restore(slider: HTMLInputElement) {
+    const key = slider.closest<HTMLElement>('[data-key]')?.dataset.key as Key | undefined
+    if (key) slider.value = String(this.picture.value[key])
   }
   private nudge = (e: KeyboardEvent) => {
     const { twist, fold } = this.picture.value
@@ -107,7 +132,7 @@ export class Editor {
   private control(key: Key) {
     const [label] = dials.controls[key]
     const value = this.picture.value[key]
-    const change = (n: number) => this.picture.edit({ [key]: n })
+    const change = (n: number) => this.set(key, n)
     const choices = menus[key]
     if (choices) return indexedSelect({ label }, choices, value, change)
     return html`<span class="scale" style=${

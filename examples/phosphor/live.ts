@@ -44,6 +44,17 @@ export class VideoInput {
     this.message = ''
     this.reset()
   }
+  /** One feed ended by itself. Its replacement, or the picture on screen, stays. */
+  private drop(feed: Feed) {
+    release(feed)
+    if (this.pending === feed) {
+      this.pending = undefined
+      this.refresh()
+    } else if (this.feed === feed) {
+      this.feed = undefined
+      this.reset()
+    }
+  }
   async open(source: File | 'Camera' | 'Tab') {
     const video = document.createElement('video')
     video.muted = video.playsInline = video.loop = true
@@ -80,7 +91,7 @@ export class VideoInput {
         picture.addEventListener(
           'ended',
           () => {
-            if (this.feed === next || this.pending === next) this.stop()
+            this.drop(next)
           },
           { once: true },
         )
@@ -104,7 +115,7 @@ export class VideoInput {
       video.addEventListener(
         'error',
         () => {
-          if (this.feed === next) this.stop()
+          this.drop(next)
         },
         { once: true },
       )

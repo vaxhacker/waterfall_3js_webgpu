@@ -10,6 +10,7 @@ import { Desktop } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'
+import { editsText } from '@waterfallsim/sdk/input/focus'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { Editor } from '@phosphor/sdk/editor'
 import { Light } from '@phosphor/sdk/light'
@@ -94,27 +95,25 @@ export class Phosphor extends LitElement {
         closed: () => this.editor.finish(),
       },
     )
-    this.addEventListener('keydown', e => {
-      if (e.defaultPrevented || this.performancePanel.active) return
-      if (e.key === 'Escape') {
-        if (this.showVolume) {
-          this.showVolume = false
-          this.requestUpdate()
-          this.find('#volume-menu').focus()
-        } else if (this.picture.dragging) this.editor.finish()
-        else if (this.performing) void this.perform()
-        else if (this.desk.active) this.desk.close(this.desk.active)
-        return
-      }
-      if (
-        e.composedPath().some(node => node instanceof HTMLInputElement || node instanceof HTMLSelectElement)
-      )
-        return
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        this.travel(e.shiftKey)
-      }
-    })
+    this.addEventListener('keydown', this.shortcut)
+  }
+  private shortcut = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || this.performancePanel.active) return
+    if (e.key === 'Escape') {
+      if (this.showVolume) {
+        this.showVolume = false
+        this.requestUpdate()
+        this.find('#volume-menu').focus()
+      } else if (this.picture.dragging) this.editor.finish()
+      else if (this.performing) void this.perform()
+      else if (this.desk.active) this.desk.close(this.desk.active)
+      return
+    }
+    if (editsText(e)) return
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      this.travel(e.shiftKey)
+    }
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -125,6 +124,14 @@ export class Phosphor extends LitElement {
       () => {
         this.display.suspend()
         this.dirty = true
+      },
+      { signal },
+    )
+    // A click on the picture leaves the focus on the page itself.
+    document.addEventListener(
+      'keydown',
+      e => {
+        if (e.target === document.body) this.shortcut(e)
       },
       { signal },
     )
