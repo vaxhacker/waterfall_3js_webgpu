@@ -221,7 +221,7 @@ export function createWorkstation(
     },
     {
       id: 'steps',
-      title: 'PX-24M',
+      title: 'PX-24XXL',
       icon: 'gallery',
       width: 1034,
       view: () => html`<midi-step-editor .sequence=${sequence} .project=${project}

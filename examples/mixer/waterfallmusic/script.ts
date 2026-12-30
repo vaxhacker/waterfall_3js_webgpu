@@ -15,7 +15,7 @@ import { musicParameters as keys } from '@waterfallmusic/sdk/controllers'
 import { controls as parameters, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
-import { Px24M, type MusicProject } from '@waterfallmusic/sdk/project'
+import { Px24XXL, type MusicProject } from '@waterfallmusic/sdk/project'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 export const musicFunctions = {
@@ -26,8 +26,8 @@ export const musicFunctions = {
   clock: 'clock() reads the song clock. clock(120, 16, 25) sets BPM, sixteenths and optional swing percent.',
   channel: 'channel(1) reads a MIDI part. channel(1, {pan: 64}) edits it.',
   effects: 'effects(1) reads a MIDI rack. effects(1, {gateScale: 75}) sets gate length as a percentage.',
-  track: 'track(1) reads a PX-24M track. track(1, {channel: 3}) changes its output.',
-  step: 'step(1, 1) reads one step. Add a third argument with note, velocity or gate to edit.',
+  track: 'track(1) reads a PX-24XXL track. track(1, {channel: 3}) changes its output.',
+  step: 'step(1, 1) reads one step. Add a third argument with note, velocity, gate, bar, shift, time or delayMs to edit.',
   route: 'route("audioWf33X", "A", true) connects A, B, C, D or SC. Omit the switch to inspect.',
   tuning: 'tuning() reads reference A in Hz. tuning(440) sets it.',
   loop: 'loop() reads repeat mode. loop(true) repeats playback.',
@@ -80,7 +80,7 @@ export class MusicScript {
     let repeat: boolean | undefined
     let tuning: number | undefined
     let changed = false
-    let copy: Px24M | undefined
+    let copy: Px24XXL | undefined
     let action: (() => void) | undefined
     function schedule(fn: () => void) {
       if (action) throw Error('Choose one transport command per submission')
@@ -89,7 +89,7 @@ export class MusicScript {
     }
     function score(write: boolean) {
       if (write && !copy) {
-        copy = new Px24M()
+        copy = new Px24XXL()
         copy.replaceFrom(project.sequence)
       }
       if (write) changed = true

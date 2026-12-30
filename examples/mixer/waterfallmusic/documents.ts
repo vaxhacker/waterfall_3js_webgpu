@@ -9,8 +9,14 @@ import {
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { download } from '@waterfallmusic/sdk/clips'
-import { type MusicProject, Px24M } from '@waterfallmusic/sdk/project'
-import { channelNumbers, type MidiChannel, type MidiTrack, type Step } from '@waterfallmusic/sdk/sequence'
+import { type MusicProject, Px24XXL } from '@waterfallmusic/sdk/project'
+import {
+  channelNumbers,
+  type MidiChannel,
+  type MidiTrack,
+  type PatternBank,
+  type Step,
+} from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
@@ -37,6 +43,7 @@ export interface MusicSong {
   samplerChannel?: number
   tracks: (MidiTrack & {
     steps: Step[]
+    bank?: PatternBank
     pattern: Pattern
     effects?: MidiEffects
     generator?: GeneratorState
@@ -76,7 +83,11 @@ function same(a: unknown, b: unknown): boolean {
 function savedGenerator(generator: GeneratorState) {
   return generator.active || Object.keys(generator.patches).length ? { generator } : {}
 }
-function score(sequence: Px24M) {
+function savedBank(sequence: Px24XXL, track: number) {
+  const bank = sequence.patternBank(track)
+  return bank ? { bank } : {}
+}
+function score(sequence: Px24XXL) {
   return {
     tempo: sequence.tempo,
     length: sequence.length,
@@ -87,6 +98,7 @@ function score(sequence: Px24M) {
     tracks: channelNumbers.map(n => ({
       ...sequence.track(n),
       steps: sequence.steps(n),
+      ...savedBank(sequence, n),
       effects: sequence.effects(n),
       ...savedGenerator(sequence.generator(n)),
       pattern: readPattern(sequence.pattern(n))!,
@@ -174,7 +186,7 @@ function readSong(text: string) {
 
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
-  const sequence = new Px24M()
+  const sequence = new Px24XXL()
   if (song.samplerChannel !== undefined) sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
   for (const id of buses) {
@@ -188,7 +200,7 @@ function readSong(text: string) {
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
     if (!Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
-    const { steps: cells, pattern, effects, generator, ...track } = saved
+    const { steps: cells, bank, pattern, effects, generator, ...track } = saved
     if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
     sequence.setEffects(n, effects)
@@ -198,7 +210,20 @@ function readSong(text: string) {
     // readPattern has already validated the retired field. Ignore only that
     // field when comparing the original v1 save with the canonical score.
     if ('swing' in pattern) delete pattern.swing
-    for (const [index, cell] of cells.entries()) sequence.setStep(n, index + 1, cell)
+    if (bank) {
+      if (!Array.isArray(bank.other) || bank.other.length > 16) throw RangeError('Invalid pattern bank')
+      sequence.launch(n, bank.playing)
+      sequence.setTrackDelay(n, bank.delayMs)
+      sequence.setNotePattern(n, bank.playing, {
+        baseNote: bank.baseNote,
+        durationMs: bank.durationMs,
+        steps: cells,
+      })
+      for (const { slot, ...data } of bank.other) {
+        if (slot === bank.playing) throw TypeError('Duplicate running pattern')
+        sequence.setNotePattern(n, slot, data)
+      }
+    } else sequence.setNotePattern(n, 1, { steps: cells })
   }
   const checked = score(sequence)
   if (
@@ -206,12 +231,12 @@ function readSong(text: string) {
     !same(checked.channels, song.channels) ||
     !same(checked.tracks, song.tracks)
   )
-    throw TypeError('Incomplete or unexpected MIDI or PX-24M fields.')
+    throw TypeError('Incomplete or unexpected MIDI or PX-24XXL fields.')
   song.settings = checkedPatch(song.settings)
   return { song, sequence }
 }
 
-function summary(sequence: Px24M, loop: boolean, concertA: number, receiver: number) {
+function summary(sequence: Px24XXL, loop: boolean, concertA: number, receiver: number) {
   const hits = channelNumbers.map(n => {
     const source = sequence.generator(n)
     const count = source.active ? generate(source, sequence.length).length : 0
@@ -450,7 +475,7 @@ export class SongFiles extends LitElement {
     const staged = this.pending
     return html`
       ${meter('Current', this.documents.describe())}
-      <p>Song files include all 16 PX-24M tracks, automation, MIDI channels, inputs, instruments,
+      <p>Song files include all 16 PX-24XXL tracks, automation, MIDI channels, inputs, instruments,
         Scripture selections, mixer effects, routing, tuning and timing.</p>
       <p class="detail">Clips, sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>

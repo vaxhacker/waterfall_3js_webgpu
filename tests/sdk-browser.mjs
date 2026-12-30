@@ -553,7 +553,7 @@ async function musicInstruments(page, mobile) {
   }
   await button('Print WF-33 to Track 1').click()
   await page.waitForFunction(()=>window.waterfallMusic.mixer.tracks[0].loaded)
-  await button('Close PX-24M').click()
+  await button('Close PX-24XXL').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))
   await page.locator('wf33-studio article').waitFor()
   const instrument = page.locator('#desktop-wf33')
@@ -637,6 +637,99 @@ async function musicInstruments(page, mobile) {
   assert.equal(proof.rejected,4)
 }
 
+async function checkXXL(page, mobile) {
+  await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
+  const face = page.locator('midi-step-editor')
+  const notes = face.locator('article[slot="performance"]')
+  const button = name => notes.getByRole('button', { name, exact:true })
+  const field = name => notes.getByLabel(name, { exact:true })
+  const tap = async name => mobile ? button(name).tap() : button(name).click()
+  const enter = async (name, value) => {
+    await field(name).fill(String(value))
+    await field(name).press('Enter')
+  }
+  const playing = () => page.evaluate(() => {
+    const s = window.waterfallMusic.sequence
+    return [s.performanceVersion, s.messages(), s.playingSlot(1), s.playingSlot(16)]
+  })
+  await face.getByRole('heading', { name:'PX-24XXL' }).waitFor()
+  await tap('Add note')
+  const live = await playing()
+  await tap('Copy')
+  await enter('Pitch step 1',7)
+  await enter('Bar step 1',2)
+  await enter('Shift step 1',1)
+  await enter('N.Dly step 1',8)
+  await enter('Time step 1',3)
+  await enter('Dur. ms',24)
+  await enter('Base note',48)
+  await tap('Rotate right')
+  assert.deepEqual(await playing(),live)
+  assert.equal(await field('Pitch step 2').inputValue(),'7')
+  await tap('Launch 02')
+  const wire = await playing()
+  assert.deepEqual(wire.slice(2),[2,1])
+  assert.deepEqual(wire[1].filter(e=>e.voice!==undefined).map(e=>[Math.round(e.seconds*1000),e.bytes]),
+    [[2133,[144,55,100]],[2205,[128,55,0]]])
+  await tap('Pattern 0')
+  assert.deepEqual(await playing(),wire)
+  await tap('Follow')
+  assert.equal(await field('Pitch step 2').inputValue(),'7')
+  await field('Sequencer track').selectOption('16')
+  await tap('Pattern 16')
+  await enter('Length',24)
+  await enter('Vel step 24',74)
+  await enter('Bar step 24',3)
+  await enter('Delay ms',4)
+  await tap('Rotate right')
+  await tap('Rotate left')
+  assert.equal(await field('Vel step 24').inputValue(),'74')
+  const proof = await page.evaluate(() => {
+    const { documents, sequence:s, project } = window.waterfallMusic
+    const snapshot=documents.save(), wire=JSON.stringify(s.messages())
+    s.launch(1,0)
+    s.setStep(16,24,{velocity:0})
+    documents.load(snapshot)
+    const correct = documents.save()===snapshot && JSON.stringify(s.messages())===wire
+    const bad = JSON.parse(snapshot)
+    bad.tracks[0].bank.other[0].steps[23].shift=-1
+    let rejected=false
+    try { documents.load(JSON.stringify(bad)) } catch { rejected=true }
+    const before = s.performanceVersion
+    const sound=project.receiver.render()
+    const left=sound.getChannelData(0)
+    const early=left.subarray(0,3*sound.sampleRate).some(x=>Math.abs(x)>0.00001)
+    const later=left.subarray(3*sound.sampleRate,6*sound.sampleRate).some(x=>Math.abs(x)>0.00001)
+    return [correct,rejected,documents.save()===snapshot,s.bars,s.playingSlot(16),s.steps(1,1)[0].velocity,
+      s.playhead(1,3.125),s.barNumber(3.125),before===s.performanceVersion,early,later]
+  })
+  assert.deepEqual(proof,[true,true,true,6,16,100,1,2,true,false,true])
+  if (!mobile) {
+    const wav = await page.evaluate(async () => {
+      const { sequence:s, encode, transport } = window.waterfallMusic
+      s.launch(16,0)
+      s.clock(120,4)
+      const {blob}=await encode()
+      const samples=new Int16Array(await blob.arrayBuffer(),44)
+      const split=48000
+      const audible=data=>data.some(v=>Math.abs(v)>2)
+      await transport.play()
+      try {
+        const before=s.performanceVersion
+        s.setStep(1,1,{velocity:35},0)
+        const intact=transport.playing && before===s.performanceVersion
+        s.copyPattern(1,2,3)
+        s.launch(1,3)
+        return [samples.length,audible(samples.subarray(0,split)),audible(samples.subarray(split)),
+          intact,transport.playing,s.playingSlot(1)]
+      } finally { transport.stop() }
+    })
+    assert.deepEqual(wav,[96000,false,true,true,true,3])
+  }
+  assert.ok(await face.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+  console.log('Passed PX-24XXL launch, edit, rotate, reload and conditional audio',mobile?'touch':'desktop')
+}
+
 async function checkMusicMapping(page) {
   await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('px24-studio')
@@ -691,7 +784,7 @@ async function checkMusicMapping(page) {
   const lane = n => page.evaluate(n => window.waterfallMusic.sequence.pattern(n).lanes[0], n)
   const original = await lane(1)
   await map.click()
-  await prompt.getByText('Mapping PX-24M lane A').waitFor()
+  await prompt.getByText('Mapping PX-24XXL lane A').waitFor()
   await track.selectOption('16')
   await prompt.waitFor({ state: 'hidden' })
   await layer.check()
@@ -747,7 +840,7 @@ async function checkMusicMapping(page) {
   assert.ok(proof.routed & 1)
   assert.notEqual(proof.live, proof.plain)
   assert.equal(proof.live, proof.exported)
-  console.log('PX-24M mapping, per-track Layer, cancellation and mixer preservation passed')
+  console.log('PX-24XXL mapping, per-track Layer, cancellation and mixer preservation passed')
 }
 
 async function studioMusic(page) {
@@ -791,7 +884,7 @@ async function studioMusic(page) {
   assert.ok(proof.independent&&proof.wf>0&&proof.agate>0)
   assert.equal(proof.muted,0)
   assert.equal(proof.gated,0)
-  console.log('Passed PX-24M, original Apps and mixer, live routing and WAV checks',proof)
+  console.log('Passed PX-24XXL, original Apps and mixer, live routing and WAV checks',proof)
 }
 async function midiBindings(page) {
   const ui = page.locator('controller-studio')
@@ -1050,6 +1143,8 @@ export async function checkStudioBrowser(folder) {
       await stripRoutingChecks(page)
       await open('waterfallmusic')
       await channelDeviceChecks(page)
+      await open('waterfallmusic')
+      await checkXXL(page,mobile)
       if(!mobile){
         await open('waterfallmusic')
         await checkMusicMapping(page)

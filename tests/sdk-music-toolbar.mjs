@@ -177,5 +177,5 @@ export async function toolbarChecks(page) {
     }
   }
   await page.reload()
-  console.log('Passed PX-24M clock rebinding, shared transport, tuning, input release and phone toolbar checks')
+  console.log('Passed PX-24XXL clock rebinding, shared transport, tuning, input release and phone toolbar checks')
 }

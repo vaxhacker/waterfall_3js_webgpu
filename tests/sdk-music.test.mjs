@@ -536,3 +536,117 @@ test('channel score pairs different gates without reordering simultaneous attack
   assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
   assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
 })
+
+test('PX-24XXL keeps seventeen independent patterns per track and rotates every visible row together',()=>{
+  const s=new StepSequence()
+  s.clock(120,4)
+  s.setStep(1,1,{velocity:64,note:63,time:3,delayMs:4})
+  s.setStep(1,24,{velocity:88,gate:93})
+  s.setStep(16,1,{velocity:41})
+  const wire=notes(s), version=s.performanceVersion
+  let plays=0, edits=0
+  s.addEventListener('change',()=>plays++)
+  s.addEventListener('pattern-edit',()=>edits++)
+  for(let slot=0;slot<=16;slot++)if(slot!==1) {
+    s.copyPattern(1,1,slot)
+    s.setNotePattern(1,slot,{baseNote:36+slot,durationMs:25})
+    s.rotatePattern(1,slot,1)
+  }
+  assert.equal(edits,48)
+  assert.equal(s.performanceVersion,version)
+  assert.equal(plays,0)
+  assert.deepEqual(notes(s),wire)
+  assert.equal(s.patternBank(1).other.length,16)
+  const snapshot = s.notePattern(1,16)
+  snapshot.steps[1].velocity=0
+  s.launch(1,16)
+  assert.equal(plays,1)
+  assert.deepEqual(s.steps(1)[1],s.steps(1,1)[0])
+  assert.equal(s.steps(1)[23].velocity,88)
+  assert.deepEqual(notes(s).filter(e=>e.bytes[0]===144).map(e=>e.bytes),[[144,55,64]])
+  assert.deepEqual(notes(s).filter(e=>e.bytes[0]===159),wire.filter(e=>e.bytes[0]===159))
+  const copy=new StepSequence()
+  copy.replaceFrom(s)
+  s.rotatePattern(1,16,-1)
+  assert.deepEqual(s.steps(1),s.steps(1,1))
+  assert.equal(copy.steps(1)[1].velocity,64)
+  assert.equal(copy.steps(1,0)[1].velocity,64)
+  assert.equal(copy.playingSlot(16),1)
+})
+
+test('PX-24XXL combines per-step Bar and Shift, duration, note and track delay before channel processing',()=>{
+  const s=new StepSequence()
+  s.clock(120,4)
+  s.setStep(1,1,{note:67,velocity:90,bar:2,shift:1,time:3,delayMs:12})
+  s.setStep(1,2,{note:58,velocity:40,bar:3})
+  s.setTrack(1,{channel:4,transpose:1})
+  s.setTrackDelay(1,8)
+  s.setNotePattern(1,1,{baseNote:48,durationMs:30})
+  s.setStep(2,4,{velocity:83,gate:100})
+  assert.equal(s.bars,6)
+  assert.equal(s.seconds,3)
+  const wire=notes(s)
+  const ms=e=>Math.round(e.seconds*1000)
+  assert.deepEqual(wire.filter(e=>e.bytes[0]===147).map(e=>[ms(e),e.bytes[1]]),
+    [[133,47],[520,56],[1520,56],[1633,47],[2520,56]])
+  assert.deepEqual(wire.filter(e=>e.bytes[0]===131).map(ms),[163,610,1610,1663,2610])
+  assert.equal(new Set(wire.map(e=>e.voice)).size,11)
+  assert.equal(s.score(4).length,24)
+  assert.equal(s.score(4).notes.length,5)
+  assert.deepEqual(wire.filter(e=>e.bytes[0]===129).map(ms),[500,1000,1500,2000,2500,3000])
+  for(let pass=0;pass<12;pass++){
+    assert.equal(s.barNumber(pass/2),1+pass%6)
+    assert.equal(s.barTime(pass/2),0)
+    assert.equal(s.patternTime(pass/2),pass%6/2)
+  }
+  s.launch(1,0)
+  assert.equal(s.bars,1)
+  assert.equal(notes(s).length,2)
+  s.launch(1,1)
+  assert.deepEqual(notes(s),wire)
+})
+
+test('PX-24XXL rejects impossible cycles and invalid slot edits without partial launches',()=>{
+  const s=new StepSequence()
+  s.setStep(1,1,{velocity:70,bar:4})
+  s.setStep(2,1,{velocity:80,bar:5},0)
+  s.setStep(2,24,{velocity:82,bar:7})
+  const saved=s.describe()
+  for(const fn of [
+    ()=>s.launch(2,0),()=>s.launch(2,-1),()=>s.launch(0,1),()=>s.launch(1,17),
+    ()=>s.clock(130,24),()=>s.setStep(2,1,{velocity:90,bar:9}),()=>s.copyPattern(2,0,1),
+    ()=>s.setTrackDelay(1,128),()=>s.setNotePattern(1,1,{steps:[]}),
+    ()=>s.setNotePattern(1,3,{durationMs:10000}),()=>s.setNotePattern(1,3,{baseNote:-1}),
+    ...[{time:0},{bar:0},{shift:17},{delayMs:500},{time:2.4},{extra:false}].map(p=>()=>s.setStep(1,2,p,16)),
+  ]){
+    assert.throws(fn)
+    assert.deepEqual(s.describe(),saved)
+  }
+})
+
+test('PX-24XXL inactive edits leave the MIDI queue intact, then launch releases only the changed pitch',()=>{
+  const s=new StepSequence(), port=midiPort()
+  s.clock(120,2)
+  s.setStep(1,1,{velocity:95,gate:100,note:60})
+  s.setStep(1,2,{velocity:70,gate:100,note:63})
+  s.setStep(2,1,{velocity:88,gate:100,note:55})
+  s.setTrack(2,{channel:1})
+  const q=new MidiQueue(port,s,{origin:0,start:0,end:1},new Set([1]))
+  const advance=ms=>{port.advance(ms);q.schedule(ms/1000,ms)}
+  advance(0)
+  advance(15)
+  assert.ok(port.queued.length)
+  const pending=structuredClone(port.queued)
+  s.copyPattern(1,1,2)
+  s.setStep(1,1,{note:64},2)
+  s.setStep(1,2,{note:67},2)
+  advance(20)
+  assert.deepEqual(port.queued,pending)
+  s.launch(1,2)
+  advance(25)
+  advance(125)
+  port.advance(126)
+  q.stop(126)
+  assert.deepEqual(port.sent.filter(e=>e.bytes[0]===144).map(e=>[e.at,e.bytes[1]]),[[0,60],[0,55],[25,64],[125,67]])
+  assert.deepEqual(port.sent.filter(e=>e.bytes[0]===128).map(e=>[e.at,e.bytes[1]]),[[25,60],[125,64],[125,55],[126,67]])
+})
