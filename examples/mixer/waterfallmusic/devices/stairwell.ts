@@ -137,7 +137,7 @@ function path(style: number, size: number, seed: number) {
 
 function process(p: Patch, s: Score) {
   const notes: Hit[] = []
-  const period = intervals[p.rate!]!
+  let period = intervals[p.rate!]!
   const input = s.notes
     .slice(0, 512)
     .filter(
@@ -159,6 +159,11 @@ function process(p: Patch, s: Score) {
       { at: Math.min(s.length, h.at + h.length), i, start: false },
     ])
     .sort((a, b) => a.at - b.at || Number(a.start) - Number(b.start))
+  // Block needs a note per held key on each pulse. Slow down rather than fall silent before the end.
+  if (p.style === 15) {
+    const held = input.reduce((sum, h) => sum + Math.min(h.length, s.length - h.at), 0)
+    while (held / period > 512 && period < 4) period *= 2
+  }
   const held = new Set<number>()
   for (let j = 0; j < events.length && notes.length < 512; ) {
     const start = events[j]!.at
