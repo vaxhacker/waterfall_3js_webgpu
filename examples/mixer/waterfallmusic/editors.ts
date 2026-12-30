@@ -22,7 +22,7 @@ const styles = [
   :host{display:block;container-type:inline-size;font:12px Arial,sans-serif}
   article{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:#eaf7fc;--mint:#86f7dc;--amber:#ffbe86}
   article *{box-sizing:border-box;min-width:0}
-  header,.tools,.row,footer{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  header,.tools,.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
   header,.row,.tools{background:#0a1b29da;border-block:1px solid #86a7b64a;padding:5px}
   header{align-items:end}
   header label,.row label{display:grid;gap:3px;color:#c6d9de;font:bold 11px/1.2 Arial,sans-serif}
@@ -73,7 +73,6 @@ const styles = [
   .row .add{align-self:end}
   .row input{color:#ffe0b6}
   .warning{padding:6px;background:#412315;color:#ffe0ac}
-  footer [role=status]{background:#0e2030d9;padding:5px}
   @container(max-width:800px){
     .strip{grid-auto-flow:row;grid-template-columns:repeat(8,minmax(0,1fr))}
     .bank{grid-auto-flow:row;grid-template-columns:repeat(9,minmax(0,1fr))}
@@ -124,15 +123,12 @@ abstract class MusicPanel extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
     receiver: { attribute: false },
-    print: { attribute: false },
     project: { attribute: false },
     transport: { attribute: false },
   }
   declare receiver: Wf33Receiver
   declare project: MusicProject
   declare transport: MusicTransport
-  declare print: () => void
-  private message = ''
   private updateVoice = () => this.requestUpdate()
   override connectedCallback() {
     super.connectedCallback()
@@ -148,17 +144,6 @@ abstract class MusicPanel extends SequencePanel {
       changed.get('receiver')?.removeEventListener('change', this.updateVoice)
       this.receiver.addEventListener('change', this.updateVoice)
     }
-  }
-  protected footer() {
-    return html`<footer><button class="print" @click=${() => {
-      try {
-        this.print()
-        this.message = 'Track 1 updated.'
-      } catch (e) {
-        this.message = (e as Error).message
-      }
-      this.requestUpdate()
-    }}>Print WF-33 to Track 1</button><span role="status">${this.message || 'Printing captures a copy of the current part.'}</span></footer>`
   }
 }
 
@@ -363,7 +348,7 @@ export class MidiSteps extends MusicPanel {
  ${field('Velocity %', route.velocityScale, 0, 200, 'Track velocity scale', velocityScale => song.setTrack(t, { velocityScale }))}
  <button class="add" title=${'Step ' + i + ' · MIDI note ' + (selected.note + pattern.baseNote - 60 + route.transpose)} @click=${() => set(i, { velocity: selected.velocity ? 0 : 100 })}>${selected.velocity ? 'Rest' : 'Add note'}</button>
  </div>
- ${this.footer()}</article></px24-studio>`
+ </article></px24-studio>`
   }
 }
 

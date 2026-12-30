@@ -45,7 +45,6 @@ import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import { type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
@@ -120,11 +119,6 @@ export function createWorkstation(
     async exportWave() {
       save((await encode()).blob)
     },
-  }
-  const print = () => {
-    if (!decodePart(receiver.channel, sequence.messages()).notes.length)
-      throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
   }
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.
@@ -225,7 +219,7 @@ export function createWorkstation(
       icon: 'gallery',
       width: 1034,
       view: () => html`<midi-step-editor .sequence=${sequence} .project=${project}
-      .receiver=${receiver} .transport=${transport} .print=${print}></midi-step-editor>`,
+      .receiver=${receiver} .transport=${transport}></midi-step-editor>`,
     },
     {
       id: 'notes',
@@ -403,7 +397,6 @@ export function createWorkstation(
     sequence,
     receiver,
     transport,
-    print,
     controls,
     mixer,
     desktop,

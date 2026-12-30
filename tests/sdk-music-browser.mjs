@@ -112,7 +112,7 @@ export async function musicSessionChecks(page) {
     const h=window.waterfallMusic
     h.sequence.clock(120,8)
     h.sequence.setStep(1,1,{velocity:95})
-    h.print()
+    h.mixer.tracks[0].print('Audition fixture',h.receiver.render())
     h.project.tune({audioMixFallsMute:1})
     const {blob}=await h.encode()
     const peak=new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)

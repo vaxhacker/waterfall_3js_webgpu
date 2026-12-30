@@ -525,8 +525,8 @@ async function musicInstruments(page, mobile) {
   await page.getByLabel('Sequencer track',{exact:true}).selectOption('16')
   await page.getByLabel('Send channel',{exact:true}).selectOption('16')
   await button('Add note').click()
-  await button('Print WF-33 to Track 1').click()
-  await page.getByText(/No notes on channel 1\./).waitFor()
+  assert.equal(await page.locator('midi-step-editor').getByRole('button',{name:/Print WF-33/}).count(),0)
+  assert.equal(await page.evaluate(()=>Object.hasOwn(window.waterfallMusic,'print')),false)
   await page.getByLabel('WF-33 input',{exact:true}).selectOption('16')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.audioTo(16)),'Steel')
   // A print, file input or second device here would conceal broken live playback.
@@ -551,8 +551,7 @@ async function musicInstruments(page, mobile) {
     await page.locator('midi-note-monitor rect[data-note^="CH 16"]').waitFor()
     await button('Close MIDI Monitor').click()
   }
-  await button('Print WF-33 to Track 1').click()
-  await page.waitForFunction(()=>window.waterfallMusic.mixer.tracks[0].loaded)
+  assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
   await button('Close PX-24XXL').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))
   await page.locator('wf33-studio article').waitFor()
