@@ -398,6 +398,43 @@ test('MIDI output requires a port and armed channels, forgets a hot unplug and c
   output.disconnect()
 })
 
+test('disarming one MIDI channel cancels pending attacks and releases held notes without touching its neighbor',async t=>{
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  for(const clear of [true,false])for(const held of [false,true]){
+    now=0
+    const score=new StepSequence(),port=midiPort(),output=new MidiOutput(score)
+    if(!clear)delete port.clear
+    const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+    const clock={origin:.025,start:.025,end:1}
+    const advance=ms=>{now=ms;port.advance(ms)}
+    const notes=()=>port.sent.map(e=>e.bytes[0]).filter(status=>[8,9].includes(status>>4))
+    try{
+      await output.connect(async()=>access)
+      await output.select(port.id)
+      for(const channel of [1,2]){
+        score.setTrack(channel,{channel})
+        score.setStep(channel,1,{note:60,velocity:85,gate:100})
+        output.arm(channel,true)
+      }
+      output.schedule(clock,0,now)
+      advance(held?26:22)
+      if(held)output.schedule(clock,.026,now)
+      output.arm(1,false)
+      assert.deepEqual(output.describe().armed,[2])
+      if(held)assert.deepEqual(notes(),[144,145,128])
+      advance(28)
+      if(clear&&!held)assert.deepEqual(notes(),[145])
+      output.schedule(clock,.028,now)
+      assert.deepEqual(notes(),held?[144,145,128]:[145])
+      output.stop()
+      assert.deepEqual(notes(),held?[144,145,128,129]:[145,129])
+    }finally{
+      output.disconnect()
+    }
+  }
+})
+
 test('a port without queue cancellation never receives a future attack after Stop',async()=>{
   const s=new StepSequence()
   s.setStep(1,1,{velocity:85,gate:100})
