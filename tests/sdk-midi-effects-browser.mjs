@@ -248,13 +248,13 @@ export async function instrumentGateChecks(page) {
   await audio(5).selectOption('6')
   await page.evaluate(() => window.waterfallMusic.desktop.open('floodbell'))
   const bell = page.locator('floodbell-studio')
-  const gate = bell.getByLabel('Ding Dong Dam MIDI gate')
-  assert.equal(await gate.inputValue(),'4')
+  assert.equal(await bell.getByLabel('Ding Dong Dam MIDI gate').count(),0)
+  assert.equal(await page.evaluate(() => window.waterfallMusic.project.channel('rack:floodbell')),4)
   const power = bell.getByRole('button',{name:'Power',exact:true})
   assert.equal(await power.getAttribute('aria-pressed'),'false')
-  await gate.selectOption('3')
+  await route(3).selectOption('rack:floodbell')
   assert.equal(await page.evaluate(() => window.waterfallMusic.project.channel('rack:floodbell')),3)
-  await gate.selectOption('4')
+  await route(4).selectOption('rack:floodbell')
   await power.click()
   const result = await page.evaluate(async () => {
     const {project,sequence,documents,encode} = window.waterfallMusic
