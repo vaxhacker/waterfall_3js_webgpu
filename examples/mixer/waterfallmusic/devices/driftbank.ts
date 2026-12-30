@@ -822,7 +822,7 @@ function face(state: Face) {
       <div class="dbGlass">
         <div class="dbMeter">
           <b>${materials[pick]}</b>
-          <span>${builtIn ? '2.00 s' : 'Pad must be loaded'}</span>
+          <span>${builtIn ? '2.00 s' : 'Built-in pad'}</span>
           <span>${p.hold ? 'Held' : current && keyed(p, current.note) ? 'Key' : 'Play'} ${playing.n} · ${p.hold ? '' : (base + 1) + '/'}${views.total}</span>
         </div>
         <div class="dbPlot" role="slider" tabindex="0" aria-label=${'Scene ' + edit + ' start, up and down set grain length'}
@@ -901,7 +901,7 @@ export const device: Device = {
   id: 'driftbank',
   title: 'Drift Bank',
   kind: 'instrument',
-  help: 'Play a note or choose Drone. Select a scene and drag across the waveform for start, up for longer grains. Hold locks one scene. Empty pads are silent.',
+  help: 'Play a note or choose Drone. Select a scene and drag across the waveform for start, up for longer grains. Hold locks one scene.',
   accent: '#83f2d7',
   surface: '#113137',
   continuous: p => !p.trigger,
