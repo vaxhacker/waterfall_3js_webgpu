@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { policy } from '../build/sdk-check.mjs'
+
+// A clean checkout has no installed Studio, so resolve its public names to source.
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 
 // Exercise the installed instrument and its actual generated sources without
 // a browser, audio device, asset resolver or preview processor.
@@ -17,6 +24,8 @@ const result = await build({
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
   },
+  // An installed consumer resolves its own packages.
+  alias: consumer ? {} : alias,
   banner: {
     js: `class AudioBuffer {
       constructor({length}) { this.data = [new Float32Array(length), new Float32Array(length)] }
