@@ -42,6 +42,7 @@ import { device as contourbay } from '@waterfallmusic/sdk/devices/contourbay'
 import { device as pillarchord } from '@waterfallmusic/sdk/devices/pillarchord'
 import { device as millwheel } from '@waterfallmusic/sdk/devices/millwheel'
 import { device as skyladder } from '@waterfallmusic/sdk/devices/skyladder'
+import { device as conduit } from '@waterfallmusic/sdk/devices/conduit'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -102,6 +103,7 @@ const installed: Device[] = [
   pillarchord,
   millwheel,
   skyladder,
+  conduit,
   glassfin,
   rainweir,
   mossgrid,
