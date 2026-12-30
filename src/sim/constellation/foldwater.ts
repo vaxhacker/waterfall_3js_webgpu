@@ -386,6 +386,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
+  tone: ['fold', 'noise', 'tone', 'space'],
   id: 'foldwater', title: 'Foldwater Taffy', kind: 'instrument', accent: '#ff9db5',
   help: 'Pull the ribbon sideways for Bend or up for Fold. Hold the root for a drone or punch out pulses for four strands. Export one oscillator cycle before effects.',
   dials, create,

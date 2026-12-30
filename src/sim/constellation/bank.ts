@@ -16,7 +16,16 @@ export const devices: Record<string, Module> = {
 export type Id = string
 export const ids = Object.keys(devices) as Id[]
 export const sources = ['Falls', 'Synth', 'Wf33', 'Drums', 'Field', 'Drone', 'Bells'] as const
+export const rhythms = [
+  { name: 'Continuous', line: '9999999999999999' },
+  { name: 'Downpour', line: '9353935393539353' },
+  { name: 'Skipping stones', line: '9118117191181171' },
+  { name: 'Undertow', line: '1247897423469874' },
+  { name: 'Backwater', line: '2295329822953279' },
+  { name: 'Mist', line: '9632211153211111' },
+] as const
 export interface Slot {
+  rhythm?: number
   on: boolean
   level: number
   patch: Patch
@@ -63,7 +72,8 @@ export function readRack(value: unknown): Rack | null {
     if (
       !Object.hasOwn(devices, key) ||
       !object(s) ||
-      Object.keys(s).length !== 5 ||
+      Object.keys(s).length !== ('rhythm' in s ? 6 : 5) ||
+      ('rhythm' in s && (!valid(s.rhythm, 0, rhythms.length - 1) || !Number.isInteger(s.rhythm))) ||
       typeof s.on !== 'boolean' ||
       !valid(s.level, 0, 100) ||
       !sources.some(b => b === s.source) ||
@@ -81,6 +91,7 @@ export function readRack(value: unknown): Rack | null {
         throw Error('Invalid ' + key + ' control ' + d.label)
     }
     result[id] = {
+      ...('rhythm' in s ? { rhythm: s.rhythm as number } : {}),
       on: s.on,
       level: s.level,
       source: s.source as Slot['source'],
@@ -103,7 +114,7 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
       const original = rack[target.id]
       if (!original?.on) return
       const { min, max, step, key } = target.dial
-      const raw = mod(slot.patch, tick, index, windows?.get(id))
+      const raw = mod(slot.patch, tick, index, windows?.get(id), (original.patch[key]! - min) / (max - min))
       if (!Number.isFinite(raw)) return
       patches[target.id] ??= { ...original.patch }
       const p = patches[target.id]!

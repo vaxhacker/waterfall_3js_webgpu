@@ -184,10 +184,13 @@ export const face: Draw = state => html`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;
       padding:8px 8px 5px;${digits};font-size:11px;color:#eed5af">
       <span>LEVEL · 0–127</span>
-      <span>↓ PAN / RATIO ×</span>
+      <span>PAN · RATIO ×</span>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(2px,1cqi,6px);padding:3px 5px 8px">
-      ${springs.map(n => drawbar(state, n))}
+    <div style="display:flex;flex-wrap:wrap;gap:clamp(2px,1cqi,6px);padding:3px 5px 8px">
+      ${[0, 4].map(start => html`
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(2px,1cqi,6px);flex:1 1 136px;min-width:0">
+          ${springs.slice(start, start + 4).map(n => drawbar(state, n))}
+        </div>`)}
     </div>
     ${controls(state)}
   </div>

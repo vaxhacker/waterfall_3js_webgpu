@@ -177,6 +177,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
+  tone: ['spread', 'attack', 'decay', 'depth'],
   id: 'floodbell',
   title: 'Ding Dong Dam',
   kind: 'instrument',
