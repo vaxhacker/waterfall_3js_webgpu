@@ -17,6 +17,8 @@ for (const field of waveDials) {
     controls.set(field.key, field)
 }
 add('bitVelocity', 'To bits', -14, 14, 0)
+add('loopStart', 'Loop start', 0, 98, 28, 0.01)
+add('loopEnd', 'Loop end', 2, 100, 68, 0.01)
 add('bits', 'Bits', 2, 16, 10)
 add('holdFrames', 'Hold', 1, 48, 4)
 add('crush', 'Lo-fi mix', 0, 100, 0)
@@ -46,7 +48,19 @@ const base: Patch = {
   gate: 0,
 }
 export const fieldFor = (name: string) => controls.get(name)!
-export function padField(key: string) {
+// Incoming notes belong to the sixteen physical pads across all presets.
+export function padNote(patch: Patch, pad: number) {
+  return patch['note' + pad] ?? 36 + pad
+}
+export function padsFor(patch: Patch, note: number) {
+  const matches: number[] = []
+  for (let i = 0; i < 16; i++) if (padNote(patch, i) === note) matches.push(i)
+  return matches
+}
+export function padField(key: string): Dial | undefined {
+  if (/^note([0-9]|1[0-5])$/.test(key))
+    return { key, min: 0, max: 127, step: 1, value: 36 + Number(key.slice(4)), label: 'Incoming note' }
+
   const m = /^p([0-9]|[1-3][0-9]|4[0-7])\.(\w+)$/.exec(key)
   return m ? controls.get(m[2]!) : undefined
 }
@@ -159,7 +173,13 @@ export type PadMessage =
 // The full sampler enforces a 1% minimum trim. A chop can be much
 // shorter, so pass exact boundaries after normalizing the other controls.
 function padPlayback(voice: Patch, tempo: number) {
-  return { ...settingsFor(voice, tempo), start: voice.start!, end: voice.end! }
+  return {
+    ...settingsFor(voice, tempo),
+    start: voice.start!,
+    end: voice.end!,
+    loopStart: voice.loopStart!,
+    loopEnd: voice.loopEnd!,
+  }
 }
 export class PadVoice {
   private reader: Reader

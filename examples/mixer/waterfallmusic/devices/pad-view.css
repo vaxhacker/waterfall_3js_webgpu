@@ -524,3 +524,529 @@ input[type="range"]::-webkit-slider-thumb {
     display: none;
   }
 }
+
+/* WaterfallMusic · Night Falls. Append to the drum face's shadow stylesheet.
+   The host supplies --falls for the landscape and --fall for each pad. */
+:host {
+  --green: #8df6df;
+  --line: #39515b;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #f5faf7;
+  font-variant-numeric: tabular-nums;
+}
+section {
+  --case: clamp(7px, 1.2cqi, 18px);
+  --pad-ink: #05131b;
+  --readout: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  padding: var(--case);
+  background:
+    radial-gradient(ellipse at 60% 0%, #30757942, transparent 60%),
+    linear-gradient(156deg, #22363d, #102129 55%, #081317);
+  box-shadow:
+    inset 0 0 0 1px #78b0b33d,
+    inset 0 2px #b6dadd26;
+}
+header {
+  margin: calc(-1 * var(--case)) calc(-1 * var(--case)) var(--case);
+  min-height: clamp(58px, 6.2cqi, 86px);
+  padding: 10px calc(var(--case) + 3px);
+  background:
+    linear-gradient(
+      90deg,
+      #07151cee 0%,
+      #07151c 46%,
+      #081b24a8 54%,
+      #07162324 67%,
+      #061621d9 82%,
+      #06151c 89%
+    ),
+    var(--falls, none) 84% 41% / 48% auto no-repeat,
+    #081a22;
+  box-shadow:
+    inset 0 -1px #81c6c35c,
+    0 3px 10px #02050933;
+}
+header strong {
+  display: flex;
+  align-items: center;
+  gap: 0.34em;
+  font-family: "Arial Black", Inter, system-ui, sans-serif;
+  font-weight: 950;
+  font-style: italic;
+  letter-spacing: -0.06em;
+  text-shadow: 0 2px 0 #051216;
+}
+header i {
+  display: inline-block;
+  color: transparent;
+  text-shadow: none;
+  width: 1.01em;
+  height: 0.95em;
+  transform: skewX(-15deg);
+  background:
+    linear-gradient(#9df7e6, #47bdb7) 0% 0 / 22% 100%,
+    linear-gradient(#9df7e6, #47bdb7) 50% 0 / 22% 82%,
+    linear-gradient(#9df7e6, #47bdb7) 100% 0 / 22% 63%;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+header output,
+.title b,
+.title span,
+.slider output,
+.rubber span {
+  font-family: var(--readout);
+  font-variant-numeric: tabular-nums;
+}
+header output {
+  color: var(--green);
+  padding: 6px 9px;
+  border: 1px solid #80ccbb36;
+  border-radius: 4px;
+  background: #031017cc;
+  text-shadow: 0 0 10px #78ffd345;
+}
+header label {
+  color: #c3d9d9;
+  letter-spacing: 0.1em;
+}
+header select {
+  border-color: #5b868b;
+  background-color: #0d232d;
+  font-weight: 750;
+}
+.rubber,
+.panel {
+  border: 1px solid #3e5962;
+  border-radius: 10px;
+  box-shadow:
+    0 1px #ffffff14,
+    0 4px 14px #0003,
+    inset 0 2px 4px #0006;
+}
+.rubber {
+  --gap: clamp(5px, 0.62cqi, 9px);
+  background: linear-gradient(155deg, #09161c, #040c11);
+}
+.rubber button,
+.rubber button[aria-pressed="true"] {
+  --pad-face: color-mix(in srgb, var(--cap) 10%, #07131c);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(5px, 0.69cqi, 10px);
+  background: var(--pad-face);
+  border: 1px solid color-mix(in srgb, var(--cap) 34%, #223942);
+  border-radius: clamp(5px, 0.59cqi, 8px);
+  box-shadow:
+    0 3px 0 #01080b,
+    0 4px 4px #0006,
+    inset 0 1px #ffffff1a;
+  color: #f7fbf9;
+  -webkit-tap-highlight-color: transparent;
+}
+.rubber button::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 0 28%;
+  background:
+    linear-gradient(180deg, #04121b8c, #04121b08 36%, #06131a14 60%, var(--pad-face) 98%),
+    var(--fall, var(--falls, none)) 50% 45% / cover no-repeat;
+}
+.rubber b,
+.rubber small {
+  display: inline-block;
+  padding: 0.16em 0.25em;
+  border-radius: 3px;
+  color: var(--cap);
+  background: #041018dc;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+.rubber small {
+  color: #e6f1f3;
+  font-weight: 600;
+}
+.rubber svg {
+  height: clamp(14px, 2.1cqi, 30px);
+  align-self: end;
+  color: var(--cap);
+  stroke-width: 1.75;
+  filter: drop-shadow(0 1px 1px #020811);
+}
+.rubber strong {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-weight: 735;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.rubber button[aria-pressed="true"] {
+  --pad-face: var(--cap);
+  border-color: var(--cap);
+  box-shadow:
+    0 0 0 2px var(--cap),
+    0 0 12px color-mix(in srgb, var(--cap) 42%, transparent);
+  color: var(--pad-ink);
+}
+.rubber button[aria-pressed="true"] b {
+  background: var(--cap);
+  color: var(--pad-ink);
+}
+.rubber button[aria-pressed="true"] small {
+  color: #f7fafa;
+}
+.rubber button[aria-pressed="true"] svg {
+  filter: none;
+}
+.rubber button:is(:active, [data-hit]) {
+  box-shadow:
+    0 0 0 2px #cefffa,
+    0 0 14px var(--cap);
+}
+.panel {
+  background: linear-gradient(150deg, #132931, #0b1b23 44%, #07151d);
+  border-top-color: color-mix(in srgb, var(--cap) 48%, #153039);
+}
+.title {
+  gap: clamp(6px, 0.75cqi, 11px);
+  margin-inline: 0;
+}
+.title b {
+  color: var(--pad-ink);
+  background: var(--cap);
+  border-radius: 3px;
+  padding: 0.18em 0.36em;
+  font-weight: 800;
+}
+.title strong {
+  letter-spacing: -0.035em;
+  font-weight: 750;
+}
+.title span {
+  color: #aec9d0;
+}
+.scope,
+.envelope,
+.velocity svg {
+  border-color: #33505a;
+  background:
+    linear-gradient(#8bdad31a, #8bdad31a) 50% 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, #9ef6e50a 0 1px, transparent 1px 6.25%),
+    #030d13;
+  box-shadow: inset 0 2px 6px #0008;
+}
+.scope path[stroke="currentColor"] {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--cap) 28%, transparent));
+}
+nav {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid #293f48;
+  background: #041018;
+}
+nav button,
+nav button[aria-pressed="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: #b6ced2;
+  font-weight: 690;
+}
+nav button[aria-pressed="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--cap) 14%, #07141b);
+  color: var(--cap);
+  box-shadow: inset 0 -2px var(--cap);
+}
+.tools button,
+.slices button,
+select {
+  background: linear-gradient(#263e49, #192e37);
+  color: #e4efef;
+  box-shadow:
+    inset 0 1px #ffffff0c,
+    0 2px #031017;
+}
+.tools button[aria-pressed="true"],
+.slices button[aria-pressed="true"] {
+  background: var(--cap);
+  color: var(--pad-ink);
+  border-color: var(--cap);
+  box-shadow:
+    inset 0 1px #ffffff42,
+    0 2px #041017;
+}
+select {
+  background: #0a1a23;
+  color: #def6f1;
+  border-color: #456370;
+}
+header select {
+  background: #102830;
+  color: #f5fbf9;
+}
+.slider,
+.pick {
+  color: #c6dce0;
+}
+.slider {
+  border-radius: 5px;
+  background: linear-gradient(130deg, #1b313a, #142932);
+  border-color: #28424d;
+  box-shadow: inset 0 1px #d6fffe0b;
+}
+.slider output {
+  color: var(--cap);
+  letter-spacing: -0.01em;
+}
+.slider:focus-within {
+  border-color: var(--cap);
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--cap) var(--fill, 0%), transparent var(--fill, 0%)), #42606a;
+  box-shadow:
+    inset 0 1px 2px #0007,
+    0 1px #ffffff12;
+}
+input[type="range"]::-webkit-slider-thumb {
+  width: 12px;
+  height: 16px;
+  background: linear-gradient(#fbfff9, var(--cap) 40%, var(--cap));
+  border: 1px solid #0a181c;
+  box-shadow: 0 1px 3px #000c;
+}
+input[type="range"]::-moz-range-progress {
+  background: var(--cap);
+}
+.matrix [data-active="true"] b {
+  color: var(--cap);
+}
+@media (hover: hover) {
+  .rubber button:hover,
+  .tools button:hover,
+  .slices button:hover,
+  select:hover {
+    border-color: #dcfffa;
+  }
+  nav button:hover {
+    background-color: #e4fdff13;
+    color: #fff;
+  }
+}
+@container (width < 990px) {
+  .rubber strong {
+    display: flex;
+    align-items: end;
+  }
+}
+@container (width < 820px) {
+  .rubber button,
+  .rubber button[aria-pressed="true"] {
+    padding: clamp(4px, 1.45cqi, 9px);
+  }
+  .rubber svg {
+    height: clamp(12px, 4.3cqi, 26px);
+  }
+  header {
+    background:
+      linear-gradient(90deg, #061620 0%, #07141aba 36%, #04182367 58%, #061620ee 95%),
+      var(--falls, none) 55% 45% / cover no-repeat,
+      #07141a;
+  }
+}
+@container (width < 540px) {
+  header {
+    padding: 7px var(--case);
+  }
+  header output {
+    font-size: 10px;
+    padding: 0;
+    border: none;
+    text-shadow: 0 1px 3px #02080e;
+    background: none;
+  }
+  .rubber b,
+  .rubber small {
+    padding: 0.12em 0.21em;
+  }
+  .rubber strong {
+    line-height: 1.03;
+    font-size: 1em;
+  }
+  .title b {
+    font-size: 14px;
+  }
+}
+
+.tuning {
+  display: grid;
+  grid-template-columns: 82px 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.tuning .slider {
+  padding: 6px 12px 7px;
+  background: #0c2129;
+}
+.tuning .slider output,
+.tuning .slider span {
+  font-size: 14px;
+}
+.tuning :is(.note, .pick) {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 720;
+  color: #a7c3c7;
+  display: grid;
+  gap: 4px;
+}
+.tuning select,
+.tuning input {
+  width: 100%;
+  border-radius: 5px;
+}
+.tuning input[type="number"],
+.ow-controls input[type="number"] {
+  font: 650 14px var(--readout);
+  background: #08181d;
+  border: 1px solid #42616b;
+  border-radius: 5px;
+  height: 35px;
+  color: #9de8df;
+  padding: 6px 8px;
+}
+.tuning input[type="number"]::-webkit-inner-spin-button {
+  opacity: 1;
+}
+.tuning select {
+  height: 35px;
+  padding: 5px 8px;
+}
+.title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title strong {
+  white-space: nowrap;
+}
+.loopRead {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #29464c;
+  border-radius: 5px;
+  background: #08191f;
+  font: 600 13px var(--readout);
+  color: var(--cap);
+  margin-top: 12px;
+}
+.loopRead span {
+  color: #9cb5ba;
+}
+.controls.pairs {
+  grid-template-columns: 1fr 1fr;
+}
+.ow-controls {
+  --ow-mint: var(--green);
+  --ow-gold: #ffcd85;
+  --ow-mono: var(--readout);
+  container: wave / inline-size;
+}
+.ow-time {
+  background: #10262f;
+  padding: 10px;
+  gap: 10px;
+}
+.ow-controls .ow-time :is(select, button, input[type="number"]) {
+  min-height: 32px;
+  font-size: 12px;
+}
+.wt-grains {
+  gap: 8px;
+}
+.hint {
+  font: 500 13px / 1.4 system-ui;
+  color: #bfced3;
+}
+.tools .hint {
+  flex: 2 1 200px;
+  text-align: right;
+}
+@container (width < 600px) {
+  .tuning {
+    grid-template-columns: 62px 67px minmax(0, 1fr);
+    gap: 5px;
+  }
+  .tuning .slider {
+    padding: 6px 7px;
+  }
+  .tuning .slider output,
+  .tuning .slider span {
+    font-size: 11px;
+  }
+  .tuning input[type="number"],
+  .tuning select {
+    padding: 3px 5px;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  nav button {
+    flex: 1 1 21%;
+    font-size: 12px;
+  }
+  .loopRead {
+    font-size: 11px;
+    padding: 9px 4px;
+  }
+  .loopRead span {
+    font-size: 10px;
+  }
+  .tools .hint {
+    text-align: left;
+  }
+}
+
+/* Place both timing handles on the corresponding source and output lines. */
+.wt-map .wt-point input[type="range"] {
+  grid-column: 3;
+}
+.wt-point[data-field="warpAnchor"] {
+  --row: 1;
+}
+.wt-point[data-field="warpTarget"] {
+  --row: 2;
+}
+.wt-map .wt-point > * {
+  grid-row: var(--row);
+}
+.wt-point > span {
+  grid-column: 1;
+}
+.wt-point > b {
+  grid-column: 2;
+}
+.wt-point > small {
+  grid-column: 4;
+}
+.ow-controls {
+  --ow-ink: #09191f;
+}
+.wt-map .wt-trace {
+  border-radius: 6px;
+}
+.wt-map input[type="range"]::-webkit-slider-runnable-track {
+  background: #41637080;
+}

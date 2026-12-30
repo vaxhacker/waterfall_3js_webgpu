@@ -1,9 +1,18 @@
 import { LitElement, html, svg, nothing } from 'lit'
-import { padSettings, cuts, detectCuts, fieldFor, response } from '@waterfallmusic/sdk/devices/pad-voice'
+import {
+  padNote,
+  padsFor,
+  padSettings,
+  cuts,
+  detectCuts,
+  fieldFor,
+  response,
+} from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
+import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
 import styles from './pad-view.css'
 
-const tabs = ['Sample', 'Loop', 'Chop', 'Filter', 'Mod', 'Velocity']
+const tabs = ['Sample', 'Loop', 'Warp', 'Chop', 'Filter', 'Mod', 'Velocity']
 const rows = [12, 8, 4, 0].flatMap(i => [i, i + 1, i + 2, i + 3])
 const digits = (i: number) => String(i).padStart(2, '0')
 const sources = [
@@ -53,7 +62,7 @@ class LegoweltDrum extends LitElement {
     labels: { attribute: false },
     sounds: { attribute: false },
   }
-  static override styles = styles
+  static override styles = [timeStyles, styles]
   declare face: Face
   declare kits: string[]
   declare labels: string[][]
@@ -100,13 +109,18 @@ class LegoweltDrum extends LitElement {
   }
   private flash = (ch: number, note: number, vel: number, slice: number, error?: string) => {
     if (ch !== this.face.channel) return
-    const pad = this.renderRoot.querySelector<HTMLElement>('[data-note="' + note + '"]')
+    const pad = this.renderRoot.querySelector<HTMLElement>('[data-pad="' + (note - 36) + '"]')
     pad?.animate?.([{ filter: 'brightness(1.9)', transform: 'translateY(2px)' }, { filter: 'none' }], {
       duration: 170,
     })
     if (note === this.pad + 36 && !error) this.playedSlice = slice
     this.last =
-      error ?? 'NOTE ' + note + '  ·  VEL ' + vel + (this.tab === 'Chop' ? '  ·  SLICE ' + (slice + 1) : '')
+      error ??
+      'NOTE ' +
+        padNote(this.face.patch, note - 36) +
+        '  ·  VEL ' +
+        vel +
+        (this.tab === 'Chop' ? '  ·  SLICE ' + (slice + 1) : '')
     this.requestUpdate()
   }
   private releaseAll = () => {
@@ -117,7 +131,7 @@ class LegoweltDrum extends LitElement {
     if (this.pad !== i) this.playedSlice = undefined
     this.pad = i
     this.requestUpdate()
-    const data = { channel: this.face.channel, note: 36 + i }
+    const data = { channel: this.face.channel, note: padNote(this.face.patch, i) }
     this.keys.set(key, data)
     this.dispatchEvent(
       new CustomEvent('kit-strike', { bubbles: true, composed: true, detail: { ...data, velocity, key } }),
@@ -162,7 +176,7 @@ class LegoweltDrum extends LitElement {
             ? this.p.loopEnd! - 2
             : d.max
     return html`<label class="slider"><span>${name}</span><output>${Number(val.toFixed(2))}${unit}</output>
-     <input type="range" aria-label=${name} min=${min} max=${max} step=${d.step} .value=${String(val)}
+     <input type="range" style=${'--fill:' + (max === min ? 0 : ((val - min) * 100) / (max - min)) + '%'} aria-label=${name} min=${min} max=${max} step=${d.step} .value=${String(val)}
       @input=${(e: Event) => this.change({ [key]: (e.target as HTMLInputElement).valueAsNumber })}></label>`
   }
   private pick(key: string, name: string, items: string[], enabled = true) {
@@ -185,11 +199,11 @@ class LegoweltDrum extends LitElement {
   private pads() {
     const time = this.face.now?.() ?? -1
     return html`<div class="rubber">${rows.map(i => {
-      const n = 36 + i,
+      const n = padNote(this.face.patch, i),
         name = this.labels[this.kit]![i]!
       const pressed = this.face.notes.some(h => h.note === n && h.at <= time && h.at + 0.65 > time)
-      const key = 'k' + n
-      return html`<button type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-note=${n}
+      const key = 'k' + i
+      return html`<button type="button" style=${'--cap:' + colors[i >> 2] + ';--fall:var(--legowelt-water-' + i + ',none)'} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
         aria-pressed=${String(i === this.pad)} ?data-hit=${pressed}
         @pointerdown=${(e: PointerEvent) => {
           if (e.button !== 0) return
@@ -253,7 +267,7 @@ class LegoweltDrum extends LitElement {
         this.change({ ['cut' + j]: Math.min(edges[j + 1]! - 1, Math.max(edges[j - 1]! + 1, fraction)) })
       } else if (loop) {
         const start = p.reverse ? j === 1 : j === 0
-        const value = Math.round(p.reverse ? 100 - fraction : fraction)
+        const value = Number((p.reverse ? 100 - fraction : fraction).toFixed(2))
         this.change({ [start ? 'loopStart' : 'loopEnd']: start ? Math.min(98, value) : Math.max(2, value) })
       } else this.change({ [j ? 'end' : 'start']: Number(pos.toFixed(1)) })
     }
@@ -295,15 +309,49 @@ class LegoweltDrum extends LitElement {
       ].map(([x, y]) => svg`<circle cx=${x} cy=${y} r="5" fill="currentColor"/>`)}</svg>
      <div class="controls four">${['Attack', 'Decay', 'Sustain', 'Release'].map(s => this.slider(key(s), s, s === 'Sustain' ? '%' : ' ms'))}</div>`
   }
+  private tuning() {
+    const key = 'note' + this.pad
+    const n = padNote(this.face.patch, this.pad)
+    return html`<div class="tuning">
+      <label class="note"><span>Note</span><input type="number" aria-label="Incoming note" min="0" max="127" step="1" .value=${String(n)}
+      @change=${(e: Event) => {
+        const input = e.target as HTMLInputElement
+        if (!input.validity.valid || !Number.isInteger(input.valueAsNumber)) {
+          input.value = String(n)
+          return
+        }
+        this.releaseAll()
+        this.last = ''
+        this.face.change({ [key]: input.valueAsNumber })
+      }}></label>
+      ${this.pick('group', 'Choke', ['Off', '1', '2', '3', '4', '5', '6', '7', '8'])}
+      ${this.slider('transpose', 'Pitch', ' st')}
+      </div>`
+  }
+  private time(p: Patch) {
+    const boundaries = cuts(p)
+    const i = p.pick ? Math.min(p.chop! - 1, this.playedSlice ?? 0) : p.slice! - 1
+    const region = ((p.end! - p.start!) * (boundaries[i + 1]! - boundaries[i]!)) / 100
+    const frames = (this.tone.length * region) / 100
+    return { frames, ms: frames / 48 }
+  }
   private controls() {
     const p = this.p
     switch (this.tab) {
-      case 'Loop':
+      case 'Warp': {
+        const { frames } = this.time(p)
+        return html`<div class="ow-controls">${timeControls({ ...p, start: 0, end: 100, mode: p.play === 2 ? 1 : 0 }, Math.max(1, Math.round(frames)), this.face.tempo, v => this.change(v))}</div>
+          <p class="hint">${['Off links speed to the pitch slider.', 'Preserve keeps the original duration as you tune.', 'Fit beats holds the chosen length as you tune.', 'Re-pitch changes speed and pitch together to fit the beat count.'][p.warp!]}</p>`
+      }
+      case 'Loop': {
+        const { ms } = this.time(p)
+        const at = (key: string) => Number(((ms * p[key]!) / 100).toFixed(2))
         return html`<div class="tools">${this.playback()}${this.toggle('pingPong')}${this.toggle('playTail', 'Release tail')}</div>
-       <div class="controls">${this.slider('loopStart', undefined, '%')}${this.slider('loopEnd', undefined, '%')}${this.slider('seam', 'Crossfade', ' ms')}
-       ${this.slider('release', undefined, ' ms')}${this.pick('warp', 'Warp', ['Off', 'Preserve', 'Fit beats', 'Re-pitch'])}
-       ${this.pick('warpStyle', 'Texture', ['Tones', 'Texture', 'Beats'])}
-       ${this.slider('warpBeats', 'Beats')}${this.slider('grainMs', 'Grain', ' ms')}${this.toggle('snap', 'Zero crossing')}</div>`
+        <div class="loopRead"><b>${at('loopStart')} ms</b><span>← ${Number((at('loopEnd') - at('loopStart')).toFixed(2))} ms →</span><b>${at('loopEnd')} ms</b></div>
+        <div class="controls pairs">${this.slider('loopStart', undefined, '%')}${this.slider('loopEnd', undefined, '%')}
+        ${this.slider('seam', 'Crossfade', ' ms')}${this.slider('release', undefined, ' ms')}</div>
+        <div class="tools">${this.toggle('snap', 'Zero crossing')}<span class="hint">${p.play === 2 ? 'Hold a pad to loop. Lift to release.' : 'Choose Loop to repeat this region.'}</span></div>`
+      }
       case 'Chop':
         return html`<div class="tools"><button @click=${() => this.change({ chop: Math.max(2, p.chop!) })}>Even cuts</button>
        <button @click=${() => {
@@ -355,13 +403,13 @@ class LegoweltDrum extends LitElement {
       <path d=${Array.from({ length: 127 }, (_, i) => (i ? 'L' : 'M') + (i + 1) + ' ' + (104 - response(p, i + 1) * 0.8)).join('')} stroke="currentColor" stroke-width="2" fill="none"/></svg>
       <div class="controls">${this.slider('curve', 'Curve')}${this.slider('sensitivity', 'Threshold')}
       ${this.slider('velocity', 'To volume', '%')}${this.slider('filterVel', 'To cutoff')}
-      ${this.slider('accent', 'To pitch', ' ct')}${this.slider('voices', 'Polyphony')}${this.slider('group', 'Choke group')}${this.slider('bitVelocity', 'To bits')}</div></div>
-      <div class="tools">${this.toggle('filter')}${this.pick('pick', 'Slice play', ['Fixed', 'Cycle', 'Velocity', 'Random'])}${this.slider('chop')}</div>`
+      ${this.slider('accent', 'To pitch', ' ct')}${this.slider('bitVelocity', 'To bits')}</div></div>
+      <div class="tools">${this.toggle('filter')}${this.pick('pick', 'Slice play', ['Fixed', 'Cycle', 'Velocity', 'Random'])}${this.slider('voices', 'Polyphony')}</div>`
       default: {
         const prefix = ['', 'pitch', 'fm'][this.env]!
         return html`<div class="tools">${this.playback()}${this.toggle('reverse')}${this.toggle('snap', 'Zero crossing')}</div>
-       <div class="controls">${this.slider('start', undefined, '%')}${this.slider('end', undefined, '%')}${this.slider('transpose', 'Tune', ' st')}
-       ${this.slider('fine', 'Fine', ' ct')}${this.slider('level', 'Level', '%')}${this.slider('pan')}</div>
+       <div class="controls">${this.slider('start', undefined, '%')}${this.slider('end', undefined, '%')}
+       ${this.slider('fine', 'Fine', ' ct')}${this.slider('level', 'Level', '%')}${this.slider('pan')}${this.slider('ampCurve', 'Amp curve')}</div>
        <div class="tools">${['Amp', 'Pitch', 'FM'].map(
          (name, i) =>
            html`<button aria-pressed=${String(this.env === i)} @click=${() => {
@@ -378,7 +426,8 @@ class LegoweltDrum extends LitElement {
   }
   protected override render() {
     const p = this.p
-    return html`<section style=${'--cap:' + colors[this.pad >> 2]}>
+    const linked = padsFor(this.face.patch, padNote(this.face.patch, this.pad)).filter(i => i !== this.pad)
+    return html`<section style=${'--cap:' + colors[this.pad >> 2] + ';--falls:var(--legowelt-water-' + [10, 6, 11][this.kit] + ',none)'}>
     <header><strong><i>///</i> LEGOWELT</strong><label>Preset <select aria-label="Preset" @change=${(
       e: Event,
     ) => {
@@ -387,17 +436,17 @@ class LegoweltDrum extends LitElement {
       this.playedSlice = undefined
       this.face.change({ preset: (e.target as HTMLSelectElement).selectedIndex })
     }}>${this.kits.map((v, i) => html`<option .selected=${this.kit === i}>${v}</option>`)}</select></label>
-     <output>${this.last || 'CH ' + digits(this.face.channel) + '  ·  NOTES 36–51'}</output></header>
+     <output>${this.last || 'CH ' + digits(this.face.channel) + '  ·  16 PADS'}</output></header>
     <div class="layout"><div>${this.pads()}</div>
-     <div class="panel"><div class="title"><b>${digits(this.pad + 1)}</b><strong>${this.label}</strong><span>NOTE ${36 + this.pad}</span>
+     <div class="panel"><div class="title"><b>${digits(this.pad + 1)}</b><strong>${this.label}</strong><span>${linked.length ? 'WITH ' + linked.map(i => digits(i + 1)).join(' · ') : ''}</span>
      <span>${Math.round(this.tone.length / 48)} ms</span></div>
-     ${this.scope()}
+     ${this.tuning()}${this.scope()}
      <nav>${tabs.map(
        tab =>
          html`<button aria-pressed=${String(this.tab === tab)} @click=${() => {
            this.tab = tab
            this.requestUpdate()
-         }}>${tab}${(tab === 'Loop' && p.play === 2) || (tab === 'Filter' && p.filter) || (tab === 'Chop' && p.chop! > 1) ? ' •' : ''}</button>`,
+         }}>${tab}${(tab === 'Warp' && p.warp) || (tab === 'Loop' && p.play === 2) || (tab === 'Filter' && p.filter) || (tab === 'Chop' && p.chop! > 1) ? ' •' : ''}</button>`,
      )}</nav>
      ${this.controls()}</div>
     </div></section>`

@@ -269,7 +269,34 @@ export function createWorkstation(
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
-  if (pads) connectPads(shell, controls.devices.midi, transport, scope.signal)
+  if (pads) {
+    // Use the desk's existing thumbnails. No extra artwork fetch or
+    // wallpaper decoding on each pad repaint.
+    const falls = [
+      'Campfire',
+      'Amber gorge',
+      'Havasu Falls',
+      'Waterfall',
+      'Seljalandsfoss',
+      'Dusk',
+      'Victoria Falls',
+      'Ice',
+      'Waterfall',
+      'Lightning',
+      'Jog Falls',
+      'Ice Cathedral',
+      'Velvet Meridian',
+      'Glass Observatory',
+      'Temple of Tides',
+      'The River Stops',
+    ]
+    falls.forEach((name, i) => {
+      const still = pictures[name]
+      const url = typeof still === 'string' ? still : still?.preview
+      if (url) shell.style.setProperty('--legowelt-water-' + i, 'url(' + JSON.stringify(url) + ')')
+    })
+    connectPads(shell, controls.devices.midi, transport, scope.signal)
+  }
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)

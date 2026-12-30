@@ -75,6 +75,7 @@
 		"./devices/pad-voice": "./waterfallmusic/devices/pad-voice.ts",
 		"./devices/pad-view": "./waterfallmusic/devices/pad-view.ts",
 		"./devices/pad-worklet": "./waterfallmusic/devices/pad-worklet.ts",
+		"./devices/one-time": "./waterfallmusic/devices/one-time.ts",
 		"./devices/pad-input": "./waterfallmusic/devices/pad-input.ts",
 		"./devices/legowelt-pads": "./waterfallmusic/devices/legowelt-pads.ts",
 		"./devices/lightlog": "./waterfallmusic/devices/lightlog.ts"
@@ -163,6 +164,7 @@
 		"waterfallmusic/devices/pad-voice.ts",
 		"waterfallmusic/devices/pad-view.ts",
 		"waterfallmusic/devices/pad-worklet.ts",
+		"waterfallmusic/devices/one-time.ts",
 		"waterfallmusic/devices/pad-input.ts",
 		"waterfallmusic/devices/legowelt-pads.ts",
 		"waterfallmusic/devices/lightlog.ts"

@@ -1,4 +1,11 @@
-import { padField, padSettings, plain, PadVoice, response } from '@waterfallmusic/sdk/devices/pad-voice'
+import {
+  padsFor,
+  padField,
+  padSettings,
+  plain,
+  PadVoice,
+  response,
+} from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Device, Face, AudioFrame, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const names = ['Ruby Dub', 'Miami Laser', 'FM Arcade']
@@ -101,22 +108,23 @@ function renderPads(sounds: readonly AudioBuffer[], patch: Patch, frame: AudioFr
   const frames = (rate * 15) / tempo
   const turns = new Uint32Array(16)
   const settings = Array.from({ length: 16 }, (_, i) => padSettings(patch, 16 * patch.preset! + i))
-  const hits = frame.notes.flatMap(hit => {
-    const i = hit.note - first
-    const p = settings[i]
-    if (!p || !response(p, hit.velocity)) return []
-    const start = Math.round(hit.at * frames)
-    return [
-      {
-        hit,
-        i,
-        p,
-        start,
-        turn: turns[i]!++,
-        end: Math.max(1, Math.round((hit.at + hit.length) * frames) - start),
-      },
-    ]
-  })
+  const hits = frame.notes.flatMap(hit =>
+    padsFor(patch, hit.note).flatMap(i => {
+      const p = settings[i]
+      if (!p || !response(p, hit.velocity)) return []
+      const start = Math.round(hit.at * frames)
+      return [
+        {
+          hit,
+          i,
+          p,
+          start,
+          turn: turns[i]!++,
+          end: Math.max(1, Math.round((hit.at + hit.length) * frames) - start),
+        },
+      ]
+    }),
+  )
   const a = new Float32Array(512),
     b = new Float32Array(512)
   for (const [index, { hit, i, p, start, turn, end }] of hits.entries()) {
@@ -189,7 +197,7 @@ export function padInstrument(sounds: readonly AudioBuffer[]): Device {
     kind: 'instrument',
     fixedPresets: true,
     rings: true,
-    help: 'Play notes 36–51. Select a pad to edit its sound.',
+    help: 'Select a pad to edit it. Share an input note to layer sounds.',
     accent: '#ff8769',
     surface: '#20282d',
     dials: [{ key: 'preset', label: 'Preset', min: 0, max: 2, step: 1, value: 0, choices: names }],

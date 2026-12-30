@@ -3,6 +3,7 @@ import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { id, channels, padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import {
+  padsFor,
   padSettings,
   plain,
   strike,
@@ -80,14 +81,27 @@ export function connectPads(
     }
     const state = current(channel)
     if (!state) return
-    const { strip, patch, chain, route } = state
+    const { patch, chain } = state
     if (port) {
       const incoming = midiProcessor(chain, sequence.seconds)({ start: 0, end: 0.1, note, velocity })
       if (!incoming) return
       note = incoming.note
       velocity = incoming.velocity
     }
+    for (const pad of padsFor(patch, note)) trigger(state, channel, pad, note, velocity, key, port)
+  }
+  function trigger(
+    state: NonNullable<ReturnType<typeof current>>,
+    channel: number,
+    pad: number,
+    input: number,
+    velocity: number,
+    key: string,
+    port: number,
+  ) {
+    const { strip, patch, route } = state
     const preset = patch.preset!
+    const note = 36 + pad
     const sound = padSound(preset, note)
     if (!sound) return
     const slot = 16 * preset + note - 36
@@ -107,7 +121,7 @@ export function connectPads(
     const same = []
     for (const v of voices)
       if (v.channel === channel) {
-        if ((group && v.group === group) || (v.key === key && p.play !== 0)) v.stop()
+        if ((group && v.group === group) || (v.key === key && v.note === note && p.play !== 0)) v.stop()
         else if (v.note === note) same.push(v)
       }
     while (same.length >= p.voices!) same.shift()!.stop()
@@ -158,7 +172,7 @@ export function connectPads(
     const opts: PadStart = {
       audio: channels(sound),
       patch: p,
-      note,
+      note: input,
       velocity,
       turn,
       tempo: sequence.tempo,

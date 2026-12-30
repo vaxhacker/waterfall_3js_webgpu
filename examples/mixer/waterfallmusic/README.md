@@ -59,22 +59,30 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 
 The private listening edition opens on MIDI Mixer strip 4. Select **Ruby Dub**,
 **Miami Laser** or **FM Arcade** from **Preset**. Each kit has sixteen fixed
-sounds. Notes 36–51 play in order from the lower left, four per row. Play the
+sounds. By default, notes 36–51 play in order from the lower left, four per row. Play the
 strip's existing MIDI input or strike a pad higher for more velocity. Incoming
 notes flash without taking the editor away from the selected pad.
 
-Select a pad to hear and edit it. The song saves its settings separately for
-each pad, preset and mixer strip. Changing a preset recalls the sounds and
-settings together.
+Select a pad to hear and edit it. Set **Note** (0–127) to choose its incoming
+note. Set pad 02 to 36 to play kick and snare together from the strip. The
+note assignment stays with the pad across presets. The song remembers sound
+edits separately for each pad, preset and strip.
+
+Keep **Choke** off for layering. In groups 1–8, a new hit cuts the previous
+voice in that group. When one note triggers several pads in the same group,
+the highest pad number wins. Play 06 then 05 to hear group 1 close the hat.
+Use **Pitch** to tune the sound up or down 24 semitones without changing its
+incoming note.
 
 | Page     | Try this                                                                                                                                                                                                                                   |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Sample   | Drag the waveform edges. Choose One shot for a complete hit or Gate for a keyed one. Try Reverse, tuning and the Amp, Pitch and FM envelopes.                                                                                              |
-| Loop     | Choose Loop and hold the pad. Set the two boundaries, add crossfade or try ping-pong. Release tail continues past the loop during release. Warp follows the project tempo where enabled.                                                   |
+| Loop     | Choose Loop and hold the pad. Set the two boundaries, add crossfade or try ping-pong. Release tail continues past the loop during release.                                                                                                 |
+| Warp     | Off links speed to pitch. Preserve keeps the duration as you tune. Fit beats follows the project tempo. Re-pitch changes pitch with playback speed.                                                                                        |
 | Chop     | Choose 2–16 slices. Try Find attacks or Even cuts. Drag a shared marker and choose a numbered slice. Cycle, Velocity and Random change which region subsequent hits play. Seed, start and pitch scatter vary a sound without adding notes. |
 | Filter   | Enable the filter and choose mode, slope, resonance, drive and envelope. Lo-fi mix blends the separate bit and sample hold stage.                                                                                                          |
 | Mod      | Set a source, target and signed amount in any of six rows. Try LFO 1 to cutoff with the filter on, wheel to pitch or random to pan.                                                                                                        |
-| Velocity | Shape the response and threshold, then send velocity to gain, cutoff, pitch or bit depth. Enable the relevant processing in Filter. Set polyphony and choke group here. Pads 05 and 06 share group 1.                                      |
+| Velocity | Shape the response and threshold, then send velocity to gain, cutoff, pitch or bit depth. Enable the relevant processing in Filter. Set polyphony here.                                                                                    |
 
 The original WAV assignments are fixed. Sample boundaries take effect on the
 next strike. **Loop** and **Gate** respond to note-off. There is no local

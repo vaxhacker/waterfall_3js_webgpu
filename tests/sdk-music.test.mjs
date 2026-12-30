@@ -1049,3 +1049,50 @@ test('edited pads keep release and expression while the audio processor loads an
     else delete globalThis.AudioWorkletNode
   }
 })
+
+test('one incoming note plays every assigned pad and chokes only its own group',async()=>{
+  const {StepSequence,pads,padNote,padsFor}=await padDesk()
+  const desk=new StepSequence()
+  desk.editChain(4,{add:pads.id})
+  const edit=patch=>desk.editChain(4,{configure:pads.id,patch})
+  const settings=()=>desk.chain(4).patches.legowelt
+  const sample=note=>{
+    const frame={left:new Float32Array(8),right:new Float32Array(8),root:440,rate:48000,tempo:120,
+      notes:[{note,at:0,velocity:127,length:1}]}
+    pads.render(settings(),frame)
+    return [frame.left[0],frame.right[0]]
+  }
+  assert.equal(padNote(settings(),0),36)
+  edit({note0:60,note1:60})
+  assert.deepEqual(padsFor(settings(),60),[0,1])
+  assert.deepEqual(sample(60),[3/128,95/128])
+  assert.deepEqual(sample(36),[0,0])
+  edit({'p0.group':3,'p1.group':3})
+  assert.deepEqual(sample(60),[2/128,47/128])
+  edit({preset:2})
+  assert.deepEqual(sample(60),[67/128,31/128])
+  edit({note0:0,note1:127})
+  assert.deepEqual(sample(0),[33/128,16/128])
+  assert.deepEqual(sample(127),[34/128,15/128])
+  for(const patch of [{note0:-1},{note1:128},{note15:2.4},{note16:2}])assert.throws(()=>edit(patch),RangeError)
+})
+
+test('pad transpose changes playback speed while Preserve and Fit beats keep independent duration',async()=>{
+  const {PadVoice,padSettings}=await padDesk()
+  const audio=[Float32Array.from({length:12000},(_,i)=>Math.sin(i/40)*0.4)]
+  function duration(warp,transpose){
+    const patch={...padSettings({},0),warp,transpose,warpBeats:1,warpAnchor:35,warpTarget:63}
+    const voice=new PadVoice(48000,{audio,patch,note:36,velocity:127,turn:0,tempo:120,root:440})
+    const l=new Float32Array(64),r=new Float32Array(64)
+    let age=0,peak=0
+    while(voice.active&&age<60000){
+      voice.render(l,r)
+      age+=64
+      for(const value of l)peak=Math.max(peak,Math.abs(value))
+    }
+    assert.ok(peak>0&&Number.isFinite(peak))
+    return age
+  }
+  for(const [mode,tune,expected] of [[0,12,6000],[0,-12,24000],[1,12,12000],[2,12,24000],[3,12,12000]])
+    assert.ok(Math.abs(duration(mode,tune)-expected)<=64,mode+' / '+tune)
+})
