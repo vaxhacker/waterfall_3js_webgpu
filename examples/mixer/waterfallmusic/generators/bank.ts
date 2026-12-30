@@ -1,10 +1,12 @@
 import { generator as catchwater } from '@waterfallmusic/sdk/generators/catchwater'
 import { generator as oxbow } from '@waterfallmusic/sdk/generators/oxbow'
+import { generator as foamreader } from '@waterfallmusic/sdk/generators/foamreader'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {
   catchwater,
   oxbow,
+  foamreader,
 }
 
 export type GeneratorId = string
