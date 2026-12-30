@@ -66,9 +66,11 @@ Open the meter beside **Hold**. Its **Graphics**, **Monitor** and
   level, **WebGL 2** indicates a native fractal pass, including refraction
   of a camera, tab or video. At extreme magnification a double-precision
   CPU pass preserves neighboring orbit coordinates. It stays on until the
-  view has been clear of that limit for 12 seconds, so a beat or a slow
-  drift cannot switch passes back and forth. Unavailable WebGL
-  and unsupported canvas sizes use that fallback too.
+  view has been clear of that limit for 12 seconds, so a beat cannot switch
+  passes back and forth. A slow drift can still cross the limit. Each
+  return doubles the wait, up to 96 seconds, until you change the fractal,
+  Depth or Zoom. Stopping all motion draws the picture afresh. Unavailable
+  WebGL and unsupported canvas sizes use that fallback too.
 - **FX** reports the smaller raster used by downstream CPU inserts.
   At unrestricted UHD settings these use up to 1280 × 720 during motion
   and 1920 × 1080 on Hold. When a CPU insert takes over 17 ms four frames

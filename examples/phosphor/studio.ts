@@ -161,7 +161,7 @@ export class Phosphor extends LitElement {
   override disconnectedCallback() {
     this.scope.abort()
     cancelAnimationFrame(this.frame)
-    this.editor.finish()
+    this.editor.close()
     this.resize.disconnect()
     this.output.stop()
     this.input.stop()
@@ -238,6 +238,7 @@ export class Phosphor extends LitElement {
       if (!this.held) this.heldLevels = levels
       const scene = this.picture.value
       const motion = respond(model, this.heldLevels, scene.strength * (reduced ? 0.2 : 1))
+      if (idle && !this.held) this.light.rest()
       this.light.draw(scene, motion, this.held ? 0 : dt, reduced, this.input, this.heldLevels.trace)
       this.output.draw()
       if (!this.held && !idle)

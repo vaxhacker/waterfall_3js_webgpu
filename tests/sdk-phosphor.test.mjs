@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
@@ -8,7 +9,7 @@ const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
 const { targets } = policy(read('packages/sdk'), read('src'))
 const { outputFiles, metafile } = await build({
   stdin: {
-    contents: ['player', 'music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation', 'editor', 'orbit-pass']
+    contents: ['player', 'music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation', 'editor', 'light', 'orbit-pass']
       .map(id => "export * from '@phosphor/sdk/" + id + "'")
       .concat(
         "export * from '@waterfallsim/studio/scene/display-control'",
@@ -30,6 +31,7 @@ const {
   Picture,
   Editor,
   DepthGate,
+  Light,
   pictureCommands,
   DisplayControl,
   unrestricted,
@@ -731,7 +733,7 @@ const storage = (t, first) => {
   const store = { full: false, getItem: k => map.get(k) ?? null, setItem(k, v) {
     if (this.full) throw Error('full')
     map.set(k, v)
-  }, pins: () => JSON.parse(map.get('phosphor.scene.v2')).pins }
+  }, pins: () => JSON.parse(map.get('phosphor.scene.v2')).pins, scene: () => JSON.parse(map.get('phosphor.scene.v2')).scene }
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store })
   t.after(() => {
     if (before) Object.defineProperty(globalThis, 'localStorage', before)
@@ -758,6 +760,48 @@ test('two tabs keep each other’s pinned looks', t => {
   two.pin()
   two.edit({ fold: 45 })
   assert.ok(two.presets.some(p => p.values.twist === 55), 'a pin survives while storage is full')
+})
+
+test('a failed save repeats only its own pin changes', t => {
+  const store = storage(t)
+  const one = new Picture(() => {}), two = new Picture(() => {})
+  const twists = () => store.pins().map(p => p.twist)
+  one.edit({ twist: 11 })
+  one.pin()
+  two.edit({ twist: 22 })
+  store.full = true
+  two.edit({ fold: 99 })
+  assert.match(two.warning, /unavailable/)
+  store.full = false
+  one.edit({ twist: 33 })
+  one.pin()
+  two.edit({ fold: 40 })
+  assert.deepEqual(twists(), [11, 33], 'a failed edit held no pins')
+  store.full = true
+  two.pin()
+  two.edit(two.presets.find(p => p.values.twist === 11).values)
+  two.pin()
+  store.full = false
+  one.edit({ twist: 44 })
+  one.pin()
+  assert.deepEqual(twists(), [11, 33, 44])
+  two.edit({ fold: 41 })
+  assert.deepEqual(twists(), [33, 44, 22], 'the pin and the removal both arrive late')
+  assert.equal(two.warning, '')
+  one.edit({ fold: 42 })
+  two.edit({ fold: 43 })
+  assert.deepEqual(twists(), [33, 44, 22], 'and only once')
+})
+
+test('Undo with nothing to undo leaves the other tab’s picture alone', t => {
+  const store = storage(t)
+  const one = new Picture(() => {}), two = new Picture(() => {})
+  two.edit({ twist: 11 })
+  one.travel(false)
+  one.travel(true)
+  assert.equal(store.scene().twist, 11)
+  two.travel(false)
+  assert.equal(store.scene().twist, one.value.twist, 'a real undo is saved')
 })
 
 test('one damaged pin costs neither the other pins nor its own data', t => {
@@ -794,31 +838,150 @@ function page(t) {
   return target
 }
 
-test('Escape ends a slider drag even while the browser keeps moving the thumb', t => {
+// The handler the page itself would run for a slider.
+function moves(template) {
+  for (const [i, text] of (template?.strings ?? []).entries()) if (text.endsWith('@input=')) return template.values[i]
+  for (const value of template?.values ?? []) {
+    const found = moves(value)
+    if (found) return found
+  }
+}
+function hold(editor, key, pointerId) {
+  const slider = {
+    value: '', matches: () => true, setPointerCapture() {}, hasPointerCapture: () => false,
+    closest: () => ({ dataset: { key } }),
+  }
+  const run = moves(editor.control(key))
+  editor.begin({ button: 0, isPrimary: true, pointerId, target: slider })
+  return Object.assign(slider, { move(n) {
+    slider.value = String(n)
+    slider.valueAsNumber = n
+    run({ currentTarget: slider, target: slider })
+  } })
+}
+const watched = target => ['pointerup', 'pointercancel', 'pointermove', 'keydown'].reduce((n, type) => n + getEventListeners(target, type).length, 0)
+
+test('a cancelled slider drag stays cancelled until its own pointer lets go', t => {
   storage(t)
   const target = page(t)
+  const send = (type, props) => target.dispatchEvent(Object.assign(new Event(type), props))
   const picture = new Picture(() => {})
   picture.edit({ palette: 3 })
   picture.travel(false)
   const { trail } = picture.value
   const editor = new Editor(picture, {}, {}, () => {}, () => {}, () => {})
-  const slider = {
-    value: '50', matches: () => true, setPointerCapture() {}, hasPointerCapture: () => false,
-    closest: () => ({ dataset: { key: 'trail' } }),
-  }
-  editor.begin({ button: 0, isPrimary: true, pointerId: 1, target: slider })
-  editor.set('trail', 50)
+  const slider = hold(editor, 'trail', 1)
+  slider.move(50)
   assert.equal(picture.value.trail, 50)
   editor.finish()
-  target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
-  for (const n of [51, 52]) editor.set('trail', n)
-  assert.equal(picture.value.trail, trail)
-  assert.equal(slider.value, String(trail))
-  assert.equal(picture.history.canUndo, false)
-  assert.equal(picture.history.canRedo, true)
-  target.dispatchEvent(new Event('pointerup'))
-  editor.set('trail', 60)
+  const still = why => {
+    for (const n of [51, 52]) slider.move(n)
+    assert.equal(picture.value.trail, trail, why)
+    assert.equal(slider.value, String(trail), why)
+    assert.equal(picture.history.canUndo, false, why)
+    assert.equal(picture.history.canRedo, true, why)
+  }
+  still('Escape')
+  send('keydown', { key: 'Escape' })
+  send('keydown', { key: 'Shift' })
+  still('another key')
+  send('pointerup', { pointerId: 2 })
+  send('pointermove', { pointerId: 1, buttons: 1 })
+  still('another pointer')
+  // A second finger can still use another slider, and cancel that too.
+  const other = hold(editor, 'fold', 2)
+  other.move(12)
+  assert.equal(picture.value.fold, 12)
+  editor.finish()
+  other.move(13)
+  still('a second cancelled drag')
+  send('pointerup', { pointerId: 2 })
+  still('its release')
+  send('pointerup', { pointerId: 1 })
+  assert.equal(watched(target), 0)
+  slider.move(60)
   assert.equal(picture.value.trail, 60, 'the next change counts')
+  hold(editor, 'trail', 1).move(70)
+  editor.finish()
+  assert.ok(watched(target))
+  send('pointermove', { pointerId: 1, buttons: 0 })
+  assert.equal(watched(target), 0, 'a release outside the window ends it too')
+})
+
+test('Undo works from sliders, lists and the page, and leaves nothing behind', async t => {
+  const store = storage(t)
+  const target = page(t)
+  class Element extends EventTarget {
+    constructor(tag, type = '') {
+      super()
+      Object.assign(this, { tag, type })
+    }
+    matches(selector) {
+      return selector.split(',').includes(this.tag)
+    }
+  }
+  const globals = {
+    HTMLElement: Element, HTMLInputElement: class extends Element {}, HTMLSelectElement: class extends Element {},
+    customElements: { define() {}, get() {} }, screen: { width: 1920, height: 1080 },
+    matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    ResizeObserver: class { observe() {} disconnect() {} }, cancelAnimationFrame() {},
+    window: Object.assign(new EventTarget(), { setTimeout }),
+  }
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]))
+  }
+  const { createElement } = target
+  Object.assign(target, {
+    body: target, createTreeWalker() {}, append() {},
+    createElement: name => (name === 'canvas' ? createElement(name) : blank),
+  })
+  const { outputFiles } = await build({
+    stdin: { contents: "export { Phosphor } from '@phosphor/sdk/studio'", resolveDir: process.cwd() + '/examples/phosphor' },
+    alias: Object.fromEntries([...targets].map(([id, path]) => [id, './' + path])),
+    format: 'esm', target: 'es2022', platform: 'node', bundle: true, write: false, loader: { '.css': 'text' },
+    plugins: [{ name: 'lit', setup(b) {
+      b.onResolve({ filter: /^lit$/ }, () => ({ path: 'lit', namespace: 'lit' }))
+      b.onLoad({ filter: /.*/, namespace: 'lit' }, () => ({ contents: `
+        export const nothing = Symbol(), noChange = Symbol(), unsafeCSS = String
+        export const html = (strings, ...values) => ({ strings, values }), svg = html, css = html
+        export class LitElement extends EventTarget { requestUpdate() {} connectedCallback() {} disconnectedCallback() {} }` }))
+    } }],
+  })
+  const { Phosphor } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  const host = new Phosphor()
+  host.renderRoot = { querySelector: () => ({ active: false, focus() {} }) }
+  host.connectedCallback()
+  const press = (where, from) => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), {
+      key: 'z', ctrlKey: true, composedPath: () => [from, where],
+    })
+    where.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const { picture } = host
+  const range = new globals.HTMLInputElement('input', 'range')
+  for (const [where, from] of [[host, range], [host, new globals.HTMLSelectElement('select')], [target, target]]) {
+    const { twist } = picture.value
+    picture.edit({ twist: 12 })
+    assert.equal(press(where, from), true, from.tag)
+    assert.equal(picture.value.twist, twist, from.tag)
+  }
+  picture.edit({ twist: 13 })
+  assert.equal(press(host, new globals.HTMLInputElement('input', 'number')), false)
+  assert.equal(picture.value.twist, 13, 'a number field keeps its own Undo')
+  picture.travel(false)
+  const other = new Picture(() => {})
+  other.edit({ twist: 14 })
+  press(host, range)
+  press(target, target)
+  assert.equal(store.scene().twist, 14)
+  // Removing the app during a drag must not listen on without it.
+  hold(host.editor, 'trail', 1).move(50)
+  host.disconnectedCallback()
+  assert.equal(picture.dragging, false)
+  assert.equal(watched(target), 0)
 })
 
 test('a video that ends takes only itself away', async t => {
@@ -884,6 +1047,13 @@ test('closing the player during a load leaves nothing busy', async t => {
   decode({ duration: 3, length: 240, numberOfChannels: 1, getChannelData: () => new Float32Array(240) })
   await loading
   assert.equal(player.name, 'Afterglow')
+  const reading = Promise.withResolvers()
+  const late = player.load({ name: 'three.wav', arrayBuffer: () => reading.promise })
+  player.close()
+  decode = undefined
+  reading.resolve(new ArrayBuffer(1))
+  await late
+  assert.equal(decode, undefined, 'a cancelled file is not decoded')
 })
 
 test('a kick never flips a deep fractal between the two readers', () => {
@@ -892,11 +1062,12 @@ test('a kick never flips a deep fractal between the two readers', () => {
     const scene = { ...dials.defaults, fractal, depth, model: 0, strength: 92 }
     const gate = new DepthGate()
     let last, flips = 0
+    // Reduced motion and pauses pass no time step. Only the clock counts.
     for (let i = 0; i < 1200; i++) {
       const age = (i % 30) / 60
       const levels = { ...silence(), bass: .75 * Math.exp(-age / .2), bassHit: Math.exp(-Math.log(20) * age / .26), mid: .3 }
       const t = 1.5 + i / 60 * scene.drift / 48
-      const fine = gate.fine(orbitFrame(height, fractals[fractal].value, scene, respond(models[0], levels, scene.strength), t), scene, 1 / 60)
+      const fine = gate.fine(orbitFrame(height, fractals[fractal].value, scene, respond(models[0], levels, scene.strength), t), scene, i * 1000 / 60)
       if (last !== undefined && fine !== last) flips++
       last = fine
     }
@@ -906,7 +1077,68 @@ test('a kick never flips a deep fractal between the two readers', () => {
   assert.ok(limited > 20, 'the sweep reaches the limit')
   const deep = { ...dials.defaults, fractal: 1, depth: 16 }, wide = { ...deep, depth: 0 }
   const gate = new DepthGate()
-  const at = scene => gate.fine({ scale: scene === deep ? 1e-9 : 1e-3, centerX: 0, centerY: 0 }, scene, 1 / 60)
+  const at = scene => gate.fine({ scale: scene === deep ? 1e-9 : 1e-3, centerX: 0, centerY: 0 }, scene, 0)
   assert.equal(at(deep), true)
   assert.equal(at(wide), false, 'a new depth is judged at once')
+  // A view that drifts over the limit again and again changes less and less.
+  const changes = []
+  let last = true
+  gate.fine({ scale: 1e-9, centerX: 0, centerY: 0 }, deep, 0)
+  for (let s = 1; s <= 600; s++) {
+    const fine = gate.fine({ scale: s % 20 ? 1e-3 : 1e-9, centerX: 0, centerY: 0 }, deep, s * 1000)
+    if (fine !== last) changes.push(s)
+    last = fine
+  }
+  assert.deepEqual(changes, [12, 20], 'the second wait outlasts the drift')
+})
+
+test('the live stage leaves the soft reader after twelve real seconds, also with reduced motion', t => {
+  page(t)
+  let now = 5000
+  t.mock.method(performance, 'now', () => now)
+  const sized = (canvas, extra) => new Proxy(extra, { get: (own, key) => (key === 'canvas' ? canvas : key in own ? own[key] : blank[key]), set: () => true })
+  const canvas = () => {
+    const at = { width: 1920, height: 1080, clientWidth: 1920, clientHeight: 1080 }
+    const contexts = {
+      '2d': sized(at, { getImageData: (_x, _y, w, h) => new ImageData(w, h) }),
+      webgl2: sized(at, {
+        getParameter: () => 16384, isContextLost: () => false,
+        get drawingBufferWidth() { return at.width }, get drawingBufferHeight() { return at.height },
+      }),
+    }
+    return Object.assign(at, { getContext: name => contexts[name] })
+  }
+  for (const [name, value] of Object.entries({ devicePixelRatio: 1, WebGL2RenderingContext: class {} })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]))
+  }
+  document.createElement = canvas
+  const quiet = respond(models[0], silence(), 92)
+  const kick = respond(models[0], { ...silence(), bass: .75, bassHit: 1, mid: .3 }, 92 * .2)
+  const edge = f => f.scale / Math.max(1, Math.abs(f.centerX), Math.abs(f.centerY)) * 2 ** 22
+  let scene
+  for (let fractal = 1; !scene && fractal < fractals.length; fractal++) for (let depth = 1; depth <= 16; depth++) for (let zoom = 100; zoom <= 200; zoom++) {
+    const s = { ...dials.defaults, fractal, depth, zoom, drift: 0 }
+    const of = m => edge(orbitFrame(1080, fractals[fractal].value, s, m, 1.5))
+    if (of(kick) < .999 && of(quiet) > 1.001) scene ??= s
+  }
+  assert.ok(scene, 'one view lies between a kick and silence')
+  for (const reduced of [true, false]) {
+    const display = { dimensions: () => ({ width: 1920, height: 1080 }), limits: { quality: 'High' } }
+    const light = new Light(canvas(), display)
+    const input = { draw() {}, revision: 0, mix: 0 }
+    const draw = (motion, after) => {
+      now += after * 1000
+      light.draw(scene, motion, .1, reduced, input)
+      return display.effects.startsWith('WebGL 2')
+    }
+    assert.equal(draw(quiet, .2), true, 'sharp')
+    assert.equal(draw(kick, .2), false, 'a kick reaches the limit')
+    for (let i = 0; i < 4; i++) assert.equal(draw(quiet, 2.9), false, 'and the reader stays on')
+    assert.equal(draw(quiet, .5), true, 'until twelve seconds have passed')
+    assert.equal(draw(kick, .2), false)
+    light.rest()
+    assert.equal(draw(quiet, .2), true, 'a stopped picture is sharp at once')
+  }
 })

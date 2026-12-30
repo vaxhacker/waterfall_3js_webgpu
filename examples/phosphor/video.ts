@@ -277,6 +277,9 @@ export class Video {
   private previousField = new Float32Array(this.mesh.length)
   private transition: { from: Flow; age: number; inward: boolean } | undefined
   private before?: Scene
+  rest() {
+    this.orbitPass.rest()
+  }
   clear() {
     this.orbitPass.clear()
     this.clearInserts()
