@@ -3,6 +3,7 @@ import { generator as oxbow } from '@waterfallmusic/sdk/generators/oxbow'
 import { generator as foamreader } from '@waterfallmusic/sdk/generators/foamreader'
 import { generator as sunbreak } from '@waterfallmusic/sdk/generators/sunbreak'
 import { generator as splitcurrent } from '@waterfallmusic/sdk/generators/splitcurrent'
+import { generator as forklight } from '@waterfallmusic/sdk/generators/forklight'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {
@@ -11,6 +12,7 @@ export const generators: Record<string, Generator> = {
   foamreader,
   sunbreak,
   splitcurrent,
+  forklight,
 }
 
 export type GeneratorId = string

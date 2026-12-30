@@ -38,7 +38,8 @@
 		"./generators/oxbow": "./waterfallmusic/generators/oxbow.ts",
 		"./generators/foamreader": "./waterfallmusic/generators/foamreader.ts",
 		"./generators/sunbreak": "./waterfallmusic/generators/sunbreak.ts",
-		"./generators/splitcurrent": "./waterfallmusic/generators/splitcurrent.ts"
+		"./generators/splitcurrent": "./waterfallmusic/generators/splitcurrent.ts",
+		"./generators/forklight": "./waterfallmusic/generators/forklight.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -86,7 +87,8 @@
 		"waterfallmusic/generators/oxbow.ts",
 		"waterfallmusic/generators/foamreader.ts",
 		"waterfallmusic/generators/sunbreak.ts",
-		"waterfallmusic/generators/splitcurrent.ts"
+		"waterfallmusic/generators/splitcurrent.ts",
+		"waterfallmusic/generators/forklight.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
