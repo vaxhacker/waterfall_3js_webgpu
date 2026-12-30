@@ -381,6 +381,35 @@ test('a matching live opening supplies one copy before presentation and a cache 
   }
 })
 
+test('scrolling past a cold deer card releases the gallery before the mesh arrives', async () => {
+  const controller = new AbortController()
+  const stills = new SceneStills(null, 'rgba8unorm', { build() {} })
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  const wait = () => {
+    queueMicrotask(() => controller.abort())
+    return pending
+  }
+  const renderer = {
+    prefetch() {}, syncTerrain() {}, destroy() {}, render() {},
+    deer: {
+      arriving: true,
+      get building() { return assert.fail('Waited for unrelated meshes') },
+      get arrival() { return wait() },
+    },
+  }
+  stills.output = { destroy() {} }
+  stills.read = () => assert.fail('Cancelled card read pixels')
+  try {
+    const index = presets.findIndex(p => p.name === 'First Down to the Water')
+    const draw = stills.draw(index, controller.signal, { prefetch() {}, preview: () => renderer })
+    assert.equal(await Promise.race([draw, turn('blocked')]), undefined)
+  } finally {
+    finish()
+    stills.dispose()
+  }
+})
+
 test('a cold deer card waits for the herd without advancing the scene or caching a cancelled draw', async () => {
   for (const abort of [false, true]) {
     const controller = new AbortController()
@@ -390,7 +419,7 @@ test('a cold deer card waits for the herd without advancing the scene or caching
       prefetch() {}, syncTerrain() {}, destroy() {},
       deer: {
         arriving: true,
-        get building() {
+        get arrival() {
           return Promise.resolve().then(() => {
             if (abort) controller.abort()
             this.arriving = false

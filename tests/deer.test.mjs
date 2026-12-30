@@ -159,6 +159,28 @@ function skinWorkers(t) {
   return workers
 }
 
+test('a still can finish while another window is waiting for a finer skin', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const workers = skinWorkers(t)
+  const device = deviceForAudit()
+  const herd = new r.DeerHerd(device, {})
+  const other = new r.DeerHerd(device, {})
+  herd.coming = { deer: [flat()], age: 0, size: 1 }
+  const first = herd.arrival
+  const fine = other.skins.ready([{ ...coarseBody, level: 1 }])
+  workers[0].deliver(0)
+  workers[0].deliver(1)
+  await expectSettled(first)
+  assert.equal(herd.arrival, undefined)
+  assert.ok(other.building)
+  workers[0].deliver(2)
+  await expectSettled(fine)
+  herd.destroy()
+  other.destroy()
+  t.mock.timers.tick(3500)
+  assert.equal(device.log.live, 0)
+})
+
 test('a failed background deer upload releases its request, continues the queue and ignores late replies', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const workers = skinWorkers(t)

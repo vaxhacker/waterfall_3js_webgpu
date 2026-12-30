@@ -299,6 +299,11 @@ export class DeerHerd {
   dress() {
     return this.skins.ready(pieces(this.deer, 0))
   }
+  /** A still only needs the first available meshes for its own herd. */
+  get arrival() {
+    const { coming } = this
+    return coming && this.skins.ready(pieces(coming.deer, coming.age))
+  }
   /** Settles when the skins have become as fine as the last picture asked, and
    * whoever is on the way has some. */
   get building() {
