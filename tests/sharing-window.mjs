@@ -460,6 +460,7 @@ async function checkWayBack(browser, script) {
       const { lab } = el, point = lab.camera.target.clone()
       el.load(12)
       lab.settings = { ...lab.settings, pourLocked: true }
+      lab.pointers.set(1, point)
       lab.drag = { action: 'Pour', point, x: 0, y: 0 }
       lab.position = () => ({ point })
       lab.sim.pourAt = point

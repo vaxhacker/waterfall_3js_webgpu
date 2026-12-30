@@ -148,6 +148,14 @@ export class PlacementMap extends LitElement {
     this.precise = e.shiftKey
     this.drag.move(e)
   }
+  private readonly release = (e: PointerEvent) => {
+    // A quick pull can report its last position only on release. The finger
+    // may have left the map even if the piece is still inside the drag slack.
+    const { left, top, right, bottom } = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) return this.drag.cancel(e)
+    this.motion(e)
+    this.drag.end(e)
+  }
   private readonly keys = (e: KeyboardEvent) => {
     if (this.drag.escape(e)) return
     const b = this.board, step = arrowStep(e)
@@ -169,7 +177,7 @@ export class PlacementMap extends LitElement {
     const at = (p: Point) => pin(p, area, depth)
     return html`<canvas aria-hidden="true"></canvas><canvas class="mask" aria-hidden="true"></canvas>
       <div class="surface" tabindex="0" role="group" aria-label="Placement map"
-        @pointerdown=${this.grab} @pointermove=${this.motion} @pointerup=${this.drag.end}
+        @pointerdown=${this.grab} @pointermove=${this.motion} @pointerup=${this.release}
         @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel} @keydown=${inputDispatcher.focused(this.keys)}>
         ${b.sites.map(site => html`<i style=${at(site)}></i>`)}
         ${b.overlay ?? nothing}

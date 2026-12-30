@@ -565,6 +565,7 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   lab.onPlay = (action, live, body) => played.push({ action, shape: live.skipShape, body })
   const tap = point => {
     lab.position = () => ({ point })
+    lab.pointers.set(1, point)
     lab.drag = { x: 0, y: 0, action: 'Skip', point, lens: true }
     lab.up({ type: 'pointerup', clientX: 0, clientY: 0, pointerId: 1 })
   }
@@ -576,6 +577,74 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   assert.equal(lab.sim.bodies.length, 2)
   assert.deepEqual(played, [{ action: 'skip', shape: 'Tile', body: lab.sim.bodies[1] }])
   assert.equal(played[0].body.stone.skipShape, 'Tile')
+})
+
+function touchTool(lab, tool = 'Drop') {
+  lab.tool = tool
+  lab.settings = { ...lab.settings, ball: 'Basketball' }
+  lab.canvas.setPointerCapture = () => {}
+  lab.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 844 })
+  lab.position = () => ({ point: lab.camera.target.clone().set(0, 0, 3), lens: false })
+  const finger = (type, pointerId) => ({ type, pointerId, pointerType: 'touch', button: 0, clientX: 170, clientY: 420 })
+  return {
+    down: id => lab.down(finger('pointerdown', id)),
+    up: (id, type = 'pointerup') => lab.up(finger(type, id)),
+  }
+}
+
+test('canvas throws stay with the scene the finger touched', () => {
+  for (const replace of [
+    ({ shell }) => shell.load(1),
+    ({ lab }) => lab.applyScene(m.sceneJSON(m.preset(1), new m.CameraRig(), new m.Simulation(), 1)),
+  ]) {
+    const app = controller(), { lab } = app
+    const hand = touchTool(lab)
+    hand.down(1)
+    assert.equal(lab.drag.action, 'Drop')
+    replace(app)
+    assert.equal(lab.index, 1)
+    hand.up(1)
+    assert.equal(lab.sim.bodies.length, 0)
+    hand.down(2)
+    hand.up(2)
+    assert.equal(lab.sim.bodies.length, 1)
+  }
+  const tour = watching(short), hand = touchTool(tour.lab)
+  hand.down(1)
+  tour.run(2.1)
+  assert.equal(tour.lab.index, 1)
+  hand.up(1)
+  assert.equal(tour.lab.sim.bodies.length, 0)
+})
+
+test('a held pour stops only when its A/B deck loses the picture', () => {
+  const { lab } = controller()
+  lab.stage.reversed = false
+  lab.stage.scrub = () => {}
+  const hand = touchTool(lab, 'Pour')
+  hand.down(1)
+  const frame = { settings: lab.settings, index: lab.index, incoming: false }
+  lab.fade(frame, 'other')
+  assert.ok(lab.sim.pourAt)
+  lab.fade({ ...frame, incoming: true })
+  assert.equal(lab.sim.pourAt, null)
+  assert.equal(lab.pointers.size, 0)
+  hand.down(2)
+  lab.fade(frame, 'active')
+  assert.equal(lab.sim.pourAt, null)
+})
+
+test('a retired Probe finger cannot finish or cancel a newer throw', () => {
+  for (const type of ['pointerup', 'pointercancel']) {
+    const { lab } = controller(), hand = touchTool(lab)
+    hand.down(1)
+    lab.letGo()
+    hand.down(2)
+    hand.up(1, type)
+    assert.equal(lab.sim.bodies.length, 0, type)
+    hand.up(2)
+    assert.deepEqual(lab.sim.bodies.map(b => b.kind), ['Basketball'])
+  }
 })
 
 test('the finger left on the screen after a pinch turns the view', () => {

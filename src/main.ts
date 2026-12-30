@@ -1839,6 +1839,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (next && (mode === 'Video transition' || mode === 'Match') && (this.lab.stage.progress ?? 0) > .5) {
       const foreground = this.lab.stage.keepForeground()
       if (foreground) {
+        this.lab.retireTool()
         this.lab.settings = foreground
         this.lab.index = sceneIndex(next.scene)
         this.newScene()
@@ -2057,7 +2058,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.tour ? [...this.drivers.above('tour')?.keys() ?? []] : undefined,
     )
     if (!frame) return
-    if (frame.swap) this.lab.resetSpeakerTape()
+    if (frame.swap) {
+      this.lab.retireTool()
+      this.lab.resetSpeakerTape()
+    }
     this.lab.index = frame.index
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings

@@ -1314,6 +1314,7 @@ export class Lab {
     this.audio.close()
   }
   prepareSwitch(settings: Settings, cut = false, selection?: Selection) {
+    if (cut) this.retireTool()
     this.sceneLoad = selection && this.ready ? {
       ...selection, scene: presets[this.index]?.name ?? 'Custom', terrain: 'requested',
     } : undefined
@@ -1428,6 +1429,7 @@ export class Lab {
    * side, the picture goes on waiting for that. The far side has land of its own. */
   fade(frame: SlideFrame, replace?: 'active' | 'other') {
     const { renderer, following } = this
+    if (this.drag && (replace === 'active' || this.stage.crosses(frame.incoming))) this.retireTool()
     this.index = frame.index
     this.settings = frame.settings
     this.stage.scrub(frame, replace)
@@ -2348,15 +2350,20 @@ export class Lab {
     }
     this.invalidate()
   }
-  /** Drop every gesture in progress. The Probe takes over the canvas, so
-   * the release of a finger that is already down never reaches `up`. */
+  /** A tool's hit point belongs to the departing scene. Camera gestures
+   * can keep running across the cut. */
+  retireTool() {
+    if (this.drag && this.drag.action !== 'Orbit' && this.drag.action !== 'pan') this.letGo()
+  }
+  /** The Probe takes over the canvas, including camera gestures. */
   letGo() {
     this.pointers.clear()
     this.sim.pourAt = null
     delete this.drag
   }
   up = (e: PointerEvent) => {
-    this.pointers.delete(e.pointerId)
+    // Capture can deliver a retired finger's release during a newer drag.
+    if (!this.pointers.delete(e.pointerId)) return
     if (
       e.type !== 'pointercancel' &&
       this.drag?.action === 'Pour' &&
