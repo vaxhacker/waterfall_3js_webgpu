@@ -1021,6 +1021,7 @@ test('a seek through changing weather follows live playback and never moves the 
     'short seasons': { seasonStrength: 100, seasonLength: 12 },
     'seasons over old ice': { seasonStrength: 60, seasonLength: 30, iceHours: 3, iceGrowth: 1 },
     'no weather': {},
+    'the last moments before a thaw': { riverVelocity: 8, freeze: 100, iceHours: 240, seasonStrength: 100, seasonLength: 14 },
   }
   for (const [name, patch] of Object.entries(weathers)) {
     const settings = Object.freeze({ ...base, ...patch })
@@ -1029,6 +1030,16 @@ test('a seek through changing weather follows live playback and never moves the 
       positionShot(world, new ShotPath(), { ...example.cues[0], hold: 100 }, settings, offset)
       return world.sim.riverTravel
     }
+    if (settings.freeze === 100) {
+      let frozen = 0, thawed = settings.seasonLength / 2
+      while (thawed - frozen > 1e-4) {
+        const at = (frozen + thawed) / 2
+        if (airState(settings, at).freeze === 100) frozen = at
+        else thawed = at
+      }
+      assert.ok(frozen > 1)
+      assert.equal(seek(frozen), 0, `${name}: still frozen at ${frozen} s`)
+    }
     let last = 0
     for (let at = 0; at <= 26; at += .13) {
       const travel = seek(at)
@@ -1036,11 +1047,14 @@ test('a seek through changing weather follows live playback and never moves the 
       last = travel
     }
     const live = new Simulation()
-    for (let n = 1; n <= 780; n++) {
+    // One whole short year. Live steps are the slow part of this test.
+    for (let n = 1; n <= 420; n++) {
       live.advance(1 / 30, airState(settings, live.time))
-      if (n % 90) continue
+      if (n % 45) continue
       const travel = seek(live.time)
-      assert.ok(Math.abs(travel - live.riverTravel) < .05 + .01 * live.riverTravel, `${name}: ${travel} m and live ${live.riverTravel} m at ${live.time} s`)
+      // Playback keeps the speed from the start of each step.
+      const slack = .05 + .01 * live.riverTravel + settings.riverVelocity / 30
+      assert.ok(Math.abs(travel - live.riverTravel) < slack, `${name}: ${travel} m and live ${live.riverTravel} m at ${live.time} s`)
     }
   }
 })

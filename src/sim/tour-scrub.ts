@@ -22,9 +22,22 @@ const weatherStep = 0.5
 function riverTravel(s: Settings, time: number) {
   // Copying a scene takes milliseconds, a view of it hardly anything.
   const scene = draftFrame(s)
-  let travel = 0
-  for (let at = 0; at < time; at += weatherStep)
-    travel += Math.min(weatherStep, time - at) * riverVelocity(applyAir(draftFrame(scene), at + weatherStep / 2))
+  const speed = (at: number) => riverVelocity(applyAir(draftFrame(scene), at))
+  const cover = (at: number, step: number, from: number, to: number): number => {
+    if (at >= time) return 0
+    // Close in on the moment the river freezes or thaws. It never moves while frozen.
+    if (!from !== !to && step > 0.01) {
+      const middle = speed(at + step / 2)
+      return cover(at, step / 2, from, middle) + cover(at + step / 2, step / 2, middle, to)
+    }
+    return from && to ? Math.min(step, time - at) * (from + to) / 2 : 0
+  }
+  let travel = 0, from = speed(0)
+  for (let at = 0; at < time; at += weatherStep) {
+    const to = speed(at + weatherStep)
+    travel += cover(at, weatherStep, from, to)
+    from = to
+  }
   return travel
 }
 

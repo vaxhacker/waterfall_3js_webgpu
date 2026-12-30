@@ -329,6 +329,32 @@ test('My looks in Shroomz spares a look that another tab has just replaced', asy
   }
 })
 
+test('My looks in Shroomz saves under a name that another tab has just given up', async t => {
+  const data = presetTab(t)
+  const library = m.appLibrary('shroomz')
+  const { patch } = library.capture(m.defaults)
+  for (const told of [true, false]) {
+    data.clear()
+    library.save('Mine', { patch: { ...patch, fungi: 5 } })
+    const studio = new m.ShroomzStudio()
+    const elsewhere = () => {
+      const rows = JSON.parse(data.get(library.storageKey))
+      rows[0].name = 'Old'
+      data.set(library.storageKey, JSON.stringify(rows))
+      if (told) studio.refreshLooks()
+    }
+    Object.defineProperties(studio, {
+      isConnected: { value: true }, requestUpdate: { value() {} },
+      renderRoot: { value: { querySelector: () => ({ ask: async () => { elsewhere(); return 'Mine' } }) } },
+    })
+    studio.settings = { ...m.defaults, fungi: 9 }
+    studio.refreshLooks()
+    await studio.save()
+    assert.deepEqual(library.saved().map(row => [row.name, row.patch.fungi]), [['Mine', 9], ['Old', 5]])
+    assert.equal(studio.temporary, false)
+  }
+})
+
 test('My looks in Shroomz still changes a look that nobody else touched', async t => {
   presetTab(t)
   const library = m.appLibrary('shroomz')

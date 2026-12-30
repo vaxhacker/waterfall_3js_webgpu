@@ -180,7 +180,8 @@ export class ShroomzStudio extends InstrumentPanel {
     if (!name || this.scene !== scene || !this.isConnected) return
     const previous = saved.find(row => sameName(row.name, name))
     if (this.replaced(name, previous)) return
-    this.remember(() => library.save(name, { patch: look }, previous?.name),
+    // Another tab may have renamed or deleted the one that was here.
+    this.remember(() => library.save(name, { patch: look }, library.saved().find(row => sameName(row.name, name))?.name),
       [{ name, look }, ...this.saved.filter(row => !sameName(row.name, name))])
     this.last.apply(personal(name), look, this.settings, this.origin)
   }
