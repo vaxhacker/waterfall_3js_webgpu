@@ -36,6 +36,7 @@ import { device as rucksack } from '@waterfallmusic/sdk/devices/rucksack'
 import { device as tidegate } from '@waterfallmusic/sdk/devices/tidegate'
 import { device as fingerpier } from '@waterfallmusic/sdk/devices/fingerpier'
 import { device as sandclock } from '@waterfallmusic/sdk/devices/sandclock'
+import { device as airbrush } from '@waterfallmusic/sdk/devices/airbrush'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -90,6 +91,7 @@ const installed: Device[] = [
   tidegate,
   fingerpier,
   sandclock,
+  airbrush,
   glassfin,
   rainweir,
   mossgrid,

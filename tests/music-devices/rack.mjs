@@ -63,6 +63,7 @@ export const deviceChecks = {
   tidegate: () => import('./tidegate.mjs'),
   fingerpier: () => import('./fingerpier.mjs'),
   sandclock: () => import('./sandclock.mjs'),
+  airbrush: () => import('./airbrush.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
