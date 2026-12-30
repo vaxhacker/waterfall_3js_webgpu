@@ -334,7 +334,7 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
   })
   const header = html`<header>
     <button type="button" role="switch" aria-checked=${!bypassed} aria-label=${effect}
-      data-setting=${power} title=${advice[power]} @click=${() => edit(power)(Number(bypassed))}>
+      data-setting=${power} title=${advice[power]} @click=${() => edit(power)(Number(!bypassed))}>
       ${effect} · ${bypassed ? 'Off' : 'On'}
     </button>
     <label class="picker">Preset

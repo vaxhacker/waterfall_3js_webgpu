@@ -280,6 +280,7 @@ if (process.argv.includes('--check')) {
     })
     page.setDefaultTimeout(10000)
     const errors = []
+    const overflows = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.goto(pathToFileURL(resolve('.cache/guitar-rig.html')).href)
     const pictures = process.argv.includes('--pictures')
@@ -300,7 +301,7 @@ if (process.argv.includes('--check')) {
             .filter((x) => x.clientWidth && x.scrollWidth > x.clientWidth + 1)
             .map((x) => x.className + ' ' + x.scrollWidth + '/' + x.clientWidth),
         )
-      assert.deepEqual(wide, [], name)
+      if (wide.length) overflows.push({ name, wide })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name)
       if (pictures) {
         const path = root + name + '.png'
@@ -342,6 +343,7 @@ if (process.argv.includes('--check')) {
       await bypass.click()
       assert.equal(await bypass.getAttribute('aria-checked'), 'false')
       await bypass.press('Space')
+      assert.equal(await bypass.getAttribute('aria-checked'), 'true')
       for (const width of [750, 520, 390, 320]) {
         await page.setViewportSize({ width, height: 860 })
         await shot(id.toLowerCase() + '-' + width, width === 390)
@@ -355,6 +357,7 @@ if (process.argv.includes('--check')) {
     await button('Dry').click()
     await page.locator('output').filter({ hasText: 'Dry · 110 Hz' }).waitFor()
     assert.deepEqual(errors, [])
+    assert.deepEqual(overflows, [])
     console.log(
       '22 programs, rotary keyboard, power, A/B isolation, stereo playback controls and responsive layout passed.',
     )
