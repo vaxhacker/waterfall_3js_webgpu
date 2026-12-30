@@ -179,7 +179,13 @@ function summary(sequence: Px24M, loop: boolean, concertA: number, receiver: num
     const source = sequence.generator(n)
     const count = source.active ? generate(source, sequence.length).length : 0
     if (source.active && !source.layer) return count
-    return count + sequence.steps(n).slice(0, sequence.length).filter(s => s.velocity > 0).length
+    return (
+      count +
+      sequence
+        .steps(n)
+        .slice(0, sequence.length)
+        .filter(s => s.velocity > 0).length
+    )
   })
   return { tempo: sequence.tempo, length: sequence.length, loop, concertA, receiver, hits }
 }
