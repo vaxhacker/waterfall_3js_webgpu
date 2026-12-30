@@ -1670,5 +1670,16 @@
     ],
     "use": "Turn a tiny slice of captured audio into a slow repeating control curve.",
     "lore": "The last tide leaves a tiny groove in stone."
+  },
+  "manymouths": {
+    "words": "waterfall modulator send drawn sequence several dials with different lengths offsets",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "modulator",
+      "manymouths"
+    ],
+    "use": "Send one drawn sequence to several dials with different lengths and offsets.",
+    "lore": "Each booth gets a different order from the same kitchen."
   }
 }

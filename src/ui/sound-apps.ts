@@ -172,6 +172,11 @@ export const soundApps = [
     active: s => s.constellation?.tracefossil?.on ? 'Fossil Record Co.' : '',
   }),
   defineApp({
+    id: 'manymouths', group: 'Sound', element: 'manymouths-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.manymouths?.on ? 'Many Mouths Diner' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
