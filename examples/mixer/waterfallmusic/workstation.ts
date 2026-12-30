@@ -83,6 +83,8 @@ export function createWorkstation(
     () => {},
   )
   const transport = new MusicTransport(project)
+  // Every desk made here only uses its own sounds, whoever mounts it.
+  shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
   const commands: AppCommand[] = []
