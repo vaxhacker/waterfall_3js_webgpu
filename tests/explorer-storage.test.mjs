@@ -380,6 +380,31 @@ test('My looks in Shroomz never replaces a stored look that its list does not sh
   assert.deepEqual(studio.saved.map(row => [row.name, row.look.fungi]), [['Mine', 9], ['Mine Classic', 5]])
 })
 
+test('replacing one session look in Shroomz keeps the others, also when storage has room again', async t => {
+  presetTab(t)
+  const library = m.appLibrary('shroomz'), studio = new m.ShroomzStudio()
+  let answer
+  Object.defineProperties(studio, {
+    isConnected: { value: true }, requestUpdate: { value() {} },
+    renderRoot: { value: { querySelector: () => ({ ask: async () => answer }) } },
+  })
+  const unwatch = library.watch(studio.refreshLooks)
+  studio.refreshLooks()
+  const save = (name, fungi) => {
+    answer = name
+    studio.settings = { ...m.defaults, fungi }
+    return studio.save()
+  }
+  const { setItem } = localStorage
+  localStorage.setItem = () => { throw Error('full') }
+  await save('Fern', 5)
+  await save('Moss', 9)
+  localStorage.setItem = setItem
+  await save('Moss', 12)
+  assert.deepEqual(studio.saved.map(row => [row.name, row.look.fungi]), [['Moss', 12], ['Fern', 5]])
+  unwatch()
+})
+
 test('My looks in Shroomz still changes a look that nobody else touched', async t => {
   presetTab(t)
   const library = m.appLibrary('shroomz')

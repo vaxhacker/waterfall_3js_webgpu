@@ -180,9 +180,10 @@ export class ShroomzStudio extends InstrumentPanel {
     if (!name || this.scene !== scene || !this.isConnected) return
     const previous = saved.find(row => sameName(row.name, name))
     if (this.replaced(name, previous)) return
-    // Another tab may have renamed or deleted the one that was here. A stored
-    // look that this list did not show is never replaced.
-    this.remember(() => library.save(name, { patch: look }, library.saved().find(row => row.name === previous?.name)?.name),
+    // Another tab may have renamed or deleted the one that was here. With looks
+    // that last for this session only, the list differs from storage by itself.
+    const gone = () => !this.temporary && !library.saved().some(row => row.name === previous?.name)
+    this.remember(() => library.save(name, { patch: look }, gone() ? undefined : previous?.name),
       [{ name, look }, ...this.saved.filter(row => !sameName(row.name, name))])
     this.last.apply(personal(name), look, this.settings, this.origin)
   }
