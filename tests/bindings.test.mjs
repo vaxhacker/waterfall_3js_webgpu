@@ -1281,6 +1281,22 @@ test('a scripted layout reset keeps the recorded automation and the first preset
   assert.equal(devices.take.duration, 0)
 })
 
+test('a scripted reset gives every input its own copy of the routes of the host', () => {
+  const dial = '@level', link = route('+' + dial, { mode:'Absolute', amount:100 })
+  let level = 30
+  const defaults = { 'midi:1:1:cc1':[link], 'midi:1:1:cc2':[link] }
+  const devices = new Devices({ namespace:'sequencer', commands:{}, dials:{ [dial]:{ title:'Level', min:0, max:127, step:1, unit:'' } },
+    defaults, presets:[{ ...controllerPresets()[0], routes:{ 'pad:b0':[link] } }], read:() => level, invoke() {}, apply(changes) { level = changes.get(dial) ?? level } })
+  const send = cc => { devices.midi.enqueue(1, [0xb0, cc, 127]); devices.pollMidi(); devices.advanceHost(.02) }
+  const move = () => { level = 30; send(1); const first = level; level = 30; send(2); return [first, level] }
+  assert.deepEqual(move(), [127, 127])
+  devices.midi.disconnect()
+  devices.editBindings([{ action:'reset' }])
+  assert.deepEqual(devices.routes, defaults, 'the host keeps its own layout')
+  assert.notEqual(devices.routes['midi:1:1:cc1'][0], link)
+  assert.deepEqual(move(), [127, 127])
+})
+
 test('a public controller host uses one atomic, revision-guarded catalog', () => {
   const {devices:d}=musicHost()
   const snapshot=d.describe()

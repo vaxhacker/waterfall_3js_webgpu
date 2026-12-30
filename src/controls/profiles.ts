@@ -114,7 +114,7 @@ export function editProfile(
   if (action === 'reset') {
     const profile = defaultProfile()
     return { ...profile, resetControllers: true, ...(targets && {
-      routes: { ...targets.defaults }, deadZone: targets.presets?.[0]?.zone ?? profile.deadZone }) }
+      routes: readRoutes(targets.defaults, false, targets)!, deadZone: targets.presets?.[0]?.zone ?? profile.deadZone }) }
   }
   const { enabled, deadZone, routes: current, resetControllers = false } = profile
   if (action === 'gamepads') {
