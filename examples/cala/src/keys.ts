@@ -66,17 +66,23 @@ function entered(event: KeyboardEvent) {
   return valid
 }
 
+/** The file would hold neither the edit on screen nor a word about it. */
+function waits(state: StudioState) {
+  if (state.workshop.previewing) state.notify('Finish the current edit before saving.')
+  else if (state.loading) state.notify('Wait for the current file, then save again.')
+  else return false
+  return true
+}
+
 /** Listen on the way down as well. The script field and Apps stop their keys on the way up. */
 export function saveKey(state: StudioState) {
   return focusedKey((event: KeyboardEvent) => {
     if (event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
     event.preventDefault()
-    if (event.repeat) return
-    // The file would hold neither the edit on screen nor a word about it.
-    // A number still being typed waits in its field.
-    if (state.workshop.previewing) state.notify('Finish the current edit before saving.')
-    else if (state.loading) state.notify('Wait for the current file, then save again.')
-    else if (entered(event)) void state.save('project')
+    // Meanwhile a number still being typed stays in its field. A host may also
+    // answer the number with a preview or an export of its own.
+    if (event.repeat || waits(state) || !entered(event) || waits(state)) return
+    void state.save('project')
   })
 }
 

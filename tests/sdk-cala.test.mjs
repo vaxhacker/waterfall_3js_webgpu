@@ -1012,6 +1012,11 @@ test('Save takes in the number still being typed, and a rejected one saves nothi
   assert.deepEqual([waiting.exits, files.length, work.design.speed, work.design.glow], [undefined, 1, 12, 60])
   assert.match(said.at(-1), /Finish the current edit/)
   drag.cancel()
+  const trial = new Field('15', true)
+  trial.addEventListener('change', () => work.preview({ speed: Number(trial.value) }))
+  save(trial)
+  assert.deepEqual([trial.exits, files.length, said.length], [1, 1, 3], 'the entry began a preview')
+  work.cancel()
   return files[0].text().then(text => {
     assert.equal(parseDesign(text).speed, 12)
     // The field reports the bad entry and puts the old value back.
