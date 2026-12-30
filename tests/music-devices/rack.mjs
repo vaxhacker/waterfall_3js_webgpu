@@ -68,6 +68,7 @@ export const deviceChecks = {
   contourbay: () => import('./contourbay.mjs'),
   pillarchord: () => import('./pillarchord.mjs'),
   millwheel: () => import('./millwheel.mjs'),
+  skyladder: () => import('./skyladder.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

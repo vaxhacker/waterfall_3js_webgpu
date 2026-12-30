@@ -89,7 +89,8 @@
 		"./devices/springbox": "./waterfallmusic/devices/springbox.ts",
 		"./devices/contourbay": "./waterfallmusic/devices/contourbay.ts",
 		"./devices/pillarchord": "./waterfallmusic/devices/pillarchord.ts",
-		"./devices/millwheel": "./waterfallmusic/devices/millwheel.ts"
+		"./devices/millwheel": "./waterfallmusic/devices/millwheel.ts",
+		"./devices/skyladder": "./waterfallmusic/devices/skyladder.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -193,7 +194,8 @@
 		"waterfallmusic/devices/springbox.ts",
 		"waterfallmusic/devices/contourbay.ts",
 		"waterfallmusic/devices/pillarchord.ts",
-		"waterfallmusic/devices/millwheel.ts"
+		"waterfallmusic/devices/millwheel.ts",
+		"waterfallmusic/devices/skyladder.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
