@@ -1905,8 +1905,26 @@ export class Lab {
   }
   private soundFailed = false
   get audioUpdateFailed() { return this.soundFailed }
-  private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
+  private heard: { settings: Settings; time: number; area: Sidechain['area']; mix: Crossfader | undefined } | undefined
   private tended: { paused: boolean; level: number } | undefined
+  private updateSound(settings: Settings) {
+    this.heard = this.audio.enabled
+      ? { settings, time: this.sim.time, area: this.chain.area, mix: this.crossfader }
+      : undefined
+    this.playSound()
+  }
+  private playSound(waiting = false) {
+    if (!this.heard) return
+    const { settings, time, area, mix } = this.heard
+    // A fault in the sound does not stop the picture, nor the next try.
+    try {
+      this.audio.updateScene(this.sim.paused, settings, time, area, mix, waiting)
+      this.soundFailed = false
+    } catch (error) {
+      if (!this.soundFailed) log.error('The sound failed. The picture goes on', error)
+      this.soundFailed = true
+    }
+  }
   /** The last scene plays on while its picture waits for the next one. A pause
    * and the volume still have to reach it. */
   private tendSound() {
@@ -1916,7 +1934,7 @@ export class Lab {
     if (paused) this.audio.holdFrame()
     if (!heard) return
     if (level !== before.level) heard.settings = { ...materializeFrame(heard.settings), audioLevel: level }
-    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings, true)
+    if (!paused && (before.paused || level !== before.level)) this.playSound(true)
   }
   private advance(now: number) {
     try {
@@ -2031,7 +2049,6 @@ export class Lab {
         device = this.device!,
         scene = (this.capture?.controls ?? this.controlFrame).sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
-      let audible = settings
       this.chain.syncWater(this.sim, settings)
       // The pilot follows elapsed wall seconds even after a missed frame. Navigation
       // and live physics use dt, capped at 100 ms so a long stall cannot produce a
@@ -2106,11 +2123,12 @@ export class Lab {
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, (pilot ?? playback)?.eye, elapsed)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
-        if (this.audio.enabled) {
-          audible = live
-          if (this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
-            this.chain.observeArea(live, this.sim, this.camera.camera)
-        }
+        if (this.audio.enabled && this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
+          this.chain.observeArea(live, this.sim, this.camera.camera)
+        // Deliver the controls before acquiring a texture or encoding a frame.
+        // During a blend Stage.draw still has to advance the incoming simulation.
+        const waitForPartner = this.stage.blending
+        if (!waitForPartner) this.updateSound(live)
         const output = this.context!.getCurrentTexture()
         let sample: FrameSample | undefined
         const renderer = this.renderer!
@@ -2130,6 +2148,7 @@ export class Lab {
             : measure
         }
         const growing = this.paint(output, live, steps, dt)
+        if (waitForPartner) this.updateSound(live)
         const first = !this.drawn && this.stage.single
         this.drawn = this.stage.single ? { scene, sim: this.sim, renderer, recorded: !!(pilot || playback) } : undefined
         if (first && this.ready) this.onStats()
@@ -2195,34 +2214,12 @@ export class Lab {
           if (this.gradePreview || capture.controls) this.invalidate()
         }
       } else {
+        this.updateSound(settings)
         // The sky map survives presentation. Catch up without redrawing
         // the whole stage when only this screen missed the last pose.
         if (this.skyMonitor?.deferred) this.renderer?.paintSky(this.skyMonitor, this.camera, true)
         if (this.poolMonitor?.deferred) this.renderer?.paintPool(this.poolMonitor, true)
         if (logging) this.stats.suspend()
-      }
-      this.heard = undefined
-      if (this.audio.enabled) {
-        const { audio, crossfader, chain: { area }, sim: { time } } = this
-        const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
-          // A fault in the sound does not stop the picture, nor the next try.
-          try {
-            audio.updateScene(
-              paused,
-              settings,
-              time,
-              area,
-              crossfader,
-              waiting,
-            )
-            this.soundFailed = false
-          } catch (error) {
-            if (!this.soundFailed) log.error('The sound failed. The picture goes on', error)
-            this.soundFailed = true
-          }
-        }
-        play(this.sim.paused, audible)
-        this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
         // A morph to the next scene needs other passes once the water is stained.

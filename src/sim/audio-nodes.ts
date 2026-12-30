@@ -41,11 +41,22 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
 
 // Both EQs use the same dBFS scale. Only open plots need a transform.
 export function stereoSpectrum(sampleRate: number, size: number) {
+  return spectrumReader(sampleRate, size)
+}
+
+// A tap can identify a captured pair by its audio block. Raw callers may
+// refill their arrays on every call, so always transform those afresh.
+function spectrumReader(sampleRate: number, size: number, block?: () => number) {
   let edges: Uint32Array | undefined, lines: ReturnType<typeof stereoLines> | undefined
+  let transformed: number | undefined
   return (left: Float32Array, right: Float32Array, bins: Float32Array) => {
     if (!bins.length) return true
     lines ??= stereoLines(size)
-    lines.read(left, right)
+    const now = block?.()
+    if (now === undefined || transformed !== now) {
+      lines.read(left, right)
+      transformed = now
+    }
     // The sample rate and FFT size are fixed for this reader. Rebuild the
     // boundaries only when the display asks for a different resolution.
     if (edges?.length !== bins.length + 1) {
@@ -84,7 +95,7 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
     if (now === measured) return levels
     for (let ear = 0; ear < 2; ear++) {
       const data = ear && right ? right : samples
-      meters[ear]!.getFloatTimeDomainData(data)
+      if (paired !== now) meters[ear]!.getFloatTimeDomainData(data)
       let peak = 0
       for (let i = start; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]!))
       levels[ear] = Number.isFinite(peak) ? peak : 0
@@ -113,7 +124,7 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
     at = now
     return stats
   }
-  const readBins = stereoSpectrum(ctx.sampleRate, samples.length)
+  const readBins = spectrumReader(ctx.sampleRate, samples.length, () => paired)
   function spectrum(bins: Float32Array) {
     return !bins.length || readBins(samples, pair(ctx.currentTime), bins)
   }

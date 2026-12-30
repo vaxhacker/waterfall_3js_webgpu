@@ -3,8 +3,15 @@ import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-const { outputFiles } = await build({ entryPoints: ['src/sim/audio-module.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
-const { audioModule, nextScene, sceneFailure } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `export * from './src/sim/audio-module'
+      export { stripWorklet } from './src/sim/strip-worklet'`,
+  },
+  bundle: true, write: false, format: 'esm', platform: 'node',
+})
+const { audioModule, nextScene, sceneFailure, stripWorklet } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('audio modules load through one helper, which alone knows about pages opened as files', async () => {
   const files = (await readdir('src', { recursive: true })).filter(name => name.endsWith('.ts'))
@@ -74,4 +81,75 @@ test('an effect that failed waits for the next scene', () => {
   assert.equal(failure.lasts, true)
   nextScene(ctx)
   assert.equal(failure.lasts, false)
+})
+
+test('bypassing a pending strip cancels only its activation and keeps the shared module', async t => {
+  const original = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (original === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = original
+  })
+  const starts = [], markers = [], messages = [], gains = []
+  let loads = 0, clockReads = 0
+  class Wire {
+    gain = { setTargetAtTime(value) { this.value = value } }
+    connect(to) { return to }
+    disconnect() {}
+  }
+  const context = {
+    get currentTime() { clockReads++; return 2 },
+    createGain() {
+      const wire = new Wire()
+      gains.push(wire.gain)
+      return wire
+    },
+    createConstantSource() {
+      const marker = Object.assign(new Wire(), { offset: {}, start() {}, stop() {} })
+      markers.push(marker)
+      return marker
+    },
+    audioWorklet: { async addModule() { loads++ } },
+  }
+  globalThis.AudioWorkletNode = class extends Wire {
+    constructor(_ctx, _name, options) { super(); starts.push(options.processorOptions.level) }
+    port = { postMessage: frame => messages.push(structuredClone(frame)), close() {} }
+  }
+  const create = stripWorklet({
+    processor: 'test', source: () => '', readings: 1, heard: frame => frame.level > 0,
+  })
+  const a = create({ context }), b = create({ context })
+  const [, dry, wet] = gains
+  a.update({ level: 1 }, true)
+  b.update({ level: 2 }, true)
+  const pending = a.ready
+  a.update({ level: 0 }, true)
+  b.update({ level: 3 }, true)
+  await Promise.all([pending, b.ready])
+  assert.deepEqual(starts, [3], 'only the still active strip starts, with its latest frame')
+  assert.equal(markers.length, 0)
+  assert.equal(a.ready, undefined)
+  assert.deepEqual([dry.value, wet.value], [1, 0])
+  a.route(false)
+  assert.deepEqual([dry.value, wet.value], [0, 0], 'a parallel return cannot add another dry signal')
+  a.update({ level: 4 }, true)
+  await a.ready
+  assert.deepEqual(starts, [3, 4])
+  assert.deepEqual([dry.value, wet.value], [0, 1])
+  assert.equal(loads, 1)
+  clockReads = 0
+  for (let i = 0; i < 60; i++) {
+    a.update({ level: 4 }, true)
+    a.route(true)
+  }
+  assert.equal(clockReads, 0, 'a stable route needs no gain scheduling')
+  a.update({ level: 5 }, true)
+  assert.deepEqual(messages, [{ level: 5 }])
+  a.silence()
+  assert.equal(a.running, true, 'an active strip still fades')
+  assert.deepEqual([dry.value, wet.value], [1, 0])
+  assert.equal(markers.length, 1)
+  markers[0].onended()
+  assert.equal(a.running, false)
+  a.close()
+  b.close()
 })

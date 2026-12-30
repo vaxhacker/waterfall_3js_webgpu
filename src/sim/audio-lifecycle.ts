@@ -136,7 +136,12 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
     sync()
   }
   function wake() {
-    if (!pending && visible() && ctx.state !== 'running') attempted = -1
+    if (!pending && visible() && ctx.state !== 'running') {
+      attempted = -1
+      // The speaker may already be back. Only the two-second watchdog
+      // advances the timeout for a device that is still opening.
+      if (!opening && ctx.state === 'suspended' && outputFailed(ctx)) reopen()
+    }
     sync()
   }
   function restore() {

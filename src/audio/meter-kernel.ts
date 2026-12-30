@@ -95,9 +95,14 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
     for (let j = p; j < sinc.length; j += 3) sinc[j] = sinc[j]! / sum
   }
   function oversampler() {
-    let pos = 0
+    let pos = 0, tail = 0
     const delay = new Float64Array(taps * 2)
     return (x: number) => {
+      // Drain every delayed sample before resting a silent channel. Once
+      // both copies are all zero, the next attack can start at any position.
+      if (x !== 0) tail = taps
+      else if (tail === 0) return 0
+      else tail--
       pos = pos ? pos - 1 : taps - 1
       delay[pos] = delay[pos + taps] = x
       let a = 0, b = 0, c = 0
@@ -167,8 +172,10 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
       const x = mono ? (a + b) * .5 : a, y = mono ? x : b
       const kx = kl(x), ky = kr(y)
       block.powerK += kx * kx + (mono ? 0 : ky * ky)
-      block.rawPeak = Math.max(block.rawPeak, Math.abs(x), Math.abs(y))
-      if (!reuse) block.rawTrue = Math.max(block.rawTrue, rawL(x), rawR(y))
+      if (!reuse) {
+        block.rawPeak = Math.max(block.rawPeak, Math.abs(x), Math.abs(y))
+        block.rawTrue = Math.max(block.rawTrue, rawL(x), rawR(y))
+      }
       const u = plan.weight === 'K' ? kx : wl(x), v = plan.weight === 'K' ? ky : wr(y)
       block.ll += u * u
       block.rr += v * v
@@ -196,7 +203,10 @@ export function meterKernel(rate: number, plan: ReturnType<typeof meterPlan>, em
       if (block.frames !== length) continue
       left.finish()
       right.finish()
-      if (reuse) block.rawTrue = Math.max(left.meter.truePeak, right.meter.truePeak)
+      if (reuse) {
+        block.rawPeak = Math.max(left.meter.sample, right.meter.sample)
+        block.rawTrue = Math.max(left.meter.truePeak, right.meter.truePeak)
+      }
       emit(block)
       left.clear()
       right.clear()

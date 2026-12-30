@@ -3028,6 +3028,39 @@ const loud = (name, from) => {
   return tour
 }
 const loudScene = m.sceneJSON({ ...m.preset(8), audioLevel: 100 }, new m.CameraRig(), new m.Simulation(), 8)
+test('the mixer gets the current frame before painting unless a second simulation is still advancing', () => {
+  const { lab } = controller()
+  const order = []
+  let heard, drawn
+  lab.audio.enabled = true
+  lab.audio.updateScene = (paused, settings, time) => {
+    order.push('sound')
+    heard = { settings, time, paused }
+  }
+  lab.paint = (_output, settings) => {
+    order.push('paint')
+    drawn = settings
+  }
+  lab.animate(20)
+  assert.deepEqual(order, ['sound', 'paint'])
+  assert.equal(heard.settings, drawn)
+  assert.equal(heard.time, lab.sim.time)
+  assert.equal(heard.paused, false)
+  // Stage.draw advances the incoming deck. Both sides must be current.
+  Object.defineProperty(lab.stage, 'blending', { value: true, configurable: true })
+  order.length = 0
+  lab.animate(40)
+  assert.deepEqual(order, ['paint', 'sound'])
+  assert.equal(heard.settings, drawn)
+  assert.equal(heard.time, lab.sim.time)
+  delete lab.stage.blending
+  lab.audio.enabled = false
+  order.length = 0
+  lab.animate(60)
+  assert.deepEqual(order, ['paint'])
+  assert.equal(lab.heard, undefined)
+})
+
 test('a fault in the sound leaves the picture running and is reported once until the sound is back', () => {
   const { lab } = controller()
   const { audio } = lab

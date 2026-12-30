@@ -192,6 +192,20 @@ test('deck clocks retain swing timing and exclude late play, schedule and pause 
   ])
 })
 
+test('a wake request waits for its voice and stops retrying when no opening attack is needed', () => {
+  const rack = createVoiceRack({ ctx: { currentTime: 0 } }, {}, {
+    Wf33: () => ({ update() {}, silence() {}, close() {} }),
+  })
+  assert.equal(rack.begin('Wf33'), false)
+  rack.update({ audioWf33: 0 }, 0)
+  assert.equal(rack.begin('Wf33'), false)
+  rack.update({ audioWf33: 50 }, 0)
+  assert.equal(rack.begin('Wf33'), true)
+  rack.silence()
+  assert.equal(rack.begin('Wf33'), false)
+  rack.close()
+})
+
 test('a voice that fails in any call leaves the others alone and is left out until the next scene', () => {
   const ids = ['Steel', 'Spirit', 'City'], calls = ['update', 'pulse', 'schedule', 'play', 'read', 'begin', 'silence', 'close']
   const s = Object.fromEntries(ids.map(id => [`audio${id}`, 50]))

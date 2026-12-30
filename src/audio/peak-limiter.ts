@@ -121,6 +121,9 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
   let leftCut = 0, rightCut = 0, extra = 0
   const inputMeterL = bank.channel(), inputMeterR = bank.channel()
   const postL = bank.channel(), postR = bank.channel()
+  // A meter can reuse an earlier peak only while the last taps match.
+  // Keep writing its delay at 1× so a change can diverge on the next frame.
+  let inputAligned = 0, guardAligned = 0
   const table = parts.guard(parts.knee)
   // Mirror the fixed Web Audio WaveShaper for the post-guard readout.
   // Never apply this table a second time to the actual output.
@@ -264,12 +267,20 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
       outputL[i] = (1 - blend) * l + blend * outL * trim
       outputR[i] = (1 - blend) * r + blend * outR * trim
       const x = outputL[i]!, y = outputR[i]!
-      meter.input = Math.max(inputMeterL(pre ? l : drivenL, recon), inputMeterR(pre ? r : drivenR, recon), meter.input * fall)
-      meter.left = Math.max(readL(x, recon), meter.left * fall)
-      meter.right = Math.max(readR(y, recon), meter.right * fall)
+      if (pre) inputAligned = frame + bank.taps
+      const follow = frame >= inputAligned && linkedFactor === recon
+      const measure = follow ? 1 : recon
+      const inL = inputMeterL(pre ? l : drivenL, measure), inR = inputMeterR(pre ? r : drivenR, measure)
+      meter.input = Math.max(follow ? peak : Math.max(inL, inR), meter.input * fall)
+      const levelL = readL(x, recon), levelR = readR(y, recon)
+      meter.left = Math.max(levelL, meter.left * fall)
+      meter.right = Math.max(levelR, meter.right * fall)
       const gl = guard(x), gr = guard(y)
-      meter.guardLeft = Math.max(postL(gl, recon), meter.guardLeft * fall)
-      meter.guardRight = Math.max(postR(gr, recon), meter.guardRight * fall)
+      if (gl !== x || gr !== y) guardAligned = frame + bank.taps
+      const linear = frame >= guardAligned
+      const afterL = postL(gl, linear ? 1 : recon), afterR = postR(gr, linear ? 1 : recon)
+      meter.guardLeft = Math.max(linear ? levelL : afterL, meter.guardLeft * fall)
+      meter.guardRight = Math.max(linear ? levelR : afterR, meter.guardRight * fall)
       powerL += (gl * gl - powerL) * rms
       powerR += (gr * gr - powerR) * rms
       reduction = Math.max(cut, reduction * fall)
