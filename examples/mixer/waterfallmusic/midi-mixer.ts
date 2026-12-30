@@ -34,6 +34,7 @@ import {
   type MidiDial,
   type MidiFeed,
 } from '@waterfallmusic/sdk/sequence'
+import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import styles from './midi-mixer.css'
 import dusk from './cascade-dusk.webp'
 import firelight from './cascade-firelight.webp'
@@ -81,7 +82,7 @@ export class MidiChannelMixer extends SequencePanel {
     transport: { attribute: false },
     input: { attribute: false },
   }
-  static override styles = [styles, routingStyles]
+  static override styles = [styles, rackStyles, routingStyles]
   declare output?: MidiOutput
   declare transport?: MusicTransport
   declare input?: MidiInputs

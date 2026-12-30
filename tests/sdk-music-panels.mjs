@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 // modulators. Opening or closing a face must not create a patch or start audio.
 export async function musicPanelChecks(page) {
   await wavePanelChecks(page)
+  await abyssalChecks(page)
   await triggerChecks(page)
   const baseline = await page.evaluate(async () => {
     const { desktop, project, transport } = window.waterfallMusic
@@ -87,4 +88,24 @@ async function triggerChecks(page) {
   await choose(4)
   assert.deepEqual(await read(), [0, false, 0])
   await page.evaluate(rack => window.waterfallMusic.project.setConstellation(rack), before)
+}
+
+async function abyssalChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
+  await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
+  const strip = mixer.getByLabel('MIDI channel 3 Instrument', {exact:true})
+  await strip.selectOption('device:abyssal')
+  const face = mixer.locator('[data-model="abyssal"]')
+  const select = face.getByLabel('Abyssal Engine program', {exact:true})
+  await select.selectOption('1')
+  await face.locator('.ab-strip-lane:not([data-picked]) button').first().click()
+  assert.equal(await select.inputValue(), '1')
+  assert.equal(await face.locator('.ab-strip-lane').count(), 8)
+  assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
+  const fader = face.locator('.ab-strip-lane[data-picked] input[type=range]').first()
+  const previous = Number(await fader.inputValue())
+  await fader.press(previous < 100 ? 'ArrowUp' : 'ArrowDown')
+  assert.notEqual(Number(await fader.inputValue()), previous)
+  assert.equal(await select.inputValue(), '0')
+  await page.evaluate(() => window.waterfallMusic.sequence.editChain(3, {remove:'abyssal'}))
 }

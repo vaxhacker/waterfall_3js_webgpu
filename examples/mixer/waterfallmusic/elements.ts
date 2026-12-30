@@ -1,3 +1,5 @@
+export { rackPanel } from '@waterfallmusic/sdk/devices/panel'
+export { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 export { registerOneWave, OneWavePanel } from '@waterfallmusic/sdk/devices/one-panel'
 /** Controlled Lit templates. The embedding application owns playback and state. */
 import { html, type TemplateResult } from 'lit'

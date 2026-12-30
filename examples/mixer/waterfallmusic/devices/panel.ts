@@ -5,7 +5,7 @@ import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
 import { defaultsFor, patchFor, deviceView } from '@waterfallmusic/sdk/devices/bank'
-import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 // A transport tick changes the playhead without changing the programs.
@@ -29,10 +29,36 @@ export function devicePanel(
       return
     sequence.editChain(n, { configure: d.id, patch: values })
   }
+  return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence)
+}
+
+/** Mount a channel device in an independent host. The supplied snapshot
+ * stays read-only. An edit is a partial patch and may carry preconditions
+ * for a long gesture whose starting patch could have changed. */
+export function rackPanel(
+  device: Device,
+  score: Score,
+  patch: Patch,
+  change: Face['change'],
+  { tick = 0, now = () => -1 }: { tick?: number; now?: () => number } = {},
+) {
+  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change)
+}
+
+function drawPanel(
+  d: Device,
+  score: Score,
+  patch: Patch,
+  change: Face['change'],
+  tick: number,
+  now: () => number,
+  owner: object,
+) {
+  const n = score.channel
   // The guitar face owns its program selector, including dry/wet recall.
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
-    const before = deviceView(d, sequence.score(n, d.id), tick, now)
+    const before = deviceView(d, score, tick, now)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
       ${d.face({ ...before, html, svg, patch, change })}
     </div>`
@@ -81,12 +107,12 @@ export function devicePanel(
     })}</div>`
   }
   const controls = (advanced: boolean) =>
-    guard([d, sequence, n, ...d.dials.filter(f => !!f.advanced === advanced).map(f => patch[f.key])], () =>
+    guard([d, owner, n, ...d.dials.filter(f => !!f.advanced === advanced).map(f => patch[f.key])], () =>
       buildControls(advanced),
     )
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
-  const before = deviceView(d, sequence.score(n, d.id), tick, now)
+  const before = deviceView(d, score, tick, now)
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
     <div class="identity">

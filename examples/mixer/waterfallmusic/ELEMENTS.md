@@ -85,6 +85,56 @@ update. Call `left.dispose()` and `right.dispose()` before dropping the hosts.
 - `control`, `parameters` and `programs` expose the same field and preset
   templates for a custom layout. They use `deviceStyles`.
 
+## A channel device without the mixer
+
+Use `rackPanel` and `rackStyles` for a channel instrument, MIDI processor,
+monitor or audio effect. These are the same controls the mixer uses. This
+example hosts Abyssal Engine in a silent editor. Use separate shadow roots
+and state for additional instances.
+
+```ts
+import { adoptStyles, render } from "lit";
+import { rackPanel, rackStyles } from "@waterfallmusic/sdk/elements";
+import {
+	deviceBank,
+	defaultsFor,
+	patchFor,
+	type Patch,
+	type Score,
+} from "@waterfallmusic/sdk/processors";
+
+const root = document.body
+	.appendChild(document.createElement("div"))
+	.attachShadow({ mode: "open" });
+adoptStyles(root, [rackStyles]);
+const device = deviceBank.get("abyssal")!;
+const score: Score = {
+	notes: [],
+	controls: [],
+	channel: 1,
+	tempo: 120,
+	length: 16,
+};
+let patch = defaultsFor(device);
+function change(values: Patch, expected?: Patch) {
+	if (
+		expected &&
+		Object.entries(expected).some(([key, value]) => patch[key] !== value)
+	)
+		return;
+	patch = patchFor(device, { ...patch, ...values });
+	draw();
+}
+function draw() {
+	render(rackPanel(device, score, patch, change), root);
+}
+draw();
+```
+
+To animate a playing editor, pass a fifth argument with `tick` in sixteenth
+notes and a `now()` callback that samples the transport during a gesture.
+It returns -1 while stopped. Only the host starts a clock or renders audio.
+
 ## Guitar controls
 
 `guitarFace` accepts `'Pedal'`, `'Amp'` or `'Cabinet'`. It includes its own

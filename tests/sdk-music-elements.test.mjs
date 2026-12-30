@@ -16,6 +16,7 @@ const { outputFiles, metafile } = await build({
   stdin: {
     resolveDir: consumer ?? musicDir,
     contents: `export * from '@waterfallmusic/sdk/elements'
+      export { deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
       export { rangeInput } from '@waterfallsim/sdk/controls'
       export { adoptStyles, nothing, render } from 'lit'`,
   },
@@ -205,4 +206,41 @@ test('the public range control speaks a formatted value and still emits numeric 
   input.dispatchEvent(new window.Event('input', { bubbles: true }))
   assert.deepEqual(edits, [5])
   assert.equal(b.querySelector('input').value, '3')
+})
+
+test('two standalone rack editors isolate gesture lanes without opening a MIDI or audio host', t => {
+  const { api, roots: [a, b], window, listeners } = fixture(t)
+  const instrument = api.deviceBank.get('abyssal')
+  assert.ok(instrument && instrument.panelOnly)
+  const score = Object.freeze({ length: 16, tempo: 120, channel: 1, notes: [], controls: [] })
+  const original = Object.freeze(api.defaultsFor(instrument))
+  const mount = root => {
+    api.adoptStyles(root, [api.rackStyles])
+    let patch = original
+    const update = (values, expected) => {
+      if (expected && Object.entries(expected).some(([key, value]) => patch[key] !== value)) return
+      patch = api.patchFor(instrument, { ...patch, ...values })
+      draw()
+    }
+    const draw = () => api.render(api.rackPanel(instrument, score, patch, update), root)
+    draw()
+    assert.equal(root.querySelectorAll('.ab-strip-lane').length, 8)
+    assert.equal(root.querySelectorAll('.deviceControls, input[type=file], audio').length, 0)
+    return () => patch
+  }
+  const left = mount(a), right = mount(b)
+  const lane = a.querySelector('.ab-strip-lane:not([data-picked])')
+  const key = lane.dataset.lane
+  lane.querySelector('button').click()
+  assert.equal(left().lane, Number(key))
+  const input = a.querySelector('input[data-key="v' + key + '"]')
+  const next = original['v' + key] === 34 ? 35 : 34
+  input.value = String(next)
+  input.dispatchEvent(new window.Event('input', {bubbles: true}))
+  assert.equal(left()['v' + key], next)
+  assert.equal(right(), original)
+  assert.equal(window.document.querySelector('audio, button'), null)
+  api.render(api.nothing, a)
+  api.render(api.nothing, b)
+  assert.deepEqual(listeners, [])
 })
