@@ -12,10 +12,10 @@ const divisions = [
 
 const dials: Dial[] = [
   { key: 'density', label: 'Density', min: 0, max: 100, step: 1, value: 72, unit: '%' },
-  { key: 'sidechain', label: 'Sidechain', min: 0, max: 100, step: 1, value: 65, unit: '%' },
+  { key: 'sidechain', label: 'Velocity cut', min: 0, max: 100, step: 1, value: 65, unit: '%' },
   { key: 'octave', label: 'Base octave', min: 0, max: 5, step: 1, value: 2 },
   { key: 'span', label: 'Octave count', min: 1, max: 4, step: 1, value: 2 },
-  { key: 'shift', label: 'Pool degrees', min: -7, max: 7, step: 1, value: 0 },
+  { key: 'shift', label: 'Degree shift', min: -7, max: 7, step: 1, value: 0 },
   { key: 'soft', label: 'Velocity min', min: 1, max: 127, step: 1, value: 69 },
   { key: 'hard', label: 'Velocity max', min: 1, max: 127, step: 1, value: 118 },
   { key: 'short', label: 'Gate min', min: 0, max: 200, step: 1, value: 36, unit: '%' },
@@ -176,7 +176,7 @@ const keycap = 'font-weight:700;padding:4px 7px;border-radius:6px;font-size:12px
 function meter({ svg, tick, patch: p }: Face, event: Candidate | undefined) {
   const depth = p.mask! & (1 << (Math.floor(tick) % 4)) ? p.sidechain! : 0
   const angle = -60 + 1.2 * depth
-  const readout = event ? (event.active ? pitchName(event.note) + ' · ' + event.velocity : 'REST') : 'EMPTY'
+  const readout = event ? (event.active ? pitchName(event.note) + ' Vel ' + event.velocity : 'REST') : 'EMPTY'
   return svg`<svg viewBox="0 0 248 100" width="100%" height="106" role="img"
     aria-label=${'Kick meter · ' + depth + '% velocity cut · ' + readout}
     style="display:block;font-family:ui-monospace,monospace">
@@ -207,7 +207,7 @@ function meter({ svg, tick, patch: p }: Face, event: Candidate | undefined) {
       <path d="M0 3h52l6 5h26M0 66h23l5 5h52" stroke="#78435e" fill="none"/>
       <path d="M86 0l2.4 7L95 9l-6.6 2L86 18l-2.3-7L77 9l6.7-2z" fill=${rose}/>
       <text y="36" fill=${rose} font-weight="bold" font-size="27">${depth ? '−' + depth : '0'}%</text>
-      <text y="56" fill=${event?.active ? mint : text} font-size="14" font-weight="bold">${readout}</text>
+      <text y="56" fill=${event?.active ? mint : text} font-size="13" font-weight="bold">${readout}</text>
     </g>
   </svg>`
 }
@@ -222,7 +222,7 @@ function kick(state: Face, current: Candidate | undefined) {
     <div>
       <div style=${section + ';color:' + rose}>
         <strong style=${caption}>Kick mask</strong>
-        <span style="font-size:11px;color:#e5c9dc">Duck ${p.sidechain}% per beat</span>
+        <span style="font-size:12px;color:#e5c9dc">Velocity cut ${p.sidechain}%</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px">
         ${['1', 'e', '&', 'a'].map((label, i) => {
@@ -292,9 +292,9 @@ function keyboard(state: Face) {
   const count = pitchPool(p.pool!).length
   return html`<div style="display:grid;gap:7px">
     <div style=${section}>
-      <strong style=${caption + ';color:' + violet}>Pitch pool · ${count}</strong>
+      <strong style=${caption + ';color:' + violet}>${count} ${count === 1 ? 'pitch' : 'pitches'}</strong>
+      <span style="margin-left:auto;font:11px monospace;color:#d9b6f6">Seed ${p.seed}</span>
       <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-        <span style="font:11px monospace;color:#d9b6f6">#${p.seed}</span>
         <button type="button" aria-pressed=${auto} title="Shuffle once per pitch stroke"
           @click=${() => change({ auto: Number(!auto) })}
           style=${`${keycap};background:${auto ? '#ccadff' : '#2d233d'};color:${auto ? '#21132e' : text};border-color:#725888`}>

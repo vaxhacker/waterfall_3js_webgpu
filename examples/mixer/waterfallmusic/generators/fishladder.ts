@@ -314,14 +314,14 @@ function poster({ html, svg, patch: p, tick, notes, length }: Face) {
   while (cycle % b) cycle += a
   return html`<div style="background:#ffdf9f;color:${ink};border-radius:5px;overflow:hidden;display:flex;align-items:center">
     <div style="flex:1 0 auto;position:relative;padding:6px 0 6px 8px">
-      <div style="font:bold 11px monospace;letter-spacing:.5px;color:#8a361f">
-        ${String(step + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')} · ${tone}
+      <div style="font:bold 11px monospace;color:#8a361f" title=${'Track length · ' + length + ' sixteenths'}>
+        Track ${String(step + 1).padStart(2, '0')}/${String(count).padStart(2, '0')} · ${tone}
       </div>
       <div style="font:italic 900 clamp(14px,4.6cqw,24px)/1.3 Georgia,serif;white-space:nowrap">
         ${names[p.root!]} ${scale(p).name}
       </div>
-      <div style="font-weight:650;font-size:clamp(10px,2.9cqw,12px)" title="Natural note and gate cycle">
-        ${a} × ${b} · ${cycle} steps
+      <div style="font-weight:650;font-size:clamp(11px,2.9cqw,12px)" title=${'Notes · ' + a + ' steps, gate · ' + b + ' steps'}>
+        Cycle ${cycle} ${cycle === 1 ? 'step' : 'steps'}
       </div>
     </div>
     <svg aria-hidden="true" viewBox="0 0 294 92" preserveAspectRatio="xMidYMid slice"
@@ -380,7 +380,7 @@ function header({ html, patch: p, change }: Face, lane: Lane, color: string) {
     }
     ${endpoint('From')}<span aria-hidden="true" style="text-align:center">–</span>${endpoint('To')}
     <button style="padding:2px 6px;background:${color};color:${ink};font-size:12px;font-weight:800"
-      aria-label=${'Randomize ' + label(lane) + ' loop'} @click=${() => change(reroll(p, lane))}>Roll</button>
+      aria-label=${'Reroll ' + label(lane) + ' loop'} @click=${() => change(reroll(p, lane))}>Reroll</button>
   </div>`
 }
 
@@ -597,17 +597,19 @@ function face(state: Face) {
   const lane = tracks[p.edit!]!
   return html`<div style="color:#d8ecec;background:#10272d;border-radius:6px;padding:4px;box-shadow:inset 0 1px #fff3">
     ${poster(state)}
-    ${chart(state, 'note')}
-    ${chart(state, lane)}
-    <div style="font-size:12px;padding:6px 2px">${laneControls(state, lane)}</div>
-    <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px">
+    <div role="group" aria-label="Visible steps" style="display:flex;align-items:center;gap:4px;margin-top:6px;font:700 12px system-ui">
       ${['All 16', '1–8', '9–16'].map(
         (page, i) => html`<button aria-pressed=${p.page === i}
         aria-label=${'Show steps ' + page} style="padding:3px 6px;flex:1 0 auto"
         @click=${() => change({ page: i })}>${page}</button>`,
       )}
-      <button style="flex:1 0 auto;padding:3px 6px;color:${paper}" aria-label="Randomize all loops"
-        @click=${() => change(reroll(p))}>Roll all</button>
+    </div>
+    ${chart(state, 'note')}
+    ${chart(state, lane)}
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px">
+      <div style="flex:1 1 ${isRoute(lane) ? 300 : 130}px;min-width:0;padding-inline:2px">${laneControls(state, lane)}</div>
+      <button style="margin-left:auto;padding:3px 8px;color:${paper}" aria-label="Reroll all loops"
+        @click=${() => change(reroll(p))}>Reroll all</button>
     </div>
   </div>`
 }
@@ -615,7 +617,7 @@ function face(state: Face) {
 export const generator: Generator = {
   id: 'fishladder',
   title: 'Fish Ladder Express',
-  help: 'Draw a melody, then choose a second lane below. Set each loop’s first and last steps beside Roll. The poster shows the natural note and gate cycle. The host can wrap sooner.',
+  help: 'Notes and gates loop independently. Cycle is the time until both lanes repeat together. Track shows the current step and track length. Reroll redraws one loop.',
   accent: coral,
   dials,
   presets: programs,

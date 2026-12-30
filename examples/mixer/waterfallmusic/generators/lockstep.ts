@@ -288,9 +288,11 @@ function indicator(
       <span style="display:block;position:relative;font:700 16px/23px monospace;border-radius:2px;background:
         linear-gradient(#403c35,#2a2a25 49%,#080808 50%,#1a1916 55%,#2a271e);box-shadow:inset 0 0 3px #080705">
         ${pitch}
-        <span style="position:absolute;inset:48% 0 auto;height:1px;background:#0006;border-inline:4px solid #bc944d"></span>
+        <span style="position:absolute;inset:48% 0 auto;height:1px;border-inline:4px solid #bc944d"></span>
       </span>
-      <span style="font:bold 11px/14px system-ui;color:${ink}">${mode === 1 ? 'Rpt' : modes[mode]} · ${pulses}</span>
+      <span style="display:flex;gap:2px;justify-content:space-evenly;font:bold clamp(10px,4.2cqi,11px)/14px Arial,sans-serif;color:${ink}">
+        <span>${modes[mode]}</span><span>${pulses}</span>
+      </span>
       <svg aria-hidden="true" width="100%" height="7" viewBox="0 0 48 7" preserveAspectRatio="none">
         ${slots.map(i => {
           const hit = mode === 0 || (mode === 1 ? (i - 1) % every === 0 : mode === 2 && i === 1)
@@ -315,8 +317,8 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
   const mode = p['mode' + n]!
   const pitch = p['pitch' + n]!
   const choices = (key: string, label: string, values: string[], min: number, disabled = false) => html`
-    <label style="min-width:0;display:grid;gap:3px;opacity:${disabled ? 0.65 : 1}">
-      ${label}
+    <label style="min-width:0;display:grid;gap:3px;color:${disabled ? '#b6c6bb' : 'inherit'}">
+      ${disabled ? 'Repeat only' : label}
       <select aria-label=${'Stage ' + n + ' ' + label} style=${selector} ?disabled=${disabled}
         title=${disabled ? 'Repeat mode only' : label}
         @change=${(e: Event) => change({ [key + n]: numberFrom(e) })}>
@@ -336,7 +338,7 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
     </label>
   `
   const step = (offset: number) => html`
-    <button type="button" style="${keycap};font-size:18px;min-width:30px"
+    <button type="button" style="${keycap};font-size:18px;min-width:36px"
       aria-label=${'Stage ' + n + (offset < 0 ? ' lower' : ' raise') + ' pitch by one semitone'}
       ?disabled=${pitch + offset < 0 || pitch + offset > 127}
       @click=${() => change({ ['pitch' + n]: pitch + offset })}>${offset < 0 ? '−' : '+'}</button>
@@ -360,10 +362,16 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
         <span style="color:${selected ? mint : '#ffb085'};font-size:12px">${detail}</span>
       </div>
       <div style="display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));align-items:center">
-        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:4px">
+        <div style="display:grid;grid-template-columns:minmax(74px,1.1fr) minmax(44px,.75fr) minmax(78px,1.15fr);gap:4px">
           ${choices('mode', 'Gate mode', modes, 0)}
           ${choices('pulses', 'Pulses', slots.map(String), 1)}
-          ${choices('every', 'Rpt every', slots.map(String), 1, mode !== 1)}
+          ${choices(
+            'every',
+            'Repeat every',
+            slots.map(i => i + (i === 1 ? ' pulse' : ' pulses')),
+            1,
+            mode !== 1,
+          )}
         </div>
         <div style="display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:8px">
           ${step(-1)} ${slider('pitch', 'Pitch ' + pitchName(pitch), 0, 127)} ${step(1)}
@@ -431,7 +439,7 @@ function face(state: Face) {
         style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(34%,218px)),1fr));gap:5px">
         ${[0, 4, 8, 12].map(
           start => html`
-          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
+          <div style="container-type:inline-size;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
             ${stages.slice(start, start + 4).map(n => indicator(state, n, visit, beat, reached.has(n)))}
           </div>`,
         )}

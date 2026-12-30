@@ -520,8 +520,10 @@ function stroke(
 const field = `background:${cream};color:${plum};font:bold 12px system-ui;border:1px solid ${plum};
   border-radius:8px;padding:4px;box-shadow:inset 0 -2px #8b526733;min-height:32px;min-width:0;max-width:100%;color-scheme:light`
 const flex = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap'
-const rack =
-  'display:grid;grid-template-columns:clamp(57px,16cqi,102px) minmax(0,1fr);gap:4px;align-items:center'
+// Wrap the row selector above the pads when eight cells would be narrower than 30px.
+const rack = 'display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px'
+const rackLabel = 'flex:1 0 clamp(60px,16cqi,102px)'
+const rackSteps = 'flex:100 1 240px;min-width:0'
 
 function lane(state: Face, r: number, start: number, stop: number, cursor: number) {
   const { html, svg, patch: p, change, tick } = state
@@ -542,11 +544,11 @@ function lane(state: Face, r: number, start: number, stop: number, cursor: numbe
   return html`<div style="${rack};opacity:${included(p, r) ? 1 : 0.64}">
     <button type="button" aria-label=${`Edit row ${r + 1} ${label} at 1/${rates[p[`rate${r}`]!]}`}
       aria-pressed=${active} @click=${() => change({ row: r })}
-      style="${chip(active, tint)};padding:3px 1px;min-height:40px;line-height:1.05;font-size:clamp(10px,2.8cqi,12px)">
+      style="${chip(active, tint)};${rackLabel};display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 8px;padding:4px 1px;min-height:34px;line-height:1.1;font-size:clamp(11px,2.8cqi,12px)">
       <span style="display:block;overflow-wrap:anywhere;color:${active ? plum : tint}">${label}</span>
       <span style="font:600 10px monospace">${p[`lock${r}`] ? '◆ ' : ''}1/${rates[p[`rate${r}`]!]}</span>
     </button>
-    <div style="display:grid;grid-template-columns:${columns}">
+    <div style="${rackSteps};display:grid;grid-template-columns:${columns}">
       ${range(size).map(j => {
         const i = first + j
         const cell = readCell(p, r, i)
@@ -588,7 +590,7 @@ function lane(state: Face, r: number, start: number, stop: number, cursor: numbe
             transform:translateY(${lit ? 2 : 0}px);transition:transform 65ms;pointer-events:none">
             ${
               on
-                ? svg`<svg width="32" height="22" viewBox="0 0 32 22" aria-hidden="true" style="overflow:visible">
+                ? svg`<svg width="32" height="22" viewBox="0 0 32 22" preserveAspectRatio="none" aria-hidden="true">
               ${range(cell.count).map(k => {
                 const h = 3 + (14 * velocity(cell, k)) / 127
                 const w = Math.min(8, 26 / cell.count - 1)
@@ -787,15 +789,15 @@ function face(state: Face) {
     </div>
     <div style="display:grid;gap:2px;background:#22132b;border-radius:11px;padding:5px;box-shadow:inset 0 2px 4px #140b1d">
       <div style="${rack};font:700 10px monospace;text-align:center;letter-spacing:0.06em;color:#ffe3bd">
-        <span>PAD</span>
-        <div style="display:grid;grid-template-columns:repeat(${stop - start},1fr)">
+        <span style=${rackLabel}>PAD</span>
+        <div style="${rackSteps};display:grid;grid-template-columns:repeat(${stop - start},1fr)">
           ${range(stop - start).map(j => html`<span style="color:${Math.floor(tick) === start + j ? 'white' : '#d7b6c8'}">${j + start + 1}</span>`)}
         </div>
       </div>
       ${lanes.map(row => lane(state, row, start, stop, cursor))}
       <div style="${rack};margin-top:4px">
-        <span style="font:700 10px monospace;text-align:center">LOOP</span>
-        <svg viewBox="0 0 480 28" height="22" width="100%" preserveAspectRatio="none" role="img"
+        <span style="${rackLabel};font:700 10px monospace;text-align:center">LOOP</span>
+        <svg style=${rackSteps} viewBox="0 0 480 28" height="22" width="100%" preserveAspectRatio="none" role="img"
           aria-label=${`Loop overview, sixteenths ${start + 1} through ${stop} selected`}>
           <rect x="0" width="480" height="28" fill="#110b1a" rx="5"/>
           <rect x=${(480 * start) / length} y="1" height="26" rx="4" fill="#59405a"
@@ -822,8 +824,8 @@ function face(state: Face) {
     </div>
     <div style="display:grid;gap:7px;padding:5px 3px">
       <div style="${flex};font:700 11px/1.25 monospace">
-        <strong style="color:${tints[r % 4]}">${selected} · N${keyNumber}</strong>
-        <span>Step ${i + 1} · ${current.first ? 'V' + current.first + (current.count > 1 ? ' ×' + current.count : '') : 'Rest'}</span>
+        <strong style="color:${tints[r % 4]}">${selected} · MIDI ${keyNumber}</strong>
+        <span>Step ${i + 1} · ${current.first ? 'Vel ' + current.first + (current.count > 1 ? ' ×' + current.count : '') : 'Rest'}</span>
         ${offset === null ? null : html`<span style="margin-left:auto" title="Selected row relative to straight sixteenths, before host swing">Offbeat ${offset ? (offset * 100).toFixed(1) + '%' : 'on grid'}</span>`}
       </div>
       ${

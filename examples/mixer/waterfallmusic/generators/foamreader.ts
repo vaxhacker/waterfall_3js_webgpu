@@ -575,11 +575,16 @@ function drawBeam(state: Face, i: number, pulses: Pulse[]) {
   const start = point(-1)
   const end = point(1)
   const ray = `M${start.join(' ')}L${end.join(' ')}`
+  // Stay on one side as the beam rotates, just inside the compass ring.
+  const offset = 13 / Math.hypot(dx, dy)
+  const tagX = start[0]! + dy * offset
+  const tagY = start[1]! - dx * offset
+  const scale = Math.max(1, Math.hypot(tagX, tagY) / (glass - 11))
   const { period } = timing(line)
   const from = Math.floor(tick / period) * period
   const marks = pulses.filter(hit => hit.at >= from && hit.at < from + period)
   const hot = marks.findLast(hit => hit.at <= tick)
-  return svg`<g opacity=${line.mute ? 0.32 : selected ? 1 : 0.86}>
+  return svg`<g opacity=${line.mute ? 0.5 : selected ? 1 : 0.95}>
     <path d=${ray} stroke="#031918" stroke-width=${selected ? 5 : 3.4}/>
     <path d=${ray} stroke=${ink} stroke-width=${selected ? 2.8 : 1.6} stroke-dasharray=${selected ? 'none' : '4 2'}/>
     ${marks.map(hit => {
@@ -597,6 +602,10 @@ function drawBeam(state: Face, i: number, pulses: Pulse[]) {
     </g>`
         : null
     }
+    <g transform=${`translate(${tagX / scale} ${tagY / scale})`} aria-hidden="true">
+      <circle r="8.5" fill=${selected ? ink : '#031918'} stroke=${selected ? '#031918' : ink} stroke-width="1.5"/>
+      <text text-anchor="middle" y="4.2" fill=${selected ? '#031918' : ink} font-family="monospace" font-weight="bold" font-size="12">${lanes[i]}</text>
+    </g>
   </g>`
 }
 
@@ -844,16 +853,16 @@ export function face(state: Face) {
   const active = notes.some(n => n.at <= tick && tick < n.at + n.length)
   const memory = (slot: string) => {
     const stored = !!p[slot + 'saved']
-    return html`<div style="display:flex;gap:4px;min-width:0;flex:1 1 135px">
-      <button type="button" style=${keyStyle() + ';flex:1'} aria-label=${'Store sound and LFOs in memory ' + slot}
-        @click=${() => change(snapshot(p, slot, true))}>Store ${slot}</button>
+    return html`<div style="display:flex;gap:4px;min-width:0;flex:1 1 176px">
+      <button type="button" style=${keyStyle() + ';flex:1'} aria-label=${(stored ? 'Replace' : 'Store') + ' sound and LFOs in memory ' + slot}
+        @click=${() => change(snapshot(p, slot, true))}>${stored ? 'Replace' : 'Store'} ${slot}</button>
       <button type="button" style=${keyStyle(stored) + ';flex:1' + (stored ? '' : ';opacity:.65;cursor:default')}
-        aria-label=${'Recall sound and LFOs from memory ' + slot}
+        aria-label=${stored ? 'Recall sound and LFOs from memory ' + slot : 'Empty memory ' + slot}
         ?disabled=${!stored} title=${stored ? 'Recall sound and LFOs' : 'Empty memory'}
-        @click=${() => change(snapshot(p, slot, false))}>Recall ${slot}</button>
+        @click=${() => change(snapshot(p, slot, false))}>${stored ? 'Recall' : 'Empty'} ${slot}</button>
     </div>`
   }
-  return html`<section aria-label="Foam patrol weather receiver"
+  return html`<section aria-label="Foam-O-Vision weather receiver"
     style=${`${mono};min-width:0;display:grid;gap:9px;padding:9px;color:#163935;border:2px solid #728674;border-radius:11px;background:linear-gradient(128deg,#f7eec8,#bdbfaa 80%);box-shadow:inset 0 2px 1px #fff8,inset 0 -3px #576c61`}>
     <div style=${`${rack};justify-content:space-between;padding:0 3px 6px;border-bottom:3px double #5c7662`}>
       <div style=${rack}>
@@ -863,12 +872,9 @@ export function face(state: Face) {
           <path d="M16 23l-3 6m11-6-3 6m11-6-3 6" stroke="#244841" stroke-width="3"/>
           <path d="M21 8a5 5 0 0 1 9 0" stroke="#fff4cf" stroke-width="2" fill="none"/>
         </svg>
-        <b style="font:italic 900 17px/1 system-ui;letter-spacing:-.6px">FOAM PATROL</b>
+        <b style="font:italic 900 17px/1 system-ui;letter-spacing:-.6px">MAP ${String(p.seed).padStart(3, '0')}</b>
       </div>
-      <span style=${rack}>
-        <span style=${`height:12px;width:12px;border:2px solid #345144;border-radius:50%;background:${active ? '#ff8336' : '#8e5131'};box-shadow:${active ? '0 0 6px #ff9534' : 'inset 0 1px #fff5'}`}></span>
-        № ${String(p.seed).padStart(3, '0')}
-      </span>
+      <span style=${`height:12px;width:12px;border:2px solid #345144;border-radius:50%;background:${active ? '#ff8336' : '#8e5131'};box-shadow:${active ? '0 0 6px #ff9534' : 'inset 0 1px #fff5'}`}></span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(228px,100%),1fr));align-items:center;gap:9px">
       ${scope(state, scans)}

@@ -375,7 +375,7 @@ function drop({ html, svg, change, patch: p }: Face, i: number, head: number, pl
       <path d="M20 1H36V8L32 13H24L20 8Z" fill="#83a1af"/>
       <path d="M23 3H33" stroke="#fff" stroke-width="3"/>
       <ellipse cx="28" cy="103" rx="17" ry="3" fill=${playing === i ? gold : '#051221'}/>
-      <path d=${path} stroke=${color} fill="none" stroke-width="1.5" opacity=".58"/>
+      <path d=${path} stroke=${color} fill="none" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
       <g opacity=${chance / 100}>
         <path d=${path} fill=${color}/>
         <path d="M12 87Q28 101 44 87Q28 110 12 87" fill="#280e34" opacity=".28"/>
@@ -558,12 +558,12 @@ function face(state: Face) {
     <div style="${rack};display:grid;gap:7px;padding:7px;grid-template-columns:minmax(0,1fr)">
       <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:end">
         <div style="min-width:0;flex:1 1 90px">${select('Lane', 'lane', lanes)}</div>
-        <div style="${row};flex:2 1 170px;grid-template-columns:1fr 1.25fr 1fr">
-          ${(['roll', 'shuffle', 'reset'] as const).map(
-            action => html`<button type="button" style=${keycap(action === 'roll')}
-            aria-label=${action[0]!.toUpperCase() + action.slice(1) + ' ' + lanes[lane]!.toLowerCase()} @click=${() => change(vary(p, action))}>
-            ${action[0]!.toUpperCase() + action.slice(1)}</button>`,
-          )}
+        <div style="${row};flex:2 1 204px;grid-template-columns:1fr 1.2fr 1.5fr">
+          ${(['roll', 'shuffle', 'reset'] as const).map(action => {
+            const label = action === 'reset' ? 'Reset lane' : action[0]!.toUpperCase() + action.slice(1)
+            return html`<button type="button" style=${keycap(action === 'roll')}
+              aria-label="${label} · ${lanes[lane]}" @click=${() => change(vary(p, action))}>${label}</button>`
+          })}
         </div>
       </div>
       ${!lane && !sum(weights(p)) ? html`<div role="status">No pitch weights · Root only</div>` : null}

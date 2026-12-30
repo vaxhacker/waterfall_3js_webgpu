@@ -431,23 +431,39 @@ function matrix(state: Face, t: number) {
               [key + 'off']: lit ? p[key + 'off']! | (1 << i) : p[key + 'off']! & ~(1 << i),
               [key + 'v' + i]: velocity || 94,
             })
-          const rim = selected && focus === i ? brass : head === i ? '#fffef2' : '#0007'
+          const editingStep = selected && focus === i
+          // Ink contrast crosses over at different velocities on the jade and coral lamp centres.
+          const stepInk = lit && chance && velocity >= (bank ? 72 : 36) ? '#000' : '#fff'
           return html`<button type="button" @click=${flip} aria-label=${text} title=${text} aria-pressed=${lit}
             tabindex=${focus === i ? 0 : -1} @keydown=${(e: KeyboardEvent) => chooseStep(i, e)}
-            style="position:relative;flex:1 1 0;min-height:28px;border:1px solid ${rim};background:${head === i ? '#efcf7850' : '#041418'};
-              min-width:0;padding:0;border-radius:3px;box-shadow:inset 0 2px 4px #000a;margin-left:${i && i % 4 === 0 ? 2 : 0}px">
+            style="position:relative;flex:1 1 0;min-height:30px;border:1px solid ${editingStep ? brass : '#0007'};
+              background:#041418;min-width:0;padding:0;border-radius:3px;
+              box-shadow:${editingStep ? 'inset 0 0 0 1px ' + brass : 'inset 0 2px 4px #0006'};margin-left:${i && i % 4 === 0 ? 2 : 0}px">
             <span style="position:absolute;inset:3px 2px;border-radius:3px;
               background:${lit ? `linear-gradient(#fffc,transparent 32%),linear-gradient(${color},${color}ab)` : 'linear-gradient(#284042,#152c30)'};
               opacity:${lit ? (0.46 + (0.54 * velocity) / 127) * (chance ? 1 : 0.25) : 1};
               box-shadow:inset 0 1px #fff2,inset 0 -2px 1px #0006,0 0 ${lit ? 7 : 0}px ${color}62">
               ${
                 lit
-                  ? html`<span style="position:absolute;bottom:4px;left:0;width:${chance}%;height:2px;background:#09272c99"></span>
-                ${delay ? html`<span style="position:absolute;top:4px;left:${delay * 0.82}%;height:6px;width:2px;background:#082a29"></span>` : null}`
-                  : html`<span style="position:absolute;inset:45% 35%;background:#021317"></span>`
+                  ? html`<span style="position:absolute;bottom:2px;left:0;width:${chance}%;height:2px;background:#09272c99"></span>
+                ${delay ? html`<span style="position:absolute;top:1px;left:${delay * 0.82}%;height:4px;width:2px;background:#082a29"></span>` : null}`
+                  : selected
+                    ? null
+                    : html`<span style="position:absolute;inset:45% 35%;background:#021317"></span>`
               }
             </span>
-            ${head === i ? html`<span style="position:absolute;bottom:0;left:18%;right:18%;height:2px;background:white"></span>` : null}
+            ${
+              selected
+                ? html`<span aria-hidden="true" style="position:absolute;inset:0;display:grid;place-items:center;
+              font:700 11px/1 monospace;color:${stepInk}">${pad(i + 1)}</span>`
+                : null
+            }
+            ${
+              head === i
+                ? html`<span style="position:absolute;bottom:0;left:15%;right:15%;height:3px;background:white;
+              box-shadow:0 0 0 1px #041418"></span>`
+                : null
+            }
           </button>`
         })}
       </div>`
@@ -465,7 +481,7 @@ function matrix(state: Face, t: number) {
       <div style="display:flex;gap:2px;padding:2px;${well}">
         ${banks.map(
           (label, b) => html`
-          <button type="button" aria-label="${name} bank ${label}" aria-pressed=${bank === b}
+          <button type="button" aria-label="${name} bank ${label}" aria-pressed=${bank === b} aria-current=${playing === b}
             style="${switchStyle(bank === b)};padding:0;flex:1;font:bold 14px Georgia,serif;min-height:24px"
             @click=${() => change({ lane, ['edit' + lane]: b, step: 0 })}>
             ${label}<span style="display:block;margin:2px auto 0;width:10px;height:3px;background:${playing === b ? tint(b) : '#061516'};
@@ -487,7 +503,7 @@ function scope({ html, svg, length, patch: p }: Face, t: number) {
   const last = clock.cycle(1 - 1e-8)
   return html`<div style="display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:5px;padding:4px;${well}">
     <div style="text-align:center;${readout};color:${brass}">
-      ${lanes[lane]} ${banks[bank]}<div style="color:${tint(bank)};font:bold 16px/1.4 monospace">${Math.round(reading * 100)}%</div>Phase
+      ${audible(p, lane) ? 'Play' : 'Mute'} ${banks[bank]}<div style="color:${tint(bank)};font:bold 16px/1.4 monospace">${Math.round(reading * 100)}%</div>Phase
     </div>
     <svg viewBox="0 0 480 62" preserveAspectRatio="none" style="display:block;width:100%;height:57px"
       role="img" aria-label="${lanes[lane]} phase and delayed hits for the song loop">

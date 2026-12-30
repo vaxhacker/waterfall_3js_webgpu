@@ -47,9 +47,9 @@ const stream: Dial[] = [
   dial('vary', 'Velocity variation', -100, 100, -31, '%'),
   dial('mute', 'Mute chance', 0, 100, 7, '%'),
   dial('delay', 'Delay', 0, 100, 9, '%'),
-  mode('randomDelay', 'Delay mode', 1, ['Fixed', 'Random up to delay']),
+  mode('randomDelay', 'Delay mode', 1, ['Fixed', 'Random to %']),
   dial('gate', 'Note length', 0, 100, 77, '%'),
-  mode('randomGate', 'Length mode', 0, ['Fixed', 'Random up to length']),
+  mode('randomGate', 'Length mode', 0, ['Fixed', 'Random to %']),
   mode('dry', 'Dry strike', 0, ['Delayed only', 'Dry + delayed']),
 ]
 
@@ -296,7 +296,7 @@ function face(state: Face) {
     text: (n: number) => string = String,
   ) =>
     html`<select aria-label=${label} title=${label}
-      style="width:100%;height:30px;min-height:30px;padding:0;cursor:pointer;text-align:center;
+      style="width:100%;min-height:34px;padding:0;cursor:pointer;text-align:center;
         appearance:none;border:1px solid #558184;border-bottom:3px solid #446566;border-radius:5px;
         color:#f8ffe6;background:linear-gradient(225deg,#7cc6b0 4px,#193d40 4px);font:bold clamp(13px,2.8cqi,16px) monospace"
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
@@ -308,7 +308,7 @@ function face(state: Face) {
   const weight = (key: string, label: string, color: string) => html`<label
     style="display:flex;align-items:center;flex-wrap:wrap;justify-content:center;width:100%;min-width:0;gap:0 4px;color:${color};font:bold 12px monospace">
       <input type="range" min="0" max="100" step="1" aria-label=${label} title=${label}
-        .value=${String(p[key])} style="width:100%;height:25px;margin:0;flex:1 1 54px;accent-color:${color};cursor:pointer"
+        .value=${String(p[key])} style="width:100%;height:32px;margin:0;flex:1 1 54px;accent-color:${color};cursor:pointer"
         @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
       <output style="width:3ch;text-align:center">${p[key]}</output>
     </label>`
@@ -373,14 +373,14 @@ function face(state: Face) {
           @click=${() => change(setRecall(p, length, p.recall ? 0 : 100))}>
           ${p.recall ? 'Release' : 'Catch'}</button>
         <button type="button" style="${keycap};background:${p.layer ? yellow : '#d6e5cf'}"
-          title="Layer live notes" aria-pressed=${!!p.layer}
+          title=${p.layer ? 'Stop stacking live notes' : 'Stack live notes over the catch'} aria-pressed=${!!p.layer}
           @click=${() => change(p.layer ? { layer: 0 } : { ...setRecall(p, length, 100), layer: 1 })}>
-          ${p.layer ? 'Unstack' : 'Stack'}</button>
+          ${p.layer ? 'Unstack' : 'Stack live'}</button>
       </div>
       <label style="${row};font:bold 12px monospace;color:${yellow}">
-        ${p.layer ? 'Keep catch' : 'Memory'}
+        Memory
         <input type="range" aria-label="Memory chance" min="0" max="100" step="1"
-          style="flex:1;min-width:0;margin:0;height:26px;accent-color:${yellow};cursor:pointer"
+          style="flex:1;min-width:0;margin:0;height:32px;accent-color:${yellow};cursor:pointer"
           .value=${String(p.recall)}
           @input=${(e: Event) => change(setRecall(p, length, (e.currentTarget as HTMLInputElement).valueAsNumber))}>
         <output style="width:4ch;text-align:right">${p.recall}%</output>

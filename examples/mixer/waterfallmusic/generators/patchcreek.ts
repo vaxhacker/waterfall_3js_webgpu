@@ -465,7 +465,6 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
         return svg`<g transform="translate(${jackX(i)} 0)">
           <rect x="-31" y="4" width="62" height="54" rx="8" fill=${active ? ivory : selected ? color : '#0f283a'}
             stroke=${active ? honey : '#496478'} stroke-width="2"/>
-          <text y="29" text-anchor="middle" fill=${ink}>${rowNames[i]}</text>
           ${steps.map(s => {
             const h = i < 4 ? (setBit(p[`bits${i}`]!, s) ? 14 : 2) : 2 + p[`value${i}_${s}`]! * 0.13
             return svg`<rect x=${s * 3.3 - 26} y=${49 - h} width="2.5" height=${h}
@@ -493,6 +492,8 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
         const on = p[`on${i}`]!
         const color = on ? paint[i]! : '#b5b7ad'
         const lit = now.parts[i]!.some(hit => hit.at <= tick && hit.at + hit.length > tick)
+        const unplug = !!armed && jack === armed
+        const sign = unplug ? 'Unplug' : `${stations[i]}·${on ? (jack ? jacks[jack] : '—') : 'off'}`
         return svg`<g transform="translate(${depotX(i)} 158)">
           <path d="M-51 5H51V58H-51Z" fill=${color} stroke="#523e33" stroke-width="3"/>
           <path d="M-57 49H57V58H-57Z" fill="#754433" stroke="#513127" stroke-width="2"/>
@@ -501,7 +502,7 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
           <path d="M-47 -8H47" stroke="#fe995e" stroke-width="3"/>
           ${indices(8).map(n => svg`<path d="M${(n - 3.5) * 12} -8l${(n - 3.5) * 1.7} 14" stroke="#e76743" stroke-width="4"/>`)}
           <rect x="-46" y="13" width="92" height="32" rx="4" fill=${navy} stroke=${lit ? '#fff4a8' : '#714b37'} stroke-width="3"/>
-          <text text-anchor="middle" fill=${lit ? '#fff' : ivory} y="37" font-size="23">${stations[i]}·${on ? (jack ? jacks[jack] : '—') : 'off'}</text>
+          <text text-anchor="middle" fill=${lit ? '#fff' : ivory} y="37" font-size=${unplug ? 20 : 23}>${sign}</text>
           ${plug(0, -3, jack ? color : navy, lit)}
           ${
             armed || (p.tab === 1 && p.output === i)
@@ -529,12 +530,17 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
         )}
       </g>
     </svg>
-    ${lanes.map(
-      i => html`<button type="button" aria-pressed=${armed === i + 1}
-      aria-label="${armed === i + 1 ? 'Cancel cable from' : 'Select cable source'} ${rowNames[i]}"
-      title="${rowNames[i]} · ${armed === i + 1 ? 'cancel cable' : 'cable source'}" @click=${() => change({ row: i, tab: 0, cable: armed === i + 1 ? 0 : i + 1 })}
-      style="${overlay}left:${12.5 * i}%;top:0;width:12.5%;height:31%"></button>`,
-    )}
+    ${lanes.map(i => {
+      const active = armed === i + 1
+      const ink = active || (p.tab === 0 && p.row === i) ? navy : rowColor(i)
+      const label = `${active ? 'Cancel cable from' : 'Select cable source'} ${rowNames[i]} · ${i < 4 ? 'Trigger' : 'Value'}`
+      return html`<button type="button" aria-pressed=${active} aria-label=${label} title=${label}
+        @click=${() => change({ row: i, tab: 0, cable: armed === i + 1 ? 0 : i + 1 })}
+        style="${overlay}left:${12.5 * i}%;top:0;width:12.5%;height:31%;color:${ink}">
+        <span style="position:absolute;inset:22.5% 0 auto;transform:translateY(-50%);text-align:center;
+          font:bold clamp(13px,4.1cqi,25px)/1 system-ui">${rowNames[i]}</span>
+      </button>`
+    })}
     ${four.map(i => {
       const disconnect = p[`jack${i}`] === armed
       const action = armed

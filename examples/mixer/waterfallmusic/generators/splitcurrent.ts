@@ -70,7 +70,7 @@ const controls: Dial[] = [
     value: 1,
     choices: ['1/32', '1/16', '1/8', '1/4'],
   },
-  { key: 'transpose', label: 'Transpose', min: -24, max: 24, step: 1, value: 0, unit: ' st' },
+  { key: 'transpose', label: 'Global transpose', min: -24, max: 24, step: 1, value: 0, unit: ' st' },
   { key: 'gate', label: 'Gate', min: 5, max: 100, step: 1, value: 78, unit: '%' },
   { key: 'trim', label: 'Velocity trim', min: -48, max: 48, step: 1, value: 0 },
   field('shift', 'First slot offset', 0, maxShift, 0),
@@ -334,7 +334,12 @@ function face(state: Face) {
   const stage = p.stage === 1
   const same = p.caught === length && controls.every(({ key }) => p[key] === p['saved_' + key])
   const action = (shade: string) =>
-    keyStyle + 'background:' + shade + ';color:' + ink + ';border:1px solid #100b1b'
+    keyStyle +
+    'min-width:36px;min-height:36px;background:' +
+    shade +
+    ';color:' +
+    ink +
+    ';border:1px solid #100b1b'
   const select = (key: string, label: string, min: number, items: string[]) =>
     html`<select style=${selectStyle} aria-label=${label} title=${label}
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
@@ -415,14 +420,14 @@ function face(state: Face) {
         ? null
         : html`<div style=${strip + 'justify-content:space-around;font-size:11px;color:#ffe2cf'}>
       <span>− Rest</span><span>● Hit</span><span>! Accent</span><span>⌒ Tie</span><span>×2 Double</span>
-    </div>
+    </div>`
+    }
     <section aria-label="Transpose and velocity">
       <div style="color:#fff4d7;padding:7px 4px;font-weight:650;border-block:1px solid #77516e">
         Transpose &amp; velocity · ${auxiliary.filter(a => p[a.key + 'Div']).length} active
       </div>
-      ${auxiliary.map(stripEditor)}
-    </section>`
-    }
+      ${stage ? null : auxiliary.map(stripEditor)}
+    </section>
     <div style=${strip + 'justify-content:space-between;gap:7px'}>
       <div style=${strip}>
         <button type="button" title=${'Move back ' + (stage ? next : 1) + ' slots'} aria-label=${stage ? 'Previous phrase' : 'Shift back one slot'}
@@ -438,8 +443,8 @@ function face(state: Face) {
           title="Capture current setup"
           @click=${() => change(capture(p, length))}>${same ? 'Caught' : p.caught ? 'Replace' : 'Catch'}</button>
         <button type="button" style=${action(!p.caught || same ? '#887b92' : ivory)} ?disabled=${!p.caught || same}
-          title="Swap current and captured setups"
-          @click=${() => change(swap(p, length))}>Swap${p.caught ? ' · ' + p.caught : ''}</button>
+          title=${!p.caught ? 'No captured setup' : same ? 'Current setup matches the capture' : 'Swap current and captured setups'}
+          @click=${() => change(swap(p, length))}>Swap · ${!p.caught ? 'empty' : same ? 'same' : p.caught}</button>
       </div>
     </div>
   </div>`

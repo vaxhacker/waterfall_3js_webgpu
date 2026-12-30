@@ -262,9 +262,11 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
     tune(p['note' + i]! + (e.key === 'ArrowUp' ? 1 : -1))
   }
   const slot = cell % steps
-  const label = `Wheel ${name}, ${pitchName(note)}, ${events} of ${steps} steps`
+  const pitch = on ? pitchName(note) : 'Off'
+  const count = `${events} of ${steps}`
+  const label = `Wheel ${name}, ${pitch}, ${count} steps`
   return html`<div style="min-width:0;text-align:center">
-    <button type="button" aria-pressed=${selected} aria-label=${label} title=${label}
+    <button type="button" aria-pressed=${selected} aria-label=${label} title=${label} aria-keyshortcuts="ArrowUp ArrowDown"
       @pointerdown=${start} @pointermove=${drag} @keydown=${keyboard} @click=${() => change(next)}
       style="display:block;width:100%;background:none;padding:0;margin:0;border:0;box-shadow:none;
         border-radius:50%;touch-action:none;cursor:ns-resize;user-select:none">
@@ -291,16 +293,17 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
             ${now ? svg`<path d="M-7 -36 L0 -51 L7 -36Z" fill="#ff5e38" stroke="#fffadd" stroke-width="1.5"/>` : null}
           </g>`
         })}
-        <circle r="33" fill="#743d27" cy="2"/>
-        <circle r="32" fill=${selected ? color : '#fcdfa4'} stroke="#fffae6" stroke-width="1.8"/>
-        <circle r="29" fill=${hit ? '#134b50' : '#0b3039'}/>
+        <circle r="35" fill="#743d27" cy="2"/>
+        <circle r="35" fill=${selected ? color : '#fcdfa4'} stroke="#fffae6" stroke-width="1.8"/>
+        <circle r="32" fill=${hit ? '#134b50' : '#0b3039'}/>
         <g text-anchor="middle" fill=${color} font-family="Georgia,serif" font-weight="bold">
-          <path d="M-21 -16h11l-6 -2z M21 -16h-11l6 -2z" fill="#fae9ac"/>
-          <text y="-11" font-size="15">${name}</text>
-          <text y="8" fill="#fffdeb" font-size="22">${on ? pitchName(note) : 'Off'}</text>
-          <text y="22" font-family="system-ui" font-size="13">${events}∕${steps}</text>
+          <path d="M-21 -18h11l-6 -2z M21 -18h-11l6 -2z" fill="#fae9ac"/>
+          <text y="-13" font-size="16">${name}</text>
+          <text y="6" fill="#fffdeb" font-size=${pitch.length > 3 ? 18 : 22}>${pitch}</text>
+          <text y="21" font-family="system-ui" font-size="14" textLength=${count.length * 6.5}
+            lengthAdjust="spacingAndGlyphs">${count}</text>
         </g>
-        ${hit && state.double ? svg`<path d="M-5 34v10M5 34v10" stroke="#fff7a8" stroke-width="4"/>` : null}
+        ${hit && state.double ? svg`<path d="M-5 37v8M5 37v8" stroke="#fff7a8" stroke-width="4"/>` : null}
       </svg>
     </button>
     <div style="display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -342,6 +345,7 @@ function bank(state: Face, index: number) {
   const parameter = (d: Dial) => {
     const label = index === 8 ? d.label : d.label.slice(2)
     const k = d.key
+    const baseNote = k === 'note' + part && p['wander' + part]
     const cap = k === 'events' + part ? steps : k === 'rotate' + part ? steps - 1 : d.max
     const value = k === 'rotate' + part ? p[k]! % steps : Math.min(cap, p[k]!)
     const set = (e: Event) => {
@@ -371,12 +375,12 @@ function bank(state: Face, index: number) {
       ? pitchName(value)
       : (k === 'vary' + part ? '±' : '') + value + unit
     return html`<label style="display:grid;gap:3px;min-width:0">
-      <span style="${row};justify-content:space-between">${label}
+      <span style="${row};justify-content:space-between">${baseNote ? 'Base note' : label}
         <b style="color:${color}">${display}</b>
       </span>
       <input type="range" style="width:100%;min-width:0;height:28px;margin:0;accent-color:${color};cursor:pointer"
         min=${d.min} max=${cap} step="1" .value=${String(value)} ?disabled=${cap === d.min}
-        aria-label=${d.label} aria-valuetext=${display} @input=${set}>
+        aria-label=${baseNote ? letters[part] + ' Base note' : d.label} aria-valuetext=${display} @input=${set}>
     </label>`
   }
   const grid =
@@ -442,7 +446,7 @@ function face(state: Face) {
           (label, i) => html`<button
           style=${keyStyle(p.tab === i, color)} aria-pressed=${p.tab === i}
           @click=${() => change({ tab: i, store: 0 })}>
-          ${i < 2 ? letters[p.wheel!] + ' ' : ''}${label}
+          ${label}${i < 2 ? ' ' + letters[p.wheel!] : ''}
         </button>`,
         )}
       </div>

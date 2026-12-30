@@ -359,8 +359,8 @@ function rhythm(state: Face, time: number) {
     const voiceName = `Voice ${v} · ${tone}${muted ? ' · muted' : ''}`
     return html`<button aria-pressed=${active} title=${'Edit ' + voiceName}
       aria-label=${'Edit ' + voiceName} @click=${() => change({ voice: v })}
-      style=${`position:relative;display:flex;gap:3px;align-items:center;justify-content:space-evenly;
-        padding:1px;min-height:32px;height:32px;margin:auto 2px;border:1px solid ${active ? brass : '#48667c'};
+      style=${`position:relative;display:flex;flex-wrap:wrap;gap:0 3px;align-items:center;align-content:center;justify-content:space-evenly;
+        padding:1px;min-height:36px;height:36px;margin:auto 1px;border:1px solid ${active ? brass : '#48667c'};
         color:${active ? ink : color};font:bold clamp(11px,2.2cqw,14px) Georgia,serif;
         background:${active ? 'linear-gradient(#fff4c4,#e6ac5a)' : '#102337'};
         box-shadow:0 2px 2px #0009;${muted ? 'text-decoration:line-through' : ''}`}>
@@ -381,7 +381,7 @@ function rhythm(state: Face, time: number) {
         return html`<button aria-label=${title} title=${title} aria-pressed=${on} @click=${toggle}
           style="display:grid;place-items:center;position:relative;min-height:0;height:42px;padding:0;
             box-shadow:none;border:none;background:transparent">
-          <span style=${`display:grid;place-items:center;width:min(93%,30px);aspect-ratio:1;border-radius:50%;
+          <span style=${`display:grid;place-items:center;width:min(100% - 4px,30px);aspect-ratio:1;border-radius:50%;
             border:1px solid ${used ? '#091423' : '#637d8c'};font:bold clamp(10px,2cqw,13px) monospace;
             background:${on ? `linear-gradient(#fff8,transparent 48%,#0002),${color}` : '#122538'};
             color:${on ? '#091828' : used ? '#c5d7db' : '#8699a3'};
@@ -448,9 +448,15 @@ function face(state: Face) {
       ${select('root', 'Root', series(36, 71).map(noteName), 36)}
       ${select('shape', 'Chord', Object.keys(chords))}
       <div style=${field}>
-        <span style=${caption}>Steps ${p.page ? '9–16' : '1–8'}</span>
-        <button style=${darkKey} @click=${() => change({ page: 1 - p.page! })}>
-          ${p.page ? 'Show 1–8' : 'Show 9–16'}</button>
+        <span style=${caption}>Steps</span>
+        <div role="group" aria-label="Rhythm steps" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px">
+          ${['1–8', '9–16'].map(
+            (range, i) => html`<button aria-pressed=${p.page === i} aria-label=${'Show steps ' + range}
+              style="${p.page === i ? optionStyle : darkKey};padding-inline:1px"
+              aria-disabled=${p.page === i}
+              @click=${p.page === i ? undefined : () => change({ page: 1 - p.page! })}>${range}</button>`,
+          )}
+        </div>
       </div>
       <div style=${field}>
         <span style=${caption}>Pattern</span>
@@ -464,12 +470,13 @@ function face(state: Face) {
         </button>
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:clamp(35px,12cqw,78px) minmax(0,1fr);align-items:center;
+    <div style="display:grid;grid-template-columns:clamp(12px,min(12cqi,80cqi - 192px),78px) minmax(0,1fr);align-items:center;
       padding:5px 2px 5px 0;background:radial-gradient(ellipse at 25% 60%,#204764 0%,#0a1929 80%);
       border-block:2px solid #653824;box-shadow:inset 0 3px 9px #0008">
       ${pole(state)}
-      <div style="display:grid;position:relative;grid-template-columns:clamp(42px,11cqw,72px) repeat(8,minmax(0,1fr))">
-        <div style="position:absolute;inset:0 0 0 clamp(42px,11cqw,72px)">${ribbons(state)}</div>
+      <div style="display:grid;position:relative;--voice-width:clamp(34px,13.3cqi,72px);
+        grid-template-columns:var(--voice-width) repeat(8,minmax(0,1fr))">
+        <div style="position:absolute;inset:0 0 0 var(--voice-width)">${ribbons(state)}</div>
         ${rhythm(state, time)}
       </div>
     </div>

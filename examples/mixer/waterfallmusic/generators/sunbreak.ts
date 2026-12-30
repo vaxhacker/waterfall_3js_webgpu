@@ -499,10 +499,10 @@ const selectorStyle =
   'color:#fff2c9;background:#142d3b;padding:3px;border:1px solid #678a89;width:100%;font-weight:600'
 const noteText = (n: number) => keys[n % 12]! + (Math.floor(n / 12) - 1)
 
-function sign({ html, svg, tick, notes }: Face, vacant: number) {
+function sign({ html, svg, tick, notes }: Face, pinned: number, vacant: number) {
   const note = notes.find(n => n.at <= tick && tick < n.at + n.length)
   const lamp = Math.floor(Math.max(0, tick))
-  return html`<svg viewBox="0 0 570 105" width="100%" aria-hidden="true" style="display:block;background:#1e5159;border-radius:9px">
+  return html`<svg viewBox="0 0 570 105" width="100%" role="img" aria-label=${`Selection, ${pinned} pinned, ${vacant} free`} style="display:block;background:#1e5159;border-radius:9px">
     <path fill="#387a76" d="M0 79L72 41L106 56L142 50L302 77L384 40L412 47L489 21L570 49V105H0Z"/>
     <path fill="#f9ae73" d="M0 81L48 66L92 82L313 78L369 65L429 75L499 50L570 72V105H0Z"/>
     <path d="M0 90H570V105H0Z" fill="#162639"/>
@@ -519,15 +519,18 @@ function sign({ html, svg, tick, notes }: Face, vacant: number) {
       <path d="M-33 -23L-6 -8L0 -32L6 -9L30 -19L11 0L34 18L5 9L-1 36L-8 9L-31 22L-12 0Z" fill="#ffcc64" stroke="#fffac6" stroke-width="2"/>
       <circle r="12" fill="#ad3c48"/><circle r=${note ? 9 : 6} fill=${note ? '#fff' : '#ffb962'}/>
     </g>
-    <path d="M308 28H465V18L519 52L465 85V74H308Z" fill="#142536" stroke="#8afbdd" stroke-width="4"/>
-    <text x="397" y="59" fill="#b0ffe0" font-family="monospace" font-weight="bold" font-size="27" letter-spacing="1" text-anchor="middle">${vacant ? 'VACANCY' : 'FULL'}</text>
-    <g transform="translate(242 64)">
+    <g font-family="monospace" font-weight="bold" font-size="27" text-anchor="middle">
+      <rect x="340" y="12" width="169" height="76" rx="9" fill="#142536" stroke="#8afbdd" stroke-width="4"/>
+      <text x="425" y="43" fill=${gold}>${pinned} PINNED</text>
+      <text x="425" y="75" fill="#b0ffe0">${vacant} FREE</text>
+    </g>
+    <g transform="translate(213 64)">
       ${steps.slice(0, 5).map(
         i => svg`<rect x=${i * 24} y="2" width="21" height="29" rx="3" fill="#142536" stroke="#ffde9f" stroke-width="2"/>
       <text x=${10 + i * 24} y="24" text-anchor="middle" fill=${i === lamp % 5 ? '#fff' : '#ffb670'} font-size="19" font-family="sans-serif" font-weight="bold">${'MOTEL'[i]}</text>`,
       )}
     </g>
-    <g transform="translate(531 20)" fill="#122d38">
+    <g transform="translate(546 20)" fill="#122d38">
       <path d="M8 77Q19 40 0 1Q9 38 -3 77Z"/>
       ${[-74, -38, 9, 54, 110, 165].map(deg => svg`<path transform=${`rotate(${deg})`} d="M0 0Q24 -13 39 8L24 4L26 7L17 3L18 6Z"/>`)}
     </g>
@@ -977,11 +980,11 @@ function face(state: Face) {
     change({ ...transaction(p, values), line: 0, page: 1, tool: 0 })
   }
   return html`<div style=${panel + `padding:7px;background:linear-gradient(125deg,#214650,#112536 70%);color:${cream};border:2px solid #78ada2;box-shadow:inset 0 0 0 2px #0c1725;border-radius:12px;font:12px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums`}>
-    ${sign(state, vacant)}
+    ${sign(state, selection.length - vacant, vacant)}
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
       ${layers.map(
-        i => html`<button type="button" aria-pressed=${i === layer} aria-label=${`Edit layer ${i + 1}, ${modes[p['mode' + i]!]}`}
-        style=${toggleStyle(i === layer) + ';display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;padding:4px 1px'}
+        i => html`<button type="button" aria-pressed=${i === layer} aria-label=${`Edit layer ${i + 1}, ${modes[p['mode' + i]!]}, ${p['on' + i] ? 'enabled' : 'muted'}`}
+        style=${toggleStyle(i === layer) + ';display:grid;place-items:center;gap:3px;padding:4px 1px;min-height:46px;font-size:clamp(11px,4cqi,12px)'}
         @click=${() => selectLayer(i)}>
         <span style=${`display:inline-grid;place-items:center;background:#10232f;border-radius:50%;width:17px;height:17px;color:${p['on' + i] ? gold : '#99a3a5'};box-shadow:0 0 0 1px ${p['on' + i] ? gold : '#839a99'}`}>${i + 1}</span>
         ${p['mode' + i] === 4 ? 'C&R' : modes[p['mode' + i]!]}</button>`,
@@ -1012,7 +1015,7 @@ function face(state: Face) {
     </div>
     ${sunrise(state, ed)}
     <div style=${row}>
-      <strong style="margin-right:auto">${group} · ${vacant} free</strong>
+      <strong style="margin-right:auto">${group}</strong>
       <button type="button" style=${toggleStyle(false)} @click=${() => change({ first: 0, last: count - 1 })}>All</button>
       ${
         derived

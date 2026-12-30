@@ -334,7 +334,7 @@ function editor({ html, patch: p, change }: Face) {
     const set = (e: Event) => update(key, Number((e.currentTarget as HTMLInputElement).value))
     const title = name + ' ' + label
     return html`<label style="display:grid;gap:2px;min-width:0">
-      <span style="display:flex;gap:3px;justify-content:space-between;align-items:baseline">
+      <span style="display:flex;flex-wrap:wrap;gap:0 3px;justify-content:space-between;align-items:baseline">
         ${label}${options ? null : html`<b style="color:${color}">${text}</b>`}
       </span>
       ${
@@ -367,8 +367,8 @@ function editor({ html, patch: p, change }: Face) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(96px,22%)),1fr));gap:6px 12px;align-items:end">
       ${field('ratio', 'Period', ratios.map(multiplier))}
       ${field('shift', 'Shift')}
-      ${field('more', 'More')}
-      ${field('less', 'Less')}
+      ${field('more', 'Extra hits')}
+      ${field('less', 'Skip chance')}
       ${
         i <= 2
           ? html`
@@ -459,9 +459,8 @@ export function face(state: Face) {
     color:${ivory};background:#152a34;border:2px solid #6c8991;border-radius:11px;padding:3px;--accent:#ffb57f">
     <div style="background:linear-gradient(#e14e49,#a82234);border-radius:6px 6px 0 0;
       display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:space-between;padding:3px 7px;text-shadow:0 2px #851630">
-      <span style="font:italic bold 18px Georgia,serif">✦ Soda Shop</span>
+      <span style="font:italic bold 18px Georgia,serif">${slot ? 'Snapshot ' + slot : 'Live'}</span>
       <b title="Master division and ratio">${label}</b>
-      <b>${slot ? 'Snap ' + slot : 'Live'}</b>
     </div>
     <div style=${checkers}></div>
     <div style="${four};padding:6px 2px;background:linear-gradient(#17343a,#066361)">
@@ -475,7 +474,7 @@ export function face(state: Face) {
         }
         return html`<button aria-label="Edit tap ${i} · ${name}" aria-pressed=${selected}
           @click=${() => change({ tap: i })} style="${keycap(color, selected)};padding:3px 0;
-            border-radius:12px 12px 5px 5px;box-shadow:${selected ? '0 0 0 2px white,inset 0 2px 5px #1006' : '0 2px #13252b'};
+            border-radius:12px 12px 5px 5px;box-shadow:${selected ? '0 0 0 2px white,inset 0 0 0 2px #142d36' : '0 2px #13252b'};
             background:linear-gradient(125deg,#ffffff70,transparent 37%),${color};font-size:clamp(11px,2.6cqi,14px)">
           <span style="display:block;letter-spacing:.02em">${name}</span>
           <svg aria-hidden="true" viewBox="0 0 100 100"
@@ -516,7 +515,7 @@ export const generator: Generator = {
   id: 'springheads',
   title: 'Springhead Quartet',
   accent: '#79e6ce',
-  help: 'Pick a fountain to edit its drum pulses. Shift delays by a share of the master pulse. More adds halfway hits and Less drops hits. Store saves all four taps. Auto draws from the snapshots by weight.',
+  help: 'Pick a fountain to edit its drum pulses. Shift delays by a share of the master pulse. Extra hits adds midpoint pulses. Skip chance drops hits. Store saves all four taps. Auto draws from the snapshots by weight.',
   dials,
   generate,
   face,

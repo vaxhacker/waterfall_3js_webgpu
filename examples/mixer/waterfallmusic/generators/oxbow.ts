@@ -362,7 +362,7 @@ function sourceEditor({ html, patch: p, change }: Face, now: OxbowFrame) {
                   background:${color};border-top:1px solid #fff8;border-bottom:2px solid #0006;
                   border-radius:2px;box-shadow:0 0 7px ${color}85"></div>
               </div>
-              <b style="display:block;margin-top:4px;font:700 clamp(10px,2.5cqi,13px) monospace;color:${color}">${note}</b>
+              <b style="display:block;margin-top:4px;font:700 clamp(11px,2.5cqi,13px) monospace;color:${color}">${note}</b>
             </div>`
         })}
       </div>
@@ -400,8 +400,8 @@ function weights({ html, patch: p, change }: Face, now: OxbowFrame) {
 
 function taps({ html, patch: p, change }: Face) {
   const active = heads.filter(h => p[`rate${h}`]).length
-  const pick = (key: string, label: string, items: string[], offset: number) => html`
-    <select aria-label=${label} style=${selectStyle}
+  const pick = (key: string, label: string, items: string[], offset: number, on = false) => html`
+    <select aria-label=${label} style=${selectStyle + (on ? `;color:${mint};border-color:${mint};background:#153631` : '')}
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
       ${items.map((option, i) => html`<option value=${i + offset} ?selected=${p[key] === i + offset}>${option}</option>`)}
     </select>`
@@ -410,12 +410,12 @@ function taps({ html, patch: p, change }: Face) {
       <div style="line-height:34px;color:${cream}">
         <span style=${caption}>Extra taps</span> · ${active} of 3 on
       </div>
-      <div style="display:grid;grid-template-columns:16px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:5px 3px;align-items:center;padding-bottom:6px">
+      <div style="display:grid;grid-template-columns:20px minmax(0,1.5fr) minmax(0,.9fr) minmax(0,1fr);gap:5px 4px;align-items:center;padding-bottom:6px">
         <span></span><b>Spacing</b><b>Cell</b><b>Octave</b>
         ${heads.map(
           h => html`
-          <b style="color:${p[`rate${h}`] ? mint : cream}">${h}</b>
-          ${pick(`rate${h}`, `Tap ${h} spacing`, repeatNames, 0)}
+          <b style="text-align:center;line-height:20px;border-radius:50%;color:${p[`rate${h}`] ? ink : cream};background:${p[`rate${h}`] ? mint : '#3c302c'}">${h}</b>
+          ${pick(`rate${h}`, `Tap ${h} spacing`, repeatNames, 0, !!p[`rate${h}`])}
           ${pick(
             `tap${h}`,
             `Tap ${h} cell`,
