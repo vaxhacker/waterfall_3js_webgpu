@@ -1,6 +1,6 @@
 import { Buildings, builtSpace } from '@waterfallsim/studio/scene/built-space'
 import { logger } from '@waterfallsim/studio/scene/event-log'
-import { takeTerrainWorker } from '@waterfallsim/studio/graphics/first-device'
+import { startWorker, takeTerrainWorker } from '@waterfallsim/studio/graphics/first-device'
 import { materializeFrame } from '@waterfallsim/studio/scene/frames'
 import { landscapeBank } from '@waterfallsim/studio/scene/macros'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -8,6 +8,8 @@ import { Terrain } from '@waterfallsim/studio/scene/terrain'
 import { fieldKey, fieldScans, hasScans, loadScans } from '@waterfallsim/studio/graphics/field'
 import { landSettings } from '@waterfallsim/studio/graphics/lake-cliff'
 import { buildingsAgain, type LandscapeData } from '@waterfallsim/studio/graphics/preparation'
+
+export { startWorker }
 
 interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
@@ -44,19 +46,6 @@ function scansLoaded() {
         resolve(loaded)
       })
   })
-}
-
-/** Another thread that runs prepare-worker.ts, where the page allows one. */
-export function startWorker() {
-  if (typeof Worker === 'undefined') return
-  const text = document.getElementById('terrain-code')?.textContent
-  const own = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
-  const url = own || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
-  try {
-    return url ? new Worker(url) : undefined
-  } finally {
-    if (own) URL.revokeObjectURL(own)
-  }
 }
 
 /** A sequential worker keeps the vertex scratch buffer hot. Requests from

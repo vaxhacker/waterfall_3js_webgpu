@@ -819,6 +819,27 @@ test('listing named passes needs no shader and reading a warmed pass never recom
   assert.equal(plan.now().groveShadow, grove)
 })
 
+test('the first water pipeline starts before the scenery shaders are assembled', async () => {
+  const device = deviceForAudit()
+  const work = []
+  const compile = device.createRenderPipelineAsync
+  device.createShaderModule = spec => {
+    if (spec.code.includes('fn rockFS(')) work.push('rocks')
+    if (spec.code.includes('fn prepareRays(')) work.push('rays')
+    return spec
+  }
+  device.createRenderPipelineAsync = spec => {
+    if (spec.fragment.entryPoint === 'fallsFS') work.push('falls')
+    return compile(spec)
+  }
+  const plan = m.pipelinePlan(device, 'bgra8unorm')
+  assert.deepEqual(work, [])
+  const passes = await plan.prepare()
+  assert.deepEqual(work, ['falls', 'rocks'])
+  assert.equal(passes.rayGrid, passes.rayGrid)
+  assert.deepEqual(work, ['falls', 'rocks', 'rays'])
+})
+
 test('parallel opening awaits every pass before exposing a reusable renderer and keeps optional effects cold', async () => {
   const device = deviceForAudit()
   const create = device.createRenderPipeline

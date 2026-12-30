@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { basename } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -17,6 +18,28 @@ const pcm = { format: 'pcm', settings: { bits: 16, curve: 'None', depth: 0, auto
 function encode(format, blocks = original, signal = new AbortController().signal) {
   return encodeTake(96000, blocks, format, signal, () => {})
 }
+
+test('the hosted exporter loads the encoder only for MP3 and standalone keeps it embedded', async () => {
+  const { metafile, outputFiles: hosted } = await build({
+    entryPoints: ['src/sim/audio-export.ts'], bundle: true, splitting: true, write: false,
+    outdir: 'dist', format: 'esm', metafile: true,
+  })
+  const main = metafile.outputs['dist/audio-export.js']
+  const encoder = main.imports.find(item => item.kind === 'dynamic-import')
+  assert.ok(encoder)
+  const includesLame = file => Object.keys(file.inputs).some(name => name.includes('@breezystack/lamejs/'))
+  assert.equal(includesLame(main), false)
+  assert.equal(includesLame(metafile.outputs[encoder.path]), true)
+  assert.equal(outputFiles.length, 1)
+  assert.match(outputFiles[0].text, /Mp3Encoder/)
+
+  // Load only the main file. Its relative encoder URL cannot resolve offline.
+  const entry = hosted.find(file => basename(file.path) === 'audio-export.js')
+  const site = await import('data:text/javascript;base64,' + Buffer.from(entry.contents).toString('base64'))
+  const save = format => site.encodeTake(96000, original, format, new AbortController().signal, () => {})
+  await assert.rejects(save({ format: 'mp3', kbps: 192 }), /still available for WAV/)
+  assert.equal((await save(raw)).file.type, 'audio/wav')
+})
 
 test('raw stereo WAV preserves float headroom, native rate, channel order and the exact final frame', async () => {
   const { file, summary } = await encode(raw)

@@ -325,6 +325,22 @@ Replay improved in this pair. The first opening was slower, and two later hold f
 
 ## Startup and previews
 
+### Opening the waterfall on desktop
+
+The hosted page fetches the first texture atlas while the app loads. The renderer uses that same response. The first water pipeline can compile while the page assembles the scenery shaders. The app also walks the effects rack once to recover older settings, shares the Explorer path index and waits for the moving preview before downloading instrument editors. Only MP3 export needs the encoder download. The standalone file still embeds it.
+
+These are medians from five interleaved pairs of builds against 1.26.1 (`cb3a7af96b`). Each run used a fresh Chrome profile and graphics cache, then revisited the same page. The [startup test](../tests/startup-transfer.mjs) served compressed files at 24 Mbit/s with 45 ms latency. Headless Chrome 154 ran at 1280 × 720 on an RTX 4090 with four shared logical CPUs.
+
+| Milestone | First visit before | First visit after | Return before | Return after |
+| --- | ---: | ---: | ---: | ---: |
+| First contentful paint | 248 ms | 320 ms | 2,192 ms | 2,356 ms |
+| First preview frame finished | 3,286 ms | 3,193 ms | 3,789 ms | 3,465 ms |
+| First full frame finished | 10,463 ms | 10,222 ms | 4,980 ms | 4,369 ms |
+| Loading screen hidden | 10,964 ms | 10,657 ms | 5,369 ms | 4,763 ms |
+| Longest main thread task | 763 ms | 576 ms | 575 ms | 392 ms |
+
+The loading artwork painted later at the median. The full waterfall appeared sooner in three of five first visits and all five return visits. First visits varied more than the median change, with shader compilation still taking most of the time.
+
 ### A desktop start after preview 36
 
 Compiling shaders takes most of a first visit. The page now loads its [shaders in a file of their own](../src/first-pipelines.ts) and starts compiling when the graphics device is ready, before the app arrives. Each pipeline gets a [module with only the code it uses](../src/gpu/shader-source.ts), and the opening scene's own effects compile beside the shared passes. Before this the first frame built six pipelines one after another. Scene copies, tour copies and search indexes are [built when first read](../src/sim/once.ts). The [instrument editors](../src/ui/instrument-studios.ts), about a quarter of the app, load behind the opening.

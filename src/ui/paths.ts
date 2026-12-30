@@ -1,3 +1,4 @@
+import { once } from '@waterfallsim/studio/scene/once'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { mixerPath } from '@waterfallsim/studio/ui/mixer-address'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -7,10 +8,15 @@ import type { Field } from '@waterfallsim/studio/ui/fields'
 import { appLocation } from '@waterfallsim/studio/ui/setting-paths'
 import { otherLocations, settingLocations } from '@waterfallsim/studio/ui/setting-locations'
 
-const index = new Map<string, string>()
-for (const [path, keys] of Object.entries(settingLocations)) {
-  for (const key of keys.split(' ')) index.set(key, path)
-}
+const index = once(() => {
+  const locations = new Map<string, string>()
+  for (const [path, keys] of Object.entries(settingLocations)) {
+    for (const key of keys.split(' ')) locations.set(key, path)
+  }
+  return locations
+})
+export const generatedPath = (key: string) => index().get(key)
+
 // Give controls with several homes a single memorable route. Describe
 // prerequisites for controls available only with a particular material.
 const primary: Partial<Record<Field, string>> = {
@@ -20,16 +26,16 @@ const primary: Partial<Record<Field, string>> = {
   warp: 'World › Vortex',
 }
 /** A folder of the scene in Explorer has a control for it. An app can own it as well. */
-export const inExplorer = (key: Field) => /^(Fluid|World|Motion|Render)\b/.test(index.get(key) ?? '')
+export const inExplorer = (key: Field) => /^(Fluid|World|Motion|Render)\b/.test(generatedPath(key) ?? '')
 export function pathFor(key: Field, scene?: Settings) {
   const app = instrumentFor(key, scene)
   if (app) return appLocation(app)
   const effect = sendFor(key)
   if (effect === 'reveal') return 'A/B › Second scene'
-  if (effect) return index.get(effect) ?? 'Render'
+  if (effect) return generatedPath(effect) ?? 'Render'
   const audio = mixerPath(key)
   if (audio) return audio
-  return primary[key] ?? index.get(key)?.replace('Color › Zones', 'Color › Materials') ?? 'Explorer'
+  return primary[key] ?? generatedPath(key)?.replace('Color › Zones', 'Color › Materials') ?? 'Explorer'
 }
 
 const windows = ['Input', 'Mixer', 'Color', 'Macros', 'Apps']
@@ -76,7 +82,7 @@ export function inspectorGroup(path: string) {
 // Search all visible homes but keep one stable breadcrumb for pins and results.
 export function searchPaths(key: Field) {
   if (instrumentFor(key)) return [pathFor(key)]
-  const first = sendFor(key) ? undefined : index.get(key)?.replace('Color › Zones', 'Color › Materials')
+  const first = sendFor(key) ? undefined : generatedPath(key)?.replace('Color › Zones', 'Color › Materials')
   const home = pathFor(key)
   // Some apps include an existing lamp or scene setting for context.
   // Searching by app name lists only the controls it actually owns.

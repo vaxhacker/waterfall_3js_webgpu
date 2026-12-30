@@ -215,6 +215,13 @@ export async function transferTest(root = 'dist', mbps = 24) {
       // download itself, after all the application code has arrived.
       const mesh = data.resources.find(([name]) => name.endsWith('.bin'))
       assert.ok(mesh && mesh[1] < data.app, 'Preload the landscape before the app starts')
+      const atlas = data.resources.filter(([name]) => name.startsWith('start-') && name.endsWith('.webp'))
+      assert.equal(atlas.length, 1, 'The renderer must consume the one early texture request')
+      assert.ok(atlas[0][1] < data.app, 'Start the texture download before the app starts')
+      assert.equal(requests.filter(({ path }) => starter(path)).length, visit === 'cold' ? 1 : 0)
+      const studios = data.resources.find(([name]) => name.startsWith('instrument-studios-'))
+      if (studios) assert.ok(data.previews?.[0]?.done <= studios[1], 'Leave the first picture ahead of editor warmup')
+      assert.ok(!requests.some(({ path }) => path.includes('mp3-export-')), 'Start without the MP3 encoder')
       assert.ok(!requests.some(({ path }) => path.startsWith('/assets/field-stage-')))
       assert.equal(terrainRequests.length, visit === 'cold' ? 1 : 0)
       assert.equal(requests.filter((r) => r.path.endsWith('.bin')).length, visit === 'cold' ? 1 : 0)

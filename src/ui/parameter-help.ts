@@ -1,3 +1,4 @@
+import { once } from '@waterfallsim/studio/scene/once'
 import { readBank } from '@waterfallsim/studio/scene/router-bank'
 import { lipName } from '@waterfallsim/studio/scene/lip-plan'
 import { readDeer } from '@waterfallsim/studio/scene/placed-deer'
@@ -13,18 +14,25 @@ import { settingLocations } from '@waterfallsim/studio/ui/setting-locations'
 
 // Make closed sections searchable by eye. Use their own controls as examples
 // without mounting hidden sliders or reading layout on pointer movement.
-const groups = new Map<string, string>()
-const details = new Map<string, string>()
-const list = new Intl.ListFormat('en')
-for (const [path, fields] of Object.entries(settingLocations)) {
-  const parts = path.split(' › ')
-  if (parts.length < 2) continue
-  const names = fields.split(' ').filter(isField).slice(0, 3).map(settingLabel)
-  if (!names.length) continue
-  const index = parts.length === 2 ? groups : details
-  const title = parts.at(-1)
-  if (title) index.set(title, 'Includes ' + list.format(names) + '.')
-}
+const examples = once(() => {
+  const groups = new Map<string, string>()
+  const details = new Map<string, string>()
+  const list = new Intl.ListFormat('en')
+  for (const [path, fields] of Object.entries(settingLocations)) {
+    const parts = path.split(' › ')
+    if (parts.length < 2) continue
+    const names: string[] = []
+    for (const key of fields.split(' ')) {
+      if (isField(key)) names.push(settingLabel(key))
+      if (names.length === 3) break
+    }
+    if (!names.length) continue
+    const index = parts.length === 2 ? groups : details
+    const title = parts.at(-1)
+    if (title) index.set(title, 'Includes ' + list.format(names) + '.')
+  }
+  return { group: groups, details }
+})
 
 // Some sections have no direct fields, or need a prerequisite or an
 // explanation of which signal they affect more than a list of controls.
@@ -128,7 +136,7 @@ const detailNotes: Record<string, string> = {
 
 export function sectionHint(title: string, kind: 'group' | 'details') {
   const notes = kind === 'group' ? groupNotes : detailNotes
-  return Object.hasOwn(notes, title) ? notes[title] : (kind === 'group' ? groups : details).get(title)
+  return Object.hasOwn(notes, title) ? notes[title] : examples()[kind].get(title)
 }
 
 function rockCount(text: unknown) {

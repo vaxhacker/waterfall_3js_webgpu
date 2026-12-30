@@ -11,7 +11,7 @@ import { mixerOwners } from '@waterfallsim/studio/scene/mixer'
 import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { lockGroups } from '@waterfallsim/studio/scene/random'
 import { demoKeys } from '@waterfallsim/studio/scene/post-programs'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { settingNames, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // Only these groups are independent of the channel rack and its source
 // editors. Keep the rest, including scene triggers (forge, wheel, wildlife),
@@ -26,7 +26,7 @@ const visual = new Set<keyof Settings>([
   ...demoKeys,
   'lfoClock',
 ])
-const inputs = (Object.keys(defaults) as (keyof Settings)[]).filter(key => !visual.has(key))
+const inputs = settingNames.filter(key => !visual.has(key))
 
 // Only narrow a sample for fields owned exclusively by one strip.
 // Solo switches, shared transport, pitch and scene sensors affect peers.

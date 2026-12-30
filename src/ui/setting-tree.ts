@@ -2,10 +2,10 @@ import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
 import { channelIds, trackName } from '@waterfallsim/studio/scene/insert-design'
 import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { macroLabel, unassignedMacro } from '@waterfallsim/studio/scene/macros'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { settingNames, type Settings } from '@waterfallsim/studio/scene/settings'
 import { isField } from '@waterfallsim/studio/ui/catalog'
 import type { Field } from '@waterfallsim/studio/ui/fields'
-import { pathFor } from '@waterfallsim/studio/ui/paths'
+import { generatedPath, pathFor } from '@waterfallsim/studio/ui/paths'
 import { missingInsert, stripEffects } from '@waterfallsim/studio/ui/setting-availability'
 import { otherLocations, settingLocations } from '@waterfallsim/studio/ui/setting-locations'
 import type { TreeNode } from '@waterfallsim/studio/ui/tree-view'
@@ -38,14 +38,11 @@ const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Mixer', 'Input', 
 const rank = (top: string | undefined) => (top && order.includes(top) ? order.indexOf(top) : order.length)
 const within = (path: string, folder: string) => path === folder || path.startsWith(folder + separator)
 
-const generated = new Map<string, string>()
-for (const [path, keys] of Object.entries(settingLocations)) for (const key of keys.split(' ')) generated.set(key, path)
-
 /** The full path of a setting. The generated location goes deeper than the
  * breadcrumb. When the two name different windows, the breadcrumb wins. */
 export function placeOf(key: Field) {
   const path = pathFor(key)
-  const exact = generated.get(key)
+  const exact = generatedPath(key)
   return exact && within(exact, path) ? exact : path
 }
 
@@ -66,7 +63,7 @@ interface Draft {
 function draft(): Draft {
   const root: Draft = { id: '', label: '', fields: [], children: new Map() }
   const homes = new Map<string, Field[]>()
-  for (const key of Object.keys(defaults)) {
+  for (const key of settingNames) {
     if (!isField(key) || legacyControlKey(key)) continue
     const path = placeOf(key)
     const list = homes.get(path)
@@ -92,17 +89,23 @@ function draft(): Draft {
   return root
 }
 
-// A folder can also show a few settings that live somewhere else, such as
-// the liquid, which belongs to an app.
-const guests = new Map<string, Field[]>()
-function invite(key: string, path: string) {
-  if (!isField(key) || legacyControlKey(key) || placeOf(key) === path) return
-  const list = guests.get(path)
-  if (list) list.push(key)
-  else guests.set(path, [key])
+// Scene folders can borrow controls, such as the liquid, from an app.
+// Skip unrelated paths before expanding long lists like the mixer’s.
+function guestsFor(root: string) {
+  const guests = new Map<string, Field[]>()
+  function invite(key: string, path: string) {
+    if (!isField(key) || legacyControlKey(key) || placeOf(key) === path) return
+    const list = guests.get(path)
+    if (list) list.push(key)
+    else guests.set(path, [key])
+  }
+  for (const [path, keys] of Object.entries(settingLocations)) {
+    if (within(path, root)) for (const key of keys.split(' ')) invite(key, path)
+  }
+  for (const [key, paths] of Object.entries(otherLocations))
+    for (const path of paths) if (within(path, root)) invite(key, path)
+  return guests
 }
-for (const [path, keys] of Object.entries(settingLocations)) for (const key of keys.split(' ')) invite(key, path)
-for (const [key, paths] of Object.entries(otherLocations)) for (const path of paths) invite(key, path)
 
 /** Settings in the order of their controls, as far as it is known. */
 function inOrder(path: string, fields: readonly Field[]) {
@@ -122,7 +125,7 @@ const unique = (keys: readonly Field[]) => [...new Set(keys)]
 const allNamed = (folder: SettingFolder): readonly Field[] => [...folder.named, ...folder.children.flatMap(allNamed)]
 
 /** A section inside a scene folder. On its own it is a list of settings. */
-function inner<P extends string>(id: string, label: string, found: Draft | undefined): SettingFolder<P> {
+function inner<P extends string>(id: string, label: string, found: Draft | undefined, guests: ReadonlyMap<string, Field[]>): SettingFolder<P> {
   const named = inOrder(id, unique([...(found?.fields ?? []), ...(guests.get(id) ?? [])]))
   // A section can consist of nothing but guests.
   const start = id + separator
@@ -131,7 +134,7 @@ function inner<P extends string>(id: string, label: string, found: Draft | undef
     const [name] = path.startsWith(start) ? path.slice(start.length).split(separator) : []
     if (name) labels.add(name)
   }
-  const children = [...labels].map((name) => inner<P>(start + name, name, found?.children.get(name)))
+  const children = [...labels].map((name) => inner<P>(start + name, name, found?.children.get(name), guests))
   const folder = { id, label, fields: named, named, pieces: [], children, filled: !!named.length, inner: true }
   return { ...folder, count: unique(allNamed(folder)).length }
 }
@@ -139,9 +142,10 @@ function inner<P extends string>(id: string, label: string, found: Draft | undef
 /** A place of the scene keeps its folders and the controls drawn there.
  * Sections inside a folder are folders of the tree as well. */
 function scenePlace<P extends string>(item: Draft, pieces: readonly FolderPlace<P>[]): SettingFolder<P> {
+  const guests = guestsFor(item.id)
   const titled = pieces.filter(({ folder }) => folder)
   const children = titled.map((piece): SettingFolder<P> => {
-    const folder = inner<P>(item.id + separator + piece.folder, piece.folder, item.children.get(piece.folder))
+    const folder = inner<P>(item.id + separator + piece.folder, piece.folder, item.children.get(piece.folder), guests)
     return { ...folder, fields: [], pieces: [piece], filled: true, inner: false }
   })
   // A breadcrumb such as “Fluid › Kool-Aid” names a condition, not a folder.
