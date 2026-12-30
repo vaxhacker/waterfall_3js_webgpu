@@ -255,9 +255,11 @@ export class MusicTransport extends EventTarget {
   private ticket = 0
   private closed = false
   readonly midi: MidiOutput
-  private readonly tracksChanged = () => {
-    for (const n of this.midi.describe().armed)
-      if (!this.project.tracks.midi.includes(n)) this.midi.arm(n, false)
+  // A file can change the score but never the output grants of this desk.
+  // Only a deliberate deletion revokes the grant for a recycled channel.
+  private readonly trackRemoved = (event: Event) => {
+    const n = (event as CustomEvent<number>).detail
+    if (this.midi.describe().armed.includes(n)) this.midi.arm(n, false)
   }
   private clock?: MidiClock
   private timer: number | undefined
@@ -327,7 +329,7 @@ export class MusicTransport extends EventTarget {
     project.sequence.addEventListener('generator-recall', this.recallEdited)
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
-    project.addEventListener('tracks', this.tracksChanged)
+    project.addEventListener('midi-track-removed', this.trackRemoved)
   }
   get playing() {
     return this.state === 'playing'
@@ -553,7 +555,7 @@ export class MusicTransport extends EventTarget {
     this.project.sequence.removeEventListener('generator-recall', this.recallEdited)
     this.project.sampler.removeEventListener('change', this.invalidateNotes)
     this.project.removeEventListener('change', this.edited)
-    this.project.removeEventListener('tracks', this.tracksChanged)
+    this.project.removeEventListener('midi-track-removed', this.trackRemoved)
   }
 }
 

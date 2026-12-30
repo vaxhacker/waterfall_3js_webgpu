@@ -279,6 +279,7 @@ export class MusicProject extends EventTarget {
       this.destinations[n - 1] = 'off'
       this.clearInputUndo()
       this.restoreTracks({ midi: this.layout.midi.filter(id => id !== n), audio: this.layout.audio })
+      this.dispatchEvent(new CustomEvent('midi-track-removed', { detail: n }))
     })
   }
   removeAudioTrack(bus: Bus) {

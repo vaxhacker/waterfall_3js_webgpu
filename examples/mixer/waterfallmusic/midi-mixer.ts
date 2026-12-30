@@ -520,12 +520,14 @@ export class MidiChannelMixer extends SequencePanel {
       </details>`
           : nothing
       }
-      ${this.output && this.channels.length ? this.sends(this.output) : nothing}
+      ${this.output ? this.sends(this.output) : nothing}
     </article>`
   }
   private sends(out: MidiOutput) {
     const ports = out.ports()
     const { armed, connected } = out.describe()
+    // Keep earlier port grants visible even when the loaded song has fewer tracks.
+    const sends = channelNumbers.filter(n => this.channels.includes(n) || armed.includes(n))
     const selected = ports.findIndex(p => p.id === out.selected)
     return html`<div class="output">
       <strong>MIDI OUT <span>${out.error || (out.pending ? 'Connecting…' : connected ? (armed.length ? 'CH ' + armed.map(n => digits(n)).join(' · ') : 'Select channels') : 'Off')}</span></strong>
@@ -537,7 +539,7 @@ export class MidiChannelMixer extends SequencePanel {
       ${
         connected
           ? html`<p>Choose channels to send notes, program and CC 7, 10 and 11 during playback. Use a dedicated output. Stop clears its queued messages.</p>
-      <div class="sends" role="group" aria-label="MIDI sends">${this.channels.map(n => toggleButton({ text: digits(n), label: 'Send MIDI channel ' + n, pressed: armed.includes(n) }, () => out.arm(n, !armed.includes(n))))}</div>`
+      <div class="sends" role="group" aria-label="MIDI sends">${sends.map(n => toggleButton({ text: digits(n), label: 'Send MIDI channel ' + n, pressed: armed.includes(n) }, () => out.arm(n, !armed.includes(n))))}</div>`
           : null
       }
     </div>`

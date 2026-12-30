@@ -25,6 +25,13 @@ header {
   min-width: 0;
   align-items: end;
 }
+.track-controls {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font: 600 12px monospace;
+}
+.track-controls button { min-width: 32px; min-height: 32px; font: 700 16px monospace; }
 .source-filter {
   display: flex;
   align-items: center;
