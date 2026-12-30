@@ -180,10 +180,9 @@ export function generate(state: GeneratorState, length: number, input?: readonly
   // A MIDI release names only the pitch. End a held note before it repeats.
   const held = new Map<number, Hit>()
   for (const hit of [...hits].sort((a, b) => a.at - b.at)) {
-    const key = (hit.channelOverride ?? 0) * 128 + hit.note
-    const last = held.get(key)
+    const last = held.get(hit.note)
     if (last && last.at < hit.at) last.length = Math.min(last.length, hit.at - last.at)
-    held.set(key, hit)
+    held.set(hit.note, hit)
   }
   return hits
 }

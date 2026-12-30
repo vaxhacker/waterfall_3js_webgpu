@@ -132,14 +132,6 @@ export function mount(id: Id) {
         ),
       )
       const dials = panelDials(spec, !!this.editor)
-      const noteMenu =
-        this.editor && spec.midi && (!mod || patch.noteSource)
-          ? html`<label style="display:flex;gap:6px;align-items:center">Notes
-        <select aria-label="Sequence input" @change=${(e: Event) => this.edit({ channel: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${mod ? null : html`<option value="0" .selected=${!slot.channel}>Internal</option>`}
-          ${Array.from({ length: 16 }, (_, i) => html`<option value=${i + 1} .selected=${(slot.channel || (mod ? 1 : 0)) === i + 1}>CH ${i + 1}</option>`)}
-        </select></label>`
-          : null
       const wiring = { id, settings: this.settings }
       const sockets = (key: string) => {
         const dial = spec.dials.find(d => d.key === key)
@@ -151,7 +143,7 @@ export function mount(id: Id) {
         <select aria-label="Input strip" @change=${(e: Event) => this.edit({ source: (e.currentTarget as HTMLSelectElement).value as Slot['source'] })}>
          ${sources.map(s => html`<option .selected=${s === slot.source}>${s}</option>`)}
         </select></label>`
-          : noteMenu
+          : null
       const outlets = spec.modulate
         ? html`<div class="sockets">${slot.destinations.map((name, i) => {
             const to = destinations.get(name)

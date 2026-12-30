@@ -6,7 +6,6 @@ export interface Hit {
   /** Optional private pad choice, independent of the outgoing MIDI note. */
   padOverride?: number
   kitOverride?: number
-  channelOverride?: number
   /** Start and duration in straight sixteenth notes. The host applies swing. */
   at: number
   length: number

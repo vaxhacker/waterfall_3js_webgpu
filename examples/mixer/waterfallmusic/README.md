@@ -12,7 +12,7 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
+1. Open PX-24M. Choose one of 16 tracks. Each track plays the MIDI Mixer strip with its own number until MIDI From on another strip picks it. All MIDI routing lives on the strips. Device windows have no channel menus. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
 2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
 3. In MIDI Mixer drag the Program, Pan and Expression knobs or the Volume fader on any channel strip. Shift gives finer travel on the knobs. Arrow keys, Page Up, Page Down, Home and End also work. Double-click a knob to restore its default.
 4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.

@@ -150,12 +150,10 @@ test('preview MIDI file encodes tempo, release before retrigger, and the silent 
     ],
   )
   assert.throws(() => clipBytes([{ ...note, note: 128 }], 4, 120))
-  for (let channelOverride=1; channelOverride<=16;channelOverride++){
-    const clip=clipBytes([{ ...note,channelOverride }],4,120)
-    assert.deepEqual([...clip.slice(29,37)],[0,143+channelOverride,60,96,120,127+channelOverride,60,0])
-  }
-  for(const channelOverride of [0,-1,16.5,17,NaN,null])
-    assert.throws(()=>clipBytes([{...note,channelOverride}],4,120))
+  // A generator never addresses a channel. The strip it plays decides.
+  assert.deepEqual([...clipBytes([{ ...note, channelOverride: 9 }], 4, 120).slice(29, 37)], [0, 144, 60, 96, 120, 128, 60, 0])
+  for (const spec of Object.values(generators))
+    assert.ok(!spec.dials.some(d => /channel|receiver/i.test(d.label)), spec.title)
 })
 
 test('A preview can change its patch without interrupting the playing generator', () => {

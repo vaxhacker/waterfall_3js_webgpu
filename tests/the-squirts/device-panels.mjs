@@ -55,26 +55,21 @@ async function run(id) {
   await power()
   require(on(), 'Power')
   if (midi) {
-    // A user-edited select can ignore subsequent changes to the selected
-    // attribute. Exercise the same live element after a song replacement.
-    const send = root.querySelector('[aria-label="Send to MIDI channel"]')
-    const originalChannel = sequence.track(1).channel
-    await edit(send, 16)
-    require(sequence.track(1).channel === 16, 'Send to CH16')
+    // The mixer strip chooses the channel. A song replacement still reaches
+    // the same live element.
+    sequence.setTrack(1, { channel: 16 })
     const saved = new StepSequence()
     saved.replaceFrom(sequence)
     const notes = () => sequence.messages().filter(event => event.voice !== undefined)
     const before = JSON.stringify(notes())
-    await edit(send, 1)
-    require(sequence.track(1).channel === 1, 'Send to CH1')
+    sequence.setTrack(1, { channel: 1 })
     sequence.replaceFrom(saved)
     await el.updateComplete
-    require(sequence.track(1).channel === 16 && send.value === '16', 'Displayed channel after recall')
+    require(sequence.track(1).channel === 16, 'Channel after recall')
     require(JSON.stringify(notes()) === before, 'MIDI events after recall')
-    record.extra.push(['channel recall', send.value, notes().length])
-    sequence.setTrack(1, { channel: originalChannel })
+    record.extra.push(['channel recall', sequence.track(1).channel, notes().length])
+    sequence.setTrack(1, { channel: 1 })
     await el.updateComplete
-    require(Number(send.value) === originalChannel, 'Original channel')
     const layer = root.querySelector('.switches.track button[aria-pressed]')
     const original = !!state().layer
     for (const expected of [!original, original]) {
@@ -95,6 +90,10 @@ async function run(id) {
         'input[type=file],[ondrop],[ondragover],form[enctype="multipart/form-data"]',
       )
       require(!ingress.length, view + ' external file input')
+      const routing = Array.from(root.querySelectorAll('select,input')).filter(field =>
+        /MIDI (channel|to|from|out|in\b)|CC channel|send channel|sequence input|receiver/i.test(
+          (field.getAttribute('aria-label') ?? '') + ' ' + (field.closest('label')?.textContent ?? '')))
+      require(!routing.length, view + ' MIDI routing on the device')
       require(!Array.from(root.querySelectorAll('button')).some(b =>
         /^(import|upload|load file)\b/i.test(b.textContent.trim()),
       ), view + ' file command')

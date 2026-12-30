@@ -7,15 +7,12 @@ export function clipBytes(notes: readonly Hit[], length: number, tempo: number) 
     throw RangeError('Invalid clip clock')
   const stop = length * 120
   const events: { tick: number; status: number; note: number; velocity: number }[] = []
-  for (const { at, note, length: duration, velocity, channelOverride = 1 } of notes) {
+  for (const { at, note, length: duration, velocity } of notes) {
     if (
       !(
         at >= 0 &&
         at < length &&
         duration > 0 &&
-        Number.isInteger(channelOverride) &&
-        channelOverride >= 1 &&
-        channelOverride <= 16 &&
         Number.isInteger(note) &&
         note >= 0 &&
         note <= 127 &&
@@ -27,10 +24,10 @@ export function clipBytes(notes: readonly Hit[], length: number, tempo: number) 
       throw RangeError('Invalid generator note')
     const tick = Math.min(stop - 1, Math.round(at * 120))
     events.push(
-      { tick, status: 143 + channelOverride, note, velocity },
+      { tick, status: 144, note, velocity },
       {
         tick: Math.min(stop, Math.max(tick + 1, Math.round((at + duration) * 120))),
-        status: 127 + channelOverride,
+        status: 128,
         note,
         velocity: 0,
       },

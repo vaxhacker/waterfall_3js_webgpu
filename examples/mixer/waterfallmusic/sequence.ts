@@ -338,6 +338,7 @@ export class StepSequence extends EventTarget {
       }
       this.outputs.forEach((track, i) => {
         if (track.channel !== n || track.mute || (this.outputs.some(t => t.solo) && !track.solo)) return
+        if (!active) return
         const source = this.sources[i]!
         if (source.active) {
           // A generator temporarily takes the place of the cells. The cells
@@ -354,9 +355,6 @@ export class StepSequence extends EventTarget {
             : source
           const used = new Set<number>()
           for (const hit of this.generated(i + 1, playing)) {
-            const dest = hit.channelOverride ?? n
-            const addressed = this.channel(dest)
-            if (addressed.mute || (solo && !addressed.solo)) continue
             const note = hit.note + track.transpose
             const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
             if (!velocity || note < 0 || note > 127) continue
@@ -405,14 +403,13 @@ export class StepSequence extends EventTarget {
                 voice,
                 ...local,
                 ...(pitchedSource ? { pitchedSource } : {}),
-                bytes: [0x90 | (dest - 1), played.note, played.velocity],
+                bytes: [0x90 | channel, played.note, played.velocity],
               },
-              { seconds: played.end, voice, bytes: [0x80 | (dest - 1), played.note, 0] },
+              { seconds: played.end, voice, bytes: [0x80 | channel, played.note, 0] },
             )
           }
           if (!source.layer) return
         }
-        if (!active) return
         // The fastest PX rate is eight notes per beat. Revisit the lane when
         // its clock wraps before the song loop, and truncate at the boundary.
         for (let j = 0; j < this.length * 2; j++) {

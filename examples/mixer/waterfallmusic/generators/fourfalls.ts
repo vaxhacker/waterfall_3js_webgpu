@@ -5,8 +5,6 @@ const tracks = ['Pitch', 'Velocity', 'Chance']
 const speeds = [0.25, 0.5, 0.75, 1, 1.5, 2]
 const paths = ['Forward', 'Reverse', 'Bounce']
 const heads = ['I', 'II', 'III', 'IV']
-const ports = ['A', 'B', 'C', 'D']
-const channels = Array.from({ length: 16 }, (_, i) => i + 1)
 const mint = '#a5e1d6'
 const range = (size: number) => Array.from({ length: size }, (_, i) => i)
 const limit = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -24,12 +22,6 @@ function draw(seed: number, stream: number, position: number) {
 
 function dial(key: string, label: string, min: number, max: number, value: number, hidden = true): Dial {
   return { key, label, min, max, value, step: 1, hidden }
-}
-
-// Older patches have no receiver data. Keep the track's own output until
-// the player explicitly switches to the four receiver ports.
-function routingDial(key: string, label: string, min: number, max: number, value: number): Dial {
-  return { ...dial(key, label, min, max, value), legacyValue: value }
 }
 
 const voices = [
@@ -69,11 +61,6 @@ const dials: Dial[] = [
   ...voices.flatMap((values, i) => [
     dial(`on${i}`, `Head ${heads[i]}`, 0, 1, i === 3 ? 0 : 1),
     ...headFields.map(([k, label, lo, hi], j) => dial(k + i, `${label} ${heads[i]}`, lo, hi, values[j]!)),
-  ]),
-  routingDial('routing', 'Output mode', 0, 1, 0),
-  ...ports.flatMap((port, i) => [
-    routingDial(`port${i}`, `Head ${heads[i]} receiver`, 0, 3, i),
-    routingDial(`channel${i}`, `Receiver ${port} MIDI channel`, 1, 16, i + 1),
   ]),
 ]
 const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
@@ -129,19 +116,10 @@ function walk(p: Patch, h: number, length: number): WindowStep[] {
   return windows
 }
 
-// Heads can share a receiver. Changing its channel moves all of them,
-// without duplicating hits or changing their per-head hold and reset logic.
-export function receiverChannel(p: Patch, head: number) {
-  if (p.routing !== 1) return undefined
-  const port = p[`port${head}`] ?? head
-  return p[`channel${port}`] ?? port + 1
-}
-
 function generate(p: Patch, length: number) {
   const result: Hit[] = []
   for (const h of range(4)) {
     if (!p[`on${h}`] || !p[`level${h}`]) continue
-    const channel = receiverChannel(p, h)
     let held: Hit | undefined
     let index = 0
     for (const w of walk(p, h, length)) {
@@ -154,7 +132,6 @@ function generate(p: Patch, length: number) {
           length: ((w.end - w.at) * p.gate!) / 100,
           note: limit(p[`p${w.cell}`]! + p[`shift${h}`]!, 0, 127),
           velocity: Math.min(127, velocity),
-          ...(channel === undefined ? {} : { channelOverride: channel }),
         }
         result.push(held)
       } else if (held && p[`hold${h}`]) {
@@ -188,56 +165,6 @@ const selectStyle = (color: string, active: boolean) =>
   ';border:1px solid ' +
   color +
   '88;border-radius:5px'
-
-function outputs({ html, patch: p, change }: Face) {
-  const routed = p.routing === 1
-  const grid = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px'
-  const selector = (
-    field: string,
-    label: string,
-    choices: readonly (string | number)[],
-    min: number,
-    color: string,
-  ) =>
-    html`<select aria-label=${label}
-      style="width:100%;min-height:36px;padding:3px;color:${color};background:#111a20;border-color:${color}80"
-      @change=${(e: Event) => change({ [field]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${choices.map((text, i) => html`<option value=${min + i} .selected=${p[field] === min + i}>${text}</option>`)}
-    </select>`
-  return html`<section aria-label="MIDI output" style="display:grid;gap:7px;padding:6px;border:1px solid #334847;border-radius:6px">
-    <div style=${panel}>
-      <b style="margin-right:auto">Output</b>
-      ${['Direct', 'Receivers'].map(
-        (name, i) => html`<button type="button"
-        style="${selectStyle(mint, routed === !!i)};min-height:36px" aria-pressed=${routed === !!i}
-        @click=${() => change({ routing: i })}>${name}</button>`,
-      )}
-    </div>
-    ${
-      routed
-        ? html`
-      <div style=${grid}>
-        ${heads.map(
-          (head, i) => html`<label style="min-width:0;display:grid;gap:3px;color:${inks[i]}">
-          <b>Head ${head}</b>
-          ${selector('port' + i, 'Head ' + head + ' receiver', ports, 0, inks[i]!)}
-          <span style="text-align:center;font:600 12px monospace">Ch ${receiverChannel(p, i)}</span>
-        </label>`,
-        )}
-      </div>
-      <b style="color:${mint};border-top:1px solid #334847;padding-top:6px">Receiver channels</b>
-      <div style=${grid}>
-        ${ports.map(
-          (port, i) => html`<label style="display:grid;gap:3px;min-width:0;text-align:center">
-          ${port}
-          ${selector('channel' + i, 'Receiver ' + port + ' MIDI channel', channels, 1, mint)}
-        </label>`,
-        )}
-      </div>`
-        : null
-    }
-  </section>`
-}
 
 function face(state: Face) {
   const { html, svg, patch: p, length, tick, change } = state
@@ -381,7 +308,6 @@ function face(state: Face) {
       </button>`,
       )}
     </div>
-    ${outputs(state)}
     <div style="border:1px solid ${ink}99;border-radius:7px;padding:8px;display:grid;gap:7px">
       <div style=${panel}>
         <button style=${selectStyle(ink, !!prop('on'))} aria-pressed=${!!prop('on')}
@@ -399,7 +325,7 @@ export const generator: Generator = {
   id: 'fourfalls',
   title: 'Four Falls',
   accent: mint,
-  help: 'Four playheads read a shared phrase. Direct uses the track channel. In Receivers, heads sharing a port follow its MIDI channel together.',
+  help: 'Four playheads read a shared phrase. All four play the strip this track feeds.',
   dials,
   face,
   generate,

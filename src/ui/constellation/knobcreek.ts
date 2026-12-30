@@ -9,7 +9,6 @@ import {
   inputs,
   key,
   letters,
-  midiCC,
   operators,
   pair,
   points,
@@ -304,7 +303,6 @@ function routing(state: Face) {
   const selected = p.tap!
   const data = signals(p, tick)
   const choices = taps.map(i => 'Tap ' + (i + 1))
-  const cc = midiCC(p, tick, selected)
   return html`<div style=${well}>
     <div style=${row}>
       <span style=${label}>Tap ${selected + 1}</span>
@@ -338,15 +336,6 @@ function routing(state: Face) {
       ${slider(state, 'low' + selected, 'Start', 100)}
       ${slider(state, 'high' + selected, 'End', 100)}
     </div>
-    ${
-      p['format' + selected] === 3
-        ? html`<div style=${grid}>
-      ${slider(state, 'channel', 'CC channel', 16, 1)}
-      ${slider(state, 'cc' + selected, 'Controller', 127)}
-    </div>
-    <div style=${row}><span>CC preview</span><output>${cc.map(n => n.toString(16).padStart(2, '0').toUpperCase()).join(' ')}</output></div>`
-        : null
-    }
     <div style=${label + 'border-top:1px solid #40505b;padding-top:7px'}>Output feeds</div>
     <div style=${grid}>
       ${letters.map(

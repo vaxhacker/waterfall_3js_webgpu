@@ -132,7 +132,7 @@ export class MidiChannelMixer extends SequencePanel {
  <header><b>WM<span>16</span></b><em> MIDI CONTROL STATION</em><small><i></i> INT &nbsp; ${this.sequence.tempo} BPM</small></header>
  <main><div class="bezel"><div class="lcd">
  <div class="scroll"><div class="strips" ?data-routing=${!!this.project}>
- <aside><b>PART</b>${this.project ? html`<span>MIDI To</span>` : null}<span>PGM</span><span>PAN</span><span>EXP</span><div>127<br>96<br>64<br>32<br>0</div><b>VOL</b><b>M / S</b></aside>
+ <aside><b>PART</b>${this.project ? html`<span>MIDI From</span><span>MIDI To</span>` : null}<span>PGM</span><span>PAN</span><span>EXP</span><div>127<br>96<br>64<br>32<br>0</div><b>VOL</b><b>M / S</b></aside>
  ${channelNumbers.map(i => this.strip(i))}
  </div></div></div></div>
  </main>${this.output ? this.sends(this.output) : null}</article>`

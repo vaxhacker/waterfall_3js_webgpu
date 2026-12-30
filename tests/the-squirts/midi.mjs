@@ -201,10 +201,7 @@ function probe(id, t, length, channel, setup) {
   inputSteps(score, t.patch, !state.active)
   score.setGenerator(1, state)
   setup?.(score, channel)
-  const split = id === 'fourfalls' && state.active && t.patch.routing === 1
-  const armed = split
-    ? new Set(Array.from({ length: 4 }, (_, i) => t.patch['channel' + i]))
-    : new Set([channel])
+  const armed = new Set([channel])
   const result = summarize(score, channel, armed)
   if (!setup) {
     // Compare ticks in score units. A conversion through seconds can
@@ -226,8 +223,8 @@ function probe(id, t, length, channel, setup) {
       const start = starts[i],
         end = ends.get(start.voice)
       assert(end, 'Missing release for voice ' + start.voice)
-      assert.deepEqual(start.bytes, [143 + (h.channelOverride ?? channel), h.note, h.velocity])
-      assert.deepEqual(end.bytes, [127 + (h.channelOverride ?? channel), h.note, 0])
+      assert.deepEqual(start.bytes, [143 + channel, h.note, h.velocity])
+      assert.deepEqual(end.bytes, [127 + channel, h.note, 0])
       assert(Math.abs(h.at * seconds - start.seconds) < 1e-9)
       assert(Math.abs((h.at + h.length) * seconds - end.seconds) < 1e-9)
       const quantize = (steps, time) => {
@@ -241,10 +238,10 @@ function probe(id, t, length, channel, setup) {
       }
       const attack = Math.min(120 * length - 1, quantize(h.at, start.seconds))
       expected.push(
-        [attack, 143 + (h.channelOverride ?? 1), h.note, h.velocity],
+        [attack, 144, h.note, h.velocity],
         [
           Math.max(attack + 1, quantize(h.at + h.length, end.seconds)),
-          127 + (h.channelOverride ?? 1),
+          128,
           h.note,
           0,
         ],
@@ -264,18 +261,6 @@ function probe(id, t, length, channel, setup) {
     assert.deepEqual(ticks.sort(order), expected.sort(order), 'Export edges differ')
     result.smfEdges = ticks.length
     const packets = queued(score, channel, armed)
-    if (split) {
-      for (const dest of armed) {
-        const subset = queued(score, dest).filter(b => b[1] >= 128 && b[1] < 160)
-        assert(
-          equalEdges(
-            subset,
-            result.edges.filter(e => (e[1] & 15) === dest - 1),
-          ),
-          'Port channel isolation',
-        )
-      }
-    }
     assert.deepEqual(
       packets.filter(b => b[1] < 128 || b[1] >= 160).map(b => b.slice(1)),
       result.cc,
@@ -298,7 +283,7 @@ function probe(id, t, length, channel, setup) {
     name: t.name,
     tempo: t.tempo,
     length,
-    channel: split ? [...armed].join(' / ') : channel,
+    channel,
     ...result,
   }
 }
@@ -512,23 +497,6 @@ for (const id of list) {
     const r = probe(id, { ...base, name }, 16, 1, cb)
     rec.stress.push(r)
     return r
-  }
-  if (id === 'fourfalls') {
-    for (const [name, ports] of [
-      ['split receivers', [16, 1, 9, 6]],
-      ['shared receivers', [16, 1, 6, 6]],
-    ]) {
-      check(name, () => {
-        const patch = { ...initial, routing: 1 }
-        ports.forEach((port, i) => {
-          patch['channel' + i] = port
-          patch['port' + i] = i
-        })
-        const r = probe(id, { ...base, name, patch }, 24, 1)
-        assert(new Set(r.edges.map(e => e[1] & 15)).size > 1)
-        rec.stress.push(r)
-      })
-    }
   }
   const control = rec.trials[0]
   check('track mute', () => assert.equal(setup('track mute', s => s.setTrack(1, { mute: true })).count, 0))

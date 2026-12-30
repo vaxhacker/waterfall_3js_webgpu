@@ -316,18 +316,18 @@ input::-moz-range-thumb {
   min-width: 100%;
 }
 .strips[data-routing] :is(section, aside) {
-  grid-template-rows: 23px 40px 34px 34px 34px 120px 20px 23px;
+  grid-template-rows: 23px 40px 40px 34px 34px 34px 120px 20px 23px;
 }
-.strips[data-routing] .midi-to {
+.strips[data-routing] .routing {
   display: flex;
   align-items: center;
   min-width: 0;
   padding: 0 3px;
 }
-.strips[data-routing] .midi-to span {
+.strips[data-routing] .routing span {
   display: none;
 }
-.strips[data-routing] .midi-to select {
+.strips[data-routing] .routing select {
   font:
     600 11px system-ui,
     sans-serif;

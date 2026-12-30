@@ -1,6 +1,5 @@
 import { faces } from '@waterfallsim/studio/ui/constellation/bank'
 import { instrumentSurface } from '@waterfallsim/studio/ui/constellation/surface'
-import { channelRouting } from '@waterfallmusic/sdk/midi-routing'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { html, svg } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -102,17 +101,12 @@ export class GeneratorPanel extends SequencePanel {
       sequence.setGenerator(track, current)
       this.requestUpdate()
     }
-    const ch = sequence.track(track).channel
     const inlet = html`<label>Track<select aria-label="Generator track" @change=${(e: Event) => {
       this.track = Number((e.currentTarget as HTMLSelectElement).value)
       this.requestUpdate()
     }}>
      ${channelNumbers.map(n => html`<option value=${n} .selected=${n === track}>Track ${n}${sequence.generator(n).active === model ? ' · On' : ''}</option>`)}
-    </select></label>
-    <label>Send<select aria-label="Send to MIDI channel" @change=${(e: Event) => sequence.setTrack(track, { channel: Number((e.currentTarget as HTMLSelectElement).value) })}>
-     ${channelNumbers.map(n => html`<option value=${n} .selected=${n === ch}>CH ${n}</option>`)}
-    </select></label>
-    ${project ? channelRouting(project, ch, 'Generator') : null}`
+    </select></label>`
     const performance = html`<div class="switches track">
        ${roll(notes, sequence.length, active && transport.playing ? tick : -1)}
        <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
