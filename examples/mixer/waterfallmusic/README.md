@@ -128,6 +128,8 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
+In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck tones or **Night Air** for sustained sounds. Start the transport. Each set supplies three voices without loading a file. Change a single lane with its source menu, or choose **Pads 1–3** to return to the sampler. Switching sources leaves the pattern, wash and sampler contents intact.
+
 Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly. Open **Advanced values** to inspect their encoded numbers.
 
 The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.

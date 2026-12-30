@@ -21,8 +21,66 @@ const initial = [
   [0x33, 0x0c, 0xc0, 0xa0],
   [0x51, 0x86, 0x28, 0x1c],
 ]
+const trios = [
+  { name: 'Dry Circuit', voices: ['Kick', 'Snare', 'Hat'] },
+  { name: 'Glass Current', voices: ['Pluck', 'Gong', 'Chime'] },
+  { name: 'Night Air', voices: ['Bass', 'Choir', 'Wind'] },
+]
+const padCount = 16
+const sources = [
+  ...Array.from({ length: padCount }, (_, index) => 'Pad ' + (index + 1)),
+  ...trios.flatMap(t => t.voices),
+]
+
+// Source numbers 1–16 retain their existing sampler assignments. The nine
+// internal voices are built on first use and read without modifying the pads.
+const voices = new Map<number, Source>()
+function instrument(index: number): Source {
+  const cached = voices.get(index)
+  if (cached) return cached
+  const rate = 24000
+  const left = new Float32Array(rate * 2)
+  const right = new Float32Array(left.length)
+  const fundamental = [49, 183, 3170, 220, 110, 660, 55, 165, 330][index]!
+  const tau = 2 * Math.PI
+  let smooth = 0
+  for (let i = 0; i < left.length; i++) {
+    const t = i / rate
+    const noise = dice(index, i) / 2147483648 - 1
+    smooth += (noise - smooth) * 0.12
+    const phase = tau * fundamental * t
+    let sample: number
+    let side = 0
+    if (index < 3) {
+      const age = t % (index === 2 ? 0.125 : 0.25)
+      const attack = Math.min(1, age * 1400)
+      const body = Math.sin(tau * (fundamental * age + 1.48 * (1 - Math.exp(-age * 50))))
+      const drum = index === 0 ? body : index === 1 ? body * 0.46 + noise * 0.54 : (noise - smooth) * 0.68
+      sample = attack * drum * Math.exp(-age * [24, 30, 58][index]!)
+    } else if (index < 6) {
+      const fm = Math.sin(phase * (index === 4 ? 1.413 : 2.01)) * Math.exp(-t * 3)
+      const ring = Math.sin(phase + 2.5 * fm) + 0.32 * Math.sin(phase * 3.03)
+      sample = 0.64 * ring * Math.exp(-t * (index === 3 ? 4 : 1.45))
+      side = 0.09 * Math.sin(phase * 1.004) * Math.exp(-t * 2)
+    } else {
+      const shimmer = Math.sin(phase + 0.51 * Math.sin(t * 5)) + 0.27 * Math.sin(phase * 2.001)
+      sample = index === 8 ? 0.9 * smooth + 0.18 * shimmer : 0.52 * shimmer + 0.15 * Math.sin(phase * 1.5)
+      side = 0.09 * Math.sin(phase * 1.007 + Math.sin(t * 4))
+    }
+    const edge = Math.min(1, t * (index < 6 ? 650 : 4), (2 - t) * 8)
+    left[i] = (sample + side) * edge
+    right[i] = (sample - side) * edge
+  }
+  const source = { id: 'voice-' + index, left, right, rate }
+  voices.set(index, source)
+  return source
+}
+
 const dials: Dial[] = [
-  ...lanes.slice(0, 3).map((name, i) => counts('source' + i, name + ' pad', 1, 16, i + 1)),
+  ...lanes.slice(0, 3).map((name, i) => ({
+    ...counts('source' + i, name + ' source', 1, sources.length, i + 1),
+    choices: sources,
+  })),
   counts('cycle', 'Source span', 1, 32, 16, 'steps'),
   counts('span', 'Gate span', 1, 8, 8, 'steps'),
   list('trim', 'Read span', ['Full source', 'Restart at gate span']),
@@ -251,9 +309,12 @@ function render(p: Patch, f: AudioFrame) {
   f.right.fill(0)
   for (let i = 0; i < 3; i++) {
     const slot = read(p, 'source' + i)
-    const source = f.sources.some(s => /^pad-\d+$/.test(s.id))
-      ? f.sources.find(s => s.id === 'pad-' + slot)
-      : f.sources[slot - 1]
+    const source =
+      slot > padCount
+        ? instrument(slot - padCount - 1)
+        : f.sources.some(s => /^pad-\d+$/.test(s.id))
+          ? f.sources.find(s => s.id === 'pad-' + slot)
+          : f.sources[slot - 1]
     if (source) laneAudio(f, p, i, source)
   }
   // Link the gain detector so the stereo image survives asymmetric peaks.
@@ -393,6 +454,8 @@ function face(state: Face) {
  .soundings .soundings-tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
  .soundings button{border:1px solid #486c80;border-radius:6px;background:#123043;color:#d9f8f6;font:inherit;min-height:44px;min-width:0;margin:0;padding:4px;cursor:pointer}
  .soundings .soundings-tools button{flex:1 1 66px}
+ .soundings .soundings-sets{margin-bottom:8px}
+ .soundings .soundings-sets button{flex-basis:116px}
  .soundings .soundings-row button{border-color:var(--soundings-ink);color:var(--soundings-ink)}
  .soundings button[aria-pressed=true]{background:var(--soundings-ink);color:#071928;font-weight:800;box-shadow:inset 0 -3px #001d3955}
  .soundings button[aria-current=true], .soundings button[data-at=true]{outline:2px solid white;outline-offset:0}
@@ -406,6 +469,13 @@ function face(state: Face) {
  @container (min-width:486px){.soundings .soundings-row{grid-template-columns:minmax(84px,1.8fr) repeat(8,minmax(0,1fr));margin:5px 0}.soundings .soundings-row .soundings-label{grid-column:auto}}
  </style>
  <div class="soundings">
+ <div class="soundings-tools soundings-sets" role="group" aria-label="Sound sets">
+ ${[...trios, { name: 'Pads 1–3' }].map(({ name }, i) => {
+   const first = i === trios.length ? 1 : padCount + 1 + i * 3
+   const active = [0, 1, 2].every(lane => read(p, 'source' + lane) === first + lane)
+   return html`<button type="button" aria-pressed=${active} @click=${() => change({ source0: first, source1: first + 1, source2: first + 2 })}>${name}</button>`
+ })}
+ </div>
  <div class="soundings-status"><span>COMP · ${span} steps</span><span>${current < 0 ? 'Stopped' : current ? 'Playing far' : 'Playing near'}</span></div>
  <svg viewBox="0 0 384 80" role="img" aria-label="Active lanes across the full score">
  ${Array.from({ length }, (_, n) => {
@@ -431,7 +501,7 @@ function face(state: Face) {
    const key = address(i, bank)
    const locked = bit(read(p, 'pinned'), i)
    return html`<div class="soundings-row" style=${'--soundings-ink:' + hues[i]}>
- <button class="soundings-label" type="button" aria-label=${'Lock ' + name} aria-pressed=${locked} @click=${() => change({ pinned: read(p, 'pinned') ^ (1 << i) })}>${locked ? '● ' : '○ '}${name}${i < 3 ? ' · ' + read(p, 'source' + i) : ''}</button>
+ <button class="soundings-label" type="button" aria-label=${'Lock ' + name} aria-pressed=${locked} @click=${() => change({ pinned: read(p, 'pinned') ^ (1 << i) })}>${locked ? '● ' : '○ '}${name}${i < 3 ? ' · ' + sources[read(p, 'source' + i) - 1] : ''}</button>
  ${cols.map(
    c => html`<button type="button" ?disabled=${locked || c >= span} aria-label=${name + ' gate ' + (c + 1)}
  aria-pressed=${bit(read(p, key), c)} data-at=${current === bank && now % span === c} @click=${() => change(draw(p, i, c))}>${bit(read(p, key), c) ? '◆' : '·'}</button>`,
@@ -449,7 +519,7 @@ export const device: Device = {
   continuous: () => true,
   accent: '#67f7d9',
   surface: '#09232e',
-  help: 'Three numbered sampler pads run in parallel. Gates reveal each pad at its current position. Empty pads stay quiet. Row names lock drawing. Wash marks processed steps. Store captures one page and its wash. Hold previews it. Recall keeps it. Program changes reset both memories.',
+  help: 'Pick a sound set or use three sampler pads. Each lane keeps moving behind closed gates. Empty pads stay quiet. Row names lock drawing. Wash marks processed steps. Store captures one page and its wash. Hold previews it. Recall keeps it. Program changes reset both memories.',
   dials,
   face,
   render,

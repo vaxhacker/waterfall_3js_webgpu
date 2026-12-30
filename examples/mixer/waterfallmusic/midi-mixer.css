@@ -37,7 +37,15 @@ header,
   gap: 8px;
 }
 header {
-  padding: 0 3px 10px;
+  margin: -6px -8px 8px;
+  padding: 0 11px;
+  min-height: 56px;
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, #14252c, transparent 32% 68%, #14252c) center / 240px 100% no-repeat,
+    var(--cascade-3) center 46% / 240px auto no-repeat,
+    #14252c;
+  text-shadow: 0 1px 4px #071012;
   font-size: 11px;
   letter-spacing: 0.12em;
   font-weight: 700;
@@ -499,6 +507,20 @@ rack-device {
   container-type: inline-size;
   color-scheme: dark;
 }
+@container (width < 640px) {
+  header {
+    margin-inline: -3px;
+    background-size:
+      116px 100%,
+      116px auto;
+  }
+  header .legend,
+  header strong {
+    background: #14252ce8;
+    padding: 5px;
+    border-radius: 4px;
+  }
+}
 .unit .identity {
   display: flex;
   flex-wrap: wrap;
@@ -506,7 +528,41 @@ rack-device {
   gap: 10px;
 }
 .unit .identity > div {
-  margin-right: auto;
+  display: grid;
+  align-content: center;
+  flex: 1 1 300px;
+  min-width: 0;
+  min-height: 86px;
+  padding: 10px 156px 10px 14px;
+  color: white;
+  background:
+    linear-gradient(90deg, var(--surface), transparent 38% 75%, var(--surface)) right / 186px 100% no-repeat,
+    var(--cascade) right center / 186px auto no-repeat,
+    linear-gradient(110deg, color-mix(in srgb, var(--light) 12%, var(--surface)), var(--surface) 70%);
+  border-radius: 6px;
+  text-shadow: 0 1px 4px #06141c;
+  overflow-wrap: anywhere;
+}
+@container (width < 615px) {
+  .unit .identity > div {
+    flex-basis: 100%;
+    padding-right: 44%;
+    background-size:
+      min(55%, 186px) 100%,
+      min(55%, 186px) 100%,
+      auto;
+  }
+  .unit .identity label {
+    display: flex;
+    flex: 1 1 160px;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+  }
+  .unit .identity select {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .unit .identity small {
   font: 600 10px monospace;

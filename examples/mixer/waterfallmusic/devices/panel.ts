@@ -30,10 +30,12 @@ export function devicePanel(
         const value = patch[field.key]!
         const name = d.title + ' ' + field.label
         return html`<label title=${name}>${field.label}
-      ${field.choices ? indexedSelect({ label: name }, field.choices, value, v => change({ [field.key]: v })) : html`<output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: v => change({ [field.key]: v }) })}`}</label>`
+      ${field.choices ? indexedSelect({ label: name }, field.choices, value, v => change({ [field.key]: v }), field.min) : html`<output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: v => change({ [field.key]: v }) })}`}</label>`
       })}</div>`
+  // A device keeps the same view when moved, reordered or recalled.
+  const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
   const before = sequence.score(n, d.id)
-  return html`<div class="unit" data-model=${d.id} style=${'--light:' + d.accent + ';--surface:' + d.surface}>
+  return html`<div class="unit" data-model=${d.id} style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
     <div class="identity"><div><small>WATERFALL · ${d.kind}</small><h3>${d.title}</h3></div>
       <label>Program ${indexedSelect(
         { label: d.title + ' program' },

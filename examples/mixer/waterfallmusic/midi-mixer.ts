@@ -24,6 +24,13 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { audioDestinations } from '@waterfallmusic/sdk/project'
 import { channelNumbers, midiDials, midiFields, type MidiDial } from '@waterfallmusic/sdk/sequence'
 import styles from './midi-mixer.css'
+import dusk from './cascade-dusk.webp'
+import firelight from './cascade-firelight.webp'
+import ice from './cascade-ice.webp'
+import storm from './cascade-storm.webp'
+import amber from './cascade-amber.webp'
+
+const scenes = [dusk, firelight, ice, storm, amber].map((url, i) => `--cascade-${i}:url("${url}")`).join(';')
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
@@ -273,7 +280,7 @@ export class MidiChannelMixer extends SequencePanel {
   }
   protected override render() {
     const n = this.selected
-    return html`<article>
+    return html`<article style=${scenes}>
       <header><strong>WM<span>16</span></strong> MIDI MIXER
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
         <small>${this.sequence.tempo} BPM</small></header>

@@ -93,8 +93,32 @@ function art(p = {}, now) {
 	}
 	const handlers = [];
 	visit(tree, handlers);
-	return { live, actions, press: (i) => handlers[i](), handlers, tree };
+	const sets = handlers.splice(0, 4);
+	return { live, actions, sets, press: (i) => handlers[i](), handlers, tree };
 }
+const picks = art({ near1: 42, near2: 64 });
+const selected = [];
+for (const [index, select] of picks.sets.entries()) {
+	select();
+	const next = picks.live.patch;
+	assert.equal(next.near1, 42);
+	assert.equal(next.near2, 64);
+	const first = index === 3 ? 1 : 17 + index * 3;
+	assert.deepEqual(
+		[next.source0, next.source1, next.source2],
+		[first, first + 1, first + 2],
+	);
+	if (index === 3) {
+		assert.equal(power(run(next, [])), 0);
+		continue;
+	}
+	const signal = run(next, []);
+	assert(power(signal) > 0);
+	assert.deepEqual(signal, run(JSON.parse(JSON.stringify(next)), pool));
+	for (const other of selected) diff(signal, other);
+	selected.push(signal);
+}
+assert.equal(selected.length, 3);
 const prints = [];
 for (const preset of d.presets) {
 	for (const [k, v] of Object.entries(preset.patch)) {
