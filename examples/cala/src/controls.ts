@@ -1,0 +1,125 @@
+import { html } from 'lit'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
+import { dialOptions } from '@waterfallsim/sdk/parameters'
+import { rangeInput } from '@waterfallsim/sdk/controls'
+import { dialField } from '@waterfallsim/studio/ui/panel-dial'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { settings, type Gesture, type Workshop } from '@calastudio/sdk/document'
+
+/** A canceled pointer can disappear between pointerdown and capture. */
+export function capturePointer(element: HTMLElement, id: number) {
+  try {
+    if (!element.hasPointerCapture(id)) element.setPointerCapture(id)
+    return element.hasPointerCapture(id)
+  } catch (error) {
+    if (error instanceof DOMException) return false
+    throw error
+  }
+}
+
+type Control = 'speed' | 'glow' | 'grout' | 'shade'
+type Grip = { key: Control; pointer: number; session: Gesture }
+
+/** One native slider or Studio dial. Its exact entry shares the same range and
+ * update handler. Never apply a late release to a newly opened design. */
+export class ParameterControl {
+  private grip: Grip | undefined
+  private aborted: number | undefined
+  private book: Workshop | undefined
+  private timer: number | undefined
+  cancel = () => {
+    if (!this.grip) return
+    this.aborted = this.grip.pointer
+    const { session } = this.grip
+    this.grip = undefined
+    session.cancel()
+  }
+  disconnect() {
+    this.cancel()
+    clearTimeout(this.timer)
+    if (!this.book?.previewing) this.book?.commit()
+    this.book = undefined
+    this.aborted = undefined
+  }
+  private start = (key: Control, e: PointerEvent) => {
+    const input = e.composedPath()[0]
+    if (
+      e.button ||
+      !e.isPrimary ||
+      e.ctrlKey ||
+      !(input instanceof HTMLInputElement) ||
+      input.type !== 'range' ||
+      !this.book
+    )
+      return
+    if (this.grip) {
+      e.preventDefault()
+      return
+    }
+    clearTimeout(this.timer)
+    const session = this.book.beginGesture()
+    if (!session) {
+      this.aborted = e.pointerId
+      e.preventDefault()
+      return
+    }
+    this.aborted = undefined
+    this.grip = { key, pointer: e.pointerId, session }
+    if (!capturePointer(input, e.pointerId)) this.cancel()
+  }
+  private end = (e: PointerEvent) => {
+    if (this.aborted === e.pointerId) this.aborted = undefined
+    if (this.grip?.pointer !== e.pointerId) return
+    const { session } = this.grip
+    this.grip = undefined
+    session.commit()
+  }
+  private adjust(key: Control, n: number) {
+    const book = this.book
+    if (!book || this.aborted !== undefined) return
+    if (this.grip) {
+      if (this.grip.key !== key || !this.grip.session.active) {
+        this.cancel()
+        return
+      }
+      this.grip.session.preview({ [key]: n })
+    } else {
+      if (book.previewing) return
+      book.patch({ [key]: n }, key)
+      const edited = book.saved
+      clearTimeout(this.timer)
+      this.timer = window.setTimeout(() => {
+        if (this.book === book && book.saved === edited && !book.previewing) book.commit()
+      }, 260)
+    }
+  }
+  render(book: Workshop, key: Control, rotary = true) {
+    if (this.book && this.book !== book) this.disconnect()
+    this.book = book
+    const change = (n: number) => this.adjust(key, n)
+    const control = dialOptions(settings, key, book.design[key], change)
+    const { label, value, min, max, tip, step, unit } = control
+    return html`<div class=${rotary ? 'knob' : 'linear'} data-control=${key}
+      @pointerdown=${(e: PointerEvent) => this.start(key, e)} @pointerup=${this.end}
+      @pointercancel=${(e: PointerEvent) => {
+        if (e.pointerId === this.grip?.pointer) this.cancel()
+      }}
+      @lostpointercapture=${(e: PointerEvent) => {
+        if (e.pointerId === this.grip?.pointer) this.cancel()
+        if (e.pointerId === this.aborted) this.aborted = undefined
+      }}
+      @focusout=${() => {
+        clearTimeout(this.timer)
+        if (!this.grip && !book.previewing) book.commit()
+      }}
+      @keydown=${focusedKey((e: KeyboardEvent) => {
+        if (this.grip && e.key === 'Escape') {
+          e.preventDefault()
+          this.cancel()
+        } else if (!this.grip) this.aborted = undefined
+      })}>
+      ${rotary ? dialField(label, value, min, max, tip, change, step) : html`${rangeInput(control)}${numberField(label, value, min, max, tip, change, true)}`}
+      <span class="unit">${unit}</span>
+    </div>`
+  }
+}

@@ -5,13 +5,15 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { libraries } from './sdk-examples.mjs'
 
-const scope = id => libraries[id].name.split('/')[0].slice(1)
+const scope = id => libraries[id].slug ?? libraries[id].name.split('/')[0].slice(1)
 
 export const examplePages = [
   { slug: scope('calculator'), title: 'CalculatorSimulator', detail: 'Plot a curve, trace a point and find the maximum.', art: 'graph' },
   { slug: scope('mixer'), title: 'WaterfallMusic', detail: 'Sequence a pattern and mix instruments on a MIDI workstation.', art: 'music' },
   { slug: scope('phosphor'), title: 'Phosphor', detail: 'Play a track and sculpt the light with music and video.', art: 'phosphor' },
   { slug: scope('map'), title: 'MapSimulator', detail: 'Explore the atlas, design a unit and chart its course.', art: 'map' },
+  { slug: 'donut', title: 'Donut Simulator', detail: 'Morph a torus into a sphere and measure the arc between pins.', art: 'donut' },
+  { slug: scope('cala'), title: 'Cala', detail: 'An offline ceramic pattern studio and a TypeScript kit for building your own' },
   { slug: 'waterfall', title: 'Waterfall viewer', detail: 'Browse scenes, step through the flow and save a still.' },
   { slug: 'video', title: 'Signal desk', detail: 'Try video effects and freeze a frame.' },
   { slug: 'duet', title: 'Duet', detail: 'Edit two tracks with a mixer, EQ and history windows.' },
@@ -49,7 +51,7 @@ export async function writeExamplePages(inputs, destination, workerName) {
         .replace('content="terrain-dev.js"', 'content="' + workerName + '"')
     }
     if (slug === 'waterfallmusic' || slug === 'waterfall') assert.ok(html.includes('<base href="../../">'))
-    assert.ok(html.includes('<title>') && html.includes('<script>'), slug)
+    assert.ok(html.includes('<title>') && /<script(?: type="module")?>/.test(html), slug)
     assert.doesNotMatch(html, /<script[^>]+(?:src=|id="(?:cascade-audio|field-|aviary-|scripture-|apollo-))/i, slug)
     assert.ok(!html.includes(process.cwd()), 'Local path in ' + slug)
     await save('examples/' + slug, html)

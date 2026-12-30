@@ -18,7 +18,7 @@ const examples = new Map(Object.keys(libraries).map(id => {
 }))
 const exampleExports = new Set([...examples.values()].flatMap(item => [...item.names]))
 const code = /\.[cm]?[jt]sx?$/
-const roots = ['src', 'packages/sdk', 'examples']
+const roots = ['src', 'packages/sdk', 'packages/donut', 'examples']
 const relative = /^\.{1,2}\//
 const layer = path => path.split('/').length > 2 ? path.split('/')[1] : 'app'
 
@@ -96,7 +96,7 @@ export function publicNames(manifest) {
   }))
 }
 
-export function policy(sdk, studio) {
+export function policy(sdk, studio, donut) {
   if (sdk.name !== '@waterfallsim/sdk' || studio.name !== '@waterfallsim/studio') throw Error('Unexpected SDK package name')
   const targets = new Map()
   const named = new Map()
@@ -121,7 +121,16 @@ export function policy(sdk, studio) {
       throw Error('Invalid Studio export ' + id + ' -> ' + path)
     register(id, file)
   }
-  return { targets, named, core }
+  const extension = new Map()
+  if (donut) {
+    if (donut.name !== '@waterfallsim/donut') throw Error('Unexpected Donut package name')
+    for (const id of publicNames(donut)) {
+      const key = '.' + id.slice(donut.name.length)
+      if (donut.exports[key] !== key + '.ts') throw Error('Invalid Donut export ' + id)
+      extension.set(id, 'packages/donut/' + key.slice(2) + '.ts')
+    }
+  }
+  return { targets, named, core, extension, extensionsByFile: new Set(extension.values()) }
 }
 
 const peer = /^(?:lit|three)(?:\/[\w-]+(?:\.[\w-]+)*)*$/
@@ -136,6 +145,7 @@ export function classify(edge, rules) {
   const path = relative.test(id) ? posix.join(posix.dirname(file), id) : undefined
   const example = file.startsWith('examples/')
   if (example) {
+    if (file === 'examples/donut/build.mjs' && ['node:assert/strict', 'node:fs/promises', 'esbuild', '@waterfallsim/studio/styles'].includes(id)) return
     // A new example may use any installed example SDK. Adding a folder
     // must never create an exemption for relative code imports.
     if (exampleExports.has(id)) return
@@ -144,9 +154,21 @@ export function classify(edge, rules) {
     if (path && !staticAsset(id)) return fail('Use the public example SDK')
     if (path?.startsWith('examples/' + layer(file) + '/') && !path.includes('/node_modules/')) return
   }
+  // Optional SDK packages may consume Studio. Neither Studio nor Core
+  // may acquire a dependency on an optional package through an example.
+  const donut = file.startsWith('packages/donut/')
+  if (donut && !rules.extensionsByFile.has(file)) {
+    return fail('Unregistered Donut implementation')
+  }
+  if (donut && /^packages\/donut\/(math[./]|scene\.)/.test(file) &&
+    !(file === 'packages/donut/math/projection.ts' && id === '@waterfallsim/sdk/geometry') &&
+    !(file === 'packages/donut/math/fft.ts' && id === '@waterfallsim/sdk/audio/fourier') &&
+    !/^@waterfallsim\/(donut\/math(?:\/|$)|sdk\/(?:history|parameters|sweep)$)/.test(id))
+    return fail('Donut math and scene data must be independent of rendering')
+  if ((donut || example) && rules.extension.has(id)) return
   const owner = coreOwner(file)
   if (path) {
-    if (!owner && !example && !hostFiles.includes(file) && staticAsset(id) &&
+    if (!owner && !example && !donut && !hostFiles.includes(file) && staticAsset(id) &&
       (path === 'public/icon.svg' || path.startsWith('src/') && !path.includes('/node_modules/'))) return
     const base = path.replace(/\.[cm]?[jt]sx?$/, '')
     const name = rules.named.get(base + '.ts') ?? rules.named.get(base + '/index.ts')
@@ -173,7 +195,7 @@ export function diagnostic(item) {
 // Scan the working files directly. Git history never grants permission.
 export function audit() {
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
-  const rules = policy(read('packages/sdk/package.json'), read('src/package.json'))
+  const rules = policy(read('packages/sdk/package.json'), read('src/package.json'), read('packages/donut/package.json'))
   const { paths } = read('tsconfig.json').compilerOptions
   if (Object.keys(paths).length !== rules.core.size) throw Error('Only exact Core aliases are permitted')
   for (const id of rules.core) {
@@ -184,6 +206,9 @@ export function audit() {
     .filter(item => !item.isDirectory() && code.test(item.name))
     .map(item => posix.join(item.parentPath.replaceAll('\\', '/'), item.name))
     .filter(file => !file.includes('/node_modules/')))
+  for (const file of files) {
+    if (file.startsWith('packages/donut/') && !rules.extensionsByFile.has(file)) throw Error('Unregistered Donut implementation ' + file)
+  }
   const api = new API()
   const graph = new Map()
   const violations = []
@@ -197,13 +222,13 @@ export function audit() {
       for (const edge of edges) {
         const problem = classify(edge, rules)
         if (problem) violations.push(problem)
-        else if (rules.targets.has(edge.id) || exampleExports.has(edge.id)) publicImports++
+        else if (rules.targets.has(edge.id) || rules.extension.has(edge.id) || exampleExports.has(edge.id)) publicImports++
       }
     }
   } finally {
     api.close()
   }
-  for (const [id, file] of rules.targets) if (!graph.has(file)) throw Error('Missing source for ' + id)
+  for (const [id, file] of [...rules.targets, ...rules.extension]) if (!graph.has(file)) throw Error('Missing source for ' + id)
   return { graph, rules, report: { files: graph.size, publicImports, violations } }
 }
 

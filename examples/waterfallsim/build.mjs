@@ -79,14 +79,15 @@ for (const name of [
   'waterfallmusic',
   'phosphor',
   'map',
+  'cala',
 ]) {
   const music = name === 'waterfallmusic'
-  const map = name === 'map'
+  const standalone = { map: '@mapsimulator', cala: '@calastudio' }[name]
   const phosphor = name === 'phosphor'
-  const desktop = name === 'duet' || music || map || phosphor
+  const desktop = name === 'duet' || music || !!standalone || phosphor
   const entry = music
     ? 'examples/mixer/waterfallmusic/main.ts'
-    : map || phosphor
+    : standalone || phosphor
       ? 'examples/' + name + '/main.ts'
       : desktop
         ? 'examples/mixer/duet.ts'
@@ -101,7 +102,7 @@ for (const name of [
   }
   const { metafile: demo, outputFiles } = await build({
     ...development(outdir, litStyles),
-    ...(map && { loader: { '.webp': 'dataurl', '.wgsl': 'text' } }),
+    ...(standalone && { loader: { '.webp': 'dataurl', '.wgsl': 'text', '.svg': 'text', '.bin': 'dataurl' } }),
     ...(music && {
       define: { MUSIC_WALLPAPERS: JSON.stringify(pictures) },
       loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
@@ -109,6 +110,7 @@ for (const name of [
     entryPoints: { [name]: entry },
     metafile: true,
     write: write && !desktop,
+    ...(name === 'cala' && { legalComments: 'inline' }),
     minify: desktop || process.argv.includes('--hosted'),
   })
   for (const path of Object.keys(demo.inputs)) {
@@ -118,8 +120,10 @@ for (const name of [
       continue
     }
     assert.ok(path.startsWith('node_modules/'), path)
-    if (map) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
-    if (!map) assert.ok(!path.startsWith('node_modules/@mapsimulator/'), path)
+    if (standalone) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
+    for (const scope of ['@mapsimulator', '@calastudio']) {
+      if (standalone !== scope) assert.ok(!path.startsWith('node_modules/' + scope + '/'), path)
+    }
     if (!music && name !== 'mixer' && name !== 'duet')
       assert.ok(!path.startsWith('node_modules/@waterfallmusic/'), path)
     if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
@@ -133,8 +137,8 @@ for (const name of [
   }
   for (const id of phosphor
     ? ['@phosphor']
-    : map
-      ? ['@mapsimulator']
+    : standalone
+      ? [standalone]
       : music || name === 'duet' || name === 'mixer'
         ? ['@waterfallmusic']
         : []) {
@@ -177,21 +181,21 @@ for (const name of [
     assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/desktop.ts')))
     assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/desktop-window.ts')))
   }
-  if (map) {
+  if (standalone) {
     for (const file of ['ui/instrument-menu', 'ui/desktop-window'])
       assert.ok(
         Object.keys(demo.inputs).some(path => path.endsWith('/' + file + '.ts')),
         file,
       )
     if (write) {
-      const html = await readFile('examples/map/index.html', 'utf8')
+      const html = await readFile('examples/' + name + '/index.html', 'utf8')
       const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
       await writeFile(
-        outdir + '/map.html',
+        outdir + '/' + name + '.html',
         html.replace('<!-- ENTRY -->', () => '<script>' + js + '</script>'),
       )
     }
-    console.log('Built MapSimulator with', Object.keys(demo.inputs).length, 'inputs')
+    console.log('Built', name, 'with', Object.keys(demo.inputs).length, 'inputs')
     continue
   }
   if (write && name !== 'tools') {

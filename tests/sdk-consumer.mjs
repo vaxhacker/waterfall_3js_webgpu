@@ -88,7 +88,7 @@ async function consume(folder, example, modules) {
       'audio/mastering', 'audio/mastering-worklet', 'audio/module', 'audio/fourier',
     ],
     'audio/nodes': ['audio/decibels', 'audio/envelope', 'audio/spectrum', 'audio/stereo-stats'],
-    controls: ['controls/range', 'controls/select', 'controls/toggle', 'controls/duration'],
+    controls: ['controls/range', 'controls/select', 'controls/toggle', 'controls/color', 'controls/duration'],
     parameters: ['parameters/dials'],
     history: ['history/tree'],
     input: ['input/focus', 'input/names', 'input/gamepads'],

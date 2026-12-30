@@ -15,9 +15,10 @@ The SDK builds independently of the site release process.
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
+| `npm run sdk:donut -- --browser` | Build the [Donut Simulator](../../examples/donut/README.md) desktop and headless numerical example from installed SDK archives, then check offline Chrome |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
 | `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, Phosphor, MapSimulator, Duet, viewer and tools from installed archives |
-| `npm run sdk:hosted` | Prepare the eleven example pages for the site build |
+| `npm run sdk:hosted` | Prepare the twelve example pages for the site build |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
@@ -261,7 +262,7 @@ flowchart LR
 
 ### Supply a release
 
-Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk`, `@phosphor/sdk` and `@waterfallmusic/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
+Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk`, `@phosphor/sdk` and `@waterfallmusic/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `donut`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
 
 ## Example gallery
 
@@ -272,6 +273,17 @@ Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from in
 | WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [Sampler](sdk-examples/waterfallmusic-sampler.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
 | Phosphor | [Flux spiral](sdk-examples/phosphor/desktop-after.jpg) · [Split geode](sdk-examples/phosphor/desktop-geode.jpg) · [Glass loom](sdk-examples/phosphor/desktop-loom.jpg) · [Double helix](sdk-examples/phosphor/desktop-helix.jpg) · [WaterfallScript](sdk-examples/phosphor/desktop-script.jpg) | [Light sculptor](sdk-examples/phosphor/phone-after.jpg) · [WaterfallScript](sdk-examples/phosphor/phone-script.jpg) · [Split geode](sdk-examples/phosphor/phone-geode.jpg) |
 | MapSimulator | [Atlas](sdk-examples/mapsimulator-atlas.png) · [Unit Designer](sdk-examples/mapsimulator-units.png) · [Star chart](sdk-examples/mapsimulator-stars.png) | [Movement](sdk-examples/mapsimulator-phone.png) |
+
+### Donut Simulator
+
+[Build the desktop and headless example](../../examples/donut/README.md) or open the Donut Simulator card in the gallery.
+Both versions of the opening scene show the same horn torus and the same waves. The original page keeps controls beside each plot.
+The SDK example groups them into nine windows and leaves camera controls beside the surface.
+
+| View | Original math-donuts | SDK example | Try next |
+| --- | --- | --- | --- |
+| Desktop 1360 × 820 | [Opening](sdk-examples/donut/desktop-before.jpg) | [Wave Lab](sdk-examples/donut/desktop-after.jpg) | [Ring to globe at 50%](sdk-examples/donut/desktop-morph.jpg) |
+| Touch 320 × 720 | [Opening](sdk-examples/donut/phone-before.jpg) | [Wave Lab](sdk-examples/donut/phone-after.jpg) | [Three colored pins](sdk-examples/donut/phone-pins.jpg) |
 
 ### Core examples and installed host
 

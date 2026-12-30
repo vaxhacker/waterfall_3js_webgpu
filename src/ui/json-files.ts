@@ -20,10 +20,15 @@ export function saveJSON(text: string, label = '') {
 // Keep naming and object URL lifetime identical for snapshots and the
 // editable curve files. A later revoke lets the download start first.
 export function saveTextFile(text: string, label: string, extension: 'json' | 'csv') {
+  downloadText(text, exportName(extension, label), extension)
+}
+
+/** Hosts may supply their own file name while sharing Studio's download lifetime and MIME types. */
+export function downloadText(text: string, filename: string, extension: 'json' | 'csv') {
   const link = document.createElement('a')
   const type = extension === 'json' ? 'application/json' : 'text/csv;charset=utf-8'
   link.href = URL.createObjectURL(new Blob([text], { type }))
-  link.download = exportName(extension, label)
+  link.download = filename
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }

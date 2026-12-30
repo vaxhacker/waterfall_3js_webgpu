@@ -2,6 +2,11 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.26.1 · Two more apps in the examples directory
+
+- Open /examples/ to try all thirteen SDK apps. Each one has its own page you can bookmark and open on a phone or desktop.
+- In Donut Simulator, drag to turn the surface, pinch or scroll to zoom and place two pins to measure the arc between them.
+
 ## 1.26.0 · Twist a sphere, route video and try eleven SDK examples
 
 - Open Apps → Spheres → Shape and choose Torus, Möbius or Spikes. Turn Morph amount down to 0%, then raise it slowly. Turn on Loop to keep it moving after you close the window.

@@ -12,6 +12,7 @@ export const libraries = {
     hosts: ['main.ts', 'duet.ts', 'waterfallmusic/main.ts', 'index.html', 'desktop.css', 'clips.css'],
   },
   phosphor: { name: '@phosphor/sdk', hosts: ['main.ts', 'index.html', 'afterglow.mp3'] },
+  cala: { name: '@calastudio/sdk', slug: 'cala', hosts: ['main.ts', 'index.html'] },
   map: { name: '@mapsimulator/sdk', hosts: ['main.ts', 'index.html'] },
 }
 

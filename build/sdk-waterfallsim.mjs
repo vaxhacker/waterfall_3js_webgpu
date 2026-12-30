@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { buildDonut } from './sdk-donut.mjs'
 import { libraries, packExample } from './sdk-examples.mjs'
 import { install } from './sdk-install.mjs'
 import { packSDK } from './sdk.mjs'
@@ -80,7 +81,7 @@ try {
   console.log('Verified isolated TypeScript inputs for the product and examples')
   const run = (...args) => execFileSync('npm', ['run', ...args], { cwd: folder, stdio: 'inherit' })
   run('build', ...(hosted ? ['--', '--hosted'] : keep || browser ? [] : ['--', '--verify']))
-  if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html', 'phosphor.html'])
+  if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html', 'phosphor.html', 'cala.html'])
     await copyFile(join(folder, 'local', page), join('.cache/sdk', page))
   if (hosted || browser || keep) await checkHostedExamples(join(folder, 'local'))
   if (process.argv.includes('--check')) run('check')
@@ -93,11 +94,16 @@ try {
   else await rm(folder, { recursive: true, force: true })
 }
 
+if (hosted) {
+  const page = await buildDonut(core, studio)
+  await copyFile(page, join('.cache/sdk/hosted', 'donut.html'))
+}
+
 /** Release inputs only. The site owns the /examples/ directory and navigation.
  * No source checkout, preview files or developer directory enter the site. */
 async function checkHostedExamples(local) {
   const dir = resolve('.cache/sdk/hosted')
-  const files = { 'phosphor.html': 'phosphor.html', 'waterfallmusic.html': 'waterfallmusic-hosted.html', 'mapsimulator.html': 'map.html', 'duet.html': 'duet.html' }
+  const files = { 'phosphor.html': 'phosphor.html', 'waterfallmusic.html': 'waterfallmusic-hosted.html', 'mapsimulator.html': 'map.html', 'cala.html': 'cala.html', 'duet.html': 'duet.html' }
   if (hosted || keep) await mkdir(dir, { recursive: true })
   for (const [name, from] of Object.entries(files)) {
     const input = join(local, from)
@@ -120,7 +126,7 @@ async function checkHostedExamples(local) {
     // Only the small demo's own bundle goes into its HTML. Never ship the
     // development host, the tools menu, SDK archives or the consumer folder.
     for (const id of examples) {
-      if (id === 'map' || id === 'phosphor') continue
+      if (Object.values(files).includes(id + '.html')) continue
       const slug = id === 'calculator' ? 'calculatorsimulator' : id
       const html = await readFile(join(local, id + '.html'), 'utf8')
       const script = '<script src="' + id + '.js"></script>'

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.26.1",
+    "title": "Two more apps in the examples directory",
+    "changes": [
+      "Open /examples/ to try all thirteen SDK apps. Each one has its own page you can bookmark and open on a phone or desktop.",
+      "In Donut Simulator, drag to turn the surface, pinch or scroll to zoom and place two pins to measure the arc between them."
+    ]
+  },
+  {
     "version": "1.26.0",
     "title": "Twist a sphere, route video and try eleven SDK examples",
     "changes": [

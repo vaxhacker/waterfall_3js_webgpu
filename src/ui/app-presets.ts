@@ -1,3 +1,4 @@
+import { PresetLibrary, presetsChanged, watchPresets, type SavedPreset } from '@waterfallsim/sdk/presets'
 import { colorDefaults } from '@waterfallsim/studio/scene/color'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { calderaFireKeys, calderaKeys, galliumKeys, materialDials, materialEdit } from '@waterfallsim/studio/scene/material-studio'
@@ -70,7 +71,7 @@ function program(app: AppId, bank: RecipeBank, source: Recipe): AppPreset {
   }
 }
 
-interface Saved { name: string; data: Snapshot }
+type Saved = SavedPreset<Snapshot>
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 const prefix = 'waterfallsim.app-presets.v1.'
 const deviceBankFormat = 'waterfallsim.insert-bank.v1'
@@ -214,17 +215,7 @@ export class AppPresetLibrary {
   }
 
   watch(refresh: () => void) {
-    const changed = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail !== (this.device ? this.storageKey : this.app)) return
-      if (event instanceof StorageEvent && event.key && event.key !== this.storageKey) return
-      refresh()
-    }
-    window.addEventListener('app-presets-changed', changed)
-    window.addEventListener('storage', changed)
-    return () => {
-      window.removeEventListener('app-presets-changed', changed)
-      window.removeEventListener('storage', changed)
-    }
+    return watchPresets(this.storageKey, refresh, this.device ? this.storageKey : this.app)
   }
 
   list(): readonly AppPreset[] {
@@ -242,41 +233,23 @@ export class AppPresetLibrary {
       try { changeLinks(storage, this.app, from, to) }
       catch { /* A broken folder file must not replace or disable the preset library. */ }
     }
-    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('app-presets-changed', { detail: this.device ? this.storageKey : this.app }))
+    presetsChanged(this.device ? this.storageKey : this.app)
   }
+
+  private readonly presets = new PresetLibrary<Snapshot>({
+    factory: () => this.factory,
+    check: row => this.check(row),
+    read: () => this.read(),
+    write: (rows, from, to) => this.write(rows, from, to),
+  })
 
   save(name: string, data: Snapshot, replace?: string) {
     if (this.app === 'designer' && 'patch' in data && 'waterwayEntry' in data.patch) throw Error('Invalid app preset')
-    const rows = this.read()
-    this.put(rows, name, data, replace)
+    this.presets.save(name, data, replace)
   }
 
-  private put(rows: Saved[], name: string, data: Snapshot, replace?: string) {
-    const next = this.check({ name: name.trim(), data })
-    if ([...rows.filter(row => row.name !== replace), ...this.factory].some(row => clean(row.name) === clean(next.name)))
-      throw Error('That name is already taken.')
-    if (replace === undefined) rows.unshift(next)
-    else {
-      const index = rows.findIndex(row => row.name === replace)
-      if (index < 0) throw Error('Preset no longer exists.')
-      rows[index] = next
-    }
-    this.write(rows, replace, next.name)
-  }
-
-  rename(from: string, to: string) {
-    const rows = this.read()
-    const row = rows.find(row => row.name === from)
-    if (!row) throw Error('Preset no longer exists.')
-    this.put(rows, to, row.data, from)
-  }
-
-  remove(name: string) {
-    const rows = this.read()
-    const kept = rows.filter(row => row.name !== name)
-    if (kept.length === rows.length) throw Error('Preset no longer exists.')
-    this.write(kept, name)
-  }
+  rename(from: string, to: string) { this.presets.rename(from, to) }
+  remove(name: string) { this.presets.remove(name) }
 }
 
 // A utility with no preset data stays an ordinary app in the launcher.

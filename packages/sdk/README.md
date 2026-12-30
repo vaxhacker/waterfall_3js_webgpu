@@ -42,14 +42,18 @@ the individual part share one implementation. For example, importing
 
 | Main entry | Also available individually |
 | --- | --- |
-| `controls` | `controls/range`, `controls/select`, `controls/toggle`, `controls/duration` |
+| `controls` | `controls/range`, `controls/select`, `controls/toggle`, `controls/color`, `controls/duration` |
 | `input` | `input/gamepads`, `input/focus`, `input/names` |
 | `history` | `history/tree` |
 | `parameters` | `parameters/dials` |
 | `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path` |
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
+| `presets` | Named snapshots, JSON storage and change notifications |
+| `search` | Studio catalog search, diacritic folding and exact hashtag matches |
 | `dom` | Single module |
+| `sweep` | A/B playback, loop ranges and timing |
+| `geometry` | 3D vectors, angles and path length |
 | `script` | Public connection to WaterfallSim |
 | `dot-matrix` | `dot-matrix/frame`, `dot-matrix/controls` |
 | `automation` | `script/runtime`, `webmcp` |
@@ -400,5 +404,88 @@ Use `@waterfallsim/sdk/audio/nodes` for the Web Audio helpers used by
 the studio mixer and EQ. `audioNodes(context)` creates a set of factories
 bound to a host context. `hold` and `fadeOut` schedule parameter changes.
 The host owns its context, connections and transport.
+
+## A/B playback in a headless program
+
+The clock and its range validation are available independently of the Studio desktop.
+The Studio entry `@waterfallsim/studio/scene/sweep` re-exports the same class for existing hosts.
+
+```ts
+import { SweepClock, fullSweep, mirrorSweep, validSweep } from '@waterfallsim/sdk/sweep'
+
+const sweep = { ...fullSweep, from: 200, to: 800, delay: 0.25 }
+if (!validSweep(sweep)) throw Error('Invalid selection')
+const transport = new SweepClock(sweep, 4, 0.2)
+const half = transport.advance(2) // 0.5
+transport.retime(6)
+const reverse = mirrorSweep(sweep)
+```
+
+Range stops are integer thousandths. Positions run from 0 to 1. Pass time, delay and
+the elapsed amount passed to `advance` are seconds. Supply a positive pass time.
+A caller owns scheduling, pausing and applying the returned position. Use
+`sweepPatterns` to populate the five playback choices. Trimming, mirroring and
+retiming work without an audio device, renderer or animation clock.
+
+For hand movement use `glideStep(position, velocity, target, dt, glideMs)` from
+`@waterfallsim/sdk/sweep`. Pass the returned position and velocity to the next frame.
+`dt` is elapsed time in seconds. From rest the default 110 ms reaches 95% of the
+target step. Zero glide snaps to the target. Stop requesting frames at `settled`.
+
+## Measuring a 3D path
+
+```ts
+import { angle3, measureCurve } from '@waterfallsim/sdk/geometry'
+
+const corner = angle3([1,0,0], [0,0,0], [0,1,0]) // 90 degrees
+const quarter = measureCurve(t => [Math.cos(t * Math.PI / 2), Math.sin(t * Math.PI / 2), 0])
+```
+
+The middle point is the vertex. An arm shorter than 1e−12 gives a null angle.
+`measureCurve` samples a callback over [0,1] with 512 segments by default. Supply
+an even resolution from 2 through 65,536. It reports `chord`, `length`, `segments`
+and `change` from halving the resolution. This last quantity is a convergence check.
+Also exported are the XYZ tuple and distance, norm, dot, cross, scale and subtract.
+
+`sightLine(a,b)` returns the 3D chord, midpoint, horizontal run, rise, grade in
+percent and angles in degrees. `threePointArc(a,b,c)` reports the angle at b,
+triangle area and perimeter. Its `circle` includes the arc from a through b to c
+in radians. The circle is null if the points repeat or are nearly collinear.
+`polygon3(vertices)` sums the signed projected area vector and the unsigned
+areas of a triangle fan from the first point.
+
+`colorPicker({label,value,colors}, change)` from `@waterfallsim/sdk/controls`
+combines a named palette and a native custom color input. Supply an object
+mapping names to six-digit RGB hex strings, including the leading #. The
+callback receives the chosen hex string. Style the group with `.color-picker`,
+`.swatch` and `.custom-color`.
+
+## Manage named presets
+
+```ts
+import { storedPresets, watchPresets } from '@waterfallsim/sdk/presets'
+
+const key = 'example.zoom.v1'
+const bank = storedPresets({
+  key, factory: () => [{ name: 'Default' }],
+  decode(data) {
+    if (typeof data !== 'number' || !Number.isFinite(data)) throw Error('Invalid zoom')
+    return data
+  },
+})
+const stop = watchPresets(key, () => console.log(bank.list()))
+bank.save('Near', 2)
+bank.save('Near', 3, 'Near') // explicit replacement
+bank.rename('Near', 'Closer')
+bank.remove('Closer')
+stop()
+```
+
+Provide a storage getter to use another key-value store. Each edit reads the current file
+and checks it before writing. Reads and writes can throw. Keep the built-in choices
+usable when browser storage is blocked. Supply a PresetPort to PresetLibrary for a
+custom format. Waterfall's AppPresetLibrary uses that adapter to keep the original
+file formats, validation and folder links. See Studio's ui/preset-editor for the shared
+Save, Rename, Update and Delete controls.
 
 Licensed under AGPL-3.0-only. See LICENSE in this archive.

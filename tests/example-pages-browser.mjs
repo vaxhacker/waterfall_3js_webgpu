@@ -51,6 +51,11 @@ try {
       else await link.click()
       await page.waitForURL(url)
       await page.waitForFunction(() => window.waterfallAutomation?.list().length > 0)
+      if (slug === 'donut') {
+        const reading = await page.evaluate(() => window.waterfallAutomation.call('donut_sample', { u: 0.25, v: 0 }))
+        assert.equal(reading.source, 'horn')
+        assert.equal(reading.length, 1)
+      }
       if (slug === 'calculatorsimulator') {
         const answer = await page.locator('calculator-simulator').evaluate(el =>
           el.waterfallScript.call('calculate', { expression: '6*7' }))
@@ -61,6 +66,12 @@ try {
         const picture = await page.evaluate(() => window.waterfallAutomation.waterfallScript.call('picture'))
         assert.equal(picture.look, 'Flux spiral')
         assert.equal(await page.getByRole('button', { name: 'Play', exact: true }).count(), 1)
+      }
+      if (slug === 'cala') {
+        await page.locator('cala-desktop desktop-window').first().waitFor()
+        assert.equal(await page.evaluate(() => new URL('.', document.baseURI).href), url)
+        const status = await page.evaluate(() => window.waterfallAutomation.call('cala_get_status'))
+        assert.equal(typeof status.title, 'string')
       }
       if (slug === 'mapsimulator') {
         await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))

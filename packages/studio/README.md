@@ -313,3 +313,19 @@ The callback runs once the requested window has opened and unfolded.
 Check `current()` again after asynchronous work. It becomes false when a
 different window takes focus, another request supersedes this one, the
 window is closed, folded or hidden, or the host leaves the page.
+
+## Share the preset editor with another host
+
+Use `presetEditor` and `presetActions` from `@waterfallsim/studio/ui/preset-editor`.
+The host renders both templates, tracks the pending `PresetEdit` and supplies a library
+with `save`, `rename` and `remove`. `capture` reads the current setup only on an explicit
+Save or confirmed Update. `done` and `error` receive messages for a local status region.
+
+For a JSON bank, `storedPresets` from `@waterfallsim/sdk/presets` accepts a storage key,
+a decoder and optional factory names. Waterfall's `AppPresetLibrary` instead adapts each
+app's file format with `PresetLibrary`. The same form works with both. The Donut example
+uses the public controls in `@waterfallsim/donut/preset-browser`.
+
+`numberInput` from `ui/number-field` provides the numeric editor used by `numberField`
+when the caller supplies its own layout. Give it a name or an enclosing label.
+`downloadText` from `ui/json-files` accepts an explicit filename for JSON or CSV exports.

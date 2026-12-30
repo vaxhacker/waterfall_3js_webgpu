@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Examples · WaterfallSim SDK</title>
-  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a music visualizer, a map editor and seven small apps built with the WaterfallSim SDK.">
+  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a music visualizer, a map editor, a surface simulator and seven small apps built with the WaterfallSim SDK.">
   <link rel="icon" href="../icon.svg">
   <style>
     * { box-sizing:border-box }
@@ -29,6 +29,11 @@
     .demos .title { font-size:18px }
     section a:is(:hover,:focus-visible) { background:#193034; border-color:#65b5aa }
     section a:is(:hover,:focus-visible) .title::after { transform:translateX(4px) }
+    @media (min-width:901px) {
+      .apps a:last-child:nth-child(odd) { grid-column:1/-1; display:grid; grid-template-columns:40% 1fr; align-content:center; column-gap:28px; padding:12px 24px }
+      .apps a:last-child:nth-child(odd) .cover { grid-row:span 2 }
+      .apps a:last-child:nth-child(odd) .title { align-self:end }
+    }
     @media (max-width:900px) {
       .apps { grid-template-columns:1fr }
       .apps a { padding:18px; display:grid; grid-template-columns:minmax(112px,30%) 1fr; align-content:center; gap:0 16px }
@@ -85,6 +90,20 @@
         <g fill="#ffd58b" stroke="#142e34" stroke-width="2">
           <circle cx="39" cy="82" r="6"/><circle cx="100" cy="35" r="6"/><circle cx="155" cy="73" r="6"/>
           <circle cx="220" cy="43" r="6"/><circle cx="263" cy="67" r="6"/>
+        </g>
+      </g>
+      <linearGradient id="donut-colors" x2="0.25" y2="1">
+        <stop stop-color="#ffd58b"/><stop offset=".48" stop-color="#f69092"/><stop offset="1" stop-color="#9966c5"/>
+      </linearGradient>
+      <g id="donut" fill="none" transform="rotate(-12 150 58)">
+        <ellipse cx="150" cy="58" rx="83" ry="27" stroke="url(#donut-colors)" stroke-width="35"/>
+        <g stroke="#582d53" stroke-opacity=".55">
+          <ellipse cx="150" cy="58" rx="100" ry="39"/><ellipse cx="150" cy="58" rx="73" ry="15"/>
+          <path d="M50 58Q65 33 85 58M215 58Q235 33 250 58M150 13v35m0 20v35M88 24l16 21m108-21-16 21M89 94l15-25m107 25-15-25"/>
+        </g>
+        <path d="M67 58A83 27 0 0 0 233 58" stroke="#caffeb" stroke-width="2.5" stroke-dasharray="5 3"/>
+        <g stroke="#142e34" stroke-width="2">
+          <circle cx="67" cy="58" r="6" fill="#78f2d5"/><circle cx="150" cy="85" r="6" fill="#ffd58b"/><circle cx="233" cy="58" r="6" fill="#78f2d5"/>
         </g>
       </g>
     </defs>

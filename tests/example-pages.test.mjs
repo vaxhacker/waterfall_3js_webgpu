@@ -6,13 +6,13 @@ import { test } from 'node:test'
 import { libraries } from '../build/sdk-examples.mjs'
 import { examplePages, writeExamplePages } from '../build/example-pages.mjs'
 
-const slugs = ['calculatorsimulator', 'controls', 'duet', 'input', 'mapsimulator', 'mixer', 'notes', 'phosphor', 'video', 'waterfall', 'waterfallmusic']
+const slugs = ['cala', 'calculatorsimulator', 'controls', 'donut', 'duet', 'input', 'mapsimulator', 'mixer', 'notes', 'phosphor', 'video', 'waterfall', 'waterfallmusic']
 
 test('the examples directory covers every installed app and each independent demo once', async () => {
   assert.deepEqual(examplePages.map(app => app.slug).sort(), slugs)
   const dirs = (await readdir('examples', { withFileTypes: true })).filter(d => d.isDirectory() && d.name !== 'waterfallsim')
   for (const { name } of dirs) {
-    const slug = libraries[name]?.name.split('/')[0].slice(1) ?? name
+    const slug = libraries[name]?.slug ?? libraries[name]?.name.split('/')[0].slice(1) ?? name
     assert.ok(slugs.includes(slug), 'Missing example ' + name)
   }
 })
@@ -33,7 +33,8 @@ test('Pages lists only playable apps, resolves nested assets and leaves private 
   for (const slug of [...slugs, 'private']) {
     const terrain = slug === 'waterfall' ? '<meta name="terrain-worker" content="terrain-dev.js">' : ''
     const base = slug === 'waterfallmusic' ? '<base href="../../">' : ''
-    await writeFile(join(inputs, slug + '.html'), '<head>' + base + terrain + '<title>' + slug + '</title></head><script>start()</script>')
+    const script = slug === 'donut' ? '<script type="module">' : '<script>'
+    await writeFile(join(inputs, slug + '.html'), '<head>' + base + terrain + '<title>' + slug + '</title></head>' + script + 'start()</script>')
   }
   const files = await writeExamplePages(inputs, site, worker)
   assert.deepEqual(files.sort(), ['examples/index.html', ...slugs.map(slug => 'examples/' + slug + '/index.html')].sort())
