@@ -43,8 +43,12 @@ test('guitar inserts are opt-in on each strip, return and Master and retain inde
       }
     }
   }
-  assert.deepEqual(new Set(Object.keys(m.defaults).slice(-seen.size)), seen)
-  assert.deepEqual(new Set(Object.keys(m.controls).slice(-seen.size)), seen)
+  // Future setting groups can follow this contiguous bank.
+  for (const table of [m.defaults, m.controls]) {
+    const keys = Object.keys(table), start = keys.indexOf(m.deviceKeys('Falls').audioPedalType)
+    assert.ok(start > 0)
+    assert.deepEqual(new Set(keys.slice(start, start + seen.size)), seen)
+  }
   for (const [i, id] of ['Falls', 'TapeA', 'TapeB', 'Master'].entries()) {
     Object.assign(scene, m.addGuitarRig(scene, id), m.localPatch(id, {
       audioPedalType: i % 3, audioAmpGrid: 8 + i, audioCabSpeaker: 4 - i, audioCabDelay: .21 + i,

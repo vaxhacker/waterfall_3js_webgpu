@@ -48,7 +48,7 @@ class RackAdd extends LitElement {
     if (guitarRig.every(id => this.effects.includes(id))) choices.splice(choices.indexOf('Pedal'), 0, 'GuitarRig')
     const preview = (id: Choice) => id === 'GuitarRig' ? html`${guitarRig.map(effect => this.preview(effect))}` : this.preview(id)
     const options = choices.map(id => id === 'GuitarRig'
-      ? { id, label: 'Guitar rig', alias: 'Pedal → Amp → Cabinet', diagram: optionDiagram(id) }
+      ? { id, label: 'Guitar rig', alias: 'Full guitar chain', diagram: optionDiagram(id) }
       : {
           id, label: effectNames[id], diagram: optionDiagram(id),
           alias: id === 'UNDERTOW' ? 'Ohmicide-style four-band distortion' : id === 'RIPTIDE' ? 'Multiband distortion' : id === 'MISTBANK' ? 'Diffusion reverb'
