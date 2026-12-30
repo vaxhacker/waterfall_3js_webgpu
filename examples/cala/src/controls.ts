@@ -17,8 +17,17 @@ export function capturePointer(element: HTMLElement, id: number) {
   }
 }
 
+/** Pressing a thumb takes the focus from a number field, which hands over its
+ * entry. Do that first, so the drag starts from the typed number. */
+function leaveField(event: Event) {
+  for (const node of event.composedPath()) {
+    const field = (node as Partial<ShadowRoot>).activeElement
+    if (field?.matches('input[type="number"]')) (field as HTMLElement).blur()
+  }
+}
+
 type Control = 'speed' | 'glow' | 'grout' | 'shade'
-type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture; moved?: boolean }
+type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture }
 
 /** One native slider or Studio dial. Its exact entry shares the same range and
  * update handler. Never apply a late release to a newly opened design. */
@@ -43,8 +52,9 @@ export class ParameterControl {
   }
   private start = (key: Control, e: PointerEvent) => {
     const input = e.composedPath()[0]
-    if (e.button || e.ctrlKey || !(input instanceof HTMLInputElement) || input.type !== 'range' || !this.book)
-      return
+    if (e.button || e.ctrlKey || !(input instanceof HTMLInputElement) || input.type !== 'range') return
+    if (e.isPrimary !== false) leaveField(e)
+    if (!this.book) return
     if (this.grip || (this.held && this.aborted?.pointer !== e.pointerId)) {
       e.preventDefault()
       return
@@ -83,17 +93,7 @@ export class ParameterControl {
   }
   /** A typed value counts whatever the thumb is doing, and ends a drag still under way. */
   private enter(key: Control, n: number) {
-    const { grip, book } = this
-    if (grip && book && grip.key === key && !grip.moved) {
-      // Pressing the thumb takes the focus, which hands over the entry first.
-      // Keep it as a step of its own and let the drag go on from there.
-      grip.session.cancel()
-      book.patch({ [key]: n })
-      const session = book.beginGesture()
-      if (session) grip.session = session
-      return
-    }
-    if (grip?.key === key) this.cancel()
+    if (this.grip?.key === key) this.cancel()
     this.adjust(key, n, true)
     this.restore()
   }
@@ -112,7 +112,6 @@ export class ParameterControl {
         this.restore()
         return
       }
-      this.grip.moved = true
       this.grip.session.preview({ [key]: n })
     } else {
       if (book.previewing) return
@@ -132,7 +131,7 @@ export class ParameterControl {
     const control = dialOptions(settings, key, book.design[key], change)
     const { label, value, min, max, tip, step, unit } = control
     return html`<div class=${rotary ? 'knob' : 'linear'} data-control=${key}
-      @pointerdown=${(e: PointerEvent) => this.start(key, e)} @pointerup=${this.end}
+      @pointerdown=${{ capture: true, handleEvent: (e: PointerEvent) => this.start(key, e) }} @pointerup=${this.end}
       @pointercancel=${(e: PointerEvent) => {
         if (e.pointerId === this.grip?.pointer) this.cancel()
       }}

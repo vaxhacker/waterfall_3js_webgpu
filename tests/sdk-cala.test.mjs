@@ -843,7 +843,7 @@ test('A cancelled slider goes back to the design while the pointer is still down
   const on = name => face.values[face.strings.findIndex(part => part.endsWith('@' + name + '='))]
   for (const name of ['pointercancel', 'lostpointercapture']) {
     const kept = book.design
-    on('pointerdown')({ ...pointer, isPrimary: false })
+    on('pointerdown').handleEvent({ ...pointer, isPrimary: false })
     control.adjust('grout', 2)
     assert.equal(book.design.grout, 2)
     on(name)(pointer)
@@ -895,27 +895,59 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
   const { ParameterControl } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
   const Thumb = globalThis.CalaThumb
   delete globalThis.CalaThumb
-  const entry = part => {
-    if (!part?.strings) return Array.isArray(part) ? part.map(entry).find(Boolean) : undefined
-    if (!part.strings.join('').includes('type="number"')) return part.values.map(entry).find(Boolean)
-    return part.values[part.strings.findIndex(text => text.endsWith('@change='))]
+  const bound = (part, name) => {
+    if (!part?.strings) return Array.isArray(part) ? part.map(p => bound(p, name)).find(Boolean) : undefined
+    const at = part.strings.findIndex(text => text.endsWith('@' + name + '='))
+    // The number field and the wrapper each have one of these.
+    const found = name !== 'change' || part.strings.join('').includes('type="number"') ? part.values[at] : undefined
+    return found ?? part.values.map(p => bound(p, name)).find(Boolean)
   }
   for (const rotary of [true, false]) {
     const book = new Workshop(original), control = new ParameterControl()
     t.after(() => { control.disconnect(); book.dispose() })
-    const type = n => entry(control.render(book, 'grout', rotary))({ currentTarget: {
+    const type = (n, key = 'grout') => bound(control.render(book, key, rotary), 'change')({ currentTarget: {
       value: String(n), valueAsNumber: n, validity: { valid: true }, checkValidity: () => true } })
     type(5)
     assert.equal(book.saved.design.grout, 5)
-    // The entry arrives after the press on the thumb, when the field loses the focus.
-    const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [new Thumb()], preventDefault() {} }
-    control.start('grout', pointer)
-    type(6)
+    // The press would take the focus and hand the entry over in the middle of a drag.
+    // Listening on the way down, the control asks for it first. The dial then reads it.
+    const root = { activeElement: undefined }
+    const typing = (n, key) => {
+      root.activeElement = { matches: selector => selector === 'input[type="number"]', blur() {
+        root.activeElement = undefined
+        type(n, key)
+      } }
+    }
+    const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [new Thumb(), root], preventDefault() {} }
+    const press = bound(control.render(book, 'grout', rotary), 'pointerdown')
+    assert.equal(press.capture, true)
+    typing(6)
+    press.handleEvent(pointer)
+    assert.deepEqual([book.design.grout, book.previewing], [6, true])
     control.adjust('grout', 8)
     control.end(pointer)
     assert.equal(book.saved.design.grout, 8, rotary ? 'dial' : 'slider')
     book.undo()
     assert.equal(book.design.grout, 6)
+    // The same from the field of another control.
+    typing(45, 'shade')
+    press.handleEvent(pointer)
+    control.adjust('grout', 7)
+    control.end(pointer)
+    assert.deepEqual([book.saved.design.shade, book.saved.design.grout], [45, 7])
+    // A second finger leaves the field alone, and so does a press on the field itself.
+    typing(9)
+    press.handleEvent({ ...pointer, isPrimary: false })
+    control.end(pointer)
+    const field = new Thumb()
+    field.type = 'number'
+    press.handleEvent({ ...pointer, composedPath: () => [field, root] })
+    assert.ok(root.activeElement)
+    // A host can take the control away when the entry arrives.
+    const stop = book.subscribe(() => { if (!book.previewing) control.disconnect() })
+    press.handleEvent(pointer)
+    stop()
+    assert.deepEqual([book.design.grout, book.previewing], [9, false])
   }
 })
 
