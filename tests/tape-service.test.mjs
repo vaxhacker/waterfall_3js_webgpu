@@ -17,6 +17,30 @@ test('4× and 8× reject the folded third harmonic at both common sample rates',
   }
 })
 
+test('the tape converter keeps every phase aligned across wraps and clears its complete history', () => {
+  for (const factor of [4, 8]) {
+    const bank = m.tapeRate(factor), channel = bank.channel()
+    function render(offset) {
+      channel.clear()
+      const samples = []
+      for (let i = -offset; i < 3 * bank.delay; i++) {
+        channel.push(i < 0 ? 0 : Math.sin(i * .47) + .3 * Math.cos(i * 1.87))
+        for (let phase = 0; phase < factor; phase++) {
+          const value = channel.sample(phase)
+          if (i >= 0) samples.push(value)
+          channel.store(phase, Math.tanh(value))
+        }
+        const out = channel.read()
+        if (i >= 0) samples.push(out)
+        else assert.equal(out, 0)
+      }
+      return samples
+    }
+    const expected = render(0)
+    for (const offset of [1, bank.delay / 2, bank.delay - 1]) assert.deepEqual(render(offset), expected)
+  }
+})
+
 test('high-rate paths place the impulse at the documented delay and keep the dry blend in phase', () => {
   for (const [Quality, delay] of [[0,8],[1,33],[2,65]]) for (const Profile of [0,1]) {
     const deck = m.tapeKernel(48000, true, 42)

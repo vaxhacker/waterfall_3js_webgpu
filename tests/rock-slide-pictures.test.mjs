@@ -22,6 +22,29 @@ test('Upper Whitewater stays wet across the lip and down to its first shelf', wh
   } finally { w.end() }
 })
 
+test('grain and lichen change the lake cliff independently and leave basalt alone', when, async () => {
+  // Fill the frame with the dry wall. Both dials should still show detail
+  // with the studio's flat gray texture maps.
+  const w = await studio('Looking Glass Falls', {
+    region: 'Lake cliff', frameX: 1.5, frameY: 4, frameZ: -3, frameYaw: 0, framePitch: 0, frameRadius: 5.6, fov: 43,
+    sun: 140, flow: 0, spray: 0, mist: 0, foliage: false, mossCover: 0, cliffGrain: 0, cliffLichen: 0,
+  })
+  try {
+    await w.draw()
+    const bare = await w.draw(), grain = await w.draw({ cliffGrain: 100 }), lichen = await w.draw({ cliffLichen: 100 })
+    const textured = differs(grain, bare, 3).length, covered = differs(lichen, bare, 3).length
+    assert.ok(textured > .04 * pixels.length, `${textured} pixels of grain`)
+    assert.ok(covered > .01 * pixels.length, `${covered} pixels of lichen`)
+    assert.ok(differs(grain, lichen, 3).length > .01 * pixels.length, 'the two dials have distinct effects')
+
+    const gorge = { region: 'Basalt gorge' }
+    await w.draw(gorge)
+    const basalt = await w.draw(gorge)
+    for (const key of ['cliffGrain', 'cliffLichen'])
+      assert.equal(differs(basalt, await w.draw({ ...gorge, [key]: 100 }), 0).length, 0, key)
+  } finally { w.end() }
+})
+
 test('a scene looks as before once its slide is off again, spray on a rock included', when, async () => {
   const w = await studio('Jade Monsoon')
   try {

@@ -184,6 +184,9 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   // Node caches imports within a group. Two top-level processes registering
   // the same suite, however, would run all of its tests twice.
   const suites = files.filter(file => file.endsWith('.test.mjs'))
+  for (const file of await readdir('community')) {
+    if (file.endsWith('.test.mjs')) suites.push('community/' + file)
+  }
   const groups = entries.map(entry => reachable([entry], false))
   for (const file of suites) {
     const owners = entries.filter((_, i) => groups[i].has(file))

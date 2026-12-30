@@ -232,6 +232,77 @@ test('measurements, input tap, drive compensation and guard mirror stay separate
   }
 })
 
+function countedLimiter(count) {
+  function interpolate(taps) {
+    const bank = m.peakInterpolator(taps)
+    return {
+      taps: bank.taps,
+      channel() {
+        const read = bank.channel()
+        return (x, factor) => {
+          count(factor)
+          return read(x, factor)
+        }
+      },
+    }
+  }
+  return m.createPeakLimiter(48000, true, m.limiterAhead, { ...m.limiterParts, interpolate })
+}
+
+test('a 1× block writes only the needed meter history and can switch quality on its next frame', () => {
+  let writes = 0
+  const block = countedLimiter(() => { writes++ })
+  const single = m.createPeakLimiter(48000)
+  const controls = { gainDb: 6, ceilingDb: -6, kneeDb: 0, releaseMs: 120, holdMs: 13, algorithm: 'Classic' }
+  for (const [length, factor, meterFactor, pre] of [
+    [128, 1, 1, true], [9, 8, 8, false], [37, 8, 1, false], [64, 1, 4, true], [128, 4, 4, false],
+  ]) {
+    const s = { ...controls, factor, meterFactor, pre, bypass: pre }
+    const left = mono(length, i => .7 * Math.sin(i * 1.45)), right = left.map(x => -.4 * x)
+    const run = (dsp, size) => {
+      const a = new Float32Array(length), b = new Float32Array(length)
+      for (let i = 0; i < length; i += size) {
+        const part = x => x.subarray(i, i + size)
+        dsp.process(s, part(left), part(right), part(a), part(b))
+      }
+      return [a, b, dsp.meter]
+    }
+    writes = 0
+    assert.deepEqual(run(block, length), run(single, 1))
+    // Two stereo detectors keep 64 samples each. Three stereo meters keep 24.
+    if (factor === 1 && meterFactor === 1) assert.equal(writes, 4 * 64 + 6 * 24)
+  }
+})
+
+test('matching meter taps share phase calculations and keep their own histories through a change', () => {
+  let phases = 0
+  const dsp = countedLimiter(factor => { if (factor > 1) phases++ })
+  const s = { gainDb: 6, ceilingDb: -6, kneeDb: 0, releaseMs: 120, holdMs: 13, algorithm: 'Classic',
+    factor: 8, meterFactor: 8, bypass: true, pre: false }
+  const bank = m.peakInterpolator(), input = bank.channel(), post = bank.channel()
+  const gain = Math.exp(s.gainDb * (Math.LN10 / 20))
+  const fall = Math.exp(-1 / (.28 * 48000))
+  let measured = 0, guarded = 0
+  for (let i = 0; i < 100; i++) {
+    const x = Math.fround(i === 34 ? 1 : .25 * Math.sin(i * 1.53))
+    const pre = i >= 28 && i < 36
+    if (pre !== s.pre) measured = 0
+    s.pre = pre
+    if (i === 35 || i === 39) {
+      s.meterFactor = i === 35 ? 2 : 8
+      measured = guarded = 0
+    }
+    measured = Math.max(input(pre ? x : gain * x, s.meterFactor), measured * fall)
+    guarded = Math.max(post(i === 34 ? 38 / 64 : x, s.meterFactor), guarded * fall)
+    phases = 0
+    dsp.process(s, Float32Array.of(x), Float32Array.of(0), new Float32Array(1), new Float32Array(1))
+    assert.equal(dsp.meter.input, measured)
+    assert.equal(dsp.meter.guardLeft, guarded)
+    // Two stereo detectors (short and long) and one stereo output meter.
+    if (i < 28 || i >= 60) assert.equal(phases, 6)
+  }
+})
+
 test('mode switching keeps one time base on quiet input and avoids stale delayed audio', () => {
   const n = 6144
   for (const rate of rates) {

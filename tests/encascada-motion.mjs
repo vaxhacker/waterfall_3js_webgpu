@@ -4,12 +4,12 @@ import assert from 'node:assert/strict'
 const models = {
   'retreat-model': 'retreat', 'falling-model': 'falling', 'channel-model': 'discharge', 'pool-model': 'plunge-pool',
   'bow-model': 'spray-bow', 'columns-model': 'basalt-columns', 'power-model': 'hydropower', 'year-model': 'seasons',
-  'reflection-model': 'reflected-light', 'haze-model': 'sun-shafts',
+  'reflection-model': 'reflected-light', 'haze-model': 'sun-shafts', 'miniature-model': 'model-scale',
 }
 /** The inside of one drop has no water to move. */
 const still = ['Inside one drop', 'One: the main bow', 'Two: the outer bow']
 
-/** Work all ten diagrams with motion on, each in a page of its own. */
+/** Work all eleven diagrams with motion on, each in a page of its own. */
 export async function checkDiagramsInMotion(browser, code) {
   await Promise.all(Object.entries(models).map(async ([tag, id]) => {
     const page = await browser.newPage({ viewport: { width: 1180, height: 1000 }, reducedMotion: 'no-preference' })

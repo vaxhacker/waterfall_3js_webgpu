@@ -8,7 +8,7 @@ import { measureHandoffs } from './studio-tours.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { presetIndex, formerScene } from './src/sim/config'
+      export { presetIndex, formerScene, sceneConfig } from './src/sim/config'
       export * from './src/sim/tours'
       export * from './src/sim/tour-timing'
       export * from './src/sim/tour-scrub'
@@ -49,7 +49,7 @@ const {
   dubNotes,
   cue,
   cueSettings,
-  parseTour,
+  parseTour, sceneConfig, tourConfig, tourEntry,
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
   saveTour, cueView, compactTour, sameTour,
@@ -73,6 +73,24 @@ const {
   transitionDuration,
   present,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+test('scene and tour catalogs keep their own readers and reject workspace automation', () => {
+  assert.equal(sceneConfig.scope, 'scene')
+  assert.equal(tourConfig.scope, 'tour')
+  assert.equal(sceneConfig.presets, presets)
+  assert.equal(tourConfig.presets, tours)
+  for (const tour of tours) {
+    const saved = JSON.parse(JSON.stringify(tourEntry(tour)))
+    assert.ok(sameTour(tour, tourConfig.read(saved)), tour.name)
+  }
+  const visit = preset(0)
+  const target = 'workspace.layout.bars.tools.x'
+  const scene = sceneConfig.read({ ...visit, [target]: .25 })
+  assert.equal(Object.hasOwn(scene, target), false)
+  for (const mask of [1, 2, 4, 8]) {
+    assert.throws(() => sceneConfig.read({ ...visit, routes: { ...visit.routes, [target]: mask } }), /Invalid LFO route/)
+  }
+})
 
 test('a new reel follows the existing tours and scenes', () => {
   assert.deepEqual(tours.slice(80, 89).map(tour => tour.name), [

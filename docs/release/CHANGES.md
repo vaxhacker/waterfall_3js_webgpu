@@ -2,6 +2,16 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.27.0 · A magnetic dock, weathered cliffs and a galaxy to run
+
+- Pin your favorite apps to the dock and drag it to the side of the screen. Windows snap beside one another as you move them.
+- Visit Upper Whitewater Falls to see the new fractures, grain and lichen. The cliff controls work on your own lake scenes too.
+- In Encascada, open Modeling to build a scale waterfall and predict where the water will land.
+- Audio starts sooner. Instruments started together keep their first notes, and a queued strike stays behind when you change scenes.
+- On sites with Community enabled, open Community to browse shared scenes, rate a favorite or publish one of your own.
+- Open /examples/4xsimulator/ to explore a galaxy. Choose First Decade to rule an empire, then rewind a decision and try another outcome.
+- WaterfallMusic now has UI settings and fifteen new desktop pictures.
+
 ## 1.26.1 · Two more apps in the examples directory
 
 - Open /examples/ to try all thirteen SDK apps. Each one has its own page you can bookmark and open on a phone or desktop.

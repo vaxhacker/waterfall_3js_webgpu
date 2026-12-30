@@ -2,6 +2,14 @@
 
 A local consumer of the public Core and Studio packages. Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open `local/waterfallmusic.html` in the reported consumer directory. The page contains its own CSS, UI, controller library and synth. It starts silent. The Studio archive must resolve every import through its export map.
 
+## Set up the desktop
+
+Open **UI Settings** on the top bar or in **Apps**. Choose a WaterfallSim theme and lettering, then adjust the glass, window edges and tooltips. Classic themes add desktop effects. **Restore palette** returns the eight window controls to the selected theme while keeping your lettering, effects and hints.
+
+Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 3840 × 2160 or the live **SPECTRASCOPE**. Use **Show desktop** to see the picture without the windows and **Restore windows** to bring them back. The standalone file includes every picture. The hosted example fetches full-resolution pictures as you select them.
+
+The page remembers these preferences in browser storage when available. They stay out of song files. Each embedded desk has its own session preferences. Its host can pass `pictures` as a map from labels to URLs or to `{ src, preview }` pairs. Read `desk.wallpaper.choices` and `desk.wallpaper.current`, or select a picture with `desk.wallpaper.show(name)`.
+
 ## First session
 
 1. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
@@ -184,6 +192,7 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `exportSong`                                                                               |
 | `@waterfallmusic/sdk/clips`                                        | `mountClips`, `download`                                                                                                   |
 | `@waterfallmusic/sdk/clip-transport`                               | `createClipDeck`, `wave`                                                                                                   |
+| `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |

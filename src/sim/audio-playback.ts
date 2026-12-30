@@ -44,18 +44,34 @@ interface PlaybackStats {
   readonly underrunEvents: number
   readonly underrunDuration: number
 }
-export function playbackStats(ctx: AudioContext & { readonly playbackStats?: PlaybackStats }) {
+type PlaybackDevice = AudioContext & { readonly playbackStats?: PlaybackStats }
+
+function readStats(ctx: PlaybackDevice) {
   try {
     const stats = ctx.playbackStats
-    if (!stats || !(stats.totalDuration > 0)) return
+    if (!stats) return
+    const { totalDuration } = stats
+    if (!Number.isFinite(totalDuration) || totalDuration <= 0) return
     const { underrunEvents, underrunDuration } = stats
     if (!Number.isSafeInteger(underrunEvents) || underrunEvents < 0 ||
       !Number.isFinite(underrunDuration) || underrunDuration < 0) return
-    return { underrunEvents, underrunDuration }
+    return { totalDuration, underrunEvents, underrunDuration }
   } catch {
     // Optional device statistics must never interrupt a mix or its watchdog.
     return undefined
   }
+}
+
+export function playbackStats(ctx: PlaybackDevice) {
+  const stats = readStats(ctx)
+  if (stats) return { underrunEvents: stats.underrunEvents, underrunDuration: stats.underrunDuration }
+}
+
+// A replacement output can already have lost more time than the old one.
+// Compare all three cumulative counters before subtracting readings.
+function countersReset(last: PlaybackStats, next: PlaybackStats) {
+  return next.totalDuration < last.totalDuration || next.underrunEvents < last.underrunEvents ||
+    next.underrunDuration < last.underrunDuration
 }
 
 const hintKey = 'cascade.sound-dropouts.v1'
@@ -73,20 +89,20 @@ export function hadDropouts(now = Date.now()): boolean {
 /** Call this every two seconds while sound plays. A tenth of a second lost
  * within a minute marks this computer, by the date alone. What a hidden tab or
  * a sleeping computer lost does not count. */
-export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
+export function watchDropouts(ctx: PlaybackDevice) {
   // Keep one minute of two-second readings. A fixed reset every minute
   // can split a short burst of losses across two otherwise quiet windows.
-  const readings: { at: number, lost: number }[] = []
+  const readings: { at: number, stats: PlaybackStats }[] = []
   return (now = Date.now()) => {
-    const lost = playbackStats(ctx)?.underrunDuration
-    if (lost === undefined) return
+    const stats = readStats(ctx)
+    if (!stats) return
     const last = readings.at(-1)
-    if (last && (now < last.at || now - last.at >= 5000 || lost < last.lost)) readings.length = 0
+    if (last && (now < last.at || now - last.at >= 5000 || countersReset(last.stats, stats))) readings.length = 0
     while (readings[0] && now - readings[0].at > 60_000) readings.shift()
-    const start = readings[0]?.lost ?? lost
-    const warn = lost >= start + 0.1
+    const start = readings[0]?.stats.underrunDuration ?? stats.underrunDuration
+    const warn = stats.underrunDuration >= start + 0.1
     if (warn) readings.length = 0
-    readings.push({ at: now, lost })
+    readings.push({ at: now, stats })
     if (!warn) return
     log.warn('The computer was too busy and lost some sound. The next visit starts with a longer sound buffer')
     try {
@@ -103,20 +119,23 @@ export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
  * tried again after five minutes, then after twenty, and so on. Every full
  * blend that plays well halves that wait again, for a computer that was only
  * busy for a while. */
-export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
+export function watchBlends(ctx: PlaybackDevice) {
+  let previous: PlaybackStats | undefined
   let before: number | undefined, wall: number | undefined, clock = 0, behind = 0
   let until = -Infinity, rest = 300_000, from = 0
   return (both: boolean, now = performance.now()) => {
     if (now < until) return true
     // Only the first frame after a blend needs its final loss reading.
     if (!both && wall === undefined) return false
-    const lost = playbackStats(ctx)?.underrunDuration, time = ctx.currentTime
-    // One gap can register twice. A 150 ms underrun and 150 ms of clock lag still
-    // count as 150 ms when judging a finished blend.
-    const gone = Math.max((lost ?? 0) - (before ?? lost ?? 0), behind)
+    const stats = readStats(ctx), lost = stats?.underrunDuration, time = ctx.currentTime
+    if (previous && stats && countersReset(previous, stats)) wall = undefined
     if (!both) {
+      // One gap can register twice. A 150 ms underrun and 150 ms of clock lag still
+      // count as 150 ms when judging a finished blend.
+      const gone = Math.max((lost ?? 0) - (before ?? lost ?? 0), behind)
       if (wall !== undefined && wall - from > 1000 && gone < 0.05) rest = Math.max(300_000, rest / 2)
       wall = undefined
+      previous = undefined
       return false
     }
     // Losses from before the blend, or while the page was away, don't count.
@@ -124,16 +143,21 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
       before = lost
       behind = 0
       from = now
-    } else if (now - wall < 250) {
-      // Where the browser doesn't count, its audio clock falls behind.
-      behind += (now - wall) / 1000 - (time - clock)
+      previous = undefined
+    } else {
+      const elapsed = (now - wall) / 1000
+      const lag = elapsed - (time - clock)
+      // Slow frames cannot add to the estimate. They can still let a
+      // batched audio clock catch up with the preceding short frames.
+      if (elapsed < 0.25) behind += lag
+      else behind = Math.max(0, behind + Math.min(0, lag))
     }
+    if (stats) previous = stats
     before ??= lost
     wall = now
     clock = time
     // A reported 205 ms loss triggers a rest. The same lag inferred from the
-    // clocks alone gets another 45 ms of slack. Only wall intervals shorter than
-    // 250 ms contribute to that estimate.
+    // clocks alone gets another 45 ms of slack.
     if ((lost ?? 0) - (before ?? 0) < 0.2 && behind < 0.25) return false
     until = now + rest
     rest *= 4

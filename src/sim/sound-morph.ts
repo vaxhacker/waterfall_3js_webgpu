@@ -72,6 +72,24 @@ const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).fil
 const deckInserts = insertKeys.filter(onDeck)
 const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefaults, key) || isInsert(key))
 
+// Matching A/B decks are checked every frame. Routes are sparse, so look
+// at the assigned destinations instead of probing every possible insert.
+function movesDeck(s: Settings) {
+  for (const name in s.routes) {
+    const key = name as Parameter
+    if (s.routes[key] && audioDial(key)) return true
+  }
+  return bankMoves(s, audioDial)
+}
+
+// Both decks can be edited in place. Scan the smaller set of instrument
+// dials first, without a callback for each of the thousands of inserts.
+function sameDeckDials(a: Settings, b: Settings) {
+  for (const key of dials) if (a[key] !== b[key]) return false
+  for (const key of deckInserts) if (a[key] !== b[key]) return false
+  return true
+}
+
 // A camera edit or a new landscape under the same music must not restart
 // its sequencer. Identical patches can keep following the live simulation.
 function samePatch(a: Settings, b: Settings) {
@@ -79,16 +97,15 @@ function samePatch(a: Settings, b: Settings) {
     a === b ||
     (!needsArea(a, false) &&
       !needsArea(b, false) &&
-      !bankMoves(a, audioDial) &&
-      !bankMoves(b, audioDial) &&
+      !movesDeck(a) &&
+      !movesDeck(b) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
       sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.constellation === b.constellation &&
       a.audioTekherLoop === b.audioTekherLoop && a.scriptureWords === b.scriptureWords &&
-      deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
-      dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))
+      sameDeckDials(a, b))
   )
 }
 
@@ -145,6 +162,19 @@ export function moveFader(position: AudioParam, now: number, last: number, targe
   position.linearRampToValueAtTime(target, now + duration)
 }
 
+// WaveShaper maps −1…1 to the full table, but the fader travels from 0 to 1.
+// Its complementary gains share a quarter sine read in opposite directions.
+export function faderCurves() {
+  const a = new Float32Array(2049), b = new Float32Array(2049)
+  a.fill(1, 0, 1024)
+  for (let i = 0; i <= 1024; i++) {
+    const weight = Math.sin(i * Math.PI / 2048)
+    a[2048 - i] = weight
+    b[1024 + i] = weight
+  }
+  return [a, b] as const
+}
+
 function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // Shape one sample-accurate position into complementary gains. Even
   // reversals between display frames retain equal power at the crossover.
@@ -177,27 +207,22 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     return limiter.tail + dive.tail
   })
   const weights: WaveShaperNode[] = []
-  function side(reverse: boolean) {
+  function side(index: 0 | 1, values: Float32Array<ArrayBuffer>) {
     const curve = ctx.createWaveShaper()
-    curve.curve = Float32Array.from({ length: 2049 }, (_, i) => {
-      // The two gains cos(πp/2) and sin(πp/2) have squares summing to one. Halfway
-      // across, the mix is (A+B)/√2. Squaring it leaves a cross term, so
-      // equal-level decks with correlation r give √(1+r) times one deck's RMS. In
-      // phase that's +3 dB before Master, a quarter cycle apart it's 0 dB, and
-      // opposite phases cancel.
-      const p = Math.max(0, i / 1024 - 1)
-      return Math.sin(((reverse ? 1 - p : p) * Math.PI) / 2)
-    })
+    // Halfway across, the mix is (A+B)/√2. Equal-level decks with correlation r
+    // give √(1+r) times one deck's RMS. Opposite phases cancel.
+    curve.curve = values
     const gain = ctx.createGain()
     // Web Audio adds a connected control signal to the parameter's own value. A
     // unity base here would keep even the closed deck audible.
     gain.gain.value = 0
     weights.push(curve)
     position.connect(curve).connect(gain.gain)
-    gain.connect(levels.trims[reverse ? 0 : 1]).connect(monitor)
+    gain.connect(levels.trims[index]).connect(monitor)
     return gain
   }
-  const ports = [side(true), side(false)] as const
+  const [a, b] = faderCurves()
+  const ports = [side(0, a), side(1, b)] as const
   position.start()
   const lead = glideLead(ctx)
   let last = 0
@@ -209,6 +234,13 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   function close() {
     dive.close()
     position.stop()
+    position.disconnect()
+    // At zero input the first curve still emits unity. Let Chrome retire
+    // both controls even when the host keeps the audio context alive.
+    for (const weight of weights) {
+      weight.disconnect()
+      weight.curve = null
+    }
     recording.close()
     limiter.close()
     image.close()
@@ -397,18 +429,31 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
-  private readonly beginnings = new Map<SceneSlot | undefined, { id: VoiceId; until: number }>()
-  /** Start from the first note as soon as the chosen voice has been built. */
+  private readonly beginnings = new Map<SceneSlot | undefined, Map<VoiceId, number>>()
+  /** A deck can wake several instruments before its next update. Coalesce
+   * repeated starts only for the same voice on the same deck. */
   readonly beginVoice = (id: VoiceId, slot?: SceneSlot) => {
-    this.beginnings.set(slot, { id, until: this.ctx.currentTime + 2 })
+    let pending = this.beginnings.get(slot)
+    if (!pending) {
+      pending = new Map()
+      this.beginnings.set(slot, pending)
+    }
+    pending.set(id, this.ctx.currentTime + 2)
   }
   private begins(mix?: Crossfader) {
     if (!this.beginnings.size) return
-    for (const [slot, { id, until }] of this.beginnings) {
-      const target = slot ?? mix?.active
-      const stale = slot && slot !== mix?.slot('A') && slot !== mix?.slot('B')
-      if (stale || this.ctx.currentTime > until || (target ? this.instrument(target) : this.lead)?.beginVoice(id))
+    const now = this.ctx.currentTime
+    for (const [slot, pending] of this.beginnings) {
+      if (slot && slot !== mix?.slot('A') && slot !== mix?.slot('B')) {
         this.beginnings.delete(slot)
+        continue
+      }
+      const target = slot ?? mix?.active
+      const deck = target ? this.instrument(target) : this.lead
+      for (const [id, until] of pending) {
+        if (now > until || deck?.beginVoice(id)) pending.delete(id)
+      }
+      if (!pending.size) this.beginnings.delete(slot)
     }
   }
   prepareField(index: number) {
@@ -595,6 +640,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
   }
   jump(from: Settings, to: Settings) {
+    // Unaddressed strikes belong to the old scene, even on a same-patch
+    // cut. Explicit A/B strikes follow their slot through a swap.
+    this.beginnings.delete(undefined)
     this.begin(from, to, 'cut', 1, true)
   }
   transition(from: Settings, frame: SlideFrame) {
@@ -604,10 +652,16 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     const p = this.passage
     if (p?.kind === 'tour' && p.to === frame.target) {
+      // The lead deck changes at the midpoint, before the tour can finish.
+      if ((p.progress > 0.5) !== (frame.progress > 0.5) || (frame.complete && p.progress <= 0.5))
+        this.beginnings.delete(undefined)
       p.progress = frame.progress
       p.complete = frame.complete
     } else if (frame.complete) this.jump(from, frame.target)
-    else this.begin(from, frame.target, 'tour', frame.progress, false)
+    else {
+      this.begin(from, frame.target, 'tour', frame.progress, false)
+      if (this.passage && frame.progress > 0.5) this.beginnings.delete(undefined)
+    }
     if (this.passage) this.passage.entered = isBlend(frame.mode) ? frame.complete : frame.incoming
   }
   /** Someone changed a setting on the way. The crossfade goes on. */
@@ -650,8 +704,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       // The old scene plays on until the next one is ready. The cut is for that
       // one, and any mix ended with it.
       this.passage = undefined
-      this.updateScene(design, time, area)
-      this.passage = next
+      try {
+        this.updateScene(design, time, area, undefined, true)
+      } finally {
+        this.passage = next
+      }
       return
     }
     if (this.idle !== undefined) {
@@ -771,7 +828,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
       if (timing) retiring?.align(timing)
       active.updateScene(design, time, area, timing, origin)
-      this.begins(mix)
+      // A volume edit can replay the old frame during a load. It must
+      // leave a new press for the first frame of the requested scene.
+      if (!waiting) this.begins(mix)
       this.view.refresh()
       return
     }
@@ -854,6 +913,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.view.refresh()
   }
   silence() {
+    this.beginnings.clear()
     this.levels.pause()
     this.releasePads()
     this.eqSolo = undefined

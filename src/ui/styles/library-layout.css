@@ -1,3 +1,20 @@
+.community {
+  border: var(--ui-stroke);
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: var(--ui-label);
+  font-weight: 550;
+  color: var(--aqua);
+}
+@media (max-width: 1190px) {
+  .heading:has(.community) span[role='status'] { display: none; }
+  .heading:has(.community) { gap: 6px; flex-wrap: wrap; }
+}
+@media (max-width: 475px) {
+  .heading:has(.community) h2 { font-size: 16px; }
+  .heading:has(.community) h2 svg { display: none; }
+  .community { padding-inline: 8px; min-height: 40px; }
+}
 @media (min-width: 1620px) {
   .grid {
     --columns: 4;

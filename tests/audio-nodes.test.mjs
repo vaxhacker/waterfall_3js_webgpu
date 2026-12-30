@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/audio-nodes'
+      export { fourier } from './src/audio/fourier'
       export { BarEntry } from './src/sim/bar-entry'
       export { createSoundscape } from './src/sim/soundscape'
       export { audioDefaults } from './src/sim/audio-design'
@@ -1024,6 +1025,92 @@ test('Master EQ solo follows the last PAN•FORD echo on either side of an A/B f
   }
 })
 
+test('a scene cut drops unplayed strikes but accepts a new strike on the next deck', t => {
+  const { mixer, run } = desk(t)
+  t.after(() => mixer.close())
+  const from = { ...m.defaults, ...silent, audioPanFord: 80, audioLeakyPipe: 0, audioLeakyPipeRate: 0 }
+  const to = { ...from, audioLeakyPipe: 70 }
+  run(.04, from)
+  mixer.beginVoice('LeakyPipe')
+  mixer.beginVoice('PanFord')
+  run(.04, from)
+  mixer.jump(from, to)
+  run(.04, to)
+  assert.equal(mixer.readVoice('LeakyPipe')?.level, 0)
+  mixer.beginVoice('LeakyPipe')
+  run(.04, to)
+  assert.ok(mixer.readVoice('LeakyPipe')?.level > .8)
+})
+
+test('a queued strike cannot follow the lead across the middle of a tour', t => {
+  const { mixer, run } = desk(t)
+  t.after(() => mixer.close())
+  const from = { ...m.defaults, ...silent, audioLeakyPipe: 0, audioLeakyPipeRate: 0 }
+  const to = { ...from, audioLeakyPipe: 70 }
+  const frame = { mode: 'Soft morph', target: to, complete: false, incoming: false }
+  run(.04, from)
+  mixer.transition(from, { ...frame, progress: .4 })
+  mixer.beginVoice('LeakyPipe')
+  run(.04, from)
+  mixer.transition(from, { ...frame, progress: .6 })
+  run(.04, to)
+  assert.equal(mixer.readVoice('LeakyPipe')?.level, 0)
+  mixer.beginVoice('LeakyPipe')
+  mixer.transition(from, { ...frame, progress: .7 })
+  run(.04, to)
+  assert.ok(mixer.readVoice('LeakyPipe')?.level > .8)
+})
+
+test('two instruments woken between frames each get their first note once', t => {
+  const { ctx, mixer, run } = desk(t)
+  t.after(() => mixer.close())
+  const s = { ...m.defaults, ...silent, audioPanFord: 80, audioPanFordNotes: 1, audioPanFordBars: 24,
+    audioLeakyPipe: 70, audioLeakyPipeRate: 0 }
+  run(1, s)
+  const from = ctx.currentTime
+  const begin = t.mock.method(mixer.lead, 'beginVoice')
+  assert.equal(mixer.readVoice('LeakyPipe')?.level, 0)
+  mixer.beginVoice('LeakyPipe')
+  mixer.beginVoice('PanFord')
+  mixer.beginVoice('PanFord')
+  run(.04, s)
+  assert.ok(mixer.readVoice('PanFord')?.points?.[0][1] > from, 'fresh bass')
+  assert.ok(mixer.readVoice('LeakyPipe')?.level > .8, 'fresh drip')
+  assert.deepEqual(begin.mock.calls.map(call => call.arguments[0]), ['LeakyPipe', 'PanFord'])
+})
+
+for (const change of ['cut', 'silence']) {
+  test(`a queued note cannot outlive a ${change}, and the next press still plays`, t => {
+    const { mixer, run } = desk(t)
+    t.after(() => mixer.close())
+    const from = { ...m.defaults, ...silent, audioLeakyPipe: 70, audioLeakyPipeRate: 0 }
+    const to = change === 'cut' ? { ...from, audioLeakyPipePitch: 1163 } : from
+    run(.08, from)
+    mixer.beginVoice('LeakyPipe')
+    if (change === 'cut') mixer.jump(from, to)
+    else mixer.silence()
+    run(.04, to)
+    assert.equal(mixer.readVoice('LeakyPipe').level, 0)
+    mixer.beginVoice('LeakyPipe')
+    run(.04, to)
+    assert.ok(mixer.readVoice('LeakyPipe').level > .8)
+  })
+}
+
+test('a note requested after a cut waits through a volume edit on the old scene', t => {
+  const { ctx, mixer, run } = desk(t)
+  t.after(() => mixer.close())
+  const from = { ...m.defaults, ...silent, audioLeakyPipe: 70, audioLeakyPipeRate: 0 }
+  const to = { ...from, audioLeakyPipePitch: 1163 }
+  run(.08, from)
+  mixer.jump(from, to)
+  mixer.beginVoice('LeakyPipe')
+  mixer.updateScene({ ...from, audioLevel: 15 }, ctx.currentTime, undefined, undefined, true)
+  assert.equal(mixer.readVoice('LeakyPipe').level, 0)
+  run(.04, to)
+  assert.ok(mixer.readVoice('LeakyPipe').level > .8)
+})
+
 test('PAN•FORD plays its first note at once in an A/B mix too', t => {
   const off = { ...m.defaults, ...silent, audioPanFordBars: 24, audioPanFordNotes: 1 }, on = { ...off, audioPanFord: 80 }
   for (const position of [undefined, .3, .7]) {
@@ -1492,6 +1579,77 @@ test('displays share one stereo scan per audio block and bad readings cannot poi
   assert.deepEqual(reader.peaks(), [.25, .5])
   assert.equal(reads, 6)
   reader.disconnect()
+})
+
+test('a tap shares stereo samples and one transform across meters and plot widths until the next block', t => {
+  let reads = 0, level = .5, ear = 0
+  const tap = { connect() {}, disconnect() {} }
+  const ctx = {
+    sampleRate: 48000, currentTime: 0, createChannelSplitter: () => tap,
+    createAnalyser() {
+      const gain = ear++ ? -.5 : 1
+      return { getFloatTimeDomainData(data) {
+        reads++
+        for (let i = 0; i < data.length; i++) data[i] = level * gain * Math.cos(2 * Math.PI * i / 64)
+      } }
+    },
+  }
+  const reader = m.peakReader(ctx, tap)
+  const small = new Float32Array(64), large = new Float32Array(512)
+  const db = t.mock.method(Math, 'log10')
+  reader.spectrum(small)
+  const calls = db.mock.callCount()
+  assert.ok(calls > 0)
+  assert.deepEqual(reader.peaks(), [.5, .25])
+  assert.equal(reader.image().correlation, -1)
+  reader.spectrum(large)
+  assert.equal(Math.max(...large), Math.max(...small))
+  assert.equal(db.mock.callCount(), calls, 'changing the width only regroups existing lines')
+  assert.equal(reads, 2)
+
+  ctx.currentTime += 128 / ctx.sampleRate
+  level = .25
+  assert.deepEqual(reader.peaks(), [.25, .125])
+  reader.spectrum(large)
+  assert.ok(Math.max(...large) < Math.max(...small))
+  assert.equal(reader.image().peakR, .125)
+  assert.equal(reads, 4)
+  reader.disconnect()
+})
+
+test('the shared FFT keeps complex phase across display and room blocks', () => {
+  for (const size of [32, 2048, 8192]) {
+    const transform = m.fourier(size)
+    const re = new Float64Array(size), im = new Float64Array(size)
+    const a = size / 4 + 3, b = size / 2 + 1
+    re[a] = .5
+    im[b] = -.25
+    transform(re, im)
+    // Each delayed impulse rotates once per sample of delay across the bins.
+    for (let k = 0; k < size; k++) {
+      const x = 2 * Math.PI * (k * a % size) / size
+      const y = 2 * Math.PI * (k * b % size) / size
+      assert.ok(Math.abs(re[k] - (.5 * Math.cos(x) - .25 * Math.sin(y))) < 1e-12)
+      assert.ok(Math.abs(im[k] + (.5 * Math.sin(x) + .25 * Math.cos(y))) < 1e-12)
+    }
+    // Room convolution runs the same plan with the buffers swapped to invert it.
+    transform(im, re)
+    for (let i = 0; i < size; i++) {
+      assert.ok(Math.abs(re[i] / size - (i === a ? .5 : 0)) < 1e-12)
+      assert.ok(Math.abs(im[i] / size - (i === b ? -.25 : 0)) < 1e-12)
+    }
+  }
+})
+
+test('standalone EQ plots can refill the same sample buffers between transforms', () => {
+  const read = m.stereoSpectrum(48000, 2048)
+  const samples = new Float32Array(2048), bins = new Float32Array(64)
+  samples[1024] = 1
+  read(samples, samples, bins)
+  assert.ok(Math.max(...bins) > 0)
+  samples.fill(0)
+  read(samples, samples, bins)
+  assert.equal(Math.max(...bins), 0)
 })
 
 test('EQ frequency boundaries match the stereo reference across rates and display sizes', () => {

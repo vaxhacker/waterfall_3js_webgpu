@@ -74,17 +74,18 @@ interface DelayTap {
 export function delayBank(source: AudioNode) {
   const ctx = source.context
   const lead = glideLead(ctx)
+  const rate = ctx.sampleRate
   const output = ctx.createGain()
   const taps = new Map<number, DelayTap>()
   function create(samples: number) {
-    const line = samples ? ctx.createDelay(Math.max(.025, samples / ctx.sampleRate + .001)) : undefined
+    const line = samples ? ctx.createDelay(Math.max(.025, samples / rate + .001)) : undefined
     const weight = ctx.createGain()
     weight.gain.value = taps.size ? 0 : 1
     if (line) {
       // Preserve both channels of the delayed tail after a source stops.
       line.channelCountMode = 'explicit'
       line.channelCount = 2
-      line.delayTime.value = samples / ctx.sampleRate
+      line.delayTime.value = samples / rate
       source.connect(line)
     }
     ;(line ?? source).connect(weight).connect(output)
@@ -115,30 +116,34 @@ export function delayBank(source: AudioNode) {
   }
   return {
     output,
-    get seconds() { return last / ctx.sampleRate },
+    get seconds() { return last / rate },
     // Until the ramp begins, the old tap is still at unity. A simultaneous
     // device swap can keep that tap and revoke the pending ramp.
-    get previousSeconds() { return ctx.currentTime < start ? previous / ctx.sampleRate : undefined },
+    get previousSeconds() { return ctx.currentTime < start ? previous / rate : undefined },
     // A replacement that has not entered the mix can start on the
     // final tap directly. Its rack owns the audible crossfade.
     move(seconds: number, stageSeconds = seconds, prime = false) {
       if (closed) return
-      const target = Math.round(seconds * ctx.sampleRate)
-      const first = prime || !initialized || ctx.currentTime === 0
+      const target = Math.round(seconds * rate)
+      const initial = !initialized
       initialized = true
       if (target === last) return
+      const first = prime || initial || ctx.currentTime === 0
       cancelCleanup?.()
       if (ctx.currentTime >= start) previous = last
       last = target
       if (!taps.size) {
-        create(0)
+        // The first tap opens at unity. A cold rack can go straight to
+        // its requested delay without building a throwaway dry tap.
+        create(first ? target : 0)
         source.disconnect(output)
+        if (first) return
       }
       if (!taps.has(target)) create(target)
       const now = ctx.currentTime + (first ? 0 : lead)
       // Fill a new delay line with real samples before changing the mix.
       // Give every sibling the same onset, even a short or zero tap.
-      const fill = alignmentFill(Math.max(target / ctx.sampleRate, stageSeconds))
+      const fill = alignmentFill(Math.max(target / rate, stageSeconds))
       const change = first ? now : now + fill
       const finish = first ? now : change + alignmentFade
       // A second edit can arrive halfway through a crossfade. Reconstruct each tap's
@@ -146,11 +151,14 @@ export function delayBank(source: AudioNode) {
       // from either endpoint would create a discontinuity.
       const progress = end <= start ? 1 : Math.min(1, Math.max(0, (now-start)/(end-start)))
       for (const [count, tap] of taps) {
+        // A canceled tap can still be filling. Keep its history available
+        // for a reversal without sending more automation for silence.
+        if (count !== target && tap.from === 0 && tap.to === 0) continue
         const param = tap.weight.gain
         tap.from += (tap.to-tap.from)*progress
         tap.to = +(count === target)
         param.cancelScheduledValues(now)
-        if (first) param.setValueAtTime(tap.to, now)
+        if (first || tap.from === tap.to) param.setValueAtTime(tap.to, now)
         else {
           param.setValueAtTime(tap.from,now)
           param.setValueAtTime(tap.from,change)

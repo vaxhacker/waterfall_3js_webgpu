@@ -16,9 +16,13 @@ export function dragApp(e: DragEvent, id: AppId) {
   e.dataTransfer.effectAllowed = 'copyMove'
   e.dataTransfer.setData(payload, id)
 }
+export function acceptsApp(e: DragEvent) {
+  return !!e.dataTransfer?.types.includes(payload)
+}
+
 export function acceptLink(e: DragEvent, presets = false) {
   const types = e.dataTransfer?.types
-  if (!types?.includes(payload) && !(presets && types?.includes(presetPayload))) return
+  if (!acceptsApp(e) && !(presets && types?.includes(presetPayload))) return
   e.preventDefault()
   e.dataTransfer!.dropEffect = 'copy'
   ;(e.currentTarget as Element).setAttribute('data-drop', '')
