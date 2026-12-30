@@ -80,8 +80,9 @@ const dials = [
   dial('wheel', 'Edit wheel', 0, 3, 0),
   dial('tab', 'Edit bank', 0, 2, 0),
   dial('store', 'Arm pattern storage', 0, 1, 0),
-  ...slots.flatMap(slot => words.map((word, i) =>
-    dial(memoryKey(slot, i), `Pattern ${slot + 1} word ${i + 1}`, 0, word.size, 0))),
+  ...slots.flatMap(slot =>
+    words.map((word, i) => dial(memoryKey(slot, i), `Pattern ${slot + 1} word ${i + 1}`, 0, word.size, 0)),
+  ),
 ]
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
@@ -90,8 +91,8 @@ export function storePattern(p: Patch, slot: number): Patch {
   if (!slots.includes(slot)) return {}
   const edits: Patch = { store: 0 }
   words.forEach((word, i) => {
-    edits[memoryKey(slot, i)] = 1 + word.fields.reduce((value, d) =>
-      value * (d.max - d.min + 1) + p[d.key]! - d.min, 0)
+    edits[memoryKey(slot, i)] =
+      1 + word.fields.reduce((value, d) => value * (d.max - d.min + 1) + p[d.key]! - d.min, 0)
   })
   return edits
 }
@@ -143,7 +144,11 @@ export function wheelState(p: Patch, i: number, time: number) {
   }
   const double = !!p['roll' + i] || pick(p.seed!, i, 3, cell, 100) < p['extra' + i]!
   return {
-    cell, steps, events, rotate: rotate % steps, double,
+    cell,
+    steps,
+    events,
+    rotate: rotate % steps,
+    double,
     note: clamp(note + p.transpose!, 0, 127),
     hit: !!p['on' + i] && pulse(cell, steps, events, rotate),
   }
@@ -166,11 +171,14 @@ export function renderParts(p: Patch, length: number, origin = (p.window! - 1) *
         const at = t - origin + (j * step) / strikes
         if (at < 0) continue
         if (at >= length) break
-        const velocity = p['velocity' + i]! + pick(p.seed!, i, 4 + j, state.cell, 2 * variation + 1) - variation
+        const velocity =
+          p['velocity' + i]! + pick(p.seed!, i, 4 + j, state.cell, 2 * variation + 1) - variation
         const last = result.at(-1)
         if (last && last.note === state.note) last.length = Math.min(last.length, at - last.at)
         result.push({
-          at, note: state.note, velocity: clamp(velocity, 1, 127),
+          at,
+          note: state.note,
+          velocity: clamp(velocity, 1, 127),
           length: Math.min(duration / strikes, length - at),
         })
       }
@@ -213,7 +221,8 @@ export function shuffle(p: Patch, jam: boolean): Patch {
 }
 
 const row = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap'
-const plate = 'background:#062f36;border:1px solid #459283;border-radius:7px;box-shadow:inset 0 2px 3px #001b25'
+const plate =
+  'background:#062f36;border:1px solid #459283;border-radius:7px;box-shadow:inset 0 2px 3px #001b25'
 const keyStyle = (on: boolean, color: string) =>
   `padding:4px 2px;border-radius:5px;font:bold 12px system-ui;
   color:${on ? '#162c31' : '#fffaed'};border:1px solid ${on ? '#fff1c2' : '#60a399'};
@@ -240,7 +249,11 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
   const drag = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLButtonElement
     if (!el.hasPointerCapture(e.pointerId)) return
-    const pitch = clamp(Number(el.dataset.pitch) + Math.trunc((Number(el.dataset.start) - e.clientY) / 6), 0, 127)
+    const pitch = clamp(
+      Number(el.dataset.pitch) + Math.trunc((Number(el.dataset.start) - e.clientY) / 6),
+      0,
+      127,
+    )
     if (pitch !== p['note' + i]) tune(pitch)
   }
   const keyboard = (e: KeyboardEvent) => {
@@ -260,15 +273,17 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
         <circle r="68" stroke=${selected ? '#fff7b7' : '#195553'} stroke-width="3" fill="#a26632"/>
         <circle r="65" stroke="#ffc77b" stroke-width="2" fill="#0d3f45"/>
         <circle r="48" fill="#1ca797" stroke="#ffd98c" stroke-width="2"/>
-        ${range(12).map(j => svg`<g transform="rotate(${30 * j})">
+        ${range(12).map(
+          j => svg`<g transform="rotate(${30 * j})">
           <path d="M0 -48 Q-1 -37 16 -24 L25 -15 L20 -33 Q8 -40 12 -46Z"
             fill=${j % 2 ? '#0a6768' : '#00585e'} stroke="#194a4d" stroke-width=".65"/>
           <path d="M-5 -46 L-2 -40 L-5 -34 L-8 -40Z" fill=${j % 2 ? color : '#fff6ce'}/>
-        </g>`)}
+        </g>`,
+        )}
         ${range(steps).map(j => {
           const lit = on && pulse(j, steps, events, rotate)
           const now = j === slot
-          return svg`<g transform="rotate(${j * 360 / steps})">
+          return svg`<g transform="rotate(${(j * 360) / steps})">
             ${lit ? svg`<circle cy="-57" r="8.5" fill=${color} opacity=".31"/>` : null}
             <circle cy="-57" r="6" stroke=${now ? '#fffbed' : lit ? '#ecaf55' : '#4e8e83'}
               stroke-width=${now ? 2 : 1} fill=${lit ? color : '#082b32'}/>
@@ -308,7 +323,7 @@ function matrix({ html, patch: p, change }: Face) {
     <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px">
       ${slots.map(slot => {
         const full = !!p[memoryKey(slot, 0)]
-        const action = armed ? (full ? 'Replace' : 'Store in') : (full ? 'Recall' : 'Empty')
+        const action = armed ? (full ? 'Replace' : 'Store in') : full ? 'Recall' : 'Empty'
         return html`<button aria-label="${action} slot ${slot + 1}" ?disabled=${!armed && !full}
           style="${keyStyle(full, '#ffe399')};opacity:${armed || full ? 1 : 0.44};cursor:${armed || full ? 'pointer' : 'default'}"
           @click=${() => change(armed ? storePattern(p, slot) : recallPattern(p, slot))}>${slot + 1}</button>`
@@ -343,14 +358,17 @@ function bank(state: Face, index: number) {
       if (k === 'note' + part) edits['wander' + part] = 0
       change(edits)
     }
-    if (d.choices) return html`<label style="display:grid;gap:3px">${label}
+    if (d.choices)
+      return html`<label style="display:grid;gap:3px">${label}
       <select aria-label=${d.label} style="background:#104951;border:1px solid #60a399;color:#fff5d4;padding:4px"
-        @change=${set}>${d.choices.map((title, i) =>
-          html`<option value=${i} .selected=${i === value}>${title}</option>`)}
+        @change=${set}>${d.choices.map(
+          (title, i) => html`<option value=${i} .selected=${i === value}>${title}</option>`,
+        )}
       </select>
     </label>`
     const unit = /^(gate|extra)/.test(k) ? '%' : k === 'transpose' ? ' st' : ''
-    const display = /^(note|low|high)/.test(k) ? pitchName(value)
+    const display = /^(note|low|high)/.test(k)
+      ? pitchName(value)
       : (k === 'vary' + part ? '±' : '') + value + unit
     return html`<label style="display:grid;gap:3px;min-width:0">
       <span style="${row};justify-content:space-between">${label}
@@ -361,23 +379,33 @@ function bank(state: Face, index: number) {
         aria-label=${d.label} aria-valuetext=${display} @input=${set}>
     </label>`
   }
-  const grid = 'display:grid;gap:7px 12px;align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(30%,98px)),1fr))'
-  if (index === 8) return html`
+  const grid =
+    'display:grid;gap:7px 12px;align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(30%,98px)),1fr))'
+  if (index === 8)
+    return html`
     <div style="${grid}">
       ${controls.map(parameter)}
     </div>
     <div style=${row}>
-      ${[false, true].map(randomJam => html`<button style="${keyStyle(false, color)};flex:1"
-        @click=${() => change(shuffle(p, randomJam))}>Shuffle ${randomJam ? 'Jam' : 'rhythms'}</button>`)}
+      ${[false, true].map(
+        randomJam => html`<button style="${keyStyle(false, color)};flex:1"
+        @click=${() => change(shuffle(p, randomJam))}>Shuffle ${randomJam ? 'Jam' : 'rhythms'}</button>`,
+      )}
     </div>
     ${matrix(state)}`
   return html`
-    ${jam ? html`<div style=${row}>
-      ${controls.slice(0, 2).map(d => html`<button style="${keyStyle(!!p[d.key], color)};flex:1"
+    ${
+      jam
+        ? html`<div style=${row}>
+      ${controls.slice(0, 2).map(
+        d => html`<button style="${keyStyle(!!p[d.key], color)};flex:1"
         aria-label=${d.label} aria-pressed=${!!p[d.key]} @click=${() => change({ [d.key]: 1 - p[d.key]! })}>
         ${d.label.slice(2)} ${p[d.key] ? 'on' : 'off'}
-      </button>`)}
-    </div>` : null}
+      </button>`,
+      )}
+    </div>`
+        : null
+    }
     <div style=${grid}>${controls.slice(2).map(parameter)}</div>`
 }
 
@@ -393,30 +421,40 @@ function face(state: Face) {
       border:2px solid #d8a661;border-radius:10px;box-shadow:inset 0 0 0 2px #623a28,inset 0 0 12px #09242a;
       font-variant-numeric:tabular-nums">
     <svg viewBox="0 0 480 21" aria-hidden="true" preserveAspectRatio="none" style="width:100%;min-width:0;height:21px">
-      ${range(20).map(j => svg`<g transform="translate(${j * 24} 0)">
+      ${range(20).map(
+        j => svg`<g transform="translate(${j * 24} 0)">
         <path d="M0 1v9q12 16 24 0V1" fill=${j % 2 ? '#d55242' : '#fff0bf'} stroke="#683f2b" stroke-width="1.2"/>
         <path d="M1 3h22" stroke="#fff" opacity=".44" stroke-width="2"/>
         <circle cx="12" cy="10" r="2.8" stroke="#8a5d2f" fill=${mod(Math.floor(time) - j, 5) === 0 ? '#fffde0' : '#f5ae54'}/>
-      </g>`)}
+      </g>`,
+      )}
     </svg>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      ${[0, 2].map(i => html`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:1 1 216px;min-width:0">
+      ${[0, 2].map(
+        i => html`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:1 1 216px;min-width:0">
         ${wheel(state, i, time)}${wheel(state, i + 1, time)}
-      </div>`)}
+      </div>`,
+      )}
     </div>
     <div style="${plate};display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:8px">
       <div style="display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))">
-        ${['Rhythm', 'Jam', 'Global'].map((label, i) => html`<button
+        ${['Rhythm', 'Jam', 'Global'].map(
+          (label, i) => html`<button
           style=${keyStyle(p.tab === i, color)} aria-pressed=${p.tab === i}
           @click=${() => change({ tab: i, store: 0 })}>
           ${i < 2 ? letters[p.wheel!] + ' ' : ''}${label}
-        </button>`)}
+        </button>`,
+        )}
       </div>
       ${p.output ? html`<b style="color:#ffe399">Track output · Wheel ${letters[p.output - 1]} only</b>` : null}
       ${bank(state, index)}
-      ${filled || p.tab === 2 ? html`<b style="color:#ffcb9c">
+      ${
+        filled || p.tab === 2
+          ? html`<b style="color:#ffcb9c">
         ${filled} / 32 stored · Cleared on program change or reset
-      </b>` : null}
+      </b>`
+          : null
+      }
     </div>
   </section>`
 }
@@ -434,21 +472,61 @@ export const generator: Generator = {
     {
       name: 'Brass parade',
       patch: {
-        ...defaults, seed: 88, divide: 3,
-        note0: 36, steps0: 16, events0: 3, gate0: 140,
-        note1: 38, steps1: 16, events1: 2, rotate1: 4,
-        note2: 42, steps2: 8, events2: 4, rotate2: 2, gate2: 56, extra2: 24,
-        note3: 49, steps3: 13, events3: 2, rotate3: 6, jam3: 1, extra3: 0, vary3: 20,
+        ...defaults,
+        seed: 88,
+        divide: 3,
+        note0: 36,
+        steps0: 16,
+        events0: 3,
+        gate0: 140,
+        note1: 38,
+        steps1: 16,
+        events1: 2,
+        rotate1: 4,
+        note2: 42,
+        steps2: 8,
+        events2: 4,
+        rotate2: 2,
+        gate2: 56,
+        extra2: 24,
+        note3: 49,
+        steps3: 13,
+        events3: 2,
+        rotate3: 6,
+        jam3: 1,
+        extra3: 0,
+        vary3: 20,
       },
     },
     {
       name: 'Midnight carousel',
       patch: {
-        ...defaults, seed: 717, divide: 1, transpose: 7,
-        steps0: 5, events0: 1, gate0: 190,
-        steps1: 7, events1: 2, rotate1: 1, gate1: 152, vary1: 24,
-        steps2: 8, events2: 3, rotate2: 2, wander2: 1, rate2: 0, low2: 58, high2: 62,
-        steps3: 9, events3: 2, rotate3: 3, jam3: 1, rate3: 1, roll3: 1, extra3: 0,
+        ...defaults,
+        seed: 717,
+        divide: 1,
+        transpose: 7,
+        steps0: 5,
+        events0: 1,
+        gate0: 190,
+        steps1: 7,
+        events1: 2,
+        rotate1: 1,
+        gate1: 152,
+        vary1: 24,
+        steps2: 8,
+        events2: 3,
+        rotate2: 2,
+        wander2: 1,
+        rate2: 0,
+        low2: 58,
+        high2: 62,
+        steps3: 9,
+        events3: 2,
+        rotate3: 3,
+        jam3: 1,
+        rate3: 1,
+        roll3: 1,
+        extra3: 0,
       },
     },
   ],

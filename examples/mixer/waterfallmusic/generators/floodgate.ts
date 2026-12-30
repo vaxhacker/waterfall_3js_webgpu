@@ -9,12 +9,24 @@ const columns = [
   { id: 'p', label: 'Chance', max: 100, count: 3, low: 50, high: 90, fallback: 100 },
   { id: 'd', label: 'Delay', max: 99, count: 4, low: 5, high: 28, fallback: 0 },
 ]
-const dial = (key: string, label: string, min: number, max: number, value: number): Dial =>
-  ({ key, label, min, max, value, step: 1, hidden: true })
+const dial = (key: string, label: string, min: number, max: number, value: number): Dial => ({
+  key,
+  label,
+  min,
+  max,
+  value,
+  step: 1,
+  hidden: true,
+})
 const bankKey = (lane: number, bank: number) => banks[bank]! + lane
 const editing = (p: Patch, lane: number) => bankKey(lane, p['edit' + lane]!)
 const numbers = [
-  [36, 48], [37, 38], [40, 41], [44, 45], [39, 42], [47, 46],
+  [36, 48],
+  [37, 38],
+  [40, 41],
+  [44, 45],
+  [39, 42],
+  [47, 46],
 ]
 
 // Each step stores the three independent editor values. A mute bit preserves a ghost note
@@ -23,8 +35,9 @@ function memory(key: string, name: string) {
   return [
     dial(key + 'size', name + ' steps', 2, 16, 16),
     dial(key + 'off', name + ' rests', 0, 65535, 0),
-    ...cells.flatMap(i => columns.map(c =>
-      dial(key + c.id + i, `${name} ${c.label} ${i + 1}`, 0, c.max, c.fallback))),
+    ...cells.flatMap(i =>
+      columns.map(c => dial(key + c.id + i, `${name} ${c.label} ${i + 1}`, 0, c.max, c.fallback)),
+    ),
   ]
 }
 
@@ -73,55 +86,120 @@ const controls: Dial[] = [
 // Ghost notes (g) and late accents (>) illustrate the chance and delay editors.
 function program(grids: string[][], values: Patch): Patch {
   const p: Patch = Object.fromEntries(controls.map(d => [d.key, d.value]))
-  grids.forEach((pair, i) => pair.forEach((text, j) => {
-    const key = bankKey(i, j)
-    p[key + 'size'] = text.length
-    Array.from(text).forEach((ch, n) => {
-      p[key + 'v' + n] = ch === 'X' ? 117 : ch === 'x' ? 91 : ch === '>' ? 79 : ch === 'g' ? 53 : 0
-      p[key + 'p' + n] = ch === 'g' ? 68 : 100
-      p[key + 'd' + n] = ch === '>' ? 23 : ch === 'g' ? 9 : 0
+  grids.forEach((pair, i) => {
+    pair.forEach((text, j) => {
+      const key = bankKey(i, j)
+      p[key + 'size'] = text.length
+      Array.from(text).forEach((ch, n) => {
+        p[key + 'v' + n] = ch === 'X' ? 117 : ch === 'x' ? 91 : ch === '>' ? 79 : ch === 'g' ? 53 : 0
+        p[key + 'p' + n] = ch === 'g' ? 68 : 100
+        p[key + 'd' + n] = ch === '>' ? 23 : ch === 'g' ? 9 : 0
+      })
     })
-  }))
+  })
   return { ...p, ...values }
 }
 
-const foundry = program([
-  ['X...X..x', 'X..gX.x.'],
-  ['..X...X.', '..x..gXg'],
-  ['x.>xX.xx', 'X.x>XgX.x.>xXxx>'],
-  ['Xg.x..g', 'X.x.g.>..x..'],
-  ['.g.>..x.', 'g.x.Xx'],
-  ['...x..', '.x..g.x.'],
-], {
-  mode1: 1, mix1: 26, hold1: 1, mode2: 2, pick2: 50, mix2: 17, gain2: 73,
-  edit3: 1, mix3: 50, ratio3: 200, bend3: 125, gain3: 68,
-  edit4: 1, mix4: 50, gain4: 72, gain5: 64, shift5: 25, ratio5: 200,
-})
-const tide = program([
-  ['X..x..X..x..', 'X..g.X..x...'],
-  ['..X...X.', '..x.g.Xg'],
-  ['X.x>x.xgX.x>', 'X.xx.x'],
-  ['.X.x.x.', '.>..g>x'],
-  ['g.X..x.', '...x>g'],
-  ['X...x', 'g...>..x'],
-], {
-  lane: 2, cycles: 1, gate: 73, seed: 28, mode1: 2, pick1: 45, mix1: 50,
-  gain2: 77, mix2: 50, bend2: 82, shift2: 5, edit3: 1, gain3: 70, mix3: 71,
-  ratio4: 50, mode4: 1, gain4: 64, compress4: 190, bend4: 183, shift4: 34, gain5: 59,
-})
-const cascade = program([
-  ['X...X..', 'X.x.Xg.'],
-  ['..X...x.', '.g>X..X.'],
-  ['Xxgx', '>xx>.xX.'],
-  ['XXxx>xxg', '.xxgX.'],
-  ['xg..x..', 'xg..>..x'],
-  ['X.x..', '.>.>..x'],
-], {
-  lane: 3, gate: 45, seed: 787, mode0: 2, pick0: 50, mode1: 1, mix1: 29,
-  ratio2: 50, mode2: 1, route2: 8, mix2: 19, gain2: 71,
-  bend3: 187, shift3: 50, compress3: 200, mode3: 1, mix3: 50, gain3: 76,
-  edit4: 1, ratio4: 200, gain4: 68, mix4: 24, bend5: 67, gain5: 53, shift5: 25,
-})
+const foundry = program(
+  [
+    ['X...X..x', 'X..gX.x.'],
+    ['..X...X.', '..x..gXg'],
+    ['x.>xX.xx', 'X.x>XgX.x.>xXxx>'],
+    ['Xg.x..g', 'X.x.g.>..x..'],
+    ['.g.>..x.', 'g.x.Xx'],
+    ['...x..', '.x..g.x.'],
+  ],
+  {
+    mode1: 1,
+    mix1: 26,
+    hold1: 1,
+    mode2: 2,
+    pick2: 50,
+    mix2: 17,
+    gain2: 73,
+    edit3: 1,
+    mix3: 50,
+    ratio3: 200,
+    bend3: 125,
+    gain3: 68,
+    edit4: 1,
+    mix4: 50,
+    gain4: 72,
+    gain5: 64,
+    shift5: 25,
+    ratio5: 200,
+  },
+)
+const tide = program(
+  [
+    ['X..x..X..x..', 'X..g.X..x...'],
+    ['..X...X.', '..x.g.Xg'],
+    ['X.x>x.xgX.x>', 'X.xx.x'],
+    ['.X.x.x.', '.>..g>x'],
+    ['g.X..x.', '...x>g'],
+    ['X...x', 'g...>..x'],
+  ],
+  {
+    lane: 2,
+    cycles: 1,
+    gate: 73,
+    seed: 28,
+    mode1: 2,
+    pick1: 45,
+    mix1: 50,
+    gain2: 77,
+    mix2: 50,
+    bend2: 82,
+    shift2: 5,
+    edit3: 1,
+    gain3: 70,
+    mix3: 71,
+    ratio4: 50,
+    mode4: 1,
+    gain4: 64,
+    compress4: 190,
+    bend4: 183,
+    shift4: 34,
+    gain5: 59,
+  },
+)
+const cascade = program(
+  [
+    ['X...X..', 'X.x.Xg.'],
+    ['..X...x.', '.g>X..X.'],
+    ['Xxgx', '>xx>.xX.'],
+    ['XXxx>xxg', '.xxgX.'],
+    ['xg..x..', 'xg..>..x'],
+    ['X.x..', '.>.>..x'],
+  ],
+  {
+    lane: 3,
+    gate: 45,
+    seed: 787,
+    mode0: 2,
+    pick0: 50,
+    mode1: 1,
+    mix1: 29,
+    ratio2: 50,
+    mode2: 1,
+    route2: 8,
+    mix2: 19,
+    gain2: 71,
+    bend3: 187,
+    shift3: 50,
+    compress3: 200,
+    mode3: 1,
+    mix3: 50,
+    gain3: 76,
+    edit4: 1,
+    ratio4: 200,
+    gain4: 68,
+    mix4: 24,
+    bend5: 67,
+    gain5: 53,
+    shift5: 25,
+  },
+)
 
 // Independent streams keep a fill, a mute or a new note assignment from redrawing a neighbour.
 function roll(seed: number, lane: number, stream: number, serial: number) {
@@ -135,13 +213,11 @@ const choose = (chance: number, ordinal: number, sample: number) =>
 
 export function playingBank(p: Patch, lane: number, cycle: number): number {
   if (p['mode' + lane] === 1) return (p['route' + lane]! >> (cycle & 3)) & 1
-  if (p['mode' + lane] === 2)
-    return choose(p['pick' + lane]!, cycle, roll(p.seed!, lane, 0, cycle))
+  if (p['mode' + lane] === 2) return choose(p['pick' + lane]!, cycle, roll(p.seed!, lane, 0, cycle))
   return p['edit' + lane]!
 }
 
-const on = (p: Patch, key: string, i: number) =>
-  !(p[key + 'off']! & (1 << i)) && p[key + 'v' + i]! > 0
+const on = (p: Patch, key: string, i: number) => !(p[key + 'off']! & (1 << i)) && p[key + 'v' + i]! > 0
 
 /** All times here are loop fractions. Inverting the clipped ramp gives exact cell
  * boundaries without oversampling. Delays stretch with their own bent cell. */
@@ -152,8 +228,7 @@ export function laneClock(p: Patch, lane: number) {
   const compression = p['compress' + lane]! / 100
   const cycle = (t: number) => Math.floor(t / period - shift + 1e-10)
   const origin = (n: number) => (n + shift) * period
-  const phase = (t: number) =>
-    Math.min(1, Math.max(0, (t - origin(cycle(t))) / period) ** bend * compression)
+  const phase = (t: number) => Math.min(1, Math.max(0, (t - origin(cycle(t))) / period) ** bend * compression)
   const boundary = (n: number, x: number) => origin(n) + period * (x / compression) ** (1 / bend)
   return { cycle, origin, phase, boundary, period }
 }
@@ -182,7 +257,7 @@ export function laneEvents(p: Patch, lane: number, length: number) {
       const t = start + (end - start) * delay
       if (t < -1e-10 || t >= 1 - 1e-10) continue
       const at = Math.max(0, t) * length
-      const duration = Math.min(length - at, (end * length - at) * p.gate! / 100)
+      const duration = Math.min(length - at, ((end * length - at) * p.gate!) / 100)
       if (!(duration > 0)) continue
       const second = choose(p['mix' + lane]!, ordinal++, roll(p.seed!, lane, 2, pointer))
       const first = p['first' + lane]!
@@ -205,7 +280,7 @@ export function generate(p: Patch, length: number): Hit[] {
   // Retain all main triggers first. Thin only optional doubled notes across the
   // loop when a very dense layered kit would exceed the host's event budget.
   const count = Math.min(layers.length, 512 - events.length)
-  for (let i = 0; i < count; i++) events.push(layers[Math.floor(i * layers.length / count)]!)
+  for (let i = 0; i < count; i++) events.push(layers[Math.floor((i * layers.length) / count)]!)
   return events.sort(byTime).slice(0, 512)
 }
 
@@ -243,7 +318,6 @@ export function fillPatterns(p: Patch): Patch {
   return values
 }
 
-
 const brass = '#f2cf84'
 const jade = '#7de8c6'
 const coral = '#ff9473'
@@ -257,7 +331,7 @@ const switchStyle = (pressed = false) =>
   border-radius:4px;color:${pressed ? '#28271d' : '#f9e4b5'};background:${pressed ? metal : 'linear-gradient(#214345,#11272c)'};
   box-shadow:inset 0 -3px #0004,inset 0 1px #fff2,0 1px 2px #030609;min-height:30px`
 const pad = (n: number) => String(n).padStart(2, '0')
-const tint = (bank: number) => bank ? coral : jade
+const tint = (bank: number) => (bank ? coral : jade)
 
 // A brass turbine over twin spillways. All movement comes from the host's loop position.
 function crest({ html, svg, length, notes }: Face, t: number) {
@@ -268,30 +342,38 @@ function crest({ html, svg, length, notes }: Face, t: number) {
   return html`<div style="display:grid;grid-template-columns:minmax(45px,1fr) minmax(0,277px) minmax(45px,1fr);align-items:center">
     ${meter('Loop', length)}
     <svg role="img" aria-label="Turbine on the song clock" viewBox="0 0 278 58" width="100%" style="display:block">
-      ${[1, -1].map(side => svg`
+      ${[1, -1].map(
+        side => svg`
         <g transform="translate(139 0) scale(${side} 1)">
           <path d="M24 14H133L114 33H76L70 39H24" fill="#132a29" stroke="#b99957"/>
           <path d="M28 18H123M28 22H119M28 26H115M28 30H111" stroke="#e6b863" stroke-width="1.5"/>
           <path d="M25 30H84V50H25Z" fill="#061a1d" stroke="#b78348"/>
-          ${range(10).map(i => svg`
+          ${range(10).map(
+            i => svg`
             <path d="M${32 + i * 5} 33q0 11 ${i / 2} 17" stroke="${i % 3 ? '#38a897' : jade}" stroke-width="3"/>
             <path d="M${32 + i * 5} ${34 + ((i * 5 + 88 * t) % 11)}v3" stroke="#ceffdb" stroke-width="1.5"/>
-          `)}
+          `,
+          )}
           <path d="M30 48H23V10H27V6H34V10H37V48H34V19H30Z M80 48V19H83V15H90V19H93V48H90V26H84V48Z"
             fill="#bb8b4c" stroke="#ffe199"/>
           <path d="M30 12H33V16H30ZM85 20H88V23H85Z" fill="#fff5bf"/>
-          ${range(3).map(i => svg`
+          ${range(3).map(
+            i => svg`
             <path d="M22 ${48 + 3 * i}q6 -3 12 0t12 0t12 0t12 0t12 0t12 0t12 0" stroke="${i ? '#44978d' : '#84ebc9'}" fill="none"/>
-          `)}
+          `,
+          )}
           <path d="M105 39H131L136 34M101 42H138" fill="none" stroke="#ad8244"/>
         </g>
-      `)}
+      `,
+      )}
       <g transform="translate(139 29)">
         <circle r="27" stroke="#efc57b" stroke-width="2" fill="#0b1719"/>
         <circle r="23" stroke="#ad7840" stroke-width="3" stroke-dasharray="2 2" fill="#143f3d"/>
         <g transform="rotate(${t * 360})">
-          ${range(8).map(i => svg`<path transform="rotate(${45 * i})"
-            d="M0 -5Q-8 -12 -4 -20Q2 -21 9 -17Q1 -16 3 -4Z" fill="${i % 2 ? '#f1ca80' : '#c68e4e'}" stroke="#ffe6a0"/>`)}
+          ${range(8).map(
+            i => svg`<path transform="rotate(${45 * i})"
+            d="M0 -5Q-8 -12 -4 -20Q2 -21 9 -17Q1 -16 3 -4Z" fill="${i % 2 ? '#f1ca80' : '#c68e4e'}" stroke="#ffe6a0"/>`,
+          )}
           <circle r="6" fill="#072729" stroke="#ffde92" stroke-width="2"/>
           <path d="M-3 0H3" stroke="${jade}" stroke-width="2"/>
         </g>
@@ -315,8 +397,16 @@ function matrix(state: Face, t: number) {
     const head = bank === playing ? Math.floor(clock.phase(t) * size) : -1
     const live = audible(p, lane)
     const chooseStep = (i: number, e: KeyboardEvent) => {
-      const next = e.key === 'ArrowLeft' ? (i + size - 1) % size :
-        e.key === 'ArrowRight' ? (i + 1) % size : e.key === 'Home' ? 0 : e.key === 'End' ? size - 1 : -1
+      const next =
+        e.key === 'ArrowLeft'
+          ? (i + size - 1) % size
+          : e.key === 'ArrowRight'
+            ? (i + 1) % size
+            : e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? size - 1
+                : -1
       if (next < 0) return
       e.preventDefault()
       const strip = (e.currentTarget as HTMLElement).closest('[data-strip]')
@@ -333,11 +423,14 @@ function matrix(state: Face, t: number) {
           const chance = p[key + 'p' + i]!
           const delay = p[key + 'd' + i]!
           const text = `${name} ${banks[bank]} · Step ${i + 1} · ${lit ? 'Velocity ' + velocity : 'Rest'} · ${chance}% chance · ${delay}% delay`
-          const flip = () => change({
-            lane, step: i, page: 0,
-            [key + 'off']: lit ? p[key + 'off']! | (1 << i) : p[key + 'off']! & ~(1 << i),
-            [key + 'v' + i]: velocity || 94,
-          })
+          const flip = () =>
+            change({
+              lane,
+              step: i,
+              page: 0,
+              [key + 'off']: lit ? p[key + 'off']! | (1 << i) : p[key + 'off']! & ~(1 << i),
+              [key + 'v' + i]: velocity || 94,
+            })
           const rim = selected && focus === i ? brass : head === i ? '#fffef2' : '#0007'
           return html`<button type="button" @click=${flip} aria-label=${text} title=${text} aria-pressed=${lit}
             tabindex=${focus === i ? 0 : -1} @keydown=${(e: KeyboardEvent) => chooseStep(i, e)}
@@ -345,11 +438,14 @@ function matrix(state: Face, t: number) {
               min-width:0;padding:0;border-radius:3px;box-shadow:inset 0 2px 4px #000a;margin-left:${i && i % 4 === 0 ? 2 : 0}px">
             <span style="position:absolute;inset:3px 2px;border-radius:3px;
               background:${lit ? `linear-gradient(#fffc,transparent 32%),linear-gradient(${color},${color}ab)` : 'linear-gradient(#284042,#152c30)'};
-              opacity:${lit ? (0.46 + 0.54 * velocity / 127) * (chance ? 1 : 0.25) : 1};
+              opacity:${lit ? (0.46 + (0.54 * velocity) / 127) * (chance ? 1 : 0.25) : 1};
               box-shadow:inset 0 1px #fff2,inset 0 -2px 1px #0006,0 0 ${lit ? 7 : 0}px ${color}62">
-              ${lit ? html`<span style="position:absolute;bottom:4px;left:0;width:${chance}%;height:2px;background:#09272c99"></span>
+              ${
+                lit
+                  ? html`<span style="position:absolute;bottom:4px;left:0;width:${chance}%;height:2px;background:#09272c99"></span>
                 ${delay ? html`<span style="position:absolute;top:4px;left:${delay * 0.82}%;height:6px;width:2px;background:#082a29"></span>` : null}`
-                : html`<span style="position:absolute;inset:45% 35%;background:#021317"></span>`}
+                  : html`<span style="position:absolute;inset:45% 35%;background:#021317"></span>`
+              }
             </span>
             ${head === i ? html`<span style="position:absolute;bottom:0;left:18%;right:18%;height:2px;background:white"></span>` : null}
           </button>`
@@ -364,16 +460,18 @@ function matrix(state: Face, t: number) {
       </button>
       <div data-strip role="group" aria-label="${name} steps" aria-keyshortcuts="ArrowLeft ArrowRight Space"
         style="display:flex;flex-wrap:wrap;align-items:stretch;min-width:0;opacity:${live ? 1 : 0.48}">
-        ${range(groups).map(i => keys(cells.slice(Math.ceil(i * size / groups), Math.ceil((i + 1) * size / groups))))}
+        ${range(groups).map(i => keys(cells.slice(Math.ceil((i * size) / groups), Math.ceil(((i + 1) * size) / groups))))}
       </div>
       <div style="display:flex;gap:2px;padding:2px;${well}">
-        ${banks.map((label, b) => html`
+        ${banks.map(
+          (label, b) => html`
           <button type="button" aria-label="${name} bank ${label}" aria-pressed=${bank === b}
             style="${switchStyle(bank === b)};padding:0;flex:1;font:bold 14px Georgia,serif;min-height:24px"
             @click=${() => change({ lane, ['edit' + lane]: b, step: 0 })}>
             ${label}<span style="display:block;margin:2px auto 0;width:10px;height:3px;background:${playing === b ? tint(b) : '#061516'};
               box-shadow:0 0 0 1px #142121,0 0 4px ${playing === b ? tint(b) : '#0000'}"></span>
-          </button>`)}
+          </button>`,
+        )}
       </div>
     </div>`
   })
@@ -394,22 +492,24 @@ function scope({ html, svg, length, patch: p }: Face, t: number) {
     <svg viewBox="0 0 480 62" preserveAspectRatio="none" style="display:block;width:100%;height:57px"
       role="img" aria-label="${lanes[lane]} phase and delayed hits for the song loop">
       ${range(5).map(i => svg`<path d="M0 ${4 + 10 * i}H480" stroke="#1d3c40"/>`)}
-      ${range(length + 1).map(i => svg`<path d="M${480 * i / length} 0V62" stroke="${i % 4 ? '#173235' : '#395151'}"/>`)}
+      ${range(length + 1).map(i => svg`<path d="M${(480 * i) / length} 0V62" stroke="${i % 4 ? '#173235' : '#395151'}"/>`)}
       ${range(last - first + 1).map(i => {
         const cycle = first + i
         const low = Math.max(0, clock.origin(cycle))
         const high = Math.min(1, clock.origin(cycle + 1))
         const color = tint(playingBank(p, lane, cycle))
-        const trace = range(81).map(j => {
-          const x = low + ((high - low) * j) / 80
-          const y = 44 - 40 * clock.phase(j === 80 ? x - 1e-8 : x)
-          return `${j ? 'L' : 'M'}${(x * 480).toFixed(2)} ${y.toFixed(2)}`
-        }).join(' ')
+        const trace = range(81)
+          .map(j => {
+            const x = low + ((high - low) * j) / 80
+            const y = 44 - 40 * clock.phase(j === 80 ? x - 1e-8 : x)
+            return `${j ? 'L' : 'M'}${(x * 480).toFixed(2)} ${y.toFixed(2)}`
+          })
+          .join(' ')
         return svg`<path d="${trace} V44 H${low * 480}Z" fill=${color} opacity=".14"/>
           <path d=${trace} fill="none" stroke=${color} stroke-width="2"/>
           <path d="M${low * 480} 4V44" stroke=${color} opacity=".5"/>`
       })}
-      ${events.map(hit => svg`<path d="M${hit.at * 480 / length} 62v-${hit.velocity * 0.12}" stroke=${brass} stroke-width="3"/>`)}
+      ${events.map(hit => svg`<path d="M${(hit.at * 480) / length} 62v-${hit.velocity * 0.12}" stroke=${brass} stroke-width="3"/>`)}
       <path d="M${t * 480} 0V62" stroke="#fff7ce" stroke-width="1.5"/>
       <circle cx=${t * 480} cy=${44 - 40 * reading} r="3.5" fill="#fff7ce"/>
     </svg>
@@ -437,7 +537,8 @@ function editor({ html, patch: p, change }: Face) {
     const dial = limits.get(field)!
     const velocity = field === key + 'v' + step
     const value = velocity && !on(p, key, step) ? 0 : p[field]!
-    const display = unit === '×' ? (value / 100).toFixed(2) + unit : velocity && !value ? 'Rest' : value + unit
+    const display =
+      unit === '×' ? (value / 100).toFixed(2) + unit : velocity && !value ? 'Rest' : value + unit
     const set = (event: Event) => {
       const v = (event.currentTarget as HTMLInputElement).valueAsNumber
       const update: Patch = { [field]: v }
@@ -485,18 +586,26 @@ function editor({ html, patch: p, change }: Face) {
     const slots = range(clock.cycle(1 - 1e-8) - clock.cycle(0) + 1).map(i => (i + clock.cycle(0)) & 3)
     return html`
       <div style=${row}>Bank
-        ${['Hand', 'Sequence', 'Odds'].map((label, i) => html`<button type="button"
+        ${['Hand', 'Sequence', 'Odds'].map(
+          (label, i) => html`<button type="button"
           aria-pressed=${mode === i} style=${switchStyle(mode === i)}
-          @click=${() => change({ ['mode' + lane]: i })}>${label}</button>`)}
+          @click=${() => change({ ['mode' + lane]: i })}>${label}</button>`,
+        )}
       </div>
-      ${mode === 1 ? html`<div style=${row}>
+      ${
+        mode === 1
+          ? html`<div style=${row}>
         ${Array.from(new Set(slots)).map(i => {
           const b = (route >> i) & 1
           return html`<button type="button" aria-label="Cycle ${i + 1} bank ${banks[b]}, switch to ${banks[1 - b]}"
             style="${switchStyle()};flex:1;color:${tint(b)}"
             @click=${() => change({ ['route' + lane]: route ^ (1 << i) })}>${i + 1} · ${banks[b]}</button>`
         })}
-      </div>` : mode === 2 ? slider('pick' + lane, 'Bank B chance') : null}
+      </div>`
+          : mode === 2
+            ? slider('pick' + lane, 'Bank B chance')
+            : null
+      }
       ${mode === 2 && p['pick' + lane] === 50 ? html`<span>Alternating banks</span>` : null}
       <div style=${fields}>
         ${slider('first' + lane, 'Note 1', '')}
@@ -531,14 +640,16 @@ function editor({ html, patch: p, change }: Face) {
       <div style="${row};border-top:1px solid #715a35;padding-top:6px">
         ${lanes.map((name, i) => toggle('fill' + i, name + ' ' + banks[p['edit' + i]!]!))}
       </div>
-      ${columns.map(c => html`<div style="padding-top:4px;border-top:1px solid #3a554c">
+      ${columns.map(
+        c => html`<div style="padding-top:4px;border-top:1px solid #3a554c">
         <div style="${readout};color:${brass}">${c.label}</div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
           ${slider('count' + c.id, 'Steps', '')}
           ${slider('low' + c.id, 'Min', '')}
           ${slider('high' + c.id, 'Max', '')}
         </div>
-      </div>`)}
+      </div>`,
+      )}
       <button type="button" style="${switchStyle(!!count)}" ?disabled=${!count}
         @click=${() => change(fillPatterns(p))}>
         ${count ? `Replace ${count} ${count === 1 ? 'bank' : 'banks'} · Draw ${(p.draw! + 1) % 10000}` : 'No banks selected'}
@@ -549,9 +660,11 @@ function editor({ html, patch: p, change }: Face) {
     <div style=${row}>
       <span style="${readout};color:${color};margin-right:auto">Edit ${name}</span>
       <div style="display:flex;gap:3px;flex:1 1 207px">
-        ${['Steps', 'Route', 'Phase', 'Fill'].map((label, i) => html`
+        ${['Steps', 'Route', 'Phase', 'Fill'].map(
+          (label, i) => html`
           <button type="button" style="${switchStyle(p.page === i)};flex:1;padding:4px 2px"
-            aria-pressed=${p.page === i} @click=${() => change({ page: i })}>${label}</button>`)}
+            aria-pressed=${p.page === i} @click=${() => change({ page: i })}>${label}</button>`,
+        )}
       </div>
     </div>
     ${[steps, routing, phase, fill][p.page!]!()}

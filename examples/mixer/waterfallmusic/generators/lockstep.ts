@@ -49,10 +49,18 @@ const dials: Dial[] = [
   ...records.flat(),
   { ...dial('edit', 'Edit stage', 1, 16, 1), hidden: true },
   { ...dial('slot', 'Memory card', 1, 8, 1), hidden: true },
-  ...slots.flatMap(slot => records.map((record, row) => ({
-    ...dial(cardKey(slot, row), 'Card ' + slot + ' row ' + row, 0, record.reduce((a, d) => a * size(d), 1), 0),
-    hidden: true,
-  }))),
+  ...slots.flatMap(slot =>
+    records.map((record, row) => ({
+      ...dial(
+        cardKey(slot, row),
+        'Card ' + slot + ' row ' + row,
+        0,
+        record.reduce((a, d) => a * size(d), 1),
+        0,
+      ),
+      hidden: true,
+    })),
+  ),
 ]
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
@@ -64,10 +72,12 @@ function read(p: Patch, d: Dial): number {
 /** Return only the patch edits needed to store or recall a complete phrase. */
 export function storePhrase(p: Patch, slot: number): Patch {
   if (!slots.includes(slot)) throw RangeError('Choose memory card 1 to 8')
-  return Object.fromEntries(records.map((record, row) => [
-    cardKey(slot, row),
-    1 + record.reduce((a, d) => a * size(d) + read(p, d) - d.min, 0),
-  ]))
+  return Object.fromEntries(
+    records.map((record, row) => [
+      cardKey(slot, row),
+      1 + record.reduce((a, d) => a * size(d) + read(p, d) - d.min, 0),
+    ]),
+  )
 }
 
 export function recallPhrase(p: Patch, slot: number): Patch | undefined {
@@ -78,7 +88,7 @@ export function recallPhrase(p: Patch, slot: number): Patch | undefined {
     if (!Number.isSafeInteger(value) || value < 0) return
     for (let j = record.length - 1; j >= 0; j--) {
       const d = record[j]!
-      edits[d.key] = value % size(d) + d.min
+      edits[d.key] = (value % size(d)) + d.min
       value = Math.floor(value / size(d))
     }
     if (value) return
@@ -88,7 +98,7 @@ export function recallPhrase(p: Patch, slot: number): Patch | undefined {
 
 export function stageOrder(p: Patch): number[] {
   const start = read(p, bounds.first!) - 1
-  const order = Array.from({ length: read(p, bounds.count!) }, (_, i) => (start + i) % 16 + 1)
+  const order = Array.from({ length: read(p, bounds.count!) }, (_, i) => ((start + i) % 16) + 1)
   if (p.direction === 1) order.reverse()
   if (p.direction === 2) order.push(...order.slice(1, -1).reverse())
   if (p.direction === 3) {
@@ -127,13 +137,17 @@ export function stageVisits(input: Patch, length: number): Visit[] {
   const order = stageOrder(p)
   const pulse = grids[p.grid!]!
   const visits: Visit[] = []
-  for (let at = 0; at < stop;) {
+  for (let at = 0; at < stop; ) {
     const stage = order[visits.length % order.length]!
     const pulses = p['pulses' + stage]!
     const aux = p['aux' + stage]!
     const end = Math.min(stop, at + pulses * pulse)
     visits.push({
-      stage, at, end, pulse, pulses,
+      stage,
+      at,
+      end,
+      pulse,
+      pulses,
       mode: p['mode' + stage]!,
       every: p['every' + stage]!,
       gate: clamp(p.gate! + (p.target === 0 ? aux : 0), 5, 100) / 100,
@@ -173,7 +187,10 @@ function program(name: string, global: Patch, intervals: number[], durations: nu
 }
 
 function pitchName(note: number) {
-  return ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][note % 12]! + (Math.floor(note / 12) - 1)
+  return (
+    ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][note % 12]! +
+    (Math.floor(note / 12) - 1)
+  )
 }
 
 function panorama({ html, svg }: Face, phase: number, lit: boolean) {
@@ -191,12 +208,14 @@ function panorama({ html, svg }: Face, phase: number, lit: boolean) {
       <path d="M0 80L80 52l71 23 52-11 65 25 43-20 17 3 57-47 49 36 21-4 58 23 107-31v57H0Z" fill="#285666"/>
       <path d="M328 72l57-47 49 36-22-6 4 13-27-25-6 13-3-9-34 24 10-13Z" fill="#eff3e3"/>
       <path d="M0 84q82-21 191-2t199-3 230 5v22H0Z" fill="#b2d7d7"/>
-      ${[14, 29, 54, 167, 195, 463, 488, 520, 582, 612].map((x, i) => svg`
-        <g transform="translate(${x} ${96 + i % 3 * 4}) scale(${0.55 + (i * 7 % 5) / 7})">
+      ${[14, 29, 54, 167, 195, 463, 488, 520, 582, 612].map(
+        (x, i) => svg`
+        <g transform="translate(${x} ${96 + (i % 3) * 4}) scale(${0.55 + ((i * 7) % 5) / 7})">
           <path d="M0 0v-27" stroke="#431c17" stroke-width="5"/>
           <path d="M0-63l-11 21 6-2-10 20 7-2-11 20 19-4 19 4-11-20 7 2-10-20 6 2Z" fill="#103936"/>
           <path d="M0-63l-11 21 10-9 8 3Z M-5-44l-10 20 14-12 11 3Z" fill="#e6f5ed"/>
-        </g>`)}
+        </g>`,
+      )}
       <g transform="translate(39 12)">
         <path d="M16 83V47l46-34 46 34v36Z" fill="#a95c36" stroke="#3c2118" stroke-width="3"/>
         <path d="M16 53h92M16 62h92M16 72h92M16 81h92" stroke="#673324" stroke-width="2"/>
@@ -206,15 +225,17 @@ function panorama({ html, svg }: Face, phase: number, lit: boolean) {
         <path d="M13 54l49-37 49 37" fill="none" stroke="#ffb657" stroke-width="3" stroke-dasharray="4 4"/>
         <path d="M52 85V58h20v27" fill="#482b20" stroke="#ffcd7c" stroke-width="2"/>
         <circle cx="67" cy="73" r="1.8" fill="#f9df91"/>
-        ${[23, 81].map(x => svg`
+        ${[23, 81].map(
+          x => svg`
           <rect x=${x} y="53" width="20" height="18" fill=${glow} stroke="#3b2720" stroke-width="3"/>
-          <path d="M${x} 62h20m-10-9v18" stroke="#3b2720" stroke-width="2"/>`)}
+          <path d="M${x} 62h20m-10-9v18" stroke="#3b2720" stroke-width="2"/>`,
+        )}
         <circle cx="62" cy="39" r="8" fill=${glow} stroke="#4c2413" stroke-width="3"/>
       </g>
       <path d="M0 102q145-25 241-3t244-3q58-9 135 0v10H0Z" fill="#edf3dd"/>
       <path d="M133 96l4-52 4 52m-12-52h16M592 91l5-82 5 82m-14-82h19" fill="none" stroke="#132d35" stroke-width="3"/>
       <path d="M0 54L620 7" stroke="#192936" stroke-width="2"/>
-      <g transform="translate(${car} ${54 - car * 47 / 620})" stroke="#321d18" stroke-width="2">
+      <g transform="translate(${car} ${54 - (car * 47) / 620})" stroke="#321d18" stroke-width="2">
         <path d="M-6 0h12M0 0v11" stroke-width="4"/>
         <path d="M-16 10h32l6 17-4 13h-36l-4-13Z" fill="#e14b33"/>
         <path d="M-13 13h26l4 13h-34Z" fill=${glow}/>
@@ -225,15 +246,31 @@ function panorama({ html, svg }: Face, phase: number, lit: boolean) {
   `
 }
 
-function indicator({ html, svg, change, patch: p }: Face, n: number, visit: Visit, beat: number, reached: boolean) {
+function indicator(
+  { html, svg, change, patch: p }: Face,
+  n: number,
+  visit: Visit,
+  beat: number,
+  reached: boolean,
+) {
   const pitch = pitchName(p['pitch' + n]!)
   const pulses = p['pulses' + n]!
   const mode = p['mode' + n]!
   const every = p['every' + n]!
   const active = visit.stage === n
   const selected = n === p.edit
-  const label = 'Edit stage ' + n + ', ' + pitch + ', ' + modes[mode] + ', ' + pulses + ' pulses' +
-    (mode === 1 ? ', repeat every ' + every : '') + (reached ? '' : ', outside this loop')
+  const label =
+    'Edit stage ' +
+    n +
+    ', ' +
+    pitch +
+    ', ' +
+    modes[mode] +
+    ', ' +
+    pulses +
+    ' pulses' +
+    (mode === 1 ? ', repeat every ' + every : '') +
+    (reached ? '' : ', outside this loop')
   const ink = [mint, '#ffb182', '#ffe8b3', '#bdc8d2'][mode]!
   const rim = selected ? '#fff4c0' : active ? mint : '#7f5832'
   return html`
@@ -266,8 +303,10 @@ function indicator({ html, svg, change, patch: p }: Face, n: number, visit: Visi
   `
 }
 
-const selector = 'background:#1e2b29;color:#fff1c6;border:1px solid #987344;min-width:0;padding:4px;font-size:13px'
-const keycap = 'border:1px solid #b28b56;border-radius:5px;color:#3d2110;font-size:13px;font-weight:700;padding:4px 7px;' +
+const selector =
+  'background:#1e2b29;color:#fff1c6;border:1px solid #987344;min-width:0;padding:4px;font-size:13px'
+const keycap =
+  'border:1px solid #b28b56;border-radius:5px;color:#3d2110;font-size:13px;font-weight:700;padding:4px 7px;' +
   'background:linear-gradient(#ffecb5,#d9a558);box-shadow:inset 0 1px #fff3cc,0 2px #55351f'
 const numberFrom = (e: Event) => Number((e.currentTarget as HTMLInputElement | HTMLSelectElement).value)
 
@@ -306,7 +345,13 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
     ? 'Outside this loop'
     : mode === 3
       ? 'Rest for ' + selected.pulses + (selected.pulses === 1 ? ' pulse' : ' pulses')
-      : 'Out ' + pitchName(selected.note) + ' · Vel ' + selected.velocity + ' · ' + Math.round(selected.gate * 100) + '%'
+      : 'Out ' +
+        pitchName(selected.note) +
+        ' · Vel ' +
+        selected.velocity +
+        ' · ' +
+        Math.round(selected.gate * 100) +
+        '%'
   return html`
     <div style="display:grid;gap:5px;padding:7px 8px;background:linear-gradient(100deg,#163a34,#122320);
       border:1px solid #d5ae70;border-radius:6px;box-shadow:inset 0 1px 5px #0b100b">
@@ -340,9 +385,11 @@ function memory({ html, patch: p, change }: Face) {
     <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
       <select style="${selector};flex:1 1 96px" aria-label="Phrase memory"
         @change=${(e: Event) => change({ slot: numberFrom(e) })}>
-        ${slots.map(i => html`<option value=${i} ?selected=${slot === i}>
+        ${slots.map(
+          i => html`<option value=${i} ?selected=${slot === i}>
           Card ${i} · ${p[cardKey(i, 0)] ? 'saved' : 'empty'}
-        </option>`)}
+        </option>`,
+        )}
       </select>
       <button type="button" style="${keycap};opacity:${same ? 0.65 : 1}" ?disabled=${same}
         title=${same ? 'Card matches' : 'Store on card ' + slot}
@@ -382,12 +429,17 @@ function face(state: Face) {
       </div>
       <div role="group" aria-label="Stage selection"
         style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(34%,218px)),1fr));gap:5px">
-        ${[0, 4, 8, 12].map(start => html`
+        ${[0, 4, 8, 12].map(
+          start => html`
           <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
             ${stages.slice(start, start + 4).map(n => indicator(state, n, visit, beat, reached.has(n)))}
-          </div>`)}
+          </div>`,
+        )}
       </div>
-      ${editor(state, visits.find(v => v.stage === p.edit))}
+      ${editor(
+        state,
+        visits.find(v => v.stage === p.edit),
+      )}
       ${memory(state)}
     </div>
   `
@@ -400,11 +452,27 @@ export const generator: Generator = {
   accent: brass,
   dials,
   presets: [
-    program('Switchbacks', { grid: 1, count: 5, direction: 2, target: 2 }, [0, 4, 7, 12], [1, 3, 2], [1, 1, 0, 2]),
-    program('Night train', { grid: 1, count: 8, direction: 1, transpose: -12, gate: 54, target: 1 },
-      [0, 0, 7, 0], [2, 1, 2, 3], [0, 3, 1, 1]),
-    program('Snowdrift', { count: 11, direction: 3, gate: 96, transpose: 12, seed: 63 },
-      [0, 3, 5, 10], [5, 3, 1], [0, 2, 1, 3, 0]),
+    program(
+      'Switchbacks',
+      { grid: 1, count: 5, direction: 2, target: 2 },
+      [0, 4, 7, 12],
+      [1, 3, 2],
+      [1, 1, 0, 2],
+    ),
+    program(
+      'Night train',
+      { grid: 1, count: 8, direction: 1, transpose: -12, gate: 54, target: 1 },
+      [0, 0, 7, 0],
+      [2, 1, 2, 3],
+      [0, 3, 1, 1],
+    ),
+    program(
+      'Snowdrift',
+      { count: 11, direction: 3, gate: 96, transpose: 12, seed: 63 },
+      [0, 3, 5, 10],
+      [5, 3, 1],
+      [0, 2, 1, 3, 0],
+    ),
   ],
   generate,
   face,
