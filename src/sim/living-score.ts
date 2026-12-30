@@ -143,7 +143,7 @@ export const livingScore: ReelScene[] = [
   live(
     'The Bell in the Leaf',
     'A flower at the edge of the drop',
-    'Watch the side shoots around the lip. Each new fork plucks a key. The opening leaves change its tone while long grains of water rise an octave below.',
+    'Watch the side shoots around the lip. A new fork can pluck a key. The opening leaves change its tone while long grains of water rise an octave below.',
     'Falls',
     {
       ...garden,
@@ -332,7 +332,7 @@ export const livingScore: ReelScene[] = [
   live(
     'Porcelain Eddy',
     'A moving print in the pool',
-    'Look straight down. Three inks catch the turn in the current. The amount of pigment reaching the pool moves the pitch of the grains. Use Hold dye to keep one fold.',
+    'Look straight down. Three inks catch the turn in the current. The amount of pigment reaching the pool moves the pitch of the grains. Use Hold print to keep one fold.',
     'Falls',
     {
       ...dyeRecipes.Porcelain,
@@ -388,7 +388,7 @@ export const livingScore: ReelScene[] = [
   live(
     'The Violet Bank',
     'Orchid rings at the waterline',
-    'A contour splits around each pocket of spray. The pattern scans a reversed recording of the falls. Its shortest notes send a new wave of light across the bank.',
+    'A contour splits around each pocket of spray. The pattern scans a reversed recording of the falls. Each burst of grains lights the violet rings.',
     'Falls',
     {
       ...orchid.patch,
@@ -432,7 +432,7 @@ export const livingScore: ReelScene[] = [
   live(
     'The Third Shift',
     'A garden on a live transformer',
-    'Watch the pier between the fall and the lamps. Small white flowers open on it, each one plucking a bright key. Drizzle opens the filter on the higher notes.',
+    'Watch the pier between the fall and the lamps. Listen for bright notes as the vine sends out side shoots. Drizzle opens the filter on the higher notes.',
     'Falls',
     {
       ...branchRecipes['Lamp garden'],

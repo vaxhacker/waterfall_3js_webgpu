@@ -217,7 +217,7 @@ export const lightTour: ReelScene[] = [
   draw(
     'A Lantern in the Rain',
     'III · Emerald wash',
-    'A little lantern burns at the water’s edge. In the reeds, fireflies answer with a much smaller light.',
+    'A lantern hangs from the bow of the little boat. Fireflies answer with smaller lights along the bank.',
     'River lanterns',
     {
       ...drawingRecipes['Cel negative'],

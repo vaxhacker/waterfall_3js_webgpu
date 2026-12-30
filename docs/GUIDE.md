@@ -321,18 +321,18 @@ A call runs from a pink motel sunset through flood gates and a submerged pool to
 
 [Vacancy in Flamingo Pink](https://thewaterfall.co/#p=wh73xy) · [Westbound on the Canal](https://thewaterfall.co/#p=1vq2apb) · [Sawgrass Wiretap](https://thewaterfall.co/#p=zgqtca) · [Operator at Lock Nine](https://thewaterfall.co/#p=ivr3rf) · [The Bottomless Deep End](https://thewaterfall.co/#p=1qcfb3d) · [Last Call at the Spillway](https://thewaterfall.co/#p=1ru34qk) · [The Levee Burns](https://thewaterfall.co/#p=unnka7) · [Dial Tone at Sunrise](https://thewaterfall.co/#p=1kefjad)
 
-### Five more shows
+### Six more shows
 
 | Tour | What happens |
 | --- | --- |
-| Chasing daylight | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
-| Night Glass FM | Seven stops in 2 minutes 48 seconds. Follow a neon spillway through a forge, Saturn’s rings and a submerged reef. Open [Field Recorder](FIELD-RECORDER.md) to compare each water mix with and without scene reflections. |
-| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Eight rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
-| [The Bell of Briarfall](https://thewaterfall.co/#p=lvhf2) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
-| Fractal Fever | Six variations on the Julia set, continuously morphed with no hold. |
-| Signal orbit | Bitshift and Ring mod cuts lead into a pair of moving worlds. |
+| [Chasing daylight](https://thewaterfall.co/#t=17w63j8) | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
+| [Night Glass FM](https://thewaterfall.co/#t=ws9cf2) | Follow a neon spillway through a forge, Saturn’s rings and a submerged reef to The Drowned Arcade. Open [Field Recorder](FIELD-RECORDER.md) to compare each water mix with and without scene reflections. |
+| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Each of the eight scenes holds for three bars and blends into the next over a fourth. Watch the foam catch the beat in the opening shot. |
+| [The Bell of Briarfall](https://thewaterfall.co/#t=xtcg17) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
+| [Fractal Fever](https://thewaterfall.co/#t=bfygow) | Six variations on the Julia set, continuously morphed with no hold. |
+| [Signal orbit](https://thewaterfall.co/#t=62f0px) | Bitshift and Ring mod carry two ringed planets into a pair of tunnels. Watch for the upside-down falls on the way out. |
 
-The links above open the first shots. Choose a tour by name in **Choose a tour** to run the sequence. Some scenes include flashing lights.
+Select a tour title to play the sequence. Some scenes include flashing lights.
 
 ![All eight Electronica presets, including a marble colonnade, bright palms and glowing factory windows](../renders/Electronica.webp)
 
@@ -782,7 +782,7 @@ Open **Apps → WRLDS.WRL → Materials**. Pick one of the five models on the sh
 
 **Finish mix**, **Pattern scale** and **Gold trim** affect all refinished models. Cloth, illuminated windows and the moving orb keep their own controls. The small previews approximate the finish. Check reflections and final lighting in the scene. **World → VRML worlds** exposes the same settings. [Worlds on a Wire](https://thewaterfall.co/#t=weotl3) features [adaptations of the SIGGRAPH 98 course models](../build/vrml/README.md). See the [scene comparisons and material trials](reviews/WRLDS.md).
 
-**Medieval** has eight controls and four looks, Book of hours, Reliquary, Blue psalter and Woodcut. Search **Briarfall** for the eleven original Guild classic scenes in **The Bell of Briarfall**.
+**Medieval** has eight controls and four looks, Book of hours, Reliquary, Blue psalter and Woodcut. Search **Briarfall** for the eleven scenes in **The Bell of Briarfall**. Nine use Guild classic, Mooncap Grotto uses N64 and The Crimson Oath uses Pulse.
 
 [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) · [Obsidian Forge](https://thewaterfall.co/#p=ygo8hj) · [First Snow](https://thewaterfall.co/#p=1ckwrso) · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · [Temple of Tides](https://thewaterfall.co/#p=xye3og) · [The Silent Bell](https://thewaterfall.co/#p=lvhf2)
 

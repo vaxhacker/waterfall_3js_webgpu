@@ -56,7 +56,7 @@ const dyed = shoot(
     phaseD: 0,
     shapeD: 'Saw',
   },
-  ['Opus 5.6', 'Colourfast', 'dye', 'plucked strings'],
+  ['Opus 5.6', 'Colourfast', 'plucked strings'],
 )
 
 type Hsl = readonly [hue: number, saturation: number, lightness: number]

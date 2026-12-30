@@ -86,7 +86,7 @@ export const sleeves: ReelScene[] = [
   ),
   cover(
     'Nickel Orchard',
-    'Mercury above blue basalt',
+    'Mercury above blue obsidian',
     'Watch the sky give way to dark rock and the bright plunge pool as a bead crosses the edge of a silver lens.',
     'Oxide dust',
     {

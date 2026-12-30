@@ -174,7 +174,7 @@ export const juliaStudy: ReelScene[] = [
   curve(
     'Three Mouths of the River',
     'V · Cubic islands',
-    'Two arms split into three. The light dwindles again until the geometry is visible only by refraction.',
+    'Follow the three streams through the violet island. Turn Orbit light down to see how the edges bend the water.',
     'Tape dub',
     {
       ...orbitRecipes.Triptych,

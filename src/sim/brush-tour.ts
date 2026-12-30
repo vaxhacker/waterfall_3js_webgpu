@@ -131,7 +131,7 @@ export const quietBrush: ReelScene[] = [
   paint(
     'Two Little Pines',
     'II · A small boat for two',
-    'Two pines keep watch over the bank. A little boat turns its bow toward the falling water.',
+    'Two pines keep watch over the bank. A little boat rocks in the reflection of the falls.',
     'Dawn canopy',
     {
       terrainSeed: 686,

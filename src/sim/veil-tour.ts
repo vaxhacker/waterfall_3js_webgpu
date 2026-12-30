@@ -269,7 +269,7 @@ export const moonfall = [
   pass(
     'A Crown for the Deep',
     'Cobalt needles · Spiral basin',
-    'A crown of tapered crystals turns slowly above the lip. Below it the water spirals in the other direction.',
+    'A crown of tapered crystals turns slowly below the lip. The pool spirals in the other direction.',
     'Airless sea',
     {
       terrainSeed: 332,

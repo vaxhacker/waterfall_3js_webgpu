@@ -414,7 +414,7 @@ export const manitoba: ReelScene[] = [
   {
     name: 'The Vacant Chair',
     description: 'Reel 05 · A quorum under eclipse',
-    note: 'A black disc hangs over the stone terraces. Only its rim shows up in the water.',
+    note: 'A black disc hangs over the stone terraces. Watch the pink water pinch into an hourglass below it.',
     options: {
       ...reel,
       terrainSeed: 778,
