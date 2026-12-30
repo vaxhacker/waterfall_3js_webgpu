@@ -894,8 +894,23 @@ export class Lab {
     }
     this.pacer.compact = this.compact
     progress(2, 'Starting graphics')
-    const { adapter, device } = await takeGraphics()
+    // Before we have a device, neither its lost promise nor the frame clock
+    // can detect a stall. Keep slow downloads and shaders outside this limit.
+    const request = takeGraphics()
+    const graphics = generation ? await request : await Promise.race([
+      request,
+      new Promise<void>(expire => {
+        this.retryTimer = window.setTimeout(() => { if (current() && !this.ready) expire() }, 30_000)
+      }),
+    ])
+    if (!graphics) {
+      // A WebGPU request cannot be cancelled. Retire any late answer.
+      void request.then(({ device }) => device.destroy(), () => {})
+      throw new Error('WebGPU did not respond. Close other graphics tabs and try again.')
+    }
+    const { adapter, device } = graphics
     if (!current()) return device.destroy()
+    if (!generation) clearTimeout(this.retryTimer)
     const context = canvas.getContext('webgpu')
     if (!context) {
       device.destroy()

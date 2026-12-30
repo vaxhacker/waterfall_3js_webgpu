@@ -184,7 +184,7 @@ import { shippedPicture } from '@waterfallsim/studio/scene/shipped-pictures'
 import { PictureCache, ScenePictures, type PictureRequest } from '@waterfallsim/studio/ui/scene-pictures'
 import '@waterfallsim/studio/ui/math'
 import '@waterfallsim/studio/ui/browser'
-import { randomScene, type Shuffle } from '@waterfallsim/studio/scene/config'
+import { randomScene, type Shuffle, validateSettings } from '@waterfallsim/studio/scene/config'
 import '@waterfallsim/studio/ui/studio'
 import '@waterfallsim/studio/ui/scene-sharing'
 import type { SceneSharing, SharingHost } from '@waterfallsim/studio/ui/scene-sharing'
@@ -686,7 +686,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   // A recording or armed replay needs steering. Only the setup and
   // review dialogs own the controls.
   private get modalInput() {
-    return this.photo.busy || this.score.busy || this.dialogOpen ||
+    return !!this.error || this.photo.busy || this.score.busy || this.dialogOpen ||
       !!this.recorder.shadowRoot?.querySelector('dialog[open]') || !!this.replay.shadowRoot?.querySelector('dialog[open]')
   }
   private readonly inputs: InputHost = {
@@ -804,6 +804,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   timelineOpen = false
   private ruler: { tour: Tour; timing: ReturnType<typeof tourTiming> } | undefined
   private readonly scriptSession: StudioHost['session'] = {}
+  private readonly scriptDrafts = () => {
+    const tabs = this.scriptSession.terminals
+    return !!tabs && (!!tabs.closed?.draft || tabs.items.some(tab => !!tab.draft))
+  }
   private readonly scriptTours = () => [...tours.map(t => withKeptFollow(t)), ...savedTours()]
   private readonly scriptClock: StudioHost['clock'] = () => {
     const player = this.tour, tour = player?.tour
@@ -1436,7 +1440,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       const deck = [mix.slot('A'), mix.slot('B')].find((slot) => this.loadedScenes.known(slot) === loaded)
       const back = deck ? difference(deck.settings, lab.settings).after as Partial<Settings> : lab.settings
       if (loaded) this.achievements.returned(loaded, originalGiven, back)
-      // After an update nobody knows any more how it loaded.
+      // Earlier releases did not save the original comparison point.
       else this.countFrom(original, lab.settings)
     } else {
       this.edits.paused = action === 'cancel'
@@ -2189,11 +2193,21 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (current()) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
-  /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
-  private session = () => JSON.stringify({
-    ...this.snapshot(), loaded: undefined, originalGiven: undefined,
-    byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
-  })
+  /** Store the differences back to the loaded settings for Reset. In a mix
+   * the original behind Cancel may no longer be either of the two decks. */
+  private get resetBases() {
+    const mix = this.lab.crossfader
+    return mix ? [defaults, mix.slot('A').settings, mix.slot('B').settings] : [this.lab.settings]
+  }
+  private session = () => {
+    const { loaded, ...state } = this.snapshot()
+    const bases = this.resetBases
+    return JSON.stringify({
+      ...state,
+      reset: loaded.map((start, i) => start && difference(bases[i]!, start).after),
+      byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
+    })
+  }
   /** The scene, or both sides of a mix, as edited now. */
   private get scenes(): [owner: SceneOwner, now: Settings][] {
     const mix = this.lab.crossfader
@@ -2274,7 +2288,14 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const unknown = !state.owners && typeof state.ceiling === 'number'
     for (const [i, owner] of this.sceneOwners.entries()) Object.assign(owner, unknown ? { shared: true } : state.owners?.[i])
     this.limitVolume()
-    this.loadedScenes.restore(this.sceneOwners, state.loaded)
+    if (updated && Array.isArray(state.reset)) {
+      this.loadedScenes.restore(this.sceneOwners, this.resetBases.map((base, i) => {
+        const reset = state.reset[i]
+        if (!reset) return
+        // A retired setting must not prevent the live scene from returning.
+        try { return validateSettings({ ...base, ...reset }) } catch { return }
+      }))
+    } else this.loadedScenes.restore(this.sceneOwners, state.loaded)
     if (mix) {
       this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
       this.originalGiven = state.originalGiven
@@ -2289,9 +2310,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (updated) for (const [i, [owner, now]] of this.scenes.entries()) this.countFrom(owner, { ...now, ...state.byHand?.[i] })
     if (state.options) this.options = state.options
     if (updated) this.hiddenUI = !!state.hiddenUI
-    // Updating from older previews keeps the live scene, but never resumes a
-    // retired automatic show. Explicitly chosen named tours can continue.
-    if (state.tour && !(updated && (state.gallery || state.welcoming || state.tour.name === 'Showcase'))) {
+    // The automatic Showcase retired before snapshots recorded owners.
+    // A later tour with the same title belongs to its author.
+    const automatic = state.gallery || state.welcoming || (!state.owners && state.tour?.name === 'Showcase')
+    if (state.tour && !(updated && automatic)) {
       try {
         const tour = updated ? { ...parseTour(JSON.stringify(state.tour)), shared: unknown || !!state.tour.shared } : state.tour
         const player = new TourPlayer(tour, !!state.manual)
@@ -2522,8 +2544,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (launch) {
         launch.unavailable = !revealed && cause instanceof Error && cause.name === 'WebGPUUnavailable'
         launch.failure = message
-        // A page that never drew has nothing to keep but the scene it was given.
-        if (revealed || resumed) {
+        // Even the first draw can fail on a linked scene. Remember the attempt
+        // so a second immediate failure can leave that scene behind.
+        if (revealed || resumed || this.lab.hasDevice) {
           // Without a device the scene was never tried, so it is not at fault.
           const steady = !this.lab.hasDevice || (revealed > 0 && performance.now() - revealed > 30000)
           launch.retry = () => reloadAfterFailure(this.session, steady)
@@ -4051,6 +4074,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       <release-notice
         .broadcast=${this.broadcast}
         .snapshot=${this.session}
+        .drafts=${this.scriptDrafts}
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||

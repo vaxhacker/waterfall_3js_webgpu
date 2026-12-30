@@ -257,6 +257,34 @@ test('a hidden tour keeps its transition, both simulations and its clock across 
   assert.equal(shell.tour, tour)
 })
 
+test('a stalled first graphics request offers a retry and retires a late device', async t => {
+  const lab = new Lab(), errors = [], loading = []
+  const request = page.request
+  t.after(() => {
+    page.request = request
+    lab.dispose()
+  })
+  let finish
+  page.request = () => new Promise(resolve => { finish = resolve })
+  lab.onLoading = step => loading.push(step)
+  lab.onError = message => errors.push(message)
+  const start = lab.start({ getContext: () => assert.fail('a late device must never reach the canvas') })
+  await settle()
+  assert.deepEqual(loading, [2])
+  assert.equal(page.timers.size, 1)
+  const [[id, timer]] = page.timers
+  assert.equal(timer.ms, 30_000)
+  page.timers.delete(id)
+  timer.run()
+  await start
+  assert.match(errors[0], /WebGPU did not respond/)
+  const late = device()
+  finish(late)
+  await settle()
+  assert.ok(late.destroyed)
+  assert.deepEqual([lab.ready, lab.hasDevice, errors.length, page.frames.size, page.timers.size], [false, false, 1, 0, 0])
+})
+
 test('a stalled queue triggers one restart, a hung replacement times out and a late device is retired', async t => {
   const { lab, devices, changes, errors, frame, timer } = await running(t)
   const first = devices[0]

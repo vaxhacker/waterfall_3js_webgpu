@@ -735,6 +735,65 @@ test('release recovery preserves a kept mix and the original scene behind Cancel
   assert.ok(copy.lab.sim.paused)
 })
 
+test('release notice watches unsent prompts in background and recently closed terminals', () => {
+  const { shell } = controller()
+  const template = shell.render()
+  const drafts = template.values[template.strings.findIndex(s => s.endsWith('.drafts='))]
+  assert.equal(drafts(), false)
+  const selected = { draft: '' }, other = { draft: 'const unfinished = ' }
+  shell.scriptSession.terminals = { selected, items: [other, selected] }
+  assert.equal(drafts(), true)
+  shell.scriptSession.terminals = { selected, items: [selected], closed: other }
+  assert.equal(drafts(), true)
+  other.draft = ''
+  assert.equal(drafts(), false)
+  selected.draft = 'flow(7)'
+  assert.equal(drafts(), true)
+  assert.ok(!shell.session().includes(selected.draft), 'unsubmitted code stays in memory')
+})
+
+test('release recovery preserves imported Reset targets and the original behind a mix', () => {
+  const { shell, lab } = controller()
+  lab.settings = { ...m.preset(0), flow: 6.25 }
+  shell.applyShared(lab.json())
+  assert.equal(shell.loadedScene.flow, 6.25)
+  shell.change({ detail: { flow: 9 } })
+  const restored = controller()
+  restored.shell.restoreSession(shell.session())
+  assert.equal(restored.lab.settings.flow, 9)
+  assert.equal(restored.shell.loadedScene.flow, 6.25)
+  assert.equal(restored.shell.inputScene.shared, true)
+  lab.stage.scrub = () => {}
+  shell.openMix(1)
+  const updated = controller()
+  updated.shell.restoreSession(shell.session())
+  assert.equal(updated.shell.loadedScene.flow, 6.25)
+  updated.shell.finishMix('cancel')
+  assert.equal(updated.lab.settings.flow, 9)
+  assert.equal(updated.shell.loadedScene.flow, 6.25)
+})
+
+test('release recovery keeps the position of a new user tour named Showcase', () => {
+  const { shell, lab } = controller()
+  lab.settings = m.preset(0)
+  const tour = m.parseTour(JSON.stringify({
+    name: 'Showcase', loop: false,
+    cues: [0, 1].map(i => ({ scene: m.presets[i].name, mode: 'Cut', hold: 10, in: 0, out: 0 })),
+  }))
+  shell.tour = new m.TourPlayer(tour, true)
+  shell.tour.seek(0, 3)
+  const current = shell.session()
+  const previous = JSON.parse(current)
+  delete previous.reset
+  for (const text of [current, JSON.stringify(previous)]) {
+    const updated = controller()
+    updated.shell.restoreSession(text)
+    assert.equal(updated.shell.tour.tour.name, 'Showcase')
+    assert.equal(updated.shell.tour.elapsedHold, 3)
+    assert.equal(updated.shell.tour.held, true)
+  }
+})
+
 test('an update waits while there is a way back to your own scene', () => {
   const { shell, lab } = controller()
   const sharing = new SceneSharing()

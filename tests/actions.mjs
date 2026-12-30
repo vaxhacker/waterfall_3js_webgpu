@@ -50,7 +50,7 @@ export async function checkActions(page) {
   assert.equal((await scene()).ball, 'Door')
   await page.mouse.click(680, 583)
   assert.equal(await app.evaluate((el) => el.lab.sim.bodies.some((b) => b.kind === 'Door')), true)
-  await button('Drop').press('ArrowDown')
+  await button('Drop').click({ delay: 530 })
   await select.selectOption('Rubber duck')
   await button('Close Drop').click()
   assert.equal((await scene()).ball, 'Rubber duck')
