@@ -30,7 +30,8 @@ const studies = [
   'bells-master', 'dial-response', 'insert-response',
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
-  'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loading-priority-native', 'loupe-gpu',
+  'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native',
+  'load-bytes', 'load-profile', 'loading-priority-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'render-stress', 'rock-rebuilds', 'routing-matrix', 'scene-clipping', 'scene-performance',
   'slider-stress', 'sphere-motion', 'strip-isolation', 'studio-levels', 'studio-score', 'vintage-browser', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
