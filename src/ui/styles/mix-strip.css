@@ -130,6 +130,14 @@ slot[name=io] { grid-area: io; display: block; min-width: 0; }
   line-height: 12px;
   overflow-wrap: anywhere;
 }
+:host([data-io]) .status {
+  display: block;
+  min-height: 0;
+  line-height: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .return, strong {
   font: bold 12px/1 Arial, sans-serif;
   text-transform: uppercase;

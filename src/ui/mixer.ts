@@ -65,7 +65,7 @@ export class SoundMixer extends AudioPanel {
   declare routedSources?: readonly Bus[]
   declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
-  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string; io?: () => TemplateResult; routing?: () => TemplateResult; dryStart?: boolean }>
+  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string; summary?: string; io?: () => TemplateResult; routing?: () => TemplateResult; dryStart?: boolean }>
   private stripInfo(id: TrackId) {
     return id === 'Master' || isReturn(id) ? undefined : this.audioStrips?.get(id)
   }

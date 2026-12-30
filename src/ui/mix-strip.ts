@@ -42,7 +42,7 @@ export class MixStrip extends SettingsPanel {
   declare horizontal?:boolean
   declare channelNumber?: number
   declare channelName?: string
-  declare audioStrip?: { name: string; input: string }
+  declare audioStrip?: { name: string; input: string; summary?: string }
   declare localRoutes?: boolean
   private declare mapping: Parameter | undefined
   declare track: TrackId
@@ -160,8 +160,7 @@ export class MixStrip extends SettingsPanel {
       if(!busAudible(s,id))return 'Other solo'
       const input=this.audioStrip.input
       if(!input)return 'Empty'
-      const names=input.split(' + ')
-      return names[0]!.split(' · ')[0] + (names.length>1?' +'+(names.length-1):'')
+      return this.audioStrip.summary ?? input
     }
     if(!this.strip || !sourceOn(s,this.strip))return 'Source off'
     if(!busAudible(s,id))return 'Other solo'

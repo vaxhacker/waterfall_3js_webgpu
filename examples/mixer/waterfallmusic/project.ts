@@ -335,26 +335,38 @@ export class MusicProject extends EventTarget {
   }
   audioInputs() {
     const inputs = new Map<Bus, string[]>()
-    const feed = (bus: ClipDestination | undefined, title: string) => {
+    for (const [bus, sources] of this.audioInputSources())
+      inputs.set(
+        bus,
+        sources.map(source => source.title),
+      )
+    return inputs
+  }
+  // Names are user text. Keep source identity separate from punctuation in display labels.
+  audioInputSources() {
+    const inputs = new Map<Bus, { title: string; label: string; channel: number | undefined }[]>()
+    const feed = (bus: ClipDestination | undefined, title: string, label = title, channel?: number) => {
       if (!bus || bus === 'off') return
-      const names = inputs.get(bus) ?? []
-      names.push(title)
-      inputs.set(bus, names)
+      const sources = inputs.get(bus) ?? []
+      sources.push({ title, label, channel })
+      inputs.set(bus, sources)
     }
     for (const { id } of mixerBuses) {
       const input = this.feeds[id]
       if (input) {
         const stage = input.stage === 'pre' ? 'Pre FX' : input.stage === 'post' ? 'Post FX' : 'Post Mixer'
-        feed(id, this.audioLabel(input.bus) + ' · ' + stage)
+        feed(id, this.audioLabel(input.bus) + ' · ' + stage, audioStripName(input.bus))
       }
       const to = this.paths[id]
-      if (to && to !== 'sends') feed(to, this.audioLabel(id))
+      if (to && to !== 'sends') feed(to, this.audioLabel(id), audioStripName(id))
     }
     const add = (ch: number, bus: Bus, name: string) => {
       if (ch)
         feed(
           this.destination(ch, bus),
           this.sequence.channelLabel(ch).replace(/^CH /, 'MIDI ') + ' · ' + name,
+          name,
+          ch,
         )
     }
     add(this.receiver.channel, 'Wf33', 'WF-33')

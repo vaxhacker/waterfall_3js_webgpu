@@ -19,7 +19,7 @@ export function audioStripRouting(project: MusicProject) {
   // Meter refreshes run during playback. Reuse the menus across those ticks
   // instead of checking every possible edge on every animation update.
   const dependencies = [project, project.submix, project.stripFeeds, ...project.audioNames]
-  const controls = (bus: Bus) => {
+  const controls = (bus: Bus, hasInput: boolean) => {
     const here = project.audioLabel(bus)
     const feed = project.stripFeeds[bus]
     const current = project.submix[bus] ?? 'main'
@@ -42,7 +42,7 @@ export function audioStripRouting(project: MusicProject) {
     return html`<div slot="io" class="audio-routing" role="group" aria-label=${here + ' routing'}>
       <div class="source">
         <label>Audio From<select aria-label=${here + ' Audio From'} @change=${input}>
-          <option value="" .selected=${live(!feed)}>No Input</option>
+          <option value="" .selected=${live(!feed)}>${hasInput && !feed ? 'No tap' : 'No Input'}</option>
           ${rows.map(
             ({ id, title }) => html`<option value=${id}
             ?disabled=${feed?.bus !== id && (project.submix[id] === bus || !project.canRouteStrip(id, bus))}
@@ -73,7 +73,8 @@ export function audioStripRouting(project: MusicProject) {
       </select></label>
     </div>`
   }
-  return (bus: Bus) => html`${guard([...dependencies, bus], () => controls(bus))}`
+  return (bus: Bus, hasInput = false) =>
+    html`${guard([...dependencies, bus, hasInput], () => controls(bus, hasInput))}`
 }
 
 // Show direct connections in the selected channel's rack. These reach
