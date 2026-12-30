@@ -1,5 +1,6 @@
 import { routeReading } from '@waterfallsim/studio/scene/device-routes'
 import { devicePanel } from '@waterfallsim/studio/ui/constellation/host'
+import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { ids as moduleIds } from '@waterfallsim/studio/scene/constellation/bank'
 import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
@@ -55,8 +56,10 @@ import '@waterfallmusic/sdk/midi-mixer'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
+const patternFaces = new Set(Object.values(generators).map(g => g.sharedFace))
 export const musicInstruments = instrumentIds.filter(
-  id => instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id),
+  id =>
+    !patternFaces.has(id) && (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)),
 )
 const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(source)
 export const musicOrb = { glass: image(glass), tile: image(tile) }

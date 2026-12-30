@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { build } from 'esbuild'
 import { deviceCards } from '../../build/device-cards.mjs'
 import { inputBench } from './midi-input.mjs'
-import { devicePlan } from './device-plan.mjs'
+import { devicePlan, inputSteps } from './device-plan.mjs'
 
 const {
   values: { out, only, seed = '1983', audio },
@@ -198,6 +198,7 @@ function probe(id, t, length, channel, setup) {
   const score = new StepSequence()
   score.clock(t.tempo, length)
   score.setTrack(1, { channel })
+  inputSteps(score, t.patch, !state.active)
   score.setGenerator(1, state)
   setup?.(score, channel)
   const split = id === 'fourfalls' && state.active && t.patch.routing === 1
@@ -208,7 +209,7 @@ function probe(id, t, length, channel, setup) {
   if (!setup) {
     // Compare ticks in score units. A conversion through seconds can
     // round exact half ticks the other way at a non-integer beat duration.
-    const hits = generate(state, length)
+    const hits = generate(state, length, t.patch.stepSource ? score.inputHits(1) : undefined)
     const ticks = parseClip(clipBytes(hits, length, t.tempo), length, t.tempo)
     const expected = []
     const seconds = 15 / t.tempo

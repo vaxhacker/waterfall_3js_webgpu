@@ -123,6 +123,18 @@
       "types": "./types/input/names.d.ts",
       "import": "./input/names.js"
     },
+    "./patterns/rainradar": {
+      "types": "./types/patterns/rainradar.d.ts",
+      "import": "./patterns/rainradar.js"
+    },
+    "./patterns/junglegym": {
+      "types": "./types/patterns/junglegym.d.ts",
+      "import": "./patterns/junglegym.js"
+    },
+    "./patterns/notemotel": {
+      "types": "./types/patterns/notemotel.d.ts",
+      "import": "./patterns/notemotel.js"
+    },
     "./parameters": {
       "types": "./types/parameters.d.ts",
       "import": "./parameters.js"

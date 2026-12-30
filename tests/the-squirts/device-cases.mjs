@@ -11,7 +11,7 @@ import {
   destinations,
 } from '@waterfallsim/studio/scene/constellation/bank'
 import { createRack } from '@waterfallsim/studio/scene/constellation/host'
-import { devicePlan } from './device-plan.mjs'
+import { devicePlan, inputSteps } from './device-plan.mjs'
 import { source } from './probes.mjs'
 import { measure, validate } from './response.mjs'
 
@@ -80,6 +80,7 @@ async function trial(id, t) {
   const notes = {}
   if (!m) {
     sequence.clock(tempo, full ? 16 : 8)
+    inputSteps(sequence, patch, silent)
     sequence.setGenerator(1, silent ? { active: null, patches: {} } : hit(id, patch))
     const events = sequence.messages().filter(e => e.voice !== undefined)
     notes.events = events.length
@@ -98,7 +99,9 @@ async function trial(id, t) {
     output = audioPlanes(b, Math.floor(sequence.seconds * rate))
     input = { l: new Float32Array(b.length), r: new Float32Array(b.length) }
   } else {
-    input = source({ ...t, seconds: full ? 1.3 : 0.46, active: full ? 0.99 : 0.35 })
+    // Let a four-bar turnaround finish before judging its fill dial.
+    const span = id === 'junglegymbox' && t.name === 'probe fill' ? (65 * 15) / tempo : 0
+    input = source({ ...t, seconds: span || (full ? 1.3 : 0.46), active: full ? 0.99 : 0.35 })
     const c = new OfflineAudioContext(2, input.l.length, rate)
     const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, c.createGain()]))
     const effect = m.kind === 'effect'
@@ -118,7 +121,8 @@ async function trial(id, t) {
       const outputs = slot.destinations.length
       const target = Object.keys(devices).find(
         k =>
-          devices[k].kind === 'instrument' && [...destinations.values()].filter(d => d.id === k).length >= outputs,
+          devices[k].kind === 'instrument' &&
+          [...destinations.values()].filter(d => d.id === k).length >= outputs,
       )
       if (!target) throw Error('No instrument with enough modulation targets installed')
       slot.destinations = [...destinations]
@@ -187,6 +191,9 @@ async function run(id, seed) {
       const pair = []
       for (const v of [d.min, d.max]) {
         const patch = { ...initial, ...preset.patch, [d.key]: v }
+        if (id === 'notemotel' && d.key === 'advance') patch.stepSource = 1
+        if (id === 'wetheaven' && d.key.startsWith('gesture')) patch['mode' + d.key.slice(-1)] = 2
+        if (id === 'junglegymbox' && d.key === 'fill') patch.seed = 1
         const t = {
           name: 'probe ' + d.key,
           seed,

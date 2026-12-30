@@ -13,15 +13,17 @@ import { columns } from './response.mjs'
 import { litStyles } from '../../build/styles.mjs'
 
 const {
-  values: { only, out, seed = '1973', panel = false },
+  values: { only, out, seed = '1973', panel = false, jam = false },
 } = parseArgs({
   options: {
     out: { type: 'string' },
     only: { type: 'string' },
     seed: { type: 'string' },
     panel: { type: 'boolean' },
+    jam: { type: 'boolean' },
   },
 })
+if (panel && jam) throw Error('Select one of --jam or --panel')
 if (!out || !Number.isSafeInteger(Number(seed)))
   throw Error('Specify a new --out directory and an integer seed')
 const paths = JSON.parse(readFileSync('tsconfig.json')).compilerOptions.paths
@@ -31,7 +33,9 @@ for (const dir of ['src', 'examples/mixer']) {
     if (typeof path === 'string') paths[name + key.slice(1)] = [resolve(dir, path)]
 }
 const { outputFiles } = await build({
-  entryPoints: ['tests/the-squirts/' + (panel ? 'device-panels' : 'device-cases') + '.mjs'],
+  entryPoints: [
+    'tests/the-squirts/' + (panel ? 'device-panels' : jam ? 'device-jam' : 'device-cases') + '.mjs',
+  ],
   tsconfigRaw: { compilerOptions: { paths, baseUrl: process.cwd(), target: 'es2022' } },
   bundle: true,
   write: false,
@@ -39,7 +43,7 @@ const { outputFiles } = await build({
   target: 'es2022',
   loader: { '.webp': 'dataurl', '.bin': 'binary', '.wgsl': 'text', '.svg': 'text' },
 })
-const bench = panel ? null : await prepare()
+const bench = panel || jam ? null : await prepare()
 const all = bench
   ? Object.entries(bench.banks)
       .filter(([family]) => ['converter', 'room', 'echo'].includes(family))
@@ -82,17 +86,29 @@ try {
       offline: true,
     })
     page.on('pageerror', e => errors.push(e.message))
+    page.on('request', request => {
+      const url = new URL(request.url())
+      if (
+        ['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol) ||
+        (url.protocol === 'file:' &&
+          ![pathToFileURL(pagePath).href, pathToFileURL(script).href].includes(url.href))
+      )
+        errors.push('External resource requested by device')
+    })
     page.on('dialog', dialog => dialog.dismiss())
     await page.goto(pathToFileURL(pagePath).href, { timeout: 60000 })
     if (errors.length) throw Error(errors.join(', '))
     return page
   }
   const first = await start([])
-  const names = await first.evaluate(() => deviceCases.names)
+  const { names, cohort } = await first.evaluate(() => ({
+    names: deviceCases.names,
+    cohort: deviceCases.cohort,
+  }))
   await first.close()
-  const list = only ? only.split(',') : names
+  const list = only ? only.split(',') : (cohort ?? names)
   if (!list.length || list.some(id => !names.includes(id))) throw Error('Unknown or empty device selection')
-  save('plan', { names, list, seed, panel, columns, banks: bench?.banks })
+  save('plan', { names, list, seed, panel, jam, columns, banks: bench?.banks })
   for (const id of list) {
     const errors = []
     let page,
@@ -131,6 +147,8 @@ try {
       trials: record.trials?.length,
       controls: record.controls?.length,
       keys: record.keys,
+      pairs: record.pairs,
+      settings: record.settings,
     }
     summary.push(row)
     console.log(JSON.stringify(row), record.errors.slice(0, 2))

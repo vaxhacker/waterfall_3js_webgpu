@@ -147,7 +147,7 @@ export class Px24M extends StepSequence {
       const frame = clock((this.generatorOnset(step) * 15) / this.tempo)
       const patch = { ...initial }
       for (const [key, dial] of keys) patch[dial] = frame[key]
-      const notes = generate({ active: id, patches: { [id]: patch } }, this.length)
+      const notes = super.generated(track, { active: id, patches: { [id]: patch } })
       for (const n of notes) if (Math.floor(n.at) === step) hits.push(n)
     }
     return hits.slice(0, 512)
@@ -158,6 +158,9 @@ export class Px24M extends StepSequence {
     if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
     const phase = t % 2
     return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
+  }
+  protected override stepSpacing(track: number) {
+    return 4 / this.patterns[track - 1]!.division
   }
   protected override onset(track: number, step: number) {
     const p = this.patterns[track - 1]!

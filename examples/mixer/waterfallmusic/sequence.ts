@@ -1,3 +1,4 @@
+import { drumPad } from '@waterfallsim/sdk/parameters'
 import {
   checkedGenerator,
   generatorDefaults,
@@ -42,13 +43,6 @@ export interface MidiEvent {
   pitchedSource?: number
 }
 export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
-// Slots follow the WaterfallMusic pad maps. GM percussion uses the same roles.
-const gm = [36, 38, 39, 37, 42, 46, 82, 49, 45, 50, 64, 56, 35, 40, 75, 51]
-function drumPad(note: number, linear = false) {
-  const slot = linear ? note - 36 : gm.indexOf(note)
-  return slot >= 0 && slot < 16 ? slot : (((note - 36) % 16) + 16) % 16
-}
-
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
 function integer(n: number, lo: number, hi: number) {
@@ -118,14 +112,36 @@ export class StepSequence extends EventTarget {
       timbre(before, 'voiceKit') === timbre(next, 'voiceKit') &&
       timbre(before, 'pitchedSource') === timbre(next, 'pitchedSource') &&
       !!before.layer === !!next.layer &&
-      JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))
+      JSON.stringify(this.generated(track, before)) === JSON.stringify(this.generated(track, next))
     ) {
       this.revision++
       this.dispatchEvent(new Event('generator-patch'))
     } else this.changed()
   }
-  generated(_track: number, state: GeneratorState) {
-    return generate(state, this.length)
+  protected stepSpacing(_track: number) {
+    return 1
+  }
+  /** Read the original grid without recursively consuming generator output.
+   * Swing, track transforms, channel FX and routing are applied once later. */
+  inputHits(track: number) {
+    const row = this.cells[address(track)]!
+    const spacing = this.stepSpacing(track)
+    const hits = []
+    for (let i = 0; i < this.length * 2 && i * spacing < this.length; i++) {
+      const step = row[i % this.length]!
+      if (step.velocity)
+        hits.push({
+          at: i * spacing,
+          length: Math.min(this.length - i * spacing, (spacing * step.gate) / 100),
+          note: step.note,
+          velocity: step.velocity,
+        })
+    }
+    return hits
+  }
+  generated(track: number, state: GeneratorState) {
+    const input = state.active && state.patches[state.active]?.stepSource ? this.inputHits(track) : undefined
+    return generate(state, this.length, input)
   }
   advanceGenerators(seconds: number) {
     const tick = this.generatorPosition(seconds)
@@ -373,7 +389,16 @@ export class StepSequence extends EventTarget {
                 bank > (drumMenu?.max ?? 0))
             )
               throw RangeError('Invalid drum override')
-            const local = kit && bank ? { drum: { kit: bank, pad, duration: played.end - played.start } } : {}
+            const local =
+              kit && bank
+                ? {
+                    drum: {
+                      kit: bank === spec.synthKit ? 0 : bank,
+                      pad,
+                      duration: played.end - played.start,
+                    },
+                  }
+                : {}
             events.push(
               {
                 seconds: played.start,

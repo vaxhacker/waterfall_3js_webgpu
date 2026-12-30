@@ -62,6 +62,36 @@ export interface DeviceDefinition {
   presets: readonly { name: string; patch: DevicePatch }[]
 }
 
+// Slots follow the WaterfallMusic pad maps. GM percussion uses the same roles.
+const gm = [36, 38, 39, 37, 42, 46, 82, 49, 45, 50, 64, 56, 35, 40, 75, 51]
+export function drumPad(note: number, linear = false) {
+  const slot = linear ? note - 36 : gm.indexOf(note)
+  return slot >= 0 && slot < 16 ? slot : (((note - 36) % 16) + 16) % 16
+}
+
+/** A straight sixteenth-note event shared by the MIDI and self-playing hosts.
+ * The host supplies transport, tuning, swing and the receiving instrument. */
+export interface Pulse {
+  at: number
+  length: number
+  note: number
+  velocity: number
+  padOverride?: number
+}
+export type PulseGenerator = (patch: DevicePatch, length: number, input?: readonly Pulse[]) => Pulse[]
+export interface PulsePattern extends DeviceDefinition {
+  title: string
+  help: string
+  accent: string
+  kind: 'instrument'
+  patterns: false
+  /** Controls that only affect incoming attacks in an editing host. */
+  inputOnly?: readonly string[]
+  routable?: readonly string[]
+  dials: DeviceDial[]
+  presets: { name: string; patch: DevicePatch }[]
+}
+
 export function deviceDefaults(spec: DeviceDefinition): DevicePatch {
   return Object.fromEntries(spec.dials.map(d => [d.key, d.value]))
 }

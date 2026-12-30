@@ -1,3 +1,9 @@
+import { face as rainradarbox } from '@waterfallsim/studio/ui/constellation/rainradar'
+import { face as junglegymbox } from '@waterfallsim/studio/ui/constellation/junglegym'
+import { face as notemotelbox } from '@waterfallsim/studio/ui/constellation/notemotel'
+import { face as darwin } from '@waterfallsim/studio/ui/constellation/darwin'
+import { face as chopmarina } from '@waterfallsim/studio/ui/constellation/chopmarina'
+import { face as wetheaven } from '@waterfallsim/studio/ui/constellation/wetheaven'
 import { face as foreverfalls } from '@waterfallsim/studio/ui/constellation/foreverfalls'
 import { face as glaciermill } from '@waterfallsim/studio/ui/constellation/glaciermill'
 import { face as glasslake } from '@waterfallsim/studio/ui/constellation/glasslake'
@@ -121,4 +127,10 @@ export const faces: Record<string, Draw> = {
   knobcreek,
   spincycle,
   cascade8,
+  rainradarbox,
+  junglegymbox,
+  notemotelbox,
+  darwin,
+  chopmarina,
+  wetheaven,
 }

@@ -1978,5 +1978,71 @@
     ],
     "use": "Eight editable curves blend in pairs into four rotating modulation outputs.",
     "lore": "Eight steps lead down to the falls."
+  },
+  "rainradarbox": {
+    "words": "radar rain drum scan texture",
+    "glyph": "M12 2a10 10 0 1 0 10 10H12V2zm0 10 7-7M5 12h4m3 3v4",
+    "tags": [
+      "audio",
+      "instrument",
+      "rainradarbox"
+    ],
+    "use": "Scan four lines across a waterfall texture to vary drum timing, accents and rolls.",
+    "lore": "Four gauges watch one storm."
+  },
+  "junglegymbox": {
+    "words": "jungle beat drum groove fill",
+    "glyph": "M3 20V4h18v16M9 4v16M15 4v16M3 9h18M3 15h18",
+    "tags": [
+      "audio",
+      "instrument",
+      "junglegymbox"
+    ],
+    "use": "Reshuffle six percussion parts around a backbeat and play a fill at the end of a phrase.",
+    "lore": "The old gym echoes for four bars."
+  },
+  "notemotelbox": {
+    "words": "note pitch duration rhythm pulse",
+    "glyph": "M3 19V5h18v14M6 15V9l3 3 3-3v6m3-6h3v6h-3z",
+    "tags": [
+      "audio",
+      "instrument",
+      "notemotelbox"
+    ],
+    "use": "Run a pulse through independent pitch, length, velocity and mute cycles.",
+    "lore": "The vacancy sign blinks in sevens."
+  },
+  "darwin": {
+    "words": "synth evolution breed fish genetic",
+    "glyph": "M2 12q7-11 15-1l5-5v12l-5-5Q9 23 2 12zm5-1h1",
+    "tags": [
+      "audio",
+      "instrument",
+      "darwin"
+    ],
+    "use": "Pair two voices and breed new timbres, rhythms and phrases.",
+    "lore": "The first fry sang in unison."
+  },
+  "chopmarina": {
+    "words": "slice stretch loop sampler cut",
+    "glyph": "M2 15h20l-4 5H6zM11 3v10H4zM14 5v8h6z",
+    "tags": [
+      "audio",
+      "instrument",
+      "chopmarina"
+    ],
+    "use": "Move between four loops and shift the slice, stretch and pitch independently.",
+    "lore": "The ferries swap berths after dark."
+  },
+  "wetheaven": {
+    "words": "modulation random steps stairs slew",
+    "glyph": "M2 20h5v-5h5v-5h5V5h5M2 13l9-9",
+    "tags": [
+      "audio",
+      "modulator",
+      "wetheaven"
+    ],
+    "use": "Blend three modulation sources with separate rise and fall times for eight destinations.",
+    "lore": "They built the stairs to hear the rain walk down."
   }
 }

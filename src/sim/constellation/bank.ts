@@ -1,4 +1,11 @@
 import { deviceDefaults, readDevicePatch } from '@waterfallsim/sdk/parameters'
+import { pulseInstrument } from '@waterfallsim/studio/scene/constellation/pulse'
+import * as rainradar from '@waterfallsim/sdk/patterns/rainradar'
+import * as junglegym from '@waterfallsim/sdk/patterns/junglegym'
+import * as notemotel from '@waterfallsim/sdk/patterns/notemotel'
+import { device as darwin } from '@waterfallsim/studio/scene/constellation/darwin'
+import { device as chopmarina } from '@waterfallsim/studio/scene/constellation/chopmarina'
+import { device as wetheaven } from '@waterfallsim/studio/scene/constellation/wetheaven'
 import { device as foreverfalls } from '@waterfallsim/studio/scene/constellation/foreverfalls'
 import { device as glaciermill } from '@waterfallsim/studio/scene/constellation/glaciermill'
 import { device as glasslake } from '@waterfallsim/studio/scene/constellation/glasslake'
@@ -122,6 +129,12 @@ export const devices: Record<string, Module> = {
   knobcreek,
   spincycle,
   cascade8: { ...cascade8, midi: true },
+  rainradarbox: pulseInstrument(rainradar, 'drums', 16),
+  junglegymbox: pulseInstrument(junglegym, 'drums', 64),
+  notemotelbox: pulseInstrument(notemotel, 'keys', 16),
+  darwin,
+  chopmarina,
+  wetheaven,
 }
 
 import { registerDevice } from '@waterfallsim/studio/scene/device-routes'

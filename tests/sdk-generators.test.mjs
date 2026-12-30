@@ -443,3 +443,172 @@ test('generator holds affect the wire, stay out of saves and release independent
  old()
  assert.equal(s.performanceVersion,next)
 })
+
+test('Mini patterns and the three MIDI generators use identical clocks and boundaries', async () => {
+  for (const id of ['rainradar', 'junglegym', 'notemotel']) {
+    const { generate: pattern, device } = await api('src', "export * from '@waterfallsim/sdk/patterns/" + id + "'")
+    const spec = generators[id]
+    const base = generatorDefaults(spec)
+    const mini = fresh(id + 'box').patch
+    for (const d of device.dials) assert.equal(base[d.key], mini[d.key], d.key)
+    for (const length of [1, 3, 7, 12, 16, 23, 24, 64]) {
+      for (const p of device.presets) {
+        const patch = { ...base, ...p.patch }
+        const notes = pattern({ ...mini, ...p.patch }, length)
+        assert.deepEqual(notes, generate({ active: id, patches: { [id]: patch } }, length))
+        assert(notes.every((n, i) => n.at >= (notes[i - 1]?.at ?? 0) && n.length > 0 && n.at + n.length <= length))
+      }
+    }
+  }
+})
+
+test('Rain Radar keeps its four scan paths bounded and ties each stroke to its own reading', async () => {
+  const { scan, generate } = await api('src', "export * from '@waterfallsim/sdk/patterns/rainradar'")
+  const p = generatorDefaults(generators.rainradar)
+  for (const angle of [-60, 0, 60]) {
+    for (const value of [0, 50, 100]) {
+      for (let lane = 0; lane < 4; lane++) {
+        for (const t of [0, 0.5, 1]) {
+          const { x, y } = scan({ ...p, angle, ['line' + lane]: value }, lane, t)
+          assert(x >= -1e-8 && x <= 1 + 1e-8 && y >= -1e-8 && y <= 1 + 1e-8)
+        }
+      }
+    }
+  }
+  const hits = generate(p, 16)
+  const moved = generate({ ...p, line0: 96 }, 16)
+  assert.notDeepEqual(hits, moved)
+  assert.deepEqual(hits.filter(h => h.note !== 36), moved.filter(h => h.note !== 36))
+  assert(generate({ ...p, flow: 0, foam: 0 }, 16).every(h => Number.isInteger(h.at)))
+})
+
+test('Jungle Gym locks all 384 strokes independently across reseeds, rests and a partial bar', async () => {
+  const { editKey, generate, voices } = await api('src', "export * from '@waterfallsim/sdk/patterns/junglegym'")
+  const patch = generatorDefaults(generators.junglegym)
+  for (let lane = 0; lane < 6; lane++)
+    for (let step = 0; step < 64; step++) patch[editKey(lane, step)] = (lane + step) % 3 ? 30 + step : -1
+  const initial = generate(patch, 64)
+  assert.equal(initial.length, 256)
+  for (const n of initial) {
+    const i = voices.findIndex(v => v.note === n.note)
+    assert.equal(n.velocity, patch[editKey(i, n.at)])
+  }
+  assert.deepEqual(generate({ ...patch, seed: 7, chaos: 0 }, 23), initial.filter(n => n.at < 23))
+})
+
+test('Note Water Motel consumes muted attacks and reads a grid without rewriting the track', () => {
+  const s = new StepSequence()
+  const patch = { ...generatorDefaults(generators.notemotel), stepSource: 1, advance: 0, transpose: 0,
+    pitchLength: 3, pitch0: 2, pitch2: -4, durationLength: 1, duration0: 0, velocityLength: 1, velocity0: 5,
+    muteLength: 2, mute0: 0, mute1: 1 }
+  const state = { active: 'notemotel', patches: { notemotel: patch } }
+  assert(s.generated(1, state).length > 0)
+  for (const at of [1, 4, 5]) s.setStep(1, at, { note: 65, velocity: 100, gate: 75 })
+  const before = s.messages()
+  s.setGenerator(1, state)
+  assert.deepEqual(s.generated(1, state), [
+    { at: 0, note: 67, velocity: 105, length: 0.75 },
+    { at: 4, note: 61, velocity: 105, length: 0.75 },
+  ])
+  assert.deepEqual(s.messages().filter(e => e.bytes[0] === 144).map(e => e.bytes[1]), [67,61])
+  s.setGenerator(1, { ...state, active:null })
+  assert.deepEqual(s.messages(), before)
+})
+
+test('Darwin breeds eight children while keeping pinned tone and restores the saved family', async () => {
+  const { breed, gene, undoBrood } = await api('src', "export * from '@waterfallsim/studio/scene/constellation/darwin'")
+  const p = { ...fresh('darwin').patch, pins0: 3, selected: 1, holdTone: 1, mutation: 100, variance: 100 }
+  const next = { ...p, ...breed(p) }
+  assert.equal(next.rows, p.rows + 1)
+  for (let i = 0; i < 8; i++) for (const lane of [0, 1])
+    assert.equal(gene(next, next.selected + i, lane), gene(p, 1, lane))
+  const old = { ...next, ...undoBrood(next) }
+  assert.equal(old.rows, p.rows)
+  for (let i = 0; i < p.rows * 8; i++) assert.equal(old['cell'+i],p['cell'+i])
+})
+
+test('Chop Suey Marina follows independent clocks and a repeatable scatter on seek', async () => {
+  const { selection } = await api('src', "export * from '@waterfallsim/studio/scene/constellation/chopmarina'")
+  const patch = { ...fresh('chopmarina').patch, playerLength: 2, sliceLength: 3, rate: 0, order: 0 }
+  const cut = t => selection(patch, t)
+  assert.equal(cut(2).player, cut(0).player)
+  assert.equal(cut(3).slice, cut(0).slice)
+  assert.notEqual(cut(2).slice, cut(0).slice)
+  patch.order = 1
+  const first = Array.from({length:64},(_,i)=>cut(i))
+  for (let i=63;i>=0;i--) assert.deepEqual(cut(i),first[i])
+})
+
+test('Stairway mixes three sources, handles zero weights and follows both slew edges', async () => {
+  const { source, modulate } = await api('src', "export * from '@waterfallsim/studio/scene/constellation/wetheaven'")
+  const p = { ...fresh('wetheaven').patch, mode0: 0, rate0: 1, length0: 2, step0_0:0, step0_1:100, rise0:56, fall0:56 }
+  assert.equal(modulate(p, 0, 0),0)
+  assert.equal(modulate(p, 1, 0),0)
+  assert(modulate(p,1.5,0)>0 && modulate(p,1.5,0)<1)
+  assert(modulate(p,2.5,0)<modulate(p,2,0))
+  p.mode0=1
+  for(let i=0;i<5;i++)p['weight0_'+i]=0
+  assert.equal(source(p, 18,0),0.5)
+  const snapshot = Array.from({length:8},(_,i)=>modulate(p,54.5,i))
+  for (let i=0;i<150;i++)modulate(p,i,i%8)
+  assert.deepEqual(Array.from({length:8},(_,i)=>modulate(p,54.5,i)),snapshot)
+})
+
+test('local recordings are the initial sources where present and drum synthesis remains optional', async () => {
+  const { reelNames, kitNames, addPitchedSample } = await api('src', "export * from '@waterfallsim/studio/scene/legowelt'")
+  for (const id of ['rainradar','junglegym']) {
+    const spec=generators[id]
+    const score=new StepSequence()
+    const p=generatorDefaults(spec)
+    const kit=k=> {
+      score.setGenerator(1,{active:id,patches:{[id]:{...p,voiceKit:k}}})
+      return score.messages().filter(e=>e.bytes[0]===144)
+    }
+    assert(kit(p.voiceKit).every(e=>e.drum?.kit===(kitNames.length ? 1 : 0)))
+    assert(kit(spec.synthKit).every(e=>e.drum?.kit===0))
+    assert(kit(0).every(e=>!e.drum))
+  }
+  if (reelNames.length) {
+    const d = devices.darwin
+    const p = fresh('darwin').patch
+    for (const k of ['sourceA','sourceB']) assert(reelNames.includes(d.dials.find(s=>s.key===k).choices[p[k]]))
+    assert.equal(generatorDefaults(generators.notemotel).pitchedSource,1)
+  }
+  for (const rate of [32000,44100,48000,96000]) {
+    const a=new Float32Array(rate)
+    addPitchedSample(a,rate,57,0,220,0.5,0.12)
+    assert(a.every(Number.isFinite) && a.some(x=>Math.abs(x)>0.00001))
+    assert(a.slice(0,57).every(x=>!x) && a.slice(57+Math.round(0.12*rate)).every(x=>!x))
+  }
+})
+
+
+test('the jam plan visits every pair exactly as declared and replays by seed', async () => {
+  const { jamPlan } = await import('./the-squirts/jam-plan.mjs')
+  const dials = devices.chopmarina.dials.slice(0,7)
+  const plan = jamPlan(dials,1983)
+  assert.deepEqual(plan.patches, jamPlan(dials,1983).patches)
+  const pairs = new Set()
+  for (const patch of plan.patches) {
+    for (let i=0; i<dials.length; i++) for(let j=0; j<i; j++)
+      pairs.add([i,j,patch[dials[i].key],patch[dials[j].key]].join('/'))
+  }
+  assert.equal(pairs.size,plan.pairs)
+})
+
+test('the sparse input fixture distinguishes grid advance from attack count and clears on bypass', async () => {
+  const { inputSteps, devicePlan } = await import('./the-squirts/device-plan.mjs')
+  const m = generators.notemotel
+  const initial = generatorDefaults(m)
+  const cases = devicePlan({m,initial,exposed:m.dials.filter(d=>!d.hidden)},1983,true)
+  assert.equal(new Set(cases.map(t=>t.name)).size,cases.length)
+  const s = new StepSequence()
+  const both = cases.filter(t=>t.name.startsWith('probe track')).map(({patch})=>{
+    inputSteps(s,patch,false)
+    return s.generated(1,{active:m.id,patches:{[m.id]:patch}})
+  })
+  assert.equal(both.length,2)
+  assert.notDeepEqual(...both)
+  inputSteps(s,initial,true)
+  assert.deepEqual(s.inputHits(1),[])
+})

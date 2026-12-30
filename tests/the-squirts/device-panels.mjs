@@ -91,6 +91,13 @@ async function run(id) {
     const view = editor ? 'music' : 'sim'
     for (const width of [280, 640]) {
       host.style.width = width + 'px'
+      const ingress = root.querySelectorAll(
+        'input[type=file],[ondrop],[ondragover],form[enctype="multipart/form-data"]',
+      )
+      require(!ingress.length, view + ' external file input')
+      require(!Array.from(root.querySelectorAll('button')).some(b =>
+        /^(import|upload|load file)\b/i.test(b.textContent.trim()),
+      ), view + ' file command')
       const a = root.querySelector('article'),
         scope = root.querySelector('.scope')
       record.widths.push({
@@ -113,7 +120,12 @@ async function run(id) {
       const old = field.value
       const values = select
         ? [...field.options].map(o => o.value)
-        : [field.min, (+field.min + +field.max) / 2, field.max]
+        : [
+            field.min,
+            +field.min +
+              Math.round((+field.max - +field.min) / (2 * (+field.step || 1))) * (+field.step || 1),
+            field.max,
+          ]
       const changes = []
       for (const v of [...values, old]) {
         const value = await edit(field, v)
@@ -187,6 +199,92 @@ async function run(id) {
       } else record.skipped.push([label, control.type])
     }
     await press(buttons[buttons.length - 1])
+    // Exercise controls inside the score, including edits that only appear
+    // after switching lanes or modes. Verify the patch, not just the markup.
+    const find = selector => root.querySelector(selector)
+    const keypress = async (control, key) => {
+      control.focus()
+      control.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }))
+      await el.updateComplete
+    }
+    const expect = (key, value) => {
+      const actual = patch()[key]
+      require(actual === value, ['score', key, value, actual])
+      record.extra.push(['score', key, value, actual])
+    }
+    if (find('.rr-grip')) {
+      for (const grip of root.querySelectorAll('.rr-grip')) {
+        await keypress(grip, 'Home')
+        expect(grip.dataset.key, 0)
+        await keypress(grip, 'End')
+        expect(grip.dataset.key, 100)
+      }
+    }
+    if (find('.jg-pads')) {
+      for (const [lane, button] of root.querySelectorAll('.jg-tracks button').entries()) {
+        await press(button)
+        expect('lane', lane)
+        const fader = find('.jg-fader input')
+        await edit(fader, 77)
+        expect('hit' + lane + '_0', 77)
+        await press(find('[aria-label="Reshuffle"]'))
+        expect('hit' + lane + '_0', 77)
+        await press(find('.jg-pin'))
+        expect('hit' + lane + '_0', 0)
+      }
+    }
+    if (find('.nm-room')) {
+      for (const lane of ['pitch', 'velocity', 'duration', 'mute']) {
+        const k = lane + 'Length'
+        await edit(find('.nm-caption [data-key="' + k + '"] select'), 16)
+        expect(k, 16)
+      }
+      for (let i = 0; i < 16; i++) {
+        const k = 'mute' + i
+        const old = patch()[k]
+        await press(find('.nm-room[data-key="' + k + '"] button'))
+        expect(k, 1 - old)
+      }
+    }
+    if (find('.darwin-school')) {
+      await press(find('.darwin-school button:nth-child(2)'))
+      expect('selected', 1)
+      const pin = find('.darwin-pin')
+      if (pin.getAttribute('aria-pressed') === 'false') await press(pin)
+      require(!!(patch().pins0 & 2), 'Pinned fish A2')
+      const rows = patch().rows
+      await press(find('.darwin-breed'))
+      expect('rows', rows + 1)
+      require(root.querySelectorAll('.darwin-school button').length === (rows + 1) * 8, 'Eight offspring')
+      await press(find('.darwin-breed + button'))
+      expect('rows', rows)
+    }
+    if (find('.cm-lane')) {
+      for (const [i, lane] of ['player', 'slice', 'stretchStep', 'pitchStep', 'gate', 'ratchet'].entries()) {
+        const group = root.querySelectorAll('.cm-lane')[i]
+        await edit(group.querySelector('select'), 16)
+        expect(lane + 'Length', 16)
+        await keypress(group.querySelector('.cm-step'), 'End')
+        const value = +group.querySelector('.cm-step').getAttribute('aria-valuemax')
+        expect(lane + '0', value)
+        await press(group.querySelector('button'))
+        expect(lane + '15', value)
+      }
+    }
+    if (find('.wh-lane')) {
+      for (let i = 0; i < 3; i++) {
+        for (const mode of [2, 1, 0]) {
+          await edit(find('.wh-lane select[data-key="mode' + i + '"]'), mode)
+          expect('mode' + i, mode)
+          if (mode === 0) {
+            await edit(find('.wh-lane select[data-key="direction' + i + '"]'), 2)
+            expect('direction' + i, 2)
+          }
+        }
+      }
+    }
+    if (record.extra.some(item => item[0] === 'score'))
+      await press(root.querySelectorAll('.patches button')[spec.presets.length])
   }
   await power()
   require(!on(), 'Bypass')

@@ -10,7 +10,23 @@ import { series as s09 } from '@waterfallsim/studio/ui/constellation/series09'
 import { series as s10 } from '@waterfallsim/studio/ui/constellation/series10'
 import { series as s11 } from '@waterfallsim/studio/ui/constellation/series11'
 import { series as s12 } from '@waterfallsim/studio/ui/constellation/series12'
+import { surface as rainradar } from '@waterfallsim/studio/ui/constellation/rainradar'
+import { surface as junglegym } from '@waterfallsim/studio/ui/constellation/junglegym'
+import { surface as notemotel } from '@waterfallsim/studio/ui/constellation/notemotel'
+import { surface as darwin } from '@waterfallsim/studio/ui/constellation/darwin'
+import { surface as chopmarina } from '@waterfallsim/studio/ui/constellation/chopmarina'
+import { surface as wetheaven } from '@waterfallsim/studio/ui/constellation/wetheaven'
 const layouts: Record<string, Surface> = {
+  rainradar,
+  rainradarbox: rainradar,
+  junglegym,
+  junglegymbox: junglegym,
+  notemotel,
+  notemotelbox: notemotel,
+  darwin,
+  chopmarina,
+  wetheaven,
+
   ...s01,
   ...s02,
   ...s03,

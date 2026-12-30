@@ -26,7 +26,7 @@ export interface Face {
   length: number
   notes: readonly Hit[]
 }
-export interface Generator {
+interface GeneratorSpec {
   id: string
   title: string
   help: string
@@ -36,6 +36,10 @@ export interface Generator {
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
   advance?: (patch: Patch, tick: number) => Patch | undefined
-  generate: (patch: Patch, length: number) => Hit[]
-  face: (state: Face) => TemplateResult
+  /** A zero kit normally leaves delivery to Track MIDI. A synthesized
+   * bank has its own local kit number after any installed sample kits. */
+  synthKit?: number
+  generate: (patch: Patch, length: number, input?: readonly Hit[]) => Hit[]
 }
+export type Generator = GeneratorSpec &
+  ({ face: (state: Face) => TemplateResult; sharedFace?: never } | { sharedFace: string; face?: never })

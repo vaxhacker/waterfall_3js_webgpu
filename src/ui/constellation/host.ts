@@ -177,7 +177,7 @@ export function mount(id: Id) {
         level: { dial: levelDial(spec), value: slot.level, change: v => this.edit({ level: v }) },
         art: patterns
           ? roll(id, slot, tick, on && !!this.running, spec.accent, value => this.edit({ rhythm: value }))
-          : draw({ patch, tick, targets, change, sockets, tempo: this.settings.audioTempo }),
+          : draw({ patch, tick, targets, change, sockets, editor: !!this.editor, tempo: this.settings.audioTempo }),
         programs: programs(
           spec,
           patch,

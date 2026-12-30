@@ -7,6 +7,36 @@ import { puremoodsApp } from '@waterfallsim/studio/ui/puremoods-app'
 
 export const soundApps = [
   defineApp({
+    id: 'rainradarbox', group: 'Sound', element: 'rainradarbox-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.rainradarbox?.on ? 'Rain Radar Mini' : '',
+  }),
+  defineApp({
+    id: 'junglegymbox', group: 'Sound', element: 'junglegymbox-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.junglegymbox?.on ? 'Jungle Gym Mini' : '',
+  }),
+  defineApp({
+    id: 'notemotelbox', group: 'Sound', element: 'notemotelbox-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.notemotelbox?.on ? 'Note Water Motel Mini' : '',
+  }),
+  defineApp({
+    id: 'darwin', group: 'Sound', element: 'darwin-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.darwin?.on ? 'Darwin\'s Aquarium' : '',
+  }),
+  defineApp({
+    id: 'chopmarina', group: 'Sound', element: 'chopmarina-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.chopmarina?.on ? 'Chop Suey Marina' : '',
+  }),
+  defineApp({
+    id: 'wetheaven', group: 'Sound', element: 'wetheaven-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.wetheaven?.on ? 'Stairway to Wet Heaven' : '',
+  }),
+  defineApp({
     id: 'cinderpool', group: 'Sound', element: 'cinderpool-studio', opaque: true,
     keys: [], needs: ['running', 'readTick'],
     active: s => s.constellation?.cinderpool?.on ? 'Cinder Pool Social Club' : '',

@@ -1,4 +1,5 @@
-import { addDrum, preparedSample } from '@waterfallsim/studio/scene/legowelt'
+import { addPulseDrum } from '@waterfallsim/studio/scene/constellation/pulse'
+import { addPitchedSample } from '@waterfallsim/studio/scene/legowelt'
 import { MusicWindow as DetectorWindow } from '@waterfallsim/studio/scene/music-follow'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { standardA, lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -79,7 +80,7 @@ export function renderDrums(score: StepSequence) {
     const at = Math.round(seconds * rate)
     for (const ear of [0, 1]) {
       const balance = Math.min(1, 1 + (ear ? pan : -pan))
-      addDrum(
+      addPulseDrum(
         buffer.getChannelData(ear),
         rate,
         at,
@@ -273,21 +274,15 @@ export class Wf33Receiver extends EventTarget {
       while (next < notes.length && Math.round((notes[next]!.start * rate) / block) * block <= i) {
         const hit = notes[next++]!
         if (hit.pitchedSource && cards) {
-          const { signal, rate: hz, root } = preparedSample(hit.pitchedSource - 1)
-          const stride = (hz / rate) * (last.root / 440) * 2 ** ((hit.note - root) / 12)
-          const start = Math.round(hit.start * rate)
-          const end = Math.min(
-            length - start,
-            Math.ceil((signal.length - 1) / stride),
-            Math.round(hit.duration * rate),
+          addPitchedSample(
+            cards,
+            rate,
+            Math.round(hit.start * rate),
+            hit.pitchedSource - 1,
+            last.root * 2 ** ((hit.note - 69) / 12),
+            hit.velocity / 127,
+            hit.duration,
           )
-          for (let a = 0; a < end; a++) {
-            const pos = a * stride,
-              b = Math.floor(pos)
-            const sample = signal[b]! + (signal[b + 1]! - signal[b]!) * (pos - b)
-            cards[start + a] =
-              cards[start + a]! + sample * (hit.velocity / 127) * Math.min(1, a / 48, (end - 1 - a) / 240)
-          }
         } else synth.notes([[hit.note - 69, hit.velocity / 127, hit.duration / sixteenth]], sixteenth)
       }
       synth.process(left.subarray(i, i + block), right.subarray(i, i + block))

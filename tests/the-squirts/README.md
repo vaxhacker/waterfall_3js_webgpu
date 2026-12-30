@@ -116,3 +116,31 @@ node tests/the-squirts/midi.mjs --only catchwater,fourfalls --audio "$run/audio"
 ```
 
 Check `summary.json` for trial counts, exact matches, overlaps and errors. Without an audio reference, matched and exact counts stay at zero. Each generator file contains patch responses, pitch, velocity, gate, note edges in microseconds, channel changes and controller messages. The run decodes format-0 clips and records scheduled messages in a virtual port. Each trial’s `packets` array contains the scheduled time in microseconds followed by the exact MIDI bytes passed to the port. The input listener receives those same packets in order. The input sweep in `input.json` checks the app's control decoder, simulated hot-plug and program, pressure, bend, note and controller messages on all 16 channels. Input replay checks order and levels. The output queue test checks timing. A match between these software paths cannot establish physical latency or how a particular receiver handles repeated unisons.
+
+## Jam a set of controls
+
+Run a reproducible pairwise sweep on the same patch definitions the panels use.
+The default set covers Rain Radar, Jungle Gym, Note Water Motel, their Mini
+versions, Darwin’s Aquarium, Chop Suey Marina and Stairway to Wet Heaven.
+Use `--only` for a smaller set. Use the signal lab for effects needing an input.
+
+```sh
+run=$(mktemp -d "$TMPDIR/jam.XXXXXXXX")
+node tests/the-squirts/devices.mjs --jam --seed 1983 --out "$run/jam"
+node tests/the-squirts/devices.mjs --panel --only rainradar,junglegym,notemotel --out "$run/panels"
+```
+
+The jam visits every menu entry and samples numeric controls at minimum,
+midpoint snapped to a step, maximum and default. It checks that every pair
+of those values across two controls occurs together. Defaults and programs
+play first. The stored seed and field levels reproduce the remaining rows.
+The jam excludes Darwin’s packed ancestry and generation history. Panel
+tests cover pinning, breeding and undo.
+
+A MIDI row updates a running sequence and checks individual attacks and
+releases while rotating through all channels. An audio row schedules one
+sixteenth on a shared rack. Each block starts a fresh offline render of up
+to 64 steps. Signal peaks are linear. The over count is the number of
+channel samples outside ±1. A rest can be silent, and a control may take
+effect later in the pattern. Use the ordinary audio and MIDI passes for
+isolated control comparisons, repeatability and exact event timings.

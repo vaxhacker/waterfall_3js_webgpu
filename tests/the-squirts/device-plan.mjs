@@ -8,6 +8,9 @@ export function devicePlan({ m, initial, exposed }, seed, midi) {
   }
   add('default', initial)
   for (const [i, p] of m.presets.entries()) add('program ' + i, { ...initial, ...p.patch })
+  if (midi && Object.hasOwn(initial, 'stepSource')) {
+    for (const advance of [0, 1]) add('probe track ' + advance, { ...initial, stepSource: 1, advance })
+  }
   for (const d of exposed) {
     for (const [edge, v] of [
       ['min', d.min],
@@ -34,4 +37,18 @@ export function devicePlan({ m, initial, exposed }, seed, midi) {
     )
   }
   return items
+}
+
+// Exercise a sparse, uneven input. Empty cells between attacks distinguish
+// counting events from advancing on the grid. Clear the fixture on bypass.
+export function inputSteps(score, patch, silent) {
+  if (!Object.hasOwn(patch, 'stepSource')) return
+  const on = patch.stepSource && !silent
+  for (const [step, note, velocity] of [
+    [1, 56, 107],
+    [2, 64, 72],
+    [5, 61, 81],
+    [8, 73, 118],
+  ])
+    score.setStep(1, step, { note, velocity: on ? velocity : 0, gate: 75 })
 }

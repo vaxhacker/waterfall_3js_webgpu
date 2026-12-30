@@ -90,8 +90,9 @@ const padLabels = [
   'Blip',
   'Sweep',
 ]
+export const reelNames = reels.map(x => 'Legowelt · ' + x.label)
 export const sampleNames = [
-  ...(reels.length ? reels.map(x => 'Legowelt · ' + x.label) : voices),
+  ...(reels.length ? reelNames : voices),
   ...kitNames.flatMap(name => padLabels.map(role => name + ' · ' + role)),
 ]
 export function sampleDial(key = 'sourceCard', label = 'Source', value = 0) {
@@ -135,6 +136,31 @@ export function preparedSample(index: number) {
   samples.set(index, sample)
   return sample
 }
+/** Add one tuned attack without looping. Frequency is in Hz, gate in seconds. */
+export function addPitchedSample(
+  out: Float32Array,
+  rate: number,
+  start: number,
+  index: number,
+  hz: number,
+  level: number,
+  gate = Infinity,
+) {
+  if (!level || !Number.isInteger(start) || start < 0 || start >= out.length || !(gate > 0)) return
+  const sample = preparedSample(index)
+  const stride = (sample.rate / rate) * (hz / 440) * 2 ** ((69 - sample.root) / 12)
+  if (!(stride > 0) || !Number.isFinite(stride)) return
+  const signal = sample.signal
+  const end = Math.min(out.length - start, Math.ceil((signal.length - 1) / stride), Math.round(gate * rate))
+  for (let i = 0; i < end; i++) {
+    const pos = i * stride
+    const j = Math.floor(pos)
+    const value = signal[j]! + (signal[j + 1]! - signal[j]!) * (pos - j)
+    out[start + i] =
+      out[start + i]! + value * level * Math.min(1, i / (rate * 0.001), (end - 1 - i) / (rate * 0.005))
+  }
+}
+
 /** Share one mono buffer per source and context. Each voice owns its playback nodes. */
 export function preparedBuffer(context: BaseAudioContext, index: number) {
   let cache = buffers.get(context)

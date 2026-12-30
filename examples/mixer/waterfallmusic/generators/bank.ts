@@ -1,4 +1,15 @@
-import { deviceDefaults, readDevicePatch, pitchedDials } from '@waterfallsim/sdk/parameters'
+import * as rainradar from '@waterfallsim/sdk/patterns/rainradar'
+import * as junglegym from '@waterfallsim/sdk/patterns/junglegym'
+import * as notemotel from '@waterfallsim/sdk/patterns/notemotel'
+import {
+  deviceDefaults,
+  readDevicePatch,
+  pitchedDials,
+  kitDials,
+  kitPrograms,
+  type PulsePattern,
+  type PulseGenerator,
+} from '@waterfallsim/sdk/parameters'
 import { generator as catchwater } from '@waterfallmusic/sdk/generators/catchwater'
 import { generator as oxbow } from '@waterfallmusic/sdk/generators/oxbow'
 import { generator as foamreader } from '@waterfallmusic/sdk/generators/foamreader'
@@ -29,6 +40,55 @@ import { generator as luckycrate } from '@waterfallmusic/sdk/generators/luckycra
 import { generator as hexaflow } from '@waterfallmusic/sdk/generators/hexaflow'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
+// Only numeric models are imported here. Hosts supply the Lit composition.
+function patternGenerator(
+  id: string,
+  title: string,
+  { device, generate }: { device: PulsePattern; generate: PulseGenerator },
+  drums: boolean,
+): Generator {
+  const kit = kitDials('Track MIDI')[0]
+  const banks = [...(kit?.choices ?? ['Track MIDI']), 'Synth drums']
+  return {
+    id,
+    title,
+    sharedFace: device.id,
+    accent: device.accent,
+    help: device.help,
+    ...(device.routable ? { routable: device.routable } : {}),
+    ...(drums ? { synthKit: banks.length - 1 } : {}),
+    dials: drums
+      ? [
+          {
+            key: 'voiceKit',
+            label: 'Drum kit',
+            sourceMenu: true,
+            min: 0,
+            max: banks.length - 1,
+            value: 1,
+            step: 1,
+            choices: banks,
+          },
+          ...device.dials,
+        ]
+      : [
+          ...pitchedDials(),
+          {
+            key: 'stepSource',
+            label: 'Step input',
+            min: 0,
+            max: 1,
+            value: 0,
+            step: 1,
+            choices: ['Pulse', 'Track steps'],
+          },
+          ...device.dials,
+        ],
+    presets: drums ? kitPrograms(device.presets) : device.presets,
+    generate,
+  }
+}
+
 export const generators: Record<string, Generator> = {
   catchwater,
   oxbow,
@@ -58,6 +118,9 @@ export const generators: Record<string, Generator> = {
   spinrack,
   luckycrate,
   hexaflow,
+  rainradar: patternGenerator('rainradar', 'Rain Radar', rainradar, true),
+  junglegym: patternGenerator('junglegym', 'Jungle Gym', junglegym, true),
+  notemotel: patternGenerator('notemotel', 'Note Water Motel', notemotel, false),
 }
 
 export type GeneratorId = string
@@ -89,12 +152,12 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
 }
 
 // Exactly one immutable event list is used by piano roll, mixer, synth and ports.
-export function generate(state: GeneratorState, length: number): Hit[] {
+export function generate(state: GeneratorState, length: number, input?: readonly Hit[]): Hit[] {
   if (!state.active) return []
   const g = generators[state.active]!
   const patch = state.patches[state.active] ?? generatorDefaults(g)
   const hits = g
-    .generate({ ...patch }, length)
+    .generate({ ...patch }, length, input)
     .filter(
       n =>
         Number.isFinite(n.at) &&

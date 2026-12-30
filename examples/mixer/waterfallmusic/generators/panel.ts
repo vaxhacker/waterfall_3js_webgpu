@@ -1,3 +1,4 @@
+import { faces } from '@waterfallsim/studio/ui/constellation/bank'
 import { instrumentSurface } from '@waterfallsim/studio/ui/constellation/surface'
 import { channelRouting } from '@waterfallmusic/sdk/midi-routing'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
@@ -129,17 +130,35 @@ export class GeneratorPanel extends SequencePanel {
       alert: active && (!sequence.enabled(track) || !sequence.track(track).velocityScale) ? 'Muted' : '',
       toggle: () =>
         sequence.setGenerator(track, { ...sequence.generator(track), active: active ? null : model }),
-      art: spec.face({
-        html,
-        svg,
-        patch,
-        change,
-        hold,
-        tick,
-        length: sequence.length,
-        notes,
-        sockets: dial => deviceSockets(wiring, dial, patch[dial.key]!),
-      }),
+      art: spec.face
+        ? spec.face({
+            html,
+            svg,
+            patch,
+            change,
+            hold,
+            tick,
+            length: sequence.length,
+            notes,
+            sockets: dial => deviceSockets(wiring, dial, patch[dial.key]!),
+          })
+        : faces[spec.sharedFace]!({
+            editor: true,
+            patch,
+            change,
+            tick,
+            length: sequence.length,
+            notes: patch.stepSource
+              ? sequence.inputHits(track)
+              : spec.dials.some(d => d.key === 'stepSource')
+                ? []
+                : notes,
+            targets: [],
+            sockets: key => {
+              const dial = spec.dials.find(d => d.key === key)
+              return dial ? deviceSockets(wiring, dial, patch[key]!) : null
+            },
+          }),
       programs: programs(spec, patch, change),
     })
   }

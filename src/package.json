@@ -2670,6 +2670,16 @@
     "./ui/constellation/sluice": "./ui/constellation/sluice.ts",
     "./ui/constellation/undertide": "./ui/constellation/undertide.ts",
     "./ui/constellation/watershed": "./ui/constellation/watershed.ts",
+    "./scene/constellation/darwin": "./sim/constellation/darwin.ts",
+    "./scene/constellation/chopmarina": "./sim/constellation/chopmarina.ts",
+    "./scene/constellation/wetheaven": "./sim/constellation/wetheaven.ts",
+    "./scene/constellation/pulse": "./sim/constellation/pulse.ts",
+    "./ui/constellation/rainradar": "./ui/constellation/rainradar.ts",
+    "./ui/constellation/junglegym": "./ui/constellation/junglegym.ts",
+    "./ui/constellation/notemotel": "./ui/constellation/notemotel.ts",
+    "./ui/constellation/darwin": "./ui/constellation/darwin.ts",
+    "./ui/constellation/chopmarina": "./ui/constellation/chopmarina.ts",
+    "./ui/constellation/wetheaven": "./ui/constellation/wetheaven.ts",
     "./ui/constellation/cascade8": "./ui/constellation/cascade8.ts"
   },
   "dependencies": {
