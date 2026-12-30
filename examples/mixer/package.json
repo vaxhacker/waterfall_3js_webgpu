@@ -41,7 +41,8 @@
 		"./devices/soundings": "./waterfallmusic/devices/soundings.ts",
 		"./devices/frostmill": "./waterfallmusic/devices/frostmill.ts",
 		"./devices/stairwell": "./waterfallmusic/devices/stairwell.ts",
-		"./devices/cleave": "./waterfallmusic/devices/cleave.ts"
+		"./devices/cleave": "./waterfallmusic/devices/cleave.ts",
+		"./devices/jetsteps": "./waterfallmusic/devices/jetsteps.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -92,7 +93,8 @@
 		"waterfallmusic/devices/soundings.ts",
 		"waterfallmusic/devices/frostmill.ts",
 		"waterfallmusic/devices/stairwell.ts",
-		"waterfallmusic/devices/cleave.ts"
+		"waterfallmusic/devices/cleave.ts",
+		"waterfallmusic/devices/jetsteps.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
