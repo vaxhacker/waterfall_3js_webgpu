@@ -40,7 +40,8 @@
 		"./devices/mossgrid": "./waterfallmusic/devices/mossgrid.ts",
 		"./devices/soundings": "./waterfallmusic/devices/soundings.ts",
 		"./devices/frostmill": "./waterfallmusic/devices/frostmill.ts",
-		"./devices/stairwell": "./waterfallmusic/devices/stairwell.ts"
+		"./devices/stairwell": "./waterfallmusic/devices/stairwell.ts",
+		"./devices/cleave": "./waterfallmusic/devices/cleave.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -90,7 +91,8 @@
 		"waterfallmusic/devices/mossgrid.ts",
 		"waterfallmusic/devices/soundings.ts",
 		"waterfallmusic/devices/frostmill.ts",
-		"waterfallmusic/devices/stairwell.ts"
+		"waterfallmusic/devices/stairwell.ts",
+		"waterfallmusic/devices/cleave.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
