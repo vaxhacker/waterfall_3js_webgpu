@@ -524,21 +524,28 @@ export class Devices extends Router {
     if (hidPort !== undefined && this.ports.hidPort === undefined) void this.triggers.disconnect()
   }
 
+  // A held input cannot change meaning mid-press. Both adapters can run
+  // independently, including MIDI when gamepads are disabled.
+  private syncFocus(focused?: FocusedApp) {
+    if (this.testing || this.learn) focused = undefined
+    if (this.focused !== focused) {
+      const reassigned = (id: string) => !!((this.focused && this.apps.lookup(this.focused.scope, id)) ||
+        (focused && this.apps.lookup(focused.scope, id)))
+      for (const connection of this.seen.values()) for (const id of connection.held.keys()) {
+        if (reassigned(id)) connection.blocked.add(controlFor(id))
+      }
+      this.midi.blockHeld(reassigned)
+      this.triggered.clear()
+      this.focused = focused
+    }
+    return focused
+  }
+
   /** Standard pads share a layout. Unmapped devices get a separate bank
    * of numbered channels. Never fire a button held on connect or refocus. */
   poll(pads: readonly (Gamepad | null)[], focused?: FocusedApp, assignments?: ReadonlyMap<string, string>) {
     this.syncOutputs(pads)
-    if (this.testing || this.learn) focused = undefined
-    if (this.focused !== focused) {
-      // A held button cannot change meaning mid-press. Leave unrelated
-      // channels alone, including the other stick and keyboard movement.
-      for (const connection of this.seen.values()) for (const id of connection.held.keys()) {
-        if ((this.focused && this.apps.lookup(this.focused.scope, id)) || (focused && this.apps.lookup(focused.scope, id)))
-          connection.blocked.add(controlFor(id))
-      }
-      this.triggered.clear()
-      this.focused = focused
-    }
+    focused = this.syncFocus(focused)
     if (!this.seen.size && !pads.some(pad => pad?.connected)) {
       this.status = 'Press a button to connect a gamepad'
       return
@@ -655,6 +662,7 @@ export class Devices extends Router {
   }
 
   pollMidi(focused?: FocusedApp) {
+    focused = this.syncFocus(focused)
     if (this.midi.waiting) this.midi.drain(({ source, level }) => this.controllerInput(source, level, focused))
   }
 }

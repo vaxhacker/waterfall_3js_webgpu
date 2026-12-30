@@ -48,7 +48,8 @@ export class MidiInputs {
   private slots: Saved[] = []
   private inputs = new Map<number, OpenInput>()
   private pending: ControlSample[] = []
-  private held = new Set<string>()
+  // Idle faders still have an absolute position to forget on disconnect.
+  private readonly controls = new Map<string, 'held' | 'blocked' | 'idle'>()
   private observed = new Set<string>()
   /** Discovery includes user-operated messages, without recording values or timing. */
   sources() { return [...this.observed] }
@@ -145,39 +146,58 @@ export class MidiInputs {
     }
     this.pending.push(...samples)
   }
+  /** Release a changed assignment now and wait for neutral before rearming. */
+  blockHeld(matches: (source: string) => boolean) {
+    for (const [source, state] of this.controls) if (state === 'held' && matches(source)) {
+      this.controls.set(source, 'blocked')
+      this.release(source)
+    }
+  }
+  private forget(matches?: (source: string) => boolean) {
+    for (const source of this.controls.keys()) if (!matches || matches(source)) {
+      this.controls.delete(source)
+      this.release(source)
+    }
+  }
+  private deliver(sample: ControlSample, apply: (sample: ControlSample) => void) {
+    const { source, level } = sample
+    if (this.controls.get(source) === 'blocked') {
+      if (!level) this.controls.delete(source)
+      return
+    }
+    if (level && this.observed.size < 512) this.observed.add(source)
+    this.controls.set(source, level ? 'held' : 'idle')
+    apply(sample)
+  }
   /** Drain inside the host frame so focus, modal and Learn checks happen
    * before a command can fire. A command may synchronously cancel the queue. */
   drain(apply: (sample: ControlSample) => void) {
     const pending = this.pending
     for (const sample of pending) {
       if (this.pending !== pending) break
-      const {source,level} = sample
+      const { source, level } = sample
       if (source.endsWith(':cc123') || source.endsWith(':cc120')) {
-        const prefix = source.slice(0,-5)
-        for (const key of this.held) if (key.startsWith(prefix+'note') || key.startsWith(prefix+'poly')) {
-          this.held.delete(key)
-          this.release(key)
-        }
+        const prefix = source.slice(0, source.lastIndexOf(':') + 1)
+        this.forget(id => id.startsWith(prefix + 'note') || id.startsWith(prefix + 'poly'))
+      } else if (!level && source.includes(':note')) {
+        // Note Off can be the last message for this key. Release its
+        // pressure through the usual envelope, only if it had pressure.
+        const pressure = source.replace(':note', ':poly')
+        const state = this.controls.get(pressure)
+        if (state === 'held' || state === 'blocked') this.deliver({ source: pressure, level: 0 }, apply)
       }
-      if (level && this.observed.size < 512) this.observed.add(source)
-      if (level) this.held.add(source)
-      else this.held.delete(source)
-      apply(sample)
+      if (this.pending === pending) this.deliver(sample, apply)
     }
     if (pending === this.pending) this.pending = []
   }
   private releasePort(port: number) {
     const prefix = 'midi:' + port + ':'
     this.pending = this.pending.filter(sample => !sample.source.startsWith(prefix))
-    for (const id of this.held) if (id.startsWith(prefix)) {
-      this.held.delete(id)
-      this.release(id)
-    }
+    this.forget(id => id.startsWith(prefix))
   }
   clear() {
     this.pending = []
-    for (const id of this.held) this.release(id)
-    this.held.clear()
+    this.forget()
   }
   private detach(port: number) {
     const entry = this.inputs.get(port)
