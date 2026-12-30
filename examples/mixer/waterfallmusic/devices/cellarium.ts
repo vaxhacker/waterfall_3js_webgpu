@@ -289,7 +289,6 @@ function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array)
   const ratio = [1, 1.77, 3.83, 2.96, 1.5, 2.04, 2.53, 4.14][i]!
   const ring = value(3) * 0.01
   const take = recording([4, 14, 6, 8, 5, 7, 9, 13][i]!)
-  const speed = (take.rate / rate) * (f.root / 440) * 2 ** ((hit.note - 36 - i + (hit.bend ?? 0)) / 12)
   const fade = Math.exp(-6 / (duration * rate)),
     drop = Math.exp(-1 / (0.018 * rate)),
     snap = Math.exp(-1 / (0.008 * rate))
