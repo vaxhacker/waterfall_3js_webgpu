@@ -123,7 +123,8 @@ const { outputFiles } = await build({
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
       export { Wf2080Studio } from './src/ui/wf2080-studio'
-      export { difference } from './src/sim/edit-history'
+      export { changedSettings, difference } from './src/sim/edit-history'
+      import './src/ui/pathfinder'
       export { SideChain } from './src/ui/sidechain'
       export const labDocument = document
       export const labWindow = window
@@ -137,7 +138,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
   banner: {
     js: `
-      const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
+      const window = Object.assign(new EventTarget(), { elements: new Map(), devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
       const navigator = window.navigator = { clipboard: { writeText: async () => {} } }
       const requestAnimationFrame = draw => { document.nextFrame = draw; return 1 }
       const matchMedia = () => ({matches: false})
@@ -151,12 +152,12 @@ const { outputFiles } = await build({
       }
       class ResizeObserver { observe() {} disconnect() {} }
       const addEventListener = window.addEventListener.bind(window)
-      const customElements = {define() {}}
+      const customElements = {define(name, element) { window.elements.set(name, element) }}
       const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab, inputDispatcher, landscapes, scenePath, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, SharePanel, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, inputDispatcher, landscapes, scenePath, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, SharePanel, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, changedSettings, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -791,6 +792,29 @@ test('release recovery preserves imported Reset targets and the original behind 
   assert.equal(updated.shell.loadedScene.flow, 6.25)
 })
 
+test('a session keeps the display settings of its Reset points, also behind an A/B mix', () => {
+  const edits = shell => Object.keys(changedSettings(shell.lab.settings, shell.loadedScene)).filter(key => key !== 'lfoClock')
+  const { shell, lab } = controller()
+  lab.settings = { ...m.preset(0), quality: 'Low', size: '1080p' }
+  shell.applyShared(lab.json())
+  assert.deepEqual(edits(shell), [])
+  const text = shell.session()
+  lab.stage.scrub = () => {}
+  shell.openMix(1)
+  const mixed = controller()
+  mixed.shell.restoreSession(shell.session())
+  mixed.shell.finishMix('cancel')
+  assert.deepEqual([mixed.shell.loadedScene.quality, mixed.shell.loadedScene.size], ['Low', '1080p'])
+  assert.deepEqual(edits(mixed.shell), [])
+  const again = controller()
+  again.shell.restoreSession(text)
+  again.shell.change({ detail: { quality: 'High' } })
+  const reloaded = controller()
+  reloaded.shell.restoreSession(again.shell.session())
+  assert.equal(reloaded.lab.settings.quality, 'High')
+  assert.equal(reloaded.shell.loadedScene.quality, 'Low', 'Reset still knows the quality it opened with')
+})
+
 test('release recovery keeps the position of a new user tour named Showcase', () => {
   const { shell, lab } = controller()
   lab.settings = m.preset(0)
@@ -812,7 +836,8 @@ test('release recovery keeps the position of a new user tour named Showcase', ()
   }
 })
 
-test('an update waits for a flight that is recording or not yet saved', async t => {
+/** Path storage that writes nothing until `commit` says how it went. */
+function slowPaths(t) {
   let commit
   const had = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
   Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open() {
@@ -826,7 +851,11 @@ test('an update waits for a flight that is recording or not yet saved', async t 
     return open
   } } })
   t.after(() => had ? Object.defineProperty(globalThis, 'indexedDB', had) : delete globalThis.indexedDB)
-  const settle = () => new Promise(resolve => setImmediate(resolve))
+  return { commit: failed => commit(failed), settle: () => new Promise(resolve => setImmediate(resolve)) }
+}
+
+test('an update waits for a flight that is recording or not yet saved', async t => {
+  const { commit, settle } = slowPaths(t)
   const { shell, lab } = controller()
   const template = shell.render()
   const busy = template.values[template.strings.findIndex(s => s.endsWith('.busy='))]
@@ -845,6 +874,37 @@ test('an update waits for a flight that is recording or not yet saved', async t 
     await settle()
     assert.equal(busy(), failed, 'only a stored take may be reloaded')
   }
+})
+
+test('an update waits for the frame that collects a flight stopped after five minutes', async t => {
+  const { commit, settle } = slowPaths(t)
+  const { shell, lab } = controller()
+  const template = shell.render()
+  const busy = template.values[template.strings.findIndex(s => s.endsWith('.busy='))]
+  const view = new (labWindow.elements.get('pathfinder-studio'))()
+  view.requestUpdate = () => {}
+  view.dispatchEvent = event => {
+    if (event.type !== 'pilot-enter') return true
+    event.detail.panel = { hasAttribute: () => false, toggleAttribute() {} }
+    event.detail.leave = () => {}
+    shell.pilotControls = event.detail
+    lab.pilot = event.detail.flight
+    return true
+  }
+  Object.assign(view, { scene: 'Update flight', rig: lab.camera })
+  const flight = view.enter()
+  assert.equal(busy(), false)
+  flight.record()
+  for (let n = 0; n <= 3000; n++) flight.advance(.1)
+  assert.deepEqual([flight.take, flight.track.at(-1).t], [undefined, 300])
+  assert.equal(busy(), true, 'the window has not stored it yet')
+  view.collect()
+  assert.equal(shell.pilotControls.unsaved(), false)
+  assert.equal(busy(), true, 'now it is being written')
+  await settle()
+  commit(false)
+  await settle()
+  assert.equal(busy(), false)
 })
 
 test('an update waits while there is a way back to your own scene', () => {

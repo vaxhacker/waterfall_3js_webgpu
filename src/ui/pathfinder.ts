@@ -21,6 +21,8 @@ export type PilotSession = Omit<InputOwner, 'app' | 'active'> & {
   scene: string
   blocked?: string
   flight: Flight
+  /** A finished recording waits for the next frame to be stored. */
+  unsaved?: () => boolean
   panel?: StudioWindow
   trials?: FlightTrials
   exit: () => void
@@ -113,6 +115,7 @@ class PathfinderStudio extends LitElement {
     const flight = new Flight(rig.pilotFrame(), this.track)
     flight.sticks = centered
     const gate: PilotSession = { scene: this.scene, flight, controls: this.pad,
+      unsaved: () => !!flight.track && flight.track !== this.track,
       acceptsMotion: () => !this.pad.testing && !this.pad.learning && !flight.playing && this.pad.level('Brake') < .55,
       update: this.updatePilot, suspend: this.suspend,
       exit: () => this.exit(), key: e => this.pad.key(e, this.command, () => {

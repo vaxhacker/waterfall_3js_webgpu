@@ -75,7 +75,7 @@ import { unassignedMacro } from '@waterfallsim/studio/scene/macros'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
 import { LoadedScenes, sceneToken, type SceneOwner } from '@waterfallsim/studio/ui/loaded-scenes'
 import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Opened, type Reopening } from '@waterfallsim/studio/ui/edit-history-controller'
-import { difference } from '@waterfallsim/studio/scene/edit-history'
+import { changedSettings, difference } from '@waterfallsim/studio/scene/edit-history'
 import { eventLog, type Level } from '@waterfallsim/studio/scene/event-log'
 import { EventWatch } from '@waterfallsim/studio/ui/event-watch'
 import { streamTitles } from '@waterfallsim/studio/ui/titles/stream-titles'
@@ -2234,7 +2234,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       ...state,
       // A long tour keeps only its differences, so it fits the tab checkpoint.
       tour: this.tour?.sessionEntry,
-      reset: loaded.map((start, i) => start && difference(bases[i]!, start).after),
+      reset: loaded.map((start, i) => start && changedSettings(bases[i]!, start)),
       byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
     })
   }
@@ -4129,7 +4129,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
           this.recorder.busy || this.replay.busy || this.sharing.holding || this.dialogOpen ||
-          !!lab.pilot?.take || unsavedPaths.size > 0}
+          !!lab.pilot?.take || !!this.pilotControls?.unsaved?.() || unsavedPaths.size > 0}
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting
         ? this.appWindow('timeline', editor('timeline'), cover) : nothing)}

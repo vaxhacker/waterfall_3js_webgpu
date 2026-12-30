@@ -128,6 +128,12 @@ export function difference(from: Settings, to: Settings, skip?: keyof Settings) 
   return { before: before as Values, after: after as Values, size: Object.keys(after).length }
 }
 
+/** Everything that differs, with the display settings that are no edit. */
+export function changedSettings(from: Settings, to: Settings) {
+  return Object.fromEntries((Object.keys(to) as (keyof Settings)[])
+    .filter(key => !same(from[key], to[key])).map(key => [key, to[key]])) as Values
+}
+
 /** Every edit of the session. Going back and doing something else starts a
  * new version from there. The steps left behind stay where they were.
  *
