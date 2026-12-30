@@ -279,6 +279,7 @@ function ledger(d: Desk): DesktopApp {
         )}</label>
         <small>Facilities contribute ${y.facilityCredits} credits, ${y.facilityOre} ore and ${y.facilityScience} science. Upkeep costs ${y.facilityCost} credits.</small>
         <small>${society(f).rules.system} · ${y.employed} employed · ${y.unemployed} idle · ${y.supplied}% supplied</small>
+        <small>${society(f).institutions.policy.regime} · ${y.householdNet} cr take-home · ${y.privateFees} cr fees · ${y.excluded} priced out</small>
         <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre + 2 * y.refined)}</div>
         ${
           f.extinct
@@ -295,8 +296,8 @@ function ledger(d: Desk): DesktopApp {
         <div class="card">
           <div style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:6px;font-size:13px">
             <h3>Monthly</h3><small style="text-align:right">Credits</small><small style="text-align:right">Ore</small>
-            ${row('Colonies', y.sales - y.localTrade - y.governance-y.facilityCredits, y.ore + y.upkeepOre + 2 * y.refined-y.facilityOre)}
-            ${row('Facilities',y.facilityCredits,y.facilityOre)}
+            ${row('Colonies', y.sales - y.localTrade - y.governance - y.facilityCredits, y.ore + y.upkeepOre + 2 * y.refined - y.facilityOre)}
+            ${row('Facilities', y.facilityCredits, y.facilityOre)}
             ${row('Governor', y.governance, 0)}
             ${row('Local trade', y.localTrade, 0)}
             ${row('Trade pacts', y.trade, 0)}

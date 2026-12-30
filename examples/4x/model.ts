@@ -1,3 +1,4 @@
+import type { Title } from '@4xsimulator/sdk/institutions'
 import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import { type Finance } from '@4xsimulator/sdk/finance'
 export const climates = ['Ocean', 'Desert', 'Garden', 'Ice', 'Volcanic', 'Gas giant', 'Barren'] as const
@@ -10,6 +11,7 @@ export interface Work {
   owner: number
 }
 export interface Planet {
+  charter?: Title
   works?: Work[]
   resources?: Deposits
   priority?: Priority

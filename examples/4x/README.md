@@ -33,6 +33,7 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 | Ship Designer, Shipyard, Fleets, Garrisons                 | Build or place ships, refit designs, send expeditions and experiment with troop strength and cost.                                                   |
 | Economy, Colonies                                          | Review monthly flows, edit reserves, settle planets, change production and develop infrastructure. Negative reserves hinder growth and research.     |
 | Treasury, Budget, General Ledger, Census                   | Review statements and transactions, compare tax policy, issue bonds and rank economies.                                                              |
+| Political Economy, Household Accounts, Title Registry      | Change ownership, compare constitutions, review class income or grant a corporate title.                                                             |
 | Economic Systems, Workforce                                | Compare social systems, set rules, inspect classes and change staffing priorities.                                                                   |
 | Natural Resources, Stockpiles, Commodity Exchange, Transit | Survey resources, monitor consumption, trade six goods and set fares.                                                                                |
 | Experiments                                                | Forecast one, five or ten years on a copy. Compare population, colonies, military power, discoveries and reserves, then apply or discard the result. |
@@ -40,6 +41,58 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 | Galaxy Files, WaterfallScript                              | Save a complete simulation, exchange a star chart or run a repeatable experiment.                                                                    |
 
 Drag to look around and pinch or scroll to zoom. Shift-click selects without opening a window. Focus the map to fly with WASD, rise with E, descend with Q, aim with the arrows, zoom with + and −, reset with Home or inspect with Enter. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
+
+## Political Economy
+
+Open **Political Economy** for ownership, trade, government and class mobility. **Economic Systems** still controls labor participation, food, material needs, migration and training. Each empire can mix those settings. The constitutions are fictional, deliberately simplified experiments. Their rates are adjustable assumptions. The results describe this simulation.
+
+### Who owns the socket?
+
+In the Seven Constitutions experiment the people of The Promise own their machines. The trustees keep a quarter of the commercial surplus. The residents get a dividend. Then the subscription invoices arrive.
+
+In month twelve the fund pays residents 30 credits. The subscription companies collect 125. The celebrated dividend pays less than a quarter of the bill. The rest comes out of wages. A politician can cut the ribbon at the automated factory, announce the end of work, and still send a collection agency after the people whose jobs disappeared.
+
+That is the trick in this version of post-capitalism. It socializes the expense of automation and leaves the power to deny access in private hands. Whoever owns the login, the lease and the meter can collect the dividend without winning a vote. Change the ownership of the machines all you like. The person with the off switch still gets paid first.
+
+Test the argument. Rewind to the beginning of the year, keep the automation rate and choose **Make access universal**. It removes trustee capture and platform fees. Run another year and compare disposable income, employment and service exclusion. Fee removal is a policy assumption. This experiment does not price the cost of replacing private networks.
+
+### Separate controls for each constitution
+
+- **Standard** returns commercial income to the treasury after outstanding claims. Older campaigns load with these rules.
+- **Capitalism** opens a shareholder meeting. Set the share paid to investors, automation and housing rent. The three wage rates are 2, 5 and 10 credits per job.
+- **Marxism** convenes a workers’ council. Wage jobs pay 3 credits across the three tiers. Each bloc casts one vote per working-age resident. Change any bloc’s motion. A plurality directs the remaining surplus to equal dividends, clinics or research. Ties favor the first listed motion. Two clinic credits add one growth on that colony. Each pair of research credits adds one science before debt penalties.
+- **Chartered** shows corporate claims. In **Title Registry**, name a company and grant a barony, county or duchy. The charter adds two gross trade credits before shortages. It reserves 10, 20 or 30 percent of local commercial surplus after the crown and increases the household fee index. Titles stay on the land through a transfer. Revocation ends the claim. The registry tracks royalty receipts for the current grant.
+- **Post-capitalism** distributes commercial returns after trustee claims. Inspect the subscription deduction and try universal access. Higher automation raises production per remaining worker, reduces production jobs and needs more power.
+- **Technofeudalism** concentrates payouts with platform owners. The login doubles as a tollbooth. A larger colony raises the license charge until it reaches 200 residents. Inspect the number locked out while warehouses are full.
+- **Libertarian** opens a private city invoice divided among toll roads, water and emergency cover. Use the tax abolition button, then compare the public savings with compulsory private costs. Restoring services in Budget mitigates the growth loss from unaffordable access.
+
+**Monarchy** sends the first fifth of commercial income, rounded up per world, to the named house. The crown can coexist with elected councils or corporations. **Mercantilism** adds four credits per import lot for port handling and one credit per export lot to the seller. Open partners pay five credits per trade pact. A protected empire receives seven from an open partner, while a protected partner pays only three.
+
+**Hereditary** preserves a colony’s class proportions as its population changes, subject to whole-person rounding. It stops class transfers. **Local** uses the labor system’s training limit. **Open** permits at least two transfers per world each month. The three classes remain separate from planetary job priorities. Hives and mechanical collectives continue to pool provisions without household wages or subscription bills.
+
+### Read the accounts
+
+**Household Accounts** separates commercial surplus from earnings. Each credit of surplus goes to the crown, titled corporations, investors, the treasury, dividends, clinics or research. Wage income plus dividends pays income tax and fees. What remains is household net income. Households pool income within a working-age class on each colony. The unpaid fraction of each class bill estimates the number of residents excluded from paid services. Physical shortages are measured separately in Stockpiles.
+
+**Compare constitutions** runs two private twelve-month futures. The current side keeps your settings. The alternative loads a preset. Both share the initial galaxy, titles, class mobility, trade rules, fiscal budget and AI settings. Annual exclusion counts person-months, so the same person can appear in several months. Use **Experiments** for longer runs.
+
+```js
+set_institutions({
+	regime: "Marxism",
+	government: "Monarchy",
+	trade: "Mercantilism",
+	caste: "Open",
+});
+council_vote({ bloc: 0, motion: "Research" });
+advance({ steps: 12 });
+get_households();
+```
+
+Use `grant_title({system: 0, planet: 0, rank: "County", holder: "Meridian Navigation"})` with an owned address. Use `revoke_title` with the same system and planet. Passing a new regime reloads its default rates. Omit the regime to adjust just one rate.
+
+### Extend the model
+
+Add an entry to the typed `constitutions` registry in `institutions.ts`. It supplies class names, the pay schedule, the surplus allocation rule, network pricing, default rates, and the panel style. The selector, script schema, comparison tool and save validator derive their choices from this registry. Reuse an existing panel or implement a new screen in `interfaceFor` in `institutions-ui.ts`. The reconciliation tests enumerate the registry and check monthly balances under both forms of government.
 
 ## Choose an economic system
 

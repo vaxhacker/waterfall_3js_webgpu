@@ -1,3 +1,4 @@
+import { classPay, policy, constitutions, workingRules } from '@4xsimulator/sdk/institutions'
 import { html, nothing } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -32,7 +33,7 @@ const labels = {
   productivity: 'Job output %',
   consumption: 'Household use %',
 }
-function empire(d: Desk) {
+export function empire(d: Desk) {
   const g = d.game
   return html`<label>Active empire${indexedSelect(
     { label: 'Active empire' },
@@ -92,7 +93,7 @@ function systemApp(d: Desk): DesktopApp {
           <div class="ticker"><h3>Economic system</h3><small>Applies to every colony</small></div>
           ${buttons(d, 'Economic system', systems, systems.indexOf(r.system), i => d.edit(v => configure(v, { system: systems[i]! })))}
           <p>${profile.description}</p>
-          <strong>${profile.classes.join(' · ')}</strong>
+          <strong>${(constitutions[policy(f).regime].classes ?? profile.classes).join(' · ')}</strong>
         </div>
         ${figures(['Employed', p.employed], ['Supplied', p.supplied + '%'], ['Growth', signed(p.growth)])}
         <div class="card">
@@ -111,7 +112,7 @@ function systemApp(d: Desk): DesktopApp {
               true,
             )
           })}</div>
-          <p>Set class moves to zero to keep castes fixed. Changing system loads its default rules. Stocks and colonies carry over.</p>
+          <p>Political Economy sets ${policy(f).caste.toLowerCase()} mobility. The effective limit is ${workingRules(f).training} class moves per world. A new labor system resets these monthly rules.</p>
         </div>
         <div class="card">
           <h3>One year from today</h3>
@@ -152,7 +153,9 @@ function jobsApp(d: Desk): DesktopApp {
         f = g.factions[g.player]!,
         r = society(f).rules
       const plan = supplyPlans(g)[g.player]!
-      const { classes, pay } = profiles[r.system]
+      const pay = classPay(f, profiles[r.system].pay)
+      const rules = policy(f)
+      const classes = constitutions[rules.regime].classes ?? profiles[r.system].classes
       const { colonies, report } = plan
       const i = Math.max(
         0,
@@ -179,7 +182,7 @@ function jobsApp(d: Desk): DesktopApp {
         ${empire(d)}
         ${figures(['Employed', report.employed], ['Idle', report.idle], ['Dependents', plan.dependents])}
         <div class="card">
-          <div class="ticker"><h3>${r.system} · Classes</h3><small>${report.trained} class moves</small></div>
+          <div class="ticker"><h3>${rules.regime === 'Standard' ? r.system : rules.regime} · ${rules.caste === 'Hereditary' ? 'Castes' : 'Classes'}</h3><small>${report.trained} class moves</small></div>
           <div style="display:flex;height:10px;border-radius:5px;overflow:hidden">
           ${plan.classes.map((n, i) => html`<i style="flex:${n};background:${['#82ebd3', '#a1c5ff', '#ffcb83'][i]}"></i>`)}</div>
           ${classes.map(
@@ -187,6 +190,7 @@ function jobsApp(d: Desk): DesktopApp {
             <div class="ticker"><b style="color:${['#82ebd3', '#a1c5ff', '#ffcb83'][i]}">${label}</b><strong>${fmt(plan.occupied[i]!)} / ${fmt(plan.classes[i]!)} working</strong></div>
             <div class="ticker"><small>${pay[i] ? pay[i] + ' cr per job' : 'Pooled output'}</small><small>${plan.access[i]}% of essential needs met</small></div></div>`,
           )}
+          <small>${rules.caste} mobility · ${plan.households.totals.displaced} displaced by automation</small>
           <small>${fmt(plan.payroll)} cr payroll · ${report.migrants} relocating for work</small>
         </div>
         <label>Work site${indexedSelect(

@@ -7,6 +7,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export * as polity from '@4xsimulator/sdk/institutions'
       export * as labor from '@4xsimulator/sdk/society'
       export * as fleetOps from '@4xsimulator/sdk/fleet'
       export {improve,liveable} from '@4xsimulator/sdk/works'
@@ -45,6 +46,7 @@ const {
   Experiment,
   automation,
   finance,
+  polity,
   labor,
   compareTaxes,
   MapProject,
@@ -1117,3 +1119,174 @@ test('command assignments are exclusive and splitting, merging and losing stacks
  reload(g)
 })
 
+function polityFixture(regime='Standard'){
+  const g=sandbox()
+  const f=g.factions[0], home=g.fleets[0].at, p=g.systems[home].planets[0]
+  Object.assign(p,{level:4,size:8,population:120})
+  polity.reform(g,{regime})
+  return {g,f,home,p,plan:()=>labor.supplyPlans(g)[0]}
+}
+
+test('commercial claims and payroll reconcile for every constitution with and without a crown',()=>{
+  for(const regime of polity.regimes) for(const government of polity.governments) {
+    const {g,f,p,home,plan}=polityFixture(regime)
+    polity.reform(g,{government,trade:'Mercantilism'})
+    polity.charter(g,home,0,{holder:'Meridian Navigation',rank:'County'})
+    let receipts=0
+    for(let n=1;n<=25;n++){
+      const prior=structuredClone(g)
+      const {totals:t,rows}=plan().households
+      const y=monthlyIncome(g)
+      assert.ok(polity.validTotals(t))
+      assert.equal(t.crown,government==='Monarchy'?Math.ceil(t.gross/5):0)
+      assert.equal(t.companies,Math.floor((t.gross-t.crown)*20/100))
+      assert.equal(t.taxes,y.taxes)
+      assert.equal(t.net,rows.reduce((s,r)=>s+r.net,0))
+      assert.equal(t.excluded,rows.reduce((s,r)=>s+r.excluded,0))
+      assert.ok(rows.every(row=>row.net>=0&&row.fees>=0&&row.excluded<=row.count))
+      assert.deepEqual(g,prior)
+      receipts+=t.companies
+      advance(g,1)
+      assert.equal(f.credits,y.closing)
+      assert.equal(p.charter.receipts,receipts)
+      assert.deepEqual(f.finance.society.institutions.history[n%24],{turn:n,regime,totals:t})
+    }
+    assert.equal(f.finance.society.institutions.history.filter(Boolean).length,24)
+    reload(g)
+  }
+})
+test('port fees, export premiums and bilateral protection affect executed trades and pact income',()=>{
+  const {g,f}=polityFixture()
+  treaty(g,1,'Trade')
+  assert.equal(monthlyIncome(g).trade,5)
+  const baseline=structuredClone(g)
+  polity.reform(g,{trade:'Mercantilism'})
+  assert.equal(monthlyIncome(g).trade,7)
+  assert.equal(monthlyIncome(g,1).trade,3)
+  polity.reform({...g,player:1},{trade:'Mercantilism'})
+  assert.equal(monthlyIncome(g).trade,3)
+  for(const good of labor.commodities){
+    for(const side of ['Buy','Sell']){
+      const q=finance.quoteGoods(g,good,side,2)
+      const original=finance.quoteGoods(baseline,good,side,2)
+      assert.equal(q.credits-original.credits,side==='Buy'?-8:2)
+      const before=f.credits
+      finance.dealGoods(g,good,side,2)
+      finance.dealGoods(baseline,good,side,2)
+      assert.equal(f.credits,before+q.credits)
+      assert.match(finance.journal(f.finance)[0].memo,/port/)
+    }
+  }
+  reload(g)
+})
+test('a title remains on the land and revocation ends both its royalty and local franchise charge',()=>{
+  const {g,p,home,plan}=polityFixture('Chartered')
+  const before=plan().households.totals
+  polity.charter(g,home,0,{holder:'High Reach',rank:'Duchy'})
+  const held=plan().households.totals
+  assert.ok(held.companies>0 && held.billed>before.billed)
+  p.owner=1
+  assert.equal(plan().households.totals.companies,0)
+  assert.throws(()=>polity.charter(g,home,0,null))
+  g.player=1
+  assert.equal(labor.supplyPlans(g)[1].households.totals.companies>0,true)
+  polity.charter(g,home,0,null)
+  assert.equal(labor.supplyPlans(g)[1].households.totals.companies,0)
+  assert.ok(!Object.hasOwn(p,'charter'))
+  reload(g)
+})
+test('one resident one vote, a council changes research, household income and growth',()=>{
+  const {g,plan}=polityFixture('Marxism')
+  const a=plan(),base=monthlyIncome(g)
+  assert.deepEqual(a.colonies[0].work.pay,[3,3,3])
+  assert.equal(a.result.winner,'Dividend')
+  assert.equal(a.households.totals.dividend,a.households.totals.gross)
+  assert.equal(a.result.counts.reduce((a,b)=>a+b),a.report.employed+a.report.idle)
+  polity.vote(g,0,'Research')
+  const b=plan()
+  assert.equal(b.result.winner,'Research')
+  assert.equal(b.households.totals.dividend,0)
+  assert.ok(monthlyIncome(g).science>base.science)
+  polity.vote(g,0,'Clinics')
+  assert.equal(plan().result.winner,'Clinics')
+  assert.equal(monthlyIncome(g).growth,base.growth+1)
+  polity.reform(g,{regime:'Capitalism'})
+  assert.throws(()=>polity.vote(g,0,'Clinics'))
+  const owner=plan().households.totals
+  assert.ok(owner.investors>0)
+  polity.reform(g,{capture:0})
+  assert.equal(plan().households.totals.public,owner.public+owner.investors)
+})
+test('job displacement, price barriers and public access are distinct from physical supply',()=>{
+  for(const regime of ['Post-capitalism','Technofeudalism','Libertarian']){
+    const {g,plan}=polityFixture(regime)
+    const b=plan(), t=b.households.totals
+    assert.ok(t.displaced>0 && t.fees>0)
+    assert.equal(b.report.supplied,100)
+    if(regime==='Post-capitalism') assert.ok(t.dividend>0&&t.fees>t.dividend)
+    else assert.ok(t.excluded>0)
+    const initial=monthlyIncome(g)
+    polity.reform(g,{capture:0,fee:0})
+    const after=plan()
+    assert.equal(after.households.totals.excluded,0)
+    assert.equal(after.households.totals.fees,0)
+    assert.ok(after.households.totals.net>t.net)
+    if(t.excluded>0)assert.ok(monthlyIncome(g).growth>initial.growth)
+    polity.reform(g,{automation:0})
+    assert.ok(plan().report.employed>b.report.employed)
+  }
+})
+test('inheritance, local training and open classes work across constitutions, with replay and migration',()=>{
+  const {g,home,plan}=polityFixture('Capitalism')
+  const old=structuredClone(g)
+  for(const f of old.factions) delete f.finance.society.institutions
+  assert.equal(polity.policy(readGalaxy(JSON.stringify(old)).factions[0]).regime,'Standard')
+  const h=new Timeline(structuredClone(g))
+  polity.reform(g,{caste:'Hereditary',government:'Monarchy',dynasty:'House Olive'})
+  assert.equal(plan().report.trained,0)
+  polity.charter(g,home,0,{holder:'Far Tide',rank:'Barony'})
+  advance(g,3)
+  h.edit(structuredClone(g),'Grant')
+  polity.reform(g,{caste:'Open'})
+  assert.ok(plan().report.trained>0)
+  polity.charter(g,home,0,null)
+  h.edit(g,'Reform')
+  const loaded=Timeline.read(h.save())
+  assert.deepEqual(loaded.value,g)
+  loaded.undo()
+  assert.equal(loaded.value.systems[home].planets[0].charter.holder,'Far Tide')
+  loaded.redo()
+  assert.deepEqual(loaded.value,g)
+  for(const bad of [{regime:'Bad'},{automation:101},{capture:1.5},{fee:-1},{dynasty:' '},{caste:'Missing'},{ballot:[]},{extra:true}])
+    assert.throws(()=>polity.reform(g,bad))
+  for(const damage of [b=>{b.policy.trade='No'},b=>{b.history[1].totals.net++},b=>{b.history[1].totals.crown++},b=>{b.history.length=4}]){
+    const copy=structuredClone(g)
+    damage(copy.factions[0].finance.society.institutions)
+    assert.throws(()=>readGalaxy(JSON.stringify(copy)))
+  }
+  assert.deepEqual(loaded.value,g)
+})
+test('political script commands stage changes together and reject invalid charters atomically',()=>{
+  const {g,home}=polityFixture()
+  const h=new Timeline(g)
+  const api=automation({system:home,planet:0,get game(){return h.value},edit(fn){
+    const draft=structuredClone(h.value)
+    fn(draft)
+    h.edit(draft,'Political script')
+    return true
+  }},advance)
+  try{
+    assert.throws(()=>api.run('set_institutions({regime:"Capitalism"});grant_title({system:'+home+',planet:0,holder:"",rank:"County"})'))
+    assert.equal(h.steps.size,0)
+    const k='system:'+home+',planet:0'
+    const script='set_institutions({regime:"Marxism",government:"Monarchy",caste:"Hereditary"});council_vote({bloc:0,motion:"Research"});grant_title({'+k+',holder:"Fable Co",rank:"County"});get_households().totals.labs'
+    assert.ok(Number(api.run(script))>0)
+    assert.equal(h.steps.size,1)
+    assert.ok(Number(api.run('get_households().totals.companies'))>0)
+    api.run('revoke_title({'+k+'})')
+    assert.equal(api.run('get_households().totals.companies'),'0')
+    h.undo()
+    h.undo()
+    assert.deepEqual(h.value,g)
+  } finally {api.close()}
+})

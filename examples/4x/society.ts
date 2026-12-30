@@ -1,3 +1,14 @@
+import {
+  classPay,
+  combine,
+  incidence,
+  mandate,
+  newInstitutions,
+  policy,
+  recordMonth,
+  workingRules,
+  type RecordBook,
+} from '@4xsimulator/sdk/institutions'
 import { liveable } from '@4xsimulator/sdk/works'
 import { note, type Faction, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
 
@@ -113,6 +124,7 @@ export const ranges = {
 } as const
 export const initialRules = (system: SystemKind): Rules => ({ system, ...profiles[system].rules })
 export interface Society {
+  institutions: RecordBook
   rules: Rules
   stores: Basket
   volume: Basket
@@ -131,6 +143,7 @@ export interface Society {
 }
 export function newSociety(): Society {
   return {
+    institutions: newInstitutions(),
     rules: initialRules('Mixed'),
     stores: basket(20),
     volume: basket(),
@@ -235,6 +248,7 @@ function hire(caps: number[], workers: number, first: number) {
 export function workforce(p: Planet, f: Faction, focus = p.focus) {
   const r = society(f).rules
   const profile = profiles[r.system]
+  const rules = workingRules(f)
   const machine = r.system === 'Machine'
   const n = Math.ceil((p.population * r.participation) / 100)
   const res = deposits(p)
@@ -258,16 +272,31 @@ export function workforce(p: Planet, f: Faction, focus = p.focus) {
   let trained = Math.min(n - upper, Math.round((n * (prior ? prior.trained : profile.shares[0])) / start))
   const old = trained + upper
   const target = Math.min(caps[8]! + caps[9]!, Math.round((n * profile.shares[1]) / 100))
-  const direct = Math.max(-r.training, Math.min(r.training, target - upper, trained))
+  const direct = Math.max(-rules.training, Math.min(rules.training, target - upper, trained))
   upper += direct
   trained -= direct
   const goal = Math.min(caps[5]! + caps[6]! + caps[7]!, Math.round((n * profile.shares[0]) / 100) + p.level)
-  const room = r.training - Math.abs(direct)
+  const room = rules.training - Math.abs(direct)
   trained += Math.max(-room, Math.min(room, goal - trained, n - trained - upper))
   const classes: Tiers = [n - trained - upper, trained, upper]
   const first = jobs.findIndex(j => j === p.priority)
+  const displaced = Math.floor(
+    (Math.min(
+      classes[0],
+      caps.slice(0, 5).reduce((a, b) => a + b, 0),
+    ) *
+      rules.displaced) /
+      200,
+  )
   const filled = [
-    ...hire(caps.slice(0, 5), classes[0], first),
+    ...hire(
+      caps.slice(0, 5),
+      Math.min(
+        classes[0],
+        caps.slice(0, 5).reduce((a, b) => a + b, 0),
+      ) - displaced,
+      first,
+    ),
     ...hire(caps.slice(5, 8), trained, first - 5),
     ...hire(caps.slice(8), upper, first - 8),
   ]
@@ -277,9 +306,10 @@ export function workforce(p: Planet, f: Faction, focus = p.focus) {
     filled[8]! + filled[9]!,
   ]
   const employed = occupied.reduce((a, b) => a + b)
-  const payroll = occupied.reduce((sum, count, i) => sum + count * profile.pay[i]!, 0)
+  const pay = classPay(f, profile.pay)
+  const payroll = occupied.reduce((sum, count, i) => sum + count * pay[i]!, 0)
   const output = (i: number, coefficient: number) =>
-    Math.ceil((filled[i]! * coefficient * r.productivity) / 100)
+    Math.ceil((filled[i]! * coefficient * r.productivity * rules.factor) / 100)
   const power = output(2, res.Power / 2)
   const capacity = output(5, r.system === 'Planned' ? 1.5 : 1)
   const made = {
@@ -293,12 +323,14 @@ export function workforce(p: Planet, f: Faction, focus = p.focus) {
   const needs = {
     Food: machine ? 0 : need(10),
     Water: machine ? 0 : need(12),
-    Energy: need(machine ? 6 : 18) + p.level,
+    Energy: need(machine ? 6 : 18) + p.level + Math.ceil(displaced / 4),
     Crystals: Math.ceil(filled[6]! / 4) + (machine ? need(32) : 0),
     Alloys: machine ? need(16) : 0,
   }
   return {
     n,
+    pay,
+    displaced,
     classes,
     occupied,
     employed,
@@ -400,7 +432,11 @@ function distribute(f: Faction, colonies: Colony[], ships: number) {
   const stress = Math.ceil((100 - access[0]) / 30)
   const scienceRate = Math.floor(((50 + coverage('Crystals') * 50) * (50 + access[1] / 2)) / 100)
   const outputRate = 50 + Math.floor(access[0] * 0.4 + access[2] * 0.1)
-  for (const c of colonies) {
+  const result = mandate(policy(f), classes)
+  const accounts = colonies.map(c => incidence(f, c.p, c.work, outputRate, result.winner))
+  const households = combine(accounts)
+  for (const [i, c] of colonies.entries()) {
+    const impact = accounts[i]!
     const w = c.work
     const scarce = stress || supplied < 100
     const unemployment = w.idle > 0 ? Math.ceil((3 * w.idle) / w.n) : 0
@@ -413,7 +449,9 @@ function distribute(f: Faction, colonies: Colony[], ships: number) {
           ? 1
           : 0) -
       stress -
-      unemployment
+      unemployment +
+      (machine ? 0 : impact.bonus) -
+      impact.hardship
   }
   // Relocate residents from the most crowded labour market. No births,
   // deaths or ownership changes occur during the transfer itself.
@@ -433,6 +471,9 @@ function distribute(f: Faction, colonies: Colony[], ships: number) {
   }
   const report = { employed, idle, supplied, migrants, trained, made, used, unmet }
   return {
+    result,
+    accounts,
+    households,
     colonies,
     classes,
     occupied,
@@ -463,6 +504,11 @@ export function supplyPlans(g: Galaxy): Plan[] {
 export function commitSupply(g: Galaxy, id: number, plan: Plan, asks: Basket) {
   const f = g.factions[id]!
   const s = f.finance!.society
+  for (const [i, c] of plan.colonies.entries()) {
+    const title = c.p.charter
+    if (title) title.receipts = Math.min(1e9, (title.receipts ?? 0) + plan.accounts[i]!.totals.companies)
+  }
+  recordMonth(g, id, plan.households.totals)
   const prior = s.last
   s.stores = plan.closing
   s.orders = basket()
