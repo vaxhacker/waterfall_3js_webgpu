@@ -914,7 +914,7 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
     let left = true
     const typing = (n, key = 'grout', owner = control) => {
       const field = new Thumb(), view = owner.render(book, key, rotary), leave = bound(view, 'focusout')
-      field.type = 'number'
+      Object.assign(field, { type: 'number', isConnected: true })
       field.blur = () => {
         left = true
         type(n, key, owner)
@@ -922,6 +922,7 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
       }
       left = false
       bound(view, 'focusin')({ composedPath: () => [field] })
+      return field
     }
     const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [new Thumb()], preventDefault() {} }
     const press = bound(control.render(book, 'grout', rotary), 'pointerdown')
@@ -956,6 +957,12 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
     field.type = 'number'
     press.handleEvent({ ...pointer, composedPath: () => [field] })
     assert.equal(left, false)
+    // A field that was removed is left alone too.
+    typing(9).isConnected = false
+    press.handleEvent(pointer)
+    control.end(pointer)
+    assert.equal(left, false)
+    typing(9)
     // A host can take the control away when the entry arrives.
     const stop = book.subscribe(() => { if (!book.previewing) control.disconnect() })
     press.handleEvent(pointer)
@@ -973,7 +980,11 @@ test('Save takes in the number still being typed, and a rejected one saves nothi
     matches(selector) { return selector.split(',').some(part => ['input', 'input[type="number"]'].includes(part)) }
     checkValidity() { return this.valid }
     // As in the browser, only leaving the field ends an entry.
-    blur() { this.left = true; this.dispatchEvent(new Event('change')) }
+    blur() {
+      this.left = true
+      this.exits = (this.exits ?? 0) + 1
+      this.dispatchEvent(new Event('change'))
+    }
     focus() { this.left = false }
   }
   const before = globalThis.HTMLElement
@@ -991,7 +1002,13 @@ test('Save takes in the number still being typed, and a rejected one saves nothi
   typed.addEventListener('change', () => work.patch({ speed: Number(typed.value) }))
   save(typed)
   assert.equal(work.design.speed, 12)
-  assert.equal(typed.left, false, 'the field keeps the focus')
+  assert.deepEqual([typed.exits, typed.left], [1, false], 'the field keeps the focus')
+  // While something else is dragged the entry has to stay pending.
+  const drag = work.beginGesture()
+  const waiting = new Field('14', true)
+  save(waiting)
+  assert.deepEqual([waiting.exits, files.length], [undefined, 1])
+  drag.cancel()
   return files[0].text().then(text => {
     assert.equal(parseDesign(text).speed, 12)
     // The field reports the bad entry and puts the old value back.

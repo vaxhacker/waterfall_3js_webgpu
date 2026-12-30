@@ -49,7 +49,7 @@ export class ParameterControl {
     if (e.button || e.ctrlKey || !(input instanceof HTMLInputElement) || input.type !== 'range') return
     // The press takes the focus from a number field, which hands over its entry.
     // Do that first, so the drag starts from the typed number.
-    if (e.isPrimary !== false) typing?.blur()
+    if (e.isPrimary !== false && typing?.isConnected) typing.blur()
     if (!this.book) return
     if (this.grip || (this.held && this.aborted?.pointer !== e.pointerId)) {
       e.preventDefault()
