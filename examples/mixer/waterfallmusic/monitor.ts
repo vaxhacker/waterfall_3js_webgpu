@@ -1,7 +1,8 @@
 import { html, svg, css, LitElement, type ReactiveControllerHost } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
-import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import transportStyles from './transport.css'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { channelNumbers, type TapStage } from '@waterfallmusic/sdk/sequence'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
@@ -365,65 +366,48 @@ class MusicInputStatus extends ClockPanel {
 customElements.define('music-input-status', MusicInputStatus)
 
 export class MusicToolbar extends ClockPanel {
-  static override styles = [
-    ...foundation,
-    css`
- :host{display:block;min-width:0;margin-bottom:10px;container-type:inline-size}
- section{display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
- .keys,.fields,label{display:flex;align-items:center;gap:5px}
- .keys{grid-area:keys}
- .fields{grid-area:fields;gap:10px}
- button,input{font:600 13px system-ui;color:#c4dfdd}
- button{background:#06171ad9;border:1px solid #b9eee34c;min-width:40px;height:40px;padding-inline:10px}
- button:hover{background:#183d40;color:white}
- button[aria-pressed=true],button.play{background:#92ebc4;color:#052421}
- button:focus-visible{background:#ffe195;color:#06171a}
- input[type=number]:focus-visible{background:#153a3c;color:white}
- label{color:#dbf2ef;font:600 12px system-ui;white-space:nowrap}
- input[type=number]{width:62px;min-height:38px;border:1px solid #b9eee333;background:#07171cd9;border-radius:5px;padding:4px;text-align:center}
- input[type=number][min="400"]{width:78px}
- input[type=range]{grid-area:seek;accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
- output{grid-area:read;font:600 14px monospace;background:#06252a;color:#aaffdc;border:1px solid #83ebcb44;border-radius:5px;padding:8px;text-align:center;white-space:nowrap}
- .export{grid-area:export}
- p{background:#10191f;color:#ffd1a9;margin:0;padding:5px}
- @container(max-width:1160px){
-   section{grid-template-areas:"keys seek read" "fields fields export";grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
-   .fields{justify-content:space-between}
- }
- @container(max-width:850px){
-   .fields{gap:5px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-   label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
-   input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
- }
- @container(max-width:540px){
-   section{grid-template-areas:"keys read" "seek export" "fields fields";grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:5px}
-   .keys{gap:3px}
-   .keys button{width:38px;min-width:38px;padding-inline:3px}
-   .fields{gap:4px}
-   label{font-size:11px}
-   output{font-size:12px;padding:8px 3px}
-   input[type=number]{appearance:textfield}
-   input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
- }
- @container(max-width:330px){
-   .keys button{width:32px;min-width:32px}
-   output{font-size:10px}
-   label{font-size:10px}
-   input[type=number]{padding-inline:1px;font-size:12px}
-   .export{padding-inline:3px;font-size:12px}
- }
- `,
-  ]
+  static override styles = [...foundation, transportStyles]
+  private readonly rotary = new RotaryDrag()
+  override disconnectedCallback() {
+    this.rotary.end()
+    super.disconnectedCallback()
+  }
+  private dial(
+    label: string,
+    value: number,
+    min: number,
+    max: number,
+    unit: string,
+    set: (n: number) => void,
+    step = 1,
+  ) {
+    const amount = (value - min) / (max - min)
+    return html`<label class="dial" title=${label + ' · Drag or use arrow keys'}>
+      <span>${label}</span>
+      <i style=${'--turn:' + (amount * 270) + 'deg'}></i>
+      <b>${Number(value.toFixed(2))}${unit === '%' ? '%' : ''}</b>
+      <input type="range" aria-label=${label} aria-valuetext=${value + ' ' + unit}
+        min=${min} max=${max} step=${step} .value=${String(value)}
+        @pointerdown=${(e: PointerEvent) => this.rotary.start(e, value)}
+        @pointermove=${(e: PointerEvent) => this.rotary.move(e)}
+        @lostpointercapture=${(e: PointerEvent) => this.rotary.end(e)}
+        @wheel=${(e: WheelEvent) => this.rotary.wheel(e)}
+        @input=${(e: Event) => set((e.currentTarget as HTMLInputElement).valueAsNumber)}>
+    </label>`
+  }
   private busy = false
   private status = ''
   declare save: (blob: Blob) => void
   declare encode: () => Promise<{ blob: Blob; clipped: boolean }>
   protected paint() {
     const t = this.transport
-    const cursor = this.renderRoot.querySelector<HTMLInputElement>('[type=range]')
+    const cursor = this.renderRoot.querySelector<HTMLInputElement>('.seek')
     // A focused slider still follows playback after a keyboard seek. Only a
     // live drag owns its position until the native change event arrives.
-    if (cursor && !cursor.matches(':active')) cursor.value = String(t.position)
+    if (cursor && !cursor.matches(':active')) {
+      cursor.value = String(t.position)
+      this.progress(cursor)
+    }
     const readout = this.renderRoot.querySelector('output')
     const pad = (n: number) => String(n).padStart(2, '0')
     const step = t.step - 1
@@ -437,6 +421,9 @@ export class MusicToolbar extends ClockPanel {
         '  ' +
         t.position.toFixed(2) +
         's'
+  }
+  private progress(cursor: HTMLInputElement) {
+    cursor.style.setProperty('--played', (100 * cursor.valueAsNumber) / (Number(cursor.max) || 1) + '%')
   }
   private async bounce() {
     this.busy = true
@@ -460,33 +447,29 @@ export class MusicToolbar extends ClockPanel {
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
    <section role="toolbar" aria-label="Transport">
    <div class="keys">
-     <button aria-label="Rewind" title="Return to the first step" @click=${() => t.seek(0)}>│◀</button>
-     <button class="play" aria-label=${playing ? 'Pause mix' : 'Play mix'} title="Play / pause · Space" @click=${t.togglePlayback}>${playing ? 'Ⅱ' : '▶'}</button>
-     <button aria-label="Stop mix" title="Stop and rewind · S" @click=${t.stop}>■</button>
+     <button aria-label="Rewind" title="Return to the first step" @click=${() => t.seek(0)}><svg viewBox="0 0 24 24"><path d="M4 4h2v16H4zm16 0v16L8 12z"/></svg></button>
+     <button class="play" aria-label=${playing ? 'Pause mix' : 'Play mix'} title="Play / pause · Space" @click=${t.togglePlayback}><svg viewBox="0 0 24 24"><path d=${playing ? 'M5 4h5v16H5zm9 0h5v16h-5z' : 'M6 3v18l15-9z'}/></svg></button>
+     <button aria-label="Stop mix" title="Stop and rewind · S" @click=${t.stop}><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
      <button aria-label="Loop" aria-pressed=${t.loop} title="Loop project" @click=${() => {
        t.loop = !t.loop
-     }}>↻</button>
+     }}><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 12V9q0-3 3-3h13l-3-3m0 6 3-3M21 12v3q0 3-3 3H5l3 3m0-6-3 3"/></svg></button>
    </div>
-   <output aria-label="Bar, beat, sixteenth and elapsed seconds" aria-live="off"></output>
-   <input type="range" aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
+   <div class="position" ?data-playing=${playing}>
+     <span>${playing ? 'Playing' : t.position ? 'Paused' : 'Stopped'}</span>
+     <output aria-label="Bar, beat, sixteenth and elapsed seconds" aria-live="off"></output>
+   </div>
+   <input class="seek" type="range" @input=${(e: Event) => this.progress(e.currentTarget as HTMLInputElement)} aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
      e: Event,
    ) => {
      const v = e.currentTarget as HTMLInputElement
      t.seek(v.valueAsNumber)
    }}>
    <div class="fields">
-     ${numberField('BPM', s.tempo, 30, 300, 'Song tempo in beats per minute', n => s.clock(n), true)}
-     ${numberField('Swing', t.project.settings.audioSwing, 0, 50, 'Sixteenth-note swing in percent', n => t.project.tune({ audioSwing: n }), true)}
-     ${numberField('Root Hz', t.project.settings.audioRoot, 55, 330, 'Root frequency in hertz', n => t.project.tune({ audioRoot: n }), true)}
-     ${numberField(
-       'Concert A',
-       t.project.receiver.tuning,
-       lowestA,
-       highestA,
-       'Reference pitch for A4 in hertz',
-       hz => t.project.receiver.tuneA(hz),
-     )}
-     ${numberField('Vol', t.project.settings.audioLevel, 0, 100, 'Master volume in percent', n => t.project.tune({ audioLevel: n }), true)}
+     ${this.dial('BPM', s.tempo, 30, 300, 'BPM', n => s.clock(n))}
+     ${this.dial('Swing', t.project.settings.audioSwing, 0, 50, '%', n => t.project.tune({ audioSwing: n }))}
+     ${this.dial('Root Hz', t.project.settings.audioRoot, 55, 330, 'Hz', n => t.project.tune({ audioRoot: n }))}
+     ${this.dial('Concert A', t.project.receiver.tuning, lowestA, highestA, 'Hz', n => t.project.receiver.tuneA(n), 0.1)}
+     ${this.dial('Vol', t.project.settings.audioLevel, 0, 100, '%', n => t.project.tune({ audioLevel: n }))}
    </div>
    <button class="export" ?disabled=${this.busy} @click=${this.bounce}>${this.busy ? 'Rendering…' : 'Export WAV'}</button>
    </section>`

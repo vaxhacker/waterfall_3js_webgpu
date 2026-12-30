@@ -16,7 +16,7 @@ export async function millraceChecks(page) {
     assert.equal(await toolbar.count(), 1)
   }
   const source = field('Pattern source')
-  const select = channel => mixer.getByRole('button', { name: 'Select MIDI channel ' + channel, exact: true }).click()
+  const select = channel => mixer.getByLabel('Show MIDI channel',{exact:true}).selectOption(String(channel))
   await mixer.waitFor()
   await toolbar.waitFor()
   const apps = page.locator('instrument-menu')

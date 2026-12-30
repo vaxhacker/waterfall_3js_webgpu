@@ -400,3 +400,9 @@ button:enabled:hover { border-color: var(--aqua); }
 @container (width < 350px) {
   .actions:has(.banks) { flex-wrap: wrap; }
 }
+.strip-count{display:flex;gap:5px;align-items:center;color:#d6edf1;white-space:nowrap;font:600 12px monospace}
+.strip-count button,.strip-count select{min-height:34px;border:1px solid #4f6c76;background:#10212a;border-radius:6px;color:#a3f6de;padding:3px 8px;font:700 13px system-ui}
+.strip-count button{font-size:19px;min-width:35px;line-height:1}
+.strip-count button:disabled{opacity:.45;cursor:default}
+.strip-count button:enabled:hover{background:#25505a}
+.choices:has(.strip-count){display:flex;align-items:center;flex-wrap:wrap}

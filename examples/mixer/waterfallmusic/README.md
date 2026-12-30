@@ -18,7 +18,7 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. Open **Apps → MIDI Mixer**. Select channel 1 and choose **WF-33** under **Instrument**. Leave **Audio To** on the matching audio strip. All 16 MIDI strips start empty.
+1. Open **Apps → MIDI Mixer**. Press **+** for the first empty channel or choose **01** in **CH**. Pick **WF-33** under **Instrument** and leave **Audio To** on the matching audio strip.
 2. Open **PX-24XXL**, select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. Return to **MIDI Mixer**, make sure **Loop** is on and press Play. With the mixer in front, press Space to pause or resume. S stops and rewinds. Closing the mixer leaves playback running. Reopen it to seek, adjust BPM or stop.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
@@ -149,7 +149,21 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 - Hold the spans to protect through variations and dial edits. Vary regenerates the unlocked parts under the same chords. New end also changes the last chord and leaves the rest untouched. Release all restores the current dial settings across the loop. Resizing the host loop redistributes the spans.
 - Store B copies take A. Edit A and press Go to B to compare. Go to A brings back your changes. Store replaces the other take. Undo reverses one edit on the current side, including a patch change or Reset. Consecutive adjustments to the same dial count as one edit. Exchanging takes clears Undo. Songs save both takes and the selected side.
 
+## Strips, Explorer and History
+
+Both mixers show channels in use and empty ones you create. **+** reveals the first free channel and **CH** jumps to a particular number. **−** removes an empty strip. Clear its name, connections, devices and changed settings first. The remaining channels keep their original numbers. Master and the two returns stay visible.
+
+A MIDI strip follows its channel through the whole chain. Its title shows the active PX generator, the first instrument or generator in the rack, or the attached receiver. A generator can still use **MIDI From**. The same strip controls monitoring, arming and the destination. Use **‹** and **›** on a rack device to cycle within its family. A round trip keeps the previous patch. Receiver arrows skip instruments assigned to other channels.
+
+Drag a transport dial or focus it and use the arrow keys. Hold Shift while dragging for fine control. The timeline seeks within the song. MIDI Mixer owns the only transport.
+
+Open **Explorer** from Apps to find a channel, device or control. Select a result to edit it. **History** keeps alternate versions when you undo and then make another edit. Select an earlier step to revisit a branch. Use Ctrl or Command with Z to undo and add Shift to redo. History keeps up to 256 edits per session, fewer for large songs.
+
+The full page saves the current song, selected MIDI channel and created strips in this browser after edits. If the latest copy is damaged it tries the preceding save. The desktop starts stopped. Browser storage can be unavailable, full or cleared, so keep important work with **Save song**. Recovery excludes undo branches, raw audio buffers and hardware permissions. Embedded desks and hosts given a project own their own state.
+
 ## Choose a device
+
+Choose **Add Device** on the selected channel or **Add Effect** in Audio Mixer. Browse families, search a name or preset, or filter by tag. Selecting a row previews it. Use the **+** button inside the browser to commit the choice. Escape cancels. Use **Save preset** to store a named patch for that model in this browser. Insert presets carry the effect controls between strips without moving the fader or routing.
 
 WaterfallMusic has three places to build a part. These collections belong to Music and do not change WaterfallSim settings.
 

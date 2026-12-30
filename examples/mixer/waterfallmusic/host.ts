@@ -61,7 +61,16 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   }
   let studio: WaterfallMusic
   try {
-    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page, clearPrint)
+    studio = createWorkstation(
+      shell,
+      clips,
+      deliver,
+      deskProject,
+      options.pictures,
+      page,
+      clearPrint,
+      page && !project,
+    )
   } catch (error) {
     clips.close()
     throw error

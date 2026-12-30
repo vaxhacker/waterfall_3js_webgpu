@@ -44,6 +44,7 @@ export async function musicPanelChecks(page) {
 export async function wavePanelChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   const choose = async n => {
+    await mixer.getByLabel('Show MIDI channel',{exact:true}).selectOption(String(n))
     await mixer.getByRole('button', {name: 'Select MIDI channel ' + n, exact:true}).click()
     const strip = mixer.getByLabel('MIDI channel ' + n + ' Instrument', {exact:true})
     await strip.selectOption('device:onewave')
@@ -87,6 +88,7 @@ export async function wavePanelChecks(page) {
 // A modulation trigger listens without taking the channel's audio destination.
 async function triggerChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
+  for (const n of ['3','4']) await mixer.getByLabel('Show MIDI channel',{exact:true}).selectOption(n)
   const choose = n => mixer.getByLabel('MIDI channel ' + n + ' Instrument', {exact:true}).selectOption('trigger:cascade8')
   const before = await page.evaluate(() => window.waterfallMusic.project.constellation)
   const read = () => page.evaluate(() => {
@@ -105,6 +107,7 @@ async function triggerChecks(page) {
 
 async function abyssalChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
+  await mixer.getByLabel('Show MIDI channel',{exact:true}).selectOption('3')
   await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
   const strip = mixer.getByLabel('MIDI channel 3 Instrument', {exact:true})
   await strip.selectOption('device:abyssal')
@@ -125,6 +128,7 @@ async function abyssalChecks(page) {
 
 async function illustratedRigChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
+  await mixer.getByLabel('Show MIDI channel',{exact:true}).selectOption('3')
   await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
   for (const [id, name] of [['pedal','Pedal'], ['amp','Amp'], ['cabinet','Cabinet']]) {
     await page.evaluate(id => window.waterfallMusic.sequence.editChain(3, {add:id}), id)

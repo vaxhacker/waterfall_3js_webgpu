@@ -23,7 +23,7 @@ import { effectNames } from '@waterfallsim/studio/ui/rack-add'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
 import { spotlight } from '@waterfallsim/studio/ui/setting-spotlight'
 import { mixerAddress, type Editor } from '@waterfallsim/studio/ui/mixer-address'
-import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
+import { EffectRack, type EffectPicker } from '@waterfallsim/studio/ui/effect-rack'
 import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { isOutputStage, outputStages } from '@waterfallsim/studio/scene/master-output'
@@ -62,9 +62,15 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
+  declare effectPicker?: EffectPicker
   declare routedSources?: readonly Bus[]
   declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
+  /** An external desk may manage a sparse bank without renumbering buses. */
+  declare stripBank?: {
+    visible: readonly Bus[]
+    controls(track: TrackId, select: (id: TrackId) => void): TemplateResult
+  }
   declare audioStrips?: ReadonlyMap<Bus, AudioStripLabel & {
     io?: () => TemplateResult
     routing?: () => TemplateResult
@@ -87,7 +93,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptics: { attribute: false }, haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    channelNames: {attribute: false}, audioStrips: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
+    effectPicker: { attribute:false }, stripBank: {attribute: false}, channelNames: {attribute: false}, audioStrips: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -238,7 +244,10 @@ export class SoundMixer extends AudioPanel {
 
     if (this.haptics === false) this.haptic = false
     if (this.audioStrips) {
-      if (this.chooseInitial) {
+      if (this.stripBank && (this.chooseInitial || (this.track !== 'Master' && !isReturn(this.track) && !this.stripBank.visible.includes(this.track)))) {
+        this.chooseInitial = false
+        this.track = this.stripBank.visible[0] ?? 'Master'
+      } else if (this.chooseInitial) {
         this.chooseInitial = false
         this.track = sourceIds.find(id => this.audioStrips?.get(id)?.input) ?? sourceIds[0]!
       }
@@ -433,7 +442,7 @@ export class SoundMixer extends AudioPanel {
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
       <div class="choices">
-        ${this.audioStrips ? html`<strong>Audio Mixer</strong>` : html`<preset-picker instant compact .scene=${this.scene} subject="Sound" .bank=${appBanks.mixer} .settings=${this.base??s}></preset-picker>
+        ${this.audioStrips ? html`<strong>Audio Mixer</strong>${this.stripBank?.controls(this.track,id=>void this.show(id))}` : html`<preset-picker instant compact .scene=${this.scene} subject="Sound" .bank=${appBanks.mixer} .settings=${this.base??s}></preset-picker>
         <label class="source-filter" data-tip=${sourceHint}>Sources
           <select aria-label="Mixer sources" aria-description=${sourceHint}
             @change=${(e: Event) => { this.showAll = (e.currentTarget as HTMLSelectElement).value === 'All' }}>
@@ -529,7 +538,7 @@ export class SoundMixer extends AudioPanel {
   }
   protected override render(){
     this.presentControls(this.scene)
-    const sources = this.audioStrips || this.showAll ? sourceIds : this.activeSources
+    const sources = this.stripBank?.visible ?? (this.audioStrips || this.showAll ? sourceIds : this.activeSources)
     const empty = !this.audioStrips && !this.showAll && !this.activeSources.size
     return html`${this.header(empty)}
       <div class="console" @select-track=${(e:CustomEvent<TrackId>)=>this.show(e.detail)}

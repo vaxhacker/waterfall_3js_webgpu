@@ -9,7 +9,7 @@ import { millraceChecks } from './sdk-millrace-browser.mjs'
 import { routingChecks } from './sdk-routing-browser.mjs'
 import { timedCCChecks } from './sdk-cc-browser.mjs'
 import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
-import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
+import { midiEffectsChecks, channelChainChecks, workstationChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -508,7 +508,9 @@ export async function musicInstruments(page, mobile) {
   const midi=page.locator('midi-channel-mixer')
   await midi.waitFor()
   assert.equal(await midi.getByRole('slider',{name:'Data wheel'}).count(),0)
-  assert.equal(await midi.getByRole('meter').count(),16)
+  assert.equal(await midi.getByRole('meter').count(),0)
+  await midi.getByLabel('Show MIDI channel',{exact:true}).selectOption('16')
+  assert.equal(await midi.getByRole('meter').count(),1)
   const before=await page.evaluate(()=>window.waterfallMusic.mixer.tracks[0].state.level)
   await button('Select MIDI channel 16').click()
   await midi.getByRole('slider',{name:'MIDI channel 16 Pan'}).press('ArrowRight')
@@ -653,6 +655,7 @@ export async function channelTwoChecks(page,mobile) {
   const open=id=>page.evaluate(id=>window.waterfallMusic.desktop.open(id),id)
   const close=id=>page.evaluate(id=>window.waterfallMusic.desktop.close(id),id)
   const select=async n=>{
+    await mixer.getByLabel('Show MIDI channel',{exact:true}).selectOption(String(n))
     const channel=mixer.getByRole('button',{name:'Select MIDI channel '+n,exact:true})
     if(mobile)await channel.tap()
     else await channel.click()
@@ -714,6 +717,7 @@ export async function channelTwoChecks(page,mobile) {
 }
 
 export async function checkXXL(page, mobile) {
+  await page.locator('midi-channel-mixer').getByLabel('Show MIDI channel',{exact:true}).selectOption('1')
   await page.locator('midi-channel-mixer').getByLabel('MIDI channel 1 Instrument',{exact:true}).selectOption('Wf33')
   await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('midi-step-editor')
@@ -755,6 +759,7 @@ export async function checkXXL(page, mobile) {
   await tap('Follow')
   assert.equal(await field('Pitch step 2').inputValue(),'7')
   await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
+  await page.locator('midi-channel-mixer').getByLabel('Show MIDI channel',{exact:true}).selectOption('16')
   await page.getByRole('button',{name:'Select MIDI channel 16',exact:true}).click()
   await page.evaluate(()=>window.waterfallMusic.desktop.close('midi'))
   await face.getByText('MIDI CH 16',{exact:true}).waitFor()
@@ -1076,7 +1081,7 @@ async function musicControls(page, mobile) {
   assert.ok(snapshot.dials['@studio.audioEqLowCut'])
   assert.equal(snapshot.dials['@midi2.pan'].max, 127)
   const ids = [...Object.keys(snapshot.commands), ...Object.keys(snapshot.dials)]
-  assert.deepEqual(ids.filter(id => /^@track|^@open\.(?:clips|eq|history)$/.test(id)), [])
+  assert.deepEqual(ids.filter(id => /^@track|^@open\.(?:clips|eq)$/.test(id)), [])
   assert.equal(await level(), 100)
   const old = await page.evaluate(() => localStorage.getItem('waterfallsim.bindings.v2'))
   await button('+ Learn').click()
@@ -1182,6 +1187,10 @@ export async function checkStudioBrowser(folder) {
     page.on('pageerror', error => errors.push(error.message))
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'gpu', { value: undefined })
+      if (location.pathname.endsWith('/waterfallmusic.html')) {
+        localStorage.removeItem('waterfallmusic.recovery.v1')
+        localStorage.removeItem('waterfallmusic.recovery.v1.previous')
+      }
       window.cameraRequests = 0
       Object.defineProperty(navigator, 'mediaDevices', { value: {
         getUserMedia: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
@@ -1269,7 +1278,15 @@ export async function checkStudioBrowser(folder) {
       await musicPanelChecks(page)
       await open('waterfallmusic')
       await channelNameChecks(page)
+      await open('waterfallmusic')
       await stripRoutingChecks(page)
+      const recoveryPage = await browser.newPage({offline:true,viewport:page.viewportSize(),hasTouch:mobile})
+      try {
+        await recoveryPage.goto(page.url())
+        await workstationChecks(recoveryPage)
+      } finally {
+        await recoveryPage.close()
+      }
       await open('waterfallmusic')
       await musicAppearanceChecks(page)
       await open('waterfallmusic')
