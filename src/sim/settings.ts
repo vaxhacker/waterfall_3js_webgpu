@@ -629,6 +629,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    avenue: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
     px24: Pattern | null
     // An explicit stop of routed Falls. Older zero-based automation can still play.
     fallsOff: true | null
@@ -776,6 +777,7 @@ export const defaults: Settings = {
     audioSynthWave,
     ...spaceDefaults,
     ...videoDefaults,
+    avenue: null,
     px24: null,
     audioBeatDevil,
   }),

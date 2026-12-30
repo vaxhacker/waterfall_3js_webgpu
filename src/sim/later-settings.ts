@@ -86,6 +86,7 @@ export const laterDefaults = {
   floorErosion, seasonStrength, seasonLength, debrisRate,
   sunColumns: 0,
   ...videoDefaults,
+  avenue: null,
   px24: null,
   ...irDials.defaults,
   ...Object.fromEntries(Object.entries({ ...audioDefaults, ...insertDefaults }).filter(([k]) => hardwareField(k))),

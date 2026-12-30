@@ -240,6 +240,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
     'Switch between vertical forks, chained arcs, sheet glow, multi-contact strikes and cloud crawlers.',
   pattern: 'Apply a periodic deformation to the world. Increase deformation to see it.',
   ...oscillators,
+  avenue: 'Set the Waterfall Avenue mastering chain on a strip or the shared Master.',
   px24: 'Draw two looping patterns for sound, picture or both.',
   lfoClock: 'Playhead and envelope trigger times for the four oscillators.',
   hdr: 'Use extended display range on compatible hardware. PNG saves in standard range.',

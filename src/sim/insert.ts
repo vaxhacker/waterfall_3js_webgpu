@@ -1,3 +1,4 @@
+import { avenueInsert } from '@waterfallsim/studio/scene/avenue-insert'
 import { eqProbe, hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
@@ -145,9 +146,12 @@ function crossfade(from: AudioParam, to: AudioParam, start: number, end: number)
 const warmup = 0.038
 const transfer = 0.016
 export function createInsert(
-  id: TrackId, source: AudioNode, destination: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
-  library?: SpaceLibrary,
+  id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
+  library?: SpaceLibrary, sharedMaster = false,
 ) {
+  // The shared master sees the sum once. Per-deck master paths stay upstream.
+  const avenue = id !== 'Master' || sharedMaster ? avenueInsert(sink) : undefined
+  const destination = avenue?.input ?? sink
   const ctx = source.context
   const lead = glideLead(ctx)
   const keys = deviceKeys(id)
@@ -401,9 +405,11 @@ export function createInsert(
       for (const fade of fading) if (!fade.retime) fade.path.align(wait)
     },
     update(s: InsertFrame, wait?: number, open = true, parallel = false, area?: AreaResponse) {
+      avenue?.update(s.avenue?.[id]?.patch, open)
       render(s, effectOrder(s, id), wait, open, parallel, false, area)
     },
     updateMaster(s: InsertFrame, order: Order, handoff: Handoff = false, area?: AreaResponse, loudness?: number) {
+      avenue?.update(s.avenue?.Master?.patch)
       render(s, order, undefined, true, false, handoff, area, loudness)
     },
     get hasEQ() { return !!latestFlat || !!active?.eq },
@@ -420,12 +426,13 @@ export function createInsert(
     get rotor() { return active?.colors.find(stage => stage.name === 'ROT0R')?.unit },
     get flight() { return active?.colors.find(stage => stage.name === 'TURBULENCE')?.unit },
     get warmth() { return active?.warmth },
+    get avenue() { return avenue?.unit },
     get gate() { return active?.gate },
     get converter() { return active?.sampler?.readMeter() },
     get roomValves() { return active?.reverb?.valves },
     get seconds() { return active?.seconds ?? 0 },
     get ready() {
-      return Promise.all([...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.eq?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
+      return Promise.all([avenue?.unit?.ready, ...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.eq?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },
     pause() {
       active?.sampler?.unwatch()
@@ -436,6 +443,7 @@ export function createInsert(
       active?.vent?.silence()
       active?.warmth?.silence()
       active?.gate?.silence()
+      avenue?.unit?.silence()
       for (const b of active?.boards ?? []) b.pause()
       for (const stage of active?.colors ?? []) stage.unit.silence()
       for (const fade of fading) {
@@ -453,6 +461,7 @@ export function createInsert(
     close() {
       closed = true
       silence()
+      avenue?.close()
     },
   }
 }

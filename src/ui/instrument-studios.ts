@@ -1,3 +1,4 @@
+import '@waterfallsim/studio/ui/avenue'
 // Every instrument window's own editor. Together they are about a quarter of
 // the app, so instrument-view loads this file by itself, behind the opening.
 import '@waterfallsim/studio/ui/altar'

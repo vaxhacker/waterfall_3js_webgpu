@@ -2512,7 +2512,13 @@
     "./ui/world-view": "./ui/world-view.ts",
     "./ui/wrlds-settings": "./ui/wrlds-settings.ts",
     "./ui/wrlds-studio": "./ui/wrlds-studio.ts",
-    "./ui/zone-sends": "./ui/zone-sends.ts"
+    "./ui/zone-sends": "./ui/zone-sends.ts",
+    "./scene/avenue": "./sim/avenue.ts",
+    "./scene/avenue-insert": "./sim/avenue-insert.ts",
+    "./audio/avenue": "./audio/avenue.ts",
+    "./ui/avenue": "./ui/avenue.ts",
+    "./ui/avenue-panel": "./ui/avenue-panel.ts",
+    "./ui/avenue-bridge": "./ui/avenue-bridge.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",
