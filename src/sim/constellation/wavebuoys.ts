@@ -38,7 +38,7 @@ const dials: Dial[] = [
   { key: 'ripple', label: 'Ripple', min: 0, max: 100, step: 1, value: 32, unit: '%' },
   { key: 'swell', label: 'Swell', min: 0, max: 100, step: 1, value: 40, unit: '%' },
   { key: 'shape', label: 'Scan shape', min: 0, max: 3, step: 1, value: 0, choices: ['Sine', 'Triangle', 'Ramp', 'Square'] },
-  { key: 'scan', label: 'Scan cycle', min: 0, max: cycles.length - 1, step: 1, value: 16, choices: cycles },
+  { key: 'scan', label: 'Scan cycle', min: 0, max: cycles.length - 1, step: 1, value: 16, choices: cycles, hidden: true },
   { key: 'amount', label: 'Scan range', min: 0, max: 100, step: 1, value: 25, unit: '%' },
 ]
 const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
