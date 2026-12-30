@@ -1,0 +1,35 @@
+import { html, svg } from 'lit'
+import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
+import { defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+
+/** The host owns accessible numeric controls. Devices supply their own
+ * interactive instrument face and can use the same change callback. */
+export function devicePanel(d: Device, sequence: StepSequence, n: number, tick: number, patch: Patch) {
+  const change = (values: Patch) => sequence.editChain(n, { configure: d.id, patch: values })
+  const programs = d.presets.map(p => patchFor(d, p.patch))
+  const program = programs.findIndex(p => d.dials.every(f => p[f.key] === patch[f.key]))
+  const before = sequence.score(n, d.id)
+  return html`<div class="unit" data-model=${d.id} style=${'--light:' + d.accent + ';--surface:' + d.surface}>
+    <div class="identity"><div><small>WATERFALL · ${d.kind}</small><h3>${d.title}</h3></div>
+      <label>Program ${indexedSelect(
+        { label: d.title + ' program' },
+        ['Custom', ...d.presets.map(p => p.name)],
+        program + 1,
+        i => {
+          if (i) change(programs[i - 1]!)
+        },
+      )}</label>
+      <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
+    </div>
+    <p>${d.help}</p>
+    <div class="art">${d.face({ ...before, html, svg, patch, tick, change })}</div>
+    <div class="deviceControls">${d.dials.map(field => {
+      const value = patch[field.key]!
+      const name = d.title + ' ' + field.label
+      return html`<label title=${name}>${field.label}
+      ${field.choices ? indexedSelect({ label: name }, field.choices, value, v => change({ [field.key]: v })) : html`<output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: v => change({ [field.key]: v }) })}`}</label>`
+    })}</div>
+  </div>`
+}

@@ -1,3 +1,6 @@
+import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
+import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
+import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
@@ -82,8 +85,17 @@ export class MidiChannelMixer extends SequencePanel {
     }
     if (changed.has('input') || changed.has('sequence')) this.watch()
   }
+  private lastFrame = 0
   private readonly meters = () => {
     if (!this.levels || !this.offsetWidth) return
+    if (
+      this.transport?.playing &&
+      this.renderRoot.querySelector('.unit') &&
+      performance.now() - this.lastFrame > 110
+    ) {
+      this.lastFrame = performance.now()
+      this.requestUpdate()
+    }
     const values = this.levels.read(this.transport?.playing ? this.transport.position : undefined)
     this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach((row, i) => {
       const { input, output, active } = values[i]!
@@ -192,9 +204,15 @@ export class MidiChannelMixer extends SequencePanel {
   private rack(n: number) {
     const chain = this.sequence.chain(n)
     const order = chain.order
-    const available = devices
+    const available = [...devices, ...deviceBank.keys()]
       .filter(id => !order.includes(id))
-      .map(id => ({ id, label: midiDevices[id].name }))
+      .map(id => {
+        const d = deviceBank.get(id)
+        return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'MIDI' }
+      })
+    const tick = this.transport
+      ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
+      : 0
     const project = this.transport?.project
     const receivers = project
       ? [
@@ -222,7 +240,8 @@ export class MidiChannelMixer extends SequencePanel {
               order,
               id => n + id,
               (id, index) => {
-                const spec = midiDevices[id]
+                const plugin = deviceBank.get(id)
+                const spec = isBasic(id) ? midiDevices[id] : { name: plugin!.title, fields: [] }
                 const off = chain.bypassed.includes(id)
                 return html`<rack-device role="region" data-device=${id} aria-label=${name(n) + ' · ' + spec.name}
           .heading=${spec.name} .number=${index + 1} .offset=${index} .length=${order.length} .folded=${this.folded.has(n + id)}
@@ -236,7 +255,7 @@ export class MidiChannelMixer extends SequencePanel {
           <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
           <div class="face" ?data-off=${off}>
           ${toggleButton({ text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off }, () => this.sequence.editChain(n, { bypass: id, off: !off }))}
-          ${spec.fields.map(field => this.control(n, chain, field))}
+          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin)) : spec.fields.map(field => this.control(n, chain, field))}
           </div>
         </rack-device>`
               },

@@ -1,3 +1,4 @@
+import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
@@ -25,13 +26,16 @@ function clips(
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderParts(song: MusicProject, sources = song) {
-  return {
-    song,
-    samplerChannel: sources.sampler.routing.channel,
-    Wf33: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
-    Grains: sources.sampler.render(song.sequence),
-    score: song.sequence,
-  }
+  const rendered: RenderedPart[] = [
+    {
+      source: 'Wf33',
+      channel: song.receiver.channel,
+      buffer: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
+    },
+  ]
+  const sampler = sources.sampler.render(song.sequence)
+  if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
+  return { song, score: song.sequence, voices: renderDevices(song, sources, rendered) }
 }
 function startParts(
   mix: PatchBay,
@@ -63,14 +67,11 @@ function startParts(
     active.length = 0
   }
   try {
-    for (const id of ['Wf33', 'Grains'] as const) {
-      const buffer = parts[id]
-      if (!buffer) continue
+    for (const { source: id, channel, buffer } of parts.voices) {
       const voice = ctx.createBufferSource()
       voice.buffer = buffer
       voice.loop = true
       voice.loopEnd = parts.score.seconds
-      const channel = id === 'Wf33' ? parts.song.receiver.channel : parts.samplerChannel
       const target = input(mix, parts.song.destination(channel, id))
       voice.connect(target)
       routes.set(voice, { source: id, channel, target })

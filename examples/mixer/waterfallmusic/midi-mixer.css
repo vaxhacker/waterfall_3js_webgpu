@@ -487,3 +487,87 @@ rack-device {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
+.unit {
+  border: 1px solid color-mix(in srgb, var(--light) 38%, var(--surface));
+  border-radius: 8px;
+  padding: clamp(8px, 1.4cqi, 17px);
+  color: #fbfcff;
+  background: var(--surface);
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
+  color-scheme: dark;
+}
+.unit .identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.unit .identity > div {
+  margin-right: auto;
+}
+.unit .identity small {
+  font: 600 10px monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--light);
+}
+.unit .identity h3 {
+  margin: 0;
+  font: 700 clamp(20px, 3.1cqi, 31px) / 1.16 system-ui;
+  letter-spacing: -0.04em;
+}
+.unit p {
+  font-size: 13px;
+  color: #e6e8eb;
+  max-width: 85ch;
+}
+.unit .identity select,
+.unit .identity button,
+.deviceControls select {
+  background: #122027;
+  color: #fff;
+  border-color: color-mix(in srgb, var(--light) 43%, transparent);
+  max-width: 100%;
+  min-height: 33px;
+}
+.unit .art {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deviceControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.deviceControls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 10px;
+  font: 600 12px system-ui;
+  border-radius: 5px;
+  background: #ffffff0c;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.deviceControls input,
+.deviceControls select {
+  grid-column: 1 / -1;
+  accent-color: var(--light);
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+  min-height: 28px;
+}
+.deviceControls output {
+  font: 12px monospace;
+  color: var(--light);
+}
+.face[data-off] .unit {
+  border-style: dashed;
+}

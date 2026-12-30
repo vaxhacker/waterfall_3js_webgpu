@@ -19,7 +19,9 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
   for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
-  assert.equal(Object.keys(result.metafile.inputs).length,3)
+  for (const path of Object.keys(result.metafile.inputs)) {
+    assert.ok(path==='<stdin>' || /^examples\/mixer\/waterfallmusic\/(sequence|midi-effects|devices\/[a-z0-9-]+)\.ts$/.test(path),path)
+  }
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
   assert.deepEqual(notes(new StepSequence()),[])
 })

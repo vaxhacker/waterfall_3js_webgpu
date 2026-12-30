@@ -6,6 +6,18 @@ export * from '@waterfallmusic/sdk/transport'
 export * from '@waterfallmusic/sdk/ui'
 export * from '@waterfallmusic/sdk/monitor'
 export * from '@waterfallmusic/sdk/editors'
+export type {
+  Device,
+  AudioFrame,
+  Score,
+  Hit,
+  Face,
+  Dial,
+  Patch,
+  Source,
+  Control,
+} from '@waterfallmusic/sdk/devices/types'
+export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
 export * from '@waterfallmusic/sdk/midi-meter'
 export * from '@waterfallmusic/sdk/midi-mixer'
 export * from '@waterfallmusic/sdk/midi-output'

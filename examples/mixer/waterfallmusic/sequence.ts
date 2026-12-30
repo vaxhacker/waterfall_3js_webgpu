@@ -1,3 +1,5 @@
+import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
+import { isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   applyMidiEffects,
   editMidiChain,
@@ -222,6 +224,25 @@ export class StepSequence extends EventTarget {
   protected onset(_track: number, step: number) {
     return step
   }
+  score(n: number, before?: string): Score {
+    const channel = address(n)
+    const down = new Map<number, Hit>()
+    const notes: Hit[] = []
+    for (const { seconds, voice, bytes } of this.messages('input')) {
+      if (voice === undefined || (bytes[0] & 15) !== channel) continue
+      const at = (seconds * this.tempo) / 15
+      if (bytes[0] >> 4 === 9) down.set(voice, { at, length: 0, note: bytes[1], velocity: bytes[2]! })
+      else {
+        const hit = down.get(voice)
+        if (hit) notes.push({ ...hit, length: at - hit.at })
+      }
+    }
+    return processChain(
+      this.chains[channel]!,
+      { notes, length: this.length, tempo: this.tempo, channel: n, controls: [] },
+      before,
+    )
+  }
   /** MIDI 1.0 wire channels are zero based. FX run before tracks join the channel.
    * Insertion order sends setup before notes and releases before retriggers. */
   messages(stage: 'input' | 'output' = 'output') {
@@ -233,7 +254,10 @@ export class StepSequence extends EventTarget {
       const channel = n - 1
       const part = this.channel(n)
       if (!input && (part.mute || (solo && !part.solo))) continue
-      const process = midiProcessor(this.chains[n - 1]!, this.seconds)
+      const chain = this.chains[n - 1]!
+      const grouped = !input && chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
+      const sourceNotes: Hit[] = []
+      const process = midiProcessor(chain, this.seconds)
       const status = 0xb0 | channel
       events.push({ seconds: 0, bytes: [0xc0 | channel, part.program] })
       for (const key of midiFields) {
@@ -263,6 +287,16 @@ export class StepSequence extends EventTarget {
             },
             this.seconds,
           )
+          if (grouped) {
+            if (source)
+              sourceNotes.push({
+                at: source.start / tick,
+                length: (source.end - source.start) / tick,
+                note: source.note,
+                velocity: source.velocity,
+              })
+            continue
+          }
           const hit = input ? source : process(source)
           if (!hit) continue
           events.push(
@@ -271,6 +305,27 @@ export class StepSequence extends EventTarget {
           )
         }
       })
+      if (grouped) {
+        const result = processChain(chain, {
+          notes: sourceNotes,
+          length: this.length,
+          tempo: this.tempo,
+          channel: n,
+          controls: [],
+        })
+        result.notes.forEach((hit, i) => {
+          const voice = 1024 + 512 * channel + i
+          events.push(
+            { seconds: hit.at * tick, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
+            {
+              seconds: Math.min(this.seconds, (hit.at + hit.length) * tick),
+              voice,
+              bytes: [0x80 | channel, hit.note, 0],
+            },
+          )
+        })
+        for (const c of result.controls) events.push({ seconds: c.at * tick, bytes: [status, c.cc, c.value] })
+      }
     }
     const rank = (e: MidiEvent) => (e.voice === undefined ? 0 : e.bytes[0] >> 4 === 8 ? 1 : 2)
     return events.sort((a, b) => a.seconds - b.seconds || rank(a) - rank(b))
