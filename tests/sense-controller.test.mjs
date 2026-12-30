@@ -279,6 +279,35 @@ test('optional speaker output uses the current audio context and never asks for 
   assert.deepEqual(ids, ['pad','','usb'])
 })
 
+test('speaker fallback requires one unambiguous controller and never probes a microphone', async t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const calls = []
+  const devices = {
+    async getUserMedia() { calls.push('microphone') },
+    async enumerateDevices() { calls.push('enumerate'); return available },
+  }
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: devices } })
+  t.after(() => prior ? Object.defineProperty(globalThis, 'navigator', prior) : Reflect.deleteProperty(globalThis, 'navigator'))
+  const ctx = { state: 'running', async setSinkId(id) { calls.push(['switch', id]) } }
+  const speaker = deviceId => ({ kind: 'audiooutput', label: 'DualSense', deviceId })
+  const available = [
+    ...['default', 'communications', ''].map(speaker),
+    { ...speaker('input'), kind: 'audioinput' },
+    { ...speaker('desk'), label: 'Desktop speakers' },
+  ]
+  await choosePlayback({ ...ctx, state: 'closed' }, false)
+  await choosePlayback({ state: 'running' }, false)
+  assert.deepEqual(calls, [])
+  await choosePlayback(ctx, false)
+  available.push(speaker('one'), speaker('two'))
+  await choosePlayback(ctx, false)
+  assert.deepEqual(calls.splice(0), ['enumerate', 'enumerate'])
+  available.pop()
+  await choosePlayback(ctx, false)
+  await choosePlayback(ctx, true)
+  assert.deepEqual(calls, ['enumerate', ['switch', 'one'], ['switch', '']])
+})
+
 test('controller dials mix SC and each oscillator on the real feedback path without audio', () => {
   for (const [i, name] of [...'ABCD'].entries()) {
     const { lab, d, frame, outputs } = setup()

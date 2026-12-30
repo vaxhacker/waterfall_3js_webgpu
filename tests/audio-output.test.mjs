@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { getEventListeners } from 'node:events'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import { deferred } from './deferred.mjs'
@@ -88,7 +89,7 @@ function world(rate = 48000) {
   const audio = new FallsAudio(), frame = paused => audio.update(1, 1, !!paused)
   const ctx = () => made.find(c => c.state !== 'closed')
   return {
-    audio, made, device, frame, ctx, doc, win,
+    audio, made, device, frame, ctx, doc, win, timers,
     async on() {
       await Promise.race([audio.toggle(), settle()])
       frame()
@@ -390,4 +391,46 @@ test('a device closed during startup leaves the switch ready for a fresh context
   await w.on()
   assert.notEqual(w.ctx(), ctx)
   assert.equal(w.audio.state, 'running')
+})
+
+test('pause, restart and device replacement keep only one playback watchdog attached', async () => {
+  const w = world(44100)
+  await w.on()
+  const first = w.ctx()
+  const watchers = ctx => [
+    w.timers.size,
+    getEventListeners(ctx, 'sinkchange').length,
+    getEventListeners(w.win, 'focus').length,
+    getEventListeners(w.doc, 'resume').length,
+  ]
+  for (let cycle = 0; cycle < 10; cycle++) {
+    w.frame()
+    assert.deepEqual(watchers(first), [1, 1, 1, 1])
+    w.frame(true)
+    assert.deepEqual(watchers(first), [0, 0, 0, 0])
+    w.frame()
+    w.audio.mute()
+    assert.deepEqual(watchers(first), [0, 0, 0, 0])
+    await w.on()
+    assert.equal(w.ctx(), first)
+  }
+
+  await first.close()
+  assert.deepEqual(watchers(first), [0, 0, 0, 0])
+  await w.audio.resume()
+  w.frame()
+  const next = w.ctx()
+  assert.notEqual(next, first)
+  assert.deepEqual(watchers(next), [1, 1, 1, 1])
+  await w.lose()
+  w.device.there = true
+  first.dispatchEvent(new Event('sinkchange'))
+  await settle()
+  assert.equal(next.state, 'suspended')
+  next.dispatchEvent(new Event('sinkchange'))
+  await settle()
+  assert.equal(next.state, 'running')
+  assert.equal(next.counts.resume, 2)
+  w.audio.close()
+  assert.deepEqual(watchers(next), [0, 0, 0, 0])
 })
