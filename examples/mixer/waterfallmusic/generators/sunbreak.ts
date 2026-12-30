@@ -575,8 +575,6 @@ function sunrise(state: Face, ed: Editor) {
   const now = context(p, layer, Math.floor(Math.max(tick, 0)))
   const indicator = now.pattern === pattern && tick >= 0 ? now.i : -1
   const { values, low, rows } = contour(p, ed, tick)
-  const horizontal = p.tool === 2 ? 'move the selection' : p.tool === 3 ? 'adjust duration' : 'select. Hold Shift to extend'
-  const vertical = ed.derived ? 'Pitch follows the source.' : 'Up and down change pitch.'
   return html`<div data-sunrise style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr));gap:5px">
     ${[0, 8, 16].filter(start => start < count).map(start => {
       const group = cells.slice(start, start + 8)
@@ -584,7 +582,8 @@ function sunrise(state: Face, ed: Editor) {
       const height = 150 / rows
       const y = (degree: number) => 150 - (degree - low + 0.5) * height
       return html`<div style="min-width:0;background:#0b202b;border:1px solid #6b9086;border-radius:6px;padding:3px">
-        <svg role="application" tabindex="0" aria-label=${`Step editor from ${start + 1}. Left and right ${horizontal}. ${vertical} Enter draws. Delete rests. Selected ${first + 1} through ${last + 1}.`}
+        <svg role="application" tabindex="0" aria-label=${`Steps ${start + 1}–${start + group.length}, selected ${first + 1}–${last + 1}`}
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter Delete"
           viewBox="0 0 400 150" preserveAspectRatio="none" data-start=${start}
           style="border-radius:4px;touch-action:none;display:block;cursor:crosshair;width:100%;height:clamp(125px,24cqi,155px);background:linear-gradient(#333050,#b5505e 56%,#f59969 79%,#202f43 80%);user-select:none"
           @keydown=${(e: KeyboardEvent) => keyboard(state, ed, e)}
@@ -708,8 +707,7 @@ function controls(state: Face, ed: Editor) {
     ${mode === 7 ? choice('wave', 'Curve', waves) : null}
   </div>
   ${link && (invalidTargets.includes(target) || !p['on' + target]) ?
-    html`<span style="color:${gold}">Choose an enabled note layer to ${mode === 5 ? 'follow' : 'modulate'}.</span>` : null}
-  <span>Euclidean pulses spread over each loop. Rotation shifts the starts. A forced note or rest wins.</span>`
+    html`<span style="color:${gold}">Layer ${target + 1} · ${invalidTargets.includes(target) ? 'Incompatible' : 'Muted'}</span>` : null}`
   const chainPanel = () => html`<div style=${panel}>
     ${layers.map(i => {
       const n = p['steps' + i]!
@@ -725,7 +723,7 @@ function controls(state: Face, ed: Editor) {
         </div>
       </div>`
     })}
-    <span>Switch at each layer boundary. All chains restart at the host loop of ${length} steps.</span>
+    <span>Loop · ${length} steps</span>
   </div>`
   const livePanel = () => html`<div style=${row}>
     <button type="button" style=${toggleStyle(!!p.perform, gold)} aria-pressed=${!!p.perform}
@@ -733,7 +731,7 @@ function controls(state: Face, ed: Editor) {
     <span>Mix ${p.perform}%</span>
     ${choose('Automate', envelopes, p.lane!, lane => change({ lane }))}
   </div>
-  <span>Each slider sets a percentage of the selected control for one eighth of the loop.</span>
+  <span>${envelopes[p.lane!]} (%) · ⅛ loop</span>
   <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px">
     ${steps.slice(0, 8).map(i => {
       const key = pointKey(p.lane!, i)
@@ -818,9 +816,7 @@ function face(state: Face) {
         @click=${() => change(undoEdit(p))}>${p.history === 2 ? 'Redo' : 'Undo'}</button>
     </div>
     ${tab('tool', mode >= 6 ? tools.slice(0, 3) : tools)}
-    <span style="color:#d7e4da">${derived ? 'Pitch follows the linked layer or curve. Edit timing here.' :
-      ['Drag to select. Tap numbered lamps to pin steps.', 'Draw across the sky to set notes. Pins protect against rerolls.',
-        'Drag the selection to move it. Destinations are replaced.', 'Drag from an onset to its last step. Ratchets divide one step.'][p.tool!]}</span>
+    ${derived ? html`<span style="color:#d7e4da">Pitch · ${counter ? 'Linked layer' : 'Curve'}</span>` : null}
     ${tab('page', pages)}
     ${controls(state, ed)}
   </div>`

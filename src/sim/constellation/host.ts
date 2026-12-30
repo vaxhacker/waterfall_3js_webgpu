@@ -2,6 +2,7 @@ import {
   devices,
   ids,
   routed,
+  rhythms,
   type Id,
   type Rack,
   type Slot,
@@ -11,7 +12,13 @@ import type { Processor } from '@waterfallsim/studio/scene/constellation/types'
 /** Voices feed the Synth strip. Parallel wet returns use Grains, which
  * deliberately cannot be selected as a source. No tap points at Master. */
 export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] | 'Grains', AudioNode>) {
-  type Voice = { output: GainNode; unit: Processor; source: Slot['source'] }
+  type Voice = {
+    connected: boolean
+    envelope: GainNode
+    output: GainNode
+    unit: Processor
+    source: Slot['source']
+  }
   const live = new Map<Id, Voice>()
   const taps = new Map<Id, { node: AnalyserNode; source: Slot['source'] }>()
   const windows = new Map<Id, Float32Array<ArrayBuffer>>()
@@ -39,7 +46,8 @@ export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] 
   let rack: Rack | null = null
   function release(id: Id, voice: Voice) {
     live.delete(id)
-    if (voice.unit.input) strips[voice.source].disconnect(voice.unit.input)
+    if (voice.connected && voice.unit.input) strips[voice.source].disconnect(voice.unit.input)
+    voice.envelope.disconnect()
     voice.output.disconnect()
     voice.unit.close()
   }
@@ -58,18 +66,29 @@ export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] 
       if (!voice) {
         const output = ctx.createGain()
         output.gain.value = 0
-        const unit = spec.create(ctx, output)
+        const envelope = ctx.createGain()
+        envelope.connect(output)
+        const unit = spec.create(ctx, envelope)
         // A sampling instrument can listen to Falls without feeding Synth back into itself.
         const source = spec.kind === 'effect' ? slot.source : 'Falls'
-        if (unit.input) strips[source].connect(unit.input)
+        const connected = !!unit.input && (spec.capture?.(slot.patch) ?? true)
+        if (connected && unit.input) strips[source].connect(unit.input)
         output.connect(spec.kind === 'effect' ? strips.Grains : strips.Synth)
-        voice = { output, unit, source }
+        voice = { connected, envelope, output, unit, source }
         live.set(id, voice)
       }
       if (spec.kind === 'effect' && voice.source !== slot.source && voice.unit.input) {
         strips[voice.source].disconnect(voice.unit.input)
         strips[slot.source].connect(voice.unit.input)
         voice.source = slot.source
+      }
+      if (spec.capture && voice.unit.input) {
+        const armed = spec.capture(slot.patch)
+        if (armed !== voice.connected) {
+          if (armed) strips[voice.source].connect(voice.unit.input)
+          else strips[voice.source].disconnect(voice.unit.input)
+          voice.connected = armed
+        }
       }
       const gain = voice.output.gain
       gain.setTargetAtTime(slot.level / 100, ctx.currentTime, 0.012)
@@ -83,7 +102,15 @@ export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] 
       const patches = routed(rack, step, windows)
       for (const [id, v] of live) {
         const s = rack[id]
-        if (s?.on) v.unit.pulse(patches[id] ?? s.patch, { step, time, seconds, root })
+        if (s?.on) {
+          const pattern = rhythms[s.rhythm ?? 0]!
+          v.envelope.gain.setTargetAtTime(
+            Number(pattern.line[((step % 16) + 16) % 16]) / 9,
+            time,
+            Math.min(0.008, seconds / 8),
+          )
+          v.unit.pulse(patches[id] ?? s.patch, { step, time, seconds, root })
+        }
       }
     },
     stop() {

@@ -223,7 +223,7 @@ function aquarium({ html, svg, notes, length, tick, patch: p }: Face) {
   const head = x(Math.max(tick, 0) % length)
   const water = 14 + Math.sin(head / 10) * 1.8
   const fishScale = Math.min(1.15, Math.max(0.45, 25 / Math.max(1, notes.length)))
-  return html`<svg role="img" aria-label=${notes.length + ' notes by pitch over ' + length + ' steps. White fish mark other pitches.'}
+  return html`<svg role="img" aria-label=${notes.length + ' notes by pitch over ' + length + ' steps'}
     viewBox="0 0 536 104" preserveAspectRatio="none" width="100%" height="104"
     style="display:block;height:clamp(74px,21cqi,121px);background:linear-gradient(#0d414a,#005b61 25%,#073235 86%,#052328);border-radius:7px;box-shadow:0 1px #679596">
     <path d="M0 16Q41 10 76 14T151 14T226 14T301 14T376 14T451 14T536 14V0H0Z" fill="#06292f"/>
@@ -305,7 +305,7 @@ function face(state: Face) {
     background:linear-gradient(145deg,#f6ff71,#ceec38 53%,#a0ca37);
     box-shadow:inset 0 2px 1px #ffffc7,inset 0 -3px #658c31;color:${ink}">
     ${title('BAIT SWITCHES', 'PITCH + WEIGHT')}
-    <div style="${grid};grid-template-columns:repeat(4,minmax(0,1fr))">
+    <div style="${grid};grid-template-columns:repeat(auto-fit,minmax(min(100%,max(52px,22%)),1fr))">
       ${lures.map(({ color }, i) => {
         const pitch = p['pitch' + i]!
         const on = !!p['on' + i]
@@ -326,7 +326,7 @@ function face(state: Face) {
       })}
     </div>
     ${title('RHYTHM', 'DIVISION + WEIGHT')}
-    <div style="${grid};grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div style="${grid};grid-template-columns:repeat(auto-fit,minmax(min(100%,max(70px,30%)),1fr))">
       ${divisions.map((_, i) => html`<div style="${grid};${well};${rim};padding:4px;gap:2px">
         <div style="${grid};grid-template-columns:1fr auto 1fr;color:#b6dbc9;font:bold 14px monospace;gap:2px;align-items:center">
           ${choice('top' + i, 'Rhythm ' + (i + 1) + ' numerator', 1, 8)}
@@ -345,20 +345,20 @@ function face(state: Face) {
         </span>
         ${p.recall
           ? html`<span style="line-height:30px;color:#ffbc88">Held · ${p.savedLength} steps</span>`
-          : html`<span style="width:clamp(74px,20cqi,107px)">${choice('span', 'Steps to catch from the start, up to loop length', 0, 24, n => (n ? n + (n === 1 ? ' step' : ' steps') : 'Loop'))}</span>`}
+          : html`<span style="width:clamp(74px,20cqi,107px)">${choice('span', 'Catch length in steps', 0, 24, n => (n ? n + (n === 1 ? ' step' : ' steps') : 'Loop'))}</span>`}
       </div>
       ${aquarium(state)}
       <div style="${grid};grid-template-columns:repeat(3,minmax(0,1fr))">
         <button type="button" style="${keycap};background:linear-gradient(#aeffe7,#63d7c4)"
-          title=${locked ? 'Mix a fresh cast with the catch at 50%' : 'Draw a fresh variation'}
+          title=${locked ? '50% new notes' : 'New variation'}
           @click=${() => change({ seed: nextCast(p), recall: locked ? 50 : p.recall! })}>
           ${locked ? 'Blend new' : 'Cast again'}</button>
         <button type="button" style="${keycap};background:linear-gradient(#ffb173,#ff8043)"
-          title=${p.recall ? 'Return to the fresh stream' : 'Freeze the current take at full memory'}
+          title=${p.recall ? 'Live notes' : 'Hold current take'}
           @click=${() => change(setRecall(p, length, p.recall ? 0 : 100))}>
           ${p.recall ? 'Release' : 'Catch'}</button>
         <button type="button" style="${keycap};background:${p.layer ? yellow : '#d6e5cf'}"
-          title="Stack a fresh cast over the catch" aria-pressed=${!!p.layer}
+          title="Layer live notes" aria-pressed=${!!p.layer}
           @click=${() => change(p.layer ? { layer: 0 } : { ...setRecall(p, length, 100), layer: 1 })}>
           ${p.layer ? 'Unstack' : 'Stack'}</button>
       </div>
@@ -371,15 +371,8 @@ function face(state: Face) {
         <output style="width:4ch;text-align:right">${p.recall}%</output>
       </label>
       <div style="text-align:center;color:#d8ebe4;font:12px/1.3 system-ui,sans-serif">
-        ${!notes.length
-          ? locked ? 'Silent catch. Release it to edit.' : 'No hits. Check weights, mute and delay.'
-          : locked
-          ? 'Catch locked. Lower Memory to hear edits.'
-          : p.layer
-            ? 'Fresh notes play over the catch.'
-            : p.recall
-              ? 'Each step draws from the catch or the fresh cast.'
-              : 'Catch the loop or select how many steps to keep.'}
+        ${!notes.length ? locked ? 'Silent catch' : 'No hits'
+          : locked ? 'Catch locked' : p.layer ? 'Live + catch' : p.recall ? 'Blended' : 'Live'}
       </div>
     </div>
   </div>`

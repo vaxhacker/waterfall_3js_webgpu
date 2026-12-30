@@ -37,6 +37,7 @@ export interface Generator {
   accent: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
+  advance?: (patch: Patch, tick: number) => Patch | undefined
   generate: (patch: Patch, length: number) => Hit[]
   face: (state: Face) => TemplateResult
 }
