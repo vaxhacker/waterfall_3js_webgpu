@@ -1,6 +1,8 @@
 // Exercise the installed Music processor and wire formats without a speaker,
 // a MIDI port or any recordings. Use --only ID to replay a single unit.
+// Pass --focused to run its device-specific interaction and boundary checks too.
 import assert from 'node:assert/strict'
+import {checkRack,deviceChecks} from '../music-devices/rack.mjs'
 import { mkdir,writeFile } from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {parseArgs} from 'node:util'
@@ -8,12 +10,13 @@ import {build} from 'esbuild'
 import {source,probes} from './probes.mjs'
 import {measure,validate,columns} from './response.mjs'
 
-const {values:{only,out,quick}}=parseArgs({options:{only:{type:'string'},out:{type:'string'},quick:{type:'boolean'}}})
+const {values:{only,out,quick,focused}}=parseArgs({options:{only:{type:'string'},out:{type:'string'},quick:{type:'boolean'},focused:{type:'boolean'}}})
 const bundle=await build({
   stdin:{contents:"export * from '@waterfallmusic/sdk/devices/bank';export {StepSequence} from '@waterfallmusic/sdk/sequence'",resolveDir:resolve('examples/mixer')},
   platform:'node',format:'esm',bundle:true,write:false,
 })
 const {deviceBank,defaultsFor,patchFor,processDevice,StepSequence}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+if(focused)checkRack(StepSequence)
 if(only&&!deviceBank.has(only))throw Error('Unknown device '+only)
 if(out)await mkdir(out,{recursive:true})
 let failures=0
@@ -106,6 +109,7 @@ function probeAudio(d,patch,probe,rate){
 }
 for(const d of deviceBank.values()){
   if(only&&only!==d.id)continue
+  if(focused)await deviceChecks[d.id]()
   const report={id:d.id,title:d.title,help:d.help,parameters:d.dials.map(f=>f.label),seed,kind:d.kind,controls:d.dials.length,errors:[],programs:[]}
   try{
     assert.ok(d.presets.length>=3)
