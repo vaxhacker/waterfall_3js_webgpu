@@ -51,6 +51,7 @@ import { device as hammerfelt } from '@waterfallmusic/sdk/devices/hammerfelt'
 import { device as windsock } from '@waterfallmusic/sdk/devices/windsock'
 import { device as ribbonbend } from '@waterfallmusic/sdk/devices/ribbonbend'
 import { device as foamcurve } from '@waterfallmusic/sdk/devices/foamcurve'
+import { device as overtonemill } from '@waterfallmusic/sdk/devices/overtonemill'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -120,6 +121,7 @@ const installed: Device[] = [
   windsock,
   ribbonbend,
   foamcurve,
+  overtonemill,
   glassfin,
   rainweir,
   mossgrid,
