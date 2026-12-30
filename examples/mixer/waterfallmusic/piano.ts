@@ -1,12 +1,10 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { PianoController } from '@waterfallmusic/sdk/piano-controller'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 
 const shortcuts = 'AWSEDFTGYHUJK'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const nameOf = (n: number) => `${pitchNames[n % 12]}${Math.floor(n / 12) - 1}`
-const channels = channelNumbers.map(n => `CH ${String(n).padStart(2, '0')}`)
 const codeOf = (e: KeyboardEvent) => e.code || (e.key === ' ' ? 'Space' : e.key.toUpperCase())
 // Offset the accidentals slightly on either side of D, G and A as on a physical keybed.
 const offsets = [0, 0.89, 1, 2.11, 2, 3, 3.86, 4, 5, 5, 6.14, 6]
@@ -105,13 +103,6 @@ export class MusicPiano extends LitElement {
     this.leave()
     this.listening?.stop()
   }
-  private choose(channel: number) {
-    if (channel === this.channel) return
-    this.leave()
-    this.listening?.choose(channel)
-    this.refresh()
-    this.focus({ preventScroll: true })
-  }
   private octave(delta: number) {
     this.root = Math.max(0, Math.min(96, this.root + delta * 12))
     this.requestUpdate()
@@ -180,8 +171,7 @@ export class MusicPiano extends LitElement {
     const code = codeOf(e)
     if (e.key === 'Escape') {
       if (!e.repeat) this.panic()
-    } else if (target instanceof HTMLSelectElement) return
-    else if (target.dataset.note && (e.key === 'Enter' || code === 'Space')) {
+    } else if (target.dataset.note && (e.key === 'Enter' || code === 'Space')) {
       if (!e.repeat) this.play(code, Number(target.dataset.note))
     } else if (target.dataset.note && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       const n = Number(target.dataset.note) + (e.key === 'ArrowRight' ? 1 : -1)
@@ -263,7 +253,7 @@ export class MusicPiano extends LitElement {
       <header>
         <div class="mark" aria-hidden="true"><em>PIANO</em><small>MIDI</small></div>
         <div class="screen">
-          ${indexedSelect({ label: 'MIDI channel' }, channels, out.channel, n => this.choose(n), 1)}
+          <output aria-label="MIDI channel" title="Plays the strip selected in MIDI Mixer">CH ${String(out.channel).padStart(2, '0')}</output>
           <div class="destination" title=${out.destination}>${out.destination}</div>
           <div class="notes" title=${chord} ?data-playing=${pressed.size > 0}>
             <i></i>${chord || nameOf(this.root)}</div>
@@ -332,10 +322,10 @@ export class MusicPiano extends LitElement {
       border:1px solid #11181e;box-shadow:inset 0 1px #ffffff57,inset 0 -2px #0c141a8f;
       padding:10px;outline:0;border-radius:5px
     }
-    button,input,select{cursor:pointer;color:inherit;font:inherit;min-width:0;margin:0}
-    button,select{padding:0 3px}
+    button,input{cursor:pointer;color:inherit;font:inherit;min-width:0;margin:0}
+    button{padding:0 3px}
     button:disabled{cursor:default;opacity:.54}
-    .instrument:focus-visible, :is(button,input,select):focus-visible{outline:2px solid var(--lamp);outline-offset:-2px}
+    .instrument:focus-visible, :is(button,input):focus-visible{outline:2px solid var(--lamp);outline-offset:-2px}
     header{display:grid;grid-template-columns:80px minmax(0,1fr) minmax(94px,.45fr) 116px 84px 62px;gap:9px;align-items:center}
     .mark{display:grid;text-shadow:0 1px 1px #111c24}
     .mark em{font:italic 950 22px/1 system-ui;letter-spacing:-.06em;transform:skew(-6deg)}
@@ -347,7 +337,7 @@ export class MusicPiano extends LitElement {
       box-shadow:0 1px #a5b4c066,inset 0 2px 5px #030b0ee6;
       font:600 12px/1.2 var(--mono);color:var(--ice)
     }
-    select{grid-row:span 2;width:100%;height:34px;appearance:auto;color:var(--lamp);font-weight:700;
+    .screen output{grid-row:span 2;display:grid;place-items:center;height:34px;color:var(--lamp);font-weight:700;
       background:#182932;border-radius:2px;border:1px solid #456068}
     .destination,.notes{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .notes{font:600 11px/1.2 var(--mono);color:#a7bbbc}
@@ -360,7 +350,7 @@ export class MusicPiano extends LitElement {
       background:linear-gradient(#536374,#293444);box-shadow:inset 0 1px #e0ebff48,0 2px #172329,0 3px 3px #0004;
       font:700 11px/1.1 system-ui,sans-serif
     }
-    header button:hover:enabled,select:hover{filter:brightness(1.14)}
+    header button:hover:enabled{filter:brightness(1.14)}
     header button:active:enabled,header button[aria-pressed=true]{
       box-shadow:inset 0 2px 4px #020c10a6;transform:translateY(1px);background:#1c3b40;color:#abffeb
     }

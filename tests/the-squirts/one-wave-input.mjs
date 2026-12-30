@@ -5,9 +5,11 @@ import assert from 'node:assert/strict'
 export async function midiJourney(page) {
   const el = page.locator('one-wave-panel').first()
   const result = await el.evaluate(async panel => {
-    const root = panel.shadowRoot,
-      opt = root.querySelector('[aria-label="MIDI audition"]')
+    const root = panel.shadowRoot
     const input = panel.input
+    // Monitor belongs to the mixer strip, which hands the inputs over.
+    panel.input = undefined
+    await panel.updateComplete
     const packet = (...bytes) => input.enqueue(1, bytes)
     const outputs = []
     for (const op of ['down', 'up', 'expression', 'stop'])
@@ -26,7 +28,10 @@ export async function midiJourney(page) {
     const result = {}
     packet(144, 48, 111)
     result.unarmed = read()
-    opt.click()
+    result.controls = [...root.querySelectorAll('button,select')]
+      .map(el => el.getAttribute('aria-label') ?? '')
+      .filter(label => /midi/i.test(label))
+    panel.input = input
     await panel.updateComplete
     read()
     packet(145, 48, 111)
@@ -74,10 +79,9 @@ export async function midiJourney(page) {
     result.detach = read()
     panel.input = input
     await panel.updateComplete
-    result.armed = root.querySelector('[aria-label="MIDI audition"]').getAttribute('aria-pressed')
     return result
   })
-  for (const key of ['unarmed', 'otherChannel', 'foreignRelease', 'ignore120', 'ignore123'])
+  for (const key of ['unarmed', 'controls', 'otherChannel', 'foreignRelease', 'ignore120', 'ignore123'])
     assert.deepEqual(result[key], [], key)
   assert.deepEqual(result.held, [['down', 'midi:1:1:note48', 48, 111]])
   assert.deepEqual(result.released, [['up', 'midi:1:1:note48']])
@@ -94,6 +98,5 @@ export async function midiJourney(page) {
     ['up', 'KeyA'],
     ['up', 'midi:1:1:note36'],
   ])
-  assert.equal(result.armed, 'false')
   return result
 }

@@ -130,7 +130,6 @@ export const faceStyles = css`
  .ow-env-shape{gap:1px}
  .ow-env-slider input[type=range]{height:18px}
  .ow-mod{margin:0 0 7px;padding-top:6px;border:0}
- .connections .launch{color:#a9edff}
  footer{font:450 10px var(--mono);border-top:1px solid #536273;align-items:center;display:flex;gap:8px;justify-content:space-between;color:#bccbdd;flex-wrap:wrap;padding:5px 0;white-space:normal}
  .error{padding:7px;color:#ffb996}
  @media(max-width:590px){

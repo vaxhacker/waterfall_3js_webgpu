@@ -46,6 +46,7 @@ export class MidiChannelMixer extends SequencePanel {
   declare transport?: MusicTransport
   declare input?: MidiInputs
   private selected = 1
+  private readonly monitored = new Set<number>()
   private field: MidiDial = 'volume'
   private readonly rotary = new RotaryDrag()
   private readonly folded = new Set<string>()
@@ -77,6 +78,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.output?.addEventListener('change', this.refreshOutput)
     this.transport?.project.addEventListener('change', this.refreshOutput)
     this.watch()
+    this.announce()
     this.timer = window.setInterval(this.meters, 40)
   }
   override disconnectedCallback() {
@@ -140,7 +142,14 @@ export class MidiChannelMixer extends SequencePanel {
         [n - 1]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     this.selected = n
     this.field = field
+    this.announce()
     this.requestUpdate()
+  }
+  /** The keyboard follows the selected strip. */
+  private announce() {
+    this.dispatchEvent(
+      new CustomEvent('midi-strip', { bubbles: true, composed: true, detail: this.selected }),
+    )
   }
   private knob(n: number, k: MidiDial) {
     const [label, cc, reset] = midiDials[k]
@@ -243,6 +252,22 @@ export class MidiChannelMixer extends SequencePanel {
       : []
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
       <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span></h2>
+      ${
+        this.input && order.includes('onewave')
+          ? toggleButton(
+              {
+                text: 'Monitor',
+                label: 'Monitor ' + name(n),
+                hint: 'Hear an enabled MIDI controller through this strip',
+                pressed: this.monitored.has(n),
+              },
+              () => {
+                if (!this.monitored.delete(n)) this.monitored.add(n)
+                this.requestUpdate()
+              },
+            )
+          : nothing
+      }
       <rack-add .channel=${name(n)} .choices=${available}
         @add-effect=${(e: CustomEvent<MidiDevice>) => {
           const id = e.detail
@@ -276,7 +301,7 @@ export class MidiChannelMixer extends SequencePanel {
           <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
           <div class="face" ?data-off=${off}>
           ${toggleButton({ text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off }, () => this.sequence.editChain(n, { bypass: id, off: !off }))}
-          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, project?.receiver.tuning, this.input) : spec.fields.map(field => this.control(n, chain, field))}
+          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, project?.receiver.tuning, this.monitored.has(n) ? this.input : undefined) : spec.fields.map(field => this.control(n, chain, field))}
           </div>
         </rack-device>`
               },

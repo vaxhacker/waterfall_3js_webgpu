@@ -289,10 +289,7 @@ export function createWorkstation(
   const listen = <T>(name: string, fn: (value: T) => void) => {
     shell.addEventListener(name, e => fn((e as CustomEvent<T>).detail), { signal: scope.signal })
   }
-  listen<number>('open-midi-piano', channel => {
-    piano.choose(channel)
-    launch('piano')
-  })
+  listen<number>('midi-strip', channel => piano.choose(channel))
   let nextMeter = 0
   transport.addEventListener(
     'tick',

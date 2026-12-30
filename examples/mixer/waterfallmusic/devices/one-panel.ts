@@ -36,7 +36,6 @@ class OneWavePanel extends LitElement {
   private unsubscribe: (() => void) | undefined
   private scope = { zoom: 1, height: 1, channel: 0 }
   private routing = false
-  private audition = false
   private readonly rotary = new RotaryDrag()
   private readonly programs = new Programs(
     this,
@@ -64,7 +63,6 @@ class OneWavePanel extends LitElement {
     this.preview.expression(this.bend, this.wheel, this.pressure)
   }
   private readonly listen = (sample: ControlSample | undefined) => {
-    if (!this.audition) return
     if (!sample) {
       this.stop()
       return
@@ -139,7 +137,7 @@ class OneWavePanel extends LitElement {
     this.unsubscribe = undefined
     this.hardwareBend = this.wheel = 0
     this.bendKeys.clear()
-    this.pedal = this.audition = false
+    this.pedal = false
     this.sustained.clear()
     this.preview.close()
   }
@@ -157,10 +155,8 @@ class OneWavePanel extends LitElement {
       this.refresh()
     } else if (changed.has('concertA') || changed.has('tempo')) this.refresh()
     if (changed.has('input') || !this.unsubscribe) {
-      if (changed.has('input') && this.audition) {
-        this.stop()
-        this.audition = false
-      }
+      // The mixer strip decides whether hardware reaches this editor.
+      if (changed.has('input') && this.unsubscribe) this.stop()
       this.unsubscribe?.()
       this.unsubscribe = this.input?.monitor(this.listen)
     }
@@ -263,17 +259,6 @@ class OneWavePanel extends LitElement {
       <footer>${row?.credit ?? ''}${row?.pack === 'roland-juno106' ? ' · ©2012 Pacific Micro International Software' : ''} · Local library
       <span class="connections">
        ${this.canPlay ? nothing : html`<small role="status">Audition muted</small>`}
-       ${
-         this.input
-           ? html`<button aria-label="MIDI audition" title="Preview an enabled controller on this channel" aria-pressed=${this.audition}
-        @click=${() => {
-          this.stop()
-          this.audition = !this.audition
-          this.requestUpdate()
-        }}>MIDI audition</button>`
-           : nothing
-       }
-     <button class="launch" aria-label="Open MIDI Piano" @click=${() => this.dispatchEvent(new CustomEvent('open-midi-piano', { bubbles: true, composed: true, detail: this.channel }))}>MIDI Piano ↗</button>
       </span></footer>
      </main>
    </section>`
