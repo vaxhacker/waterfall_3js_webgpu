@@ -403,9 +403,15 @@ export class MusicProject extends EventTarget {
   readonly sequence = new Px24M(() => this.settings.audioSwing)
   readonly sampler = new MidiSampler(new SampleLibrary([]), 0)
   readonly receiver = new Wf33Receiver(this.sequence, 0)
-  readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id), undefined, undefined, {
-    haptics: false,
-  })
+  readonly audio: FallsAudio = new FallsAudio(
+    undefined,
+    id => this.chain.keyLevel(id),
+    undefined,
+    undefined,
+    {
+      haptics: false,
+    },
+  )
   readonly chain: Sidechain = new Sidechain(
     () => this.audio.keyTap,
     () => this.settings,
