@@ -23,6 +23,7 @@ import { device as chalkline } from '@waterfallmusic/sdk/devices/chalkline'
 import { device as cirrusbay } from '@waterfallmusic/sdk/devices/cirrusbay'
 import { device as brackish } from '@waterfallmusic/sdk/devices/brackish'
 import { device as orbitrain } from '@waterfallmusic/sdk/devices/orbitrain'
+import { device as turnstile } from '@waterfallmusic/sdk/devices/turnstile'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -64,6 +65,7 @@ const installed: Device[] = [
   cirrusbay,
   brackish,
   orbitrain,
+  turnstile,
   glassfin,
   rainweir,
   mossgrid,
