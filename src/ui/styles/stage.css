@@ -34,15 +34,18 @@ studio-glass[active]:where([layered]) ~ :is(studio-window, desktop-window):not([
     --stack-bar: hsl(var(--tint) 10%);
   }
 }
-studio-glass[active] ~ :is(studio-window, desktop-window)[covered]:not([front]) {
+/* Desktop.close restores focus to the previous installed window before
+   the host renders its new front attribute. Its handle must stay focusable. */
+studio-glass[active] ~ studio-window[covered]:not([front]) {
   visibility: hidden;
 }
 /* Moving one window also redraws the backdrop filters of stationary
    siblings. Pause those captures together, only while a title is moving.
-   The shared scene continues to paint. A container name lets the frame
+   Keep the toolbar stable with shared glass. Switching it there stalls
+   the compositor early in the drag. A container name lets the frame
    react without restyling every control in the window. */
 @container not style(--window-filter: none) {
-  studio-glass:has(~ :is(studio-window, desktop-window)[dragging]) ~ :is(.top, .info, .corner, .dock) {
+  studio-glass:not([active]):has(~ :is(studio-window, desktop-window)[dragging]) ~ :is(.top, .info, .corner, .dock) {
     --window-filter: none;
   }
   studio-glass:not([active]):has(~ :is(studio-window, desktop-window)[dragging]) ~ :is(studio-window, desktop-window) {
