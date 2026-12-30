@@ -448,67 +448,161 @@ function face(state: Face) {
   const span = read(p, 'span')
   const cols = Array.from({ length: 8 }, (_, i) => i)
   const current = now < 0 ? -1 : page(p, now)
+  const scan = now < 0 ? bank * 180 : (now * 360) / length
+  const marks = Array.from({ length }, (_, n) => {
+    const column = n % span
+    const selected = page(p, n)
+    return hues.map((_, lane) => bit(read(p, address(lane, selected)), column))
+  })
   return html`<style>
- .soundings{--soundings-ink:#89efed;container-type:inline-size;background:linear-gradient(165deg,#092a37,#08121e);border:1px solid #376270;color:#d9f8f6;font:600 12px/1.25 ui-monospace,monospace;padding:10px;border-radius:14px}
- .soundings .soundings-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:stretch;margin:6px 0 12px}
+ .soundings{--soundings-ink:#91f4ee;container-type:inline-size;color:#d7f8fc;font:650 12px/1.25 system-ui,sans-serif;
+  padding:clamp(7px,1.5cqi,14px);border-radius:17px 17px 9px 9px;border:1px solid #09131f;
+  background:linear-gradient(105deg,#6d94a7aa,transparent 8% 93%,#27557566),
+    repeating-linear-gradient(0deg,#b4ecff08 0 1px,transparent 1px 3px),
+    linear-gradient(#42647e,#223a53 31%,#182b42 85%,#3d5971);
+  box-shadow:inset 0 2px #bbe7fe91,inset 0 -3px #0a1725,inset 2px 0 4px #c2f0ff82,inset -3px 0 3px #031522,0 3px 8px #001520ae}
+ .soundings *{min-width:0;box-sizing:border-box}
  .soundings .soundings-tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
- .soundings button{border:1px solid #486c80;border-radius:6px;background:#123043;color:#d9f8f6;font:inherit;min-height:44px;min-width:0;margin:0;padding:4px;cursor:pointer}
- .soundings .soundings-tools button{flex:1 1 66px}
- .soundings .soundings-sets{margin-bottom:8px}
- .soundings .soundings-sets button{flex-basis:116px}
- .soundings .soundings-row button{border-color:var(--soundings-ink);color:var(--soundings-ink)}
- .soundings button[aria-pressed=true]{background:var(--soundings-ink);color:#071928;font-weight:800;box-shadow:inset 0 -3px #001d3955}
- .soundings button[aria-current=true], .soundings button[data-at=true]{outline:2px solid white;outline-offset:0}
- .soundings button:disabled{opacity:.5;cursor:default}
- .soundings button:hover:enabled{box-shadow:inset 0 0 0 2px white}
- .soundings button:focus-visible{outline:2px dashed white;outline-offset:1px}
- .soundings svg{display:block;width:100%;height:auto;max-height:102px}
- .soundings .soundings-row .soundings-label{grid-column:1/-1}
- .soundings .soundings-status{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;color:#a4d7df;padding:4px 0}
- @container (min-width:388px){.soundings .soundings-row{grid-template-columns:repeat(8,minmax(0,1fr))}}
- @container (min-width:486px){.soundings .soundings-row{grid-template-columns:minmax(84px,1.8fr) repeat(8,minmax(0,1fr));margin:5px 0}.soundings .soundings-row .soundings-label{grid-column:auto}}
+ .soundings button{position:relative;border:1px solid #091422;border-radius:6px;
+  background:linear-gradient(#49677f,#2c465d 45%,#1d3247 52%,#29485c);
+  box-shadow:inset 0 1px #e6ffff66,0 2px #0009,0 3px #bddcff29;
+  color:#ecf9ff;font:inherit;min-height:36px;min-width:0;margin:0;padding:4px;cursor:pointer}
+ .soundings .soundings-tools button{flex:1 0 58px}
+ .soundings .soundings-crown{display:grid;grid-template-columns:minmax(180px,30%) 1fr;gap:9px;margin-bottom:10px}
+ .soundings .soundings-sets{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:stretch}
+ .soundings .soundings-sets button{display:grid;justify-items:center;align-content:center;gap:4px;min-height:59px;
+   color:#b8e7ef;border-radius:8px;background:linear-gradient(#334852,#17263b 65%,#132036)}
+ .soundings .soundings-sets svg{width:60px;height:23px;max-width:90%;filter:drop-shadow(0 0 4px #81e8ed66)}
+ .soundings .soundings-glass{display:grid;grid-template-columns:min(29%,134px) 1fr;align-items:center;gap:9px;
+  background:linear-gradient(168deg,#15394d,#061828 50%,#072330 85%,#123442);
+  border:3px solid;border-color:#0d1720 #233447 #6b8fa2 #2d445c;border-radius:14px;padding:6px 9px;
+  box-shadow:inset 0 0 12px #001019,0 0 0 1px #071b26}
+ .soundings .soundings-port{position:relative;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,#0929340d 25%,#05223566 60%,#021924 80%),var(--cascade) center/cover;
+  box-shadow:inset 0 0 4px 3px #030e1bed,0 0 0 1px #91f4ee88,0 0 8px #7be6e45e}
+ .soundings .soundings-port svg{display:block;width:100%;height:100%}
+ .soundings .soundings-trace{display:block;width:100%;height:98px;background:repeating-linear-gradient(#0001 0 1px,transparent 1px 3px)}
+ .soundings .soundings-status{display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap;
+  color:#aff7ed;letter-spacing:.03em;padding:1px 0 3px;font:700 11px/1.2 ui-monospace,monospace;text-transform:uppercase}
+ .soundings .soundings-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;align-items:stretch;margin:6px 0}
+ .soundings .soundings-row button{color:var(--soundings-ink);font:700 12px ui-monospace,monospace;
+   box-shadow:inset 0 1px #ffffff4a,inset 0 -2px #07111e,0 1px 2px #000b;
+   background:linear-gradient(#344e64,#192f45 56%,#172a3d);padding:3px 1px;min-height:38px}
+ .soundings .soundings-label{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;
+   gap:4px;padding-inline:8px!important;text-align:left}
+ .soundings .soundings-label small{font:600 11px system-ui,sans-serif}
+ .soundings .soundings-label i{position:relative;width:23px;height:11px;flex:0 0 23px;
+   border-radius:10px;background:#0b1b2e;box-shadow:0 1px #c3e7fe77,inset 0 2px #0009}
+ .soundings .soundings-label i::after{content:'';position:absolute;left:1px;top:1px;width:9px;height:9px;border-radius:50%;
+   background:linear-gradient(#e9fbff,#92a6bf);box-shadow:0 1px 2px #000b}
+ .soundings .soundings-label[aria-pressed=true] i::after{left:13px;background:var(--soundings-ink);box-shadow:0 0 5px var(--soundings-ink)}
+ .soundings button[aria-pressed=true]{background:var(--soundings-ink);color:#071928;
+  box-shadow:inset 0 2px #fff8,inset 0 -4px #144b6255,0 1px #011628,0 0 6px color-mix(in srgb,var(--soundings-ink) 42%,transparent)}
+ .soundings .soundings-row button:not(.soundings-label)::before{content:'';display:block;width:min(21px,60%);height:4px;
+  border-radius:4px;margin:0 auto 4px;background:#0d1a2c;box-shadow:0 1px #def9ff42}
+ .soundings .soundings-row button:not(.soundings-label)[aria-pressed=true]::before{background:#fff;box-shadow:0 0 4px white}
+ .soundings .soundings-row button:not(.soundings-label):disabled{opacity:.52;cursor:default}
+ .soundings .soundings-row button[data-at=true],.soundings button[aria-current=true]{outline:2px solid white;outline-offset:-2px}
+ .soundings button:hover:enabled{border-color:white}
+ .soundings button:focus-visible{outline:2px dashed #fff;outline-offset:1px}
+ .soundings .soundings-bed{background:linear-gradient(100deg,#071723,#101e2c);border-radius:8px;
+  margin:9px 0 8px;padding:1px 6px;border-bottom:1px solid #a4c9de77;box-shadow:inset 0 2px 6px #0009}
+ .soundings .soundings-memory{border-top:1px solid #bcdfff55;padding-top:8px}
+ .soundings .soundings-memory output{color:var(--soundings-ink)}
+ .soundings .soundings-memory .soundings-tools:first-child button:nth-child(-n+3){flex:0.3 0 33px}
+ .soundings .soundings-memory [aria-label^="Hold"][aria-pressed=true]{--soundings-ink:#ffbd78}
+ @container (min-width:535px){.soundings .soundings-row{grid-template-columns:minmax(138px,1.85fr) repeat(8,minmax(0,1fr))}}
+ @container (min-width:535px){.soundings .soundings-label{grid-column:auto}}
+ @container (width<600px){.soundings .soundings-crown{grid-template-columns:1fr}
+ .soundings .soundings-sets{grid-template-columns:repeat(4,1fr)}
+ .soundings .soundings-sets button{font-size:11px;min-height:51px}
+ .soundings .soundings-trace{height:72px}}
+ @container (width<410px){.soundings .soundings-sets{grid-template-columns:1fr 1fr}
+ .soundings .soundings-sets button{display:flex;align-items:center;gap:4px;min-height:40px}
+ .soundings .soundings-sets svg{width:32px}
+ .soundings .soundings-row{gap:3px}
+ .soundings .soundings-row .soundings-label{min-height:31px}
+ .soundings .soundings-status{font-size:10px;letter-spacing:0}
+ .soundings .soundings-memory .soundings-tools:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 1fr 1fr 1fr}
+ .soundings .soundings-memory .soundings-tools:first-child span{grid-column:span 4}
+ .soundings .soundings-memory .soundings-tools:first-child button:nth-child(n+4){grid-column:span 2}
+ .soundings .soundings-glass{padding:5px;gap:7px}
+ .soundings .soundings-bed{padding-inline:3px}
+ .soundings .soundings-pages{display:grid;grid-template-columns:repeat(6,1fr)}
+ .soundings .soundings-pages button{grid-column:span 2}
+ .soundings .soundings-pages button:nth-child(-n+2){grid-column:span 3}}
  </style>
  <div class="soundings">
+ <div class="soundings-crown">
  <div class="soundings-tools soundings-sets" role="group" aria-label="Sound sets">
  ${[...trios, { name: 'Pads 1–3' }].map(({ name }, i) => {
    const first = i === trios.length ? 1 : padCount + 1 + i * 3
    const active = [0, 1, 2].every(lane => read(p, 'source' + lane) === first + lane)
-   return html`<button type="button" aria-pressed=${active} @click=${() => change({ source0: first, source1: first + 1, source2: first + 2 })}>${name}</button>`
+   return html`<button type="button" aria-pressed=${active} @click=${() => change({ source0: first, source1: first + 1, source2: first + 2 })}>
+    <svg aria-hidden="true" viewBox="0 0 60 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+     <path d=${
+       [
+         'M1 19H5V4H12V19H23V9H30V19H34V13H41V19H55V5H59',
+         'M1 12H5L8 1 11 23 14 3 17 21 20 5 23 19 26 7 29 16 32 9 35 15 38 10 41 13 44 11 47 12H59',
+         'M1 13Q9 -9 18 13T35 13T52 13L59 13M1 14Q11 3 21 14T41 14T59 14',
+         'M10 3h9v8h-9zM25 3h9v8h-9zM40 3h9v8h-9zM10 15h9v6h-9zM25 15h9v6h-9zM40 15h9v6h-9z',
+       ][i]
+     }></path></svg>${name}</button>`
  })}
  </div>
- <div class="soundings-status"><span>COMP · ${span} steps</span><span>${current < 0 ? 'Stopped' : current ? 'Playing far' : 'Playing near'}</span></div>
- <svg viewBox="0 0 384 80" role="img" aria-label="Active lanes across the full score">
- ${Array.from({ length }, (_, n) => {
-   const col = n % span
+ <div class="soundings-glass">
+ <div class="soundings-port">
+ <svg viewBox="0 0 128 128" aria-label="Loop position and open gates" role="img">
+ <g fill="none" stroke="#affff1" stroke-width=".7">
+   ${[14, 27, 40, 53, 61].map(r => svg`<circle cx="64" cy="64" r=${r} opacity=".65"></circle>`)}
+   <path d="M3 64H125M64 3V125" opacity=".5"></path>
+   ${Array.from({ length: 48 }, (_, i) => svg`<path d=${i % 4 ? 'M64 3v3' : 'M64 3v7'} transform=${'rotate(' + 7.5 * i + ' 64 64)'}></path>`)}
+ </g>
+ ${marks.map((lanes, n) => svg`<g transform=${'rotate(' + (360 * n) / length + ' 64 64)'}>${lanes.map((on, i) => (on ? svg`<circle cx="64" cy=${15 + i * 11} r=${n === now ? 3 : 2} stroke="#061825" stroke-width=".7" fill=${hues[i]}></circle>` : null))}</g>`)}
+ <g transform=${'rotate(' + scan + ' 64 64)'}><path d="M64 64L33 17A56 56 0 0 1 64 8Z" fill="#9affdf33"></path><path d="M64 64V7" stroke="#ccffe4" stroke-width="1.5"></path></g>
+ <circle cx="64" cy="64" r="3.5" fill="#d8ffee"></circle>
+ </svg></div>
+ <div>
+ <div class="soundings-status"><span>${span} steps</span><span>${current < 0 ? 'Stopped' : current ? 'Playing far' : 'Playing near'}</span></div>
+ <svg class="soundings-trace" viewBox="0 0 384 80" preserveAspectRatio="none" role="img" aria-label="Active lanes across the full score">
+ ${marks.map((lanes, n) => {
    const dx = 384 / length
    return svg`<g transform=${'translate(' + dx * n + ',0)'}>
-     <rect width=${dx - 1} height="80" fill=${n === now ? '#396277' : '#09202c'}/>
-     ${hues.map((h, j) => {
-       const v = bit(read(p, address(j, page(p, n))), col)
-       const y = 12 + j * 18
-       return svg`<path d=${'M0 ' + y + ' q ' + dx / 2 + ' ' + (v ? -11 : 0) + ' ' + dx + ' 0'} fill="none" stroke=${h} opacity=${v ? 1 : 0.27} stroke-width=${v ? 4 : 1}/>`
+     <rect width=${dx - 1} height="80" fill=${n === now ? '#2e5f74' : '#123441'} opacity=${n === now ? 1 : n % 2 ? 0.5 : 0.15}></rect>
+     ${lanes.map((on, j) => {
+       const y = 17 + j * 19
+       const h = j === 3 ? 7 : 13
+       return svg`<path d=${'M0 ' + y + 'H' + dx} stroke=${hues[j]} opacity=".35" stroke-width=".8"></path>
+       ${
+         on
+           ? svg`<path d=${'M0 ' + y + 'q ' + dx * 0.12 + ' ' + -h * 1.65 + ' ' + dx * 0.43 + ' ' + -h * 0.6 + ' T' + dx + ' ' + y + 'Z'} fill=${hues[j]} fill-opacity=".52"></path>
+       <path d=${'M0 ' + y + 'q ' + dx * 0.12 + ' ' + -h * 1.65 + ' ' + dx * 0.43 + ' ' + -h * 0.6 + ' T' + dx + ' ' + y} stroke=${hues[j]} fill="none" stroke-width="2.1" vector-effect="non-scaling-stroke"></path>`
+           : null
+       }`
      })}
    </g>`
  })}
  </svg>
- <div class="soundings-tools">
+ </div></div></div>
+ <div class="soundings-tools soundings-pages">
+
  ${['Near', 'Far'].map((label, i) => html`<button type="button" aria-pressed=${bank === i} @click=${() => selectPage(i)}>${label}</button>`)}
  <button type="button" @click=${() => change(paint(p, true))}>Copy to ${bank ? 'near' : 'far'}</button>
  <button type="button" @click=${() => change(paint(p, false))}>Reseed</button>
  <button type="button" @click=${() => change({ motion: (read(p, 'motion') + 1) % 256, gesture: 6 })}>New wash</button>
  </div>
- ${lanes.map((name, i) => {
+ <div class="soundings-bed">${lanes.map((name, i) => {
    const key = address(i, bank)
    const locked = bit(read(p, 'pinned'), i)
    return html`<div class="soundings-row" style=${'--soundings-ink:' + hues[i]}>
- <button class="soundings-label" type="button" aria-label=${'Lock ' + name} aria-pressed=${locked} @click=${() => change({ pinned: read(p, 'pinned') ^ (1 << i) })}>${locked ? '● ' : '○ '}${name}${i < 3 ? ' · ' + sources[read(p, 'source' + i) - 1] : ''}</button>
+ <button class="soundings-label" type="button" aria-label=${'Lock ' + name} aria-pressed=${locked} @click=${() => change({ pinned: read(p, 'pinned') ^ (1 << i) })}><i aria-hidden="true"></i><span>${name}</span><small>${i < 3 ? sources[read(p, 'source' + i) - 1] : (shapes[read(p, 'gesture')] ?? 'Vary')}</small></button>
  ${cols.map(
    c => html`<button type="button" ?disabled=${locked || c >= span} aria-label=${name + ' gate ' + (c + 1)}
- aria-pressed=${bit(read(p, key), c)} data-at=${current === bank && now % span === c} @click=${() => change(draw(p, i, c))}>${bit(read(p, key), c) ? '◆' : '·'}</button>`,
+ aria-pressed=${bit(read(p, key), c)} data-at=${current === bank && now % span === c} @click=${() => change(draw(p, i, c))}>${c + 1}</button>`,
  )}
  </div>`
  })}
- ${memoryPanel(state, now)}
+ </div><div class="soundings-memory">${memoryPanel(state, now)}</div>
  </div>`
 }
 
