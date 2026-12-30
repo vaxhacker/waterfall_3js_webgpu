@@ -153,7 +153,10 @@ export class MusicProject extends EventTarget {
         ...[...this.inputs].map(([id, ch]) => this.destination(ch, id)),
         ...channelNumbers.flatMap(ch => {
           const chain = this.sequence.chain(ch)
-          const ready = chain.order.some(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
+          const ready = chain.order.some(id => {
+            const d = deviceBank.get(id)
+            return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
+          })
           return ready ? [this.destination(ch, 'Synth')] : []
         }),
       ]),

@@ -159,8 +159,14 @@ export class MidiSampler extends EventTarget {
 
   /** Snapshot linked sources once for an instrument render. Keep file names,
    * handles and writable references out of device patches. */
+  private pool?: {
+    pads: Bank['pads']
+    sources: { id: string; rate: number; left: Float32Array; right: Float32Array }[]
+  }
   instrumentSources() {
-    return padNumbers.flatMap(n => {
+    const { pads } = this.history.value
+    if (this.pool?.pads === pads) return this.pool.sources
+    const sources = padNumbers.flatMap(n => {
       const slot = this.slot(n)
       if (!slot) return []
       const { source } = slot
@@ -168,6 +174,8 @@ export class MidiSampler extends EventTarget {
       const right = source.channels[1]?.slice() ?? left
       return [{ id: 'pad-' + n, rate: source.sampleRate, left, right }]
     })
+    this.pool = { pads, sources }
+    return sources
   }
   waveform(pad: number): readonly number[] {
     return this.slot(pad)?.source.peaks ?? []

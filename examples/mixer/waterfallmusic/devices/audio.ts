@@ -10,11 +10,16 @@ export interface RenderedPart {
   buffer: AudioBuffer
 }
 const rate = 48000
+type Render = { key: string; pool: Source[]; left: Float32Array; right: Float32Array }
+/** An instrument depends only on its patch, score, tuning and samples. Gain and pan stay live. */
+const renders = new WeakMap<MusicProject, Map<string, Render>>()
 /** Render once for an entire pass. Both transport and bounce call this path.
  * Original recordings and all sibling channels remain read-only. */
 export function renderDevices(song: MusicProject, sources: MusicProject, parts: RenderedPart[]) {
   const { sequence } = song
   let pool: Source[] | undefined
+  const cache = renders.get(song) ?? new Map<string, Render>()
+  renders.set(song, cache)
   const anySolo = channelNumbers.some(ch => sequence.channel(ch).solo)
   for (const channel of channelNumbers) {
     const part = sequence.channel(channel)
@@ -30,9 +35,13 @@ export function renderDevices(song: MusicProject, sources: MusicProject, parts: 
     const left = output.getChannelData(0),
       right = output.getChannelData(1)
     const score = sequence.score(channel)
+    // An effect replaces the part it processes, so the result stays on that part's strip.
+    const absorbs = processors.some(id => deviceBank.get(id)!.kind === 'effect')
+    let source: Bus = 'Synth'
     for (let index = parts.length - 1; index >= 0; index--) {
       const item = parts[index]!
-      if (item.channel !== channel) continue
+      if (!absorbs || item.channel !== channel) continue
+      source = item.source
       const l = item.buffer.getChannelData(0),
         r = item.buffer.getChannelData(1)
       for (let i = 0; i < Math.min(l.length, left.length); i++) {
@@ -48,17 +57,23 @@ export function renderDevices(song: MusicProject, sources: MusicProject, parts: 
       const d = deviceBank.get(id)!
       const params = chain.patches?.[id] ?? defaultsFor(d)
       const fx = d.kind === 'effect'
-      const l = fx ? left : new Float32Array(left.length)
-      const r = fx ? right : new Float32Array(right.length)
-      d.render!(params, {
-        ...score,
-        scheduled: true,
-        left: l,
-        right: r,
-        rate,
-        root: song.receiver.tuning,
-        sources: pool,
-      })
+      const slot = channel + '/' + id
+      const key = fx ? '' : JSON.stringify([params, score, song.receiver.tuning])
+      const saved = cache.get(slot)
+      const reuse = !fx && saved?.key === key && saved.pool === pool ? saved : undefined
+      const l = fx ? left : (reuse?.left ?? new Float32Array(left.length))
+      const r = fx ? right : (reuse?.right ?? new Float32Array(right.length))
+      if (!reuse)
+        d.render!(params, {
+          ...score,
+          scheduled: true,
+          left: l,
+          right: r,
+          rate,
+          root: song.receiver.tuning,
+          sources: pool,
+        })
+      if (!fx) cache.set(slot, { key, pool, left: l, right: r })
       for (let i = 0; i < left.length; i++) {
         if (!Number.isFinite(l[i]) || !Number.isFinite(r[i]))
           throw RangeError(d.title + ' produced invalid samples')
@@ -68,7 +83,7 @@ export function renderDevices(song: MusicProject, sources: MusicProject, parts: 
         }
       }
     }
-    parts.push({ channel, source: 'Synth', buffer: output })
+    parts.push({ channel, source, buffer: output })
   }
   return parts
 }
