@@ -35,6 +35,7 @@ const sections: Partial<Record<AppId, string>> = {
   boulder: 'Rock & structures', cliffz: 'Rock & structures', entrances: 'Rock & structures', openwide: 'Rock & structures',
   altar: 'Rock & structures', wrlds: 'Rock & structures', hall: 'Rock & structures',
   growroom: 'Plants & trees', opium: 'Plants & trees', frondz: 'Plants & trees', shroomz: 'Plants & trees',
+  treez: 'Plants & trees',
   oldgrowth: 'Plants & trees', pelt: 'Plants & trees', tinsel: 'Plants & trees',
   hush: 'Wildlife & fire', felis: 'Wildlife & fire', heydude: 'Wildlife & fire', campfire: 'Wildlife & fire',
   lightwriter: 'Sky & light', dryft: 'Sky & light', beamz: 'Sky & light', orrery: 'Sky & light', suno: 'Sky & light',

@@ -1,4 +1,5 @@
 import type { LoupeFeed } from '@waterfallsim/studio/graphics/loupe'
+import type { PineShot } from '@waterfallsim/studio/graphics/pine-monitor'
 import type { PalmShot } from '@waterfallsim/studio/graphics/palm-monitor'
 import type { MossShot } from '@waterfallsim/studio/graphics/moss-monitor'
 import type { OutfallShot } from '@waterfallsim/studio/graphics/outfall-monitor'
@@ -21,6 +22,7 @@ export type VideoFeed = (
     | LoupeFeed
     | SceneView
     | PoppyShot
+    | PineShot
     | PalmShot
     | MossShot
     | DeerShot
