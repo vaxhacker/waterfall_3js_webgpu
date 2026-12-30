@@ -197,6 +197,12 @@ if (verified) {
         `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
+  // Share the CI browser build with the Pages check. Local browser suites
+  // skip packaging the SDKs unless they also need the hosted examples.
+  const includeExamples = !test || process.env.WATERFALL_BUILD_EXAMPLES === '1'
+  const examples = includeExamples
+    ? await (await import('./build/example-pages.mjs')).buildExamplePages(destination, workerName)
+    : []
   await writeFile(
     'dist/site.json',
     JSON.stringify([
@@ -214,6 +220,7 @@ if (verified) {
       ...minerals.map(item => item.path),
       ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
+      ...examples,
     ]),
   )
   if (record) {

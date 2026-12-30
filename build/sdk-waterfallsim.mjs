@@ -79,7 +79,7 @@ try {
   assert.deepEqual(sourceFiles, new Set([...hostFiles, ...exampleHosts, 'examples/tools.ts']))
   console.log('Verified isolated TypeScript inputs for the product and examples')
   const run = (...args) => execFileSync('npm', ['run', ...args], { cwd: folder, stdio: 'inherit' })
-  run('build', ...(keep || browser || hosted ? [] : ['--', '--verify']))
+  run('build', ...(hosted ? ['--', '--hosted'] : keep || browser ? [] : ['--', '--verify']))
   if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html'])
     await copyFile(join(folder, 'local', page), join('.cache/sdk', page))
   if (hosted || browser || keep) await checkHostedExamples(join(folder, 'local'))
@@ -93,7 +93,7 @@ try {
   else await rm(folder, { recursive: true, force: true })
 }
 
-/** Release inputs only. The site owns their top-level slugs and navigation.
+/** Release inputs only. The site owns the /examples/ directory and navigation.
  * No source checkout, preview files or developer directory enter the site. */
 async function checkHostedExamples(local) {
   const dir = resolve('.cache/sdk/hosted')
@@ -106,10 +106,24 @@ async function checkHostedExamples(local) {
     assert.doesNotMatch(html, /<script[^>]+id="(?:cascade-audio|field-|aviary-|scripture-|apollo-)/)
     assert.ok(!html.includes(process.cwd()) && !html.includes(local), 'Local path in ' + name)
     if (name === 'waterfallmusic.html') {
-      assert.ok(html.includes('<base href="../">'))
+      assert.ok(html.includes('<base href="../../">'))
       assert.ok(Buffer.byteLength(html) < 20 * 1024 * 1024, 'Unexpectedly large WaterfallMusic page')
     }
     if (hosted || keep) await copyFile(input, join(dir, name))
+  }
+  if (hosted) {
+    // Only the small demo's own bundle goes into its HTML. Never ship the
+    // development host, the tools menu, SDK archives or the consumer folder.
+    for (const id of examples) {
+      if (id === 'map') continue
+      const slug = id === 'calculator' ? 'calculatorsimulator' : id
+      const html = await readFile(join(local, id + '.html'), 'utf8')
+      const script = '<script src="' + id + '.js"></script>'
+      assert.ok(html.includes(script), 'Missing example launcher ' + id)
+      const code = await readFile(join(local, id + '.js'), 'utf8')
+      const page = html.replace(script, () => '<script>' + code.replace(/<\/script/gi, '<\\/script') + '</script>')
+      await writeFile(join(dir, slug + '.html'), page)
+    }
   }
   console.log('Verified hosted assets for', Object.keys(files).join(', '))
 }

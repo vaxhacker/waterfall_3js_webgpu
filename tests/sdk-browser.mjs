@@ -6,7 +6,7 @@ import { hostChecks } from './sdk-music-host-browser.mjs'
 import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
-import { musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
+import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -1202,9 +1202,9 @@ export async function checkHostedMusic(browser, folder) {
   const assets = []
   const files = resolve(folder, 'local')
   const pages = new Map([
-    ['/music-app/', 'waterfallmusic-hosted.html'],
-    ['/map-app/', 'map.html'],
-    ['/clip-app/', 'duet.html'],
+    ['/examples/waterfallmusic/', 'waterfallmusic-hosted.html'],
+    ['/examples/mapsimulator/', 'map.html'],
+    ['/examples/duet/', 'duet.html'],
   ])
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', async route => {
@@ -1221,28 +1221,21 @@ export async function checkHostedMusic(browser, folder) {
     return route.abort()
   })
   try {
-    // Choose unrelated slugs so a hard-coded app directory cannot pass.
-    await page.goto(host + '/map-app/')
+    await page.goto(host + '/examples/mapsimulator/')
     await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))
     await page.getByRole('button', { name: 'Apps', exact: true }).waitFor()
-    await page.goto(host + '/clip-app/')
+    await page.goto(host + '/examples/duet/')
     await page.getByLabel('Track 1 Level', { exact: true }).waitFor({ state: 'attached' })
     assert.deepEqual(assets, [], 'The map and clip editors must be self-contained')
-    await page.goto(host + '/music-app/')
+    await page.goto(host + '/examples/waterfallmusic/')
     await page.locator('music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))
     assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
     assert.equal(assets.filter(path => path.startsWith('/audio/')).length, 0)
-    await page.evaluate(async () => {
-      const desk = window.waterfallMusic
-      await desk.transport.play()
-      if (!desk.transport.playing) throw Error(desk.transport.error || 'Playback failed')
-    })
-    await page.waitForFunction(() => window.waterfallMusic.transport.position > 0)
-    await page.evaluate(() => window.waterfallMusic.close())
+    await checkHostedTransport(page)
     assert.deepEqual(errors, [])
-    console.log('Passed the three hosted desktops at separate top-level paths with on-demand site assets')
+    console.log('Passed the three hosted desktops under /examples/ with on-demand site assets')
   } finally {
     await page.close()
   }

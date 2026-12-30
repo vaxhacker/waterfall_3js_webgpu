@@ -91,4 +91,7 @@ jobs:
         if: matrix.suite == 'offline'
         run: |
           npm run catalog -- --check
-          npm run test:browser -- --smoke-only --textures
+          WATERFALL_BUILD_EXAMPLES=1 npm run test:browser -- --smoke-only --textures
+      - name: Open every example from the Pages manifest on desktop and touch
+        if: matrix.suite == 'offline'
+        run: npm run test:pages

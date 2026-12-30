@@ -353,6 +353,12 @@ Some browsers can lose track of the current History when you reload a local file
 
 To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
 
+## Try the SDK examples
+
+Serve `dist/` after `npm run build` and open `/examples/`. Choose CalculatorSimulator, WaterfallMusic or MapSimulator, or explore the smaller examples. Each app has its own address, such as `/examples/calculatorsimulator/`. The [SDK guide](docs/architecture/SDK-PLAN.md#supply-a-release) lists the routes.
+
+Run `npm run test:pages` to open every example using only the files in `dist/site.json`. The examples stay separate from `dist/offline.html`.
+
 ## Inside the engine
 
 | **Sens0R** | **Agate** |

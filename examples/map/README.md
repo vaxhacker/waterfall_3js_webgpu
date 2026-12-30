@@ -159,4 +159,4 @@ For a headless batch, call `const edit = project.beginEdit()`, issue commands on
 
 ## Release input
 
-Run `npm run sdk:hosted` from the repository root. The clean consumer writes `.cache/sdk/hosted/mapsimulator.html` for a top-level directory's `index.html`. The page runs without a server too. URL selection, site navigation and publication belong to the site release.
+Run `npm run sdk:hosted` from the repository root. The clean consumer writes `.cache/sdk/hosted/mapsimulator.html` for `/examples/mapsimulator/`. The page runs without a server too.

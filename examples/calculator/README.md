@@ -1,5 +1,7 @@
 # CalculatorSimulator
 
+The hosted app opens at `/examples/calculatorsimulator/` from the `/examples/` directory.
+
 Run `npm run calculator` at the WaterfallSim root. Open `.cache/sdk/CalculatorSimulator.html` directly. It works offline and opens on a graph. Use `npm run test:calculator` to rebuild and run the math, isolated package and Chrome checks.
 
 ## Start with the plot

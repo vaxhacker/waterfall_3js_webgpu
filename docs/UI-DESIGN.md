@@ -6,7 +6,7 @@ A good panel teaches its first move that quickly. The second move should be the 
 
 [Guiding principles](PRINCIPLES.md) · [App and signal rules](../CREED.md) · [Interaction behavior](UX-PRINCIPLES.md) · [Screenshot atlas](reviews/ui-atlas/README.md)
 
-This is a design guide for new work and revisions. The screenshots show **1.23.0**. The drawings labeled **proposal** are design studies. Sizes below are CSS pixels. The suggested spacing, touch sizes and tolerances are review targets. They do not describe every existing panel.
+The [atlas](reviews/ui-atlas/README.md) shows **WaterfallSim 1.25.0**. Each illustrated study below pairs **1.23.0** evidence with a proposal. Use the linked current screens to see what shipped. Dimensions are CSS pixels. Suggested spacing, touch sizes and tolerances are review targets.
 
 ## Begin with one good move
 
@@ -15,10 +15,10 @@ Sketch a late '90s or early 2000s VST. A player can recognize it across a rack, 
 1. **Choose a job.** “Make this ring spread more slowly” gives you a target, a gesture and a result. If the brief also asks for a way to edit the entire river, split the work between instruments.
 2. **Put the action in the app.** Reserve the middle for the pad, water model, keyboard, scope or reference that explains the job. Aiming, moving, placing and sampling happen inside the window. The wallpaper is the performance. A misplaced click outside the window must leave it alone.
 3. **Show the cause and effect.** Keep the current object, live response and its fine controls together. The [Upstream River cutaway](reviews/ui-atlas/390/river.webp) puts five measurements on the part of the river they describe. [RiPPLEZ](reviews/ui-atlas/390/ripplez.webp) invites a tap on wet ground, then offers four ways to shape the rings.
-4. **Let the player go deeper.** Leave the next useful control visible. Give specialized tasks their own complete views. Keep power, current target and feedback in place while switching. Avoid nested accordions and rows of closed headings. In [Campfire](reviews/ui-atlas/1420/campfire.webp), keep the flame and its two gesture axes present while trying a single set of labeled detail tabs.
+4. **Let the player go deeper.** Leave the next useful control visible. Give specialized tasks their own complete views. Keep power, current target and feedback in place while switching. Avoid nested accordions and rows of closed headings. In [Campfire](reviews/ui-atlas/1420/campfire.webp), try each bank and return to the overview. Keep the flame and its gesture axes in view.
 5. **Make discovery safe.** Browsing, selecting an editor and dismissing a list preserve the scene. Name any activation, replacement or audible change before the gesture. One edit gets one undo. Closing a panel leaves the performance running.
 
-Keep each task local. Describe a dependency in words. Let the player choose another app from the launcher or global search. Explorer's existing row reveal is the one exception in the [creed](../CREED.md#explorer-is-the-configuration-tree). Never add a second route from its details pane.
+Keep each task local. Describe a dependency in words. Players can find another app through the launcher or search. Keep the single [Explorer reveal](../CREED.md#explorer-is-the-configuration-tree) beside its setting. Leave window navigation to the shared frame. In [Chant](reviews/ui-atlas/390/chant.webp), **Chain** reveals the local strip. The adjacent sliders icon opens the channel in Mixer. In [WF-2080](reviews/ui-atlas/390/wf2080.webp), a single **Chain ↗** opens the chain in Mixer. Avoid duplicate links in the instrument.
 
 ## Choose the control by what changes
 
@@ -38,7 +38,7 @@ Ask what a click will do. If the answer begins “it depends which other dropdow
 | Run a command | A verb and its object, such as **Reset band 4** | The affected scope before pressing, the result afterward and a way back |
 | Change views | A stable tab row with an active marker | One view open. Selecting it again leaves it open. Preserve focus and scroll on return |
 
-A list earns its space when the names help someone choose. [APOLLO](reviews/ui-atlas/1420/apollo.webp) has real catalogs of reels and calls. When the reel changes, show the resulting call beside it. [RIPTIDE](reviews/ui-atlas/374/rack-riptide.webp) has eleven select or combo boxes. Limiter and Makeup each have two native options. Start by exposing those two states. Keep the circuit pictures that help people recognize a sound.
+A list earns its space when the names help someone choose. [APOLLO](reviews/ui-atlas/1420/apollo.webp) has catalogs of reels and calls. When the reel changes, show the resulting call beside it. [RIPTIDE](reviews/ui-atlas/374/rack-riptide.webp) exposes Limiter and Makeup as switches. Ceiling has its own value. Keep circuit pictures where they help people recognize a signal path.
 
 **Audit menus by role.** Mark each as a target, a value, a preset, a view or a command. Try replacing each two-option menu with an explicit pair. Remove a second target list when a visible strip already selects the same object. Never put a destructive action among ordinary values. Preserve the compact preset field where it saves room for playing.
 
@@ -61,13 +61,13 @@ Use the title bar for window controls. Reserve its fixed buttons first. Allow th
 
 ![Drop with a 10.8 px socket offset, an aligned alternative and a dimensioned 270 degree dial](reviews/ui-atlas/plates/geometry.webp)
 
-At desktop width, the LFO A centers in [Drop](reviews/ui-atlas/1420/drop.webp) are at y **302.1, 312.9 and 302.1** relative to the window. Release height wraps. Reserve two lines for the entire group or widen the bank. Avoid a one-off negative margin on the middle dial. Recheck with a longer translated label.
+In the study, Release height wraps and drops the middle socket by **10.8 px**. In [Drop at 1420](reviews/ui-atlas/1420/drop.webp), the three LFO A sockets now share a center line. Reserve the label height across the bank. Recheck with longer labels and show only used routes, then show all routes again.
 
 Compare resting controls first. Test selected and pressed states separately. The [WF-33 keys](../src/ui/styles/wf33.css) sink 2 px by design and [Video Router keys](../src/ui/styles/video-router.css) sink 3 px. Their neighbors should stay put.
 
 The [shared rotary](../src/ui/styles/rotary.css) defaults to a 70 px square. Its wheel is 84% of the diameter. Draw the tick arc, pointer and circle about the same center. The default sweep runs from −135° to +135° in twenty 13.5° intervals. For a normalized dial position *p*, the angle is −135° + 270° × *p*. Use the control's own mapping for logarithmic ranges and musical detents. A calibrated neutral belongs at noon when the scale calls for it.
 
-Do the same construction for a custom face. [PX-24's panel dial](../src/ui/panel-dial.ts) uses an 80-unit drawing with eleven ticks at 28° intervals from −140° to +140°. Keep this scale intact. Check both end stops, noon and the pointer's clearance from the value, pin and sockets. A larger invisible drag area must never steal the neighboring button.
+Do the same construction for a custom face. The [panel dial](../src/ui/panel-dial.ts) uses an 80-unit drawing with eleven ticks at 28° intervals from −140° to +140°. Check both end stops, noon and the pointer's clearance from the value, pin and sockets. A larger invisible drag area must never steal the neighboring button.
 
 For a curved slider, test the ends and the midpoint of the arc with the pointer just inside and outside the hit area. The [shared arc slider](../src/ui/styles/arc-slider.css) paints a 1 px rail and uses a 26 px hit stroke, widened to 44 px on coarse pointers. Measure those separately.
 
@@ -75,7 +75,7 @@ For a curved slider, test the ends and the midpoint of the arc with the pointer 
 
 ![Measured ALT4R reset positions and proposed Shape detail with both actions on one line](reviews/ui-atlas/plates/altar.webp)
 
-In [ALT4R's Monolith view](reviews/ui-atlas/1420/monolith.webp) the left and right commands sit at y 569 and 594.5. Both are centered in their own columns. Together they look stranded. The proposed Shape detail puts both commands beside the values they affect. **Restore proportions** restores the three default dimensions. **Reset shape** also restores Bevel, Turn and Lift. Leave Surface, Light and Motion untouched.
+The study shows two commands 25.5 px apart vertically. [Monolith at 1420](reviews/ui-atlas/1420/monolith.webp) now puts both on the same line and describes their scopes. **Restore proportions** restores the three default dimensions. **Reset Shape** also restores Bevel, Turn and Lift. Rotate the slab and try each action in turn. Leave Surface, Light and Motion untouched.
 
 Center a defining control such as the [PUREMOODS](reviews/ui-atlas/390/puremoods.webp) dial or a symmetrical preview. Attach an ordinary command to its group. When four controls stop fitting, try two rows of two before accepting three plus a lonely fourth. A full-width final Mix fader can be intentional if it clearly owns the output.
 
@@ -83,9 +83,9 @@ Center a defining control such as the [PUREMOODS](reviews/ui-atlas/390/puremoods
 
 ![Tape speed selector and dial measured against a proposed 374 px transport face](reviews/ui-atlas/plates/tape.webp)
 
-[Tape](../src/ui/tape.ts) already uses one key for the menu and dial. The problem is the distance between them. At 374 px wide their centers are 1,070.1 px apart vertically. The [full deck](reviews/ui-atlas/374/rack-tape.webp) makes the reach visible.
+In the old [Tape](../src/ui/tape.ts) layout, the standard speed picker and dial centers were 1,070.1 px apart vertically at 374 px. The [current deck](reviews/ui-atlas/374/rack-tape.webp) puts five stops just below Speed. Each one writes the same value as the dial and exact entry.
 
-**Try the proposed Transport face.** Pick 7.5 IPS. Type 8. No standard stop should stay lit. Undo once. The 7.5 key and exact value must agree. Drag through intermediate speeds. The program becomes Custom. Bypass and restore the deck with speed intact. Check the result at matched levels.
+**Try the current transport.** Pick 7.5 IPS. Type 8. No standard stop should stay lit. Undo once. The 7.5 key and exact value must agree. Drag through intermediate speeds. The program becomes Custom. Bypass and restore the deck with speed intact. Check the result at matched levels.
 
 Keep recorder and tape stock together with their dependent choices. Give the valves, tone and service settings complete, reachable views. Retain meter state, the bypass indication and access to routing on each view. At 304 px, five 44 px targets plus four 4 px gaps need 236 px before padding. If the labels cannot fit, use a single labeled snap action beside the dial.
 
@@ -93,7 +93,7 @@ Keep recorder and tape stock together with their dependent choices. Give the val
 
 ![Proposed Master EQ showing Edit Side, band 4 and adjacent frequency, gain and Q](reviews/ui-atlas/plates/equalizer.webp)
 
-The [current flat Stereo EQ](reviews/ui-atlas/944/rack-eq.webp) has Band and Gain beside the plot and Frequency among the global controls. The [older Mid/Side layout](architecture/tideglass/after-390.jpg) also shows copy and reset menus. These are different states. The drawing illustrates a proposed Mid/Side edit.
+Compare the [current Stereo EQ](reviews/ui-atlas/944/rack-eq.webp) with the [narrow rack](reviews/ui-atlas/304/rack-eq.webp). The Frequency and Gain entries now share a row at desktop width. The opening low shelf has no Q dial. The study above explores a Mid/Side edit. Use the following journey to check an implementation. A single Stereo screenshot cannot show whether each side retains its own settings.
 
 1. **Enter through Mixer.** Select Master and reveal an existing equalizer. Opening the editor preserves power, level, playback and routing. Changing processing mode is a sound edit.
 2. **Choose Side, then band 4.** Use the graph or the matching numbered key. Mark the edited trace with a solid line and label the other. A selector may retarget the group only when name, value, range, unit, mapping and live result all follow the same object.
@@ -107,9 +107,22 @@ The same rule applies to [WF-2080](reviews/ui-atlas/320/wf2080.webp). Select a l
 
 ![Three proposed HEADWORKS screens showing mode selection, a moving gate and a settled blade](reviews/ui-atlas/plates/headworks.webp)
 
-[HEADWORKS at 390](reviews/ui-atlas/390/headworks.webp) opens with a 547 px tall window. Its Gate type select starts at y 861.9 in the scrolled content. [Choosing a different type](../src/ui/headworks.ts) also enables the mechanism. Tell the player that before the tap. Keep the two modes beside the gate and preserve the opening when the selected mode changes.
+In the study, Gate type began at y 861.9 on a 390 px phone. [HEADWORKS at 390](reviews/ui-atlas/390/headworks.webp) now places **Flow divider** and **Sluice gate** above the diagram. Start with the gate off. Read the activation warning, press the selected mode again, then choose the other one. Only the change should [enable the mechanism](../src/ui/headworks.ts).
 
 The request, the physical blade and measured flow can be three different things. Label all three. Let a player use the orange drag target or the number. Once the blade settles, try raising it above the free crest in sluice mode. Explain the limit beside the measurement. The diagram belongs in the app. Leave the actual waterfall free of handles.
+
+## Paint a pattern and keep its shape
+
+[PX-24 on desktop](reviews/ui-atlas/1420/px24.webp) · [390 px](reviews/ui-atlas/390/px24.webp) · [320 px on opening](reviews/ui-atlas/320/px24.webp) · [320 px after scrolling](reviews/ui-atlas/320/px24-scrolled.webp)
+
+Each lane has 24 vertical bars. In Cascade, the orange bars control Low roar and the turquoise bars control Mist density. The shape of the row tells you where the rises and drops are. Each lane keeps its own Glide dial. Dimmed steps after Length retain their values.
+
+1. Paint a ramp across A. Shorten the loop, then extend it. Check the tail against the original ramp.
+2. Tap B step 12 on a phone. The tap selects a step for **Value %**. Drag across bars to paint. With the keyboard, move left or right to choose a step and up or down to change it.
+3. Press **Map A** and choose an eligible control without turning it. Confirm the destination and range before starting playback. Try selecting that destination for B and check the explanation.
+4. With a route assigned, try **Layer**. It applies the destination’s LFO and sidechain modulation to the steps. Turn it off and check that the painted levels and saved route remain intact.
+
+Keep [selection and painting](../src/ui/step-values.ts) distinct from the moving playhead. Test a held pointer through a pattern change. An outgoing gesture must never edit the incoming pattern.
 
 ## Make mapping familiar everywhere
 
@@ -122,6 +135,8 @@ Offer direct mapping and destination search over the same route. A quick Source 
 ## Test the edges
 
 ![Three 320 px views with collisions in Designer and PAN•FORD and narrow WF-2080 keys](reviews/ui-atlas/plates/compact.webp)
+
+Compare the 1.23 study with the 1.25 views of [Designer](reviews/ui-atlas/320/designer.webp), [PAN•FORD](reviews/ui-atlas/320/panford.webp) and [WF-2080](reviews/ui-atlas/320/wf2080.webp). Check the title against Fold and Close, the last Pitch control against the transport, and the four layer keys against each other.
 
 Measure the **panel** as well as the viewport. A 390 px phone often gives a 374 px window. A nested module gets less. Try each layout threshold and one pixel on either side. For example, [Tape](../src/ui/styles/tape.css) changes its layout around 678, 332 and 212 px. Use the actual component container for each rule.
 

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Examples · WaterfallSim SDK</title>
+  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a map editor and seven small apps built with the WaterfallSim SDK.">
+  <link rel="icon" href="../icon.svg">
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; color:#eff7f3; background:#0a1417; font:16px/1.45 system-ui,sans-serif; color-scheme:dark }
+    main { width:min(1100px,92%); margin:auto; padding:26px 0 56px }
+    header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #324245; padding-bottom:20px }
+    a { color:inherit; text-decoration:none }
+    a:focus-visible { outline:3px solid #ffd598; outline-offset:4px }
+    header a { display:flex; gap:10px; align-items:center; font-weight:650 }
+    header a:hover { text-decoration:underline }
+    header span, h2 { font:600 12px/1.4 ui-monospace,monospace; color:#8ddac9; text-transform:uppercase; letter-spacing:.14em }
+    h1 { margin:36px 0 24px; font-size:clamp(40px,6vw,68px); line-height:1.1; letter-spacing:-.05em; font-weight:630 }
+    h2 { margin:38px 0 14px }
+    .apps,.demos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px }
+    .demos { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 30px }
+    section a { display:block; position:relative; border:1px solid #34474b; border-radius:14px; background:#111f22; padding:0 20px 22px }
+    .cover { display:block; width:100%; margin:8px auto; max-height:142px }
+    .title { display:flex; gap:6px; justify-content:space-between; font-size:clamp(18px,2vw,23px); font-weight:630; line-height:1.3; letter-spacing:-.025em }
+    .title::after { content:'→'; color:#89d9c7; font-weight:400; transition:transform .15s }
+    .detail { display:block; margin-top:6px; font-size:15px; color:#b0c4c5 }
+    .demos a { padding:17px 12px 19px; background:none; border-width:1px 0 0; border-radius:0 }
+    .demos .title { font-size:18px }
+    section a:is(:hover,:focus-visible) { background:#193034; border-color:#65b5aa }
+    section a:is(:hover,:focus-visible) .title::after { transform:translateX(4px) }
+    @media (max-width:900px) {
+      .apps { grid-template-columns:1fr }
+      .apps a { padding:18px; display:grid; grid-template-columns:minmax(112px,30%) 1fr; align-content:center; gap:0 16px }
+      .cover { grid-row:span 2; align-self:center; margin:auto }
+    }
+    @media (max-width:570px) {
+      main { padding-top:18px }
+      .demos { grid-template-columns:1fr }
+      .apps a { display:block; padding:0 16px 18px }
+      .cover { margin:4px auto 10px; max-height:100px }
+      header span { letter-spacing:.07em; font-size:11px }
+      h1 { margin-top:26px }
+    }
+    @media (prefers-reduced-motion:reduce) { .title::after { transition:none } }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse">
+        <circle cx="1" cy="1" r="1" fill="#446168"/>
+      </pattern>
+      <g id="graph" fill="none">
+        <path fill="url(#grid)" d="M0 10H300V108H0z"/>
+        <path stroke="#486368" d="M0 59H300M150 10V108"/>
+        <path stroke="#ffb088" stroke-width="2.5" d="M0 91Q47 91 81 37T150 59T221 78T300 31"/>
+        <path stroke="#7bf1cd" stroke-width="3" d="M0 59C38-5 57-5 97 59S156 123 197 59S257-5 300 59"/>
+        <circle cx="197" cy="59" r="6" stroke="#111f22" stroke-width="3" fill="#fff"/>
+      </g>
+      <g id="music" fill="none">
+        <path fill="url(#grid)" d="M0 10H300V108H0z"/>
+        <g stroke-width="10" stroke-linecap="round">
+          <path stroke="#b7a4ff" d="M9 76H33M52 59H77M93 42H128M163 76H178M196 59H221M249 42H290"/>
+          <path stroke="#84e6e2" d="M10 93H43M77 93H123M162 93H190M229 93H287M52 25H65M126 25H170M203 25H216"/>
+        </g>
+        <path stroke="#ffd497" stroke-width="2" d="M145 13V108"/>
+        <path fill="#ffd497" d="M138 10H152L145 19Z"/>
+      </g>
+      <g id="map" fill="none">
+        <path d="M0 93L69 31L136 66L218 18L300 63V109H0Z" fill="#204647"/>
+        <path d="M0 75L53 28L120 64L205 17L300 71M0 93L69 31L136 66L218 18L300 63M0 108L70 46L136 80L218 33L300 79M27 108L70 61L136 95L218 48L300 94M56 108L78 82L136 109L218 63L300 108" stroke="#4c988b" stroke-width="1.4"/>
+        <path d="M39 82L100 35L155 73L220 43L263 67" stroke="#ffd58b" stroke-width="3" stroke-dasharray="5 4"/>
+        <g fill="#ffd58b" stroke="#142e34" stroke-width="2">
+          <circle cx="39" cy="82" r="6"/><circle cx="100" cy="35" r="6"/><circle cx="155" cy="73" r="6"/>
+          <circle cx="220" cy="43" r="6"/><circle cx="263" cy="67" r="6"/>
+        </g>
+      </g>
+    </defs>
+  </svg>
+  <main>
+    <header><a href="../"><img src="../icon.svg" alt="" width="34" height="34">WaterfallSim</a><span>Public SDK</span></header>
+    <h1>Examples</h1>
+    <section class="apps" aria-label="Applications"><!-- apps --></section>
+    <h2 id="small">Smaller examples</h2>
+    <section class="demos" aria-labelledby="small"><!-- demos --></section>
+  </main>
+</body>
+</html>
