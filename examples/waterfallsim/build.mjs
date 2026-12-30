@@ -114,8 +114,8 @@ for (const name of [
     ...(name === 'cala' && { legalComments: 'inline' }),
     minify: desktop || process.argv.includes('--hosted'),
   })
-  // Mixer and Duet share Music's clip utilities. Only WaterfallMusic owns
-  // the device catalog, including any code imported by a hidden editor.
+  // Mixer and Duet share the clip utilities beside this folder. Only WaterfallMusic
+  // owns the device catalog, including any code imported by a hidden editor.
   const musicRoot = 'node_modules/@waterfallmusic/sdk/waterfallmusic/'
   if (music) {
     for (const bank of ['devices', 'generators', 'constellation'])
@@ -123,10 +123,8 @@ for (const name of [
     assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/audio-studios.ts')))
   }
   for (const path of Object.keys(demo.inputs)) {
-    // Only the two clip demos share this module with the workstation.
     // Check every input, including lazy imports and future device families.
-    if (!music && path.startsWith(musicRoot))
-      assert.equal(path, musicRoot + 'clip-automation.ts', name + ' includes ' + path)
+    if (!music) assert.ok(!path.startsWith(musicRoot), name + ' includes ' + path)
     if (path === entry || path === sharedInteraction) continue
     assert.ok(path.startsWith('node_modules/'), path)
     // Auto fit reads the public adapter and mobile helpers. The scene renderer stays out.

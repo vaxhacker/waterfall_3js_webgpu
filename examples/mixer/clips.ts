@@ -17,6 +17,9 @@ import { requiredElements } from '@waterfallsim/sdk/dom'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { defineDials, dialOptions } from '@waterfallsim/sdk/parameters'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
+import { download } from '@waterfallmusic/sdk/wave'
+
+export { download }
 const presets = eqPresets('audio')
 const eqBank = { controls: outputEQControls, defaults: outputEQDefaults, advice: outputEQAdvice }
 const keys = Object.keys(outputEQControls) as (keyof OutputEQSettings)[]
@@ -30,14 +33,6 @@ function clock(seconds: number) {
   const hundredths = Math.floor(seconds * 100)
   const pair = (n: number) => String(n).padStart(2, '0')
   return `${Math.floor(hundredths / 6000)}:${pair(Math.floor(hundredths / 100) % 60)}.${pair(hundredths % 100)}`
-}
-
-export function download(blob: Blob, name: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
 function plot(eq: OutputEQSettings) {
@@ -573,7 +568,6 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       host,
     )
     if (desktop && eqPanel && historyPanel) {
-      if (music) desktop.dispatchEvent(new Event('transport-change'))
       render(
         html`<div class="row tabs">${([0, 1] as const).map(
           i => html`

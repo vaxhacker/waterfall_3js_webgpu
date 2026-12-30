@@ -1,25 +1,5 @@
 import assert from 'node:assert/strict'
 
-// A mono 48 kHz WAV with one isolated impulse. Never request a user file or audio device.
-function impulseWav() {
-  const size = 480
-  const wav = Buffer.alloc(44 + size * 2)
-  wav.write('RIFF', 0)
-  wav.writeUInt32LE(wav.length - 8, 4)
-  wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16)
-  wav.writeUInt16LE(1, 20)
-  wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(48000, 24)
-  wav.writeUInt32LE(96000, 28)
-  wav.writeUInt16LE(2, 32)
-  wav.writeUInt16LE(16, 34)
-  wav.write('data', 36)
-  wav.writeUInt32LE(size * 2, 40)
-  wav.writeInt16LE(16384, 44 + 2 * 160)
-  return wav
-}
-
 async function checkInstrument(page) {
   await page.evaluate(() => {
     const { project: { sampler: bank }, sequence: s } = window.waterfallMusic
@@ -166,76 +146,7 @@ async function checkInstrument(page) {
   })
 }
 
-// Synthetic sources exercise the installed library API without a pack, path or
-// network. Distinguish same-size decoys, duplicate files and missing siblings.
-async function linkedBanks(page) {
-  const report = await page.evaluate(async bytes => {
-    const {
-      project: { sampler },
-      sequence,
-    } = window.waterfallMusic
-    const data = Uint8Array.from(bytes)
-    const other = data.slice()
-    other[365] ^= 17
-    const hash = async b =>
-      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), n =>
-        n.toString(16).padStart(2, '0'),
-      ).join('')
-    const first = {
-      role: 'Kick',
-      pack: 'Impulse',
-      credit: 'Test',
-      bytes: data.length,
-      sha256: await hash(data),
-      root: 36,
-      cents: 0,
-    }
-    const second = { ...first, sha256: await hash(other), role: 'Hit', root: 69, cents: -20 }
-    const library = new sampler.library.constructor([{ id: 'duo', name: 'Duo', sounds: [first, second] }])
-    const bank = new sampler.constructor(library)
-    const input = new File([data], 'local-private.wav')
-    const leftover = new Blob([other])
-    let events = 0
-    bank.addEventListener('change', () => events++)
-    const loaded = await library.link([input, new Blob([data]), new Blob([new Uint8Array(data.length)])])
-    bank.route({ channel: 11, baseNote: 30, keyPad: 4 })
-    const original = JSON.stringify(bank.describe())
-    let failed = false
-    try {
-      bank.loadBank('duo')
-    } catch (e) {
-      failed = e instanceof RangeError
-    }
-    if (!failed || JSON.stringify(bank.describe()) !== original || events !== 1)
-      throw Error('Partial bank displaced prior pads')
-    bank.loadSound(4, 'duo', 1)
-    const one = JSON.stringify(bank.describe())
-    const linked = await library.link([leftover])
-    library.sample('duo', 1).buffer.getChannelData(0).fill(0)
-    bank.loadBank('duo')
-    if (events !== 3 || bank.routing.channel !== 11 || bank.routing.baseNote !== 36 || bank.routing.keyPad !== 0)
-      throw Error('Bank routing or history')
-    if (bank.preview(1).getChannelData(0)[160] <= 0) throw Error('A host altered shared audio')
-    if (bank.pad(2).root !== 69 || bank.pad(2).cents !== -20) throw Error('Tuning not applied')
-    bank.undo()
-    if (JSON.stringify(bank.describe()) !== one) throw Error('Undo should restore one sound and previous mapping')
-    bank.redo()
-    bank.edit(2, { level: 35 })
-    if (bank.origin(2).role !== 'Hit') throw Error('Editing erased provenance')
-    library.clear()
-    if (!bank.preview(1)) throw Error('Unlink must not silence already loaded PCM')
-    if (JSON.stringify([library.describe(), bank.origin(1), bank.describe()]).includes('local-private'))
-      throw Error('Filename leaked')
-    return { loaded, linked, after: library.describe()[0].linked, steps: sequence.describe() }
-  }, Array.from(impulseWav()))
-  assert.deepEqual(report.loaded, { added: 1, linked: 1 })
-  assert.deepEqual(report.linked, { added: 1, linked: 2 })
-  assert.equal(report.after, 0)
-  assert.deepEqual(report.steps, await page.evaluate(() => window.waterfallMusic.sequence.describe()))
-}
-
 export async function samplerChecks(page) {
-  await linkedBanks(page)
   const host = page.locator('midi-sampler')
   const button = name => host.getByRole('button', { name, exact: true })
   const pad = n => host.locator('.pad').nth(n - 1)
@@ -287,7 +198,7 @@ export async function samplerChecks(page) {
     let reads = 0
     external.arrayBuffer = async () => { reads++; throw Error('File read') }
     const denied = await Promise.allSettled([
-      project.clips.loadClip(0, external), project.sampler.library.link([external]),
+      project.clips.loadClip(0, external),
       project.chain.connect('File', external),
       project.chain.connect('Example', external, '', true),
     ])

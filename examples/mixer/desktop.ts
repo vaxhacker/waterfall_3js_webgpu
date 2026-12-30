@@ -173,11 +173,10 @@ export class DuetDesktop extends LitElement {
   menu?: () => TemplateResult
   toolbar?: () => TemplateResult
   shortcuts?: readonly string[]
-  initialApp = 'mixer'
+  initialApp = ''
   private windows?: Desktop
   get desktop() {
-    // A scripted host can set data-music only after createElement returns.
-    // Choose the app set when the host first needs the desktop.
+    // The shell has no windows of its own. Each app installs what it needs.
     this.windows ??= this.makeDesktop()
     return this.windows
   }
@@ -197,40 +196,9 @@ export class DuetDesktop extends LitElement {
   }
 
   private makeDesktop() {
-    const desktop = new Desktop(this, () => {
+    return new Desktop(this, () => {
       if (this.isConnected && this.hasUpdated) this.find('instrument-menu, .trigger').focus()
     })
-    if (this.hasAttribute('data-music')) return desktop
-    desktop.install(
-      {
-        id: 'mixer',
-        title: 'Mixer',
-        icon: 'sound',
-        description: 'Load clips and export a stereo WAV',
-        width: 760,
-        view: () => html`<slot name="mixer"></slot>`,
-        closed: () => {
-          this.dispatchEvent(new Event('pause-clips'))
-        },
-      },
-      {
-        id: 'eq',
-        title: 'Equalizer',
-        description: 'Shape the sound of each track',
-        icon: 'sliders',
-        width: 406,
-        view: () => html`<slot name="eq"></slot>`,
-      },
-      {
-        id: 'history',
-        title: 'History',
-        description: 'Revisit level, pan and EQ edits',
-        icon: 'clock',
-        width: 382,
-        view: () => html`<slot name="history"></slot>`,
-      },
-    )
-    return desktop
   }
 
   constructor() {
@@ -238,7 +206,16 @@ export class DuetDesktop extends LitElement {
     this.addEventListener('input-status-height', e =>
       this.style.setProperty('--input-status-height', (e as CustomEvent<number>).detail + 'px'),
     )
-    this.addEventListener('transport-change', () => this.requestUpdate())
+    // A desk that only uses its own sounds must not open a dropped file, or
+    // let the browser leave the page to show it.
+    const refuse = (event: DragEvent) => {
+      if (!this.hasAttribute('data-internal-sources') || !event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      event.stopPropagation()
+      event.dataTransfer.dropEffect = 'none'
+    }
+    this.addEventListener('dragover', refuse, true)
+    this.addEventListener('drop', refuse, true)
     this.addEventListener('keydown', event => {
       // A surrounding page may own the global controller bindings. Presses
       // inside an embedded editor belong to that editor and its controls.

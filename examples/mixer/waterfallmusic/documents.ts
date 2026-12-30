@@ -26,7 +26,7 @@ import {
 } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { download } from '@waterfallmusic/sdk/clips'
+import { download } from '@waterfallmusic/sdk/wave'
 import {
   channelName,
   channelNumbers,

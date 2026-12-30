@@ -4,7 +4,8 @@ import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { type ClipDeck, wave } from '@waterfallmusic/sdk/clip-transport'
+import type { ClipDeck } from '@waterfallmusic/sdk/clip-transport'
+import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }

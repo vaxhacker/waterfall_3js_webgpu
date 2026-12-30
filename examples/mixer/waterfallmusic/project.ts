@@ -6,7 +6,6 @@ import {
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
-import { SampleLibrary } from '@waterfallmusic/sdk/library'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
@@ -481,7 +480,7 @@ export class MusicProject extends EventTarget {
   }
   readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24XXL(() => this.settings.audioSwing)
-  readonly sampler = new MidiSampler(new SampleLibrary([]), 0)
+  readonly sampler = new MidiSampler(0)
   readonly receiver = new Wf33Receiver(this.sequence, 0)
   readonly audio: FallsAudio = new FallsAudio(
     undefined,
@@ -703,7 +702,6 @@ export class MusicProject extends EventTarget {
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
     this.sampler.stopAudition()
-    this.sampler.library.clear()
     this.clips.stop()
     this.audio.close()
   }

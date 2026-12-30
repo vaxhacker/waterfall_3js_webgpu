@@ -268,8 +268,8 @@ export class MusicScript {
     }
     return this.language.run(source, host, value => {
       const result = typeof value === 'string' ? value : display(value)
-      // The score owns its transaction. Edits to a sampler, binding profile
-      // or clip have separate histories and must never partially commit it.
+      // The score owns its transaction. Edits to a sampler or binding profile
+      // have separate histories and must never partially commit it.
       if (
         extensions.pending &&
         (changed ||

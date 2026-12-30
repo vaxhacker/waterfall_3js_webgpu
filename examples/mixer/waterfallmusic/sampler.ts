@@ -5,13 +5,9 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
-import { SampleLibrary, type SampleMatch } from '@waterfallmusic/sdk/library'
-import { legoweltBanks } from '@waterfallmusic/sdk/legowelt'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
-
-export { decodeSample } from '@waterfallmusic/sdk/library'
 
 const rate = 48000
 const maxSeconds = 30
@@ -46,7 +42,6 @@ interface Source {
   readonly peaks: readonly number[]
 }
 interface Slot {
-  origin?: { bank: string; slot: number; role: string; pack: string; credit: string; choke: string }
   source: Source
   settings: SampleSettings
 }
@@ -91,25 +86,12 @@ function copySource(buffer: AudioBuffer): Source {
   return { sampleRate, frames, channels, peaks: Object.freeze(peaks) }
 }
 
-function librarySlot(bank: string, slot: number, { preset, buffer }: SampleMatch): Slot {
-  const { role, pack, credit, choke, root, cents } = preset
-  const source = copySource(buffer)
-  return {
-    origin: { bank, slot, role, pack, credit, choke: choke ?? '' },
-    source,
-    settings: { start: 0, end: source.frames, root, cents, level: 100, gate: false, reverse: false },
-  }
-}
-
-/** Pad addresses are 1-based. Headless callers can load a decoded buffer and
+/** Pad addresses are 1-based. Headless callers can load a rendered buffer and
  * print a cycle without mounting the panel or starting a playback clock. */
 export class MidiSampler extends EventTarget {
   private history: DocumentHistory<Bank>
 
-  constructor(
-    readonly library = new SampleLibrary(legoweltBanks),
-    input = 10,
-  ) {
+  constructor(input = 10) {
     super()
     this.history = new DocumentHistory<Bank>({
       channel: integer('Channel', input, 0, 16),
@@ -117,26 +99,6 @@ export class MidiSampler extends EventTarget {
       keyPad: 0,
       pads: padNumbers.map(() => null),
     })
-  }
-
-  /** Changing banks keeps the current MIDI channel, the score and the mixer intact. */
-  loadBank(bank: string) {
-    const sounds = this.library.sounds(bank)
-    if (sounds.some(s => !s.linked)) throw new RangeError('Link all sounds in this bank first.')
-    const pads = padNumbers.map(n =>
-      n <= sounds.length ? librarySlot(bank, n, this.library.sample(bank, n)) : null,
-    )
-    this.save({ channel: this.routing.channel, baseNote: 36, keyPad: 0, pads })
-  }
-
-  loadSound(pad: number, bank: string, slot: number) {
-    integer('Pad', pad, 1, 16)
-    this.replace(pad, librarySlot(bank, slot, this.library.sample(bank, slot)))
-  }
-
-  origin(pad: number) {
-    const sound = this.slot(pad)?.origin
-    return sound ? { ...sound } : null
   }
 
   get routing(): SamplerRouting {
@@ -281,7 +243,7 @@ export class MidiSampler extends EventTarget {
   /** Pass a common group while dragging one control, then call commit(). */
   edit(pad: number, changes: Partial<SampleSettings>, group?: string) {
     const slot = this.slot(pad)
-    if (!slot) throw new RangeError('Load audio on this pad before editing.')
+    if (!slot) throw new RangeError('Sample a take on this pad before editing.')
     const s = patch(slot.settings, changes)
     integer('Start', s.start, 0, slot.source.frames - 1)
     integer('End', s.end, s.start + 1, slot.source.frames)
@@ -366,20 +328,6 @@ export class MidiSampler extends EventTarget {
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     const length = Math.ceil(seconds * rate)
-    // Walk backwards once. A new hat closes the preceding open or closed hat
-    // at its exact onset, even across two tracks sharing a MIDI channel.
-    const until = new Map<(typeof notes)[number], number>()
-    const next = new Map<string, number>()
-    if (!preview && !bank.keyPad) {
-      for (let i = notes.length - 1; i >= 0; i--) {
-        const hit = notes[i]!
-        const slot = bank.pads[this.padForNote(hit.note) - 1]
-        if (!slot?.origin?.choke || !slot.settings.level || !hit.velocity) continue
-        const group = slot.origin.choke
-        until.set(hit, next.get(group) ?? length)
-        next.set(group, Math.round(hit.start * rate))
-      }
-    }
     let output: AudioBuffer | undefined
     for (const hit of notes) {
       const slot = bank.pads[(preview ?? this.padForNote(hit.note)) - 1]
@@ -389,7 +337,7 @@ export class MidiSampler extends EventTarget {
       const stride = (source.sampleRate / rate) * 2 ** ((delta + s.cents / 100) / 12)
       const start = Math.round(hit.start * rate)
       const end = Math.min(
-        until.get(hit) ?? length,
+        length,
         start + Math.ceil((s.end - s.start) / stride),
         s.gate ? Math.round((hit.start + hit.duration) * rate) : length,
       )
@@ -557,14 +505,13 @@ export class SamplerPanel extends SequencePanel {
     return html`<div class="bank" role="group" aria-label="Choose a pad to edit">
     ${padNumbers.map(n => {
       const loaded = !!bank.pad(n)
-      const role = bank.origin(n)?.role
       const label = keyPad ? (n === keyPad ? 'All keys' : 'Off') : 'N ' + (baseNote + n - 1)
       return html`<button class="pad" aria-pressed=${this.selected === n}
-        title=${role ?? label}
-        aria-label=${`Pad ${digits(n)}, ${role ? role + ', ' : ''}${label}, ${loaded ? 'loaded' : 'empty'}, ${hits[n - 1]} hits`}
+        title=${label}
+        aria-label=${`Pad ${digits(n)}, ${label}, ${loaded ? 'loaded' : 'empty'}, ${hits[n - 1]} hits`}
         ?data-loaded=${loaded} @click=${() => this.select(n)}>
         <b>${digits(n)}</b><small>${hits[n - 1] ? `×${hits[n - 1]}` : loaded ? '●' : '○'}</small>
-        <span>${role ?? label}</span>
+        <span>${label}</span>
       </button>`
     })}
     </div>`
@@ -580,7 +527,6 @@ export class SamplerPanel extends SequencePanel {
       <span>${this.capture ? 'Sample a pattern from WF-33, then trim and tune it.' : 'No take on this pad.'}</span>
       <span>Mono or stereo · up to ${maxSeconds} seconds · session only</span>
     </div>`
-    const origin = bank.origin(n)
     const { start, end } = this.dragging?.trim ?? pad
     const { frames, sampleRate, channels, root, cents, level, gate, reverse } = pad
     const left = (start / frames) * 100
@@ -590,7 +536,6 @@ export class SamplerPanel extends SequencePanel {
     const edit = (changes: Partial<SampleSettings>) =>
       bank.edit(n, changes, this.dialing ? Object.keys(changes)[0] : undefined)
     return html`<div class="screen">
-      ${origin ? html`<div class="credit"><b>${origin.role}</b> · ${origin.pack} · ${origin.credit}</div>` : null}
       <div class="readout">
         <span>${channels === 2 ? 'Stereo' : 'Mono'} · ${sampleRate / 1000} kHz</span>
         <b>${reverse ? '◀' : '▶'} ${(((end - start) * 1000) / sampleRate).toFixed(2)} ms</b>
@@ -697,7 +642,6 @@ export class SamplerPanel extends SequencePanel {
       input { width:11ch; font:13px var(--mono); padding-inline:3px; text-align:center; background:#fffdf8 }
       .ports input { width:6ch }
       label { font-weight:bold }
-      .credit {font:11px/1.4 var(--mono); color:#ffc796; margin-bottom:5px}
       [role=status]:not(:empty) {margin-bottom:6px}
       .deck { display:grid; grid-template-columns:minmax(260px,2fr) minmax(350px,3fr); gap:12px }
       section { min-width:0 }

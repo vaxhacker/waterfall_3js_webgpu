@@ -354,18 +354,21 @@ export class Devices extends Router {
     return key ? ` · ${key} ${effect}` : ''
   }
 
+  /** Replace links to retired controls. A removed factory layout takes the
+   * first preset's name. The player's own and edited layouts keep theirs. */
   private updateSaved(host: ControllerHost, routes: unknown, book?: Partial<ReturnType<PadBook['toJSON']>>) {
     // A smaller catalog can lack active bindings from a more capable host.
     // Leave them for normal validation so save() protects the original file.
     const retired = (id: string) => !Object.hasOwn(host.commands, id) && !Object.hasOwn(host.dials, id) && host.retired!(id)
-    const update = (links: unknown, label?: Pick<Program, 'title' | 'tip' | 'edited'>, named = false) => {
+    const own = new Set(book?.saved?.map(program => program.title))
+    const update = (links: unknown, label?: Pick<Program, 'title' | 'tip' | 'edited'>) => {
       const preset = host.presets.find(p => p.title === label?.title) ?? host.presets[0]!
       if (!replaceRetired(links, retired, { ...host.defaults, ...preset.routes })) return
-      if (label && !named && !label.edited) Object.assign(label, { title: preset.title, tip: preset.tip })
+      if (label && !label.edited && !own.has(label.title)) Object.assign(label, { title: preset.title, tip: preset.tip })
     }
     update(routes, book?.base)
     for (const [, program] of book?.slots ?? []) update(program.routes, program)
-    for (const program of book?.saved ?? []) update(program.routes, program, true)
+    for (const program of book?.saved ?? []) update(program.routes, program)
   }
 
   restore() {

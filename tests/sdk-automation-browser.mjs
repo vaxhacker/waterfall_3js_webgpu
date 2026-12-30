@@ -273,7 +273,7 @@ export async function studioAutomationChecks(browser,folder) {
     }
     assert.ok((await request('run_script',{source:'mix_clip({track:1,level:45})'})).error)
     assert.ok((await request('run_script',{source:'load_bank({bank:"dust-circuit"})'})).error)
-    assert.deepEqual(await run('pad_source',{pad:1}),{settings:null,preset:null})
+    assert.deepEqual(await run('pad_source',{pad:1}),{settings:null})
     await script('route_sampler({channel:14,keyPad:0,baseNote:45})')
     assert.equal((await run('sampler_bank')).baseNote,45)
     assert.ok((await request('run_script',{source:'channel(14,{pan:88}); route_sampler({channel:3})'})).error)

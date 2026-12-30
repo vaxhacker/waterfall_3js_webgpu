@@ -449,7 +449,7 @@ export function musicCommands(
       'Read pad settings. Captured audio stays in the current session.',
       { pad: padNumber },
       ['pad'],
-      ({ pad }) => ({ settings: sampler.pad(Number(pad)), preset: sampler.origin(Number(pad)) }),
+      ({ pad }) => ({ settings: sampler.pad(Number(pad)) }),
       read,
     ),
     command(

@@ -7,7 +7,7 @@ import { channelNumbers, type TapStage } from '@waterfallmusic/sdk/sequence'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { audioLabel, listeners } from '@waterfallmusic/sdk/midi-routing'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
-import { download } from '@waterfallmusic/sdk/clips'
+import { download } from '@waterfallmusic/sdk/wave'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 /** Share the host clock across windows. Rebuild templates on transport or

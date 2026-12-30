@@ -1,5 +1,6 @@
 import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
-import { download, mountClips } from '@waterfallmusic/sdk/clips'
+import { mountClips } from '@waterfallmusic/sdk/clips'
+import { download } from '@waterfallmusic/sdk/wave'
 import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
@@ -41,15 +42,6 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   shell.setAttribute('data-music', '')
   shell.setAttribute('data-internal-sources', '')
   shell.toggleAttribute('data-embedded', !page)
-  // File drops must never navigate away from an unsaved performance.
-  const blockFile = (event: DragEvent) => {
-    if (!event.dataTransfer?.types.includes('Files')) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'none'
-    event.stopPropagation()
-  }
-  shell.addEventListener('dragover', blockFile, true)
-  shell.addEventListener('drop', blockFile, true)
   root.append(shell)
 
   let closed = false
