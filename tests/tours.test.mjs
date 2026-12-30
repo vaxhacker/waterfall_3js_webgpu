@@ -998,6 +998,19 @@ test('seeking across the end of an entrance keeps the world running and starts t
   }
 })
 
+test('a seek leaves a river still that the weather has frozen', () => {
+  const base = { ...preset(0), riverEnabled: true, riverLinked: false, riverVelocity: 1.2, timeScale: 1, freeze: 0, iceHours: 0, iceGrowth: 0 }
+  const frozen = { ...base, seasonStrength: 10, airTemp: -12, iceHours: 100 }
+  const previous = { ...example.cues[0], mode: 'Soft morph', out: 0, in: 3 }
+  const travel = settings => {
+    const world = { camera: new CameraRig(), sim: { mossGrowth: { clear() {} } }, arriving: null }
+    positionShot(world, new ShotPath(), { ...example.cues[1], settings }, settings, 0, undefined, previous)
+    return world.sim.riverTravel
+  }
+  assert.ok(Math.abs(travel(base) - 3.6) < 1e-8)
+  assert.equal(travel(frozen), 0)
+})
+
 test('a bad ruler event never interrupts the current shot, and wrap belongs to looping tours only', () => {
   const player = new TourPlayer(example)
   assert.ok(player.playAt(1, 2.75))

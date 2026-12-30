@@ -1,6 +1,6 @@
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
-import { riverVelocity } from '@waterfallsim/studio/scene/discharge'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { airState, riverVelocity } from '@waterfallsim/studio/scene/environment'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { ShotPath } from '@waterfallsim/studio/scene/shot'
 import { isBlend, SlideTrack, type SlideFrame } from '@waterfallsim/studio/scene/slides'
@@ -29,7 +29,8 @@ function position(world: World, s: Settings, elapsed: number) {
   camera.advance(elapsed, s, stationary)
   sim.signalTime = elapsed
   sim.time = elapsed * s.timeScale
-  sim.riverTravel = sim.time * riverVelocity(s)
+  // Cold weather can stop a river that the scene itself leaves liquid.
+  sim.riverTravel = sim.time * riverVelocity(airState(s, sim.time))
   sim.mossGrowth.clear(s)
 }
 
