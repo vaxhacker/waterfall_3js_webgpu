@@ -14,12 +14,12 @@ const filterNames = ['Low-pass', 'High-pass', 'Band-pass', 'Notch']
 const slopes = ['12 dB', '24 dB']
 const fmShapes = ['Sine', 'Triangle', 'Saw', 'Square']
 const fields = new Map(waveDials.map(d => [d.key, d]))
-const peaks = new WeakMap<WaveAudio, Map<number, string>>()
+const peaks = new WeakMap<WaveAudio, Map<number, { path: string; values: Float32Array }>>()
 
 // A peak per column across both channels. Never rescan the recording on a drag.
 function waveform(audio: WaveAudio, display: number) {
   const index = audio.length > 1 ? display : 0
-  const stored = peaks.get(audio) ?? new Map<number, string>()
+  const stored = peaks.get(audio) ?? new Map<number, { path: string; values: Float32Array }>()
   const previous = stored.get(index)
   if (previous !== undefined) return previous
   const size = 1920
@@ -36,9 +36,10 @@ function waveform(audio: WaveAudio, display: number) {
     const v = Math.round(peak * scale * 10) / 10
     path += `M${i + 0.5} ${50 - v}V${50 + v}`
   }
-  stored.set(index, path)
+  const trace = { path, values }
+  stored.set(index, trace)
   peaks.set(audio, stored)
-  return path
+  return trace
 }
 
 function duration(seconds: number) {
@@ -214,7 +215,7 @@ export function waveControls(
         ${toggle('retrigger', 'Retrigger', 'Replace a previous strike of the same note')}
       </div>
     </div>
-    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, onChange)}
+    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined)}
     ${
       loop
         ? html`<div class="ow-switches ow-repeat">
@@ -238,7 +239,7 @@ export function waveControls(
           ${
             audio
               ? html`<svg viewBox="0 0 1920 100" style=${'transform:scaleY(' + scope.height + ')'} preserveAspectRatio="none" aria-hidden="true">
-            <path d=${waveform(audio, scope.channel)} stroke="currentColor" stroke-width=".87" fill="none"></path>
+            <path d=${waveform(audio, scope.channel).path} stroke="currentColor" stroke-width=".87" fill="none"></path>
           </svg>
           <i class="ow-dim" style=${'left:0;width:' + start + '%'}></i>
           <i class="ow-dim" style=${'right:0;width:' + (100 - end) + '%'}></i>
@@ -532,9 +533,16 @@ export const waveStyles = css`
   .ow-tone section .ow-row:last-child {grid-template-columns:repeat(2,minmax(0,1fr))}
   .ow-controls face-picker {
     flex:1 1 110px; --desk-field-bg:#172630; --desk-field-ink:#ffefd0;
-    --aqua:var(--ow-fill); --menu-picture-width:24%;
+    --aqua:var(--ow-fill);
   }
-  .ow-controls face-picker::part(trigger) { min-height:44px; padding:1px 4px; gap:4px }
+  .ow-tone .ow-switches { align-items:center }
+  .ow-tone .ow-switches button { flex: 0 1 94px }
+  @container wave (min-width: 254px) {
+    .ow-tone .ow-switches {
+      display:grid;
+      grid-template-columns:minmax(54px,94px) minmax(97px,160px) minmax(79px,160px);
+    }
+  }
   .ow-tone .ow-switches select {flex:1 1 auto; font:inherit; padding:3px}
   .ow-tone section + section button[aria-pressed=true] {color:#d6c4ff; border-color:#806da2; background:#332e48}
   @container wave (max-width: 787px) {

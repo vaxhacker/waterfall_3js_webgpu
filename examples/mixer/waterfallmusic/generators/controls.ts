@@ -21,8 +21,7 @@ export const trim = css`
   button,select,input {font:inherit;color:inherit;max-width:100%;min-width:0}
   button,select {border:1px solid #525961;background:#272d35;min-height:32px;border-radius:4px;padding:5px 9px}
   button {cursor:pointer}
-  article face-picker { width:100%; --menu-picture-width:24%; --desk-field-bg:#19272c; --aqua:var(--accent) }
-  article face-picker::part(trigger) { gap:4px; min-height:44px; padding:1px 5px }
+  article face-picker { width:100%; --desk-field-bg:#19272c; --aqua:var(--accent) }
   button:hover,select:hover {border-color:var(--accent);color:white}
   button:disabled {opacity:.55;cursor:default}
   button[aria-pressed=true],button[aria-selected=true]{color:#10151a;background:var(--accent);border-color:transparent}

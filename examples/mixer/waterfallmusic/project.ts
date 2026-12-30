@@ -516,6 +516,8 @@ export class MusicProject extends EventTarget {
   }
   constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
     super()
+    // Music plays its own sounds only, whichever deck the host passes in.
+    this.clips.refuseFiles()
     this.audio.patchSources = this.instruments.patch
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.

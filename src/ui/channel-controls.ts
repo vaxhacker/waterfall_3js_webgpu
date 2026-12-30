@@ -1,4 +1,5 @@
 import { css, html, LitElement } from 'lit'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { emit } from '@waterfallsim/studio/ui/events'
 
 export type ChannelRename = { channel: number; name: string }
@@ -42,7 +43,7 @@ export class MixerChannelName extends LitElement {
   }
   private key(event: KeyboardEvent) {
     event.stopPropagation()
-    if (event.isComposing || (event.key !== 'Escape' && event.key !== 'Enter')) return
+    if (event.key !== 'Escape' && event.key !== 'Enter') return
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     if (event.key === 'Escape') input.value = this.value
@@ -53,7 +54,7 @@ export class MixerChannelName extends LitElement {
     return html`<input part="field" type="text" maxlength="32" spellcheck="false"
       aria-label=${label + ' name'} placeholder=${this.placeholder ?? 'Name'}
       title=${this.value || 'Rename ' + label} .value=${this.value}
-      @blur=${this.commit} @keydown=${this.key}>`
+      @blur=${this.commit} @keydown=${focusedKey(this.key)}>`
   }
 }
 customElements.define('mixer-channel-name', MixerChannelName)

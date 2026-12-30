@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { policy } from '../build/sdk-check.mjs'
+
+// A clean checkout has no installed Studio, so resolve its public names to source.
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 
 // Use the published Music subpaths, with no Studio resolver or browser globals.
 const result = await build({
@@ -313,6 +320,7 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
       resolveDir: resolve('examples/mixer'),
       contents: `export { registerGuitar } from '@waterfallmusic/sdk/guitar/face'`,
     },
+    alias,
     platform: 'browser', bundle: true, write: false, format: 'iife', globalName: 'ui',
   })
   const { registerGuitar } = new Script(ui.outputFiles[0].text + '\nui').runInContext(dom.getInternalVMContext())

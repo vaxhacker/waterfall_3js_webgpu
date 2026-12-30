@@ -10,7 +10,7 @@ const field = (key: string, label: string, min: number, max: number, value: numb
   value,
   step,
 })
-export const waveDials: Dial[] = [
+const classicDials: Dial[] = [
   {
     ...field('tone', 'Tone', 0, waveTones.length - 1, 0),
     choices: waveTones.map(t => t.title),
@@ -119,9 +119,9 @@ export const waveDials: Dial[] = [
   field('route6Source', 'Route 6 source', 0, 10, 0),
   field('route6Target', 'Route 6 target', 0, 7, 0),
   field('route6Depth', 'Route 6 depth', -100, 100, 0),
-  field('warp', 'Warp', 0, 3, 0),
+  field('warp', 'Warp', 0, 4, 0),
   field('warpBeats', 'Warp beats', 0.0625, 256, 4, 0.0625),
-  field('warpStyle', 'Warp style', 0, 2, 0),
+  field('warpStyle', 'Warp style', 0, 5, 0),
   field('grainMs', 'Grain size', 8, 120, 45),
   field('warpAnchor', 'Source marker', 5, 95, 50, 0.1),
   field('warpTarget', 'Output marker', 5, 95, 50, 0.1),
@@ -130,6 +130,18 @@ export const waveDials: Dial[] = [
   field('pitchEnd', 'Pitch end', 0, 100, 0),
   field('pitchLoop', 'Pitch loop', 0, 1, 0),
 ]
+export const stretchDials = [
+  field('warpRatio', 'Stretch', 25, 800, 100, 0.1),
+  field('warpQuality', 'Alignment quality', 0, 2, 1),
+  field('warpProtect', 'Attack protection', 0, 100, 50),
+  field('warpRepeats', 'Repeats', 1, 8, 3),
+  field('warpGate', 'Slice gate', 10, 100, 76),
+  field('warpDensity', 'Density', 2, 8, 4),
+  field('warpSpray', 'Spray', 0, 200, 40),
+  field('warpDrift', 'Pitch drift', 0, 100, 12),
+  field('warpReverse', 'Reverse mix', 0, 100, 85),
+]
+export const waveDials: Dial[] = [...classicDials, ...stretchDials]
 export const initialWave: Patch = Object.fromEntries(waveDials.map(f => [f.key, f.value]))
 const waveKeys = new Set(waveDials.map(d => d.key))
 

@@ -7,6 +7,7 @@
       "Build a chain from 71 rack devices with 379 factory programs. Record a fader gesture in Abyssal Engine and play it back with your song. Try One Wave with a built-in tone, then run it through Pedal, Amp and Cabinet.",
       "Open Apps to try 32 track generators and 66 Constellation devices. The 14 Pluggo adaptations include Falls Forever, Otter Space and Eddy Spaghetti.",
       "Use the public WaterfallMusic SDK to process notes and audio without a browser or embed the same Lit controls in your own editor. The host owns playback and MIDI routing.",
+      "WaterfallMusic plays its own sounds only. The Clips, Equalizer and History windows are gone, along with Load audio and Link folder. Your songs still open.",
       "The new devices live in WaterfallMusic. WaterfallSim keeps its existing instrument and effect menus."
     ]
   },

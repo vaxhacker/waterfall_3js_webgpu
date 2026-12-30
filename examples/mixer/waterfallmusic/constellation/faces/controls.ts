@@ -75,10 +75,7 @@ export const trim = css`
     box-shadow:inset 0 1px #ffffff21,inset -1px -2px #03090d30}
   article face-picker {
     width:100%; --desk-field-bg:var(--hull, #10222c); --desk-field-ink:var(--light,#f2f4ef);
-    --desk-corner:var(--corner,4px); --menu-picture-width:24%; --aqua:var(--accent);
-  }
-  article face-picker::part(trigger) {
-    min-height:44px; gap:4px; padding:1px 5px; border-color:var(--seam,#647884);
+    --desk-corner:var(--corner,4px); --aqua:var(--accent);
   }
   article face-picker::part(trigger):focus-visible {
     outline:2px solid var(--accent); outline-offset:2px;
@@ -99,8 +96,8 @@ export const trim = css`
       linear-gradient(to bottom,var(--light),var(--accent) 53%,color-mix(in srgb,var(--accent),black 28%))}
   :is(.channel,.scope) input[type=range]::-moz-range-track{height:7px;border-radius:4px;background:#060c10}
   :is(.channel,.scope) input[type=range]::-moz-range-thumb{width:16px;height:20px;border-radius:var(--cap);background:var(--accent);border:1px solid black}
-  .channel:has(select){justify-content:center}
-  .channel:has(select) label{height:auto}
+  .channel:has(select, face-picker){justify-content:center}
+  .channel:has(select, face-picker) label{height:auto}
   article{--hull:var(--enamel,#14262e);--light:color-mix(in srgb,var(--accent),white 25%);
     --seam:color-mix(in srgb,var(--accent) 43%,var(--hull));--rule:var(--seam);
     --legend:600 12px var(--letter,system-ui);--cap:var(--knurl,4px);--corner:var(--curve,6px);
@@ -169,6 +166,10 @@ export const trim = css`
   [data-instrument] .channel{display:flex;min-width:0;padding:3px 0;gap:5px;background:none;box-shadow:none;justify-content:space-between}
   [data-instrument] .channel label{display:grid;gap:4px;align-content:space-between;color:#f2f4ef}
   [data-instrument] .channel label>span{grid-column:auto}
+  [data-instrument] .channel label:has(> face-picker) {
+    display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; align-content:center;
+  }
+  [data-instrument] .channel label > face-picker { flex:1 1 135px }
   [data-instrument] .channel output{white-space:normal;overflow-wrap:anywhere;max-width:100%;color:var(--light)}
   [data-instrument] .channel :is(select,input),[data-instrument] .connections select{min-height:34px}
   [data-instrument] .connections{display:flex;gap:6px 9px;align-items:end;flex-wrap:wrap;min-width:0}
@@ -184,7 +185,7 @@ export const trim = css`
   [data-instrument] .sockets label{padding:3px 0;background:none}
   [data-instrument] .switches.track{margin:0;gap:6px}
   [data-instrument] .switches.track button:disabled{opacity:.55}
-  [data-instrument] .cluster[data-style=rail] .channel:not(:has(select)) label{align-content:space-between}
+  [data-instrument] .cluster[data-style=rail] .channel:not(:has(select, face-picker)) label{align-content:space-between}
   [data-instrument] [data-style=rail] .channel input[type=range]{writing-mode:vertical-lr;direction:rtl;height:78px;width:40px;justify-self:center;
     background:repeating-linear-gradient(#c8d5dd77 0 1px,transparent 1px 10%) 15% 50%/6px calc(100% - 18px) no-repeat}
   [data-instrument] [data-style=rail] input[type=range]::-webkit-slider-runnable-track{width:7px;height:auto}

@@ -22,7 +22,7 @@ The page remembers these preferences in browser storage when available. They sta
 2. Open **PX-24XXL**, select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. Return to **MIDI Mixer**, make sure **Loop** is on and press Play. With the mixer in front, press Space to pause or resume. S stops and rewinds. Closing the mixer leaves playback running. Reopen it to seek, adjust BPM or stop.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
-5. To keep the sound, choose **Export WAV** in MIDI Mixer for the whole song. For a single pattern or an internal audio take, use [Print audio](#print-a-pattern).
+5. To keep the sound, choose **Export WAV** in MIDI Mixer for the whole song. For a single pattern, use [Print audio](#print-a-pattern).
 
 Edit a strip label in either mixer to name a channel. Press Enter or leave the field to save the name. Escape cancels the edit. Clear the field to restore the channel number.
 
@@ -126,14 +126,13 @@ Choose a send mode independently for returns A and B. The choice applies to ever
 
 Expand **Print audio** in **Audio Mixer**. Set **Audio From** to **Main** for the mastered mix including returns. For a single strip, **Pre FX** reads the input, **Post FX** includes inserts before pan and **Post Mixer** includes pan, Dry and mute. A strip print leaves out separate return outputs.
 
-- For a file, choose **WAV file** under **Print to** and press **Export pattern WAV**. This renders the selected source as stereo 48 kHz, 16-bit PCM. One pattern is printed and longer tails are trimmed.
-- For an internal take, pause or stop playback, choose an empty **Track 1** or **Track 2** under **Print to** and press **Print pattern**. Occupied slots are protected. To reuse one, wait for rendering to finish and press **Clear Track 1** or **Clear Track 2** while paused or stopped. Each button clears only its own printed take.
+Press **Export pattern WAV**. This renders the selected source as stereo 48 kHz, 16-bit PCM. One pattern is printed and longer tails are trimmed.
 
-Internal audio takes stay on this desk. They have no preview control, stay out of playback and are omitted from song files. Exporting a pattern renders the current source again. In a host that supplies live clip buffers, **Clip 1 output** and **Clip 2 output** route those inputs to audio strips. Use **Print to** to choose the print destination.
+A host that passes its own clip deck to `<music-audio-print>` also gets clip outputs and two print tracks. WaterfallMusic does not.
 
 ### What a song keeps
 
-Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, internal audio takes, controller bindings and hardware permissions stay local.
+Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, controller bindings and hardware permissions stay local.
 
 Loading a version 1 or 2 song retains its original source connections. Older builds cannot read version 3. Save a separate copy if you still need the original.
 
@@ -217,6 +216,8 @@ The channel score collects notes after track effects. MIDI processors see that s
 
 Timed controller changes repeat with the pattern. For an armed MIDI 1.0 output, slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends. An external receiver must support those messages.
 
+Devices that send controllers cannot choose CC 7, 10 or 11. Volume, pan and expression belong to the channel strip. A song that saved one of them in a device opens with that destination off.
+
 #### Abyssal Engine
 
 Add **Instruments → Abyssal Engine** on an empty channel and press Play. **Continuous** sustains a texture at the selected root. Select **Keys** to follow the last held note after channel processing. Releasing it brings back any earlier note that is still held. The effect tail can ring after the last release.
@@ -262,7 +263,7 @@ Keyboard → source and level                               ┘       ↳ Learn 
 
 PX-24XXL or generator → track FX → channel chain ┬→ MIDI Monitor and armed MIDI outputs
                                                 └→ instruments → Audio To → Audio Mixer
-Audio Mixer → Print audio → one pattern as a WAV or internal take
+Audio Mixer → Print audio → one pattern as a WAV
 MIDI Mixer → Export WAV → whole song
 ```
 

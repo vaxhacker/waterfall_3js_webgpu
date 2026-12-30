@@ -141,8 +141,8 @@ test('Warp, sample loop, envelopes and modulation edit only numeric voice parame
   assert.equal(panel.patch.warpBeats, 6.375)
   await set('Source marker', 25)
   await set('Output marker', 75)
-  assert.equal(find('.wt-trace line').getAttribute('x1'), '25')
-  assert.equal(find('.wt-trace line').getAttribute('x2'), '75')
+  // The marker line runs from the source at 25% to the output at 75% of a 384-wide trace.
+  assert.equal(find('.wt-trace path:last-of-type').getAttribute('d'), 'M96 17L288 63')
   await click('[aria-label="Reset markers"]')
   assert.deepEqual(view.edits.at(-1), { warpAnchor: 50, warpTarget: 50 })
   await set('Warp mode', 3)

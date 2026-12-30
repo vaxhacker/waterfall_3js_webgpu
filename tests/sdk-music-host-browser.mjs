@@ -219,7 +219,7 @@ export async function hostChecks(page) {
     assert.deepEqual(printed, [[true,false],[false,false],[false,false]])
     await left.locator('sound-mixer .print summary').click()
     const panel = left.locator('music-audio-print')
-    await panel.getByLabel('Print to', { exact: true }).selectOption({ label: 'WAV file' })
+    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'WaterfallMusic has no audio tracks')
     await button(panel, 'Export pattern WAV').click()
     await page.waitForFunction(({saved}) => saved[0]?.size > 44, rig)
     assert.equal(await page.evaluate(({saved}) => saved[0].type, rig), 'audio/wav')

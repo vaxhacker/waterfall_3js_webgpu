@@ -25,7 +25,7 @@ const waveOptions = waves.map((label, i) => {
     (_, n) => (n * 0.6).toFixed(1) + ',' + (18 - waveform(i, (n / 160) * (i >= 4 ? 8 : 2)) * 14).toFixed(2),
   ).join(' ')
   const diagram = svg`<svg aria-hidden="true" viewBox="-2 0 100 36"><polyline points=${points}
-    fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>`
+    fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`
   return { id: String(i), label, diagram, thumbnail: diagram }
 })
 
@@ -78,7 +78,7 @@ function tuner({ patch: p, tick, change }: Face) {
   return html`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
       <div style="width:min(54%,170px)">
-        ${illustratedMenu({ label: 'Waveform', setting: 'wave', value: p.wave, options: waveOptions }, v => change({ wave: Number(v) }))}
+        ${illustratedMenu({ label: 'Waveform', setting: 'wave', compact: true, value: p.wave, options: waveOptions }, v => change({ wave: Number(v) }))}
       </div>
       <div style="${mono};color:#abccd3;text-align:right">PERIOD<br>
         <output style="color:${aqua};font-size:12px;white-space:nowrap;text-shadow:0 0 6px #1de8ff99">${value}</output>

@@ -53,24 +53,9 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   // The deck's view never joins the document or the launcher.
   const deckView = document.createElement('div')
   const clips = mountClips(deckView, deskProject.clips, deliver)
-  const clearPrint = (slot: 0 | 1) => {
-    const strip = clips.tracks[slot]
-    if (closed || clips.playing || clips.deck.playbackContext() || strip.busy || !strip.loaded) return false
-    if (deskProject.clips.clipBuffer(slot)) return false
-    return strip.clearPrint()
-  }
   let studio: WaterfallMusic
   try {
-    studio = createWorkstation(
-      shell,
-      clips,
-      deliver,
-      deskProject,
-      options.pictures,
-      page,
-      clearPrint,
-      page && !project,
-    )
+    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page, page && !project)
   } catch (error) {
     clips.close()
     throw error

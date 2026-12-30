@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { policy } from '../build/sdk-check.mjs'
+
+// A clean checkout has no installed Studio, so resolve its public names to source.
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 
 // Exercise the installed instrument and its actual generated sources without
 // a browser, audio device, asset resolver or preview processor.
@@ -13,10 +20,13 @@ const result = await build({
     contents: `
       export { oneWave, waveTones, toneAudio, initialWave, normalizeWave,
         deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/processors'
+      export { Reader, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
       export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
   },
+  // An installed consumer resolves its own packages.
+  alias: consumer ? {} : alias,
   banner: {
     js: `class AudioBuffer {
       constructor({length}) { this.data = [new Float32Array(length), new Float32Array(length)] }
@@ -32,7 +42,7 @@ const result = await build({
 })
 const {
   oneWave, waveTones, toneAudio, initialWave, normalizeWave,
-  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence,
+  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence, Reader, settingsFor,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
@@ -58,7 +68,7 @@ test('One Wave publishes only numeric patch fields and the eight built-in mono t
   assert.equal(deviceBank.get('onewave'), oneWave)
   assert.equal(oneWave.kind, 'instrument')
   assert.deepEqual(defaultsFor(oneWave), initialWave)
-  assert.equal(oneWave.dials.length, 115)
+  assert.equal(oneWave.dials.length, 124)
   assert.equal(new Set(oneWave.dials.map(d => d.key)).size, oneWave.dials.length)
   for (const path of Object.keys(result.metafile.inputs)) {
     if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
@@ -185,4 +195,97 @@ test('Music loop and print use the same strip, patch, sound, mute and bypass', (
   sequence.setChannel(1, { mute: false })
   sequence.editChain(1, { bypass: 'onewave', off: true })
   assert.equal(render(true).length, 0)
+})
+
+test('existing 115-field patches keep their sound and get neutral stretch settings', () => {
+  const classic = Object.fromEntries(oneWave.dials.slice(0, 115).map(d => [d.key, d.value]))
+  Object.assign(classic, { mode: 1, warp: 2, warpStyle: 1, warpAnchor: 21.3, grainMs: 25 })
+  const full = patchFor(oneWave, classic)
+  assert.deepEqual(full, { ...initialWave, ...classic })
+  assert.equal(full.warpRatio, 100)
+  assert.deepEqual(play(classic), play(full))
+  const sequence = new StepSequence()
+  sequence.editChain(1, { add: 'onewave' })
+  const saved = sequence.chain(1)
+  sequence.setChain(1, { ...saved, patches: { ...saved.patches, onewave: classic } })
+  assert.deepEqual(sequence.chain(1).patches.onewave, full)
+  for (const invalid of [{ warp: 5 }, { warpStyle: 6 }, { warpRatio: 801 }, { warpDensity: 1 }])
+    assert.throws(() => patchFor(oneWave, invalid), RangeError)
+})
+
+test('free stretch changes trim length independently of project tempo, with six distinct outputs', () => {
+  const notes = [{ ...hit, length: 32 }]
+  const p = { ...sample, warp: 4, start: 25, end: 27.5, snap: 0, grainMs: 12 }
+  for (const warpRatio of [25, 73.5, 100, 325, 800]) {
+    const frames = Math.round(4800 * warpRatio / 100)
+    const render = tempo => play({ ...p, warpRatio }, { notes, seconds: (frames + 1024) / 48000, tempo })[0]
+    const slow = render(77)
+    assert.deepEqual(slow, render(193))
+    assert.ok(active(slow.subarray(frames - 128, frames)), 'premature stop at ' + warpRatio)
+    assert.ok(silent(slow.subarray(frames + 1)), 'tail at ' + warpRatio)
+  }
+  const sounds = Array.from({ length: 6 }, (_, warpStyle) => {
+    const patch = { ...p, end: 48, warpRatio: 325, warpStyle, warpAnchor: 26, warpTarget: 64 }
+    const [out] = play(patch, { notes })
+    assert.ok(active(out))
+    assert.deepEqual(out, play(patch, { notes })[0])
+    return out
+  })
+  for (const [i, s] of sounds.entries()) for (let j = 0; j < i; ++j) {
+    const delta = s.reduce((sum, v, k) => sum + Math.abs(v - sounds[j][k]), 0) / s.length
+    assert.ok(delta > 0.001, 'warp styles ' + i + ' and ' + j)
+  }
+})
+
+test('the reader keeps a single held note through warp changes at three output rates', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const reader = new Reader(rate)
+    const s = settingsFor({ ...sample, mode: 1, warp: 4, release: 2, reverse: 1, pingPong: 1 })
+    reader.receive({ type: 'load', s, audio: toneAudio(0), bank: { table: new Float32Array(0), usable: false } })
+    reader.receive({ type: 'down', midi: 48, velocity: 127, key: 'held' })
+    const voice = reader.voices[0]
+    const render = () => {
+      const left = new Float32Array(4096)
+      reader.render(left, new Float32Array(left.length))
+      assert.ok(left.every(Number.isFinite))
+      return left
+    }
+    render()
+    for (const warpStyle of [3, 4, 5, 0, 1, 2]) {
+      const { pos, time } = voice
+      const patch = { ...s.patch, warpStyle, warpRatio: 45 + 80 * warpStyle, warpAnchor: 24,
+        warpTarget: 76 - warpStyle * 7, warpDensity: 8, warpDrift: 100, warpSpray: 200 }
+      reader.receive({ type: 'set', s: settingsFor(patch) })
+      assert.equal(reader.voices.length, 1)
+      assert.equal(reader.voices[0], voice)
+      assert.equal(voice.time, time)
+      assert.ok(Math.abs(voice.pos - pos) < 1e-6)
+      assert.ok(active(render()), 'silent warp style ' + warpStyle)
+      assert.equal(voice.time, time + 4096)
+    }
+    reader.receive({ type: 'up', key: 'held' })
+    render()
+    assert.equal(reader.voices.length, 0)
+  }
+})
+
+test('free stretch follows keyboard pitch instead of coupling it to duration', () => {
+  const source = Float32Array.from({ length: 24000 }, (_, i) => 0.3 * Math.sin(2 * Math.PI * 220 * i / 48000))
+  for (const [warpRatio, transpose] of [[25, 12], [73.5, 0], [225, -12], [800, 7]]) {
+    const reader = new Reader(48000)
+    const s = settingsFor({ ...sample, root: 57, transpose, warp: 4, warpRatio, start: 10, end: 90, snap: 0 })
+    reader.receive({ type: 'load', s, audio: [source], bank: { table: new Float32Array(0), usable: false } })
+    reader.receive({ type: 'down', midi: 57, velocity: 127, key: 'test' })
+    const count = Math.round(19200 * warpRatio / 100)
+    const out = new Float32Array(count + 512)
+    reader.render(out, new Float32Array(out.length))
+    assert.ok(active(out.subarray(count - 128, count)) && silent(out.subarray(count + 1)))
+    const rising = []
+    for (let i = Math.floor(0.15 * count); i < 0.85 * count; ++i) {
+      if (out[i - 1] <= 0 && out[i] > 0) rising.push(i - out[i] / (out[i] - out[i - 1]))
+    }
+    assert.ok(rising.length > 6)
+    const hz = 48000 * (rising.length - 1) / (rising.at(-1) - rising[0])
+    assert.ok(Math.abs(hz / (220 * 2 ** (transpose / 12)) - 1) < 0.01, String(hz))
+  }
 })

@@ -75,7 +75,6 @@ export function createWorkstation(
   project = new MusicProject(clips.deck),
   pictures: DesktopPictures = {},
   attachControllers = true,
-  clearPrint?: (slot: 0 | 1) => boolean,
   recover = false,
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
@@ -89,6 +88,8 @@ export function createWorkstation(
     () => {},
   )
   const transport = new MusicTransport(project)
+  // Every desk made here only uses its own sounds, whoever mounts it.
+  shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
   const layout = new StripLayout()
@@ -125,7 +126,10 @@ export function createWorkstation(
     if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    return receiver.render(project.clips.clipBuffer(1))
+    const take = receiver.render(project.clips.clipBuffer(1))
+    if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
+      throw Error('WF-33 is silent. Check its mute and level.')
+    return take
   }
   const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   const launch = (id: string) => shell.launch(id)
@@ -275,7 +279,7 @@ export function createWorkstation(
         return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .effectPicker=${effectBrowser} .stripBank=${audioBank(project, layout, inputs)} .audioStrips=${strips} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
-          <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .clearPrint=${clearPrint} .save=${save}></music-audio-print>
+          <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
         </sound-mixer>`
       },
     },

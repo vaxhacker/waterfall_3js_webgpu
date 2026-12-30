@@ -342,3 +342,71 @@ button[data-illustrated] svg:first-child {
 :host([frames]) #picker[data-illustrated] { --aqua: #97f4e3; --silver-ink: #f6f6eb; }
 
 [data-illustrated] [role="option"]:has(> svg:first-child + span:last-child) { grid-template-columns: min(26%, 74px) minmax(0, 1fr); overflow-wrap: anywhere; }
+
+/* Single-trace instrument controls share the picker, without the space
+   reserved for sample swatches and the preview pane. */
+:host([compact]) {
+  container: trace / inline-size;
+  inline-size: 100%;
+  max-inline-size: min(100%, 160px);
+  --trace-ink: var(--aqua, #93e3db);
+  --trace-size: 30px;
+}
+:host([compact]) button[data-illustrated] {
+  min-block-size: var(--trace-size);
+  padding: 1px 5px;
+  gap: 5px;
+  color: var(--desk-field-ink, #e3edf1);
+  background: var(--desk-field-bg, #101e25);
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 3px #0007, 0 1px #ffffff14;
+  font: 600 12px/1.1 var(--desk-font, system-ui);
+  letter-spacing: normal;
+  text-transform: none;
+}
+:host([compact]) button[data-illustrated] svg:first-child {
+  width: min(25%, 28px);
+  height: 16px;
+  color: var(--trace-ink);
+}
+:host([compact]) button svg:last-child { width: 8px; }
+:host([compact]) button:is(:hover, [aria-expanded=true]) { border-color: var(--trace-ink); }
+:host([compact]) #picker[data-illustrated] {
+  inline-size: max-content;
+  min-inline-size: min(var(--trigger-width), 100dvw - 12px);
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--trace-ink) 42%, #18232c);
+  border-radius: 4px;
+  box-shadow: 0 3px 10px #0008, 0 1px 2px #0009;
+  color: var(--desk-field-ink, #e3edf1);
+  background: var(--desk-field-bg, #101e25);
+}
+:host([compact]) #picker [role=option] {
+  grid-template-columns: 28px minmax(0,1fr);
+  gap: 7px;
+  padding: 3px 7px;
+  min-height: var(--trace-size);
+  font: 600 12px/1.15 var(--desk-font, system-ui);
+  border: 0;
+  border-radius: 2px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+:host([compact]) #picker [role=option] svg { height: 16px; }
+:host([compact]) #picker [aria-selected=true] {
+  color: var(--trace-ink);
+  box-shadow: inset 2px 0 currentColor;
+}
+:host([compact]) #picker [data-active] {
+  background: color-mix(in srgb, var(--trace-ink) 15%, transparent);
+}
+:host([compact]) #picker [data-active][aria-selected=false] { box-shadow: none; }
+@container trace (width < 132px) {
+  :host([compact]) button[data-illustrated] { font-size: 11px; gap: 3px; padding-inline: 4px; }
+  :host([compact]) button[data-illustrated] svg:first-child { width: 19px; }
+}
+@media (pointer: coarse) {
+  :host([compact]) { --trace-size: 36px; }
+  :host([compact]) #picker [role=option] { min-height: 40px; }
+}

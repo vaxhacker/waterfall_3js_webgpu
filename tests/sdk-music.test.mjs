@@ -686,7 +686,7 @@ test('edits before held notes in a rack do not reattack either unison', () => {
   assert.equal(port.sent.filter(e => e.bytes[0] === 128).length, 2)
 })
 
-test('Stop, disarm and device removal release sustain and restore strip volume', () => {
+test('Stop, disarm and device removal release sustain and leave strip volume alone', () => {
   for (const action of ['stop', 'disarm', 'remove']) {
     const score = new StepSequence(), port = midiPort()
     score.setStep(1, 1, { velocity: 100, gate: 100 })
@@ -697,7 +697,8 @@ test('Stop, disarm and device removal release sustain and restore strip volume',
     port.advance(36)
     const cc = n => port.sent.findLast(e => e.bytes[0] === 176 && e.bytes[1] === n)?.bytes[2]
     assert.ok(cc(64) > 0)
-    assert.notEqual(cc(7), 100)
+    // Output 2 asks for CC 7. The strip keeps it.
+    assert.equal(cc(7), score.channel(1).volume, action)
     if (action === 'stop') queue.stop(36)
     if (action === 'disarm') queue.disarm(1, 36)
     if (action === 'remove') {
@@ -1130,12 +1131,29 @@ async function loadStudio() {
   if (publicStudio) return publicStudio
   const {outputFiles}=await build({
     plugins:[studioPlugin],
-    stdin:{contents:"export * from '@waterfallmusic/sdk/transport';export * from '@waterfallmusic/sdk/project';export * from '@waterfallmusic/sdk/devices/bank'",resolveDir:entry},
+    stdin:{contents:"export * from '@waterfallmusic/sdk/transport';export * from '@waterfallmusic/sdk/project';export * from '@waterfallmusic/sdk/devices/bank';export {createClipDeck} from '@waterfallmusic/sdk/clip-transport'",resolveDir:entry},
     bundle:true,write:false,platform:'node',format:'esm',logLevel:'error',loader:{'.css':'text','.svg':'text','.webp':'dataurl','.bin':'dataurl','.wgsl':'text'},
   })
   publicStudio=import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
   return publicStudio
 }
+
+test('a Music project refuses outside audio even on a deck that allowed it', async () => {
+  const {MusicProject,createClipDeck} = await loadStudio()
+  const deck = createClipDeck()
+  const file = {arrayBuffer() { throw Error('The file must never be read') }}
+  // Duet keeps its file import. A stub in place of the decoder shows the deck really tries to read.
+  const before = globalThis.OfflineAudioContext
+  globalThis.OfflineAudioContext = class { decodeAudioData() {} }
+  try {
+    await assert.rejects(deck.loadClip(0,file),/must never be read/)
+    const project = new MusicProject(deck)
+    try {
+      for (const slot of [0,1]) await assert.rejects(project.clips.loadClip(slot,file),/internal recordings only/)
+    } finally { project.close() }
+    await assert.rejects(deck.loadClip(0,file),/internal recordings only/,'Closing the project must not allow files again')
+  } finally { globalThis.OfflineAudioContext = before }
+})
 
 test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audio strips', async () => {
   const {MusicProject} = await loadStudio()

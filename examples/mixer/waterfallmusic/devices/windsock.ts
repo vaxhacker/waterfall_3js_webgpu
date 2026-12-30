@@ -1,4 +1,5 @@
 import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { stripControllers } from '@waterfallmusic/sdk/devices/types'
 const flags = [1, 2, 3, 4, 5]
 const inputs = [
   'Velocity',
@@ -51,7 +52,10 @@ const dials: Dial[] = [
   field('fall', 'Fall', 0, 0, 8, 'steps', 0.0625),
   ...flags.flatMap(i => [
     menu('input' + i, 'Source ' + i, inputs, [0, 3, 8, 7, 6][i - 1]!),
-    menu('target' + i, 'Destination ' + i, output, i === 1 ? 22 : 0),
+    {
+      ...menu('target' + i, 'Destination ' + i, output, i === 1 ? 22 : 0),
+      reserved: stripControllers.map(cc => cc + 1),
+    },
     menu('mode' + i, 'Travel ' + i, ['Absolute', 'Above base', 'Bipolar']),
     field('amount' + i, 'Amount ' + i, 100, -100, 100, '%'),
   ]),
@@ -188,7 +192,7 @@ function process(p: Patch, score: Score) {
   const first = new Map<number, number>()
   for (const i of flags) {
     const cc = Math.round(p['target' + i]!) - 1
-    if (cc < 0 || cc > 119 || !p['amount' + i] || lines.has(cc)) continue
+    if (cc < 0 || cc > 119 || stripControllers.includes(cc) || !p['amount' + i] || lines.has(cc)) continue
     const raw = readings(p, input, i)
     if (!raw.length) continue
     first.set(cc, raw[0]!.at)
@@ -274,7 +278,7 @@ function face(f: Face) {
         d.choices
           ? html`<select aria-label=${'Windsock ' + d.label}
         @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${d.choices.map((name, i) => html`<option value=${i} .selected=${value === i}>${name}</option>`)}
+        ${d.choices.map((name, i) => (d.reserved?.includes(i) ? null : html`<option value=${i} .selected=${value === i}>${name}</option>`))}
       </select>`
           : html`<output>${value}%</output><input type="range" min=${d.min} max=${d.max}
         step="1" aria-label=${'Windsock ' + d.label} .value=${String(value)}

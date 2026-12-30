@@ -110,16 +110,22 @@ export class FacePicker<T extends string = string> extends LitElement {
     }
     // Leave the trigger accessible, even when a full list won't fit on either side.
     const menu = this.picker
-    const below = y + height - anchor.bottom - 11
-    const above = anchor.top - y - 11
+    const compact = this.hasAttribute('compact')
+    const gap = compact ? 2 : 5
+    if (compact) menu.style.setProperty('--trigger-width', `${anchor.width}px`)
+    const below = y + height - anchor.bottom - gap - 6
+    const above = anchor.top - y - gap - 6
     // The list and its picture share the visual viewport, including at pinch zoom.
     menu.toggleAttribute('data-stack', width < 596 && (height >= 360 || width <= 380 || this.hasAttribute('frames')))
     menu.toggleAttribute('data-short', height < 303)
     menu.style.maxWidth = `${width - 12}px`
     menu.style.maxHeight = `${Math.min(height - 12, Math.max(above, below, 80))}px`
     const box = menu.getBoundingClientRect()
-    const top = below >= box.height ? anchor.bottom + 5 : anchor.top - box.height - 5
-    menu.style.left = `${Math.max(x + 6, Math.min(anchor.left, x + width - box.width - 6))}px`
+    const top = below >= box.height ? anchor.bottom + gap : anchor.top - box.height - gap
+    // Align the other edge instead of sliding a narrow field's menu against the screen.
+    const rightLimit = x + width - box.width - 6
+    const left = compact && anchor.left > rightLimit ? anchor.right - box.width : anchor.left
+    menu.style.left = `${Math.max(x + 6, Math.min(left, rightLimit))}px`
     menu.style.top = `${Math.max(y + 6, top)}px`
     if (this.keepInView) this.reveal()
   }
@@ -144,6 +150,14 @@ export class FacePicker<T extends string = string> extends LitElement {
     window.visualViewport?.addEventListener('scroll', this.place, opts)
     // Only what contains this trigger, never a scroll inside the popover.
     watchScroll(this, this.place, opts.signal)
+    if (this.hasAttribute('compact')) {
+      // A scrolled instrument can hide the field inside a still-visible window.
+      const visibility = new IntersectionObserver(([entry]) => {
+        if (!opts.signal.aborted && entry && !entry.isIntersecting) this.dismiss()
+      })
+      visibility.observe(this.trigger)
+      opts.signal.addEventListener('abort', () => visibility.disconnect())
+    }
     // Focus can move away without a click, as a jump to a setting does.
     this.addEventListener('focusout', ({ relatedTarget }) => {
       if (relatedTarget && relatedTarget !== this) this.dismiss()

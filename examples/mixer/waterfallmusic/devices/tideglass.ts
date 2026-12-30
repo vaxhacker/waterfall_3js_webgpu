@@ -1,5 +1,5 @@
 import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { controlLimit, inputNotes } from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, inputNotes, stripControllers } from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const field = (
@@ -37,7 +37,10 @@ const dials: Dial[] = [
   field('floor', 'Range start', 0, 0, 127),
   field('ceiling', 'Range end', 127, 0, 127),
   ...slots.flatMap(i => [
-    menu('route' + i, 'Output ' + i, targets, i === 1 ? 21 : 0),
+    {
+      ...menu('route' + i, 'Output ' + i, targets, i === 1 ? 21 : 0),
+      reserved: stripControllers.map(cc => cc + 1),
+    },
     field('depth' + i, 'Depth ' + i, 100, -100, 100, '%'),
   ]),
 ]
@@ -62,7 +65,8 @@ function routes(p: Patch) {
     for (const i of slots) {
       const cc = Math.round(p['route' + i]!) - 1
       const depth = p['depth' + i]! / 100
-      if (cc >= 0 && cc < 120 && depth !== 0 && !map.has(cc)) map.set(cc, depth)
+      if (cc >= 0 && cc < 120 && !stripControllers.includes(cc) && depth !== 0 && !map.has(cc))
+        map.set(cc, depth)
     }
   return map
 }
