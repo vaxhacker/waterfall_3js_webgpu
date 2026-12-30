@@ -275,10 +275,11 @@ export class StepSequence extends EventTarget {
         if (source.active) {
           // A generator temporarily takes the place of the cells. The cells
           // survive every edit and reappear untouched when Steps is selected.
-          generate(source, this.length).forEach((hit, event) => {
+          const used = new Set<number>()
+          for (const hit of generate(source, this.length)) {
             const note = hit.note + track.transpose
             const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
-            if (!velocity || note < 0 || note > 127) return
+            if (!velocity || note < 0 || note > 127) continue
             const played = applyMidiEffects(
               this.racks[i]!,
               {
@@ -289,13 +290,17 @@ export class StepSequence extends EventTarget {
               },
               this.seconds,
             )
-            if (!played) return
-            const voice = 1024 + i * 512 + event
+            if (!played) continue
+            // Address a voice by its time and pitch. A list index would move when
+            // another step is edited and attack every sounding note again.
+            let voice = 1024 + (i * 16384 + Math.round(hit.at * 480)) * 128 + hit.note
+            while (used.has(voice)) voice += 2 ** 32
+            used.add(voice)
             events.push(
               { seconds: played.start, voice, bytes: [0x90 | channel, played.note, played.velocity] },
               { seconds: played.end, voice, bytes: [0x80 | channel, played.note, 0] },
             )
-          })
+          }
           if (!source.layer) return
         }
         // The fastest PX rate is eight notes per beat. Revisit the lane when

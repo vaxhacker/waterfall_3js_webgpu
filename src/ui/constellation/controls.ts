@@ -64,7 +64,7 @@ export function control(d: Dial, value: number, change: (n: number) => void) {
   if (choices)
     return html`<label><span>${label}</span><select aria-label=${label}
     @change=${(e: Event) => change(Number((e.currentTarget as HTMLSelectElement).value))}>
-    ${choices.map((s, i) => html`<option value=${min + i * step} ?selected=${min + i * step === value}>${s}</option>`)}
+    ${choices.map((s, i) => html`<option value=${min + i * step} .selected=${min + i * step === value}>${s}</option>`)}
   </select></label>`
   return html`<label><span>${label}<output>${Number(value.toFixed(4))}${d.unit ?? ''}</output></span>
     ${rangeInput({ label, value, min, max, step, unit: d.unit ?? '', tip: label, change })}</label>`

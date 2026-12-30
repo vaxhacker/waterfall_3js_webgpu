@@ -92,7 +92,7 @@ export class GeneratorPanel extends SequencePanel {
           this.requestUpdate()
         }}>
           ${channelNumbers.map(
-            n => html`<option value=${n} ?selected=${n === track}>
+            n => html`<option value=${n} .selected=${n === track}>
             Track ${n} · CH ${sequence.track(n).channel} ${sequence.generator(n).active === model ? ' · ' + spec.title : ''}
           </option>`,
           )}

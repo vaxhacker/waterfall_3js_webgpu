@@ -103,6 +103,9 @@ export class Px24M extends StepSequence {
     return position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing()) % this.length
   }
   protected override generatorOnset(t: number) {
+    // An odd loop has no partner for its last sixteenth. Swinging
+    // that step would collapse late notes and their releases onto the seam.
+    if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
     const phase = t % 2
     return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
   }
