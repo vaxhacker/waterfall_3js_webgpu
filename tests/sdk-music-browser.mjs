@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict'
 
+export async function checkHostedTransport(page) {
+  await page.evaluate(async () => {
+    const desk = window.waterfallMusic
+    await desk.transport.play()
+    if (!desk.transport.playing) throw Error(desk.transport.error || 'Playback failed')
+  })
+  await page.waitForFunction(() => window.waterfallMusic.transport.position > 0)
+  await page.evaluate(() => window.waterfallMusic.close())
+}
+
 // Regression coverage for public hosts which do not use the sample toolbar.
 export async function musicSessionChecks(page) {
   const state=await page.evaluate(async()=>{

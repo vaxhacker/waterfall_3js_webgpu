@@ -67,6 +67,8 @@ console.log('Built', [...hosts].join(', '), 'from', inputs.length, 'inputs')
 
 // Small hosts must stand alone. Both music desktops run from a single file.
 for (const name of [
+  'calculator',
+  'controls',
   'waterfall',
   'video',
   'mixer',
@@ -105,7 +107,7 @@ for (const name of [
     entryPoints: { [name]: entry },
     metafile: true,
     write: write && !desktop,
-    minify: desktop,
+    minify: desktop || process.argv.includes('--hosted'),
   })
   for (const path of Object.keys(demo.inputs)) {
     if (path === entry || path === sharedInteraction) continue
@@ -200,12 +202,12 @@ for (const name of [
         : await readFile('examples/' + source + '/index.html', 'utf8')
     if (desktop) {
       if (music) {
-        // The release already serves Studio audio at the site root. A page one
-        // level down resolves URLs there and loads recordings only on demand.
+        // The /examples/waterfallmusic/ page shares the site's recording library.
+        // Resolve against the site root, including on project Pages sites.
         // The offline edition below still works without a server.
         const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
         const hosted = (await mixerPage(name))
-          .replace('<head>', '<head><base href="../">')
+          .replace('<head>', '<head><base href="../../">')
           .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
         await writeFile(outdir + '/waterfallmusic-hosted.html', hosted)
         const { tag, recordings } = await studioAudio()

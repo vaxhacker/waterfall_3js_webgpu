@@ -15,7 +15,7 @@ The SDK builds independently of the site release process.
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
 | `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, MapSimulator, Duet, viewer and tools from installed archives |
-| `npm run sdk:hosted` | Prepare the three standalone desktop pages for the normal release |
+| `npm run sdk:hosted` | Prepare the ten example pages for the site build |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
@@ -248,7 +248,7 @@ flowchart LR
 
 ### Supply a release
 
-Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. Each HTML file is the index of an individual top-level directory. Site layout and publication stay in the release process. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
+Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk` and `@waterfallmusic/sdk`, use the scope without `@` as the directory name. The other routes are `controls`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the host builder for the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
 
 ## Example gallery
 
