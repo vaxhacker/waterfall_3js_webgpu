@@ -1022,6 +1022,8 @@ test('a seek through changing weather follows live playback and never moves the 
     'seasons over old ice': { seasonStrength: 60, seasonLength: 30, iceHours: 3, iceGrowth: 1 },
     'no weather': {},
     'the last moments before a thaw': { riverVelocity: 8, freeze: 100, iceHours: 240, seasonStrength: 100, seasonLength: 14 },
+    'fast seasons and a fast river': { riverVelocity: 4, iceHours: 240, seasonStrength: 100, seasonLength: 12 },
+    'a sheltered river that never quite stops': { riverVelocity: 8, freeze: 95, iceColumn: .05, iceHours: 240, seasonStrength: 100, seasonLength: 12 },
   }
   for (const [name, patch] of Object.entries(weathers)) {
     const settings = Object.freeze({ ...base, ...patch })
@@ -1047,8 +1049,8 @@ test('a seek through changing weather follows live playback and never moves the 
       last = travel
     }
     const live = new Simulation()
-    // One whole short year. Live steps are the slow part of this test.
-    for (let n = 1; n <= 420; n++) {
+    // Live steps are the slow part of this test. An error would add up most in the fast river.
+    for (let n = 1; n <= (settings.riverVelocity === 4 ? 720 : 420); n++) {
       live.advance(1 / 30, airState(settings, live.time))
       if (n % 45) continue
       const travel = seek(live.time)

@@ -18,7 +18,7 @@ const stationary = new Set<string>()
 
 // Weather can slow, stop or free the river on the way to this moment. Add up
 // the same fixed steps for every seek, so a later one never has travelled less.
-const weatherStep = 0.5
+const weatherStep = 0.1
 function riverTravel(s: Settings, time: number) {
   // Copying a scene takes milliseconds, a view of it hardly anything.
   const scene = draftFrame(s)

@@ -355,6 +355,31 @@ test('My looks in Shroomz saves under a name that another tab has just given up'
   }
 })
 
+test('My looks in Shroomz never replaces a stored look that its list does not show', async t => {
+  presetTab(t)
+  const library = m.appLibrary('shroomz')
+  library.save('Mine', { patch: { ...library.capture(m.defaults).patch, fungi: 5 } })
+  const studio = new m.ShroomzStudio()
+  let answer = 'Mine Classic'
+  Object.defineProperties(studio, {
+    isConnected: { value: true }, requestUpdate: { value() {} },
+    renderRoot: { value: { querySelector: () => ({ ask: async () => answer }) } },
+  })
+  studio.settings = { ...m.defaults, fungi: 5 }
+  studio.refreshLooks()
+  // Storage is full, so the new name lasts for this session only.
+  const { setItem } = localStorage
+  localStorage.setItem = () => { throw Error('full') }
+  await studio.manage({ detail: 'rename', stopPropagation() {} }, studio.saved[0])
+  localStorage.setItem = setItem
+  assert.equal(studio.temporary, true)
+  studio.settings = { ...m.defaults, fungi: 9 }
+  answer = 'Mine'
+  await studio.save()
+  assert.deepEqual(library.saved().map(row => [row.name, row.patch.fungi]), [['Mine', 5]])
+  assert.deepEqual(studio.saved.map(row => [row.name, row.look.fungi]), [['Mine', 9], ['Mine Classic', 5]])
+})
+
 test('My looks in Shroomz still changes a look that nobody else touched', async t => {
   presetTab(t)
   const library = m.appLibrary('shroomz')
