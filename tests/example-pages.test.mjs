@@ -6,13 +6,13 @@ import { test } from 'node:test'
 import { libraries } from '../build/sdk-examples.mjs'
 import { examplePages, writeExamplePages } from '../build/example-pages.mjs'
 
-const slugs = ['calculatorsimulator', 'controls', 'donut', 'duet', 'input', 'mapsimulator', 'mixer', 'notes', 'phosphor', 'video', 'waterfall', 'waterfallmusic']
+const slugs = ['cala', 'calculatorsimulator', 'controls', 'donut', 'duet', 'input', 'mapsimulator', 'mixer', 'notes', 'phosphor', 'video', 'waterfall', 'waterfallmusic']
 
 test('the examples directory covers every installed app and each independent demo once', async () => {
   assert.deepEqual(examplePages.map(app => app.slug).sort(), slugs)
   const dirs = (await readdir('examples', { withFileTypes: true })).filter(d => d.isDirectory() && d.name !== 'waterfallsim')
   for (const { name } of dirs) {
-    const slug = libraries[name]?.name.split('/')[0].slice(1) ?? name
+    const slug = libraries[name]?.slug ?? libraries[name]?.name.split('/')[0].slice(1) ?? name
     assert.ok(slugs.includes(slug), 'Missing example ' + name)
   }
 })

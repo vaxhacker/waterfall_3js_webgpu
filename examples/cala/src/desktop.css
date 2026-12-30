@@ -1,0 +1,285 @@
+:host {
+  --tint: 196 38%;
+  --aqua: #ffda92;
+  --radius: 16px;
+  --blur: 16px;
+  --sheen: 0.12;
+  --opacity: 0.92;
+  --rim: 0.32;
+  --desk-ruler: 1px solid #fff2;
+  --desk-font: "Avenir Next", "Segoe UI", "Liberation Sans", Arial;
+  --desk-title-weight: 550;
+  --desk-title-size: 16px;
+  --desk-head-ink: #fff5e2;
+  --desk-face: #f8f5ea;
+  --desk-text: #d4e5e5;
+  --desk-panel: linear-gradient(132deg, #183b47fa, #102935fa);
+  --desk-paper: #183744;
+  --desk-panel-color: #102b37;
+  --desk-color: #ffda92;
+  --desk-corner: 10px;
+  --desk-rim: 0 12px 38px #001e2f47, 0 2px 8px #10182535, inset 0 1px 1px #fff2;
+  --dock-top: clamp(84px, 12.5dvh, 148px);
+  --left: clamp(16px, 1.6vw, 46px);
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(148deg, #69abc4 24%, #ecbb79 72%);
+}
+.utilities {
+  position: fixed;
+  inset: 14px var(--left) auto;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.utilities > * {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  pointer-events: auto;
+  gap: 3px;
+  min-height: 50px;
+}
+.utilities .brand {
+  padding: 4px 17px 4px 4px;
+  gap: 11px;
+}
+.utilities instrument-menu {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 40px;
+}
+.brand b {
+  font:
+    italic 700 29px / 1 Georgia,
+    "Liberation Serif",
+    serif;
+  letter-spacing: -1px;
+}
+.utilities .edits {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.utilities button {
+  min-height: 40px;
+  padding: 0 13px;
+  font-weight: 550;
+}
+.utilities .step {
+  min-width: 40px;
+  padding: 0;
+}
+.utilities .step:disabled {
+  opacity: 0.45;
+}
+.utilities button[aria-pressed="true"] {
+  background: #ffdc9f20;
+  color: var(--aqua);
+}
+.utilities [data-front] {
+  box-shadow: inset 0 -2px #ffe9bf99;
+}
+.utilities button:focus-visible {
+  background: #245873;
+  color: #ffedb9;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.utilities .step:focus-visible {
+  background: #ffda92;
+  color: #102733;
+}
+desktop-window:not([floating]) {
+  top: var(--dock-top);
+  left: clamp(8px, (100vw - var(--desktop-width)) / 2, 95vw);
+}
+desktop-window {
+  --window-height: calc(100dvh - var(--dock-top) - 10px);
+}
+@media (width >= 940px) and (height >= 530px) {
+  :is(#desktop-cala-bench, #desktop-cala-painter, #desktop-cala-glazes):not([floating]) {
+    left: var(--left);
+  }
+  #desktop-cala-bench:not([sized]) {
+    --window-width: min(356px, 28vw);
+  }
+  #desktop-cala-painter:not([floating]) {
+    --dock-top: 82px;
+  }
+  #desktop-cala-wall:not([floating]) {
+    left: calc(var(--left) + min(356px, 28vw) + 24px);
+  }
+  #desktop-cala-wall:not([sized]) {
+    --window-width: min(654px, 100vw - var(--left) - min(356px, 28vw) - 44px);
+  }
+  :is(#desktop-cala-light, #desktop-cala-folio):not([floating]) {
+    left: calc(100vw - var(--left) - var(--desktop-width));
+  }
+}
+@media (width >= 1080px) and (height >= 720px) {
+  #desktop-cala-pump {
+    --dock-width: clamp(534px, min(52.3vw, 81.5dvh) - 84px, 580px);
+  }
+  #desktop-cala-pump:not([sized]) {
+    --window-width: var(--dock-width);
+  }
+  #desktop-cala-pump:not([floating]) {
+    left: calc(56.5vw - var(--dock-width) / 2);
+    top: calc(100dvh - 181px);
+  }
+  #desktop-cala-pump:not([floating], [sized]) {
+    --window-height: 173px;
+  }
+}
+.notice {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96vw;
+  z-index: 12;
+  pointer-events: none;
+  background: #132f3cfa;
+  color: #fbf4de;
+  border-radius: 12px;
+  padding: 10px 16px;
+  box-shadow: 0 3px 16px #0d272c66;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.notice:empty {
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (1250px <= width < 1360px) {
+  .utilities .link { padding-inline: 9px; }
+}
+@media (width < 1250px) {
+  .link span {
+    display: none;
+  }
+  .utilities button {
+    padding: 0 11px;
+  }
+}
+@media (width < 810px) {
+  .utilities instrument-menu {
+    width: 54px;
+  }
+  .utilities {
+    --left: 11px;
+  }
+  .utilities .link {
+    padding: 0 8px;
+  }
+}
+@media (width < 820px), (height < 530px) {
+  :host {
+    --dock-top: 72px;
+  }
+  .utilities {
+    inset: 8px 9px auto;
+    gap: 6px;
+  }
+  .utilities .brand {
+    gap: 6px;
+    padding-right: 9px;
+  }
+  .utilities nav {
+    display: none;
+  }
+  .utilities button {
+    padding: 0 6px;
+  }
+  .utilities .step {
+    min-width: 36px;
+  }
+  .utilities .edits {
+    gap: 0;
+  }
+}
+@media (width >= 560px) and (height < 530px) {
+  :host {
+    --dock-top: 66px;
+  }
+  #desktop-cala-bench:not([sized]) {
+    --window-width: min(608px, 100vw - 16px);
+  }
+  #desktop-cala-bench:not([floating]) {
+    left: max(8px, (100vw - var(--window-width)) / 2);
+  }
+}
+@media (width < 400px) {
+  .utilities .edits button:last-child {
+    min-width: 44px;
+  }
+  .utilities .edits button:last-child[aria-pressed="true"] span {
+    font-size: 12px;
+  }
+  .utilities .edits .line {
+    display: none;
+  }
+}
+@media (width < 365px) {
+  .brand b {
+    font-size: 22px;
+  }
+  .utilities .brand {
+    gap: 2px;
+  }
+  .utilities .edits {
+    font-size: 13px;
+  }
+  .utilities .edits button:last-child {
+    gap: 5px;
+  }
+  .utilities .edits button:last-child[aria-pressed="true"] svg {
+    display: none;
+  }
+}
+@media (width < 345px) {
+  .brand b {
+    display: none;
+  }
+  .utilities .brand {
+    padding-right: 4px;
+  }
+}
+@media (forced-colors: active) {
+  :host {
+    --desk-panel: Canvas;
+    --window-filter: none;
+    --desk-face: CanvasText;
+    --desk-color: LinkText;
+  }
+  .utilities .glass,
+  desktop-window {
+    background: Canvas;
+  }
+  .utilities button[aria-pressed="true"] {
+    border-bottom: 3px solid Highlight;
+  }
+  .utilities button:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+@media (width >= 1080px) and (height >= 720px) and (pointer: coarse) {
+  #desktop-cala-pump:not([floating]) {
+    top: calc(100dvh - 195px);
+  }
+  #desktop-cala-pump:not([floating], [sized]) {
+    --window-height: 187px;
+  }
+}
+.notice[data-quiet] {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+}

@@ -7,6 +7,7 @@ import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
+import { calaChecks } from './sdk-cala-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
 import { checkPhosphor } from './sdk-phosphor.mjs'
 import assert from 'node:assert/strict'
@@ -1080,6 +1081,18 @@ export async function checkStudioBrowser(folder) {
       }
       await open('map')
       await mapChecks(page, mobile)
+      // A narrow viewport alone cannot dispatch taps. Keep touch emulation
+      // local to this launcher so the shared desktop keeps its mouse input.
+      const demoPage = await browser.newPage({
+        offline: true, hasTouch: mobile, viewport: page.viewportSize(), serviceWorkers: 'block',
+      })
+      try {
+        demoPage.on('pageerror', error => errors.push(error.message))
+        await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
+        await calaChecks(demoPage, mobile)
+      } finally {
+        await demoPage.close()
+      }
       console.log('Passed installed MapSimulator on', mobile ? 'phone' : 'desktop')
     }
     await page.setViewportSize({ width: 1152, height: 768 })

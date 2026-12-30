@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { audit, diagnostic, hostFiles } from './sdk-check.mjs'
 
 export { hostFiles }
-export const examples = ['calculator', 'controls', 'waterfall', 'video', 'mixer', 'input', 'notes', 'phosphor', 'map']
+export const examples = ['calculator', 'controls', 'waterfall', 'video', 'mixer', 'input', 'notes', 'phosphor', 'map', 'cala']
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, '.cache/sdk')
 const read = async path => JSON.parse(await readFile(join(root, path), 'utf8'))

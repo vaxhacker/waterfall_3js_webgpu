@@ -1,0 +1,70 @@
+{
+	"name": "@calastudio/sdk",
+	"version": "0.1.0-dev.0",
+	"type": "module",
+	"description": "An offline ceramic pattern studio and a TypeScript kit for building your own",
+	"exports": {
+		"./automation": "./src/automation.ts",
+		"./art": "./src/art.ts",
+		"./backdrop": "./src/backdrop.ts",
+		"./bench": "./src/bench.ts",
+		"./clock": "./src/clock.ts",
+		"./coast": "./src/coast.ts",
+		"./controls": "./src/controls.ts",
+		"./current": "./src/current.ts",
+		"./desktop": "./src/desktop.ts",
+		"./document": "./src/document.ts",
+		"./files": "./src/files.ts",
+		"./flow": "./src/flow.ts",
+		"./folio": "./src/folio.ts",
+		"./frame": "./src/frame.ts",
+		"./garden": "./src/garden.ts",
+		"./grid": "./src/grid.ts",
+		"./ink": "./src/ink.ts",
+		"./keys": "./src/keys.ts",
+		"./moving": "./src/moving.ts",
+		"./orb": "./src/orb.ts",
+		"./overlay": "./src/overlay.ts",
+		"./paint": "./src/paint.ts",
+		"./painter": "./src/painter.ts",
+		"./parameters": "./src/parameters.ts",
+		"./postcards": "./src/postcards.ts",
+		"./room": "./src/room.ts",
+		"./sheet": "./src/sheet.ts",
+		"./state": "./src/state.ts",
+		"./targets": "./src/targets.ts",
+		"./tools": "./src/tools.ts",
+		"./wall": "./src/wall.ts",
+		"./water": "./src/water.ts",
+		"./wave": "./src/wave.ts"
+	},
+	"peerDependencies": {
+		"@waterfallsim/sdk": "*",
+		"@waterfallsim/studio": "*",
+		"lit": "^3.3.3",
+		"three": "0.187.0",
+		"@babel/parser": "^7.28.6",
+		"@babel/types": "^7.29.20"
+	},
+	"peerDependenciesMeta": {
+		"@waterfallsim/studio": {
+			"optional": true
+		},
+		"lit": {
+			"optional": true
+		},
+		"three": {
+			"optional": true
+		},
+		"@babel/parser": {
+			"optional": true
+		},
+		"@babel/types": {
+			"optional": true
+		}
+	},
+	"files": [
+		"src",
+		"README.md"
+	]
+}

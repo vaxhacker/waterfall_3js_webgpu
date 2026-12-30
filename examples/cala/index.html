@@ -1,0 +1,1565 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#153744">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Cala · Tile studio</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{height:100%;margin:0;background:#183845;color:#fff7eb;overflow:hidden}
+  noscript{display:block;padding:1em}
+</style>
+<template id="distribution-notices"><pre>@waterfallsim/sdk 0.1.0-dev.0, @waterfallsim/studio 0.1.0-dev.0
+
+                    GNU AFFERO GENERAL PUBLIC LICENSE
+                       Version 3, 19 November 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. &lt;https://fsf.org/&gt;
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+                            Preamble
+
+  The GNU Affero General Public License is a free, copyleft license for
+software and other kinds of works, specifically designed to ensure
+cooperation with the community in the case of network server software.
+
+  The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+our General Public Licenses are intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.
+
+  When we speak of free software, we are referring to freedom, not
+price.  Our General Public Licenses are designed to make sure that you
+have the freedom to distribute copies of free software (and charge for
+them if you wish), that you receive source code or can get it if you
+want it, that you can change the software or use pieces of it in new
+free programs, and that you know you can do these things.
+
+  Developers that use our General Public Licenses protect your rights
+with two steps: (1) assert copyright on the software, and (2) offer
+you this License which gives you legal permission to copy, distribute
+and/or modify the software.
+
+  A secondary benefit of defending all users' freedom is that
+improvements made in alternate versions of the program, if they
+receive widespread use, become available for other developers to
+incorporate.  Many developers of free software are heartened and
+encouraged by the resulting cooperation.  However, in the case of
+software used on network servers, this result may fail to come about.
+The GNU General Public License permits making a modified version and
+letting the public access it on a server without ever releasing its
+source code to the public.
+
+  The GNU Affero General Public License is designed specifically to
+ensure that, in such cases, the modified source code becomes available
+to the community.  It requires the operator of a network server to
+provide the source code of the modified version running there to the
+users of that server.  Therefore, public use of a modified version, on
+a publicly accessible server, gives the public access to the source
+code of the modified version.
+
+  An older license, called the Affero General Public License and
+published by Affero, was designed to accomplish similar goals.  This is
+a different license, not a version of the Affero GPL, but Affero has
+released a new version of the Affero GPL which permits relicensing under
+this license.
+
+  The precise terms and conditions for copying, distribution and
+modification follow.
+
+                       TERMS AND CONDITIONS
+
+  0. Definitions.
+
+  "This License" refers to version 3 of the GNU Affero General Public License.
+
+  "Copyright" also means copyright-like laws that apply to other kinds of
+works, such as semiconductor masks.
+
+  "The Program" refers to any copyrightable work licensed under this
+License.  Each licensee is addressed as "you".  "Licensees" and
+"recipients" may be individuals or organizations.
+
+  To "modify" a work means to copy from or adapt all or part of the work
+in a fashion requiring copyright permission, other than the making of an
+exact copy.  The resulting work is called a "modified version" of the
+earlier work or a work "based on" the earlier work.
+
+  A "covered work" means either the unmodified Program or a work based
+on the Program.
+
+  To "propagate" a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy.  Propagation includes copying,
+distribution (with or without modification), making available to the
+public, and in some countries other activities as well.
+
+  To "convey" a work means any kind of propagation that enables other
+parties to make or receive copies.  Mere interaction with a user through
+a computer network, with no transfer of a copy, is not conveying.
+
+  An interactive user interface displays "Appropriate Legal Notices"
+to the extent that it includes a convenient and prominently visible
+feature that (1) displays an appropriate copyright notice, and (2)
+tells the user that there is no warranty for the work (except to the
+extent that warranties are provided), that licensees may convey the
+work under this License, and how to view a copy of this License.  If
+the interface presents a list of user commands or options, such as a
+menu, a prominent item in the list meets this criterion.
+
+  1. Source Code.
+
+  The "source code" for a work means the preferred form of the work
+for making modifications to it.  "Object code" means any non-source
+form of a work.
+
+  A "Standard Interface" means an interface that either is an official
+standard defined by a recognized standards body, or, in the case of
+interfaces specified for a particular programming language, one that
+is widely used among developers working in that language.
+
+  The "System Libraries" of an executable work include anything, other
+than the work as a whole, that (a) is included in the normal form of
+packaging a Major Component, but which is not part of that Major
+Component, and (b) serves only to enable use of the work with that
+Major Component, or to implement a Standard Interface for which an
+implementation is available to the public in source code form.  A
+"Major Component", in this context, means a major essential component
+(kernel, window system, and so on) of the specific operating system
+(if any) on which the executable work runs, or a compiler used to
+produce the work, or an object code interpreter used to run it.
+
+  The "Corresponding Source" for a work in object code form means all
+the source code needed to generate, install, and (for an executable
+work) run the object code and to modify the work, including scripts to
+control those activities.  However, it does not include the work's
+System Libraries, or general-purpose tools or generally available free
+programs which are used unmodified in performing those activities but
+which are not part of the work.  For example, Corresponding Source
+includes interface definition files associated with source files for
+the work, and the source code for shared libraries and dynamically
+linked subprograms that the work is specifically designed to require,
+such as by intimate data communication or control flow between those
+subprograms and other parts of the work.
+
+  The Corresponding Source need not include anything that users
+can regenerate automatically from other parts of the Corresponding
+Source.
+
+  The Corresponding Source for a work in source code form is that
+same work.
+
+  2. Basic Permissions.
+
+  All rights granted under this License are granted for the term of
+copyright on the Program, and are irrevocable provided the stated
+conditions are met.  This License explicitly affirms your unlimited
+permission to run the unmodified Program.  The output from running a
+covered work is covered by this License only if the output, given its
+content, constitutes a covered work.  This License acknowledges your
+rights of fair use or other equivalent, as provided by copyright law.
+
+  You may make, run and propagate covered works that you do not
+convey, without conditions so long as your license otherwise remains
+in force.  You may convey covered works to others for the sole purpose
+of having them make modifications exclusively for you, or provide you
+with facilities for running those works, provided that you comply with
+the terms of this License in conveying all material for which you do
+not control copyright.  Those thus making or running the covered works
+for you must do so exclusively on your behalf, under your direction
+and control, on terms that prohibit them from making any copies of
+your copyrighted material outside their relationship with you.
+
+  Conveying under any other circumstances is permitted solely under
+the conditions stated below.  Sublicensing is not allowed; section 10
+makes it unnecessary.
+
+  3. Protecting Users' Legal Rights From Anti-Circumvention Law.
+
+  No covered work shall be deemed part of an effective technological
+measure under any applicable law fulfilling obligations under article
+11 of the WIPO copyright treaty adopted on 20 December 1996, or
+similar laws prohibiting or restricting circumvention of such
+measures.
+
+  When you convey a covered work, you waive any legal power to forbid
+circumvention of technological measures to the extent such circumvention
+is effected by exercising rights under this License with respect to
+the covered work, and you disclaim any intention to limit operation or
+modification of the work as a means of enforcing, against the work's
+users, your or third parties' legal rights to forbid circumvention of
+technological measures.
+
+  4. Conveying Verbatim Copies.
+
+  You may convey verbatim copies of the Program's source code as you
+receive it, in any medium, provided that you conspicuously and
+appropriately publish on each copy an appropriate copyright notice;
+keep intact all notices stating that this License and any
+non-permissive terms added in accord with section 7 apply to the code;
+keep intact all notices of the absence of any warranty; and give all
+recipients a copy of this License along with the Program.
+
+  You may charge any price or no price for each copy that you convey,
+and you may offer support or warranty protection for a fee.
+
+  5. Conveying Modified Source Versions.
+
+  You may convey a work based on the Program, or the modifications to
+produce it from the Program, in the form of source code under the
+terms of section 4, provided that you also meet all of these conditions:
+
+    a) The work must carry prominent notices stating that you modified
+    it, and giving a relevant date.
+
+    b) The work must carry prominent notices stating that it is
+    released under this License and any conditions added under section
+    7.  This requirement modifies the requirement in section 4 to
+    "keep intact all notices".
+
+    c) You must license the entire work, as a whole, under this
+    License to anyone who comes into possession of a copy.  This
+    License will therefore apply, along with any applicable section 7
+    additional terms, to the whole of the work, and all its parts,
+    regardless of how they are packaged.  This License gives no
+    permission to license the work in any other way, but it does not
+    invalidate such permission if you have separately received it.
+
+    d) If the work has interactive user interfaces, each must display
+    Appropriate Legal Notices; however, if the Program has interactive
+    interfaces that do not display Appropriate Legal Notices, your
+    work need not make them do so.
+
+  A compilation of a covered work with other separate and independent
+works, which are not by their nature extensions of the covered work,
+and which are not combined with it such as to form a larger program,
+in or on a volume of a storage or distribution medium, is called an
+"aggregate" if the compilation and its resulting copyright are not
+used to limit the access or legal rights of the compilation's users
+beyond what the individual works permit.  Inclusion of a covered work
+in an aggregate does not cause this License to apply to the other
+parts of the aggregate.
+
+  6. Conveying Non-Source Forms.
+
+  You may convey a covered work in object code form under the terms
+of sections 4 and 5, provided that you also convey the
+machine-readable Corresponding Source under the terms of this License,
+in one of these ways:
+
+    a) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by the
+    Corresponding Source fixed on a durable physical medium
+    customarily used for software interchange.
+
+    b) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by a
+    written offer, valid for at least three years and valid for as
+    long as you offer spare parts or customer support for that product
+    model, to give anyone who possesses the object code either (1) a
+    copy of the Corresponding Source for all the software in the
+    product that is covered by this License, on a durable physical
+    medium customarily used for software interchange, for a price no
+    more than your reasonable cost of physically performing this
+    conveying of source, or (2) access to copy the
+    Corresponding Source from a network server at no charge.
+
+    c) Convey individual copies of the object code with a copy of the
+    written offer to provide the Corresponding Source.  This
+    alternative is allowed only occasionally and noncommercially, and
+    only if you received the object code with such an offer, in accord
+    with subsection 6b.
+
+    d) Convey the object code by offering access from a designated
+    place (gratis or for a charge), and offer equivalent access to the
+    Corresponding Source in the same way through the same place at no
+    further charge.  You need not require recipients to copy the
+    Corresponding Source along with the object code.  If the place to
+    copy the object code is a network server, the Corresponding Source
+    may be on a different server (operated by you or a third party)
+    that supports equivalent copying facilities, provided you maintain
+    clear directions next to the object code saying where to find the
+    Corresponding Source.  Regardless of what server hosts the
+    Corresponding Source, you remain obligated to ensure that it is
+    available for as long as needed to satisfy these requirements.
+
+    e) Convey the object code using peer-to-peer transmission, provided
+    you inform other peers where the object code and Corresponding
+    Source of the work are being offered to the general public at no
+    charge under subsection 6d.
+
+  A separable portion of the object code, whose source code is excluded
+from the Corresponding Source as a System Library, need not be
+included in conveying the object code work.
+
+  A "User Product" is either (1) a "consumer product", which means any
+tangible personal property which is normally used for personal, family,
+or household purposes, or (2) anything designed or sold for incorporation
+into a dwelling.  In determining whether a product is a consumer product,
+doubtful cases shall be resolved in favor of coverage.  For a particular
+product received by a particular user, "normally used" refers to a
+typical or common use of that class of product, regardless of the status
+of the particular user or of the way in which the particular user
+actually uses, or expects or is expected to use, the product.  A product
+is a consumer product regardless of whether the product has substantial
+commercial, industrial or non-consumer uses, unless such uses represent
+the only significant mode of use of the product.
+
+  "Installation Information" for a User Product means any methods,
+procedures, authorization keys, or other information required to install
+and execute modified versions of a covered work in that User Product from
+a modified version of its Corresponding Source.  The information must
+suffice to ensure that the continued functioning of the modified object
+code is in no case prevented or interfered with solely because
+modification has been made.
+
+  If you convey an object code work under this section in, or with, or
+specifically for use in, a User Product, and the conveying occurs as
+part of a transaction in which the right of possession and use of the
+User Product is transferred to the recipient in perpetuity or for a
+fixed term (regardless of how the transaction is characterized), the
+Corresponding Source conveyed under this section must be accompanied
+by the Installation Information.  But this requirement does not apply
+if neither you nor any third party retains the ability to install
+modified object code on the User Product (for example, the work has
+been installed in ROM).
+
+  The requirement to provide Installation Information does not include a
+requirement to continue to provide support service, warranty, or updates
+for a work that has been modified or installed by the recipient, or for
+the User Product in which it has been modified or installed.  Access to a
+network may be denied when the modification itself materially and
+adversely affects the operation of the network or violates the rules and
+protocols for communication across the network.
+
+  Corresponding Source conveyed, and Installation Information provided,
+in accord with this section must be in a format that is publicly
+documented (and with an implementation available to the public in
+source code form), and must require no special password or key for
+unpacking, reading or copying.
+
+  7. Additional Terms.
+
+  "Additional permissions" are terms that supplement the terms of this
+License by making exceptions from one or more of its conditions.
+Additional permissions that are applicable to the entire Program shall
+be treated as though they were included in this License, to the extent
+that they are valid under applicable law.  If additional permissions
+apply only to part of the Program, that part may be used separately
+under those permissions, but the entire Program remains governed by
+this License without regard to the additional permissions.
+
+  When you convey a copy of a covered work, you may at your option
+remove any additional permissions from that copy, or from any part of
+it.  (Additional permissions may be written to require their own
+removal in certain cases when you modify the work.)  You may place
+additional permissions on material, added by you to a covered work,
+for which you have or can give appropriate copyright permission.
+
+  Notwithstanding any other provision of this License, for material you
+add to a covered work, you may (if authorized by the copyright holders of
+that material) supplement the terms of this License with terms:
+
+    a) Disclaiming warranty or limiting liability differently from the
+    terms of sections 15 and 16 of this License; or
+
+    b) Requiring preservation of specified reasonable legal notices or
+    author attributions in that material or in the Appropriate Legal
+    Notices displayed by works containing it; or
+
+    c) Prohibiting misrepresentation of the origin of that material, or
+    requiring that modified versions of such material be marked in
+    reasonable ways as different from the original version; or
+
+    d) Limiting the use for publicity purposes of names of licensors or
+    authors of the material; or
+
+    e) Declining to grant rights under trademark law for use of some
+    trade names, trademarks, or service marks; or
+
+    f) Requiring indemnification of licensors and authors of that
+    material by anyone who conveys the material (or modified versions of
+    it) with contractual assumptions of liability to the recipient, for
+    any liability that these contractual assumptions directly impose on
+    those licensors and authors.
+
+  All other non-permissive additional terms are considered "further
+restrictions" within the meaning of section 10.  If the Program as you
+received it, or any part of it, contains a notice stating that it is
+governed by this License along with a term that is a further
+restriction, you may remove that term.  If a license document contains
+a further restriction but permits relicensing or conveying under this
+License, you may add to a covered work material governed by the terms
+of that license document, provided that the further restriction does
+not survive such relicensing or conveying.
+
+  If you add terms to a covered work in accord with this section, you
+must place, in the relevant source files, a statement of the
+additional terms that apply to those files, or a notice indicating
+where to find the applicable terms.
+
+  Additional terms, permissive or non-permissive, may be stated in the
+form of a separately written license, or stated as exceptions;
+the above requirements apply either way.
+
+  8. Termination.
+
+  You may not propagate or modify a covered work except as expressly
+provided under this License.  Any attempt otherwise to propagate or
+modify it is void, and will automatically terminate your rights under
+this License (including any patent licenses granted under the third
+paragraph of section 11).
+
+  However, if you cease all violation of this License, then your
+license from a particular copyright holder is reinstated (a)
+provisionally, unless and until the copyright holder explicitly and
+finally terminates your license, and (b) permanently, if the copyright
+holder fails to notify you of the violation by some reasonable means
+prior to 60 days after the cessation.
+
+  Moreover, your license from a particular copyright holder is
+reinstated permanently if the copyright holder notifies you of the
+violation by some reasonable means, this is the first time you have
+received notice of violation of this License (for any work) from that
+copyright holder, and you cure the violation prior to 30 days after
+your receipt of the notice.
+
+  Termination of your rights under this section does not terminate the
+licenses of parties who have received copies or rights from you under
+this License.  If your rights have been terminated and not permanently
+reinstated, you do not qualify to receive new licenses for the same
+material under section 10.
+
+  9. Acceptance Not Required for Having Copies.
+
+  You are not required to accept this License in order to receive or
+run a copy of the Program.  Ancillary propagation of a covered work
+occurring solely as a consequence of using peer-to-peer transmission
+to receive a copy likewise does not require acceptance.  However,
+nothing other than this License grants you permission to propagate or
+modify any covered work.  These actions infringe copyright if you do
+not accept this License.  Therefore, by modifying or propagating a
+covered work, you indicate your acceptance of this License to do so.
+
+  10. Automatic Licensing of Downstream Recipients.
+
+  Each time you convey a covered work, the recipient automatically
+receives a license from the original licensors, to run, modify and
+propagate that work, subject to this License.  You are not responsible
+for enforcing compliance by third parties with this License.
+
+  An "entity transaction" is a transaction transferring control of an
+organization, or substantially all assets of one, or subdividing an
+organization, or merging organizations.  If propagation of a covered
+work results from an entity transaction, each party to that
+transaction who receives a copy of the work also receives whatever
+licenses to the work the party's predecessor in interest had or could
+give under the previous paragraph, plus a right to possession of the
+Corresponding Source of the work from the predecessor in interest, if
+the predecessor has it or can get it with reasonable efforts.
+
+  You may not impose any further restrictions on the exercise of the
+rights granted or affirmed under this License.  For example, you may
+not impose a license fee, royalty, or other charge for exercise of
+rights granted under this License, and you may not initiate litigation
+(including a cross-claim or counterclaim in a lawsuit) alleging that
+any patent claim is infringed by making, using, selling, offering for
+sale, or importing the Program or any portion of it.
+
+  11. Patents.
+
+  A "contributor" is a copyright holder who authorizes use under this
+License of the Program or a work on which the Program is based.  The
+work thus licensed is called the contributor's "contributor version".
+
+  A contributor's "essential patent claims" are all patent claims
+owned or controlled by the contributor, whether already acquired or
+hereafter acquired, that would be infringed by some manner, permitted
+by this License, of making, using, or selling its contributor version,
+but do not include claims that would be infringed only as a
+consequence of further modification of the contributor version.  For
+purposes of this definition, "control" includes the right to grant
+patent sublicenses in a manner consistent with the requirements of
+this License.
+
+  Each contributor grants you a non-exclusive, worldwide, royalty-free
+patent license under the contributor's essential patent claims, to
+make, use, sell, offer for sale, import and otherwise run, modify and
+propagate the contents of its contributor version.
+
+  In the following three paragraphs, a "patent license" is any express
+agreement or commitment, however denominated, not to enforce a patent
+(such as an express permission to practice a patent or covenant not to
+sue for patent infringement).  To "grant" such a patent license to a
+party means to make such an agreement or commitment not to enforce a
+patent against the party.
+
+  If you convey a covered work, knowingly relying on a patent license,
+and the Corresponding Source of the work is not available for anyone
+to copy, free of charge and under the terms of this License, through a
+publicly available network server or other readily accessible means,
+then you must either (1) cause the Corresponding Source to be so
+available, or (2) arrange to deprive yourself of the benefit of the
+patent license for this particular work, or (3) arrange, in a manner
+consistent with the requirements of this License, to extend the patent
+license to downstream recipients.  "Knowingly relying" means you have
+actual knowledge that, but for the patent license, your conveying the
+covered work in a country, or your recipient's use of the covered work
+in a country, would infringe one or more identifiable patents in that
+country that you have reason to believe are valid.
+
+  If, pursuant to or in connection with a single transaction or
+arrangement, you convey, or propagate by procuring conveyance of, a
+covered work, and grant a patent license to some of the parties
+receiving the covered work authorizing them to use, propagate, modify
+or convey a specific copy of the covered work, then the patent license
+you grant is automatically extended to all recipients of the covered
+work and works based on it.
+
+  A patent license is "discriminatory" if it does not include within
+the scope of its coverage, prohibits the exercise of, or is
+conditioned on the non-exercise of one or more of the rights that are
+specifically granted under this License.  You may not convey a covered
+work if you are a party to an arrangement with a third party that is
+in the business of distributing software, under which you make payment
+to the third party based on the extent of your activity of conveying
+the work, and under which the third party grants, to any of the
+parties who would receive the covered work from you, a discriminatory
+patent license (a) in connection with copies of the covered work
+conveyed by you (or copies made from those copies), or (b) primarily
+for and in connection with specific products or compilations that
+contain the covered work, unless you entered into that arrangement,
+or that patent license was granted, prior to 28 March 2007.
+
+  Nothing in this License shall be construed as excluding or limiting
+any implied license or other defenses to infringement that may
+otherwise be available to you under applicable patent law.
+
+  12. No Surrender of Others' Freedom.
+
+  If conditions are imposed on you (whether by court order, agreement or
+otherwise) that contradict the conditions of this License, they do not
+excuse you from the conditions of this License.  If you cannot convey a
+covered work so as to satisfy simultaneously your obligations under this
+License and any other pertinent obligations, then as a consequence you may
+not convey it at all.  For example, if you agree to terms that obligate you
+to collect a royalty for further conveying from those to whom you convey
+the Program, the only way you could satisfy both those terms and this
+License would be to refrain entirely from conveying the Program.
+
+  13. Remote Network Interaction; Use with the GNU General Public License.
+
+  Notwithstanding any other provision of this License, if you modify the
+Program, your modified version must prominently offer all users
+interacting with it remotely through a computer network (if your version
+supports such interaction) an opportunity to receive the Corresponding
+Source of your version by providing access to the Corresponding Source
+from a network server at no charge, through some standard or customary
+means of facilitating copying of software.  This Corresponding Source
+shall include the Corresponding Source for any work covered by version 3
+of the GNU General Public License that is incorporated pursuant to the
+following paragraph.
+
+  Notwithstanding any other provision of this License, you have
+permission to link or combine any covered work with a work licensed
+under version 3 of the GNU General Public License into a single
+combined work, and to convey the resulting work.  The terms of this
+License will continue to apply to the part which is the covered work,
+but the work with which it is combined will remain governed by version
+3 of the GNU General Public License.
+
+  14. Revised Versions of this License.
+
+  The Free Software Foundation may publish revised and/or new versions of
+the GNU Affero General Public License from time to time.  Such new versions
+will be similar in spirit to the present version, but may differ in detail to
+address new problems or concerns.
+
+  Each version is given a distinguishing version number.  If the
+Program specifies that a certain numbered version of the GNU Affero General
+Public License "or any later version" applies to it, you have the
+option of following the terms and conditions either of that numbered
+version or of any later version published by the Free Software
+Foundation.  If the Program does not specify a version number of the
+GNU Affero General Public License, you may choose any version ever published
+by the Free Software Foundation.
+
+  If the Program specifies that a proxy can decide which future
+versions of the GNU Affero General Public License can be used, that proxy's
+public statement of acceptance of a version permanently authorizes you
+to choose that version for the Program.
+
+  Later license versions may give you additional or different
+permissions.  However, no additional obligations are imposed on any
+author or copyright holder as a result of your choosing to follow a
+later version.
+
+  15. Disclaimer of Warranty.
+
+  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
+OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+  16. Limitation of Liability.
+
+  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+  17. Interpretation of Sections 15 and 16.
+
+  If the disclaimer of warranty and limitation of liability provided
+above cannot be given local legal effect according to their terms,
+reviewing courts shall apply local law that most closely approximates
+an absolute waiver of all civil liability in connection with the
+Program, unless a warranty or assumption of liability accompanies a
+copy of the Program in return for a fee.
+
+                     END OF TERMS AND CONDITIONS
+
+            How to Apply These Terms to Your New Programs
+
+  If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
+
+  To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+state the exclusion of warranty; and each file should have at least
+the "copyright" line and a pointer to where the full notice is found.
+
+    &lt;one line to give the program's name and a brief idea of what it does.&gt;
+    Copyright (C) &lt;year&gt;  &lt;name of author&gt;
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see &lt;https://www.gnu.org/licenses/&gt;.
+
+Also add information on how to contact you by electronic and paper mail.
+
+  If your software can interact with users remotely through a computer
+network, you should also make sure that it provides a way for users to
+get its source.  For example, if your program is a web application, its
+interface could display a "Source" link that leads users to an archive
+of the code.  There are many ways you could offer source, and different
+solutions will be better for different programs; see section 13 for the
+specific requirements.
+
+  You should also get your employer (if you work as a programmer) or school,
+if any, to sign a "copyright disclaimer" for the program, if necessary.
+For more information on this, and how to apply and follow the GNU AGPL, see
+&lt;https://www.gnu.org/licenses/&gt;.
+
+
+lit 3.3.3, lit-element 4.2.2, @lit/reactive-element 2.1.2
+
+BSD 3-Clause License
+
+Copyright (c) 2017 Google LLC. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+lit-html 3.3.3
+
+BSD 3-Clause License
+
+Copyright (c) 2017 Google LLC. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+three 0.187.0
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+@babel/parser 7.28.6
+
+Copyright (C) 2012-2014 by various contributors (see AUTHORS)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+Three.js
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Lit, lit-element and @lit/reactive-element
+
+BSD 3-Clause License
+
+Copyright (c) 2017 Google LLC. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+lit-html
+
+BSD 3-Clause License
+
+Copyright (c) 2017 Google LLC. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Hemp Leaf High Resolution by G.prügel, Wikimedia Commons, CC0 1.0.
+https://commons.wikimedia.org/wiki/File:Hemp_Leaf_High_Resolution.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+The central leaflet supplies the outline, pigment and surface relief in
+src/materials/hemp/fan.webp. The flower layer is procedural.
+
+Mossy Rock by Rob Tuytel, Poly Haven. CC0.
+https://polyhaven.com/a/mossy_rock
+2K diffuse, OpenGL normal XY and ARM occlusion/roughness maps converted to WebP.
+The blue channels of nor_gl and arm contain cliff and moss detail respectively.
+
+Mineral surfaces, Poly Haven, CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Rock 06 by Rob Tuytel
+https://polyhaven.com/a/rock_06
+Tiger Rock by Dario Barresi
+https://polyhaven.com/a/tiger_rock
+Marble Rock 01 by Amal Kumar
+https://polyhaven.com/a/marble_rock_01
+1K OpenGL normal, ambient occlusion / roughness / metalness and
+displacement maps for the relief beneath the mineral photographs.
+
+Mineral photographs, Wikimedia Commons. The renderer selects square
+regions of these images, blends them and changes scale, lighting and
+color. The following credits apply to the individual photographs.
+
+rattlesnake-spring.jpg — Hot springs travertine (Holocene; Rattlesnake Mountain Uplift, west of Cody, Wyoming, USA) 3 (30942812300).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Hot_springs_travertine_(Holocene;_Rattlesnake_Mountain_Uplift,_west_of_Cody,_Wyoming,_USA)_3_(30942812300).jpg
+https://creativecommons.org/licenses/by/2.0
+
+calcite-shelf.jpg — Hot springs travertine (Holocene; Rattlesnake Mountain Uplift, west of Cody, Wyoming, USA) 2 (31196104961).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Hot_springs_travertine_(Holocene;_Rattlesnake_Mountain_Uplift,_west_of_Cody,_Wyoming,_USA)_2_(31196104961).jpg
+https://creativecommons.org/licenses/by/2.0
+
+milford.jpg — Milford Pink Granite.jpg
+Marcbela, Public domain
+https://commons.wikimedia.org/wiki/File:Milford_Pink_Granite.jpg
+
+pink-granite.jpg — Pink granite tileable 1024x1024.jpg
+Coyau, Public domain
+https://commons.wikimedia.org/wiki/File:Pink_granite_tileable_1024x1024.jpg
+
+star-of-the-congo.jpg — Malachite (Star of the Congo Mine, Lubumbashi, Zaire).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Malachite_(Star_of_the_Congo_Mine,_Lubumbashi,_Zaire).jpg
+https://creativecommons.org/licenses/by/2.0
+
+raw-malachite.jpg — Malachite, da rep. dem. congo.JPG
+Sailko, CC BY 3.0
+https://commons.wikimedia.org/wiki/File:Malachite,_da_rep._dem._congo.JPG
+https://creativecommons.org/licenses/by/3.0
+
+namibia.jpg — Blue Lace Agate Namibia.jpg
+GemSpecimens, CC0
+https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_Namibia.jpg
+https://creativecommons.org/publicdomain/zero/1.0/deed.en
+
+malawi.jpg — Blue Lace Agate from Malawi.jpg
+GemSpecimens, CC0
+https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_from_Malawi.jpg
+https://creativecommons.org/publicdomain/zero/1.0/deed.en
+
+Rippled sand, Poly Haven, CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+The 1K diffuse image uses matching normal, ARM and displacement maps.
+The shader blends in a region of the listed photograph, changing its
+scale, color and lighting with the ripple detail and wetness.
+
+Aerial Beach 01 by Rob Tuytel, CC0
+https://polyhaven.com/a/aerial_beach_01
+aerial_beach_01_diff_1k.jpg
+bruneau-sand.jpg — Asymmetrically-rippled sand (Bruneau Sand Dunes, Snake River Plain, Idaho, USA).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Asymmetrically-rippled_sand_(Bruneau_Sand_Dunes,_Snake_River_Plain,_Idaho,_USA).jpg
+https://creativecommons.org/licenses/by/2.0
+
+Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
+https://polyhaven.com/a/rock_face_03
+Moss 001 by ambientCG. CC0.
+https://ambientcg.com/a/Moss001
+Grayscale detail derived from 4K color scans.
+
+Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Optional Cinematic surfaces, converted from 4K diffuse JPEGs to WebP.
+Red cliff — Rock Face by Dario Barresi and Greg Zaal
+https://polyhaven.com/a/rock_face
+Fractured slabs — Rock Face 04 by Dimitrios Savva
+https://polyhaven.com/a/rock_face_04
+Mossy outcrop — Aerial Rocks 01 by Rob Tuytel
+https://polyhaven.com/a/aerial_rocks_01
+
+Rock Face 02 by Dario Barresi
+https://polyhaven.com/a/rock_face_02
+Rock Moss Set 01 by Kless Gyzen
+https://polyhaven.com/a/rock_moss_set_01
+Fern 02 by Rico Cilliers and Rob Tuytel
+https://polyhaven.com/a/fern_02
+Shrub 02 and Shrub 03 by Rico Cilliers
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/a/shrub_03
+Forest Slope by Andreas Mischok
+https://polyhaven.com/a/forest_slope
+
+Mesh data converted to quantized indexed triangles in field.bin. Local WebP
+maps supply albedo, occlusion, normals and foliage cutouts. Fern and shrub
+color and alpha maps use 4K sources reduced to 2K or 1K. Forest Slope
+provides the two halves of the canopy panorama.
+
+Earth surface
+NASA Earth Observatory, Blue Marble Next Generation, July 2004.
+NASA image by Reto Stöckli, processed into a smaller WebP texture.
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x5400x2700.jpg
+
+Coastlines in Encascada
+Natural Earth land outlines, public domain, simplified and rounded.
+https://www.naturalearthdata.com/
+
+Sky panoramas
+Downsampled from the tonemapped JPG editions by Poly Haven, CC0.
+sky0.webp  https://polyhaven.com/a/alps_field
+sky1.webp  https://polyhaven.com/a/qwantani_sunset_puresky
+sky2.webp  https://polyhaven.com/a/snowy_park_01
+sky3.webp  https://polyhaven.com/a/rogland_clear_night
+sky4.webp  https://polyhaven.com/a/kloppenheim_06
+sky5.webp  https://polyhaven.com/a/spruit_sunrise
+
+Jupiter
+Jupiter Global Map (2019), NASA, ESA, A. Simon (Goddard Space Flight Center),
+and M.H. Wong (University of California, Berkeley). Source 3600 × 1800,
+resampled and split into two WebP atlas tiles.
+https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/
+
+Mars
+8K Mars texture by Solar System Scope, based on NASA imagery and elevation data.
+Downsampled to 4096 × 2048 and split into two WebP atlas tiles.
+https://www.solarsystemscope.com/textures/
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Earth cloud cover and night illumination
+MODIS cloud composite by Reto Stöckli, NASA Earth Observatory, The Blue Marble (2002).
+https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/
+Black Marble 2016, NASA Earth Observatory, using Suomi NPP VIIRS data.
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+The cloud and city-light masks were resampled and packed together in atmosphere.webp.
+The lighting, rotation and cloud movement are simulated. NASA does not endorse this project.
+
+Environmental audio
+
+water.wav is Flowing-water-100019.ogg by Fg2, a public domain field recording
+from August 2008. Converted to 32 kHz 16-bit PCM.
+https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg
+
+Optional Field recorder takes
+All five recordings were released by their makers under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+These stereo excerpts use the high-quality Freesound player files.
+Each was trimmed to 24 seconds, high-pass filtered at 30 Hz, level matched,
+peak limited and encoded as stereo MP3 at 48 kHz and 224 kb/s. Cascade
+blends the final 350 ms into the first 350 ms at playback.
+
+audio/field/waterfall.mp3 • River falls
+“Waterfall medium size.” by Tom_Kaszuba, 20 November 2022, 00:36–01:00
+https://freesound.org/people/Tom_Kaszuba/sounds/660254/
+https://cdn.freesound.org/previews/660/660254_11673893-hq.mp3
+
+audio/field/forest.mp3 • Mühlgraben
+“Creek/Brook with Birds and Leaves (Bavarian Forest)” by RabMusicLab,
+18 October 2022, 00:54–01:18
+https://freesound.org/people/RabMusicLab/sounds/653906/
+https://cdn.freesound.org/previews/653/653906_12441337-hq.mp3
+
+audio/field/shore.mp3 • Shore wash
+“Waves Lapping Shore.” by Tom_Kaszuba, 13 November 2022, 00:10–00:34
+https://freesound.org/people/Tom_Kaszuba/sounds/659002/
+https://cdn.freesound.org/previews/659/659002_11673893-hq.mp3
+
+audio/field/canopy.mp3 • Canopy rain
+“Light rain under canopy with raindrops” by Cinetony, 17 February 2022,
+00:46–01:10
+https://freesound.org/people/Cinetony/sounds/620488/
+https://cdn.freesound.org/previews/620/620488_5985747-hq.mp3
+
+audio/field/garden.mp3 • Garden at dawn
+“Garden at Dawn Warsaw Suburbs 2” by MaciekKubera, 4 March 2025,
+02:06–02:30 from the stereo player file. Original recorded June 2013
+with a Sony MS5 (90° front) and Zoom H4n (120° rear).
+https://freesound.org/people/MaciekKubera/sounds/790889/
+https://cdn.freesound.org/previews/790/790889_2332564-hq.mp3
+
+Nature recordings • 24-second excerpts prepared in build/nature-takes.mjs
+All takes are high-pass filtered, level matched and peak limited.
+The stereo files use MP3 at 224 kb/s. Quad files use four-channel Opus at
+240 kb/s, ordered front left, front right, rear left, rear right at playback.
+The player overlaps the first and last 350 ms of each take.
+
+Creative Commons Attribution 3.0 • https://creativecommons.org/licenses/by/3.0/
+Source recordings from radio aporee via the Internet Archive.
+
+audio/field/seran.mp3 • Séran plunge
+“Cascade de Cerveyrieu” by georgescastagne, 31 March 2014, 00:38–01:02.
+https://archive.org/details/aporee_57834_66204
+
+audio/field/keppel.mp3 • Air pockets
+“Air pockets in a creek at Cape Keppel, Salt Spring Island” by ariejvdven,
+15 December 2024, 00:15–00:39.
+https://archive.org/details/aporee_66153_76475
+
+The following six takes use CC0 1.0 recordings.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+audio/field/bako.mp3 • Bako canopy
+“Bako National Park, Borneo Island, Rain Forest Ambience daytime” by gladkiy,
+1 October 2013, 00:18–00:42.
+https://freesound.org/people/gladkiy/sounds/333225/
+https://archive.org/details/soundica-fs-333225-bako-national-park-borneo-island-rain-fo
+
+Three quad recordings assembled from synchronized front and rear pairs
+using the high-quality Vorbis player files on Freesound.
+
+audio/field/odenwald.ogg • Two streams
+“Night between the streams” by blaukreuz, 00:09–00:33.
+https://freesound.org/people/blaukreuz/sounds/212785/
+https://freesound.org/people/blaukreuz/sounds/212784/
+
+audio/field/tay.ogg • Tay at dawn
+“dawnchorus” by inchadney, 01:17–01:41. Rear channels exchanged to align
+left and right with the river-facing pair, inferred from birdsong levels.
+https://freesound.org/people/inchadney/sounds/162879/
+https://freesound.org/people/inchadney/sounds/162881/
+
+audio/field/thunder.ogg • Deer Grove
+“Thunder at Deer Grove Forest Preserve” by audible-edge, 00:24–00:48.
+https://freesound.org/people/audible-edge/sounds/69254/
+https://freesound.org/people/audible-edge/sounds/69255/
+
+audio/field/bronx.ogg • Bronx falls
+250915_001.WAV, New York Botanical Garden, 02:22–02:46.
+audio/field/sterling.ogg • Sterling dusk
+250913_005.WAV, Sterling Forest State Park, 01:19–01:43.
+Both decoded from first-order AmbiX to horizontal quad.
+Brendan Harmon, Jesse Allison, Hye Yeon Nam, Carlos Román and Joseph Brooks.
+Welikia Soundscape Recordings, version 1.0.0. Louisiana State University, 2026.
+https://repository.lsu.edu/landarch_data/1/
+https://doi.org/10.82176/landarch_data.1
+
+Night Glass FM • original sound design for WaterfallSim
+The following productions incorporate instrument sounds by Legowelt.
+https://www.legowelt.org/samples/
+The CC0 description above applies only to the original field recordings.
+
+audio/field/spillway.mp3 • Midnight spillway
+Tom Kaszuba’s River falls with JD-800, Kawai K4 and E-mu Vintage Pro.
+audio/field/cistern.mp3 • Glass cistern
+Cinetony’s Canopy rain with Jupiter-8, Electribe ER-1 and Quasimidi Sirius.
+audio/field/breakwater.mp3 • Below the pier
+Tom Kaszuba’s Shore wash with JD-800, Matrix 1000, PSS-795 and Korg Mono/Poly.
+
+WF-33 • Brine
+The oscillators use measured harmonic strengths from Legowelt’s Yamaha SY35
+Gardenbird1 and DuckPond3, and Legowelt and Elektrovolt’s Roland JV-2080
+NoordzeeGong 3 and DiepzeePuls 2. The source WAVs are not included.
+https://www.legowelt.org/samples/
+
+Rivet and field mixes • additional instrument and drum samples by Legowelt
+https://www.legowelt.org/samples/
+The Roland JV-2080 pack is by Legowelt and Elektrovolt.
+
+audio/rivet-kits.wav • Punch and Mutant drum kits
+Drum samples by Legowelt with Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain.
+audio/field/bog.mp3 • Electric marsh
+RabMusicLab’s Mühlgraben with Korg Mono/Poly, JD-800 and Prophet-600.
+audio/field/ghost-shore.mp3 • Ghost shore
+Tom Kaszuba’s Shore wash with Yamaha DX, JV-2080 and E-mu Vintage Pro.
+audio/field/relay.mp3 • Satellite rain
+Cinetony’s Canopy rain with JD-800, Minimoog and Drumnibus.
+
+
+Tiny Acid • Bass wave
+The X9, BORG, YOLO and M-mm oscillators use harmonic strengths measured
+from Legowelt’s Kawai K4, Korg Mono/Poly, Roland Alpha Juno and E-mu Vintage
+Pro instrument sounds. The original recordings are not included.
+https://www.legowelt.org/samples/
+
+The four room responses below come from the University of York OpenAIR library.
+Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/
+Files from https://github.com/usein-abilev/web-audio-fx/tree/main/static/impulse-responses
+Converted to stereo 32 kHz PCM and renamed. The Central Hall ambisonic
+recording was decoded to a stereo pair using the W and Y components.
+
+forest.wav • Abies Grandis Forest, Wheldrake Wood • S1R1_MS • www.openairlib.net
+https://www.openair.hosted.york.ac.uk/?page_id=1293
+church.wav • 1st Baptist Church Nashville, balcony • Adam Townsell
+https://www.openair.hosted.york.ac.uk/?page_id=406
+reactor.wav • R1 Nuclear Reactor Hall, ORTF • Audiolab, University of York and Dr Damian T. Murphy
+https://www.openair.hosted.york.ac.uk/?page_id=626
+Shortened to its first 7 seconds, with a fade over the last half second.
+hall.wav • Central Hall, University of York, centre stalls
+Alexander Vilkaitis, Ilias Antonopoulos, Joska De Langen, Xuan Liu
+https://www.openair.hosted.york.ac.uk/?page_id=435
+
+Galactic panorama
+-----------------
+Deep Star Maps 2020, NASA's Scientific Visualization Studio, Ernie Wright
+https://svs.gsfc.nasa.gov/4851/
+The Milky Way panorama was resampled to 8192 by 4096, adjusted for exposure
+and color, and converted to WebP for the galaxy and eclipse skies.
+
+Architectural reliefs
+---------------------
+The Metropolitan Museum of Art, New York. The Met marks these five works
+Public Domain and provides the photographs through its Open Access program
+under CC0 1.0. The JPEGs are unmodified. The simulator places each once
+on a modeled surface. Framing, scale, weathering and lighting are artistic.
+https://www.metmuseum.org/hubs/open-access
+https://creativecommons.org/publicdomain/zero/1.0/
+
+museum/DP-22128-001.jpg
+Column, Maya artist, Mexico, 800–900 CE. Limestone and pigment.
+The Michael C. Rockefeller Memorial Collection, Gift of Nelson A. Rockefeller, 1963.
+1978.412.88 · Object 310540
+https://www.metmuseum.org/art/collection/search/310540
+https://images.metmuseum.org/CRDImages/ao/web-large/DP-22128-001.jpg
+
+museum/DP104826.jpg
+Relief with enthroned ruler, Chakalte’ (Maya), Guatemala, 770 CE.
+Painted limestone. The Michael C. Rockefeller Memorial Collection,
+Bequest of Nelson A. Rockefeller, 1979. 1979.206.1047 · Object 313240
+https://www.metmuseum.org/art/collection/search/313240
+https://images.metmuseum.org/CRDImages/ao/web-large/DP104826.jpg
+
+museum/DP-20489-001.jpg
+Fragmentary Relief, Maya, Uxmal, Mexico, 9th–10th century CE. Stone.
+Gift of A. J. Lespinasse, 1877. 77.8 · Object 307443
+https://www.metmuseum.org/art/collection/search/307443
+https://images.metmuseum.org/CRDImages/ao/web-large/DP-20489-001.jpg
+
+museum/DT256967.jpg
+Relief Fragment with a Ship Under Sail, Egypt, ca. 2465–2458 BCE.
+Limestone with traces of paint. Rogers Fund and Edward S. Harkness Gift, 1922.
+22.1.13 · Object 543894
+https://www.metmuseum.org/art/collection/search/543894
+https://images.metmuseum.org/CRDImages/eg/web-large/DT256967.jpg
+
+museum/DP-14287-136.jpg
+Five marble architectural fragments, Roman, ca. 90–92 CE. Marble.
+Gift of J. Pierpont Morgan, 1906. 06.970a–e · Object 247174
+https://www.metmuseum.org/art/collection/search/247174
+https://collectionapi.metmuseum.org/api/collection/v1/iiif/247174/1797360/main-image
+
+APOLLO receiver · Historical audio
+NASA, Apollo 11 Audio Highlights (1969). Edited flight-day recordings and
+transcripts at https://www.nasa.gov/history/apollo-11-audio-highlights/
+Media guidelines at https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+The following times are minutes and seconds from the start of each source
+MP3, not mission elapsed time. The simulation presents historical excerpts
+in their recorded order with filtering, level adjustments, edge fades and
+mono MP3 encoding. The original radio keying tones are in these recordings.
+The receiver effects and illustrations were created for this application.
+NASA has not reviewed, sponsored or endorsed this application.
+
+Flight day 2
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-02-Highlights.mp3
+05:03–11:00  audio/apollo/monitor.mp3  Television link
+18:38–25:53  audio/apollo/flyby.mp3    Flyby data
+25:56–32:20  audio/apollo/optics.mp3   Laser tracking
+
+Flight day 3
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-03-Highlights.mp3
+00:01–05:26  audio/apollo/tunnel.mp3   Tunnel transfer
+05:51–13:08  audio/apollo/glycol.mp3   Coolant loop
+32:18–35:20  audio/apollo/check.mp3    Radio checks
+
+Flight day 5
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-05-Highlights.mp3
+00:01–03:56  audio/apollo/descent.mp3  Eagle telemetry
+
+Flight day 7
+https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-07-Highlights.mp3
+04:08–09:32  audio/apollo/suits.mp3    Suit systems
+20:57–24:52  audio/apollo/rates.mp3    Spacecraft rates
+25:07–33:28  audio/apollo/samples.mp3  Lunar survey
+34:42–39:52  audio/apollo/cabin.mp3    Cabin routine
+41:34–46:02  audio/apollo/coast.mp3    Homeward coast
+
+NASA, Apollo 8 Mission Audio · Christmas Eve, December 24, 1968
+https://www.nasa.gov/specials/apollo50th/audio.html
+https://www.nasa.gov/wp-content/uploads/static/apollo50th/audio/ap8_xmas_eve.mp3
+00:00–01:55.60  audio/apollo/genesis.mp3  Lunar orbit broadcast excerpt
+William Anders, Jim Lovell and Frank Borman read Genesis 1:1–10 and
+send a Christmas greeting. Source transcript and speaker credits at
+https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo8_xmas.html
+
+NASA generally permits credited, factual, educational and informational use
+of its own content in simulations under its media guidelines. Media rights
+are separate from the software license. Commercial use of identifiable voices
+may require additional publicity or privacy clearances.
+
+SCRIPTURE · Old Testament voice excerpts
+24 excerpts edited from LibriVox readings of the King James Version.
+Michael Armenta · Genesis 1 and Amos 9
+TriciaG · Amos 9
+Andrew White · Psalms 42–43
+Michael Packard · Ecclesiastes 1–3
+Recordings and source texts are in the public domain in the United States.
+Rights outside the US can vary. See the source catalog and cut sheet.
+https://librivox.org/pages/public-domain/
+https://github.com/vaxhacker/waterfall_3js_webgpu/blob/main/docs/audio/SCRIPTURE.md
+
+VRML97 model adaptations from the Web3D VRML 2 Sourcebook SIGGRAPH 98 course
+Temple, Vault, Column, Tread, GlowDoor, Windmill, TowerPart and Space2
+https://www.web3d.org/x3d/content/examples/Vrml2Sourcebook/Siggraph98Course/
+
+Original models copyright (c) 1997, David R. Nadeau.
+SIGGRAPH 98 course by David R. Nadeau, John L. Moreland and Michael M. Heck.
+Web3D archive translation by Don Brutzman.
+
+Web3D Consortium Open-Source License for Models and Software
+
+Copyright (c) 1995-2026 held by the author(s). All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+Neither the names of the Web3D Consortium nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+AVIARY · audio/aviary/
+Field recordings from iNaturalist, CC0 1.0. Two excerpts per file,
+filtered, faded, level matched and encoded for WaterfallSim.
+https://creativecommons.org/publicdomain/zero/1.0/
+keel.mp3 · Keel-billed Toucan (Ramphastos sulfuratus) · manuelvargas
+https://www.inaturalist.org/observations/18077130 · sound 27606
+throat.mp3 · White-throated Toucan (Ramphastos tucanus) · rogerio-gribel
+https://www.inaturalist.org/observations/419847355 · sound 2258803
+kiskadee.mp3 · Great Kiskadee (Pitangus sulphuratus) · paularomano
+https://www.inaturalist.org/observations/146422053 · sound 584093
+hermit.mp3 · Long-billed Hermit (Phaethornis longirostris) · kalvinchan
+https://www.inaturalist.org/observations/201760921 · sound 922685
+oropendola.mp3 · Montezuma Oropendola (Psarocolius montezuma) · ellyne
+https://www.inaturalist.org/observations/192666629 · sound 853973
+koel.mp3 · Asian Koel (Eudynamys scolopaceus) · stephenmatthews
+https://www.inaturalist.org/observations/343458880 · sound 1810003
+robin.mp3 · Oriental Magpie-Robin (Copsychus saularis) · gavin_n
+https://www.inaturalist.org/observations/85593620 · sound 267779
+whistler.mp3 · Australian Golden Whistler (Pachycephala pectoralis) · dixiesommers
+https://www.inaturalist.org/observations/421361243 · sound 2268147
+catbird.mp3 · Green Catbird (Ailuroedus crassirostris) · kemslie
+https://www.inaturalist.org/observations/92325131 · sound 295895
+lyrebird.mp3 · Superb Lyrebird (Menura novaehollandiae) · mulgara
+https://www.inaturalist.org/observations/163192107 · sound 708695
+thrush.mp3 · Wood Thrush (Hylocichla mustelina) · w_mark_c
+https://www.inaturalist.org/observations/220492782 · sound 1077799
+cardinal.mp3 · Northern Cardinal (Cardinalis cardinalis) · l3erdnik
+https://www.inaturalist.org/observations/71577658 · sound 174312
+owl.mp3 · Barred Owl (Strix varia) · vlatassa
+https://www.inaturalist.org/observations/110923370 · sound 388977
+
+neon.mp3 · Neon Canopy
+Original sound design using Legowelt's Alpha Juno, Jupiter-8,
+Korg Mono/Poly and Electribe ER-1 effects. Only the mix is included.
+https://www.legowelt.org/samples/
+
+multnomah.webp · Multnomah Falls and Benson Bridge
+Cropped, color-adjusted and quilted from seven photographs.
+
+U.S. Forest Service, Pacific Northwest Region · U.S. public domain
+Rainbow at Multnomah Falls · https://www.flickr.com/photos/135886671@N08/36921240342/
+Bridge at Multnomah Falls · https://www.flickr.com/photos/135886671@N08/36256323204/
+Upper Footbridge at Multnomah Falls · https://www.flickr.com/photos/135886671@N08/25028803162/
+Lower Multnomah Falls · https://www.flickr.com/photos/135886671@N08/25028880632/
+
+Brian Grogan · National Park Service · U.S. public domain
+Multnomah Falls Footbridge, 1994 · HAER ORE,26-TROUT.V,1I-2
+Courtesy of the Library of Congress, Prints and Photographs Division
+https://www.loc.gov/pictures/item/or0369.photos.354584p/
+
+Alan Weakley (whiteoak) · iNaturalist · CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Racomitrium elongatum · https://www.inaturalist.org/observations/283543507 · photo 509500044
+Dichodontium pellucidum · https://www.inaturalist.org/observations/284946111 · photo 512143966
+
+@babel/parser
+
+Copyright (C) 2012-2014 by various contributors (see AUTHORS)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+LAME MP3 encoder
+----------------
+WaterfallSim uses LAME (https://lame.sourceforge.net) through the JavaScript
+port by Alex Zhukov, distributed as @breezystack/lamejs 1.2.7. The unmodified
+encoder runs in a separate worker. Source and rebuilding instructions:
+https://github.com/shijinyu/lamejs and https://www.npmjs.com/package/@breezystack/lamejs/v/1.2.7
+Replace the package and rebuild with npm run build to use a modified copy.
+GNU Lesser General Public License version 3. The incorporated GNU GPL
+version 3 is available at https://www.gnu.org/licenses/gpl-3.0.txt.
+
+                   GNU LESSER GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. &lt;https://fsf.org/&gt;
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+
+  This version of the GNU Lesser General Public License incorporates
+the terms and conditions of version 3 of the GNU General Public
+License, supplemented by the additional permissions listed below.
+
+  0. Additional Definitions.
+
+  As used herein, "this License" refers to version 3 of the GNU Lesser
+General Public License, and the "GNU GPL" refers to version 3 of the GNU
+General Public License.
+
+  "The Library" refers to a covered work governed by this License,
+other than an Application or a Combined Work as defined below.
+
+  An "Application" is any work that makes use of an interface provided
+by the Library, but which is not otherwise based on the Library.
+Defining a subclass of a class defined by the Library is deemed a mode
+of using an interface provided by the Library.
+
+  A "Combined Work" is a work produced by combining or linking an
+Application with the Library.  The particular version of the Library
+with which the Combined Work was made is also called the "Linked
+Version".
+
+  The "Minimal Corresponding Source" for a Combined Work means the
+Corresponding Source for the Combined Work, excluding any source code
+for portions of the Combined Work that, considered in isolation, are
+based on the Application, and not on the Linked Version.
+
+  The "Corresponding Application Code" for a Combined Work means the
+object code and/or source code for the Application, including any data
+and utility programs needed for reproducing the Combined Work from the
+Application, but excluding the System Libraries of the Combined Work.
+
+  1. Exception to Section 3 of the GNU GPL.
+
+  You may convey a covered work under sections 3 and 4 of this License
+without being bound by section 3 of the GNU GPL.
+
+  2. Conveying Modified Versions.
+
+  If you modify a copy of the Library, and, in your modifications, a
+facility refers to a function or data to be supplied by an Application
+that uses the facility (other than as an argument passed when the
+facility is invoked), then you may convey a copy of the modified
+version:
+
+   a) under this License, provided that you make a good faith effort to
+   ensure that, in the event an Application does not supply the
+   function or data, the facility still operates, and performs
+   whatever part of its purpose remains meaningful, or
+
+   b) under the GNU GPL, with none of the additional permissions of
+   this License applicable to that copy.
+
+  3. Object Code Incorporating Material from Library Header Files.
+
+  The object code form of an Application may incorporate material from
+a header file that is part of the Library.  You may convey such object
+code under terms of your choice, provided that, if the incorporated
+material is not limited to numerical parameters, data structure
+layouts and accessors, or small macros, inline functions and templates
+(ten or fewer lines in length), you do both of the following:
+
+   a) Give prominent notice with each copy of the object code that the
+   Library is used in it and that the Library and its use are
+   covered by this License.
+
+   b) Accompany the object code with a copy of the GNU GPL and this license
+   document.
+
+  4. Combined Works.
+
+  You may convey a Combined Work under terms of your choice that,
+taken together, effectively do not restrict modification of the
+portions of the Library contained in the Combined Work and reverse
+engineering for debugging such modifications, if you also do each of
+the following:
+
+   a) Give prominent notice with each copy of the Combined Work that
+   the Library is used in it and that the Library and its use are
+   covered by this License.
+
+   b) Accompany the Combined Work with a copy of the GNU GPL and this license
+   document.
+
+   c) For a Combined Work that displays copyright notices during
+   execution, include the copyright notice for the Library among
+   these notices, as well as a reference directing the user to the
+   copies of the GNU GPL and this license document.
+
+   d) Do one of the following:
+
+       0) Convey the Minimal Corresponding Source under the terms of this
+       License, and the Corresponding Application Code in a form
+       suitable for, and under terms that permit, the user to
+       recombine or relink the Application with a modified version of
+       the Linked Version to produce a modified Combined Work, in the
+       manner specified by section 6 of the GNU GPL for conveying
+       Corresponding Source.
+
+       1) Use a suitable shared library mechanism for linking with the
+       Library.  A suitable mechanism is one that (a) uses at run time
+       a copy of the Library already present on the user's computer
+       system, and (b) will operate properly with a modified version
+       of the Library that is interface-compatible with the Linked
+       Version.
+
+   e) Provide Installation Information, but only if you would otherwise
+   be required to provide such information under section 6 of the
+   GNU GPL, and only to the extent that such information is
+   necessary to install and execute a modified version of the
+   Combined Work produced by recombining or relinking the
+   Application with a modified version of the Linked Version. (If
+   you use option 4d0, the Installation Information must accompany
+   the Minimal Corresponding Source and Corresponding Application
+   Code. If you use option 4d1, you must provide the Installation
+   Information in the manner specified by section 6 of the GNU GPL
+   for conveying Corresponding Source.)
+
+  5. Combined Libraries.
+
+  You may place library facilities that are a work based on the
+Library side by side in a single library together with other library
+facilities that are not Applications and are not covered by this
+License, and convey such a combined library under terms of your
+choice, if you do both of the following:
+
+   a) Accompany the combined library with a copy of the same work based
+   on the Library, uncombined with any other library facilities,
+   conveyed under the terms of this License.
+
+   b) Give prominent notice with the combined library that part of it
+   is a work based on the Library, and explaining where to find the
+   accompanying uncombined form of the same work.
+
+  6. Revised Versions of the GNU Lesser General Public License.
+
+  The Free Software Foundation may publish revised and/or new versions
+of the GNU Lesser General Public License from time to time. Such new
+versions will be similar in spirit to the present version, but may
+differ in detail to address new problems or concerns.
+
+  Each version is given a distinguishing version number. If the
+Library as you received it specifies that a certain numbered version
+of the GNU Lesser General Public License "or any later version"
+applies to it, you have the option of following the terms and
+conditions either of that published version or of any later version
+published by the Free Software Foundation. If the Library as you
+received it does not specify a version number of the GNU Lesser
+General Public License, you may choose any version of the GNU Lesser
+General Public License ever published by the Free Software Foundation.
+
+  If the Library as you received it specifies that a proxy can decide
+whether future versions of the GNU Lesser General Public License shall
+apply, that proxy's public statement of acceptance of any version is
+permanent authorization for you to choose that version for the
+Library.
+</pre></template></head>
+<body><noscript>Cala needs JavaScript to open the workbench.</noscript><!-- ENTRY --></body>
+</html>

@@ -2,7 +2,7 @@
 
 Start with [Gradient Press](#sdk-examples) to design a CSS gradient. For a live waterfall, go straight to the [Studio examples](#studio-examples). If you want files to open in the simulator, try the [Multnomah scenes and tours](../docs/examples/README.md).
 
-Open `/examples/` on the hosted site to try all twelve apps. For local development, the SDK build produces standalone HTML files. The Studio build also produces a simulator host with a custom Apps menu.
+Open `/examples/` on the hosted site to try the apps. For local development, the SDK build produces standalone HTML files. The Studio build also produces a simulator host with a custom Apps menu.
 
 | Walkthrough                                      | Try this                                     | Hosted path                      | SDK page                   | Studio page           |
 | ------------------------------------------------ | -------------------------------------------- | -------------------------------- | -------------------------- | --------------------- |
@@ -11,6 +11,7 @@ Open `/examples/` on the hosted site to try all twelve apps. For local developme
 | [Phosphor](phosphor/README.md)                   | Shape light with sound and video             | `/examples/phosphor/`            | —                          | `phosphor.html`       |
 | [MapSimulator](map/README.md)                    | Plot a route on the atlas                    | `/examples/mapsimulator/`        | —                          | `map.html`            |
 | [Donut Simulator](donut/README.md)               | Morph a torus and measure a path             | `/examples/donut/`               | `donut.html`               | —                     |
+| [Cala](cala/README.md)                           | An offline ceramic pattern studio and a TypeScript kit for building your own | `/examples/cala/` | — | `cala.html` |
 | [Gradient Press](controls/README.md)             | Turn a gradient and copy its CSS             | `/examples/controls/`            | `controls.html`            | `controls.html`       |
 | [Daybook](notes/README.md)                       | Save a note and reopen its edit history      | `/examples/notes/`               | `notes.html`               | `notes.html`          |
 | [Pad Check](input/README.md)                     | Filter stick drift without a controller      | `/examples/input/`               | `input.html`               | `input.html`          |

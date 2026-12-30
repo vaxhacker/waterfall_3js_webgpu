@@ -67,6 +67,12 @@ try {
         assert.equal(picture.look, 'Flux spiral')
         assert.equal(await page.getByRole('button', { name: 'Play', exact: true }).count(), 1)
       }
+      if (slug === 'cala') {
+        await page.locator('cala-desktop desktop-window').first().waitFor()
+        assert.equal(await page.evaluate(() => new URL('.', document.baseURI).href), url)
+        const status = await page.evaluate(() => window.waterfallAutomation.call('cala_get_status'))
+        assert.equal(typeof status.title, 'string')
+      }
       if (slug === 'mapsimulator') {
         await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))
       }

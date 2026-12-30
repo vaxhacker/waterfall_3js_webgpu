@@ -219,3 +219,12 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   assert.equal(report.violations.length, 1)
   assert.equal(report.publicImports, 1)
 })
+
+test('Cala uses its published SDK for both launcher and tools', () => {
+  for (const entry of ['examples/cala/main.ts', 'examples/cala/src/desktop.ts']) {
+    for (const id of ['@calastudio/sdk/automation', '@calastudio/sdk/document', '@calastudio/sdk/desktop'])
+      assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+    for (const id of ['./document.js', '@calastudio/sdk/src/document', '../map/apps', '@waterfallsim/studio/src/lab'])
+      assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+  }
+})
