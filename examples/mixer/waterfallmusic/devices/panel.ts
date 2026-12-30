@@ -1,7 +1,8 @@
 import { html, svg, type TemplateResult } from 'lit'
-import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
+import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
 import { defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
+import { openValue } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 /** The host owns accessible numeric controls. Devices supply their own
@@ -31,7 +32,19 @@ export function devicePanel(
         const value = patch[field.key]!
         const name = d.title + ' ' + field.label
         return html`<label title=${name}>${field.label}
-      ${field.choices ? indexedSelect({ label: name }, field.choices, value, v => change({ [field.key]: v })) : html`<output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: v => change({ [field.key]: v }) })}`}</label>`
+      ${
+        field.choices
+          ? selectField(
+              { label: name },
+              field.choices.map((label, i) =>
+                field.reserved?.includes(field.min + i)
+                  ? null
+                  : html`<option value=${field.min + i} .selected=${field.min + i === value}>${label}</option>`,
+              ),
+              v => change({ [field.key]: Number(v) }),
+            )
+          : html`<output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: v => change({ [field.key]: openValue(field, v, value) }) })}`
+      }</label>`
       })}</div>`
   const before = sequence.score(n, d.id)
   return html`<div class="unit" data-model=${d.id} style=${'--light:' + d.accent + ';--surface:' + d.surface}>

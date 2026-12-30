@@ -301,9 +301,13 @@ test('timed CC volume and expression do not silence the gate that triggered them
   const before = gateEnvelope(1, s.messages())
   assert.ok(before.some(e => e.level > 0))
   s.editChain(1, { add: 'tideglass' })
-  s.editChain(1, { configure: 'tideglass', patch: { route1: 8, route2: 12, base: 0 } })
-  assert.ok(s.messages().some(e => e.automation && e.bytes[2] === 0))
-  assert.deepEqual(gateEnvelope(1, s.messages()), before)
+  s.editChain(1, { configure: 'tideglass', patch: { route1: 21, base: 0 } })
+  // No device can send the strip's controllers. Readdress its contour on the wire.
+  for (const cc of [7, 11]) {
+    const wire = s.messages().map(e => e.automation ? { ...e, bytes: [e.bytes[0], cc, e.bytes[2]] } : e)
+    assert.ok(wire.some(e => e.automation && e.bytes[1] === cc && e.bytes[2] === 0))
+    assert.deepEqual(gateEnvelope(1, wire), before)
+  }
 })
 
 test('a queued recall schedules the built-in receiver at the same boundary and can be cancelled', async () => {
