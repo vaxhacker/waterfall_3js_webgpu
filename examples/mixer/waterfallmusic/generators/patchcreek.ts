@@ -429,8 +429,8 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
       </g>
     </svg>
     ${lanes.map(i => html`<button type="button" aria-pressed=${armed === i + 1}
-      aria-label="${armed === i + 1 ? 'Cancel cable from' : 'Edit and connect'} ${rowNames[i]}"
-      title="${rowNames[i]} · ${armed === i + 1 ? 'cancel cable' : 'edit row and pick up cable'}" @click=${() => change({ row: i, tab: 0, cable: armed === i + 1 ? 0 : i + 1 })}
+      aria-label="${armed === i + 1 ? 'Cancel cable from' : 'Select cable source'} ${rowNames[i]}"
+      title="${rowNames[i]} · ${armed === i + 1 ? 'cancel cable' : 'cable source'}" @click=${() => change({ row: i, tab: 0, cable: armed === i + 1 ? 0 : i + 1 })}
       style="${overlay}left:${12.5 * i}%;top:0;width:12.5%;height:31%"></button>`)}
     ${four.map(i => {
       const disconnect = p[`jack${i}`] === armed
@@ -538,7 +538,7 @@ export function face(state: Face) {
         const black = name.length > 1
         const last = mask === 1 << i
         return html`<button type="button" aria-label="${owner} ${name}" aria-pressed=${on} ?disabled=${last}
-          title=${last ? 'Add another pitch before removing this one' : `${on ? 'Remove' : 'Add'} ${name}`}
+          title=${last ? 'One pitch required' : `${on ? 'Remove' : 'Add'} ${name}`}
           style="${brass}color:${on || !black ? navy : ivory};background:${on ? honey : black ? navy : '#faf8e9'};border-bottom:4px solid ${on ? '#cc442e' : black ? '#0a1a28' : '#ad966a'};height:${black ? 36 : 44}px"
           @click=${() => change({ [key]: mask ^ (1 << i) })}>${name}</button>`
       })}
@@ -557,7 +557,6 @@ export function face(state: Face) {
         ${i >= 4 ? input(`threshold${i}`, 'Threshold') : null}
       </div>
       ${editSteps(state, now)}
-      ${i >= 4 ? html`<div>Drag bars or use arrow keys. Each step at or above the dotted line sends a trigger.</div>` : null}
       <div style=${strip}>
         ${button('Reverse', { [reverse]: 1 - p[reverse]! }, !!p[reverse])}
         ${button('Hold', { [freeze]: 1 - p[freeze]! }, !!p[freeze])}
@@ -579,7 +578,7 @@ export function face(state: Face) {
         ${input(`scale${i}`, 'Scale', scales)}
         ${mode > 0 && mode < 6 ? input(`root${i}`, 'Root', pitchNames) : null}
       </div>
-      <div style="display:grid;grid-template-columns:minmax(50px,1fr) minmax(58px,1.4fr) repeat(2,minmax(44px,1fr));gap:3px;align-items:center">
+      <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:3px;align-items:center">
         <b>Route</b><b>Source</b><b>Start</b><b>End</b>
         ${properties.map(({ key, label }) => html`
           <b>${label}</b>
@@ -588,9 +587,8 @@ export function face(state: Face) {
           ${p[`${key}Lane${i}`] ? input(`${key}High${i}`, '', undefined, `${label} end`) : html`<span>—</span>`}
         `)}
       </div>
-      <div>Fixed uses Start. Reverse the range to invert. Hold 100% lasts one sixteenth.</div>
       ${mode === 6 ? keys(`mask${i}`, `Station ${stations[i]}`) : null}
-      ${mode === 7 ? html`<div>Following the shared progression. Edit it in Chords.</div>` : null}
+      ${mode === 7 ? html`<div>Progression · Chord ${Math.floor(Math.max(0, tick) / p.spacing!) % 4 + 1}</div>` : null}
       <div style=${strip}>
         <button type="button" style="${brass}background:${honey};color:${navy}" ?disabled=${!learned}
           @click=${() => change({ [`scale${i}`]: 6, [`mask${i}`]: learned })}>
@@ -623,11 +621,7 @@ export function face(state: Face) {
       <div style=${strip}>
         ${button(p.cable === id ? 'Drop cable' : `Connect ${jacks[id]}`, { cable: p.cable === id ? 0 : id }, p.cable === id)}
         <b>${jacks[id]} · ${now.signals[id]!.on ? 'High' : 'Low'}</b>
-      </div>
-      <div>${mod
-        ? 'Pass or invert the gate, then count from the first pulse. Toggle flips a held gate on each accepted pulse.'
-        : 'Combine held gates or compare values. Switch sends A until Select B goes high.'}
-        Relays can use earlier relays.</div>`
+      </div>`
   }
   const chordEditor = () => {
     const chord = p.chord!
@@ -641,7 +635,6 @@ export function face(state: Face) {
         ${four.map(i => button(`Edit ${i + 1}`, { chord: i }, chord === i, paint[i]))}
       </div>
       ${keys(`chordMask${chord}`, `Chord ${chord + 1}`)}
-      <div>Follow the four chords in order. Switch Follow off to restore the station’s scale.</div>
       <div style=${grid}>
         ${four.map(i => {
           const key = `scale${i}`
@@ -654,10 +647,10 @@ export function face(state: Face) {
   return html`<section style="min-width:0;background:repeating-linear-gradient(0deg,#a65b33 0 3px,#a96034 3px 7px,#bc723f 7px 9px);padding:5px;border-radius:10px;border:1px solid #f2b376;box-shadow:inset 0 1px #ffdf98">
     ${railway(state, now)}
     <div style="margin-top:5px;background:${ivory};color:${navy};display:grid;gap:8px;padding:7px;border-radius:5px;font:12px/1.35 system-ui">
-      <div style="display:flex;gap:5px;align-items:center;justify-content:space-between">
-        ${p.cable ? html`<b>${jacks[p.cable]} → Tap a station to patch or unplug.</b>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between">
+        ${p.cable ? html`<b>Cable · ${jacks[p.cable]}</b>
           <button type="button" style="${brass}background:${navy};color:${ivory}" @click=${() => change({ cable: 0 })}>Cancel</button>`
-          : html`<b>Tap a jack, then a station. Repeat to unplug.</b>`}
+          : four.map(i => html`<b>${stations[i]} · ${jacks[p['jack' + i]!]}</b>`)}
       </div>
       <div style=${grid}>
         ${['Rows', 'Stations', 'Relays', 'Chords'].map((label, i) => button(label, { tab: i, cable: 0 }, p.tab === i))}

@@ -1,4 +1,4 @@
-import { html, LitElement } from 'lit'
+import { html, svg, LitElement } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import {
@@ -16,6 +16,7 @@ import {
   fresh,
   ids,
   sources,
+  rhythms,
   type Id,
   type Slot,
 } from '@waterfallsim/studio/scene/constellation/bank'
@@ -24,6 +25,30 @@ import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
 
 const level = { key: 'level', min: 0, max: 100, step: 1, value: 55, unit: '%' }
 
+// A fixed rhythm card. Only the program selector can change the pulse train.
+function roll(slot: Slot, tick: number, playing: boolean, color: string, choose: (n: number) => void) {
+  const index = slot.rhythm ?? 0
+  const beat = ((Math.floor(tick) % 16) + 16) % 16
+  const pattern = rhythms[index]!
+  return html`<section style="background:linear-gradient(135deg,#273531,#11191a);border:1px solid #73776a;border-radius:6px;padding:11px;box-shadow:inset 0 2px 6px #0008">
+    <header style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 9px">
+      <b style="font:600 11px monospace;letter-spacing:.12em;color:#e9d5a2">RHYTHM</b>
+      <select aria-label="Rhythm" @change=${(e: Event) => choose(Number((e.currentTarget as HTMLSelectElement).value))}>
+        ${rhythms.map((v, n) => html`<option value=${n} ?selected=${n === index}>${v.name}</option>`)}
+      </select>
+    </header>
+    <svg viewBox="0 0 480 104" width="100%" style="display:block" role="img" aria-label=${pattern.name + ' pulse levels'}>
+      <rect width="480" height="104" rx="6" fill="#081411" stroke="#779184"/>
+      ${Array.from({ length: 16 }, (_, i) => {
+        const value = Number(pattern.line[i])
+        const x = 6 + i * 29.5
+        const active = playing && beat === i
+        return svg`<path d=${'M' + x + ' 10v84'} stroke="#cee5d1" opacity=${i % 4 ? 0.07 : 0.3} />
+          <rect x=${x + 3} y=${83 - 7 * value} width="20" height=${7 * value + 2} rx="2" fill=${active ? '#fff4ba' : color} opacity=${active ? 1 : 0.7}/>
+          <rect x=${x + 3} y="91" width="20" height="5" rx="2" fill=${active ? '#fff6ac' : '#33433c'}/>`
+      })}
+    </svg></section>`
+}
 export function mount(id: Id) {
   const spec = devices[id]!
   const initial = fresh(id)
@@ -35,10 +60,12 @@ export function mount(id: Id) {
   class Studio extends LitElement {
     static override styles = trim
     static override properties = {
+      editor: { attribute: false },
       settings: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
     }
+    declare editor?: boolean
     declare settings: Settings
     declare running?: boolean
     declare readTick?: () => number | undefined
@@ -73,33 +100,33 @@ export function mount(id: Id) {
         const value = (this.settings?.constellation?.[to.id]?.patch[dial.key] ?? dial.value) - dial.min
         return { name: to.name, value: value / (dial.max - dial.min) }
       })
+      const patterns = !this.editor && (spec.kind === 'instrument' || spec.patterns)
       const label = mod ? 'Depth' : effect ? 'Return' : 'Level'
       return html`<article style=${'--accent:' + spec.accent}>
         ${makerPlate}
         <div class="topline">
           <span class="model">${spec.kind}</span><strong>${spec.title}</strong>
-          <button aria-pressed=${on} @click=${() => this.edit({ on: !on })}>${on ? 'Disable' : 'Enable'}</button>
+          <button aria-pressed=${on} @click=${() => this.edit({ on: !on })}>Power</button>
         </div>
-        <p class="guide">${spec.help}</p>
         ${
           effect || spec.sense
             ? html`<div class="switches">Source
           <select aria-label="Input strip" @change=${(e: Event) => this.edit({ source: (e.currentTarget as HTMLSelectElement).value as Slot['source'] })}>
             ${sources.map(s => html`<option ?selected=${s === slot.source}>${s}</option>`)}
-          </select> → ${effect ? 'Grains return' : 'Control signal'}</div>`
+          </select> · ${effect ? 'Grains return' : 'Control signal'}</div>`
             : null
         }
-        <div class="status">${!on ? 'Off' : !this.running ? 'Waiting for playback' : 'Running'}
+        <div class="status">${!on ? 'Off' : !slot.level ? 'Level zero' : !this.running ? 'Ready' : 'Running'}
           · ${this.settings?.audioTempo ?? 120} BPM
           <span>${mod ? 'Modulation' : effect ? 'Parallel send' : 'Synth strip'}</span>
         </div>
-        <div class="scope">${draw({ patch, tick, targets, change })}</div>
+        <div class="scope">${patterns ? roll(slot, tick, on && !!this.running, spec.accent, value => this.edit({ rhythm: value })) : draw({ patch, tick, targets, change })}</div>
         <div class="parameters">
           ${control({ ...level, label }, slot.level, v => this.edit({ level: v }))}
-          ${parameters(spec.dials, patch, change)}
+          ${parameters(patterns ? spec.dials.filter(d => spec.tone?.includes(d.key)) : spec.dials, patch, change)}
         </div>
         ${
-          mod
+          spec.modulate
             ? html`<div class="sockets">${slot.destinations.map((name, i) => {
                 const to = destinations.get(name)
                 const enabled = to && this.settings?.constellation?.[to.id]?.on
@@ -108,7 +135,7 @@ export function mount(id: Id) {
               <option value="" ?selected=${!name}>Unassigned</option>
               ${Array.from(destinations, ([key, dest]) => html`<option value=${key} ?selected=${key === name}>${dest.name}</option>`)}
             </select></label>`
-              })}</div><small>Assign an output to an enabled instrument or effect. Unassign to restore its dial.</small>`
+              })}</div>`
             : null
         }
         ${programs(spec.presets, patch, values => this.edit({ patch: { ...defaultsFor(spec), ...values } }))}
