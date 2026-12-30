@@ -17,6 +17,12 @@ test('the examples directory covers every installed app and each independent dem
   }
 })
 
+test('the example app guide lists each hosted path once', async () => {
+  const guide = await readFile('examples/README.md', 'utf8')
+  const routes = [...guide.matchAll(/`\/examples\/([a-z0-9-]+)\/`/g)].map(match => match[1])
+  assert.deepEqual(routes.sort(), examplePages.map(app => app.slug).sort())
+})
+
 test('Pages lists only playable apps, resolves nested assets and leaves private build files behind', async t => {
   const root = await mkdtemp(join(tmpdir(), 'pages-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
