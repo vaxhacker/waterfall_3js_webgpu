@@ -153,6 +153,10 @@ export class DeerHerd {
   get any() {
     return !!(this.deer.length || this.coming?.deer.length)
   }
+  /** A live view gets another frame to place them. A still has to wait. */
+  get arriving() {
+    return !!this.coming
+  }
   /** Stand exactly these deer, for a window or a study. */
   stand(deer: readonly Deer[]) {
     this.coming = this.size = undefined

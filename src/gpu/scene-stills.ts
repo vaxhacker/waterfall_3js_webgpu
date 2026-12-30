@@ -118,6 +118,15 @@ export class SceneStills {
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
       })
       stage.renderer!.render(this.output, camera, sim, settings, steps)
+      // A cold herd requests its meshes during the first draw. Gather again
+      // at the same instant, without repeating water steps or advancing time.
+      const herd = stage.renderer!.deer
+      if (herd?.arriving) {
+        await herd.building
+        if (this.stopped || signal.aborted) return
+        stage.renderer!.render(this.output, camera, sim, settings, 0)
+        if (herd.arriving) return
+      }
       return await this.read(this.output, signal)
     } finally {
       if (!this.stopped) this.releaseTimer = window.setTimeout(() => this.release(), 3500)

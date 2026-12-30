@@ -1132,7 +1132,7 @@ export class Lab {
       camera.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
       const output = context.getCurrentTexture()
       stage.draw(output, s, steps, dt, 0)
-      if (warmup) offer?.(output)
+      if (warmup) offer?.(stage.renderer!.deer?.arriving ? undefined : output)
       const id = pace.submit(now)
       warmup = 0
       const time = sim.time.toFixed(3)
