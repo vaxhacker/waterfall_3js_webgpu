@@ -157,6 +157,11 @@ export const soundApps = [
     active: s => s.constellation?.loadeddice?.on ? 'Lucky Spill' : '',
   }),
   defineApp({
+    id: 'sounding', group: 'Sound', element: 'sounding-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.sounding?.on ? 'Sounding Line Bait Co.' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

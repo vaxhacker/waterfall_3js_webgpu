@@ -1637,5 +1637,16 @@
     ],
     "use": "Draw a probability curve to decide which control values appear most often.",
     "lore": "A lucky roll sends water down a new channel."
+  },
+  "sounding": {
+    "words": "waterfall modulator sample waveform intervals turn readings into control values",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "modulator",
+      "sounding"
+    ],
+    "use": "Sample a waveform at intervals and turn the readings into control values.",
+    "lore": "A sinker dips below the surface."
   }
 }
