@@ -189,18 +189,9 @@ export class StudioState {
       this.notify('Finish the current edit before opening a file.')
       return
     }
+    let result: Design | Folio
     try {
-      const result = collection ? await readCollection(file) : await readFile(file)
-      if (this.closed || ticket !== this.openRequest) return
-      if (edits !== this.edits || this.workshop.previewing) {
-        this.notify('The design changed while opening. Choose the file again.')
-        return
-      }
-      if ('pins' in result) {
-        this.finishRoute()
-        this.workshop.loadFolio(result)
-        this.notify(`Opened a folio with ${result.pins.length} ${result.pins.length === 1 ? 'pin' : 'pins'}.`)
-      } else this.load(result)
+      result = collection ? await readCollection(file) : await readFile(file)
     } catch {
       if (this.closed || ticket !== this.openRequest) return
       this.notify(
@@ -208,7 +199,18 @@ export class StudioState {
           ? 'Choose a Cala folio under 256 KB.'
           : 'Could not open this project. Choose a Cala .json file under 16 KB.',
       )
+      return
     }
+    if (this.closed || ticket !== this.openRequest) return
+    if (edits !== this.edits || this.workshop.previewing) {
+      this.notify('The design changed while opening. Choose the file again.')
+      return
+    }
+    if ('pins' in result) {
+      this.finishRoute()
+      this.workshop.loadFolio(result)
+      this.notify(`Opened a folio with ${result.pins.length} ${result.pins.length === 1 ? 'pin' : 'pins'}.`)
+    } else this.load(result)
   }
   save(kind: 'svg' | 'png' | 'project' | 'folio' | 'loop', shape: Shape = 'wall') {
     return this.exportFile(saved => {
