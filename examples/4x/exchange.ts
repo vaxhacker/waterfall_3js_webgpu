@@ -1,5 +1,5 @@
 import { readCodex } from '@4xsimulator/sdk/culture'
-import { laws, doctrines } from '@4xsimulator/sdk/lineage'
+import { hereditary, laws, doctrines } from '@4xsimulator/sdk/lineage'
 import { newInstitutions, regimes, titles, validPolicy, validTotals } from '@4xsimulator/sdk/institutions'
 import { facilities } from '@4xsimulator/sdk/works'
 import type { Work } from '@4xsimulator/sdk/model'
@@ -256,6 +256,7 @@ export function readGalaxy(json: string): Galaxy {
   )
   list(g.factions, 1, 12, 'factions')
   const count = g.factions.length
+  const legacy = g.factions.map(f => !f?.finance?.society?.institutions)
   check(integer(g.player, 0, count - 1), 'selected empire')
   check(typeof g.observer === 'boolean', 'observer mode')
   list(g.treaties, count, count, 'treaties')
@@ -438,7 +439,16 @@ export function readGalaxy(json: string): Galaxy {
       )
       assigned.add(l.command)
     }
-  if (g.archive !== undefined) checkArchive(g)
+  if (g.archive !== undefined) {
+    checkArchive(g)
+    for (const t of g.archive.titles) {
+      const f = g.factions[t.realm]!
+      if (t.seat >= 0 || !legacy[t.realm] || !hereditary(f.government)) continue
+      const v = f.finance!.society.institutions.policy
+      v.government = 'Monarchy'
+      if (t.holder >= 0) v.dynasty = ('House ' + g.archive.people[t.holder]!.house).slice(0, 48)
+    }
+  }
   return g
 }
 

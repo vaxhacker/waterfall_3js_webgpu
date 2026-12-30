@@ -5,7 +5,7 @@ import { css, html, nothing, svg } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { date, type Desk } from '@4xsimulator/sdk/model'
-import { forecast, growth, housing, monthlyIncome, production } from '@4xsimulator/sdk/economy'
+import { forecast, housing, monthlyIncome, planetAccount } from '@4xsimulator/sdk/economy'
 import {
   bond,
   bondIssue,
@@ -21,7 +21,6 @@ import {
   journal,
   network,
   receipts,
-  tax,
   type Budget,
   type Statement,
 } from '@4xsimulator/sdk/finance'
@@ -536,10 +535,17 @@ function censusApp(d: Desk): DesktopApp {
       const g = d.game,
         f = g.factions[g.player]!
       const fields = ['Population', 'Growth', 'Credits', 'Ore', 'Science']
-      const { accounts: all, factions, plans } = forecast(g)
+      const next = forecast(g),
+        { accounts: all, plans } = next
       const empires = g.factions.map((side, i) => {
         const y = all[i]!
         return {
+          inspect: () => {
+            d.realm = i
+            d.person = -1
+            d.titleIndex = 0
+            d.open?.('economy')
+          },
           name: side.name,
           detail: side.extinct
             ? 'Dissolved'
@@ -558,8 +564,12 @@ function censusApp(d: Desk): DesktopApp {
       const plan = plans[g.player]!
       const colonies = plan.colonies.map(c => {
         const { p, work } = c
-        const y = production(p, factions[g.player]!, p.focus, plan, work)
+        const y = planetAccount(g, c.system, c.planet, next)!
         return {
+          inspect: () => {
+            d.select(c.system, c.planet)
+            d.open?.('realm')
+          },
           name: p.name,
           detail:
             g.systems[c.system]!.name +
@@ -575,7 +585,7 @@ function censusApp(d: Desk): DesktopApp {
             work.idle +
             ' idle',
           color: f.color,
-          values: [p.population, growth(p, f, c), y.credits + tax(p, f, work.payroll), y.ore, y.science],
+          values: [p.population, y.growth, y.credits, y.ore, y.science],
         }
       })
       const rows = scope ? colonies : empires
@@ -594,13 +604,14 @@ function censusApp(d: Desk): DesktopApp {
           first = 0
           d.refresh()
         })}</label>
-        <p>${scope ? 'Colony credits include local trade and tax before empire expenses.' : 'Monthly net output includes trade, transit and all recurring expenses.'}</p>
+        <p>${scope ? 'Local balances include tax, buildings, public spending and the owner’s garrison.' : 'Monthly net output includes trade, transit and all recurring expenses.'}</p>
         ${!rows.length ? html`<p>No colonies in this empire.</p>` : nothing}
         ${rows.slice(start, start + 12).map(
           (r, i) => html`<div class="card" style="border-left:3px solid ${r.color}">
           <div class="ticker"><strong>${start + i + 1} · ${r.name}</strong><b class=${ink(r.values[sort]!)}>${fmt(r.values[sort]!)} ${fields[sort]}</b></div>
           <span class=${ink(r.values[sort]!)}>${track(r.values[sort]!, highest)}</span>
           <small>${r.detail}</small>
+          <button @click=${r.inspect}>${scope ? 'Realm & pops' : 'Empire ledger'}</button>
           <div class="ticker mono"><span>Pop ${fmt(r.values[0]!)} (${signed(r.values[1]!)})</span>
             <span>Cr ${signed(r.values[2]!)}</span><span>Ore ${signed(r.values[3]!)}</span><span>Sci ${signed(r.values[4]!)}</span></div>
         </div>`,

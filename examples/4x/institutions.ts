@@ -1,3 +1,4 @@
+import { rule, hereditary } from '@4xsimulator/sdk/lineage'
 import { note, type Galaxy, type Faction, type Planet } from '@4xsimulator/sdk/model'
 import type { Tiers } from '@4xsimulator/sdk/society'
 
@@ -194,6 +195,10 @@ export function reform(g: Galaxy, patch: Partial<Policy>) {
   const next = { ...b.policy, ...(patch.regime ? defaults(patch.regime) : {}), ...patch }
   if (!validPolicy(next)) throw Error('Check the economic constitution and percentages.')
   b.policy = { ...next, ballot: [...next.ballot] }
+  if (patch.government && hereditary(f.government) !== (next.government === 'Monarchy')) {
+    rule(g, g.player, next.government === 'Monarchy' ? 'Feudal monarchy' : 'Republic')
+    if (patch.dynasty) b.policy.dynasty = patch.dynasty
+  }
   note(
     g,
     f.name +
@@ -361,8 +366,6 @@ export function recordMonth(g: Galaxy, id: number, totals: Totals) {
   if (totals.excluded && !before?.totals.excluded)
     note(g, f.name + ' · ' + totals.excluded + ' residents priced out of basic services.')
   if (!totals.excluded && before?.totals.excluded) note(g, f.name + ' restored basic access.')
-  if (g.turn % 120 === 0 && b.policy.government === 'Monarchy')
-    note(g, b.policy.dynasty + ' · succession in ' + f.name + ' at the ten-year jubilee.')
   b.history[g.turn % 24] = { turn: g.turn, regime: b.policy.regime, totals: { ...totals } }
 }
 export function validTotals(t: Totals) {

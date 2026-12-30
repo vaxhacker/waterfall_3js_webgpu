@@ -189,10 +189,130 @@ export async function fourXChecks(page, mobile) {
   await button(politics,'Close Political Economy').click()
   for(let i=0;i<4;i++) await button(page,'Undo').click()
   assert.deepEqual((await desk(page)).game,balance)
+  await medievalChecks(page,mobile)
+  await realmChecks(page)
   console.log(
     '4XSimulator',
     mobile ? 'phone' : 'desktop',
     ids.length,
     'apps, orbital views, debt, history branches and Event Viewer passed',
   )
+}
+
+async function medievalChecks(page,mobile){
+ const buttonIn=(name,root=page)=>root.getByRole('button',{name,exact:true})
+ const canvas=page.locator('#wallpaper')
+ const {width,height}=page.viewportSize()
+ await canvas.focus()
+ await page.keyboard.press('Home')
+ const drag=async(button,dx,dy)=>{
+   await page.mouse.move(width/2,height/2)
+   await page.mouse.down({button})
+   await page.mouse.move(width/2+dx,height/2+dy,{steps:3})
+   await page.mouse.up({button})
+ }
+ await drag('left',39,25)
+ await page.waitForFunction(()=>window.fourXSimulator.bridge.map.x<.5)
+ await drag('right',45,-25)
+ await page.waitForFunction(()=>window.fourXSimulator.bridge.map.angle>0)
+ await page.keyboard.press('Home')
+ await page.waitForFunction(()=>window.fourXSimulator.bridge.map.angle===0)
+ const mark=await page.evaluate(()=>{
+   const d=window.fourXSimulator
+   const first=d.game.fleets.find(f=>f.owner===0)
+   return d.bridge.shipPosition(first.id)
+ })
+ assert.ok(mark)
+ await page.mouse.click(mark.x,mark.y)
+ await page.waitForFunction(id=>window.fourXSimulator.ship===id,mark.id)
+ const destination=await page.evaluate(id=>{
+   const d=window.fourXSimulator
+   const f=d.game.fleets.find(v=>v.id===id)
+   const edge=d.game.links.find(([a,b])=>a===f.at||b===f.at)
+   const k=edge.find(k=>k!==f.at)
+   return {id:k,...d.bridge.position(k)}
+ },mark.id)
+ await page.mouse.click(destination.x,destination.y,{button:'right'})
+ await page.waitForFunction(({id,to})=>window.fourXSimulator.game.fleets.find(f=>f.id===id).path.at(-1)===to,{id:mark.id,to:destination.id})
+ await buttonIn('Undo').click()
+ await buttonIn('Starships').click()
+ const ships=page.locator('#desktop-starships')
+ await buttonIn('Place science ship',ships).click()
+ assert.ok(await buttonIn('Auto survey',ships).isDisabled())
+ await ships.getByLabel('Scientist',{exact:true}).selectOption('1')
+ await buttonIn('Auto survey',ships).click()
+ assert.ok((await desk(page)).game.fleets.at(-1).explore)
+ await buttonIn('Close Starships',ships).click()
+ for(let k=0;k<3;k++)await buttonIn('Undo').click()
+ await buttonIn('Graphics').click()
+ const graphics=page.locator('#desktop-graphics')
+ await buttonIn('Low',graphics).click()
+ await graphics.getByLabel('Render scale',{exact:true}).selectOption('5')
+ await page.waitForFunction(()=>window.fourXSimulator.graphics.limits.renderScale===50)
+ await buttonIn('Reset graphics',graphics).click()
+ await buttonIn('Close Graphics',graphics).click()
+ await open(page,'Magic')
+ const magic=page.locator('#desktop-magic')
+ await buttonIn('Tree',magic).click()
+ await buttonIn('Grant directly',magic).click()
+ assert.ok((await desk(page)).game.factions.some(f=>f.codex.magic.length>0))
+ await buttonIn('Close Magic',magic).click()
+ for(let k=0;k<2;k++)await buttonIn('Undo').click()
+ await open(page,'Dynasty')
+ const dynasty=page.locator('#desktop-dynasty')
+ await dynasty.getByLabel('Realm',{exact:true}).selectOption('1')
+ const before=(await desk(page)).game.archive.titles[1].holder
+ await buttonIn('Simulate abdication',dynasty).click()
+ assert.notEqual((await desk(page)).game.archive.titles[1].holder,before)
+ await buttonIn('Close Dynasty',dynasty).click()
+ await buttonIn('Undo').click()
+ assert.equal((await desk(page)).game.archive.titles[1].holder,before)
+ console.log('Pan, tilt, route, survey, graphics, research and succession passed',mobile?'phone':'desktop')
+}
+
+
+async function realmChecks(page){
+  const before=await desk(page)
+  const home=before.game.systems.findIndex(s=>s.planets[0].owner===1)
+  await page.evaluate(async i=>{
+    const d=window.fourXSimulator
+    d.select(i)
+    await d.open('system')
+  },home)
+  const board=page.locator('#desktop-system')
+  await button(board,'Realm & pops').click()
+  const realm=page.locator('#desktop-realm')
+  await button(realm,'Family tree').click()
+  const family=page.locator('#desktop-family')
+  assert.equal(await family.getByLabel('Realm',{exact:true}).inputValue(),'1')
+  assert.equal(await page.evaluate(()=>window.fourXSimulator.person),before.game.archive.titles[1].holder)
+  await button(family,'Close Family Tree').click()
+  await button(realm,'Pops & jobs').click()
+  const population=realm.getByLabel('Population',{exact:true})
+  assert.deepEqual((await desk(page)).game,before.game)
+  await population.fill('201')
+  await population.press('Enter')
+  const changed=await desk(page)
+  assert.equal(changed.game.systems[home].planets[0].population,201)
+  assert.equal(changed.game.player,before.game.player)
+  await button(realm,'Economy').click()
+  await button(realm,'Empire ledger').click()
+  const ledger=page.locator('#desktop-economy')
+  assert.equal(await ledger.getByLabel('Empire ledger').inputValue(),'1')
+  await button(ledger,'Close Economy').click()
+  await button(realm,'Close Realm & Pops').click()
+  await button(board,'Close Star System').click()
+  await button(page,'Undo').click()
+  assert.deepEqual((await desk(page)).game,before.game)
+  await open(page,'Worlds')
+  const worlds=page.locator('#desktop-worlds')
+  await worlds.locator('summary[aria-label^="Climate"]').click()
+  const original=before.game.systems[home].planets[0].climate
+  const next=original==='Ice'?'Forest':'Ice'
+  await button(worlds,next).click()
+  assert.equal((await desk(page)).game.systems[home].planets[0].climate,next)
+  await button(worlds,'Close Worlds').click()
+  await button(page,'Undo').click()
+  assert.deepEqual((await desk(page)).game,before.game)
+  console.log('Foreign ruler, pop changes, local ledger, illustrated climate and undo passed')
 }

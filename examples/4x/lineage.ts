@@ -234,6 +234,7 @@ export function ensureFamilies(g: Galaxy) {
         a.people[id]!.parents = [holder, partner]
       }
     }
+    if (title) rule(g, i, f.government)
     const faith = a.faiths[a.states[i]!]!
     if (faith.head < 0) faith.head = citizen(g, i, 59)
   }
@@ -304,6 +305,8 @@ export function invest(g: Galaxy, t: Title, k: number) {
   t.holder = k
   t.reigns.push({ person: k, turn: g.turn })
   const p = g.archive!.people[k]
+  const policy = g.factions[t.realm]!.finance?.society.institutions.policy
+  if (t.seat < 0 && policy?.government === 'Monarchy' && p) policy.dynasty = ('House ' + p.house).slice(0, 48)
   note(
     g,
     t.name +
@@ -311,6 +314,24 @@ export function invest(g: Galaxy, t: Title, k: number) {
       g.factions[t.realm]!.name +
       (p ? ' passed to ' + p.name + (years(g, p) < 18 ? ' under a regency.' : '.') : ' fell vacant.'),
   )
+}
+export function rule(g: Galaxy, r: number, government: string) {
+  const f = g.factions[r]!
+  f.government = government
+  const dynastic = hereditary(government)
+  const office = g.archive?.titles.find(t => t.realm === r && t.seat < 0)
+  const ruler = g.archive?.people[office?.holder ?? -1]
+  const policy = f.finance?.society.institutions.policy
+  if (policy) {
+    policy.government = dynastic ? 'Monarchy' : 'Civil'
+    if (ruler && dynastic) policy.dynasty = ('House ' + ruler.house).slice(0, 48)
+  }
+  for (const t of g.archive?.titles ?? [])
+    if (t.realm === r) {
+      t.law = dynastic ? 'Eldest branch' : 'Appointment'
+      if (t.seat === -1 && ['High Crown', 'First Speaker'].includes(t.name))
+        t.name = dynastic ? 'High Crown' : 'First Speaker'
+    }
 }
 export function succession(g: Galaxy, t: Title) {
   const a = g.archive!,
@@ -430,4 +451,16 @@ export function familyTurn(g: Galaxy) {
     if (spouse(a, id) < 0) marry(g, id, citizen(g, p.realm, 27))
     if (!p.pregnancy && g.turn % 36 === 0) conceive(g, id, spouse(a, id))
   }
+}
+
+/** One active marriage is enough to link two courts. The benefit never stacks. */
+export function marriageTie(g: Galaxy, left: number, right: number) {
+  const a = g.archive
+  if (!a || left === right) return
+  return a.unions.find(u => {
+    if (u.end !== null) return false
+    const x = a.people[u.a]!.realm,
+      y = a.people[u.b]!.realm
+    return (x === left && y === right) || (x === right && y === left)
+  })
 }

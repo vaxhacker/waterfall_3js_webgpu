@@ -1,5 +1,5 @@
 import { trait, spell, tradition, rig } from '@4xsimulator/sdk/culture'
-import { faithAt } from '@4xsimulator/sdk/lineage'
+import { faithAt, marriageTie } from '@4xsimulator/sdk/lineage'
 import { grades, facilities, liveable } from '@4xsimulator/sdk/works'
 import { incidence, policy } from '@4xsimulator/sdk/institutions'
 import {
@@ -128,6 +128,19 @@ export function production(
   }
 }
 
+/** Planet output before fleets, freight, refining and public spending are pooled. */
+function colonyOutput(g: Galaxy, f: Faction, plan: Plan, { p, work }: Colony) {
+  const income = production(p, f, p.focus, plan, work)
+  const worship = faithAt(g, p)?.doctrine
+  if (worship === 'Stewardship') income.ore += 2
+  if (worship === 'Inquiry') income.science += 2
+  if (worship === 'Pilgrimage' || (worship === 'Martial order' && p.troops[p.owner])) income.credits += 2
+  income.credits += tradition(f, 0) + 2 * tradition(f, 2) + 4 * tradition(f, 9)
+  income.science += spell(f, 0) + 4 * spell(f, 9) + 2 * tradition(f, 6) + 2 * trait(f, 4)
+  income.ore += 3 * spell(f, 7) + tradition(f, 5) + 2 * trait(f, 3)
+  return income
+}
+
 function accounts(g: Galaxy, plans: Plan[]) {
   const funds = g.factions.map(() => ({
     facilityCost: 0,
@@ -206,15 +219,7 @@ function accounts(g: Galaxy, plans: Plan[]) {
     total.ore -= 2 * plan.refined
     for (const colony of plan.colonies) {
       const { p, work } = colony
-      const income = production(p, f, p.focus, plan, work)
-      const worship = faithAt(g, p)?.doctrine
-      if (worship === 'Stewardship') total.ore += 2
-      if (worship === 'Inquiry') total.science += 2
-      if (worship === 'Pilgrimage') total.credits += 2
-      if (worship === 'Martial order' && p.troops[id]) total.credits += 2
-      total.credits += tradition(f, 0) + 2 * tradition(f, 2) + 4 * tradition(f, 9)
-      total.science += spell(f, 0) + 4 * spell(f, 9) + 2 * tradition(f, 6) + 2 * trait(f, 4)
-      total.ore += 3 * spell(f, 7) + tradition(f, 5) + 2 * trait(f, 3)
+      const income = colonyOutput(g, f, plan, colony)
       total.colonies++
       total.taxes += tax(p, f, work.payroll)
       total.population += p.population
@@ -245,7 +250,7 @@ function accounts(g: Galaxy, plans: Plan[]) {
         if (status === 'Trade' && j !== i && funds[j]!.colonies > 0) {
           const protectedHome = policy(g.factions[i]!).trade === 'Mercantilism'
           const protectedPartner = policy(g.factions[j]!).trade === 'Mercantilism'
-          fund.trade += protectedPartner ? 3 : protectedHome ? 7 : 5
+          fund.trade += (protectedPartner ? 3 : protectedHome ? 7 : 5) + (marriageTie(g, i, j) ? 2 : 0)
         }
       }
     fund.upkeepCredits = fund.troopCredits + fund.fleetCredits
@@ -374,4 +379,59 @@ export function setProject(g: Galaxy, project: Faction['project']) {
   if (!research.includes(project) || f.tech[project] >= 10)
     throw Error('Choose an unfinished research branch.')
   f.project = project
+}
+
+/** Keep local labour, tax and supply figures on the same projection as the realm ledger. */
+export function planetAccount(
+  g: Galaxy,
+  system: number,
+  planet: number,
+  projection?: ReturnType<typeof forecast>,
+) {
+  const p = g.systems[system]!.planets[planet]!
+  const id = p.owner
+  if (id < 0 || g.factions[id]!.extinct) return
+  const next = projection ?? forecast(g),
+    plan = next.plans[id]!,
+    f = next.factions[id]!
+  const index = plan.colonies.findIndex(c => c.p === p)
+  const colony = plan.colonies[index]!
+  const income = colonyOutput(g, f, plan, colony)
+  const cost = troopCost(p.troops[id]!)
+  const works = (p.works ?? []).filter(w => w.owner === id).map(w => facilities.find(v => v.kind === w.kind)!)
+  const building = works.reduce(
+    (b, v) => ({
+      credits: b.credits + v.credits - v.cost,
+      ore: b.ore + v.ore,
+      science: b.science + v.science,
+    }),
+    { credits: 0, ore: 0, science: 0 },
+  )
+  const { services, grants } = books(f).budget
+  const taxes = tax(p, f, colony.work.payroll)
+  return {
+    building,
+    taxes,
+    services,
+    grants,
+    science: income.science + building.science,
+    f,
+    colony,
+    income,
+    cost,
+    households: plan.accounts[index]!,
+    realm: next.accounts[id]!,
+    credits: income.credits + building.credits + taxes - cost.credits - services - grants,
+    ore: income.ore + building.ore - cost.ore,
+    growth: growth(p, f, colony),
+    access: plan.access,
+  }
+}
+
+export function setPopulation(g: Galaxy, system: number, planet: number, n: number) {
+  const p = g.systems[system]?.planets[planet]
+  if (!p || p.owner < 0) throw Error('Settle the planet before changing its population.')
+  if (!Number.isInteger(n) || n < 0 || n > 1000) throw Error('Choose 0 to 1,000 residents.')
+  note(g, p.name + ' · Population changed from ' + p.population + ' to ' + n + '.')
+  p.population = n
 }

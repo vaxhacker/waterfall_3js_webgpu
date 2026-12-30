@@ -1,3 +1,4 @@
+import { illustrated, token } from '@4xsimulator/sdk/board'
 import { html, svg } from 'lit'
 import { iconPath } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/pixel-icon'
@@ -190,7 +191,13 @@ function species(d: Desk): DesktopApp {
      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">
        ${Array.from({ length: 12 }, (_, n) => html`<button aria-label=${'Appearance ' + (n + 1)} aria-pressed=${c.portrait === n} @click=${() => update('portrait', n)}>${portrait({ role: 'Governor', portrait: n }, f.color, 47)}</button>`)}
      </div>
-     ${choose('Native climate', [...climates], c.climate, n => update('climate', n))}
+     ${illustrated(
+       'Native climate',
+       climates,
+       c.climate,
+       i => token({ climate: climates[i]! }, 0, 32),
+       n => update('climate', n),
+     )}
      <small>Native worlds support settlement without a habitat, even in an otherwise hostile climate.</small>
      <div class="portrait-picker">${seal(c.trait)}
      ${choose('Heritage', [...traits], c.trait, n => update('trait', n))}</div>

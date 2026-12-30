@@ -1,7 +1,7 @@
 import { review } from '@4xsimulator/sdk/honours'
 import { cultureTurn } from '@4xsimulator/sdk/culture'
 import { siegeTurn } from '@4xsimulator/sdk/muster'
-import { familyTurn } from '@4xsimulator/sdk/lineage'
+import { ensureFamilies, familyTurn } from '@4xsimulator/sdk/lineage'
 import { books, setBudget, statements } from '@4xsimulator/sdk/finance'
 import { leadersTurn } from '@4xsimulator/sdk/leaders'
 import { research, type Galaxy } from '@4xsimulator/sdk/model'
@@ -36,6 +36,7 @@ export function standings(g: Galaxy) {
 export function advance(g: Galaxy, steps: number) {
   if (!Number.isInteger(steps) || steps < 1 || steps > 1200)
     throw Error('Advance 1 to 1200 months at a time.')
+  if (!g.archive) ensureFamilies(g)
   for (let i = 0; i < steps; i++) {
     if (g.turn >= Number.MAX_SAFE_INTEGER - 1) throw Error('End of calendar.')
     g.turn++

@@ -139,7 +139,10 @@ export function scheme(g: Galaxy, i: number, target: number, agent: number, kind
 }
 export function cultureTurn(g: Galaxy) {
   for (const [i, f] of g.factions.entries()) {
-    if (f.extinct) continue
+    if (f.extinct) {
+      if (f.codex) f.codex.scheme = null
+      continue
+    }
     const c = change(f)
     c.lore = Math.min(
       1e9,

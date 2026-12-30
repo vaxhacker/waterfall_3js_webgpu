@@ -200,7 +200,7 @@ export class Timeline {
       // financial records on replay as well as when validating the import.
       const normalized = changes.slice()
       last.factions.forEach((f, i) => {
-        if (!f.finance?.society) {
+        if (!f.finance?.society?.institutions) {
           const faction = validated.factions[i]!
           normalized.push([['factions', i], structuredClone(faction)])
           last.factions[i] = faction

@@ -102,10 +102,17 @@ export function fortification(site: Planet | System | undefined, id: number) {
     ) ?? 0
   )
 }
-export function improve(g: Galaxy, system: number, planet: number | undefined, kind: string, remove = false) {
+export function improve(
+  g: Galaxy,
+  system: number,
+  planet: number | undefined,
+  kind: string,
+  remove = false,
+  builder = g.player,
+) {
   const s = g.systems[system]
   const site = planet === undefined ? s : s?.planets[planet]
-  const f = g.factions[g.player]!
+  const f = g.factions[builder]
   if (!site || !facilities.some(v => v.system === (planet === undefined) && v.kind === kind))
     throw Error('Choose a valid site and facility.')
   const existing = site.works?.find(w => w.kind === kind)
@@ -114,9 +121,9 @@ export function improve(g: Galaxy, system: number, planet: number | undefined, k
     site.works = site.works!.filter(w => w !== existing)
     note(g, g.factions[existing.owner]!.name + ' removed ' + kind + ' at ' + site.name)
   } else {
-    if (f.extinct || existing) throw Error('Select an active empire and a vacant site.')
+    if (!f || f.extinct || existing) throw Error('Select an active empire and a vacant site.')
     site.works ??= []
-    site.works.push({ kind, owner: g.player })
+    site.works.push({ kind, owner: builder })
     note(g, f.name + ' installed ' + kind + ' at ' + site.name)
   }
 }

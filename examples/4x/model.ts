@@ -140,6 +140,8 @@ export interface Desk {
   readonly game: Galaxy
   person?: number
   realm?: number
+  titleIndex?: number
+  faithIndex?: number
   ship?: number
   open?(app: string): unknown
   system: number // selected system index

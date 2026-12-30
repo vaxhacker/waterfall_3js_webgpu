@@ -22,7 +22,7 @@ const { outputFiles } = await build({
       export { neighbours } from '@4xsimulator/sdk/model'
       export { generate, addFaction, addPlanet } from '@4xsimulator/sdk/genesis'
       export { readGalaxy, toMap, fromMap } from '@4xsimulator/sdk/exchange'
-      export { colonize, upgrade, monthlyIncome, researchCost, troopCost } from '@4xsimulator/sdk/economy'
+      export { planetAccount, setPopulation, colonize, upgrade, monthlyIncome, researchCost, troopCost } from '@4xsimulator/sdk/economy'
       export { buildFleet, spawnFleet, defence, strength, order } from '@4xsimulator/sdk/fleet'
       export { dissolveEmpire, reviveEmpire } from '@4xsimulator/sdk/design'
       export { treaty } from '@4xsimulator/sdk/council'
@@ -63,6 +63,7 @@ const {
   readGalaxy,
   toMap,
   fromMap,
+  planetAccount, setPopulation,
   colonize,
   upgrade,
   monthlyIncome,
@@ -1457,4 +1458,75 @@ test('political script commands stage changes together and reject invalid charte
     h.undo()
     assert.deepEqual(h.value,g)
   } finally {api.close()}
+})
+
+test('each planet reconciles employment, production, buildings, tax and upkeep with the empire',()=>{
+  const {g,home,p}=polityFixture('Chartered')
+  const q=g.systems[home].planets[1]
+  Object.assign(q,{owner:0,population:77,climate:'Ocean',works:[{kind:'Mine',owner:0},{kind:'Laboratory',owner:0}]})
+  q.troops[0]=142
+  p.works=[{kind:'Market',owner:0}]
+  const before=structuredClone(g)
+  const worlds=[0,1].map(i=>planetAccount(g,home,i))
+  assert.deepEqual(g,before)
+  const r=monthlyIncome(g,0)
+  assert.equal(r.colonies,2)
+  const total=k=>worlds.reduce((n,v)=>n+v[k],0)
+  for(const a of worlds){
+    const w=a.colony.work
+    assert.equal(w.employed+w.idle+w.dependents,a.colony.p.population)
+    assert.equal(a.taxes,a.households.totals.taxes)
+  }
+  assert.equal(total('credits')+r.trade+r.tickets-r.running-r.interest-r.fleetCredits,r.credits)
+  assert.equal(total('ore')-2*r.refined-r.fleetOre,r.ore)
+  assert.equal(total('science'),r.science)
+  assert.equal(total('growth'),r.growth)
+  const foreign=monthlyIncome(g,1)
+  q.troops[1]=4000
+  assert.equal(monthlyIncome(g,1).credits,foreign.credits-1000)
+  assert.deepEqual(planetAccount(g,home,1).cost,troopCost(142))
+  advance(g,1)
+  assert.equal(q.population,77+worlds[1].growth)
+  reload(g)
+})
+
+test('the world inspector exposes the same residents and labour by script and rewinds the edit',()=>{
+  const {g,home}=polityFixture()
+  const wild=g.systems.findIndex(s=>s.planets[0].owner<0)
+  assert.equal(planetAccount(g,wild,0),undefined)
+  assert.throws(()=>setPopulation(g,wild,0,10))
+  for(const n of [-1,.5,1001,NaN]) assert.throws(()=>setPopulation(g,home,0,n))
+  const h=new Timeline(g)
+  const api=automation({system:home,planet:0,get game(){return h.value},edit(fn){
+    const draft=structuredClone(h.value)
+    fn(draft)
+    h.edit(draft,'World population')
+    return true
+  }},advance)
+  try{
+    const k='system:'+home+',planet:0'
+    const result=JSON.parse(api.run('set_population({'+k+',population:230});get_jobs({'+k+'})'))
+    assert.equal(result.employed+result.idle+result.dependents,230)
+    assert.equal(result.credits,planetAccount(h.value,home,0).credits)
+    assert.equal(result.households.taxes,result.taxes)
+    h.undo()
+    assert.deepEqual(h.value,g)
+  } finally {api.close()}
+})
+
+test('trade follows marriage between courts, ends the bonus on divorce and still allows war',()=>{
+  const g=sandbox()
+  const a=court.citizen(g,0,29), b=court.citizen(g,1,30)
+  treaty(g,1,'Trade')
+  const start=g.factions.map((_,i)=>monthlyIncome(g,i).trade)
+  court.marry(g,a,b)
+  assert.equal(monthlyIncome(g,0).trade,start[0]+2)
+  assert.equal(monthlyIncome(g,1).trade,start[1]+2)
+  assert.equal(monthlyIncome(g,2).trade,start[2])
+  treaty(g,1,'War')
+  assert.equal(monthlyIncome(g,0).trade,0)
+  treaty(g,1,'Trade')
+  court.divorce(g,a)
+  assert.equal(monthlyIncome(g,0).trade,start[0])
+  reload(g)
 })

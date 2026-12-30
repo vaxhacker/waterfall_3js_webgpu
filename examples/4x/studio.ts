@@ -1,3 +1,5 @@
+import { realmApp, followWorld } from '@4xsimulator/sdk/realm'
+import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { review } from '@4xsimulator/sdk/honours'
 import { orderApps, achievementApp } from '@4xsimulator/sdk/orders'
 import { landingApp } from '@4xsimulator/sdk/board'
@@ -117,6 +119,13 @@ desktop-window:not([floating]){
 .pedigree .card,.pedigree .kin{background:#141b2d}
 .pedigree .grid{position:relative}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:radial-gradient(ellipse at 45% 25%,#254863,#061122);padding:7px;border-radius:12px}
+.instrument .pictures summary,.instrument .pictures button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;text-align:left;line-height:1.3;min-width:0}
+.instrument .pictures summary{grid-template-columns:auto 1fr auto;color:#f7faff;background:#07162788;padding:6px;border:1px solid #b9dafe3b;border-radius:7px;font-size:13px}
+.pictures summary::-webkit-details-marker{display:none}
+.pictures summary span{min-width:0}
+.pictures[open] summary{border-color:var(--mark)}
+.pictures>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,137px),1fr));gap:4px;padding-top:6px}
+.instrument .pictures button{font-size:12px;padding:4px}
 .instrument .tiles button{min-width:0;font-size:11px;display:flex;flex-direction:column;padding:6px 2px;gap:2px;background:linear-gradient(130deg,color-mix(in srgb,var(--faction) 20%,#11233a),#08132a);border-color:color-mix(in srgb,var(--faction) 35%,transparent)}
 .tiles b,.tiles small{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tiles small{font-size:10px}
@@ -192,6 +201,8 @@ export class FourXDesktop extends LitElement implements Desk {
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
   readonly bridge = new Bridge()
+  titleIndex = 0
+  faithIndex = 0
   realm = -1
   person = -1
   ship = -1
@@ -263,6 +274,7 @@ export class FourXDesktop extends LitElement implements Desk {
       ...financeApps(this),
       ...societyApps(this),
       ...courtApps(this),
+      realmApp(this),
       landingApp(this),
       ...orderApps(this),
       achievementApp(this),
@@ -429,6 +441,7 @@ export class FourXDesktop extends LitElement implements Desk {
     )
     this.system = system
     this.planet = planet
+    followWorld(this)
     this.refresh()
   }
   inspect(planet: number) {
@@ -466,6 +479,12 @@ export class FourXDesktop extends LitElement implements Desk {
       this.planet = 0
     }
     if (!g.systems[this.system]?.planets[this.planet]) this.planet = 0
+    if (
+      g.seed !== old.seed ||
+      old.systems[this.system]?.planets[this.planet]?.owner !==
+        g.systems[this.system]?.planets[this.planet]?.owner
+    )
+      followWorld(this)
     this.refresh()
   }
   edit(action: (draft: Galaxy) => void, message = '', batch?: readonly string[]) {
@@ -733,6 +752,12 @@ export class FourXDesktop extends LitElement implements Desk {
         } else {
           const timeline = Timeline.read(text)
           this.history.attach(timeline)
+          if (!this.game.archive) {
+            const model = structuredClone(this.game)
+            ensureFamilies(model)
+            this.history.edit(model, 'Founded the original houses')
+          }
+          this.ship = this.person = this.realm = -1
           this.changed(before)
           this.app.info('Imported simulation with ' + timeline.steps.size + ' steps')
           this.inform('Simulation loaded')
@@ -782,7 +807,7 @@ export class FourXDesktop extends LitElement implements Desk {
    <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span class="brand"><b>4X</b>Simulator</span>
-   <div class="pins">${['factions', 'galaxy', 'dynasty', 'leaders', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
+   <div class="pins">${['factions', 'galaxy', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>

@@ -1,3 +1,4 @@
+import { illustrated } from '@4xsimulator/sdk/board'
 import { codex, change, rigs } from '@4xsimulator/sdk/culture'
 import { html, nothing, svg } from 'lit'
 import { live } from 'lit/directives/live.js'
@@ -436,12 +437,21 @@ function shipsApp(d: Desk): DesktopApp {
             },
           )}
         </label>
-        <label>Spelljammer rig${indexedSelect({ label: 'Spelljammer rig' }, [...rigs], codex(f).rig, n =>
-          d.edit(g => {
-            change(g.factions[id]!).rig = n
-            note(g, f.name + ' equipped ' + rigs[n])
-          }),
-        )}</label>
+        ${illustrated(
+          'Spelljammer rig',
+          rigs,
+          codex(f).rig,
+          i => svg`<svg width="42" height="34" viewBox="0 0 50 40" aria-hidden="true">
+          <path d="M2 24L27 27L49 21L37 34L12 32Z" fill=${f.color} stroke="#fac981"/>
+          ${Array.from({ length: i + 1 }, (_, k) => svg`<path d="M0 23V2L11 20Z" transform="translate(${5 + (34 / (i + 1)) * k} 0) scale(${2 / (1 + i)} 1)" fill="#f5d187" stroke="#fff3df"/>`)}
+          <path d="M9 28L36 30" stroke="#0b2036" stroke-width="2" stroke-dasharray="3 2"/>
+          </svg>`,
+          n =>
+            d.edit(g => {
+              change(g.factions[id]!).rig = n
+              note(g, f.name + ' equipped ' + rigs[n])
+            }),
+        )}
         <small>${['Standard upkeep', '+1 jump', '+15% firepower', '+20% armour'][codex(f).rig]} · Special rigs increase monthly upkeep.</small>
         ${blueprint(f)}
         <div class="card">

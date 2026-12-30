@@ -4,6 +4,7 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { note, type Galaxy, type Desk, type Leader } from '@4xsimulator/sdk/model'
 import { choose, portrait, text } from '@4xsimulator/sdk/leaders'
 import {
+  rule,
   adult,
   adopt,
   children,
@@ -32,7 +33,7 @@ import {
 const roles: Leader['role'][] = ['General', 'Scientist', 'Governor', 'Admiral']
 const dates = (n: number) => String(2400 + Math.floor(n / 12)) + ' · ' + String(1 + (n % 12)).padStart(2, '0')
 const name = (a: Archive, k: number) => a.people[k]?.name ?? 'Vacant'
-const face = (g: Galaxy, k: number, size = 44) => {
+export const face = (g: Galaxy, k: number, size = 44) => {
   const p = g.archive!.people[k]!
   const f = g.factions[p.realm]!
   const role = f.leaders.find(l => l.person === k)?.role ?? 'Governor'
@@ -85,8 +86,6 @@ function unionRecord(a: Archive, k: number) {
 export function courtApps(d: Desk): DesktopApp[] {
   let choice = -1,
     adoptee = -1,
-    selectedTitle = 0,
-    selectedFaith = 0,
     heir = -1,
     office = 0
   const app = (id: string, title: string, description: string): DesktopApp => ({
@@ -103,7 +102,7 @@ export function courtApps(d: Desk): DesktopApp[] {
       const r = d.realm !== undefined && g.factions[d.realm] ? d.realm : g.player,
         f = g.factions[r]!
       const titles = a.titles.filter(t => t.realm === r)
-      const t = titles[selectedTitle] ?? titles[0]!
+      const t = titles[d.titleIndex ?? 0] ?? titles[0]!
       const locals = a.people.flatMap((p, i) => (p.realm === r ? [i] : []))
       const people = locals
         .slice()
@@ -133,7 +132,7 @@ export function courtApps(d: Desk): DesktopApp[] {
         i => {
           d.realm = i
           d.person = -1
-          selectedTitle = 0
+          d.titleIndex = 0
           d.refresh()
         },
       )
@@ -311,13 +310,7 @@ export function courtApps(d: Desk): DesktopApp[] {
             const gov = [...new Set([f.government, ...governments])][n]!
             change(
               (x, _, g) => {
-                g.factions[r]!.government = gov
-                for (const q of x.titles)
-                  if (q.realm === r) {
-                    q.law = hereditary(gov) ? 'Eldest branch' : 'Appointment'
-                    if (q.seat === -1 && ['High Crown', 'First Speaker'].includes(q.name))
-                      q.name = hereditary(gov) ? 'High Crown' : 'First Speaker'
-                  }
+                rule(g, r, gov)
               },
               f.name + ' adopted ' + gov,
             )
@@ -334,7 +327,7 @@ export function courtApps(d: Desk): DesktopApp[] {
           titles.map(t => t.name),
           titles.indexOf(t),
           i => {
-            selectedTitle = i
+            d.titleIndex = i
             d.refresh()
           },
         )}
@@ -395,7 +388,7 @@ export function courtApps(d: Desk): DesktopApp[] {
               note(g, name(x, nominee) + ' received the Duchy of ' + world.name)
             })
           ) {
-            selectedTitle = titles.length
+            d.titleIndex = titles.length
             d.refresh()
           }
         }}>Create duchy</button>
@@ -406,7 +399,7 @@ export function courtApps(d: Desk): DesktopApp[] {
           .map(v => html`<p>${dates(v.turn)} · ${name(a, v.person)}</p>`)}</details>`
       }
       const faiths = () => {
-        const i = a.faiths[selectedFaith] ? selectedFaith : 0,
+        const i = a.faiths[d.faithIndex ?? 0] ? (d.faithIndex ?? 0) : 0,
           v = a.faiths[i]!,
           faithNames = a.faiths.map(t => t.name)
         const world = g.systems[d.system]!.planets[d.planet]!
@@ -416,7 +409,7 @@ export function courtApps(d: Desk): DesktopApp[] {
         ]
         return html`<div class="card">
        ${choose('Religion', faithNames, i, n => {
-         selectedFaith = n
+         d.faithIndex = n
          d.refresh()
        })}
        <div class="grid">${text('Faith name', v.name, n =>
@@ -465,7 +458,7 @@ export function courtApps(d: Desk): DesktopApp[] {
              })
            }, 'Founded a religion')
          ) {
-           selectedFaith = a.faiths.length
+           d.faithIndex = a.faiths.length
            d.refresh()
          }
        }}>Found religion</button>

@@ -1,3 +1,4 @@
+import { localSummary } from '@4xsimulator/sdk/realm'
 import { tabletop } from '@4xsimulator/sdk/board'
 import { type Graphics, resolution } from '@4xsimulator/sdk/graphics'
 import { starTypes } from '@4xsimulator/sdk/model'
@@ -585,7 +586,7 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
       title: 'Star System',
       icon: 'atom',
       width: 492,
-      description: 'Inspect planetary orbits and select a world for a closer view.',
+      description: 'Move formations between planets and landmarks. Inspect orbits or open a planet.',
       view: () => {
         const s = d.game.systems[d.system]!
         const surveyed = s.surveyed.includes(d.game.player)
@@ -609,8 +610,8 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
                 @click=${() => d.inspect(i)}>
                 <span><strong>${i + 1}</strong> · ${p.name}</span>
                 <small>${p.climate} · ${+p.orbit.toFixed(4)} AU</small>
-                <small>${climateStatus(p, d.game.factions[d.game.player], s)} · ${p.works?.length ?? 0} buildings</small>
-                <small>${d.game.factions[p.owner]?.name ?? 'Unclaimed'}</small>
+                <small>${climateStatus(p, d.game.factions[p.owner] ?? d.game.factions[d.game.player], s)} · ${p.works?.length ?? 0} buildings</small>
+                <small>${d.game.factions[p.owner]?.name ?? 'Unclaimed'} · ${p.population} pops</small>
                 ${p.troops.some(Boolean) ? html`<small>Soldiers · ${p.troops.reduce((n, v) => n + v, 0).toLocaleString()}</small>` : null}
               </button>`,
             )}
@@ -639,7 +640,7 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
               value => d.select(d.system, Number(value)),
             )}
           </label>
-          <div class="row"><button @click=${() => d.open?.('planet-works')}>Planet Works · ${p.works?.length ?? 0}</button>${climateStatus(p, d.game.factions[d.game.player], s)}</div>
+          <div class="row"><button @click=${() => d.open?.('planet-works')}>Planet Works · ${p.works?.length ?? 0}</button>${climateStatus(p, d.game.factions[p.owner] ?? d.game.factions[d.game.player], s)}</div>
           ${camera()}
           <small>Drag to rotate. Release Sun lock to fly over the night side.</small>
           <div class="card">
@@ -652,6 +653,7 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
               <span>Soldiers · ${p.troops.reduce((n, v) => n + v, 0).toLocaleString()}</span><span>Defence · ${defence(p, s)}</span>
             </div>
             ${p.owner >= 0 ? html`<small>Colony focus · ${p.focus}</small>` : null}
+            ${localSummary(d)}
           </div>
         </section>`
       },

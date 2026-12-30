@@ -1,3 +1,4 @@
+import { localSummary } from '@4xsimulator/sdk/realm'
 import { html, svg } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -20,7 +21,7 @@ const palette = {
   Volcanic: '#df6244',
   'Gas giant': '#d59f86',
 }
-export function token(p: Planet | undefined, j: number, size = 42) {
+export function token(p: Pick<Planet, 'climate'> | undefined, j: number, size = 42) {
   const color = p ? palette[p.climate] : ['#efc36f', '#b39cf2', '#c69e8a', '#97e5fa', '#ffb74f'][-j - 1]
   return svg`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 48 48" style="flex:none;filter:drop-shadow(0 2px 4px #0009)">
     <g fill=${color} stroke=${color} stroke-linejoin="round">
@@ -51,12 +52,19 @@ const formats = ['Hexes', '4 × 4', 'Slots', 'Orbits']
 export function tabletop(d: Desk, diagram: () => unknown) {
   let format = 0,
     site = 0,
-    last = -1
+    last = -1,
+    lastPlanet = -1
   return () => {
     const g = d.game,
       s = g.systems[d.system]!
-    if (last !== d.system || site >= s.planets.length || (site >= 0 && site !== d.planet)) {
+    if (
+      last !== d.system ||
+      lastPlanet !== d.planet ||
+      site >= s.planets.length ||
+      (site >= 0 && site !== d.planet)
+    ) {
       last = d.system
+      lastPlanet = d.planet
       site = d.planet
     }
     const p = s.planets[site],
@@ -101,10 +109,10 @@ export function tabletop(d: Desk, diagram: () => unknown) {
     }
     <div class="card">
       <div class="portrait-picker">${token(p, site, 54)}<div><h2>${p?.name ?? land!.name}</h2>
-      <p>${p ? climateStatus(p, g.factions[g.player], s) + ' · ' + (g.factions[p.owner]?.name ?? 'Unclaimed') + ' · ' + p.population + ' pop.' : land?.resource ? land.resource + ' · Grade ' + ore + ' / 5' : 'Lanes connect neighbouring stars.'}</p></div></div>
+      <p>${p ? climateStatus(p, g.factions[p.owner] ?? g.factions[g.player], s) + ' · ' + (g.factions[p.owner]?.name ?? 'Unclaimed') + ' · ' + p.population + ' pop.' : land?.resource ? land.resource + ' · Grade ' + ore + ' / 5' : 'Lanes connect neighbouring stars.'}</p></div></div>
       ${
         p
-          ? html`<div class="row">
+          ? html`${localSummary(d)}<div class="row">
         <button @click=${() => d.inspect(site)}>Enter orbit</button>
         <button @click=${() => d.open?.('planet-works')}>Build</button>
         <button @click=${() => d.open?.('landing')}>Armies & landings</button>
@@ -248,4 +256,26 @@ export function landingApp(d: Desk): DesktopApp {
    </section>`
     },
   }
+}
+
+/** Inline disclosure keeps previews inside a scrollable desktop window. */
+export function illustrated(
+  label: string,
+  items: readonly string[],
+  value: number,
+  art: (i: number) => unknown,
+  set: (i: number) => void,
+) {
+  return html`<details class="pictures">
+    <summary aria-label=${label + ' · ' + items[value]}>${art(value)}<span><small>${label}</small><br>${items[value]}</span><span>▾</span></summary>
+    <div>${items.map(
+      (name, i) =>
+        html`<button aria-pressed=${value === i} @click=${(e: Event) => {
+          const list = (e.currentTarget as HTMLElement).closest('details')!
+          list.open = false
+          list.querySelector('summary')?.focus()
+          set(i)
+        }}>${art(i)} ${name}</button>`,
+    )}</div>
+  </details>`
 }

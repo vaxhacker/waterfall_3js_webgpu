@@ -1,3 +1,4 @@
+import { marriageTie } from '@4xsimulator/sdk/lineage'
 import { liveable } from '@4xsimulator/sdk/works'
 import { note, relations, research, type Galaxy, type Faction, type Planet } from '@4xsimulator/sdk/model'
 import {
@@ -105,12 +106,17 @@ function negotiate(g: Galaxy, edges: number[][], nation: Standing) {
       if (other === me || envoy.extinct) return []
       const rival = delegationStats(g, other)
       const hops = Math.min(...Array.from(rival.systems, id => depth[id]!))
-      return Number.isFinite(hops) ? [{ other, hops, rival }] : []
+      return Number.isFinite(hops) ? [{ other, hops, rival, linked: !!marriageTie(g, me, other) }] : []
     })
     .sort((a, b) => a.hops - b.hops || a.rival.power - b.rival.power)
   const front = rivals.find(r => states[r.other] === 'War')
   if (front) {
-    if (debt || nation.power * 3 < front.rival.power) treaty(g, front.other, 'Peace')
+    if (front.linked || debt || nation.power * 3 < front.rival.power) treaty(g, front.other, 'Peace')
+    return
+  }
+  const partner = rivals.find(v => v.linked && states[v.other] === 'Peace')
+  if (partner) {
+    treaty(g, partner.other, 'Trade')
     return
   }
   // Respect trading partners. Warlords contest borders, others check runaway expansion.

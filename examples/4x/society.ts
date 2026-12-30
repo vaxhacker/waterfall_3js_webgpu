@@ -209,9 +209,9 @@ export function deposits(p: Planet): Deposits {
   const [Soil, Aquifers, Power, geodes] = geology[p.climate]
   return { Soil, Aquifers, Power, Geodes: Math.min(5, geodes + Math.floor(p.richness / 4)) }
 }
-export function setPriority(g: Galaxy, system: number, planet: number, priority: Priority) {
+export function setPriority(g: Galaxy, system: number, planet: number, priority: Priority, owner = g.player) {
   const p = g.systems[system]?.planets[planet]
-  if (!p || p.owner !== g.player || !priorities.includes(priority))
+  if (!p || owner < 0 || p.owner !== owner || !priorities.includes(priority))
     throw Error('Choose a job on an owned world.')
   p.priority = priority
   note(g, p.name + ' · staffing priority set to ' + priority + '.')

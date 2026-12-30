@@ -1,3 +1,5 @@
+import { illustrated, token } from '@4xsimulator/sdk/board'
+import { rule } from '@4xsimulator/sdk/lineage'
 import { starTypes } from '@4xsimulator/sdk/model'
 import { climateStatus } from '@4xsimulator/sdk/works'
 import { policy } from '@4xsimulator/sdk/institutions'
@@ -128,10 +130,20 @@ function worlds(d: Desk) {
       <h3>Primary star</h3><small>${system.planets.length} of 8 orbits</small></div>
       <div class="grid">
         ${field('System name', system.name, name => setStar({ name }))}
-        ${choice(
+        ${illustrated(
           'Star type',
           stars.map(k => starTypes[k]),
           stars.indexOf(system.star),
+          i => {
+            const kind = stars[i]!,
+              color = starColors[kind]
+            return svg`<svg aria-hidden="true" width="32" height="32" viewBox="-20 -20 40 40" style="color:${color}">
+            <circle r="17" fill="currentColor" opacity=".13"/>
+            ${kind === 'Pulsar' ? svg`<path d="M-11 19L-2 -1L11 -19L2 1Z" fill="#97ffff"/><ellipse rx="17" ry="4" fill="none" stroke="currentColor" transform="rotate(28)"/>` : null}
+            <circle cx=${kind === 'Binary' ? -5 : 0} r=${kind === 'Pulsar' ? 5 : kind === 'Red' ? 8 : kind === 'Blue' || kind === 'Amber' ? 14 : 10} fill="currentColor" stroke="#fff9"/>
+            ${kind === 'Binary' ? svg`<circle cx="9" cy="5" r="7" fill="#ff8964" stroke="#ffc881"/>` : null}
+            </svg>`
+          },
           n => setStar({ star: stars[n]! }),
         )}
       </div>
@@ -140,7 +152,13 @@ function worlds(d: Desk) {
     <h3>World · ${j + 1} · ${climateStatus(planet, d.game.factions[d.game.player], system)}</h3>
     <div class="grid">
       ${field('Planet name', planet.name, name => setWorld({ name }))}
-      ${choice('Climate', climates, climates.indexOf(planet.climate), n => setWorld({ climate: climates[n]! }))}
+      ${illustrated(
+        'Climate',
+        climates,
+        climates.indexOf(planet.climate),
+        i => token({ climate: climates[i]! }, 0, 32),
+        n => setWorld({ climate: climates[n]! }),
+      )}
       ${numberField('Size', planet.size, 1, 10, 'Planet size from 1 to 10', size => setWorld({ size }), true)}
       ${numberField('Richness', planet.richness, 1, 5, 'Resource abundance from 1 to 5', richness => setWorld({ richness }), true)}
       ${numberField(
@@ -414,7 +432,7 @@ function factions(d: Desk): DesktopApp {
         <div class="grid">
           ${field('Empire name', f.name, name => set({ name }))}
           ${field('Species', f.species, species => set({ species }))}
-          ${field('Government', f.government, government => set({ government }))}
+          ${field('Government', f.government, government => d.edit(g => rule(g, i, government), f.name + ' adopted ' + government))}
           ${choice('Policy', policies, policies.indexOf(f.policy), n => set({ policy: policies[n]! }))}
           ${field('Emblem', f.emblem, emblem => set({ emblem }), 4)}
           <label>Banner color<input type="color" style="padding:3px" .value=${f.color}
@@ -722,7 +740,7 @@ function biosphere(d: Desk): DesktopApp {
     title: 'Biosphere',
     icon: 'droplet',
     width: 464,
-    description: 'Terraform worlds and forecast migration, habitat capacity and production across a region.',
+    description: 'Terraform planets and forecast migration, habitat capacity and production across a region.',
     view: () => {
       const g = d.game
       if (filter >= g.factions.length + 3) filter = 0

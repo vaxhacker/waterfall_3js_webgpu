@@ -223,7 +223,6 @@ function resource(label: string, reserve: number, net: number, expense: number) 
 }
 
 function ledger(d: Desk): DesktopApp {
-  let chosen: number | undefined
   // Freeze only the field being typed while the other balances keep advancing.
   let typing: { id: number; key: string; value: number } | undefined
   return {
@@ -237,8 +236,7 @@ function ledger(d: Desk): DesktopApp {
     },
     view() {
       const g = d.game
-      if (chosen !== undefined && !g.factions[chosen]) chosen = undefined
-      const i = chosen ?? g.player,
+      const i = d.realm !== undefined && g.factions[d.realm] ? d.realm : g.player,
         f = g.factions[i]!
       const y = monthlyIncome(g, i)
       const debt = f.credits < 0 || f.ore < 0
@@ -275,7 +273,9 @@ function ledger(d: Desk): DesktopApp {
           g.factions.map(v => v.name + (v.extinct ? ' · dissolved' : '')),
           i,
           id => {
-            chosen = id
+            d.realm = id
+            d.person = -1
+            d.titleIndex = 0
             d.refresh()
           },
         )}</label>

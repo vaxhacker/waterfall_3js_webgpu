@@ -479,7 +479,13 @@ function quickView(
   const width = Math.min(w - 20, 244),
     height = f ? 108 : 144
   const x = Math.max(10, Math.min(w - width - 10, point.x + (point.x + width + 38 > w ? -width - 30 : 30)))
-  const y = Math.max(60, Math.min(h - height - Math.min(deck, 82), point.y - height * 0.5))
+  const sideRoom = point.x + width + 38 <= w || point.x > width + 40
+  const preferred = sideRoom
+    ? point.y - height * 0.5
+    : point.y > height + 120
+      ? point.y - height - 34
+      : point.y + 34
+  const y = Math.max(70, Math.min(h - height - Math.min(deck, 82), preferred))
   c.save()
   c.translate(Math.round(x), Math.round(y))
   c.fillStyle = '#061428fa'

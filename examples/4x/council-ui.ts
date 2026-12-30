@@ -1,3 +1,4 @@
+import { marriageTie } from '@4xsimulator/sdk/lineage'
 import { html, svg } from 'lit'
 import { selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -7,8 +8,9 @@ import { contactPatterns, delegationStats, designContacts, setRelation } from '@
 const ink = { Trade: '#86f8de', Peace: '#e0d8ff', War: '#ff957c' }
 const effect = {
   Peace: 'Fleets share lanes without fighting. No treaty income.',
-  Trade: 'Each empire earns 5 credits a month while both hold colonies. Fleets coexist.',
-  War: 'Fleets fight on contact. Surviving invaders can capture colonies by beating the local defenses.',
+  Trade:
+    'Base income is 5 credits a month per empire while both hold colonies. Trade laws and marriages affect the rate.',
+  War: 'Fleets fight at the same site. Land troops to capture a defended world.',
 }
 const styles = {
   Merchant: 'Seeks up to three trade partners and invests in commerce.',
@@ -157,6 +159,7 @@ export function councilApps(d: Desk): DesktopApp[] {
           <p>${styles[f.policy]}</p>
         </div>`
         }
+        const tie = marriageTie(g, left, right)
         return html`<section class="instrument" data-panel="council" style="--plate:#262342;--mark:#d9c9ff">
         <h3>Diplomatic network</h3>
         ${network(g, ids, left, right, i => {
@@ -177,6 +180,16 @@ export function councilApps(d: Desk): DesktopApp[] {
           )}
           </div>
           <p>${effect[status]}</p>
+          ${
+            tie
+              ? html`<button @click=${() => {
+                  d.realm = g.archive!.people[tie.a]!.realm
+                  d.person = tie.a
+                  d.open?.('family')
+                }}>${g.archive!.people[tie.a]!.name} × ${g.archive!.people[tie.b]!.name}</button>
+          <small>Marriage links these courts. Envoys seek peace and trade. A trade pact earns each realm 2 additional credits per month.</small>`
+              : null
+          }
           ${
             status === 'Trade' && (!us.holdings.length || !them.holdings.length)
               ? html`<small>Trade suspended until both sides hold colonies.</small>`

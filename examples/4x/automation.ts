@@ -1,3 +1,4 @@
+import { rule } from '@4xsimulator/sdk/lineage'
 import {
   classPay,
   castes,
@@ -53,7 +54,15 @@ import {
   type Galaxy,
 } from '@4xsimulator/sdk/model'
 import { addFaction, addPlanet, generate } from '@4xsimulator/sdk/genesis'
-import { colonize, upgrade, setFocus, setProject, monthlyIncome } from '@4xsimulator/sdk/economy'
+import {
+  colonize,
+  upgrade,
+  setFocus,
+  setProject,
+  monthlyIncome,
+  planetAccount,
+  setPopulation,
+} from '@4xsimulator/sdk/economy'
 import { buildFleet, order, route, spawnFleet } from '@4xsimulator/sdk/fleet'
 import { setRelation } from '@4xsimulator/sdk/council'
 
@@ -322,13 +331,24 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
             priority: p.priority ?? 'Balanced',
           }
           if (p.owner < 0) return d
-          const c = supplyPlans(g)[p.owner]!.colonies.find(c => c.p === p)
-          if (!c) return d
+          const data = planetAccount(g, a.system, a.planet)
+          if (!data) return d
+          const { colony: c, credits, ore, science, growth, households, taxes } = data
           const w = c.work
           return {
             ...d,
             jobs: jobs.map((job, i) => ({ job, filled: w.filled[i], capacity: w.caps[i] })),
             payroll: w.payroll,
+            employed: w.employed,
+            idle: w.idle,
+            dependents: w.dependents,
+            classes: w.classes,
+            growth,
+            credits,
+            ore,
+            science,
+            taxes,
+            households: households.totals,
             migration: c.migration,
             output: w.made,
             needs: w.needs,
@@ -421,6 +441,15 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           configure({ ...g, player: faction }, rules)
           return { ...society(f).rules }
         },
+      ),
+      tool(
+        write,
+        'set_population',
+        'Change population',
+        'Set the number of residents on a settled world.',
+        { ...world, population: integer(1000, 'Residents on this planet.') },
+        ['system', 'planet', 'population'],
+        (g, a) => setPopulation(g, a.system, a.planet, a.population),
       ),
       tool(
         write,
@@ -688,6 +717,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           const f = at(g.factions, faction, 'faction')
           if (values.ai && f.extinct) throw Error('Restore this empire before enabling its AI.')
           patch(f, values)
+          if (values.government) rule(g, faction, values.government)
           return { faction, ...values }
         },
       ),

@@ -41,13 +41,14 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
     width: 405,
     description: system
       ? 'Manage orbital facilities and regional defences.'
-      : 'Improve worlds with habitats, mines, markets, labs and fortresses.',
+      : 'Improve planets with habitats, mines, markets, labs and fortresses.',
     view: () => {
       const g = d.game,
         s = g.systems[d.system]!,
         p = s.planets[d.planet]!,
         site = system ? s : p,
-        f = g.factions[g.player]!
+        builder = d.realm !== undefined && g.factions[d.realm] ? d.realm : g.player,
+        f = g.factions[builder]!
       return html`<section class="instrument" data-panel=${id}>
         ${systems(d, 'Work site')}
         ${
@@ -61,7 +62,17 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
               )
         }
         ${system ? null : html`<strong>${climateStatus(p, f, s)}</strong><small>Native or temperate climates allow settlement. Habitats enable colonies on hostile worlds. Existing colonies survive removal.</small>`}
-        <div class="row"><strong>${f.name}</strong><button @click=${() => d.open?.('factions')}>Change empire</button></div>
+        ${choice(
+          'Builder',
+          g.factions.map(v => v.name),
+          builder,
+          i => {
+            d.realm = i
+            d.person = -1
+            d.titleIndex = 0
+            d.refresh()
+          },
+        )}
         <small>Place instantly. The named empire receives production and pays monthly upkeep, even on unclaimed worlds.</small>
         ${facilities
           .filter(v => v.system === system)
@@ -87,7 +98,7 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
             return html`<div class="card">
             <div class="row"><strong>${item.kind}</strong>
               <button aria-label=${(built ? 'Remove ' : 'Install ') + item.kind} ?disabled=${!built && f.extinct}
-                @click=${() => d.edit(g => improve(g, d.system, system ? undefined : d.planet, item.kind, !!built))}>${built ? 'Remove' : 'Install'}</button>
+                @click=${() => d.edit(g => improve(g, d.system, system ? undefined : d.planet, item.kind, !!built, builder))}>${built ? 'Remove' : 'Install'}</button>
             </div>
             ${built ? html`<small>${g.factions[built.owner]!.name}</small>` : null}
             <p>${effect} · −${item.cost} credits / month</p>

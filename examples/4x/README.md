@@ -1,6 +1,6 @@
 # 4XSimulator
 
-Open the galaxy from a first-person bridge. Set up empires, change the worlds they live on and watch them negotiate, grow and fight. The observer can intervene in any empire, even after its last colony is gone. There is no score target or defeat screen.
+Explore a medieval galaxy from a moving star chart. Set up empires, change the worlds they live on and watch them negotiate, grow and fight. The observer can intervene in any empire, even after its last colony is gone. There is no score target or defeat screen.
 
 ## Start
 
@@ -11,12 +11,12 @@ npm ci --ignore-scripts
 npm run test:sdk:studio -- --keep --check
 ```
 
-Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size bridge. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
+Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
 ## Take a tour
 
 1. Click the ringed planet at the top for **Apps**. Search by name or purpose. You can drag, stack, hide and reopen windows. The lower clock opens **Simulation**.
-2. Click a star on the wallpaper. Click a planet on the diagram or its card in **Star System** to open **Planet Orbit**. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
+2. Click a star on the wallpaper. In **Star System**, select a planet tile and choose **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
 3. Choose **Simulation** and run at 1, 3 or 8 months per second. All four starting empires can act while you watch. Time starts paused. **Event Viewer** shows the decisions and their consequences alongside desktop events and errors.
 4. Open **Garrisons** and station 10,000 soldiers on the selected planet. Read the projections, apply the change and advance a month. A force this large costs 2,500 credits and 1,000 ore a month. The planet gains defence. Local demand grows until the population limit, and an oversized force puts pressure on growth. The deploying empire pays upkeep even on a foreign planet. Deficits appear in red.
 5. Open **History**, rewind, deploy a smaller force and compare the outcomes. Each edit, script submission or uninterrupted period of playback is one undo step. An edit in the past keeps the other future available. Saving includes the starting galaxy, every branch, the selected step and the redo path. Loading joins the saved history to the current one. Event Viewer retains a separate audit trail during the session.
@@ -25,10 +25,15 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 
 | Tools                                                      | What you can change                                                                                                                                  |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Galaxy, Bridge                                             | Generate star charts by seed, edit jump lanes and star positions, select a star by name, reset the camera or hide the cockpit.                       |
+| Galaxy, Camera, Graphics                                   | Generate star charts by seed, edit jump lanes and star positions, fly, rotate the map and adjust image quality.                                      |
+| Realm & Pops                                               | Follow a planet from its population, jobs and supplies to its ruler, heirs, accounts, garrisons and event history.                                   |
+| Dynasty, Family Tree, Life & Health, Faiths                | Create noble titles, marry, adopt, choose a succession law, simulate a health crisis or elect a religious leader.                                    |
+| Species Designer, Magic, Traditions, Achievements          | Design a species and climate affinity, study spells and traditions, or view milestones across a simulation branch.                                   |
+| Starships, System Works, Planet Works, Planet Battle       | Place fleets, assign officers, harvest landmark deposits, build habitats and lead planetary landings.                                                |
+| Subterfuge                                                 | Send courtiers to carry out schemes against rival powers.                                                                                            |
 | Star System, Planet Orbit, Worlds, Biosphere               | Inspect orbits and terrain, add planets, assign ownership and alter climate, population and production.                                              |
 | Empires, Council                                           | Found, design, dissolve or restore an empire. Set government, species, policies, automation, trade pacts and wars.                                   |
-| Leaders, Academy                                           | Design and appoint governors, scientists and admirals. Traits, skills, experience, age and succession affect each empire.                            |
+| Leaders, Academy                                           | Design and appoint governors, generals, scientists and admirals. Traits, skills, experience, age and succession affect each empire.                  |
 | Tech Ages, Technology, Research                            | Assign an era or explore 30 discoveries in drives, weapons and habitats. Each six advances change the age.                                           |
 | Ship Designer, Shipyard, Fleets, Garrisons                 | Build or place ships, refit designs, send expeditions and experiment with troop strength and cost.                                                   |
 | Economy, Colonies                                          | Review monthly flows, edit reserves, settle planets, change production and develop infrastructure. Negative reserves hinder growth and research.     |
@@ -40,7 +45,27 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 | Simulation, History, Event Viewer                          | Run or single-step the common clock, inspect changes, switch branches and trace events.                                                              |
 | Galaxy Files, WaterfallScript                              | Save a complete simulation, exchange a star chart or run a repeatable experiment.                                                                    |
 
-Drag to look around and pinch or scroll to zoom. Shift-click selects without opening a window. Focus the map to fly with WASD, rise with E, descend with Q, aim with the arrows, zoom with + and −, reset with Home or inspect with Enter. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
+## Moving around
+
+Drag the wallpaper to pan and right-drag to rotate and tilt. Stars have individual elevations. Scroll or pinch to zoom, hover or hold for a quick look, and Shift-click to select without opening another window. **Camera** can center a star by name or switch to flight. With the map focused, use WASD, the arrow keys, + and −, Home to reset and Enter to inspect. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
+
+**Graphics** uses Waterfall device detection and Auto fit. Profiles control the render scale, frame limit, sky resolution and planet detail. Adjust the custom settings to suit your display. The chart and orbital views use canvas and work with software rendering.
+
+## Follow a planet
+
+Select the capital of the Cinder March and open **Realm & Pops**. Selecting a world leaves control of the simulation alone. Each settled world has its own workforce, employment priority, local deposits, buildings, housing and budget. An empty planet shows potential capacity and resources. Use **Worlds** to assign an owner directly or **Colonies** to settle it. Climate, species, orbital distance, star type and habitats affect living conditions.
+
+- **Realm** shows the title holder, house, next heir, health, faith, levies and recent events. Open a court app from this panel to carry the selection across. A minor, a vacant title, a sick ruler or a recent levy can prevent a muster. **Garrisons** still lets the designer place soldiers directly.
+- **Pops & jobs** divides the local headcount into workers, idle residents and dependents. Adjust population or prioritize an occupation. Training, migration, taxes, hardship, local living conditions and military pressure influence subsequent months. Ordinary residents are counted in groups. Individual family and health records cover named people.
+- **Economy** projects next month’s output and accounts for buildings, local troop costs, private income, payroll tax and public spending. Planets share supplies across their empire. One planet can feed another. Foundry capacity needs both ore and energy. Transit, fleets, trade, refining and interest settle at empire level. **Census** provides the same local balances side by side.
+
+## Houses, faith and ships
+
+Use **Dynasty** to grant a fief. Its holder answers the local levy. Unlanded colonies call on the central ruler. Hereditary governments support different orders of succession. Adoption, legitimacy, births and deaths can change who inherits. Cross-realm marriages make automated delegations favor peace and trade. An active marriage adds two credits per partner per month to a working trade pact. Divorce or death ends that link when no other union connects the two courts.
+
+**Faiths** includes the Space Catholics and their Space Pope. Select a doctrine, convert a colony or found a faith. A colony following its state faith earns the doctrine’s benefit. **Magic** and **Traditions** can display a web or tree. Study a path over time or grant a discovery immediately.
+
+Place a formation in **Starships**. Assign a scientist to a science ship for automatic surveys, or put a general in command of a fighting fleet. Select a formation on the chart and right-click a destination to order travel along connected lanes. On **Star System**, switch between hexes, a 4 × 4 board, slots and an orbital diagram. Choose a site, then move the formation there. Hostile fleets fight at shared sites. **Planet Battle** lets you muster, embark, land and choose a stance while the monthly clock resolves each round.
 
 ## Political Economy
 
@@ -123,7 +148,7 @@ advance({ steps: 12 });
 get_supply();
 ```
 
-Use `set_economy({migration:0})` to change one rule without resetting the rest. Use `get_jobs({system:0,planet:0})` to inspect an address. On a world you own, pass that address and a priority such as `"Generators"` to `set_job`. Use `set_resource` to edit a grade and `quote_goods` to check an order. The complete simulation save retains grades, stockpiles, rules, class membership, priorities, trades and all history branches.
+Use `set_economy({migration:0})` to change one rule without resetting the rest. Use `get_jobs({system:0,planet:0})` to inspect an address. A settled address includes jobs, dependents, monthly balances, taxes, household income, growth and migration. Use `set_population({system:0,planet:0,population:120})` with a settled address to change the headcount. On a world you own, pass that address and a priority such as `"Generators"` to `set_job`. Use `set_resource` to edit a grade and `quote_goods` to check an order. The complete simulation save retains grades, stockpiles, rules, class membership, priorities, trades and all history branches.
 
 ## Follow an empire's money
 
@@ -134,7 +159,7 @@ Start with **Budget**. Compare a 30% tax rate with the starting 10%. **Compare 1
 - **Transit** compares four fares using passenger demand and seats. Multiple colonies in one system share a port. The most populous port becomes the hub. Trade districts and gardens attract riders. Higher drives and infrastructure raise capacity. Hostile ships or colonies block routes and lines suspend service if the fare cannot cover the trip.
 - **Commodity Exchange** quotes ore, food, water, energy, crystals and alloys in lots of ten. Orders move that commodity’s price for all empires until the next month. The bid and ask include dealer costs. Each empire can trade up to 12 lots of each commodity per month across purchases and sales.
 - **General Ledger** shows the latest 96 entries per empire, including scenario reserve adjustments, market trades, construction, borrowing and operating settlements. The category and period filters change the totals. Running balances always include every transaction.
-- **Census** ranks empires and the selected empire's colonies by population, growth, credits, ore or science. Colony credits include tax and local trade before empire-wide expenses.
+- **Census** ranks empires and the selected empire's colonies by population, growth, credits, ore or science. Colony credits include tax, local trade, grants, services, owned buildings and the owner’s garrison. Select a row to inspect that world.
 
 The forecast uses opening populations and the coming month's officer changes. The monthly close happens before new AI orders, so a ship purchase can leave less money in the treasury than the close. Operating net excludes purchases and borrowing. Negative cash or ore stops growth, reduces science and causes fleet attrition. Outstanding bonds alone do not trigger those penalties.
 

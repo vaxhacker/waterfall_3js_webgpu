@@ -132,13 +132,14 @@ export function forcesApps(d: Desk): DesktopApp[] {
       width: 452,
       description: 'Station soldiers on any planet and forecast upkeep, trade, defence and debt',
       closed: () => {
+        selected = -1
         draft = undefined
       },
       view: () => {
         const { game: g, system, planet } = d
         const p = g.systems[system]!.planets[planet]!
         const active = g.factions.map((_, i) => i).filter(i => !g.factions[i]!.extinct)
-        const id = [selected, g.player, ...active].find(i => active.includes(i))
+        const id = [selected, d.realm ?? -1, g.player, ...active].find(i => active.includes(i))
         if (id === undefined)
           return html`<section class="instrument" data-panel="garrisons">${selection(d)}
         <p>Every empire has dissolved. Troops need an active empire.</p></section>`
