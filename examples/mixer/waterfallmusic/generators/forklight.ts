@@ -249,7 +249,7 @@ function wheel({ html, svg, patch: p, change }: Face, i: number, time: number) {
     tune(p['note' + i]! + (e.key === 'ArrowUp' ? 1 : -1))
   }
   const slot = cell % steps
-  const label = `Wheel ${name}, ${pitchName(note)}, ${events} of ${steps} steps. Select or use up and down to tune.`
+  const label = `Wheel ${name}, ${pitchName(note)}, ${events} of ${steps} steps`
   return html`<div style="min-width:0;text-align:center">
     <button type="button" aria-pressed=${selected} aria-label=${label} title=${label}
       @pointerdown=${start} @pointermove=${drag} @keydown=${keyboard} @click=${() => change(next)}
@@ -303,7 +303,7 @@ function matrix({ html, patch: p, change }: Face) {
     <div style=${row}>
       <button style=${keyStyle(armed, '#ffa47d')} aria-pressed=${armed}
         @click=${() => change({ store: armed ? 0 : 1 })}>${armed ? 'Cancel store' : 'Store pattern'}</button>
-      <span>${armed ? 'Pick a slot to write or replace.' : 'Lit tickets recall a pattern.'}</span>
+      <span>${armed ? 'Store mode' : 'Recall mode'}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px">
       ${slots.map(slot => {
@@ -361,12 +361,11 @@ function bank(state: Face, index: number) {
         aria-label=${d.label} aria-valuetext=${display} @input=${set}>
     </label>`
   }
-  const grid = 'display:grid;gap:7px 12px;align-items:end;grid-template-columns:repeat(auto-fit,minmax(max(30%,98px),1fr))'
+  const grid = 'display:grid;gap:7px 12px;align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(30%,98px)),1fr))'
   if (index === 8) return html`
     <div style="${grid}">
       ${controls.map(parameter)}
     </div>
-    <span>Loop window advances by whole clips. Play repeats that window. For separate outputs, use the same program on several tracks and choose one wheel per track.</span>
     <div style=${row}>
       ${[false, true].map(randomJam => html`<button style="${keyStyle(false, color)};flex:1"
         @click=${() => change(shuffle(p, randomJam))}>Shuffle ${randomJam ? 'Jam' : 'rhythms'}</button>`)}
@@ -379,10 +378,7 @@ function bank(state: Face, index: number) {
         ${d.label.slice(2)} ${p[d.key] ? 'on' : 'off'}
       </button>`)}
     </div>` : null}
-    <div style=${grid}>${controls.slice(2).map(parameter)}</div>
-    <span>${jam
-      ? 'Jam varies events and rotation. Note Jam chooses a pitch between the limits before transposition.'
-      : 'Duration is a share of one step. Extra hit sets the chance of a double strike. Roll doubles every hit.'}</span>`
+    <div style=${grid}>${controls.slice(2).map(parameter)}</div>`
 }
 
 function face(state: Face) {
@@ -416,10 +412,10 @@ function face(state: Face) {
           ${i < 2 ? letters[p.wheel!] + ' ' : ''}${label}
         </button>`)}
       </div>
-      ${p.output ? html`<b style="color:#ffe399">Track output · Wheel ${letters[p.output - 1]} only (Global)</b>` : null}
+      ${p.output ? html`<b style="color:#ffe399">Track output · Wheel ${letters[p.output - 1]} only</b>` : null}
       ${bank(state, index)}
       ${filled || p.tab === 2 ? html`<b style="color:#ffcb9c">
-        ${filled} / 32 stored · Programs and Reset clear the slots.
+        ${filled} / 32 stored · Cleared on program change or reset
       </b>` : null}
     </div>
   </section>`
