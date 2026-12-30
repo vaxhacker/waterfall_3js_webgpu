@@ -52,7 +52,7 @@ export class ParameterControl {
       !this.book
     )
       return
-    if (this.grip) {
+    if (this.grip || (this.held && this.aborted?.pointer !== e.pointerId)) {
       e.preventDefault()
       return
     }
@@ -60,12 +60,17 @@ export class ParameterControl {
     const session = this.book.beginGesture()
     if (!session) {
       this.aborted = { key, pointer: e.pointerId, thumb: input }
+      capturePointer(input, e.pointerId)
       e.preventDefault()
       return
     }
     this.aborted = undefined
     this.grip = { key, pointer: e.pointerId, thumb: input, session }
     if (!capturePointer(input, e.pointerId)) this.cancel()
+  }
+  /** A cancelled drag lasts until its own pointer lets go of the thumb. */
+  private get held() {
+    return !!this.aborted?.thumb.hasPointerCapture(this.aborted.pointer)
   }
   /** The browser keeps moving a held thumb after a cancel. Put it back on the design. */
   private restore() {
@@ -86,10 +91,11 @@ export class ParameterControl {
   private adjust(key: Control, n: number) {
     const book = this.book
     if (!book) return
-    if (this.aborted) {
+    if (this.held) {
       this.restore()
       return
     }
+    this.aborted = undefined
     if (this.grip) {
       if (this.grip.key !== key || !this.grip.session.active) {
         this.cancel()
@@ -129,7 +135,7 @@ export class ParameterControl {
         if (this.grip && e.key === 'Escape') {
           e.preventDefault()
           this.cancel()
-        } else if (!this.grip) this.aborted = undefined
+        }
       })}>
       ${rotary ? dialField(label, value, min, max, tip, change, step) : html`${rangeInput(control)}${numberField(label, value, min, max, tip, change, true)}`}
       <span class="unit">${unit}</span>
