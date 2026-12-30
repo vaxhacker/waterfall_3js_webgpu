@@ -1,5 +1,6 @@
 import { createRack } from '@waterfallsim/studio/scene/constellation/host'
 import { rackRoot, type RackPlayback } from '@waterfallsim/studio/scene/constellation/types'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { isOutputStage } from '@waterfallsim/studio/scene/master-output'
 import { rivetTape, rivetKits } from '@waterfallsim/studio/scene/rivet-kits'
 import { noteOutputs } from '@waterfallsim/studio/scene/note-output'
@@ -183,6 +184,10 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
   }
 }
 
+/** Optional per-deck patch point for hosts that route native generators
+ * independently from clips and external players sharing the same inserts. */
+export type SourcePatch = (strips: Record<Bus, GainNode>) => Record<Bus, GainNode>
+
 export function createStudio(
   ctx: AudioContext | OfflineAudioContext,
   destination: AudioNode = ctx.destination,
@@ -191,6 +196,7 @@ export function createStudio(
   readKey?: KeyReader,
   ceiling?: () => number | undefined,
   sharedLevel?: () => number | undefined,
+  patchSources?: SourcePatch,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -209,7 +215,7 @@ export function createStudio(
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
-  const { inputs } = mixer
+  const inputs = patchSources?.(mixer.inputs) ?? mixer.inputs
   const rack = createRack(ctx, inputs, id => mixer.strip(id).output)
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
@@ -705,7 +711,7 @@ export function createStudio(
     grainMeter: grains.meter,
     readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
-    inputs,
+    inputs: mixer.inputs,
     schedule,
     updateScene,
     update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {

@@ -1,3 +1,4 @@
+import { InstrumentInputs } from '@waterfallmusic/sdk/gates'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
@@ -103,6 +104,9 @@ export class Px24M extends StepSequence {
     return position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing()) % this.length
   }
   protected override generatorOnset(t: number) {
+    // An odd loop has no partner for its last sixteenth. Swinging
+    // that step would collapse late notes and their releases onto the seam.
+    if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
     const phase = t % 2
     return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
   }
@@ -130,7 +134,40 @@ export class Px24M extends StepSequence {
   }
 }
 
+export type AudioDestination = Bus | 'source'
+export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id)]
+export function checkDestination(id: AudioDestination) {
+  if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
+  return id
+}
 export class MusicProject extends EventTarget {
+  private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
+  audioTo(n: number) {
+    this.sequence.channel(n)
+    return this.destinations[n - 1]!
+  }
+  routeAudio(n: number, id: AudioDestination) {
+    if (this.audioTo(n) === checkDestination(id)) return
+    this.destinations[n - 1] = id
+    this.dispatchEvent(new Event('audio-route'))
+    this.dispatchEvent(new Event('gate-change'))
+    this.changed()
+  }
+  destination(n: number, source: Bus): Bus {
+    const id = this.audioTo(n)
+    return id === 'source' ? source : id
+  }
+  /** Keep externally driven strips visible in the audio mixer's active view. */
+  routedStrips(): Bus[] {
+    return [
+      ...new Set([
+        this.destination(this.receiver.channel, 'Wf33'),
+        this.destination(this.sampler.routing.channel, 'Grains'),
+        ...[...this.inputs].map(([id, ch]) => this.destination(ch, id)),
+      ]),
+    ]
+  }
+  readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24M(() => this.settings.audioSwing)
   readonly sampler = new MidiSampler()
   readonly receiver = new Wf33Receiver(this.sequence)
@@ -159,6 +196,7 @@ export class MusicProject extends EventTarget {
   }
   constructor(readonly clips = createClipDeck()) {
     super()
+    this.audio.patchSources = this.instruments.patch
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.
     for (const strip of mixerBuses) if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
@@ -259,6 +297,7 @@ export class MusicProject extends EventTarget {
           const gain = (velocity * volume * expression) / 127 ** 3
           for (const key of mixerBuses.find(b => b.id === bus)!.sources) out[key] *= gain
         }
+        if (scheduled) continue
         const key = mixKey(bus, 'Pan')
         const shift = Math.round(((pan - 64) * 100) / (pan < 64 ? 64 : 63))
         out[key] = Math.max(-100, Math.min(100, out[key] + shift))
@@ -289,6 +328,7 @@ export class MusicProject extends EventTarget {
   describe() {
     return {
       sequence: this.sequence.describe(),
+      audioTo: this.destinations.slice(),
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
       settings: structuredClone(this.settings),

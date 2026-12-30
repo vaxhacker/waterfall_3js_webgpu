@@ -3,7 +3,7 @@ import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
-import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
+import { midiEffectsChecks, channelChainChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -499,15 +499,15 @@ async function musicInstruments(page, mobile) {
   const button = name => page.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.sequence.describe())
   await button('MIDI Mixer').click()
-  const wheel=page.getByRole('slider',{name:'Data wheel'})
-  await wheel.waitFor()
+  const midi=page.locator('midi-channel-mixer')
+  await midi.waitFor()
+  assert.equal(await midi.getByRole('slider',{name:'Data wheel'}).count(),0)
+  assert.equal(await midi.getByRole('meter').count(),16)
   const before=await page.evaluate(()=>window.waterfallMusic.mixer.tracks[0].state.level)
-  await button('Part 16').click()
-  await button('Pan').click()
-  await wheel.press('ArrowRight')
+  await button('Select MIDI channel 16').click()
+  await midi.getByRole('slider',{name:'MIDI channel 16 Pan'}).press('ArrowRight')
   assert.equal((await model()).channels[15].pan,65)
-  await button('Expression').click()
-  await button('Decrement').click()
+  await midi.getByRole('slider',{name:'MIDI channel 16 Expression'}).press('ArrowLeft')
   assert.equal((await model()).channels[15].expression,126)
   await button('MIDI channel 16 mute').click()
   assert.equal((await model()).channels[15].mute,true)
@@ -780,7 +780,7 @@ async function studioMusic(page) {
       return new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
     }
     const wf=await peak()
-    project.tune({audioMixWf33Mute:1})
+    project.tune({audioMixFallsMute:1})
     const muted=await peak()
     project.tune({audioEuclid:70})
     const agate=await peak()
@@ -1063,6 +1063,8 @@ export async function checkStudioBrowser(folder) {
         await documentChecks(page)
         await open('waterfallmusic')
         await midiEffectsChecks(page)
+        await open('waterfallmusic')
+        await channelChainChecks(page)
         await open('waterfallmusic')
         await toolbarChecks(page)
         await page.setViewportSize({width:1280,height:800})

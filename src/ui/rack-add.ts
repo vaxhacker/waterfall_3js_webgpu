@@ -4,6 +4,7 @@ import { spaceLabels } from '@waterfallsim/studio/scene/space-design'
 import { colorLabels } from '@waterfallsim/studio/scene/color-design'
 import type { AppPreviewRenderer } from '@waterfallsim/studio/ui/app-preview'
 import { emit } from '@waterfallsim/studio/ui/events'
+import type {FaceChoice} from '@waterfallsim/studio/ui/face-picker'
 import '@waterfallsim/studio/ui/face-picker'
 import { optionDiagram } from '@waterfallsim/studio/ui/option-diagram'
 import styles from './styles/rack-add.css'
@@ -27,20 +28,21 @@ export const effectNames: Record<RackEffect, string> = {
 }
 
 class RackAdd extends LitElement {
-  static override properties = { effects: { attribute: false }, channel: {}, preview: { attribute: false } }
+  static override properties = { choices:{attribute:false}, effects: { attribute: false }, channel: {}, preview: { attribute: false } }
   static override styles = [styles]
+  declare choices?:readonly FaceChoice[]
   declare effects: readonly RackEffect[]
   declare channel: string
   declare preview: AppPreviewRenderer<RackEffect>
 
   private choose(event: CustomEvent<RackEffect>) {
     event.stopPropagation()
-    if (this.effects.includes(event.detail)) emit(this, 'add-effect', event.detail)
+    if (this.choices ? this.choices.some(row=>row.id===event.detail) : this.effects.includes(event.detail)) emit(this, 'add-effect', event.detail)
   }
 
   protected override render() {
-    if (!this.effects.length) return nothing
-    const options = this.effects.map(id => ({
+    if (!(this.choices??this.effects)?.length) return nothing
+    const options = this.choices??this.effects.map(id => ({
       id, label: effectNames[id], diagram: optionDiagram(id),
       alias: id === 'UNDERTOW' ? 'Ohmicide-style four-band distortion' : id === 'RIPTIDE' ? 'Multiband distortion' : id === 'MISTBANK' ? 'Diffusion reverb'
         : id === 'ROT0R' ? 'Rotary speaker' : id === 'Comb' ? 'Metallic' : id === 'SPACEDUB' ? 'Space Echo' : id === 'Converter' ? 'Converter' : id === 'Glue' ? 'Compressor' : id === 'Peak' ? 'Limiter' : undefined,
