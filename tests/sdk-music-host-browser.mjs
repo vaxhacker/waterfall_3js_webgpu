@@ -26,8 +26,8 @@ async function activationChecks(page) {
 }
 
 async function moveEmbeddedWindow(page, desk) {
-  const panel = desk.locator('#desktop-eq')
-  const handle = desk.getByRole('group', { name: 'Move Equalizer', exact: true })
+  const panel = desk.locator('#desktop-midi')
+  const handle = desk.getByRole('group', { name: 'Move MIDI Mixer', exact: true })
   const room = await desk.boundingBox()
   const docked = await panel.boundingBox()
   const near = (value, target, label) =>
@@ -133,37 +133,33 @@ export async function hostChecks(page) {
         focus: document.activeElement === outside,
         page: window.waterfallMusic === original && original.desktop.active === 'steps',
         idle: [a, b].every(h => !h.desktop.active && !h.transport.playing && !h.project.audio.enabled),
-        separate: a.project !== b.project && a.mixer.deck !== b.mixer.deck && a.controls.devices !== b.controls.devices,
-        slots: [a,b].every(h => h.shell.querySelectorAll('[slot]').length === 3),
-        ids: local(a) !== local(b) && local(a).getElementById('seek') !== local(b).getElementById('seek'),
-        apps: new Set(apps).size === apps.length && ['clips','mixer','steps','midi','bindings','wf33'].every(id => apps.includes(id)),
+        separate: a.project !== b.project && a.project.sampler !== b.project.sampler && a.controls.devices !== b.controls.devices,
+        slots: [a,b].every(h => h.shell.querySelectorAll('[slot]').length === 0),
+        roots: local(a) !== local(b),
+        apps: new Set(apps).size === apps.length && ['mixer','steps','midi','bindings','wf33'].every(id => apps.includes(id)) &&
+          !['clips','eq','history'].some(id => apps.includes(id)),
       }
     }, rig)
     for (const [name, value] of Object.entries(startup)) assert.ok(value, name)
 
     await page.evaluate(async ({a,b}) => {
-      await a.desktop.open('clips')
-      b.controls.invoke('@track2.eq')
+      await a.desktop.open('notes')
+      b.controls.invoke('@open.midi')
       await b.shell.updateComplete
     }, rig)
-    await button(left, 'Track 1 Mute').click()
-    await button(right, 'Track 2 Bypass').click()
     const values = await page.evaluate(({a,b,original}) => {
       a.sequence.clock(300, 2)
+      a.controls.invoke('@midi1.mute')
       a.controls.set('@midi16.volume', 39)
-      b.controls.set('@track1.level', 64)
+      b.controls.set('@midi1.volume', 64)
       return [a,b,original].map(h => [
-        h.mixer.tracks[0].state.muted, h.mixer.tracks[0].state.level,
-        h.mixer.tracks[1].state.eq.audioEqBypass, h.mixer.selectedTrack, h.sequence.channel(16).volume,
+        h.sequence.channel(1).mute, h.sequence.channel(1).volume, h.sequence.channel(16).volume,
       ])
     }, rig)
-    assert.deepEqual(values.map(v => v.slice(0,2)), [[true,40],[false,64],[false,40]])
-    assert.equal(values[0][2], values[2][2])
-    assert.notEqual(values[0][2], values[1][2])
-    assert.deepEqual(values.map(v => v[3]), [0,1,0])
-    assert.equal(values[0][4], 39)
-    assert.equal(values[1][4], values[2][4])
-    assert.notEqual(values[1][4], 39)
+    assert.deepEqual(values.map(v => v.slice(0,2)), [[true,100],[false,64],[false,100]])
+    assert.equal(values[0][2], 39)
+    assert.equal(values[1][2], values[2][2])
+    assert.notEqual(values[1][2], 39)
 
     // Fixed-position windows and the toolbar must resolve against the desk.
     for (const root of [left, right]) {
@@ -185,18 +181,11 @@ export async function hostChecks(page) {
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>
-      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['clips','eq','steps'])
+      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','midi','steps'])
 
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('eq'), rig))
-
-    await page.evaluate(({a}) => {
-      a.mixer.tracks[0].print('Local preview', new AudioBuffer({numberOfChannels: 1, sampleRate: 48000, length: 2400}))
-    }, rig)
-    await left.locator('[slot=mixer] #export').click()
-    await page.waitForFunction(({saved}) => saved[0]?.size > 44, rig)
-    assert.equal(await page.evaluate(({saved}) => saved[0].type, rig), 'audio/wav')
+    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('midi'), rig))
 
     const stopped = await page.evaluate(async ({a,b,left,saved}) => {
       a.transport.loop = true
@@ -217,7 +206,7 @@ export async function hostChecks(page) {
       await b.desktop.open('midi')
       return a.closed && !a.shell.isConnected && !a.transport.playing && releases === 1 &&
         saved.length === 1 && left.childNodes.length === 1 && left.firstChild === keep &&
-        b.shell.isConnected && b.desktop.active === 'midi' && b.mixer.tracks[0].state.level === 64
+        b.shell.isConnected && b.desktop.active === 'midi' && b.sequence.channel(1).volume === 64
     }, rig)
     assert.ok(stopped)
 
@@ -238,7 +227,7 @@ export async function hostChecks(page) {
       if (!rejected || left.childNodes.length !== 1) return false
       const next = original.mount(left, { initialApp: 'midi' })
       await next.shell.updateComplete
-      if (next.desktop.active !== 'midi' || next.mixer.tracks[0].state.muted) return false
+      if (next.desktop.active !== 'midi' || next.sequence.channel(1).mute) return false
       next.close()
       original.mount(left).close()
       await Promise.resolve()

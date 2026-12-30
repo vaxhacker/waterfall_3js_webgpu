@@ -14,7 +14,7 @@ import { mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
 import type { FeedbackFrame } from '@waterfallsim/studio/controls/controllers/scene-output'
 import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 import { ControllerTake, SenseEffects } from '@waterfallsim/studio/controls/sense-effects'
-import { editProfile, bindingFields, batchLimit, defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
+import { editProfile, bindingFields, batchLimit, defaultDeadZone, defaultProfile, dropRetired, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
 export { keySource, sourceLabel } from '@waterfallsim/sdk/input/names'
 
 const storageKey = 'waterfallsim.bindings.v2'
@@ -360,6 +360,11 @@ export class Devices extends Router {
     this.baseline = stored
     try {
       const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense, controllers, midi } = JSON.parse(raw)
+      if (this.host) {
+        dropRetired(routes, this.host)
+        for (const [, program] of controllers?.slots ?? []) dropRetired(program?.routes, this.host)
+        for (const program of controllers?.saved ?? []) dropRetired(program?.routes, this.host)
+      }
       const book = PadBook.read(controllers, this.host)
       const valid = readRoutes(routes, legacy, this.host)
       if (!valid) throw Error('Invalid bindings')

@@ -43,6 +43,22 @@ function readRoute(data: unknown, targets?: ControllerTargets): Route | undefine
   return { target, amount, shape, attack, release, mode }
 }
 
+/** A host can retire a control. Drop saved links to it in place and keep
+ * the player's other bindings. Malformed data still fails in readRoutes. */
+export function dropRetired(routes: unknown, targets: ControllerTargets) {
+  if (!routes || typeof routes !== 'object') return
+  const book = routes as Record<string, unknown>
+  for (const [id, set] of Object.entries(book)) {
+    if (!Array.isArray(set) || !set.length) continue
+    const kept = set.filter(link => {
+      const target: unknown = link?.target
+      return typeof target !== 'string' || !/^[+-]?@/.test(target) || hostTarget(target, targets)
+    })
+    if (kept.length) book[id] = kept
+    else delete book[id]
+  }
+}
+
 export function readRoutes(data: unknown, legacy: boolean, targets?: ControllerTargets): Routes | undefined {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return
   const valid: Routes = {}

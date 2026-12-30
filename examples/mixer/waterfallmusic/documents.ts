@@ -1,7 +1,7 @@
 import { type MidiEffects, defaultMidiEffects } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { download } from '@waterfallmusic/sdk/clips'
+import { download } from '@waterfallmusic/sdk/wave'
 import { type MusicProject, Px24M } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type MidiChannel, type MidiTrack, type Step } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -393,7 +393,7 @@ export class SongFiles extends LitElement {
       ${meter('Current', this.documents.describe())}
       <p>Song files include all 16 PX-24M tracks, automation, MIDI channels, inputs, instruments,
         Scripture selections, mixer effects, routing, tuning and timing.</p>
-      <p class="detail">Clips, sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
+      <p class="detail">Sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>
       <p role="status">${this.notice}</p>
       ${

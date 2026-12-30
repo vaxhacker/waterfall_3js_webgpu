@@ -65,19 +65,17 @@ export function midiInput(project: MusicProject, bus: Bus) {
   const labels = channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0'))
   return html`<div class="patch"><b>MIDI IN</b>
   ${indexedSelect({ label: 'Receive channel' }, wf ? labels : ['Off', ...labels], project.channel(bus), n => project.receive(bus, n), wf ? 1 : 0)}
-  <small>${wf ? 'Notes · Program · CC 7 / 10 / 11 · SC from dry Clip 2' : 'Velocity gate · CC 7 / 10 / 11'}</small>
+  <small>${wf ? 'Notes · Program · CC 7 / 10 / 11' : 'Velocity gate · CC 7 / 10 / 11'}</small>
   </div>`
 }
 
 export function createWorkstation(
   shell: DuetDesktop,
-  clips: MusicMixer,
   save: (blob: Blob) => void,
-  project = new MusicProject(clips.deck),
+  project = new MusicProject(),
   pictures: DesktopPictures = {},
   attachControllers = true,
 ) {
-  if (project.clips !== clips.deck) throw Error('Mount Clips with the project clip deck')
   const { sequence, receiver, audio, chain, scene } = project
   const mapping = new ClickMapping(
     shell,
@@ -94,10 +92,6 @@ export function createWorkstation(
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
   const mixer: MusicMixer = {
-    ...clips,
-    get selectedTrack() {
-      return clips.selectedTrack
-    },
     get playing() {
       return transport.playing
     },
@@ -107,9 +101,6 @@ export function createWorkstation(
     get duration() {
       return transport.duration
     },
-    get ready() {
-      return clips.tracks.every(strip => !strip.busy)
-    },
     togglePlayback: transport.togglePlayback,
     stop: transport.stop,
     seek: transport.seek,
@@ -117,10 +108,10 @@ export function createWorkstation(
       save((await encode()).blob)
     },
   }
-  const print = () => {
+  const sampleWF33 = () => {
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
+    return receiver.render()
   }
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.
@@ -185,7 +176,7 @@ export function createWorkstation(
     .readTime=${project.readTime}></instrument-view>`
   }
   desktop.install(
-    samplerApp(project.sampler, sequence),
+    samplerApp(project.sampler, sequence, sampleWF33),
     midiEffectsApp(sequence),
     documentsApp(documents),
     musicScriptApp(script, () => shell.requestUpdate()),
@@ -203,7 +194,7 @@ export function createWorkstation(
       icon: 'gallery',
       width: 1034,
       view: () => html`<midi-step-editor .sequence=${sequence} .project=${project}
-      .receiver=${receiver} .transport=${transport} .print=${print}></midi-step-editor>`,
+      .receiver=${receiver} .transport=${transport}></midi-step-editor>`,
     },
     {
       id: 'notes',
@@ -245,7 +236,7 @@ export function createWorkstation(
   }
   const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
-  commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
+  commands.push(...musicCommands(project, transport, controls, desktop, launch))
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
@@ -342,7 +333,6 @@ export function createWorkstation(
     controls.devices.clear()
     scope.abort()
     transport.close()
-    clips.close()
     project.close()
   }
   window.addEventListener(
@@ -374,7 +364,6 @@ export function createWorkstation(
     sequence,
     receiver,
     transport,
-    print,
     controls,
     mixer,
     desktop,
