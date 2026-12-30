@@ -202,6 +202,8 @@ The channel score collects notes after track effects. MIDI processors see that s
 
 Timed controller changes repeat with the pattern. For an armed MIDI 1.0 output, slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends. An external receiver must support those messages.
 
+Devices that send controllers cannot choose CC 7, 10 or 11. Volume, pan and expression belong to the channel strip. A song that saved one of them in a device opens with that destination off.
+
 #### Abyssal Engine
 
 Add **Instruments → Abyssal Engine** on an empty channel and press Play. **Continuous** sustains a texture at the selected root. Select **Keys** to follow the last held note after channel processing. Releasing it brings back any earlier note that is still held. The effect tail can ring after the last release.

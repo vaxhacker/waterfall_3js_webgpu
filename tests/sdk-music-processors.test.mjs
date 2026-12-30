@@ -112,3 +112,39 @@ test('independent DSP instances retain phase across blocks and respect dry bypas
   assert.ok(right.every(x => x === 0))
   assert.throws(() => pedal.process(actual, right.subarray(1)), RangeError)
 })
+
+test('volume, pan and expression stay with the channel strip in every rack device', () => {
+  const strip = [7, 10, 11]
+  const score = {
+    length: 16, tempo: 120, channel: 1,
+    notes: [0, 4, 8].map(at => ({ at, length: 2, note: 60 + at, velocity: 100, pressure: 80, timbre: 70, bend: 1 })),
+    controls: strip.map((cc, at) => ({ at, cc, value: 40 + cc })),
+  }
+  const heard = events => events.controls.filter(c => strip.includes(c.cc))
+  const reserved = new Map()
+  for (const d of api.deviceBank.values()) {
+    if (!d.process) continue
+    for (const { name, patch } of [{ name: 'Default', patch: {} }, ...d.presets])
+      for (const c of heard(api.processDevice(d, api.patchFor(d, patch), score)))
+        assert.ok(score.controls.some(e => e.at === c.at && e.cc === c.cc && e.value === c.value), d.title + ' · ' + name)
+    const dials = d.dials.filter(f => f.reserved)
+    if (dials.length) reserved.set(d.id, dials)
+    // A destination menu or CC field must leave the three controllers out.
+    for (const f of d.dials) {
+      const taken = strip.filter(cc => f.choices ? f.choices.includes('CC ' + cc) : f.unit === 'CC' && f.min <= cc && f.max >= cc)
+      const kept = taken.map(cc => f.choices ? f.min + f.choices.indexOf('CC ' + cc) : cc)
+      assert.deepEqual(kept.filter(v => !f.reserved?.includes(v)), [], d.title + ' · ' + f.label)
+    }
+  }
+  assert.deepEqual([...reserved.keys()].sort(), ['conduit', 'foamcurve', 'tideglass', 'windsock'])
+  // An older song can still hold one of them. It reads as Off, and the raw
+  // processor ignores it too. The strip's own values pass through untouched.
+  for (const [id, dials] of reserved) {
+    const d = api.deviceBank.get(id)
+    for (const f of dials) for (const value of f.reserved) {
+      assert.equal(api.patchFor(d, { [f.key]: value })[f.key], f.min)
+      const events = api.processDevice(d, { ...api.defaultsFor(d), [f.key]: value }, score)
+      assert.deepEqual(heard(events), score.controls, d.title + ' · ' + f.label + ' ' + value)
+    }
+  }
+})

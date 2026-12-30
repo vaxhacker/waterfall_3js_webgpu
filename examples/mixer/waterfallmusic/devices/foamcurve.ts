@@ -1,4 +1,5 @@
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { stripControllers } from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const anchors = [0, ...slots]
@@ -40,7 +41,7 @@ const dials: Dial[] = [
     advanced: true,
   })),
   ...slots.flatMap(i => [
-    dial('cc' + i, 'Target ' + i, i === 1 ? 74 : -1, 119, -1, 'CC'),
+    { ...dial('cc' + i, 'Target ' + i, i === 1 ? 74 : -1, 119, -1, 'CC'), reserved: stripControllers },
     dial('amount' + i, 'Amount ' + i, 100, 100, -100, '%'),
   ]),
 ]
@@ -75,7 +76,7 @@ function targets(p: Patch) {
   for (const id of slots) {
     const cc = p['cc' + id]!
     const gain = p['amount' + id]! * 0.01
-    if (cc >= 0 && gain && !map.has(cc)) map.set(cc, gain)
+    if (cc >= 0 && !stripControllers.includes(cc) && gain && !map.has(cc)) map.set(cc, gain)
   }
   return map
 }

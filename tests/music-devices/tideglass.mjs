@@ -70,12 +70,12 @@ for (const { patch } of d.presets) {
 }
 
 const all = Object.fromEntries(
-	Array.from({ length: 8 }, (_, i) => ["route" + (i + 1), i + 1]),
+	Array.from({ length: 8 }, (_, i) => ["route" + (i + 1), i + 21]),
 );
 assert.equal(new Set(run(all).map((c) => c.cc)).size, 8);
 const disabled = run({ ...all, route2: 0 });
 assert.equal(new Set(disabled.map((c) => c.cc)).size, 7);
-assert(!disabled.some((c) => c.cc === 1));
+assert(!disabled.some((c) => c.cc === 21));
 // Muted destinations stay reserved when assigning another output.
 for (const mute of [{ amount: 0 }, { depth1: 0 }]) {
 	const panel = ui({ route1: 22, ...mute });
@@ -226,7 +226,7 @@ const terminating = run(
 	{ ...all, mode: 2, floor: 96, ceiling: 12 },
 	{ length: 16, notes: [{ ...hit, at: 14 }] },
 );
-for (let cc = 0; cc < 8; cc++)
+for (let cc = 20; cc < 28; cc++)
 	assert.equal(terminating.filter((e) => e.cc === cc).at(-1).value, 96);
 
 const nudge = ui();

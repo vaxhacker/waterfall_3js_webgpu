@@ -4,9 +4,10 @@ import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
+import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
 import { defaultsFor, patchFor, deviceView } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { openValue } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 // A transport tick changes the playhead without changing the programs.
@@ -81,7 +82,7 @@ function drawPanel(
     return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
       const name = d.title + ' ' + field.label
-      const set = (v: number) => change({ [field.key]: v })
+      const set = (v: number) => change({ [field.key]: openValue(field, v, value) })
       if (field.choices) {
         const picture = illustratedDial(field, value, set, name)
         if (picture) return html`<label class="selector"><span>${field.label}</span>${picture}</label>`
@@ -92,7 +93,15 @@ function drawPanel(
             ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
             ${field.choices[index]}
           </span>
-          ${indexedSelect({ label: name }, field.choices, value, set, field.min)}
+          ${selectField(
+            { label: name },
+            field.choices.map((label, i) =>
+              field.reserved?.includes(field.min + i)
+                ? null
+                : html`<option value=${field.min + i} .selected=${i === index}>${label}</option>`,
+            ),
+            v => set(Number(v)),
+          )}
         </label>`
       }
       // A linear scale makes adjacent levels and numbered lanes easy to compare.

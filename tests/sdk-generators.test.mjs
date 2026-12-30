@@ -294,14 +294,16 @@ test('timed CC volume and pan preserve the trigger while expression scales its h
   const before = gateEnvelope(1, s.messages())
   assert.ok(before.some(e => e.level > 0))
   s.editChain(1, { add: 'tideglass' })
-  s.editChain(1, { configure: 'tideglass', patch: { route1: 8, route2: 11, base: 0 } })
+  s.editChain(1, { configure: 'tideglass', patch: { route1: 21, base: 0 } })
+  // No device can send the strip's controllers. A receiver still reads them
+  // from a wire, so readdress the same contour.
+  const contour = cc => s.messages().map(e =>
+    e.automation && e.bytes[1] === 20 ? { ...e, bytes: [e.bytes[0], cc, e.bytes[2]] } : e)
   for (const cc of [7, 10]) {
-    assert.ok(s.messages().some(e => e.automation && e.bytes[1] === cc && e.bytes[2] === 0))
+    assert.ok(contour(cc).some(e => e.automation && e.bytes[1] === cc && e.bytes[2] === 0))
+    assert.deepEqual(gateEnvelope(1, contour(cc)), before)
   }
-  assert.deepEqual(gateEnvelope(1, s.messages()), before)
-
-  s.editChain(1, { configure: 'tideglass', patch: { route2: 12 } })
-  const wire = s.messages()
+  const wire = contour(11)
   const release = before.at(-1).seconds
   const levels = wire.filter(e => e.automation && e.bytes[1] === 11 && e.seconds < release)
   const heard = gateEnvelope(1, wire)

@@ -294,3 +294,53 @@ test('rack picture menus retain each model’s original code for the same filter
     }
   }
 })
+
+test('controller destinations leave volume, pan and expression to the channel strip', t => {
+  const { api, window, roots: [root] } = fixture(t)
+  const score = { notes: [], channel: 1, tempo: 120, length: 16,
+    controls: [{ at: 0, cc: 74, value: 51 }, { at: 1, cc: 7, value: 90 }] }
+  function mount(id, values = {}) {
+    const device = api.deviceBank.get(id)
+    const edits = []
+    const draw = patch => api.render(api.rackPanel(device, score, patch, value => edits.push({ ...value }), { tick: 2 }), root)
+    draw({ ...api.defaultsFor(device), ...values })
+    return { edits, draw, device }
+  }
+  const labels = select => Array.from(select.options, o => o.text.trim())
+  for (const [id, count, face] of [['tideglass', 8, 0], ['windsock', 5, 1]]) {
+    const { edits, device } = mount(id)
+    const menus = [...root.querySelectorAll('select')].filter(s => labels(s).includes('CC 74'))
+    assert.equal(menus.length, count + face, id)
+    for (const menu of menus) {
+      assert.equal(menu.options.length, 118)
+      for (const cc of [7, 10, 11]) assert.ok(!labels(menu).includes('CC ' + cc), id)
+      // The remaining entries keep their saved numbers.
+      menu.value = '13'
+      assert.equal(menu.selectedOptions[0].text.trim(), 'CC 12')
+      menu.dispatchEvent(new window.Event('change', { bubbles: true }))
+      assert.deepEqual(Object.values(edits.pop()), [13])
+    }
+    // A song saved with one of them opens as Off.
+    const key = device.dials.find(f => f.reserved).key
+    mount(id, { [key]: 8 })
+    const title = device.title + ' ' + device.dials.find(f => f.key === key).label
+    assert.equal(root.querySelector(`select[aria-label="${title}"]`).selectedOptions[0].text.trim(), 'Off')
+  }
+  for (const [id, label, key] of [['foamcurve', 'Target 2', 'cc2'], ['conduit', 'D destination', 'addressD']]) {
+    const { edits, draw, device } = mount(id, { [key]: 6 })
+    const name = device.title + ' ' + label
+    const slide = value => {
+      const input = root.querySelector(`input[aria-label="${name}"]`)
+      input.value = String(value)
+      input.dispatchEvent(new window.Event('input', { bubbles: true }))
+      const edit = edits.pop()
+      draw({ ...api.defaultsFor(device), ...edit })
+      return edit[key]
+    }
+    // Arrow keys and drags pass over the strip's controllers both ways.
+    assert.deepEqual([7, 9, 10, 11, 10, 7].map(slide), [8, 9, 12, 9, 12, 6])
+  }
+  const { edits } = mount('conduit')
+  root.querySelector('button[aria-label="Learn CC for socket D"]').click()
+  assert.deepEqual(edits, [{ addressD: 74, valueD: 51 }])
+})

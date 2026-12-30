@@ -686,7 +686,7 @@ test('edits before held notes in a rack do not reattack either unison', () => {
   assert.equal(port.sent.filter(e => e.bytes[0] === 128).length, 2)
 })
 
-test('Stop, disarm and device removal release sustain and restore strip volume', () => {
+test('Stop, disarm and device removal release sustain and leave strip volume alone', () => {
   for (const action of ['stop', 'disarm', 'remove']) {
     const score = new StepSequence(), port = midiPort()
     score.setStep(1, 1, { velocity: 100, gate: 100 })
@@ -697,7 +697,8 @@ test('Stop, disarm and device removal release sustain and restore strip volume',
     port.advance(36)
     const cc = n => port.sent.findLast(e => e.bytes[0] === 176 && e.bytes[1] === n)?.bytes[2]
     assert.ok(cc(64) > 0)
-    assert.notEqual(cc(7), 100)
+    // Output 2 asks for CC 7. The strip keeps it.
+    assert.equal(cc(7), score.channel(1).volume, action)
     if (action === 'stop') queue.stop(36)
     if (action === 'disarm') queue.disarm(1, 36)
     if (action === 'remove') {
