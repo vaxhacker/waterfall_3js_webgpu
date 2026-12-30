@@ -105,7 +105,7 @@ This tracks the work in progress. A check marks the named result. Reports on ear
 
 ## Preview 30 · published
 
-- [x] **Apps size.** Increase the glass orb from 40 to 44 px and scale the pixel tile and phone variants. Check the space next to Input and the open menu at 320 px and above.
+- [x] **Apps size.** Increase the glass orb from 40 to 44 px and scale the pixel and phone variants. Check the space next to Input and the open menu at 320 px and above.
 - [x] **Workstations.** Add CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX with shared window actions. [Compare the six desktops and open the saved scenes](../reviews/WORKSTATIONS-30.md).
 - [x] **Appearance checks.** Check toolbar fit, caption and value contrast, live switching and link restoration. Keep previous scene indices stable.
 - [x] **Note playback.** Reuse idle panners and gains for synth and percussion. Preserve the envelopes, notes, filter histories and simultaneous strikes. Check both sample rates. Keep the physical Safari test open.
@@ -114,7 +114,7 @@ This tracks the work in progress. A check marks the named result. Reports on ear
 
 ## Preview 29 · published
 
-- [x] **Apps launcher.** Match the desktop with a glass waterfall orb or a square pixel tile. Give it a stable click target and direct access from the phone toolbar. Preserve keyboard search, return focus, desktop themes and reduced motion. Check 328 layouts, including the narrowest tour toolbar.
+- [x] **Apps launcher.** Keep the waterfall orb circular and match its artwork and rim to the desktop. Give it a stable click target and direct access from the phone toolbar. Preserve keyboard search, return focus, desktop themes and reduced motion. Check 328 layouts, including the narrowest tour toolbar.
 - [x] **[Black Transit](../reviews/MATERIAL-29.md#lava-on-the-ledges).** Divert magma around both side ledges. Let the second impact renew the molten surface. Check the moving GPU mesh, three camera views, mixed liquids and dry controls. Fit the curved ledge in Last Light and rerun all 6,230 sampled contacts across four scenes.
 - [x] **Mixer cost.** Share finished grain and short note paths. Start untouched stereo strips with a single gain and crossfade in the full processing graph when needed. Keep live edits, taps, delay alignment and insert ordering.
 - [x] **Playback diagnosis.** Add a steady-scene option to the long playback check, separate from simulated device interruptions. Track real Safari verification above.

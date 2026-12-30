@@ -6,8 +6,7 @@
  */
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
-import { audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
-import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
 
 /** What a kernel offers. `meter` holds its latest readings. */
 export interface StripKernel<Frame> {
@@ -177,7 +176,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     let ready: Promise<void> | undefined
     let on = false, open = true, leaving = false
     let measure: ReturnType<typeof meterReader> | undefined
-    let generation = 0
+    let installing = false
     let cancelRelease: (() => void) | undefined
     let scope: { reader: ReturnType<typeof peakReader>; before?: ReturnType<typeof peakReader>; until: number } | undefined
 
@@ -185,10 +184,15 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       if (ctx.currentTime === 0) nodes.initialize(param, value)
       else nodes.set(param, value, .009)
     }
+    // Both the control frame and the rack route call sync. The private gains
+    // start dry and only need the audio clock when their targets change.
+    let path: 'dry' | 'wet' | 'muted' = 'dry'
     function sync() {
-      const running = !!node && (on || leaving)
-      adjust(wet.gain, +running)
-      adjust(dry.gain, +(open && !running))
+      const next = node && (on || leaving) ? 'wet' : open ? 'dry' : 'muted'
+      if (next === path) return
+      path = next
+      adjust(wet.gain, +(next === 'wet'))
+      adjust(dry.gain, +(next === 'dry'))
     }
     function unwatch() {
       scope?.reader.disconnect()
@@ -196,7 +200,6 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       scope = undefined
     }
     function release() {
-      generation++
       cancelRelease?.()
       cancelRelease = undefined
       unwatch()
@@ -211,7 +214,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       }
       measure = undefined
       reading.valves = undefined
-      ready = undefined
+      if (!installing) ready = undefined
       reading.values.fill(0)
       reading.state = 'idle'
     }
@@ -221,11 +224,11 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       reading.state = 'unavailable'
       sync()
     }
-    async function load(token: number) {
-      reading.state = 'loading'
+    async function load() {
+      installing = true
       try {
         await install(ctx)
-        if (token !== generation || ctx.state === 'closed') return
+        if (reading.state !== 'loading' || ctx.state === 'closed') return
         node = new AudioWorkletNode(ctx, effect.processor, {
           channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: sent,
         })
@@ -235,7 +238,10 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         reading.state = 'active'
         sync()
       } catch {
-        if (token === generation) failed()
+        if (reading.state !== 'idle') failed()
+      } finally {
+        installing = false
+        if (!node) ready = undefined
       }
     }
     function finish() {
@@ -248,10 +254,12 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       leaving = !!effect.lasts && fading && (on || leaving)
       on = false
       sync()
-      if (!ready || cancelRelease) return
-      if (ctx.currentTime === 0) finish()
+      if (reading.state === 'idle' || !ready || cancelRelease) return
+      // A pending processor has no tail. Retire this activation before the
+      // shared install completes, without scheduling a silent fade marker.
+      if (!node || ctx.currentTime === 0) finish()
       else {
-        const hold = !fading && node && effect.bypassHold ? effect.bypassHold(sent) : 0
+        const hold = !fading && effect.bypassHold ? effect.bypassHold(sent) : 0
         cancelRelease = afterFade(ctx, Math.max(.22, hold), finish)
       }
     }
@@ -265,15 +273,21 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         cancelRelease = undefined
         on = true
         leaving = false
-        const message = node && effect.message?.(sent, frame)
+        let message: Partial<Frame> | undefined
         let changed = false
         for (const key in frame) {
           if (sent[key] === frame[key]) continue
+          // Build a delta only for a real edit, before changing the old frame.
+          if (!changed && node) message = effect.message?.(sent, frame)
           sent[key] = frame[key]
           changed = true
         }
-        if (reading.state === 'idle' || (reading.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-        else if (node && changed) node.port.postMessage(message ?? sent)
+        if (reading.state === 'idle' || (reading.state === 'unavailable' && !failure.lasts)) {
+          // Automation can cross bypass many times before one module arrives.
+          // Keep one waiter per strip, using the latest active frame.
+          reading.state = 'loading'
+          if (!installing) ready = load()
+        } else if (node && changed) node.port.postMessage(message ?? sent)
         sync()
       },
       /** A parallel return is fed past its effects. It must not get a second dry copy here. */
@@ -281,7 +295,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         open = audible
         sync()
       },
-      get ready() { return ready },
+      get ready() { return reading.state === 'loading' || reading.state === 'active' ? ready : undefined },
       // A brief bypass can leave a delay line running behind the dry wire.
       get running() { return !!node },
       get processing() { return !!node && on },

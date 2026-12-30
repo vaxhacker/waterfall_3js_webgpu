@@ -72,7 +72,29 @@ test('the live camera reaches the named Globals fields in the submitted frame', 
       light: renderer.lighting.light.elements,
       eye: [...rig.camera.position.toArray(), rig.pictureTime],
       sun: [...renderer.lighting.sun.toArray(), m.lensExposure(s)],
+      cliffSurface: [0, 0, 0, 0],
     })) assert.deepEqual(readGlobal(main, field), values.map(Math.fround), field)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
+for (const [label, cut, expected] of [
+  ['the lake cliff uploads fractures, grain and lichen as fractions in that order', {}, [.87, .42, .09, 0]],
+  ['an excavated lake leaves no cliff weathering on the river bank',
+    { riverEnabled: true, waterwaySource: 'Forest river', machineCut: 1, machineArms: 2 }, [0, 0, 0, 0]],
+]) test(label, () => {
+  const { device, maps, output, renderer, rig, sim, s } = setup({
+    region: 'Lake cliff', cliffFracture: 87, cliffGrain: 42, cliffLichen: 9, ...cut,
+  })
+  try {
+    sim.tick(s)
+    renderer.render(output, rig, sim, s, 0)
+    const main = device.log.uniforms.find(data => data.length === globalsLength && readGlobal(data, 'detail')[2] === 0)
+    assert.ok(main)
+    assert.deepEqual(readGlobal(main, 'cliffSurface'), expected.map(Math.fround))
   } finally {
     renderer.destroy()
     maps.destroy()

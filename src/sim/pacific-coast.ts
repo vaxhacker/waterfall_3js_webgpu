@@ -23,6 +23,7 @@ export const pacificScenes = [
     'High tides', {
       terrainSeed: 321, beachWidth: 5.2, oceanSwell: 0.25, cliffShallows: 8.4,
       cliffBelly: 28, cliffShore: -32, cliffCap: 0.43, cliffLedges: 35,
+      cliffFracture: 63, cliffGrain: 90, cliffLichen: 6,
       sky: 'Sunset', sun: 77, elevation: 12, zoneStoneBrightness: 0.54, zoneStoneSaturation: 26, penumbra: 1.8, skySaturation: 1.25,
       waterfallShape: 'Horsetail', lip: 0.79, flow: 10.5, reach: 1.37, fallFlare: 1.24,
       frameX: -0.69, frameY: 2.96, frameZ: -0.33, frameRadius: 12.8,
@@ -33,6 +34,7 @@ export const pacificScenes = [
     'Falls', {
       terrainSeed: 29, beachWidth: 8.2, oceanSwell: 0.15, cliffShallows: 11.2,
       cliffBelly: 11, cliffShore: 4, cliffCap: 0.28, cliffLedges: 36, cliffTrees: 27,
+      cliffFracture: 24, cliffGrain: 58, cliffLichen: 11,
       sun: -105, elevation: 14, waterfallShape: 'Veil', lip: 1.08, flow: 6.4, reach: 1.32,
       frameX: 0.08, frameY: 2.1, frameZ: -0.76, frameRadius: 15.5,
       framePitch: 8, frameYaw: 45.3, fov: 51,
@@ -42,6 +44,7 @@ export const pacificScenes = [
     'High tides', {
       terrainSeed: 318, beachWidth: 3.6, oceanSwell: 0.34, cliffShallows: 6.4,
       cliffBelly: -23, cliffShore: -64, cliffCaves: 47, cliffLedges: 59, cliffTrees: 9,
+      cliffFracture: 77, cliffGrain: 83, cliffLichen: 4,
       sun: 137, elevation: 39, waterfallShape: 'Split fan', lip: 0.84, flow: 12.4, reach: 1.22,
       frameX: -0.74, frameY: 2.23, frameZ: -0.62, frameRadius: 12.9,
       framePitch: -2.6, frameYaw: 54.7, fov: 56,
@@ -51,6 +54,7 @@ export const pacificScenes = [
     'Falls', {
       terrainSeed: 93, beachWidth: 6.3, oceanSwell: 0.12, cliffShallows: 13.5,
       cliffBelly: -36, cliffShore: 61, cliffCap: 0.32, cliffLedges: 44, cliffTrees: 22,
+      cliffFracture: 37, cliffGrain: 71, cliffLichen: 21,
       sun: -130, elevation: 45, exposure: -0.76, zoneStoneBrightness: -0.09, lip: 0.63, flow: 7.2, reach: 1.12,
       clearWater: 2.7, absorption: 0.62, zonePoolSaturation: 18,
       frameX: -1.33, frameY: 1.76, frameZ: 1.09, frameRadius: 17,

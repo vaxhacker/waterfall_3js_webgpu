@@ -8,7 +8,7 @@ import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { checkStudioGlass } from './studio-window-glass.mjs'
-import { checkWindowDrag } from './window-drag.mjs'
+import { checkBackdropDrag, checkWindowDrag } from './window-drag.mjs'
 import { checkMixerRefresh } from './mixer-refresh.mjs'
 import { launcher } from './app-launcher.mjs'
 import { checkSourceWindows } from './source-windows.mjs'
@@ -147,7 +147,10 @@ async function run() {
     return
   }
   const menu = launcher(app)
-  if (!process.argv.includes('--baseline') && !process.argv.includes('--tool-windows')) await checkWindowDrag(page, app)
+  if (!process.argv.includes('--baseline') && !process.argv.includes('--tool-windows')) {
+    await checkWindowDrag(page, app)
+    await checkBackdropDrag(page, app)
+  }
   const session = await page.context().newCDPSession(page)
   await session.send('Performance.enable')
   const counters = async () =>

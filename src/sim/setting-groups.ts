@@ -14,7 +14,7 @@ import { boilSettings } from '@waterfallsim/studio/scene/boil-away'
 import { iceSettings } from '@waterfallsim/studio/scene/ice-cone'
 import { frontSettings } from '@waterfallsim/studio/scene/ice-front'
 import { gorgeSettings } from '@waterfallsim/studio/scene/gorge-settings'
-import { cliffSettings, coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
+import { cliffSettings, cliffSurfaceSettings, coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { sphereShapes } from '@waterfallsim/studio/scene/liquid-forms'
 import { lavaFireSettings } from '@waterfallsim/studio/scene/lava'
 import { lipDesignSettings } from '@waterfallsim/studio/scene/lip-plan'
@@ -83,6 +83,7 @@ export const settingGroups = [
   horseSettings,
   coastSettings,
   sphereShapes,
+  cliffSurfaceSettings,
 ] as const
 
 type Groups = typeof settingGroups

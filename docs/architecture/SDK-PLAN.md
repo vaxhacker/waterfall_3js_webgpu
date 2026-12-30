@@ -17,8 +17,8 @@ The SDK builds independently of the site release process.
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 | `npm run sdk:donut -- --browser` | Build the [Donut Simulator](../../examples/donut/README.md) desktop and headless numerical example from installed SDK archives, then check offline Chrome |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
-| `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, Phosphor, MapSimulator, Duet, viewer and tools from installed archives |
-| `npm run sdk:hosted` | Prepare the twelve example pages for the site build |
+| `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, Phosphor, MapSimulator, 4XSimulator, Duet, viewer and tools from installed archives |
+| `npm run sdk:hosted` | Prepare the example pages for the site build |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
@@ -93,6 +93,7 @@ flowchart LR
 | WaterfallMusic | `music_` | `track(16, {channel:14}); channel(14)` |
 | Phosphor | `phosphor_` | `look({name:"Split geode"})` |
 | MapSimulator | `map_` | `get_status()` |
+| 4XSimulator | `fourx_` | `get_status()` |
 
 Daybook shares revision positions and accepts undoable appends. It keeps note
 contents local. Camera, MIDI, file and export permissions stay with the player.
@@ -139,7 +140,7 @@ Serve `local/` on localhost, for example with
   worker entry points, page, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
-  It registers WaterfallMusic, Phosphor, MapSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
+  It registers WaterfallMusic, Phosphor, MapSimulator, 4XSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
   for a title or choose a shortcut. Each tool opens its standalone page
   in a separate window on demand. The normal site omits this registration.
 - [Phosphor](../../examples/phosphor/README.md) opens in `phosphor.html`.
@@ -185,16 +186,20 @@ has no aliases or symlinks to project sources.
 
 ## Installing the example SDKs
 
-[Phosphor](../../examples/phosphor/README.md), [MapSimulator](../../examples/map/README.md) and
+[Phosphor](../../examples/phosphor/README.md), [4XSimulator](../../examples/4x/README.md), [MapSimulator](../../examples/map/README.md) and
 [WaterfallMusic](../../examples/mixer/waterfallmusic/README.md) can run
 outside the repository or supply parts to another host. Run
-`npm run test:sdk:studio -- --keep --check --browser`. Open `local/phosphor.html`, `local/map.html`
+`npm run test:sdk:studio -- --keep --check --browser`. Open `local/4x.html`, `local/phosphor.html`, `local/map.html`
 or `local/waterfallmusic.html` in the generated folder. The same files
 are also written to `.cache/sdk/` beside their installable archives.
 
 ```mermaid
 flowchart TB
   M[MapSimulator launcher] --> MS["@mapsimulator/sdk"]
+  X[4XSimulator launcher] --> XS["@4xsimulator/sdk"]
+  XS --> MS
+  XS --> H
+  XS --> S
   W[WaterfallMusic launcher] --> WS["@waterfallmusic/sdk"]
   P[Phosphor launcher] --> PS["@phosphor/sdk"]
   PS --> H

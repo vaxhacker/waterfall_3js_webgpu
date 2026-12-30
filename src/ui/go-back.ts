@@ -14,6 +14,7 @@ export class GoBack extends LitElement {
   protected override render() {
     return html`<div role="status">${this.opened === undefined ? nothing : html`<div class="glass">
       <span>Opened <b>${this.opened}</b></span>
+      <slot></slot>
       <button type="button" @click=${() => emit(this, 'go-back', null)}>Back to mine</button>
       ${action('close', 'Keep the opened scene', () => emit(this, 'stay-here', null), 16)}
     </div>`}</div>`

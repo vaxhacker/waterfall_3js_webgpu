@@ -94,6 +94,10 @@ button:enabled:hover { border-color: var(--aqua); }
   --strip: calc((100cqw - 2 * var(--cheek)) / var(--count));
   --echo: #75d4a1;
   --reverb: #76bde9;
+  /* Group the bank separately from the editor below it. With many custom
+     sends, checking every live dial for overlap dominates window drags.
+     One opacity layer groups the bank without rebasing fixed controls. */
+  will-change: opacity;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--strip);
