@@ -120,6 +120,32 @@ test('the packaged room places a mono tap at the start of the tail with a distin
   assert.ok(worst(out, expected) < 1e-6)
 })
 
+test('the packaged room carries both ears across silent partitions and drains after disconnect', () => {
+  const { port, node } = worklet(3)
+  const width = 4 * (m.roomSlice + 1)
+  // Only the final partition has a reflection. Its first sample is a unit tap.
+  const response = new Float32Array(3 * width)
+  for (let i = 2 * width; i < response.length; i += 4)
+    response[i] = response[i + 2] = 1 / (2 * m.roomSlice)
+  port.onmessage({ data: response })
+  const delay = m.roomHead + 2 * m.roomSlice
+  const input = ears(m.roomSlice, () => 0)
+  input[0][m.roomSlice - 1] = .5
+  input[1][1] = -.25
+  const out = ears(delay + 3 * m.roomSlice, () => 0)
+  // Disconnect right at the slice boundary, then straddle output boundaries.
+  for (let at = 0; at < out[0].length;) {
+    const end = at ? at + 191 : m.roomSlice
+    const block = out.map(ear => ear.subarray(at, end))
+    assert.equal(node.process([at ? [] : input], [block]), true)
+    at = end
+  }
+  const expected = ears(out[0].length, () => 0)
+  expected.forEach((ear, i) => ear.set(input[i], delay))
+  assert.ok(worst(out, expected) < 1e-6)
+  assert.ok(out.every(ear => ear.subarray(delay + 2 * m.roomSlice).every(v => v === 0)))
+})
+
 // Instantiate the minified AudioWorklet source, with the browser's two
 // globals supplied locally. No files or recorded sound are used.
 const { outputFiles: [networkBundle] } = await build({

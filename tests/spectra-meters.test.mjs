@@ -80,6 +80,36 @@ test('a silent meter drains the intersample tail and restarts cleanly on each ch
   assert.deepEqual(blocks.map(b => b.ears[1].truePeak), [0, .5, tail / 2, 0, 0, 0])
   assert.deepEqual(blocks.map(b => b.rawTrue), [1, tail, tail / 2, .125, tail / 8, 0])
 })
+test('Mono measures a single folded signal and reports two independent ears', () => {
+  const rate = 22050, left = new Float32Array(4410), right = new Float32Array(left.length)
+  left[0] = 1
+  right[0] = -1
+  left[1102] = .75
+  right[2204] = -.25
+  const fold = left.map((x, i) => (x + right[i]) * .5)
+  for (const weight of ['Flat', 'A', 'C', 'K']) {
+    const plan = meterPlan(rate, { ...options, matrix:'Mono', weight })
+    const b = plan.k[0].b, gain = b[0]
+    let reads = 0
+    Object.defineProperty(b, 0, { get() { reads++; return gain } })
+    const actual = [], expected = []
+    const mono = meterKernel(rate, plan, block => actual.push(structuredClone(block)))
+    const stereo = meterKernel(rate, meterPlan(rate, { ...options, weight }), block => {
+      const copy = structuredClone(block)
+      copy.powerK *= .5
+      expected.push(copy)
+    })
+    for (let i = 0; i < left.length; i += 127) {
+      mono(left.subarray(i, i + 127), right.subarray(i, i + 127))
+      const part = fold.subarray(i, i + 127)
+      stereo(part, part)
+    }
+    assert.equal(actual.length, 4)
+    assert.notEqual(actual[0].ears[0], actual[0].ears[1])
+    assert.deepEqual(actual, expected)
+    assert.equal(reads, 1, 'one K-weighting filter initialized for the folded channel')
+  }
+})
 test('channel transform, AES17, mono power and weighting do not contaminate programme loudness', () => {
   for (const [matrix, gain] of [['M/S',0],['M−3/S',-3.01],['M−6/S',-6.02],['Mono',0]]) {
     const { session:s, tone } = source(48000, { matrix, aes17:true })
