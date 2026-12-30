@@ -28,7 +28,7 @@ const { outputFiles } = await build({
       export { settingPlace } from './src/ui/setting-place'
       export { pathFor } from './src/ui/paths'
       export { sceneActivity } from './src/ui/app-activity'
-      export { instrumentFor, instrumentOn, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
+      export { instrumentFor, instrumentOn, instrumentIds, instruments, isInstrument } from './src/ui/instrument-catalog'
       export { controls, defaults } from './src/sim/settings'
       export { formationKeys } from './src/ui/cliffz-app'
       export { otherLocations } from './src/ui/setting-locations'
@@ -212,7 +212,19 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   assert.deepEqual(m.definedApps.map(({ id }) => id).sort(), [...m.instrumentIds].sort())
   const list = resolve('src/ui/instrument-studios.ts')
   const studio = createRequire(list)
-  const studios = await readFile(list, 'utf8')
+  const full = await readFile(list, 'utf8')
+  assert.ok(full.includes("import '@waterfallsim/studio/ui/audio-studios'"))
+  const sound = await readFile(studio.resolve('@waterfallsim/studio/ui/audio-studios'), 'utf8')
+  const registrations = await Promise.all(
+    [...sound.matchAll(/^import '(@waterfallsim\/studio\/[^']+)'/gm)]
+      .map(([, id]) => readFile(studio.resolve(id), 'utf8')),
+  )
+  for (const { id, element } of m.definedApps) {
+    if (m.instruments[id]?.group !== 'Sound' && !['sensor', 'lfo', 'octopus'].includes(id)) continue
+    assert.equal(registrations.filter(text => text.includes(`define('${element}'`)).length, 1,
+      element + ' must have one registration in the independent audio editor bundle')
+  }
+  const studios = full + '\n' + sound
   const files = await Promise.all(
     [...studios.matchAll(/^import '(@waterfallsim\/studio\/[^']+)'/gm)]
       .map(([, id]) => readFile(studio.resolve(id), 'utf8')),

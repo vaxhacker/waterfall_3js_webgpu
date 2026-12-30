@@ -106,8 +106,8 @@ export async function musicSessionChecks(page) {
   // A running EQ can leave a very small IIR tail. A second hit would be well above -120 dBFS.
   assert.ok(taps[1]>.01&&taps[2]<1e-6&&Math.abs(taps[3]-taps[1])<.0001,JSON.stringify(taps))
 
-  // A print is for independent audition. Global playback and bounce must
-  // have one WF-33 voice, and Stop must release an active audition device.
+  // A WF-33 print stays private to the deck. Muting the live voice must
+  // leave silence in the song, even when the printed track is occupied.
   const print=await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.sequence.clock(120,8)
@@ -117,16 +117,25 @@ export async function musicSessionChecks(page) {
     h.project.tune({audioMixFallsMute:1})
     const {blob}=await h.encode()
     const peak=new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
-    await h.desktop.open('clips')
-    return {peak,loaded:h.mixer.tracks[0].loaded}
+    await h.desktop.open('midi')
+    return {peak,loaded:h.mixer.tracks[0].loaded,doubled:!!h.project.clips.clipBuffer(0)}
   })
-  assert.deepEqual(print,{peak:0,loaded:true})
-  assert.equal(await page.locator('#play,#stop,#seek').count(),0)
-  await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
-  await page.locator('midi-channel-mixer').getByRole('button',{name:'Preview clips'}).click()
-  await page.waitForFunction(()=>!!window.waterfallMusic.project.clips.playbackContext())
-  await page.evaluate(()=>window.waterfallMusic.transport.stop())
-  assert.equal(await page.evaluate(()=>!!window.waterfallMusic.project.clips.playbackContext()),false)
+  assert.deepEqual(print,{peak:0,loaded:true,doubled:false})
+  await page.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor()
+  assert.equal(await page.locator('#play,#stop,#seek,[slot=audition],input[type=file][accept*=audio]').count(),0)
+  assert.equal(await page.getByRole('button',{name:/Preview clips|Stop clip preview/i}).count(),0)
+  // An SDK client can still play an internal take. Global Stop releases
+  // that device even though the desktop has no clip playback controls.
+  assert.deepEqual(await page.evaluate(async()=>{
+    const {project,transport,desktop}=window.waterfallMusic
+    await project.clips.play(0,()=>{})
+    const started=!!project.clips.playbackContext()
+    transport.stop()
+    desktop.close('midi')
+    await desktop.open('mixer')
+    return [started,!!project.clips.playbackContext()]
+  }),[true,false])
+  await internalPrintChecks(page)
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.transport.loop=false
@@ -138,6 +147,54 @@ export async function musicSessionChecks(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   await musicScriptChecks(page)
   console.log('Passed start cancellation, seek, sensor destinations, projection, clip loops, print isolation and global Stop')
+}
+
+async function internalPrintChecks(page) {
+  await page.locator('sound-mixer .print summary').click()
+  const panel=page.locator('music-audio-print')
+  const target=panel.getByLabel('Print to',{exact:true})
+  const button=name=>panel.getByRole('button',{name,exact:true})
+  const clear=n=>button('Clear Track '+n)
+  const loaded=()=>page.evaluate(()=>window.waterfallMusic.mixer.tracks.map(t=>t.loaded))
+  const output=n=>panel.getByLabel('Clip '+n+' output',{exact:true})
+  const destinations=()=>page.evaluate(()=>JSON.parse(window.waterfallMusic.documents.save()).clipOutputs)
+  const print=async n=>{
+    await target.selectOption(String(n-1))
+    await button('Print pattern to Track '+n).click()
+  }
+  assert.equal(await page.locator('music-toolbar').count(),0)
+  await output(1).selectOption({label:'Audio 03'})
+  await output(2).selectOption({label:'Audio 05'})
+  assert.deepEqual(await destinations(),['Birds','Grains'])
+  await print(1)
+  await panel.getByText(/Track 1 is occupied/).waitFor()
+  assert.deepEqual(await loaded(),[true,false])
+  await print(2)
+  await clear(2).waitFor()
+  assert.deepEqual(await loaded(),[true,true])
+  const outputs=await page.evaluate(async()=>{
+    const {project,transport}=window.waterfallMusic
+    transport.loop=true
+    await transport.play()
+    if(!transport.playing) throw Error(transport.error||'Could not test print protection')
+    return [0,1].map(i=>!!project.clips.clipBuffer(i))
+  })
+  assert.deepEqual(outputs,[false,false])
+  for(const n of [1,2]) assert.ok(await clear(n).isDisabled(),'Clearing a running track must be blocked')
+  await page.evaluate(()=>window.waterfallMusic.transport.stop())
+  await clear(1).click()
+  assert.deepEqual(await loaded(),[false,true])
+  await print(1)
+  await clear(1).waitFor()
+  assert.deepEqual(await loaded(),[true,true])
+  await clear(2).click()
+  assert.deepEqual(await loaded(),[true,false])
+  await clear(1).click()
+  assert.deepEqual(await loaded(),[false,false])
+  assert.deepEqual(await destinations(),['Birds','Grains'],'Clearing takes must keep their routes')
+  await output(1).selectOption({label:'Audio 01'})
+  await output(2).selectOption({label:'Audio 02'})
+  await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
 }
 
 async function musicScriptChecks(page) {
@@ -347,7 +404,9 @@ export async function musicMidiOutputChecks(page) {
   const keys=inventory.flatMap(([,ids])=>ids)
   assert.equal(new Set(keys).size,keys.length,'Duplicate devices in category menus')
   for(const id of basic) assert.ok(keys.includes(id),id)
-  assert.equal(keys.length-basic.length,66)
+  const guitar=['pedal','amp','cabinet']
+  for(const id of guitar) assert.ok(inventory.find(([name])=>name==='Audio FX')[1].includes(id),id)
+  assert.equal(keys.length-basic.length-guitar.length,66)
   const generators=devices.getByRole('combobox',{name:/Add Generators/})
   const saved=await page.evaluate(()=>window.waterfallMusic.documents.save())
   await generators.click()

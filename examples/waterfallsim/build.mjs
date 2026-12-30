@@ -104,6 +104,8 @@ for (const name of [
     ...development(outdir, litStyles),
     ...(standalone && { loader: { '.webp': 'dataurl', '.wgsl': 'text', '.svg': 'text', '.bin': 'dataurl' } }),
     ...(music && {
+      // A standalone audio host should not fetch terrain, scene editors or video tools.
+      alias: { '@waterfallsim/studio/ui/instrument-studios': '@waterfallsim/studio/ui/audio-studios' },
       loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
     }),
     entryPoints: { [name]: entry },
@@ -115,7 +117,11 @@ for (const name of [
   // Mixer and Duet share Music's clip utilities. Only WaterfallMusic owns
   // the device catalog, including any code imported by a hidden editor.
   const musicRoot = 'node_modules/@waterfallmusic/sdk/waterfallmusic/'
-  if (music) assert.ok(Object.hasOwn(demo.inputs, musicRoot + 'devices/bank.ts'), 'Missing Music rack')
+  if (music) {
+    for (const bank of ['devices', 'generators', 'constellation'])
+      assert.ok(Object.hasOwn(demo.inputs, musicRoot + bank + '/bank.ts'), 'Missing Music bank ' + bank)
+    assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/audio-studios.ts')))
+  }
   for (const path of Object.keys(demo.inputs)) {
     if (!music && path.startsWith(musicRoot))
       assert.doesNotMatch(path.slice(musicRoot.length), /^(devices|generators)\//, name + ' includes ' + path)
@@ -132,7 +138,8 @@ for (const name of [
     if (!music && name !== 'mixer' && name !== 'duet')
       assert.ok(!path.startsWith('node_modules/@waterfallmusic/'), path)
     if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
-    if (music) assert.doesNotMatch(path, /\/src\/lab\.ts$/)
+    if (music)
+      assert.doesNotMatch(path, /\/src\/(?:lab\.ts|ui\/instrument-studios\.ts|materials\/field\.bin)$/)
     if (!phosphor) assert.ok(!path.startsWith('node_modules/@phosphor/'), path)
     if (phosphor || name === 'duet')
       assert.doesNotMatch(

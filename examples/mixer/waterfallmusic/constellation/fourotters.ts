@@ -1,0 +1,291 @@
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+
+export const pilots = [0, 1, 2, 3] as const
+
+// Each column holds four source bits. A row can drive several carriers,
+// including itself. A silent fader still leaves the modulator connected.
+export function routes(columns: readonly number[]): Patch {
+  return Object.fromEntries(pilots.map(i => ['from' + i, columns[i]!]))
+}
+
+function crew(speed: number[], depth: number[], level: number[], columns: number[]): Patch {
+  const p = routes(columns)
+  for (const i of pilots) {
+    p['speed' + i] = speed[i]!
+    p['depth' + i] = depth[i]!
+    p['level' + i] = level[i]!
+  }
+  return p
+}
+
+const initial: Patch = {
+  grain: 3456, fade: 0.36, repeat: 0.17, dropout: 0.04, spread: -0.82,
+  trim: 2, tone: 0, frequency: 330, pilot: 0,
+  ...crew([1, 0.5, 1.5, 2], [0.22, 0.13, 0.38, 0.21], [0.24, 0.2, 0.16, 0.13], [2, 1, 8, 4]),
+}
+
+function dial(key: string, label: string, min: number, max: number, step: number, unit = '', hidden = false): Dial {
+  return { key, label, min, max, step, value: initial[key]!, hidden, unit }
+}
+
+const dials: Dial[] = [
+  dial('grain', 'Grain size', 4, 44100, 1, ' samples'),
+  dial('fade', 'Linear fade', 0, 1, 0.01),
+  dial('repeat', 'Repeat chance', 0, 1, 0.01),
+  dial('dropout', 'Dropout chance', 0, 1, 0.01),
+  dial('spread', 'Stereo spread', -1, 1, 0.01),
+  dial('trim', 'Output', -76, 18, 0.5, ' dB'),
+  dial('frequency', 'Test frequency', 0, 2000, 1, ' Hz'),
+  {...dial('tone', 'Input', 0, 1, 1, '', true),choices:['Strip','Internal tone']},
+  dial('pilot', 'Selected pilot', 0, 3, 1, '', true),
+  ...pilots.flatMap(i => [
+    dial('speed' + i, 'Speed ' + (i + 1), 0, 10, 0.01, '×', true),
+    dial('depth' + i, 'FM depth ' + (i + 1), 0, 10, 0.01, '', true),
+    dial('level' + i, 'Volume ' + (i + 1), 0, 0.25, 0.001, '', true),
+    dial('from' + i, 'Modulators of ' + (i + 1), 0, 15, 1, '', true),
+  ]),
+]
+
+/** Positive spread puts the first stream at the right, negative at the left. */
+export function pan(i: number, spread: number) {
+  return (3 - 2 * i) * spread / 3
+}
+
+export function flight(p: Patch) {
+  const master = 10 ** (p.trim! / 20)
+  const lanes = pilots.map(i => {
+    const gain = master * p['level' + i]!
+    const x = pan(i, p.spread!)
+    return {
+      speed: p['speed' + i]!, depth: p['depth' + i]!, from: p['from' + i]!,
+      left: gain * Math.sqrt((1 - x) / 2), right: gain * Math.sqrt((1 + x) / 2),
+    }
+  })
+  return {
+    lanes, size: p.grain!, fade: p.fade!, repeat: p.repeat!, dropout: p.dropout!,
+    tone: p.tone!, hz: p.frequency!,
+  }
+}
+type Flight = ReturnType<typeof flight>
+
+/** Self-contained for the worklet and the offline renderer. The history
+ * holds a full grain while the next one records, even at 44,100 samples.
+ * Repeats store the rendered FM waveform before the fade and dropout gate. */
+export function otterEngine(sampleRate: number) {
+  const ring = new Float32Array(131072)
+  const mask = ring.length - 1
+  const readers = Array.from({ length: 4 }, () => ({
+    saved: new Float32Array(44100),
+    age: 0, length: 0, origin: 0, head: 0, peak: 0,
+    replay: false, quiet: false, left: 0, right: 0,
+  }))
+  const previous = new Float32Array(4)
+  const wave = new Float32Array(4)
+  const slew = 1 - Math.exp(-1 / (sampleRate * 0.004))
+  let position = 0, phase = 0, seed = 0x71672f
+  let plan: Flight | undefined
+
+  function random() {
+    seed ^= seed << 13
+    seed ^= seed >>> 17
+    seed ^= seed << 5
+    return (seed >>> 0) / 4294967296
+  }
+
+  function set(next: Flight) {
+    if (!plan || !position || plan.tone !== next.tone) {
+      // Wait for fresh history when switching sources, including on infinite repeat.
+      position = phase = 0
+      previous.fill(0)
+      for (let i = 0; i < 4; i++) {
+        const r = readers[i]!
+        r.length = r.age = r.peak = 0
+        r.left = next.lanes[i]!.left
+        r.right = next.lanes[i]!.right
+      }
+    }
+    plan = next
+  }
+
+  function guard(x: number) {
+    const over = Math.abs(x) - 0.7
+    return over > 0 ? Math.sign(x) * (0.7 + 0.3 * Math.tanh(over / 0.3)) : x
+  }
+
+  function process(input: Float32Array | undefined, left: Float32Array, right: Float32Array) {
+    const p = plan
+    if (!p) {
+      left.fill(0)
+      right.fill(0)
+      return
+    }
+    for (let n = 0; n < left.length; n++, position++) {
+      let sample = input?.[n] ?? 0
+      if (p.tone) {
+        sample = p.hz ? Math.sin(2 * Math.PI * phase) * 0.36 : 0
+        phase += p.hz / sampleRate
+        if (phase >= 1) phase -= 1
+      }
+      ring[position & mask] = Number.isFinite(sample) ? Math.max(-1, Math.min(1, sample)) : 0
+      let a = 0, b = 0
+      for (let i = 0; i < 4; i++) {
+        const r = readers[i]!, lane = p.lanes[i]!
+        r.left += slew * (lane.left - r.left)
+        r.right += slew * (lane.right - r.right)
+        if (r.age === r.length) {
+          // Stagger the first captures by a quarter grain, even if the size
+          // changes while the input is filling the history buffer.
+          if (position < p.size + (r.length ? 0 : Math.floor(p.size * i / 4))) {
+            wave[i] = 0
+            continue
+          }
+          // Don't trap silence if Repeat is already at 100% on startup.
+          r.replay = r.length === p.size && r.peak > 0 && random() < p.repeat
+          r.quiet = random() < p.dropout
+          r.length = p.size
+          r.origin = position - r.length
+          r.age = r.head = 0
+          if (!r.replay) r.peak = 0
+        }
+
+        const length = r.length, age = r.age++
+        let y = r.saved[age]!
+        if (!r.replay) {
+          // One sample of latency on every crosspoint makes cycles and
+          // self-modulation independent of the evaluation order.
+          let mod = 0
+          for (let j = 0; j < 4; j++) {
+            if (lane.from & (1 << j)) mod += previous[j]!
+          }
+          const rate = Math.max(-10, Math.min(10, lane.speed + lane.depth * mod))
+          // Average interpolated substeps at higher speeds to tame aliasing.
+          const taps = Math.max(1, Math.ceil(Math.abs(rate)))
+          const hop = rate / taps
+          y = 0
+          for (let k = 0; k < taps; k++) {
+            const index = Math.floor(r.head)
+            const x = ring[(r.origin + index) & mask]!
+            const z = ring[(r.origin + (index + 1 === length ? 0 : index + 1)) & mask]!
+            y += x + (z - x) * (r.head - index)
+            r.head += hop
+            if (r.head >= length) r.head -= length
+            else if (r.head < 0) r.head += length
+          }
+          r.saved[age] = y / taps
+          y = r.saved[age]!
+          r.peak = Math.max(r.peak, Math.abs(y))
+        }
+        const edge = p.fade * (length - 1) * 0.5
+        const envelope = edge ? Math.min(1, age / edge, (length - 1 - age) / edge) : 1
+        const signal = r.quiet ? 0 : y * envelope
+        wave[i] = signal
+        a += signal * r.left
+        b += signal * r.right
+      }
+      previous.set(wave)
+      left[n] = guard(a)
+      right[n] = guard(b)
+    }
+  }
+  return { set, process }
+}
+
+export const otterSource = () => `
+const engine = ${otterEngine.toString()}
+registerProcessor('wf-fourotters', class extends AudioWorkletProcessor {
+  constructor(options) {
+    super()
+    this.dsp = engine(sampleRate)
+    this.dsp.set(options.processorOptions)
+    this.active = true
+    this.port.onmessage = ({ data }) => {
+      if (data) this.dsp.set(data)
+      else this.active = false
+    }
+  }
+  process(inputs, outputs) {
+    if (!this.active) return false
+    this.dsp.process(inputs[0][0], outputs[0][0], outputs[0][1])
+    return true
+  }
+})
+`
+const install = audioModule(otterSource)
+
+function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+  const input = ctx.createGain()
+  input.channelCount = 1
+  input.channelCountMode = 'explicit'
+  let closed = false
+  let current: Patch = { ...initial }
+  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let send: ((next: Flight) => void) | undefined
+
+  function offline() {
+    if (closed) return
+    const processor = ctx.createScriptProcessor(512, 1, 2)
+    const engine = otterEngine(ctx.sampleRate)
+    engine.set(flight(current))
+    send = engine.set
+    processor.onaudioprocess = ({ inputBuffer: src, outputBuffer: out }) =>
+      engine.process(src.getChannelData(0), out.getChannelData(0), out.getChannelData(1))
+    node = processor
+    input.connect(processor).connect(output)
+  }
+
+  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  else void install(ctx).then(() => {
+    if (closed) return
+    const processor = new AudioWorkletNode(ctx, 'wf-fourotters', {
+      outputChannelCount: [2], processorOptions: flight(current),
+    })
+    send = next => processor.port.postMessage(next)
+    node = processor
+    input.connect(processor).connect(output)
+  }).catch(offline)
+
+  return {
+    input,
+    update(p) {
+      if (closed || dials.every(d => current[d.key] === p[d.key])) return
+      current = { ...p }
+      send?.(flight(current))
+    },
+    pulse() { /* Grain lengths follow the input sample clock. */ },
+    close() {
+      if (closed) return
+      closed = true
+      input.disconnect()
+      if (node && 'port' in node) {
+        node.port.postMessage(null)
+        node.port.close()
+      } else if (node) node.onaudioprocess = null
+      node?.disconnect()
+      node = undefined
+      send = undefined
+    },
+  }
+}
+
+export const device: Module = {
+  tone: ['tone','frequency','grain', 'fade', 'spread', 'trim'],
+  id: 'fourotters', kind: 'effect', patterns: true, title: 'Otter Space', accent: '#80f6df',
+  help: 'Pick a pilot to edit its grain stream. Light a socket to let the row pilot bend the column pilot’s speed. A muted pilot can still send FM.',
+  dials, create,
+  presets: [
+    { name: 'Moon pool', patch: { ...initial } },
+    { name: 'Soda stars', patch: {
+      ...initial, grain: 855, fade: 0.68, repeat: 0.45, dropout: 0.26, spread: 1, trim: 4,
+      ...crew([2, 3.01, 4.5, 0.75], [1.25, 0.48, 0.62, 0.37], [0.2, 0.15, 0.12, 0.22], [8, 1, 2, 4]),
+    } },
+    { name: 'Deep orbit', patch: {
+      ...initial, grain: 9800, fade: 0.9, repeat: 0.62, dropout: 0.12, spread: -0.48, trim: 6,
+      ...crew([0.25, 0.37, 0.5, 1], [0.05, 0.1, 0.07, 0.4], [0.25, 0.2, 0.18, 0.08], [3, 4, 2, 5]),
+    } },
+    { name: 'Radio test', patch: {
+      ...initial, tone: 1, frequency: 241, grain: 4100, fade: 0.52, repeat: 0.2, dropout: 0, trim: 0,
+      ...crew([1, 1.01, 0.49, 1.5], [2.4, 0.7, 0.14, 0.13], [0.25, 0, 0.14, 0], [10, 4, 1, 1]),
+    } },
+  ],
+}

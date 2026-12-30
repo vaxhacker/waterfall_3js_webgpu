@@ -145,7 +145,7 @@ export class MidiGates {
       this.routed = new Set(routes.keys())
       if (!routes.size) return
       const read = () => sequence.laps(() => sequence.messages())
-      const laps = read()
+      const laps = sequence.currentLap(Math.max(this.start, now) - this.origin, read)
       const upcoming = sequence.nextLap(read)
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {

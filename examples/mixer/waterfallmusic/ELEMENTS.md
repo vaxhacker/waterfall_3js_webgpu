@@ -1,0 +1,89 @@
+# Embed a WaterfallMusic instrument
+
+Import the Lit templates from `@waterfallmusic/sdk/elements`. The host owns the
+rack, the transport and any audio engine. A panel only renders the supplied
+snapshot and reports edits through its callback. You can use the controls in
+a silent patch editor.
+
+Use a TypeScript-aware bundler with Lit and the SDK peers installed. The
+Constellation surfaces use the Studio wordmark and note helpers. They do
+not open the desktop or create a project.
+
+## Two independent instruments
+
+Give each panel a shadow root so its SVG references and styles stay local.
+For a LitElement, use `static styles = deviceStyles` and return the panel
+from its render method. Plain Lit can use `adoptStyles` once per root.
+
+```ts
+import { adoptStyles, nothing, render } from 'lit'
+import { devicePanel, deviceStyles, type PanelTransport, type Rack } from '@waterfallmusic/sdk/elements'
+
+function attach(host: HTMLElement, id: string) {
+  const root = host.attachShadow({ mode: 'open' })
+  adoptStyles(root, [deviceStyles])
+  let rack: Rack = {}
+  let transport: PanelTransport = {}
+
+  function draw() {
+    render(devicePanel(rack, id, next => {
+      rack = next
+      draw()
+    }, transport), root)
+  }
+
+  draw()
+  return {
+    read: () => rack,
+    display(frame: PanelTransport) {
+      transport = frame
+      draw()
+    },
+    dispose() {
+      render(nothing, root)
+    },
+  }
+}
+
+const left = attach(document.body.appendChild(document.createElement('div')), 'foreverfalls')
+const right = attach(document.body.appendChild(document.createElement('div')), 'foreverfalls')
+left.display({ running: true, tick: 4.5, tempo: 120 })
+```
+
+Turn on the left panel to see its playhead at the supplied position. The
+right panel stays stopped. Pass new frames from your own clock. `tick` is
+the position in sixteenth notes and `tempo` is beats per minute. A stopped
+or disabled panel shows position zero. No playback starts from a display
+update. Call `left.dispose()` and `right.dispose()` before dropping the hosts.
+
+- `ids` lists Constellation device IDs. An empty rack displays factory settings
+  with power off. `fresh(id)` supplies a complete new slot for an explicit
+  initial value. Validate imported snapshots with `readRack` before rendering.
+- `devicePanel(rack, id, change, transport?)` passes a new rack to `change`.
+  Treat shared, unchanged fields as immutable. Render the accepted snapshot
+  after each edit. To connect a modulator and a target, share one rack and
+  redraw both panels on each change. Program history belongs to the host.
+- `control`, `parameters` and `programs` expose the same field and preset
+  templates for a custom layout. They use `deviceStyles`.
+
+## Guitar controls
+
+`guitarFace` accepts `'Pedal'`, `'Amp'` or `'Cabinet'`. It includes its own
+styles and reports a **partial patch**. Merge the changed values before
+rendering again. Missing controls use the effect's factory defaults.
+
+```ts
+import { render } from 'lit'
+import { guitarFace, type Patch } from '@waterfallmusic/sdk/elements'
+
+const host = document.body.appendChild(document.createElement('div'))
+const root = host.attachShadow({ mode: 'open' })
+let amp: Patch = {}
+function drawAmp() {
+  render(guitarFace('Amp', amp, values => {
+    amp = { ...amp, ...values }
+    drawAmp()
+  }), root)
+}
+drawAmp()
+```

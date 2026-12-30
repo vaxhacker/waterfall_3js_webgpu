@@ -1,4 +1,10 @@
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
+import {
+  devices as constellationDevices,
+  fresh,
+  readRack,
+  type Rack,
+} from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { SampleLibrary } from '@waterfallmusic/sdk/library'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
@@ -155,6 +161,7 @@ export { Px24XXL as Px24M }
 export const audioStripName = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
 export type ClipDestination = Bus | 'off'
+export const legacyClipOutputs = Object.freeze(['Field', 'Grains'] as const)
 export type AudioDestination = ClipDestination | 'source'
 export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id), 'off']
 export function checkDestination(id: AudioDestination) {
@@ -168,7 +175,54 @@ export class AudioRoutingChange extends Event {
     super('change')
   }
 }
+// A note-driven modulator can observe MIDI without converting its channel to audio.
+const constellationInstruments = Object.entries(constellationDevices).filter(
+  ([, device]) => device.kind === 'instrument' && device.midi,
+)
+
 export class MusicProject extends EventTarget {
+  // Music owns this rack separately from the receiver's Studio settings.
+  // Share a stable snapshot with device panels and the playback scheduler.
+  private rack: Rack = Object.freeze({})
+  get constellation() {
+    return this.rack
+  }
+  set constellation(rack: Rack) {
+    this.setConstellation(rack)
+  }
+  setConstellation(rack: Rack) {
+    const next = readRack(rack)
+    if (!next) throw TypeError('Invalid Constellation rack.')
+    for (const slot of Object.values(next)) {
+      if (!slot) continue
+      Object.freeze(slot.patch)
+      Object.freeze(slot.destinations)
+      Object.freeze(slot)
+    }
+    this.rack = Object.freeze(next)
+    this.changed()
+  }
+
+  constellationReceivers() {
+    return constellationInstruments.map(([id, device]) => {
+      const slot = this.rack[id]
+      return { id, title: device.title, channel: slot?.on ? slot.channel ?? 0 : 0 }
+    })
+  }
+  receiveConstellation(id: string, channel: number) {
+    if (!constellationInstruments.some(([key]) => key === id))
+      throw RangeError('Unknown Constellation instrument')
+    if (channel !== 0) this.sequence.channel(channel)
+    const slot = this.rack[id]
+    if ((slot?.on ? slot.channel ?? 0 : 0) === channel) return
+    // Removing a receiver must not start its internal pattern. The patch and
+    // every modulation connection remain available for the next assignment.
+    this.setConstellation({
+      ...this.rack,
+      [id]: { ...(slot ?? fresh(id)), channel, on: channel !== 0 },
+    })
+  }
+
   private names = mixerBuses.map(() => '')
   get audioNames(): readonly string[] {
     return this.names.slice()
@@ -320,6 +374,8 @@ export class MusicProject extends EventTarget {
   routeClip(index: 0 | 1, bus: ClipDestination, remember = true) {
     if ((index !== 0 && index !== 1) || (bus !== 'off' && !mixerBuses.some(b => b.id === bus)))
       throw RangeError('Unknown recording or audio strip')
+    if (this.instruments.legacy && bus !== legacyClipOutputs[index])
+      throw RangeError('Legacy clip outputs must match the original patch.')
     if (this.clipOutputs[index] === bus) return
     this.previousInput = remember ? { clip: index, to: this.clipOutputs[index] } : undefined
     this.clipOutputs[index] = bus
@@ -365,9 +421,18 @@ export class MusicProject extends EventTarget {
           add(ch, 'Synth', device.title)
       }
     }
+    for (const [id, slot] of Object.entries(this.rack)) {
+      if (!slot?.on) continue
+      const device = constellationDevices[id]!
+      if (device.kind === 'effect') feed('Grains', device.title)
+      else if (device.kind === 'instrument') {
+        if (device.midi && slot.channel) add(slot.channel, 'Synth', device.title)
+        else feed('Synth', device.title)
+      }
+    }
     for (const slot of [0, 1] as const) {
       if (!this.clips.clipBuffer(slot)) continue
-      const source = slot === 0 ? 'Field' : 'Grains'
+      const source = legacyClipOutputs[slot]
       const gate = this.instruments.legacy && this.channel(source)
       feed(gate ? this.destination(gate, source) : this.clipTo(slot), 'Clip ' + (slot + 1))
     }
@@ -392,6 +457,7 @@ export class MusicProject extends EventTarget {
     undefined,
     this.audio.readTick,
     this.audio.readPulse,
+    false,
   )
   readonly scene = {}
   private inputs = new Map<InputId, number>()
@@ -466,8 +532,12 @@ export class MusicProject extends EventTarget {
       )
         assigned.add(n)
     }
+    for (const { channel } of this.constellationReceivers()) if (channel) assigned.add(channel)
+    const version = this.sequence.performanceVersion
     this.sequence.setInstrumentChannels(assigned)
-    this.dispatchEvent(new Event('change'))
+    // Parking or restoring a send synchronously publishes the sequence edit
+    // through this same handler. A second project notification would repeat it.
+    if (version === this.sequence.performanceVersion) this.dispatchEvent(new Event('change'))
   }
   /** When the host has staged its own MIDI program edits it can commit the
    * underlying patch without writing back to the active channel. */
@@ -574,6 +644,7 @@ export class MusicProject extends EventTarget {
       sendModes: this.modes,
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
+      constellation: structuredClone(this.rack),
       settings: structuredClone(this.settings),
       inputs: musicInputs.map(({ id, name }) => ({
         id,

@@ -1,3 +1,4 @@
+import { wireModel } from "./wire-model.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { device } from "../../examples/mixer/waterfallmusic/devices/overtonemill.ts";
@@ -876,10 +877,7 @@ test("The rack bundles its programs and plays all three sounds with no attached 
 	);
 	for (const path of Object.keys(result.metafile.inputs)) {
 		if (path === "<stdin>") continue;
-		assert.match(
-			path.replaceAll("\\", "/"),
-			/^examples\/mixer\/waterfallmusic\/(?:(?:devices|generators)\/[a-z0-9-]+|sequence|routing|midi-effects)\.ts$/,
-		);
+		assert.ok(wireModel(path), path);
 		const content = await readFile(path, "utf8");
 		assert.doesNotMatch(
 			content,

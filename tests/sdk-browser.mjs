@@ -1,3 +1,4 @@
+import { musicPanelChecks } from './sdk-music-panels.mjs'
 import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
 import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
@@ -1002,26 +1003,26 @@ async function midiBindings(page) {
   await choose('+ Learn').click()
   await send('Live Faders',[0xb3,74,5])
   const destination=ui.getByLabel('Destination',{exact:true})
-  // The catalog is paged. Find the clip fader the same way a player would.
-  await ui.getByLabel('Filter destinations').fill('track1.level')
-  await destination.selectOption('+@track1.level')
+  // The catalog is paged. Find the channel fader the same way a player would.
+  await ui.getByLabel('Filter destinations').fill('midi1.volume')
+  await destination.selectOption('+@midi1.volume')
   await choose('Absolute').click()
   await choose('Add output').click()
-  const level = () => page.evaluate(()=>window.waterfallMusic.controls.read('@track1.level'))
-  assert.equal(await level(),40)
+  const level = () => page.evaluate(()=>window.waterfallMusic.controls.read('@midi1.volume'))
+  assert.equal(await level(),100)
   await send('Drum Pad',[0xb3,74,127])
   await send('Live Faders',[0xb2,74,127])
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
-  assert.equal(await level(),40)
+  assert.equal(await level(),100)
   await send('Live Faders',[0xb3,74,127])
-  await page.waitForFunction(()=>window.waterfallMusic.controls.read('@track1.level')===100)
+  await page.waitForFunction(()=>window.waterfallMusic.controls.read('@midi1.volume')===127)
   await choose('Test').click()
   await send('Live Faders',[0xb3,74,0])
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
-  assert.equal(await level(),100)
+  assert.equal(await level(),127)
   await choose('End test').click()
   await send('Live Faders',[0xb3,74,48])
-  await page.waitForFunction(()=>window.waterfallMusic.controls.read('@track1.level')===38)
+  await page.waitForFunction(()=>window.waterfallMusic.controls.read('@midi1.volume')===48)
   if(process.env.SDK_PICTURES) await page.screenshot({path:resolve(process.env.SDK_PICTURES,'WM-midi-sources.png')})
   await ui.getByLabel('Device icon').selectOption({label:'Pedal'})
   await choose('MIDI 3 · Live Faders').locator('svg[data-midi-icon="Pedal"]').waitFor()
@@ -1031,10 +1032,12 @@ async function midiBindings(page) {
     window.inbox.dispatchEvent(new Event('statechange'))
   })
   await page.waitForFunction(()=>!window.waterfallMusic.controls.devices.busy)
-  assert.equal(await level(),38)
+  assert.equal(await level(),48)
   await choose('Disconnect MIDI').click()
   await page.reload()
-  assert.ok(await page.evaluate(()=>window.waterfallMusic.controls.describe().routes['midi:3:4:cc74']))
+  const [binding]=await page.evaluate(()=>window.waterfallMusic.controls.describe().routes['midi:3:4:cc74'])
+  assert.equal(binding.target,'+@midi1.volume')
+  assert.equal(binding.mode,'Absolute')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.controls.describe().midi[2].icon),'Pedal')
 }
 
@@ -1042,8 +1045,8 @@ async function musicControls(page, mobile) {
   const button = name => page.getByRole('button', { name, exact: true })
   const controller = page.locator('controller-studio')
   const devices = controller.getByRole('button')
-  const mute = () => page.evaluate(() => window.waterfallMusic.mixer.tracks[0].state.muted)
-  const level = () => page.evaluate(() => window.waterfallMusic.mixer.tracks[0].live.level)
+  const mute = () => page.evaluate(() => window.waterfallMusic.sequence.channel(1).mute)
+  const level = () => page.evaluate(() => window.waterfallMusic.sequence.channel(1).volume)
   await button('KEYBINDINGZ').click()
   await controller.locator('input-mirror').waitFor()
   await controller.locator('controller-list').waitFor()
@@ -1064,16 +1067,19 @@ async function musicControls(page, mobile) {
   const snapshot = await page.evaluate(() => window.waterfallMusic.controls.describe())
   assert.equal(snapshot.namespace, 'waterfallmusic')
   assert.ok(snapshot.commands['@transport.stop'])
-  assert.ok(snapshot.dials['@track1.audioEqLowCut'])
-  assert.equal(snapshot.dials['@track2.pan'].min, -100)
-  assert.equal(await level(), 40)
+  assert.ok(snapshot.dials['@studio.audioEqLowCut'])
+  assert.equal(snapshot.dials['@midi2.pan'].max, 127)
+  const ids = [...Object.keys(snapshot.commands), ...Object.keys(snapshot.dials)]
+  assert.deepEqual(ids.filter(id => /^@track|^@open\.(?:clips|eq|history)$/.test(id)), [])
+  assert.equal(await level(), 100)
   const old = await page.evaluate(() => localStorage.getItem('waterfallsim.bindings.v2'))
   await button('+ Learn').click()
   await page.keyboard.press('j')
   const target = controller.getByLabel('Destination', { exact: true })
   await target.waitFor()
   assert.equal(await target.locator('option[value="home"]').count(), 0)
-  await target.selectOption('@track1.mute')
+  await controller.getByLabel('Filter destinations').fill('midi1.mute')
+  await target.selectOption('@midi1.mute')
   await button('Add output').click()
   assert.equal(await mute(), false)
   await page.keyboard.press('j')
@@ -1084,13 +1090,28 @@ async function musicControls(page, mobile) {
   await button('End test').click()
   await page.keyboard.press('j')
   assert.equal(await mute(), false)
+  // A Music profile can mix retired links with a shortcut that still works.
+  await page.evaluate(() => {
+    const key = 'waterfallmusic.bindings.v1'
+    const profile = JSON.parse(localStorage.getItem(key))
+    const links = profile.routes['key:j']
+    links.push({ ...links[0], target: '+@track1.level' })
+    profile.routes['key:e'] = [{ ...links[0], target: '@open.eq' }]
+    localStorage.setItem(key, JSON.stringify(profile))
+  })
   await page.reload()
+  const restored = await page.evaluate(() => window.waterfallMusic.controls.describe().routes)
+  assert.deepEqual(restored['key:j'].map(link => link.target), ['@midi1.mute'])
+  assert.equal(restored['key:e'], undefined)
   await page.keyboard.press('j')
   assert.equal(await mute(), true)
   await page.keyboard.press('j')
   assert.equal(await page.evaluate(() => localStorage.getItem('waterfallsim.bindings.v2')), old)
   await page.keyboard.press('k')
   await controller.locator('input-mirror').waitFor()
+  // An open MIDI Mixer only owns transport shortcuts while it is active.
+  await page.keyboard.press('Space')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.transport.describe().state), 'stopped')
   await controller.getByLabel('Controller preset', { exact: true }).selectOption('Crossfade')
   await page.evaluate(() => {
     const pad = { id: 'Virtual Xbox', connected: true, mapping: 'standard', index: 0,
@@ -1105,30 +1126,34 @@ async function musicControls(page, mobile) {
   }, [index, value])
   await pad(6, 1)
   await page.waitForFunction(() => {
-    const [a, b] = window.waterfallMusic.mixer.tracks
-    return a.live.level > 40 && b.live.level === 0
+    const { sequence } = window.waterfallMusic
+    return sequence.channel(1).volume > 100 && sequence.channel(2).volume === 0
   })
   await pad(6, 0)
-  await page.waitForFunction(() => window.waterfallMusic.mixer.tracks.every(t => t.live.level === 40))
-  await page.evaluate(() => { navigator.getGamepads()[0].axes[1] = -1 })
-  await page.waitForFunction(() => window.waterfallMusic.controls.read('@track1.level') >= 44)
+  await page.waitForFunction(() => [1, 2].every(n => window.waterfallMusic.sequence.channel(n).volume === 100))
+  await page.evaluate(() => { navigator.getGamepads()[0].axes[1] = 1 })
+  await page.waitForFunction(() => window.waterfallMusic.controls.read('@midi1.volume') <= 95)
   await page.evaluate(() => { navigator.getGamepads()[0].axes[1] = 0 })
   await page.waitForFunction(() => !window.waterfallMusic.controls.devices.busy)
   const edited = await level()
-  assert.ok(edited > 40)
-  await page.evaluate(() => window.waterfallMusic.controls.invoke('@track1.undo'))
-  assert.equal(await level(), 40)
+  assert.ok(edited < 100)
+  await page.evaluate(() => window.waterfallMusic.controls.set('@midi1.volume', 100))
+  assert.equal(await level(), 100)
   await pad(6, 1)
-  await page.waitForFunction(() => window.waterfallMusic.mixer.tracks[0].live.level > 40)
+  await page.waitForFunction(() => window.waterfallMusic.sequence.channel(1).volume > 100)
   await page.evaluate(() => { Reflect.deleteProperty(navigator, 'getGamepads') })
-  await page.waitForFunction(() => window.waterfallMusic.mixer.tracks.every(t => t.live.level === 40))
-  await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
+  await page.waitForFunction(() => [1, 2].every(n => window.waterfallMusic.sequence.channel(n).volume === 100))
   await page.evaluate(() => {
-    const buffer = new AudioBuffer({ sampleRate: 48000, length: 96000, numberOfChannels: 1 })
-    buffer.getChannelData(0)[256] = .5
-    window.waterfallMusic.mixer.tracks[0].print('Test take', buffer)
+    const { mixer } = window.waterfallMusic
+    for (const i of [0, 1]) {
+      const buffer = new AudioBuffer({ sampleRate: 48000, length: 96000, numberOfChannels: 1 })
+      buffer.getChannelData(0)[256 * (i + 1)] = .5
+      mixer.tracks[i].print('Test take ' + (i + 1), buffer)
+    }
   })
-  await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks[0].loaded)
+  await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks.every(t => t.loaded))
+  assert.deepEqual(await page.evaluate(() => [0, 1].map(i => !!window.waterfallMusic.project.clips.clipBuffer(i))), [false, false])
+  await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
   await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.waterfallMusic.mixer.playing && window.waterfallMusic.mixer.position > 0)
@@ -1234,6 +1259,8 @@ export async function checkStudioBrowser(folder) {
       await musicControls(page, mobile)
       await open('waterfallmusic')
       await musicInstruments(page,mobile)
+      await open('waterfallmusic')
+      await musicPanelChecks(page)
       await open('waterfallmusic')
       await channelNameChecks(page)
       await stripRoutingChecks(page)

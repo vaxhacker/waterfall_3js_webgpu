@@ -1,3 +1,4 @@
+import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { device as pulseforge } from '@waterfallmusic/sdk/devices/pulseforge'
 import { device as etchbox } from '@waterfallmusic/sdk/devices/etchbox'
 import { device as rushcut } from '@waterfallmusic/sdk/devices/rushcut'
@@ -129,6 +130,7 @@ const patterns: Device[] = [
 const byBar = new Set(patterns.filter(d => d.process))
 const installed: Device[] = [
   ...patterns,
+  ...guitarDevices,
   glassfin,
   rainweir,
   mossgrid,
@@ -191,14 +193,21 @@ export function deviceView(d: Device, score: Score, tick: number, now: () => num
 }
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
+  return processSpan(d, patch, score, score.length)
+}
+
+// A MIDI transform reads a bar at a time, but its input notes may sustain
+// into the next bar. Keep the pattern clock separate from the release limit.
+function processSpan(d: Device, patch: Patch, score: Score, end: number): Score {
   if (!d.process) return score
   const bars = score.bars ?? 1
   if (bars > 1 && byBar.has(d)) {
     const notes: Hit[] = []
     const controls: Control[] = []
     for (let i = 0; i < bars; i++) {
-      const bar = processDevice(d, patch, barScore(score, i))
-      const start = i * bar.length
+      const slice = barScore(score, i)
+      const start = i * slice.length
+      const bar = processSpan(d, patch, slice, d.kind === 'transform' ? end - start : slice.length)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
     }
@@ -225,7 +234,7 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
       hit.velocity > 127
     )
       continue
-    notes.push({ ...hit, length: Math.min(score.length - hit.at, hit.length) })
+    notes.push({ ...hit, length: Math.min(end - hit.at, hit.length) })
   }
   for (const c of events.controls ?? score.controls) {
     if (controls.length >= mostControls) break

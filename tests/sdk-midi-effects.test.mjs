@@ -297,3 +297,16 @@ test('an overfull cycle gives up the end of each bar instead of its last bars',(
   for(const [id,d] of deviceBank)if(d.process)
     assert.ok(processDevice(d,defaultsFor(d),four).notes.length<=2048,id)
 })
+
+test('velocity processing preserves a held note across a bar without extending the song', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 16, { velocity: 90, gate: 100, time: 3, bar: 2 })
+  const expected = s.score(1).notes
+  assert.deepEqual(expected.map(h => [h.at, h.length]), [[15, 3]])
+  const before = wire(s)
+  s.editChain(1, { add: 'airbrush' })
+  s.editChain(1, { configure: 'airbrush', patch: { amount: 0 } })
+  assert.deepEqual(s.score(1).notes, expected)
+  assert.deepEqual(wire(s), before)
+})

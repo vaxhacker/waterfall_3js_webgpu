@@ -172,9 +172,9 @@ export class MidiQueue {
     if (this.through + epsilon < seconds || this.revision !== this.score.scheduleVersion) {
       this.cancel(now)
       this.revision = this.score.scheduleVersion
-      const laps = this.wire()
-      this.events = laps.map(messages => messages.filter(timed))
       this.through = Math.max(start, seconds)
+      const laps = this.score.currentLap(this.through - origin, () => this.wire())
+      this.events = laps.map(messages => messages.filter(timed))
       const phase = this.score.patternTime(this.through - origin)
       const lap = Math.round((this.through - origin - phase) / span)
       const desired: State = new Map()

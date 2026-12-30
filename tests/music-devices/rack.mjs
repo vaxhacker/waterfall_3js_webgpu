@@ -23,6 +23,51 @@ export function checkRack(StepSequence) {
   assert.deepEqual(score.messages().filter(e => e.bytes[0] === 0x83).map(e => e.bytes[1]), [61, 60])
 }
 
+// Pin the saved control names independently of the DSP's own lookup table.
+export const guitarStages = new Map([
+  ['pedal', { prefix: 'audioPedal', programs: 4 }],
+  ['amp', { prefix: 'audioAmp', programs: 8 }],
+  ['cabinet', { prefix: 'audioCab', programs: 11 }],
+])
+
+// Reuse the stereo probe after its wet pass. Both dry modes must pass the
+// original samples exactly, even with nonzero trim or a mono wet circuit.
+export function checkDry(d, patch, frame, input, guitarBypassed) {
+  const { prefix } = guitarStages.get(d.id)
+  const mix = prefix + 'Mix', bypass = prefix + 'Bypass'
+  assert.equal(guitarBypassed(d.id, patch), false)
+  for (const [dry, label] of [[{ [bypass]: 1 }, 'bypass'], [{ [mix]: 0 }, 'zero mix']]) {
+    const values = { ...patch, ...dry, [prefix + 'Trim']: 9 }
+    if (d.id !== 'pedal') values[prefix + 'Mono'] = 1
+    assert.equal(guitarBypassed(d.id, values), true, label)
+    const left = input.l.slice(), right = input.r.slice()
+    d.render(Object.freeze(values), { ...frame, left, right })
+    assert.deepEqual(left, input.l, label + ' left')
+    assert.deepEqual(right, input.r, label + ' right')
+  }
+}
+
+// Exercise two copies of the same stage. Loading any program on the first
+// strip must preserve its own mix and bypass without altering the other copy.
+function checkGuitar(d, StepSequence) {
+  const { prefix } = guitarStages.get(d.id)
+  const score = new StepSequence()
+  const controls = { [prefix + 'Mix']: 37, [prefix + 'Bypass']: 1 }
+  if (d.id !== 'pedal') controls[prefix + 'Mono'] = 1
+  for (const channel of [4, 5]) score.editChain(channel, { add: d.id })
+  score.editChain(4, { configure: d.id, patch: controls })
+  const neighbor = score.chain(5)
+  for (const { name, patch } of d.presets) {
+    score.editChain(4, { configure: d.id, patch })
+    const current = score.chain(4)
+    assert.deepEqual(current.patches[d.id], { ...patch, ...controls }, name)
+    const copy = new StepSequence()
+    copy.setChain(4, JSON.parse(JSON.stringify(current)))
+    assert.deepEqual(copy.chain(4), current, name)
+    assert.deepEqual(score.chain(5), neighbor, name)
+  }
+}
+
 // Each installed device supplies a focused run with its own assertions.
 export const deviceChecks = {
   pulseforge: () => import('./pulseforge.mjs'),
@@ -91,4 +136,7 @@ export const deviceChecks = {
   mossgrid: () => import('./mossgrid.mjs'),
   rainweir: () => import('./rainweir.mjs'),
   glassfin: () => import('./glassfin.mjs'),
+  pedal: checkGuitar,
+  amp: checkGuitar,
+  cabinet: checkGuitar,
 }

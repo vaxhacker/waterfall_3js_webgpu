@@ -5,9 +5,11 @@ import { isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   checkedGenerator,
   generators,
-  generate,
+  generateForTrack,
+  generatorInput,
   type GeneratorState,
 } from '@waterfallmusic/sdk/generators/bank'
+import type { Hit as GeneratorHit } from '@waterfallmusic/sdk/generators/types'
 import {
   applyMidiEffects,
   editMidiChain,
@@ -60,7 +62,12 @@ export interface MidiTrack {
   mute: boolean
   solo: boolean
 }
-export interface MidiEvent {
+/** Optional local pad metadata never changes the note bytes or grants access to a port. */
+export type LocalVoice = Pick<GeneratorHit, 'padOverride' | 'kitOverride'>
+export interface SequenceScore extends Score {
+  notes: readonly (Hit & LocalVoice)[]
+}
+export interface MidiEvent extends LocalVoice {
   seconds: number
   bytes: [number, number] | [number, number, number]
   /** Match the release to the right voice even when two tracks hit the same key. */
@@ -154,14 +161,26 @@ function voiceAddress(used: Set<number>, lane: number, at: number, pitch: number
   return id
 }
 const origin = Symbol('lane voice')
-type OwnedHit = Hit & { [origin]?: number }
-type Voiced = TapNote & { voice: number }
+type OwnedHit = Hit & LocalVoice & { [origin]?: number }
+type Voiced = TapNote & LocalVoice & { voice: number; channelOverride?: number }
+interface Lane {
+  pre: Voiced[]
+  post: Voiced[]
+  addressed?: Map<number, Voiced[]>
+}
+function localVoice({ padOverride, kitOverride }: LocalVoice): LocalVoice | undefined {
+  if (padOverride === undefined && kitOverride === undefined) return
+  const out: LocalVoice = {}
+  if (padOverride !== undefined) out.padOverride = integer(padOverride, 0, 15)
+  if (kitOverride !== undefined) out.kitOverride = integer(kitOverride, 1, Number.MAX_SAFE_INTEGER)
+  return out
+}
 interface EventPlan {
   revision: number
   lap: number
   soloPath: Set<number> | undefined
   soloTracks?: Set<number>
-  tracks: Map<number, { pre: Voiced[]; post: Voiced[] }>
+  tracks: Map<number, Lane>
   inputs: Map<number, Voiced[]>
   outputs: Map<number, { notes: Voiced[]; score: Score | undefined }>
   dropped: Map<number, number>
@@ -246,6 +265,13 @@ export class StepSequence extends EventTarget {
   generator(track: number) {
     return structuredClone(this.sources[address(track)]!)
   }
+  // A conditional step can leave the first bar empty. Compare every input
+  // bar on edits and share a single realization for free-running sources.
+  private generatorBars(track: number, state: GeneratorState) {
+    const fromTrack = state.active && state.patches[state.active]?.stepSource
+    const length = fromTrack ? this.bars : 1
+    return Array.from({ length }, (_, bar) => generateForTrack(this, track, state, bar, this.lap * this.bars))
+  }
   setGenerator(track: number, state: GeneratorState) {
     const i = address(track),
       before = this.sources[i]!,
@@ -255,7 +281,7 @@ export class StepSequence extends EventTarget {
     if (
       before.active === next.active &&
       !!before.layer === !!next.layer &&
-      JSON.stringify(generate(before, this.length)) === JSON.stringify(generate(next, this.length))
+      JSON.stringify(this.generatorBars(track, before)) === JSON.stringify(this.generatorBars(track, next))
     ) {
       this.previewEdits++
       // A queued recall (or its cancellation) changes the upcoming lap even
@@ -281,9 +307,25 @@ export class StepSequence extends EventTarget {
         })
     }
   }
-  /** Read the score of the lap after this one. A recall queued now lands on that
-   * downbeat, before a transport callback can run. Undefined when nothing is due. */
-  nextLap<T>(read: () => T): T | undefined {
+  /** A generator wraps every bar, including inside a longer PX cycle. Keep
+   * the elapsed clock absolute so a seek into a later lap retains its phase. */
+  nextBar(seconds: number) {
+    const span = (this.length * 15) / this.tempo
+    return (Math.round((seconds - this.barTime(seconds)) / span) + 1) * span
+  }
+  private beforeRecall: { bars: number; sources: GeneratorState[] } | undefined
+  /** Read this cycle with any queued change starting in the next bar. Run
+   * the whole score through the devices so held notes keep their releases. */
+  currentLap<T>(seconds: number, read: () => T): T {
+    if (this.bars === 1) return read()
+    const bar = this.barNumber(seconds)
+    if (bar === this.bars) return read()
+    const projected = this.nextLap(() => ({ value: read() }), bar)
+    return projected ? projected.value : read()
+  }
+  /** Preview the recalled patch, leaving the first preserveBars bars alone.
+   * A following cycle gets the recalled patch from its opening downbeat. */
+  nextLap<T>(read: () => T, preserveBars = 0): T | undefined {
     const current = this.sources
     const next = current.map(state => {
       const p = state.active ? state.patches[state.active] : undefined
@@ -294,16 +336,19 @@ export class StepSequence extends EventTarget {
     // Previewing a recall must use the queued patch throughout the graph
     // without replacing the current plan or moving its held voice slots.
     const currentPlan = this.eventPlan
+    const previous = this.beforeRecall
     const feeds = this.feedSlots
     const sends = this.sendSlots
     this.feedSlots = feeds.map(slots => new Map(slots))
     this.sendSlots = sends.map(slots => new Map(slots))
     this.sources = next
+    this.beforeRecall = preserveBars ? { bars: preserveBars, sources: current } : undefined
     this.eventPlan = undefined
     try {
       return read()
     } finally {
       this.sources = current
+      this.beforeRecall = previous
       this.eventPlan = currentPlan
       this.feedSlots = feeds
       this.sendSlots = sends
@@ -318,6 +363,12 @@ export class StepSequence extends EventTarget {
       for (const n of channelNumbers) {
         if (!this.enabled(n, true)) continue
         for (const hit of this.grid(n)) if (hit.late) laps.add(hit.late)
+        const state = this.sources[n - 1]!
+        if (state.active && state.patches[state.active]?.stepSource) {
+          const cycle = this.bars
+          for (let bar = 0; bar < cycle; bar++)
+            generatorInput(this, n, bar, Infinity, offset => laps.add(Math.ceil(offset / cycle)))
+        }
       }
       this.delayed = { revision: this.revision, laps }
     }
@@ -794,17 +845,24 @@ export class StepSequence extends EventTarget {
     const index = address(n)
     const output = this.outputs[index]!
     const layers = this.layers[index]!
-    if (destination !== undefined && output.channel !== destination && !layers.includes(destination))
-      return false
     if (output.mute || (!output.solo && this.outputs.some(t => t.solo))) return false
-    if (input) return true
-    if (destination === undefined && this.plan().soloPath) return this.soloTracks().has(n)
+    if (input && destination === undefined) return true
+    const plan = this.plan()
+    const targets = this.addressed(n, plan)
+    if (destination !== undefined) {
+      const routed = targets
+        ? targets.has(destination)
+        : this.primary(n) === destination || layers.includes(destination)
+      if (!routed) return false
+      if (input) return true
+    } else if (plan.soloPath) return this.soloTracks().has(n)
     const solo = this.parts.some(p => p.solo)
     const audible = (ch: number) => {
       const part = this.parts[ch - 1]!
       return !part.mute && (!solo || part.solo)
     }
-    return destination === undefined ? audible(output.channel) || layers.some(audible) : audible(destination)
+    if (destination !== undefined) return audible(destination)
+    return targets ? [...targets.keys()].some(audible) : audible(this.primary(n)) || layers.some(audible)
   }
   protected onset(_track: number, step: number) {
     return step
@@ -881,31 +939,54 @@ export class StepSequence extends EventTarget {
       return playing
     }
     const notes: Voiced[] = []
-    const add = (voice: number, key: number, level: number, start: number, end: number) => {
+    const add = (
+      voice: number,
+      key: number,
+      level: number,
+      start: number,
+      end: number,
+      local?: LocalVoice,
+      receiver?: number,
+    ) => {
       const note = key + track.transpose
       const velocity = Math.min(127, Math.round((level * track.velocityScale) / 100))
-      if (velocity && note >= 0 && note <= 127 && end > start)
-        notes.push({ voice, note, velocity, start, end })
+      if (!velocity || note < 0 || note > 127 || end <= start) return
+      const hit: Voiced = { voice, note, velocity, start, end }
+      if (local) Object.assign(hit, localVoice(local))
+      if (receiver !== undefined) hit.channelOverride = integer(receiver, 1, channelNumbers.length)
+      notes.push(hit)
     }
     if (feed && this.monitoring(i + 1)) {
       const incoming = this.readTap(feed.source, feed.stage, plan)
-      for (const hit of this.copies(incoming, this.feedSlots[i]!, feedBase, i, plan))
-        add(hit.voice, hit.note, hit.velocity, hit.start, hit.end)
+      // A strip can listen to the same Post FX stream as MIDI To. Share
+      // its parent slots, keeping a separate track ID for parallel layers.
+      const slots =
+        feed.stage === 'channel' && this.primary(i + 1) === i + 1
+          ? this.sendSlots[feed.source - 1]!
+          : this.feedSlots[i]!
+      for (const hit of this.copies(incoming, slots, feedBase, i, plan))
+        add(hit.voice, hit.note, hit.velocity, hit.start, hit.end, hit)
       return notes
     }
     const source = this.sources[i]!
     if (source.active) {
-      const hits = generate(source, this.length)
+      const hits = this.generatorBars(i + 1, source)
+      const before = this.beforeRecall
+      const earlier =
+        before && source !== before.sources[i] ? this.generatorBars(i + 1, before.sources[i]!) : hits
       const used = new Set<number>()
       for (let bar = 0; bar < this.bars; bar++) {
         const offset = bar * this.length
-        for (const hit of hits) {
+        const rows = before && bar < before.bars ? earlier : hits
+        for (const hit of rows[bar] ?? rows[0]!) {
           add(
             voiceAddress(used, i, offset + hit.at, hit.note),
             hit.note,
             hit.velocity,
             (offset + this.generatorOnset(hit.at)) * tick,
             (offset + this.generatorOnset(hit.at + hit.length)) * tick,
+            hit,
+            hit.channelOverride,
           )
         }
       }
@@ -916,7 +997,7 @@ export class StepSequence extends EventTarget {
     return notes
   }
 
-  private lane(track: number, plan: EventPlan) {
+  private lane(track: number, plan: EventPlan): Lane {
     const saved = plan.tracks.get(track)
     if (saved) return saved
     const i = address(track)
@@ -926,11 +1007,33 @@ export class StepSequence extends EventTarget {
         ? pre
         : pre.flatMap(source => {
             const hit = applyMidiEffects(this.racks[i]!, source, this.seconds)
-            return hit ? [{ ...hit, voice: source.voice }] : []
+            return hit ? [{ ...source, ...hit }] : []
           })
-    const lane = { pre, post }
+    const lane: Lane = { pre, post }
+    if (post.some(hit => hit.channelOverride !== undefined)) {
+      // A head's explicit receiver replaces the track route for that hit.
+      // PX layers and unaddressed notes still follow the ordinary outputs.
+      const ordinary = [this.outputs[i]!.channel, ...this.layers[i]!]
+      const targets = new Map<number, Voiced[]>()
+      for (const hit of post) {
+        const channels = hit.channelOverride === undefined ? ordinary : [hit.channelOverride]
+        for (const ch of channels) {
+          const row = targets.get(ch)
+          if (row) row.push(hit)
+          else targets.set(ch, [hit])
+        }
+      }
+      lane.addressed = targets
+    }
     plan.tracks.set(track, lane)
     return lane
+  }
+  // Only a self-contained generator can add destinations. Never pull an
+  // arbitrary monitored input while discovering the sources of a channel.
+  private addressed(track: number, plan: EventPlan) {
+    const i = track - 1
+    if (!this.sources[i]!.active || this.routes[i]!.take?.active || this.monitoring(track)) return
+    return this.lane(track, plan).addressed
   }
   /** Stable ownership across parallel paths, even if a preceding note disappears. */
   private copies(incoming: Voiced[], slots: Map<number, number>, base: number, i: number, plan: EventPlan) {
@@ -997,7 +1100,9 @@ export class StepSequence extends EventTarget {
       if (channels.has(n) || (!pre && this.parts[n - 1]!.mute)) return
       channels.add(n)
       for (const source of channelNumbers) {
-        if (this.primary(source) === n || this.layers[source - 1]!.includes(n)) track(source)
+        const targets = this.addressed(source, plan)
+        if (targets ? targets.has(n) : this.primary(source) === n || this.layers[source - 1]!.includes(n))
+          track(source)
         if (this.sendTo(source) === n) channel(source)
       }
     }
@@ -1027,7 +1132,15 @@ export class StepSequence extends EventTarget {
         return []
       // A mixer input belongs to the receiving strip even when its local PX
       // pattern is assigned elsewhere. Preserve old PX-level subscriptions.
-      return this.primary(track) === n || this.layers[i]!.includes(n) ? this.lane(track, plan).post : []
+      const targets = this.addressed(track, plan)
+      if (targets) return targets.get(n) ?? []
+      if (this.primary(track) !== n && !this.layers[i]!.includes(n)) return []
+      const notes = this.lane(track, plan).post
+      if (!monitored || track !== n) return notes
+      // Keep the MIDI To identity across monitor edits, even when the
+      // listener was connected first. Pitch and timing still come from FX.
+      const offset = sendBase + (monitored - 1) * routeSize - (feedBase + i * routeSize)
+      return notes.map(hit => ({ ...hit, voice: hit.voice + offset }))
     })
     for (const source of channelNumbers) {
       if (source === monitored || this.sendTo(source) !== n || (through && !through.has(source))) continue
@@ -1039,12 +1152,13 @@ export class StepSequence extends EventTarget {
   }
   private scoreInput(n: number, input: Voiced[]): Score {
     const tick = 15 / this.tempo
-    const notes = input.map(({ start, end, note, velocity, voice }) => ({
-      at: start / tick,
-      length: (end - start) / tick,
-      note,
-      velocity,
-      [origin]: voice,
+    const notes = input.map(hit => ({
+      at: hit.start / tick,
+      length: (hit.end - hit.start) / tick,
+      note: hit.note,
+      velocity: hit.velocity,
+      ...localVoice(hit),
+      [origin]: hit.voice,
     }))
     return {
       notes,
@@ -1078,14 +1192,15 @@ export class StepSequence extends EventTarget {
         assigned.add(voice)
         const start = hit.at * tick,
           end = Math.min(this.seconds, (hit.at + hit.length) * tick)
-        if (end > start) notes.push({ start, end, note: hit.note, velocity: hit.velocity, voice })
+        if (end > start)
+          notes.push({ start, end, note: hit.note, velocity: hit.velocity, voice, ...localVoice(hit) })
       })
     } else {
       // Keep the legacy per-hit path in seconds to retain exact retrigger ties.
       const process = midiProcessor(chain, this.seconds)
       for (const hit of input) {
         const out = process(hit)
-        if (out) notes.push({ ...out, voice: hit.voice })
+        if (out) notes.push({ ...out, voice: hit.voice, ...localVoice(hit) })
       }
     }
     const result = { notes, score }
@@ -1119,10 +1234,16 @@ export class StepSequence extends EventTarget {
     if (stage !== 'pre' && stage !== 'post') throw RangeError('Unknown MIDI tap')
     return this.lane(source, plan)[stage]
   }
-  tap(source: number, stage: TapStage): TapNote[] {
+  tap(source: number, stage: TapStage): (TapNote & LocalVoice)[] {
     if (stage === 'channel' && !this.channelAudible(source)) return []
     return this.readTap(source, stage, this.plan())
-      .map(({ start, end, note, velocity }) => ({ start, end, note, velocity }))
+      .map(hit => ({
+        start: hit.start,
+        end: hit.end,
+        note: hit.note,
+        velocity: hit.velocity,
+        ...localVoice(hit),
+      }))
       .sort((a, b) => a.start - b.start)
   }
   droppedNotes(track: number) {
@@ -1130,7 +1251,7 @@ export class StepSequence extends EventTarget {
     this.lane(track, plan)
     return plan.dropped.get(track) ?? 0
   }
-  score(n: number, before?: string): Score {
+  score(n: number, before?: string): SequenceScore {
     const i = address(n),
       plan = this.plan()
     const score = before === undefined ? this.processed(n, plan).score : undefined
@@ -1155,12 +1276,12 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       const output = stage === 'output' ? this.processed(n, plan) : undefined
-      for (const { start, end, note, velocity, voice: sourceVoice } of output?.notes ??
-        this.merged(n, plan)) {
+      for (const hit of output?.notes ?? this.merged(n, plan)) {
+        const { start, end, note, velocity, voice: sourceVoice } = hit
         // A layer must release independently of its primary destination.
         const voice = sourceVoice * channelNumbers.length + channel
         events.push(
-          { seconds: start, voice, bytes: [0x90 | channel, note, velocity] },
+          { seconds: start, voice, bytes: [0x90 | channel, note, velocity], ...localVoice(hit) },
           { seconds: end, voice, bytes: [0x80 | channel, note, 0] },
         )
       }

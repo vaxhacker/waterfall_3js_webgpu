@@ -322,6 +322,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     private readonly arriving?: () => Settings | undefined,
     readonly readTick: NonNullable<ChainDetector['readTick']> = () => undefined,
     readonly readPulse: NonNullable<ChainDetector['readPulse']> = () => undefined,
+    private readonly allowFileInput = true,
   ) {
     super()
   }
@@ -441,6 +442,8 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.activate(next)
   }
   async connect(mode: Request, file?: File, device = '', testOnly = false) {
+    if (!this.allowFileInput && (mode === 'File' || file !== undefined))
+      throw new Error('This input does not accept external files.')
     const id = ++this.serial
     this.clearCheck()
     const input: InputSource = new InputSource(mode, () => this.ended(input), this.refresh)

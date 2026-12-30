@@ -121,10 +121,12 @@ export class MusicAudioPrint extends LitElement {
   static override properties = {
     transport: { attribute: false },
     clips: { attribute: false },
+    clearPrint: { attribute: false },
     save: { attribute: false },
   }
   declare transport: MusicTransport
   declare clips?: MusicMixer
+  declare clearPrint?: (slot: 0 | 1) => boolean
   declare save?: (blob: Blob) => void
 
   static override styles = [
@@ -134,7 +136,7 @@ export class MusicAudioPrint extends LitElement {
       section { padding:10px 12px; color:#e1edf1; background:linear-gradient(155deg,#263741,#121d24);
         font:600 12px/1.4 system-ui,sans-serif; border-top:1px solid #53636c }
       p { color:#bfd1da; margin:6px 0 12px; font-weight:400; overflow-wrap:anywhere }
-      footer button { width:auto }
+      footer button { width:auto; background:#16262d; color:#e8f5f7; border-color:#536c78 }
       button:disabled { opacity:.55 }
       header,footer { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px }
       header { justify-content:space-between; margin-bottom:8px }
@@ -196,6 +198,7 @@ export class MusicAudioPrint extends LitElement {
     this.listening = new AbortController()
     const { signal } = this.listening
     const { project } = this.transport
+    this.transport.addEventListener('change', () => this.requestUpdate(), { signal })
     project.addEventListener('change', this.refresh, { signal })
     project.addEventListener('audio-name', this.refresh, { signal })
     project.clips.events.addEventListener('clips-change', this.refresh, { signal })
@@ -205,6 +208,31 @@ export class MusicAudioPrint extends LitElement {
   private readonly refresh = () => {
     this.message = ''
     this.warning = false
+    this.requestUpdate()
+  }
+
+  private hasPrint(slot: 0 | 1) {
+    const { transport, clips } = this
+    // A printed take occupies the strip but is excluded from live playback.
+    return !!(
+      this.clearPrint &&
+      clips &&
+      clips.deck === transport.project.clips &&
+      clips.tracks[slot].loaded &&
+      !clips.deck.clipBuffer(slot)
+    )
+  }
+
+  private clearBlocked(slot: 0 | 1) {
+    const { transport, clips } = this
+    return !!this.job || transport.playing || transport.starting || !!clips?.playing || !!clips?.tracks[slot].busy
+  }
+
+  private clear(slot: 0 | 1) {
+    if (!this.isConnected || !this.hasPrint(slot) || this.clearBlocked(slot)) return
+    const cleared = this.clearPrint?.(slot)
+    this.warning = !cleared
+    this.message = 'Track ' + (slot + 1) + (cleared ? ' cleared.' : ' could not be cleared.')
     this.requestUpdate()
   }
 
@@ -225,13 +253,13 @@ export class MusicAudioPrint extends LitElement {
     try {
       const checkSlot = () => {
         if (slot === undefined) return
-        if (!clips || clips.deck !== project.clips) throw Error('Clips belongs to another project.')
+        if (!clips || clips.deck !== project.clips) throw Error('The print deck belongs to another project.')
         if (clips.tracks[slot].busy) throw Error('Audio is still loading. Try again when it finishes.')
         if (clips.tracks[slot].loaded || project.clips.clipBuffer(slot))
           throw Error('Track ' + (slot + 1) + ' is occupied. Choose an empty track or WAV file.')
         // Clip changes re-cue a running transport, including armed MIDI outputs.
-        if (transport.playing || transport.starting || clips.playing)
-          throw Error('Pause playback to print a clip, or choose WAV file.')
+        if (transport.playing || transport.starting || clips.playing || clips.deck.playbackContext())
+          throw Error('Pause playback to print a track, or choose WAV file.')
       }
       checkSlot()
       const buffer = await renderTap(project, from)
@@ -242,7 +270,7 @@ export class MusicAudioPrint extends LitElement {
       checkSlot()
       if (slot !== undefined && clips) {
         clips.tracks[slot].print(name, buffer)
-        this.message = name + ' · Track ' + (slot + 1) + ' ready for audition in Clips.'
+        this.message = name + ' · Printed to Track ' + (slot + 1) + '.'
       } else {
         const { blob, clipped } = wave(buffer, 0)
         if (save) save(blob)
@@ -326,7 +354,7 @@ export class MusicAudioPrint extends LitElement {
           this.clips
             ? indexedSelect(
                 { label: 'Print to' },
-                ['Clips · Track 1', 'Clips · Track 2', 'WAV file'],
+                ['Track 1', 'Track 2', 'WAV file'],
                 this.target,
                 n => {
                   this.target = n
@@ -337,11 +365,19 @@ export class MusicAudioPrint extends LitElement {
         }</label>
         <button type="button" aria-label=${file ? 'Export pattern WAV' : 'Print pattern to Track ' + (this.target + 1)} @click=${this.print}>${busy ? 'Rendering…' : file ? 'Export pattern WAV' : 'Print pattern'}</button>
       </fieldset>
-      <footer role="status" ?data-error=${this.warning}>${
-        busy
-          ? 'Rendering one pattern…'
-          : this.message || detail + (file ? ' · Stereo 16-bit PCM' : ' · Clip preview only')
-      }</footer>
+      <footer ?data-error=${this.warning}>
+        <span role="status">${
+          busy
+            ? 'Rendering one pattern…'
+            : this.message || detail + (file ? ' · Stereo 16-bit PCM' : ' · Internal take')
+        }</span>
+        ${([0, 1] as const).map(slot =>
+          this.hasPrint(slot)
+            ? html`<button type="button" ?disabled=${this.clearBlocked(slot)}
+                @click=${() => this.clear(slot)}>Clear Track ${slot + 1}</button>`
+            : null,
+        )}
+      </footer>
     </section>`
   }
 }

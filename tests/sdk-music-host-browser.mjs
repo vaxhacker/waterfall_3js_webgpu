@@ -26,8 +26,9 @@ async function activationChecks(page) {
 }
 
 async function moveEmbeddedWindow(page, desk) {
-  const panel = desk.locator('#desktop-eq')
-  const handle = desk.getByRole('group', { name: 'Move Equalizer', exact: true })
+  // Song Files leaves room to drag and resize the desk at this width.
+  const panel = desk.locator('#desktop-documents')
+  const handle = desk.getByRole('group', { name: 'Move Song Files', exact: true })
   const room = await desk.boundingBox()
   const docked = await panel.boundingBox()
   const near = (value, target, label) =>
@@ -144,42 +145,44 @@ export async function hostChecks(page) {
         page: window.waterfallMusic === original && original.desktop.active === 'steps',
         idle: [a, b].every(h => !h.desktop.active && !h.transport.playing && !h.project.audio.enabled),
         separate: a.project !== b.project && a.mixer.deck !== b.mixer.deck && a.controls.devices !== b.controls.devices,
-        slots: [a,b].every(h => h.shell.querySelectorAll('[slot]').length === 3),
-        ids: local(a) !== local(b) && !!local(a).getElementById('position') && !!local(b).getElementById('position') &&
-          local(a).getElementById('position') !== local(b).getElementById('position'),
-        apps: new Set(apps).size === apps.length && ['clips','mixer','steps','midi','bindings','wf33'].every(id => apps.includes(id)),
+        privateDeck: [a,b].every(h => h.mixer.deck === h.project.clips &&
+          !local(h).querySelector('[slot=mixer],[slot=eq],[slot=history],#position')),
+        roots: local(a) !== local(b),
+        apps: new Set(apps).size === apps.length &&
+          ['mixer','steps','midi','bindings','wf33','documents','notes'].every(id => apps.includes(id)) &&
+          !['clips','eq','history'].some(id => apps.includes(id)),
+        constellation: apps.filter(id => id.startsWith('constellation-')).length === 66,
+        generators: apps.filter(id => id.startsWith('generate-')).length === 32,
       }
     }, rig)
     for (const [name, value] of Object.entries(startup)) assert.ok(value, name)
 
     await page.evaluate(async ({a,b}) => {
-      await a.desktop.open('clips')
-      b.controls.invoke('@track2.eq')
+      await a.desktop.open('notes')
+      b.controls.invoke('@open.documents')
       await b.shell.updateComplete
     }, rig)
-    await button(left, 'Track 1 Mute').click()
-    await button(right, 'Track 2 Bypass').click()
+    await left.locator('#desktop-notes').waitFor()
+    await right.locator('#desktop-documents').waitFor()
     const values = await page.evaluate(({a,b,original}) => {
       a.sequence.clock(300, 2)
+      a.controls.invoke('@midi1.mute')
       a.controls.set('@midi16.volume', 39)
-      b.controls.set('@track1.level', 64)
+      b.controls.set('@midi1.volume', 64)
       return [a,b,original].map(h => [
-        h.mixer.tracks[0].state.muted, h.mixer.tracks[0].state.level,
-        h.mixer.tracks[1].state.eq.audioEqBypass, h.mixer.selectedTrack, h.sequence.channel(16).volume,
+        h.sequence.channel(1).mute, h.sequence.channel(1).volume, h.sequence.channel(16).volume,
       ])
     }, rig)
-    assert.deepEqual(values.map(v => v.slice(0,2)), [[true,40],[false,64],[false,40]])
-    assert.equal(values[0][2], values[2][2])
-    assert.notEqual(values[0][2], values[1][2])
-    assert.deepEqual(values.map(v => v[3]), [0,1,0])
-    assert.equal(values[0][4], 39)
-    assert.equal(values[1][4], values[2][4])
-    assert.notEqual(values[1][4], 39)
+    assert.deepEqual(values.map(v => v.slice(0,2)), [[true,100],[false,64],[false,100]])
+    assert.equal(values[0][2], 39)
+    assert.equal(values[1][2], values[2][2])
+    assert.notEqual(values[1][2], 39)
 
     // Only the desk with MIDI Mixer open may render a transport.
     for (const root of [left, right]) {
       const parent = await root.boundingBox()
       assert.equal(await root.locator('music-toolbar').count(), 0)
+      assert.equal(await root.locator('#desktop-clips,#desktop-eq,#desktop-history,.desk').count(), 0)
       for (const selector of ['nav', 'desktop-window']) {
         const box = await root.locator(selector).first().boundingBox()
         assert.ok(box && box.width > 0 && box.height > 0, selector)
@@ -188,7 +191,6 @@ export async function hostChecks(page) {
         assert.ok(box.y + box.height <= parent.y + parent.height + 1, selector)
       }
     }
-    assert.equal(await left.locator('.desk').evaluate(el => getComputedStyle(el).display), 'grid')
     await moveEmbeddedWindow(page, right)
     await button(left, 'Apps').click()
     const search = left.getByRole('combobox', { name: 'Find an app' })
@@ -203,16 +205,22 @@ export async function hostChecks(page) {
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>
-      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['clips','eq','steps'])
+      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','documents','steps'])
 
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('eq'), rig))
+    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('documents'), rig))
 
-    await page.evaluate(({a}) => {
-      a.mixer.tracks[0].print('Local preview', new AudioBuffer({numberOfChannels: 1, sampleRate: 48000, length: 2400}))
+    const printed = await page.evaluate(async ({a,b,original}) => {
+      a.mixer.tracks[0].print('Local print', new AudioBuffer({numberOfChannels: 1, sampleRate: 48000, length: 2400}))
+      await a.desktop.open('mixer')
+      return [a,b,original].map(h => [h.mixer.tracks[0].loaded, !!h.project.clips.clipBuffer(0)])
     }, rig)
-    await left.locator('[slot=mixer] #export').click()
+    assert.deepEqual(printed, [[true,false],[false,false],[false,false]])
+    await left.locator('sound-mixer .print summary').click()
+    const panel = left.locator('music-audio-print')
+    await panel.getByLabel('Print to', { exact: true }).selectOption({ label: 'WAV file' })
+    await button(panel, 'Export pattern WAV').click()
     await page.waitForFunction(({saved}) => saved[0]?.size > 44, rig)
     assert.equal(await page.evaluate(({saved}) => saved[0].type, rig), 'audio/wav')
 
@@ -235,7 +243,7 @@ export async function hostChecks(page) {
       await b.desktop.open('midi')
       return a.closed && !a.shell.isConnected && !a.transport.playing && releases === 1 &&
         saved.length === 1 && left.childNodes.length === 1 && left.firstChild === keep &&
-        b.shell.isConnected && b.desktop.active === 'midi' && b.mixer.tracks[0].state.level === 64
+        b.shell.isConnected && b.desktop.active === 'midi' && b.sequence.channel(1).volume === 64
     }, rig)
     assert.ok(stopped)
 
@@ -256,7 +264,7 @@ export async function hostChecks(page) {
       if (!rejected || left.childNodes.length !== 1) return false
       const next = original.mount(left, { initialApp: 'midi' })
       await next.shell.updateComplete
-      if (next.desktop.active !== 'midi' || next.mixer.tracks[0].state.muted) return false
+      if (next.desktop.active !== 'midi' || next.sequence.channel(1).mute || next.mixer.tracks[0].loaded) return false
       next.close()
       original.mount(left).close()
       await Promise.resolve()

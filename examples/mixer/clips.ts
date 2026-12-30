@@ -359,6 +359,13 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       get loaded() {
         return !!audio
       },
+      /** Clear an internal print without touching an imported clip or the other strip. */
+      clearPrint() {
+        if (closed || loading || !printed || !audio || deck.playbackContext()) return false
+        remove()
+        printed = false
+        return true
+      },
       print(name: string, buffer: AudioBuffer) {
         if (closed) throw Error('Clip desk is closed')
         // A sequencer bounce can replace its own take, never a user's imported file.

@@ -14,7 +14,7 @@ import { mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
 import type { FeedbackFrame } from '@waterfallsim/studio/controls/controllers/scene-output'
 import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 import { ControllerTake, SenseEffects } from '@waterfallsim/studio/controls/sense-effects'
-import { editProfile, bindingFields, batchLimit, defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
+import { editProfile, bindingFields, batchLimit, defaultDeadZone, defaultProfile, replaceRetired, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
 export { keySource, sourceLabel } from '@waterfallsim/sdk/input/names'
 
 const storageKey = 'waterfallsim.bindings.v2'
@@ -74,6 +74,8 @@ export interface ControllerHost extends ControllerTargets {
   namespace: string
   defaults: Routes
   presets: readonly Factory[]
+  /** Previously published controls that this host intentionally removed. */
+  retired?(id: string): boolean
   motionHint?: string
   motion?(input: SenseInput, sense: SenseOptions, offsets: Map<HostKey, number>): void
   feedback?(sense: SenseOptions): FeedbackFrame
@@ -347,6 +349,21 @@ export class Devices extends Router {
     const key = this.shortcut(action)
     return key ? ` · ${key} ${effect}` : ''
   }
+
+  private updateSaved(host: ControllerHost, routes: unknown, book?: Partial<ReturnType<PadBook['toJSON']>>) {
+    // A smaller catalog can lack active bindings from a more capable host.
+    // Leave them for normal validation so save() protects the original file.
+    const retired = (id: string) => !Object.hasOwn(host.commands, id) && !Object.hasOwn(host.dials, id) && host.retired!(id)
+    const update = (links: unknown, label?: Pick<Program, 'title' | 'tip' | 'edited'>, named = false) => {
+      const preset = host.presets.find(p => p.title === label?.title) ?? host.presets[0]!
+      if (!replaceRetired(links, retired, { ...host.defaults, ...preset.routes })) return
+      if (label && !named && !label.edited) Object.assign(label, { title: preset.title, tip: preset.tip })
+    }
+    update(routes, book?.base)
+    for (const [, program] of book?.slots ?? []) update(program.routes, program)
+    for (const program of book?.saved ?? []) update(program.routes, program, true)
+  }
+
   restore() {
     let stored: ReturnType<typeof storedProfile>
     try {
@@ -360,6 +377,7 @@ export class Devices extends Router {
     this.baseline = stored
     try {
       const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense, controllers, midi } = JSON.parse(raw)
+      if (this.host?.retired) this.updateSaved(this.host, routes, controllers)
       const book = PadBook.read(controllers, this.host)
       const valid = readRoutes(routes, legacy, this.host)
       if (!valid) throw Error('Invalid bindings')

@@ -1,3 +1,4 @@
+import { wireModel } from './music-devices/wire-model.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolve } from 'node:path'
@@ -21,7 +22,7 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
   const wireFiles = Object.keys(result.metafile.inputs)
-  assert.ok(wireFiles.every(path => path === '<stdin>' || /^examples\/mixer\/waterfallmusic\/(?:sequence|routing|midi-effects|(?:generators|devices)\/[a-z0-9-]+)\.ts$/.test(path)),
+  assert.ok(wireFiles.every(path => path === '<stdin>' || wireModel(path)),
     'A wire consumer must not import Lit, the desktop or Web Audio: ' + wireFiles.join(', '))
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
   assert.deepEqual(notes(new StepSequence()),[])

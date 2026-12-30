@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { Script } from 'node:vm'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
+import { policy } from '../build/sdk-check.mjs'
+
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const consumer = process.env.WATERFALL_MUSIC_CONSUMER
+const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('examples/mixer')
+const { outputFiles, metafile } = await build({
+  absWorkingDir: consumer ?? process.cwd(),
+  stdin: {
+    resolveDir: consumer ?? musicDir,
+    contents: `export * from '@waterfallmusic/sdk/elements'
+      export { adoptStyles, nothing, render } from 'lit'`,
+  },
+  alias: consumer ? {} : Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  platform: 'browser', format: 'iife', globalName: 'controls', bundle: true, write: false, metafile: true,
+})
+
+// Run Lit in the DOM's own realm. Other Node suites keep their usual globals.
+function fixture(t) {
+  const dom = new JSDOM('<!doctype html><main></main><aside></aside>', { runScripts: 'outside-only' })
+  const { window } = dom
+  t.after(() => window.close())
+  const { document } = window
+  const listeners = []
+  for (const host of [window, document]) {
+    const add = host.addEventListener.bind(host)
+    host.addEventListener = (type, ...args) => {
+      if (/^(key|pointer|touch|wheel|input|change|resize)/.test(type)) listeners.push(type)
+      add(type, ...args)
+    }
+  }
+  const api = new Script(outputFiles[0].text + '\ncontrols').runInContext(dom.getInternalVMContext())
+  const roots = [...document.body.children].map(host => host.attachShadow({ mode: 'open' }))
+  return { api, roots, window, listeners }
+}
+
+test('public Lit entry leaves the desktop, custom element registry and document alone', t => {
+  const pkg = manifest(musicDir)
+  assert.equal(pkg.exports['./elements'], './waterfallmusic/elements.ts')
+  assert.ok(pkg.files.includes('waterfallmusic/elements.ts'))
+  for (const path of Object.keys(metafile.inputs)) {
+    if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
+    assert.doesNotMatch(path, /\/(desktop|workstation|transport|project|scheduler|host)\.ts$/)
+  }
+  const { api, window, listeners } = fixture(t)
+  assert.ok(api.ids.includes('foreverfalls'))
+  for (const tag of ['music-guitar', ...api.ids.flatMap(id => [id + '-studio', 'music-' + id + '-studio'])])
+    assert.equal(window.customElements.get(tag), undefined, tag)
+  assert.equal(window.document.body.innerHTML, '<main></main><aside></aside>')
+  assert.equal(window.document.head.childElementCount, 0)
+  assert.deepEqual(listeners, [])
+  assert.throws(() => api.devicePanel({}, '__proto__', () => {}), /Unknown Constellation device/)
+})
+
+test('two copies of Falls Forever edit independent snapshots and show independent playheads', t => {
+  const { api, roots, window, listeners } = fixture(t)
+  const id = 'foreverfalls'
+  const initial = { [id]: api.fresh(id), millwheel: api.fresh('millwheel') }
+  const snapshots = [initial, initial]
+  const calls = [0, 0]
+  const draw = (i, tick = 0) => api.render(api.devicePanel(snapshots[i], id, next => {
+    snapshots[i] = next
+    calls[i]++
+    draw(i, tick)
+  }, { running: true, tick, tempo: 120 }), roots[i])
+  roots.forEach((root, i) => {
+    api.adoptStyles(root, [api.deviceStyles])
+    draw(i)
+  })
+  const [a, b] = roots
+  const phase = root => root.querySelector('.scope svg g[transform]').getAttribute('transform')
+  a.querySelector('.power').click()
+  assert.equal(a.querySelector('.power').getAttribute('aria-pressed'), 'true')
+  assert.equal(b.querySelector('.power').getAttribute('aria-pressed'), 'false')
+  assert.equal(phase(a), phase(b))
+  draw(0, 4.5)
+  assert.notEqual(phase(a), phase(b))
+  const rate = b.querySelector('input[aria-label="Rate"]')
+  rate.value = '0'
+  rate.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.equal(snapshots[1][id].patch.rate, 0)
+  assert.equal(snapshots[0][id].patch.rate, 3)
+  assert.equal(initial[id].patch.rate, 3)
+  assert.equal(initial[id].on, false)
+  assert.deepEqual(calls, [1, 1])
+  assert.equal(api.readRack(snapshots[1]).millwheel.source, 'Wf33')
+  const detached = a.querySelector('.power')
+  api.render(api.nothing, a)
+  detached.click()
+  b.querySelector('.power').click()
+  assert.deepEqual(calls, [1, 2])
+  assert.equal(snapshots[1][id].on, true)
+  assert.equal(snapshots[1][id].patch.rate, 0)
+  api.render(api.nothing, b)
+  assert.deepEqual(listeners, [])
+})
+
+test('empty rack input selection and guitar patch edits stay in their own roots', t => {
+  const { api, roots: [a, b], window, listeners } = fixture(t)
+  let rack = {}
+  const patch = {}
+  api.render(api.devicePanel(rack, 'millwheel', next => { rack = next }), a)
+  api.render(api.guitarFace('Amp', patch, values => Object.assign(patch, values)), b)
+  const source = a.querySelector('select[aria-label="Input strip"]')
+  source.value = 'Drums'
+  source.dispatchEvent(new window.Event('change', { bubbles: true }))
+  assert.equal(api.readRack(rack).millwheel.source, 'Drums')
+  assert.deepEqual(patch, {})
+  b.querySelector('button[aria-label="Amp"]').click()
+  assert.deepEqual(patch, { audioAmpBypass: 1 })
+  assert.deepEqual(Object.keys(rack), ['millwheel'])
+  assert.equal(window.document.querySelector('button'), null)
+  api.render(api.nothing, a)
+  api.render(api.nothing, b)
+  assert.deepEqual(listeners, [])
+})
+
+test('changing instruments in one root disconnects the old editor and keeps MIDI local', t => {
+  const { api, roots: [a], window } = fixture(t)
+  let rack = {}
+  const draw = id => api.render(api.devicePanel(rack, id, next => {
+    rack = next
+    draw(id)
+  }), a)
+  draw('foreverfalls')
+  const previous = a.querySelector('.power')
+  draw('trailglass')
+  const notes = a.querySelector('select[aria-label="Sequence input"]')
+  for (const channel of [16, 0]) {
+    notes.value = String(channel)
+    notes.dispatchEvent(new window.Event('change', { bubbles: true }))
+    previous.click()
+    assert.equal(api.readRack(rack).trailglass.channel, channel)
+    assert.equal(rack.trailglass.on, false)
+    assert.equal(rack.foreverfalls, undefined)
+  }
+  api.render(api.nothing, a)
+})

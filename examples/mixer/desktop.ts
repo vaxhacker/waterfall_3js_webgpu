@@ -37,6 +37,7 @@ export class DuetDesktop extends LitElement {
     :is(#desktop-eq, #desktop-history):not([floating]) { left: max(8px, 97% - var(--window-width)); }
     #desktop-history:not([floating]) { top: 160px; }
     :is(#desktop-bindings,#desktop-midi,#desktop-steps,#desktop-wf33):not([floating]) { left: max(8px, (100% - var(--window-width)) / 2); }
+    :host([data-music]) {color-scheme:dark}
     :host([data-music]) nav button:not(.trigger) {padding:0 8px;font-size:13px}
     :host([data-music]) nav b {font-family:var(--display,inherit);font-variant-caps:var(--caps,normal)}
     :host([data-music]) nav button[data-open] {box-shadow:inset 0 -2px var(--aqua)}
@@ -176,7 +177,7 @@ export class DuetDesktop extends LitElement {
   private windows?: Desktop
   get desktop() {
     // A scripted host can set data-music only after createElement returns.
-    // Choose the slot identity when the host installs its first apps.
+    // Choose the app set when the host first needs the desktop.
     this.windows ??= this.makeDesktop()
     return this.windows
   }
@@ -199,18 +200,17 @@ export class DuetDesktop extends LitElement {
     const desktop = new Desktop(this, () => {
       if (this.isConnected && this.hasUpdated) this.find('instrument-menu, .trigger').focus()
     })
+    if (this.hasAttribute('data-music')) return desktop
     desktop.install(
       {
-        id: this.hasAttribute('data-music') ? 'clips' : 'mixer',
-        title: this.hasAttribute('data-music') ? 'Clips' : 'Mixer',
+        id: 'mixer',
+        title: 'Mixer',
         icon: 'sound',
-        description: this.hasAttribute('data-music')
-          ? 'Mix printed takes'
-          : 'Load clips and export a stereo WAV',
+        description: 'Load clips and export a stereo WAV',
         width: 760,
         view: () => html`<slot name="mixer"></slot>`,
         closed: () => {
-          if (!this.hasAttribute('data-music')) this.dispatchEvent(new Event('pause-clips'))
+          this.dispatchEvent(new Event('pause-clips'))
         },
       },
       {

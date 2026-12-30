@@ -1,3 +1,6 @@
+import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
+import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
+import { trim as patternTrim, programs as patternPrograms } from '@waterfallmusic/sdk/constellation/faces/controls'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
@@ -11,7 +14,7 @@ import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 import {
-  generate,
+  generatorPreview,
   generatorIds,
   generators,
   generatorDefaults,
@@ -60,6 +63,15 @@ export class GeneratorPanel extends SequencePanel {
   }
   declare transport: MusicTransport
   declare model: GeneratorId
+  private preview?: {
+    sequence: StepSequence
+    version: number
+    track: number
+    model: GeneratorId
+    bar: number
+    input: Hit[]
+    notes: Hit[]
+  }
   constructor() {
     super()
     new VisibleMeter(this, 50, () => !!this.transport?.playing)
@@ -87,8 +99,28 @@ export class GeneratorPanel extends SequencePanel {
     const state = sequence.generator(track)
     const active = state.active === model
     const patch = state.patches[model] ?? generatorDefaults(spec)
-    const notes = generate({ active: model, patches: { [model]: patch } }, sequence.length)
-    const tick = active && transport.playing ? sequence.generatorPosition(transport.position) : 0
+    const position = active && transport.playing ? transport.position : 0
+    const tick = sequence.generatorPosition(position)
+    const bar = patch.stepSource ? sequence.barNumber(position) - 1 : 0
+    const version = sequence.version + sequence.performanceVersion
+    if (
+      this.preview?.sequence !== sequence ||
+      this.preview.version !== version ||
+      this.preview.track !== track ||
+      this.preview.model !== model ||
+      this.preview.bar !== bar
+    ) {
+      const source = { active: model, patches: { [model]: patch } }
+      this.preview = {
+        sequence,
+        version,
+        track,
+        model,
+        bar,
+        ...generatorPreview(sequence, track, source, bar),
+      }
+    }
+    const { notes, input } = this.preview
     const label = state.active ? generators[state.active]!.title : 'Steps'
     const change = (edits: Patch) => {
       const current = sequence.generator(track)
@@ -129,18 +161,43 @@ export class GeneratorPanel extends SequencePanel {
       })
       return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
     }
+    const muted = !sequence.enabled(track) || !sequence.track(track).velocityScale
+    const detail = roll(notes, sequence.length, active && transport.playing ? tick : -1)
+    const actions = html`<button ?disabled=${!active} aria-pressed=${active && !!state.layer}
+      @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
+      <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>`
+    const toggle = () => sequence.setGenerator(track, { ...state, active: active ? null : model })
+    if (spec.sharedFace) {
+      const art = spec.face({
+        html, svg, patch, change, tick, length: sequence.length, notes, input,
+        patternFace: faces[spec.sharedFace]!,
+      })
+      return html`<style>${patternTrim.cssText}</style>${instrumentSurface({
+        spec,
+        dials: spec.dials,
+        patch,
+        change,
+        on: active,
+        toggle,
+        art,
+        alert: active && muted ? 'Muted' : '',
+        inlet: html`<span>MIDI ${sequence.channelLabel(channel)}</span>`,
+        programs: patternPrograms(spec, patch, change),
+        performance: html`<div class="switches track">${detail}${actions}</div>`,
+      })}`
+    }
     return html`<article style=${'--accent:' + spec.accent}>
       <div class="generator-strip">
         <span>MIDI ${sequence.channelLabel(channel)}</span>
         <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
-          @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
+          @click=${toggle}>
           ${active ? 'On' : 'Enable'}</button>
       </div>
       <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
         !active
           ? 'Preview · ' + label
-          : !sequence.enabled(track) || !sequence.track(track).velocityScale
+          : muted
             ? 'Muted'
             : transport.playing
               ? 'Playing'
@@ -148,13 +205,10 @@ export class GeneratorPanel extends SequencePanel {
       } · ${sequence.tempo} BPM
         <span>${notes.length} notes / ${sequence.length} steps</span>
       </div>
-      ${roll(notes, sequence.length, active && transport.playing ? tick : -1)}
+      ${detail}
       <div class="parameters">${parameters(spec.dials, patch, change)}</div>
       ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
-      <div class="switches">
-        <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
-        <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>
-      </div>
+      <div class="switches">${actions}</div>
     </article>`
   }
 }

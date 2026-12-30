@@ -1,4 +1,7 @@
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
 import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
@@ -78,8 +81,9 @@ export function createWorkstation(
   project = new MusicProject(clips.deck),
   pictures: DesktopPictures = {},
   attachControllers = true,
+  clearPrint?: (slot: 0 | 1) => boolean,
 ) {
-  if (project.clips !== clips.deck) throw Error('Mount Clips with the project clip deck')
+  if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain, scene } = project
   const mapping = new ClickMapping(
     shell,
@@ -126,10 +130,6 @@ export function createWorkstation(
     return receiver.render(project.clips.clipBuffer(1))
   }
   const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
-  const previewClips = () => {
-    if (clips.playing) clips.stop()
-    else if (!transport.playing && !transport.starting) clips.togglePlayback()
-  }
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
@@ -192,6 +192,12 @@ export function createWorkstation(
     .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
     .readTime=${project.readTime}></instrument-view>`
   }
+  const readTick = () => sequence.generatorPosition(transport.position)
+  const editRack = (event: CustomEvent<{ constellation: Rack }>) => {
+    // Rack edits belong to the song, outside the Studio settings listener.
+    event.stopPropagation()
+    project.setConstellation(event.detail.constellation)
+  }
   desktop.install(
     samplerApp(project.sampler, sequence, sampleWF33),
     midiEffectsApp(sequence),
@@ -206,12 +212,6 @@ export function createWorkstation(
       view: () =>
         html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
           <music-toolbar slot="transport" .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
-          ${
-            clips.ready
-              ? html`<button slot="audition" ?disabled=${transport.playing || transport.starting}
-            @click=${previewClips}>${clips.playing ? 'Stop clip preview' : 'Preview clips'}</button>`
-              : null
-          }
         </midi-channel-mixer>`,
     },
     {
@@ -253,7 +253,7 @@ export function createWorkstation(
         return html`<sound-mixer ${ref(sound)} externalTransport .audioStrips=${strips} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
-          <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .save=${save}></music-audio-print>
+          <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .clearPrint=${clearPrint} .save=${save}></music-audio-print>
         </sound-mixer>`
       },
     },
@@ -265,6 +265,22 @@ export function createWorkstation(
       view: () =>
         html`<side-chain ${ref(input)} .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
     },
+    ...constellationIds.map((id): DesktopApp => {
+      const device = devices[id]!
+      return {
+        id: 'constellation-' + id,
+        title: device.title,
+        description: device.kind + ' · ' + device.help,
+        icon: device.kind === 'instrument' ? 'sound' : 'sliders',
+        width: 890,
+        view: () => html`<div @tune=${editRack}>${devicePanel(id, {
+          settings: { ...project.settings, constellation: project.constellation },
+          editor: true,
+          running: transport.playing,
+          readTick,
+        })}</div>`,
+      }
+    }),
   )
   const appearance = installAppearance(shell, pictures, attachControllers)
   const { wallpaper } = appearance

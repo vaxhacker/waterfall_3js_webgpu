@@ -1,3 +1,4 @@
+import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
@@ -67,7 +68,15 @@ export function renderDevices(
     const part = sequence.channel(channel)
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
-    const processors = chain.order.filter(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
+    // A completely dry insert must not force a new loop join or sum the dry buses.
+    const processors = chain.order.filter(
+      id => {
+        const patch = chain.patches?.[id]
+        if (chain.bypassed.includes(id) || !deviceBank.get(id)?.render) return false
+        if (id === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
+        return !guitarBypassed(id, patch)
+      },
+    )
     if (!processors.length) continue
     const score = sequence.score(channel)
     const gain = (part.expression * part.volume) / (127 * 127)

@@ -6,7 +6,6 @@ import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import { divisions, target } from '@waterfallsim/studio/scene/px24'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Desktop } from '@waterfallsim/studio/ui/desktop'
-import { clipCommands } from '@waterfallmusic/sdk/clip-automation'
 import { musicParameters, type MusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { midiEffectFields } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -65,7 +64,7 @@ function controllerCommands(controls: MusicControllers): AppCommand[] {
       action: pick(['set', 'remove', 'clear', 'move', 'gamepads']),
       source,
       to: source,
-      target: { ...text, description: 'Command ID or signed dial ID such as +@track1.level.' },
+      target: { ...text, description: 'Command ID or signed dial ID such as +@midi1.volume.' },
       amount: integer(0, 100),
       shape: pick(shapes),
       mode: pick(['Adjust', 'Absolute', 'Hold']),
@@ -95,7 +94,7 @@ function controllerCommands(controls: MusicControllers): AppCommand[] {
     command(
       'set_dial',
       'Set a music control',
-      'Use an exact ID and step from find_dials. A Studio control, clip or MIDI fader uses the same controller dispatcher.',
+      'Use an exact ID and step from find_dials. A Studio control or MIDI fader uses the same controller dispatcher.',
       { id: text, value: { type: 'number' } },
       ['id', 'value'],
       args => {
@@ -164,7 +163,7 @@ export function musicCommands(
   project: MusicProject,
   transport: MusicTransport,
   controls: MusicControllers,
-  mixer: MusicMixer,
+  _mixer: MusicMixer,
   desktop: Desktop,
   launch: (id: string) => unknown,
 ): AppCommand[] {
@@ -525,7 +524,6 @@ export function musicCommands(
       { script: false },
     ),
     ...controllerCommands(controls),
-    ...clipCommands(mixer).filter(cmd => !['clip_playback', 'cue_clip'].includes(cmd.name)),
   ]
 }
 

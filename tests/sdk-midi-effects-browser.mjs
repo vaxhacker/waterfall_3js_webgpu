@@ -437,7 +437,7 @@ export async function networkChecks(page) {
   await close('midi')
   const ids = await page.evaluate(() => window.waterfallMusic.desktop.apps
     .filter(app => app.id.startsWith('generate-')).map(app => app.id))
-  assert.equal(ids.length,16)
+  assert.equal(ids.length,32)
   assert.ok(ids.includes('generate-millrace'))
   for (const id of ids) {
     await open(id)

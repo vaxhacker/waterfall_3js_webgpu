@@ -1,0 +1,570 @@
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+
+export const reels = [1, 2, 3] as const
+export const controls = [
+  { key: 'length', label: 'Length', min: 1, max: 74, unit: ' steps', values: [4, 8, 12] },
+  { key: 'offset', label: 'Offset', min: -74, max: 74, unit: ' steps', values: [1, 0, -2] },
+  { key: 'delay', label: 'Delay', min: 0, max: 1000, unit: ' ms', values: [12, 60, 108] },
+  { key: 'speed', label: 'Speed', min: 1, max: 1000, unit: '%', values: [100, 75, 150] },
+  { key: 'start', label: 'Start', min: 0, max: 2000, unit: ' ms', values: [0, 28, 70] },
+  { key: 'pan', label: 'Pan', min: 0, max: 127, unit: '', values: [22, 64, 108] },
+  { key: 'level', label: 'Volume', min: 0, max: 127, unit: '', values: [105, 90, 82] },
+] as const
+export const globalControls = [
+  { key: 'limit', label: 'Tape cap', min: 1, max: 20000, unit: ' ms', value: 4000 },
+  { key: 'dry', label: 'Original', min: 0, max: 100, unit: '%', value: 0 },
+  { key: 'wet', label: 'Treated', min: 0, max: 100, unit: '%', value: 90 },
+] as const
+const dials: Dial[] = [
+  { key: 'clock', label: 'Launch grid', min: 0, max: 2, step: 1, value: 0,
+    choices: ['Host · 1/16', 'Double · 1/32', 'Free tape'] },
+  { key: 'edit', label: 'Selected reel', min: 1, max: 3, step: 1, value: 2, hidden: true },
+  { key: 'slot', label: 'Tape set', min: 0, max: 99, step: 1, value: 0, hidden: true },
+  ...globalControls.map(d => ({ ...d, step: 1, hidden: true })),
+  ...reels.flatMap(i => [
+    { key: 'record' + i, label: 'Record ' + i, min: 0, max: 2, step: 1, value: 1, hidden: true },
+    { key: 'reverse' + i, label: 'Reverse ' + i, min: 0, max: 1, step: 1, value: +(i === 2), hidden: true },
+    ...controls.map(({ key, label, values, ...range }) => ({
+      ...range, key: key + i, label: label + ' ' + i, step: 1, value: values[i - 1]!, hidden: true,
+    })),
+  ]),
+]
+const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
+
+export interface Take {
+  left: Float32Array
+  right: Float32Array
+  rate: number
+}
+
+type Reading = { recording: boolean; seconds: number; head: number }
+type Command =
+  | { type: 'pulse'; frame: Frame }
+  | { type: 'patch'; patch: Patch; seconds: number }
+  | { type: 'restore'; takes: (Take | null)[] }
+
+/** Self-contained for the worklet. Each reel has a playing take and a
+ * separate punch buffer. A boundary exchanges them in constant time.
+ * Free tape runs its grid from punch-in and leaves held takes unquantized. */
+export function threeWeirs(rate: number) {
+  const mod = (n: number, size: number) => n - Math.floor(n / size) * size
+  const samples = (ms: number) => Math.round(ms * rate / 1000)
+  const smooth = 1 - Math.exp(-1 / (0.003 * rate))
+  const splice = 1 - Math.exp(-1 / (0.0009 * rate))
+  const queue: Frame[] = []
+  let stepFrames = 1, mode = 0, limit = 1, dry = 0, wet = 0, next = 0, step = 0
+  let extra = Infinity, extraStep = 0, started = false, host = false
+  let wetTarget = 0, dryTarget = 0
+
+  function reel(index: number) {
+    const tape = (size = 0) => ({ left: new Float32Array(size), right: new Float32Array(size) })
+    let current = tape(), punch = tape()
+    // Grow in whole seconds on capacity edits, never in the sample loop.
+    function reserve(frames: number) {
+      if (frames <= current.left.length) return
+      const size = rate * Math.ceil(frames / rate)
+      function grow(t: typeof current) {
+        const next = tape(size)
+        next.left.set(t.left)
+        next.right.set(t.right)
+        return next
+      }
+      current = grow(current)
+      punch = grow(punch)
+    }
+    const delayL = new Float32Array(rate + 1), delayR = new Float32Array(rate + 1)
+    let write = 0, delay = 0, oldDelay = 0, blend = 1
+    let length = 1, offset = 0, start = 0, speed = 1, arm = 0, locked = false
+    let volume = 0, pan = 0, gain = 0, balance = 0
+    let count = 0, recorded = 0, head = 0, original = 0, free = 0
+    let left = 0, right = 0, joinL = 0, joinR = 0, join = true
+    let clipRate = rate, freeStep = 0
+    function rewind() {
+      if (!count) return
+      const position = start * clipRate / rate
+      head = mod(speed < 0 ? count - 1 - position : position, count)
+      original = 0
+      join = true
+    }
+    function launch() {
+      if (recorded) {
+        const previous = current
+        current = punch
+        punch = previous
+        count = recorded
+        recorded = 0
+        clipRate = rate
+      }
+      rewind()
+    }
+    function set(p: Patch) {
+      const value = (field: string) => p[field + index]!
+      reserve(limit)
+      recorded = Math.min(recorded, limit)
+      length = value('length')
+      offset = value('offset')
+      const from = samples(value('start'))
+      if (from !== start) {
+        start = from
+        if (mode === 2) rewind()
+      }
+      const nextSpeed = (value('reverse') ? -1 : 1) * value('speed') / 100
+      if (nextSpeed * speed < 0) join = true
+      speed = nextSpeed
+      volume = value('level') / 127
+      const position = value('pan') - 64
+      pan = position / (position < 0 ? 64 : 63)
+      const frames = samples(value('delay'))
+      if (frames !== delay) {
+        oldDelay = delay
+        delay = frames
+        blend = 0
+      }
+      // Both nonzero arm values start recording. Changing between them
+      // punches back in after a set recall without first erasing the take.
+      if (arm !== value('record')) {
+        arm = value('record')
+        locked = false
+        if (arm) free = freeStep = 0
+        else if (recorded) launch()
+      }
+    }
+    function restore(take: Take) {
+      recorded = 0
+      locked = true
+      clipRate = take.rate
+      count = Math.min(take.left.length, take.right.length, rate * 20)
+      reserve(count)
+      current.left.set(take.left.subarray(0, count))
+      current.right.set(take.right.subarray(0, count))
+      rewind()
+    }
+    function trigger(unit: number) {
+      if ((unit - offset) % length === 0) launch()
+    }
+    function run(inputL: number, inputR: number) {
+      if (arm && !locked) {
+        if (mode === 2) {
+          if (free >= stepFrames) {
+            free -= stepFrames
+            freeStep++
+            trigger(freeStep)
+          }
+          free++
+        }
+        if (recorded >= limit) launch()
+        punch.left[recorded] = inputL
+        punch.right[recorded++] = inputR
+      }
+      let a = 0, b = 0
+      if (count) {
+        const i = Math.floor(head), j = i + 1 === count ? 0 : i + 1, f = head - i
+        const u = Math.floor(original), v = u + 1 === count ? 0 : u + 1, g = original - u
+        const l = current.left, r = current.right
+        // The parallel bus carries recorded material only, including
+        // the unity-speed reference take. The source strip owns live dry.
+        a = wet * (l[i]! + f * (l[j]! - l[i]!)) + dry * (l[u]! + g * (l[v]! - l[u]!))
+        b = wet * (r[i]! + f * (r[j]! - r[i]!)) + dry * (r[u]! + g * (r[v]! - r[u]!))
+        if (join) {
+          joinL = left - a
+          joinR = right - b
+          join = false
+        }
+        joinL *= 1 - splice
+        joinR *= 1 - splice
+        a += joinL
+        b += joinR
+        left = a
+        right = b
+        head += speed * clipRate / rate
+        original += clipRate / rate
+        if (head < 0 || head >= count) {
+          head = mod(head, count)
+          join = true
+        }
+        if (original >= count) {
+          original = mod(original, count)
+          if (dry) join = true
+        }
+      }
+      delayL[write] = a
+      delayR[write] = b
+      const pos = (write + delayL.length - delay) % delayL.length
+      a = delayL[pos]!
+      b = delayR[pos]!
+      if (blend < 1) {
+        const old = (write + delayL.length - oldDelay) % delayL.length
+        a += (1 - blend) * (delayL[old]! - a)
+        b += (1 - blend) * (delayR[old]! - b)
+        blend = Math.min(1, blend + 120 / rate)
+      }
+      write = (write + 1) % delayL.length
+      gain += (volume - gain) * smooth
+      balance += (pan - balance) * smooth
+      // Fold the far side toward the near side as the pan leaves centre.
+      busL += (balance < 0 ? a - balance * b : (1 - balance) * a) * gain
+      busR += (balance > 0 ? b + balance * a : (1 + balance) * b) * gain
+    }
+    return {
+      run, trigger, set, restore,
+      read: (): Reading => ({
+        recording: !!arm && !locked, seconds: count / clipRate, head: count ? head / count : 0,
+      }),
+      save: () => {
+        const side = count ? current : punch
+        return { left: side.left.slice(0, count || recorded), right: side.right.slice(0, count || recorded),
+          rate: count ? clipRate : rate }
+      },
+    }
+  }
+  let busL = 0, busR = 0
+  const decks = [reel(1), reel(2), reel(3)]
+  function send(message: Command) {
+    if (message.type === 'pulse') {
+      if (queue.length === 0) {
+        next = Math.round(message.frame.time * rate)
+        step = message.frame.step
+      }
+      queue.push(message.frame)
+      host = true
+    } else if (message.type === 'restore') {
+      decks.forEach((d, i) => {
+        const take = message.takes[i]
+        if (take) d.restore(take)
+      })
+    } else {
+      const p = message.patch
+      mode = p.clock!
+      limit = Math.max(1, samples(p.limit!))
+      dryTarget = p.dry! / 100
+      wetTarget = p.wet! / 100
+      stepFrames = Math.max(1, message.seconds * rate)
+      for (const deck of decks) deck.set(p)
+    }
+  }
+  function clock(frame: number) {
+    // Once transport pulses arrive, never predict a straight step over
+    // a late swung one. Plain offline bus renders may omit pulse entirely.
+    if (!host && !started) next = frame
+    if (frame >= next) {
+      const pulse = queue.shift()
+      if (pulse) stepFrames = Math.max(1, pulse.seconds * rate)
+      started = true
+      const following = queue[0]
+      const due = following ? Math.round(following.time * rate) : next + stepFrames
+      if (mode !== 2) {
+        const unit = mode === 1 ? step * 2 : step
+        for (const deck of decks) deck.trigger(unit)
+        extra = mode === 1 ? Math.round((next + due) / 2) : Infinity
+        extraStep = unit + 1
+      }
+      next = host && !following ? Infinity : due
+      step = following?.step ?? step + 1
+    }
+    if (frame >= extra) {
+      if (mode === 1) for (const deck of decks) deck.trigger(extraStep)
+      extra = Infinity
+    }
+  }
+  function render(first: number, l: Float32Array | undefined, r: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array) {
+    for (let k = 0; k < outL.length; k++) {
+      clock(first + k)
+      dry += (dryTarget - dry) * smooth
+      wet += (wetTarget - wet) * smooth
+      busL = busR = 0
+      const a = l?.[k] ?? 0, b = r?.[k] ?? a
+      for (const deck of decks) deck.run(a, b)
+      outL[k] = Math.tanh(busL * 0.4)
+      outR[k] = Math.tanh(busR * 0.4)
+    }
+  }
+  return { send, render, read: () => decks.map(d => d.read()), save: () => decks.map(d => d.save()) }
+}
+
+/** Three local PCM pairs are committed together. Use a separate store so
+ * earlier sets are preserved without opening or importing audio files. */
+export function restoreTake(take: Take, rate: number): Take {
+  const { left, right, rate: from } = take
+  if (!(left instanceof Float32Array) || !(right instanceof Float32Array) ||
+    !Number.isInteger(from) || from < 8000 || from > 384000 || !Number.isInteger(rate) ||
+    rate < 8000 || rate > 384000 || !left.length || left.length > 20 * from ||
+    left.length !== right.length || !left.every(Number.isFinite) || !right.every(Number.isFinite))
+    throw Error('Invalid reel')
+  if (rate === from) return take
+  const length = Math.max(1, Math.round(left.length * rate / from))
+  const convert = (data: Float32Array) => Float32Array.from({ length }, (_, i) => {
+    const pos = i * from / rate
+    const k = Math.floor(pos)
+    return data[k]! + (data[Math.min(k + 1, data.length - 1)]! - data[k]!) * (pos - k)
+  })
+  return { rate, left: convert(left), right: convert(right) }
+}
+
+function library(slot: number, files?: Take[], replace = false) {
+  return new Promise<Take[] | undefined>((resolve, reject) => {
+    if (!Number.isInteger(slot) || slot < 1 || slot > 99) throw Error('Invalid set')
+    const request = indexedDB.open('waterfallsim.threeweirs.pcm', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('sets')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction('sets', files ? 'readwrite' : 'readonly')
+      const store = tx.objectStore('sets')
+      const read = files ? undefined : store.get(slot)
+      if (files) {
+        if (replace) store.put(files, slot)
+        else store.add(files, slot)
+      }
+      tx.oncomplete = () => resolve(read?.result as Take[] | undefined)
+      tx.onabort = () => reject(tx.error)
+      db.close()
+    }
+  })
+}
+
+declare const sampleRate: number, currentFrame: number
+declare class AudioWorkletProcessor { readonly port: MessagePort }
+declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void
+
+type Instruction = Command | { type: 'save'; ticket: number } | 'close'
+function register(make: typeof threeWeirs) {
+  class Reels extends AudioWorkletProcessor {
+    private readonly engine = make(sampleRate)
+    private closed = false
+    private report = 0
+    constructor() {
+      super()
+      this.port.onmessage = ({ data }: MessageEvent<Instruction>) => {
+        if (data === 'close') this.closed = true
+        else if (data.type === 'save') {
+          const takes = this.engine.save()
+          this.port.postMessage({ ticket: data.ticket, takes }, takes.flatMap(t => [t.left.buffer, t.right.buffer]))
+        } else this.engine.send(data)
+      }
+    }
+    process(input: Float32Array[][], output: Float32Array[][]) {
+      if (this.closed) return false
+      this.engine.render(currentFrame, input[0]?.[0], input[0]?.[1], output[0]![0]!, output[0]![1]!)
+      if (currentFrame >= this.report) {
+        this.port.postMessage({ readings: this.engine.read() })
+        this.report = currentFrame + sampleRate / 24
+      }
+      return true
+    }
+  }
+  registerProcessor('waterfall-threeweirs', Reels)
+}
+const install = audioModule(() => `(${register.toString()})(${threeWeirs.toString()})`)
+
+type Panel = {
+  readings: Reading[]
+  status: string
+  replace: boolean
+  busy: boolean
+  store(): void
+  load(): void
+}
+
+// The face can ask the matching live processor for a snapshot. No deck,
+// recording or setting is kept in the dispatcher. Identity, never patch
+// contents, distinguishes two studios with identical settings.
+const requests = new EventTarget()
+export function tapePanel(patch: Patch): Panel | undefined {
+  let panel: Panel | undefined
+  requests.dispatchEvent(new CustomEvent('inspect', { detail: {
+    patch, receive: (p: Panel) => { panel = p },
+  } }))
+  return panel
+}
+
+// Pausing and powering off close the processor. Hand its reels to the next one.
+const parked = new WeakMap<BaseAudioContext, Take[]>()
+
+export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+  const input = ctx.createGain()
+  let patch: Patch | undefined
+  let closed = false, busy = false, replace = 0, generation = 0
+  let previous = '', status = ''
+  let readings: Reading[] = []
+  let waiting: Instruction[] = []
+  let send = (message: Instruction) => { waiting.push(message) }
+  let release = () => {}
+  function connect(post: typeof send) {
+    send = post
+    for (const message of waiting) send(message)
+    waiting = []
+  }
+  async function store(takes: Take[], ticket: number) {
+    const slot = patch?.slot
+    if (closed || !slot || ticket !== generation) return
+    if (takes.some(t => !t.left.length)) {
+      status = 'Record a take on every reel first.'
+      busy = false
+      return
+    }
+    try {
+      await library(slot, takes, slot === replace)
+      if (ticket !== generation) return
+      replace = 0
+      status = `Saved all three reels to set ${slot}.`
+    } catch (error) {
+      if (ticket !== generation) return
+      if (error instanceof DOMException && error.name === 'ConstraintError') {
+        replace = slot
+        status = `Set ${slot} exists. Replace to overwrite it.`
+      } else status = 'Save failed. Check browser storage.'
+    } finally {
+      if (ticket === generation) busy = false
+    }
+  }
+  async function load(slot: number) {
+    if (!slot || closed || busy) return
+    const ticket = ++generation
+    replace = 0
+    busy = true
+    status = `Loading set ${slot}…`
+    try {
+      const files = await library(slot)
+      if (closed || ticket !== generation) return
+      if (!files || files.length !== 3) {
+        status = `No local set ${slot}. Existing takes kept.`
+        return
+      }
+      const takes = files.map(take => restoreTake(take, ctx.sampleRate))
+      if (closed || ticket !== generation) return
+      send({ type: 'restore', takes })
+      status = `Set ${slot} loaded. Reels held.`
+    } catch {
+      if (ticket === generation) status = 'Cannot read this set. Existing takes kept.'
+    } finally {
+      if (ticket === generation) busy = false
+    }
+  }
+  function inspect(event: Event) {
+    const detail = (event as CustomEvent<{ patch: Patch; receive(p: Panel): void }>).detail
+    if (!patch || detail.patch !== patch) return
+    const slot = patch.slot!
+    detail.receive({
+      readings, status, replace: !!slot && replace === slot, busy,
+      store() {
+        if (!slot || busy || closed || patch !== detail.patch) return
+        busy = true
+        status = `Saving set ${slot}…`
+        send({ type: 'save', ticket: ++generation })
+      },
+      load() {
+        if (patch === detail.patch) void load(slot)
+      },
+    })
+  }
+  requests.addEventListener('inspect', inspect)
+
+  // The synchronous rack cannot await a worklet before an offline render.
+  // In that case run the same kernel in the context's buffered callback.
+  function buffered() {
+    if (closed) return
+    const dsp = threeWeirs(ctx.sampleRate)
+    const processor = ctx.createScriptProcessor(512, 2, 2)
+    let first = Math.round(ctx.currentTime * ctx.sampleRate)
+    processor.onaudioprocess = ({ inputBuffer: source, outputBuffer: dest }) => {
+      dsp.render(first, source.getChannelData(0), source.getChannelData(1),
+        dest.getChannelData(0), dest.getChannelData(1))
+      first += source.length
+      readings = dsp.read()
+    }
+    input.connect(processor).connect(output)
+    release = () => {
+      processor.onaudioprocess = null
+      processor.disconnect()
+      parked.set(ctx, dsp.save())
+    }
+    connect(message => {
+      if (message === 'close') return
+      if (message.type === 'save') void store(dsp.save(), message.ticket)
+      else dsp.send(message)
+    })
+  }
+  if ('startRendering' in ctx || !ctx.audioWorklet) buffered()
+  else void install(ctx).then(() => {
+    if (closed) return
+    const node = new AudioWorkletNode(ctx, 'waterfall-threeweirs', {
+      outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
+    })
+    node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[]; ticket: number }>) => {
+      if ('readings' in data) readings = data.readings
+      else void store(data.takes, data.ticket)
+    }
+    input.connect(node).connect(output)
+    release = () => {
+      node.disconnect()
+      node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[] }>) => {
+        if (!('takes' in data)) return
+        parked.set(ctx, data.takes)
+        node.port.postMessage('close')
+        node.port.onmessage = null
+        node.port.close()
+      }
+      node.port.postMessage({ type: 'save', ticket: 0 })
+    }
+    connect(message => node.port.postMessage(message))
+  }).catch(buffered)
+
+  return {
+    input,
+    update(p, _root, tempo) {
+      if (closed) return
+      const first = !patch
+      if (patch && patch.slot !== p.slot) {
+        generation++
+        busy = false
+        replace = 0
+        status = ''
+      }
+      patch = p
+      const stamp = [tempo, ...dials.map(d => p[d.key])].join(',')
+      if (stamp !== previous) {
+        previous = stamp
+        send({ type: 'patch', patch: p, seconds: 15 / tempo })
+      }
+      const takes = first ? parked.get(ctx) : undefined
+      // An armed reel starts over. A held one goes on looping its take.
+      if (takes) send({
+        type: 'restore', takes: takes.map((t, i) => p['record' + (i + 1)] || !t.left.length ? null : t),
+      })
+      if (first && p.slot) void load(p.slot)
+    },
+    pulse(_p, frame) { send({ type: 'pulse', frame }) },
+    close() {
+      closed = true
+      generation++
+      requests.removeEventListener('inspect', inspect)
+      input.disconnect()
+      release()
+      waiting = []
+      send = () => {}
+      release = () => {}
+    },
+  }
+}
+
+export const device: Module = {
+  routable: ['dry','wet',...reels.flatMap(i => ['speed','pan','level'].map(key => key + i))],
+  tone: ['clock','dry','wet'],
+  id: 'threeweirs', title: 'Three Weirs Circus', accent: '#ffd282', kind: 'effect', patterns: true, create, dials,
+  help: 'Select a reel to tune it. Punch out to loop its take, or keep recording to replace it each pass. Original replays the take at normal speed. Treated follows the reel settings.',
+  presets: [
+    { name: 'Trapeze', patch: initial },
+    { name: 'Quick change', patch: {
+      ...initial, clock: 1, length1: 3, length2: 5, length3: 7, offset1: 0, offset2: -2, offset3: 2,
+      speed1: 200, speed2: 100, speed3: 50, reverse1: 1, reverse2: 0, reverse3: 1,
+      start2: 12, start3: 30, delay1: 30, delay2: 90, delay3: 0, pan1: 5, pan3: 119, dry: 14, wet: 75,
+    } },
+    { name: 'Moon parade', patch: {
+      ...initial, clock: 2, limit: 8000, length1: 8, length2: 13, length3: 21, offset1: 0,
+      offset2: 3, offset3: -5, speed1: 50, speed2: 67, speed3: 33, reverse1: 1, reverse2: 0,
+      delay1: 95, delay2: 240, delay3: 510, start1: 180, start2: 500, start3: 700, dry: 20, wet: 80,
+    } },
+  ],
+}

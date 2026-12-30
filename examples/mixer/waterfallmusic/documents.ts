@@ -8,8 +8,16 @@ import {
   checkedSubmix,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
+import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
-import { checkDestination, type AudioDestination, type ClipDestination } from '@waterfallmusic/sdk/project'
+import {
+  checkDestination,
+  legacyClipOutputs,
+  Px24XXL,
+  type AudioDestination,
+  type ClipDestination,
+  type MusicProject,
+} from '@waterfallmusic/sdk/project'
 import {
   type MidiChain,
   emptyMidiChain,
@@ -19,7 +27,6 @@ import {
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { download } from '@waterfallmusic/sdk/clips'
-import { type MusicProject, Px24XXL } from '@waterfallmusic/sdk/project'
 import {
   channelName,
   channelNumbers,
@@ -76,6 +83,7 @@ type SongVersion =
       submix?: Submix
       sendModes?: SendModes
       stripFeeds?: StripFeeds
+      constellation?: Rack
       clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
     }
@@ -141,7 +149,7 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 function savedGenerator(generator: GeneratorState) {
-  return generator.active || Object.keys(generator.patches).length ? { generator } : {}
+  return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
 }
 
 function savedRouting(sequence: Px24XXL, submix: Submix = {}, sendModes = legacySends): SongVersion {
@@ -184,6 +192,11 @@ function checkSize(text: string) {
     throw RangeError('Choose a WaterfallMusic file up to 8 MB.')
 }
 
+function savedPatch(patch: Partial<Settings>) {
+  const changes = patchKeys.filter(key => Object.hasOwn(patch, key) && !same(patch[key], defaults[key]))
+  return Object.fromEntries(changes.map(key => [key, patch[key]]))
+}
+
 function checkedPatch(patch: Partial<Settings>) {
   if (!object(patch) || Array.isArray(patch)) throw TypeError('Invalid Studio settings.')
   if (!Object.keys(patch).length) return {}
@@ -222,6 +235,7 @@ function readSong(text: string) {
       ...(Object.hasOwn(song, 'mixer') ? ['mixer'] : []),
       ...(song.version === 3 ? ['clipOutputs', 'legacySources'] : []),
       ...(song.version === 3 && Object.hasOwn(song, 'stripFeeds') ? ['stripFeeds'] : []),
+      ...(song.version === 3 && Object.hasOwn(song, 'constellation') ? ['constellation'] : []),
       ...(song.version !== 1 ? ['routing'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
@@ -281,8 +295,15 @@ function readSong(text: string) {
     )
       throw TypeError('Invalid mixer layout.')
     for (const [i, name] of layout.midiNames.entries()) sequence.renameChannel(i + 1, name)
+    if (!layout.names.some(Boolean) && !layout.midiNames.some(Boolean)) delete song.mixer
   }
   if (song.version === 3) {
+    if (song.constellation !== undefined) {
+      const rack = readRack(song.constellation)
+      if (!rack) throw TypeError('Invalid Constellation rack.')
+      if (Object.keys(rack).length) song.constellation = rack
+      else delete song.constellation
+    }
     if (
       typeof song.legacySources !== 'boolean' ||
       !Array.isArray(song.clipOutputs) ||
@@ -290,7 +311,7 @@ function readSong(text: string) {
       !song.clipOutputs.every(id => id === 'off' || mixerBuses.some(bus => bus.id === id))
     )
       throw TypeError('Expected two recording outputs and a valid input mode.')
-    if (song.legacySources && (song.clipOutputs[0] !== 'Field' || song.clipOutputs[1] !== 'Grains'))
+    if (song.legacySources && !same(song.clipOutputs, legacyClipOutputs))
       throw TypeError('Legacy clip outputs must match the original patch.')
   }
   if (song.samplerChannel !== undefined && (song.samplerChannel !== 0 || song.version !== 3))
@@ -368,7 +389,7 @@ function readSong(text: string) {
         : normalized.routing
     if (!same(expected, song.routing)) throw TypeError('Expected nonempty MIDI routing or takes.')
   }
-  song.settings = checkedPatch(song.settings)
+  song.settings = savedPatch(checkedPatch(song.settings))
   return { song, sequence, gates }
 }
 
@@ -461,7 +482,7 @@ export class MusicDocuments extends EventTarget {
   }
 
   private snapshot(): MusicSong {
-    const { sequence, receiver } = this.project
+    const { sequence, receiver, constellation } = this.project
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
     // Keep the reserved 32nd audio name empty for the expandable mixer.
@@ -469,8 +490,6 @@ export class MusicDocuments extends EventTarget {
       midiNames.some(Boolean) || names.some(Boolean)
         ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
         : undefined
-    const patch = receiver.authored
-    const changes = patchKeys.filter(key => !same(patch[key], defaults[key]))
     const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
     return {
       format: 'WaterfallMusic',
@@ -478,6 +497,7 @@ export class MusicDocuments extends EventTarget {
       ...routes,
       version: 3,
       legacySources: this.project.instruments.legacy,
+      ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
@@ -490,7 +510,7 @@ export class MusicDocuments extends EventTarget {
         ...Object.fromEntries(buses.map(id => [id, this.project.channel(id)])),
         ...this.legacyGates,
       } as MusicSong['inputs'],
-      settings: checkedPatch(Object.fromEntries(changes.map(key => [key, patch[key]]))),
+      settings: checkedPatch(savedPatch(receiver.authored)),
     }
   }
 
@@ -501,35 +521,43 @@ export class MusicDocuments extends EventTarget {
   }
 
   load(json: string): void {
-    const { song, sequence, gates } = readSong(json)
+    const { song: file, sequence, gates } = readSong(json)
+    const { project, transport } = this
+    // Compare the migrated state before spending the only Swap back slot.
+    // A v1 file without a sampler input inherits the local channel or defaults to 10.
+    const samplerChannel = file.samplerChannel ?? (project.sampler.routing.channel || 10)
+    const song: Extract<MusicSong, { version: 3 }> =
+      file.version === 3
+        ? file
+        : {
+            ...file,
+            version: 3,
+            legacySources: true,
+            clipOutputs: [...legacyClipOutputs],
+            routing: file.routing ?? channelNumbers.map(n => sequence.routing(n)),
+            samplerChannel,
+          }
     const current = this.snapshot()
     if (same(current, song)) return
     const previous = JSON.stringify(current)
     checkSize(previous)
-    const { project, transport } = this
     transport.stop()
     project.batch(() => {
       project.hold({})
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
-      project.instruments.legacy = song.version !== 3 || song.legacySources
-      const outputs = song.version === 3 ? song.clipOutputs : (['Field', 'Grains'] as const)
-      for (const slot of [0, 1] as const) project.routeClip(slot, outputs[slot])
+      project.instruments.legacy = song.legacySources
+      for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
+      project.setConstellation(song.constellation ?? {})
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {
         const channel = inputChannel(song, bus)
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
-      // The original empty desk listened on 10 when no local sampler input was set.
-      project.sampler.route({ channel: song.samplerChannel ?? (project.sampler.routing.channel || 10) })
+      project.sampler.route({ channel: samplerChannel })
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
       project.clearInputUndo()
-      project.replaceSubmix(
-        song.submix ?? {},
-        false,
-        song.sendModes ?? legacySends,
-        song.version === 3 ? (song.stripFeeds ?? {}) : {},
-      )
+      project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends, song.stripFeeds ?? {})
       transport.loop = song.loop
       this.legacyGates = gates
       project.sequence.replaceFrom(sequence)
@@ -664,7 +692,7 @@ export class SongFiles extends LitElement {
       this.requestUpdate()
     } catch {
       if (!signal.aborted)
-        this.reset('Could not open this file. Choose a WaterfallMusic v1 or v2 song up to 8 MB.')
+        this.reset('Could not open this file. Choose a WaterfallMusic v1, v2 or v3 song up to 8 MB.')
     }
   }
 

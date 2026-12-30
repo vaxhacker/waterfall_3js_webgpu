@@ -1226,6 +1226,7 @@
     "./ui/audio-format-picker": "./ui/audio-format-picker.ts",
     "./ui/audio-panel": "./ui/audio-panel.ts",
     "./ui/audio-status": "./ui/audio-status.ts",
+    "./ui/audio-studios": "./ui/audio-studios.ts",
     "./ui/audiowarmer-device": "./ui/audiowarmer-device.ts",
     "./ui/audiowarmer-face": "./ui/audiowarmer-face.ts",
     "./ui/aviary": "./ui/aviary.ts",

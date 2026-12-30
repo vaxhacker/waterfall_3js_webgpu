@@ -2,7 +2,7 @@
 // a MIDI port or any recordings. Use --only ID to replay a single unit.
 // Pass --focused to run its device-specific interaction and boundary checks too.
 import assert from 'node:assert/strict'
-import {checkRack,deviceChecks} from '../music-devices/rack.mjs'
+import {checkRack,checkDry,deviceChecks,guitarStages} from '../music-devices/rack.mjs'
 import { mkdir,writeFile } from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {parseArgs} from 'node:util'
@@ -12,10 +12,22 @@ import {measure,validate,columns} from './response.mjs'
 
 const {values:{only,out,quick,focused}}=parseArgs({options:{only:{type:'string'},out:{type:'string'},quick:{type:'boolean'},focused:{type:'boolean'}}})
 const bundle=await build({
-  stdin:{contents:"export * from '@waterfallmusic/sdk/devices/bank';export {StepSequence} from '@waterfallmusic/sdk/sequence'",resolveDir:resolve('examples/mixer')},
+  stdin:{contents:`
+    export * from '@waterfallmusic/sdk/devices/bank'
+    export {StepSequence} from '@waterfallmusic/sdk/sequence'
+    export {guitarBypassed} from '@waterfallmusic/sdk/guitar/devices'
+  `,resolveDir:resolve('examples/mixer')},
   platform:'node',format:'esm',bundle:true,write:false,
 })
-const {deviceBank,defaultsFor,patchFor,processDevice,StepSequence}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const {deviceBank,defaultsFor,patchFor,processDevice,StepSequence,guitarBypassed}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+assert.deepEqual([...deviceBank.keys()].sort(),Object.keys(deviceChecks).sort(),'Missing rack device or focused check')
+for(const [id,{programs}] of guitarStages){
+  const d=deviceBank.get(id)
+  assert.equal(d?.kind,'effect',id)
+  assert.equal(typeof d.render,'function',id)
+  assert.equal(d.presets.length,programs,id)
+  assert.equal(new Set(d.presets.map(p=>p.name)).size,programs,id)
+}
 if(focused)checkRack(StepSequence)
 if(only&&!deviceBank.has(only))throw Error('Unknown device '+only)
 if(out)await mkdir(out,{recursive:true})
@@ -51,7 +63,7 @@ function probeEvents(d,patch,length){
   s.editChain(4,{configure:d.id,patch})
   const wire=s.messages()
   const changed=JSON.stringify(timedBytes(wire))!==JSON.stringify(timedBytes(dry))
-  if(d.kind==='monitor')assert.equal(changed,false)
+  if(d.kind==='monitor'||guitarStages.has(d.id))assert.equal(changed,false)
   const sounding=new Set()
   const automated=wire.filter(e=>e.automation)
   for(const m of automated) {
@@ -94,7 +106,8 @@ function probeAudio(d,patch,probe,rate){
   const voice=d.kind!=='effect'
   const left=voice?new Float32Array(frames):input.l.slice()
   const right=voice?new Float32Array(frames):input.r.slice()
-  d.render(patch,{...play,scheduled:true,left,right,rate,root:440,sources:rest?[]:[slot(1),slot(2),slot(3),slot(4)]})
+  const frame={...play,scheduled:true,left,right,rate,root:440,sources:rest?[]:[slot(1),slot(2),slot(3),slot(4)]}
+  d.render(patch,frame)
   // An instrument scheduled after a rejecting note filter must not
   // regenerate a private pattern. Keep the sample pool populated.
   if(voice&&!rest&&probe==='impulse'&&!d.continuous?.(patch)){
@@ -105,13 +118,21 @@ function probeAudio(d,patch,probe,rate){
   const row=measure(input,{l:left,r:right,stop:input.stop},rate)
   const continuous=rest&&d.kind==='instrument'&&d.continuous?.(patch)
   validate(row,continuous?'sustained':probe)
+  if(guitarStages.has(d.id)){
+    if(rest)assert.equal(row[columns.indexOf('peak')],0,'Guitar stage added sound to silence')
+    if(probe==='blips'){
+      assert.ok(row[columns.indexOf('peak')]>1e-7,'Missing wet signal')
+      assert.ok(row[columns.indexOf('residual')]>1e-7,'Wet signal identical to input')
+      checkDry(d,patch,frame,input,guitarBypassed)
+    }
+  }
   return {probe,rate,continuous,...Object.fromEntries(columns.map((k,i)=>[k,row[i]]))}
 }
 for(const d of deviceBank.values()){
   if(only&&only!==d.id)continue
-  if(focused)await deviceChecks[d.id]()
   const report={id:d.id,title:d.title,help:d.help,parameters:d.dials.map(f=>f.label),seed,kind:d.kind,controls:d.dials.length,errors:[],programs:[]}
   try{
+    if(focused)await deviceChecks[d.id](d,StepSequence)
     assert.ok(d.presets.length>=3)
     assert.equal(new Set(d.dials.map(f=>f.key)).size,d.dials.length)
     for(const f of d.dials)if(f.choices&&f.min<f.max)assert.throws(()=>patchFor(d,{[f.key]:f.min+.5}),RangeError)

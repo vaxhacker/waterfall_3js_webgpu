@@ -1,10 +1,8 @@
 import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
-import { adoptStyles } from 'lit'
 import { download, mountClips } from '@waterfallmusic/sdk/clips'
 import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
-import clipStyles from '../clips.css'
 
 export interface MusicHostOptions {
   /** Opt in to full-page layout and Studio's single page-wide controller dispatcher. */
@@ -15,7 +13,7 @@ export interface MusicHostOptions {
   pictures?: DesktopPictures
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
-  /** Receive song and preview WAVs in place of the browser download. */
+  /** Receive song and pattern WAVs in place of the browser download. */
   save?: (blob: Blob) => void
 }
 
@@ -30,7 +28,7 @@ const ownedProjects = new WeakSet<MusicProject>()
 let pageAttached = false
 
 /** Mount into an ordinary element, including a detached one. Every desk owns
- * its own slots, styles, project and transport. Only the launcher opts in to
+ * its own project and transport. Only the launcher opts in to
  * page controls. An embedded host can drive its own controls via the SDK. */
 export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOptions = {}): MusicHost {
   const { page = false, project, save = blob => download(blob, 'waterfallmusic.wav') } = options
@@ -39,7 +37,6 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const frame = document.createElement('div')
   frame.style.height = '100%'
   const root = frame.attachShadow({ mode: 'open' })
-  adoptStyles(root, clipStyles)
   const shell = new DuetDesktop()
   shell.setAttribute('data-music', '')
   shell.setAttribute('data-internal-sources', '')
@@ -54,25 +51,25 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   shell.addEventListener('dragover', blockFile, true)
   shell.addEventListener('drop', blockFile, true)
   root.append(shell)
-  const slot = (name: string, tag = 'aside') => {
-    const element = document.createElement(tag)
-    element.slot = name
-    shell.append(element)
-    return element
-  }
-  const main = slot('mixer', 'main')
-  slot('eq')
-  slot('history')
 
   let closed = false
   const deliver = (blob: Blob) => {
     if (!closed) save(blob)
   }
   const deskProject = project ?? new MusicProject()
-  const clips = mountClips(main, deskProject.clips, deliver)
+  // Keep the two print buffers and controller strip state local to this desk.
+  // The deck's view never joins the document or the launcher.
+  const deckView = document.createElement('div')
+  const clips = mountClips(deckView, deskProject.clips, deliver)
+  const clearPrint = (slot: 0 | 1) => {
+    const strip = clips.tracks[slot]
+    if (closed || clips.playing || clips.deck.playbackContext() || strip.busy || !strip.loaded) return false
+    if (deskProject.clips.clipBuffer(slot)) return false
+    return strip.clearPrint()
+  }
   let studio: WaterfallMusic
   try {
-    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page)
+    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page, clearPrint)
   } catch (error) {
     clips.close()
     throw error

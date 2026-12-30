@@ -555,6 +555,9 @@ export function createMixer(
     const audible = routed && (only || solo) ? soloPath(s) : undefined
     const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
     const returnsOnly = !only && !!tape?.solo(deck)
+    // A soloed return still needs audio flowing through submixes and
+    // post-fader sends. Silence only the dry path to the main output.
+    if (stripOutputs) adjust(drySum.gain, returnsOnly ? 0 : 1)
     let sentA = false,
       sentB = false
     for (const strip of strips) {
@@ -568,7 +571,7 @@ export function createMixer(
       if (a) sentA = true
       if (b) sentB = true
       strip.sendOpen = open
-      strip.dryOpen = open && !returnsOnly
+      strip.dryOpen = open && (!returnsOnly || (stripOutputs && (strip.main === drySum || !!paths[strip.id])))
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }

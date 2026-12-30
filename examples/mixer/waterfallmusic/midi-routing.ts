@@ -16,6 +16,7 @@ export function listeners(project: MusicProject, n: number, chain = project.sequ
       const d = deviceBank.get(id)
       return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id) ? [d.title] : []
     }),
+    ...project.constellationReceivers().filter(r => r.channel === n).map(r => r.title),
     ...(project.receiver.channel === n ? ['WF-33'] : []),
     ...(project.sampler.routing.channel === n ? ['Sampler'] : []),
     ...gates.filter(b => project.channel(b.id) === n).map(b => b.name + ' gate'),
@@ -54,7 +55,11 @@ export function channelRouting(
       select.value = ''
       if (id === 'Sampler') project.sampler.route({ channel: project.sampler.routing.channel === n ? 0 : n })
       else if (id === 'Wf33') project.receive('Wf33', project.receiver.channel === n ? 0 : n)
-      else if (id.startsWith('device:')) {
+      else if (id.startsWith('constellation:')) {
+        const key = id.slice('constellation:'.length)
+        const receiver = project.constellationReceivers().find(r => r.id === key)
+        if (receiver) edit(() => project.receiveConstellation(key, receiver.channel === n ? 0 : n))
+      } else if (id.startsWith('device:')) {
         const key = id.slice(7)
         if (!instruments.some(d => d.id === key)) return
         project.sequence.editChain(
@@ -78,6 +83,9 @@ export function channelRouting(
               : 'Bypass '
           return html`<option value=${'device:' + d.id}>${action + d.title}</option>`
         })}
+      </optgroup>
+      <optgroup label="Constellation instruments">
+        ${project.constellationReceivers().map(r => input('constellation:' + r.id, r.title, r.channel))}
       </optgroup>
       <optgroup label="Studio instruments">
         ${gates.map(b => input(b.id, b.name, project.channel(b.id)))}

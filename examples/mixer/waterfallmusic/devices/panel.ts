@@ -1,3 +1,5 @@
+import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
+import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
@@ -25,6 +27,14 @@ export function devicePanel(
     if (expected && Object.entries(expected).some(([key, value]) => chain.patches?.[d.id]?.[key] !== value))
       return
     sequence.editChain(n, { configure: d.id, patch: values })
+  }
+  // The guitar face owns its program selector, including dry/wet recall.
+  if (guitarDevices.some(model => model === d)) {
+    registerGuitar()
+    const before = deviceView(d, sequence.score(n, d.id), tick, now)
+    return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
+      ${d.face({ ...before, html, svg, patch, change })}
+    </div>`
   }
   let programs = banks.get(d)
   if (!programs) {

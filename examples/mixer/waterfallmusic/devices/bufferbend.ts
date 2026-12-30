@@ -167,6 +167,7 @@ function gates(p: Patch, score: Score) {
   }
   if (p.midi)
     score.notes.forEach((n, i) => {
+      if (!(n.velocity > 0)) return
       const id = keys.indexOf(n.note - p.transpose!)
       if (id >= 0) enter(id, n.at, n.length, 20 + i)
     })
@@ -196,38 +197,41 @@ function player(p: Patch, frame: AudioFrame, beat: number) {
   const frames = src ? Math.min(src.left.length, src.right.length) : 0
   const cell = beat * (src ? src.rate / rate : 1) * 2 ** (1 - p.correction!)
   const ratio = src ? src.rate / rate : 1
-  // A linked peak follower excites the drum voice from the insert. It
-  // starts empty each pass and may ring out after an isolated transient.
+  // Music renders each bus after its receiver has applied velocity, volume,
+  // expression and pan. Follow each side independently, starting from rest.
+  // An unscheduled SDK pad preview still reads the supplied source directly.
   const decay = Math.exp(-1 / (rate * 0.175))
-  let level = 0
-  const kick = recording(4),
-    snare = recording(5),
-    hat = recording(6)
-  const size = Math.min(left.length, right.length)
-  for (let i = 0; i < size; i++) {
+  let levelL = 0,
+    levelR = 0
+  const preview = p.source === 2 && !frame.scheduled
+  const drums = p.source === 1 ? { kick: recording(4), snare: recording(5), hat: recording(6) } : undefined
+  return (i: number) => {
     const step = (Math.floor(i / beat) % p.length!) + p.start!
     const pos = step * cell + (((i % beat) * ratio) % cell)
-    if (p.source === 2) {
+    levelL = preview ? 1 : Math.max(Math.abs(left[i]!), levelL * decay)
+    levelR = preview ? 1 : Math.max(Math.abs(right[i]!), levelR * decay)
+    if (!drums) {
       if (!src || !frames || !(src.rate > 0) || !Number.isFinite(src.rate)) {
         left[i] = right[i] = 0
-        continue
+        return
       }
       const index = Math.floor(pos) % frames,
         next = (index + 1) % frames
       const f = pos % 1
-      left[i] = src.left[index]! * (1 - f) + src.left[next]! * f
-      right[i] = src.right[index]! * (1 - f) + src.right[next]! * f
-      continue
+      left[i] = (src.left[index]! * (1 - f) + src.left[next]! * f) * levelL
+      right[i] = (src.right[index]! * (1 - f) + src.right[next]! * f) * levelR
+      return
     }
+    const { kick, snare, hat } = drums
     const hit = Math.floor(pos / beat) % 16,
       t = (pos % beat) / rate
     const low = hit % 4 === 0 || hit === 11 ? readTake(kick, t * kick.rate) : 0
     const wire = hit === 4 || hit === 12 ? readTake(snare, t * snare.rate) * 0.72 : 0
     const metal = (hit % 2 ? 0.28 : 0.6) * readTake(hat, t * hat.rate)
-    level = Math.max(Math.abs(left[i]!), Math.abs(right[i]!), level * decay)
-    const drive = Math.min(1, 2.8 * level)
-    left[i] = 0.24 * Math.tanh(left[i]!) + drive * (low + wire + metal * (hit % 3 === 0 ? 1 : 0.45))
-    right[i] = 0.24 * Math.tanh(right[i]!) + drive * (low + wire + metal * (hit % 3 === 0 ? 0.45 : 1))
+    const driveL = Math.min(1, 2.8 * levelL),
+      driveR = Math.min(1, 2.8 * levelR)
+    left[i] = 0.24 * Math.tanh(left[i]!) + driveL * (low + wire + metal * (hit % 3 === 0 ? 1 : 0.45))
+    right[i] = 0.24 * Math.tanh(right[i]!) + driveR * (low + wire + metal * (hit % 3 === 0 ? 0.45 : 1))
   }
 }
 
@@ -409,13 +413,18 @@ function render(patch: Patch, frame: AudioFrame) {
   const p = { ...defaults, ...patch }
   const { left, right, rate, tempo } = frame
   const beat = (15 * rate) / tempo
-  if (p.source) player(p, frame, beat)
   const mix = p.amount! / 100
-  if (!p.source && !p.mode && !mix) return
+  if (!mix) {
+    if (p.mode) {
+      left.fill(0)
+      right.fill(0)
+    }
+    return
+  }
+  const play = p.source ? player(p, frame, beat) : undefined
   const size = Math.min(left.length, right.length)
   left.fill(0, size)
   right.fill(0, size)
-  if (!p.mode && !mix) return
   const events = gates(p, frame)
   const stages = blocks.map((_, id) =>
     events.some(e => e.id === id) ? stage(p, frame, id, beat) : undefined,
@@ -431,6 +440,10 @@ function render(patch: Patch, frame: AudioFrame) {
       arm(active, event)
       stages[event.id]!.enter(i)
     }
+    // Keep the actual strip as the dry side of Mix, even for an internal source.
+    const dryL = left[i]!,
+      dryR = right[i]!
+    play?.(i)
     const l = left[i]!,
       r = right[i]!
     // Stutter and Fracture can reach back into the input before their gate.
@@ -459,8 +472,8 @@ function render(patch: Patch, frame: AudioFrame) {
       x = tapL
       y = tapR
     }
-    left[i] = p.mode ? x * mix * gate : l + (x - l) * mix
-    right[i] = p.mode ? y * mix * gate : r + (y - r) * mix
+    left[i] = p.mode ? x * mix * gate : dryL + (x - dryL) * mix
+    right[i] = p.mode ? y * mix * gate : dryR + (y - dryR) * mix
   }
 }
 
@@ -868,7 +881,7 @@ export const device: Device = {
   kind: 'effect',
   accent: '#ffaba7',
   surface: '#481226',
-  help: 'Gates and held keys build a chain in trigger order. Choose an effect to edit its gates. Turn a knob to select its motion lane, then draw over the waterfall. Write captures knob movement.',
+  help: 'Gates and held keys build a chain in trigger order. The input level drives the pad and drums. Choose an effect to edit its gates. Turn a knob to select its motion lane, then draw over the waterfall. Write captures knob movement.',
   dials,
   presets: [
     { name: 'Redline', patch: {} },

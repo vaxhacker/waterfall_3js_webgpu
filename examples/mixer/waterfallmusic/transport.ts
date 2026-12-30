@@ -1,3 +1,4 @@
+import { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
@@ -178,12 +179,14 @@ function startParts(
   origin: number,
   stop: number,
 ) {
+  let rack: ReturnType<typeof startRack> | undefined
   const active: AudioBufferSourceNode[] = []
   const routes: { gate: GainNode; update(): void; close(): void }[] = []
   const route = () => {
     for (const path of routes) path.update()
   }
   const release = () => {
+    rack?.close()
     parts.song.removeEventListener('audio-route', route)
     for (const path of routes) path.close()
     routes.length = 0
@@ -222,11 +225,14 @@ function startParts(
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
+    rack = startRack(parts.song, mix, ctx, start, origin, stop)
     parts.song.addEventListener('audio-route', route)
     // A scheduled mute can be cancelled when a recall is changed before
     // the downbeat. Stopping the source here would make that irreversible.
     return Object.assign(release, {
+      pump: () => rack?.pump(ctx.currentTime),
       muteAt(time?: number) {
+        rack?.muteAt(time)
         for (const { gate } of routes) {
           gate.gain.cancelScheduledValues(ctx.currentTime)
           gate.gain.setValueAtTime(1, ctx.currentTime)
@@ -285,10 +291,10 @@ export class MusicTransport extends EventTarget {
     const ctx = audio.context
     if (!ctx || !this.clock || !this.stopVoice || this.upcoming || this.pending !== undefined) return
     const { origin, start, end } = this.clock
-    const lap = Math.floor((Math.max(ctx.currentTime, start) - origin) / sequence.seconds)
-    const at = origin + (lap + 1) * sequence.seconds
+    const boundary = sequence.nextBar(Math.max(ctx.currentTime, start) - origin)
+    const at = origin + boundary
     if (at >= end || at - ctx.currentTime > 0.4) return
-    const parts = sequence.nextLap(() => this.renderFrom(lap + 1))
+    const parts = sequence.nextLap(() => this.renderFrom(sequence.lapNumber(boundary)))
     if (!parts) return
     const release = startParts(audio, ctx, parts, at, origin, end)
     this.stopVoice.muteAt(at)
@@ -432,6 +438,8 @@ export class MusicTransport extends EventTarget {
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.prepareRecall()
+    this.stopVoice?.pump()
+    this.upcoming?.release.pump()
     this.voices?.schedule()
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
@@ -575,6 +583,7 @@ export async function renderSong(
   )
   const { sequence, receiver } = song
   const data = project.describe()
+  song.constellation = structuredClone(project.constellation)
   song.replaceSubmix(data.submix, false, data.sendModes, data.stripFeeds)
   mix.submix(data.submix, data.sendModes, project.activeStripFeeds())
   sequence.replaceFrom(project.sequence)
@@ -591,10 +600,11 @@ export async function renderSong(
     mix.updateScene(song.frame(ctx.currentTime, true, true), ctx.currentTime, undefined, undefined, false, 0)
     gates?.schedule()
     mix.schedule(ctx.currentTime)
+    releaseParts?.pump()
   }
   let gates: MidiGates | undefined
   let tap: { node: GainNode; close(): void } | undefined
-  let releaseParts: (() => void) | undefined
+  let releaseParts: ReturnType<typeof startParts> | undefined
   let release: ReturnType<typeof clips> | undefined
   try {
     update()

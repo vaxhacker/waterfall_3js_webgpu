@@ -288,12 +288,14 @@ export async function samplerChecks(page) {
     external.arrayBuffer = async () => { reads++; throw Error('File read') }
     const denied = await Promise.allSettled([
       project.clips.loadClip(0, external), project.sampler.library.link([external]),
+      project.chain.connect('File', external),
+      project.chain.connect('Example', external, '', true),
     ])
     return { rejected: denied.every(r => r.status === 'rejected'), reads }
   })
   assert.deepEqual(blocked, { rejected: true, reads: 0 })
   const drop = await page.locator('duet-desktop[data-music]').evaluate(el => {
-    const target = el.querySelector('[data-track]')
+    const target = el
     return ['outside.wav','bank.json','curve.csv'].map(name => {
       const dataTransfer = new DataTransfer()
       dataTransfer.items.add(new File(['invalid'],name))
