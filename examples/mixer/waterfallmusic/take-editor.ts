@@ -129,7 +129,7 @@ class MidiTakeEditor extends SequencePanel {
         }
         <span role="status">${
           take
-            ? `${take.active ? 'Take active' : 'Take muted'} · ${take.notes.length} ${take.notes.length === 1 ? 'note' : 'notes'} · ${take.length} × 1/16`
+            ? `${take.active ? (sequence.monitoring(track) ? 'Monitoring input' : 'Take active') : 'Take muted'} · ${take.notes.length} ${take.notes.length === 1 ? 'note' : 'notes'} · ${take.length} × 1/16`
             : 'One pattern'
         }</span>
       </div>

@@ -115,6 +115,7 @@ type OwnedHit = Hit & { [origin]?: number }
 type Voiced = TapNote & { voice: number }
 interface EventPlan {
   revision: number
+  soloPath: Set<number> | undefined
   tracks: Map<number, { pre: Voiced[]; post: Voiced[] }>
   inputs: Map<number, Voiced[]>
   outputs: Map<number, { notes: Voiced[]; score: Score | undefined }>
@@ -535,10 +536,11 @@ export class StepSequence extends EventTarget {
   monitoring(track: number) {
     const i = address(track)
     const { feed, take } = this.routes[i]!
-    if (take?.active || !feed || feed.monitor === 'off') return false
+    if (!feed || feed.monitor === 'off') return false
     return (
       feed.monitor === 'in' ||
       (feed.armed &&
+        !take?.active &&
         !this.sources[i]!.active &&
         !this.cells[i]!.slice(0, this.length).some(step => step.velocity > 0))
     )
@@ -549,7 +551,7 @@ export class StepSequence extends EventTarget {
     const track = this.outputs[i]!
     const { feed, take } = this.routes[i]!
     const tick = 15 / this.tempo
-    if (take?.active) {
+    if (take?.active && !this.monitoring(i + 1)) {
       const playing: Voiced[] = []
       take.notes.forEach((hit, j) => {
         const start = hit.at * tick
@@ -607,12 +609,13 @@ export class StepSequence extends EventTarget {
     if (saved) return saved
     const i = address(track)
     const pre = this.prepared(i, plan)
-    const post = this.routes[i]!.take?.active
-      ? pre
-      : pre.flatMap(source => {
-          const hit = applyMidiEffects(this.racks[i]!, source, this.seconds)
-          return hit ? [{ ...hit, voice: source.voice }] : []
-        })
+    const post =
+      this.routes[i]!.take?.active && !this.monitoring(track)
+        ? pre
+        : pre.flatMap(source => {
+            const hit = applyMidiEffects(this.racks[i]!, source, this.seconds)
+            return hit ? [{ ...hit, voice: source.voice }] : []
+          })
     const lane = { pre, post }
     plan.tracks.set(track, lane)
     return lane
@@ -635,20 +638,47 @@ export class StepSequence extends EventTarget {
       return { ...hit, voice: base + i * 512 + slot }
     })
   }
+  private sendTo(channel: number) {
+    if (this.parts[channel - 1]!.mute || this.instrumentChannels.has(channel)) return undefined
+    return this.routes[channel - 1]!.to
+  }
+  // Solo a bus to keep all its upstream inputs. Solo a sender to pass only
+  // the selected voices through each downstream bus, including its devices.
+  private soloPath() {
+    if (!this.parts.some(p => p.solo)) return undefined
+    const path = new Set<number>()
+    for (const n of channelNumbers) {
+      if (!this.parts[n - 1]!.solo) continue
+      let ch: number | undefined = n
+      while (ch && !path.has(ch) && !this.parts[ch - 1]!.mute) {
+        path.add(ch)
+        ch = this.sendTo(ch)
+      }
+    }
+    return path
+  }
   private merged(n: number, plan: EventPlan) {
     const saved = plan.inputs.get(n)
     if (saved) return saved
+    const through = !this.parts[n - 1]!.solo && plan.soloPath?.has(n) ? plan.soloPath : undefined
+    // The same Post FX connection can be selected from either end. Keep
+    // the monitored lane's transpose and effects, even during sender solo.
+    const feed = this.routes[n - 1]!.feed
+    const monitored =
+      feed?.onStrip && feed.stage === 'channel' && this.monitoring(n) ? feed.source : undefined
     const input = this.outputs.flatMap((t, i) => {
+      if (through && !(i + 1 === n && monitored && through.has(monitored) && this.sendTo(monitored) === n))
+        return []
       const route = this.routes[i]!
       // A mixer input belongs to the receiving strip even when its local PX
       // pattern is assigned elsewhere. Preserve old PX-level subscriptions.
       const primary = route.feed?.onStrip && this.monitoring(i + 1) ? i + 1 : t.channel
       return primary === n || this.layers[i]!.includes(n) ? this.lane(i + 1, plan).post : []
     })
-    for (const [i, route] of this.routes.entries()) {
-      if (route.to !== n || this.instrumentChannels.has(i + 1) || !this.audible(i + 1)) continue
-      const notes = this.processed(i + 1, plan).notes
-      input.push(...this.copies(notes, this.sendSlots[i]!, sendBase, i, plan))
+    for (const source of channelNumbers) {
+      if (source === monitored || this.sendTo(source) !== n || (through && !through.has(source))) continue
+      const notes = this.processed(source, plan).notes
+      input.push(...this.copies(notes, this.sendSlots[source - 1]!, sendBase, source - 1, plan))
     }
     plan.inputs.set(n, input)
     return input
@@ -704,6 +734,7 @@ export class StepSequence extends EventTarget {
     if (this.eventPlan?.revision !== this.performanceVersion) {
       this.eventPlan = {
         revision: this.performanceVersion,
+        soloPath: this.soloPath(),
         tracks: new Map(),
         inputs: new Map(),
         outputs: new Map(),
@@ -712,17 +743,20 @@ export class StepSequence extends EventTarget {
     }
     return this.eventPlan
   }
-  private audible(n: number) {
+  channelAudible(n: number) {
     const part = this.parts[address(n)]!
-    return !part.mute && (part.solo || !this.parts.some(p => p.solo))
+    return !part.mute && (this.plan().soloPath?.has(n) ?? true)
   }
   private readTap(source: number, stage: TapStage, plan: EventPlan): Voiced[] {
     if (stage === 'channel-pre') return this.merged(source, plan)
-    if (stage === 'channel') return this.audible(source) ? this.processed(source, plan).notes : []
+    // A listener can pull Post FX before the source's solo output switch.
+    if (stage === 'channel')
+      return this.parts[address(source)]!.mute ? [] : this.processed(source, plan).notes
     if (stage !== 'pre' && stage !== 'post') throw RangeError('Unknown MIDI tap')
     return this.lane(source, plan)[stage]
   }
   tap(source: number, stage: TapStage): TapNote[] {
+    if (stage === 'channel' && !this.channelAudible(source)) return []
     return this.readTap(source, stage, this.plan())
       .map(({ start, end, note, velocity }) => ({ start, end, note, velocity }))
       .sort((a, b) => a.start - b.start)
@@ -747,7 +781,7 @@ export class StepSequence extends EventTarget {
     const tick = 15 / this.tempo
     const plan = this.plan()
     for (const n of channelNumbers) {
-      if (stage === 'output' && !this.audible(n)) continue
+      if (stage === 'output' && !this.channelAudible(n)) continue
       const channel = n - 1
       const part = this.channel(n)
       const status = 0xb0 | channel

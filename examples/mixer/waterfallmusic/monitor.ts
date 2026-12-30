@@ -142,7 +142,7 @@ export class MidiMonitor extends ClockPanel {
       ch,
     }))
     const part = s.channel(ch)
-    const soloedOut = !part.solo && channelNumbers.some(n => s.channel(n).solo)
+    const soloedOut = !s.channelAudible(ch)
     let detail: string
     if (channelView) {
       const count = s.messages('input').filter(e => e.bytes[0] === 0x90 + ch - 1).length
@@ -158,7 +158,7 @@ export class MidiMonitor extends ClockPanel {
       detail = `PX ${source} · ${before} pre · ${after} post`
       if (s.track(source).mute) detail += ' · Track muted'
       else if (!s.enabled(source, true)) detail += ' · Another track soloed'
-      else if (take?.active) detail += ' · Printed take'
+      else if (take?.active && !s.monitoring(source)) detail += ' · Printed take'
       else {
         if (feed) {
           const from = feed.stage.startsWith('channel') ? 'CH' : 'PX'

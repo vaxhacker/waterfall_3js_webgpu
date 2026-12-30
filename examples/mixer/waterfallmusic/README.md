@@ -116,6 +116,8 @@ Choose the source track in MIDI Effects. After transpose and velocity scaling, i
 
 Every numbered strip has its own I/O controls. In MIDI Mixer, a new channel has **No Input**, **Monitor Auto**, **Instrument None** and **MIDI To** set to **No Output**. A PX track can still feed the strip using its Send control. Choose a channel in **MIDI To** to send the processed notes through a second channel. Several channels can play the same instrument this way.
 
+Solo the receiving channel to hear all its inputs. Solo a sender to hear only its notes through the receiving channels. Mute still silences a send. When **MIDI To** and the receiving strip’s **Post FX** input select the same connection, the monitored input plays once through the receiver’s track effects. Other senders and separate Pre FX taps remain independent.
+
 Use **Instrument** to load a receiver on the channel. **Audio To** now chooses the audio strip for the instrument. Removing the last instrument restores the previous MIDI destination. Select **No Output** to clear that destination. To layer a PX track on another channel, use **MIDI From → Layer PX after track FX** on the second strip. Choose Remove in that menu to undo the layer. Its original send stays in place.
 
 **Instrument** shows the devices listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected receiver or gate to disconnect it. Rack instruments can be bypassed or removed in the chain. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
@@ -132,7 +134,7 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 | Monitor  | When the selected input plays                                                                                          |
 | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| In       | Replaces the local pattern, even when unarmed.                                                                         |
+| In       | Replaces local playback, including a printed take, even when unarmed.                                                                         |
 | Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
 | Off      | Plays the local pattern. An armed input remains available to print.                                                    |
 | No Input | Clears the input and its arm. The local pattern stays available.                                                       |
@@ -141,7 +143,7 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 ### Print and inspect notes
 
-Select the channel and expand **MIDI take** below its rack. Choose **Pre FX**, **After Track FX** or **Armed input**, then **Print MIDI**. This captures one pattern as editable, possibly overlapping notes. Pick a note to edit pitch, velocity, onset or duration. **Use take** replaces the track's current feed and pattern, bypassing the track rack. Channel processing still runs. Turn it off to return to the original. Printing from a channel captures the effects already applied there. Give the destination a neutral chain to avoid applying those effects twice.
+Select the channel and expand **MIDI take** below its rack. Choose **Pre FX**, **After Track FX** or **Armed input**, then **Print MIDI**. This captures one pattern as editable, possibly overlapping notes. Pick a note to edit pitch, velocity, onset or duration. **Use take** selects the printed pattern and bypasses the track rack. **Monitor In** lets you hear the input through the track rack while keeping that take. Switch to Auto or Off to hear the selected take again. Channel processing still runs. Turn it off to return to the original. Printing from a channel captures the effects already applied there. Give the destination a neutral chain to avoid applying those effects twice.
 
 When two or more inputs are armed, **Print all armed inputs** captures the same pass for all of them. If a track has a take, has no input notes or exceeds 512 notes, the whole operation stops before it changes the song. Use a single-track print to explicitly replace an existing take. Incoming monitoring accepts up to 512 notes per track and reports excess notes. MIDI takes hold notes and timing. To export a phrase, open **MIDI Monitor**, select a single track or channel and tap, then choose **Export MIDI**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
 

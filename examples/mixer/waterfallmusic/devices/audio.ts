@@ -15,10 +15,9 @@ const rate = 48000
 export function renderDevices(song: MusicProject, sources: MusicProject, parts: RenderedPart[]) {
   const { sequence } = song
   let pool: Source[] | undefined
-  const anySolo = channelNumbers.some(ch => sequence.channel(ch).solo)
   for (const channel of channelNumbers) {
     const part = sequence.channel(channel)
-    if (part.mute || (anySolo && !part.solo)) continue
+    if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
     const processors = chain.order.filter(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
     if (!processors.length) continue
