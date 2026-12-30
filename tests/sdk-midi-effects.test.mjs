@@ -7,13 +7,13 @@ import { build } from 'esbuild'
 // custom elements, Web Audio, controllers, workers or any workstation startup.
 const result = await build({
   stdin: {
-    contents: "export * from '@waterfallmusic/sdk/midi-effects'; export { StepSequence } from '@waterfallmusic/sdk/sequence'",
+    contents: "export * from '@waterfallmusic/sdk/midi-effects'; export { StepSequence } from '@waterfallmusic/sdk/sequence'; export * from '@waterfallmusic/sdk/devices/bank'; export * from '@waterfallmusic/sdk/devices/types'",
     resolveDir: resolve('examples/mixer'),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const {
-  StepSequence, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
+  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
 } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 
 const hit = Object.freeze({ note: 60, velocity: 64, start: 0.125, end: 0.25 })
@@ -241,4 +241,57 @@ test('MIDI chain validation is atomic and settings are isolated across replaceme
   s.editChain(1,{remove:'length'})
   assert.deepEqual(copy.describe(),before)
   assert.notDeepEqual(copy.messages(),s.messages())
+})
+
+test('every device plays through the last bar of a sixteen-bar cycle',()=>{
+  const build=id=>{
+    const s=new StepSequence()
+    for(let track=1;track<=3;track++){
+      s.setTrack(track,{channel:1})
+      for(let step=1;step<=16;step++)s.setStep(track,step,{note:40+track*7+step%5,velocity:90})
+    }
+    s.setStep(1,1,{bar:16})
+    s.editChain(1,{add:id})
+    return s
+  }
+  for(const [id,d] of deviceBank){
+    const s=build(id), bars=Array(16).fill(0)
+    for(const e of wire(s))if(e.bytes[0]===144)bars[Math.floor(e.seconds/2+1e-9)]++
+    if(!d.process)assert.equal(bars[15],47,id)
+    // Rain Weir draws a new variation for each bar. The others settle by bar 2.
+    else if(id==='rainweir')assert.ok(bars.every(n=>n>=11),id)
+    else assert.ok(bars[1]>0 && bars.slice(1).every(n=>n===bars[1]),id+' '+bars)
+    const on=wire(s).filter(e=>e.bytes[0]===144), off=wire(s).filter(e=>e.bytes[0]===128)
+    assert.equal(new Set(on.map(e=>e.voice)).size,on.length,id)
+    assert.equal(off.length,on.length,id)
+  }
+  const swell=build('tideglass').messages().filter(e=>e.automation)
+  assert.ok(swell.length>1024)
+  assert.ok(swell.some(e=>e.seconds>31))
+})
+
+test('Jet Steps repeats its span in every bar',()=>{
+  const s=new StepSequence()
+  s.setStep(2,1,{velocity:80,bar:16})
+  s.editChain(1,{add:'jetsteps'})
+  const bar=n=>s.score(1).notes.filter(h=>Math.floor(h.at/16)===n).map(h=>[h.at-n*16,h.note,h.velocity,h.length])
+  assert.ok(bar(0).length>4)
+  for(let n=1;n<16;n++)assert.deepEqual(bar(n),bar(0))
+})
+
+test('an overfull cycle gives up the end of each bar instead of its last bars',()=>{
+  const dense=bars=>({
+    bars,length:16*bars,tempo:120,channel:1,controls:[],
+    notes:Array.from({length:700*bars},(_,i)=>({at:i*16/700,length:.02,note:i%128,velocity:90})),
+  })
+  assert.deepEqual(inputNotes(dense(1)),dense(1).notes.slice(0,512))
+  const four=dense(4), counts=Array(4).fill(0)
+  assert.equal(noteLimit(four),2048)
+  for(const h of inputNotes(four))counts[Math.floor(h.at/16)]++
+  assert.deepEqual(counts,[512,512,512,512])
+  // Spare room in quiet bars goes to busy ones.
+  const busy={...four,notes:dense(1).notes}
+  assert.equal(inputNotes(busy).length,700)
+  for(const [id,d] of deviceBank)if(d.process)
+    assert.ok(processDevice(d,defaultsFor(d),four).notes.length<=2048,id)
 })

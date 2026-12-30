@@ -788,3 +788,104 @@ test('Stop, disarm and device removal release sustain and restore strip volume',
     assert.equal(cc(7), score.channel(1).volume, action)
   }
 })
+
+// The song written out lap by lap, without the sequencer's own wrapping. A
+// delayed note lands on whichever lap is running and stops at that lap's end.
+function delayedAttacks(score, end) {
+  const tick = 15 / score.tempo, attacks = []
+  for (let lap = 0; lap * score.seconds < end; lap++)
+    for (let bar = 0; bar < score.bars; bar++)
+      for (let track = 1; track <= 2; track++)
+        score.steps(track).slice(0, score.length).forEach((s, i) => {
+          if (!s.velocity || (bar - (s.shift ?? 0)) % (s.bar ?? 1)) return
+          const delay = (score.trackDelay(track) + (s.delayMs ?? 0)) / 1000
+          const at = lap * score.seconds + (bar * score.length + i) * tick + delay
+          if (at < end - 1e-9) attacks.push([Math.round(at * 1e4), s.note])
+        })
+  return attacks.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+}
+function playOut(score, laps, step = 7) {
+  const port = midiPort(), end = laps * score.seconds
+  const queue = new MidiQueue(port, score, { origin: 0, start: 0, end }, new Set([1, 2]))
+  for (let ms = 0; ms < end * 1000 + step; ms += step) {
+    port.advance(ms)
+    queue.schedule(ms / 1000, ms)
+  }
+  port.advance(end * 1000)
+  return port.sent
+}
+
+test('a note delayed past the end of the cycle plays in the next lap and never in the first', () => {
+  const score = new StepSequence()
+  score.setStep(1, 16, { note: 60, velocity: 90, delayMs: 300 })
+  assert.deepEqual(notes(score).map(e => Math.round(e.seconds * 1e4)), [1750, 2813])
+  const laps = score.laps(() => notes(score).length)
+  assert.deepEqual(laps, [0, 2])
+  assert.deepEqual(score.laps(() => score.score(1).notes.length), [0, 1])
+  assert.deepEqual(score.laps(() => 0, 5), [0])
+  const attacks = playOut(score, 3).filter(e => e.bytes[0] === 144)
+  assert.deepEqual(attacks.map(e => Math.round(e.at)), [2175, 4175])
+  score.setStep(1, 16, { delayMs: 125 })
+  assert.equal(notes(score)[0].seconds, 0, 'a delay of exactly one step lands on the downbeat')
+  score.setStep(1, 16, { delayMs: 124 })
+  assert.equal(score.laps(() => 0).length, 1)
+})
+
+test('MIDI output matches a written-out song for delays that cross one or many laps', () => {
+  for (const [tempo, length, delays] of [
+    [120, 16, [300, 0]], [300, 16, [0, 127]], [260, 1, [499, 127]], [300, 1, [499, 60]], [137, 5, [499, 127]], [300, 3, [250, 20]],
+  ]) {
+    const score = new StepSequence()
+    score.clock(tempo, length)
+    for (let step = 1; step <= length; step++) {
+      score.setStep(1, step, { note: 48 + step, velocity: 80, gate: 100, delayMs: delays[0] })
+      if (step % 2) score.setStep(2, step, { note: 80 + step, velocity: 70, time: 3, delayMs: 11 })
+    }
+    if (length > 1) score.setStep(1, length, { bar: 3, shift: 2 })
+    score.setTrackDelay(1, delays[1])
+    const laps = Math.max(4, score.laps(() => 0).length + 2)
+    const sent = playOut(score, laps)
+    const on = sent.filter(e => e.bytes[0] >> 4 === 9)
+    const heard = on.map(e => [Math.round(e.at * 10), e.bytes[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    const due = delayedAttacks(score, laps * score.seconds)
+    assert.equal(heard.length, due.length, tempo + '/' + length)
+    due.forEach(([at, note], i) => {
+      assert.ok(Math.abs(heard[i][0] - at) <= 1, tempo + '/' + length + ' at ' + at + ' heard ' + heard[i][0])
+      assert.equal(heard[i][1], note)
+    })
+    assert.equal(sent.filter(e => e.bytes[0] >> 4 === 8).length, on.length)
+  }
+})
+
+test('edits, seeks and Stop never leave a carried note hanging', () => {
+  let seed = 11
+  const pick = n => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return (seed >>> 8) % n
+  }
+  for (let run = 0; run < 60; run++) {
+    const score = new StepSequence(), port = midiPort()
+    score.clock(120 + pick(181), 1 + pick(6))
+    if (run % 3 === 0) score.editChain(1, { add: 'rockecho' })
+    const clock = { origin: 0, start: pick(3) * .4, end: run % 2 ? Infinity : 2.2 }
+    const queue = new MidiQueue(port, score, clock, new Set([1, 2]))
+    let ms = clock.start * 1000
+    const end = 2400
+    while (ms < end) {
+      if (!pick(4)) score.setStep(1 + pick(2), 1 + pick(6), { note: 50 + pick(12), velocity: pick(3) * 50, gate: 100, delayMs: pick(500) })
+      if (!pick(20)) score.setTrackDelay(1, pick(128))
+      port.advance(ms)
+      queue.schedule(ms / 1000, ms)
+      ms += 5 + pick(30)
+    }
+    port.advance(ms)
+    queue.stop(ms)
+    const held = new Map()
+    for (const { bytes } of port.sent) {
+      const key = (bytes[0] & 15) + '/' + bytes[1], type = bytes[0] >> 4
+      if (type === 9) held.set(key, (held.get(key) ?? 0) + 1)
+      if (type === 8) held.set(key, (held.get(key) ?? 0) - 1)
+    }
+    assert.ok([...held.values()].every(n => n === 0), 'run ' + run + ' ' + JSON.stringify([...held]))
+  }
+})

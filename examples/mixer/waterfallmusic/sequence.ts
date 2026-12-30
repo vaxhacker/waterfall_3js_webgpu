@@ -70,14 +70,19 @@ export interface MidiEvent {
 /** MIDI 1 channel expression follows the latest attacking note. When it
  * ends, resume the previous held note and release to neutral at rest.
  * The pitch wheel assumes the common two-semitone receiver range. */
-function expression(notes: readonly Hit[], channel: number, tick: number, events: MidiEvent[]) {
+function expression(
+  { notes, bars = 1 }: Pick<Score, 'notes' | 'bars'>,
+  channel: number,
+  tick: number,
+  events: MidiEvent[],
+) {
   const seven = (v: number) => Math.max(0, Math.min(127, Math.round(v)))
   for (const axis of ['bend', 'pressure', 'timbre'] as const) {
     const touched = notes.filter(h => h[axis] !== undefined || h.curves?.[axis]?.length)
     if (!touched.length) continue
     const times = new Set<number>()
     // Bound dense chords and do not emit duplicate controller values.
-    const budget = Math.max(1, Math.floor(512 / touched.length))
+    const budget = Math.max(1, Math.floor((512 * bars) / touched.length))
     for (const h of touched) {
       times.add(h.at + h.length)
       const count = Math.min(
@@ -242,6 +247,31 @@ export class StepSequence extends EventTarget {
     } finally {
       this.sources = current
     }
+  }
+  // Set while laps() reads one lap. Otherwise every delayed note is in place.
+  private lap = Infinity
+  /** Read the score lap by lap, starting at `from`. A note delayed past the end
+   * of the cycle first sounds in a later lap, so the laps before it lack it.
+   * The last entry repeats from then on. Most songs have just that one. */
+  laps<T>(read: () => T, from = 0, to = Infinity): T[] {
+    const late = new Set(
+      channelNumbers.flatMap(n => (this.enabled(n, true) ? this.grid(n).map(hit => hit.late) : [])),
+    )
+    const last = Math.max(from, Math.min(to, Math.max(0, ...late)))
+    const result: T[] = []
+    try {
+      for (let lap = from; lap <= last; lap++) {
+        this.lap = lap
+        result.push(lap === from || late.has(lap) ? read() : result.at(-1)!)
+      }
+    } finally {
+      this.lap = Infinity
+    }
+    return result
+  }
+  /** Laps completed before this moment. */
+  lapNumber(seconds: number) {
+    return Math.max(0, Math.round((seconds - this.patternTime(seconds)) / this.seconds))
   }
   generatorPosition(seconds: number) {
     return (this.barTime(seconds) * this.tempo) / 15
@@ -531,6 +561,45 @@ export class StepSequence extends EventTarget {
   protected onset(_track: number, step: number) {
     return step
   }
+  /** The sounding cells of one track over the whole cycle. A delay past the end
+   * lands `late` laps on, at that lap's own time. */
+  private grid(track: number) {
+    const i = track - 1
+    const source = this.sources[i]!
+    if (source.active && !source.layer) return []
+    const tick = 15 / this.tempo
+    const bank = this.banks[i]!
+    const { steps, durationMs, baseNote } = this.row(track, bank.playing)
+    const hits: { voice: number; late: number; step: Step; note: number; start: number; end: number }[] = []
+    for (let bar = 0; bar < this.bars; bar++) {
+      const offset = bar * this.length
+      for (let j = 0; j < this.length * 2; j++) {
+        const step = steps[j % this.length]!
+        const onset = this.onset(track, j)
+        if (onset >= this.length) break
+        if (!step.velocity || (bar - (step.shift ?? 0)) % (step.bar ?? 1)) continue
+        const next = Math.min(this.length, this.onset(track, j + 1))
+        const delay = (bank.delayMs + (step.delayMs ?? 0)) / 1000
+        const due = (offset + onset) * tick + delay
+        const late = Math.floor((due + 1e-9) / this.seconds)
+        const wrap = late * this.seconds
+        const start = Math.max(0, due - wrap)
+        const gate = ((next - onset) * step.gate) / 100
+        const end = durationMs
+          ? start + (durationMs * (step.time ?? 1)) / 1000
+          : (offset + onset + gate * (step.time ?? 1)) * tick + delay - wrap
+        hits.push({
+          voice: bar * 1024 + i * voiceCount * 2 + j,
+          late,
+          step,
+          note: step.note + baseNote - 60,
+          start,
+          end: Math.min(this.seconds, end),
+        })
+      }
+    }
+    return hits
+  }
   score(n: number, before?: string): Score {
     const channel = address(n)
     const tick = 15 / this.tempo
@@ -550,7 +619,14 @@ export class StepSequence extends EventTarget {
     }
     return processChain(
       this.chains[channel]!,
-      { notes, length: this.length * this.bars, tempo: this.tempo, channel: n, controls: [] },
+      {
+        notes,
+        length: this.length * this.bars,
+        bars: this.bars,
+        tempo: this.tempo,
+        channel: n,
+        controls: [],
+      },
       before,
     )
   }
@@ -601,11 +677,8 @@ export class StepSequence extends EventTarget {
         const source = this.sources[i]!
         const generated = source.active ? generate(source, this.length) : []
         const used = new Set<number>()
-        const bank = this.banks[i]!
-        const pattern = this.row(i + 1, bank.playing)
         for (let bar = 0; bar < this.bars; bar++) {
           const offset = bar * this.length
-          const voiceBase = bar * 1024
           generated.forEach(hit => {
             const note = hit.note + track.transpose
             const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
@@ -615,36 +688,19 @@ export class StepSequence extends EventTarget {
             if (end > start)
               send(i, voiceAddress(used, i, offset + hit.at, hit.note), { note, velocity, start, end })
           })
-          if (source.active && !source.layer) continue
-          for (let j = 0; j < this.length * 2; j++) {
-            const s = pattern.steps[j % this.length]!
-            const start = this.onset(i + 1, j)
-            if (start >= this.length) break
-            if ((bar - (s.shift ?? 0)) % (s.bar ?? 1)) continue
-            const velocity = Math.min(127, Math.round((s.velocity * track.velocityScale) / 100))
-            const note = s.note + (pattern.baseNote - 60) + track.transpose
-            if (!velocity || note < 0 || note > 127) continue
-            const next = Math.min(this.length, this.onset(i + 1, j + 1))
-            const delay = (bank.delayMs + (s.delayMs ?? 0)) / 1000
-            const at = (offset + start) * tick + delay
-            if (at >= this.seconds) continue
-            const gate = ((next - start) * s.gate) / 100
-            const end = pattern.durationMs
-              ? at + (pattern.durationMs * (s.time ?? 1)) / 1000
-              : (offset + start + gate * (s.time ?? 1)) * tick + delay
-            send(i, voiceBase + i * voiceCount * 2 + j, {
-              note,
-              velocity,
-              start: at,
-              end: Math.min(this.seconds, end),
-            })
-          }
+        }
+        for (const { voice, late, step, start, end, ...hit } of this.grid(i + 1)) {
+          const velocity = Math.min(127, Math.round((step.velocity * track.velocityScale) / 100))
+          const note = hit.note + track.transpose
+          if (late > this.lap || !velocity || note < 0 || note > 127) continue
+          send(i, voice, { note, velocity, start, end })
         }
       })
       if (grouped) {
         const result = processChain(chain, {
           notes: sourceNotes.sort((a, b) => a.at - b.at),
           length: this.length * this.bars,
+          bars: this.bars,
           tempo: this.tempo,
           channel: n,
           controls: [],
@@ -661,7 +717,7 @@ export class StepSequence extends EventTarget {
             },
           )
         })
-        expression(result.notes, channel, tick, events)
+        expression(result, channel, tick, events)
         for (const c of result.controls)
           events.push({ seconds: c.at * tick, automation: true, bytes: [status, c.cc, c.value] })
       }

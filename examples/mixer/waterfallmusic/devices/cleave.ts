@@ -1,4 +1,5 @@
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const manual = 16
 const cells = Array.from({ length: 16 }, (_, i) => 'cell' + (i + 1))
@@ -54,47 +55,33 @@ function process(p: Patch, s: Score) {
   const cuts = segments(p).filter(c => c.state & 1)
   const notes: Hit[] = []
   if (!cuts.length) return { notes }
-  const inputs = s.notes
-    .slice(0, 512)
-    .filter(
-      h =>
-        h.at >= 0 &&
-        h.at < s.length &&
-        h.length > 0 &&
-        Number.isInteger(h.note) &&
-        h.note >= 0 &&
-        h.note <= 127 &&
-        Number.isInteger(h.velocity) &&
-        h.velocity >= 1 &&
-        h.velocity <= 127,
-    )
+  const inputs = inputNotes(s).filter(
+    h =>
+      h.at >= 0 &&
+      h.at < s.length &&
+      h.length > 0 &&
+      Number.isInteger(h.note) &&
+      h.note >= 0 &&
+      h.note <= 127 &&
+      Number.isInteger(h.velocity) &&
+      h.velocity >= 1 &&
+      h.velocity <= 127,
+  )
   // Share the budget between the notes, so a busy pass gets coarser cuts instead of a silent end.
-  const share = Math.max(1, Math.floor(512 / inputs.length))
+  const share = Math.max(1, Math.floor(noteLimit(s) / inputs.length))
   const picks =
     cuts.length > share
       ? Array.from({ length: share }, (_, i) => cuts[Math.floor((i * cuts.length) / share)]!)
       : cuts
-  const spans = inputs.map(h => ({ h, end: clippedEnd(h, s.length), i: 0 }))
-  // Merge by actual subdivision time so a dense chord cannot exhaust the budget on its first key.
-  while (notes.length < 512) {
-    let at = Infinity
-    let selected: (typeof spans)[number] | undefined
-    for (const span of spans) {
-      const cut = picks[span.i]
-      if (!cut) continue
-      const onset = span.h.at + (span.end - span.h.at) * cut.start
-      if (onset < at) {
-        at = onset
-        selected = span
-      }
+  for (const h of inputs) {
+    const end = clippedEnd(h, s.length)
+    for (const cut of picks) {
+      const at = h.at + (end - h.at) * cut.start
+      const release = cut.end === 1 ? end : Math.min(end, h.at + (end - h.at) * cut.end)
+      if (release > at) notes.push({ ...h, at, length: release - at })
     }
-    if (!selected) break
-    const { h, end } = selected
-    const cut = picks[selected.i++]!
-    const release = cut.end === 1 ? end : Math.min(end, h.at + (end - h.at) * cut.end)
-    if (release > at) notes.push({ ...h, at, length: release - at })
   }
-  return { notes }
+  return { notes: notes.sort((a, b) => a.at - b.at) }
 }
 
 function face(s: Face) {

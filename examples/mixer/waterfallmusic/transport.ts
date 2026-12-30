@@ -33,7 +33,7 @@ function clips(
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
-function renderParts(song: MusicProject, sources: MusicProject, loop: boolean) {
+function renderLap(song: MusicProject, sources: MusicProject, loop: boolean) {
   const rendered: RenderedPart[] = [
     {
       source: 'Wf33',
@@ -43,7 +43,39 @@ function renderParts(song: MusicProject, sources: MusicProject, loop: boolean) {
   ]
   const sampler = sources.sampler.render(song.sequence)
   if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
-  return { song, score: song.sequence, voices: renderDevices(song, sources, rendered, loop) }
+  return renderDevices(song, sources, rendered, loop)
+}
+const rate = 48000
+const lapFrame = (lap: number, seconds: number) => Math.round(lap * seconds * rate)
+/** Put the laps before the last delayed note comes round ahead of the lap that
+ * repeats, in one buffer per voice. A single source then plays them all. */
+function joinLaps(laps: RenderedPart[][], seconds: number): RenderedPart[] {
+  if (laps.length === 1) return laps[0]!
+  const joined = new Map<string, RenderedPart>()
+  const last = laps.length - 1
+  const length = lapFrame(last, seconds) + Math.ceil(seconds * rate)
+  laps.forEach((parts, lap) => {
+    const at = lapFrame(lap, seconds)
+    const frames = (lap < last ? lapFrame(lap + 1, seconds) : length) - at
+    for (const { source, channel, buffer } of parts) {
+      const id = channel + '/' + source
+      const part = joined.get(id) ?? {
+        source,
+        channel,
+        buffer: new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate }),
+      }
+      joined.set(id, part)
+      for (let side = 0; side < 2; side++)
+        part.buffer.getChannelData(side).set(buffer.getChannelData(side).subarray(0, frames), at)
+    }
+  })
+  return [...joined.values()]
+}
+/** Render from one lap on. `to` is the last lap that can sound. */
+function renderParts(song: MusicProject, sources: MusicProject, loop: boolean, from = 0, to = Infinity) {
+  const { sequence } = song
+  const laps = sequence.laps(() => renderLap(song, sources, loop), from, to)
+  return { song, score: sequence, from, last: laps.length - 1, voices: joinLaps(laps, sequence.seconds) }
 }
 function startParts(
   mix: PatchBay,
@@ -76,18 +108,21 @@ function startParts(
     active.length = 0
   }
   try {
+    const { score, from, last } = parts
     for (const { source: id, channel, buffer } of parts.voices) {
       const voice = ctx.createBufferSource()
       voice.buffer = buffer
       voice.loop = true
-      voice.loopEnd = parts.score.seconds
+      voice.loopStart = lapFrame(last, score.seconds) / rate
+      voice.loopEnd = voice.loopStart + score.seconds
       const target = input(mix, parts.song.destination(channel, id))
       const gate = ctx.createGain()
       voice.connect(gate)
       gate.connect(target)
       routes.set(gate, { source: id, channel, target })
       const when = Math.max(start, ctx.currentTime)
-      voice.start(when, parts.score.patternTime(when - origin))
+      const lap = Math.min(last, Math.max(0, score.lapNumber(when - origin) - from))
+      voice.start(when, lapFrame(lap, score.seconds) / rate + score.patternTime(when - origin))
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
@@ -144,6 +179,11 @@ export class MusicTransport extends EventTarget {
     this.upcoming = undefined
     this.stopVoice?.muteAt()
   }
+  private renderFrom(lap: number) {
+    const { sequence } = this.project
+    const to = this.repeat ? Infinity : Math.ceil(this.duration / sequence.seconds - 1e-9) - 1
+    return renderParts(this.project, this.project, this.repeat || this.duration > this.span, lap, to)
+  }
   private prepareRecall() {
     const { audio, sequence } = this.project
     const ctx = audio.context
@@ -152,9 +192,7 @@ export class MusicTransport extends EventTarget {
     const lap = Math.floor((Math.max(ctx.currentTime, start) - origin) / sequence.seconds)
     const at = origin + (lap + 1) * sequence.seconds
     if (at >= end || at - ctx.currentTime > 0.4) return
-    const parts = sequence.nextLap(() =>
-      renderParts(this.project, this.project, this.repeat || this.duration > this.span),
-    )
+    const parts = sequence.nextLap(() => this.renderFrom(lap + 1))
     if (!parts) return
     const release = startParts(audio, ctx, parts, at, origin, end)
     this.stopVoice.muteAt(at)
@@ -263,15 +301,9 @@ export class MusicTransport extends EventTarget {
       const patch = this.project.receiver.staticPatch(this.project.performance)
       if (patch !== undefined && this.activePatch === patch) return
       this.activePatch = patch
-      const parts = renderParts(this.project, this.project, this.repeat || this.duration > this.span)
-      const refresh = startParts(
-        this.project.audio,
-        ctx,
-        parts,
-        this.start,
-        this.start - this.offset,
-        this.clock!.end,
-      )
+      const { origin, start, end } = this.clock!
+      const lap = this.project.sequence.lapNumber(Math.max(ctx.currentTime, start) - origin)
+      const refresh = startParts(this.project.audio, ctx, this.renderFrom(lap), start, origin, end)
       this.stopVoice?.()
       this.stopVoice = refresh
     }, 32)
@@ -324,7 +356,7 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       this.project.sequence.advanceGenerators(this.offset)
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
-      const parts = renderParts(this.project, this.project, this.repeat || this.duration > this.span)
+      const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055
       const origin = this.start - this.offset
@@ -447,7 +479,13 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     releaseParts = startParts(
       mix,
       ctx,
-      renderParts(song, project, seconds > song.sequence.seconds),
+      renderParts(
+        song,
+        project,
+        seconds > sequence.seconds,
+        0,
+        Math.ceil(seconds / sequence.seconds - 1e-9) - 1,
+      ),
       0,
       0,
       seconds,

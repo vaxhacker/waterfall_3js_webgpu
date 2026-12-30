@@ -1,4 +1,4 @@
-import type { AudioFrame, Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const tau = Math.PI * 2
 const lanes = Array.from({ length: 8 }, (_, i) => i)
@@ -160,10 +160,15 @@ function print(p: Patch) {
   for (const lane of lanes) patch['print' + lane] = strip(first.map(s => s.hits[lane]!))
   return patch
 }
-function hitList(p: Patch, length: number) {
+/** Up to 48 pulses a bar. */
+function pulses(p: Patch, { length, bars = 1 }: Pick<Score, 'length' | 'bars'>) {
+  return Math.min(48 * bars, Math.ceil(length / steps[p.division!]!))
+}
+function hitList(p: Patch, frame: Pick<Score, 'length' | 'bars'>) {
+  const { length } = frame
   const notes: { lane: number; hit: Hit }[] = []
   const span = steps[p.division!]!
-  const score = timeline(p, Math.min(48, Math.ceil(length / span)))
+  const score = timeline(p, pulses(p, frame))
   for (const [i, column] of score.entries()) {
     const at = i * span
     for (const lane of lanes) {
@@ -198,7 +203,7 @@ function render(values: Patch, f: AudioFrame) {
   const grain = new Float32Array(Math.ceil(rate * 0.068))
   const hits = f.scheduled
     ? f.notes.map(hit => ({ lane: (hit.lane ?? 0) % lanes.length, hit }))
-    : hitList(p, f.length)
+    : hitList(p, f)
   for (const { lane, hit } of hits) {
     const start = Math.round(hit.at * step)
     if (start >= size) continue
@@ -287,14 +292,18 @@ function tweak(p: Patch) {
   )
 }
 
-function face({ html, svg, patch, change, tick, length }: Face) {
+function face(state: Face) {
+  const { html, svg, patch, change, tick } = state
   const p = controls(patch)
   const frozen = !!p.locked
   const board = field(p)
   const hasPrint = lanes.some(i => p['print' + i])
-  const count = Math.min(48, Math.ceil(length / steps[p.division!]!))
-  const cursor = Math.floor(Math.max(0, tick) / steps[p.division!]!) % count
-  const frames = timeline(p, count)
+  // A long cycle shows the 48 pulses around the playhead.
+  const total = pulses(p, state)
+  const now = Math.floor(Math.max(0, tick) / steps[p.division!]!) % total
+  const cursor = now % 48
+  const frames = timeline(p, total).slice(now - cursor, now - cursor + 48)
+  const count = frames.length
   const live = frames[cursor]!
   const [key, label] = strips[p.edit!]!
   const blank = () =>
@@ -397,7 +406,7 @@ function face({ html, svg, patch, change, tick, length }: Face) {
     </style>
     <div class="mossgrid-face">
       <div class="mg-heading"><strong>${frozen ? 'Pulse print' : 'Seed field'}</strong>
-        <span>${fractions[p.division!]} · ${cursor + 1}/${count} · ${activeHits} hits</span></div>
+        <span>${fractions[p.division!]} · ${now + 1}/${total} · ${activeHits} hits</span></div>
       <div class="mg-columns">
         <div>
           <div class="mg-grid" role="group" aria-label=${frozen ? 'Printed hits' : 'Seed cells'} @keydown=${steer}>
@@ -508,7 +517,7 @@ export const device: Device = {
       },
     },
   ],
-  process: (p, s) => ({ notes: hitList(controls(p), s.length).map(({ hit, lane }) => ({ ...hit, lane })) }),
+  process: (p, s) => ({ notes: hitList(controls(p), s).map(({ hit, lane }) => ({ ...hit, lane })) }),
   render,
   face,
 }

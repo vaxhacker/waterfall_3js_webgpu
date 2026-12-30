@@ -19,6 +19,13 @@ const { StepSequence, generators, generatorDefaults, generate } = await api(
   'examples/mixer',
   "export * from '@waterfallmusic/sdk/sequence'; export * from '@waterfallmusic/sdk/generators/bank'",
 )
+// Its elements register globally, so load the transport once.
+let playback
+const loadPlayback = () => (playback ??= api(
+  'examples/mixer',
+  "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates } from '@waterfallmusic/sdk/gates'; export { MidiQueue } from '@waterfallmusic/sdk/midi-output'",
+  { '.css': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
+))
 const { devices, destinations, fresh, readRack, routed } = await api(
   'src',
   "export * from '@waterfallsim/studio/scene/constellation/bank'",
@@ -153,11 +160,7 @@ test('A pending generator recall follows transport without opening its panel', (
 test('The running clock recalls a queued generator before scheduling MIDI with no UI attached', async () => {
   const id = Object.keys(generators).find(key => generators[key].advance)
   if (!id) return
-  const { MusicTransport } = await api(
-    'examples/mixer',
-    "export { MusicTransport } from '@waterfallmusic/sdk/transport'",
-    { '.css': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
-  )
+  const { MusicTransport } = await loadPlayback()
   const sequence = new StepSequence()
   const patch = { ...generatorDefaults(generators[id]), armed: 1, boundary: 2, cue: 1 }
   sequence.setGenerator(1, { active: id, patches: { [id]: patch } })
@@ -293,11 +296,7 @@ test('timed CC volume and expression do not silence the gate that triggered them
 })
 
 test('a queued recall schedules the built-in receiver at the same boundary and can be cancelled', async () => {
-  const { MusicTransport } = await api(
-    'examples/mixer',
-    "export { MusicTransport } from '@waterfallmusic/sdk/transport'",
-    { '.css': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
-  )
+  const { MusicTransport } = await loadPlayback()
   const sequence = new StepSequence()
   const original = generatorDefaults(generators.onedrop)
   const choose = patch => sequence.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
@@ -356,4 +355,105 @@ test('PX and generator notes keep distinct voices across all sixteen bars and MI
   }
   sequence.setStep(1, 2, { velocity: 80 })
   assert.deepEqual(attacks().filter(event => event.bytes[0] !== 0x90), wire.filter(event => event.bytes[0] !== 0x90))
+})
+
+test('strip gates and the audio buffers follow MIDI when a delayed note crosses the loop', async () => {
+  const { MusicTransport, MidiGates, MidiQueue } = await loadPlayback()
+  const saved = { AudioBuffer: globalThis.AudioBuffer, window: globalThis.window }
+  globalThis.AudioBuffer = class {
+    constructor({ numberOfChannels, length, sampleRate }) {
+      Object.assign(this, { length, sampleRate, ears: Array.from({ length: numberOfChannels }, () => new Float32Array(length)) })
+    }
+    getChannelData(side) { return this.ears[side] }
+  }
+  globalThis.window = globalThis
+  const frames = 48000
+  const song = (tempo, length) => {
+    const sequence = new StepSequence()
+    sequence.clock(tempo, length)
+    sequence.setStep(1, 1, { note: 40, velocity: 60, gate: 20 })
+    sequence.setStep(1, length, { note: 72, velocity: 90, gate: 20, delayMs: 499 })
+    sequence.setTrackDelay(1, 90)
+    return sequence
+  }
+  const midi = (sequence, start, end) => {
+    const attacks = []
+    const queue = new MidiQueue({ send: (bytes, at) => bytes[0] === 144 && attacks.push([at / 1000, bytes[2]]), clear() {} },
+      sequence, { origin: 0, start, end }, new Set([1]))
+    // Never clear: only the first call fills an empty queue.
+    for (let t = start; t < end; t += .01) queue.schedule(t, t * 1000)
+    return attacks
+  }
+  try {
+    for (const [tempo, length] of [[120, 16], [137, 7], [300, 3], [300, 1]]) for (const loop of [true, false]) {
+      const sequence = song(tempo, length), span = sequence.seconds
+      const started = []
+      const context = {
+        currentTime: 0,
+        createGain: () => ({ connect() {}, disconnect() {}, gain: { cancelScheduledValues() {}, setValueAtTime() {} } }),
+        createBufferSource: () => ({
+          connect() {}, disconnect() {}, stop() {},
+          start(at, offset) { started.push({ at, offset, buffer: this.buffer, from: this.loopStart, to: this.loopEnd }) },
+        }),
+      }
+      const quiet = () => {}
+      const project = Object.assign(new EventTarget(), {
+        sequence, update: quiet, gateRouting: () => new Map(), destination: (_, source) => source,
+        instruments: { source: node => node },
+        audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
+        clips: { events: new EventTarget(), clipBuffer: quiet, playbackContext: quiet, stop: quiet, patchClips: () => ({ close: quiet, schedule: quiet }) },
+        sampler: Object.assign(new EventTarget(), { render: quiet, stopAudition: quiet }),
+        receiver: {
+          channel: 1, staticPatch: () => '',
+          // One click per attack, as loud as its velocity.
+          render() {
+            const buffer = new AudioBuffer({ numberOfChannels: 2, length: Math.ceil((span + 1.5) * frames), sampleRate: frames })
+            for (const e of sequence.messages()) if (e.bytes[0] === 144) buffer.getChannelData(0)[Math.round(e.seconds * frames)] = e.bytes[2]
+            return buffer
+          },
+        },
+      })
+      const transport = new MusicTransport(project)
+      transport.loop = loop
+      await transport.play()
+      assert.equal(transport.error, '')
+      const { origin } = transport.clock
+      transport.stop()
+      const [voice] = started
+      const end = loop ? span * 16 : span
+      const heard = []
+      const data = voice.buffer.getChannelData(0)
+      const add = (from, to, at) => {
+        for (let i = Math.round(from * frames); i < Math.round(to * frames); i++) if (data[i] && at + i / frames - from < end - 1e-6) heard.push([at + i / frames - from, data[i]])
+      }
+      add(voice.offset, voice.to, voice.at - origin)
+      for (let at = voice.at - origin + voice.to - voice.offset; at < end; at += voice.to - voice.from) add(voice.from, voice.to, at)
+      const due = midi(sequence, 0, end)
+      const label = tempo + '/' + length + (loop ? ' looped' : ' once')
+      assert.equal(heard.length, due.length, label)
+      due.forEach(([at, velocity], i) => {
+        assert.ok(Math.abs(heard[i][0] - at) < 1e-4, label + ' at ' + at)
+        assert.equal(heard[i][1], velocity)
+      })
+      if (!loop) assert.ok(heard.every(([, velocity]) => velocity === 60), 'a single take ends before the late note')
+
+      const opened = []
+      const gain = { cancelScheduledValues() {}, setValueAtTime: (level, at) => opened.push([at, level]) }
+      const gates = new MidiGates(
+        Object.assign(new EventTarget(), {
+          sequence, gateRouting: () => new Map([['Field', 1]]), destination: (_, bus) => bus, instruments: { connect: () => gain },
+        }),
+        { input: () => ({}) }, context, 0, 0, end,
+      )
+      for (; context.currentTime < end; context.currentTime += .1) gates.schedule()
+      gates.close()
+      const loud = (90 * 100) / 127 ** 2
+      const late = due.filter(([, velocity]) => velocity === 90).map(([at]) => at)
+      const edges = opened.filter(([, level]) => Math.abs(level - loud) < 1e-9).map(([at]) => at)
+      assert.equal(edges.length, late.length, label + ' gate')
+      for (const [i, at] of late.entries()) assert.ok(Math.abs(edges[i] - at) < 1e-4, label + ' gate at ' + at)
+    }
+  } finally {
+    Object.assign(globalThis, saved)
+  }
 })

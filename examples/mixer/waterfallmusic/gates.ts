@@ -110,7 +110,8 @@ export class InstrumentInputs {
  * lookahead and never decide whether an individual note will sound. */
 export class MidiGates {
   private routed = new Set<InputId>()
-  private strips = new Map<AudioParam, { current: Edge[]; next?: Edge[] }>()
+  // One envelope per lap until every delayed note has come round. The last repeats.
+  private strips = new Map<AudioParam, { current: Edge[][]; next?: Edge[][] | undefined }>()
   private until = 0
   private dirty = true
   private invalidate = () => {
@@ -151,17 +152,18 @@ export class MidiGates {
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
-      const messages = sequence.messages()
-      const upcoming = sequence.nextLap(() => sequence.messages())
-      const cache = new Map<number, { current: Edge[]; next?: Edge[] }>()
+      const read = () => sequence.laps(() => sequence.messages())
+      const laps = read()
+      const upcoming = sequence.nextLap(read)
+      const cache = new Map<number, { current: Edge[][]; next?: Edge[][] | undefined }>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(nativeBus(id))
         const destination = this.mixer.input(this.project.destination(ch, nativeBus(id)))
         if (!strip || !destination) throw Error('No input on ' + id)
         const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan, id)
         const edges = cache.get(ch) ?? {
-          current: gateEnvelope(ch, messages),
-          next: upcoming && gateEnvelope(ch, upcoming),
+          current: laps.map(messages => gateEnvelope(ch, messages)),
+          next: upcoming?.map(messages => gateEnvelope(ch, messages)),
         }
         cache.set(ch, edges)
         this.strips.set(gain, edges)
@@ -178,7 +180,8 @@ export class MidiGates {
     for (const [gain, envelope] of this.strips) {
       for (let i = first; this.origin + i * span < end; i++) {
         const start = this.origin + i * span
-        const edges = i > lap && envelope.next ? envelope.next : envelope.current
+        const laps = i > lap && envelope.next ? envelope.next : envelope.current
+        const edges = laps[Math.min(i, laps.length - 1)]!
         let current = 0
         for (const { seconds, level } of edges) {
           const at = start + seconds

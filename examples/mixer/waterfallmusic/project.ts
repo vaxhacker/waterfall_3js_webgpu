@@ -302,7 +302,10 @@ export class MusicProject extends EventTarget {
     if (this.inputs.size) {
       // Isolated frame readers see the resolved gate. The running desk
       // reserves gain for the audio clock and keeps native pulses alive.
-      const messages = scheduled ? undefined : this.sequence.messages()
+      const lap = this.sequence.lapNumber(seconds)
+      const messages = scheduled
+        ? undefined
+        : this.sequence.laps(() => this.sequence.messages(), lap, lap)[0]!
       for (const [bus, ch] of this.inputs) {
         if (isInstrument(bus)) continue
         const { pan } = this.sequence.channel(ch)

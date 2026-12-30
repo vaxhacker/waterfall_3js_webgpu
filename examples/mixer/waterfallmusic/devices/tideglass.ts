@@ -1,4 +1,5 @@
 import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, inputNotes } from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const field = (
@@ -68,18 +69,18 @@ function routes(p: Patch) {
 function data(p: Patch, score: Score) {
   const env = contour(p),
     interval = p.interval!
-  const notes = score.notes
-    .slice(0, 512)
-    .map(h => {
-      const start = p.align ? Math.ceil(h.at / interval) * interval : h.at
-      return {
-        start,
-        length: h.length,
-        hold: p.gate ? h.length : env.a + env.d,
-        velocity: p.velocity ? h.velocity / 127 : 1,
-      }
-    })
-    .filter(h => h.start >= 0 && h.start < score.length)
+  // A chord with one length is a single envelope at its strongest velocity.
+  const chords = new Map<string, { start: number; length: number; hold: number; velocity: number }>()
+  for (const h of inputNotes(score)) {
+    const start = p.align ? Math.ceil(h.at / interval) * interval : h.at
+    if (!(start >= 0 && start < score.length)) continue
+    const velocity = p.velocity ? h.velocity / 127 : 1
+    const id = start + '/' + h.length
+    const chord = chords.get(id)
+    if (chord) chord.velocity = Math.max(chord.velocity, velocity)
+    else chords.set(id, { start, length: h.length, hold: p.gate ? h.length : env.a + env.d, velocity })
+  }
+  const notes = [...chords.values()].sort((a, b) => a.start - b.start)
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
   const marks = new Set<number>()
   const put = (at: number) => {
@@ -98,11 +99,17 @@ function data(p: Patch, score: Score) {
       put(a + hold + env.r)
     }
   }
+  // Read points in rising order. A note drops out once its last tail is silent.
+  let next = 0
+  let sounding: typeof notes = []
+  const repeats = (h: (typeof notes)[number]) =>
+    p.repeat === 2 ? 8 : p.repeat === 1 && !p.gate ? Math.max(0, Math.ceil(h.length / interval) - 1) : 0
   const sample = (at: number) => {
+    while (next < notes.length && notes[next]!.start <= at) sounding.push(notes[next++]!)
+    sounding = sounding.filter(h => at - h.start < repeats(h) * interval + h.hold + env.r + 1e-6)
     let y = 0
-    for (const h of notes) {
+    for (const h of sounding) {
       const t = at - h.start
-      if (t < 0) continue
       if (p.repeat === 1) {
         const offset =
           Math.min(Math.floor(t / interval), Math.max(0, Math.ceil(h.length / interval) - 1)) * interval
@@ -110,7 +117,8 @@ function data(p: Patch, score: Score) {
       } else {
         let amount = h.velocity
         for (let n = 0; n <= (p.repeat === 2 ? 8 : 0) && t >= n * interval; n++) {
-          y = Math.max(y, amount * env.read(t - n * interval, h.hold))
+          const age = t - n * interval
+          if (age < h.hold + env.r) y = Math.max(y, amount * env.read(age, h.hold))
           amount *= p.feedback! * 0.01
         }
       }
@@ -120,10 +128,11 @@ function data(p: Patch, score: Score) {
   return { notes, marks, sample }
 }
 function process(p: Patch, score: Score) {
-  const notes = score.notes.slice(0, 512).map(n => ({ ...n }))
+  const most = controlLimit(score)
+  const notes = inputNotes(score).map(n => ({ ...n }))
   const map = routes(p)
   const original = score.controls
-    .slice(0, 1024)
+    .slice(0, most)
     .filter(
       c =>
         Number.isInteger(c.cc) &&
@@ -142,7 +151,7 @@ function process(p: Patch, score: Score) {
   const begin = Math.min(...env.notes.map(n => n.start))
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
   // Reserve the last controller event of each route for its resting value.
-  const limit = Math.floor((1024 - pass.length) / map.size) - 1
+  const limit = Math.floor((most - pass.length) / map.size) - 1
   if (limit < 2) return { notes, controls: original }
   for (const e of original) if (map.has(e.cc) && e.at >= begin) env.marks.add(e.at)
   const times = [...env.marks].sort((a, b) => a - b)
@@ -180,7 +189,7 @@ function process(p: Patch, score: Score) {
     if (last !== level(0))
       controls.push({ at: Math.max(score.length - 1 / 64, points.at(-1)!), cc, value: level(0) })
   }
-  return { notes, controls: controls.sort((a, b) => a.at - b.at).slice(0, 1024) }
+  return { notes, controls: controls.sort((a, b) => a.at - b.at).slice(0, most) }
 }
 
 function face(f: Face) {
