@@ -748,7 +748,7 @@ function face(s: Face) {
       <div class="rc-faders">${['Source', 'Pad', 'Pitch', 'Wave', 'Body', 'BodyShape', 'PitchEnv', 'PitchFall', 'PitchShape', 'Mode', 'Ratio', 'Depth'].map(knob)}</div>
       <div class="rc-faders">${['Noise', 'Color', 'Tail', 'TailShape', 'Filter', 'Cut', 'Res', 'Sweep'].map(knob)}</div>
       <div class="rc-faders">${['Mix', 'Out', 'Boost', 'Pan', 'Tap'].map(knob)}</div>
-      <div class="rc-caption">Empty pad slots use the internal oscillator and white noise.</div>
+      <div class="rc-caption">Choose a rack pad or use the internal oscillator and white noise.</div>
     `
   }
   const logic = () => html`
