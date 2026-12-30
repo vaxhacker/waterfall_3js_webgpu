@@ -25,7 +25,7 @@ const field = (key: string, label: string, min: number, max: number, value: numb
 })
 // Two exact uint32s preserve the catalog identifier in the host's numeric
 // patch format. Reordering the library cannot change an existing song.
-export const waveDials: Dial[] = [
+const preWarpDials: Dial[] = [
   field('assetHi', 'Sound ID high', 0, 0xffffffff, 0xa9555bf9),
   field('assetLo', 'Sound ID low', 0, 0xffffffff, 0x001312ac),
   field('mode', 'Playback', 0, 2, 2),
@@ -133,6 +133,22 @@ export const waveDials: Dial[] = [
   field('route6Target', 'Route 6 target', 0, 7, 0),
   field('route6Depth', 'Route 6 depth', -100, 100, 0),
 ]
+// Saved songs include every dial available when written. Keep the pre-Warp
+// set intact so incomplete current patches cannot pass as older songs.
+export const preWarpWaveKeys: readonly string[] = preWarpDials.map(d => d.key)
+export const waveDials: Dial[] = [
+  ...preWarpDials,
+  field('warp', 'Warp', 0, 3, 0),
+  field('warpBeats', 'Warp beats', 0.0625, 256, 4, 0.0625),
+  field('warpStyle', 'Warp style', 0, 2, 0),
+  field('grainMs', 'Grain size', 8, 120, 45),
+  field('warpAnchor', 'Source marker', 5, 95, 50, 0.1),
+  field('warpTarget', 'Output marker', 5, 95, 50, 0.1),
+  field('pitchInitial', 'Pitch initial', 0, 100, 0),
+  field('pitchPeak', 'Pitch peak', 0, 100, 100),
+  field('pitchEnd', 'Pitch end', 0, 100, 0),
+  field('pitchLoop', 'Pitch loop', 0, 1, 0),
+]
 export const originalWaveKeys: readonly string[] = [
   'assetHi',
   'assetLo',
@@ -179,7 +195,7 @@ export function normalizeWave(p: Patch): Patch {
   for (const f of waveDials) {
     const value = p[f.key] ?? f.value
     if (!Number.isFinite(value)) throw new RangeError('Invalid ' + f.label)
-    next[f.key] = Math.min(f.max, Math.max(f.min, Number((Math.round(value / f.step) * f.step).toFixed(3))))
+    next[f.key] = Math.min(f.max, Math.max(f.min, Number((Math.round(value / f.step) * f.step).toFixed(4))))
   }
   next.start = Math.min(next.start!, Number((next.end! - 1).toFixed(1)))
   next.loopStart = Math.min(next.loopStart!, next.loopEnd! - 2)

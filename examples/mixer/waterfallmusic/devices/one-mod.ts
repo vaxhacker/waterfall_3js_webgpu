@@ -17,6 +17,10 @@ function noise(index: number, seed: number) {
 }
 
 class Envelope {
+  private initial = 0
+  private peak = 1
+  private end = 0
+  private loop = false
   private attack = 0
   private decay = 1
   private sustain = 1
@@ -27,8 +31,23 @@ class Envelope {
   private from = 0
   private fading = false
 
-  set(framesPerMs: number, attack: number, decay: number, sustain: number, release: number, bend: number) {
+  set(
+    framesPerMs: number,
+    attack: number,
+    decay: number,
+    sustain: number,
+    release: number,
+    bend: number,
+    initial = 0,
+    peak = 100,
+    end = 0,
+    loop = 0,
+  ) {
     if (this.fading) return
+    this.initial = initial / 100
+    this.peak = peak / 100
+    this.end = end / 100
+    this.loop = !!loop
     this.attack = Math.round(attack * framesPerMs)
     this.decay = Math.max(1, Math.round(decay * framesPerMs))
     this.sustain = sustain / 100
@@ -38,10 +57,16 @@ class Envelope {
 
   private held(age: number) {
     if (age < 0) return 0
-    if (age < this.attack) return curve((age + 1) / this.attack, this.bend)
-    const elapsed = age - this.attack
+    // Loop boundaries land on the initial level. A zero attack goes straight
+    // to the peak. Non-looping attacks keep the original first-frame step.
+    const frame = this.loop ? age % (this.attack + this.decay) : age
+    if (frame < this.attack) {
+      const t = (this.loop ? frame : frame + 1) / this.attack
+      return this.initial + (this.peak - this.initial) * curve(t, this.bend)
+    }
+    const elapsed = frame - this.attack
     if (elapsed >= this.decay) return this.sustain
-    return 1 - (1 - this.sustain) * curve(elapsed / this.decay, this.bend)
+    return this.peak - (this.peak - this.sustain) * curve(elapsed / this.decay, this.bend)
   }
 
   at(age: number, off: number) {
@@ -56,7 +81,8 @@ class Envelope {
       this.fading = true
     }
     const elapsed = age - off + 1
-    return elapsed >= this.release ? 0 : this.from * (1 - curve(elapsed / this.release, this.bend))
+    if (elapsed >= this.release) return this.end
+    return this.end + (this.from - this.end) * (1 - curve(elapsed / this.release, this.bend))
   }
 }
 
@@ -212,7 +238,18 @@ export class VoiceMod {
     if (mask & 8)
       this.filter.set(ms, p.filterAttack!, p.filterDecay!, p.filterSustain!, p.filterRelease!, p.filterCurve!)
     if (mask & 16)
-      this.pitchEnv.set(ms, p.pitchAttack!, p.pitchDecay!, p.pitchSustain!, p.pitchRelease!, p.pitchCurve!)
+      this.pitchEnv.set(
+        ms,
+        p.pitchAttack!,
+        p.pitchDecay!,
+        p.pitchSustain!,
+        p.pitchRelease!,
+        p.pitchCurve!,
+        p.pitchInitial,
+        p.pitchPeak,
+        p.pitchEnd,
+        p.pitchLoop,
+      )
     if (mask & 32) this.fm.set(ms, p.fmAttack!, p.fmDecay!, p.fmSustain!, p.fmRelease!, p.fmCurve!)
   }
 

@@ -8,14 +8,27 @@ import {resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 import {build} from 'esbuild'
 import {source,probes} from './probes.mjs'
+import {wavePrograms} from './one-wave-bank.mjs'
+import {checkOneWave} from './one-wave.mjs'
 import {measure,validate,columns} from './response.mjs'
 
 const {values:{only,out,quick,focused}}=parseArgs({options:{only:{type:'string'},out:{type:'string'},quick:{type:'boolean'},focused:{type:'boolean'}}})
 const bundle=await build({
-  stdin:{contents:"export * from '@waterfallmusic/sdk/devices/bank';export {StepSequence} from '@waterfallmusic/sdk/sequence'",resolveDir:resolve('examples/mixer')},
+  alias:{'@waterfallmusic/sdk/devices/one-assets':resolve('tests/the-squirts/one-wave-bank.mjs')},
+  stdin:{contents:`
+    export * from '@waterfallmusic/sdk/devices/bank'
+    export {StepSequence} from '@waterfallmusic/sdk/sequence'
+    export {MidiOutput} from '@waterfallmusic/sdk/midi-output'
+    export {PianoController} from '@waterfallmusic/sdk/piano-controller'
+    export {bank} from '@waterfallmusic/sdk/devices/one-assets'
+    export {idFor} from '@waterfallmusic/sdk/devices/one-model'
+    export {WaveState} from '@waterfallmusic/sdk/devices/one-state'
+    export {Reader,settingsFor,buildTable} from '@waterfallmusic/sdk/devices/one-engine'
+  `,resolveDir:resolve('examples/mixer')},
   platform:'node',format:'esm',bundle:true,write:false,
 })
-const {deviceBank,defaultsFor,patchFor,processDevice,StepSequence}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const kit=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const {deviceBank,defaultsFor,patchFor,processDevice,StepSequence}=kit
 if(focused)checkRack(StepSequence)
 if(only&&!deviceBank.has(only))throw Error('Unknown device '+only)
 if(out)await mkdir(out,{recursive:true})
@@ -86,6 +99,10 @@ function probeEvents(d,patch,length){
 }
 function probeAudio(d,patch,probe,rate){
   const input=source({rate,seed,probe,field:'stereo',seconds:1.27,active:.91})
+  if(d.id==='onewave'){
+    const pcm=rate===48000?input:source({rate:48000,seed,probe,field:'stereo',seconds:1.27,active:.91})
+    kit.bank.audio.set(kit.idFor(patch),[pcm.l,pcm.r])
+  }
   const frames=input.l.length
   const slot=(n)=>({id:'pad-'+n,rate,left:input.l.slice(),right:input.r.slice()})
   const test=score(10,150/1.27)
@@ -109,13 +126,18 @@ function probeAudio(d,patch,probe,rate){
 }
 for(const d of deviceBank.values()){
   if(only&&only!==d.id)continue
-  if(focused)await deviceChecks[d.id]()
   const report={id:d.id,title:d.title,help:d.help,parameters:d.dials.map(f=>f.label),seed,kind:d.kind,controls:d.dials.length,errors:[],programs:[]}
   try{
-    assert.ok(d.presets.length>=3)
+    const oneWave=d.id==='onewave'
+    if(focused){
+      if(oneWave)report.focused=await checkOneWave(kit,d)
+      else await deviceChecks[d.id]()
+    }
+    const programs=oneWave?wavePrograms:d.presets
+    assert.ok(programs.length>=3)
     assert.equal(new Set(d.dials.map(f=>f.key)).size,d.dials.length)
     for(const f of d.dials)if(f.choices&&f.min<f.max)assert.throws(()=>patchFor(d,{[f.key]:f.min+.5}),RangeError)
-    for(const program of [{name:'Initial',patch:defaultsFor(d)},...d.presets]){
+    for(const program of [{name:'Initial',patch:defaultsFor(d)},...programs]){
       const patch=patchFor(d,program.patch)
       const result={name:program.name,events:[],responses:[]}
       report.programs.push(result)
@@ -126,8 +148,9 @@ for(const d of deviceBank.values()){
           catch(e){report.errors.push([program.name,rate,probe,e.message.slice(0,160)])}
         }
       }
+      if(oneWave)for(const row of result.responses)if(row.probe!=='silence'&&row.peak<=1e-7)report.errors.push([program.name,row.rate,row.probe,'No measurable audio'])
     }
-  }catch(e){report.errors.push([e.message.slice(0,220),e.stack.split('\n').find(s=>s.includes('music.mjs:'))?.slice(0,145)])}
+  }catch(e){report.errors.push([e.message.slice(0,220),e.stack.split('\n').find(s=>/the-squirts\/.*mjs:/.test(s))?.slice(0,145)])}
   const audio=report.programs.flatMap(p=>p.responses)
   const ordinary=audio.filter(r=>r.probe!=='overload'&&r.peak>1)
   report.ordinaryPeaks=ordinary.length

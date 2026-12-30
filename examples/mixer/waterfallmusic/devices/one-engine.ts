@@ -1,6 +1,7 @@
 import { VoiceFilter } from '@waterfallmusic/sdk/devices/one-filter'
 import { curve, VoiceMod } from '@waterfallmusic/sdk/devices/one-mod'
 import { normalizeWave, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
+import { beatFrames, WarpReader } from '@waterfallmusic/sdk/devices/one-warp'
 import type { AudioFrame, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 
 // Source samples and catalog root estimates use a fixed rate and A440. Only
@@ -64,7 +65,7 @@ export interface WaveBank {
 export type ReaderMessage =
   | { type: 'load'; audio: WaveAudio; bank: WaveBank; s: WaveSettings }
   | { type: 'set'; s: WaveSettings }
-  | { type: 'expression'; bend: number; wheel: number }
+  | { type: 'expression'; bend: number; wheel: number; pressure?: number }
   | { type: 'down'; key: string; midi: number; velocity: number; hit?: Hit; length?: number }
   | { type: 'up'; key: string }
   | { type: 'stop' }
@@ -197,6 +198,8 @@ function fmShape(phase: number, shape: number) {
 }
 
 interface Voice {
+  warp: WarpReader | undefined
+  repitch: number
   midi: number
   hit: Hit | undefined
   duration: number
@@ -250,6 +253,7 @@ export class Reader {
   usable = false
   bend = 0
   wheel = 0
+  pressure = 0
   private stack = 1
   private spread = 0
   private readonly ratios = new Float64Array(5)
@@ -268,16 +272,36 @@ export class Reader {
       this.frame = 0
       this.bend = 0
       this.wheel = 0
+      this.pressure = 0
       this.audio = m.audio
       this.table = m.bank.table
       this.usable = m.bank.usable
       this.s = m.s
     } else if (m.type === 'set') {
+      const prior = this.s.patch,
+        next = m.s.patch
+      const changeWarp =
+        (prior.warp || next.warp) &&
+        ((next.warp! > 1 && m.s.tempo !== this.s.tempo) ||
+          prior.warp !== next.warp ||
+          prior.warpStyle !== next.warpStyle ||
+          prior.warpBeats !== next.warpBeats ||
+          prior.grainMs !== next.grainMs ||
+          prior.warpAnchor !== next.warpAnchor ||
+          prior.warpTarget !== next.warpTarget ||
+          prior.pingPong !== next.pingPong)
       this.s = m.s
       this.trimVoices(m.s.patch.voices!)
+      for (const v of this.voices) {
+        if (changeWarp) this.setWarp(v)
+        v.attack = Math.max(1, this.s.attack * 0.001 * this.sr)
+        v.decay = Math.max(1, this.s.decay * 0.001 * this.sr)
+        v.sustain = this.s.sustain / 100
+      }
     } else if (m.type === 'expression') {
       this.bend = limit(m.bend, -100, 100)
       this.wheel = limit(m.wheel, 0, 100)
+      this.pressure = limit(m.pressure ?? 0, 0, 1)
     } else if (m.type === 'stop') {
       for (const v of this.voices) this.fade(v, 0.007)
     } else if (m.type === 'down' && this.audio) this.note(m.key, m.midi, m.velocity, m.hit, m.length)
@@ -305,6 +329,31 @@ export class Reader {
   private trimVoices(max: number) {
     while (this.voices.length > max) this.steal(0)
   }
+  // Warp is a Sample/Loop operation. A silent table's fallback still
+  // belongs to Wavetable and must retain the original playback behavior.
+  private setWarp(v: Voice) {
+    const { s, sr, sourceRate: source, audio } = this
+    const p = s.patch
+    if (!audio || s.mode === 'wave') return
+    if (p.warp === 3) {
+      v.warp = undefined
+      v.repitch = (v.len / source) * (sr / beatFrames(p, sr, s.tempo))
+    } else {
+      v.repitch = 1
+      v.warp = p.warp
+        ? new WarpReader(
+            v,
+            audio[0]!,
+            audio[1] ?? audio[0]!,
+            p,
+            sr,
+            source,
+            s.tempo,
+            hz(s.root - s.tune / 100),
+          )
+        : undefined
+    }
+  }
   note(key: string, midi: number, velocity: number, hit?: Hit, length = 1) {
     if (!this.audio || velocity <= 0) return
     const { s, sr } = this
@@ -313,7 +362,11 @@ export class Reader {
     const glideFrom = previous?.time ? previous.keyPitch : midi
     for (let index = this.voices.length - 1; index >= 0; index--) {
       const v = this.voices[index]!
-      if (v.key === key || (p.retrigger && v.midi === midi)) this.steal(index)
+      if (
+        (v.key === key && v.rest === Infinity && (v.mode !== 'sample' || v.gate)) ||
+        (p.retrigger && v.midi === midi)
+      )
+        this.steal(index)
     }
     this.trimVoices(p.voices! - 1)
     const [lo, hi] = region(this.audio[0]!, s)
@@ -344,7 +397,9 @@ export class Reader {
       if (loopEnd < len) loopEnd = nearest(loopEnd, loopStart + 2, len)
     }
     const seam = Math.min((this.sourceRate * s.seam) / 1000, (loopEnd - loopStart) * 0.45)
-    this.voices.push({
+    const voice: Voice = {
+      warp: undefined,
+      repitch: 1,
       key,
       lo,
       hi,
@@ -383,7 +438,9 @@ export class Reader {
       attack: Math.max(1, s.attack * 0.001 * sr),
       decay: Math.max(1, s.decay * 0.001 * sr),
       sustain: s.sustain / 100,
-    })
+    }
+    if (p.warp) this.setWarp(voice)
+    this.voices.push(voice)
   }
   // Pitch modulation changes the recording stride and phase increment
   // together. The FM oscillator is never mixed into either audio channel.
@@ -401,7 +458,7 @@ export class Reader {
       ratio *= Math.max(0.0001, 1 + v.mod.fmAmount * 0.01 * fmShape(v.fmPhase, p.fmShape!))
       v.fmPhase = (v.fmPhase + Math.min(rate / this.sr, 0.49)) % 1
     }
-    v.speed = speed * ratio
+    v.speed = speed * ratio * v.repitch
     const frequency = Math.min(pitch * ratio, this.sr * 0.49)
     v.inc = (N * frequency) / this.sr
     if (v.mode === 'wave') {
@@ -443,7 +500,7 @@ export class Reader {
             break
           }
           const released = v.rest < Infinity
-          const pressure = v.hit ? expression(v.hit, 'pressure', v.time, v.duration) : 0
+          const pressure = v.hit ? expression(v.hit, 'pressure', v.time, v.duration) : this.pressure
           mod.tick(p, s.tempo, v.time, released, this.wheel, pressure)
           this.tune(v, p, speed, pitch, fine)
           if (released) {
@@ -459,7 +516,11 @@ export class Reader {
             v.mode === 'wave'
               ? limit(Math.max((v.time - v.hold) / v.xfade, (v.pos / v.len - 0.68) / 0.3), 0, 1)
               : 0
-          if (blend < 1) {
+          if (v.warp) {
+            v.warp.process(v)
+            a = v.warp.left
+            b = v.warp.right
+          } else if (blend < 1) {
             // Bound both interpolation taps to the repeated region at the far edge.
             const pos = v.mode === 'loop' ? Math.min(v.pos, v.loopEnd - 1) : v.pos
             const x = limit(v.reverse ? v.hi - 1 - pos : v.lo + pos, v.lo, v.hi - 1)
@@ -546,6 +607,20 @@ export class Reader {
   }
 }
 
+// Protect the instrument output after pan and gain. Use one continuous
+// gain for both sides so a hot chord cannot push the stereo image sideways.
+export function protectStereo(left: Float32Array, right: Float32Array) {
+  for (let i = 0; i < left.length; i++) {
+    const a = left[i]!,
+      b = right[i]!,
+      peak = Math.max(Math.abs(a), Math.abs(b))
+    if (peak <= 0.95) continue
+    const ratio = (0.95 + 0.05 * Math.tanh((peak - 0.95) * 20)) / peak
+    left[i] = a * ratio
+    right[i] = b * ratio
+  }
+}
+
 // Match the preview's stereo panner. Center is transparent. As pan moves
 // toward one side, rotate only the opposite channel into that speaker.
 function mix(left: Float32Array, right: Float32Array, s: WaveSettings) {
@@ -609,4 +684,5 @@ export function renderWave(patch: Patch, frame: AudioFrame, audio: WaveAudio): v
   }
   reader.render(left.subarray(cursor), right.subarray(cursor))
   mix(left, right, s)
+  protectStereo(left, right)
 }

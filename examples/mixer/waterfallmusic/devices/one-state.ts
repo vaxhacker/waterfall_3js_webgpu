@@ -8,6 +8,7 @@ import {
   type WaveRow,
 } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { editMidiChain } from '@waterfallmusic/sdk/midi-effects'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const device = 'onewave'
@@ -25,12 +26,14 @@ export class WaveState extends EventTarget {
   private committing = false
   private current: Patch
   private valid = true
+  private bypassed: boolean
   constructor(
     private sequence: StepSequence,
     readonly channel: number,
   ) {
     super()
     this.current = this.read()
+    this.bypassed = this.sequence.chain(this.channel).bypassed.includes(device)
   }
   private read() {
     return this.sequence.chain(this.channel).patches?.[device] ?? { ...initialWave }
@@ -63,7 +66,12 @@ export class WaveState extends EventTarget {
   refresh(replace: boolean) {
     if (this.committing || !this.valid) return
     const next = this.read()
-    if (!replace && same(this.current, next)) return
+    const previous = this.bypassed
+    this.bypassed = this.sequence.chain(this.channel).bypassed.includes(device)
+    if (!replace && same(this.current, next)) {
+      if (!previous && this.bypassed) this.dispatchEvent(new Event('stop'))
+      return
+    }
     this.cancel()
     this.dispatchEvent(new Event('stop'))
     this.history.clear()
@@ -172,6 +180,22 @@ export class WaveState extends EventTarget {
     }
   }
 }
+/** Only explicit insertion may adopt the local launch program. Re-adding a
+ * removed instrument restores its existing patch, including a silent one.
+ * Publish a single chain edit so state, playback and history agree immediately. */
+export function insertWave(sequence: StepSequence, channel: number) {
+  const chain = sequence.chain(channel)
+  let next = editMidiChain(chain, { add: device })
+  if (!chain.patches?.[device] && typeof document !== 'undefined') {
+    const data = document.querySelector<HTMLMetaElement>('meta[name="one-wave-program"]')?.content
+    if (data) {
+      const patch: Patch = JSON.parse(decodeURIComponent(data))
+      next = editMidiChain(next, { configure: device, patch })
+    }
+  }
+  sequence.setChain(channel, next)
+}
+
 export function waveState(sequence: StepSequence, n: number) {
   let map = channels.get(sequence)
   if (!map) {

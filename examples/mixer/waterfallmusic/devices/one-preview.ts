@@ -64,11 +64,16 @@ export class WavePreview {
   }
 
   /** Performance controls follow the player's hands, never the saved patch. */
-  expression(bend: number, wheel: number) {
+  expression(bend: number, wheel: number, pressure = 0) {
     bend = Number.isFinite(bend) ? Math.max(-100, Math.min(100, bend)) : 0
     wheel = Number.isFinite(wheel) ? Math.max(0, Math.min(100, wheel)) : 0
-    if (this.controls.bend === bend && this.controls.wheel === wheel) return
-    this.controls = { type: 'expression', bend, wheel }
+    if (
+      this.controls.bend === bend &&
+      this.controls.wheel === wheel &&
+      (this.controls.pressure ?? 0) === pressure
+    )
+      return
+    this.controls = { type: 'expression', bend, wheel, pressure }
     this.send(this.controls)
   }
 
@@ -182,7 +187,11 @@ export class WavePreview {
         const pan = context.createStereoPanner()
         const level = context.createGain()
         this.output = { pan, level }
-        node.connect(pan).connect(level).connect(context.destination)
+        const guard = new AudioWorkletNode(context, 'one-wave-output', {
+          channelCount: 2,
+          outputChannelCount: [2],
+        })
+        node.connect(pan).connect(level).connect(guard).connect(context.destination)
         this.install(true)
       }
       // Only play notes still requested for the current source.

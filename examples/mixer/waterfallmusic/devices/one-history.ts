@@ -2,8 +2,9 @@ import {
   idFor,
   initialWave,
   normalizeWave,
-  waveDials,
   originalWaveKeys,
+  preWarpWaveKeys,
+  waveDials,
 } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 
@@ -39,6 +40,8 @@ export class WaveHistory {
       before.assetHi !== after.assetHi ||
       before.assetLo !== after.assetLo ||
       group === 'mode' ||
+      group === 'warp' ||
+      group === 'warpStyle' ||
       switches.has(group ?? '')
     )
       group = undefined
@@ -109,18 +112,17 @@ function read(key: string, maxChars: number): unknown {
   return undefined
 }
 
-// Only the complete original schema qualifies for migration. A truncated current
-// patch or a patch with unknown fields must not silently restore as defaults.
-const originalKeys = new Set(originalWaveKeys)
+// Restore complete older edits with the defaults for newly introduced controls.
+const legacySchemas = [new Set(originalWaveKeys), new Set(preWarpWaveKeys)]
 
 function checked(value: unknown): Patch | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return
   const count = Object.keys(value).length
-  const original = count === originalKeys.size
-  if (!original && count !== waveDials.length) return
+  const legacy = legacySchemas.find(keys => keys.size === count)
+  if (!legacy && count !== waveDials.length) return
   const patch: Patch = { ...initialWave }
   for (const { key, min, max } of waveDials) {
-    if (original && !originalKeys.has(key)) continue
+    if (legacy && !legacy.has(key)) continue
     const n = Object.getOwnPropertyDescriptor(value, key)?.value
     if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max) return
     patch[key] = n

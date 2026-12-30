@@ -1,14 +1,15 @@
+import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
 import { envelopes, envelopeStyles } from '@waterfallmusic/sdk/devices/one-envelopes'
 import { modulationPanel, modulationStyles } from '@waterfallmusic/sdk/devices/one-matrix'
 import { css, html, nothing, type TemplateResult } from 'lit'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
-import { buildTable, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
+import { tableDisplay } from '@waterfallmusic/sdk/devices/one-table'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 
 const fields = new Map(waveDials.map(d => [d.key, d]))
 const peaks = new WeakMap<WaveAudio, Map<number, string>>()
-const cycles = new WeakMap<WaveAudio, { key: string; bank: ReturnType<typeof buildTable> }>()
 
 // A peak per column across both channels. Never rescan the recording on a drag.
 function waveform(audio: WaveAudio, display: number) {
@@ -33,27 +34,6 @@ function waveform(audio: WaveAudio, display: number) {
   stored.set(index, path)
   peaks.set(audio, stored)
   return path
-}
-
-// The position cursor and the trace share the engine's 32 interpolated 256-point cycles.
-function heldCycle(audio: WaveAudio, p: Patch) {
-  const key = [p.root, p.tune, p.snap, p.start, p.end, p.reverse].join('/')
-  let entry = cycles.get(audio)
-  if (entry?.key !== key) {
-    entry = { key, bank: buildTable(audio, 48000, settingsFor(p)) }
-    cycles.set(audio, entry)
-  }
-  const { table, usable } = entry.bank
-  if (!usable) return ''
-  const frame = p.position! * 0.31
-  const index = Math.min(30, Math.floor(frame))
-  const mix = frame - index
-  const samples = Array.from({ length: 257 }, (_, i) => {
-    const offset = index * 256 + (i % 256)
-    return table[offset]! * (1 - mix) + table[offset + 256]! * mix
-  })
-  const scale = 42 / Math.max(0.001, ...samples.map(Math.abs))
-  return samples.map((v, i) => `${i ? 'L' : 'M'}${i} ${(50 - v * scale).toFixed(2)}`).join('')
 }
 
 function duration(seconds: number) {
@@ -87,7 +67,7 @@ function readout(key: string, value: number, unit: string) {
   }
 }
 
-type Scope = { zoom: number; height: number; channel: number }
+type Scope = { flat?: boolean; zoom: number; height: number; channel: number }
 type Marker = 'start' | 'end' | 'position' | 'loopStart' | 'loopEnd'
 
 export function waveControls(
@@ -98,16 +78,18 @@ export function waveControls(
   setScope: (scope: Scope) => void,
   routing: boolean,
   setRouting: (active: boolean) => void,
+  rotary = new RotaryDrag(),
+  tempo = 120,
 ): TemplateResult {
   const display = (
-    key: keyof Scope,
+    key: 'zoom' | 'height' | 'channel',
     title: string,
     options: string[],
   ) => html`<select class="ow-display" aria-label=${title} title=${title}
     @change=${(event: Event) => setScope({ ...scope, [key]: Number((event.target as HTMLSelectElement).value) })}>
     ${options.map((text, i) => {
       const value = key === 'channel' ? i : 2 ** i
-      return html`<option value=${value} ?selected=${scope[key] === value}>${text}</option>`
+      return html`<option value=${value} .selected=${scope[key] === value}>${text}</option>`
     })}
   </select>`
   const start = patch.start!
@@ -118,7 +100,6 @@ export function waveControls(
   const x = (relative: number) => start + ((end - start) * (backwards ? 100 - relative : relative)) / 100
   const a = x(patch.linkStart ? 0 : patch.loopStart!)
   const b = x(patch.loopEnd!)
-  const cycle = hold && audio ? heldCycle(audio, patch) : ''
   const seconds = (audio?.[0]?.length ?? 0) / 48000
   const bounds = (key: string) => {
     let { min, max } = fields.get(key)!
@@ -147,11 +128,30 @@ export function waveControls(
       ${rangeInput({ label, value, min, max, step: d.step, unit, tip, change: v => change(key, v) })}
     </label>`
   }
+  const dial = (key: string, label: string, short = label) => {
+    const d = fields.get(key)!,
+      v = patch[key]!,
+      ratio = (v - d.min) / (d.max - d.min)
+    const formatted = readout(key, v, d.unit ?? unitFor(key))
+    return html`<label class="ow-knob" data-field=${key} title=${label + ' · Shift-drag for fine adjustment · Double-click to reset'}
+       style=${'--turn:' + (ratio * 278 - 139) + 'deg;--fill:' + ratio * 278 + 'deg'}>
+      <span>${short}</span>
+      <i><em></em></i>
+      <input type="range" aria-label=${label} aria-valuetext=${formatted} min=${d.min} max=${d.max} step=${d.step} .value=${String(v)}
+        @pointerdown=${(e: PointerEvent) => rotary.start(e, v)}
+        @pointermove=${(e: PointerEvent) => rotary.move(e)}
+        @lostpointercapture=${(e: PointerEvent) => rotary.end(e)}
+        @wheel=${(e: WheelEvent) => rotary.wheel(e)}
+        @dblclick=${() => change(key, d.value)}
+        @input=${(e: Event) => change(key, (e.currentTarget as HTMLInputElement).valueAsNumber)}>
+      <b>${formatted}</b>
+    </label>`
+  }
   const choice = (key: string, label: string, options: string[]) => {
     const { min } = fields.get(key)!
     return html`<select aria-label=${label} title=${label} data-select=${key}
       @change=${(e: Event) => change(key, Number((e.target as HTMLSelectElement).value))}>
-      ${options.map((option, i) => html`<option value=${i + min} ?selected=${patch[key] === i + min}>${option}</option>`)}
+      ${options.map((option, i) => html`<option value=${i + min} .selected=${patch[key] === i + min}>${option}</option>`)}
     </select>`
   }
   const toggle = (key: string, text: string, hint: string) =>
@@ -193,7 +193,7 @@ export function waveControls(
   return html`<fieldset class="ow-controls" aria-label="Sound controls" ?disabled=${!audio}>
     <div class="ow-bar">
       <div class="ow-modes" role="group" aria-label="Playback mode">
-        ${['Sample', 'Loop', 'Wave Hold'].map(
+        ${['Sample', 'Loop', 'Wavetable'].map(
           (title, mode) => html`<button type="button" data-mode=${mode}
           aria-pressed=${patch.mode === mode} @click=${() => onChange({ mode })}>${title}</button>`,
         )}
@@ -205,6 +205,7 @@ export function waveControls(
         ${toggle('retrigger', 'Retrigger', 'Replace a previous strike of the same note')}
       </div>
     </div>
+    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, tempo, onChange)}
     ${
       loop
         ? html`<div class="ow-switches ow-repeat">
@@ -246,21 +247,17 @@ export function waveControls(
       </div>
       ${
         hold
-          ? html`<div class="ow-screen ow-cycle">
-        <div class="ow-caption"><span>Cycle</span><span>${cycle ? Math.round(patch.position! * 0.31) + 1 + '/32' : '—'}</span></div>
-        <div id="cycle" class="ow-trace" role="img" aria-label="Held cycle">
-          ${
-            cycle
-              ? html`<svg viewBox="0 0 256 100" preserveAspectRatio="none" aria-hidden="true">
-            <path d=${cycle} stroke="currentColor" stroke-width="1.7" vector-effect="non-scaling-stroke" fill="none"></path>
-          </svg>`
-              : html`<span class="ow-empty">${audio ? 'Sample only' : '—'}</span>`
-          }
-        </div>
-      </div>`
+          ? tableDisplay(
+              audio,
+              patch,
+              !!scope.flat,
+              () => setScope({ ...scope, flat: !scope.flat }),
+              v => change('position', v),
+            )
           : nothing
       }
     </div>
+    <div class="ow-regions" ?data-split=${hold || loop}>
     ${
       hold || loop
         ? html`<div class="ow-row ow-behavior">
@@ -278,6 +275,8 @@ export function waveControls(
       ${slider('start', 'Start')}${slider('end', 'End')}
       ${slider('root', 'Root', 'MIDI note at the original speed')}${slider('tune', 'Calibrate', 'Correct the recorded root in cents before extracting the held cycle')}
     </div>
+    </div>
+    <div class="ow-pitch" ?data-unison=${hold}>
     <div class="ow-tuning">
       <label>Octave${choice('octave', 'Octave', ['−3', '−2', '−1', '0', '+1', '+2', '+3'])}</label>
       ${slider('transpose', 'Transpose')}${slider('fine', 'Fine tune', 'Detune both the recorded and held pitch in cents')}${slider('bendRange', 'Bend range', 'Live bend in semitones in each direction')}
@@ -293,6 +292,7 @@ export function waveControls(
     </div>`
         : nothing
     }
+    </div>
     <div class="ow-tone">
       <section aria-label="Filter controls">
         <div class="ow-switches">
@@ -300,11 +300,8 @@ export function waveControls(
           ${choice('filterType', 'Filter type', ['Low-pass', 'High-pass', 'Band-pass', 'Notch'])}
           ${choice('slope', 'Slope', ['12 dB', '24 dB'])}
         </div>
-        <div class="ow-row">
-          ${slider('cutoff', 'Cutoff')}${slider('res', 'Resonance')}${slider('drive', 'Drive')}
-        </div>
-        <div class="ow-row">
-          ${slider('keyTrack', 'Key tracking', 'How closely cutoff follows note pitch')}${slider('filterVel', 'Filter velocity', 'Velocity to cutoff')}
+        <div class="ow-dials">
+         ${dial('cutoff', 'Cutoff')}${dial('res', 'Resonance')}${dial('drive', 'Drive')}${dial('keyTrack', 'Key tracking', 'Key track')}${dial('filterVel', 'Filter velocity', 'Velocity')}
         </div>
       </section>
       <section aria-label="FM controls">
@@ -313,11 +310,8 @@ export function waveControls(
           ${choice('fmShape', 'FM shape', ['Sine', 'Triangle', 'Saw', 'Square'])}
           ${choice('fmFixed', 'FM tuning', ['Ratio', 'Fixed Hz'])}
         </div>
-        <div class="ow-row">
-          ${slider('fmAmount', 'FM depth')}${patch.fmFixed ? slider('fmHz', 'Frequency') : slider('fmRatio', 'Ratio')}${slider('fmFine', 'Fine')}
-        </div>
-        <div class="ow-row">
-          ${slider('tracking', 'Key scale', 'How closely pitch follows the keyboard')}${slider('velocity', 'Velocity', 'Velocity to volume')}
+        <div class="ow-dials">
+          ${dial('fmAmount', 'FM depth')}${patch.fmFixed ? dial('fmHz', 'Frequency') : dial('fmRatio', 'Ratio')}${dial('fmFine', 'Fine', 'Fine tune')}
         </div>
       </section>
     </div>
@@ -326,6 +320,7 @@ export function waveControls(
         <button type="button" data-section="env" aria-pressed=${!routing} @click=${() => setRouting(false)}>Envelopes</button>
         <button type="button" data-section="mod" aria-pressed=${routing} @click=${() => setRouting(true)}>LFOs &amp; matrix</button>
       </div>
+      ${slider('tracking', 'Key scale', 'Pitch response to the keyboard')}${slider('velocity', 'Velocity', 'Velocity to volume')}
       ${slider('level', 'Volume')}${slider('pan', 'Pan')}
     </div>
     ${routing ? modulationPanel(patch, onChange) : envelopes(patch, onChange)}
@@ -572,4 +567,5 @@ export const waveStyles = css`
   }
   ${envelopeStyles}
   ${modulationStyles}
+  ${timeStyles}
 `

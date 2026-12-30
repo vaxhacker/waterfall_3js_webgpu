@@ -817,3 +817,332 @@ test('held unison applies deterministic detune and stereo width to one table', (
   const m = read(begin({ ...settings, width: 0 }, pure), 22000)
   assert.deepEqual(m[0].subarray(6000), m[1].subarray(6000))
 })
+
+test('pitch envelope repeats attack and decay, then releases from the current level to End', () => {
+  const p = {
+    mode: 1,
+    release: 100,
+    pitchEnv: 1,
+    pitchAmount: 12,
+    pitchInitial: 25,
+    pitchPeak: 75,
+    pitchSustain: 10,
+    pitchEnd: 90,
+    pitchAttack: 10,
+    pitchDecay: 20,
+    pitchRelease: 10,
+    pitchLoop: 1,
+    route1Source: 4,
+    route1Target: 2,
+    route1Depth: 100,
+  }
+  const advance = (r, frames, percent) => {
+    read(r, frames, 73)
+    near(r.voices[0].mod.position, percent)
+    near(r.voices[0].speed, 2 ** (percent / 100))
+  }
+  const r = begin(p, pure)
+  // At 48 kHz the loop covers 480 attack and 960 decay frames.
+  advance(r, 1, 25)
+  advance(r, 480, 75)
+  advance(r, 480, 42.5)
+  advance(r, 480, 25)
+  advance(r, 240, 50)
+  lift(r)
+  advance(r, 240, 70)
+  advance(r, 240, 90)
+  advance(r, 1440, 90)
+
+  const held = begin({ ...p, pitchLoop: 0 }, pure)
+  advance(held, 1441, 10)
+  advance(held, 1440, 10)
+  const instant = begin({ ...p, pitchAttack: 0 }, pure)
+  advance(instant, 1, 75)
+  advance(instant, 480, 42.5)
+  advance(instant, 480, 75)
+})
+
+test('pitch patches without the four level and loop fields retain the original contour', () => {
+  const legacy = begin({ mode: 1, pitchEnv: 1, pitchAmount: 12, pitchAttack: 10, pitchDecay: 10 }, pure)
+  const previous = { ...legacy.s.patch }
+  for (const key of ['pitchInitial', 'pitchPeak', 'pitchEnd', 'pitchLoop']) delete previous[key]
+  legacy.receive({ type: 'set', s: { ...legacy.s, patch: previous } })
+  read(legacy, 240)
+  near(legacy.voices[0].mod.pitch, 6)
+  read(legacy, 240)
+  near(legacy.voices[0].mod.pitch, 12)
+  read(legacy, 481)
+  near(legacy.voices[0].mod.pitch, 0)
+})
+
+
+// Use PCM for both the pitch and duration measurements, independent of the reader clock.
+function warpSpan(a, frames, label) {
+  const end = a.findLastIndex((v) => Math.abs(v) > 1e-7) + 1
+  near(end, frames, 3, label + ' duration in frames')
+  assert.ok(silent(a.subarray(frames + 1)), label + ' played beyond the end')
+  for (let i = 0; i < 4; ++i) {
+    const part = a.subarray((i * frames) / 4, ((i + 1) * frames) / 4)
+    assert.ok(rms(part) > 0.015, label + ' missing quarter ' + i)
+  }
+}
+
+test('Warp holds a trimmed duration or fits the requested beats without detuning the note', (t) => {
+  // The source is 500 ms at 220 Hz. Trimming 10% off either end leaves 400 ms.
+  for (const [warp, transpose, tempo, warpBeats] of [
+    [1, 12, 90, 1],
+    [1, -12, 150, 1],
+    [1, 7, 120, 2],
+    [2, 0, 90, 1],
+    [2, 12, 150, 0.75],
+    [2, -5, 120, 1.25],
+  ]) {
+    const p = { warp, transpose, warpBeats, start: 10, end: 90, warpStyle: 0 }
+    const frames = warp === 1 ? 19200 : Math.round((sr * 60 * warpBeats) / tempo)
+    const expected = 220 * 2 ** (transpose / 12)
+    const label = 'Warp ' + warp + ', transpose ' + transpose + ', ' + tempo + ' BPM'
+    const [left, right] = score(p, pure, [hit], 440, tempo, frames + 2048)
+    warpSpan(left, frames, label)
+    warpSpan(right, frames, label)
+    const measured = pitch(left.subarray(0.15 * frames, 0.85 * frames))
+    near(measured, expected, 0.01 * expected, label + ' Hz')
+    for (let i = 0; i < frames; i += 37) near(left[i], 2 * right[i], 1e-5, label + ' stereo balance')
+    t.diagnostic(label + ' measured ' + measured.toFixed(2) + ' Hz over ' + frames + ' frames')
+  }
+})
+
+test('Re-pitch changes note frequency with tempo and the trimmed source duration', () => {
+  for (const [tempo, warpBeats, start, end] of [
+    [90, 1, 0, 100],
+    [150, 1, 0, 100],
+    [120, 0.5, 10, 90],
+  ]) {
+    const frames = Math.round((sr * 60 * warpBeats) / tempo)
+    const speed = (pure[0].length * (end - start)) / (100 * frames)
+    const a = score({ warp: 3, warpBeats, start, end }, pure, [hit], 440, tempo, frames + 2048)[0]
+    warpSpan(a, frames, 'Re-pitch')
+    near(pitch(a.subarray(1000, frames - 1000)), 220 * speed, 0.1)
+  }
+})
+
+test('Warp markers move the source anchor and interpolate both sides of it', () => {
+  // L changes sign at the source marker. R is positive between the two segment midpoints.
+  for (const [warp, warpAnchor, warpTarget] of [
+    [1, 30, 70],
+    [2, 70, 30],
+  ]) {
+    const audio = stereo(sr, (i, c) => {
+      const x = (i * 100) / sr
+      const positive = c ? x >= warpAnchor / 2 && x < 50 + warpAnchor / 2 : x >= warpAnchor
+      return positive ? 0.25 : -0.25
+    })
+    const p = { warp, warpAnchor, warpTarget, warpBeats: 1.5, grainMs: 16 }
+    const n = warp === 1 ? sr : 36000
+    const [l, r] = score(p, audio, [hit], 440, 120, n)
+    const threshold = (x) => x > 0.1
+    const target = (n * warpTarget) / 100
+    near(l.findIndex(threshold), target, 0.04 * n, 'anchor')
+    near(r.findIndex(threshold), target / 2, 0.04 * n, 'first segment')
+    near(r.findLastIndex(threshold), (target + n) / 2, 0.04 * n, 'second segment')
+  }
+})
+
+test('Warp respects reverse, stereo order and exclusive trim with every grain style', () => {
+  const sides = stereo(16000, (i, c) => (i < 8000 === (c === 0) ? 0.2 : 0))
+  const outside = stereo(16000, (i, c) => (i < 1600 || i >= 14400 ? (c ? 0.8 : -0.6) : 0))
+  const copy = sides.map((a) => a.slice())
+  for (const warpStyle of [0, 1, 2]) {
+    for (const reverse of [0, 1]) {
+      const p = { warp: 2, warpBeats: 1, grainMs: 24, warpStyle, start: 10, end: 90, transpose: 7, reverse }
+      const out = score(p, sides)
+      for (const c of [0, 1]) {
+        const early = rms(out[c].subarray(2400, 7200))
+        const late = rms(out[c].subarray(16800, 21600))
+        if (c === reverse) assert.ok(early > 0.1 && late === 0)
+        else assert.ok(early === 0 && late > 0.1)
+      }
+      assert.ok(score(p, outside).every(silent))
+    }
+  }
+  assert.deepEqual(sides, copy)
+})
+
+test('Warp leaves ordinary playback and the wavetable attack and sustain unchanged', () => {
+  assert.equal(initialWave.warp, 0)
+  const controls = { warpBeats: 0.5, warpStyle: 2, grainMs: 12, warpAnchor: 15, warpTarget: 85 }
+  const p = { transpose: 7, reverse: 1 }
+  assert.deepEqual(score({ ...p, ...controls, warp: 0 }), score(p))
+  const held = score({ ...p, mode: 2 })
+  for (const warp of [1, 2, 3]) assert.deepEqual(score({ ...p, ...controls, mode: 2, warp }), held)
+})
+
+test('Warp loops the marked body on beat, excludes the tail and fades at key-up', () => {
+  // The first pulse sits at 40%. A 20–80% loop repeats it every 60% of a beat.
+  const audio = stereo(12000, (i, c) => {
+    if (c) return i >= 9600 ? 0.5 : 0
+    return i >= 3600 && i < 6000 ? 0.25 : 0
+  })
+  const p = { mode: 1, warp: 2, warpBeats: 1, loopStart: 20, loopEnd: 80, transpose: 12, grainMs: 16 }
+  const r = begin(p, audio)
+  const [body, tail] = read(r, 57600)
+  assert.ok(silent(tail))
+  for (const center of [9600, 24000, 38400, 52800]) {
+    assert.ok(rms(body.subarray(center - 960, center + 960)) > 0.1)
+    assert.ok(silent(body.subarray(center - 6000, center - 4800)))
+  }
+  read(r, 9600)
+  lift(r)
+  const released = read(r, 960)
+  assert.ok(rms(released[0].subarray(0, 120)) > 0.05)
+  assert.ok(released.every((a) => silent(a.subarray(480))))
+  assert.equal(r.voices.length, 0)
+})
+
+test('Warp output is independent of render block boundaries, with audible style and grain changes', () => {
+  const audio = stereo(12000, (i, c) => 0.2 * sine(180 + i / 64, i) + (i % 1301 < 40 ? (c ? 0.4 : -0.4) : 0))
+  const p = { warp: 2, warpBeats: 1, grainMs: 32, transpose: -3 }
+  const out = [0, 1, 2].map((warpStyle) => {
+    const config = { ...p, warpStyle }
+    const ref = score(config, audio)
+    assert.deepEqual(read(begin(config, audio), 24000, 113), ref)
+    assert.ok(rms(ref[0]) > 0.02)
+    return ref[0]
+  })
+  const difference = (a, b) => rms(a.map((x, i) => x - b[i]))
+  for (const [i, j] of [
+    [0, 1],
+    [0, 2],
+    [1, 2],
+  ])
+    assert.ok(difference(out[i], out[j]) > 0.001)
+  const longer = score({ ...p, warpStyle: 1, grainMs: 84 }, audio)[0]
+  assert.ok(difference(out[1], longer) > 0.001)
+})
+
+test('Warp keeps real time at a different preview sample rate and follows bends on the same note', () => {
+  const rate = 44100
+  const r = begin({ warp: 1, bendRange: 12 }, pure, 57, 127, rate)
+  const before = read(r, 7350)[0]
+  r.receive({ type: 'expression', bend: 100, wheel: 0 })
+  const after = read(r, 16000)[0]
+  near(pitch(before.subarray(1200), rate), 220, 2.2)
+  near(pitch(after.subarray(3600, 12000), rate), 440, 4.4)
+  assert.ok(rms(after.subarray(13600, 14400)) > 0.01)
+  assert.ok(silent(after.subarray(rate / 2 - 7350 + 1)))
+  assert.equal(r.voices.length, 0)
+})
+
+test('Warp stays finite and bounded on sub-grain clips and extreme beat lengths', () => {
+  for (const warp of [1, 2, 3]) {
+    for (const [n, warpBeats, grainMs, transpose] of [
+      [1, 0.0625, 8, -24],
+      [2, 256, 120, 24],
+      [97, 0.0625, 120, 24],
+    ]) {
+      const p = {
+        mode: 1,
+        warp,
+        warpBeats,
+        grainMs,
+        transpose,
+        reverse: 1,
+        pingPong: 1,
+        warpAnchor: 95,
+        warpTarget: 5,
+        loopStart: 98,
+        loopEnd: 100,
+      }
+      const r = begin(p, [pure[0].slice(12, 12 + n)])
+      const a = read(r, 2400)
+      assert.deepEqual(a[0], a[1])
+      assert.ok(a[0].every((x) => Math.abs(x) <= 1))
+      assert.ok(!silent(a[0]))
+      r.receive({ type: 'stop' })
+      assert.ok(read(r, 960).every((ch) => silent(ch.subarray(336))))
+    }
+  }
+})
+
+test('Beats places narrow transients at their compressed times without copying the attacks', () => {
+  // Three quarter-millisecond impulses between grain centers, compressed fourfold.
+  const starts = [5360, 22472, 41100]
+  const audio = stereo(sr, (i, c) =>
+    starts.some((start) => i >= start && i < start + 12) ? (c ? -0.4 : 0.4) : 0,
+  )
+  const [l, r] = score({ warp: 2, warpBeats: 0.5, warpStyle: 2, grainMs: 20 }, audio)
+  const onsets = []
+  for (let i = 0; i < l.length; ++i) {
+    near(l[i], -r[i])
+    if (l[i] > 0.06 && (!i || l[i - 1] <= 0.06)) onsets.push(i)
+  }
+  assert.equal(onsets.length, starts.length)
+  for (let i = 0; i < starts.length; ++i) near(onsets[i], starts[i] / 4, 12, 'transient ' + i)
+})
+
+test('tempo updates preserve elapsed source progress and the pitch of a stretched voice', () => {
+  for (const warp of [1, 2]) {
+    const p = { warp, transpose: 7, warpBeats: 1 }
+    const r = begin(p, pure)
+    read(r, 6000) // A quarter of the recording at the original tempo.
+    r.receive({ type: 'set', s: settingsFor({ ...patch, ...p }, 180) })
+    const remaining = read(r, 20000)[0]
+    warpSpan(remaining, warp === 1 ? 18000 : 12000, 'tempo update')
+    near(pitch(remaining.subarray(1800, 7800)), 220 * 2 ** (7 / 12), 1)
+    assert.equal(r.voices.length, 0)
+  }
+})
+
+test('Play tail enters the excluded source region only after a warped loop is released', () => {
+  const audio = stereo(24000, (i, c) => (!c || i >= 19200 ? 0.25 : 0))
+  for (const warp of [1, 2, 3]) {
+    const p = { mode: 1, warp, warpBeats: 1.5, grainMs: 16, playTail: 1, release: 500 }
+    const r = begin(p, audio)
+    const n = warp === 1 ? 24000 : 36000
+    // Two wraps of the 20–80% loop, then release at the 60% point.
+    assert.ok(silent(read(r, (n * 18) / 10)[1]))
+    lift(r)
+    const tail = read(r, sr / 2)[1]
+    near(
+      tail.findIndex((v) => v > 0.05),
+      n / 5,
+      480,
+      'tail onset',
+    )
+    near(tail.findLastIndex((v) => v > 0.0001) + 1, (n * 2) / 5, 3, 'tail end')
+    assert.equal(r.voices.length, 0)
+  }
+})
+
+test('Warp shifts the recorded pitch even when it differs from the assigned root', () => {
+  const audio = stereo(24000, (i, c) => (c ? 0.1 : 0.2) * sine(261.626, i))
+  for (const transpose of [7, -5]) {
+    const p = { warp: 2, warpBeats: 1.25, transpose, root: 57 }
+    const a = score(p, audio, [hit], 440, 120, 32000)[0]
+    warpSpan(a, 30000, 'unmatched source')
+    near(pitch(a.subarray(4000, 26000)), 261.626 * 2 ** (transpose / 12), 1)
+  }
+})
+
+test('a short gated note releases from the same warped signal as a one-shot', () => {
+  const tap = { ...hit, length: 0.5 }
+  for (const warp of [1, 2, 3]) {
+    const p = { warp, warpBeats: 0.75, start: 10, end: 90, release: 10 }
+    const full = score({ ...p, gate: 0 }, pure, [tap])[0]
+    const gated = score({ ...p, gate: 1 }, pure, [tap])[0]
+    assert.deepEqual(gated.subarray(0, 3000), full.subarray(0, 3000))
+    for (let i = 0; i < 480; i++) near(gated[3000 + i], (full[3000 + i] * (479 - i)) / 480)
+    assert.ok(silent(gated.subarray(3480)))
+    warpSpan(full, warp === 1 ? 19200 : 18000, 'one-shot')
+  }
+})
+
+
+test('hot chords stay within full scale and keep the stereo level ratio', () => {
+  const voices = Array.from({length: 8},()=>({...hit}))
+  const [left,right]=score({voices:8,retrigger:0},dc,voices)
+  assert.ok(left[96] > .95)
+  for (let i=0;i<left.length;i++){
+    assert.ok(Math.abs(left[i])<=1 && Math.abs(right[i])<=1)
+    near(right[i],-left[i]/2)
+  }
+})

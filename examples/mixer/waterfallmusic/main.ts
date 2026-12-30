@@ -1,3 +1,4 @@
+import { insertWave } from '@waterfallmusic/sdk/devices/one-state'
 import { localWavesAvailable } from '@waterfallmusic/sdk/devices/one-assets'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { mountWaterfallMusic } from '@waterfallmusic/sdk/host'
@@ -33,11 +34,5 @@ if (localWave) {
     { once: true },
   )
   waterfallMusic.project.receive('Wf33', 2)
-  waterfallMusic.project.sequence.editChain(1, { add: 'onewave' })
-  const program = document.querySelector<HTMLMetaElement>('meta[name="one-wave-program"]')?.content
-  if (program)
-    waterfallMusic.project.sequence.editChain(1, {
-      configure: 'onewave',
-      patch: JSON.parse(decodeURIComponent(program)),
-    })
+  insertWave(waterfallMusic.project.sequence, 1)
 }

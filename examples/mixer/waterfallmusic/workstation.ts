@@ -48,6 +48,8 @@ import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/con
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
+import '@waterfallmusic/sdk/piano'
+import { PianoController } from '@waterfallmusic/sdk/piano-controller'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
@@ -88,6 +90,7 @@ export function createWorkstation(
   )
   const transport = new MusicTransport(project)
   const desktop = shell.desktop
+  const piano = new PianoController(sequence, () => receiver.tuning, transport.midi)
   const documents = new MusicDocuments(project, transport)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
@@ -130,7 +133,18 @@ export function createWorkstation(
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'steps'
-  shell.shortcuts = ['steps', 'midi', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
+  shell.shortcuts = [
+    'steps',
+    'midi',
+    'piano',
+    'mixer',
+    'wf33',
+    'agate',
+    'octopus',
+    'lfo',
+    'notes',
+    'bindings',
+  ]
   const available = new Set<AppId>(['mixer', 'input', 'bindings', ...musicInstruments])
   shell.artworkFor = id =>
     id === 'steps' ? appIcon('px24', 18) : available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined
@@ -203,6 +217,13 @@ export function createWorkstation(
         html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
+      id: 'piano',
+      title: 'MIDI Piano',
+      icon: 'sound',
+      width: 866,
+      view: () => html`<music-piano .controller=${piano}></music-piano>`,
+    },
+    {
       id: 'steps',
       title: 'PX-24M',
       icon: 'gallery',
@@ -268,6 +289,10 @@ export function createWorkstation(
   const listen = <T>(name: string, fn: (value: T) => void) => {
     shell.addEventListener(name, e => fn((e as CustomEvent<T>).detail), { signal: scope.signal })
   }
+  listen<number>('open-midi-piano', channel => {
+    piano.choose(channel)
+    launch('piano')
+  })
   let nextMeter = 0
   transport.addEventListener(
     'tick',
@@ -353,6 +378,7 @@ export function createWorkstation(
     controls.devices.midi.disconnect()
     controls.devices.clear()
     scope.abort()
+    piano.close()
     transport.close()
     clips.close()
     project.close()

@@ -10,6 +10,7 @@ const cards = [
   { id: 'pitch', title: 'Pitch', accent: '#8dd5ff' },
   { id: 'fm', title: 'FM', accent: '#ffa18b' },
 ] as const
+const levels = ['Initial', 'Peak', 'End'] as const
 const stages = ['Attack', 'Decay', 'Sustain', 'Release'] as const
 const dials = new Map(waveDials.map(d => [d.key, d]))
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
@@ -56,15 +57,30 @@ function card({ id, title, accent }: (typeof cards)[number], p: Patch, change: C
   const release = field('Release')
   const bend = value(field('Curve'))
   const attackAxis = timeAxis(attack, 14, 39)
-  const a = { x: attackAxis.x(value(attack)), y: 9 }
+  const pitch = id === 'pitch'
+  const looping = pitch && !!value(field('Loop'))
+  const levelY = (part: string) => 91 - 0.82 * value(field(part))
+  const base = { x: 5, y: pitch ? levelY('Initial') : 91 }
+  const a = { x: attackAxis.x(value(attack)), y: pitch ? levelY('Peak') : 9 }
   const decayAxis = timeAxis(decay, a.x + 19, 44)
   const d = { x: decayAxis.x(value(decay)), y: 91 - 0.82 * value(sustain) }
   const s = { x: 135, y: d.y }
   const releaseAxis = timeAxis(release, s.x + 17, 39)
-  const r = { x: releaseAxis.x(value(release)), y: 91 }
+  const r = { x: releaseAxis.x(value(release)), y: pitch ? levelY('End') : 91 }
   const points = [a, d, s, r]
-  const base = { x: 5, y: 91 }
-  const path = `M5 91${segment(base, a, bend)}${segment(a, d, bend)}L${s.x} ${s.y}${segment(s, r, bend)}`
+  // The sustain area shows a second attack and decay when pitch repeats.
+  // Keep the primary handles on the same axes when switching loop modes.
+  const instant = pitch && value(attack) === 0
+  const rise = instant ? `V${a.y}H${a.x}` : segment(base, a, bend)
+  let held = `L${s.x} ${s.y}`
+  if (looping) {
+    const reset = { x: d.x, y: base.y }
+    const peak = { x: d.x + ((a.x - base.x) * (s.x - d.x)) / (d.x - base.x), y: a.y }
+    held = instant
+      ? `V${a.y}${segment({ x: d.x, y: a.y }, s, bend)}`
+      : `V${reset.y}${segment(reset, peak, bend)}${segment(peak, s, bend)}`
+  }
+  const path = `M5 ${base.y}${rise}${segment(a, d, bend)}${held}${segment(s, r, bend)}`
   const gradient = 'ow-fill-' + id
 
   // Keep capture on the plot, so a moving handle and a re-render cannot
@@ -119,10 +135,11 @@ function card({ id, title, accent }: (typeof cards)[number], p: Patch, change: C
     if (moved) change(changes)
   }
 
-  const numeric = (stage: (typeof stages)[number]) => {
+  const numeric = (stage: (typeof stages)[number] | (typeof levels)[number]) => {
     const d = field(stage)
     const label = name(stage)
-    const unit = stage === 'Sustain' ? '%' : 'ms'
+    const level = stage === 'Initial' || stage === 'Peak' || stage === 'End'
+    const unit = stage === 'Sustain' || level ? '%' : 'ms'
     const commit = (e: Event) => {
       const input = e.currentTarget as HTMLInputElement
       if (e.type === 'input' && !input.validity.valid) return
@@ -132,7 +149,7 @@ function card({ id, title, accent }: (typeof cards)[number], p: Patch, change: C
       if (next !== value(d)) change({ [d.key]: next })
     }
     return html`<label title=${label + ' (' + unit + ')'}>
-      <span>${stage[0]}<small>${unit}</small></span>
+      <span>${level ? stage : html`${stage[0]}<small>${unit}</small>`}</span>
       <input type="number" required inputmode="numeric" aria-label=${label}
         aria-description=${unit === 'ms' ? 'Milliseconds' : 'Percent'}
         min=${d.min} max=${d.max} step=${d.step} .value=${String(value(d))}
@@ -181,7 +198,7 @@ function card({ id, title, accent }: (typeof cards)[number], p: Patch, change: C
           <stop stop-color="currentColor" stop-opacity=".42"></stop>
           <stop offset="1" stop-color="currentColor" stop-opacity=".04"></stop>
         </linearGradient></defs>
-        <path d=${path + 'Z'} fill=${'url(#' + gradient + ')'}></path>
+        <path d=${path + (pitch ? 'V91H5Z' : 'Z')} fill=${'url(#' + gradient + ')'}></path>
         <path d=${'M' + s.x + ' 6V94'} stroke="currentColor" stroke-dasharray="3 4" opacity=".5"></path>
         <path d=${path} stroke="currentColor" stroke-width="1.65" vector-effect="non-scaling-stroke" fill="none"></path>
       </svg>
@@ -192,6 +209,26 @@ function card({ id, title, accent }: (typeof cards)[number], p: Patch, change: C
     </div>
     <div class="ow-env-values">${stages.map(numeric)}</div>
     <div class="ow-env-shape">${slider('Curve')}${amount ? slider('Amount') : nothing}</div>
+    ${
+      pitch
+        ? html`<div class="ow-env-values ow-env-levels" role="group" aria-label="Pitch levels in percent">
+      ${levels.map(numeric)}
+      <div class="ow-env-loop">
+        <span>Loop</span>
+        ${toggleButton(
+          {
+            text: looping ? 'On' : 'Off',
+            label: 'Pitch loop',
+            setting: 'pitchLoop',
+            pressed: looping,
+            hint: 'Repeat attack and decay from the initial level until key release',
+          },
+          () => change({ pitchLoop: looping ? 0 : 1 }),
+        )}
+      </div>
+    </div>`
+        : nothing
+    }
   </div>`
 }
 
@@ -404,7 +441,46 @@ export const envelopeStyles = css`
     .ow-env-shape .ow-env-slider { font-size: 10px; gap: 2px }
     .ow-env-slider b { font-size: 10px }
   }
+  .ow-env-values.ow-env-levels {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    border-top: 1px solid #526273;
+    margin: 2px 0 0;
+    padding-top: 5px;
+  }
+  .ow-env-levels .ow-env-loop, .ow-env-levels.ow-env-values label {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 3px;
+    text-align: center;
+    font: 600 10px/1.2 system-ui, sans-serif;
+    color: var(--env-accent);
+  }
+  .ow-env .ow-env-levels .ow-env-loop button {
+    min-width: 0;
+    height: 24px;
+    min-height: 0;
+    padding: 0;
+    border: 1px solid #476766;
+    border-radius: 3px;
+    font: 650 10px/1 system-ui, sans-serif;
+    background: #152330;
+    color: #dce7f3;
+    box-shadow: none;
+    text-shadow: none;
+  }
+  .ow-env .ow-env-levels .ow-env-loop button[aria-pressed=true] {
+    background: var(--env-accent);
+    border-color: var(--env-accent);
+    color: #0c2221;
+  }
+  .ow-env .ow-env-levels .ow-env-loop button:hover { border-color: var(--env-accent) }
+  @container wave (width <= 158px) {
+    .ow-env-values.ow-env-levels { gap: 2px }
+    .ow-env-levels .ow-env-loop, .ow-env-levels.ow-env-values label { font-size: 9px; letter-spacing: -.03em }
+  }
   @media (pointer: coarse) {
+    .ow-env .ow-env-levels .ow-env-loop button { min-height: 31px }
     .ow-env .ow-env-head button, .ow-env-values input[type=number],
     .ow-env-slider input[type=range], .ow-env-head { min-height: 31px }
   }

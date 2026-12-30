@@ -1,16 +1,15 @@
 import type { MidiInputs, ControlSample } from '@waterfallsim/studio/controls/midi-input'
-import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { waveState, type WaveState } from '@waterfallmusic/sdk/devices/one-state'
-import { isFavorite, setFavorite } from '@waterfallmusic/sdk/devices/one-history'
+import { Programs } from '@waterfallmusic/sdk/devices/one-programs'
+import { faceStyles } from '@waterfallmusic/sdk/devices/one-face'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveControls, waveStyles } from '@waterfallmusic/sdk/devices/one-controls'
 import { WavePreview } from '@waterfallmusic/sdk/devices/one-preview'
-import { idFor, type WaveRow } from '@waterfallmusic/sdk/devices/one-model'
+import { type WaveRow } from '@waterfallmusic/sdk/devices/one-model'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const keys = 'awsedftgyhujk'
-const size = 8
-const unique = (items: string[]) => Array.from(new Set(items.filter(Boolean))).sort()
-
 class OneWavePanel extends LitElement {
   static override properties = {
     sequence: { attribute: false },
@@ -24,10 +23,35 @@ class OneWavePanel extends LitElement {
   declare concertA: number
   declare tempo: number
   declare input: MidiInputs | undefined
+  private watched?: StepSequence | undefined
+  private canPlay = true
+  private readonly onSequence = () => {
+    const active = this.enabled()
+    if (active !== this.canPlay) {
+      this.canPlay = active
+      if (!active) this.stop()
+      this.requestUpdate()
+    }
+  }
   private unsubscribe: (() => void) | undefined
   private scope = { zoom: 1, height: 1, channel: 0 }
   private routing = false
   private audition = false
+  private readonly rotary = new RotaryDrag()
+  private readonly programs = new Programs(
+    this,
+    r => this.select(r),
+    () => this.enabled(),
+  )
+  private enabled() {
+    const part = this.sequence.channel(this.channel)
+    return (
+      !part.mute &&
+      (part.solo || !Array.from({ length: 16 }, (_, i) => i + 1).some(n => this.sequence.channel(n).solo)) &&
+      !this.sequence.chain(this.channel).bypassed.includes('onewave')
+    )
+  }
+  private pressure = 0
   private wheel = 0
   private bend = 0
   private readonly sustained = new Set<string>()
@@ -35,7 +59,7 @@ class OneWavePanel extends LitElement {
   private live(bend: number, wheel: number) {
     this.wheel = wheel
     this.bend = bend
-    this.preview.expression(bend, wheel)
+    this.preview.expression(bend, wheel, this.pressure)
     this.requestUpdate()
   }
   private readonly center = () => this.live(0, this.wheel)
@@ -58,11 +82,14 @@ class OneWavePanel extends LitElement {
         for (const key of this.sustained) this.preview.up(key)
         this.sustained.clear()
       }
+    } else if (ctl === 'pressure') {
+      this.pressure = v
+      this.live(this.bend, this.wheel)
     } else if (ctl === 'cc1') this.live(this.bend, 100 * v)
     else if (ctl === 'bend+' || ctl === 'bend-') this.live((ctl === 'bend+' ? 100 : -100) * v, this.wheel)
     else if (ctl.startsWith('note')) {
       const key = sample.source
-      if (v > 0 && !this.sequence.chain(this.channel).bypassed.includes('onewave')) {
+      if (v > 0 && this.enabled()) {
         this.sustained.delete(key)
         const midi = Number(ctl.slice(4))
         this.pressed.set(key, midi - this.state.patch.root! - 12 * this.octave)
@@ -76,14 +103,12 @@ class OneWavePanel extends LitElement {
   }
   private state: WaveState | undefined
   private readonly preview = new WavePreview()
-  private query = ''
-  private bank = ''
-  private pack = ''
-  private page = 0
   private octave = 0
   private velocity = 106
   private readonly pressed = new Map<string, number>()
   private readonly stop = () => {
+    this.programs.cancel()
+    this.pressure = 0
     this.pressed.clear()
     this.sustained.clear()
     this.pedal = false
@@ -98,6 +123,11 @@ class OneWavePanel extends LitElement {
     this.requestUpdate()
   }
   private detach() {
+    this.watched?.removeEventListener('change', this.onSequence)
+    this.watched = undefined
+    this.programs.dispose()
+    this.rotary.end()
+    this.pressure = 0
     this.state?.removeEventListener('change', this.refresh)
     this.state?.removeEventListener('stop', this.stop)
     this.state = undefined
@@ -114,6 +144,9 @@ class OneWavePanel extends LitElement {
       this.detach()
       const state = waveState(this.sequence, this.channel)
       this.state = state
+      this.watched = this.sequence
+      this.canPlay = this.enabled()
+      this.sequence.addEventListener('change', this.onSequence)
       state.addEventListener('change', this.refresh)
       state.addEventListener('stop', this.stop)
       if (!state.rows.length && !state.busy) void state.hydrate()
@@ -144,7 +177,7 @@ class OneWavePanel extends LitElement {
   }
   private down(key: string, index: number) {
     const s = this.state
-    if (!s?.audio || this.pressed.has(key)) return
+    if (!s?.audio || this.pressed.has(key) || !this.enabled()) return
     this.pressed.set(key, index)
     this.preview.down(
       key,
@@ -192,23 +225,15 @@ class OneWavePanel extends LitElement {
     e.stopPropagation()
     if (!e.repeat) this.down(e.code, index)
   }
-  private changeFilter(e: Event) {
-    const target = e.target as HTMLInputElement
-    if (target.type === 'search') this.query = target.value
-    else if (target.getAttribute('aria-label') === 'Pack') this.pack = target.value
-    else this.bank = target.value
-    this.page = 0
-    this.requestUpdate()
-  }
   private select(row: WaveRow | undefined) {
     if (!row) return
     this.stop()
-    this.octave = 0
     void this.state?.select(row)
   }
-  private keyboardRow() {
+  private performanceRow() {
     return html`<div class="keyboard">
      <div class="row">
+     ${this.canPlay ? nothing : html`<small role="status">Audition muted</small>`}
        <button aria-label="Octave down" ?disabled=${this.octave <= -2} @click=${() => {
          this.octave--
          this.requestUpdate()
@@ -242,96 +267,17 @@ class OneWavePanel extends LitElement {
        }
        <button aria-label="Stop all" class="stop" @click=${this.stop}>■ Stop all</button>
      </div>
-     <div class="notes">${Array.from(keys, (letter, i) => {
-       const b = 'wetyu'.includes(letter)
-       const offset = Array.from(keys.slice(0, i)).filter(c => !'wetyu'.includes(c)).length
-       return html`<button class=${b ? 'sharp' : 'natural'} style=${b ? 'left:' + offset * 12.5 + '%' : ''}
-         aria-label=${'Play ' + letter.toUpperCase()} data-note=${i} ?data-held=${[...this.pressed.values()].includes(i)}
-         @pointerdown=${(e: PointerEvent) => {
-           if (e.button) return
-           const el = e.currentTarget as HTMLElement
-           el.setPointerCapture(e.pointerId)
-           el.focus({ preventScroll: true })
-           this.down('p' + e.pointerId, i)
-         }}
-         @lostpointercapture=${(e: PointerEvent) => this.up('p' + e.pointerId)}
-         @pointerup=${(e: PointerEvent) => this.up('p' + e.pointerId)}
-         @pointercancel=${(e: PointerEvent) => this.up('p' + e.pointerId)}
-         @keydown=${(e: KeyboardEvent) => {
-           if (e.key === 'Enter' || e.key === ' ') {
-             e.preventDefault()
-             if (!e.repeat) this.down(e.code, i)
-           }
-         }}
-       >${letter.toUpperCase()}</button>`
-     })}</div>
+     <button class="launch" aria-label="Open MIDI Piano" @click=${() => this.dispatchEvent(new CustomEvent('open-midi-piano', { bubbles: true, composed: true, detail: this.channel }))}>MIDI Piano ↗</button>
    </div>`
   }
   protected override render() {
     const s = this.state
     if (!s) return nothing
     const row = s.row,
-      p = s.patch,
-      rows = s.rows,
-      id = idFor(p)
-    const tokens = this.query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-    const filtered = rows.filter(
-      r =>
-        (!this.pack || r.pack === this.pack) &&
-        (!this.bank || (this.bank === 'stars' ? isFavorite(r.id) : r.bank === this.bank)) &&
-        (!tokens.length ||
-          tokens.every(t =>
-            (r.title + ' ' + r.pack + ' ' + r.family + ' ' + (r.bank ?? '')).toLowerCase().includes(t),
-          )),
-    )
-    const last = Math.max(0, Math.ceil(filtered.length / size) - 1)
-    const page = Math.min(this.page, last)
-    const index = filtered.findIndex(r => r.id === id)
-    const navigate = (delta: number) => {
-      const next = index < 0 ? 0 : index + delta
-      this.page = Math.floor(next / size)
-      this.select(filtered[next])
-    }
+      p = s.patch
     return html`<section class="instrument" @keydown=${this.keyboard} tabindex="0" aria-label="One Wave sampler">
-     <aside>
-       <div class="row"><strong>Legowelt</strong><span class="count">${filtered.length.toLocaleString('en-US')} ${filtered.length === 1 ? 'sound' : 'sounds'}</span></div>
-       <input type="search" aria-label="Search presets" placeholder="Find a sound or pack…" @input=${this.changeFilter}>
-       <div class="filters">
-       <select aria-label="Pack" @change=${this.changeFilter}><option value="">All packs</option>${unique(rows.map(r => r.pack)).map(x => html`<option value=${x}>${x}</option>`)}</select>
-       <select aria-label="Bank" @change=${this.changeFilter}><option value="">All banks</option><option value="stars">Favorites</option>${unique(rows.map(r => r.bank ?? '')).map(x => html`<option value=${x}>${x}</option>`)}</select>
-       </div>
-       <div class="sounds">${filtered.slice(page * size, (page + 1) * size).map(
-         r => html`<button data-id=${r.id} title=${r.title} aria-pressed=${id === r.id} @click=${() => this.select(r)}>
-       <b>${isFavorite(r.id) ? '★ ' : ''}${r.title}</b><small>${r.bank}  ·  ${r.seconds.toFixed(2)} s</small></button>`,
-       )}
-       ${filtered.length ? nothing : html`<p>${s.busy ? 'Loading…' : 'No matching sounds'}</p>`}</div>
-       <div class="row pages"><button aria-label="Previous page" ?disabled=${!page} @click=${() => {
-         this.page = page - 1
-         this.requestUpdate()
-       }}>‹</button>
-       <span>${filtered.length ? page + 1 : 0} / ${filtered.length ? last + 1 : 0}</span>
-       <button aria-label="Next page" ?disabled=${page >= last} @click=${() => {
-         this.page = page + 1
-         this.requestUpdate()
-       }}>›</button></div>
-       <div class="identity"><b>ONE WAVE</b><small>[  /  ] · Bend pitch</small><small>A – K · Play notes</small><small>Esc · Stop all</small></div>
-     </aside>
      <main>
-      <div class="head">
-       <div class="title" data-active=${s.audio ? id : nothing}><small>${row ? row.bank + '  /  ' + row.pack : 'ONE WAVE'}</small>
-       <h2 title=${row?.title ?? id}>${row?.title ?? (s.busy ? 'Preparing…' : id)}</h2></div>
-       <div class="row tools">
-       <button aria-label="Previous sound" ?disabled=${index < 1} @click=${() => navigate(-1)}>←</button>
-       <button aria-label="Next sound" ?disabled=${!filtered.length || index === filtered.length - 1} @click=${() => navigate(1)}>→</button>
-       <button aria-label="Favorite" aria-pressed=${isFavorite(id)} @click=${() => {
-         setFavorite(id, !isFavorite(id))
-         this.requestUpdate()
-       }}>${isFavorite(id) ? '★' : '☆'}</button>
-       <button aria-label="Undo" ?disabled=${!s.history.canUndo || s.busy} @click=${() => s.undo()}>Undo</button>
-       <button aria-label="Redo" ?disabled=${!s.history.canRedo || s.busy} @click=${() => s.redo()}>Redo</button>
-       <button aria-label="Reset" ?disabled=${!s.audio} @click=${() => s.reset()}>Reset</button>
-       </div>
-      </div>
+      ${this.programs.bar(s, this.concertA, this.tempo)}
       ${s.error ? html`<div class="error" role="alert">${s.error} <button @click=${() => s.hydrate()}>Retry</button></div>` : s.busy ? html`<small role="status">Loading recording…</small>` : nothing}
       ${waveControls(
         p,
@@ -347,44 +293,14 @@ class OneWavePanel extends LitElement {
           this.routing = active
           this.requestUpdate()
         },
+        this.rotary,
+        this.tempo,
       )}
-      ${this.keyboardRow()}
-      <footer>${row?.credit ?? ''}${row?.pack === 'roland-juno106' ? ' · ©2012 Pacific Micro International Software' : ''} · Local library</footer>
+      ${this.performanceRow()}
+      <footer>${row?.credit ?? ''}${row?.pack === 'roland-juno106' ? ' · ©2012 Pacific Micro International Software' : ''} · Local library <span>A – K Play　 [ ] Bend　 Esc Stop</span></footer>
      </main>
    </section>`
   }
-  static override styles = [
-    css`
- :host{display:block;flex:1 0 100%;max-width:100%;min-width:0;container-type:inline-size;color:#edf9f5;font:13px/1.34 system-ui,sans-serif;color-scheme:dark}
- *{box-sizing:border-box}button,input,select{font:inherit;min-width:0}button,select,input[type=search]{background:#183338;color:inherit;border:1px solid #36595c;border-radius:5px;padding:5px 8px;min-height:29px}
- button,select{cursor:pointer}button:hover:not(:disabled){border-color:#9ceacc}button:disabled{opacity:.4;cursor:default}
- button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ffcf69;outline-offset:1px}button[aria-pressed=true]{background:#93edc8;color:#0c2828}
- .instrument{display:grid;grid-template-columns:minmax(184px,19%) minmax(0,1fr);border:1px solid #36585c;border-radius:9px;background:#0d252a;overflow:hidden;outline:none}
- aside,main{padding:14px;min-width:0}aside{background:#102e32;display:flex;flex-direction:column;gap:9px;border-right:1px solid #345456}
- main{display:flex;flex-direction:column;gap:10px}
- .row,.head{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.head,.pages{justify-content:space-between}.head{gap:10px}
- strong{font-size:17px;letter-spacing:-.04em}.count,.row span,footer,small,label{color:#a7c8c5;font:11px/1.45 ui-monospace,monospace}.count,.stop{margin-left:auto}
- .filters{display:grid;grid-template-columns:1fr 1fr;gap:5px}select{max-width:100%;text-overflow:ellipsis;padding:5px;font-size:12px}
- .sounds{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;min-width:0}
- .sounds button{min-height:60px;text-align:left;display:block;background:none;border-color:transparent;border-bottom-color:#294749;border-radius:4px;padding:6px 8px;width:100%;line-height:1.5}
- .sounds button[aria-pressed=true]{background:#9aefce;color:#102d2c}.sounds button[aria-pressed=true] small{color:#29544b}
- .sounds b,.sounds small,h2{white-space:nowrap;overflow:hidden;display:block;text-overflow:ellipsis}
- .pages button{font-size:19px;padding:0 13px}.title{flex:1 1 170px;min-width:0}.title small{text-transform:uppercase;letter-spacing:.08em;color:#95eac9}
- h2{font-size:clamp(17px,2.3cqi,26px);margin:2px 0 0;letter-spacing:-.04em;line-height:1.2}
- .tools button{font-size:12px;padding:4px 9px}.tools button:nth-child(-n+3){font-size:17px;line-height:1}
- .keyboard{margin-top:auto;border-top:1px solid #345456;padding-top:8px}.keyboard .row{margin-bottom:8px}
- label{display:flex;align-items:center;gap:5px}label input{width:80px;accent-color:#94ecc6}
- .stop{color:#9aefce}.notes{position:relative;display:flex;height:66px;gap:2px;user-select:none}
- .notes button{display:flex;align-items:end;justify-content:center;touch-action:none;font:bold 11px monospace;border:0;padding:4px}
- .notes .natural{flex:1;color:#122a2d;background:#f0f2e6;box-shadow:inset 0 -3px #a1b9b1}
- .notes .sharp{position:absolute;top:0;height:58%;width:7.6%;transform:translateX(-50%);color:white;background:#153033;box-shadow:inset 0 -3px #030c10}
- .notes button[data-held]{background:#ffcf61;color:#102d2c}
- .identity{display:grid;gap:4px;margin-top:auto;border-top:1px solid #345456;padding:14px 2px 0}.identity b{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.14em;color:#95eac9}
- @container(width<750px){.identity{display:none}}
- footer{font-size:10px}.error{color:#ffc699}
- @container(width<750px){.instrument{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid #345456}aside,main{padding:9px}.sounds{max-height:128px;overflow:auto}.sounds button{min-height:49px}.tools button{padding:4px 7px}.keyboard label{order:3}.notes{height:72px}}
- `,
-    waveStyles,
-  ]
+  static override styles = [waveStyles, faceStyles]
 }
 customElements.define('one-wave-panel', OneWavePanel)

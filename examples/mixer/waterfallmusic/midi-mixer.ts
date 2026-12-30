@@ -1,10 +1,11 @@
 import { localWavesAvailable } from '@waterfallmusic/sdk/devices/one-assets'
+import { insertWave } from '@waterfallmusic/sdk/devices/one-state'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
+import { midiSamples, type MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
 import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
@@ -56,7 +57,19 @@ export class MidiChannelMixer extends SequencePanel {
     this.unsubscribe?.()
     if (this.sequence && this.isConnected) {
       this.levels = new MidiLevels(this.sequence)
-      this.unsubscribe = this.input?.monitor(this.levels.observe)
+      const sequence = this.sequence
+      const levels = this.levels
+      const release = this.input?.monitor(levels.observe)
+      const show = (e: Event) => {
+        for (const sample of midiSamples(1, (e as CustomEvent<number[]>).detail)) {
+          levels.observePiano(sample)
+        }
+      }
+      sequence.addEventListener('piano-midi', show)
+      this.unsubscribe = () => {
+        release?.()
+        sequence.removeEventListener('piano-midi', show)
+      }
     }
   }
   override connectedCallback() {
@@ -234,7 +247,8 @@ export class MidiChannelMixer extends SequencePanel {
         @add-effect=${(e: CustomEvent<MidiDevice>) => {
           const id = e.detail
           this.folded.delete(n + id)
-          this.sequence.editChain(n, { add: id })
+          if (id === 'onewave') insertWave(this.sequence, n)
+          else this.sequence.editChain(n, { add: id })
           void this.updateComplete.then(async () => {
             const row = this.renderRoot.querySelector<RackDevice>('rack-device[data-device="' + id + '"]')
             await row?.updateComplete

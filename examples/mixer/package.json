@@ -48,7 +48,14 @@
 		"./devices/one-mod": "./waterfallmusic/devices/one-mod.ts",
 		"./devices/one-filter": "./waterfallmusic/devices/one-filter.ts",
 		"./devices/one-envelopes": "./waterfallmusic/devices/one-envelopes.ts",
-		"./devices/one-matrix": "./waterfallmusic/devices/one-matrix.ts"
+		"./devices/one-matrix": "./waterfallmusic/devices/one-matrix.ts",
+		"./piano": "./waterfallmusic/piano.ts",
+		"./piano-controller": "./waterfallmusic/piano-controller.ts",
+		"./devices/one-table": "./waterfallmusic/devices/one-table.ts",
+		"./devices/one-programs": "./waterfallmusic/devices/one-programs.ts",
+		"./devices/one-warp": "./waterfallmusic/devices/one-warp.ts",
+		"./devices/one-time": "./waterfallmusic/devices/one-time.ts",
+		"./devices/one-face": "./waterfallmusic/devices/one-face.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -106,7 +113,14 @@
 		"waterfallmusic/devices/one-mod.ts",
 		"waterfallmusic/devices/one-filter.ts",
 		"waterfallmusic/devices/one-envelopes.ts",
-		"waterfallmusic/devices/one-matrix.ts"
+		"waterfallmusic/devices/one-matrix.ts",
+		"waterfallmusic/piano.ts",
+		"waterfallmusic/piano-controller.ts",
+		"waterfallmusic/devices/one-table.ts",
+		"waterfallmusic/devices/one-programs.ts",
+		"waterfallmusic/devices/one-warp.ts",
+		"waterfallmusic/devices/one-time.ts",
+		"waterfallmusic/devices/one-face.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

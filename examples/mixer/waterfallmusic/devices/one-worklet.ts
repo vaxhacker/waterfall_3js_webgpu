@@ -1,4 +1,4 @@
-import { Reader } from '@waterfallmusic/sdk/devices/one-engine'
+import { Reader, protectStereo } from '@waterfallmusic/sdk/devices/one-engine'
 import type { PreviewMessage } from '@waterfallmusic/sdk/devices/one-preview'
 
 declare const sampleRate: number
@@ -44,5 +44,18 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
     }
   }
 
+  class StereoGuard extends AudioWorkletProcessor {
+    process(inputs: Float32Array[][], outputs: [[Float32Array, Float32Array]]) {
+      const [l, r] = outputs[0],
+        input = inputs[0]
+      if (input?.[0]) {
+        l.set(input[0])
+        r.set(input[1] ?? input[0])
+        protectStereo(l, r)
+      }
+      return true
+    }
+  }
   registerProcessor('one-wave', OneWaveProcessor)
+  registerProcessor('one-wave-output', StereoGuard)
 }
