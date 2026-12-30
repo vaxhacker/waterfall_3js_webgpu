@@ -35,7 +35,7 @@ npm run test:sdk:studio -- --keep --check
 
 Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
-For a direct start, add `#decade`, `#planet`, `#genealogy`, `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. Find the eight saved experiments in [Scenarios](Scenarios/) and three editable command batches in [Designs](Designs/). Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
+For a direct start, add `#decade`, `#planet`, `#genealogy`, `#designer`, `#time`, `#tournaments`, `#feudal` or `#wars` to the standalone address. Find the twelve saved experiments in [Scenarios](Scenarios/) and three editable command batches in [Designs](Designs/). Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
 
 ## Take a tour
 

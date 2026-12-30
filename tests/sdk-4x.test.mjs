@@ -556,7 +556,7 @@ test('save validation rejects malformed values and dangling references', () => {
   reload(g)
 })
 
-test('the eight example galaxies preserve each decision and recorded outcome across saves', () => {
+test('the nine branching experiments preserve each decision and recorded outcome across saves', () => {
   for (const name of [
     '01 - The cost of a garrison',
     '02 - The eight powers',
@@ -566,11 +566,12 @@ test('the eight example galaxies preserve each decision and recorded outcome acr
     '06 - The champion of First Harbour',
     '07 - The three decrees of House Meridian',
     '08 - Three futures for First Harbour',
+    '09 - Three climates for First Harbour',
   ]) {
     const path = new URL('../examples/4x/Scenarios/' + name + '.json', import.meta.url)
     const h = Timeline.read(readFileSync(path, 'utf8'))
     const copy = Timeline.read(h.save())
-    assert.equal(h.cursor.at, 1, name)
+    assert.equal(h.cursor.at, name.startsWith('09 - ') ? 2 : 1, name)
     for (const decision of [1, 3, 5]) {
       const result = decision + 1
       assert.equal(h.steps.get(decision).parent, 0, name)
@@ -3848,4 +3849,49 @@ test('public works open sites only after clearance and round accelerated jobs se
   const unchanged = structuredClone(resumed)
   assert.throws(() => publicworks.queueWorks(resumed, owner, ['Clear land']), /debt limit/)
   assert.deepEqual(resumed, unchanged)
+})
+
+test('replaying edits from a pre-unification council keeps both branches and leaves court posts vacant', () => {
+  const original = sandbox()
+  const realm = original.factions[0]
+  const officer = realm.leaders[0].person
+  realm.ministers = [officer, -1, -1, -1]
+  delete realm.council
+  const history = new Timeline(original)
+  const move = seat => {
+    const next = structuredClone(original)
+    next.factions[0].ministers = [-1, -1, -1, -1]
+    next.factions[0].ministers[seat] = officer
+    history.edit(next, 'Change council')
+    return history.cursor.at
+  }
+  const first = move(1)
+  history.undo()
+  const other = move(3)
+  const restored = Timeline.read(Timeline.read(history.save()).save())
+  for (const [step, office] of [[0, 0], [first, 1], [other, 3]]) {
+    restored.go(step)
+    const ruler = restored.value.factions[0]
+    assert.equal(ruler.ministers, undefined)
+    assert.equal(domains.seats(ruler)[office], officer)
+  }
+})
+
+test('the three economics saves preserve their first year and can branch into a second', () => {
+  for (const [name, count] of [['Cold-Start', 2], ['Six-Societies', 6], ['Seven-Constitutions', 7]]) {
+    const path = new URL('../examples/4x/Scenarios/' + name + '.json', import.meta.url)
+    const h = Timeline.read(readFileSync(path, 'utf8'))
+    assert.equal(h.value.turn, 12, name)
+    assert.equal(h.value.factions.length, count, name)
+    const firstYear = h.value
+    const next = structuredClone(firstYear)
+    advance(next, 12)
+    h.edit(next, 'Second year')
+    const copy = Timeline.read(h.save())
+    assert.equal(copy.value.turn, 24, name)
+    copy.undo()
+    assert.deepEqual(copy.value, firstYear, name)
+    copy.undo()
+    assert.equal(copy.value.turn, 0, name)
+  }
 })
