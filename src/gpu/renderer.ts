@@ -63,6 +63,7 @@ import { waterTiming } from '@waterfallsim/studio/graphics/frame/timing'
 import { writeLens, writeTransport, writeView } from '@waterfallsim/studio/graphics/frame/view'
 import {
   writeBanks,
+  writeCliffSurface,
   writeFalls,
   writeMistfall,
   writeSips,
@@ -87,6 +88,7 @@ import {
   sheetLook,
 } from '@waterfallsim/studio/graphics/opening'
 import { encodeOverlays } from '@waterfallsim/studio/graphics/overlay-draw'
+import type { PineMonitor } from '@waterfallsim/studio/graphics/pine-monitor'
 import type { PalmMonitor } from '@waterfallsim/studio/graphics/palm-monitor'
 import { prepareParticles } from '@waterfallsim/studio/graphics/particle-draw'
 import {
@@ -808,6 +810,11 @@ export class Renderer {
   /** The frame that was just submitted, for a window with a camera of its own. */
   private get windowFrame() {
     return this.submitted?.window
+  }
+
+  paintPines(screen: PineMonitor, force: boolean) {
+    const frame = this.windowFrame
+    if (frame) this.windows.pines(frame, screen, force)
   }
 
   paintPalms(screen: PalmMonitor, force: boolean) {
@@ -1883,6 +1890,7 @@ export class Renderer {
     })
     writeSips(frame, world.objects.deer)
     writeMistfall(frame, scene, misty && world.spill)
+    writeCliffSurface(frame, scene)
     uploadCameras(
       device.queue,
       this.uniforms,

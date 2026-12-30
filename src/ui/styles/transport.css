@@ -9,7 +9,7 @@
   padding: 8px;
   border-radius: var(--desk-round, 19px);
 }
-.tool-pair { display: contents; }
+.tool-pair { display: flex; }
 .tool {
   flex-direction: column;
   gap: 5px;
@@ -27,7 +27,7 @@
 }
 .tool[data-editor] {
   position: relative;
-  touch-action: manipulation;
+  touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
 }

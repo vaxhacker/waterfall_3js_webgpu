@@ -1,5 +1,5 @@
-import { touchScreen } from '@waterfallsim/studio/scene/texture-budget'
-import { appleMobile } from '@waterfallsim/studio/graphics/mobile-start'
+import { appleMobile, handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
+export { handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
 import type { startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
 // The hosted build can acquire its single GPU device while the script is in
@@ -114,21 +114,6 @@ export function takeTerrainWorker() {
   if (worker) delete early.terrain
   return worker
 }
-
-/** Software adapters compile and draw on the processor, one thing at a time. */
-export function softwareAdapter({ info }: GPUAdapter) {
-  const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
-  return !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
-}
-
-export const handheldScreen = () =>
-  appleMobile() ||
-  touchScreen(
-    screen.width,
-    screen.height,
-    matchMedia('(pointer: coarse)').matches,
-    matchMedia('(hover: hover)').matches,
-  )
 
 /** Compiling shaders is most of a first visit, and needs only the graphics
  * device. Begin before the app has arrived, unless it already took over.

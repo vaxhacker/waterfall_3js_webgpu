@@ -1,4 +1,5 @@
 import { readAvenue } from '@waterfallsim/studio/scene/avenue'
+import { ConfigHive } from '@waterfallsim/studio/app/config-hive'
 import { readStoppedVoices } from '@waterfallsim/studio/scene/voice-power'
 import { memoryKeys } from '@waterfallsim/studio/scene/video-router'
 import { readBank } from '@waterfallsim/studio/scene/router-bank'
@@ -214,10 +215,11 @@ const successors = {
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
 // Old scene files, tour cues and short links share the same title migration.
 export const previousTitles = new Map([...renamedScenes, ...removedScenes])
+export const sceneConfig = new ConfigHive('scene', presets, validateSettings)
 export function presetIndex(title: unknown) {
   if (typeof title !== 'string') return -1
   const name = previousTitles.get(title) ?? title
-  return presets.findIndex((p) => p.name === name)
+  return sceneConfig.indexOf(name)
 }
 
 function number(x: unknown, min = -1e6, max = 1e6, field?: string) {
@@ -322,9 +324,13 @@ function inheritCrickets(settings: Record<string, unknown>, saved: Record<string
   }
 }
 
+// Cliff surfaces shipped with a different starting point at each site.
+// A sparse camera edit inherits that rock, so a tour needn't repeat the
+// three dials at every cut. Full scene files still use the global defaults.
+const { cliffFracture: _fracture, cliffGrain: _grain, cliffLichen: _lichen, ...patchBaseline } = laterDefaults
 /** Values that a patch leaves out although they are not those of its scene. */
 const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({
-  ...earlierWiring(index), ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''],
+  ...earlierWiring(index), ...patchBaseline, ...earlierScenes[presets[index]?.name ?? ''],
 }))
 /** The settings of a scene that a patch always writes, edited or not. */
 const alwaysWritten = eachScene((index) => {

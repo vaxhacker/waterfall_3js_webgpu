@@ -5,11 +5,18 @@ studio-window#mixer:has(> sound-mixer[short]) {
    longer room for both on one row. Compact layouts use the top row. */
 @media (min-width: 811px) and (max-width: 1490px) and (min-height: 551px) {
   :host { --dock-lift: 86px; }
+  /* The default App dock adds a second row. Keep its clearance
+     consistent for Readouts, Live math and the Explorer above them. */
+  @media (max-width: 1210px) {
+    :is(.info, studio-window#explorer:not([floating])):has(~ .app-dock:not([data-moved])) {
+      --dock-lift: 162px;
+    }
+  }
   .info {
     bottom: calc(var(--edge) + var(--dock-lift));
   }
   live-math {
-    max-height: calc(100dvh - 284px);
+    max-height: calc(100dvh - 198px - var(--dock-lift));
   }
 }
 @media (max-width: 1160px) {
@@ -157,7 +164,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .tool-pair {
     display: flex;
     flex-direction: column;
-    width: clamp(32px, calc((100vw - 175px) / 6), 55px);
+    width: clamp(29px, calc((100vw - 197px) / 6), 55px);
     gap: 1px;
   }
   .tool-pair:has([data-editor="splash"]) {
@@ -175,7 +182,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
     width: 34px;
   }
   .utilities > button:first-of-type,
-  .utilities > button:last-child,
+  .utilities > button.square:not(.volume, .exit),
   .scene svg:first-child {
     display: none;
   }
@@ -254,7 +261,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
     font-size: 10px;
   }
   .tool-pair {
-    width: max(31px, calc((100vw - 144px) / 6));
+    width: max(26px, calc((100vw - 166px) / 6));
   }
   .tool-pair:has([data-editor="splash"]) {
     min-width: 34px;
@@ -385,6 +392,9 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, studio-
   .scene.cues b, .scene svg:last-child { display:none; }
 }
 
+@media (min-width: 811px) and (max-width: 1120px) and (min-height: 551px) {
+  .chooser .square { width: 26px; }
+}
 @media (min-width: 811px) and (max-width: 920px) {
   .utilities .copy-image { display:none; }
   .utilities button { width: 26px; }

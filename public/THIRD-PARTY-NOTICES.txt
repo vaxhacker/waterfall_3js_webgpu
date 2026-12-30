@@ -169,6 +169,12 @@ Grayscale detail derived from 4K color scans.
 
 Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
+Lake cliff weathering, packed into src/materials/shore/weathering.webp.
+Marble Cliff 01 by Amal Kumar, diffuse, ambient occlusion and height.
+https://polyhaven.com/a/marble_cliff_01
+Lichen Rock by Rico Cilliers, colony mask derived from diffuse color.
+https://polyhaven.com/a/lichen_rock
+
 Optional Cinematic surfaces, converted from 4K diffuse JPEGs to WebP.
 Red cliff — Rock Face by Dario Barresi and Greg Zaal
 https://polyhaven.com/a/rock_face

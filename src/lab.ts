@@ -29,6 +29,7 @@ import { sceneMask } from '@waterfallsim/studio/scene/scene-signals'
 import { pictureMask } from '@waterfallsim/studio/scene/scene-sensors'
 import type { ScopeReader } from '@waterfallsim/studio/graphics/color-scope'
 import { LoupeMonitor } from '@waterfallsim/studio/graphics/loupe'
+import { PineMonitor } from '@waterfallsim/studio/graphics/pine-monitor'
 import { PalmMonitor } from '@waterfallsim/studio/graphics/palm-monitor'
 import { MossMonitor } from '@waterfallsim/studio/graphics/moss-monitor'
 import { MoonfallMonitor } from '@waterfallsim/studio/graphics/moonfall-monitor'
@@ -74,6 +75,7 @@ import { TourScrub } from '@waterfallsim/studio/graphics/tour-scrub'
 import type { TourPosition } from '@waterfallsim/studio/scene/tour-scrub'
 import { SceneStills, warmSkipPreview } from '@waterfallsim/studio/graphics/scene-stills'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { atDrive } from '@waterfallsim/studio/scene/output-levels'
 import { AutoFit, readFitHint, saveFitHint } from '@waterfallsim/studio/scene/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
 import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
@@ -659,7 +661,7 @@ export class Lab {
     })) this.lastPicture = now
   }
 
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PineMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
   private recordingFeed: VideoRecorderFeed | undefined
   recordPicture(canvas: HTMLCanvasElement) {
     const feed = new VideoRecorderFeed(canvas.width, canvas.height)
@@ -678,6 +680,7 @@ export class Lab {
     const scene = view && !('view' in view) ? view : undefined
     const monitor = !view ? new VideoMonitor(canvas, 'wide', canvas.hasAttribute('data-preview-bus')) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
       : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'tank' in view ? new TankMonitor(canvas, view) : 'mud' in view ? view.open(canvas) : 'outfall' in view ? view.open(canvas)
+      : 'pines' in view ? new PineMonitor(canvas, view)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
@@ -1132,7 +1135,7 @@ export class Lab {
       camera.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
       const output = context.getCurrentTexture()
       stage.draw(output, s, steps, dt, 0)
-      if (warmup) offer?.(output)
+      if (warmup) offer?.(stage.renderer!.deer?.arriving ? undefined : output)
       const id = pace.submit(now)
       warmup = 0
       const time = sim.time.toFixed(3)
@@ -1903,8 +1906,26 @@ export class Lab {
   }
   private soundFailed = false
   get audioUpdateFailed() { return this.soundFailed }
-  private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
+  private heard: { settings: Settings; time: number; area: Sidechain['area']; mix: Crossfader | undefined; level?: number } | undefined
   private tended: { paused: boolean; level: number } | undefined
+  private updateSound(settings: Settings) {
+    this.heard = this.audio.enabled
+      ? { settings, time: this.sim.time, area: this.chain.area, mix: this.crossfader }
+      : undefined
+    this.playSound()
+  }
+  private playSound(waiting = false) {
+    if (!this.heard) return
+    const { settings, time, area, mix, level } = this.heard
+    // A fault in the sound does not stop the picture, nor the next try.
+    try {
+      this.audio.updateScene(this.sim.paused, atDrive(settings, level), time, area, mix, waiting)
+      this.soundFailed = false
+    } catch (error) {
+      if (!this.soundFailed) log.error('The sound failed. The picture goes on', error)
+      this.soundFailed = true
+    }
+  }
   /** The last scene plays on while its picture waits for the next one. A pause
    * and the volume still have to reach it. */
   private tendSound() {
@@ -1913,8 +1934,10 @@ export class Lab {
     this.tended = { paused, level }
     if (paused) this.audio.holdFrame()
     if (!heard) return
-    if (level !== before.level) heard.settings = { ...materializeFrame(heard.settings), audioLevel: level }
-    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings, true)
+    // Keep one override on the last audible frame. Repeated slider edits
+    // need neither a full settings copy nor a chain of prior overrides.
+    if (level !== before.level) heard.level = level
+    if (!paused && (before.paused || level !== before.level)) this.playSound(true)
   }
   private advance(now: number) {
     try {
@@ -2029,7 +2052,6 @@ export class Lab {
         device = this.device!,
         scene = (this.capture?.controls ?? this.controlFrame).sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
-      let audible = settings
       this.chain.syncWater(this.sim, settings)
       // The pilot follows elapsed wall seconds even after a missed frame. Navigation
       // and live physics use dt, capped at 100 ms so a long stall cannot produce a
@@ -2104,11 +2126,12 @@ export class Lab {
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, (pilot ?? playback)?.eye, elapsed)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
-        if (this.audio.enabled) {
-          audible = live
-          if (this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
-            this.chain.observeArea(live, this.sim, this.camera.camera)
-        }
+        if (this.audio.enabled && this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
+          this.chain.observeArea(live, this.sim, this.camera.camera)
+        // Deliver the controls before acquiring a texture or encoding a frame.
+        // During a blend Stage.draw still has to advance the incoming simulation.
+        const waitForPartner = this.stage.blending
+        if (!waitForPartner) this.updateSound(live)
         const output = this.context!.getCurrentTexture()
         let sample: FrameSample | undefined
         const renderer = this.renderer!
@@ -2128,6 +2151,7 @@ export class Lab {
             : measure
         }
         const growing = this.paint(output, live, steps, dt)
+        if (waitForPartner) this.updateSound(live)
         const first = !this.drawn && this.stage.single
         this.drawn = this.stage.single ? { scene, sim: this.sim, renderer, recorded: !!(pilot || playback) } : undefined
         if (first && this.ready) this.onStats()
@@ -2135,6 +2159,7 @@ export class Lab {
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
+          else if (monitor instanceof PineMonitor) renderer.paintPines(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
           else if (monitor instanceof ShroomMonitor) renderer.paintShrooms(monitor, refreshMonitors)
           else if (monitor instanceof TankMonitor) renderer.paintTank(monitor, refreshMonitors)
@@ -2192,34 +2217,12 @@ export class Lab {
           if (this.gradePreview || capture.controls) this.invalidate()
         }
       } else {
+        this.updateSound(settings)
         // The sky map survives presentation. Catch up without redrawing
         // the whole stage when only this screen missed the last pose.
         if (this.skyMonitor?.deferred) this.renderer?.paintSky(this.skyMonitor, this.camera, true)
         if (this.poolMonitor?.deferred) this.renderer?.paintPool(this.poolMonitor, true)
         if (logging) this.stats.suspend()
-      }
-      this.heard = undefined
-      if (this.audio.enabled) {
-        const { audio, crossfader, chain: { area }, sim: { time } } = this
-        const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
-          // A fault in the sound does not stop the picture, nor the next try.
-          try {
-            audio.updateScene(
-              paused,
-              settings,
-              time,
-              area,
-              crossfader,
-              waiting,
-            )
-            this.soundFailed = false
-          } catch (error) {
-            if (!this.soundFailed) log.error('The sound failed. The picture goes on', error)
-            this.soundFailed = true
-          }
-        }
-        play(this.sim.paused, audible)
-        this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
         // A morph to the next scene needs other passes once the water is stained.

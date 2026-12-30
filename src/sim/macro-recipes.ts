@@ -11,7 +11,7 @@ import { anySolo, busAudible, mixerBuses, mixKey, type Bus } from '@waterfallsim
 import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 import { synthTrigger } from '@waterfallsim/studio/scene/sequencer'
 import { gestures, type Gesture, type GestureId } from '@waterfallsim/studio/scene/macro-gestures'
-import { arrangement, layouts, type Layout } from '@waterfallsim/studio/scene/macro-layouts'
+import { arrangement, earlierLayouts, layouts, type Layout } from '@waterfallsim/studio/scene/macro-layouts'
 import { players, type Player } from '@waterfallsim/studio/scene/macro-players'
 import formerSettings from './removed-scenes.json'
 import { controls, defaults, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -45,7 +45,7 @@ function composition(s: Partial<Settings>) {
 // A revision can change the camera and sky used to recognise a composition.
 // Keep the old controls available even if the revised scene later leaves.
 function rememberEarlier(bank: Map<string, Layout>, name: string, options: Partial<Settings>) {
-  const plan = layouts[name], earlier = earlierScenes[name]
+  const plan = earlierLayouts[name] ?? layouts[name], earlier = earlierScenes[name]
   if (!plan || !earlier) return
   const was = composition({ ...options, ...earlier })
   if (!bank.has(was)) bank.set(was, plan)

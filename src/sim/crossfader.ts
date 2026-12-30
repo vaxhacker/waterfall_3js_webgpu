@@ -1,3 +1,4 @@
+import { glideStep } from '@waterfallsim/sdk/sweep'
 import type { ListenerPatch } from '@waterfallsim/studio/scene/listener-controls'
 import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from '@waterfallsim/studio/scene/sweep'
 import type { Coverage } from '@waterfallsim/studio/scene/zone-effects'
@@ -342,30 +343,11 @@ export class Crossfader {
     this.destination = undefined
   }
 
-  // Exact integration of a critically damped spring. Glide is the time to
-  // cover 95% of a step. A reversal sheds momentum before it can overshoot.
   private glide(target: number, dt: number) {
-    const delta = this.phase - target
-    if (this.glideMs && delta !== 0) {
-      // For error x = phase − target, x″ + 2ωx′ + ω²x = 0 has a repeated root −ω.
-      // Hence x(t) = [x₀ + (v₀ + ωx₀)t] exp(−ωt). From rest, (1 + u) exp(−u) = .05
-      // at u = ωt ≈ 4.7438645. Dividing by glideMs/1000 gives ω in s⁻¹.
-      const omega = 4743.8645 / this.glideMs
-      // Equal signs for v and x mean motion away from the target. Otherwise each
-      // frame inherits both x and x′. From rest at 0 heading to 1, a single 110 ms
-      // step and eleven 10 ms steps both reach .950000 at the default glide.
-      const v = this.rate * delta > 0 ? 0 : this.rate
-      const pull = v + omega * delta
-      const decay = Math.exp(-omega * dt)
-      const remaining = (delta + pull * dt) * decay
-      if (remaining * delta > 0 && Math.abs(remaining) > 0.00004) {
-        this.phase = target + remaining
-        this.rate = (v - omega * pull * dt) * decay
-        return
-      }
-    }
-    this.phase = target
-    this.stop()
+    const step = glideStep(this.phase, this.rate, target, dt, this.glideMs)
+    this.phase = step.position
+    this.rate = step.velocity
+    if (step.settled) this.stop()
   }
 
   /** Playing now would forget a destination that the other deck is still

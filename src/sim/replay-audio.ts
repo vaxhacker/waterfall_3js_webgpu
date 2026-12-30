@@ -18,6 +18,9 @@ export interface ReplayOpus {
 export class ReplaySamples {
   private readonly frames: number
   private readonly samples: Int16Array<ArrayBuffer>
+  // AudioData.copyTo reads its options synchronously. Reuse them on every
+  // 10 ms packet, updating the frame range when the ring wraps.
+  private readonly copyOptions = { format: 's16' as const, planeIndex: 0, frameOffset: 0, frameCount: 0 }
   private end = 0
 
   constructor(readonly rate: number) {
@@ -29,14 +32,22 @@ export class ReplaySamples {
   get bytes() {
     return this.samples.byteLength
   }
-  private range(start: number, end: number, visit: (part: Int16Array<ArrayBuffer>, offset: number) => void) {
+  // Copy an incoming packet into the ring, read a clip into its output,
+  // or clear a dropped interval when neither was supplied.
+  private transfer(start: number, end: number, data?: AudioData | Int16Array, origin = start) {
     for (let at = start; at < end;) {
-      // start, end and offset count stereo frames on the clip timeline. Only the
+      // start, end and origin count stereo frames on the clip timeline. Only the
       // storage index wraps. Multiply by two at the array boundary for interleaved left
       // and right samples.
       const index = at % this.frames
       const count = Math.min(end - at, this.frames - index)
-      visit(this.samples.subarray(index * 2, (index + count) * 2), at - start)
+      const part = this.samples.subarray(index * 2, (index + count) * 2)
+      if (data instanceof Int16Array) data.set(part, (at - origin) * 2)
+      else if (data) {
+        this.copyOptions.frameOffset = at - origin
+        this.copyOptions.frameCount = count
+        data.copyTo(part, this.copyOptions)
+      } else part.fill(0)
       at += count
     }
   }
@@ -51,17 +62,14 @@ export class ReplaySamples {
     // 3361 instead, so the gap stays and the ring gets 2881 silent frames.
     if (this.end && Math.abs(start - this.end) <= this.rate * 0.06) start = this.end
     if (start < this.end) return
-    this.range(Math.max(this.end, start - this.frames), start, (part) => part.fill(0))
-    this.range(start, start + data.numberOfFrames, (part, offset) => {
-      data.copyTo(part, { format: 's16', planeIndex: 0, frameOffset: offset, frameCount: part.length / 2 })
-    })
+    if (start > this.end) this.transfer(Math.max(this.end, start - this.frames), start)
+    this.transfer(start, start + data.numberOfFrames, data)
     this.end = start + data.numberOfFrames
   }
   read(start: number, count: number, silenceFrames = 0) {
     const samples = new Int16Array((count + silenceFrames) * 2)
     const first = Math.max(start, this.end - this.frames)
-    this.range(first, Math.min(this.end, start + count), (part, offset) =>
-      samples.set(part, (first - start + offset) * 2))
+    this.transfer(first, Math.min(this.end, start + count), samples, start)
     return samples
   }
   hasAudio(start: number) {

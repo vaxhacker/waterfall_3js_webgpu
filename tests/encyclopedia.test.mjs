@@ -133,6 +133,25 @@ test('sunlight lessons connect the optics experiments, scene controls and readin
   }
 })
 
+test('Modeling groups the experiments and connects them to field observations', () => {
+  const [chapter] = contents('', 'modeling')
+  assert.equal(chapter.title, 'Modeling')
+  const lessons = chapter.articles
+  assert.equal(lessons[0].id, 'model-scale')
+  assert.equal(lessons.length, 10)
+  for (const entry of lessons) {
+    assert.ok(entry.technical?.length, entry.id)
+    assert.ok(entry.see.some(id => entryOf(id).subject === 'modeling'), entry.id)
+  }
+  for (const [query, id] of [
+    ['scale model', 'model-scale'], ['Froude', 'model-scale'], ['photographs', 'two-views'],
+    ['Euler', 'time-steps'], ['calibration', 'checking-models'], ['air fraction', 'air-fraction'],
+  ]) assert.ok(find(lessons, query).includes(entryOf(id)), query)
+  for (const fall of ['multnomah', 'victoria', 'iguazu', 'gullfoss']) {
+    assert.ok(links(entryOf(fall)).some(({ target }) => entryOf(target)?.subject === 'modeling'), fall)
+  }
+})
+
 test('every article names its sources', () => {
   for (const { id, sources } of entries) {
     assert.ok(sources.length >= 2, `${id}: ${sources.length} sources`)
@@ -403,7 +422,7 @@ test('the guides give the numbers of articles that the book has', async () => {
   for (const [file, ...words] of [
     ['README.md', `${all} articles cover ${real} real falls`],
     ['docs/FEATURES.md', `${real} real falls`, `${river} articles on rivers and cascades`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
-    ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${river} follow rivers and cascades`, `${work} tell how falls work`, `${lava} are about magma and lava`],
+    ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${river} follow rivers and cascades`, `${work} tell how falls work`, `${lava} are about magma and lava`, `${of('modeling')} explore modeling`],
     ['docs/GUIDE.md', `${real - inScenes} more waterfalls`],
   ]) {
     const text = await readFile(file, 'utf8')

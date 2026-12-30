@@ -70,7 +70,11 @@ export async function checkAudioTiming(page) {
     const s = {...frame,audioGlueMix:100,audioGlueRatio:1}
     stage.update(s)
     await stage.ready
-    const changes=[2,0,1,2,1,0,2,0].map((amount,i)=>ctx.suspend(.06+i*.05).then(()=>{
+    const edits = [2,0,1,2,1,0,2,0].map((amount,i) => [.06+i*.05, amount])
+    // Reverse once while the long tap fills and again halfway through
+    // the short tap's fade. Reusing the silent tap must preserve unity.
+    edits.push([.45,2], [.458,1], [.474,0], [.482,2], [.49,0])
+    const changes=edits.map(([at,amount])=>ctx.suspend(at).then(()=>{
       stage.update({...s,audioGlueLookahead:amount})
       return ctx.resume()
     }))

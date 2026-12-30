@@ -2,7 +2,7 @@
 
 **Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see every source plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
-Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
+Open **Apps** from the waterfall orb on desktop or phone. Look in Utilities or the corner where you placed it. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
@@ -12,7 +12,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
-**[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Choose their motion and drips on a printed record sleeve, or open Dials for all 79 settings.
+**[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Morph spheres into rings, grow spikes, set up movement and drips, or inspect the forms with live scopes.
 
 **[DRYFT](DRYFT.md)** mixes fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat. Drag the handles in the glass to move fog and shape the mist and embers. Each tube shows what is set, what is in the air and why a layer is missing.
 

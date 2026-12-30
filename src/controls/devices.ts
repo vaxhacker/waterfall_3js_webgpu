@@ -1,15 +1,20 @@
+import { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { controlFor, padLevels } from '@waterfallsim/sdk/input/gamepads'
 export { padLevels } from '@waterfallsim/sdk/input/gamepads'
 import { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
 import { AppBindings, type FocusedApp } from '@waterfallsim/studio/controls/app-bindings'
-import { Router, route, type Route, type Target } from '@waterfallsim/studio/controls/bindings'
+import { Router, route, shapes, hostKeys, type Command, type ControllerTargets, type HostKey, type Routes, type Route, type Target } from '@waterfallsim/studio/controls/bindings'
 import { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
-import { PadBook, copyProgram, tuneLevels, type Program } from '@waterfallsim/studio/controls/controllers/profiles'
+import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
+import { PadBook, readProgram, copyProgram, tuneLevels, type Program } from '@waterfallsim/studio/controls/controllers/profiles'
 import { keySource, padChannels, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
 import { DualSenseTriggers } from '@waterfallsim/studio/controls/dualsense'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
-import { SenseEffects } from '@waterfallsim/studio/controls/sense-effects'
-import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
+import { mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
+import type { FeedbackFrame } from '@waterfallsim/studio/controls/controllers/scene-output'
+import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
+import { ControllerTake, SenseEffects } from '@waterfallsim/studio/controls/sense-effects'
+import { editProfile, bindingFields, batchLimit, defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
 export { keySource, sourceLabel } from '@waterfallsim/sdk/input/names'
 
 const storageKey = 'waterfallsim.bindings.v2'
@@ -41,9 +46,9 @@ function axisLevel(values: Map<string, number>, key: string, value: number, part
   values.set(key + (value < 0 ? '-' : '+'), amount)
 }
 
-function storedProfile() {
-  const current = localStorage.getItem(storageKey)
-  const raw = current ?? localStorage.getItem(legacyKey) ?? null
+function storedProfile(key: string) {
+  const current = localStorage.getItem(key)
+  const raw = current ?? (key === storageKey ? localStorage.getItem(legacyKey) : null) ?? null
   return { raw, legacy: current == null && raw !== null }
 }
 
@@ -63,11 +68,124 @@ export interface InputOwner {
   update: (dt: number, pads: readonly (Gamepad | null)[], enabled: boolean, zone: number) => void
 }
 
+/** Public per-host routing contract. All bindings, saved programs and learned
+ * routes are validated against the same catalog, including offline ports. */
+export interface ControllerHost extends ControllerTargets {
+  namespace: string
+  defaults: Routes
+  presets: readonly Factory[]
+  motionHint?: string
+  motion?(input: SenseInput, sense: SenseOptions, offsets: Map<HostKey, number>): void
+  feedback?(sense: SenseOptions): FeedbackFrame
+  invoke(id: HostKey): void
+  read(id: HostKey): number
+  apply(changes: ReadonlyMap<HostKey, number>, offsets: ReadonlyMap<HostKey, number>): void
+}
+
+function checkHost(host: ControllerHost) {
+  if (!/^[a-z][a-z0-9-]{0,62}$/.test(host.namespace) || host.namespace === 'waterfallsim')
+    throw Error('Choose a unique controller namespace')
+  const keys = [...Object.keys(host.commands), ...Object.keys(host.dials)]
+  if (!keys.length || new Set(keys).size !== keys.length || keys.some(key => !/^@[a-z][a-z0-9.-]*$/i.test(key)))
+    throw Error('Controller IDs must be unique and start with @')
+  for (const { min, max, step, title } of Object.values(host.dials)) {
+    if (!title || ![min, max, step].every(Number.isFinite) || min >= max || step <= 0)
+      throw Error('Invalid controller dial')
+  }
+  if (!readRoutes(host.defaults, false, host) || !host.presets.length) throw Error('Invalid controller defaults')
+  for (const preset of host.presets) readProgram(preset, host)
+}
+
 export class Devices extends Router {
+  readonly host: ControllerHost | undefined
+  private get storage() { return this.host ? this.host.namespace + '.bindings.v1' : storageKey }
+
+  constructor(handler: ControllerHost | ((action: Command) => void)) {
+    const host = typeof handler === 'function' ? undefined : handler
+    super(typeof handler === 'function' ? handler : () => { throw Error('Unexpected scene command') },
+      id => host?.invoke(id))
+    this.host = host
+    if (host) {
+      checkHost(host)
+      this.routes = readRoutes(host.defaults, false, host)!
+      this.book.base = this.initialProgram(host)
+    }
+  }
+
+  private initialProgram(host: ControllerHost) {
+    const { title, tip, tune, sense, zone } = host.presets[0]!
+    this.sense = sensePreferences(sense)
+    this.deadZone = zone
+    this.triggers.setStrength(this.sense.resistance)
+    return { title, tip, tune: { ...tune }, edited: false }
+  }
+
+  /** JSON-safe discovery. Exclude raw identifiers, input streams and browser handles. */
+  describe() {
+    const host = this.host
+    if (!host) throw Error('This controller has no external host')
+    return structuredClone({
+      namespace: host.namespace, commands: host.commands, dials: host.dials,
+      bindingSchema: { actions: bindingFields, batchLimit, modes: ['Hold', 'Adjust', 'Absolute'], shapes,
+        command: '@id', increase: '+@id', decrease: '-@id', attackMs: [0, 4000], releaseMs: [0, 4000],
+        thresholdPercent: [1, 100], amountPercent: [0, 100], deadZonePercent: [5, 50] },
+      values: Object.fromEntries(hostKeys(host.dials).map(id => [id, host.read(id)])),
+      enabled: this.enabled, deadZone: this.deadZone, revision: this.revision,
+      routes: this.routes, saved: this.saved, testing: this.testing, learning: !!this.learn,
+      midi: this.midi.describe().map(({port, icon, connected, enabled}) => ({port, icon, connected, enabled})),
+      presets: host.presets, controllers: this.book.toJSON(), sense: this.sense,
+      connected: [...this.ports.connected].map(([port, item]) => ({ port, model: item.model, feedback: item.mode })),
+    })
+  }
+
+  /** Validate a batch before applying any edits. A stale client must re-read. */
+  editBindings(edits: readonly unknown[], revision = this.revision) {
+    if (revision !== this.revision) throw Error('Bindings changed. Read the current revision.')
+    if (!edits.length || edits.length > batchLimit) throw RangeError('Invalid binding batch size')
+    let next: Profile = { routes: this.routes, enabled: this.enabled, deadZone: this.deadZone }
+    for (const edit of edits) next = editProfile(next, edit, this.host)
+    this.install(next)
+  }
+
+  readonly hostTake = new ControllerTake<HostKey>()
+  get take() { return this.host ? this.hostTake : this.effects }
+  private held = false
+
+  get controllerBusy() {
+    return this.held || this.take.recording || this.take.playing || this.triggers.connected || this.ports.active
+  }
+  /** Feed a frame after polling, including while playback is paused. */
+  advanceHost(dt: number) {
+    const host = this.host
+    if (!host) throw Error('Use a ControllerHost to advance external controls')
+    const { changes, offsets } = this.advanceControls(dt, host, id => host.read(id))
+    const blocked = this.testing || !!this.learn
+    const { sense, tune } = this.hidProgram
+    const input = this.triggers.input
+    if (!blocked) {
+      if (input && host.motion) host.motion(input, sense, offsets)
+      this.hostTake.perform(offsets, new Map(), dt)
+    } else {
+      changes.clear()
+      offsets.clear()
+    }
+    if (this.held || offsets.size || changes.size) host.apply(changes, offsets)
+    this.held = !!(offsets.size || changes.size)
+    this.triggers.update(blocked, 0)
+    if (blocked) { this.ports.pause(); return }
+    if (!this.ports.active && !this.triggers.connected) return
+    const frame = host.feedback?.(sense)
+    if (frame) {
+      this.ports.play(frame, performance.now(), this.book, this.sense, this.triggers.connected)
+      if (this.triggers.connected) this.triggers.output(mixFeedback(frame, sense, tune))
+    }
+  }
+
   readonly explorer = new ExplorerKeys()
   readonly apps = new AppBindings()
   private focused: FocusedApp | undefined
   private readonly triggered = new Set<string>()
+  readonly midi = new MidiInputs(id => { this.triggered.delete(id); this.disconnect(id) }, () => this.save(true))
   readonly ports = new ControllerPorts()
   book = new PadBook()
   readonly triggers = new DualSenseTriggers()
@@ -157,6 +275,7 @@ export class Devices extends Router {
   }
   setProgram(port: number | undefined, value: Program) {
     const next = copyProgram(value)
+    if (this.host) readProgram(next, this.host)
     if (port === undefined) {
       for (const id of Object.keys(this.routes)) if (padSource(id)) delete this.routes[id]
       Object.assign(this.routes, next.routes)
@@ -231,7 +350,7 @@ export class Devices extends Router {
   restore() {
     let stored: ReturnType<typeof storedProfile>
     try {
-      stored = storedProfile()
+      stored = storedProfile(this.storage)
     } catch {
       this.saveState = 'unavailable'
       return
@@ -240,13 +359,13 @@ export class Devices extends Router {
     if (raw === null) return
     this.baseline = stored
     try {
-      const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense, controllers } = JSON.parse(raw)
-      const book = PadBook.read(controllers)
-      const valid = readRoutes(routes, legacy)
+      const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense, controllers, midi } = JSON.parse(raw)
+      const book = PadBook.read(controllers, this.host)
+      const valid = readRoutes(routes, legacy, this.host)
       if (!valid) throw Error('Invalid bindings')
       // Before pitch was available, the factory D-pad used only left/right.
       // Preserve a customized pad and any later explicit unbinds.
-      if (!pitchLayout && !valid['pad:b12'] && !valid['pad:b13'] &&
+      if (!this.host && !pitchLayout && !valid['pad:b12'] && !valid['pad:b13'] &&
           valid['pad:b14']?.[0]?.target === 'previous' && valid['pad:b15']?.[0]?.target === 'next') {
         valid['pad:b12'] = [route('pitchUp')]
         valid['pad:b13'] = [route('pitchDown')]
@@ -254,6 +373,7 @@ export class Devices extends Router {
       delete this.shortcuts
       this.explorer.restore(explorer)
       this.apps.restore(apps)
+      this.midi.restore(midi)
       this.book = book
       this.sense = sensePreferences(sense)
       this.triggers.setStrength(this.hidProgram.sense.resistance)
@@ -267,7 +387,7 @@ export class Devices extends Router {
   save(keepInputs = false) {
     if (!this.enabled) {
       this.ports.sync([])
-      this.effects.stop()
+      this.take.stop()
       void this.triggers.disconnect()
     }
     this.revision++
@@ -279,18 +399,19 @@ export class Devices extends Router {
     try {
       // A profile includes every shortcut. A stale tab (or one that had
       // to start with defaults) cannot safely replace the whole layout.
-      const stored = storedProfile()
+      const stored = storedProfile(this.storage)
       if (stored.raw !== this.baseline.raw || stored.legacy !== this.baseline.legacy) {
         this.saveState = 'changed'
         return
       }
-      const raw = JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout, pitchLayout: true, sense: this.sense, controllers:this.book })
-      localStorage.setItem(storageKey, raw)
+      const raw = JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout, pitchLayout: true, sense: this.sense, controllers:this.book, ...(this.midi.describe().length && { midi: this.midi.serialize() }) })
+      localStorage.setItem(this.storage, raw)
       this.baseline = { raw, legacy: false }
       this.saveState = 'saved'
     } catch { this.saveState = 'unavailable' }
   }
   bind(id: string, links: readonly Route[], movedFrom?: string, port?: number) {
+    if (this.host && links.length && !readRoutes({ [id]: links }, false, this.host)) throw Error('Invalid controller binding')
     if (port !== undefined) {
       if (!padSource(id) || (movedFrom && !padSource(movedFrom))) return
       this.releaseSlot(port)
@@ -309,9 +430,11 @@ export class Devices extends Router {
     const { seen, unavailable } = enabled && monitor ? monitor.device : this
     const routing = monitor && { app: monitor.app, assignments: new Map(monitor.assignments) }
     return { routes, deadZone, enabled, revision, saved, testing, unavailable, ...(routing && { routing }),
-      learning: !!this.learn, connected: seen.size, channels: [...seen.values()].flatMap(pad => pad.channels) }
+      learning: !!this.learn, connected: seen.size, channels: [...[...seen.values()].flatMap(pad => pad.channels),
+        ...this.midi.sources()] }
   }
   install({ routes, deadZone, enabled }: Profile) {
+    if (this.host && !readRoutes(routes, false, this.host)) throw Error('Invalid controller routes')
     this.routes = routes
     this.deadZone = deadZone
     this.enabled = enabled
@@ -325,15 +448,26 @@ export class Devices extends Router {
     void this.triggers.disconnect()
     this.sense = sensePreferences()
     this.triggers.setStrength(this.sense.resistance)
-    this.effects.clear()
+    this.take.clear()
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
     this.explorer.reset()
     this.apps.restore(undefined)
-    this.install(defaultProfile())
+    const profile = defaultProfile()
+    if (this.host) {
+      this.book.base = this.initialProgram(this.host)
+      this.install({ ...profile, deadZone: this.deadZone, routes: readRoutes(this.host.defaults, false, this.host)! })
+    } else this.install(profile)
   }
   override clear() {
+    this.midi.clear()
     super.clear()
+    if (this.host) {
+      this.hostTake.stop()
+      if (this.held) this.host.apply(new Map(), new Map())
+      this.held = false
+      this.triggers.update(true, 0)
+    }
     this.ports.pause()
     this.down.clear()
     this.seen.clear()
@@ -500,13 +634,27 @@ export class Devices extends Router {
     }
     for (const [id, level] of next) {
       if (!this.padSources.has(id)) break // A command cleared the controls, e.g. a dialog opened.
-      const action = focused && this.apps.lookup(focused.scope, plainInput(id))
-      if (!action || !focused) this.sample(id, level)
-      else if (level < .3) this.triggered.delete(id)
-      else if (level >= .55 && !this.triggered.has(id)) {
-        this.triggered.add(id)
-        if (focused.enabled()) focused.handlers[action]?.()
-      }
+      this.controllerInput(id, level, focused)
     }
+  }
+
+  /** Both adapters terminate here. Focused commands use identical thresholds.
+   * Learn consumes the event before it reaches any mapped output. */
+  controllerInput(id: string, level: number, focused?: FocusedApp) {
+    if (this.learn) {
+      if (level > 0 && this.learnPort === undefined) this.learn(id)
+      return
+    }
+    const action = !this.testing && focused && this.apps.lookup(focused.scope, plainInput(id))
+    if (!action || !focused) this.sample(id, level)
+    else if (level < .3) this.triggered.delete(id)
+    else if (level >= .55 && !this.triggered.has(id)) {
+      this.triggered.add(id)
+      if (focused.enabled()) focused.handlers[action]?.()
+    }
+  }
+
+  pollMidi(focused?: FocusedApp) {
+    if (this.midi.waiting) this.midi.drain(({ source, level }) => this.controllerInput(source, level, focused))
   }
 }

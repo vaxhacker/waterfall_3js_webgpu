@@ -79,16 +79,17 @@ export function createVoiceRack(
           if (voice) live.set(id, voice)
         }
       } else if (voice) {
-        // A busy frame can itself take half a second. Start the grace
-        // period when the voice actually receives its first fade command.
-        if (slot.quietSince === Infinity) slot.quietSince = now
+        // An earlier voice can take half a second to build. Start the grace
+        // period when this voice actually receives its first fade command.
+        if (slot.quietSince === Infinity) slot.quietSince = nodes.ctx.currentTime
         else if (now - slot.quietSince >= 0.5) {
           const retired = voice
           parts.end(id, () => retired.close())
           live.delete(id)
           voice = undefined
         }
-      }
+      } else if (!slot.strike) continue
+      // A dormant strike listener still consumes edges while the voice is off.
       parts.run(id, () => {
         voice?.update(s, sceneTime)
         slot.strike?.(s, voice, now, reset)
@@ -113,7 +114,12 @@ export function createVoiceRack(
       if (paused || !Number.isFinite(note) || !Number.isFinite(velocity) || velocity <= 0) return
       parts.run(id, () => live.get(id)?.play?.(note, Math.min(1, velocity)))
     },
-    begin: (id: VoiceId) => !paused && !!parts.run(id, () => live.get(id)?.begin?.()),
+    // A continuous voice is already playing once built. Only a voice with
+    // an opening attack can ask the mixer to retry it on the next update.
+    begin: (id: VoiceId) => !paused && !!parts.run(id, () => {
+      const voice = live.get(id)
+      return voice && (!voice.begin || voice.begin())
+    }),
     echo: (id: VoiceId) => live.get(id)?.echo,
     restart: parts.restart,
     get loadedVoices() { return [...live.keys()] },

@@ -24,7 +24,7 @@ export const rivers: readonly Entry[] = [
         'Equality between two sections assumes steady flow, no side inflow or loss and no change of storage between them. [A fork](divided-river) needs a longer account.',
       ] },
     ],
-    scenes: ['Before the Plunge'], see: ['discharge', 'divided-river', 'tracer', 'brink'],
+    scenes: ['Before the Plunge'], see: ['discharge', 'divided-river', 'tracer', 'brink', 'channel-strips'],
     sources: [s.crossing, s.stream, s.storage],
   },
   {
@@ -174,7 +174,7 @@ export const rivers: readonly Entry[] = [
         'For an observed envelope 40 mm thick, 16 mm of liquid would imply 60% air if all parts moved at the same speed. A slower fringe breaks that shortcut. Then add each thin strip’s thickness times its liquid fraction times its speed across the slice.',
       ] },
     ],
-    scenes: ['Skógafoss'], see: ['brink', 'ribbons', 'surges', 'impact', 'white-water'],
+    scenes: ['Skógafoss'], see: ['brink', 'ribbons', 'surges', 'impact', 'white-water', 'air-fraction'],
     sources: [s.nappe, s.air, s.flight],
   },
   {
@@ -197,7 +197,7 @@ export const rivers: readonly Entry[] = [
         'This speed is relative to the moving water. It assumes a thin uniform sheet with little viscous resistance and an established rim. It cannot say where the first puncture appears. A new tear is also being stretched by the [accelerating current](surges).',
       ] },
     ],
-    scenes: ['Red Maple Pass'], see: ['thinning-sheet', 'surges', 'spray', 'foam-rafts', 'jog'],
+    scenes: ['Red Maple Pass'], see: ['thinning-sheet', 'surges', 'spray', 'foam-rafts', 'jog', 'folded-curtain'],
     sources: [s.film, s.air, { title: 'Comments on a ruptured soap film', publisher: 'Caltech', url: 'https://authors.library.caltech.edu/records/frtzk-83q98' }],
   },
   {
@@ -220,7 +220,7 @@ export const rivers: readonly Entry[] = [
         'This estimates one component of momentum transfer. Rebound, an uneven footprint, trapped air and fluctuations in pressure matter. Dividing by a guessed area cannot recover the peak pressure in a crack.',
       ] },
     ],
-    scenes: ['Jog Falls'], see: ['kegon', 'takakkaw', 'plunge-pool', 'wet-rock', 'foam-rafts'],
+    scenes: ['Jog Falls'], see: ['kegon', 'takakkaw', 'plunge-pool', 'wet-rock', 'foam-rafts', 'time-steps'],
     sources: [s.impact, s.jets, s.flight],
   },
   {

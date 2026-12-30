@@ -397,7 +397,7 @@ const acts: Act[] = [
   ],
   [
     'Last Raster',
-    'Raster bars · Cobalt reef',
+    'Raster bars · Cobalt falls',
     'Watch the copper lines cross the pool while the fungus shifts toward pink.',
     {
       ...soundBeds.digital,

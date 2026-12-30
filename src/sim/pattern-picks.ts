@@ -17,7 +17,7 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   'fungi', 'gillCount', 'capRepeats', 'tendrils', 'branches', 'lilyPads', 'lilyBlooms', 'frogs',
   'birds', 'bats', 'fish', 'rays', 'jellies', 'tankShoals',
   // Things that hang, fly or stand in the scene
-  'orbCount', 'orbSatellites', 'orbRibbons', 'orbHalfTurns', 'orbDripSites', 'shardCount', 'soapCount', 'veilFolds',
+  'orbCount', 'orbSatellites', 'orbRibbons', 'orbHalfTurns', 'orbSpikeCount', 'orbDripSites', 'shardCount', 'soapCount', 'veilFolds',
   'chainLinks', 'burstJets', 'toasters', 'toastSlices', 'roofWorkers', 'checkerTiles',
   'resortLanes', 'resortLamps', 'crtCount', 'crtColumns', 'crtLines', 'slabLines', 'slabBands',
   'xmasLights', 'xmasBaubles', 'xmasFigures', 'xmasGarlands', 'xmasGifts',

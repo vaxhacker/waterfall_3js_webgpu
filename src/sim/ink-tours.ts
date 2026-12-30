@@ -134,7 +134,7 @@ export const inkCurrent = [
   comix(
     'The Apricot Sea',
     'II · The low desert',
-    'A nearly empty planet hangs above the channel. Only a hairline separates the mesas from the sky.',
+    'A pale sun hangs above the channel. Only a hairline separates the mesas from the sky.',
     'Split horizon',
     {
       ...sunRecipes['Amber twin'],
@@ -596,7 +596,7 @@ export const blackIndex = [
   ),
   page(
     'The White Cut',
-    'IV · Concrete and rain',
+    'IV · Concrete and strip lights',
     'There is no gray paint in the tunnel. The wall turns silver only where the strokes cut through.',
     'Night relay',
     {

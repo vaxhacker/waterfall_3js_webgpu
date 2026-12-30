@@ -25,9 +25,10 @@ export function setDial(p: Program, key: Key, value: number) {
 
 export class PadControls extends LitElement {
   static override properties = {
-    program:{ attribute:false }, feedback:{ type:Boolean }, extended:{ type:Boolean },
+    external:{ type:Boolean }, program:{ attribute:false }, feedback:{ type:Boolean }, extended:{ type:Boolean },
     canChoose:{ type:Boolean }, status:{}, sound:{}, soundOn:{ type:Boolean }, busy:{ type:Boolean },
   }
+  declare external: boolean
   declare program: Program
   declare feedback: boolean
   declare extended: boolean
@@ -53,7 +54,8 @@ export class PadControls extends LitElement {
     const value = key === 'zone' ? Math.round(zone * 100) :
       key === 'vibration' || key === 'resistance' || key === 'sensitivity' ? sense[key] : tune[key]
     const [min,max,initial] = ({ ...ranges, ...extras })[key]
-    const [label,hint] = labels[key]
+    const [label,hint] = this.external && key === 'spray' ? ['Fine','Light feedback'] :
+      this.external && key === 'impact' ? ['Impact','Strong feedback'] : labels[key]
     return html`<pad-dial .label=${label} .hint=${hint} .value=${value} .initial=${initial}
       .min=${min} .max=${max} .step=${key === 'resistance' ? 2 : 1} .unit=${key === 'resistance' ? '/6' : '%'}
       ?warm=${this.feedback || key === 'zone'} @dial-value=${({ detail }: CustomEvent<number>) =>
@@ -72,7 +74,7 @@ export class PadControls extends LitElement {
       ${this.extended ? html`<div class="dials extra">${this.dial('sensitivity')}${this.dial('resistance')}</div>` : nothing}
       <div class="row"><button ?disabled=${!this.canChoose && !this.soundOn && !this.busy}
         @click=${() => emit(this,'pad-sound',null)}>${this.busy ? 'Cancel' : this.soundOn ? 'Stop cues' : 'Enable sound cues'}</button></div>
-      <small role="status">${this.sound || (this.canChoose ? 'Choose an output for spray, impacts and beats. The main mix stays on its current speakers.' :
+      <small role="status">${this.sound || (this.canChoose ? 'Choose an output for feedback and beats. The main mix stays on its current speakers.' :
         'Select a connected controller for separate sound cues.')}</small>
     </section>`
   }

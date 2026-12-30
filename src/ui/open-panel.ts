@@ -8,6 +8,7 @@ import { savedSceneNames, sceneStarsKey } from '@waterfallsim/studio/scene/scene
 import type { SharedDocument } from '@waterfallsim/studio/scene/shared-document'
 import type { Tour } from '@waterfallsim/studio/scene/tours'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { communityID } from '@waterfallsim/studio/ui/community-client'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { addStars, loadStars } from '@waterfallsim/studio/ui/library-controls'
@@ -20,6 +21,7 @@ import { keepTours } from '@waterfallsim/studio/ui/tours'
 export type OpenRequest = { title: string } & ({ scene: string } | { tour: Tour })
 
 const kinds = {
+  community: 'A Community scene. Look inside opens the shared preview.',
   gist: 'A gist. Look inside fetches it from GitHub.',
   link: 'A WaterfallSim link.',
   json: 'The text of a scene, tour or pack.',
@@ -98,6 +100,8 @@ export class OpenPanel extends LitElement {
       this.notice = 'Paste something first, or choose a file.'
       return
     }
+    const community = communityID(text)
+    if (community) return emit(this, 'open-community', community)
     const gist = recognise(text).kind === 'gist'
     void this.look(gist ? 'Fetching the gist from GitHub…' : 'Reading…', signal => openText(text, signal))
   }
@@ -145,7 +149,7 @@ export class OpenPanel extends LitElement {
   }
   protected override render() {
     const { text, found, busy, notice } = this
-    const kind = text.trim() ? recognise(text).kind : undefined
+    const kind = communityID(text) ? 'community' : text.trim() ? recognise(text).kind : undefined
     return html`<div class="drop" ?data-over=${this.dropping}
         @dragover=${(event: DragEvent) => {
           event.preventDefault()

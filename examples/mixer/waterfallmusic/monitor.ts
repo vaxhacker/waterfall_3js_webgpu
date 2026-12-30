@@ -1,0 +1,326 @@
+import { html, svg, css, LitElement, type ReactiveControllerHost } from 'lit'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
+import { channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { decodePart } from '@waterfallmusic/sdk/receiver'
+import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+
+/** Share the host clock across windows. Rebuild templates on transport or
+ * project changes. Ticks only repaint a cursor or meter on the mounted view. */
+export function bindTransportDisplay(
+  host: ReactiveControllerHost & HTMLElement & { transport: MusicTransport },
+  paint: () => void,
+) {
+  let clock: MusicTransport | undefined
+  const refresh = () => host.requestUpdate()
+  const bind = (next: MusicTransport | undefined) => {
+    if (clock === next) return
+    clock?.removeEventListener('tick', paint)
+    clock?.removeEventListener('change', refresh)
+    clock?.project.removeEventListener('change', refresh)
+    clock?.project.chain.removeEventListener('request', refresh)
+    clock = next
+    clock?.addEventListener('tick', paint)
+    clock?.addEventListener('change', refresh)
+    clock?.project.addEventListener('change', refresh)
+    clock?.project.chain.addEventListener('request', refresh)
+  }
+  host.addController({
+    hostConnected() {
+      bind(host.transport)
+      // A detached window may have missed play, pause or a project replacement.
+      refresh()
+    },
+    hostUpdate() {
+      if (host.isConnected) bind(host.transport)
+    },
+    hostUpdated() {
+      if (clock) paint()
+    },
+    hostDisconnected() {
+      bind(undefined)
+    },
+  })
+}
+
+abstract class ClockPanel extends LitElement {
+  static override properties = { transport: { attribute: false } }
+  declare transport: MusicTransport
+  protected abstract paint(): void
+  constructor() {
+    super()
+    bindTransportDisplay(this, () => this.paint())
+  }
+}
+
+/** Display the sorted post-FX MIDI wire, including overlaps and filtered channels.
+ * This is a monitor. No note editing or second playback scheduler lives here. */
+export class MidiMonitor extends ClockPanel {
+  static override styles = [
+    ...foundation,
+    css`
+ :host{display:block;padding:14px;background:#10191f;color:#bcd4d3;font:12px monospace}
+ header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ strong{letter-spacing:.12em;color:#ffcf92}
+ svg{width:100%;background:#091216;border:1px solid #5e757533;margin:14px 0;border-radius:4px}
+ select{background:#25343c;padding:5px;color:white;border:1px solid #62757a;border-radius:5px}
+ text{font:10px monospace;fill:#afc9ca}
+ output{color:#a3ffcb}
+ `,
+  ]
+  private channel = 0
+  protected paint() {
+    const t = this.transport
+    const s = t.project.sequence
+    const phase = s.patternTime(t.position)
+    this.renderRoot
+      .querySelector('#head')
+      ?.setAttribute('transform', 'translate(' + (48 + (720 * phase) / s.seconds) + ' 0)')
+    const status = this.renderRoot.querySelector('output')
+    if (status) {
+      const notes = this.renderRoot.querySelectorAll<SVGRectElement>('rect[data-note]')
+      const live: string[] = []
+      for (const note of notes) {
+        const hit = t.playing && Number(note.dataset.start) <= phase && phase < Number(note.dataset.end)
+        note.style.fillOpacity = hit ? '1' : '0.6'
+        if (hit) live.push(note.dataset.note!)
+      }
+      status.textContent =
+        live.join(' · ') ||
+        (t.playing
+          ? 'Listening…'
+          : t.starting
+            ? 'Starting…'
+            : t.describe().state === 'paused'
+              ? 'Paused'
+              : 'Stopped')
+    }
+  }
+  protected override render() {
+    const s = this.transport.project.sequence,
+      events = s.messages()
+    const notes = channelNumbers.flatMap(ch =>
+      this.channel && ch !== this.channel ? [] : decodePart(ch, events).notes.map(n => ({ ...n, ch })),
+    )
+    const lo = Math.max(0, Math.min(48, ...notes.map(n => n.note)) - 1)
+    const hi = Math.min(127, Math.max(72, ...notes.map(n => n.note)) + 1)
+    const h = 300 / (hi - lo + 1)
+    const rows = Array.from({ length: hi - lo + 1 }, (_, i) => hi - i)
+    return html`<header><strong>PX-24M → MIDI OUT</strong>
+    ${indexedSelect(
+      { label: 'Monitor channel' },
+      ['All channels', ...channelNumbers.map(n => 'CH ' + n)],
+      this.channel,
+      n => {
+        this.channel = n
+        this.requestUpdate()
+      },
+      0,
+    )}
+    <span>${notes.length} notes · ${s.tempo} BPM</span></header>
+    <svg viewBox="0 0 776 330" role="img" aria-label="Sequencer output by pitch and step">
+    ${rows.map(
+      (
+        pitch,
+        i,
+      ) => svg`<rect x="0" y=${i * h} width="768" height=${h} fill=${[1, 3, 6, 8, 10].includes(pitch % 12) ? '#16242b' : '#1e323a'}/>
+    ${pitch % 12 === 0 ? svg`<text x="9" y=${i * h + 9}>C${pitch / 12 - 1}</text>` : null}`,
+    )}
+    ${s
+      .steps(1)
+      .slice(0, s.length)
+      .map(
+        (_, i) =>
+          svg`<line x1=${48 + (i * 720) / s.length} x2=${48 + (i * 720) / s.length} y1="0" y2="302" stroke=${i % 4 ? '#ffffff12' : '#ffffff55'}/><text y="318" x=${50 + (i * 720) / s.length}>${i + 1}</text>`,
+      )}
+    ${notes.map(
+      n => svg`<rect data-note=${'CH ' + n.ch + ' · ' + n.note + ' · vel ' + n.velocity} data-start=${n.start} data-end=${n.start + n.duration}
+    x=${48 + (720 * n.start) / s.seconds} y=${(hi - n.note) * h} width=${Math.max(1, (720 * n.duration) / s.seconds)} height=${Math.max(1, h - 1)}
+    rx="1" fill=${'hsl(' + ((135 + 47 * n.ch) % 360) + ' 90% 70%)'}><title>CH ${n.ch} · note ${n.note} · velocity ${n.velocity}</title></rect>`,
+    )}
+    <line id="head" y1="0" y2="303" stroke="#ffd784" stroke-width="2"/>
+    </svg>
+    <footer>NOTE ON <output></output>${notes.length ? null : html`<span>Add a note in PX-24M to see output.</span>`}</footer>`
+  }
+}
+customElements.define('midi-note-monitor', MidiMonitor)
+
+export class MusicToolbar extends ClockPanel {
+  static override styles = [
+    ...foundation,
+    css`
+ :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(1200px,100vw - 24px);z-index:10;container-type:inline-size}
+ section{display:grid;align-items:center;gap:8px;padding:8px;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
+ .keys,.fields,label,.source{display:flex;align-items:center;gap:5px}
+ .keys{grid-area:keys}
+ .fields{grid-area:fields;gap:10px}
+ button,input{font:600 13px system-ui;color:#c4dfdd}
+ button{background:#06171ad9;border:1px solid #b9eee34c;min-width:40px;height:40px;padding-inline:10px}
+ button:hover{background:#183d40;color:white}
+ button[aria-pressed=true],button.play{background:#92ebc4;color:#052421}
+ button:focus-visible{background:#ffe195;color:#06171a}
+ input[type=number]:focus-visible{background:#153a3c;color:white}
+ label{color:var(--desk-face,#dbf2ef);font:600 12px system-ui;white-space:nowrap}
+ input[type=number]{width:62px;min-height:38px;border:1px solid #b9eee333;background:#07171cd9;border-radius:5px;padding:4px;text-align:center}
+ input[type=number][min="400"]{width:78px}
+ input[type=range]{grid-area:seek;accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
+ output{grid-area:read;font:600 14px monospace;background:#06252a;color:#aaffdc;border:1px solid #83ebcb44;border-radius:5px;padding:8px;text-align:center;white-space:nowrap}
+ .export{grid-area:export}
+ .source{background:#10262bf5;color:#ecfff9;justify-content:space-between;gap:8px;max-width:100%;width:max-content;margin:0 auto 5px;border:1px solid #80d6c6;border-radius:9px;padding:4px 5px 4px 10px;font:600 12px/1.3 system-ui}
+ .source span::before{content:'●';color:#ffbc84;margin-right:6px}
+ .source button{flex:none;background:#ffddbc;color:#392818}
+ .source button:hover{background:#fff3de}
+ p{background:#10191f;color:#ffd1a9;margin:0;padding:5px}
+ @container(max-width:1160px){
+   section{grid-template-areas:"keys seek read" "fields fields export";grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+   .fields{justify-content:space-between}
+ }
+ @container(max-width:850px){
+   .fields{gap:5px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+   label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
+   input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
+ }
+ @container(max-width:540px){
+   section{grid-template-areas:"keys read" "seek export" "fields fields";grid-template-columns:auto minmax(0,1fr);gap:4px 6px;padding:5px}
+   .keys{gap:3px}
+   .keys button{width:38px;min-width:38px;padding-inline:3px}
+   .fields{gap:4px}
+   label{font-size:11px}
+   output{font-size:12px;padding:8px 3px}
+   input[type=number]{appearance:textfield}
+   input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+ }
+ @container(max-width:330px){
+   .keys button{width:35px;min-width:35px}
+   output{font-size:10px}
+   label{font-size:10px}
+   .export{padding-inline:3px;font-size:12px}
+ }
+ `,
+  ]
+  // A wrapped toolbar may occupy several rows. Reserve exactly its measured
+  // space so the lowest control in a floating editor remains accessible.
+  private readonly size = new ResizeObserver(() => {
+    this.dispatchEvent(
+      new CustomEvent('transport-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
+    )
+  })
+  override connectedCallback() {
+    super.connectedCallback()
+    this.size.observe(this)
+  }
+  override disconnectedCallback() {
+    this.size.disconnect()
+    super.disconnectedCallback()
+  }
+  private busy = false
+  private status = ''
+  declare save: (blob: Blob) => void
+  declare encode: () => Promise<{ blob: Blob; clipped: boolean }>
+  protected paint() {
+    const t = this.transport
+    const cursor = this.renderRoot.querySelector<HTMLInputElement>('[type=range]')
+    // A focused slider still follows playback after a keyboard seek. Only a
+    // live drag owns its position until the native change event arrives.
+    if (cursor && !cursor.matches(':active')) cursor.value = String(t.position)
+    const readout = this.renderRoot.querySelector('output')
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const step = t.step - 1
+    if (readout)
+      readout.textContent =
+        pad(Math.floor(step / 16) + 1) +
+        '.' +
+        pad(1 + (Math.floor(step / 4) % 4)) +
+        '.' +
+        pad((step % 4) + 1) +
+        '  ' +
+        t.position.toFixed(2) +
+        's'
+  }
+  private async bounce() {
+    this.busy = true
+    this.status = ''
+    this.requestUpdate()
+    try {
+      const { blob, clipped } = await this.encode()
+      this.save(blob)
+      this.status = clipped ? 'Clipping detected. Lower the master level.' : ''
+    } catch (error) {
+      this.status = (error as Error).message
+    } finally {
+      this.busy = false
+      this.requestUpdate()
+    }
+  }
+  protected override render() {
+    const t = this.transport,
+      s = t.project.sequence
+    const playing = t.playing || t.starting
+    const chain = t.project.chain
+    // A pending capture can outlive the Input window. Show only the kind of
+    // source here. Device labels, file names and tab titles stay out of the bar.
+    const source = {
+      Mic: 'Microphone',
+      Tab: 'Tab',
+      Mix: 'Mixer output',
+      File: 'File',
+      Water: 'Water',
+      Example: 'Example',
+    }
+    const badge = [
+      chain.mode && source[chain.mode],
+      chain.testing && chain.testing !== chain.mode && 'Testing ' + source[chain.testing],
+      chain.pending && 'Connecting ' + source[chain.pending],
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
+   ${
+     badge
+       ? html`<div class="source">
+     <span role="status">Sidechain · ${badge}</span>
+     <button aria-label="Disconnect sidechain" title="Release the active source and cancel pending input"
+       @click=${() => {
+         chain.disconnect()
+         this.renderRoot.querySelector<HTMLButtonElement>('.play')?.focus({ preventScroll: true })
+       }}>Disconnect</button>
+   </div>`
+       : null
+   }
+   <section class="glass" role="toolbar" aria-label="Transport">
+   <div class="keys">
+     <button aria-label="Rewind" title="Return to the first step" @click=${() => t.seek(0)}>│◀</button>
+     <button class="play" aria-label=${playing ? 'Pause mix' : 'Play mix'} title="Play / pause · Space" @click=${t.togglePlayback}>${playing ? 'Ⅱ' : '▶'}</button>
+     <button aria-label="Stop mix" title="Stop and rewind · S" @click=${t.stop}>■</button>
+     <button aria-label="Loop" aria-pressed=${t.loop} title="Loop project" @click=${() => {
+       t.loop = !t.loop
+     }}>↻</button>
+   </div>
+   <output aria-label="Bar, beat, sixteenth and elapsed seconds" aria-live="off"></output>
+   <input type="range" aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
+     e: Event,
+   ) => {
+     const v = e.currentTarget as HTMLInputElement
+     t.seek(v.valueAsNumber)
+   }}>
+   <div class="fields">
+     ${numberField('BPM', s.tempo, 30, 300, 'Song tempo in beats per minute', n => s.clock(n), true)}
+     ${numberField('Swing', t.project.settings.audioSwing, 0, 50, 'Sixteenth-note swing in percent', n => t.project.tune({ audioSwing: n }), true)}
+     ${numberField('Root Hz', t.project.settings.audioRoot, 55, 330, 'Root frequency in hertz', n => t.project.tune({ audioRoot: n }), true)}
+     ${numberField(
+       'Concert A',
+       t.project.receiver.tuning,
+       lowestA,
+       highestA,
+       'Reference pitch for A4 in hertz',
+       hz => t.project.receiver.tuneA(hz),
+     )}
+     ${numberField('Vol', t.project.settings.audioLevel, 0, 100, 'Master volume in percent', n => t.project.tune({ audioLevel: n }), true)}
+   </div>
+   <button class="export" ?disabled=${this.busy} @click=${this.bounce}>${this.busy ? 'Rendering…' : 'Export WAV'}</button>
+   </section>`
+  }
+}
+customElements.define('music-toolbar', MusicToolbar)

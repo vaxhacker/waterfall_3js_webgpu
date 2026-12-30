@@ -43,6 +43,7 @@ export class FallsAudio {
   ) {}
   private starting: AbortController | undefined
   private stopWatching: (() => void) | undefined
+  private held = false
   private cancelRetire: (() => void) | undefined
   enabled = false
   chooseSpeaker(useDefault: boolean) {
@@ -193,6 +194,14 @@ export class FallsAudio {
       master: timing.master,
     }
   }
+  /** Schedule external players against this mixer's clock. The mixer owns the context. */
+  get context() { return this.studio?.ctx }
+  /** Set the audible interval on the output clock after resume, before the first frame. */
+  playbackWindow(start: number, end?: number) {
+    if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
+    this.studio.levels.playbackWindow(start, end)
+  }
+  input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
   debugState() {
     return {
       state: this.state, enabled: this.enabled, timing: this.timing,
@@ -233,6 +242,7 @@ export class FallsAudio {
   }
 
   holdFrame() {
+    this.held = true
     this.stopPlaybackWatch()
     if (this.enabled) this.studio?.silence()
   }
@@ -243,6 +253,7 @@ export class FallsAudio {
   }
 
   async resume() {
+    this.held = false
     this.cancelStart()
     this.cancelRetire?.()
     this.cancelRetire = undefined
@@ -251,28 +262,39 @@ export class FallsAudio {
       this.studio.close()
       this.studio = undefined
     }
-    if (!this.studio) {
-      const ctx = playbackContext()
-      prepareRooms(ctx)
-      try {
-        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx))
-      } catch (error) {
-        void ctx.close()
-        throw error
-      }
-    }
-    const studio = this.studio
-    if (!this.enabled) studio.levels.route(undefined, false)
     // A second click can mute or start another attempt while the device opens.
     // Only the current attempt may enable playback or clear its own cancellation
     // handle.
     const start = new AbortController()
     this.starting = start
     try {
-      await startOutput(studio.ctx, start.signal)
+      await this.startPlayback(start)
       if (!start.signal.aborted) this.enabled = true
     } finally {
       if (this.starting === start) this.starting = undefined
+    }
+  }
+
+  private startPlayback(start: AbortController) {
+    if (this.studio) {
+      // A reused mixer may still have a separate stream route.
+      if (!this.enabled) this.studio.levels.route(undefined, false)
+      return startOutput(this.studio.ctx, start.signal)
+    }
+    const ctx = playbackContext()
+    let opening: Promise<void> | undefined
+    try {
+      prepareRooms(ctx)
+      // Open the device while the silent mixer builds its buffers. Keep the
+      // mixer available in this gesture so it can accept the first note.
+      opening = startOutput(ctx, start.signal)
+      this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx))
+      return opening
+    } catch (error) {
+      start.abort()
+      void opening?.catch(() => {}) // Preserve the graph construction error.
+      void ctx.close()
+      throw error
     }
   }
 
@@ -324,13 +346,18 @@ export class FallsAudio {
     area?: AreaResponse,
     mix?: Crossfader,
     waiting?: boolean,
+    /** Absolute device time of step zero when opening an externally cued deck. */
+    origin?: number,
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
-    this.stopWatching ??= watchPlayback(this.studio)
+    if (!this.stopWatching) {
+      this.stopWatching = watchPlayback(this.studio, this.held)
+      this.held = false
+    }
     if (this.studio.ctx.state === 'running') {
-      this.studio.updateScene(design, sceneTime, area, mix, waiting)
+      this.studio.updateScene(design, sceneTime, area, mix, waiting, origin)
       if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()
       this.haptics.update(this.studio.ctx, this.studio.hapticSources)
     }

@@ -15,8 +15,8 @@ waterfall-orb::after {
   position: absolute;
   inset: -3px;
   border-radius: inherit;
-  border: 2px solid #acfff4;
-  box-shadow: 0 0 0 1px #032c3566, 0 0 6px #5cefd97a, inset 0 0 3px #73ead538;
+  border: 2px solid var(--orb-light);
+  box-shadow: 0 0 0 1px #032c3566, 0 0 6px color-mix(in srgb, var(--orb-light) 60%, transparent), inset 0 0 3px #73ead538;
   opacity: 0;
 }
 :host([rendering]) waterfall-orb::after { opacity: .8; }
@@ -29,11 +29,8 @@ waterfall-orb::after {
   from { opacity: .95; }
   to { opacity: .35; }
 }
-.trigger:not([data-finish='glass']) {
-  border-radius: 0;
-}
 .trigger:where(:enabled):hover { background: transparent; }
-.trigger:is(:hover, [aria-expanded='true']) waterfall-orb { box-shadow: 0 0 0 2px #defefe, 0 0 12px #00e0ff8c; }
+.trigger:is(:hover, [aria-expanded='true']) waterfall-orb { box-shadow: 0 0 0 2px #defefe, 0 0 12px color-mix(in srgb, var(--window-accent, #00e0ff) 55%, transparent); }
 .trigger:not([data-finish='glass']):is(:hover, [aria-expanded='true']) waterfall-orb { box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff; }
 @media (prefers-reduced-motion: no-preference) {
   waterfall-orb { transition: transform .16s ease-out; }

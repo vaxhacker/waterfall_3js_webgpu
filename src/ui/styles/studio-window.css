@@ -59,6 +59,12 @@
 :host([floating]) section.glass:has(> header .handle:active) {
   backdrop-filter: none;
 }
+/* While the desktop is moving, also pause the stationary frames and the
+   individual blur strips around an opaque console. */
+@container window-drag not style(--window-filter: none) {
+  .edge, .bands i, section.glass { backdrop-filter: none; }
+  section.glass > header { --window-filter: none; }
+}
 /* An opaque face hides what is behind it, so only the title bar is glass. A
    blur behind the whole window is worked out again on every frame in which
    anything on that face moves. */
@@ -369,6 +375,16 @@ small {
    theme under the transcript would hide the scene at every setting. */
 :host(#waterfallscript) section.glass { background: transparent; backdrop-filter: none; }
 :host(#waterfallscript) section.glass > header { background: var(--desk-panel, var(--glass-surface)); }
+/* Keep text readable over other controls when CSS blur is paused.
+   The terminal needs the backing only under its title. */
+@media not (prefers-reduced-transparency: reduce) {
+  @container window-drag not style(--window-filter: none) {
+    section.glass,
+    :host(#waterfallscript) section.glass > header {
+      background: var(--desk-panel, var(--glass-surface) hsl(var(--tint) 10% / var(--opacity)));
+    }
+  }
+}
 @media (prefers-reduced-transparency: reduce) {
   :host(#waterfallscript) section.glass > header { background: var(--desk-paper, #081d33); }
 }
@@ -791,6 +807,12 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
   top: max(8px, min(6vh, 100dvh - 760px));
 }
 :host(:is(#router,#videodub,#lightwriter)) #content { padding: 0; }
+:host(#router:not([sized])) {
+  --router-top: max(8px, min(6dvh, 100dvh - 760px));
+  top: var(--router-top);
+  left: clamp(8px, (100vw - var(--window-width)) / 2, var(--edge, 18px));
+  --window-height: calc(100dvh - var(--router-top) - 8px);
+}
 :host(#felis) {
   --window-width: min(100vw - 16px, 1020px);
   --window-height: min(100dvh - 16px, 800px);

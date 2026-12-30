@@ -3028,6 +3028,39 @@ const loud = (name, from) => {
   return tour
 }
 const loudScene = m.sceneJSON({ ...m.preset(8), audioLevel: 100 }, new m.CameraRig(), new m.Simulation(), 8)
+test('the mixer gets the current frame before painting unless a second simulation is still advancing', () => {
+  const { lab } = controller()
+  const order = []
+  let heard, drawn
+  lab.audio.enabled = true
+  lab.audio.updateScene = (paused, settings, time) => {
+    order.push('sound')
+    heard = { settings, time, paused }
+  }
+  lab.paint = (_output, settings) => {
+    order.push('paint')
+    drawn = settings
+  }
+  lab.animate(20)
+  assert.deepEqual(order, ['sound', 'paint'])
+  assert.equal(heard.settings, drawn)
+  assert.equal(heard.time, lab.sim.time)
+  assert.equal(heard.paused, false)
+  // Stage.draw advances the incoming deck. Both sides must be current.
+  Object.defineProperty(lab.stage, 'blending', { value: true, configurable: true })
+  order.length = 0
+  lab.animate(40)
+  assert.deepEqual(order, ['paint', 'sound'])
+  assert.equal(heard.settings, drawn)
+  assert.equal(heard.time, lab.sim.time)
+  delete lab.stage.blending
+  lab.audio.enabled = false
+  order.length = 0
+  lab.animate(60)
+  assert.deepEqual(order, ['paint'])
+  assert.equal(lab.heard, undefined)
+})
+
 test('a fault in the sound leaves the picture running and is reported once until the sound is back', () => {
   const { lab } = controller()
   const { audio } = lab
@@ -3871,6 +3904,40 @@ test('manual ticks survive skipped frames, respect the draw budget and never lea
   assert.equal(steps.at(-1), 0)
 })
 
+test('both router viewfinders use a compact surface and refresh immediately after reopening', t => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  for (const preview of [true,false]) {
+    const monitor = new VideoMonitor({ dataset: preview ? {} : { programBus: '' } }, 'wide', preview)
+    const frames = []
+    monitor.display.draw = (_device, _image, w, h) => frames.push([w,h])
+    for (const time of [0,16,42,50]) {
+      now = time
+      monitor.paint({}, {}, false)
+    }
+    assert.deepEqual(frames, [[384,216],[384,216]])
+    monitor.close()
+    assert.ok(monitor.paint({}, {}, false))
+  }
+})
+
+test('a suspended router viewfinder can recover on return or device replacement', () => {
+  const monitor = new VideoMonitor({}, 'wide', true)
+  const first = {}, replacement = {}
+  let attempts = 0
+  monitor.display.draw = () => {
+    if (++attempts < 3) throw Error('Canvas unavailable')
+  }
+  monitor.paint(first, {}, true)
+  monitor.paint(first, {}, true)
+  assert.equal(attempts,1)
+  monitor.close(true)
+  monitor.paint(first, {}, true)
+  assert.equal(attempts,2)
+  assert.ok(monitor.paint(replacement, {}, true))
+  monitor.close()
+})
+
 test('a tour viewfinder preserves portrait, square and wide frames without a second letterbox', () => {
   const output = []
   const monitor = new VideoMonitor({}, 'source')
@@ -4163,15 +4230,21 @@ for (const [scene, patch] of [['the last scene', {}], ['a last scene with an LFO
 test(`a pause and the volume reach ${scene} while its picture waits for the next one`, async () => {
   const { lab, shell } = controller()
   const heard = []
+  const edits = []
   lab.audio.enabled = true
   // The cut of a tour is for the next scene, so the sound has to know which one this is.
-  lab.audio.updateScene = (paused, settings, _time, _area, _mix, waiting) =>
+  lab.audio.updateScene = (paused, settings, _time, _area, _mix, waiting) => {
+    if (waiting) edits.push(settings)
     heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo, !!waiting])
+  }
   lab.audio.holdFrame = () => heard.push('held')
   shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })
   lab.animate(20)
   const [, flow, level] = heard.at(-1)
   assert.deepEqual(heard.at(-1), [false, 3.21, 40, 97, false])
+  // The outgoing frame can have tens of thousands of settings. A volume
+  // move should only override the level and leave the frame intact.
+  const last = lab.heard.settings
   let ready
   lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
   shell.load(4)
@@ -4190,6 +4263,11 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   lab.sim.paused = false
   frames(140, 160)
   assert.deepEqual(heard, [[false, flow, 12, 97, true]])
+  for (const edit of edits) {
+    assert.deepEqual(Object.keys(edit), ['audioLevel'])
+    assert.equal(Object.getPrototypeOf(edit), last)
+  }
+  assert.equal(last.audioLevel, level)
   ready()
   await new Promise(setImmediate)
   heard.length = 0

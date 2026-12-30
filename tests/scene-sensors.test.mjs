@@ -195,6 +195,20 @@ test('Natural falls adds only free sidechains and keeps other automation intact'
   assert.deepEqual(s.routes, { audioRoar: 2, audioDrops: 16 })
 })
 
+test('Rinse Until Blue keeps the flock one beat apart in both Colourfast shots', () => {
+  const index = m.presets.findIndex(p => p.name === 'Rinse Until Blue')
+  const scene = m.preset(index)
+  const visits = m.tours.find(t => t.name === 'Colourfast').cues.filter(c => c.scene === m.presets[index].name)
+  assert.equal(visits.length, 2)
+  for (const s of [scene, ...visits.map(c => m.cueSettings(c, scene))]) {
+    const interval = 1.27 * s.spacing / (4 * s.flight * s.timeScale)
+    assert.equal(s.birds, 12)
+    assert.ok(Math.abs(interval - 60 / s.audioTempo) * (s.birds - 1) < .005)
+  }
+  const old = m.restorePatch(index, { $mix: 1, spray: 42 }, assert.fail)
+  assert.deepEqual([old.spacing, old.flight], [1.2, .5])
+})
+
 test('factory scenes store editable SC paths and never reconnect a removed route', () => {
   for (const [name, key, sensor, port] of [
     ['The Drowned Forge', 'audioHammerStrike', m.forgeSensor, 'trigger'],

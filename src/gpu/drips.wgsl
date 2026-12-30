@@ -107,17 +107,10 @@ fn beadGap(p: vec3f, d: Drip, least: f32) -> f32 {
 fn ribbonGap(p: vec3f, a: Globule) -> f32 {
   let axes = orbScale(a);
   let q = ribbonLocal((p - a.ball.xyz) / axes);
-  let widths = groupLens.profile.xy;
   let r = max(.00001, length(q.xz));
   let offset = vec2f(r - groupLens.profile.w, q.y);
-  let angle = groupLens.profile.z + groupLens.counts.w * atan2(q.z, q.x);
-  let c = cos(angle);
-  let s = sin(angle);
-  let uv = vec2f(dot(offset, vec2f(c, s)), dot(offset, vec2f(-s, c)));
-  let slope = uv / (widths * widths);
-  let size = sqrt(max(0., dot(uv, slope)));
-  return
-    max(length(offset) - widths.x, (size - 1.) * size / max(.00001, length(slope))) * min(axes.x, axes.y);
+  let tube = length(offset) - groupLens.profile.x * (1. + groupLens.shape.x);
+  return max(tube, ribbonSurface(q, r, offset).w) * min(axes.x, axes.y);
 }
 
 // Distance to the drop with all that hangs above it. The thinnest neck is as
@@ -136,8 +129,12 @@ fn dripBody(p: vec3f, d: Drip, least: f32) -> f32 {
   let steep = widening / max(1e-4, d.neck.line.z) + 2. * d.neck.place.w * along / max(reach, d.neck.place.w);
   var neck =
     (out - max(least, mix(d.neck.line.x, d.neck.line.y, along) + widening)) / sqrt(1. + steep * steep);
-  if (down > reach) {
-    neck = max(down - reach, length(vec2f(max(0., neck), down - reach)));
+  // A spike may be narrower than the neck. Round the exposed shoulder
+  // back into the tip instead of extending a cylinder above the wet point.
+  if (down < 0.) {
+    neck = length(vec2f(out, down)) - max(least, d.neck.line.x + d.neck.place.w);
+  } else if (down > reach) {
+    neck = length(vec2f(max(0., neck), down - reach));
   }
   for (var i = 0u; i < 2u; i++) {
     let bead = select(d.neck.beads.xy, d.neck.beads.zw, i == 1u);

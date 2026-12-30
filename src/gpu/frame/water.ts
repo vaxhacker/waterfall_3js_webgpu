@@ -5,7 +5,7 @@ import { shapeUniforms } from '@waterfallsim/studio/scene/drop-profile'
 import { riverVelocity } from '@waterfallsim/studio/scene/environment'
 import { floodActive, floodLevel, shoreBand } from '@waterfallsim/studio/scene/flood-memory'
 import type { GeometryScale } from '@waterfallsim/studio/scene/geometry-detail'
-import { lakeCliffUniforms, oceanAmplitude } from '@waterfallsim/studio/scene/lake-cliff'
+import { lakeCliffUniforms, lakeLand, oceanAmplitude } from '@waterfallsim/studio/scene/lake-cliff'
 import { inBlocks } from '@waterfallsim/studio/scene/long-clock'
 import { neonUniforms } from '@waterfallsim/studio/scene/neon'
 import { orreryUniforms } from '@waterfallsim/studio/scene/orrery'
@@ -122,6 +122,14 @@ export function writeMistfall(u: FrameWriter, { s }: FrameScene, visible: boolea
   )
   u.row('bankPool', s.opening, s.bankStart, 0, 0)
   u.row('mistfallPool', Math.sin(heading), Math.cos(heading), s.mistfallCurl, 0)
+}
+
+export function writeCliffSurface(u: FrameWriter, { s }: FrameScene) {
+  if (lakeLand(s)) {
+    u.row('cliffSurface', s.cliffFracture / 100, s.cliffGrain / 100, s.cliffLichen / 100, 0)
+  } else {
+    u.row('cliffSurface', 0, 0, 0, 0)
+  }
 }
 
 interface Banks {

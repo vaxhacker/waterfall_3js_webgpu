@@ -2,6 +2,33 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.27.0 · A magnetic dock, weathered cliffs and a galaxy to run
+
+- Pin your favorite apps to the dock and drag it to the side of the screen. Windows snap beside one another as you move them.
+- Visit Upper Whitewater Falls to see the new fractures, grain and lichen. The cliff controls work on your own lake scenes too.
+- In Encascada, open Modeling to build a scale waterfall and predict where the water will land.
+- Audio starts sooner. Instruments started together keep their first notes, and a queued strike stays behind when you change scenes.
+- On sites with Community enabled, open Community to browse shared scenes, rate a favorite or publish one of your own.
+- Open /examples/4xsimulator/ to explore a galaxy. Choose First Decade to rule an empire, then rewind a decision and try another outcome.
+- WaterfallMusic now has UI settings and fifteen new desktop pictures.
+
+## 1.26.1 · Two more apps in the examples directory
+
+- Open /examples/ to try all thirteen SDK apps. Each one has its own page you can bookmark and open on a phone or desktop.
+- In Donut Simulator, drag to turn the surface, pinch or scroll to zoom and place two pins to measure the arc between them.
+
+## 1.26.0 · Twist a sphere, route video and try eleven SDK examples
+
+- Open Apps → Spheres → Shape and choose Torus, Möbius or Spikes. Turn Morph amount down to 0%, then raise it slowly. Turn on Loop to keep it moving after you close the window.
+- Video Router puts the effects beside the preview or below it on a phone. Set Recording source to Original to save clean video while you watch the effects. Same as screen follows your live changes.
+- SCRUBZ has a walnut cabinet, a brushed dial plate and amber keys. All four knobs fit on a phone.
+- At Upper Whitewater Falls the stream clears the rock at the first drop. In Soft Landing the reflection follows the falling metal into the copper pool.
+- In Apps → Treez, turn a pine to inspect its branches before planting. Plants tint changes the needles and leaves the bark and snow alone.
+- Gallery cards wait for the deer to appear. Search results distinguish visible subjects from controls that have no effect in the scene.
+- Eight Ways to Say No keeps the stone in frame through each dissolve. In Rinse Until Blue the macaws fly past on the beat. Count Until It Lands gives the sixth echo more time to answer.
+- Open /examples/ on the website to try eleven standalone apps. Shape light with music in Phosphor, plot a curve in CalculatorSimulator or plan a route in MapSimulator.
+- The examples use the public SDK and expose commands through WebMCP and WaterfallScript. Choose a MIDI output in WaterfallMusic and arm the channels you want to send. Stop releases all held notes. Disarming one channel releases only its notes.
+
 ## 1.25.0 · Scrub the tape, switch scenes and keep your mix
 
 - Turn Sensitivity in SCRUBZ to set how far a drag moves the tape. The rim, hub and Volume wheel share a range of 0.25× to 4×. Double-click to reset to 1×.

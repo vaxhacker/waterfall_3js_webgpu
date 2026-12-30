@@ -71,7 +71,7 @@ const rates = new Set<Parameter>([
   // Plants and animals
   'palmTempo', 'twirl', 'swimSpeed', 'shoalTurn', 'finBeat', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops',
   // Machines, and what floats, hangs or drips
-  'machinePulse', 'machineCycle', 'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll',
+  'machinePulse', 'machineCycle', 'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll', 'orbMorphHz',
   'orbShimmerHz', 'shardSpeed', 'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
   // Monolith scan and pulse phase both use time since the scene began.
   'slabSpeed', 'slabRate',

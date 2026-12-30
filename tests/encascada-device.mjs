@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const models = {
   'retreat-model': 'retreat', 'falling-model': 'falling', 'channel-model': 'discharge', 'pool-model': 'plunge-pool',
   'bow-model': 'spray-bow', 'columns-model': 'basalt-columns', 'power-model': 'hydropower', 'year-model': 'seasons',
-  'reflection-model': 'reflected-light', 'haze-model': 'sun-shafts',
+  'reflection-model': 'reflected-light', 'haze-model': 'sun-shafts', 'miniature-model': 'model-scale',
 }
 
 export async function checkEncascada(page) {
@@ -133,6 +133,22 @@ export async function checkEncascada(page) {
     assert.equal(await articles.count(), count)
     // One heading for each subject of topics and one for each region.
     assert.equal(await list.getByRole('heading').count(), await page.evaluate(() => new Set(window.model.entries.map(e => e.region ?? e.subject)).size))
+    await browse.getByRole('button', { name: 'Modeling', exact: true }).click()
+    assert.equal(await articles.count(), 10)
+    const examples = book.getByRole('complementary', { name: 'Featured reading' })
+    await examples.getByRole('link', { name: /Gullfoss/ }).click()
+    await heading('Gullfoss').waitFor()
+    await key('Back').click()
+    await examples.getByRole('button', { name: /A waterfall on a table/ }).click()
+    const table = book.locator('miniature-model')
+    await table.getByText('8 L/s', { exact: true }).waitFor()
+    await table.getByRole('slider', { name: 'River speed' }).fill('4')
+    await table.getByText('Both jets hit the shelf.').waitFor()
+    await table.getByRole('slider', { name: 'Model scale' }).fill('50')
+    await table.getByText('20 cm', { exact: true }).waitFor()
+    await key('Back').click()
+    assert.equal(await browse.getByRole('button', { name: 'Modeling' }).getAttribute('aria-current'), 'location')
+    assert.deepEqual(await requests(), [], 'a scale experiment stays in the book')
     await browse.getByRole('button', { name: 'South America' }).click()
     await byId('kaieteur').click()
     await heading('Kaieteur Falls').waitFor()
@@ -244,7 +260,7 @@ export async function checkEncascada(page) {
     await page.emulateMedia({ reducedMotion: null })
     await page.setViewportSize(size)
   }
-  console.log('Encascada · search, history, articles, atlas, scale, timeline, ten diagrams, calculator, options and 320 px width passed')
+  console.log('Encascada · search, history, articles, atlas, scale, timeline, eleven diagrams, calculator, options and 320 px width passed')
 }
 
 /** The atlas, the scale chart and the timeline, by pointer and by key. */
@@ -335,6 +351,15 @@ async function checkModels(page, book, open) {
   await key(book, 'Diagrams').click()
   assert.equal(await book.locator('diagrams-page picture-key').count(), Object.keys(models).length)
   await scrollDiagrams(page, book)
+  // A shared bench must keep its home even when a new article sorts ahead of it.
+  for (const [label, home] of [
+    ['One second of river', 'discharge'], ['Falling water', 'falling'], ['A waterfall on a table', 'model-scale'],
+  ]) {
+    await book.locator('diagrams-page').getByRole('button', { name: label }).click()
+    await book.locator('article-page article').waitFor()
+    assert.equal(await book.evaluate(el => el.stop.id), home)
+    await key(book, 'Back').click()
+  }
   for (const [tag, id] of Object.entries(models)) {
     await open(id)
     const model = book.locator(tag)
@@ -613,7 +638,8 @@ async function checkPhone(page, book, open) {
   await book.locator('details.calculator > summary').click()
   await book.locator('waterfall-calculator summary').click()
   await fits('embedded calculator')
-  for (const id of ['kaieteur', ...Object.values(models)]) {
+  const lessons = await page.evaluate(() => window.model.entries.filter(e => e.subject === 'modeling').map(e => e.id))
+  for (const id of new Set(['kaieteur', ...Object.values(models), ...lessons])) {
     await open(id)
     await fits(id)
     if (id === 'seasons') {
@@ -679,6 +705,17 @@ async function checkCalculator(book, open) {
   assert.equal(await calc.count(), 0)
   await summary.click()
   assert.equal(await field(/Discharge/).inputValue(), '2548.8')
+  for (const [id, label, value] of [
+    ['launch-angle', /Downward angle/, '15'],
+    ['air-fraction', /Air at entry/, '60'],
+    ['checking-models', /Launch speed/, '2.25'],
+  ]) {
+    await open(id)
+    assert.equal(await calc.count(), 0, id)
+    await summary.click()
+    await results.waitFor()
+    assert.equal(await field(label).inputValue(), value, id)
+  }
   await open('dry-falls')
   assert.equal(await summary.count(), 0)
 }

@@ -448,11 +448,18 @@ fn silverSection(across: f32, t: f32, phase: Fallen) -> vec4f {
   return silverAt(across, t, at);
 }
 
+// Begin the flare above the raised collar, so the last curve stays
+// visible even when the pool climbs high enough to hide its base.
+fn silverFlare(height: f32) -> f32 {
+  let rise = g.metalFoot.y * (1. - g.ice.x) * sat(5. * abs(g.cascadePhase.z));
+  return 1. - smoothstep(.0, .31 + rise, height);
+}
+
 fn silverAt(across: f32, t: f32, at: Fallen) -> vec4f {
   let pull = g.quicksilver.w * sqrt(sat(g.fluid.z / 485.)) * smoothstep(.012, .8, t * g.physics.z);
   let profile = silverWidth(across, at, g.bowTrim.z, g.bowTrim.w, pull);
   let height = g.jetSection.y * (1. - min(t * t, 1.));
-  let connect = 1. - smoothstep(.0, .31, height);
+  let connect = silverFlare(height);
   let bell = connect * connect * g.metalFoot.x * min(.65, .4 * profile.y + .14) * min(1., pull * 2.);
   return vec4f(profile.x, min(max(1., profile.y), profile.y + bell), profile.zw);
 }
@@ -490,9 +497,8 @@ fn liquidMetal(
   let roll = g.bowTrim.w * (1. - .65 * pixel);
   let direction = axis * sqrt(max(.034, 1. - cord.x * cord.x)) + right * (cord.x + roll * (clump - .5));
   let forward = cross(right, axis);
-  // The surface normal turns upward as the expanding sheet meets
-  // the raised collar. The light now travels across the join.
-  let bend = g.metalFoot.x * (1. - smoothstep(.0, .27, r.world.y));
+  // Turn the reflection with the flare, relative to the pool's own level.
+  let bend = g.metalFoot.x * silverFlare(r.localY - poolStage());
   let n = normalize(direction + forward * (cord.y + .86 * roll * (swirl - .5)) + vec3f(0., 1.25 * bend, 0.));
   let ray = reflect(-v, n);
   let rough = min(.8, g.quicksilver.y + .18 * pixel);
@@ -509,7 +515,7 @@ fn liquidMetal(
   }
   let rolling = right * (clump - .5) + forward * (swirl - .5);
   incident = sheetReflection(r.world, ray, .67 * rolling, rough, 0., pixel, incident);
-  return silverLight(n, v, rough, incident + fixtureReflection(r.world, ray, rough), visibility);
+  return silverLight(r.world, n, v, rough, incident, visibility);
 }
 
 // Subpixel air. The detailed lens below fades as its footprint grows.

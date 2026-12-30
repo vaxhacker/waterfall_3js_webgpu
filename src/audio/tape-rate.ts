@@ -22,30 +22,44 @@ export function tapeRate(factor: number) {
     for (let j = 0; j < width; j++) table[p * width + j]! /= sum
   }
 
+  // Process four taps per iteration for both 32- and 64-tap phases.
+  // Carry the sum across phases in the original order to preserve rounding.
+  function accumulate(sum: number, samples: Float64Array, first: number, weight: number) {
+    const end = weight + width
+    for (; weight < end; weight += 4, first += 4) {
+      sum += samples[first]! * table[weight]!
+      sum += samples[first + 1]! * table[weight + 1]!
+      sum += samples[first + 2]! * table[weight + 2]!
+      sum += samples[first + 3]! * table[weight + 3]!
+    }
+    return sum
+  }
+
   function channel() {
-    const input = new Float64Array(width), output = new Float64Array(factor * width)
+    // Write each sample twice so every filter sees a contiguous window,
+    // even when its newest sample falls at the end of the ring.
+    const stride = 2 * width
+    const input = new Float64Array(stride), output = new Float64Array(factor * stride)
     let pos = 0
     function push(x: number) {
-      pos = (pos + 1) & mask
-      input[pos] = x
+      pos = (pos - 1) & mask
+      input[pos] = input[pos + width] = x
     }
     function sample(phase: number) {
-      if (!phase) return input[(pos - half) & mask]!
-      let v = 0
-      const base = phase * width
-      for (let j = 0; j < width; j++) v += input[(pos - j) & mask]! * table[base + j]!
-      return v
+      if (!phase) return input[pos + half]!
+      return accumulate(0, input, pos, phase * width)
     }
     function store(phase: number, x: number) {
-      output[phase * width + pos] = x
+      const index = phase * stride + pos
+      output[index] = output[index + width] = x
     }
     function read() {
       // At m = n*factor the p>0 terms come from the *previous*
       // input interval. This leaves the impulse exactly centered.
-      let v = output[(pos - half) & mask]!
+      let v = output[pos + half]!
       for (let p = 1; p < factor; p++) {
-        const base = p * width, weight = (factor - p) * width
-        for (let j = 0; j < width; j++) v += output[base + ((pos - 1 - j) & mask)]! * table[weight + j]!
+        const base = p * stride + pos + 1, weight = (factor - p) * width
+        v = accumulate(v, output, base, weight)
       }
       return v / factor
     }

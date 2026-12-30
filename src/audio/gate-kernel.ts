@@ -53,13 +53,25 @@ export function gateKernel(rate: number, initial: GateFrame) {
   }
   take(initial)
 
-  /** What is left of a sample above the low cut. `at` is where its ear begins. */
-  function listen(x: number, at: number) {
-    for (let i = at; i < at + steps; i++) {
-      low[i] = low[i]! + cut * (x - low[i]!)
-      x -= low[i]!
+  /** Follow both detector paths through each low-cut stage together. */
+  function listen(x: number, y: number) {
+    for (let i = 0; i < low.length; i += 2) {
+      const a = low[i]!, b = low[i + 1]!
+      const l = a + cut * (x - a), r = b + cut * (y - b)
+      low[i] = l
+      low[i + 1] = r
+      x -= l
+      y -= r
     }
-    return x
+    return Math.max(Math.abs(x), Math.abs(y))
+  }
+  function scan(ear: Float32Array | undefined) {
+    if (!ear) return
+    for (let i = 0; i < ear.length; i++) {
+      const sample = ear[i]!
+      level = Math.max(level, cut ? listen(sample, 0) : Math.abs(sample))
+    }
+    low.fill(0)
   }
   /** It starts where the first sound wants it, so that nothing fades in. */
   function begin(l: Float32Array | undefined, r: Float32Array | undefined) {
@@ -68,10 +80,8 @@ export function gateKernel(rate: number, initial: GateFrame) {
     // passes a −50 dB lead-in from frame 0 in a 128-frame block. A 64-frame first
     // block starts shut.
     begun = true
-    for (const ear of [l, r]) if (ear) {
-      for (let i = 0; i < ear.length; i++) level = Math.max(level, Math.abs(cut ? listen(ear[i]!, 0) : ear[i]!))
-      low.fill(0)
-    }
+    scan(l)
+    scan(r)
     if (level >= open) left = wait + 1
     gain = left > 0 ? 1 : floor
   }
@@ -82,22 +92,45 @@ export function gateKernel(rate: number, initial: GateFrame) {
   ) {
     const frames = outL.length, right = inR ?? inL
     if (!begun) begin(inL, inR)
-    for (let i = 0; i < frames; i++) {
+    // Only skip zeros once both low cuts, the hold and the release have
+    // settled. A zero threshold can open on silence. The meter always runs.
+    let i = 0
+    if (level === 0 && left === 0 && gain === floor && open > 0) {
+      if (!inL && !inR) {
+        outL.fill(0)
+        outR.fill(0)
+        i = frames
+      } else {
+        for (; i < frames; i++) {
+          const x = inL ? inL[i]! : 0, y = right ? right[i]! : 0
+          if (x !== 0 || y !== 0) break
+          outL[i] = x
+          outR[i] = y
+        }
+      }
+    }
+    // Keep the running values local and save them once per block.
+    let envelope = level, hold = left, volume = gain, high = peak
+    for (; i < frames; i++) {
       const x = inL ? inL[i]! : 0, y = right ? right[i]! : 0
       // Low cut affects only the detector. The stronger ear opens one shared gain for
       // both original channels, so a hard-panned strike keeps its position.
-      level = Math.max(level * fall, Math.abs(cut ? listen(x, 0) : x), Math.abs(cut ? listen(y, steps) : y))
-      if (level > peak) peak = level
-      if (level >= open) left = wait + 1
+      envelope = Math.max(envelope * fall, cut ? listen(x, y) : Math.max(Math.abs(x), Math.abs(y)))
+      if (envelope > high) high = envelope
+      if (envelope >= open) hold = wait + 1
       // Between the two lines an open gate stays open, and a closed one closed.
       // Hold starts below shut. With low cut off, a drop from -12 to -40 dB at a
       // -24 dB threshold takes 12 ms * ln(10) * 16/20 ≈ 22.1 ms to reach -28 dB.
       // Adding 10 ms Hold put the start of release at 32.1 ms.
-      else if (left > 0 && level < shut) left--
-      gain += left > 0 ? (1 - gain) * opening : (floor - gain) * closing
-      outL[i] = x * gain
-      outR[i] = y * gain
+      else if (hold > 0 && envelope < shut) hold--
+      volume += hold > 0 ? (1 - volume) * opening : (floor - volume) * closing
+      outL[i] = x * volume
+      outR[i] = y * volume
     }
+    level = envelope
+    left = hold
+    gain = volume
+    peak = high
     if (!(level < 1e9)) {
       // A broken sample must not hold the gate open for good.
       level = left = peak = 0

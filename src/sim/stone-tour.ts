@@ -11,10 +11,12 @@ const stone = (n: number, material: RockMaterial, voice: (typeof percussion)[num
   scene: 'The Stone Says No',
   ...dissolve(8, 4),
   shot: {
-    target: 'View', strength: 0, across: 0, push: n % 2 ? -10 : 10, yaw: n < 4 ? step : -step, tilt: 0,
+    target: 'View', strength: 0, across: 0, push: 0, yaw: n < 4 ? step : -step, tilt: 0,
     ease: 100, start: 0, finish: 100,
   },
   patch: {
+    // The shot supplies the arc. Independent drift would split the two views during the dissolve.
+    path: 'Manual',
     rocks: writeRocks([{ shape: 'Round', material, turn: 0 }]),
     frameYaw: -10 + step * Math.min(n, 8 - n),
     // From the side, so that every stone shows its color.

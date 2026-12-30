@@ -293,7 +293,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   ribbonscope: [38, ['Narrow waves', 'draw the narrow waves close together'], ['Broad waves', 'separate the thicker ribbons']],
   rainbow: [37, ['Close colours', 'narrow the spread of colour'], ['Full spectrum', 'quicken the changing spectrum']],
   tunnel: [39, ['Short tunnel', 'shorten the tunnel and soften its twist'], ['Deep tunnel', 'draw the hoops into a deeper twist']],
-  code: [35, ['Short code', 'shorten and slow the falling columns'], ['Code storm', 'draw long trails behind the moving columns']],
+  code: [35, ['Short code', 'slow the columns and thin out the text'], ['Code storm', 'speed up the columns and reveal more text']],
   glyphs: [33, ['Small type', 'reduce the height and glow of the type'], ['Large type', 'make the bright characters larger']],
   cube: [34, ['Small frame', 'flatten the space between the frames'], ['Deep frame', 'tilt the frames into a deeper projection']],
   orbit: [39, ['Slow turn', 'ease the turn of the nested frames'], ['Double turn', 'speed the two axes through each other']],

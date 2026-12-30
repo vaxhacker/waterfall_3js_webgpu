@@ -24,6 +24,8 @@ const studies = [
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
+  'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
+  'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
@@ -155,10 +157,15 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   assert.equal(new Set(entries).size, entries.length, 'A test group is listed twice')
   const browser = scripts['test:browser'].match(/^node (\S+\.mjs) .*--test\b/)?.[1]
   assert.ok(browser, 'Identify the browser test entry point')
+  const pages = scripts['test:pages'].match(/^node (tests\/[-\w./]+\.mjs)$/)?.[1]
+  assert.ok(pages, 'Identify the Pages test entry point')
+  const donut = scripts['sdk:donut'].match(/^node (build\/[-\w./]+\.mjs)$/)?.[1]
+  assert.ok(donut, 'Identify the Donut example builder and its browser checks')
   // The launcher imports this hook from the worker's generated entry.
   const hook = 'tests/worker-ready.mjs'
+  const entryPoints = [...entries, browser, pages, donut, hook, ...studies]
   const { metafile } = await build({
-    entryPoints: [...entries, browser, hook, ...studies], bundle: true, platform: 'node', format: 'esm',
+    entryPoints, bundle: true, platform: 'node', format: 'esm',
     packages: 'external', write: false, metafile: true, outdir: 'out',
   })
   function reachable(roots, dynamic) {
@@ -175,6 +182,9 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   // Node caches imports within a group. Two top-level processes registering
   // the same suite, however, would run all of its tests twice.
   const suites = files.filter(file => file.endsWith('.test.mjs'))
+  for (const file of await readdir('community')) {
+    if (file.endsWith('.test.mjs')) suites.push('community/' + file)
+  }
   const groups = entries.map(entry => reachable([entry], false))
   for (const file of suites) {
     const owners = entries.filter((_, i) => groups[i].has(file))
@@ -214,7 +224,7 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   // Browser and review scripts load helpers on demand. Include the ES
   // modules in browser fixture strings which are bundled a second time.
-  const helpers = reachable([...entries, browser, hook, ...studies], true)
+  const helpers = reachable(entryPoints, true)
   for (const file of [...helpers]) {
     const source = await readFile(file, 'utf8')
     for (const [, fixture] of source.matchAll(/^\s*import [^\n]+ from ['"]\.\/(tests\/[^'"]+\.mjs)['"]/gm))

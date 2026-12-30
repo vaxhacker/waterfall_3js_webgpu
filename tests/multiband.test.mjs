@@ -318,3 +318,33 @@ test('every gallery scene keeps legal picture values through all four looks and 
       'glitter', 'audioLevel', 'chainDepth']) assert.deepEqual(restored[key], base[key], preset.name + ' · ' + key)
   }
 })
+
+test('public PCM and analyser windows agree on the combined and three band histories', () => {
+  for (const rate of [32000, 44100, 48000]) {
+    const s = { ...m.defaults, chainAdapt: 100 }
+    const left = new Float32Array(512)
+    const right = new Float32Array(512)
+    const inputs = [left, right].map(ear => ({ getFloatTimeDomainData: target => target.set(ear) }))
+    const capture = () => {
+      const log = []
+      const record = id => ({ sample(_, ...values) { log.push([id, ...values]) } })
+      return { log, all:record(0), split:[1,2,3].map(record) }
+    }
+    const device = capture(), file = capture()
+    const window = new m.MusicWindow(rate, left.length)
+    const offline = new m.MusicWindow(rate, 0)
+    for (let i=0; i<9; i++) {
+      left.fill(0)
+      right.fill(0)
+      left[20 + 17 * i]=.21
+      right[180-i]=-.36
+      const dt=left.length/rate
+      const t=(i+1)*dt
+      window.read(s, inputs, new Float32Array(left.length), t, dt, device.all, device.split)
+      offline.readPCM(s, left, right, t, dt, file.all, file.split)
+    }
+    assert.deepEqual(file.log, device.log)
+    assert.deepEqual(new Set(file.log.map(row=>row[0])),new Set([0,1,2,3]))
+    assert.throws(()=>offline.readPCM(s,left,right.subarray(1),1,1,file.all), RangeError)
+  }
+})

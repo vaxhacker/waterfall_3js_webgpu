@@ -22,6 +22,26 @@ Optionally, open **Map** inside Spheres to drag the group anywhere it fits over 
 
 **Fit group** can shrink the spheres and their path together. It tries to fit the chosen landmark in the current view. After a manual move it keeps your horizontal position. After Auto place it can search the whole shot. The camera stays put. If there's no room, the group stays where it was. Widen the shot and try **Auto place** again.
 
+## Shape
+
+Choose **Torus** and turn **Morph amount** down to 0%. Slide it up slowly. The sphere dimples on both sides, the dimples meet and a hole opens. Choose **Möbius** for a round tube at 80% that flattens and twists in the last 20%. **Ribbon width** sets the size of the hole. Smaller widths leave more room through the centre.
+
+**Spikes** grows three staggered rows of points. Try **Crown** for a spiked torus or **Alien** to see the points shoot out and retract. **Spike length** also works on a twisted ribbon. Use **Dials → Shape and shimmer** to change **Spikes per row** or **Morph speed**. **Ribbon tilt**, **Ribbon heading** and **Ribbon rotation** aim the spikes as well as the rings.
+
+**Loop** moves from a smooth sphere to the chosen form and back. It keeps playing on the wallpaper when you close Spheres. It starts a torus loop if the sphere has no spikes or opening. At 0.25 Hz a cycle takes four seconds of scene time. Turn Loop off to hold the target, or pick **Sphere** to retract the points and close the ring. The orbit, position, finish and drips stay yours. Allow room for the tips when placing the group.
+
+A ring choice sets **Ribbon count** to the current number of main forms. Lower it to keep some spheres round. At zero, spikes apply to all the main spheres. Satellite beads stay round.
+
+## Inspect
+
+Use the arrows to follow a main form or satellite. The instruments leave the wallpaper and scene settings alone.
+
+- **Size** estimates width, height and depth along the world axes, including the spike tips. Ripples, attached drops and the neck between merged spheres are excluded.
+- **Position** gives the centre in world coordinates, in metres.
+- **Surface** shows the current morph amount, spike length and flattening as percentages. A circular cross-section reads 0% flattening.
+
+Each scope shows the last six seconds of scene time with one colour per reading. The traces pause with the scene. Changing forms starts a new trace.
+
 ## Motion
 
 Changing the motion or count keeps your chosen position and can raise the group to clear an obstacle. Press **Auto place** again to find a new spot. In a tight shot, use **Fit group** here to make room. If a path cannot start at full size, its own button appears, such as **Fit Orbit**. The scene stays as it was until you press it.
@@ -32,12 +52,14 @@ Changing the motion or count keeps your chosen position and can raise the group 
 
 Try **Dew** for an occasional bead, **Drops** for distinct drops, **Threads** for long necks, **Rain** for a shower or **Pour** for a steady stream. Adjust **Drip rate** and **Drip radius** below the choices. **Off** stops new drips. Drops already in the air keep falling.
 
-The sleeve shows where each drop hangs, including along the wet edge of a ribbon. For a closer look, choose **Glass torus**, then **Threads**, and slow the scene down.
+Choose **Crown** in **Shape**, then **Rain** in **Drips**. Watch the lower points feed separate streams. In **Dials → Ribbons and Möbius bands**, raise **Ribbon rotation** to throw drops sideways. Turn on **Loop** to see the same sites follow the shape as it opens and closes.
+
+For a close look at a single release, try **Glass torus** and **Threads**, then slow the scene down. In **Dials → Dripping**, turn **Drip spread** down to zero for one stream per form. Increase **Drip stretch** to draw out the neck. Water can leave tiny beads behind when it breaks. Thick liquids draw a thread that pulls back together.
 
 ## Dials
 
-The index holds all 79 settings. On a phone, open the list to change groups. The arrows on the sleeve change **Vertical stretch** and **Tether frequency**. Use the arrow keys for small steps, hold **Shift** for larger steps or press **Escape** to cancel a pull.
+The index holds all 83 settings. On a phone, open the list to change groups. The arrows on the sleeve change **Vertical stretch** and **Tether frequency**. Use the arrow keys for small steps, hold **Shift** for larger steps or press **Escape** to cancel a pull.
 
 Choose a position in **Place**. Its coordinates are readouts in **Dials**. Select a readout or any other setting to map it to an LFO or the sidechain, or pin it from the bottom strip. Existing scene links, automation and macros keep their original values.
 
-The **Preset** menu recalls a whole arrangement, including its finish. Save a link before switching if you want to keep the old one.
+The **Preset** menu recalls a whole arrangement, including its finish. Try **Alien bloom** for pulsing silver-green spines or **Thorn halo** for a violet ring that opens and closes. Save a link before switching if you want to keep the old one.

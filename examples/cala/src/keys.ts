@@ -1,0 +1,67 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
+import type { StudioState, Grid } from '@calastudio/sdk/state'
+import { columns, rows, side, index } from '@calastudio/sdk/grid'
+
+export function stepIndex(current: number, key: string, kind: Grid, all = false) {
+  const w = kind === 'wall' ? columns : side
+  const h = kind === 'wall' ? rows : side
+  index(current, w * h)
+  switch (key) {
+    case 'ArrowLeft':
+      return current % w === 0 ? current : current - 1
+    case 'ArrowRight':
+      return (current + 1) % w === 0 ? current : current + 1
+    case 'ArrowUp':
+      return current >= w ? current - w : current
+    case 'ArrowDown':
+      return current + w < w * h ? current + w : current
+    case 'Home':
+      return all ? 0 : current - (current % w)
+    case 'End':
+      return all ? w * h - 1 : current + w - 1 - (current % w)
+    default:
+      return undefined
+  }
+}
+
+/** Enter and Space use native button activation. Holding either cannot spin a tile endlessly. */
+export function gridKeys(state: StudioState, kind: Grid, focus: (next: number) => void) {
+  return focusedKey((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.altKey) return
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      return
+    }
+    const next = stepIndex(state.cursors[kind], event.key, kind, event.ctrlKey || event.metaKey)
+    if (next === undefined) return
+    event.preventDefault()
+    state.select(kind, next)
+    focus(next)
+  })
+}
+export function isEditing(event: KeyboardEvent) {
+  return event
+    .composedPath()
+    .some(
+      node =>
+        node instanceof HTMLElement &&
+        (node.isContentEditable || node.matches('input,textarea,select,[role="textbox"],instrument-menu')),
+    )
+}
+export function shortcuts(state: StudioState, close: () => void, blocked: () => boolean) {
+  return focusedKey((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || isEditing(event) || blocked()) return
+    const chord = event.ctrlKey || event.metaKey
+    const key = event.key.toLowerCase()
+    if (chord && (key === 'z' || key === 'y')) {
+      event.preventDefault()
+      state.undo(event.shiftKey || key === 'y')
+    } else if (chord && key === 's') {
+      event.preventDefault()
+      if (!event.repeat) void state.save('project')
+    } else if (!chord && event.key === 'Escape') {
+      event.preventDefault()
+      if (!event.repeat) close()
+    }
+  })
+}

@@ -1,0 +1,8 @@
+{
+	// Keep Galaxy Files saves byte-for-byte as exported, including their full history.
+	"root": false,
+	"extends": "//",
+	"formatter": {
+		"includes": ["biome.jsonc"]
+	}
+}

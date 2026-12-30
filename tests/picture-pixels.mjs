@@ -46,7 +46,7 @@ export async function checkPicturePixels() {
     depthStencilAttachment: { view: z.createView(), depthLoadOp:'clear', depthClearValue:depth, depthStoreOp:'store' },
   }).end()
   const s = {
-    ...Object.assign({},...m.pictureGroups.map(g => g.defaults)), tempo:120,
+    ...Object.assign({},...m.pictureGroups.map(g => g.defaults)), audioTempo:120,
     dubMix:100, dubFeedback:0, dubA:0, dubB:0, dubC:0, dubRed:500, dubGreen:250,
   }
   try {
@@ -54,7 +54,13 @@ export async function checkPicturePixels() {
       const cmd = device.createCommandEncoder()
       clear(cmd,color,1)
       s.routerSource = 2-i
-      if (s.routerSource) effects.pickup(cmd,src,s.routerSource===2)
+      if (s.routerSource) {
+        effects.pickup(cmd,src,s.routerSource===2)
+        // Cueing blue between pickup and record must not erase red or green.
+        clear(cmd,[0,0,1],1)
+        effects.pickup(cmd,src,false,'preview')
+        clear(cmd,color,1)
+      }
       effects.echo(cmd,src,aux,s,i/4)
       const pixels = await read(cmd,aux)
       if (i===2) {
@@ -95,6 +101,17 @@ export async function checkPicturePixels() {
     const pixel = async texture => [...(await read(device.createCommandEncoder(),texture)).slice(0,3)]
     assert.deepEqual(await pixel(bus.preview),[0,0x3c00,0])
     assert.deepEqual(await pixel(bus.recorder),[0,0,0x3c00])
+    // Cueing a different plate at rest must not change Program or Rec.
+    // Keep the same signal time so this cannot advance the FX return.
+    for (const [program, preview, expected] of [
+      [1, 2, [0x3c00,0,0]], [1, 3, [0x3c00,0,0]], [3, 1, [0,0,0x3c00]],
+    ]) {
+      bus.prepare({ ...route, program, preview, mix: 0 },64,32,1,true,true,true,true)
+      const cut = device.createCommandEncoder()
+      bus.finish(cut,aux,true)
+      assert.deepEqual([...(await read(cut,aux)).slice(0,3)],expected)
+      assert.deepEqual(await pixel(bus.recorder),[0,0,0x3c00])
+    }
     bus.prepare(route,64,32,2,true,true,true,true)
     assert.notEqual(bus.effectInput,bus.effectTarget)
     assert.deepEqual(await pixel(bus.effectInput),[0,0,0x3c00])

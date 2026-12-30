@@ -15,6 +15,23 @@
   padding: 7px 10px;
 }
 .extensions button:hover { color: var(--aqua); }
+.extensions.standalone {
+  display: grid;
+  flex: auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  margin: 10px 0 0;
+  overflow: auto;
+}
+.standalone button {
+  white-space: normal;
+  text-align: left;
+  justify-content: start;
+  min-height: 64px;
+  gap: 10px;
+}
+.standalone svg { color: var(--aqua); flex: none; }
+.standalone button span { min-width: 0; overflow-wrap: anywhere; }
+.standalone small { display: block; white-space: normal; color: var(--ui-muted); margin-top: 3px; }
 #launcher {
   /* Hover feedback follows the pointer, including in the folder and shortcut controls. */
   --button-fade: 0s;
@@ -741,6 +758,33 @@ h3 .stars {
   .entry .app-icon { stroke-width: 1.4; }
   .entry .name { flex: none; width: 100%; }
   .entry .reveal { border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+}
+
+.pin-dock, .arrange-key {
+  gap: 5px;
+  border: var(--ui-stroke);
+  padding-inline: 9px;
+  height: 36px;
+  font-size: var(--ui-label);
+}
+@container (max-width: 720px) {
+  .pin-dock span, .arrange-key span { display: none; }
+  .pin-dock, .arrange-key { padding-inline: 6px; }
+}
+:host([data-orb]) { display: flex; }
+:host([data-orb]) .trigger { margin: 0; }
+.trigger { touch-action: none; -webkit-touch-callout: none; }
+:host([data-lifting]) .trigger { cursor: grabbing; }
+#launcher:has(> .dock-grip) .find > label { margin-inline-start: 22px; }
+#launcher > .dock-grip {
+  position: absolute;
+  top: 12px;
+  left: 8px;
+  height: 40px;
+}
+#launcher[data-moved] {
+  max-width: max(min(1140px, 100vw - 16px), 78vw);
+  max-height: max(min(500px, 100dvh - 16px), 78dvh);
 }
 @container (max-width: 430px) {
   .find { gap: 5px; }
