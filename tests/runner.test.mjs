@@ -21,7 +21,7 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 const studies = [
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'the-squirts/devices', 'the-squirts/midi',
-  'the-squirts/device-cases', 'the-squirts/device-panels', // Browser entries bundled by devices.mjs.
+  'the-squirts/device-cases', 'the-squirts/device-panels', 'the-squirts/device-jam', // Browser entries bundled by devices.mjs.
   'the-squirts/run', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release', 'the-squirts/jog-listen',
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
