@@ -87,7 +87,8 @@
 		"./devices/sandclock": "./waterfallmusic/devices/sandclock.ts",
 		"./devices/airbrush": "./waterfallmusic/devices/airbrush.ts",
 		"./devices/springbox": "./waterfallmusic/devices/springbox.ts",
-		"./devices/contourbay": "./waterfallmusic/devices/contourbay.ts"
+		"./devices/contourbay": "./waterfallmusic/devices/contourbay.ts",
+		"./devices/pillarchord": "./waterfallmusic/devices/pillarchord.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -189,7 +190,8 @@
 		"waterfallmusic/devices/sandclock.ts",
 		"waterfallmusic/devices/airbrush.ts",
 		"waterfallmusic/devices/springbox.ts",
-		"waterfallmusic/devices/contourbay.ts"
+		"waterfallmusic/devices/contourbay.ts",
+		"waterfallmusic/devices/pillarchord.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
