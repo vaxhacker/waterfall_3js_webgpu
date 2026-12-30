@@ -79,6 +79,13 @@ export class InstrumentInputs {
     }
     return sources
   }
+  /** Clip playback shares its native source gate. Signals routed to the same
+   * audio destination by another channel bypass that gate. */
+  clipInput(strip: GainNode) {
+    const path = this.paths.get(strip)
+    if (!path) throw Error('Missing clip input')
+    return path.source
+  }
   connect(strip: GainNode, destination: GainNode, pan?: number, id?: InputId) {
     const key = id && isInstrument(id) ? this.racks.get(strip)?.get(id) : strip
     const path = key && this.paths.get(key)

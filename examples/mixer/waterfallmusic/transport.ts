@@ -6,7 +6,7 @@ import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { type ClipDeck, wave } from '@waterfallmusic/sdk/clip-transport'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 
-type PatchBay = { input(bus: Bus): AudioNode | undefined }
+type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
   const node = mix.input(bus)
   if (!node) throw Error('No input on ' + bus)
@@ -15,13 +15,15 @@ function input(mix: PatchBay, bus: Bus) {
 function clips(
   mix: PatchBay,
   ctx: BaseAudioContext,
+  song: MusicProject,
   deck: ClipDeck,
   start: number,
   offset: number,
   live: boolean,
   cycle = 0,
 ) {
-  return deck.patchClips(ctx, [input(mix, 'Field'), input(mix, 'Grains')], start, offset, live, cycle)
+  const source = (id: Bus) => song.instruments.clipInput(input(mix, id))
+  return deck.patchClips(ctx, [source('Field'), source('Grains')], start, offset, live, cycle)
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
@@ -278,6 +280,7 @@ export class MusicTransport extends EventTarget {
       this.voices = clips(
         audio,
         ctx,
+        this.project,
         this.project.clips,
         this.start,
         this.offset,
@@ -380,7 +383,7 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     update()
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
     releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
-    release = clips(mix, ctx, project.clips, 0, 0, false)
+    release = clips(mix, ctx, song, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.
