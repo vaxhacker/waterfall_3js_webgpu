@@ -27,6 +27,7 @@ import { device as turnstile } from '@waterfallmusic/sdk/devices/turnstile'
 import { device as talus } from '@waterfallmusic/sdk/devices/talus'
 import { device as inkreef } from '@waterfallmusic/sdk/devices/inkreef'
 import { device as crossferry } from '@waterfallmusic/sdk/devices/crossferry'
+import { device as stitchpool } from '@waterfallmusic/sdk/devices/stitchpool'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -72,6 +73,7 @@ const installed: Device[] = [
   talus,
   inkreef,
   crossferry,
+  stitchpool,
   glassfin,
   rainweir,
   mossgrid,
