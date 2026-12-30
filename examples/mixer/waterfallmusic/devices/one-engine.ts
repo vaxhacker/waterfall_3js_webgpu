@@ -328,7 +328,14 @@ export class Reader {
     if (this.tail.length > 8) this.tail.shift()
   }
   private trimVoices(max: number) {
-    while (this.voices.length > max) this.steal(0)
+    // Take a released voice before cutting a note whose key is still down.
+    while (this.voices.length > max)
+      this.steal(
+        Math.max(
+          0,
+          this.voices.findIndex(v => v.rest < Infinity),
+        ),
+      )
   }
   // Warp is a Sample/Loop operation. A silent table's fallback still
   // belongs to Wavetable and must retain the original playback behavior.

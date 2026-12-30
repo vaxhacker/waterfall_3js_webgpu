@@ -1,3 +1,4 @@
+import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkHostedTransport(page) {
@@ -339,6 +340,7 @@ export async function musicTimingChecks(page) {
 }
 
 export async function musicMidiOutputChecks(page) {
+  await fillTracks(page)
   await page.evaluate(async()=>{
     const desk=window.waterfallMusic
     const wire=[]

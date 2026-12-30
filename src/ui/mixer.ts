@@ -65,6 +65,7 @@ export class SoundMixer extends AudioPanel {
   declare routedSources?: readonly Bus[]
   declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
+  declare trackActions?: (selected: TrackId) => TemplateResult
   declare audioStrips?: ReadonlyMap<Bus, AudioStripLabel & {
     io?: () => TemplateResult
     routing?: () => TemplateResult
@@ -87,7 +88,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptics: { attribute: false }, haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    channelNames: {attribute: false}, audioStrips: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
+    channelNames: {attribute: false}, audioStrips: {attribute: false}, trackActions: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -238,9 +239,9 @@ export class SoundMixer extends AudioPanel {
 
     if (this.haptics === false) this.haptic = false
     if (this.audioStrips) {
-      if (this.chooseInitial) {
+      if (this.chooseInitial || (this.track !== 'Master' && !isReturn(this.track) && !this.audioStrips.has(this.track))) {
         this.chooseInitial = false
-        this.track = sourceIds.find(id => this.audioStrips?.get(id)?.input) ?? sourceIds[0]!
+        this.track = sourceIds.find(id => this.audioStrips?.get(id)?.input) ?? this.audioStrips.keys().next().value ?? 'Master'
       }
       return
     }
@@ -322,6 +323,9 @@ export class SoundMixer extends AudioPanel {
     this.short = false
     current?.scrollTo(0, 0)
     this.revealStrip()
+  }
+  selectSource(bus: Bus) {
+    return this.show(bus)
   }
   private async show(track:TrackId,device?:Editor){
     this.chooseInitial = false
@@ -433,7 +437,7 @@ export class SoundMixer extends AudioPanel {
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
       <div class="choices">
-        ${this.audioStrips ? html`<strong>Audio Mixer</strong>` : html`<preset-picker instant compact .scene=${this.scene} subject="Sound" .bank=${appBanks.mixer} .settings=${this.base??s}></preset-picker>
+        ${this.audioStrips ? html`<strong>Audio Mixer</strong>${this.trackActions?.(this.track)}` : html`<preset-picker instant compact .scene=${this.scene} subject="Sound" .bank=${appBanks.mixer} .settings=${this.base??s}></preset-picker>
         <label class="source-filter" data-tip=${sourceHint}>Sources
           <select aria-label="Mixer sources" aria-description=${sourceHint}
             @change=${(e: Event) => { this.showAll = (e.currentTarget as HTMLSelectElement).value === 'All' }}>
@@ -529,7 +533,7 @@ export class SoundMixer extends AudioPanel {
   }
   protected override render(){
     this.presentControls(this.scene)
-    const sources = this.audioStrips || this.showAll ? sourceIds : this.activeSources
+    const sources = this.audioStrips ? this.audioStrips.keys() : this.showAll ? sourceIds : this.activeSources
     const empty = !this.audioStrips && !this.showAll && !this.activeSources.size
     return html`${this.header(empty)}
       <div class="console" @select-track=${(e:CustomEvent<TrackId>)=>this.show(e.detail)}
@@ -537,6 +541,7 @@ export class SoundMixer extends AudioPanel {
         <div class="channels">
           <div class="generators">
             ${repeat(sources, id => id, id => this.strip(id, sourceIndex.get(id)))}
+            ${this.audioStrips?.size === 0 ? html`<div class="empty"><strong>No audio tracks</strong><span>Use + to add a track.</span></div>` : nothing}
             ${empty ? html`<div class="empty">
               <strong>No active sources</strong><span>Choose All to see every source.</span>
             </div>` : nothing}

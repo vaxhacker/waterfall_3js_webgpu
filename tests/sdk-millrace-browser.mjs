@@ -1,7 +1,9 @@
+import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 // Start on the real desktop with MIDI Mixer open. Closing it here would hide a regression.
 export async function millraceChecks(page) {
+  await fillTracks(page)
   const mixer = page.locator('midi-channel-mixer')
   const face = page.locator('music-generator .mr')
   const toolbar = page.getByRole('toolbar', { name: 'Transport', exact: true })

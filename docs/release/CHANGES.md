@@ -4,7 +4,7 @@
 
 ## 1.28.0 · A bigger studio in WaterfallMusic
 
-- Open /examples/waterfallmusic/ and choose a strip in MIDI Mixer. Pick a source, add an instrument and send its audio to the mixer. Play, stop and loop from MIDI Mixer.
+- Start with an empty mixer in /examples/waterfallmusic/. Use + and − to add and remove tracks. Choose an instrument on a MIDI track, then use Audio To to create an audio track or route to an existing one.
 - Build a chain from 71 rack devices with 379 factory programs. Record a fader gesture in Abyssal Engine and play it back with your song. Try One Wave with a built-in tone, then run it through Pedal, Amp and Cabinet.
 - Open Apps to try 32 track generators and 66 Constellation devices. The 14 Pluggo adaptations include Falls Forever, Otter Space and Eddy Spaghetti.
 - Use the public WaterfallMusic SDK to process notes and audio without a browser or embed the same Lit controls in your own editor. The host owns playback and MIDI routing.

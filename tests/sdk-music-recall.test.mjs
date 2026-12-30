@@ -188,3 +188,109 @@ test('malformed rack data is rejected before changing the desk, transport or swa
   docs.revert()
   assert.equal(docs.save(), song)
 })
+
+test('One Wave songs written before free stretch reopen with neutral defaults on the same strip', t => {
+  const source = desk(t)
+  const target = desk(t)
+  const { sequence } = source.project
+  sequence.editChain(4, { add: 'onewave' })
+  sequence.editChain(4, {
+    configure: 'onewave',
+    patch: { tone: 3, mode: 1, warp: 2, warpBeats: 1.5, warpStyle: 2, warpAnchor: 21.3, grainMs: 25 },
+  })
+  const current = JSON.parse(source.save())
+  const previous = structuredClone(current)
+  const old = previous.chains[3].patches.onewave
+  for (const k of ['warpRatio', 'warpQuality', 'warpProtect', 'warpRepeats', 'warpGate',
+    'warpDensity', 'warpSpray', 'warpDrift', 'warpReverse']) delete old[k]
+  assert.equal(Object.keys(old).length, 115)
+  target.inspect(JSON.stringify(previous))
+  target.load(JSON.stringify(previous))
+  assert.deepEqual(JSON.parse(target.save()), current)
+  const before = target.save()
+  for (const bad of [{ warpRatio: 75 }, { warp: 4 }, { warpStyle: 3 }, { missing: 1 }]) {
+    const broken = structuredClone(previous)
+    Object.assign(broken.chains[3].patches.onewave, bad)
+    assert.throws(() => target.load(JSON.stringify(broken)))
+    assert.equal(target.save(), before)
+  }
+  for (let warpStyle = 0; warpStyle < 6; warpStyle++) {
+    sequence.editChain(4, {
+      configure: 'onewave', patch: { warp: 4, warpStyle, warpRatio: 325, warpDrift: 67, warpDensity: 6 },
+    })
+    target.load(source.save())
+    assert.deepEqual(JSON.parse(target.save()), JSON.parse(source.save()))
+  }
+})
+
+test('optional mixer tracks start empty, keep addresses and release attached routes', async t => {
+  const docs = desk(t)
+  const { project: p, transport } = docs
+  const s = p.sequence
+  const empty = docs.save()
+  assert.deepEqual(p.tracks, { midi: [], audio: [] })
+  assert.ok(Object.isFrozen(p.tracks.audio))
+  const a = p.addAudioTrack(), b = p.addAudioTrack(), c = p.addAudioTrack()
+  assert.deepEqual([p.addMidiTrack(), p.addMidiTrack(), p.addMidiTrack()], [1, 2, 3])
+  s.renameChannel(3, 'Lead')
+  s.setStep(2, 1, {note:65, velocity:87})
+  s.setRouting(1, { to: 2 })
+  p.receive('Wf33', 2)
+  p.sampler.route({channel:2})
+  const port = {id:'offline', state:'connected', async open() {}, async close() {}, send() {}}
+  const access = Object.assign(new EventTarget(), {outputs:new Map([[port.id,port]])})
+  await transport.midi.connect(async () => access)
+  await transport.midi.select(port.id)
+  transport.midi.arm(2, true)
+  assert.deepEqual(transport.midi.describe().armed,[2])
+  p.removeMidiTrack(2)
+  assert.equal(transport.midi.describe().armed.includes(2), false)
+  assert.equal(p.receiver.channel, 0)
+  assert.equal(p.sampler.routing.channel, 0)
+  assert.deepEqual(s.routing(1), {})
+  assert.deepEqual(s.messages().filter(e => (e.bytes[0] & 240) === 144), [])
+  assert.equal(s.channelName(3), 'Lead')
+  p.renameAudio(2, 'Old bus')
+  p.routeStrip(a,b)
+  p.listenTo(c,b)
+  p.routeAudio(1,b)
+  p.removeAudioTrack(b)
+  assert.equal(p.audioTo(1), 'off')
+  assert.equal(p.audioTo(3), c)
+  assert.equal(p.submix[a], undefined)
+  assert.equal(p.stripFeeds[c], undefined)
+  assert.equal(p.canUndoSubmix, false)
+  assert.deepEqual(p.tracks, {midi:[1,3], audio:[a,c]})
+  const sparse = docs.save()
+  docs.load(empty)
+  assert.deepEqual(p.tracks, {midi:[],audio:[]})
+  docs.load(sparse)
+  assert.equal(docs.save(), sparse)
+  assert.equal(p.addAudioTrack(),b)
+  assert.equal(p.audioName(2),'')
+  assert.equal(p.addMidiTrack(),2)
+  assert.equal(s.channelName(2),'')
+  assert.equal(s.channelName(3),'Lead')
+  assert.deepEqual(s.routing(1),{})
+  assert.equal(p.audioTo(1),'off')
+})
+
+test('track limits and malformed layouts are checked before replacing live state', t => {
+  const docs = desk(t)
+  const p = docs.project
+  assert.equal(p.addMidiTrack(), 1)
+  assert.equal(p.audioTo(1), 'off')
+  const original = docs.save()
+  for (const trackLayout of [null, {midi:[0],audio:[]}, {midi:[2,2],audio:[]},
+    {midi:[1],audio:['Master']}, {midi:[1],audio:[], other:true}]) {
+    assert.throws(() => docs.load(JSON.stringify({...JSON.parse(original),trackLayout})))
+    assert.equal(docs.save(),original)
+  }
+  const legacy = JSON.parse(original)
+  delete legacy.trackLayout
+  docs.load(JSON.stringify(legacy))
+  assert.equal(p.tracks.midi.length,16)
+  assert.equal(p.tracks.audio.length,31)
+  assert.throws(() => p.addAudioTrack(), RangeError)
+  assert.throws(() => p.addMidiTrack(), RangeError)
+})

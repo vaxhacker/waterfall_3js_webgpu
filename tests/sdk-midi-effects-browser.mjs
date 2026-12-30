@@ -1,7 +1,9 @@
+import { fillTracks, emptyTrackChecks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 /** Run against a freshly opened installed WaterfallMusic workstation. */
 export async function midiEffectsChecks(page) {
+  await fillTracks(page)
   const viewport = page.viewportSize()
   const rack = page.locator('midi-effects-panel')
   const button = name => rack.getByRole('button', { name, exact: true })
@@ -103,6 +105,7 @@ export async function midiEffectsChecks(page) {
 
 /** A channel processor and an audio destination are independent edits. */
 export async function channelChainChecks(page) {
+  await fillTracks(page)
   await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
   const mixer = page.locator('midi-channel-mixer')
   const control = (role,name) => mixer.getByRole(role,{name,exact:true})
@@ -169,6 +172,8 @@ export async function channelChainChecks(page) {
 /** Check first launch, instrument listeners, track sends and audio destinations
  * through the same controls as the installed Music workstation. */
 export async function stripRoutingChecks(page) {
+  await emptyTrackChecks(page)
+  await fillTracks(page)
   const mixer = page.locator('midi-channel-mixer')
   await mixer.waitFor()
   assert.equal(await page.evaluate(() => window.waterfallMusic.desktop.active), 'midi')
@@ -176,6 +181,8 @@ export async function stripRoutingChecks(page) {
   const audio = n => mixer.getByLabel('MIDI channel ' + n + ' Audio To', {exact:true})
   const current = el => el.evaluate(select => select.selectedOptions[0].textContent.trim())
   assert.equal(await mixer.locator('.strip').count(), 16)
+  assert.equal(await mixer.locator('.strip mixer-channel-name').count(), 16)
+  assert.equal(await mixer.locator('.strip mixer-channel-monitor button:disabled').count(), 16 * 3)
   for (let n = 1; n <= 16; n++) {
     assert.equal(await current(midi(n)), 'None')
     assert.equal(await audio(n).count(),0)
@@ -215,6 +222,8 @@ export async function stripRoutingChecks(page) {
   const master = await outputs.locator('.console > mix-strip[track="Master"]').boundingBox()
   if (await returns.evaluate(el => getComputedStyle(el).display === 'grid'))
     assert.ok(Math.abs(master.x - returnB.x - returnB.width) < 2, 'Return B sits next to Master')
+  assert.equal(await strips.locator('mixer-channel-name').count(),31)
+  assert.equal(await strips.locator('mixer-channel-monitor button:disabled').count(),31 * 3)
   assert.equal(await strips.locator('select[aria-label$=" Audio From"]').count(),31)
   assert.equal(await strips.locator('select[aria-label$=" Audio To"]').count(),31)
   assert.equal(await strips.locator('button[aria-label$=" Monitor Off"][aria-pressed=true]').count(),31)
@@ -256,9 +265,13 @@ export async function stripRoutingChecks(page) {
   const stage = outputs.getByLabel('Audio 12 tap',{exact:true})
   assert.equal(await current(stage),'Post FX')
   await stage.selectOption('0')
+  assert.equal(await mode('Arm').getAttribute('aria-pressed'), 'true')
+  assert.equal(await mode('Monitor In').getAttribute('aria-pressed'), 'true')
   assert.match(await strips.nth(11).evaluate(el=>el.audioStrip.input),/Audio 02 · Pre FX/)
   await incoming.selectOption('')
   assert.equal(await stage.count(),0)
+  assert.equal(await mode('Arm').count(), 0)
+  assert.ok(await mode('Monitor Off').isDisabled())
   const outgoing = outputs.getByLabel('Audio 12 Audio To',{exact:true})
   await outgoing.selectOption('Birds')
   assert.equal(await incoming.locator('option[value="Birds"]').isDisabled(),true)
@@ -327,6 +340,7 @@ export async function stripRoutingChecks(page) {
 }
 /** Two native instruments each have their own gate before the shared bus. */
 export async function instrumentGateChecks(page) {
+  await fillTracks(page)
   const mixer = page.locator('midi-channel-mixer')
   const route = n => mixer.getByLabel('MIDI channel ' + n + ' Instrument', {exact:true})
   const audio = n => mixer.getByLabel('MIDI channel ' + n + ' Audio To', {exact:true})
@@ -389,6 +403,7 @@ export async function instrumentGateChecks(page) {
 /** Renderable channel devices are MIDI destinations. Selecting one twice
  * bypasses it without deleting the program or changing another channel. */
 export async function channelDeviceChecks(page) {
+  await fillTracks(page)
   const mixer=page.locator('midi-channel-mixer')
   const route=mixer.getByLabel('MIDI channel 3 Instrument',{exact:true})
   const current=()=>route.evaluate(el=>el.selectedOptions[0].textContent.trim())
@@ -427,6 +442,7 @@ export async function channelDeviceChecks(page) {
 
 /** A view change must never fork the track or introduce a second transport. */
 export async function channelNameChecks(page) {
+  await fillTracks(page)
   const mixer = page.locator('midi-channel-mixer')
   const button = name => mixer.getByRole('button', { name, exact: true })
   const field = mixer.getByLabel('MIDI channel 1 name', { exact: true })
@@ -467,6 +483,7 @@ export async function channelNameChecks(page) {
 }
 
 export async function networkChecks(page) {
+  await fillTracks(page)
   const mixer = page.locator('midi-channel-mixer')
   const button = name => mixer.getByRole('button',{name, exact:true})
   const open = id => page.evaluate(id => window.waterfallMusic.desktop.open(id), id)

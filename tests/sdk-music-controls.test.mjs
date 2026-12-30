@@ -5,6 +5,12 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const studio = createRequire(resolve('src/package.json'))
+const studioExports = {
+  name: 'studio-exports',
+  setup(builder) {
+    builder.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: studio.resolve(path) }))
+  },
+}
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
@@ -14,12 +20,7 @@ const { outputFiles } = await build({
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
   },
-  plugins: [{
-    name: 'studio-exports',
-    setup(builder) {
-      builder.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: studio.resolve(path) }))
-    },
-  }],
+  plugins: [studioExports],
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
@@ -118,4 +119,53 @@ test('Buffer Bend in the Music rack respects channel gain and leaves a silent se
     const [silent, active] = render(loop, { pan: 127 })
     assert.ok(silence(silent) && peak(active) > 0)
   }
+})
+
+test('Escape while composing a channel name cancels the text and leaves the window open', async t => {
+  const { JSDOM } = await import('jsdom')
+  const { Script } = await import('node:vm')
+  const { outputFiles: [bundle] } = await build({
+    stdin: {
+      resolveDir: resolve('examples/mixer'),
+      contents: `export { DuetDesktop } from '@waterfallmusic/sdk/desktop'
+        import '@waterfallsim/studio/ui/channel-controls'`,
+    },
+    plugins: [studioExports],
+    loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
+    bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'desk',
+  })
+  const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only' })
+  t.after(() => dom.window.close())
+  const { DuetDesktop } = new Script(bundle.text + '\ndesk').runInContext(dom.getInternalVMContext())
+  const { document, KeyboardEvent, customElements } = dom.window
+  const closed = []
+  // Only the key handling is under test. The windows are a stand-in.
+  class Desk extends DuetDesktop {
+    get desktop() { return { active: 'mixer', close: id => closed.push(id) } }
+    get renderRoot() { return { querySelector: () => null } }
+    set renderRoot(_) {}
+    connectedCallback() {}
+  }
+  customElements.define('test-desk', Desk)
+  const desk = new Desk()
+  const name = document.createElement('mixer-channel-name')
+  Object.assign(name, { kind: 'MIDI', channel: 1, value: 'Bass' })
+  const page = document.body.appendChild(document.createElement('div'))
+  page.append(name)
+  await name.updateComplete
+  const input = name.shadowRoot.querySelector('input')
+  // Hand the field's own event path to the desk, as a window inside it would.
+  page.addEventListener('keydown', event => desk.dispatchEvent(new KeyboardEvent('keydown', {
+    key: event.key, isComposing: event.isComposing, keyCode: event.keyCode, cancelable: true,
+  })))
+  const press = options => input.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Escape', bubbles: true, composed: true, cancelable: true, ...options,
+  }))
+  press({ isComposing: true })
+  press({ keyCode: 229 })
+  assert.deepEqual(closed, [], 'composition')
+  press({})
+  assert.deepEqual(closed, [], 'the field itself takes a plain Escape')
+  desk.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+  assert.deepEqual(closed, ['mixer'], 'Escape elsewhere still closes the window')
 })

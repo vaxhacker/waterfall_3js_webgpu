@@ -255,6 +255,10 @@ export class MusicTransport extends EventTarget {
   private ticket = 0
   private closed = false
   readonly midi: MidiOutput
+  private readonly tracksChanged = () => {
+    for (const n of this.midi.describe().armed)
+      if (!this.project.tracks.midi.includes(n)) this.midi.arm(n, false)
+  }
   private clock?: MidiClock
   private timer: number | undefined
   private pending: number | undefined
@@ -323,6 +327,7 @@ export class MusicTransport extends EventTarget {
     project.sequence.addEventListener('generator-recall', this.recallEdited)
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
+    project.addEventListener('tracks', this.tracksChanged)
   }
   get playing() {
     return this.state === 'playing'
@@ -548,6 +553,7 @@ export class MusicTransport extends EventTarget {
     this.project.sequence.removeEventListener('generator-recall', this.recallEdited)
     this.project.sampler.removeEventListener('change', this.invalidateNotes)
     this.project.removeEventListener('change', this.edited)
+    this.project.removeEventListener('tracks', this.tracksChanged)
   }
 }
 

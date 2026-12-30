@@ -1,5 +1,5 @@
 import '@waterfallsim/studio/ui/face-picker'
-import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import { trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
@@ -231,7 +231,7 @@ export function createWorkstation(
         const inputs = project.audioInputSources()
         const io = audioStripRouting(project)
         const strips = new Map(
-          mixerBuses.map(({ id }) => {
+          project.tracks.audio.map(id => {
             const sources = inputs.get(id) ?? []
             const first = sources[0]
             let summary = first?.label ?? ''
@@ -250,7 +250,23 @@ export function createWorkstation(
             ] as const
           }),
         )
-        return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips} .channelNames=${project.audioNames}
+        return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips}
+        .trackActions=${(track: string) => {
+          const bus = project.tracks.audio.find(id => id === track)
+          return trackControls(
+            'audio',
+            strips.size,
+            mixerBuses.length,
+            bus && project.audioLabel(bus),
+            () => {
+              const id = project.addAudioTrack()
+              void sound.value?.selectSource(id)
+            },
+            () => {
+              if (bus) project.removeAudioTrack(bus)
+            },
+          )
+        }} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
@@ -323,6 +339,7 @@ export function createWorkstation(
   project.addEventListener('change', refresh, { signal: scope.signal })
   sequence.addEventListener('channel-name', refresh, { signal: scope.signal })
   project.addEventListener('audio-name', refresh, { signal: scope.signal })
+  project.addEventListener('tracks', refresh, { signal: scope.signal })
   transport.addEventListener('change', refresh, { signal: scope.signal })
   listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
   listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))

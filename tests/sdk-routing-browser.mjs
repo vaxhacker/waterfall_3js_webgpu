@@ -1,3 +1,4 @@
+import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
@@ -8,6 +9,7 @@ async function downloaded(page, button) {
 
 /** Start with a fresh installed WaterfallMusic page at each viewport. */
 export async function routingChecks(page, mobile) {
+  await fillTracks(page)
   const mixer = page.locator('midi-channel-mixer')
   const field = name => mixer.getByLabel(name, { exact: true })
   const button = name => mixer.getByRole('button', { name, exact: true })
@@ -37,6 +39,8 @@ export async function routingChecks(page, mobile) {
   await button('MIDI channel 1 Arm').click()
   assert.deepEqual(await audible(), [60], 'Auto monitoring must respect a playing local pattern')
   await button('MIDI channel 1 Monitor Off').click()
+  assert.equal(await button('MIDI channel 1 Arm').getAttribute('aria-pressed'), 'true')
+  assert.equal(await field('MIDI channel 1 MIDI tap').inputValue(), 'pre')
   await mixer.locator('.takes summary').click()
   await field('Print source').selectOption('2')
   await button('Print MIDI').click()

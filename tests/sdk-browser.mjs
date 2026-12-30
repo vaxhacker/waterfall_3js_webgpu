@@ -1,3 +1,4 @@
+import { fillTracks } from './sdk-music-tracks.mjs'
 import { musicPanelChecks } from './sdk-music-panels.mjs'
 import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
 import { mapAutomationChecks } from './sdk-map-automation.mjs'
@@ -503,6 +504,7 @@ async function duet(page, mobile) {
 }
 
 export async function musicInstruments(page, mobile) {
+  await fillTracks(page)
   const button = name => page.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.sequence.describe())
   const midi=page.locator('midi-channel-mixer')
@@ -647,6 +649,7 @@ export async function musicInstruments(page, mobile) {
 }
 
 export async function channelTwoChecks(page,mobile) {
+  await fillTracks(page)
   const mixer=page.locator('midi-channel-mixer')
   const px=page.locator('midi-step-editor')
   const desk=page.locator('music-toolbar')
@@ -714,6 +717,7 @@ export async function channelTwoChecks(page,mobile) {
 }
 
 export async function checkXXL(page, mobile) {
+  await fillTracks(page)
   await page.locator('midi-channel-mixer').getByLabel('MIDI channel 1 Instrument',{exact:true}).selectOption('Wf33')
   await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('midi-step-editor')
@@ -1269,6 +1273,7 @@ export async function checkStudioBrowser(folder) {
       await musicPanelChecks(page)
       await open('waterfallmusic')
       await channelNameChecks(page)
+      await open('waterfallmusic')
       await stripRoutingChecks(page)
       await open('waterfallmusic')
       await musicAppearanceChecks(page)

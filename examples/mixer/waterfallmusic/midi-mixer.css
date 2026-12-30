@@ -111,7 +111,8 @@ main {
 .strips {
   display: grid;
   --visible: 16;
-  grid-template-columns: repeat(16, calc((100% + 1px) / var(--visible) - 1px));
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% + 1px) / var(--visible) - 1px);
   gap: 1px;
 }
 @container (width < 1220px) {
@@ -320,38 +321,12 @@ mixer-channel-name::part(field) {
 .strips:has(.tap) .input-stack {
   min-height: 69px;
 }
-.monitor {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  color: #bccbd2;
-  font:
-    600 10px / 1.2 system-ui,
-    sans-serif;
-}
-.monitor div {
-  display: grid;
-  grid-template-columns: 0.85fr 1.3fr 1fr;
-  gap: 1px;
-}
-.monitor button,
 .switches button {
   padding: 0;
   min-width: 0;
   min-height: 24px;
   font-size: 10px;
   letter-spacing: -0.02em;
-}
-.monitor button:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
-.monitor button[aria-pressed="true"] {
-  color: #10191d;
-  background: var(--accent);
-}
-.monitor button:first-child[aria-pressed="true"] {
-  background: #7adbf6;
 }
 .switches button:nth-child(3)[aria-pressed="true"] {
   background: #ff9989;
@@ -390,8 +365,7 @@ article > [role="alert"] {
 }
 @media (pointer: coarse) {
   .strip .routing select,
-  .switches button,
-  .monitor button {
+  .switches button {
     min-height: 32px;
   }
   .strips:has(.tap) .input-stack {
@@ -501,6 +475,9 @@ rack-device {
   color: var(--lit);
   flex-shrink: 0;
   max-width: 47%;
+}
+.receivers .idle {
+  visibility: hidden;
 }
 .receivers button:disabled {
   color: #b4c6cf;
@@ -625,7 +602,9 @@ rack-device {
   gap: 5px;
   align-items: center;
 }
-.bank button {
+.track-controls { display: flex; gap: 5px; align-items: center; }
+.bank[hidden] { display: none; }
+.track-controls button, .bank button {
   font: 700 16px / 1 monospace;
   padding: 4px 11px;
   min-height: 30px;

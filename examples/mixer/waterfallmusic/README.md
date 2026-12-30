@@ -18,11 +18,15 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. Open **Apps → MIDI Mixer**. Select channel 1 and choose **WF-33** under **Instrument**. Leave **Audio To** on the matching audio strip. All 16 MIDI strips start empty.
+1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Choose **WF-33** under **Instrument**, then **+ Add audio track** under **Audio To**.
 2. Open **PX-24XXL**, select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. Return to **MIDI Mixer**, make sure **Loop** is on and press Play. With the mixer in front, press Space to pause or resume. S stops and rewinds. Closing the mixer leaves playback running. Reopen it to seek, adjust BPM or stop.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** in MIDI Mixer for the whole song. For a single pattern, use [Print audio](#print-a-pattern).
+
+New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master and the two returns stay available. Removing a track leaves the other channel numbers unchanged. Save a copy before deleting a track you may need again.
+
+SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. The limits are 16 MIDI and 31 audio tracks. Songs saved before track membership was recorded reopen with all strips available.
 
 Edit a strip label in either mixer to name a channel. Press Enter or leave the field to save the name. Escape cancels the edit. Clear the field to restore the channel number.
 

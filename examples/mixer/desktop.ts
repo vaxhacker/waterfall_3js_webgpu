@@ -175,7 +175,7 @@ export class DuetDesktop extends LitElement {
   shortcuts?: readonly string[]
   initialApp = ''
   private windows?: Desktop
-  get desktop() {
+  get desktop(): Desktop {
     // The shell has no windows of its own. Each app installs what it needs.
     this.windows ??= this.makeDesktop()
     return this.windows
@@ -220,8 +220,11 @@ export class DuetDesktop extends LitElement {
       // A surrounding page may own the global controller bindings. Presses
       // inside an embedded editor belong to that editor and its controls.
       if (this.hasAttribute('data-embedded')) event.stopPropagation()
+      // Escape that cancels a half-typed character belongs to the keyboard.
       if (
         event.key !== 'Escape' ||
+        event.isComposing ||
+        event.keyCode === 229 ||
         event.defaultPrevented ||
         this.renderRoot.querySelector('#launcher')?.matches(':popover-open')
       )

@@ -8,6 +8,7 @@ import {
   checkedSubmix,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
+import { classicWaveKeys, initialWave } from '@waterfallmusic/sdk/devices/one-model'
 import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
@@ -17,6 +18,8 @@ import {
   type AudioDestination,
   type ClipDestination,
   type MusicProject,
+  type MusicTracks,
+  readTrackLayout,
 } from '@waterfallmusic/sdk/project'
 import {
   type MidiChain,
@@ -58,6 +61,7 @@ interface SongData {
   channels: MidiChannel[]
   chains?: MidiChain[]
   audioTo?: AudioDestination[]
+  trackLayout?: MusicTracks
   mixer?: { audio: number; names: string[]; midi: number; midiNames: string[]; extra: Record<string, never> }
   samplerChannel?: number
   tracks: (MidiTrack & {
@@ -232,6 +236,7 @@ function readSong(text: string) {
   }
   if (
     !fields(song, [
+      ...(Object.hasOwn(song, 'trackLayout') ? ['trackLayout'] : []),
       ...(Object.hasOwn(song, 'mixer') ? ['mixer'] : []),
       ...(song.version === 3 ? ['clipOutputs', 'legacySources'] : []),
       ...(song.version === 3 && Object.hasOwn(song, 'stripFeeds') ? ['stripFeeds'] : []),
@@ -279,6 +284,7 @@ function readSong(text: string) {
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24XXL()
+  if (song.trackLayout !== undefined) song.trackLayout = readTrackLayout(song.trackLayout)
   const layout = song.mixer
   if (layout !== undefined) {
     if (
@@ -323,7 +329,13 @@ function readSong(text: string) {
   }
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
-    sequence.setChain(n, song.chains[n - 1]!)
+    // Only a complete pre-stretch patch may omit the nine new controls.
+    // Keep strict equality below for partial edits and out-of-range values.
+    const chain = song.chains[n - 1]!
+    const wave = chain?.patches?.onewave
+    if (wave && fields(wave, classicWaveKeys) && wave.warp! <= 3 && wave.warpStyle! <= 2)
+      Object.assign(wave, { ...initialWave, ...wave })
+    sequence.setChain(n, chain)
     checkDestination(song.audioTo[n - 1]!)
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
@@ -493,6 +505,7 @@ export class MusicDocuments extends EventTarget {
     const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
     return {
       format: 'WaterfallMusic',
+      trackLayout: this.project.tracks,
       ...(mixer ? { mixer } : {}),
       ...routes,
       version: 3,
@@ -537,6 +550,9 @@ export class MusicDocuments extends EventTarget {
             routing: file.routing ?? channelNumbers.map(n => sequence.routing(n)),
             samplerChannel,
           }
+    if (file.version !== 3 || !song.trackLayout)
+      song.trackLayout = readTrackLayout({ midi: channelNumbers, audio: mixerBuses.map(b => b.id) })
+    const tracks = song.trackLayout
     const current = this.snapshot()
     if (same(current, song)) return
     const previous = JSON.stringify(current)
@@ -555,12 +571,14 @@ export class MusicDocuments extends EventTarget {
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
       project.sampler.route({ channel: samplerChannel })
-      for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
+      for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!, false)
       project.clearInputUndo()
       project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends, song.stripFeeds ?? {})
       transport.loop = song.loop
       this.legacyGates = gates
       project.sequence.replaceFrom(sequence)
+      // Songs written before optional strips exposed the complete desk.
+      project.restoreTracks(tracks)
     })
     this.previous = previous
     this.dispatchEvent(new Event('change'))

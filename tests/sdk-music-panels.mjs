@@ -1,8 +1,10 @@
+import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the actual packaged editors, including the non-MIDI effects and
 // modulators. Opening or closing a face must not create a patch or start audio.
 export async function musicPanelChecks(page) {
+  await fillTracks(page)
   await wavePanelChecks(page)
   await abyssalChecks(page)
   await illustratedRigChecks(page)

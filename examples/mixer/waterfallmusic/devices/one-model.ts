@@ -130,6 +130,7 @@ const classicDials: Dial[] = [
   field('pitchEnd', 'Pitch end', 0, 100, 0),
   field('pitchLoop', 'Pitch loop', 0, 1, 0),
 ]
+export const classicWaveKeys = Object.freeze(classicDials.map(d => d.key))
 export const stretchDials = [
   field('warpRatio', 'Stretch', 25, 800, 100, 0.1),
   field('warpQuality', 'Alignment quality', 0, 2, 1),

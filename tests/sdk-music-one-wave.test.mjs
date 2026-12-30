@@ -156,6 +156,26 @@ test('fractional attacks, key release, expression and zero velocity follow the d
   assert.ok(active(right.subarray(3000)))
 })
 
+test('a held note outlives released notes when the voices run out', () => {
+  const patch = { ...initialWave, ...oneWave.presets[0].patch, voices: 8, gate: 1, release: 1500 }
+  // Hold one low note while eight very soft short ones pass above it.
+  const held = { at: 0, length: 30, note: 48, velocity: 110 }
+  const short = Array.from({ length: 8 }, (_, i) => ({ at: 2 + i * 0.5, length: 0.4, note: 72 + i, velocity: 1 }))
+  const render = notes => play(patch, { seconds: 4, length: 32, notes })[0]
+  const level = data => {
+    const w = (2 * Math.PI * 440 * 2 ** ((48 - 69) / 12)) / 48000
+    let c = 0, q = 0
+    for (let i = 144000; i < 153600; i++) {
+      c += data[i] * Math.cos(w * i)
+      q += data[i] * Math.sin(w * i)
+    }
+    return Math.hypot(c, q) / 4800
+  }
+  const alone = level(render([held]))
+  assert.ok(alone > 0.01)
+  assert.ok(level(render([held, ...short])) > alone / 2, 'The held note was cut')
+})
+
 test('loop and wavetable sustain beyond the sample trim, and warp follows host tempo', () => {
   const trimmed = { ...sample, end: 2, handoff: 0 }
   const [plain, loop, wave] = [0, 1, 2].map(mode => play({ ...trimmed, mode })[0].subarray(4800))
@@ -234,6 +254,23 @@ test('free stretch changes trim length independently of project tempo, with six 
   for (const [i, s] of sounds.entries()) for (let j = 0; j < i; ++j) {
     const delta = s.reduce((sum, v, k) => sum + Math.abs(v - sounds[j][k]), 0) / s.length
     assert.ok(delta > 0.001, 'warp styles ' + i + ' and ' + j)
+  }
+})
+
+test('Mirror and Cloud start without a click where the second grain takes over', () => {
+  for (const mode of [0, 1]) for (const [warpStyle, warpDensity] of [[5, 4], [4, 2]]) for (let tone = 0; tone < waveTones.length; tone++) {
+    const { root } = waveTones[tone]
+    const [out] = play({ ...initialWave, mode, tone, root, warp: 4, warpStyle, warpDensity }, { notes: [{ at: 0, length: 4, note: root, velocity: 100 }] })
+    // Two 45 ms grains overlap, so the next one takes over after 22.5 ms.
+    const hop = 1080
+    const step = (from, to) => {
+      let most = 0
+      for (let i = from; i < to; i++) most = Math.max(most, Math.abs(out[i] - out[i - 1]))
+      return most
+    }
+    // Bright tones have steep edges of their own, so compare with the rest of the note.
+    const usual = step(hop + 100, hop + 4000)
+    assert.ok(usual > 0 && step(hop - 3, hop + 4) < 2 * usual, [mode, warpStyle, waveTones[tone].title, step(hop - 3, hop + 4) / usual].join(' '))
   }
 })
 

@@ -1,12 +1,10 @@
 import { css, html } from 'lit'
 import { live } from 'lit/directives/live.js'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
-import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
+import { type AudioDestination, type MusicProject } from '@waterfallmusic/sdk/project'
 
-const outputs = (project: MusicProject) => [...mixerBuses.map(b => project.audioLabel(b.id)), 'No Output']
 const gates = mixerBuses.filter(b => b.id !== 'Wf33')
 const instruments = [...deviceBank.values()].filter(d => d.render && d.kind !== 'effect')
 
@@ -46,9 +44,11 @@ export function channelRouting(
     html`<option value=${id}>
       ${channel === n ? 'Remove ' + title : channel ? title + ' · move from ' + project.sequence.channelLabel(channel) : title}
     </option>`
-  const names = outputs(project)
+  const destinations: AudioDestination[] = ['source', ...project.tracks.audio, 'off']
+  const names = [...project.tracks.audio.map(id => project.audioLabel(id)), 'No Output']
+  if (project.tracks.audio.length < mixerBuses.length) names.push('+ Add audio track')
   const legacyNames = ['Legacy output', ...names]
-  const target = audioDestinations.indexOf(project.audioTo(n))
+  const target = destinations.indexOf(project.audioTo(n))
   const sequence = project.sequence
   const to = sequence.routing(n).to
   return html`<label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>Instrument
@@ -117,10 +117,10 @@ export function channelRouting(
       })
     }}>
       <option value="0" .selected=${live(!to)}>No Output</option>
-      ${channelNumbers.filter(i => i !== n).map(i => html`<option value=${i} .selected=${live(i === to)}>${sequence.channelLabel(i)}</option>`)}
+      ${project.tracks.midi.filter(i => i !== n).map(i => html`<option value=${i} .selected=${live(i === to)}>${sequence.channelLabel(i)}</option>`)}
     </select></label>`
       : html`<label class="routing" title=${legacyNames[target]}><span>Audio To</span>
-    ${indexedSelect({ label: label + ' Audio To' }, target ? names : legacyNames, target, i => project.routeAudio(n, audioDestinations[i]!), target ? 1 : 0)}
+    ${indexedSelect({ label: label + ' Audio To' }, target ? names : legacyNames, target, i => project.routeAudio(n, destinations[i] ?? project.addAudioTrack()), target ? 1 : 0)}
   </label>`
   }`
 }

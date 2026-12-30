@@ -217,6 +217,9 @@ function gcd(a: number, b: number): number {
 export class StepSequence extends EventTarget {
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
+  // A host can allocate a strip on the first edit from a sequencer or an SDK client.
+  // Merely reading a slot (including a meter or preview) never creates a track.
+  protected useTrack(_n: number) {}
   private focus = 1
   get selectedChannel() {
     return this.focus
@@ -247,6 +250,7 @@ export class StepSequence extends EventTarget {
   renameChannel(n: number, value: string) {
     const label = channelName(value)
     if (this.channelName(n) === label) return
+    if (label) this.useTrack(n)
     this.names[n - 1] = label
     // A label is saved, but never invalidates voices or scheduled MIDI.
     this.previewEdits++
@@ -275,6 +279,7 @@ export class StepSequence extends EventTarget {
     const i = address(track),
       before = this.sources[i]!,
       next = checkedGenerator(state)
+    if (next.active) this.useTrack(track)
     this.sources[i] = next
     // A preview or face selection cannot invalidate a different playing voice.
     if (
@@ -467,6 +472,9 @@ export class StepSequence extends EventTarget {
     const candidate = this.routes.slice()
     candidate[address(track)] = route
     this.commitRouting(candidate)
+    this.useTrack(track)
+    if (route.to) this.useTrack(route.to)
+    if (route.feed) this.useTrack(route.feed.source)
   }
   private commitRouting(candidate: TrackRouting[]) {
     const next = validateRouting(
@@ -602,6 +610,40 @@ export class StepSequence extends EventTarget {
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
+  /** Free a numbered slot without ever renumbering its neighbours or replaying a saved route. */
+  clearChannel(n: number) {
+    const i = address(n)
+    const empty = new StepSequence()
+    this.names[i] = ''
+    this.parts[i] = empty.parts[i]!
+    this.outputs[i] = empty.outputs[i]!
+    this.banks[i] = empty.banks[i]!
+    this.racks[i] = empty.racks[i]!
+    this.sources[i] = empty.sources[i]!
+    this.chains[i] = empty.chains[i]!
+    this.held.delete(n)
+    this.instrumentChannels.delete(n)
+    this.previousRoutes = undefined
+    this.beforeRecall = undefined
+    this.delayed = undefined
+    for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
+    this.routes = this.routes.map((route, index) => {
+      if (index === i) return {}
+      const next = { ...route }
+      if (next.to === n) delete next.to
+      if (next.feed?.source === n) delete next.feed
+      return next
+    })
+    this.layers = this.layers.map((list, index) => {
+      if (index === i) return []
+      const out = this.outputs[index]!
+      if (out.channel === n) this.outputs[index] = { ...out, channel: index + 1 }
+      return list.filter(ch => ch !== n && ch !== this.outputs[index]!.channel)
+    })
+    this.passes = this.cycle(this.span)
+    this.changed()
+  }
+
   /** Publish the validated score once, without bringing across transient holds. */
   replaceFrom(source: StepSequence) {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
@@ -650,11 +692,13 @@ export class StepSequence extends EventTarget {
   }
   setChain(n: number, chain: MidiChain) {
     this.chains[address(n)] = readMidiChain(chain)
+    this.useTrack(n)
     this.changed()
   }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
     this.chains[i] = editMidiChain(this.chains[i]!, edit)
+    this.useTrack(n)
     this.changed()
   }
   effects(n: number): MidiEffects {
@@ -663,6 +707,7 @@ export class StepSequence extends EventTarget {
   setEffects(n: number, patch: Partial<MidiEffects>) {
     const index = address(n)
     this.racks[index] = editMidiEffects(this.racks[index]!, patch)
+    this.useTrack(n)
     this.changed()
   }
   track(n: number) {
@@ -690,6 +735,8 @@ export class StepSequence extends EventTarget {
     )
     this.rememberRoutes()
     this.layers = next
+    this.useTrack(track)
+    for (const channel of channels) this.useTrack(channel)
     this.changed()
   }
   playingSlot(track: number) {
@@ -700,6 +747,7 @@ export class StepSequence extends EventTarget {
   }
   setTrackDelay(track: number, delayMs: number) {
     this.banks[address(track)]!.delayMs = integer(delayMs, 0, 127)
+    this.useTrack(track)
     this.changed()
   }
   private row(track: number, slot: number) {
@@ -758,6 +806,7 @@ export class StepSequence extends EventTarget {
     const live = slot === this.playingSlot(track)
     if (live) this.passes = this.cycle(this.span, track, next)
     this.banks[track - 1]!.slots.set(slot, next)
+    this.useTrack(track)
     if (live) this.changed()
     else {
       // Editing another slot must not cancel queued MIDI or restart audio.
@@ -791,6 +840,7 @@ export class StepSequence extends EventTarget {
     for (const k of midiFields) integer(next[k], 0, 127)
     if (typeof next.mute !== 'boolean' || typeof next.solo !== 'boolean')
       throw TypeError('Mute and solo are switches')
+    this.useTrack(n)
     this.parts[n - 1] = next
     this.changed()
   }
@@ -809,6 +859,8 @@ export class StepSequence extends EventTarget {
     // Moving the primary to an existing layer must never double a note.
     this.layers[n - 1] = this.layers[n - 1]!.filter(ch => ch !== next.channel)
     this.outputs[n - 1] = next
+    this.useTrack(n)
+    this.useTrack(next.channel)
     this.changed()
   }
   setStep(track: number, step: number, patch: Partial<Step>, slot = this.playingSlot(track)) {

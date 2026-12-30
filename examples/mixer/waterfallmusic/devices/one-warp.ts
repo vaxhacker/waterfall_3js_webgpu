@@ -474,7 +474,9 @@ export class WarpReader {
     const mirror = this.style === 5
     const size = w.hop * w.count
     const half = Math.floor(size / 2)
-    if (!w.offset) {
+    // Open the first two grains together. One alone would stop just as the next
+    // begins at zero, and the level correction would turn that into a click.
+    for (let n = w.offset ? 0 : w.index ? 1 : 2; n > 0; n--) {
       const slot = w.index % w.count
       const lead = w.index ? half : 0
       const pitch = mirror || !w.index ? 1 : 2 ** (w.random() * w.drift)
