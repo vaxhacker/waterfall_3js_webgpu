@@ -45,7 +45,6 @@ export class ParameterControl {
     const input = e.composedPath()[0]
     if (
       e.button ||
-      !e.isPrimary ||
       e.ctrlKey ||
       !(input instanceof HTMLInputElement) ||
       input.type !== 'range' ||
@@ -88,17 +87,25 @@ export class ParameterControl {
     this.grip = undefined
     session.commit()
   }
-  private adjust(key: Control, n: number) {
+  /** A typed value counts whatever the thumb is doing, and ends a drag still under way. */
+  private enter(key: Control, n: number) {
+    if (this.grip?.key === key) this.cancel()
+    this.adjust(key, n, true)
+    this.restore()
+  }
+  private adjust(key: Control, n: number, typed = false) {
     const book = this.book
     if (!book) return
     if (this.held) {
-      this.restore()
-      return
-    }
-    this.aborted = undefined
+      if (!typed) {
+        this.restore()
+        return
+      }
+    } else this.aborted = undefined
     if (this.grip) {
       if (this.grip.key !== key || !this.grip.session.active) {
         this.cancel()
+        this.restore()
         return
       }
       this.grip.session.preview({ [key]: n })
@@ -116,6 +123,7 @@ export class ParameterControl {
     if (this.book && this.book !== book) this.disconnect()
     this.book = book
     const change = (n: number) => this.adjust(key, n)
+    const enter = (n: number) => this.enter(key, n)
     const control = dialOptions(settings, key, book.design[key], change)
     const { label, value, min, max, tip, step, unit } = control
     return html`<div class=${rotary ? 'knob' : 'linear'} data-control=${key}
@@ -137,7 +145,7 @@ export class ParameterControl {
           this.cancel()
         }
       })}>
-      ${rotary ? dialField(label, value, min, max, tip, change, step) : html`${rangeInput(control)}${numberField(label, value, min, max, tip, change, true)}`}
+      ${rotary ? dialField(label, value, min, max, tip, change, step, enter) : html`${rangeInput(control)}${numberField(label, value, min, max, tip, enter, true)}`}
       <span class="unit">${unit}</span>
     </div>`
   }

@@ -68,15 +68,20 @@ export function saveKey(state: StudioState) {
   return focusedKey((event: KeyboardEvent) => {
     if (event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
     event.preventDefault()
-    if (!event.repeat && entered(event)) void state.save('project')
+    if (event.repeat || !entered(event)) return
+    // The file would hold neither the edit on screen nor a word about it.
+    if (state.workshop.previewing) state.notify('Finish the current edit before saving.')
+    else if (state.loading) state.notify('Wait for the current file, then save again.')
+    else void state.save('project')
   })
 }
 
 export function shortcuts(state: StudioState, close: () => void, blocked: () => boolean) {
   const save = saveKey(state)
   return focusedKey((event: KeyboardEvent) => {
-    save(event)
     if (event.defaultPrevented || event.isComposing || event.altKey || blocked()) return
+    save(event)
+    if (event.defaultPrevented) return
     const chord = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
     const editing = isEditing(event)

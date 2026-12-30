@@ -153,7 +153,11 @@ export class CalaDesktop extends LitElement {
         return html`${panel}`
       },
     })
-    this.save = saveKey(this.state)
+    const save = saveKey(this.state)
+    this.save = event => {
+      // A desktop open inside this one saves its own project.
+      if (event.composedPath().find(node => node instanceof CalaDesktop) === this) save(event)
+    }
     this.key = shortcuts(
       this.state,
       () => {

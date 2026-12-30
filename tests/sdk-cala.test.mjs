@@ -721,12 +721,12 @@ test('Undo works from a slider or list, and Save from any field', t => {
     if (before) globalThis.HTMLElement = before
     else delete globalThis.HTMLElement
   })
-  const calls = []
-  const keys = kit.shortcuts(
-    { undo: forward => calls.push(forward ? 'redo' : 'undo'), save: async kind => calls.push(kind) },
-    () => calls.push('close'),
-    () => false,
-  )
+  const calls = [], state = {
+    workshop: { previewing: false }, loading: false, notify: text => calls.push(text),
+    undo: forward => calls.push(forward ? 'redo' : 'undo'), save: async kind => calls.push(kind),
+  }
+  let blocked = false
+  const keys = kit.shortcuts(state, () => calls.push('close'), () => blocked)
   const press = (node, key, more = {}) => {
     const event = { key, ctrlKey: true, composedPath: () => [node], preventDefault() { this.defaultPrevented = true }, ...more }
     keys(event)
@@ -745,6 +745,16 @@ test('Undo works from a slider or list, and Save from any field', t => {
     assert.equal(press(node, 'z'), '')
     assert.equal(press(node, 's'), 'project')
   }
+  // A drag still under way or a file still being made is reported instead of saved.
+  state.workshop.previewing = true
+  assert.match(press(new Node('div'), 's'), /Finish the current edit/)
+  state.workshop.previewing = false
+  state.loading = true
+  assert.match(press(new Node('div'), 's'), /Wait for the current file/)
+  state.loading = false
+  blocked = true
+  assert.equal(press(new Node('div'), 's'), '', 'A host can hold every shortcut back')
+  blocked = false
   const held = { key: 's', ctrlKey: true, repeat: true, composedPath: () => [], preventDefault() { this.defaultPrevented = true } }
   keys(held)
   assert.deepEqual([held.defaultPrevented, calls.length], [true, 0], 'A held key saves once')
@@ -759,7 +769,9 @@ test('A cancelled slider goes back to the design while the pointer is still down
     // The faces need a page. Only the pointer rules are under test.
     plugins: [{ name: 'faces', setup(b) {
       b.onResolve({ filter: /^@waterfallsim\/studio\/ui\/(panel-dial|number-field)$/ }, ({ path }) => ({ path, namespace: 'face' }))
-      b.onLoad({ filter: /.*/, namespace: 'face' }, () => ({ contents: 'export const dialField = () => "", numberField = dialField' }))
+      b.onLoad({ filter: /.*/, namespace: 'face' }, () => ({ contents: `
+        export const dialField = (label, value, min, max, tip, change, step, enter) => ({ change, enter })
+        export const numberField = (label, value, min, max, tip, enter) => ({ enter })` }))
     } }],
   })
   const { ParameterControl } = await import(
@@ -818,6 +830,47 @@ test('A cancelled slider goes back to the design while the pointer is still down
   control.end(pointer)
   thumb.held.clear()
   assert.equal(book.design.grout, 5)
+  // Undo ends a drag. Later moves of the held thumb show the design.
+  control.start('grout', pointer)
+  control.adjust('grout', 7)
+  book.undo()
+  thumb.value = '7'
+  control.adjust('grout', 7)
+  assert.equal(thumb.value, String(book.design.grout))
+  control.end(pointer)
+  thumb.held.clear()
+  // The browser can take a pointer away, also one from a second finger.
+  const on = name => face.values[face.strings.findIndex(part => part.endsWith('@' + name + '='))]
+  for (const name of ['pointercancel', 'lostpointercapture']) {
+    const kept = book.design
+    on('pointerdown')({ ...pointer, isPrimary: false })
+    control.adjust('grout', 2)
+    assert.equal(book.design.grout, 2)
+    on(name)(pointer)
+    thumb.held.clear()
+    assert.deepEqual(book.design, kept, name)
+  }
+  // An exact entry counts while the thumb is held, before and after a cancel.
+  const typed = part => part?.enter ?? part?.values?.map(typed).find(Boolean)
+  for (const [face, prepare] of [
+    [control.render(book, 'grout'), () => control.adjust('grout', 7)], [control.render(book, 'grout', false), () => press('Escape')],
+  ]) {
+    const kept = book.saved.design
+    control.start('grout', pointer)
+    prepare()
+    typed(face)(4)
+    assert.deepEqual([book.saved.design.grout, book.previewing, thumb.value], [4, false, '4'])
+    thumb.value = '8'
+    control.adjust('grout', 8)
+    control.end(pointer)
+    thumb.held.clear()
+    assert.equal(book.saved.design.grout, 4, 'The held thumb has nothing left to say')
+    book.commit()
+    book.undo()
+    assert.deepEqual(book.design, kept, 'One step holds the entry alone')
+  }
+  book.patch({ grout: 5 })
+  book.commit()
   // A pointer that vanished without a release cannot lock the keyboard out.
   control.start('grout', pointer)
   press('Escape')
@@ -917,7 +970,8 @@ test('Desktop shortcuts reach a page without focus, pass fields that keep their 
   })
   const { CalaDesktop } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
   const files = [], host = new CalaDesktop({ initial: original, page: true, deliver: file => files.push(file) })
-  const event = (key, target) => ({ type: 'keydown', key, ctrlKey: true, target, composedPath: () => [target],
+  const inside = []
+  const event = (key, target) => ({ type: 'keydown', key, ctrlKey: true, target, composedPath: () => [target, ...inside, host],
     preventDefault() { this.defaultPrevented = true } })
   const onPage = (key, target = page.body) => { const e = event(key, target); for (const run of page.heard) run(e); return e }
   host.connectedCallback()
@@ -938,6 +992,17 @@ test('Desktop shortcuts reach a page without focus, pass fields that keep their 
   const other = event('z', new Node())
   for (const { run, capture } of host.heard) if (capture) run(other)
   assert.equal(other.defaultPrevented, undefined, 'Other keys stay with the field')
+  host.menu = undefined
+  host.state.workshop.patch({ grout: 7 })
+  const back = event('z', new Node())
+  for (const { run, capture } of host.heard) if (!capture) run(back)
+  assert.equal(host.state.design.grout, original.grout, 'Undo works inside the desktop')
+  // A desktop open as an app in this one saves its own project.
+  inside.push(new CalaDesktop({ initial: original }))
+  const inner = event('s', new Node())
+  for (const { run, capture } of host.heard) if (capture) run(inner)
+  assert.deepEqual([files.length, inner.defaultPrevented], [2, undefined])
+  inside.pop().dispose()
   // Adoption changes the owner before the old page is told.
   host.ownerDocument = new Page()
   host.disconnectedCallback()
