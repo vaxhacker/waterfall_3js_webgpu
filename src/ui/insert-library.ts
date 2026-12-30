@@ -24,6 +24,8 @@ export class InsertLibrary {
   private name = ''
   private message = ''
   private confirm = ''
+  /** The selected preset as it was when the confirmation began. */
+  private asked = ''
   private generation = 0
   private curveRequest = 0
   open = false
@@ -40,6 +42,10 @@ export class InsertLibrary {
     this.release = undefined
     this.open = false
     this.selected = this.name = this.confirm = this.message = ''
+  }
+
+  private version(rows: readonly AppPreset[]) {
+    return JSON.stringify(rows.find(row => row.name === this.selected)?.patch) ?? ''
   }
 
   private reload = () => {
@@ -164,10 +170,17 @@ export class InsertLibrary {
       if (!this.library) return
       if (action !== 'Save' && this.confirm !== action) {
         this.confirm = action
+        this.asked = this.version(this.rows)
         this.message = action + ' “' + this.selected + '”?'
       } else {
         this.confirm = ''
         try {
+          // The storage event of another tab may still be waiting behind this click.
+          if (action !== 'Save' && this.version(this.library.saved()) !== this.asked) {
+            this.message = 'This preset changed. Review it and try again.'
+            this.reload()
+            return
+          }
           if (action === 'Delete') {
             this.library.remove(this.selected)
             this.selected = this.name = ''

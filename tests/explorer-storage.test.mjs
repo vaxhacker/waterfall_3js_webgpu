@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 
+// Donut lives in a package of its own and imports Studio by its public names.
+const studio = JSON.parse(await readFile('src/package.json', 'utf8')).exports
 const { outputFiles } = await build({
+  alias: Object.fromEntries(Object.entries(studio).map(([name, file]) =>
+    ['@waterfallsim/studio' + name.slice(1), process.cwd() + '/src' + file.slice(1)])),
   plugins: [litStyles], write: false, bundle: true, format: 'esm', platform: 'node', target: 'es2022',
   loader: { '.webp': 'dataurl', '.wgsl': 'empty', '.bin': 'empty' },
   banner: { js: 'const matchMedia = () => ({matches: false})' },
@@ -13,6 +18,12 @@ const { outputFiles } = await build({
     export { AppPresetManager } from './src/ui/app-preset-manager'
     export { appLibrary } from './src/ui/app-presets'
     export { findApps } from './src/ui/app-directory'
+    export { InsertLibrary } from './src/ui/insert-library'
+    export { eqFields } from './src/sim/insert-design'
+    export { PresetGallery } from './packages/donut/preset-browser'
+    export { surfaceLibrary, presetKey } from './packages/donut/gallery'
+    export { capture } from './packages/donut/morph'
+    export { opening } from './packages/donut/scene'
     export { ExplorerFolders } from './src/ui/explorer-folders'
     export { pruned, trailTo } from './src/ui/explorer-nodes'
     export { storage } from './src/ui/folder-library'
@@ -246,6 +257,83 @@ test('an app preset confirmation cannot alter a replacement with the same name',
   assert.equal(panel.editing.mode, 'Delete', 'an unrelated save leaves the confirmation intact')
   submit({ preventDefault() {}, currentTarget: { querySelector: () => null } })
   assert.deepEqual(lib.saved().map(row => row.name), ['Another', 'Old copy'])
+})
+
+const pressed = (list, name) => list.find(item => item.values.includes(name)).values.find(value => typeof value === 'function')
+function presetTab(t) {
+  stub(t, 'StorageEvent', class extends Event {})
+  stub(t, 'window', new EventTarget())
+  return disk(t)
+}
+
+test('a mixer strip spares a preset that was replaced behind a confirmation', async t => {
+  const data = presetTab(t)
+  const strip = new m.InsertLibrary('EQ', m.eqFields, () => {})
+  await strip.toggle()
+  const { library } = strip, patch = library.capture(m.defaults).patch
+  const click = mode => {
+    const view = strip.render('Master', m.defaults, () => {})
+    pressed(view.values.find(value => Array.isArray(value) && value.some(item => item.values.includes(mode))), mode)()
+  }
+  const store = audioEqAHz => {
+    const rows = JSON.parse(data.get(library.storageKey))
+    rows[0].data.patch.audioEqAHz = audioEqAHz
+    data.set(library.storageKey, JSON.stringify(rows))
+  }
+  library.save('Mine', { patch })
+  let hz = 45
+  for (const mode of ['Replace', 'Delete']) {
+    strip.selected = strip.name = 'Mine'
+    click(mode)
+    store(++hz)
+    click(mode)
+    assert.match(strip.message, /changed/)
+    assert.deepEqual(library.saved().map(row => [row.name, row.patch.audioEqAHz]), [['Mine', hz]])
+    assert.equal(strip.rows[0].patch.audioEqAHz, hz, 'the list shows what is there now')
+  }
+  click('Replace')
+  click('Replace')
+  assert.equal(library.saved()[0].patch.audioEqAHz, patch.audioEqAHz)
+  click('Delete')
+  click('Delete')
+  assert.equal(library.saved().length, 0)
+  strip.close()
+})
+
+test('Donut spares a preset that was replaced behind a confirmation', t => {
+  presetTab(t)
+  const surfaces = m.surfaceLibrary(), scene = m.opening()
+  const gallery = new m.PresetGallery(() => {}, () => {}, () => {}, surfaces)
+  const begin = mode => {
+    const row = gallery.personal(scene).values.find(Array.isArray).find(item => item.values.includes('Work'))
+    pressed(row.values.find(value => Array.isArray(value) && value.some(item => item.values.includes(mode))), mode)()
+    assert.equal(gallery.editing.mode, mode)
+  }
+  const submit = () => gallery.personal(scene).values.find(value => value?.strings?.[0].startsWith('<form'))
+    .values.find(value => typeof value === 'function')({ preventDefault() {}, currentTarget: { querySelector: () => ({ value: 'New' }) } })
+  surfaces.save('Work', m.capture(scene))
+  gallery.reload()
+  let zoom = 1.5
+  for (const mode of ['Delete', 'Update', 'Rename']) {
+    begin(mode)
+    zoom += .1
+    surfaces.save('Work', m.capture({ ...scene, zoom }), 'Work')
+    submit()
+    assert.match(gallery.message, /changed/)
+    assert.deepEqual(surfaces.list().map(row => [row.name, row.data.zoom]), [['Work', zoom]])
+    assert.equal(gallery.saved[0].data.zoom, zoom)
+  }
+  // The other tab's storage event ends the confirmation as well.
+  begin('Delete')
+  surfaces.save('Other', m.capture(scene))
+  gallery.reload()
+  assert.equal(gallery.editing.mode, 'Delete', 'an unrelated save leaves it alone')
+  surfaces.save('Work', m.capture(scene), 'Work')
+  gallery.reload()
+  assert.equal(gallery.editing, undefined)
+  begin('Rename')
+  submit()
+  assert.deepEqual(surfaces.list().map(row => row.name).sort(), ['New', 'Other'])
 })
 
 test('blank Explorer space and a stale Delete spare a folder that the filter hides', t => {
