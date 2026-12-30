@@ -33,7 +33,22 @@
 		"./generators/bank": "./waterfallmusic/generators/bank.ts",
 		"./generators/types": "./waterfallmusic/generators/types.ts",
 		"./generators/panel": "./waterfallmusic/generators/panel.ts",
-		"./generators/clip": "./waterfallmusic/generators/clip.ts"
+		"./generators/clip": "./waterfallmusic/generators/clip.ts",
+		"./generators/catchwater": "./waterfallmusic/generators/catchwater.ts",
+		"./generators/oxbow": "./waterfallmusic/generators/oxbow.ts",
+		"./generators/foamreader": "./waterfallmusic/generators/foamreader.ts",
+		"./generators/sunbreak": "./waterfallmusic/generators/sunbreak.ts",
+		"./generators/splitcurrent": "./waterfallmusic/generators/splitcurrent.ts",
+		"./generators/forklight": "./waterfallmusic/generators/forklight.ts",
+		"./generators/floodgate": "./waterfallmusic/generators/floodgate.ts",
+		"./generators/springheads": "./waterfallmusic/generators/springheads.ts",
+		"./generators/onedrop": "./waterfallmusic/generators/onedrop.ts",
+		"./generators/patchcreek": "./waterfallmusic/generators/patchcreek.ts",
+		"./generators/lockstep": "./waterfallmusic/generators/lockstep.ts",
+		"./generators/pebblegrid": "./waterfallmusic/generators/pebblegrid.ts",
+		"./generators/negspace": "./waterfallmusic/generators/negspace.ts",
+		"./generators/braided": "./waterfallmusic/generators/braided.ts",
+		"./generators/fishladder": "./waterfallmusic/generators/fishladder.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -76,7 +91,22 @@
 		"waterfallmusic/generators/bank.ts",
 		"waterfallmusic/generators/types.ts",
 		"waterfallmusic/generators/panel.ts",
-		"waterfallmusic/generators/clip.ts"
+		"waterfallmusic/generators/clip.ts",
+		"waterfallmusic/generators/catchwater.ts",
+		"waterfallmusic/generators/oxbow.ts",
+		"waterfallmusic/generators/foamreader.ts",
+		"waterfallmusic/generators/sunbreak.ts",
+		"waterfallmusic/generators/splitcurrent.ts",
+		"waterfallmusic/generators/forklight.ts",
+		"waterfallmusic/generators/floodgate.ts",
+		"waterfallmusic/generators/springheads.ts",
+		"waterfallmusic/generators/onedrop.ts",
+		"waterfallmusic/generators/patchcreek.ts",
+		"waterfallmusic/generators/lockstep.ts",
+		"waterfallmusic/generators/pebblegrid.ts",
+		"waterfallmusic/generators/negspace.ts",
+		"waterfallmusic/generators/braided.ts",
+		"waterfallmusic/generators/fishladder.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

@@ -1,6 +1,37 @@
+import { generator as catchwater } from '@waterfallmusic/sdk/generators/catchwater'
+import { generator as oxbow } from '@waterfallmusic/sdk/generators/oxbow'
+import { generator as foamreader } from '@waterfallmusic/sdk/generators/foamreader'
+import { generator as sunbreak } from '@waterfallmusic/sdk/generators/sunbreak'
+import { generator as splitcurrent } from '@waterfallmusic/sdk/generators/splitcurrent'
+import { generator as forklight } from '@waterfallmusic/sdk/generators/forklight'
+import { generator as floodgate } from '@waterfallmusic/sdk/generators/floodgate'
+import { generator as springheads } from '@waterfallmusic/sdk/generators/springheads'
+import { generator as onedrop } from '@waterfallmusic/sdk/generators/onedrop'
+import { generator as patchcreek } from '@waterfallmusic/sdk/generators/patchcreek'
+import { generator as lockstep } from '@waterfallmusic/sdk/generators/lockstep'
+import { generator as pebblegrid } from '@waterfallmusic/sdk/generators/pebblegrid'
+import { generator as negspace } from '@waterfallmusic/sdk/generators/negspace'
+import { generator as braided } from '@waterfallmusic/sdk/generators/braided'
+import { generator as fishladder } from '@waterfallmusic/sdk/generators/fishladder'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
-export const generators: Record<string, Generator> = {}
+export const generators: Record<string, Generator> = {
+  catchwater,
+  oxbow,
+  foamreader,
+  sunbreak,
+  splitcurrent,
+  forklight,
+  floodgate,
+  springheads,
+  onedrop,
+  patchcreek,
+  lockstep,
+  pebblegrid,
+  negspace,
+  braided,
+  fishladder,
+}
 
 export type GeneratorId = string
 export type GeneratorState = {
