@@ -500,7 +500,6 @@ async function duet(page, mobile) {
 async function musicInstruments(page, mobile) {
   const button = name => page.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.sequence.describe())
-  await button('MIDI Mixer').click()
   const midi=page.locator('midi-channel-mixer')
   await midi.waitFor()
   for(const name of ['Data wheel','Part 16','Increment','Next MIDI channel'])
@@ -520,7 +519,6 @@ async function musicInstruments(page, mobile) {
   if(process.env.SDK_PICTURES)
     await page.screenshot({path:resolve(process.env.SDK_PICTURES,mobile?'hardware-phone.png':'hardware.png')})
   await button('Close MIDI Mixer').click()
-  await button('Close PX-24M').click()
   await button('Apps').click()
   const search=page.getByRole('combobox',{name:'Find an app'})
   await search.fill('px24')
@@ -641,6 +639,7 @@ async function musicInstruments(page, mobile) {
 }
 
 async function checkMusicMapping(page) {
+  await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('px24-studio')
   await face.locator('step-values').first().waitFor()
   assert.equal(await face.locator('step-values:not([dials])').count(), 3)
@@ -943,7 +942,11 @@ async function musicControls(page, mobile) {
   await page.evaluate(() => { Reflect.deleteProperty(navigator, 'getGamepads') })
   await page.waitForFunction(() => window.waterfallMusic.mixer.tracks.every(t => t.live.level === 40))
   await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
-  await page.locator('#audio-0').setInputFiles(clip(0, 256, 96000))
+  await page.evaluate(() => {
+    const buffer = new AudioBuffer({ sampleRate: 48000, length: 96000, numberOfChannels: 1 })
+    buffer.getChannelData(0)[256] = .5
+    window.waterfallMusic.mixer.tracks[0].print('Test take', buffer)
+  })
   await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks[0].loaded)
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.waterfallMusic.mixer.playing && window.waterfallMusic.mixer.position > 0)

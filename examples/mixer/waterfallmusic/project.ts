@@ -1,3 +1,4 @@
+import { SampleLibrary } from '@waterfallmusic/sdk/library'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
@@ -195,7 +196,7 @@ export class MusicProject extends EventTarget {
     () => this.settings.audioSwing,
     () => ({ base: this.settings, chain: this.chain }),
   )
-  readonly sampler = new MidiSampler()
+  readonly sampler = new MidiSampler(new SampleLibrary([]))
   readonly receiver = new Wf33Receiver(this.sequence)
   readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))
   readonly chain: Sidechain = new Sidechain(
@@ -220,7 +221,7 @@ export class MusicProject extends EventTarget {
     this.offsets = { ...offsets }
     this.changed()
   }
-  constructor(readonly clips = createClipDeck()) {
+  constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
     super()
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.

@@ -109,8 +109,7 @@ import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
-import { sphereShapes } from '@waterfallsim/studio/scene/liquid-forms'
-import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
+import { cliffSurfaceSettings, coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
 import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
@@ -245,7 +244,8 @@ const sensorBank = {
   },
   defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
-const afterSphere = settingGroups.indexOf(sphereShapes) + 1
+// Keep the rack after the 1.27 cliff fields when later groups are appended.
+const afterCliffSurface = settingGroups.indexOf(cliffSurfaceSettings) + 1
 const deviceBank = { controls: {}, defaults: { constellation: null } }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
@@ -262,9 +262,9 @@ const storedGroups = [
   machineBank,
   ...settingGroups.slice(afterHorses, afterCoast),
   sensorBank,
-  ...settingGroups.slice(afterCoast, afterSphere),
+  ...settingGroups.slice(afterCoast, afterCliffSurface),
   deviceBank,
-  ...settingGroups.slice(afterSphere),
+  ...settingGroups.slice(afterCliffSurface),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,

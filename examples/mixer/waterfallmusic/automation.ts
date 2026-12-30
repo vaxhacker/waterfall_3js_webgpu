@@ -169,7 +169,6 @@ export function musicCommands(
   launch: (id: string) => unknown,
 ): AppCommand[] {
   const { sequence, sampler } = project
-  const libraryBank = pick(sampler.library.banks.map(b => b.id))
   const padNumber = integer(1, 16, 'Sampler pad, numbered from one.')
   const status = () => {
     const { error: playbackError, ...clock } = transport.describe()
@@ -421,53 +420,13 @@ export function musicCommands(
       },
     ),
     command(
-      'sample_banks',
-      'List sample banks',
-      'List bank IDs, names and counts of verified sounds linked in this desk. Linking requires a local user selection.',
-      {},
-      [],
-      () => sampler.library.describe(),
-      read,
-    ),
-    command(
-      'bank_sounds',
-      'Inspect sample bank',
-      'List slots, instruments, credits, native keys, tuning offsets, choke groups and link state for one sample bank.',
-      { bank: libraryBank },
-      ['bank'],
-      ({ bank }) => sampler.library.sounds(String(bank)),
-      read,
-    ),
-    command(
       'pad_source',
       'Inspect a sampler pad',
-      'Read pad settings and the linked preset. A local recording has no preset. File names and samples stay private.',
+      'Read pad settings. Captured audio stays in the current session.',
       { pad: padNumber },
       ['pad'],
       ({ pad }) => ({ settings: sampler.pad(Number(pad)), preset: sampler.origin(Number(pad)) }),
       read,
-    ),
-    command(
-      'load_bank',
-      'Load all pads',
-      'Replace all sixteen pads from a fully linked bank. Set pads mode from note 36. Keep the input channel. Undo once with sampler_history.',
-      { bank: libraryBank },
-      ['bank'],
-      ({ bank }) => {
-        sampler.loadBank(String(bank))
-        return sampler.routing
-      },
-    ),
-    command(
-      'load_sound',
-      'Load one linked sound',
-      'Copy one linked bank slot to one sampler pad, keeping all other pads and routing intact.',
-      { bank: libraryBank, slot: integer(1, 16), pad: padNumber },
-      ['bank', 'slot', 'pad'],
-      ({ bank, slot, pad }) => {
-        sampler.loadSound(Number(pad), String(bank), Number(slot))
-        return sampler.origin(Number(pad))
-      },
     ),
     command(
       'sampler_bank',

@@ -195,7 +195,7 @@ export class DuetDesktop extends LitElement {
         title: this.hasAttribute('data-music') ? 'Clips' : 'Mixer',
         icon: 'sound',
         description: this.hasAttribute('data-music')
-          ? 'Load and mix two clips'
+          ? 'Preview and mix printed takes'
           : 'Load clips and export a stereo WAV',
         width: 760,
         view: () => html`<slot name="mixer"></slot>`,

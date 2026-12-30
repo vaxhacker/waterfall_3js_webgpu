@@ -124,11 +124,12 @@ export function createWorkstation(
       save((await encode()).blob)
     },
   }
-  const print = () => {
+  const sampleWF33 = () => {
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
+    return receiver.render(project.clips.clipBuffer(1))
   }
+  const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
@@ -199,7 +200,7 @@ export function createWorkstation(
     .readTime=${project.readTime}></instrument-view>`
   }
   desktop.install(
-    samplerApp(project.sampler, sequence),
+    samplerApp(project.sampler, sequence, sampleWF33),
     midiEffectsApp(sequence),
     ...generatorApps(sequence, transport),
     documentsApp(documents),
