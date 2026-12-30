@@ -194,6 +194,7 @@ export interface Workspace {
   ans: number
   script: string
 }
+export const scriptLimit = 8192
 
 export function validateInterval(mode: Mode, interval: Graph['interval']) {
   const [a, b, s] = interval
@@ -225,7 +226,7 @@ export function readWorkspace(data: unknown): Workspace {
     !Number.isFinite(w.cursor) ||
     !range(w.phase, 0, tau) ||
     typeof w.script !== 'string' ||
-    w.script.length > 8192 ||
+    w.script.length > scriptLimit ||
     !Array.isArray(w.points) ||
     w.points.length > 1024 ||
     !w.points.every(p => numbers(p, 2))
