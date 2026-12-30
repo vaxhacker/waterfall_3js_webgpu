@@ -94,21 +94,32 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
   const bass = s.audioAmpBass,
     mid = s.audioAmpMid,
     treble = s.audioAmpTreble
-  const pre = profile
-    ? cascade(
-        rate,
-        family,
-        s.audioAmpValve,
-        s.audioAmpGrid,
-        s.audioAmpCathode / 100,
-        s.audioAmpSag / 100,
-        s.audioAmpCascade / 100,
-      )
-    : originalPreamp()
+  const pre =
+    profile && !s.audioAmpPreamp
+      ? cascade(
+          rate,
+          family,
+          s.audioAmpValve,
+          s.audioAmpGrid,
+          s.audioAmpCathode / 100,
+          s.audioAmpSag / 100,
+          s.audioAmpCascade / 100,
+        )
+      : originalPreamp()
   function originalPreamp() {
     const valve = triode(rate)
     valve.set(1 + s.audioAmpValve, s.audioAmpGrid, s.audioAmpCathode / 100, s.audioAmpSag / 100)
-    return valve
+    if (s.audioAmpPreamp !== 2) return valve
+    // The Studio solver owns the coupling and load of each independent
+    // socket. Cascade sets the drive into V2. Only Stock shares a supply.
+    const second = triode(rate)
+    second.set(
+      s.audioAmpValve2 || 1 + s.audioAmpValve,
+      0.24 * s.audioAmpCascade,
+      s.audioAmpCathode / 100,
+      s.audioAmpSag / 100,
+    )
+    return { tick: (x: number) => second.tick(valve.tick(x)) }
   }
   const tone = profile
     ? vintageTone(rate, family, bass / 100, mid / 100, treble / 100)

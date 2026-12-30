@@ -107,7 +107,9 @@ function response(source, patch) {
   return row
 }
 
-const cabinets = rigOptions.audioCabSpeaker.map((name, audioCabSpeaker) => response(name, { audioCabSpeaker }))
+const cabinets = rigOptions.audioCabSpeaker.map((name, audioCabSpeaker) =>
+  response(name, { audioCabSpeaker }),
+)
 for (const [audioCabCapture, name] of rigOptions.audioCabCapture.entries()) {
   if (audioCabCapture > 0) cabinets.push(response(name, { audioCabCapture }))
 }
@@ -128,7 +130,7 @@ const motion = [-36, -12, -3].map((inputDbFS) => {
 })
 
 // Each preset retains stock Mix, stereo and bypass. One channel pair
-// passes through the entire rack. Preserve identical stereo and watch the
+// passes through the entire rack. Check both ears of the stereo mic layout and watch the
 // final 128 samples after a 150 ms decay.
 function sweep(rate) {
   const [pedal, amp, box] = guitarDevices
@@ -144,9 +146,9 @@ function sweep(rate) {
     const left = input.slice(),
       right = input.slice()
     device.render(program.patch, { left, right, rate })
-    assert.deepEqual(left, right)
+    if (program.name !== 'Field session') assert.deepEqual(left, right)
     assert.ok(peak(left) > 1e-6 && peak(left) < 12, program.name)
-    return left
+    return device.id === 'cabinet' ? [left, right] : left
   }
   let count = 0,
     maximum = 0,
@@ -156,10 +158,11 @@ function sweep(rate) {
     for (const a of amp.presets) {
       const second = processDevice(amp, a, first)
       for (const c of box.presets) {
-        const out = processDevice(box, c, second)
-        maximum = Math.max(maximum, peak(out))
-        tail = Math.max(tail, peak(out.subarray(-128)))
-        assert.ok(peak(out) < 1 && tail < 1e-4, [rate, p.name, a.name, c.name].join(' / '))
+        for (const out of processDevice(box, c, second)) {
+          maximum = Math.max(maximum, peak(out))
+          tail = Math.max(tail, peak(out.subarray(-128)))
+          assert.ok(peak(out) < 1 && tail < 1e-4, [rate, p.name, a.name, c.name].join(' / '))
+        }
         count++
       }
     }

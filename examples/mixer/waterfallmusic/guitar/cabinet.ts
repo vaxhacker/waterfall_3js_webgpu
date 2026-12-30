@@ -1,7 +1,7 @@
+import { fieldCapture, type RigFrame } from '@waterfallmusic/sdk/guitar/design'
 import { captures } from '@waterfallmusic/sdk/guitar/captures'
 import { capturedCabinet } from '@waterfallmusic/sdk/guitar/convolution'
 import { speakerMotion } from '@waterfallmusic/sdk/guitar/cone'
-import type { RigFrame } from '@waterfallmusic/sdk/guitar/design'
 import type { RigFilter } from '@waterfallmusic/sdk/guitar/filter'
 
 // Pair microphones from the same enclosure. The Greenbacks share a
@@ -12,7 +12,12 @@ export function cabinetStage(rate: number, f: RigFilter, patch: RigFrame) {
   const primary = captures[capture]
   const ir = primary ? capturedCabinet(rate, primary) : undefined
   const other =
-    primary && patch.audioCabBlend ? capturedCabinet(rate, captures[companion[capture]!]!) : undefined
+    primary && patch.audioCabBlend
+      ? capturedCabinet(
+          rate,
+          captures[patch.audioCabSecond ? patch.audioCabSecond - 1 : companion[capture]!]!,
+        )
+      : undefined
   const motion = speakerMotion(rate, patch.audioCabSpeaker, patch.audioCabMotion / 100)
   const { smooth, section, db } = f
   const floor = section('high'),
@@ -71,6 +76,8 @@ export function cabinetStage(rate: number, f: RigFilter, patch: RigFrame) {
       b[write] = other?.tick(x) ?? 0
     } else {
       const cone = air.tick(roll.tick(notch.tick(breakUp.tick(body.tick(floor.tick(x))))))
+      // The stereo Field Recorder desk follows the two bare speakers.
+      if (patch.audioCabCapture === fieldCapture) return cone
       direct = first.tick(cone)
       b[write] = second.tick(cone)
     }

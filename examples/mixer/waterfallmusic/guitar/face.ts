@@ -1,9 +1,11 @@
+import '@waterfallmusic/sdk/guitar/placement'
 import { LitElement, html, svg, nothing, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { indexedSelect, selectField } from '@waterfallsim/sdk/controls/select'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import {
+  fieldCapture,
   rigDesign,
   rigFields,
   rigOptions,
@@ -74,12 +76,13 @@ const styles = html`<style>
   .legend span { color: #eedfc6; font: 12px ui-monospace, monospace; }
   header, .row, .pair, .tail, .bank { display: grid; gap: var(--gap); align-items: end; }
   header { grid-template-columns: max-content minmax(0, 1fr); }
-  .row { grid-template-columns: 1fr 1.2fr auto; }
+  .row { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
   .pair { grid-template-columns: 1fr 1fr; }
   .tail { grid-template-columns: 3fr 2fr; }
   h4 { display: flex; align-items: center; gap: 9px; color: var(--light); margin: 0 0 8px; }
   h4::before, h4::after { content: ""; height: 1px; background: currentColor; opacity: .36; flex: 1; }
-  .switches { display: flex; flex-wrap: wrap; gap: 4px; }
+  .models { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); align-items:end; gap:10px; }
+  .models .picker {grid-template-columns:1fr;gap:4px;}
   .picker { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
   select, button {
     width: 100%; min-height: 38px;
@@ -325,6 +328,9 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
   const power = amp ? 'audioAmpBypass' : cab ? 'audioCabBypass' : 'audioPedalBypass'
   const bypassed = read(power) >= 0.5
   const circuit = index('audioAmpCircuit')
+  const field = cab && index('audioCabCapture') === fieldCapture
+  const pair = index('audioAmpPreamp') === 2
+  const stages = pair || (circuit && !index('audioAmpPreamp'))
   const primary = captures[index('audioCabCapture') - 1]
   const programs: Record<string, Patch> = rigPrograms[effect]
   const names = Object.keys(programs)
@@ -357,11 +363,19 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
         ? (primary?.name.split(' · ')[0] ?? item('audioCabSpeaker'))
         : item('audioPedalType')
     const detail = amp
-      ? `${item('audioAmpValve')} · ${circuit ? tube : 'Push-pull'}`
+      ? [
+          item('audioAmpValve'),
+          pair ? (index('audioAmpValve2') ? item('audioAmpValve2') : item('audioAmpValve')) : '',
+          circuit ? tube : 'Push-pull',
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : cab
         ? primary
           ? `${primary.name.split(' · ')[1]} · ${primary.rate / 1000} kHz`
-          : `${item('audioCabPosition')} · ${item('audioCabMic')}`
+          : field
+            ? 'Field Recorder · stereo'
+            : `${item('audioCabPosition')} · ${item('audioCabMic')}`
         : ['Feedback diodes', 'Shunt diodes', 'Biased gate'][index('audioPedalType')]
     return html`<div class="plate">
       <div class="legend"><small>${amp ? 'Valve amplifier' : cab ? (primary ? 'Measured impulse' : 'Speaker cabinet') : 'Drive pedal'}</small>
@@ -384,23 +398,25 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
   }
 
   function picker(k: Choice) {
+    if (k === 'audioAmpPreamp' && !circuit)
+      return html`<label class="picker" title=${advice[k]}>Preamp
+     ${selectField({ label: 'Preamp', hint: advice[k], setting: k }, html`<option value="0" .selected=${!pair}>Studio single</option><option value="2" .selected=${pair}>Studio pair</option>`, value => edit(k)(Number(value)))}</label>`
+    if (k === 'audioCabCapture')
+      return html`<label class="picker" title=${advice[k]}>Mic setup
+     ${selectField(
+       { label: 'Mic setup', hint: advice[k], setting: k },
+       html`
+      <optgroup label="Modeled speaker">
+        <option value=${fieldCapture} .selected=${field}>Field Recorder</option>
+        <option value="0" .selected=${!index(k)}>Studio pair</option>
+      </optgroup>
+      <optgroup label="Measured cabinets">${captures.map((c, i) => html`<option value=${i + 1} .selected=${index(k) === i + 1}>${c.name}</option>`)}</optgroup>`,
+       value => edit(k)(Number(value)),
+     )}</label>`
     const label = controls[k][0]
     return html`<label class="picker" title=${advice[k]}>${label}
       ${indexedSelect({ label, hint: advice[k], setting: k }, rigOptions[k], index(k), edit(k))}
     </label>`
-  }
-
-  function switches(k: Choice) {
-    const motionOnly = k === 'audioCabSpeaker' && primary
-    const tip = motionOnly
-      ? 'Speaker selects the driver for Motion. The captured recording stays the same.'
-      : advice[k]
-    return html`<div class="switches" role="group" data-setting=${k} aria-label=${controls[k][0]} title=${tip}>
-      ${rigOptions[k].map(
-        (name, i) => html`<button type="button" aria-pressed=${i === index(k)}
-        ?disabled=${motionOnly && !read('audioCabMotion')} aria-description=${tip} @click=${() => edit(k)(i)}>${name}</button>`,
-      )}
-    </div>`
   }
 
   function toggle(k: RigKey) {
@@ -452,35 +468,41 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
   function banks() {
     if (amp)
       return html`
-      <div class="row">${picker('audioAmpCircuit')}${switches('audioAmpValve')}${toggle('audioAmpMono')}</div>
-      ${circuit ? switches('audioAmpPower') : switches('audioAmpVoice')}
+      <div class="row">${picker('audioAmpCircuit')}${circuit ? picker('audioAmpPower') : picker('audioAmpVoice')}${toggle('audioAmpMono')}</div>
+      <div class="models">${picker('audioAmpPreamp')}${picker('audioAmpValve')}${pair ? picker('audioAmpValve2') : nothing}</div>
       <div class="pair">
         ${group('Preamp', 'audioAmpGrid', 'audioAmpCathode', 'audioAmpSag', 'audioAmpFollow')}
         ${group('Tone', 'audioAmpBass', 'audioAmpMid', 'audioAmpTreble', 'audioAmpPresence')}
       </div>
       <div class="tail">
-        ${
-          circuit
-            ? group('Stages', 'audioAmpCascade', 'audioAmpMaster', 'audioAmpIron', 'audioAmpLoad')
-            : group('Power amp', 'audioAmpMaster', 'audioAmpLoad')
-        }
+        ${group(
+          'Stages',
+          ...(stages ? ['audioAmpCascade' as const] : []),
+          'audioAmpMaster',
+          ...(circuit ? ['audioAmpIron' as const] : []),
+          'audioAmpLoad',
+        )}
         ${group('Output', 'audioAmpTrim', 'audioAmpMix')}
       </div>`
     if (cab)
       return html`
-      <div class="row">
-        ${picker('audioCabCapture')}
-        ${primary ? html`<p>Second mic · ${captures[companion[index('audioCabCapture') - 1]!]!.name}</p>` : switches('audioCabMic')}
-        ${toggle('audioCabMono')}
-      </div>
-      ${primary ? html`<p>The recording fixes the mic position. Speaker shapes Motion only.</p>` : switches('audioCabPosition')}
-      ${switches('audioCabSpeaker')}
+      <div class="row">${picker('audioCabCapture')}${picker('audioCabSpeaker')}${toggle('audioCabMono')}</div>
+      ${
+        field
+          ? html`<music-mics .speaker=${item('audioCabSpeaker')} .patch=${patch} .change=${change}></music-mics>`
+          : primary
+            ? html`
+       <div class="pair">${picker('audioCabSecond')}
+        <p>Mic B · ${captures[index('audioCabSecond') ? index('audioCabSecond') - 1 : companion[index('audioCabCapture') - 1]!]!.name}. The recordings fix mic placement. Speaker controls Motion only.</p>
+       </div>`
+            : html`<div class="pair">${picker('audioCabMic')}${picker('audioCabPosition')}</div>`
+      }
       <div class="tail">
-        ${group('Cabinet', 'audioCabMotion', 'audioCabRoom', 'audioCabBlend', 'audioCabDelay')}
+        ${field ? group('Cabinet', 'audioCabMotion', 'audioCabRoom') : group('Cabinet', 'audioCabMotion', 'audioCabRoom', 'audioCabBlend', 'audioCabDelay')}
         ${group('Output', 'audioCabTrim', 'audioCabMix')}
       </div>`
     return html`
-      <div class="row">${switches('audioPedalType')}${switches('audioPedalFreq')}${toggle('audioPedalSub')}</div>
+      <div class="models">${picker('audioPedalType')}${picker('audioPedalValve')}${picker('audioPedalFreq')}${toggle('audioPedalSub')}</div>
       ${group('Input', 'audioPedalGain', 'audioPedalFocus', 'audioPedalWidth', 'audioPedalDynamics')}
       <div class="tail">
         ${group('Tone', 'audioPedalBass', 'audioPedalMid', 'audioPedalTreble')}
@@ -489,7 +511,7 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
   }
 
   return html`<div class="music-guitar">${styles}
-    <section class=${'chassis ' + effect} aria-label=${effect}>${header}${plate()}${banks()}</section>
+    <section class=${'chassis ' + effect} aria-label=${effect}>${header}${field ? nothing : plate()}${banks()}</section>
   </div>`
 }
 

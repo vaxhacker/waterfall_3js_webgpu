@@ -45,6 +45,8 @@
 		"./guitar/power": "./waterfallmusic/guitar/power.ts",
 		"./guitar/preamp": "./waterfallmusic/guitar/preamp.ts",
 		"./guitar/face": "./waterfallmusic/guitar/face.ts",
+		"./guitar/mics": "./waterfallmusic/guitar/mics.ts",
+		"./guitar/placement": "./waterfallmusic/guitar/placement.ts",
 		"./guitar/devices": "./waterfallmusic/guitar/devices.ts"
 	},
 	"peerDependencies": {
@@ -101,6 +103,8 @@
 		"waterfallmusic/guitar/preamp.ts",
 		"waterfallmusic/guitar/face.ts",
 		"waterfallmusic/guitar/devices.ts",
+		"waterfallmusic/guitar/mics.ts",
+		"waterfallmusic/guitar/placement.ts",
 		"waterfallmusic/guitar/CAPTURES.md"
 	],
 	"peerDependenciesMeta": {

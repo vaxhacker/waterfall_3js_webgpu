@@ -1,9 +1,18 @@
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { micDesk } from '@waterfallmusic/sdk/guitar/mics'
 import { baseHalfBand, halfBand, upperHalfBand } from '@waterfallsim/studio/scene/half-band'
 import { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
 import { ampStage } from '@waterfallmusic/sdk/guitar/amp'
 import { diodeTable, pedalStage } from '@waterfallmusic/sdk/guitar/pedal'
 import { cabinetStage } from '@waterfallmusic/sdk/guitar/cabinet'
-import { rigDesign, rigFields, isRig, type RigFrame, type RigEffect } from '@waterfallmusic/sdk/guitar/design'
+import {
+  fieldCapture,
+  rigDesign,
+  rigFields,
+  isRig,
+  type RigFrame,
+  type RigEffect,
+} from '@waterfallmusic/sdk/guitar/design'
 
 export type StereoFrame = { rate: number; left: Float32Array; right: Float32Array }
 
@@ -36,13 +45,17 @@ export function createProcessor(effect: RigEffect, patch: Record<string, number>
   const f = rigFilter(hz)
   const gain = f.db(cab ? s.audioCabTrim : pedal ? s.audioPedalTrim : s.audioAmpTrim)
   const wet = blend / 100
+  const desk = !bypass && cab && s.audioCabCapture === fieldCapture ? micDesk(rate, s) : undefined
   const lut = !bypass && pedal ? diodeTable(hz) : undefined
   function stage() {
     if (cab) return cabinetStage(hz, f, s)
     if (!pedal) return ampStage(hz, f, s)
     const circuit = pedalStage(hz, f, lut!)
     circuit.update(s)
-    return circuit
+    if (!s.audioPedalValve) return circuit
+    const input = triode(hz)
+    input.set(s.audioPedalValve, 12, 1, 0.6)
+    return { tick: (x: number) => circuit.tick(input.tick(x)) }
   }
   const capacity = 128
   function channel(shared?: { tick: (x: number) => number }) {
@@ -84,8 +97,9 @@ export function createProcessor(effect: RigEffect, patch: Record<string, number>
           y = right.work[j]!
         const l = left.tick(mono ? 0.5 * (x + y) : x)
         const r = mono ? l : right.tick(y)
-        left.work[j] = x + wet * (gain * l - x)
-        right.work[j] = y + wet * (gain * r - y)
+        if (desk) desk.tick(l, r)
+        left.work[j] = x + wet * (gain * (desk ? desk.left : l) - x)
+        right.work[j] = y + wet * (gain * (desk ? desk.right : r) - y)
       }
       left.down(a, at, n)
       right.down(b, at, n)

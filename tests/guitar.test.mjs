@@ -65,7 +65,7 @@ test('Music programs survive numeric patch recall and every effect accepts a dry
       assert.deepEqual(play(JSON.parse(JSON.stringify(patch))), one)
     }
   }
-  assert.equal(seen.size, 45)
+  assert.equal(seen.size, 146)
   assert.throws(() => make('Amp', { audioAmpPower: 1.1 }), RangeError)
   assert.throws(() => make('Cabinet', { audioCabCapture: -1 }), RangeError)
   assert.throws(() => make('Pedal', { audioPedalGain: NaN }), RangeError)
@@ -105,9 +105,27 @@ for (const effect of m.guitarRig) {
     const input = tone(1270, 1203, 1.7)
     for (const rate of [32000, 44100, 48000, 96000]) {
       for (const patch of [...frames, ...Object.values(m.rigPrograms[effect])]) {
-        const dsp = make(effect, { ...patch, [`${prefix}Bypass`]: 0, [`${prefix}Mix`]: 100 }, rate)
-        const [a] = render(dsp, input)
-        assert.ok(peak(a) < 100 && peak(a) > 0, `${effect} at ${rate}`)
+        const active =
+          patch.audioCabCapture === m.fieldCapture && patch.audioCabMic8Mute
+            ? {
+                audioCabMic8Mute: 0,
+                audioCabMic8Model: 5,
+                audioCabMic8Level: 0,
+              }
+            : {}
+        const dsp = make(
+          effect,
+          {
+            ...patch,
+            ...active,
+            [`${prefix}Bypass`]: 0,
+            [`${prefix}Mix`]: 100,
+          },
+          rate,
+        )
+        const [a, b] = render(dsp, input)
+        const top = Math.max(peak(a), peak(b))
+        assert.ok(top < 100 && top > 0, `${effect} at ${rate}`)
       }
       const tail = new Float32Array(rate / 2)
       const dsp = make(effect, {}, rate)
@@ -258,7 +276,21 @@ test('each Music control changes an active path over a repeatable 8192-frame ren
       return stereo.left
     }
     for (const { key, min, max } of d.dials) {
+      const stand = key.match(/^audioCabMic([1-8])/)
       const reference = {
+        ...(stand
+          ? {
+              audioCabCapture: m.fieldCapture,
+              audioCabSolo: key.endsWith('Mute') ? 0 : +stand[1],
+              [stand[0] + 'Model']: 5,
+              [stand[0] + 'Pan']: 0,
+              [stand[0] + 'Width']: 60,
+              [stand[0] + 'Aim']: 10,
+            }
+          : {}),
+        ...(key === 'audioCabSecond' ? { audioCabCapture: 1 } : {}),
+        ...(key === 'audioCabSolo' ? { audioCabCapture: m.fieldCapture, audioCabMic8Model: 1 } : {}),
+        audioAmpPreamp: key === 'audioAmpValve2' ? 2 : 0,
         audioCabBlend: 43,
         audioCabDelay: 0.54,
         audioPedalGain: 21,
@@ -268,12 +300,94 @@ test('each Music control changes an active path over a repeatable 8192-frame ren
         audioAmpGrid: 10,
         audioAmpMaster: 4,
       }
-      const lo = check({ ...reference, [key]: min })
+      // Both ends of the aim control point straight back.
+      const start = key.endsWith('Aim') ? 0 : min
+      const lo = check({ ...reference, [key]: start })
       const hi = check({ ...reference, [key]: max })
-      assert.deepEqual(lo, check({ ...reference, [key]: min }), key)
+      assert.deepEqual(lo, check({ ...reference, [key]: start }), key)
       assert.ok(delta(lo, hi) > 1e-6, key)
       count.push(key)
     }
   }
-  assert.equal(count.length, 45)
+  assert.equal(count.length, 146)
+})
+
+test('each capsule on every stand matches Field Recorder before room and limiting', async () => {
+  const { micDesk, fieldFrame, fieldMics, micKey, stands, capsules, fieldRoomSource } = await guitarSource(`
+    export {micDesk} from '@waterfallmusic/sdk/guitar/mics'
+    export {fieldFrame,fieldMics,micKey,stands,capsules} from '@waterfallsim/studio/scene/field-mic-design'
+    export {fieldRoomSource} from '@waterfallsim/studio/audio/field/room-processor'`)
+  let Processor
+  class Worklet {
+    constructor() {
+      this.port = { postMessage() {} }
+    }
+  }
+  // This is the recorder's unmodified AudioWorklet, registered just as in field-room.test.
+  new Function('sampleRate', 'AudioWorkletProcessor', 'registerProcessor', fieldRoomSource())(
+    48000,
+    Worklet,
+    (_, type) => {
+      Processor = type
+    },
+  )
+  const a = tone(207, 512, 0.13),
+    b = tone(1671, 512, 0.06)
+  for (const n of stands)
+    for (let id = 1; id < capsules.length; id++) {
+      const mix = {
+        ...fieldMics.defaults,
+        audioFieldMic1Model: 0,
+        audioFieldRigEnable: 1,
+        audioFieldRigWet: 0,
+        [micKey(n, 'Model')]: id,
+        [micKey(n, 'Aim')]: n * 10 - 35,
+        [micKey(n, 'Across')]: n * 11,
+        [micKey(n, 'Tilt')]: -17,
+        [micKey(n, 'Level')]: -4,
+        [micKey(n, 'Pan')]: -20,
+      }
+      const dsp = micDesk(48000, { ...m.deskPatch(mix), audioCabRoom: 0 })
+      const reference = new Processor({ processorOptions: fieldFrame(mix) })
+      const stereo = [new Float32Array(a.length), new Float32Array(a.length)]
+      reference.process([[a, b], []], [stereo])
+      let error = 0
+      for (let i = 0; i < a.length; i++) {
+        dsp.tick(a[i], b[i])
+        error = Math.max(error, Math.abs(stereo[0][i] - dsp.left), Math.abs(stereo[1][i] - dsp.right))
+      }
+      assert.ok(error < 1e-7, `${n} / ${capsules[id].name} / ${error}`)
+    }
+})
+
+test('the eight-stand layout keeps its sound across blocks, with mute, solo and JSON recall', async () => {
+  const { arrange } = await guitarSource(
+    "export {arrange} from '@waterfallsim/studio/scene/field-mic-design'",
+  )
+  const input = tone(330, 4096)
+  const patch = { ...m.deskPatch(arrange(5)), audioCabCapture: m.fieldCapture }
+  const whole = render(make('Cabinet', patch), input)
+  const dsp = make('Cabinet', JSON.parse(JSON.stringify(patch)))
+  const split = [input.slice(), input.slice()]
+  for (let i = 0; i < input.length; i += 117) dsp.process(...split.map((ch) => ch.subarray(i, i + 117)))
+  assert.deepEqual(split, whole)
+  const muted = { ...patch }
+  for (let n = 1; n <= 8; n++) muted[m.standKey(n, 'Mute')] = 1
+  assert.equal(peak(render(make('Cabinet', muted), input)[0]), 0)
+  const solo = render(make('Cabinet', { ...muted, audioCabSolo: 8 }), input)
+  assert.ok(peak(solo[0]) > 0)
+  assert.deepEqual(solo, render(make('Cabinet', { ...patch, audioCabSolo: 8 }), input))
+  assert.notDeepEqual(solo, whole)
+})
+
+test('a Studio socket matches the original preamp and V2 is active only in a Studio pair', () => {
+  const signal = tone(84, 3072, 0.3)
+  const run = (p) => render(make('Amp', p), signal)[0]
+  assert.deepEqual(run({}), run({ audioAmpPreamp: 1 }))
+  for (const audioAmpCircuit of [0, 1, 2, 3, 4]) {
+    const patch = { audioAmpCircuit, audioAmpPreamp: 2 }
+    assert.deepEqual(run(patch), run({ ...patch, audioAmpValve2: 1 }))
+    assert.ok(delta(run(patch), run({ ...patch, audioAmpValve2: 2 })) > 1e-6)
+    assert.deepEqual(run({ audioAmpCircuit }), run({ audioAmpCircuit, audioAmpValve2: 2 }))
+  }
 })

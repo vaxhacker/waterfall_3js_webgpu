@@ -1,15 +1,35 @@
+import {
+  arrange,
+  capsules,
+  fieldMics,
+  micKey,
+  parts,
+  stands,
+  type FieldMix,
+  type Stand,
+  type Part,
+} from '@waterfallsim/studio/scene/field-mic-design'
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
-import { valveBias, valveSag } from '@waterfallsim/studio/scene/valve-design'
+import { valveBias, valveSag, valveModels } from '@waterfallsim/studio/scene/valve-design'
 
 import { captures } from '@waterfallmusic/sdk/guitar/captures'
 
+export const fieldCapture = captures.length + 1
+export const cabinetRails = ['Room', 'Middle', 'Close'] as const
+export const capsuleNames = capsules.map(m => m.name)
+const valves = valveModels.slice(1)
 export const rigOptions = {
+  audioPedalValve: ['Off', ...valves],
+  audioAmpPreamp: ['Stock', 'Studio single', 'Studio pair'],
+  audioAmpValve2: ['Match V1', ...valves],
+  audioCabSecond: ['Companion', ...captures.map(c => c.name)],
+  audioCabSolo: ['All stands', ...stands.map(n => 'Mic ' + n)],
   audioPedalType: ['Overdrive', 'Distortion', 'Fuzz'],
   audioPedalFreq: ['500 Hz', '1 kHz', '2 kHz'],
-  audioAmpValve: ['12AX7', '12AU7'],
+  audioAmpValve: valves,
   audioAmpCircuit: ['Original', 'US narrow', 'US black', 'Top boost', 'British lead'],
   audioAmpPower: ['Stock', '6V6', '6L6', 'EL84', 'EL34'],
-  audioCabCapture: ['Synthetic', ...captures.map(c => c.name)],
+  audioCabCapture: ['Studio pair', ...captures.map(c => c.name), 'Field Recorder'],
   audioAmpVoice: ['Clean', 'Edge', 'Bass'],
   audioCabSpeaker: ['Open 1×10', 'Studio 1×12', 'Twin 2×12', 'Stack 4×12', 'Bass 4×10'],
   audioCabMic: ['Dynamic', 'Condenser'],
@@ -53,6 +73,15 @@ const trim = [
   'Match the processed level without changing the amount of distortion.',
 ] as const
 const pedal = {
+  audioPedalValve: [
+    0,
+    'Input tube',
+    0,
+    2,
+    1,
+    '',
+    'Drive the pedal through a Studio triode at 12 dB or leave the input clean.',
+  ],
   audioPedalType: [
     0,
     'Circuit',
@@ -124,6 +153,16 @@ const pedal = {
   audioPedalBypass: bypass,
 } as const
 const amp = {
+  audioAmpPreamp: [
+    0,
+    'Preamp',
+    0,
+    2,
+    1,
+    '',
+    'Stock keeps the circuit preamp. Studio runs one or two independent Studio triodes before the tone stack.',
+  ],
+  audioAmpValve2: [0, 'V2', 0, 2, 1, '', 'Choose the second Studio triode or follow the first socket.'],
   audioAmpCircuit: [
     0,
     'Circuit',
@@ -169,7 +208,7 @@ const amp = {
     '',
     'Change the input coupling, output headroom and speaker resonance.',
   ],
-  audioAmpValve: [0, 'Valve', 0, 1, 1, '', 'Use a high-gain 12AX7 or a higher-headroom 12AU7 preamplifier.'],
+  audioAmpValve: [0, 'V1', 0, 1, 1, '', 'Use a high-gain 12AX7 or a higher-headroom 12AU7 preamplifier.'],
   audioAmpGrid: [9, 'Gain', 0, 36, 0.1, 'dB', 'Push the grid of the common-cathode input stage.'],
   audioAmpCathode: valveBias,
   audioAmpSag: valveSag,
@@ -217,15 +256,64 @@ const amp = {
   audioAmpMix: mix,
   audioAmpBypass: bypass,
 } as const
+// Keep the Field Recorder's mic ranges and rail geometry. The stand values
+// live in each Cabinet patch, independently of the recorder or any scene.
+export const standKey = (n: Stand, part: Part) => `audioCabMic${n}${part}` as const
+type StandKey = ReturnType<typeof standKey>
+const initial = arrange(2)
+const standDials = {} as Record<StandKey, readonly [number, string, number, number, number, string, string]>
+for (const n of stands)
+  for (const part of parts) {
+    const k = micKey(n, part)
+    standDials[standKey(n, part)] = [initial[k], ...fieldMics.controls[k], fieldMics.advice[k]]
+  }
+export function deskMix(patch: Record<string, number>): FieldMix {
+  const mix = { ...initial, audioFieldRigListen: patch.audioCabSolo ?? 0 }
+  for (const n of stands)
+    for (const part of parts) {
+      const k = micKey(n, part)
+      mix[k] = patch[standKey(n, part)] ?? initial[k]
+    }
+  return mix
+}
+export function deskPatch(mix: Partial<FieldMix>) {
+  const edit: Record<string, number> = {}
+  for (const n of stands)
+    for (const part of parts) {
+      const value = mix[micKey(n, part)]
+      if (value !== undefined) edit[standKey(n, part)] = value
+    }
+  if (mix.audioFieldRigListen !== undefined) edit.audioCabSolo = mix.audioFieldRigListen
+  return edit
+}
 const cabinet = {
-  audioCabCapture: [
+  ...standDials,
+  audioCabSolo: [
     0,
-    'Capture',
+    'Listen',
+    0,
+    stands.length,
+    1,
+    '',
+    'Solo one installed microphone or hear all unmuted stands.',
+  ],
+  audioCabSecond: [
+    0,
+    'Mic B',
     0,
     captures.length,
     1,
     '',
-    'Use a recorded speaker and mic response in place of the synthetic cabinet and microphone filters.',
+    'Use the companion mic or blend in a separate recorded speaker and mic.',
+  ],
+  audioCabCapture: [
+    0,
+    'Mic setup',
+    0,
+    fieldCapture,
+    1,
+    '',
+    'Choose Field Recorder to place up to eight mics, a fixed studio pair or a measured speaker and microphone.',
   ],
   audioCabMotion: [
     0,
@@ -404,6 +492,14 @@ export const rigPrograms = {
   },
   Cabinet: {
     'Studio twelve': box,
+    'Field session': {
+      ...box,
+      audioCabCapture: fieldCapture,
+      audioCabSpeaker: 2,
+      audioCabMotion: 52,
+      audioCabRoom: 16,
+      audioCabTrim: -9,
+    },
     'Close thirty': { ...box, audioCabCapture: 1, audioCabSpeaker: 3, audioCabMotion: 55, audioCabRoom: 0 },
     'Heavy cone': { ...box, audioCabCapture: 2, audioCabSpeaker: 3, audioCabMotion: 80, audioCabRoom: 9 },
     'Side address': { ...box, audioCabCapture: 3, audioCabSpeaker: 3, audioCabMotion: 48, audioCabRoom: 16 },

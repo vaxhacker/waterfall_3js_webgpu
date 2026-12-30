@@ -1,5 +1,13 @@
 import type { html } from 'lit'
-import { guitarRig, rigFields, rigDials, rigOptions, rigPrograms } from '@waterfallmusic/sdk/guitar/design'
+import {
+  cabinetRails,
+  capsuleNames,
+  guitarRig,
+  rigFields,
+  rigDials,
+  rigOptions,
+  rigPrograms,
+} from '@waterfallmusic/sdk/guitar/design'
 import { renderEffect, type StereoFrame } from '@waterfallmusic/sdk/guitar/kernel'
 
 type Patch = Record<string, number>
@@ -21,7 +29,7 @@ const identity = {
     id: 'cabinet',
     accent: '#ffda91',
     surface: '#473625',
-    help: 'Choose a measured cabinet and microphone or a synthetic speaker. Motion adds cone travel, breakup and heating.',
+    help: 'Place up to eight Field Recorder mics on a modeled speaker, use a studio pair or blend two measured cabinets.',
   },
 } as const
 
@@ -33,7 +41,11 @@ export const guitarDevices = guitarRig.map(title => ({
   kind: 'effect' as const,
   dials: rigFields[title].map(key => {
     const [value, label, min, max, step, unit] = rigDials[key]
-    const choices = rigOptions[key as keyof typeof rigOptions]
+    const choices = key.endsWith('Model')
+      ? capsuleNames
+      : key.endsWith('Rail')
+        ? cabinetRails
+        : rigOptions[key as keyof typeof rigOptions]
     return {
       key,
       value,

@@ -323,16 +323,20 @@ if (process.argv.includes('--check')) {
     await button('Copy → B').click()
     await button('B').click()
     assert.equal(+(await tone.inputValue()), before - 1)
-    await button('EL34').click()
-    assert.equal(await button('EL34').getAttribute('aria-pressed'), 'true')
+    await select('Power tubes').selectOption({ label: 'EL34' })
+    assert.equal(await select('Power tubes').inputValue(), '4')
+    await select('Preamp').selectOption({ label: 'Studio pair' })
+    await select('V2').selectOption({ label: '12AU7' })
+    await shot('studio-pair')
     await button('A').click()
-    assert.equal(await button('Stock').getAttribute('aria-pressed'), 'true')
+    assert.equal(await select('Power tubes').inputValue(), '0')
+    assert.equal(await select('Preamp').inputValue(), '0')
     await page.reload()
     for (const id of ['Pedal', 'Amp', 'Cabinet']) {
       await device(id)
       const pick = select(id + ' preset')
       const options = await pick.locator('option:not([disabled])').allTextContents()
-      assert.equal(options.length, { Pedal: 4, Amp: 8, Cabinet: 10 }[id])
+      assert.equal(options.length, { Pedal: 4, Amp: 8, Cabinet: 11 }[id])
       for (const option of options) {
         await program(id, option)
         assert.equal(await pick.inputValue(), option)
@@ -350,6 +354,60 @@ if (process.argv.includes('--check')) {
       }
       await page.setViewportSize({ width: 1050, height: 960 })
     }
+    await select('Mic setup').selectOption({ label: 'Field Recorder' })
+    for (const [label, name, count] of [
+      ['Across the gorge', 'field-gorge', 1],
+      ['Full circle', 'field-circle', 1],
+      ['Under stone', 'field-stone', 2],
+      ['Warsaw garden', 'field-garden', 4],
+    ]) {
+      await select('Mic layout').selectOption({ label })
+      await ui.locator('.pin').nth(count - 1).waitFor()
+      assert.equal(await ui.locator('.pin').count(), count)
+      await shot(name)
+    }
+    await select('Mic layout').selectOption({ label: 'Eight stands' })
+    assert.equal(await ui.locator('.pin').count(), 8)
+    await shot('field-eight')
+    await button('Edit stand 8').click()
+    const capsule = select('Capsule')
+    assert.equal(await capsule.locator('option').count(), 14)
+    for (let i = 0; i <= 13; i++) {
+      await capsule.selectOption(String(i))
+      assert.equal(await capsule.inputValue(), String(i))
+    }
+    await select('Listen').selectOption('8')
+    await shot('field-dish')
+    await select('Mic layout').selectOption({ label: 'Close ribbon' })
+    assert.equal(await select('Listen').inputValue(), '0')
+    const pin = ui.locator('.pin')
+    const across = ui.getByRole('slider', {
+      name: 'Mic 1 Across',
+      exact: true,
+    })
+    const start = Number(await across.inputValue())
+    await pin.press('ArrowRight')
+    assert.equal(Number(await across.inputValue()), start + 1)
+    const bounds = await pin.boundingBox()
+    await page.mouse.move(bounds.x + 20, bounds.y + 40)
+    await page.mouse.down()
+    await page.mouse.move(bounds.x + 90, bounds.y + 120, { steps: 5 })
+    await page.mouse.up()
+    assert.ok(Number(await across.inputValue()) > start + 4)
+    await shot('field-ribbon')
+    for (const width of [750, 520, 390, 320]) {
+      await page.setViewportSize({ width, height: 860 })
+      await shot('field-' + width, width === 390)
+      const wide = await ui
+        .locator('music-mics')
+        .evaluate((el) =>
+          [...el.shadowRoot.querySelectorAll('.top,.stands,.selectors,.faders,label,button:not(.pin)')]
+            .filter((x) => x.scrollWidth > x.clientWidth + 1)
+            .map((x) => x.className + ' ' + x.scrollWidth + '/' + x.clientWidth),
+        )
+      if (wide.length) overflows.push({ width, wide })
+    }
+    await page.setViewportSize({ width: 1050, height: 960 })
     await button('▶ Play rack').click()
     await page.locator('output').filter({ hasText: 'Rack A · 110 Hz' }).waitFor({ timeout: 30000 })
     console.log(await page.locator('output').textContent())
@@ -359,7 +417,7 @@ if (process.argv.includes('--check')) {
     assert.deepEqual(errors, [])
     assert.deepEqual(overflows, [])
     console.log(
-      '22 programs, rotary keyboard, power, A/B isolation, stereo playback controls and responsive layout passed.',
+      '23 programs, field mic placement, 13 capsules, 8 stands, studio preamp, rotary keyboard, power, A/B isolation, stereo playback controls and responsive layout passed.',
     )
   } finally {
     await browser.close()
