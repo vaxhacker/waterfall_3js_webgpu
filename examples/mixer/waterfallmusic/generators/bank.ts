@@ -5,6 +5,7 @@ import { generator as sunbreak } from '@waterfallmusic/sdk/generators/sunbreak'
 import { generator as splitcurrent } from '@waterfallmusic/sdk/generators/splitcurrent'
 import { generator as forklight } from '@waterfallmusic/sdk/generators/forklight'
 import { generator as floodgate } from '@waterfallmusic/sdk/generators/floodgate'
+import { generator as springheads } from '@waterfallmusic/sdk/generators/springheads'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {
@@ -15,6 +16,7 @@ export const generators: Record<string, Generator> = {
   splitcurrent,
   forklight,
   floodgate,
+  springheads,
 }
 
 export type GeneratorId = string
