@@ -55,6 +55,7 @@ export class MidiInputs {
     this.monitors.add(listener)
     return () => this.monitors.delete(listener)
   }
+  private nextSample = 0
   private held = new Set<string>()
   private observed = new Set<string>()
   /** Discovery includes user-operated messages, without recording values or timing. */
@@ -63,7 +64,7 @@ export class MidiInputs {
   requesting = false
   status = 'MIDI inputs off'
   get connected() { return !!this.access }
-  get waiting() { return this.pending.length > 0 }
+  get waiting() { return this.nextSample < this.pending.length }
   constructor(private readonly release: (id: string) => void, private readonly save: () => void) {}
   /** This registry belongs only in local profile storage. Public snapshots omit port IDs. */
   serialize() { return this.slots.map(slot => ({ ...slot })) }
@@ -157,8 +158,12 @@ export class MidiInputs {
    * before a command can fire. A command may synchronously cancel the queue. */
   drain(apply: (sample: ControlSample) => void) {
     const pending = this.pending
-    for (const sample of pending) {
-      if (this.pending !== pending) break
+    while (this.pending === pending) {
+      // A binding can disable a port synchronously. Consume this event before
+      // the callback so filtering the queue cannot replay another port.
+      const sample = pending[this.nextSample]
+      if (!sample) break
+      this.nextSample++
       const {source,level} = sample
       if (source.endsWith(':cc123') || source.endsWith(':cc120')) {
         const prefix = source.slice(0,-5)
@@ -172,12 +177,16 @@ export class MidiInputs {
       else this.held.delete(source)
       apply(sample)
     }
-    if (pending === this.pending) this.pending = []
+    if (pending === this.pending) {
+      this.pending = []
+      this.nextSample = 0
+    }
   }
   private releasePort(port: number) {
     for (const listener of this.monitors) listener(undefined, port)
     const prefix = 'midi:' + port + ':'
-    this.pending = this.pending.filter(sample => !sample.source.startsWith(prefix))
+    this.pending = this.pending.filter((sample, i) => i >= this.nextSample && !sample.source.startsWith(prefix))
+    this.nextSample = 0
     for (const id of this.held) if (id.startsWith(prefix)) {
       this.held.delete(id)
       this.release(id)
@@ -186,6 +195,7 @@ export class MidiInputs {
   clear() {
     for (const listener of this.monitors) listener(undefined, 0)
     this.pending = []
+    this.nextSample = 0
     for (const id of this.held) this.release(id)
     this.held.clear()
   }

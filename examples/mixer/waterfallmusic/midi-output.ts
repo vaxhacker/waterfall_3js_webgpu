@@ -230,6 +230,7 @@ export class MidiQueue {
 export class MidiOutput extends EventTarget {
   private access?: MIDIAccess
   private port?: MIDIOutput
+  private opening: MIDIOutput | undefined
   private channels = new Set<number>()
   private queue?: MidiQueue
   private generation = 0
@@ -295,17 +296,20 @@ export class MidiOutput extends EventTarget {
     const ticket = ++this.generation
     this.release()
     this.problem = ''
+    this.opening = port
     this.busy = !!port
     this.changed()
     if (!port) return
     try {
       await port.open()
+      // An older request must not close the device a newer one is opening or using.
+      if (ticket !== this.generation && (this.opening === port || this.port === port)) return
       if (
         ticket !== this.generation ||
         port.state !== 'connected' ||
         this.access?.outputs.get(port.id) !== port
       ) {
-        if (this.port !== port) void port.close().catch(() => {})
+        void port.close().catch(() => {})
         if (ticket === this.generation) this.problem = 'MIDI output disconnected.'
         return
       }
@@ -314,6 +318,7 @@ export class MidiOutput extends EventTarget {
       if (ticket === this.generation) this.problem = 'Could not open MIDI output.'
     } finally {
       if (ticket === this.generation) {
+        this.opening = undefined
         this.busy = false
         this.changed()
       }
@@ -372,6 +377,7 @@ export class MidiOutput extends EventTarget {
   }
   disconnect() {
     this.generation++
+    this.opening = undefined
     this.access?.removeEventListener('statechange', this.sync)
     delete this.access
     this.release()
