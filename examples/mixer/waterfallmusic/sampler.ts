@@ -1,4 +1,5 @@
 import { css, html, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -114,6 +115,14 @@ export class MidiSampler extends EventTarget {
 
   constructor(readonly library = new SampleLibrary(legoweltBanks)) {
     super()
+  }
+
+  /** A song swap keeps the desk's pads, undo history and verified sounds. */
+  cancelPendingLoads() {
+    // A new link supersedes in-flight imports synchronously. An empty batch
+    // advances the library generation without clearing any completed links.
+    void this.library.link([])
+    this.dispatchEvent(new Event('cancel-loads'))
   }
 
   /** Changing banks keeps the current MIDI channel, the score and the mixer intact. */
@@ -425,6 +434,7 @@ export class SamplerPanel extends SequencePanel {
   declare sampler: MidiSampler
   private selected = 1
   private request = 0
+  private shelfKey = 0
   private message = ''
   private dragging?: { id: number; edge: keyof Trim; frames: number; trim: Trim }
   private dialing = false
@@ -451,8 +461,14 @@ export class SamplerPanel extends SequencePanel {
     this.cancelTrim()
     this.requestUpdate()
   }
+  private cancelLoads = () => {
+    // Disconnect the old shelf so it aborts its picker and drops pending status.
+    this.shelfKey++
+    this.refreshBank()
+  }
   override connectedCallback() {
     super.connectedCallback()
+    this.sampler?.addEventListener('cancel-loads', this.cancelLoads)
     this.sampler?.addEventListener('change', this.refreshBank)
     this.sampler?.addEventListener('audition', this.showAudition)
   }
@@ -460,15 +476,18 @@ export class SamplerPanel extends SequencePanel {
     super.willUpdate(changed)
     if (changed.has('sampler')) {
       const old = changed.get('sampler')
+      old?.removeEventListener('cancel-loads', this.cancelLoads)
       old?.removeEventListener('change', this.refreshBank)
       old?.removeEventListener('audition', this.showAudition)
       old?.stopAudition()
+      this.sampler.addEventListener('cancel-loads', this.cancelLoads)
       this.sampler.addEventListener('audition', this.showAudition)
       this.sampler.addEventListener('change', this.refreshBank)
       this.refreshBank()
     }
   }
   override disconnectedCallback() {
+    this.sampler?.removeEventListener('cancel-loads', this.cancelLoads)
     this.sampler?.removeEventListener('change', this.refreshBank)
     this.sampler?.removeEventListener('audition', this.showAudition)
     this.sampler?.stopAudition()
@@ -494,7 +513,7 @@ export class SamplerPanel extends SequencePanel {
     this.requestUpdate()
     try {
       const buffer = await decodeSample(file)
-      // A later choice, edit, undo or closing this window supersedes a pending decode.
+      // A later choice, edit, undo, song swap or window close supersedes a pending decode.
       if (request === this.request) this.sampler.loadBuffer(pad, buffer)
     } catch (error) {
       if (request !== this.request) return
@@ -671,7 +690,7 @@ export class SamplerPanel extends SequencePanel {
           <button ?disabled=${!bank.canRedo} @click=${() => bank.redo()}>Redo</button>
         </div>
       </div>
-      <sample-shelf .library=${bank.library} .pad=${pad} .onBank=${this.loadPreset} .onSound=${this.loadSound}></sample-shelf>
+      ${keyed(this.shelfKey, html`<sample-shelf .library=${bank.library} .pad=${pad} .onBank=${this.loadPreset} .onSound=${this.loadSound}></sample-shelf>`)}
       <div role="status">${this.message}</div>
       <div class="deck">
         <section>${this.pads()}<footer>● Loaded · ○ Empty · × Hits per cycle</footer></section>

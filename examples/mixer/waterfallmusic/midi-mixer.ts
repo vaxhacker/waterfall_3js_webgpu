@@ -1,9 +1,11 @@
+import { localWavesAvailable } from '@waterfallmusic/sdk/devices/one-assets'
+import { insertWave } from '@waterfallmusic/sdk/devices/one-state'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
+import { midiSamples, type MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
 import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
@@ -44,6 +46,7 @@ export class MidiChannelMixer extends SequencePanel {
   declare transport?: MusicTransport
   declare input?: MidiInputs
   private selected = 1
+  private readonly monitored = new Set<number>()
   private field: MidiDial = 'volume'
   private readonly rotary = new RotaryDrag()
   private readonly folded = new Set<string>()
@@ -55,7 +58,19 @@ export class MidiChannelMixer extends SequencePanel {
     this.unsubscribe?.()
     if (this.sequence && this.isConnected) {
       this.levels = new MidiLevels(this.sequence)
-      this.unsubscribe = this.input?.monitor(this.levels.observe)
+      const sequence = this.sequence
+      const levels = this.levels
+      const release = this.input?.monitor(levels.observe)
+      const show = (e: Event) => {
+        for (const sample of midiSamples(1, (e as CustomEvent<number[]>).detail)) {
+          levels.observePiano(sample)
+        }
+      }
+      sequence.addEventListener('piano-midi', show)
+      this.unsubscribe = () => {
+        release?.()
+        sequence.removeEventListener('piano-midi', show)
+      }
     }
   }
   override connectedCallback() {
@@ -63,6 +78,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.output?.addEventListener('change', this.refreshOutput)
     this.transport?.project.addEventListener('change', this.refreshOutput)
     this.watch()
+    this.announce()
     this.timer = window.setInterval(this.meters, 40)
   }
   override disconnectedCallback() {
@@ -126,7 +142,14 @@ export class MidiChannelMixer extends SequencePanel {
         [n - 1]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     this.selected = n
     this.field = field
+    this.announce()
     this.requestUpdate()
+  }
+  /** The keyboard follows the selected strip. */
+  private announce() {
+    this.dispatchEvent(
+      new CustomEvent('midi-strip', { bubbles: true, composed: true, detail: this.selected }),
+    )
   }
   private knob(n: number, k: MidiDial) {
     const [label, cc, reset] = midiDials[k]
@@ -205,7 +228,7 @@ export class MidiChannelMixer extends SequencePanel {
     const chain = this.sequence.chain(n)
     const order = chain.order
     const available = [...devices, ...deviceBank.keys()]
-      .filter(id => !order.includes(id))
+      .filter(id => !order.includes(id) && (id !== 'onewave' || localWavesAvailable()))
       .map(id => {
         const d = deviceBank.get(id)
         return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'MIDI' }
@@ -229,11 +252,28 @@ export class MidiChannelMixer extends SequencePanel {
       : []
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
       <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span></h2>
+      ${
+        this.input && order.includes('onewave')
+          ? toggleButton(
+              {
+                text: 'Monitor',
+                label: 'Monitor ' + name(n),
+                hint: 'Hear an enabled MIDI controller through this strip',
+                pressed: this.monitored.has(n),
+              },
+              () => {
+                if (!this.monitored.delete(n)) this.monitored.add(n)
+                this.requestUpdate()
+              },
+            )
+          : nothing
+      }
       <rack-add .channel=${name(n)} .choices=${available}
         @add-effect=${(e: CustomEvent<MidiDevice>) => {
           const id = e.detail
           this.folded.delete(n + id)
-          this.sequence.editChain(n, { add: id })
+          if (id === 'onewave') insertWave(this.sequence, n)
+          else this.sequence.editChain(n, { add: id })
           void this.updateComplete.then(async () => {
             const row = this.renderRoot.querySelector<RackDevice>('rack-device[data-device="' + id + '"]')
             await row?.updateComplete
@@ -261,7 +301,7 @@ export class MidiChannelMixer extends SequencePanel {
           <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
           <div class="face" ?data-off=${off}>
           ${toggleButton({ text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off }, () => this.sequence.editChain(n, { bypass: id, off: !off }))}
-          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now) : spec.fields.map(field => this.control(n, chain, field))}
+          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, project?.receiver.tuning, this.monitored.has(n) ? this.input : undefined) : spec.fields.map(field => this.control(n, chain, field))}
           </div>
         </rack-device>`
               },

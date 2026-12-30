@@ -309,10 +309,23 @@ export class MidiOutput extends EventTarget {
       }
     }
   }
+  /** Only an explicitly chosen, armed destination receives the piano. */
+  playKeys(bytes: number[]) {
+    if (!this.port || !this.channels.has((bytes[0]! & 15) + 1)) return
+    try {
+      this.port.send(bytes)
+    } catch {
+      this.failure()
+    }
+  }
   arm(channel: number, on: boolean) {
     this.score.channel(channel)
     if (!this.port) throw Error('Choose a MIDI output first')
     if (this.channels.has(channel) === on) return
+    if (!on) {
+      this.dispatchEvent(new CustomEvent('unplug-keys', { detail: channel }))
+      if (!this.port) return // A failed note-off has already released the port.
+    }
     if (on) this.channels.add(channel)
     else this.channels.delete(channel)
     if (!this.channels.size) this.stop()
@@ -340,7 +353,8 @@ export class MidiOutput extends EventTarget {
     }
   }
   private failure = () => {
-    this.release()
+    if (this.releasing) return
+    this.release(true)
     this.problem = 'MIDI output failed. Choose a port again.'
     this.changed()
   }
@@ -354,11 +368,23 @@ export class MidiOutput extends EventTarget {
       this.problem = 'Could not release the disconnected MIDI output.'
     }
   }
-  private release() {
-    this.stop()
-    this.channels.clear()
-    if (this.port) void this.port.close().catch(() => {})
-    delete this.port
+  private releasing = false
+  private release(failed = false) {
+    if (this.releasing) return
+    this.releasing = true
+    try {
+      const port = this.port
+      // A clean disarm must flush held notes while the port is still writable.
+      // On send failure even a cleanup note-off would re-enter this handler.
+      if (failed) delete this.port
+      if (this.channels.size) this.dispatchEvent(new Event('unplug-keys'))
+      this.stop()
+      this.channels.clear()
+      delete this.port
+      if (port) void port.close().catch(() => {})
+    } finally {
+      this.releasing = false
+    }
   }
   disconnect() {
     this.generation++
