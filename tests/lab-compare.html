@@ -469,7 +469,7 @@
     <main>
       <header>
         <div class="brand">
-          <svg
+          <svg aria-hidden="true"
             width="31"
             height="30"
             viewBox="0 0 24 24"
@@ -484,22 +484,22 @@
           ><strong>Mr. Stokes</strong><span> / BIG A/B</span>
         </div>
         <div class="group">
-          <button id="prev" class="icon" aria-label="Previous pair">
-            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          <button type="button" id="prev" class="icon" aria-label="Previous pair">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
           </button>
           <select id="select" aria-label="Comparison"></select>
-          <button id="next" class="icon" aria-label="Next pair">
-            <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+          <button type="button" id="next" class="icon" aria-label="Next pair">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
           </button>
         </div>
         <div class="group" id="modes">
-          <button data-mode="a">A</button><button data-mode="wipe">Wipe</button
-          ><button data-mode="pair">Side by side</button><button data-mode="b">B</button>
+          <button type="button" data-mode="a">A</button><button type="button" data-mode="wipe">Wipe</button
+          ><button type="button" data-mode="pair">Side by side</button><button type="button" data-mode="b">B</button>
         </div>
         <div class="group">
-          <button id="blind">Blind test</button
-          ><button id="full" class="icon" aria-label="Fullscreen" title="Fullscreen (F)">
-            <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
+          <button type="button" id="blind">Blind test</button
+          ><button type="button" id="full" class="icon" aria-label="Fullscreen" title="Fullscreen (F)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
           </button>
         </div>
       </header>
@@ -515,14 +515,14 @@
       </div>
       <div id="base">
         <div class="bar">
-          <button id="play">Pause</button><button id="rate" aria-label="Playback speed">1×</button>
+          <button type="button" id="play">Pause</button><button type="button" id="rate" aria-label="Playback speed">1×</button>
           <input type="range" id="track" min="0" step="1" value="0" aria-label="Frame" />
           <output id="clock"></output>
-          <button id="hd">Still frame</button><button id="zoom">2× detail</button>
+          <button type="button" id="hd">Still frame</button><button type="button" id="zoom">2× detail</button>
         </div>
         <div id="vote" hidden>
-          <span id="progress"></span><button id="pickA">Pick A</button><button id="tie">Tie</button
-          ><button id="pickB">Pick B</button>
+          <span id="progress"></span><button type="button" id="pickA">Pick A</button><button type="button" id="tie">Tie</button
+          ><button type="button" id="pickB">Pick B</button>
         </div>
         <footer>
           <div id="caption"></div>
@@ -535,12 +535,12 @@
     </main>
     <dialog id="reveal">
       <small>MR. STOKES / YOUR PICKS</small>
-      <h1 id="score"></h1>
+      <h1 id="score">Your results</h1>
       <div id="recap"></div>
       <div id="results"></div>
       <div id="finish">
-        <button id="review">Review pairs</button><button id="download">Save votes</button
-        ><button id="again">Go again</button>
+        <button type="button" id="review">Review pairs</button><button type="button" id="download">Save votes</button
+        ><button type="button" id="again">Go again</button>
       </div>
     </dialog>
     <video hidden muted playsinline loop id="film" preload="auto"></video>
@@ -682,7 +682,9 @@
         $('rule').hidden = range.hidden = mode !== 'wipe'
         document
           .querySelectorAll('[data-mode]')
-          .forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === m))
+          .forEach((b) => {
+            b.setAttribute('aria-pressed', b.dataset.mode === m)
+          })
         fit()
         paint()
       }
@@ -808,6 +810,7 @@
             name = document.createElement('button'),
             label = document.createElement('strong')
           row.className = 'row'
+          name.type = 'button'
           name.textContent = c.title + ' ↗'
           name.onclick = () => {
             $('reveal').close()
