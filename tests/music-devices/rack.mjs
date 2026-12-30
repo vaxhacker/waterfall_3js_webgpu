@@ -74,6 +74,7 @@ export const deviceChecks = {
   cliffshift: () => import('./cliffshift.mjs'),
   dicefall: () => import('./dicefall.mjs'),
   basinmap: () => import('./basinmap.mjs'),
+  hammerfelt: () => import('./hammerfelt.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
