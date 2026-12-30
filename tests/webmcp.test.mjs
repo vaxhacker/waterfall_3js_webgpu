@@ -135,6 +135,7 @@ test('actions check their input', async () => {
   assert.match((await use('change_settings', { flow: 12 })).error, /has no flow\. It takes settings, seconds\./)
   assert.match((await use('get_status', { verbose: true })).error, /It takes nothing/)
   assert.match((await use('open_scene', { json: ' '.repeat(8 * 1024 * 1024 + 1) })).error, /larger than 8 MB/)
+  assert.match((await use('open_scene', { json: '川'.repeat(3 * 1024 * 1024) })).error, /larger than 8 MB/)
   assert.match((await use('set_app', { id: 'constructor', open: true })).error, /no app/)
   assert.equal(calls.length, 0)
   assert.equal((await use('do_action', { action: 'splash', x: 2, z: 3 })).done, 'splash')
@@ -263,7 +264,7 @@ test('settings follow the water and the music', async () => {
   host.input = 'Tab'
   assert.equal((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'bass' })).notes, undefined)
   // Silence and full strength, whichever way the detector is turned.
-  for (const chainDepth of [22, -40]) for (const [from, to] of [[10, 60], [60, 10]]) {
+  for (const chainDepth of [1, -1, 22, -40]) for (const [from, to] of [[10, 60], [60, 10]]) {
     host.settings = { ...host.settings, chainDepth }
     await use('automate_setting', { key: 'bloom', from, to, source: 'music' })
     const at = (signal) => Number(modulate(host.settings, 0, signal).bloom.toFixed(1))
@@ -275,6 +276,22 @@ test('settings follow the water and the music', async () => {
   assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', hears, low: 10, high: 60 }])
   host.settings = { ...host.settings, sceneDepth: 0 }
   assert.match((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'rain' })).notes[0], /sceneDepth is 0/)
+})
+
+test('automation refuses unreachable ranges before replacing an existing route', async () => {
+  const { host, use, calls } = shell({ input: 'Tab' })
+  const range = { key: 'bloom', from: 10, to: 60 }
+  for (const [source, depth, value] of [
+    ['music', 'chainDepth', 0.1], ['bass', 'chainDepth', -0.5],
+    ['rain', 'sceneDepth', 0.9], ['B', 'depthB', 0.1],
+  ]) {
+    host.settings = { ...defaults, [depth]: value, routes: { bloom: 1, flow: 2 } }
+    const before = structuredClone(host.settings)
+    const result = await use('automate_setting', { ...range, source })
+    assert.match(result.error, new RegExp(`${depth}.* -?1%.*endpoints`))
+    assert.deepEqual(host.settings, before)
+  }
+  assert.equal(calls.length, 0)
 })
 
 test('automation publishes units without display spacing and accepts preexisting clients', async () => {
@@ -1238,6 +1255,9 @@ test('the Core connection, script prompt and Studio use the same command catalog
   assert.deepEqual(await use('get_status'), await api.call('get_status'))
   assert.equal(enter('get_status().camera.target[1]').lines[0].text, '2')
   assert.equal(enter('get_status().scene').lines[0].text, '"Golden Hour"')
+  const mapped = enter('[4,9,2].map(flow)')
+  assert.equal(mapped.patch.flow, 2)
+  assert.equal(mapped.glides.size, 0, 'the array index is never a glide time')
   assert.equal(enter('get_status({ extra: 3 })').lines[0].wrong, true)
   assert.equal(enter('get_status({ extra: 3 })').lines[0].text.endsWith((await use('get_status', { extra: 3 })).error), true)
   assert.match(new SceneScript().run('get_status()', defaults).lines[0].text, /running WaterfallSim/)
@@ -1321,6 +1341,7 @@ test('a failed script cannot dispatch an action, smuggle a callback or bypass a 
     'send_surge({ across: 101 })', 'send_surge({ size: undefined })',
     'send_surge({ size: () => 1 })', 'tap_pool({x:0,z:slider("flow")})',
     'send_surge({ __proto__: 1 })', 'send_surge({ surprise: 1 })',
+    'for (const x: number of [1, "two"]) flow(7)',
     'let big = "x"; for (let i = 0; i < 17; i++) big = [big,big]; place_boulders({boulders:big})',
   ]) await assert.rejects(session.run(source), undefined, source)
   host.blocked = 'Busy picture'
@@ -1387,6 +1408,12 @@ test('SDK scene JSON can round-trip realistic files without expanding the langua
   assert.equal(enter(examples.open_scene).errorOffset, undefined)
   await session.run('open_scene(read_scene())')
   assert.deepEqual(calls, [['openScene', json], ['openScene', json]])
+})
+
+test('a nested scene read checks encoded bytes before passing the result back', async () => {
+  const { api, calls } = connectedScene({ json: () => '川'.repeat(3 * 1024 * 1024) })
+  await assert.rejects(api.session().run('read_scene().json.length'), /larger than 8 MB/)
+  assert.deepEqual(calls, [])
 })
 
 test('SDK scene reads capture the view when called, even if another client moves it immediately', async () => {
