@@ -664,7 +664,7 @@ export const device: Device = {
   continuous: () => true,
   accent: '#ffbf56',
   surface: '#192629',
-  help: 'Two drum shells or numbered sampler pads meet at the end of each crossing. Amber bands mark fill steps. Natural slices keep their pitch. Missing pads are silent. Store captures one route and its fill. Hold previews it. Recall keeps it. Program changes reset both memories.',
+  help: 'Two drum shells or numbered rack pads meet at the end of each crossing. Amber bands mark fill steps. Natural slices keep their pitch. Store captures one route and its fill. Hold previews it. Recall keeps it. Program changes reset both memories.',
   dials,
   render,
   face,
