@@ -1,4 +1,12 @@
 import { LitElement, html, svg, css, nothing } from 'lit'
+import { illustratedMenu } from '@waterfallmusic/sdk/illustrated'
+import {
+  layoutChoices,
+  currentLayout,
+  micChoices,
+  listenChoices,
+  railChoices,
+} from '@waterfallmusic/sdk/guitar/art'
 import { pickupWeights } from '@waterfallmusic/sdk/guitar/pickup'
 import { micInks, micDrawing } from '@waterfallmusic/sdk/guitar/mic-drawings'
 import {
@@ -7,7 +15,6 @@ import {
   centre,
   fieldMics,
   fitMic,
-  layouts,
   micKey,
   moveMic,
   nudgeMic,
@@ -28,7 +35,6 @@ const lines = rails.map((_, i) =>
     return `${j ? 'L' : 'M'}${100 * xPos(x)} ${100 * yPos(centre(i, x))}`
   }).join(' '),
 )
-const groups = [...new Set(capsules.map(m => m.group))]
 const positions = ['Across', 'Depth', 'Height', 'Aim', 'Tilt', 'Pan', 'Width', 'Level', 'Send'] as const
 
 // A stage tailored to the speaker, using the recorder's placement, stand
@@ -133,36 +139,28 @@ class CabinetPlacement extends LitElement {
       p = placement(mix, n),
       mute = micKey(n, 'Mute')
     const weights = pickupWeights(standMic(mix, n), 2)
-    const preset = html`<select aria-label="Mic layout" @change=${(event: Event) => {
-      const menu = event.currentTarget as HTMLSelectElement
-      this.picked = 1
-      this.commit(arrange(Number(menu.value)))
-      menu.value = ''
-    }}>
-      <option value="" disabled selected>Load layout…</option>
-      ${layouts.map((name, i) => html`<option value=${i}>${name}</option>`)}
-    </select>`
-    const select = html`<select aria-label="Capsule" @change=${(event: Event) =>
-      this.commit(fitMic(mix, n, Number((event.currentTarget as HTMLSelectElement).value)))}>
-      ${groups.map(
-        group => html`<optgroup label=${group}>
-        ${capsules.map((c, i) =>
-          c.group === group ? html`<option value=${i} .selected=${id === i}>${c.name}</option>` : nothing,
-        )}
-      </optgroup>`,
-      )}
-    </select>`
+    const preset = illustratedMenu(
+      {
+        label: 'Mic layout',
+        placeholder: 'Custom layout',
+        options: layoutChoices,
+        value: currentLayout(mix),
+      },
+      v => {
+        this.picked = 1
+        this.commit(arrange(+v))
+      },
+    )
+    const select = illustratedMenu({ label: 'Capsule', options: micChoices, value: id }, v =>
+      this.commit(fitMic(mix, n, +v)),
+    )
+    const listen = illustratedMenu(
+      { label: 'Listen', options: listenChoices(mix), value: mix.audioFieldRigListen },
+      v => this.commit({ audioFieldRigListen: +v }),
+    )
     return html`
-    <div class="top"><strong>Mic placement</strong><label>${preset}</label>
-      <label>Listen <select aria-label="Listen" @change=${(event: Event) =>
-        this.commit({ audioFieldRigListen: Number((event.currentTarget as HTMLSelectElement).value) })}>
-        <option value="0" .selected=${!mix.audioFieldRigListen}>All stands</option>
-        ${stands.map(
-          i => html`<option value=${i} .selected=${mix.audioFieldRigListen === i}
-          ?disabled=${!mix[micKey(i, 'Model')]}>Mic ${i}</option>`,
-        )}
-      </select></label>
-    </div>
+    <div class="top"><strong>Mic placement</strong><div class="field">Layout ${preset}</div>
+     <div class="field">Listen ${listen}</div></div>
     <div class="stands">${stands.map(
       i => html`<button type="button" aria-label=${`Edit stand ${i}`} aria-pressed=${i === n}
      @click=${() => {
@@ -178,16 +176,10 @@ class CabinetPlacement extends LitElement {
      ${stands.map(i => this.stand(mix, i))}
      <span>${id ? `0${n} · ${rails[p.rail]} · ${Math.round(100 * p.x)}% across` : 'Choose a capsule below'}</span>
     </div>
-    <div class="selectors"><label>Mic ${n} ${select}</label>
+    <div class="selectors"><div class="field">Mic ${n} ${select}</div>
       ${
         id
-          ? html`<label>Rail <select aria-label="Rail" @change=${(event: Event) =>
-              this.commit({
-                [micKey(n, 'Rail')]: (event.currentTarget as HTMLSelectElement).selectedIndex,
-                [micKey(n, 'Depth')]: 0,
-              })}>
-          ${rails.map((rail, i) => html`<option .selected=${p.rail === i}>${rail}</option>`)}
-        </select></label>
+          ? html`<div class="field">Rail ${illustratedMenu({ label: 'Rail', options: railChoices, value: p.rail }, v => this.commit({ [micKey(n, 'Rail')]: +v, [micKey(n, 'Depth')]: 0 }))}</div>
       <button type="button" aria-pressed=${!!mix[mute]} @click=${() => this.commit({ [mute]: Number(!mix[mute]) })}>Mute</button>`
           : nothing
       }
@@ -203,19 +195,22 @@ class CabinetPlacement extends LitElement {
  :host {display:grid;gap:10px;min-width:0;container:desk / inline-size;color:#fff1d8;font:600 13px system-ui}
  *{box-sizing:border-box;min-width:0}
  .top,.selectors,.stands,.faders{display:grid;align-items:center;gap:8px}
- .top,.faders{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .top{grid-template-columns:.84fr 1.1fr 1.1fr}
+ .faders{grid-template-columns:repeat(3,minmax(0,1fr))}
  .top strong{font:italic 700 23px Georgia,serif}
  .selectors{grid-template-columns:1.3fr 1fr auto}
- label,.info{display:flex;align-items:center;gap:8px;white-space:nowrap}
+ .field,.info{display:flex;align-items:center;gap:8px;white-space:nowrap}
  .info{white-space:normal;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:#deceb3}
  .stands{grid-template-columns:repeat(8,1fr);gap:4px}
- select,button{background:#161b1d;color:#fff4de;border:1px solid #87735d;border-radius:5px;padding:7px;min-height:37px;font:inherit;cursor:pointer}
- select{flex:1}
+ button{background:#161b1d;color:#fff4de;border:1px solid #87735d;border-radius:5px;padding:7px;min-height:37px;font:inherit;cursor:pointer}
+ face-picker{flex:1;display:flex;--silver-ink:#fff6e2;--aqua:#ffda91;--desk-field-bg:#111b1f;--desk-field-ink:#fff4de;--menu-picture-width:49px}
+ face-picker::part(trigger){min-height:48px;border-color:#887057}
+ face-picker::part(trigger):is(:hover,:focus-visible,[aria-expanded=true]){border-color:#ffda91;box-shadow:0 0 0 1px #ffda91}
  .stands i{display:inline-block;border-radius:50%;background:#554e46;width:6px;height:6px;margin-left:6px}
  .stands i[data-on]{background:#99d7c5;box-shadow:0 0 4px #628576}
  button[aria-pressed=true]{background:#ffda91;color:#241505}
  button[aria-pressed=true] i[data-on]{background:#006453}
- button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:2px}
+ button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:2px}
  .stage{position:relative;height:clamp(255px,42cqi,322px);border:1px solid #8d7253;border-radius:6px;isolation:isolate;overflow:hidden;touch-action:none;user-select:none;cursor:crosshair;
  background:linear-gradient(#110f10 0%,#392c23 19%,#78563a 20%,#271c18 100%)}
  .stage::before{content:"";position:absolute;inset:20% 0 0;background:repeating-linear-gradient(0deg,#0002 0 1px,#fff1 1px 2px,transparent 2px 23px),repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 68px);transform:perspective(310px) rotateX(28deg) scale(1.4)}
@@ -239,11 +234,16 @@ class CabinetPlacement extends LitElement {
  input{width:100%;margin:0;accent-color:#ffda91;height:23px;cursor:ew-resize}
  .info b,.slider b{color:#ffda91;font:12px ui-monospace,monospace}
  @media (pointer: coarse) {button,select {min-height:44px} input {height:36px}}
- @container desk (width < 510px){
-  .top,.selectors{grid-template-columns:1fr auto}
-  .top strong,.selectors label:first-child{grid-column:1/-1}
-  .top label{flex-direction:column;align-items:stretch;gap:2px}
-  .top label:last-child{flex-direction:row;align-items:center}
+ @container desk (width < 690px){
+ .top strong{grid-column:1/-1}
+ .top {grid-template-columns:1fr 1fr}
+ .field {flex-direction:column;align-items:stretch;gap:4px}
+ .selectors{align-items:end}
+ }
+ @container desk (width < 430px){
+  .top{grid-template-columns:1fr}
+  .selectors{grid-template-columns:1fr auto}
+  .selectors .field:first-child{grid-column:1/-1}
   .faders{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stands button{padding:3px}
   .stands i{margin-left:3px}

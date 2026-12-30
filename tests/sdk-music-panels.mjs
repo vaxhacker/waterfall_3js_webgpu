@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 export async function musicPanelChecks(page) {
   await wavePanelChecks(page)
   await abyssalChecks(page)
+  await illustratedRigChecks(page)
   await triggerChecks(page)
   const baseline = await page.evaluate(async () => {
     const { desktop, project, transport } = window.waterfallMusic
@@ -108,4 +109,28 @@ async function abyssalChecks(page) {
   assert.notEqual(Number(await fader.inputValue()), previous)
   assert.equal(await select.inputValue(), '0')
   await page.evaluate(() => window.waterfallMusic.sequence.editChain(3, {remove:'abyssal'}))
+}
+
+async function illustratedRigChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
+  await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
+  for (const [id, name] of [['pedal','Pedal'], ['amp','Amp'], ['cabinet','Cabinet']]) {
+    await page.evaluate(id => window.waterfallMusic.sequence.editChain(3, {add:id}), id)
+    const face = mixer.locator('[data-model="' + id + '"]')
+    const box = face.getByRole('combobox', {name:name + ' preset', exact:true})
+    const snapshot = () => page.evaluate(() => window.waterfallMusic.sequence.chain(3))
+    await box.waitFor()
+    const before = await snapshot()
+    await box.click()
+    const choices = face.getByRole('option')
+    await choices.first().waitFor()
+    assert.ok(await choices.first().locator('svg').count(), name)
+    await box.press('Escape')
+    assert.deepEqual(await snapshot(), before)
+    await box.click()
+    await choices.nth(1).click()
+    assert.equal(await box.getAttribute('aria-expanded'), 'false')
+    assert.notDeepEqual(await snapshot(), before)
+    await page.evaluate(id => window.waterfallMusic.sequence.editChain(3, {remove:id}), id)
+  }
 }

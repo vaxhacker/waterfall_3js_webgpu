@@ -343,7 +343,9 @@
 		"./devices/one-warp": "./waterfallmusic/devices/one-warp.ts",
 		"./devices/one-wave": "./waterfallmusic/devices/one-wave.ts",
 		"./devices/abyssal": "./waterfallmusic/devices/abyssal.ts",
-		"./devices/styles": "./waterfallmusic/devices/styles.ts"
+		"./devices/styles": "./waterfallmusic/devices/styles.ts",
+		"./illustrated": "./waterfallmusic/illustrated.ts",
+		"./guitar/art": "./waterfallmusic/guitar/art.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -706,7 +708,9 @@
 		"waterfallmusic/devices/one-warp.ts",
 		"waterfallmusic/devices/one-wave.ts",
 		"waterfallmusic/devices/abyssal.ts",
-		"waterfallmusic/devices/styles.ts"
+		"waterfallmusic/devices/styles.ts",
+		"waterfallmusic/illustrated.ts",
+		"waterfallmusic/guitar/art.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

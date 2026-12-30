@@ -195,3 +195,11 @@ device. In a separate host, supply the MIDI channel in the slot. Set
 Cascade Eight MIDI trigger by setting its channel and `patch.noteSource`
 to 1. The editor preserves that routing, including on program recall and undo.
 The optional `alert` string lets a mixer describe a muted signal path.
+
+## Illustrated menus
+
+`illustratedChoice` and `illustratedMenu` share the Studio picker. Music
+registers `@waterfallsim/studio/ui/face-picker` when it mounts the workstation.
+A browser host can import that module once with the Studio CSS loader to
+enable the same diagrams, keyboard controls and popovers. Without it, a
+native select commits the same choice IDs. Browsing never changes a patch.
