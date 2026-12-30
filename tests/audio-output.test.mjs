@@ -10,7 +10,11 @@ const stubs = {
   'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
   'sound-morph': `export class SoundMixer {
     levels = { route() {}, jog: { takes: 0, recordScene() { this.takes++ } } }
-    constructor(ctx) { this.ctx = ctx; this.output = { context: ctx, connect() {}, disconnect() {} } }
+    constructor(ctx) {
+      ctx.buildMixer()
+      this.ctx = ctx
+      this.output = { context: ctx, connect() {}, disconnect() {} }
+    }
     schedule() {} settleBlend() {} retire() {} silence() {} updateScene() {} cancelTransition() {} close() {}
   }`,
 }
@@ -72,7 +76,8 @@ function world(rate = 48000) {
       })
       return started
     }
-    async close() { this.set('closed') }
+    buildMixer() { device.buildMixer?.(this) }
+    async close() { this.playing = false; this.set('closed') }
     createAnalyser() { return { getFloatTimeDomainData() {} } }
     createConstantSource() { return { offset: {}, connect() {}, disconnect() {}, start() {}, stop() {} } }
   }
@@ -83,16 +88,16 @@ function world(rate = 48000) {
   const audio = new FallsAudio(), frame = paused => audio.update(1, 1, !!paused)
   const ctx = () => made.find(c => c.state !== 'closed')
   return {
-    audio, made, device, frame, ctx, doc,
+    audio, made, device, frame, ctx, doc, win,
     async on() {
       await Promise.race([audio.toggle(), settle()])
       frame()
       await settle()
     },
     /** Let the two-second check run a number of times. */
-    async check(times = 1) {
+    async check(times = 1, advance = true) {
       for (let i = 0; i < times; i++) {
-        if (ctx().state === 'running') ctx().currentTime += 2
+        if (advance && ctx().state === 'running') ctx().currentTime += 2
         for (const callback of [...timers]) callback()
         await settle()
       }
@@ -103,6 +108,38 @@ function world(rate = 48000) {
     },
   }
 }
+
+test('a cold start requests the output before building the mixer in the same gesture', async () => {
+  const w = world()
+  const requests = []
+  w.device.buildMixer = ctx => requests.push(ctx.counts.resume)
+  const start = w.audio.resume()
+  assert.deepEqual(requests, [1])
+  assert.equal(w.audio.output.context, w.ctx(), 'the first note can already find the mixer')
+  assert.equal(w.audio.state, 'starting')
+  await start
+  assert.equal(w.audio.state, 'running')
+  assert.equal(w.ctx().counts.resume, 1)
+  w.audio.mute()
+  await w.audio.resume()
+  assert.deepEqual(requests, [1], 'a warm start keeps its existing mixer')
+})
+
+test('a failed mixer build cancels the pending output and permits a clean retry', async () => {
+  const w = world()
+  w.device.buildMixer = () => { throw Error('no mixer') }
+  await assert.rejects(w.audio.resume(), /no mixer/)
+  await settle()
+  const [failed] = w.made
+  assert.equal(failed.counts.resume, 1)
+  assert.equal(failed.state, 'closed')
+  assert.equal(w.audio.state, 'off')
+  assert.equal(w.audio.output, undefined)
+  w.device.buildMixer = undefined
+  await w.audio.resume()
+  assert.equal(w.audio.state, 'running')
+  assert.notEqual(w.ctx(), failed)
+})
 
 test('the speaker tape waits for the incoming scene and the outgoing fade to finish', async () => {
   const w = world()
@@ -183,12 +220,67 @@ test('sound switched on without any output starts when one appears', async () =>
   const w = world()
   w.device.there = false
   await w.on()
+  assert.equal(w.ctx().counts.resume, 1, 'the first frame must not repeat a failed startup')
   await w.check(3)
   assert.ok(w.audio.lost)
   w.device.there = true
   await w.check(2)
   assert.equal(w.audio.state, 'running')
   assert.ok(!w.audio.lost)
+})
+
+test('unpausing reopens a replacement output before the next two-second check', async () => {
+  const w = world()
+  await w.on()
+  w.frame(true)
+  await w.lose()
+  w.device.there = true
+  const { counts } = w.ctx()
+  const before = counts.resume
+  for (let i = 0; i < 10; i++) w.frame()
+  await settle()
+  assert.equal(w.audio.state, 'running')
+  assert.equal(counts.resume, before + 1)
+})
+
+test('restoring the page can retry an interrupted device whose old resume never settled', async () => {
+  for (const [target, leave, restore] of [['doc', 'freeze', 'resume'], ['win', 'pagehide', 'pageshow']]) {
+    const w = world()
+    await w.on()
+    const ctx = w.ctx(), resume = ctx.resume, before = ctx.counts.resume
+    ctx.playing = false
+    ctx.resume = () => { ctx.counts.resume++; return new Promise(() => {}) }
+    ctx.set('interrupted')
+    w[target].dispatchEvent(new Event(leave))
+    ctx.resume = resume
+    w.win.dispatchEvent(new Event('focus'))
+    assert.equal(ctx.counts.resume, before + 1, 'stay quiet while the page is away')
+    w[target].dispatchEvent(new Event(restore))
+    w.win.dispatchEvent(new Event('focus'))
+    await settle()
+    assert.equal(w.audio.state, 'running', restore)
+    assert.equal(ctx.counts.resume, before + 2, 'the restored page makes one fresh request')
+  }
+})
+
+test('an old clock reset cannot resume over a newer request after page restore', async () => {
+  const w = world()
+  await w.on()
+  const ctx = w.ctx(), reset = deferred(), before = ctx.counts.resume
+  ctx.suspend = () => {
+    ctx.playing = false
+    ctx.set('suspended')
+    return reset.promise
+  }
+  await w.check(2, false)
+  assert.equal(ctx.state, 'suspended')
+  w.doc.dispatchEvent(new Event('freeze'))
+  w.doc.dispatchEvent(new Event('resume'))
+  assert.equal(ctx.counts.resume, before + 1)
+  reset.resolve()
+  await settle()
+  assert.equal(w.audio.state, 'running')
+  assert.equal(ctx.counts.resume, before + 1)
 })
 
 test('the engine runs at the rate of the device, but never above 48 kHz', async () => {

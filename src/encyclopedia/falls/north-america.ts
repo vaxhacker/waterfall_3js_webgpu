@@ -209,6 +209,7 @@ const multnomah: Fall = {
       title: 'Where the tape starts',
       text: [
         'Early photographs sometimes gave heights over 800 ft. The U.S. Geological Survey arrived at 620 ft (189 m) in 1916. The Northwest Waterfall Survey counts an extra 10 ft fall just upstream, called Little Multnomah Falls, and gives the intervening rapid 11 ft. Its four drops add up to 632 ft (193 m). The two surveys agree on the 542 ft drop into the upper pool.',
+        'Draw Benson Bridge with a 9 cm arch span. Each centimeter now stands for 5 ft. Draw the [two falls](cascade-stages) to the Geological Survey’s measurements. The upper fall drops 108.4 cm, the rapid 1.8 cm and the lower fall 13.8 cm. Even in this small [scale model](model-scale) you need more than a meter of paper for the upper fall alone. Compare that drawing with [two views of the gorge](two-views).',
       ],
     },
   ],
@@ -1042,7 +1043,8 @@ const takakkaw: Fall = {
     {
       title: 'Can water bounce that far?',
       text: [
-        'Fall 27 m and you are doing √(2 × 9.81 × 27) = 23 m/s. If the ledge turned all of that sideways, the water would be 46 m from the wall after 2 seconds, and in those 2 seconds it would have dropped another 20 m. So the plume is possible, but only just. The ledge has to be a very good ramp and the water has to arrive in one piece, which is why it needs a big afternoon.',
+        'Start from rest and ignore air resistance. After 27 m the water reaches √(2 × 9.81 × 27) = 23 m/s. If the ledge turns all that speed sideways, the plume travels 46 m in 2 seconds and drops another 20 m.',
+        'Give the water 3 seconds to cover the same 46 m. A horizontal launch now takes only 15.3 m/s, but the plume drops 44 m. A side view could settle the question. Where the plume stands 46 m out from the wall, how far below the ledge is it? The [angle at which it leaves the rock](launch-angle) matters too.',
       ],
       formula: 'free-fall',
     },
@@ -1710,9 +1712,17 @@ const burney: Fall = {
   ],
   technical: [
     {
+      title: 'How much goes over the lip?',
+      formula: 'power',
+      text: [
+        'Suppose the pool drains at 4.4 m³/s and the creek delivers 3.4 m³/s over the lip. If the level holds steady and there are no other gains or losses, the [pool budget](pool-budget) leaves 1 m³/s for the springs in the wall.',
+        'Suppose the springs emerge halfway up the cliff. With η = 1, the two streams together release 1.49 MW as they fall. Sending all the water over the 39 m lip would give 1.68 MW. The difference depends on how much water comes through the cliff and how high each spring sits above the pool.',
+      ],
+    },
+    {
       title: 'Why springs do not freeze',
       text: [
-        'To cool 1 kg of water from 8 °C to 0 takes 8 × 4.19 = 34 kJ. At 4.4 m³/s the creek brings 4,400 × 34,000 J = 150 MW of warmth with it, all winter, compared with ice water. The fall itself adds 0.09 °C on the way down, which is not worth mentioning. A creek fed by snowmelt at 0 °C has no such reserve, and that is why [Takakkaw](takakkaw) freezes and Burney does not. See [Frozen falls](freezing).',
+        'To cool 1 kg of water from 8 °C to 0 takes 8 × 4.19 = 34 kJ. At 4.4 m³/s the creek brings 4,400 × 34,000 J = 150 MW of warmth with it, all winter, compared with ice water. Even if all the energy of a 39 m fall became heat, it would add just 0.09 °C. A creek fed by snowmelt at 0 °C has no such reserve, and that is why [Takakkaw](takakkaw) freezes and Burney does not. See [Frozen falls](freezing).',
       ],
     },
     {

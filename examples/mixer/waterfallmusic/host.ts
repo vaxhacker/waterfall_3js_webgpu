@@ -1,3 +1,4 @@
+import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { adoptStyles } from 'lit'
 import { download, mountClips } from '@waterfallmusic/sdk/clips'
 import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
@@ -10,8 +11,8 @@ export interface MusicHostOptions {
   page?: boolean
   /** Embedded desks leave focus where it was. Page mode starts with MIDI Mixer. */
   initialApp?: string | false
-  /** Explicit labels and URLs for the wallpaper picker. */
-  pictures?: Record<string, string>
+  /** Picture names and URLs, optionally with lightweight thumbnails. */
+  pictures?: DesktopPictures
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
   /** Receive song and preview WAVs in place of the browser download. */

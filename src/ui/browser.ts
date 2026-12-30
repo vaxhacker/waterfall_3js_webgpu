@@ -1,5 +1,6 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { popularity } from '@waterfallsim/studio/app/analytics'
+import { enabled as community } from '@waterfallsim/studio/ui/community-client'
 import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from '@waterfallsim/studio/ui/library-controls'
 import { inSpareMoments } from '@waterfallsim/studio/ui/spare-moments'
 import '@waterfallsim/studio/ui/link-button'
@@ -739,6 +740,7 @@ export class PresetBrowser extends LitElement {
                 : this.endpoint ? 'Choose scene ' + this.endpoint : 'Scene library'}
             </h2>
             <span role="status">${count} ${count === 1 ? 'preset' : 'presets'}</span>
+            ${community && !this.endpoint ? html`<button class="community" @click=${() => emit(this, 'browse-community', null)}>Community</button>` : nothing}
             ${this.preview ? html`<button class="rolling" aria-pressed=${this.rolling} title="Animate visible cards one at a time. Hover takes priority. Flashing scenes are skipped." @click=${() => (this.rolling = !this.rolling)}>${icon('play', 13)}Live tiles</button>` : nothing}
           </div>
           <div class="tools">

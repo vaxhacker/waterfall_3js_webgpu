@@ -6,7 +6,7 @@ Open the single HTML file in a current desktop browser. The app works offline. I
 
 ## First minute
 
-1. In Tile Bench, count two columns across and three rows down. Turn B3 once. Six tiles turn together, changing the stream from a 60-bend route to West 4 into a 22-bend route to East 1.
+1. In Tile Bench, count two columns across and three rows down. Turn B3 once. The six linked squares B3, F3, J3, B7, F7 and J7 turn together. The stream changes from 60 bends ending at West 4 to 22 bends ending at East 1. Water can start or stop flowing across a tile even when its pipes stay still.
 2. Undo. Choose **Try a route**. One turn can reach the first target. Use **Hint** to mark a solution or keep exploring. **Next** can give you goals two or three turns away. Par is the shortest solution from the starting layout. **Reset** restores that layout as a single edit.
 3. Open **Wall** from the lemon orb. Choose an inlet along the rim or select its address. The triangle marks the source. The gold square marks the outlet. Try **Longest route** to see more of your work in motion.
 4. Open **Painter**, choose a base, press **Fourfold** and draw one stroke. Every rotation keeps the new mark. **Glazes** changes the five pigments and the width of the joints. **Light** changes the courtyard and postcards.
@@ -95,7 +95,9 @@ To host just the tools, create a `StudioState` from `/state` and pass `...studio
 
 ### How the stream works
 
-Each tile joins its four edge midpoints in two quarter circles. A quarter turn swaps the pairings. A half turn preserves the connections but moves the painted ornament. Every boundary inlet reaches exactly one outlet. Enclosed loops stay dry. The longest possible open channel has 68 bends. Choose Maze at East 4 to see one. The model tests check every pairing across all 65,536 connection patterns.
+Each tile joins its four edge midpoints in two quarter circles. A quarter turn swaps the pairings. A half turn preserves the connections but moves the painted ornament. Every boundary inlet reaches exactly one outlet. Enclosed loops stay dry. The longest possible open channel has 68 bends. Choose Maze at East 4 to see one. To see the tiles without the stream, choose **Flat** in Wall. Turn on **A1** to label the six linked positions.
+
+Run `node --test tests/sdk-cala.test.mjs` from the repository root to check the routing. The test builds a separate graph by connecting physical edge midpoints. It checks every bend in both directions for all 40 inlets across 65,536 pipe layouts, then turns each of the 16 controls on every layout. The installed browser tests compare the tile pixels during a turn and after Undo, with the water on a separate layer.
 
 The solver checks distinct sets of one, two and three rotations in increasing size. Applying two quarter turns to the same position cannot improve a route. The first successful set is therefore shortest within the search depth. A hint can run out of reach after further edits. Reset returns you to a known solvable layout.
 

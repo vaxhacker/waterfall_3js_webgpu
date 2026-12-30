@@ -1,0 +1,13 @@
+[data-lifting] {
+  position: relative;
+  z-index: 2;
+  opacity: .8;
+  cursor: grabbing;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 6px #0008);
+}
+[data-landing], [data-drop] {
+  background: color-mix(in srgb, var(--aqua) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--aqua);
+  border-radius: var(--ui-radius);
+}

@@ -2,7 +2,7 @@ import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
 import { saturation, waterFilm } from '@waterfallsim/studio/scene/decompression'
 import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
 import { gorgeLand } from '@waterfallsim/studio/scene/basalt-gorge'
-import { lakeLand } from '@waterfallsim/studio/scene/lake-cliff'
+import { cliffSurface, coast, lakeCliff, lakeLand } from '@waterfallsim/studio/scene/lake-cliff'
 import { excavated } from '@waterfallsim/studio/scene/liminal'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { stationRoof } from '@waterfallsim/studio/scene/station'
@@ -28,7 +28,7 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
   if (key === 'highlights' && !s.hdr) return on('hdr')
   if (either(key, 'floorDrain', 'floorRelief', 'floorErosion') && !s.hardFloor) return on('hardFloor')
   if (key === 'depth' && s.hardFloor) return off('hardFloor')
-  if (either(key, 'beachWidth', 'oceanSwell')) {
+  if (key in lakeCliff.defaults || key in cliffSurface.defaults || key in coast.defaults) {
     if (s.region !== 'Lake cliff') return ['region', 'Choose the Lake cliff landscape']
     const base = sceneBase(s)
     if (base === 'gallery') return ['hallCut', 'Leave the landscape in place']

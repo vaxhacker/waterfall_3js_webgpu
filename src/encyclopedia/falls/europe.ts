@@ -55,6 +55,13 @@ const skogafoss: Fall = {
   ],
   technical: [
     {
+      title: 'Timing the curtain',
+      formula: 'free-fall',
+      text: [
+        'Let the water leave the lip horizontally and ignore air resistance. From 60 m it takes 3.50 s to land. In a [scale model](model-scale) with a 6.5 m drop it would take just 1.15 s. Shrinking the cliff to about a ninth cuts the flight time to about a third. Follow a fold in the curtain in the scene and you get the longer flight.',
+      ],
+    },
+    {
       title: 'Where to stand for the bow',
       text: [
         'The top of a bow stands 42 degrees up, less the height of the sun. With the sun at 20 degrees that leaves 22. To see it level with a lip 60 m up, stand 60 / tan 22° = 149 m back. At half that distance it crosses the water about 30 m up.',
@@ -307,6 +314,7 @@ const gullfoss: Fall = {
       formula: 'power',
       text: [
         '1,000 × 9.81 × 109 m³/s × 32 m = 34 MW, before any losses, and only if the whole river goes through the pipes. That is about ten large wind turbines of today.',
+        'Take 11 m for the upper step and 21 m for the lower. At a steady 109 m³/s the river gives up about 12 MW on the first and 22 MW on the second. The same water crosses both lips. Add the heights for the power of the whole fall, then [keep the steps separate](cascade-stages) to work out where the water lands.',
       ],
     },
   ],
@@ -1158,6 +1166,13 @@ const trollhattan: Fall = {
       formula: 'power',
       text: [
         'With a head of 32 m, 300 m³/s are worth 94 MW. The Olidan station takes 280 m³/s and makes 84 MW of it. So as long as the falls run, they cost about one Olidan. If a show lasts a quarter of an hour, that is around 21 MWh.',
+      ],
+    },
+    {
+      title: 'When the gates close',
+      formula: 'storage',
+      text: [
+        'A quarter of an hour at 300 m³/s sends 270,000 m³ through the gates. Suppose only 240,000 m³ have passed the foot of the falls when the gates close. With no other way in or out, the gorge still holds 30,000 m³ more than when the show began. That [water in storage](pool-budget) can keep the lowest step running after the highest one goes dry.',
       ],
     },
   ],

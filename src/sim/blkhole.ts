@@ -89,7 +89,9 @@ export function blkholeInsert(destination: AudioNode) {
     mix = 0
     sync()
     if (!ready || retire) return
-    if (ctx.currentTime === 0) release()
+    // A pending module has no tail to fade. Invalidate this activation
+    // before its shared install can attach a tank to a bypassed strip.
+    if (!node || ctx.currentTime === 0) release()
     else retire = afterFade(ctx, 0.22, release)
   }
   function update(frame: HoleFrame, enabled: boolean) {

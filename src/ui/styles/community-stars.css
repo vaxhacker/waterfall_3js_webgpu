@@ -1,0 +1,10 @@
+:host { display: block; min-width: 0; container-type: inline-size; }
+:host([hidden]) { display: none; }
+star-rating { --star-height: 36px; --star-width: min(36px, 13cqi); --star: #ffd86b; }
+:host([compact]) star-rating { --star-width: min(38px, 20cqi); }
+[role='status'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+small { display: block; font-size: var(--ui-detail); }
+@media (pointer: coarse) {
+  star-rating { --star-height: 44px; --star-width: min(44px, 13cqi); }
+  :host([compact]) star-rating { --star-width: min(44px, 20cqi); }
+}

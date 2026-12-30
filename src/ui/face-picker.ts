@@ -25,6 +25,7 @@ export class FacePicker<T extends string = string> extends LitElement {
     setting: {},
     hint: {},
     placeholder: {},
+    placeholderImage: { attribute: false },
     note: {},
     value: {},
     options: { attribute: false },
@@ -37,6 +38,7 @@ export class FacePicker<T extends string = string> extends LitElement {
   declare setting?: string
   declare hint?: string
   declare placeholder?: string
+  declare placeholderImage?: TemplateResult
   /** A word about the choice, after its name. */
   declare note?: string
   declare value?: T
@@ -233,16 +235,17 @@ export class FacePicker<T extends string = string> extends LitElement {
     // Options can scroll under a stationary pointer during keyboard
     // browsing. Only actual pointer movement may supersede that choice.
     const selected = this.options.find((opt) => opt.id === this.value)
+    const image = selected?.thumbnail ?? this.placeholderImage
     const active = this.options.findIndex((opt) => opt.id === this.active)
     return html`
       <button type="button" part="trigger" popovertarget="picker" data-setting=${this.setting ?? nothing}
         aria-description=${this.hint ?? nothing} role="combobox" aria-haspopup="listbox" aria-label=${this.label}
         aria-controls="list" aria-expanded=${!!this.expanded}
-        ?data-illustrated=${!!selected?.thumbnail}
+        ?data-illustrated=${!!image}
         aria-activedescendant=${active >= 0 ? `choice-${active}` : nothing}
         ?disabled=${!this.options.length}
         @keydown=${inputDispatcher.focused(this.key)} @click=${this.toggle}>
-        ${selected?.thumbnail ?? nothing}<span>${selected?.label ?? this.placeholder ?? this.label}</span>
+        ${image ?? nothing}<span>${selected?.label ?? this.placeholder ?? this.label}</span>
         ${this.note ? html`<small part="note">${this.note}</small>` : nothing}
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>
       </button>

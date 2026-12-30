@@ -227,6 +227,44 @@ export async function checkStudioGlass(source) {
       el.mixerOpen = false
       el.requestUpdate()
     })
+    // An installed window can be the only user of the shared sample.
+    // Folding it should release that sample and restore its CSS filter.
+    await app.evaluate(async el => {
+      el.desktop.install({ id: 'clock', title: 'Clock', icon: 'clock', width: 280, view: () => '12:30' })
+      await el.desktop.open('clock')
+    })
+    const clock = app.locator('#desktop-clock')
+    const filter = () => clock.locator('section.glass').evaluate(el => getComputedStyle(el).backdropFilter)
+    await expectFeed(0)
+    assert.equal(await filter(), 'none')
+    const toolbar = () => app.evaluate(el => getComputedStyle(el.shadowRoot.querySelector('.top .glass')).backdropFilter)
+    const before = await toolbar()
+    const handle = await clock.locator('.handle').boundingBox()
+    await page.mouse.move(handle.x + 16, handle.y + 16)
+    await page.mouse.down()
+    await page.mouse.move(handle.x + 86, handle.y + 48, { steps: 4 })
+    assert.ok(await clock.evaluate(el => el.hasAttribute('dragging')))
+    assert.equal(await toolbar(), before, 'leave the toolbar stable with shared glass')
+    await page.mouse.up()
+    // An installed app can hand focus back before the desktop renders
+    // the new front window. Exercise a fully covered title, too.
+    await app.evaluate(async el => {
+      el.style.setProperty('--blur', '21px')
+      el.desktop.install({ id: 'timer', title: 'Timer', icon: 'clock', width: 360, view: () => '00:00' })
+      await el.desktop.open('timer')
+      const root = el.shadowRoot
+      const box = root.querySelector('#desktop-clock').getBoundingClientRect()
+      const timer = root.querySelector('#desktop-timer')
+      timer.style.left = box.left + 'px'
+      timer.style.top = box.top + 'px'
+    })
+    await app.locator('#desktop-clock[covered]').waitFor({ state: 'attached', timeout: 5000 })
+    await app.evaluate(el => el.desktop.close('timer'))
+    assert.ok(await clock.evaluate(el => el.shadowRoot.activeElement?.matches('.handle')), 'restore installed app focus')
+    await clock.evaluate(el => { el.folded = true })
+    await expectFeed(0, false)
+    assert.match(await filter(), /^blur/)
+    await app.evaluate(el => el.desktop.close('clock'))
     assert.deepEqual(await app.evaluate(el => el.finishGlass()), [])
     assert.deepEqual(errors, [])
     return { pixels, timing, subscribers: [1, 0, 1, 0] }
