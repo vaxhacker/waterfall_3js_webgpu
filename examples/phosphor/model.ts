@@ -106,6 +106,8 @@ export class Picture {
   readonly history: DocumentHistory<Scene>
   private preview?: Scene | undefined
   private pinned: Partial<Scene>[] = []
+  /** Pins of this tab that found every slot in storage taken. */
+  private waiting: Partial<Scene>[] = []
   /** Stored pins this version cannot read. Written back as they were. */
   private unread: unknown[] = []
   /** What this tab pinned or unpinned since storage last took a save. */
@@ -155,6 +157,7 @@ export class Picture {
   /** One damaged pin never costs the others. */
   private collect(pins: unknown, legacy = false) {
     this.pinned = []
+    this.waiting = []
     this.unread = []
     if (!Array.isArray(pins)) return
     for (const item of pins) {
@@ -180,12 +183,11 @@ export class Picture {
   }
   private apply({ look, pinned }: { look: Partial<Scene>; pinned: boolean }) {
     const alike = (other: Partial<Scene>) => visual.every(key => other[key] === look[key])
-    if (!pinned) this.pinned = this.pinned.filter(other => !alike(other))
-    else if (!this.pinned.some(alike)) {
-      // Without a free slot it waits in storage, like any other extra pin.
-      if (this.full) this.unread.push(look)
-      else this.pinned.push(look)
-    }
+    if (!pinned) {
+      this.pinned = this.pinned.filter(other => !alike(other))
+      this.waiting = this.waiting.filter(other => !alike(other))
+    } else if (![...this.pinned, ...this.waiting].some(alike)) this.waiting.push(look)
+    while (!this.full && this.waiting.length) this.pinned.push(this.waiting.shift()!)
   }
   get response(): Model {
     return this.bank[this.value.model]!
@@ -197,13 +199,16 @@ export class Picture {
     return !!this.preview
   }
   get presets() {
-    return [...looks, ...this.pinned.map((values, i) => ({ name: 'Pinned ' + (i + 1), values }))]
+    const pins = [...this.pinned, ...this.waiting]
+    return [...looks, ...pins.map((values, i) => ({ name: 'Pinned ' + (i + 1), values }))]
   }
   get match() {
     return this.presets.findIndex(look => same(this.value, look.values, visual))
   }
+  /** Released versions discard the whole list if it holds more than twelve,
+   * and that includes the pins nobody can read. */
   get full() {
-    return this.pinned.length >= 12
+    return this.pinned.length + this.unread.length >= 12
   }
   nextFlux() {
     const index = flux.findIndex(look => same(this.value, look.values, visual))
@@ -215,15 +220,18 @@ export class Picture {
   }
   pin() {
     const pinned = this.match < looks.length
+    const free = !this.full
     this.refresh()
-    // Another tab may have done the same already, or taken the last slot.
-    if (!pinned || (this.match < 0 && !this.full)) {
-      const look: Partial<Scene> = Object.fromEntries(visual.map(key => [key, this.value[key]]))
-      const change = { look, pinned }
-      this.changes = this.changes.filter(old => visual.some(key => old.look[key] !== look[key]))
-      this.changes.push(change)
-      this.apply(change)
+    // Another tab may have done the same already. Then its picture stays too.
+    if (pinned ? this.match >= 0 || !free : this.match < looks.length) {
+      this.update()
+      return
     }
+    const look: Partial<Scene> = Object.fromEntries(visual.map(key => [key, this.value[key]]))
+    const change = { look, pinned }
+    this.changes = this.changes.filter(old => visual.some(key => old.look[key] !== look[key]))
+    this.changes.push(change)
+    this.apply(change)
     this.save()
   }
   private save() {
@@ -237,8 +245,10 @@ export class Picture {
           classic: this.classic,
         }),
       )
-      this.changes = []
-      this.warning = ''
+      this.changes = this.changes.filter(change => this.waiting.includes(change.look))
+      this.warning = this.waiting.length
+        ? 'Every pin slot is taken. The latest pin lasts until this tab closes. Unpin a look to keep it.'
+        : ''
     } catch {
       this.warning = 'Storage unavailable. Edits last until this tab closes.'
     }
