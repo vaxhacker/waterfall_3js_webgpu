@@ -71,7 +71,6 @@ export function createWorkstation(
   project = new MusicProject(clips.deck),
   pictures: DesktopPictures = {},
   attachControllers = true,
-  clearPrint?: (slot: 0 | 1) => boolean,
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain, scene } = project
@@ -249,7 +248,7 @@ export function createWorkstation(
         return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
-          <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .clearPrint=${clearPrint} .save=${save}></music-audio-print>
+          <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
         </sound-mixer>`
       },
     },

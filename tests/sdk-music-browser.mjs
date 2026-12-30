@@ -135,7 +135,7 @@ export async function musicSessionChecks(page) {
     await desktop.open('mixer')
     return [started,!!project.clips.playbackContext()]
   }),[true,false])
-  await internalPrintChecks(page)
+  await printPanelChecks(page)
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.transport.loop=false
@@ -149,51 +149,15 @@ export async function musicSessionChecks(page) {
   console.log('Passed start cancellation, seek, sensor destinations, projection, clip loops, print isolation and global Stop')
 }
 
-async function internalPrintChecks(page) {
+// WaterfallMusic has no audio tracks. The panel only exports a file.
+async function printPanelChecks(page) {
   await page.locator('sound-mixer .print summary').click()
   const panel=page.locator('music-audio-print')
-  const target=panel.getByLabel('Print to',{exact:true})
-  const button=name=>panel.getByRole('button',{name,exact:true})
-  const clear=n=>button('Clear Track '+n)
-  const loaded=()=>page.evaluate(()=>window.waterfallMusic.mixer.tracks.map(t=>t.loaded))
-  const output=n=>panel.getByLabel('Clip '+n+' output',{exact:true})
-  const destinations=()=>page.evaluate(()=>JSON.parse(window.waterfallMusic.documents.save()).clipOutputs)
-  const print=async n=>{
-    await target.selectOption(String(n-1))
-    await button('Print pattern to Track '+n).click()
-  }
+  await panel.getByRole('button',{name:'Export pattern WAV',exact:true}).waitFor()
+  assert.equal(await panel.getByLabel('Print to',{exact:true}).count(),0)
+  assert.equal(await panel.getByLabel(/^Clip [12] output$/).count(),0)
+  assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(),0)
   assert.equal(await page.locator('music-toolbar').count(),0)
-  await output(1).selectOption({label:'Audio 03'})
-  await output(2).selectOption({label:'Audio 05'})
-  assert.deepEqual(await destinations(),['Birds','Grains'])
-  await print(1)
-  await panel.getByText(/Track 1 is occupied/).waitFor()
-  assert.deepEqual(await loaded(),[true,false])
-  await print(2)
-  await clear(2).waitFor()
-  assert.deepEqual(await loaded(),[true,true])
-  const outputs=await page.evaluate(async()=>{
-    const {project,transport}=window.waterfallMusic
-    transport.loop=true
-    await transport.play()
-    if(!transport.playing) throw Error(transport.error||'Could not test print protection')
-    return [0,1].map(i=>!!project.clips.clipBuffer(i))
-  })
-  assert.deepEqual(outputs,[false,false])
-  for(const n of [1,2]) assert.ok(await clear(n).isDisabled(),'Clearing a running track must be blocked')
-  await page.evaluate(()=>window.waterfallMusic.transport.stop())
-  await clear(1).click()
-  assert.deepEqual(await loaded(),[false,true])
-  await print(1)
-  await clear(1).waitFor()
-  assert.deepEqual(await loaded(),[true,true])
-  await clear(2).click()
-  assert.deepEqual(await loaded(),[true,false])
-  await clear(1).click()
-  assert.deepEqual(await loaded(),[false,false])
-  assert.deepEqual(await destinations(),['Birds','Grains'],'Clearing takes must keep their routes')
-  await output(1).selectOption({label:'Audio 01'})
-  await output(2).selectOption({label:'Audio 02'})
   await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
 }
 

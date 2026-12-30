@@ -158,7 +158,6 @@ async function audioTapChecks(page) {
   await desk.locator('.print summary').click()
   const panel = page.locator('music-audio-print')
   const source = panel.getByLabel('Audio From', { exact: true })
-  const target = panel.getByLabel('Print to', { exact: true })
   const stage = panel.getByLabel('Audio tap', { exact: true })
   const print = panel.getByRole('button', { name: 'Export pattern WAV' })
   const peak = async () => {
@@ -173,7 +172,6 @@ async function audioTapChecks(page) {
     return maximum
   }
   try {
-    await target.selectOption({ label: 'WAV file' })
     const main = await peak()
     assert.ok(main > 0, 'Main did not contain the imported recording')
     await source.selectOption({ label: 'Audio 02' })
@@ -258,12 +256,7 @@ async function audioTapChecks(page) {
       }
       documents.load(previous)
     })
-    await target.selectOption('0')
-    await panel.getByRole('button', { name: 'Print pattern to Track 1' }).click()
-    await panel.getByText(/Track 1 is occupied/).waitFor()
-    await target.selectOption('1')
-    await panel.getByRole('button', { name: 'Print pattern to Track 2' }).click()
-    await page.waitForFunction(() => window.waterfallMusic.mixer.tracks[1].loaded)
+    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'WaterfallMusic has no audio tracks')
     const state = await page.evaluate(() => {
       const { project, transport } = window.waterfallMusic
       return {

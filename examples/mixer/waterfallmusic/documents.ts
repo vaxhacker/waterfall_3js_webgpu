@@ -724,7 +724,7 @@ export class SongFiles extends LitElement {
       ${meter('Current', this.documents.describe())}
       <p>Song files include all PX-24XXL tracks, automation, MIDI channels, inputs, MIDI takes, instruments,
         Scripture selections, mixer effects, routing, tuning and timing.</p>
-      <p class="detail">Clips, sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
+      <p class="detail">Sampler pads, controller bindings and device choices stay on this desk.</p>
       ${armed.length ? html`<p>MIDI OUT stays armed on channels ${armed.join(', ')} when switching songs.</p>` : null}
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>
       <p role="status">${this.notice}</p>

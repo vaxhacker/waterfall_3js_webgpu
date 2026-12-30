@@ -301,6 +301,7 @@ export class MusicAudioPrint extends LitElement {
   private labels() {
     return ['Main', ...mixerBuses.map(bus => this.transport.project.audioLabel(bus.id))]
   }
+  /** Clip outputs belong to a host that supplies a deck. WaterfallMusic has no audio tracks. */
   private clipAndSendControls() {
     const sources = this.labels()
     const { project } = this.transport
@@ -310,7 +311,7 @@ export class MusicAudioPrint extends LitElement {
     </label>`
     return html`<fieldset ?disabled=${!!this.job}>
         ${
-          project.instruments.legacy
+          !this.clips || project.instruments.legacy
             ? null
             : ([0, 1] as const).map(
                 slot =>
