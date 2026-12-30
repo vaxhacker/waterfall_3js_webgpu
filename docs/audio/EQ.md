@@ -26,7 +26,7 @@ The solid line shows what the EQ does to each frequency. Hover over the graph to
 
 ### Drive the detector
 
-Open **Input → Input chain** and use the first device. Use **Low cut**, **Bass**, **Mid** and **Treble** for quick adjustments. Expand **Advanced EQ** for individual bands and both curves. Choose **Kick focus** to follow the beat, **Middle C** for a narrow note or **50 Hz hum** to reject mains noise. Solo changes detection only. External keys stay out of playback and recording. Water impacts bypass this EQ.
+Open **Input → Input chain** and use the first device. Use **Low cut**, **Bass**, **Mid** and **Treble** for quick adjustments. Expand **Advanced EQ** for individual bands and both curves. The input EQ stays at its saved values during modulation. Choose **Kick focus** to follow the beat, **Middle C** for a narrow note or **50 Hz hum** to reject mains noise. Solo changes detection only. External keys stay out of playback and recording. Water impacts bypass this EQ.
 
 ### Design and checks
 

@@ -15,14 +15,16 @@ const { outputFiles } = await build({
       export { logarithmicDial } from './src/sim/dials'
       export { predict, newConnection, projectRoute, signalName } from './src/ui/input-routing'
       export { CameraRig } from './src/sim/camera'
-      export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
+      export { shareURL, readShare } from './src/sim/share'
+      export { sceneJSON, restoreScene, validateSettings, readTourPatch } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
       export { defaults, presets, preset, controls, copySettings, draftFrame, materializeFrame } from './src/sim/settings'
       export { compressorRecipes } from './src/sim/input-compressor'
       export { visualizers } from './src/sim/visualizer'
       export { soundIntoLight } from './src/sim/visualizer-tour'
       export { applyPatch } from './src/sim/recipe'
-      export { modulate, liveSettings, renderSettings, retune, retuneEdit } from './src/sim/modulation'
+      export { canMap } from './src/sim/macros'
+      export { assignable, editMapping, modulate, liveSettings, renderSettings, retune, retuneEdit } from './src/sim/modulation'
       export { airState } from './src/sim/environment'
     `,
     resolveDir: process.cwd(),
@@ -55,7 +57,7 @@ const {
   retuneEdit,
   chainAdvice,
   chainControls,
-  chainDefaults,
+  chainDefaults, chainKeys, inputDeviceKeys, assignable, editMapping, canMap,
   chainPresets,
   MusicAudition,
   musicResponses,
@@ -75,7 +77,7 @@ const {
   renderSettings,
   materializeFrame,
   modulate,
-  restoreScene,
+  restoreScene, readTourPatch, shareURL, readShare,
   sceneJSON,
   suggestedRoutes,
   validateSettings,
@@ -938,20 +940,76 @@ test('music attacks keep moving right through a loud peak, even on maxed-out dia
   }
 })
 
-test('split EQ settings and routes survive saves without capturing a live monitor', () => {
+test('input processing and detection are scene values, never automation destinations', () => {
+  const wiring = { routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
+  const keys = [...inputDeviceKeys, ...chainKeys].filter(key => key in controls)
+  for (const key of keys) {
+    assert.equal(assignable(key), false, key)
+    assert.equal(canMap(key), false, key)
+    for (const bit of [1, 2, 4, 8, 16]) {
+      assert.throws(() => setConnection(wiring, key, bit, true), /Invalid route destination/, key)
+      assert.throws(() => editMapping(wiring, { key, bit, amount: 1 }), /Invalid route destination/, key)
+    }
+  }
+  for (const key of ['chainLinks', 'audioEqAGain', 'spray']) assert.ok(assignable(key), key)
+  assert.deepEqual(addChainRoutes(wiring, { suggestions: { chainDepth: .5, spray: .5 } }).routes, { spray: 16 })
+  const s = { ...defaults, chainEqAGain: 4.5, chainCompThreshold: -26, chainGain: 9, chainDepth: 62,
+    depthA: 60, phaseA: 90, shapeA: 'Sine', routes: Object.fromEntries(keys.map(k => [k, 31])) }
+  for (const frame of [modulate(s, 0, .7), renderSettings(s, { time: 0, signalTime: 0 }, .7)])
+    for (const key of keys) assert.equal(frame[key], s[key], key)
+})
+
+test('an old linked input cannot move the response through a macro or Octopus arm', () => {
+  const target = (key, low, high) => ({ key, at: 50, home: defaults[key], low, high, curve: 1 })
+  const spray = target('spray', 5, 60)
+  const macroMap = Array.from({ length: 8 }, (_, i) => ({
+    label: 'Dial ' + (i + 1), targets: i ? [] : [target('chainDepth', 0, 100), spray],
+  }))
+  const octopus = { source: 'octopusInput', targets: [target('chainGain', 0, 20)] }
+  const old = { ...defaults, macroMap, macro1: 50, octopus, octopusInput: 50 }
+  const next = applyPatch(old, { macro1: 100, octopusInput: 100 })
+  assert.equal(next.chainGain, old.chainGain)
+  assert.equal(next.chainDepth, old.chainDepth)
+  assert.equal(next.spray, 60)
+  const restored = validateSettings(old)
+  assert.deepEqual(restored.macroMap[0].targets, [spray])
+  assert.deepEqual(restored.octopus, defaults.octopus)
+  const formerSource = { source: 'chainGain', targets: [spray] }
+  assert.deepEqual(validateSettings({ ...defaults, octopus: formerSource }).octopus, defaults.octopus)
+  assert.throws(() => validateSettings({ ...old, routes: { chainUnknown: 1 } }), /Invalid LFO route/)
+})
+
+test('old input assignments are dropped without losing scene values, output EQ routes or outgoing SC', async () => {
   const s = {
     ...defaults,
     audioEqMode: 1, audioEqWidth: 114, audioEqSideBType: 3, audioEqSideBQ: 8.5,
     chainEqMode: 2, chainEqSideHOn: 1, chainEqSideHType: 4, chainEqSideHHz: 480,
     depthA: 10, shapeA: 'Sine', phaseA: 90,
-    routes: { audioEqSideBHz: 1, chainEqSideHQ: 16 },
+    chainCompress: true, chainCompThreshold: -27, chainGain: 12, chainDepth: 53,
+    routes: { audioEqSideBHz: 1, spray: 16 },
+    routeAmounts: { spray: { 16: .42 } }, chainLanes: { spray: 2 },
   }
+  const obsolete = {
+    ...s,
+    routes: { ...s.routes, chainEqSideHQ: 16, chainCompThreshold: 2, chainGain: 1, chainDepth: 16 },
+    routeAmounts: { ...s.routeAmounts, chainEqSideHQ: { 16: .7 }, chainAttack: { 1: .2 } },
+    routeRanges: { chainGain: { 1: { min: -2, max: 12, scale: 50, curve: 1 } } },
+    chainLanes: { ...s.chainLanes, chainEqSideHQ: 2 },
+  }
+  assert.deepEqual(validateSettings(obsolete), s)
   const frame = modulate(s, 0, 0.2)
-  assert.ok(frame.audioEqSideBHz > s.audioEqSideBHz && frame.chainEqSideHQ > s.chainEqSideHQ)
+  assert.ok(frame.audioEqSideBHz > s.audioEqSideBHz && frame.spray > s.spray)
   assert.equal(frame.audioEqBHz, s.audioEqBHz)
   assert.equal(frame.chainEqHQ, s.chainEqHQ)
-  const encoded = sceneJSON(s, new CameraRig(), new Simulation(), 0)
-  assert.deepEqual(restoreScene(encoded, new CameraRig(), new Simulation()).settings, s)
+  const encoded = sceneJSON(obsolete, new CameraRig(), new Simulation(), 0)
+  const restored = restoreScene(encoded, new CameraRig(), new Simulation()).settings
+  assert.deepEqual(restored, s)
+  const link = new URL(await shareURL(encoded, 'https://example.test/'))
+  assert.deepEqual(restoreScene(await readShare(link.hash), new CameraRig(), new Simulation()).settings, s)
+  const patch = readTourPatch({ $mix: 1, chainGain: 12, routes: obsolete.routes, chainLanes: obsolete.chainLanes })
+  assert.equal(patch.chainGain, 12)
+  assert.deepEqual(patch.routes, s.routes)
+  assert.deepEqual(patch.chainLanes, s.chainLanes)
   assert.doesNotMatch(encoded, /(?:audio|chain)Eq(?:Scope|Solo|Monitor)/)
   const old = { ...defaults, audioEqAGain: 2, chainEqCHz: 1100, chainEqCGain: -5 }
   for (const key of Object.keys(old)) {

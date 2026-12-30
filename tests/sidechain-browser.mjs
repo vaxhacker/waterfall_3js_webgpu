@@ -225,6 +225,17 @@ export async function checkInputWorkflow(page, side) {
     return meter && (expected ? meter.value > 0.05 : meter.value < 0.015)
   }, active, { timeout: 4000 })
   const changed = (a,b) => Object.keys(a).filter(key => JSON.stringify(a[key]) !== JSON.stringify(b[key])).sort()
+  const noModulation = async panel => {
+    // Include collapsed controls and the compact mapping button.
+    assert.equal(await panel.locator('[part~="socket"], button[aria-label^="Map LFO · "]').count(), 0)
+  }
+  const manualDial = async (panel, label, key) => {
+    const before = await scene()
+    await panel.getByRole('slider', { name: label, exact: true }).press('ArrowRight')
+    assert.deepEqual(changed(before, await scene()), [key])
+    await panel.getByRole('button', { name: /^Undo / }).click()
+    assert.deepEqual(await scene(), before)
+  }
   const original = await scene()
   const testMic = async () => {
     await button('Test mic').press('Enter')
@@ -293,6 +304,8 @@ export async function checkInputWorkflow(page, side) {
   await useMic()
   await open('Input response')
   await midrange(true)
+  await noModulation(sensor.locator('input-response'))
+  await manualDial(sensor, 'Sidechain depth', 'chainDepth')
   await close()
   assert.deepEqual(await scene(),original)
   assert.deepEqual(await side.getByRole('tab').allTextContents(), ['Source','Input chain'])
@@ -391,6 +404,8 @@ export async function checkInputWorkflow(page, side) {
   assert.equal(await compressor.getByRole('slider').count(), 3)
   await compressor.locator('summary').click()
   assert.equal(await compressor.getByRole('slider').count(), 6)
+  await noModulation(side.locator('input-processing'))
+  await manualDial(side, 'Attack', 'chainCompAttack')
   await compressor.locator('summary').click()
   assert.deepEqual(await scene(), remapped)
   const tone = eq.getByRole('group', { name: 'Tone controls' })
@@ -398,10 +413,7 @@ export async function checkInputWorkflow(page, side) {
     ['Low cut', 'Bass', 'Mid', 'Treble'])
   assert.equal(await eq.locator('eq-plot').count(), 0)
   for (const [label,key] of [['Bass','chainEqAGain'],['Mid','chainEqDGain'],['Treble','chainEqFGain'],['Low cut','chainEqLowCut']]) {
-    await tone.getByRole('slider', { name: label, exact:true }).press('ArrowRight')
-    assert.deepEqual(changed(remapped, await scene()), [key])
-    await side.getByRole('button',{name:/^Undo /}).click()
-    assert.deepEqual(await scene(), remapped)
+    await manualDial(side, label, key)
   }
   await side.getByRole('switch',{name:'Compress external input'}).click()
   assert.deepEqual(changed(remapped, await scene()), ['chainCompress'])
@@ -414,6 +426,8 @@ export async function checkInputWorkflow(page, side) {
   await advanced.click()
   await eq.locator('eq-plot').waitFor()
   assert.equal(await tone.count(),0)
+  await noModulation(eq)
+  await manualDial(side, 'Low cut', 'chainEqLowCut')
   await advanced.click()
   await tone.waitFor()
   assert.deepEqual(await scene(), speech, 'Changing editors preserves every band and both curves')

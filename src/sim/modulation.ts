@@ -1,3 +1,4 @@
+import { assignable, manualInput } from '@waterfallsim/studio/scene/destinations'
 import { pathValue, perlin, probabilityGate } from '@waterfallsim/studio/scene/generative-wave'
 import { checkRouteUnits, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
 import { applyPattern, position, retimePattern, valueAt, type Pattern } from '@waterfallsim/studio/scene/px24'
@@ -24,7 +25,7 @@ import { copySettings, draftFrame } from '@waterfallsim/studio/scene/frames'
 import { channels, controls, initialClock, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
 export { channels, type Channel }
 
-export { assignable } from '@waterfallsim/studio/scene/destinations'
+export { assignable }
 
 export function destination(key: Parameter) {
   return (internal.has(key) && key !== 'tempo' ? 'LFO ' + key.slice(-1) + ' · ' : '') + controls[key][0]
@@ -153,6 +154,7 @@ export const fittingScale = (depth: number) => Math.min(100, 100 / (Math.abs(dep
 export type Wiring = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'>
 /** Edit a mapping without sharing a nested object with the original preset. */
 export function editMapping(base: Wiring, { key, bit, amount, range, lane, units }: MappingEdit) {
+  if (!assignable(key)) throw Error('Invalid route destination')
   checkRouteUnits(key, bit, units)
   if (bit === 16 && isPictureLane(lane ?? base.chainLanes[key] ?? 0) && !pictureTarget(key))
     throw Error('Choose a visual control, water sound or effect for a color source.')
@@ -184,6 +186,8 @@ function apply(
 ) {
   let beforePicture: number | undefined
   for (const key of keys) {
+    // Also cover older in-memory patches supplied directly to the sampler.
+    if (manualInput(key)) continue
     const mask = base.routes[key]!
     const amounts = base.routeAmounts[key]
     const ranges = base.routeRanges[key]

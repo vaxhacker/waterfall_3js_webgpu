@@ -1,4 +1,4 @@
-import { assignable } from '@waterfallsim/studio/scene/modulation'
+import { assignable, manualInput } from '@waterfallsim/studio/scene/destinations'
 import { routeUnits } from '@waterfallsim/studio/scene/route-units'
 import { editRoute } from '@waterfallsim/studio/scene/routing'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
@@ -14,6 +14,7 @@ const isChannel = (source: string): source is Channel => (channels as readonly s
 
 function movable(key: unknown): Parameter {
   if (typeof key !== 'string' || !Object.hasOwn(controls, key)) throw Error(`“${String(key)}” is not a setting with a number. Search with find_settings.`)
+  if (manualInput(key)) throw Error(`${key} is a manual input setting. Use change_settings to set its scene value.`)
   if (!assignable(key as Parameter)) throw Error(`${key} can’t be automated, because it rebuilds the landscape. change_settings can move it.`)
   return key as Parameter
 }

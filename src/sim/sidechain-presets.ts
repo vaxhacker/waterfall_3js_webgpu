@@ -1,3 +1,4 @@
+import { assignable } from '@waterfallsim/studio/scene/destinations'
 import { manualSensitivity } from '@waterfallsim/studio/scene/music-follow'
 import { visualizers } from '@waterfallsim/studio/scene/visualizer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
@@ -349,7 +350,7 @@ export const sceneSuggestions: readonly SceneSuggestion[] = [
 
 export function suggestedRoutes(s: Routing, { suggestions }: Suggestions) {
   return (Object.entries(suggestions) as [Parameter, number][])
-    .filter(([key]) => !((s.routes[key] ?? 0) & 16))
+    .filter(([key]) => assignable(key) && !((s.routes[key] ?? 0) & 16))
     .map(([key, amount]) => ({ key, amount }))
 }
 

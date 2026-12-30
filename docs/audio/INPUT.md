@@ -25,6 +25,8 @@ Tab audio depends on browser support and permission to share the content. Protec
 
 **02 Compressor** controls peaks on a mic or shared tab. Try **Even voice**, then adjust Threshold and Ratio while watching Reduction. Match the level with Makeup. Open **Advanced compressor** for Attack, Release and Knee. Switch either device off to compare without losing the settings. Presets apply as soon as you select them.
 
+The scene remembers the EQ, compressor and **Sens0R → Input response** settings. You can edit them directly or recall a preset. LFOs, sidechains, macros and controller assignments cannot move these controls. When opening an older scene, WaterfallSim keeps the saved values and drops connections that tried to move them. Connections from Sens0R to the rest of the scene still work.
+
 **After chain** measures the signal before Sens0R applies its own cuts, trim and timing. Mixer output skips compression. Water bypasses both devices. The Input preset library saves only EQ and compression. Recalling an older Input preset leaves the current sensor settings alone.
 
 ## Sources and privacy

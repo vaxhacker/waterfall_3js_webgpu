@@ -105,7 +105,8 @@ import { bindWorks } from '@waterfallsim/studio/scene/headworks'
 import { keepGrown } from '@waterfallsim/studio/scene/moss-growth'
 import { unlinkRiver } from '@waterfallsim/studio/scene/river-link'
 import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
-import { assignable, carryFeedback, modulate, ownPace, retune, retuneEdit, sameControls, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
+import { fixedSceneControl } from '@waterfallsim/studio/scene/destinations'
+import { carryFeedback, modulate, ownPace, retune, retuneEdit, sameControls, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
 import type { Reading } from '@waterfallsim/studio/graphics/probe'
 import { landscapes } from '@waterfallsim/studio/graphics/cache'
@@ -200,7 +201,7 @@ const cameBack = () => performance.getEntriesByType('navigation').some((entry) =
   entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
 /** What is built once for a whole scene. */
-const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(key) && !framingKeys.some((framing) => framing === key))
+const rock = (Object.keys(controls) as Parameter[]).filter((key) => fixedSceneControl(key) && !framingKeys.some((framing) => framing === key))
 /** Whether this chooses something that stays in its scene with all it brings. */
 const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
 

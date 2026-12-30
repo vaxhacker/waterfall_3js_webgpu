@@ -67,7 +67,7 @@ Press **Map Wind level** again and click **Mist density**. Give Spray and Mist d
 | **Base → Live** | The value you set and the current result after all modulation and limits. An LFO can still move the dial when the sidechain is quiet. |
 | **×** | Remove just that connection. **Undo** restores it. |
 
-Each dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
+Each mappable dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
 
 Open **Envelope** on a connection to change how fast the response rises and falls. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
 
@@ -82,6 +82,8 @@ On a phone, press **Choose reading** to see the keys above the live meter.
 ## Make music move the scene
 
 Connect a source in [Input](INPUT.md). If you’re testing a microphone, press **Use this mic** to send it to Sens0R. During the test only the Input meters follow that mic.
+
+Each scene stores its own **Input response** settings. Set these by hand or choose a preset. The controls stay fixed while the sound moves your mapped destinations. For example, a kick drum can increase Spray without changing the noise floor.
 
 In **Sens0R → Input response**, **Level** shows the strength of the connected signal in dB after the input chain, filtering and trim. **Envelope** shows how much of that signal gets through over time. **Motion** shows the result after depth scales it. A kick drum can raise Spray quickly and let it settle between beats.
 

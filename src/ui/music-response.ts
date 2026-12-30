@@ -75,7 +75,7 @@ export class MusicResponse extends SettingsPanel {
         </select>
       </label>
       <button class="link" aria-label=${'Play ' + musicTour.name}
-        aria-description="Play a seven-scene tour with the current input. Macro 1 adjusts intensity."
+        aria-description="Play a seven-scene tour with the current input. Sidechain depth controls how far the scene moves."
         @click=${() => emit(this, 'play-tour', musicTour)}>Play music tour</button>
     </div>
     ${active ? this.mappings(active) : nothing}`

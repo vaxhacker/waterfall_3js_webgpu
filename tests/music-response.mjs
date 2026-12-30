@@ -108,10 +108,10 @@ export async function checkMusicResponse(page) {
   assert.ok(await edit.evaluate(el => el.matches(':focus')))
   await tab('Input response')
   await bank.evaluate((el) => el.addEventListener('play-tour', ({ detail }) => {
-    window.played = [detail.name, detail.cues.length, detail.openMacros]
+    window.played = [detail.name, detail.cues.length, !!detail.openMacros]
   }, { once: true }))
   await bank.getByRole('button',{name:'Play Music in Three Colours'}).click()
-  assert.deepEqual(await page.evaluate(() => window.played), ['Music in Three Colours', 7, true])
+  assert.deepEqual(await page.evaluate(() => window.played), ['Music in Three Colours', 7, false])
   assert.deepEqual(await read(), before)
   await side.screenshot({ path: '.cache/music-looks.png' })
   await side.evaluate(el => el.remove())

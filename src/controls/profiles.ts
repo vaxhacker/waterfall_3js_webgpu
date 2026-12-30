@@ -1,4 +1,5 @@
 import { defaults, isCommand, route, shapes, slider, validTarget, type Route, type Routes, type Target } from '@waterfallsim/studio/controls/bindings'
+import { manualInput } from '@waterfallsim/studio/scene/destinations'
 import { validSource } from '@waterfallsim/sdk/input'
 
 export interface Profile {
@@ -43,12 +44,18 @@ function readRoute(data: unknown): Route | undefined {
   return { target, amount, shape, attack, release, mode }
 }
 
+// Saved profiles can mix manual input settings with valid shortcuts on
+// the same button. Retire only the affected links, including v1 strings.
+const obsoleteBinding = (target: unknown) =>
+  typeof target === 'string' && /^[+-]/.test(target) && manualInput(target.slice(1))
+
 export function readRoutes(data: unknown, legacy: boolean): Routes | undefined {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return
   const valid: Routes = {}
   for (const [id, set] of Object.entries(data)) {
     if (!validSource(id)) return
     if (legacy) {
+      if (obsoleteBinding(set)) continue
       if (typeof set !== 'string' || !validTarget(set)) return
       // v1 only offered permanent slider edits at full rate.
       valid[id] = [route(set, /^[+-]/.test(set) ? { mode: 'Adjust', amount: 100 } : {})]
@@ -57,11 +64,12 @@ export function readRoutes(data: unknown, legacy: boolean): Routes | undefined {
     if (!Array.isArray(set) || !set.length) return
     const links: Route[] = []
     for (const item of set) {
+      if (obsoleteBinding(item?.target)) continue
       const link = readRoute(item)
       if (!link || links.some(current => current.target === link.target)) return
       links.push(link)
     }
-    valid[id] = links
+    if (links.length) valid[id] = links
   }
   return valid
 }
