@@ -15,7 +15,7 @@ async function loadBridge() {
         export { restoreScene } from '@waterfallsim/studio/scene/config'
         export { channelIds, localPatch } from '@waterfallsim/studio/scene/insert-design'
         export { equalizerAddress } from '@waterfallsim/studio/ui/eq-address'
-        export { readEQSetup, writeEQSetup } from '@waterfallsim/sdk/audio/eq'
+        export { isEQChoice, readEQSetup, writeEQSetup } from '@waterfallsim/sdk/audio/eq'
       `,
     },
     bundle: true, write: false, minify: true, platform: 'node', format: 'esm', target: 'es2022',
@@ -47,6 +47,9 @@ export async function transferEQ(args) {
   const settings = restore(text)
   if (command === 'export') {
     const { data } = api.equalizerAddress('audio', track).snapshot(settings)
+    // Scenes can store a fractional selector. Export the code heard during
+    // playback, keeping continuous edits at full precision.
+    for (const key of Object.keys(data)) if (api.isEQChoice(key)) data[key] = Math.round(data[key])
     const file = api.writeEQSetup(data)
     file.implementationVersion = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
     await writeFile(setup, `${JSON.stringify(file, null, 2)}\n`, { flag: 'wx' })

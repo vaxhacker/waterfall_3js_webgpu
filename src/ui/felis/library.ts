@@ -1,4 +1,5 @@
 import { html, LitElement } from 'lit'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { coats, pigment, shade, type Coat } from '@waterfallsim/studio/scene/felis/coat'
 import styles from './library.css'
 
@@ -57,7 +58,7 @@ export class FelisLibrary extends LitElement {
     this.onlyStars = false
     this.page = Math.floor(coats.indexOf(current) / perPage)
     this.requestUpdate()
-    this.renderRoot.querySelector('dialog')!.showModal()
+    inputDispatcher.showModal(this.renderRoot.querySelector('dialog')!)
   }
   private filter() { this.page = 0; this.requestUpdate() }
   private favourite(c: Coat) {

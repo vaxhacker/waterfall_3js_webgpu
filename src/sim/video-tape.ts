@@ -23,8 +23,10 @@ export class VideoTape {
     if (!age && !reverse) return -1 // live channel
     if (!this.used) return -1
     const oldest = this.used === tapeFrames ? this.next : 0
-    const length = this.now - this.stamps[oldest]!
     if (reverse) {
+      // At less than 24 fps the ring can contain more than four seconds.
+      // Wrap within the readable window so the head keeps moving on Hold.
+      const length = Math.min(tapeSeconds, this.now - this.stamps[oldest]!)
       if (held && length > 0) age = (age + this.reverseTime) % length
       // While the write head moves forward, move back twice as fast relative
       // to it. Restart the grain before the oldest frame is overwritten.

@@ -255,6 +255,8 @@ export class InputDispatcher {
     const input = field instanceof HTMLInputElement
     const select = field instanceof HTMLSelectElement
     if (e.ctrlKey || e.metaKey) {
+      // A native dialog can be nested inside an extension the shell cannot see.
+      if (path.some(node => node instanceof HTMLElement && node.matches('dialog[open], [inert]'))) return
       if (!popup && !select && key.toLowerCase() === 'c' && !e.shiftKey &&
           (!input || field.type === 'range') && document.getSelection()?.isCollapsed !== false) {
         if (e.repeat || host.copy()) e.preventDefault()
@@ -264,6 +266,8 @@ export class InputDispatcher {
     if (popup) {
       if (key === 'Escape' && !select) {
         e.preventDefault()
+        // Explicitly leaving a search is not an interruption mid-word.
+        this.typing = undefined
         if (!e.repeat) host.escape()
       } else if (popup === 'help' && key === '?') e.preventDefault()
       return
@@ -297,7 +301,9 @@ export class InputDispatcher {
       return
     }
     const owner = devices.owner
-    if (owner && !devices.testing && !input && !host.blocked() && owner.key(e)) {
+    // Range navigation stayed with the slider above. Other pilot keys
+    // still belong to the flight, including while testing its controls.
+    if (owner && !devices.testing && !host.blocked() && owner.key(e)) {
       e.preventDefault()
       return
     }

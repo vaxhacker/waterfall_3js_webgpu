@@ -180,6 +180,33 @@ test('focused input, interrupted typing, native range, selection and dialogs pro
   assert.deepEqual(actions, ['copy', 'escape'])
 })
 
+test('Escape from tour search returns shortcuts immediately after the picker unmounts', t => {
+  const { actions, press, host } = fixture(t)
+  const search = Object.assign(new HTMLInputElement(), { type: 'search', isConnected: true })
+  host.popup = () => 'tours'
+  press('Escape', {}, search)
+  search.isConnected = false
+  host.popup = () => null
+  press('f')
+  assert.deepEqual(actions, ['escape', 'tours'])
+})
+
+test('Undo, Redo and Copy leave a nested native dialog alone even when the host cannot see it', t => {
+  const { actions, press } = fixture(t)
+  const button = new HTMLButtonElement()
+  const dialog = new HTMLElement()
+  dialog.matches = selectors => selectors.includes('dialog[open]')
+  const composedPath = () => [button, dialog]
+  for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+    for (const key of ['z', 'y', 'c']) press(key, { ...modifiers, composedPath }, button)
+    press('Z', { ...modifiers, shiftKey: true, composedPath }, button)
+  }
+  assert.deepEqual(actions, [])
+  press('z', { ctrlKey: true }, button)
+  press('c', { metaKey: true }, button)
+  assert.deepEqual(actions, ['history', 'copy'])
+})
+
 test('Tab returns Space to a button and native undo stays in a text field', t => {
   const { press, up, actions, devices } = fixture(t)
   const button = new HTMLButtonElement()
@@ -336,6 +363,33 @@ test('PATHFINDER, Test and Learn share one physical poll, rearming after every h
   assert.equal(pilot.device.hasPad, false)
 })
 
+test('PATHFINDER Pad keeps pilot commands on focused sliders and leaves native navigation alone', t => {
+  const { devices, press, up, actions } = fixture(t)
+  const pilot = new PilotControls()
+  const range = Object.assign(new HTMLInputElement(), { type: 'range' })
+  const fire = name => actions.push(name)
+  const leave = devices.acquire({
+    controls: pilot, app: 'PATHFINDER', active: () => true,
+    key: e => pilot.key(e, fire, () => fire('exit')), suspend: () => pilot.clear(),
+  })
+  t.after(leave)
+  pilot.testing = true
+  assert.equal(press('ArrowRight', {}, range), true)
+  assert.equal(press('Home', {}, range), true)
+  assert.equal(pilot.device.level('key:arrowright'), 0)
+  press('r', {}, range)
+  assert.equal(pilot.device.level('key:r'), 1)
+  assert.equal(devices.level('key:r'), 0)
+  up('r')
+  press('c', {}, range)
+  up('c')
+  pilot.learn('Climb')
+  press('Escape', {}, range)
+  assert.equal(pilot.learning, undefined)
+  press('Escape', {}, range)
+  assert.deepEqual(actions, ['Controls', 'Controls'])
+})
+
 test('an exclusive adapter owns keys and one poll until invalidated, with idempotent release', t => {
   const { dispatcher, host, devices, actions, press } = fixture(t)
   const device = new Devices(() => assert.fail())
@@ -434,6 +488,31 @@ test('only bound pad channels change owners, with hysteresis, neutral on transfe
   sample(0)
   sample(1)
   assert.deepEqual(actions, ['next cue', 'home', 'next cue', 'pause', 'next cue'])
+})
+
+test('a learned Sony D-pad shortcut suppresses its scene alias through focus transfer', t => {
+  const { devices, actions } = fixture(t)
+  const app = { scope: 'timeline', handlers: { next: () => actions.push('next cue') }, enabled: () => true }
+  const raw = { index: 0, id: 'DualSense', connected: true, mapping: '', buttons: [] }
+  const sample = (x, focus) => devices.poll([{ ...raw, axes:[0,0,-1,0,0,-1,x,0] }], focus)
+  devices.learn = id => {
+    assert.equal(id, 'raw:a6-')
+    assert.ok(devices.apps.assign('timeline', id, 'next'))
+    devices.learn = undefined
+    devices.clear()
+  }
+  sample(0)
+  sample(-1)
+  sample(0, app)
+  sample(-1, app)
+  sample(-1)
+  assert.deepEqual(actions, ['next cue'])
+  sample(0)
+  sample(-1)
+  sample(-1, app)
+  sample(0, app)
+  sample(1, app)
+  assert.deepEqual(actions, ['next cue', 'previous', 'next'])
 })
 
 test('the simulator and every app use the dispatcher for keyboard listeners and controller polling', () => {

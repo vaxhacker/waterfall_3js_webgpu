@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 
 // Exercise the shipped page while the script and WebGPU adapter are
@@ -153,6 +153,10 @@ async function checkRetry(browser, origin) {
   const tryAgain = async () => {
     await app.evaluate(({ lab }) => lab.onError('Graphics device lost.'))
     const retry = app.getByRole('button', { name: 'Try again' })
+    // Keyboard navigation on the error screen must leave the pending scene alone.
+    const index = await app.evaluate(el => el.lab.index)
+    await retry.press('ArrowRight')
+    assert.equal(await app.evaluate(el => el.lab.index), index)
     // No window may take the click.
     await retry.click({ trial: true })
     await Promise.all([page.waitForEvent('domcontentloaded'), retry.click()])
@@ -210,6 +214,17 @@ async function checkRetry(browser, origin) {
     await edit()
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') } })
     assert.deepEqual(await tryAgain(), { ...start, flow: 6.3, address: `${origin}index.html` })
+
+    // A linked scene can fail after obtaining a device but before its first
+    // frame. The second Try again must get out of that same failing link.
+    await page.goto('about:blank')
+    await page.goto(address)
+    assert.equal((await opened()).index, index)
+    for (const expected of [index, start.index]) {
+      await app.evaluate(({ lab }) => { Object.defineProperty(lab, 'hasDevice', { value: true }) })
+      assert.equal((await tryAgain()).index, expected)
+    }
+    assert.equal(page.url(), origin)
     assert.deepEqual(errors, [])
     console.log('Try again kept the scene, gave way after a second failure and survived full storage')
   } finally {
@@ -317,8 +332,25 @@ export async function checkOfflineLaunch(browser) {
       }))
     })
     assert.deepEqual(decoded, [true, true, true], 'poster, favicon and touch icon')
+    const texts = await page.evaluate(async () => {
+      const credits = document.createElement('company-credits')
+      document.body.append(credits)
+      await credits.updateComplete
+      const links = credits.shadowRoot.querySelectorAll('aside a[href^="blob:"]')
+      return Promise.all([...links].map(async link => (await fetch(link.href)).text()))
+    })
+    assert.deepEqual(texts, await Promise.all(['LICENSE', 'public/THIRD-PARTY-NOTICES.txt'].map(path => readFile(path, 'utf8'))))
     assert.deepEqual(external, [])
-    console.log('Standalone startup video, reduced-motion poster and icons passed')
+    // The local launcher must keep an explicit startup profile and scene.
+    await page.goto('about:blank')
+    await rename(file, dir + '/offline.html')
+    await copyFile('dist/index.html', dir + '/index.html')
+    const suffix = '?lite=ultra#p=ocj9xr'
+    await page.goto(pathToFileURL(dir + '/index.html').href + suffix, { waitUntil: 'commit' })
+    await page.waitForURL(pathToFileURL(dir + '/offline.html').href + suffix, { timeout: 60000 })
+    await page.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.liteStart)
+    assert.equal(await page.evaluate(() => JSON.parse(document.querySelector('cascade-lab').lab.json()).preset), 'Niagara · Horseshoe Falls')
+    console.log('Standalone launch, poster, icons, Credits and local scene redirect passed')
   } finally {
     await page.close()
     await rm(dir, { recursive: true, force: true })

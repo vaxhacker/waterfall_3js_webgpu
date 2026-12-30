@@ -105,6 +105,35 @@ test('reopening the editor retries a failed read without a page reload', async t
   assert.equal(state.reads, 2)
 })
 
+test('a new visit sees another tab’s recording without switching cameras during a join', async t => {
+  const name = 'shared'
+  const state = storage(t, name)
+  const other = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#other`)
+  state.disk = undefined
+  assert.equal(await paths.openScenePath(name), undefined)
+  const record = async x => {
+    const saved = other.scenePath(name, track(x))
+    await new Promise(resolve => setImmediate(resolve))
+    state.writes.shift()(true)
+    await saved
+  }
+  await record(2)
+  assert.deepEqual(await paths.openScenePath(name), track(2))
+  paths.keepPaths('away', name)
+  await paths.scenePath(name)
+  await record(3)
+  paths.keepPaths(name)
+  assert.deepEqual(paths.savedPath(name), track(2))
+  paths.keepPaths('away')
+  paths.keepPaths(name)
+  assert.deepEqual(await paths.scenePath(name), track(3))
+  const pending = paths.scenePath(name, track(4))
+  assert.equal(paths.openScenePath(name), pending)
+  await new Promise(resolve => setImmediate(resolve))
+  state.writes.shift()(true)
+  await pending
+})
+
 test('a failed blocked open cannot write after the recording was rejected', async t => {
   const name = 'blocked'
   const state = storage(t, name)

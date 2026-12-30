@@ -117,5 +117,7 @@ export interface AgentHost {
 }
 export type Args = Record<string, unknown>
 export interface AgentTool extends ToolDescription {
+  // Validate arguments synchronously so WaterfallScript can roll back the
+  // submission. Return a promise only for the operation after validation.
   run(host: AgentHost, args: Args, signal?: AbortSignal): unknown
 }

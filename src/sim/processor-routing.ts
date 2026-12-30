@@ -1,8 +1,12 @@
+import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { colorMix, colorPower, isColor, type ColorEffect } from '@waterfallsim/studio/scene/color-design'
-import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { availableEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { bands, eqKey, eqPlan, filterChoices, hasGain, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { gate, gateWorks } from '@waterfallsim/studio/scene/gate-design'
 import { bindingDefault, deviceKeys, eqFields, type Binding, type KeyMap, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { hasTaps } from '@waterfallsim/studio/scene/multitap-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 import type { VintageBanks } from '@waterfallsim/studio/scene/vintage-effects'
 
 type RouteFrame = Partial<Record<Binding, number> & VintageBanks>
@@ -79,4 +83,19 @@ export function processorRoute(id: TrackId) {
     }
     return worklets && (name !== 'Gate' || gateWorks(0, s[keys.audioGateFloor] ?? gate.defaults.audioGateFloor))
   }
+}
+
+const returnProcessors = { TapeA: processorRoute('TapeA'), TapeB: processorRoute('TapeB') }
+
+// A bypassed return generator passes a parallel feed only when tone or
+// an insert is actually processing it. A blank multitap pattern stays wet
+// and silent, even with processors after it.
+export function returnPasses(s: Settings, id: TapeReturn) {
+  if (id === 'TapeA' && s.audioReturnEchoBypass < .5) return s.audioReturnEchoMode < .5 || hasTaps(s)
+  if (id === 'TapeB' && s.audioReturnReverbBypass < .5) return true
+  // The fixed EQ+ stays in circuit independently of the tone switch.
+  if (s.vintageEQ?.[id]?.on) return true
+  const tone = analogKeys(id)
+  if (s[tone.Bypass] < .5 && (Math.round(s[tone.Model]) || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
+  return effectOrder(s, id).some(name => returnProcessors[id](s, name))
 }

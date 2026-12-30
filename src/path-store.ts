@@ -60,19 +60,21 @@ const recent = new Map<string, Entry>()
 const unreadable = new Set<string>()
 // Looking at other stops in the editor must not evict either live camera.
 let showing: string | undefined, coming: string | undefined
-function retryFailed(scene: string) {
-  if (recent.get(scene)?.state === 'failed') recent.delete(scene)
+function revisit(scene: string) {
+  // Another tab can replace a take or fill an empty slot. Share any reads
+  // already in flight and never discard an optimistic local recording.
+  const state = recent.get(scene)?.state
+  if (state === 'saved' || state === 'failed') recent.delete(scene)
 }
 export function keepPaths(scene?: string, next?: string) {
-  // Keep a failed lookup stable through the whole join, including arrival.
-  // Give storage another chance when this scene is requested on a later visit.
-  if (scene && scene !== showing && scene !== coming) retryFailed(scene)
-  if (next && next !== showing && next !== coming) retryFailed(next)
+  // Use one lookup through the whole join, including arrival.
+  if (scene && scene !== showing && scene !== coming) revisit(scene)
+  if (next && next !== showing && next !== coming) revisit(next)
   showing = scene
   coming = next
 }
 export function openScenePath(scene: string) {
-  retryFailed(scene)
+  revisit(scene)
   return scenePath(scene)
 }
 export const pathChanges = new EventTarget()

@@ -15,17 +15,18 @@ export const viewTools: readonly AgentTool[] = [
     description: 'What is at one point of the picture, as Probe tells it: its colour, what it seems to be and where it is in the scene. The name is an estimate.',
     inputSchema: object({ x: across('0 is the left edge and 100 the right.'), y: across('0 is the top and 100 the bottom.') }, ['x', 'y']),
     annotations: readsShared,
-    async run(host, args, signal) {
+    run(host, args, signal) {
       if (host.blocked) throw Error(host.blocked)
       if (hears(host)) throw Error(listening)
       const x = number(args, 'x', 0, 100), y = number(args, 'y', 0, 100)
       if (x === undefined || y === undefined) throw Error('Give x and y.')
-      const reading = await host.look(x / 100, y / 100, signal)
-      if (signal?.aborted) throw Error('The request was cancelled.')
-      if (hears(host)) throw Error(listening)
-      if (!reading) throw Error('The picture changed or could not be read. Try again.')
-      const { hex, label, detail, zone, position, world } = reading
-      return { colour: hex, is: label, detail, zone, position, ...(world ? { metres: world.map((value) => Number(value.toFixed(2))) } : {}) }
+      return host.look(x / 100, y / 100, signal).then(reading => {
+        if (signal?.aborted) throw Error('The request was cancelled.')
+        if (hears(host)) throw Error(listening)
+        if (!reading) throw Error('The picture changed or could not be read. Try again.')
+        const { hex, label, detail, zone, position, world } = reading
+        return { colour: hex, is: label, detail, zone, position, ...(world ? { metres: world.map((value) => Number(value.toFixed(2))) } : {}) }
+      })
     },
   },
   {
@@ -78,11 +79,8 @@ export const viewTools: readonly AgentTool[] = [
       mode: { type: 'string', enum: modes, description: 'Live follows the scene, Freeze holds one frame, and Split shows both side by side.' },
     }),
     annotations: {},
-    async run(host, args) {
-      if (!flag(args, 'open', true)) {
-        await host.setLoupe(undefined)
-        return { open: false }
-      }
+    run(host, args) {
+      if (!flag(args, 'open', true)) return Promise.resolve(host.setLoupe(undefined)).then(() => ({ open: false }))
       const x = number(args, 'x', 0, 100), y = number(args, 'y', 0, 100), zoom = number(args, 'zoom', 1, 24)
       if ((x === undefined) !== (y === undefined)) throw Error('Give both x and y, or neither.')
       const options: Partial<LoupeSettings> = {
@@ -90,9 +88,11 @@ export const viewTools: readonly AgentTool[] = [
         // Otherwise it follows the pointer away from the point.
         ...(x === undefined ? {} : { pinned: true }),
       }
-      await host.setLoupe(options, x === undefined ? undefined : x / 100, y === undefined ? undefined : y / 100)
-      if (!host.loupe) throw Error('The Loupe can’t open now. It needs a scene without the mixer or a presentation.')
-      return { open: true, zoom: host.loupe.zoom, mode: host.loupe.mode }
+      const opened = host.setLoupe(options, x === undefined ? undefined : x / 100, y === undefined ? undefined : y / 100)
+      return Promise.resolve(opened).then(() => {
+        if (!host.loupe) throw Error('The Loupe can’t open now. It needs a scene without the mixer or a presentation.')
+        return { open: true, zoom: host.loupe.zoom, mode: host.loupe.mode }
+      })
     },
   },
 ]

@@ -5,6 +5,8 @@ export interface Profile {
   readonly routes: Routes
   readonly enabled: boolean
   readonly deadZone: number
+  /** Defer clearing slot overrides and tuning until the whole batch commits. */
+  readonly resetControllers?: boolean
 }
 export const defaultDeadZone = .16
 export const defaultProfile = (): Profile => ({ routes: { ...defaults }, enabled: true, deadZone: defaultDeadZone })
@@ -106,12 +108,12 @@ export function editProfile(profile: Profile, edit: unknown, targets?: Controlle
   if (typeof action !== 'string' || !Object.hasOwn(bindingFields, action)) throw Error(`Choose an action from ${actions.join(', ')}.`)
   const keys: readonly string[] = bindingFields[action as keyof typeof bindingFields]
   for (const key of Object.keys(data)) if (key !== 'action' && !keys.includes(key)) throw Error(`${action} does not take ${key}.`)
-  if (action === 'reset') return targets ? { ...defaultProfile(), routes: { ...targets.defaults } } : defaultProfile()
-  const { enabled, deadZone, routes: current } = profile
+  if (action === 'reset') return { ...defaultProfile(), ...(targets && { routes: { ...targets.defaults } }), resetControllers: true }
+  const { enabled, deadZone, routes: current, resetControllers = false } = profile
   if (action === 'gamepads') {
     if (!('enabled' in data || 'deadZone' in data)) throw Error('Supply enabled or deadZone in percent.')
     if ('enabled' in data && typeof data.enabled !== 'boolean') throw Error('enabled must be true or false.')
-    return { routes: current, enabled: typeof data.enabled === 'boolean' ? data.enabled : enabled,
+    return { routes: current, resetControllers, enabled: typeof data.enabled === 'boolean' ? data.enabled : enabled,
       deadZone: 'deadZone' in data ? integer(data.deadZone, 'deadZone', 5, 50) / 100 : deadZone }
   }
   const source = sourceId(data.source)
@@ -140,5 +142,5 @@ export function editProfile(profile: Profile, edit: unknown, targets?: Controlle
       routes[source] = old ? group.map(row => row === old ? link : row) : [...group, link]
     }
   }
-  return { routes, enabled, deadZone }
+  return { routes, enabled, deadZone, resetControllers }
 }

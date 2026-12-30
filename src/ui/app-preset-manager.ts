@@ -10,6 +10,7 @@ import dialogStyles from './styles/dialog.css'
 import styles from './styles/app-preset-manager.css'
 
 const apps = appCatalog.filter(({ id }) => libraries.has(id)).sort((a, b) => a.name.localeCompare(b.name))
+const version = (item: AppPreset) => JSON.stringify(item.loupe ?? item.patch)
 
 /** All entry points use the same dialog. Only explicit Save reads the app,
  * and only explicit recall sends an edit to the shell. */
@@ -23,7 +24,7 @@ export class AppPresetManager extends LitElement {
   declare private items: readonly AppPreset[]
   declare private query: string
   declare private message: string
-  declare private editing: PresetEdit | undefined
+  declare private editing: (PresetEdit & { version: string }) | undefined
   private unwatch?: () => void
   private capture!: (library: AppPresetLibrary) => Snapshot
   private apply!: (preset: AppPreset) => void
@@ -43,7 +44,10 @@ export class AppPresetManager extends LitElement {
   private select(app: AppId) {
     this.unwatch?.()
     this.library = appLibrary(app)
-    this.unwatch = this.library.watch(() => { this.items = this.library.list() })
+    this.unwatch = this.library.watch(() => {
+      this.items = this.library.list()
+      this.checkEdit(this.items)
+    })
     this.refresh()
     const name = this.renderRoot.querySelector<HTMLInputElement>('.new')
     if (name) name.value = ''
@@ -55,6 +59,16 @@ export class AppPresetManager extends LitElement {
     this.items = this.library.list()
     this.renderRoot.querySelector('.scroll')?.scrollTo(0, 0)
   }
+  /** A different preset may now be using the same name. */
+  private checkEdit(items: readonly AppPreset[]) {
+    const edit = this.editing
+    if (!edit) return true
+    const current = items.find(item => item.saved === edit.name)
+    if (current && version(current) === edit.version) return true
+    this.editing = undefined
+    this.message = 'This preset changed. Review it and try again.'
+    return false
+  }
   private row(item: AppPreset) {
     return html`<div class="preset-row">
       <button class="load" title=${item.description ?? 'Apply and open ' + appDirectory[item.app].title}
@@ -63,7 +77,7 @@ export class AppPresetManager extends LitElement {
       </button>
       ${item.saved ? presetActions(item.name, edit => {
         this.message = ''
-        this.editing = edit
+        this.editing = { ...edit, version: version(item) }
         void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('form input, form .back')?.focus())
       }) : nothing}
     </div>`
@@ -94,7 +108,13 @@ export class AppPresetManager extends LitElement {
         : `Save ${keys.size} ${keys.size === 1 ? 'setting' : 'settings'} for ${appDirectory[app].title} in this browser.`}</p>
       ${presetEditor({
         library: this.library, editing: this.editing, nameLimit: this.library.nameLimit,
-        capture: () => this.capture(this.library), cancel: () => { this.editing = undefined },
+        capture: () => this.capture(this.library), cancel: () => { this.editing = undefined; this.message = '' },
+        review: () => {
+          // The storage event may still be waiting behind this click.
+          if (this.checkEdit(this.library.saved())) return true
+          this.items = this.library.list()
+          return false
+        },
         done: message => this.refresh(message), error: message => { this.message = message },
       })}
       <output role="status">${this.message}</output>

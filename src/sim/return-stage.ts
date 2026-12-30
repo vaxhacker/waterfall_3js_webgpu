@@ -2,16 +2,30 @@ import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { createReturnEcho } from '@waterfallsim/studio/scene/return-echo'
 import { createMultitap } from '@waterfallsim/studio/scene/multitap'
-import { hasTaps } from '@waterfallsim/studio/scene/multitap-design'
+import { hasTaps, tapKey, tapNumbers, tapTiming } from '@waterfallsim/studio/scene/multitap-design'
 import { roomProcessor, type SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
-import type { ReturnDesign } from '@waterfallsim/studio/scene/return-design'
+import { echoTime, type ReturnDesign } from '@waterfallsim/studio/scene/return-design'
 import type { TapeDesign, TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
 type Frame = ReverbSettings & ReturnDesign & { audioTempo: number }
 type Effect = 'reverb' | 'stereo' | 'multitap'
 export type ReturnFrame = TapeDesign | (TapeDesign & Frame)
 export type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
+
+// Budget the first arrival and repeats down to −60 dB. Resolve this once
+// when the last send closes so modulation cannot extend a tail forever.
+function echoTail(s: Frame) {
+  const repeats = (feedback: number) => feedback > 0 ? Math.floor(Math.log(.001) / Math.log(feedback)) : 0
+  if (s.audioReturnEchoMode < .5) return echoTime(s) * (1 + repeats(s.audioReturnEchoFeedback / 100))
+  let longest = 0
+  for (const n of tapNumbers) {
+    if (s[tapKey(n, 'Level')] <= 0) continue
+    const { first, period, feedback } = tapTiming(s, n)
+    longest = Math.max(longest, first + period * repeats(feedback))
+  }
+  return longest
+}
 
 // The fixed Return B generator stays fully wet, independently of any
 // Reverb insert further down this strip or on its sources.
@@ -37,6 +51,8 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   let retire: number | undefined
   return {
     kind, taps, room,
+    get fading() { return retire !== undefined },
+    get release() { return ctx.currentTime + nodes.lead + .14 },
     get ready() { return taps?.ready ?? response },
     play(settings: Frame, area?: AreaResponse) {
       retire = undefined
@@ -48,7 +64,7 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
       if (retire === undefined) {
         nodes.set(gate.gain, 0, 0.009)
         nodes.set(level.gain, 0, 0.009)
-        retire = ctx.currentTime + nodes.lead + 0.14
+        retire = this.release
       }
       return ctx.currentTime >= retire
     },
@@ -68,7 +84,9 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
 export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode, library?: SpaceLibrary) {
   let wet: ReturnType<typeof branch> | undefined
   let fading: typeof wet
+  let until = 0
   function close() {
+    until = 0
     wet?.close()
     fading?.close()
     wet = fading = undefined
@@ -77,6 +95,15 @@ export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode,
     get ready() { return wet?.ready },
     readTaps: () => wet?.taps?.read(),
     readValves: () => wet?.room?.readValves(),
+    ringing(s: ReturnFrame, tail: boolean) {
+      if (!tail || !wet || wet.fading || !('audioReturnEchoBypass' in s) || s.audioReturnEchoBypass >= .5 ||
+          wet.kind !== (s.audioReturnEchoMode >= .5 ? 'multitap' : 'stereo')) {
+        until = 0
+        return false
+      }
+      until ||= wet.release + echoTail(s)
+      return input.context.currentTime < until
+    },
     update(s: ReturnFrame, open: boolean, area?: AreaResponse) {
       if (fading?.fade()) {
         fading.close()

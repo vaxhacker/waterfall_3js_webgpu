@@ -53,7 +53,7 @@ Open **Output & meters** to lower Trim or use Match drive. Match drive offsets i
 
 ## Export audio
 
-Choose **Export audio** beside the video controls. Start playback, choose a time limit and press **Record**. Press **Stop** at any time or let the timer finish. The maximum is 120 seconds up to 96 kHz, or 30 seconds at higher rates. The file uses the stereo mix after Master effects and limiter, before speaker protection and monitor volume. If you bypass the limiter, peaks can exceed full scale.
+Choose **Export audio** beside the video controls. If the scene is paused, resume playback in the dialog. Start audio if prompted, choose a time limit and press **Record**. Press **Stop** at any time or let the timer finish. The maximum is 120 seconds up to 96 kHz, or 30 seconds at higher rates. The file uses the stereo mix after Master effects and limiter, before speaker protection and monitor volume. If you bypass the limiter, peaks can exceed full scale.
 
 Save the file before closing. Choose another format and press **Prepare** to convert the same take again from the original samples. Closing the window or discarding the take releases it. No scene can start a recording.
 

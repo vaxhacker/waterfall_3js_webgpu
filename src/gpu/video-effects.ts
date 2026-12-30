@@ -40,7 +40,8 @@ function library(device: GPUDevice) {
 export class VideoEffects {
   private readonly uniform: GPUBuffer
   private readonly sampler: GPUSampler
-  private images: { picture: GPUTexture; still?: GPUTexture; copies?: [GPUTexture, GPUTexture] } | undefined
+  private picture: GPUTexture | undefined
+  private readonly images: { still?: GPUTexture; copies?: [GPUTexture, GPUTexture] } = {}
   /** When the strobe took the picture it holds, and when the last one was drawn. */
   private taken = -Infinity
   private last: number | undefined
@@ -69,7 +70,7 @@ export class VideoEffects {
   }
   /** It holds pictures of a scene. */
   get busy() {
-    return !!this.images
+    return !!(this.picture || this.images.still || this.images.copies)
   }
   private fits(texture: GPUTexture | undefined, { width, height }: GPUTexture) {
     return texture?.width === width && texture.height === height
@@ -77,12 +78,14 @@ export class VideoEffects {
   /** Where the scene draws its finished picture instead of on the output. The
    * still and the copies of another size go on until new ones take their place. */
   input(output: GPUTexture) {
-    const { images } = this
-    if (images && this.fits(images.picture, output)) return images.picture
-    images?.picture.destroy()
-    const picture = this.texture('Video signal', output.width, output.height)
-    this.images = { ...images, picture }
-    return picture
+    if (this.picture && this.fits(this.picture, output)) return this.picture
+    this.releaseInput()
+    this.picture = this.texture('Video signal', output.width, output.height)
+    return this.picture
+  }
+  releaseInput() {
+    this.picture?.destroy()
+    this.picture = undefined
   }
   private pipeline(format: GPUTextureFormat, keeps: boolean) {
     const { module, layout, pipelines } = library(this.device),
@@ -120,8 +123,8 @@ export class VideoEffects {
       ends?: Partial<GPURenderPassDescriptor>
     } = {},
   ) {
-    const images = this.images!,
-      { picture } = images,
+    const images = this.images,
+      picture = this.picture!,
       { width, height } = picture
     const passed = time === undefined || this.last === undefined ? 0 : time - this.last
     // Another scene or a restart sets the clock back.
@@ -140,7 +143,7 @@ export class VideoEffects {
         this.taken = time
       }
       shown = still
-    } else if (!(s.vtStrobe > 0)) {
+    } else if (time !== undefined && !(s.vtStrobe > 0)) {
       images.still?.destroy()
       delete images.still
       this.taken = -Infinity
@@ -206,10 +209,10 @@ export class VideoEffects {
   /** A new scene starts without the pictures of the one before. */
   forget() {
     const { images } = this
-    images?.still?.destroy()
-    for (const copy of images?.copies ?? []) copy.destroy()
-    delete images?.still
-    delete images?.copies
+    images.still?.destroy()
+    for (const copy of images.copies ?? []) copy.destroy()
+    delete images.still
+    delete images.copies
     this.resume()
   }
   /** Go on in another world of a blend, which has a clock of its own. */
@@ -220,8 +223,7 @@ export class VideoEffects {
   /** Nothing to do. Give the memory back. */
   rest() {
     this.forget()
-    this.images?.picture.destroy()
-    this.images = undefined
+    this.releaseInput()
   }
   destroy() {
     this.rest()

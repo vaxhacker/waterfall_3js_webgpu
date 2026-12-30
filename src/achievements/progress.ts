@@ -68,6 +68,31 @@ function parse(text: string | null): Saved {
   return saved
 }
 
+// Replay only work that has not made it to disk. A second failed write
+// must not count another tab's additions again on the next attempt.
+function reconcile(base: Saved, local: Saved, disk: Saved): Saved {
+  if (local === base || disk.round > local.round) return disk
+  if (disk.round < local.round) return local.round > base.round ? local : disk
+  const counts = { ...disk.counts }, best = { ...disk.best }, sets = { ...disk.sets }
+  const unlocked = { ...disk.unlocked }
+  for (const deed of deeds) {
+    const delta = (local.counts[deed] ?? 0) - (base.round === local.round ? base.counts[deed] ?? 0 : 0)
+    if (delta > 0) counts[deed] = (counts[deed] ?? 0) + delta
+  }
+  for (const feat of feats) {
+    const value = local.best[feat]
+    if (value && value > (best[feat] ?? 0)) best[feat] = value
+  }
+  for (const shelf of shelves) {
+    const have = sets[shelf] ?? []
+    const added = additions(shelf, have, local.sets[shelf] ?? [])
+    if (added.length) sets[shelf] = [...have, ...added]
+  }
+  for (const [id, time] of Object.entries(local.unlocked)) unlocked[id] = Math.min(unlocked[id] ?? time, time)
+  const toasts = local.toasts === base.toasts ? disk.toasts : local.toasts
+  return { round: disk.round, counts, best, sets, unlocked, toasts }
+}
+
 function reached(goal: Goal, saved: Saved) {
   if ('count' in goal) return saved.counts[goal.count] ?? 0
   if ('best' in goal) return saved.best[goal.best] ?? 0
@@ -84,15 +109,15 @@ export const target = (goal: Goal) => !('earn' in goal) ? goal.goal : goal.earn 
  * `unlock` carries all achievements earned by a single local action. */
 export class AchievementProgress extends EventTarget {
   private saved: Saved
-  /** False once a write fails. From then on this copy is the only one. */
-  private stored = true
+  /** Last persisted snapshot. Differs from saved while storage is full. */
+  private base: Saved
 
   constructor(
     private readonly storage: () => Storage = () => localStorage,
     private readonly now: () => number = Date.now,
   ) {
     super()
-    this.saved = this.read() ?? nothingYet()
+    this.base = this.saved = this.read() ?? nothingYet()
   }
   private read() {
     try {
@@ -104,15 +129,21 @@ export class AchievementProgress extends EventTarget {
   get round() {
     return this.saved.round
   }
+  private refresh(clear = false) {
+    const disk = this.read()
+    if (!disk) return false
+    this.saved = clear ? disk : reconcile(this.base, this.saved, disk)
+    this.base = disk
+    return true
+  }
   private write(edit: (saved: Saved) => boolean, round?: number) {
     // Another tab can have saved since the last event. Edit its latest copy.
-    const saved = (this.stored && this.read()) || this.saved
+    const previous = this.round
+    const readable = this.refresh()
+    const saved = structuredClone(this.saved)
     // A storage event can arrive after the next frame of a pre-reset throw.
     if (round !== undefined && round !== saved.round) {
-      if (this.round !== saved.round) {
-        this.saved = saved
-        this.dispatchEvent(new Event('change'))
-      }
+      if (previous !== saved.round) this.dispatchEvent(new Event('change'))
       return
     }
     if (!edit(saved)) return
@@ -127,16 +158,15 @@ export class AchievementProgress extends EventTarget {
         more = true
       }
     }
-    this.save(saved, fresh)
+    this.save(saved, readable, fresh)
   }
-  private save(saved: Saved, fresh: readonly Achievement[] = []) {
+  private save(saved: Saved, readable: boolean, fresh: readonly Achievement[] = []) {
     this.saved = saved
-    try {
+    if (readable) try {
       this.storage().setItem(progressKey, JSON.stringify(saved))
-      this.stored = true
+      this.base = saved
     } catch {
-      // Private windows and full disks refuse. Progress lasts until reload.
-      this.stored = false
+      // Retain local changes until storage recovers or this page closes.
     }
     for (const { message, detail } of fresh.map(news)) log.info(message, detail)
     if (fresh.length) this.dispatchEvent(new CustomEvent('unlock', { detail: fresh }))
@@ -145,8 +175,7 @@ export class AchievementProgress extends EventTarget {
   /** Call for each storage event. A null key means everything was cleared. */
   receive(key: string | null) {
     if (key !== null && key !== progressKey) return
-    if (key !== null && !this.stored) return
-    this.saved = this.read() ?? this.saved
+    this.refresh(key === null)
     this.dispatchEvent(new Event('change'))
   }
 
@@ -204,8 +233,8 @@ export class AchievementProgress extends EventTarget {
   }
   set toasts(enabled: boolean) {
     // A preference change must never evaluate goals or award anything.
-    const saved = (this.stored && this.read()) || this.saved
-    this.save({ ...saved, toasts: enabled })
+    const readable = this.refresh()
+    this.save({ ...this.saved, toasts: enabled }, readable)
   }
   /** Forget progress, keeping the notification preference. */
   startOver() {

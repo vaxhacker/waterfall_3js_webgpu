@@ -1,5 +1,6 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { popularity } from '@waterfallsim/studio/app/analytics'
+import { renamedScenes } from '@waterfallsim/studio/scene/config'
 import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from '@waterfallsim/studio/ui/library-controls'
 import { inSpareMoments } from '@waterfallsim/studio/ui/spare-moments'
 import '@waterfallsim/studio/ui/link-button'
@@ -200,8 +201,12 @@ export class PresetBrowser extends LitElement {
     }
     return this.noteText
   }
+  private readonly starsChanged = ({ key }: StorageEvent) => {
+    if (key === storageKey || key === null) this.stars = loadStars(storageKey, savedSceneNames)
+  }
   override connectedCallback() {
     super.connectedCallback()
+    window.addEventListener('storage', this.starsChanged)
     this.wide.addEventListener('change', this.release)
     this.ratings = sceneRatings.all()
     this.releaseRatings = sceneRatings.watch(() => (this.ratings = sceneRatings.all()))
@@ -209,6 +214,7 @@ export class PresetBrowser extends LitElement {
   }
   private releaseRatings: (() => void) | undefined
   override disconnectedCallback() {
+    window.removeEventListener('storage', this.starsChanged)
     clearTimeout(this.prepareTimer)
     this.releaseRatings?.()
     this.releaseNote?.()
@@ -339,8 +345,11 @@ export class PresetBrowser extends LitElement {
   private cue(i: number, initial = false) {
     if (!this.wide.matches || (i === this.inspected && (this.stop || this.pending))) return
     this.release()
-    this.tiles?.pause()
     this.inspected = i
+    // Browsing with Tab or a pointer can reach a warning before the user
+    // has read it. Show the details but keep the cover still.
+    if (sceneCatalog()[i]?.flashes) return
+    this.tiles?.pause()
     // Start the selected scene ahead of the grid's stills. Keep the dwell
     // on pointer movement so sweeping across a row doesn't start every scene.
     const play = () => {
@@ -365,7 +374,7 @@ export class PresetBrowser extends LitElement {
   }
   private toggleStar(i: number) {
     const name = sceneCatalog()[i]!.name
-    this.stars = toggleStar(storageKey, this.stars, name, savedSceneNames)
+    this.stars = toggleStar(storageKey, this.stars, name, savedSceneNames, renamedScenes)
     popularity('scene_favorite', name, '', Number(this.stars.has(name)))
     if (this.starred) {
       this.release()

@@ -224,6 +224,57 @@ test('two tabs add to one record, and a full disk keeps progress until reload', 
   assert.deepEqual(full.earned, ['first-splash'])
 })
 
+test('recovering storage merges just the unsaved work across repeated failures', () => {
+  const storage = memory()
+  let full = false
+  const a = open({ ...storage, setItem(key, value) {
+    if (full) throw Error('full')
+    storage.setItem(key, value)
+  } }).progress
+  const b = open(storage).progress
+  a.did('minute')
+  full = true
+  a.did('minute')
+  a.collect('day', 'Monday')
+  a.reach('skips', 4)
+  b.did('minute')
+  b.collect('day', 'Tuesday')
+  b.reach('skips', 3)
+  b.toasts = true
+  a.receive(progressKey)
+  a.did('minute')
+  a.receive(progressKey)
+  full = false
+  a.did('skip')
+  const saved = JSON.parse(storage.getItem(progressKey))
+  assert.equal(saved.counts.minute, 4)
+  assert.deepEqual(saved.sets.day, ['Tuesday', 'Monday'])
+  assert.equal(saved.best.skips, 4)
+  assert.equal(saved.toasts, true)
+})
+
+test('a failed write cannot resurrect a round after Start over in another tab', () => {
+  for (const received of [false, true]) {
+    const storage = memory()
+    const a = open(storage).progress, b = open(storage).progress
+    a.did('splash')
+    const write = storage.setItem
+    storage.setItem = () => { throw Error('full') }
+    a.did('minute')
+    storage.setItem = write
+    b.startOver()
+    b.did('skip')
+    if (received) a.receive(progressKey)
+    a.did('minute', 0)
+    a.toasts = true
+    const restored = open(storage).progress
+    assert.equal(restored.round, 1)
+    assert.equal(restored.steps(item('minutes-60')).done, 0)
+    assert.equal(restored.unlockedAt(item('first-splash')), undefined)
+    assert.ok(restored.unlockedAt(item('first-skip')))
+  }
+})
+
 test('starting over forgets everything', () => {
   const { progress, earned } = open()
   progress.did('splash')
@@ -473,6 +524,44 @@ test('a shape earned in flight cannot cross a reset in another tab', () => {
   })
 })
 
+test('foreground seconds accumulate but hiding, pausing, activity and sleep interrupt stillness', () => {
+  studio(({ watch, got, done }) => {
+    let time = 0
+    const run = seconds => {
+      for (let i = 0; i < seconds; i++) {
+        time += 1000
+        watch.tick(time)
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      watch.tick(time)
+      run(1)
+      document.hidden = true
+      watch.interrupt()
+      time += 59000
+      document.hidden = false
+      watch.interrupt()
+    }
+    assert.equal(done('minutes-60'), 0)
+    assert.equal(got('still'), false)
+    watch.tick(time)
+    run(55)
+    assert.equal(done('minutes-60'), 1)
+    watch.pauseChanged(true, 0)
+    watch.pauseChanged(false, 0)
+    run(299)
+    assert.equal(got('still'), false)
+    watch.touch()
+    run(299)
+    assert.equal(got('still'), false)
+    time += 300000
+    run(300)
+    assert.equal(got('still'), false)
+    run(1)
+    assert.ok(got('still'))
+  })
+})
+
 test('Start over clears partial timers and counts only new scene edits', () => {
   studio(({ at, watch, progress, edit, got, done }) => {
     const works = { active: true, head: 1, supply: 18, release: 18 }
@@ -482,10 +571,9 @@ test('Start over clears partial timers and counts only new scene edits', () => {
       watch.measure()
     }
     assert.equal(done('gate'), 29)
-    for (let minute = 0; minute < 4; minute++) watch.tick()
+    for (let second = 0; second <= 240; second++) watch.tick(second * 1000)
     const scene = at.now
     progress.startOver()
-    watch.tick()
     watch.measure()
     assert.equal(done('gate'), 0)
     assert.equal(done('changes-50'), 0)
@@ -498,7 +586,8 @@ test('Start over clears partial timers and counts only new scene edits', () => {
       watch.measure()
     }
     assert.ok(got('gate'))
-    for (let minute = 0; minute < 4; minute++) watch.tick()
+    watch.interrupt()
+    for (let second = 0; second <= 300; second++) watch.tick(second * 1000)
     assert.ok(got('still'))
   })
 })

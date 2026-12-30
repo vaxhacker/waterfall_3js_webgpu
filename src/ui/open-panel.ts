@@ -4,13 +4,14 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { logger } from '@waterfallsim/studio/scene/event-log'
 import { gistURL, readGist, type GistRef } from '@waterfallsim/studio/scene/gist'
 import { openFile, openText, recognise } from '@waterfallsim/studio/scene/incoming'
-import { savedSceneNames, sceneStarsKey } from '@waterfallsim/studio/scene/scene-finder'
+import { renamedScenes } from '@waterfallsim/studio/scene/config'
+import { sceneStarsKey } from '@waterfallsim/studio/scene/scene-finder'
 import type { SharedDocument } from '@waterfallsim/studio/scene/shared-document'
 import type { Tour } from '@waterfallsim/studio/scene/tours'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
-import { addStars, loadStars } from '@waterfallsim/studio/ui/library-controls'
+import { addStars } from '@waterfallsim/studio/ui/library-controls'
 import '@waterfallsim/studio/ui/shared-contents'
 import { counted, problemText, shareBase } from '@waterfallsim/studio/ui/sharing-text'
 import styles from './styles/sharing-form.css'
@@ -114,17 +115,21 @@ export class OpenPanel extends LitElement {
   }
   private keep = () => {
     const { tours, favorites } = this.found!
+    let added = 0
     try {
-      const added = keepTours(tours)
-      if (favorites.length && !addStars(sceneStarsKey, loadStars(sceneStarsKey, savedSceneNames), favorites)) throw Error()
+      added = keepTours(tours)
+      if (favorites.length && !addStars(sceneStarsKey, favorites, renamedScenes)) throw Error()
       const parts = [
         ...(tours.length ? [added ? `Saved ${counted(added, 'tour')}. Find ${added === 1 ? 'it' : 'them'} under Tours.` : 'You already have saved copies.'] : []),
         ...(favorites.length ? ['Added the favorite scenes to yours.'] : []),
       ]
       this.notice = parts.join(' ')
     } catch {
-      this.notice = 'This browser could not save them. Its storage may be full or turned off.'
+      this.notice = added ? `Saved ${counted(added, 'tour')}. This browser could not save the favorite scenes.`
+        : 'This browser could not save them. Its storage may be full or turned off.'
+      if (!added) return
     }
+    emit(this, 'library-saved', null)
   }
   private preview(found: SharedDocument) {
     const { scene, tours, favorites } = found

@@ -264,9 +264,19 @@ export class Devices extends Router {
   private releaseSlot(port: number) {
     const connection = this.seen.get(port)
     if (connection) for (const id of connection.held.keys()) connection.blocked.add(controlFor(id))
+    const slotted = this.book.slots.has(port)
     const suffix = `|${port}`
     for (const source of this.activeInputs()) {
-      if (!source.endsWith(suffix) || !padSource(source)) continue
+      if (!padSource(source)) continue
+      if (slotted) {
+        if (!source.endsWith(suffix)) continue
+      } else {
+        // The first override detaches this pad from the shared layout.
+        // Cut its envelope only if no other armed pad owns the signal.
+        if (!connection?.held.has(source) || !this.padSources.has(source)) continue
+        if ([...this.seen].some(([other, pad]) => other !== port && !this.book.slots.has(other) &&
+            pad.held.has(source) && !pad.blocked.has(controlFor(source)))) continue
+      }
       this.triggered.delete(source)
       this.disconnect(source)
       this.padSources.delete(source)
@@ -433,14 +443,15 @@ export class Devices extends Router {
       learning: !!this.learn, connected: seen.size, channels: [...[...seen.values()].flatMap(pad => pad.channels),
         ...this.midi.sources()] }
   }
-  install({ routes, deadZone, enabled }: Profile) {
+  install({ routes, deadZone, enabled, resetControllers }: Profile) {
     if (this.host && !readRoutes(routes, false, this.host)) throw Error('Invalid controller routes')
+    if (resetControllers) this.resetControllers()
     this.routes = routes
     this.deadZone = deadZone
     this.enabled = enabled
     this.save()
   }
-  reset() {
+  private resetControllers() {
     this.ports.sync([])
     const next = new PadBook()
     for (const [name, p] of this.book.saved) next.saved.set(name, p)
@@ -449,6 +460,10 @@ export class Devices extends Router {
     this.sense = sensePreferences()
     this.triggers.setStrength(this.sense.resistance)
     this.take.clear()
+  }
+  reset() {
+    this.resetControllers()
+    this.effects.clear()
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
     this.explorer.reset()
@@ -579,20 +594,31 @@ export class Devices extends Router {
                 assignments?.has(negative) || assignments?.has(positive)) continue
             const value = pad.axes[axis]
             if (value === undefined) continue
+            // A focused shortcut can own a raw input learned before this
+            // fallback mapping. Keep its standard alias disarmed through
+            // a focus change until the physical control returns to neutral.
+            const raw = value < 0 ? negative : positive
+            const claimed = focused && values.has(raw) && this.apps.lookup(focused.scope, raw)
             if (i >= 6) {
               const first = i === 6 ? 14 : 12
-              if (justMapped && value) {
+              if ((justMapped || claimed) && value) {
                 connection.blocked.add(`pad:b${first}`)
                 connection.blocked.add(`pad:b${first + 1}`)
               }
               if (Math.abs(value) === 1) values.set(`pad:b${value < 0 ? first : first + 1}`, 1)
             } else if (i >= 4) {
+              if (claimed) connection.blocked.add(`pad:b${i + 2}`)
               if (value > -.95) values.set(`pad:b${i + 2}`, (value + 1) / 2)
-            } else axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, zone)
+            } else {
+              if (claimed) connection.blocked.add(controlFor(`pad:a${i}+`))
+              axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, zone)
+            }
           }
         }
       }
-      tuneLevels(values, setup?.tune ?? this.book.base.tune)
+      // Learn measures physical travel. A low gain can put even a full
+      // throw below its threshold, and a high gain can falsely arm a nudge.
+      if (!this.learn) tuneLevels(values, setup?.tune ?? this.book.base.tune)
       const { blocked } = connection
       // Keep these physical inputs visible, but block their normal routes
       // until release, even if the HID stream drops in the middle of a pull.

@@ -319,6 +319,36 @@ test('a paused plant scale or fan edit refreshes the sun map and a pulsing fan f
   }
 })
 
+test('a paused skiff updates its shadow on a waterline edit and keeps the playback shadow rate', () => {
+  const state = setup({
+    ...m.defaults, quality: 'High', shadows: true, skiff: 1, foliage: false,
+    floodEnabled: true, floodPulse: 0, floodBase: 0, whirlSpeed: 0, ripple: 0,
+  })
+  const { renderer, s, output, rig, sim, device } = state
+  const draw = (patch, time = 0) => {
+    sim.time = time
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return device.log.draws.some(([vs]) => vs === 'shadowVS')
+  }
+  try {
+    sim.paused = true
+    assert.ok(draw({}))
+    assert.ok(!draw({}))
+    assert.ok(draw({ floodBase: 0.68 }))
+    assert.ok(!draw({ floodBase: 0.68, floodStain: 0 }))
+    assert.ok(draw({ floodBase: 0.68, whirlSpeed: 3 }))
+    assert.ok(draw({ floodBase: 0.68, whirlSpeed: 3, ripple: 50 }))
+    sim.paused = false
+    const moving = { floodPulse: 50 }
+    assert.ok(draw(moving))
+    assert.ok(!draw(moving, 0.01))
+    assert.ok(draw(moving, 0.051))
+  } finally {
+    dispose(state)
+  }
+})
+
 test('sheet and wave grid index widths follow their last vertex across quality changes', () => {
   const state = setup({ rayFocus: 1, reflection: 100, flow: 10.5 })
   const { renderer, s, device, output, sim, rig } = state

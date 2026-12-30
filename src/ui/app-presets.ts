@@ -228,10 +228,17 @@ export class AppPresetLibrary {
       return { name, look: data.patch }
     }) : rows
     const storage = this.storage()
-    storage.setItem(this.storageKey, JSON.stringify(file))
-    if (!this.device && from && from !== to) {
+    const previous = !this.device && from && from !== to ? storage.getItem(this.storageKey) : null
+    const next = JSON.stringify(file)
+    storage.setItem(this.storageKey, next)
+    if (previous !== null && from) {
       try { changeLinks(storage, this.app, from, to) }
-      catch { /* A broken folder file must not replace or disable the preset library. */ }
+      catch (error) {
+        // A longer name can fit in the bank but run out of room in a folder.
+        // Restore the original bytes unless another tab has since changed them.
+        if (storage.getItem(this.storageKey) === next) storage.setItem(this.storageKey, previous)
+        throw error
+      }
     }
     presetsChanged(this.device ? this.storageKey : this.app)
   }

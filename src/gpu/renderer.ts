@@ -1965,6 +1965,8 @@ export class Renderer {
         s,
         time: sim.time,
         advancing: !film && !sim.paused && steps > 0,
+        // During playback the boat follows the regular shadow clock.
+        skiffFrame: s.skiff && (sim.paused || film) ? this.frameData : undefined,
         miniature: this.miniature,
         wait,
         azimuth,

@@ -303,6 +303,21 @@ export async function checkAppMenu(fixture, page) {
   await checkRanch(ranch.locator('heydude-studio'))
   await ranch.getByRole('button', { name: /^Close / }).first().click()
   await ranch.waitFor({ state: 'detached' })
+  // The open face fills a phone. After folding, Apps must be reachable
+  // through the normal hit test, including after an orientation change.
+  const viewport = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mobile.choose('panford')
+  const pan = fixture.locator('studio-window#panford')
+  await pan.getByRole('button', { name: /^Fold / }).first().click()
+  await pan.getByRole('button', { name: /^Expand / }).first().waitFor()
+  for (const [width, height] of [[390, 844], [844, 390], [820, 1180]]) {
+    await page.setViewportSize({ width, height })
+    await mobile.trigger.click({ trial: true })
+  }
+  await pan.getByRole('button', { name: /^Close / }).first().click()
+  await pan.waitFor({ state: 'detached' })
+  await page.setViewportSize(viewport)
   assert.deepEqual(await state(), initial)
 }
 

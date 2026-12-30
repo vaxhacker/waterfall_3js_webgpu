@@ -96,6 +96,10 @@ The five switches control Glitch & Bash, VideoRack, VIDEODUB, PHiLTER and Video 
 
 **Screen** shows the live result. **Preview** shows the picture you can bring in. At 0% preview, changing the preview source leaves the main screen alone. **Cut** swaps the pictures instantly. **Fade** makes the change over two beats at the studio tempo. You can pause and resume a fade.
 
+**Render photo** follows the screen and the Mix fader. A print has no previous frames, so a loop into **With effects** starts from **After filter**. The live returns stay in place while the photo renders.
+
+You can browse scenes and tours while recording. Instant replay keeps its original frame shape when you rotate the screen. The new view fits inside that frame with dark bars where needed.
+
 Leave the fader partway across for a double exposure. Both sources are live in the blend. At the far end they trade roles, so moving the fader back brings the first picture back.
 
 The source menus also let you take the picture after Glitch, Analog, Delay or Filter. A stage with its effects off passes the earlier picture through.

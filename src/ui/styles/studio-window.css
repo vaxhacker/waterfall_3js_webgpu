@@ -314,8 +314,9 @@ small {
 }
 :host(#panford) #content { padding: 0; overflow-x: hidden; }
 @media (width < 836px) {
-  /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
-  :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
+  /* Use the whole screen while open. A folded title must be free to move below Apps. */
+  :host(#panford) { --window-height: 100dvh; }
+  :host(#panford:not([folded])) { left: 0 !important; top: 0 !important; width: 100vw; --radius: 0px; }
 }
 :host(#dryft) {
   --window-width: calc(100vw - 16px);
