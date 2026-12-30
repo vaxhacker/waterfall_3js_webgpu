@@ -25,6 +25,8 @@ export interface AppPreset extends Recipe {
   app: AppId
   saved?: string
   loupe?: LoupeSettings
+  /** An older setting that stays in the file, although this app no longer uses it. */
+  kept?: unknown
   recall: (settings: Settings, scene?: object, time?: number) => Partial<Settings>
 }
 
@@ -87,9 +89,10 @@ function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: Loup
 function snapshot(app: AppId, { name, data }: Saved): AppPreset {
   const patch = 'patch' in data ? data.patch : {}
   // Keep the original field on disk. Only Entrances can apply it now.
-  if (app === 'designer') delete patch.waterwayEntry
+  const kept = app === 'designer' ? patch.waterwayEntry : undefined
+  if (kept !== undefined) delete patch.waterwayEntry
   return {
-    app, name, ...data, patch, saved: name,
+    app, name, ...data, patch, saved: name, ...(kept !== undefined && { kept }),
     recall(settings) {
       if (app === 'px24') return recallPattern(settings, patch)
       if (app === 'gallium' || app === 'caldera') return materialEdit(app, settings, patch)

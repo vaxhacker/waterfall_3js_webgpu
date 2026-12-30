@@ -42,6 +42,7 @@ export class ShroomzStudio extends InstrumentPanel {
     live: { attribute: false }, watchVideo: { attribute: false }, scene: { attribute: false }, origin: { attribute: false },
     mapping: { state: true }, zoom: { state: true }, selected: { state: true }, readTerrain: { attribute: false }, dark: { state: true }, inspect: { state: true },
     page: { state: true }, previous: { state: true }, saved: { state: true }, temporary: { state: true },
+    notice: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
@@ -59,6 +60,7 @@ export class ShroomzStudio extends InstrumentPanel {
   declare private previous: ShroomLook | undefined
   declare private saved: SavedShrooms[]
   declare private temporary: boolean
+  declare private notice: string | undefined
   private readonly last = new LastLook()
   private removed: SavedShrooms | undefined
 
@@ -141,6 +143,17 @@ export class ShroomzStudio extends InstrumentPanel {
     if (removed && this.saved.some(row => sameName(row.name, removed.name))) this.removed = undefined
   }
 
+  /** Another tab can save a different look under this name before its storage
+   * event arrives here. Show that one instead of changing it. */
+  private replaced(name: string, seen: SavedShrooms | undefined) {
+    if (this.temporary) return false
+    const now = library.saved().find(row => sameName(row.name, name))
+    if (!now || (seen && now.name === seen.name && matchesRecipe(now.patch as ShroomLook, seen.look))) return false
+    this.refreshLooks()
+    this.notice = 'This look changed. Review it and try again.'
+    return true
+  }
+
   // Keep the original session-only behavior when browser storage is blocked.
   private remember(write: () => void, fallback: SavedShrooms[]) {
     try { write() }
@@ -154,7 +167,8 @@ export class ShroomzStudio extends InstrumentPanel {
   private async save() {
     const bar = this.renderRoot.querySelector<ProgramBar>('program-bar')
     if (!bar) return
-    const scene = this.scene, look = shroomSnapshot(this.settings)
+    this.notice = undefined
+    const { scene, saved } = this, look = shroomSnapshot(this.settings)
     const taken = (name: string) => this.saved.some(row => sameName(row.name, name))
     const name = await bar.ask({
       label: 'Look name', placeholder: 'Name this look', limit: nameLimit,
@@ -164,21 +178,24 @@ export class ShroomzStudio extends InstrumentPanel {
       }),
     })
     if (!name || this.scene !== scene || !this.isConnected) return
-    const previous = this.saved.find(row => sameName(row.name, name))
+    const previous = saved.find(row => sameName(row.name, name))
+    if (this.replaced(name, previous)) return
     this.remember(() => library.save(name, { patch: look }, previous?.name),
-      [{ name, look }, ...this.saved.filter(row => row !== previous)])
+      [{ name, look }, ...this.saved.filter(row => !sameName(row.name, name))])
     this.last.apply(personal(name), look, this.settings, this.origin)
   }
 
   /** Managing a saved look never writes to the live scene. */
   private async manage(event: CustomEvent<string>, selected: SavedShrooms | undefined) {
     event.stopPropagation()
+    this.notice = undefined
     if (event.detail === 'restore' && this.removed) {
       const { name, look } = this.removed
+      if (this.replaced(name, undefined)) return
       this.remember(() => library.save(name, { patch: look }), [this.removed, ...this.saved])
       return
     }
-    if (!selected) return
+    if (!selected || this.replaced(selected.name, selected)) return
     if (event.detail === 'remove') {
       if (this.last.name === personal(selected.name)) this.last.follow(this.settings, true)
       this.removed = selected
@@ -193,7 +210,7 @@ export class ShroomzStudio extends InstrumentPanel {
             ? 'Another look has this name.' : undefined,
         }),
       })
-      if (!name || this.scene !== scene || !this.isConnected || !this.saved.includes(selected)) return
+      if (!name || this.scene !== scene || !this.isConnected || this.replaced(selected.name, selected) || !this.saved.includes(selected)) return
       this.remember(() => library.rename(selected.name, name),
         this.saved.map(row => row === selected ? { name, look: row.look } : row))
       this.last.apply(personal(name), selected.look, this.settings, this.origin)
@@ -250,8 +267,8 @@ export class ShroomzStudio extends InstrumentPanel {
     if (this.removed) actions.push({ id: 'restore', label: `Restore “${this.removed.name}”` })
     const options = this.saved.length ? [...looks, ...this.saved.map(({ name }) => ({ id: personal(name), label: name, group: 'My looks' }))] : looks
     return html`<program-bar label="Look" placeholder="Choose a look" .options=${options} .value=${value}
-      .actions=${actions} @act=${(event: CustomEvent<string>) => this.manage(event, selected)}
-      .note=${matching || !last ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>`
+      .notice=${this.notice} .actions=${actions} @act=${(event: CustomEvent<string>) => this.manage(event, selected)}
+      .note=${matching || !last ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => { this.notice = undefined; this.apply(event.detail) }}></program-bar>`
   }
 
   private preview() {

@@ -10,7 +10,7 @@ import dialogStyles from './styles/dialog.css'
 import styles from './styles/app-preset-manager.css'
 
 const apps = appCatalog.filter(({ id }) => libraries.has(id)).sort((a, b) => a.name.localeCompare(b.name))
-const version = (item: AppPreset) => JSON.stringify(item.loupe ?? item.patch)
+const version = (item: AppPreset) => JSON.stringify([item.loupe ?? item.patch, item.kept])
 
 /** All entry points use the same dialog. Only explicit Save reads the app,
  * and only explicit recall sends an edit to the shell. */

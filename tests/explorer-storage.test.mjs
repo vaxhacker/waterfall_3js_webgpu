@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   alias: Object.fromEntries(Object.entries(studio).map(([name, file]) =>
     ['@waterfallsim/studio' + name.slice(1), process.cwd() + '/src' + file.slice(1)])),
   plugins: [litStyles], write: false, bundle: true, format: 'esm', platform: 'node', target: 'es2022',
-  loader: { '.webp': 'dataurl', '.wgsl': 'empty', '.bin': 'empty' },
+  loader: { '.webp': 'dataurl', '.wgsl': 'empty', '.bin': 'empty', '.css': 'empty' },
   banner: { js: 'const matchMedia = () => ({matches: false})' },
   stdin: { resolveDir: process.cwd(), contents: `
     export { defaults, presets } from './src/sim/settings'
@@ -32,6 +32,7 @@ const { outputFiles } = await build({
     export { SceneSharing } from './src/ui/scene-sharing'
     export { SettingTags } from './src/ui/setting-tags'
     export { SharePanel } from './src/ui/share-panel'
+    export { ShroomzStudio } from './src/ui/instruments/shroomz/shroomz'
   ` },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text + '\n//# sourceURL=explorer-review.mjs').toString('base64'))
@@ -266,6 +267,96 @@ function presetTab(t) {
   return disk(t)
 }
 
+test('a confirmation tells two presets apart by a setting that its app no longer uses', t => {
+  const data = presetTab(t)
+  const library = m.appLibrary('designer'), panel = new m.AppPresetManager()
+  library.save('Work', library.capture(m.defaults))
+  const rows = JSON.parse(data.get(library.storageKey))
+  panel.renderRoot = { querySelector: () => null }
+  panel.select('designer')
+  const actions = panel.row(panel.items.find(row => row.saved === 'Work')).values.find(Array.isArray)
+  pressed(actions, 'Delete')()
+  rows[0].data.patch.waterwayEntry = 'Roman arch'
+  const stored = JSON.stringify(rows)
+  data.set(library.storageKey, stored)
+  const form = panel.render().values.find(value => value?.strings?.[0].startsWith('<form'))
+  form.values.find(value => typeof value === 'function')({ preventDefault() {}, currentTarget: { querySelector: () => null } })
+  assert.match(panel.message, /changed/)
+  assert.equal(data.get(library.storageKey), stored)
+  assert.ok(!('waterwayEntry' in library.saved()[0].patch), 'Designer still cannot apply it')
+})
+
+test('My looks in Shroomz spares a look that another tab has just replaced', async t => {
+  const data = presetTab(t)
+  const library = m.appLibrary('shroomz'), name = 'Night grove'
+  const look = fungi => ({ patch: { ...library.capture(m.defaults).patch, fungi } })
+  library.save(name, look(5))
+  const studio = new m.ShroomzStudio()
+  let answer = name, typing
+  Object.defineProperties(studio, {
+    isConnected: { value: true }, requestUpdate: { value() {} },
+    renderRoot: { value: { querySelector: () => ({ ask: async () => { typing?.(); return answer } }) } },
+  })
+  studio.settings = { ...m.defaults, fungi: 9 }
+  studio.refreshLooks()
+  const act = detail => studio.manage({ detail, stopPropagation() {} }, studio.saved.find(row => row.name === name))
+  const acts = {
+    remove: () => act('remove'),
+    rename: () => { answer = 'Other'; return act('rename') },
+    save: () => { answer = name; return studio.save() },
+  }
+  let fungi = 20
+  const elsewhere = () => {
+    const rows = JSON.parse(data.get(library.storageKey))
+    rows.find(row => row.name === name).look.fungi = ++fungi
+    data.set(library.storageKey, JSON.stringify(rows))
+  }
+  const stored = () => JSON.parse(data.get(library.storageKey)).map(row => [row.name, row.look.fungi])
+  for (const [action, run] of Object.entries(acts)) {
+    elsewhere()
+    await run()
+    assert.deepEqual(stored(), [[name, fungi]], action)
+    assert.match(studio.notice, /changed/, action)
+    assert.equal(studio.saved[0].look.fungi, fungi, 'the list shows what is there now')
+    assert.equal(studio.temporary, false)
+  }
+  // It can also change while the name is being typed.
+  typing = elsewhere
+  for (const action of ['rename', 'save']) {
+    await acts[action]()
+    assert.deepEqual(stored(), [[name, fungi]], action)
+    assert.match(studio.notice, /changed/, action)
+  }
+})
+
+test('My looks in Shroomz still changes a look that nobody else touched', async t => {
+  presetTab(t)
+  const library = m.appLibrary('shroomz')
+  library.save('Mine', { patch: { ...library.capture(m.defaults).patch, fungi: 5 } })
+  const studio = new m.ShroomzStudio()
+  let answer = 'Mine'
+  Object.defineProperties(studio, {
+    isConnected: { value: true }, requestUpdate: { value() {} },
+    renderRoot: { value: { querySelector: () => ({ ask: async () => answer }) } },
+  })
+  studio.settings = { ...m.defaults, fungi: 9 }
+  const unwatch = library.watch(studio.refreshLooks)
+  studio.refreshLooks()
+  const act = detail => studio.manage({ detail, stopPropagation() {} }, studio.saved[0])
+  const names = () => library.saved().map(row => [row.name, row.patch.fungi])
+  await studio.save()
+  assert.deepEqual(names(), [['Mine', 9]])
+  answer = 'Yours'
+  await act('rename')
+  assert.deepEqual(names(), [['Yours', 9]])
+  await act('remove')
+  assert.deepEqual(names(), [])
+  await act('restore')
+  assert.deepEqual(names(), [['Yours', 9]])
+  assert.equal(studio.notice, undefined)
+  unwatch()
+})
+
 test('a mixer strip spares a preset that was replaced behind a confirmation', async t => {
   const data = presetTab(t)
   const strip = new m.InsertLibrary('EQ', m.eqFields, () => {})
@@ -303,7 +394,16 @@ test('a mixer strip spares a preset that was replaced behind a confirmation', as
 test('Donut spares a preset that was replaced behind a confirmation', t => {
   presetTab(t)
   const surfaces = m.surfaceLibrary(), scene = m.opening()
-  const gallery = new m.PresetGallery(() => {}, () => {}, () => {}, surfaces)
+  let updates = 0
+  const gallery = new m.PresetGallery(() => { updates++ }, () => {}, () => {}, surfaces)
+  // Another tab writes to the same storage and tells this one with an event.
+  const elsewhere = (change, told = true) => {
+    const tab = globalThis.window
+    globalThis.window = new EventTarget()
+    change()
+    globalThis.window = tab
+    if (told) tab.dispatchEvent(Object.assign(new StorageEvent('storage'), { key: m.presetKey }))
+  }
   const begin = mode => {
     const row = gallery.personal(scene).values.find(Array.isArray).find(item => item.values.includes('Work'))
     pressed(row.values.find(value => Array.isArray(value) && value.some(item => item.values.includes(mode))), mode)()
@@ -312,12 +412,13 @@ test('Donut spares a preset that was replaced behind a confirmation', t => {
   const submit = () => gallery.personal(scene).values.find(value => value?.strings?.[0].startsWith('<form'))
     .values.find(value => typeof value === 'function')({ preventDefault() {}, currentTarget: { querySelector: () => ({ value: 'New' }) } })
   surfaces.save('Work', m.capture(scene))
-  gallery.reload()
+  gallery.connect()
   let zoom = 1.5
   for (const mode of ['Delete', 'Update', 'Rename']) {
     begin(mode)
     zoom += .1
-    surfaces.save('Work', m.capture({ ...scene, zoom }), 'Work')
+    // The event has not arrived yet.
+    elsewhere(() => surfaces.save('Work', m.capture({ ...scene, zoom }), 'Work'), false)
     submit()
     assert.match(gallery.message, /changed/)
     assert.deepEqual(surfaces.list().map(row => [row.name, row.data.zoom]), [['Work', zoom]])
@@ -325,15 +426,17 @@ test('Donut spares a preset that was replaced behind a confirmation', t => {
   }
   // The other tab's storage event ends the confirmation as well.
   begin('Delete')
-  surfaces.save('Other', m.capture(scene))
-  gallery.reload()
+  const drawn = updates
+  elsewhere(() => surfaces.save('Other', m.capture(scene)))
   assert.equal(gallery.editing.mode, 'Delete', 'an unrelated save leaves it alone')
-  surfaces.save('Work', m.capture(scene), 'Work')
-  gallery.reload()
+  assert.equal(gallery.saved.length, 2)
+  elsewhere(() => surfaces.save('Work', m.capture(scene), 'Work'))
   assert.equal(gallery.editing, undefined)
+  assert.equal(updates, drawn + 2)
   begin('Rename')
   submit()
   assert.deepEqual(surfaces.list().map(row => row.name).sort(), ['New', 'Other'])
+  gallery.disconnect()
 })
 
 test('blank Explorer space and a stale Delete spare a folder that the filter hides', t => {
