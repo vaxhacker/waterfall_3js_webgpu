@@ -276,6 +276,14 @@ test("Host scheduling silences an empty channel and preserves drum identity thro
 	);
 });
 
+test("The drum recording still transposes when the oscillator reaches its frequency limit", () => {
+	// At 12 kHz both oscillators reach the same limit. Only the take changes.
+	const patch = { mix: 0, pitch2: 106, kick2: 0, fm2: 0, fmMod: 0 };
+	const play = (note) =>
+		audio(patch, { scheduled: true, notes: [{ ...hit(2), note }] })[0];
+	assert.notDeepEqual(play(47), play(50));
+});
+
 test("Sine periods, phase, signed pitch motion and each drum surface alter actual audio", () => {
 	const stable = { mix: 0, toneDepth: 0, pitchMod: 1, pitch0: 48, fmMod: 0 };
 	const base = single(stable);

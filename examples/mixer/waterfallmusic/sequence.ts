@@ -179,7 +179,7 @@ function merge<T extends object>(current: T, patch: Partial<T>) {
   return { ...current, ...patch }
 }
 function editCell(cell: Step, patch: Partial<Step>): Step {
-  const next = merge({ bar: 1, shift: 0, time: 1, delayMs: 0, ...cell }, patch)
+  const next = merge<Required<Step>>({ bar: 1, shift: 0, time: 1, delayMs: 0, ...cell }, patch)
   const result: Step = {
     note: integer(next.note, 0, 127),
     velocity: integer(next.velocity, 0, 127),

@@ -280,7 +280,8 @@ function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array)
   const value = (n: number) => setting(p, i, banks.tone[n]!, motion)
   const rate = f.rate
   const duration = (0.001 * value(4) * p.decayScale!) / 100
-  const frequency = f.root * 2 ** ((value(0) + hit.note - (36 + i) - 69 + (hit.bend ?? 0)) / 12)
+  const pitch = value(0) + hit.note - (36 + i) + (hit.bend ?? 0)
+  const frequency = f.root * 2 ** ((pitch - 69) / 12)
   const gain = (value(5) * hit.velocity) / 12700
   const start = Math.round((hit.at * rate * 15) / f.tempo)
   const end = Math.min(dry.length, start + Math.ceil(duration * rate))
@@ -289,7 +290,10 @@ function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array)
   const ratio = [1, 1.77, 3.83, 2.96, 1.5, 2.04, 2.53, 4.14][i]!
   const ring = value(3) * 0.01
   const take = recording([4, 14, 6, 8, 5, 7, 9, 13][i]!)
-  const speed = (take.rate / rate) * (f.root / 440) * 2 ** ((hit.note - 36 - i + (hit.bend ?? 0)) / 12)
+  // Each recording plays at its native speed at the drum's default pitch.
+  // The kick envelope and oscillator frequency limit only affect the synth.
+  const nativePitch = banks.tone[0]![4][i]!
+  const sampleStep = (take.rate / rate) * (f.root / 440) * 2 ** ((pitch - nativePitch) / 12)
   const fade = Math.exp(-6 / (duration * rate)),
     drop = Math.exp(-1 / (0.018 * rate)),
     snap = Math.exp(-1 / (0.008 * rate))
@@ -306,7 +310,7 @@ function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array)
     mod += Math.min(tau * 0.43, speed * ratio)
     const overtone = Math.sin(mod)
     const carrier = Math.sin(body + depth * overtone)
-    const grit = readTake(take, (n - start) * speed)
+    const grit = readTake(take, (n - start) * sampleStep)
     const tone =
       grit + carrier * 0.45 * (1 - ring + ring * overtone * 1.32) + (grit - last) * ring * attack * 0.94
     dry[n] = dry[n]! + Math.tanh(tone * drive) * level * amp * Math.min(1, (n - start + 1) / (rate * 0.00065))

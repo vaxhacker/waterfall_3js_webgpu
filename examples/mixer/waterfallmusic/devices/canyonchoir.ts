@@ -72,8 +72,9 @@ function parts(p: Patch, score: Score, h: Hit, ordinal: number, space: number): 
       delete event.timbre
       delete event.curves
     } else if (p.mode) {
+      const degrees = scales[Math.round(p.mode)]!.length
       const resolve = (bend: number) => {
-        const steps = (bend * scales[Math.round(p.mode)]!.length) / 12
+        const steps = (bend * degrees) / 12
         const bent = voice(p, note, rounded(steps, -24, 24))
         return Math.min(127, Math.max(0, bent)) - note
       }
