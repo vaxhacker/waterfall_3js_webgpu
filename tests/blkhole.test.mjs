@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'blkhole-design', 'blkhole-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
+      'blkhole-design', 'blkhole', 'blkhole-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'crossfader', 'camera', 'dynamics', 'share',
     ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport { amplitudeDb, powerDb } from './src/audio/decibels'",
   },
@@ -14,6 +14,45 @@ const { outputFiles } = await build({
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const defaults = m.blkhole.defaults
+
+test('BLKH0LE skips a canceled tank but still lets a live tank fade', async t => {
+  const saved = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (saved === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = saved
+  })
+  let starts = 0, markers = 0, loads = 0
+  class Wire {
+    gain = { setTargetAtTime() {} }
+    connect(to) { return to }
+    disconnect() {}
+  }
+  globalThis.AudioWorkletNode = class extends Wire {
+    constructor() { super(); starts++ }
+    port = { postMessage() {}, close() {} }
+  }
+  const context = {
+    currentTime: 1, createGain() { return new Wire() },
+    createConstantSource() {
+      markers++
+      return Object.assign(new Wire(), { offset: {}, start() {}, stop() {} })
+    },
+    audioWorklet: { async addModule() { loads++ } },
+  }
+  const hole = m.blkholeInsert({ context })
+  const wet = { ...defaults, audioHoleBypass: 0, audioHoleMix: 50 }
+  hole.update(wet, true)
+  const pending = hole.ready
+  hole.update({ ...wet, audioHoleMix: 0 }, true)
+  await pending
+  assert.deepEqual([starts, markers, hole.read().state], [0, 0, 'idle'])
+  hole.update(wet, true)
+  await hole.ready
+  assert.deepEqual([starts, loads, hole.read().state], [1, 1, 'active'])
+  hole.silence()
+  assert.equal(markers, 1)
+  hole.close()
+})
 
 test('BLKH0LE stays optional with independent routable controls on all strips, returns and Master', async () => {
   const prior = m.preset(0)

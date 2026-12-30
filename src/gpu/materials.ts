@@ -11,8 +11,10 @@ import fan from '../materials/hemp/fan.webp'
 import minerals from './minerals.json'
 import mipCode from './material-mip.wgsl'
 import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { lakeLand } from '@waterfallsim/studio/scene/lake-cliff'
 import gorgeMap from '../materials/multnomah.webp'
-export { gorgeMap }
+import cliffMap from '../materials/shore/weathering.webp'
+export { gorgeMap, cliffMap }
 
 const surfaces: Record<Geology, string> = {
   Original: '',
@@ -53,6 +55,13 @@ export const mineralFiles = minerals.map(({ rock, patches }): MineralLayer[] => 
 ])
 const firstMineral = hempIndex + 1
 const gorgeIndex = firstMineral + minerals.length
+const cliffIndex = gorgeIndex + 1
+// bankLook leaves scanned minerals and detailed glacial ice untouched.
+export function needsCliffMap(s: Settings) {
+  if (!lakeLand(s) || (s.cliffGrain <= 0 && s.cliffLichen <= 0) || mineralIndex(s.bed) >= 0) return false
+  return s.bed !== 'Glacial ice' || (s.look !== 'Photorealistic' && s.look !== 'Ultra photorealistic')
+}
+
 export function mineralIndex(bed: Settings['bed']) {
   return minerals.findIndex(entry => entry.bed === bed)
 }
@@ -470,40 +479,50 @@ export class MaterialStream {
       }
     })
   }
-  // The four squares share a mip chain. Limit the last sample to a level
-  // that still has a margin between squares (see gorgeSample).
-  private gorgeMaps?: GPUTexture
+  // The two shores use the same sampler slot. Keep both images through
+  // a dissolve, and allocate only when the corresponding terrain is requested.
+  private readonly shores = new Map<'cliff' | 'gorge', GPUTexture>()
   gorgeView?: GPUTextureView
-  private gorgeTarget() {
+  cliffView?: GPUTextureView
+  private shoreTarget(shore: 'cliff' | 'gorge') {
+    const current = this.shores.get(shore)
+    if (current) return current
     const side = Math.min(this.texture.width, 1024)
-    this.gorgeMaps ??= this.device.createTexture({
-      label: 'Multnomah · basalt, moss, concrete and wet stone',
+    const texture = this.device.createTexture({
+      label:
+        shore === 'gorge'
+          ? 'Multnomah · basalt, moss, concrete and wet stone'
+          : 'Lake cliff · stone, height and lichen',
       size: [side, side],
       format: 'rgba8unorm',
-      mipLevelCount: Math.log2(side) - 2,
+      // Leave a margin between the four squares of the gorge map.
+      mipLevelCount: Math.log2(side) + (shore === 'gorge' ? -2 : 1),
       usage:
         GPUTextureUsage.TEXTURE_BINDING |
         GPUTextureUsage.STORAGE_BINDING |
         GPUTextureUsage.COPY_DST |
         GPUTextureUsage.RENDER_ATTACHMENT,
     })
-    return this.gorgeMaps
+    this.shores.set(shore, texture)
+    return texture
   }
-  private async loadGorge() {
+  private async loadShore(shore: 'cliff' | 'gorge') {
     const side = Math.min(this.texture.width, 1024)
-    const image = await decode(gorgeMap, side)
+    const image = await decode(shore === 'gorge' ? gorgeMap : cliffMap, side)
     try {
       if (this.stopped) return
-      const texture = this.gorgeTarget()
+      const texture = this.shoreTarget(shore)
       this.device.queue.copyExternalImageToTexture({ source: image }, { texture }, [side, side])
       this.mipmaps(0, 1, 0, texture)
-      this.gorgeView = texture.createView()
+      if (shore === 'gorge') this.gorgeView = texture.createView()
+      else this.cliffView = texture.createView()
     } finally {
       image.close()
     }
   }
   request(s: Settings) {
     if (hasGorge(s)) this.want(gorgeIndex)
+    if (needsCliffMap(s)) this.want(cliffIndex)
     const mineral = mineralIndex(s.bed)
     if (mineral >= 0) this.want(firstMineral + mineral)
     // Share the pending queue, decode budget, retry and still-export barrier.
@@ -580,7 +599,8 @@ export class MaterialStream {
   }
   private async step(index: number) {
     try {
-      if (index === gorgeIndex) await this.loadGorge()
+      if (index === cliffIndex) await this.loadShore('cliff')
+      else if (index === gorgeIndex) await this.loadShore('gorge')
       else if (index >= firstMineral) await this.loadMineral(index - firstMineral)
       else if (index === hempIndex) await this.loadHemp()
       else await this.loadLayer(index)
@@ -626,7 +646,8 @@ export class MaterialStream {
     this.panorama?.destroy()
     this.reliefMaps?.destroy()
     this.hempMaps?.destroy()
-    this.gorgeMaps?.destroy()
+    for (const texture of this.shores.values()) texture.destroy()
+    this.shores.clear()
     for (const { texture } of this.minerals.values()) texture.destroy()
     this.minerals.clear()
   }

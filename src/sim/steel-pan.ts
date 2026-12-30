@@ -107,6 +107,9 @@ type Strike = {
   at: number
   end: number
   note: number
+  hz: number
+  mallet: number
+  bloom: number
   velocity: number
   automatic: boolean
 }
@@ -157,14 +160,28 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
     note = soundingNote(s, note)
     const hz = steelPitch(s.audioRoot, note)
     const life = s.audioSteelRing * 2 ** (-note / 36)
-    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * life), ctx.sampleRate)
-    ringSteel(buffer.getChannelData(0), ctx.sampleRate, hz, velocity, s)
+    const length = Math.ceil(ctx.sampleRate * life)
+    const { audioSteelMallet: mallet, audioSteelBloom: bloom } = s
+    // Contact noise is seeded by pitch. An identical stroke can use the
+    // samples of a ringing note without keeping a cache after it ends.
+    let buffer: AudioBuffer | undefined
+    for (const hit of ringing) {
+      if (hit.hz === hz && hit.velocity === velocity && hit.mallet === mallet &&
+          hit.bloom === bloom && hit.source.buffer?.length === length) {
+        buffer = hit.source.buffer
+        break
+      }
+    }
+    if (!buffer) {
+      buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+      ringSteel(buffer.getChannelData(0), ctx.sampleRate, hz, velocity, s)
+    }
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const gate = gain(1)
     const x = position(note) - (automatic ? centre : 0)
     source.connect(gate).connect(pan(x)).connect(limit)
-    const hit = { source, gate, note, at, end: at + life, velocity, automatic }
+    const hit = { source, gate, note, at, end: at + life, hz, mallet, bloom, velocity, automatic }
     ringing.add(hit)
     source.onended = () => ringing.delete(hit)
     source.start(at)

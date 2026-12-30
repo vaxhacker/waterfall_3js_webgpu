@@ -361,6 +361,29 @@ test('paused live grains keep the next burst without replaying a recently missed
   assert.ok(peak(output.subarray(64)) > 0.3)
 })
 
+test('a bad sample in a frozen grain leaves both ears and later resonances usable', () => {
+  function play(invalid) {
+    const river = m.grainKernel(32000)
+    const left = new Float32Array(9600), right = new Float32Array(9600)
+    const x = new Float32Array(3200).fill(0.25), y = new Float32Array(3200).fill(-0.75)
+    x[800] = invalid ? NaN : 0
+    y[1600] = invalid ? Infinity : 0
+    for (const speed of [1, -1]) river.schedule({
+      frame: speed > 0 ? 3200 : 6400, length: 3200, speed, position: 0, pan: 0, level: 1,
+      rise: 0.5, hold: 0, hz: 440, q: 18, key: 0,
+    })
+    for (let i = 0; i < left.length; i += 128)
+      river.process(i, x.subarray(i, i + 128), y.subarray(i, i + 128),
+        left.subarray(i, i + 128), right.subarray(i, i + 128), true, 100)
+    return { left, right, meter: river.meter() }
+  }
+  const result = play(true)
+  for (const samples of [result.left, result.right, result.meter.peaks]) assert.ok(samples.every(Number.isFinite))
+  assert.ok(peak(result.left.subarray(6400)) > 0)
+  assert.equal(result.meter.state, 'held')
+  assert.deepEqual(result, play(false))
+})
+
 test('reverse reads the identical transposed frame range, including the oldest sample after a stereo ring wrap', () => {
   for (const rate of [32000, 44100, 48000, 96000]) for (const speed of [0.25, 1, 4]) {
     const frame = rate * 5 + 49, length = rate * 0.6

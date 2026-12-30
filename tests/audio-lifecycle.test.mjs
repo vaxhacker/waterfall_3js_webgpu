@@ -35,6 +35,7 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
       export { watchPlayback } from './src/sim/audio-lifecycle'
+      export { noticeFailure } from './src/sim/audio-output'
       export { atAudioTime } from './src/sim/audio-nodes'
       export { createAcidBass } from './src/sim/synth-tone'
       export { acidPatterns } from './src/sim/acid-patterns'
@@ -108,10 +109,11 @@ function fixture(scope = {}) {
       }
     },
   })
-  const { watchPlayback } = load({
+  const { watchPlayback, noticeFailure } = load({
     ...scope, window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
     clearTimeout: id => soon.delete(id),
   })
+  noticeFailure(ctx)
   const start = () => watchPlayback({
     ctx, output, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
     settleBlend: () => counts.settled++,
@@ -165,6 +167,19 @@ test('expired losses and a reset device counter start clean', () => {
   poll(0.096)
   assert.equal(hints.length, 0)
   poll(0.004)
+  assert.equal(hints.length, 1)
+  stop()
+})
+
+test('a fresh device reading starts a new minute even when its loss counter is higher', () => {
+  const { poll, hints, stats, stop } = lossFixture()
+  poll(0.04)
+  // A new output has already missed some buffers when it first reports.
+  stats.totalDuration = 0
+  stats.underrunDuration = 0.2
+  poll()
+  assert.equal(hints.length, 0)
+  poll(0.11)
   assert.equal(hints.length, 1)
   stop()
 })
@@ -304,6 +319,51 @@ test('a blocked resume waits for a real lifecycle change and leaves frozen or cl
   assert.equal(timers.size + markers.size, 0)
 })
 
+test('a replacement output can play on wake before the next two-second poll', async () => {
+  const { ctx, counts, state, signal, hide, stop, events, doc } = fixture()
+  for (const wake of [
+    () => signal(ctx, 'sinkchange'), () => signal(events, 'focus'),
+    () => { hide(true); hide(false) },
+    () => { signal(doc, 'freeze'); signal(events, 'focus'); signal(doc, 'resume') },
+  ]) {
+    signal(ctx, 'error')
+    state('suspended')
+    const before = counts.resume
+    wake()
+    await settle()
+    assert.equal(ctx.state, 'running')
+    assert.equal(counts.resume, before + 1)
+  }
+  stop()
+  signal(ctx, 'error')
+  state('suspended')
+  signal(ctx, 'sinkchange')
+  await settle()
+  assert.equal(ctx.state, 'suspended')
+})
+
+test('wake events cannot age out a slow device or reopen it after a freeze', async () => {
+  const { ctx, counts, state, signal, poll, stop, events, doc } = fixture()
+  let finish
+  ctx.suspend = () => {
+    counts.suspend++
+    return new Promise(resolve => { finish = resolve })
+  }
+  signal(ctx, 'error')
+  state('suspended')
+  for (let i = 0; i < 100; i++) signal(events, 'focus')
+  assert.equal(counts.suspend, 1)
+  for (let i = 0; i < 4; i++) poll()
+  assert.equal(counts.suspend, 1)
+  signal(doc, 'freeze')
+  signal(ctx, 'sinkchange')
+  finish()
+  await settle()
+  assert.equal(counts.suspend, 1)
+  assert.equal(counts.resume, 0)
+  stop()
+})
+
 test('sound comes back on focus after a call whose end iOS does not announce', async () => {
   const { ctx, counts, state, signal, stop, events } = fixture()
   const allowed = ctx.resume
@@ -321,6 +381,28 @@ test('sound comes back on focus after a call whose end iOS does not announce', a
   await settle()
   assert.equal(counts.resume, 2)
   assert.equal(ctx.state, 'running')
+  stop()
+})
+
+test('a late resume rejection cannot clear a newer request for the same clock', async () => {
+  const { ctx, counts, state, signal, events, stop } = fixture()
+  const requests = []
+  ctx.resume = () => {
+    counts.resume++
+    return new Promise((_, reject) => requests.push(reject))
+  }
+  state('interrupted')
+  state('suspended')
+  signal(events, 'focus')
+  assert.equal(counts.resume, 2)
+  requests[0](Error('old request refused'))
+  await settle()
+  signal(events, 'focus')
+  assert.equal(counts.resume, 2)
+  requests[1](Error('new request refused'))
+  await settle()
+  signal(events, 'focus')
+  assert.equal(counts.resume, 3)
   stop()
 })
 
@@ -342,6 +424,24 @@ test('a healthy clock never restarts over 24 hours, a frozen one gets one recove
     ctx.currentTime += 1
     poll()
   }
+  stop()
+})
+
+test('a resumed device that reports running but never advances still gets one clock reset', async () => {
+  const { ctx, counts, state, poll, stop } = fixture()
+  state('interrupted')
+  await settle()
+  assert.equal(ctx.state, 'running')
+  assert.equal(counts.resume, 1)
+  poll()
+  assert.equal(counts.suspend, 0)
+  poll()
+  await settle()
+  assert.equal(counts.suspend, 1)
+  assert.equal(counts.resume, 2)
+  for (let i = 0; i < 100; i++) poll()
+  await settle()
+  assert.equal(counts.suspend, 1, 'the same stall cannot keep cycling the device')
   stop()
 })
 
@@ -437,6 +537,37 @@ test('blend protection counts a final loss reading and discards losses across a 
   assert.equal(clock(true, 140), false)
   clock(false, 280)
   assert.equal(clock(true, 500), true)
+})
+
+test('a batched audio clock catching up on slow frames never shortens a healthy blend', () => {
+  const { watchBlends } = load({})
+  // An 80 ms output clock, alternating between a 40 ms frame and a busy 280 ms one.
+  // Both clocks have advanced by exactly 320 ms after each pair.
+  const ctx = { currentTime: 0 }
+  const check = watchBlends(ctx)
+  for (let now = 0; now < 3200; now += 320) {
+    ctx.currentTime = now / 1000
+    assert.equal(check(true, now), false)
+    assert.equal(check(true, now + 40), false)
+  }
+  ctx.currentTime = 3.2
+  assert.equal(check(true, 3200), false)
+  assert.equal(check(true, 3400), false)
+  assert.equal(check(true, 3480), true, 'a genuine clock stall still counts')
+})
+
+test('a blend counts fresh losses after the device resets its playback statistics', () => {
+  const { watchBlends } = load({})
+  const stats = { totalDuration: 3600, underrunEvents: 10, underrunDuration: 2 }
+  const ctx = { currentTime: 3600, playbackStats: stats }
+  const check = watchBlends(ctx)
+  assert.equal(check(true, 0), false)
+  ctx.currentTime += 0.4
+  Object.assign(stats, { totalDuration: 0.4, underrunEvents: 1, underrunDuration: 0.02 })
+  assert.equal(check(true, 400), false)
+  ctx.currentTime += 0.4
+  Object.assign(stats, { totalDuration: 0.8, underrunEvents: 4, underrunDuration: 0.26 })
+  assert.equal(check(true, 800), true)
 })
 
 test('128 BPM stays on the sixteenth grid overnight and skips elapsed pairs on a long wake', () => {

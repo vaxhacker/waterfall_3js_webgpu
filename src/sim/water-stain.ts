@@ -4,7 +4,7 @@
  */
 import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
-import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/coastal-water'
 import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
 import { liquids, type Liquid } from '@waterfallsim/studio/scene/liquids'
 import { settingGroup } from '@waterfallsim/studio/scene/setting-group'

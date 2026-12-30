@@ -2,6 +2,8 @@
 fieldset { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 /* A legend only takes part in the row once it floats. */
 legend { float: left; padding: 0; font-size: 13px; font-weight: 550; }
+:host([compact]) legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:host([compact]) fieldset { justify-content: center; }
 div { display: flex; }
 /* The owner sets the room of a star where 22 by 28 pixels are too many. */
 label { position: relative; display: grid; place-items: center; width: var(--star-width, 22px); height: var(--star-height, 28px); cursor: pointer; }

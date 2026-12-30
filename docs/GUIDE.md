@@ -23,9 +23,25 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 [![The Apps orb on the Preview 29 toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
 
-Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. Give the app one to five stars under its picture, overall and for its look, controls, effect, speed and fun. The same star again takes them away. Once an app has stars, **Rated** below them lists the rated apps, best first, and **Export ratings** copies the stars of all apps and scenes as JSON. There are no stars on touch screens, where the menu has no preview, and in very small windows. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
+Tap the **waterfall orb** to open Apps. It stays round in every window theme. Retro desktops draw the waterfall in pixel art and use the Bevel setting for the rim. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. Give the app one to five stars under its picture, overall and for its look, controls, effect, speed and fun. The same star again takes them away. Once an app has stars, **Rated** below them lists the rated apps, best first, and **Export ratings** copies the stars of all apps and scenes as JSON. There are no stars on touch screens, where the menu has no preview, and in very small windows. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
 
-**Start here** keeps eight shortcuts inside Apps. Drag an app onto a slot to replace it, or drag one shortcut onto another to swap them. Hover over a shortcut and select **×** to remove it. Hold a shortcut on a phone or focus it and press **F2** to show the same control. Select another app to replace it. Use **Add app** to refill an empty slot. **Psst!** gives a short, randomly chosen achievement hint each time you open Apps.
+**Start here** keeps eight shortcuts in this browser. Drag an app onto a slot to replace it, or drag one shortcut onto another to swap them. Hover over a shortcut and select **×** to remove it. Hold a shortcut on a phone or focus it and press **F2** to show the same control. Select another app to replace it. Use **Add app** to refill an empty slot. **Psst!** gives a short, randomly chosen achievement hint each time you open Apps.
+
+Drag the **Apps orb** out of Utilities to put it in a corner. The highlighted corner shows where it will land. Drop it back on Utilities to put it in the row again. A tap still opens Apps. On the keyboard, focus the orb and press **Home** to return it to Utilities.
+
+For placement without dragging, open **Apps → Arrange** or right-click the orb. Choose the orb or a visible toolbar in the list, then pick a corner. Toolbars also have four edge buttons. **Reset position** restores one bar. **Reset all toolbars** restores the original layout and icon order without erasing your eight shortcuts.
+
+**Utilities** is the bar around the orb. Drag its dotted grip or the space between buttons to move the whole bar. Drag buttons onto one another to swap them, including across the divider. Tap the grip and choose **Customize bar → Built-in buttons** to hide or restore individual commands. The orb stays available.
+
+Drop an app from Apps onto **Scenes**, **Utilities**, **Interaction tools**, **Readouts** or **View controls**. Drag its shortcut to another bar to move it. On a phone or with a keyboard, tap the grip or use **Apps → Arrange**, choose the bar, then **Customize bar**. Search for an app to pin it. The number on the grip counts all pins, including ones that do not fit. Open **Customize bar** to launch or remove any of them. **F2** on a pin opens its editor. **Delete** removes that pin.
+
+**Apps → Arrange → Toolbar layout** shows a miniature of each arrangement. Pick **Original**, **Tools left**, **Tools right** or **Low bar**. To keep your own positions, name the layout and choose **Save**. Open the dropdown to restore it or use **Undo** to return to the previous positions. To remove a saved layout, select it and use **×**. Only the bars and Apps orb move. Pins, button order and hidden commands stay put.
+
+Your layout stays in this browser when you switch scenes or play a tour. **UI Settings** controls how each scene looks, including the theme, lettering and glass. A scene file or shared link leaves your toolbar layout alone.
+
+Choose **Dock** in Apps to keep the eight **Start here** shortcuts over the scene. Drag from this dock to another bar to copy the shortcut. Dropping a pin back onto a dock slot replaces that slot. Tap an icon to open the app or bring it forward. Drag one icon onto another to swap the pair, or use **Shift + ← / →**. Right-click or press **F2** to pick a replacement. **Delete** clears a slot and **+** fills it. The **×** on the dock hides the strip and keeps your shortcuts.
+
+Drag an app by its title bar. Drag the dots inside the left end of a bar or beside the Apps search field. A dashed outline shows the whole bar while you move it. The outline turns solid at a docking edge. On a vertical bar the grip is at the top. Nearby edges snap together. Hold **Alt** while dragging to place them freely. Tap a toolbar grip to pick a screen edge, or focus the grip and use the arrow keys. **Home** restores the original position. Drag tool icons onto each other to swap their places. The browser remembers toolbar positions and icon order separately from your scenes. To start over, press **?** and choose **Reset toolbar positions and icon order**. Your eight app shortcuts stay intact.
 
 Select **Folders** to show or hide the tree. Open **Music → Rhythm** to see the apps in that folder. Select an app name or icon to open its current setup. Select **Presets** beside Agate to see its beats. Point at **Four floor** to preview the rings on desktop. Click it to open Agate playing that pattern when sound is enabled. Use the right and left arrow keys to open and close branches.
 
@@ -84,6 +100,12 @@ Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool 
 
 For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
 
+### Shape the cliff around the stream
+
+Open **Upper Whitewater Falls** and look at the bank to the right of the first drop. In **Explorer → World → Lake cliff**, take **Cliff fractures** down to zero, then bring it back up. Long shelves break into tilted blocks. The lip, channel and cave openings stay in place. Zoom in and use **Rock grain** to bring out small splits in the stone. **Cliff lichen** spreads pale patches on exposed ledges and leaves the wet chute clear.
+
+For a different shoreline choose **Split headland**, **Lichen cove** or **Mineral ribbons** and press **Apply**. The first makes a steep, broken point. The second wraps low shelves around an inlet. For the third, try the default Mossy basalt bed and adjust **Mineral stripes** to see the seep marks below the cap. A selected Cinematic rock scan takes priority over the cliff photograph.
+
 ### Take the falls to the Pacific
 
 Open **Torrey Pines Falls** in Scenes, or play **Where the Falls Meet the Pacific** in Tours. These four imagined waterfalls borrow their beaches from Torrey Pines, Del Mar, Encinitas and La Jolla Shores. Turn on sound to hear **Shore wash** in the Field Recorder. In Macros, move **Incoming surf** to bring in a stronger set of waves.
@@ -132,7 +154,7 @@ Choose **Twenty falls** to visit them in sequence. Look for the spreading lip at
 
 ### Read about them
 
-Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 78 more waterfalls, rivers and cascades, how falls form and work, and lava. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
+Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 78 more waterfalls, rivers and cascades, how falls form and work, and lava. In [Modeling](ENCASCADA.md#modeling), compare a real-size waterfall with a working miniature. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
 
 ## Impossible atlas
 

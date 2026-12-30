@@ -21,7 +21,7 @@ const notes=s=>s.messages().filter(e=>e.voice!==undefined)
 
 test('the SDK has explicit subpaths and the wire model loads without UI or audio',async()=>{
   const {exports}=JSON.parse(await readFile(entry+'/package.json','utf8'))
-  for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips'])
+  for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips','appearance'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
@@ -630,4 +630,25 @@ test('disarming one MIDI channel leaves the queued time of its neighbor alone, a
   port.advance(now)
   assert.deepEqual(port.sent.map(e=>e.bytes[0]).filter(status=>[8,9].includes(status>>4)),[145])
   output.disconnect()
+})
+
+test('WaterfallMusic ships separate 4K stills and small previews under both host modes', async () => {
+  const { mixerPage } = await import('../build/host.mjs')
+  const catalog = html => JSON.parse(html.match(/<script id="desktop-pictures" type="application\/json">([^<]+)<\/script>/)[1])
+  const hosted = catalog(await mixerPage('waterfallmusic'))
+  const offline = catalog(await mixerPage('waterfallmusic','data:image/webp;base64,'))
+  assert.deepEqual(Object.keys(hosted), Object.keys(offline))
+  for (const name of ['Waterfall','Dusk','Campfire','Ice','Lightning','Amber gorge']) assert.ok(hosted[name])
+  assert.equal(new Set(Object.values(hosted).map(image => image.src)).size, 15)
+  for (const [name, image] of Object.entries(hosted)) {
+    for (const key of ['src','preview']) {
+      assert.match(image[key], /^wallpapers\/[a-z-]+\.webp$/)
+      const file = await readFile('public/' + image[key])
+      assert.ok(offline[name][key] === 'data:image/webp;base64,' + file.toString('base64'), name)
+      // Extended WebP canvas sizes are 24-bit little-endian values minus one.
+      assert.equal(file.toString('ascii',12,16), 'VP8X')
+      assert.deepEqual([file.readUIntLE(24,3)+1, file.readUIntLE(27,3)+1],
+        key === 'src' ? [3840,2160] : [480,270],name)
+    }
+  }
 })

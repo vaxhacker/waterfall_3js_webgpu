@@ -636,9 +636,43 @@ test('when a mineral allocation fails, both attempts release their texture befor
   assert.equal(gpu.log.live, 0)
 })
 
-test('Multnomah streams one four-tile map only on demand, including on a compact device', async t => {
+test('mineral scans and detailed ice never load the unused cliff weathering map', async t => {
+  pictures(t, [1024, 1024], async () => {})
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => null
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  gpu.queue.copyExternalImageToTexture = () => {}
+  const atlas = m.atlas(gpu, 512)
+  const stream = new m.MaterialStream(gpu, atlas, () => {})
+  const lake = { ...m.defaults, region: 'Lake cliff', bed: 'Glacial ice', cliffGrain: 100, cliffLichen: 100,
+    backdrop: m.horizons[0], planet: 0, moon: 0, hemp: 0, orreryEnabled: false }
+  try {
+    const signal = AbortSignal.timeout(5000)
+    stream.request({ ...lake, bed: 'Travertine' })
+    await stream.settle(signal)
+    assert.ok(stream.mineralView('Travertine'))
+    assert.equal(stream.cliffView, undefined)
+    for (const look of ['Photorealistic', 'Ultra photorealistic']) {
+      stream.request({ ...lake, look })
+      await stream.settle(signal)
+      assert.equal(stream.cliffView, undefined, look)
+    }
+    stream.request({ ...lake, look: 'Film' })
+    await stream.settle(signal)
+    assert.ok(stream.cliffView)
+  } finally {
+    stream.stop()
+    atlas.destroy()
+  }
+})
+
+test('the gorge and cliff each stream one map on demand, including on a compact device', async t => {
   const bytes = await readFile(new URL('../src/materials/multnomah.webp', import.meta.url))
   assert.deepEqual(dimensions(bytes), [1024, 1024])
+  const wall = await readFile(new URL('../src/materials/shore/weathering.webp', import.meta.url))
+  assert.deepEqual(dimensions(wall), [1024, 1024])
+  assert.ok(wall.length < 256 * 1024)
   const requests = []
   for (const [name, value] of Object.entries({
     fetch: async url => {
@@ -665,10 +699,11 @@ test('Multnomah streams one four-tile map only on demand, including on a compact
     gpu.queue.onSubmittedWorkDone = async () => {}
     const signal = AbortSignal.timeout(5000)
     const settings = { ...m.preset(0), region: 'Lake cliff', backdrop: 'None', planet: 0, moon: 0, hemp: 0, bed: 'Basalt' }
-    stream.request(settings)
+    stream.request({ ...settings, cliffGrain: 0, cliffLichen: 0 })
     await stream.settle(signal)
     assert.equal(requests.length, 0)
     assert.equal(stream.gorgeView, undefined)
+    assert.equal(stream.cliffView, undefined)
     stream.request({ ...settings, region: 'Basalt gorge' })
     stream.request({ ...settings, region: 'Basalt gorge' })
     await stream.settle(signal)
@@ -678,6 +713,16 @@ test('Multnomah streams one four-tile map only on demand, including on a compact
     assert.equal(map.width, Math.min(1024, side))
     assert.equal(map.width >> (map.mipLevelCount - 1), 8)
     assert.ok(stream.gorgeView)
+    assert.equal(stream.cliffView, undefined)
+    stream.request({ ...settings, cliffGrain: 80, cliffLichen: 0 })
+    stream.request({ ...settings, cliffGrain: 0, cliffLichen: 45 })
+    await stream.settle(signal)
+    assert.equal(requests.length, 2)
+    assert.equal(uploads.length, 2)
+    assert.equal(uploads[1].width, Math.min(1024, side))
+    assert.equal(uploads[1].width >> (uploads[1].mipLevelCount - 1), 1)
+    assert.ok(stream.cliffView)
+    assert.notEqual(stream.cliffView, stream.gorgeView)
     assert.equal(stream.mask, 0)
     assert.equal(stream.missing.size, 0)
     stream.stop()

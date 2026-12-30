@@ -4,6 +4,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
 import { tools, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
 import { holdAction } from '@waterfallsim/studio/ui/hold-action'
+import type { IconOrder } from '@waterfallsim/studio/ui/icon-order'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { action } from '@waterfallsim/studio/ui/shared'
 import { toolIds } from '@waterfallsim/studio/ui/tool-catalog'
@@ -17,6 +18,8 @@ export const hints: Record<Tool, string> = {
 }
 
 interface ToolDock {
+  grip: TemplateResult
+  icons: IconOrder
   devices: Devices
   hint(tool: Tool): string
   tool: Tool
@@ -47,7 +50,7 @@ export function toolDock(state: ToolDock) {
       : tool === 'Skip' && sim.skips
         ? `${sim.skips} skips`
         : '')
-  return html`<div class="glass dock" role="toolbar" aria-label="Interaction tools">
+  return html`<div class="glass dock" ${state.icons.bind} role="toolbar" aria-label="Interaction tools">
     ${
       !state.magnifying && tool === 'Drop' && live.ball === 'Stick' && !state.message
         ? html`<div class="hint wood">
@@ -120,5 +123,6 @@ export function toolDock(state: ToolDock) {
         </button>
       </div>
     </div>
+    ${state.grip}
   </div>`
 }

@@ -161,6 +161,7 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-stripe-height': d.stripes && c !== 'aqua' ? `${Math.min(19,s.desktopStripe * (mac ? 5 : 3) + 1)}px` : '0px',
     'desk-rim': frame,
     'desk-bevel': raised,
+    'desk-relief': edge,
     'desk-field': sunken,
     'desk-button': raised,
     'desk-corner': smooth ? 'min(4px,var(--radius))' : 'var(--radius)',

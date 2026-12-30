@@ -1837,6 +1837,14 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     n = stone.normal;
     rough = clamp(stone.rough + g.finish.w, .06, 1.);
   }
+  // The wall and the stone under a slide share a material, including on
+  // slate. Keep the beach, ice and the separate mineral scans intact.
+  if (atLake() && cliff && abs(v.kind.y - 2.) >= .0001 && !glacier && bankBed() < 22.) {
+    let outcrop = cliffFinish(p, normalize(v.normal), color, rough, wet, soaked, fine, blotch, footprint);
+    color = outcrop.color;
+    rough = outcrop.rough;
+    rockRelief += outcrop.height;
+  }
   if (inGorge() && kind == 6 && !terrace && g.scene.x == 0.) {
     cap = vec2f(0.);
     let bridge =

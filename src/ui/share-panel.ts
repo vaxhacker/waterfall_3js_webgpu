@@ -1,4 +1,5 @@
 import { emit } from '@waterfallsim/studio/ui/events'
+import { canPublish } from '@waterfallsim/studio/ui/community-client'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { gistPage } from '@waterfallsim/studio/scene/gist'
 import { loadStars } from '@waterfallsim/studio/ui/library-controls'
@@ -272,13 +273,17 @@ export class SharePanel extends LitElement {
         ? html`<label class="choice"><input type="checkbox" .checked=${this.includeFolders}
           @change=${(e: Event) => { this.includeFolders = (e.target as HTMLInputElement).checked }}>
           <span><b>Include scene folders</b><small>My folders stay on this device.</small></span></label>` : nothing}
-      <p class="about"><b>Save file</b> downloads here. <b>Share to Gist</b> copies the text and opens GitHub.
-        You publish there. Anyone with the address can read even a secret gist.</p>
+      ${canPublish && this.subject === 'scene' ? html`<div class="buttons">
+        <button type="button" @click=${this.save}>${icon('json', 16)}Save JSON</button>
+        <button type="button" class="primary" @click=${() => emit(this, 'review-publication', null)}>Publish to Community</button>
+      </div><p class="about">JSON stays on your device. Review your title and tags before publishing.</p>`
+        : html`<p class="about"><b>Save file</b> downloads here. <b>Share to Gist</b> copies the text and opens GitHub.
+        You publish there. Anyone with the address can read even a secret gist.</p>`}
       <div class="buttons">
         ${pack ? nothing : html`<button type="button" class="primary" @click=${this.copyLink}>${icon('link', 16)}Copy link</button>`}
         ${sheet ? html`<button type="button" @click=${this.send}>${icon('share', 16)}Send…</button>` : nothing}
         <button type="button" class=${pack ? 'primary' : nothing} ?disabled=${empty} @click=${this.gist}>${icon('open', 16)}Share to Gist</button>
-        <button type="button" ?disabled=${empty} @click=${this.save}>${icon('json', 16)}Save file</button>
+        ${canPublish && this.subject === 'scene' ? nothing : html`<button type="button" ?disabled=${empty} @click=${this.save}>${icon('json', 16)}Save file</button>`}
       </div>
       <div class="result" role="status">${this.notice ? html`<p>${this.notice}</p>` : nothing}</div>
       ${this.manual ? html`<manual-copy .text=${this.manual}></manual-copy>` : nothing}

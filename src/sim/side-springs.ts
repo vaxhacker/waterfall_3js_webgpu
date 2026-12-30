@@ -1,5 +1,5 @@
 import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
-import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/coastal-water'
 import { slides, type SlideWorld } from '@waterfallsim/studio/scene/rock-slide'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 

@@ -90,6 +90,29 @@ test('a loud sound passes untouched, a quiet one is silent', () => {
   }
 })
 
+test('a connected silent gate and a disconnected one wake on the same right-channel frame', () => {
+  for (const audioGateLowCut of [0, 120]) {
+    const run = connected => {
+      const gate = make({ audioGateLowCut, audioGateFloor: -80 })
+      const silent = new Float32Array(128), input = connected ? silent : undefined
+      const l = new Float32Array(128), r = new Float32Array(128)
+      for (let i = 0; i < 16; i++) {
+        gate.process(i * 128 / 48000, input, input, l.fill(1), r.fill(1))
+        assert.deepEqual(l, silent)
+        assert.deepEqual(r, silent)
+      }
+      const hit = silent.slice()
+      hit[97] = .8
+      gate.process(2048 / 48000, silent, hit, l.fill(1), r.fill(1))
+      assert.deepEqual(l, silent)
+      assert.equal(r.findIndex(x => x !== 0), 97)
+      assert.equal(gate.meter[2], 1)
+      return [r, gate.meter]
+    }
+    assert.deepEqual(run(true), run(false))
+  }
+})
+
 test('it opens, holds and closes in the times on its dials', () => {
   const x = tone(1000, 2, t => t < .5 ? .3 : amount(-60)), dials = { audioGateHold: 200, audioGateRelease: 100 }
   const [y] = play(make(dials), x), part = (a, b) => loudest(y, a, b) / amount(-60)
