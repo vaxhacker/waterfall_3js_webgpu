@@ -27,6 +27,11 @@ export const soundApps = [
     active: s => s.constellation?.eightings?.on ? 'Eight Springs Resort' : '',
   }),
   defineApp({
+    id: 'foldwater', group: 'Sound', element: 'foldwater-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.foldwater?.on ? 'Foldwater Taffy' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
