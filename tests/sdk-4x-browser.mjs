@@ -728,6 +728,14 @@ export async function workspaceChecks(page) {
   const overview = page.locator('#overview')
   const box = await overview.boundingBox()
   assert.ok(box)
+  for (const prompt of await page.locator('.summons-stack button:visible').all()) {
+    const rect = await prompt.boundingBox()
+    assert.ok(
+      rect && (rect.x + rect.width <= box.x || box.x + box.width <= rect.x ||
+        rect.y + rect.height <= box.y || box.y + box.height <= rect.y),
+      'A command prompt overlaps the galaxy overview',
+    )
+  }
   await overview.click({ position: { x: box.width * 0.75, y: box.height * 0.4 } })
   await page.waitForFunction(() => window.fourXSimulator.bridge.map.x > 0.7)
   await overview.press('Home')

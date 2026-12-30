@@ -103,7 +103,8 @@ export const mapStyles = css`
   .readout b {font-size:16px;font-weight:650}
   .readout small {font-size:12px;color:#b6cbde;font-weight:450}
   #zoom-level {font:600 12px ui-monospace,monospace;min-width:46px;padding:0;color:#d7eaff}
-  .overview-frame {position:fixed;bottom:calc(var(--foot) + 10px);right:14px;width:192px;height:120px;border-radius:9px;box-shadow:0 6px 22px #0008}
+  footer {--overview-height:120px}
+  .overview-frame {position:fixed;bottom:calc(var(--foot) + 10px);right:14px;width:192px;height:var(--overview-height);border-radius:9px;box-shadow:0 6px 22px #0008}
   #map-layers {
     position:fixed; inset:auto max(8px,env(safe-area-inset-right)) calc(var(--foot) + 8px) auto;
     margin:0; width:min(320px,100vw - 16px);padding:12px;
@@ -142,7 +143,7 @@ export const mapStyles = css`
     .selected-system>button:last-child{min-width:40px}
     .selected-system .readout{padding-inline:6px 10px}
   }
-  @media(max-height:510px){.overview-frame{height:96px;width:154px}.readout b{font-size:13px}}
+  @media(max-height:510px){footer{--overview-height:96px}.overview-frame{width:154px}.readout b{font-size:13px}}
 `
 
 // Distinct silhouettes keep pinned apps identifiable when their labels collapse.

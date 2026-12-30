@@ -159,6 +159,9 @@ footer{z-index:4;bottom:0;height:var(--foot);padding-bottom:env(safe-area-inset-
 footer .orders{background:#102537fa;color:var(--aqua);min-height:32px}
 footer:has(~ desktop-window:not([hidden])) .summons-stack{display:none}
 @media(max-width:805px) and (min-height:600px){.summons-stack{bottom:calc(var(--foot) + 65px)}}
+@media(max-width:940px){
+  footer:has(.overview-frame) .summons-stack{bottom:calc(var(--foot) + var(--overview-height) + 20px)}
+}
 .toast{pointer-events:none}
 .toast.error{border-color:#ffb697;color:#ffd1bd}
 /* The desktop itself bounds drag and resize. Both toolbars stay in reach. */
