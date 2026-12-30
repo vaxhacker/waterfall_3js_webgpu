@@ -16,6 +16,7 @@ const { outputFiles, metafile } = await build({
   stdin: {
     resolveDir: consumer ?? musicDir,
     contents: `export * from '@waterfallmusic/sdk/elements'
+      export { rangeInput } from '@waterfallsim/sdk/controls'
       export { adoptStyles, nothing, render } from 'lit'`,
   },
   alias: consumer ? {} : Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -188,4 +189,20 @@ test('routed dials identify their sender and drop the label when disconnected', 
   assert.match(a.querySelector('.sender').textContent, / · 2$/)
   draw({})
   assert.equal(a.querySelector('.sender'), null)
+})
+
+test('the public range control speaks a formatted value and still emits numeric edits', t => {
+  const { api, roots: [a, b], window } = fixture(t)
+  const edits = []
+  const field = { label: 'Time', value: 3, min: 0, max: 8, step: 1, unit: 'ms', tip: 'Delay',
+    change: value => edits.push(value) }
+  api.render(api.rangeInput({ ...field, valueText: 'Dotted eighth' }), a)
+  api.render(api.rangeInput(field), b)
+  const input = a.querySelector('input')
+  assert.equal(input.getAttribute('aria-valuetext'), 'Dotted eighth')
+  assert.equal(b.querySelector('input').getAttribute('aria-valuetext'), '3 ms')
+  input.value = '5'
+  input.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.deepEqual(edits, [5])
+  assert.equal(b.querySelector('input').value, '3')
 })

@@ -3,6 +3,7 @@ import { html, type HTMLTemplateResult } from 'lit'
 interface RangeField {
   label: string
   name?: string
+  valueText?: string
   value: number
   min: number
   max: number
@@ -12,12 +13,12 @@ interface RangeField {
   change: (value: number) => void
 }
 
-export function rangeInput({ label, name, value, min, max, step, unit, tip, change }: RangeField): HTMLTemplateResult {
+export function rangeInput({ label, name, valueText, value, min, max, step, unit, tip, change }: RangeField): HTMLTemplateResult {
   return html`<input
     type="range"
     aria-label=${name ?? label}
     aria-description=${tip}
-    aria-valuetext=${`${value} ${unit}`}
+    aria-valuetext=${valueText ?? `${value} ${unit}`}
     min=${min}
     max=${max}
     step=${step}
