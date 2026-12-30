@@ -530,7 +530,9 @@ export const commandStyles = css`
 @media(max-width:505px){.dock button[aria-label="Borders"]{display:none}}
 @media(max-width:355px){.dock button[aria-label="Camera"]{display:none}}
 .seat,.totals,.metric,.quick-head,.sheet-actions,.neighbors,.orbit-strip,.subject,.sheet-head,.counts,.section-title,.quick-meta{display:flex;align-items:center}
-.seat{position:relative;gap:10px;padding:4px 9px;min-width:0;flex:1 1 198px;max-width:250px;background:linear-gradient(100deg,color-mix(in srgb,var(--flag) 10%,transparent),#04121f8a);border-radius:8px;border:1px solid #94d9fc33}
+.seat{container:perspective / inline-size;position:relative;gap:10px;padding:4px 9px;min-width:0;flex:1 1 198px;max-width:250px;background:linear-gradient(100deg,color-mix(in srgb,var(--flag) 10%,transparent),#04121f8a);border-radius:8px;border:1px solid #94d9fc33}
+/* Fonts and the number of pinned apps change how much of the bar is left. */
+@container perspective (max-width:158px){.bar .seat>svg,.bar .seat .flag{display:none}}
 .seat:hover,.seat:focus-within{border-color:var(--flag)}
 .flag{color:var(--flag);display:grid;place-items:center;font-size:21px;line-height:1}
 .seat-name{min-width:0;flex:1;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:#abc3d4}

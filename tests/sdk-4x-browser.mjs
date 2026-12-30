@@ -427,7 +427,7 @@ export async function perspectiveChecks(page,mobile) {
   const seat = page.getByLabel('Perspective', { exact: true })
   const viewport = page.viewportSize()
   try {
-    for (const width of mobile ? [320, 375] : [941, 1081, 1161, 1261, 1440, 1461, 1511, 1600, 1920]) {
+    for (const width of mobile ? [320, 366, 375] : [896, 941, 1081, 1161, 1261, 1361, 1431, 1440, 1461, 1511, 1600, 1751, 1920]) {
       await page.setViewportSize({ ...viewport, width })
       const fits = await seat.evaluate(select => {
         const bar = select.closest('nav')
@@ -435,6 +435,21 @@ export async function perspectiveChecks(page,mobile) {
         return bar.scrollWidth <= bar.clientWidth + 1 && label.scrollWidth <= label.clientWidth + 1
       })
       assert.ok(fits, 'Perspective and window controls should fit at ' + width + 'px')
+      if (width === 941) {
+        // Reproduce a narrow slot even on hosts with compact system fonts.
+        const readable = await seat.evaluate(select => {
+          const slot = select.closest('label')
+          const name = slot.querySelector('.seat-name')
+          const limit = slot.style.maxWidth
+          try {
+            slot.style.maxWidth = '132px'
+            return name.clientWidth > 0 && name.scrollWidth <= name.clientWidth + 1
+          } finally {
+            slot.style.maxWidth = limit
+          }
+        })
+        assert.ok(readable, 'Perspective should fit when adjacent controls leave only 132px')
+      }
     }
   } finally {
     await page.setViewportSize(viewport)
