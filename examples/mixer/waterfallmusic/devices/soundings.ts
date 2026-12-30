@@ -32,7 +32,7 @@ const sources = [
   ...trios.flatMap(t => t.voices),
 ]
 
-// Source numbers 1–16 retain their existing sampler assignments. The nine
+// Source numbers 1–16 retain their rack assignments. The nine
 // internal voices are built on first use and read without modifying the pads.
 const voices = new Map<number, Source>()
 function instrument(index: number): Source {
@@ -613,7 +613,7 @@ export const device: Device = {
   continuous: () => true,
   accent: '#67f7d9',
   surface: '#09232e',
-  help: 'Pick a sound set or use three sampler pads. Each lane keeps moving behind closed gates. Empty pads stay quiet. Row names lock drawing. Wash marks processed steps. Store captures one page and its wash. Hold previews it. Recall keeps it. Program changes reset both memories.',
+  help: 'Pick a sound set or use three built-in pads. Each lane keeps moving behind closed gates. Row names lock drawing. Wash marks processed steps. Store captures one page and its wash. Hold previews it. Recall keeps it. Program changes reset both memories.',
   dials,
   face,
   render,
