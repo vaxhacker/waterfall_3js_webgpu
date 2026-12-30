@@ -91,7 +91,8 @@
 		"./devices/pillarchord": "./waterfallmusic/devices/pillarchord.ts",
 		"./devices/millwheel": "./waterfallmusic/devices/millwheel.ts",
 		"./devices/skyladder": "./waterfallmusic/devices/skyladder.ts",
-		"./devices/conduit": "./waterfallmusic/devices/conduit.ts"
+		"./devices/conduit": "./waterfallmusic/devices/conduit.ts",
+		"./devices/reedgate": "./waterfallmusic/devices/reedgate.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -197,7 +198,8 @@
 		"waterfallmusic/devices/pillarchord.ts",
 		"waterfallmusic/devices/millwheel.ts",
 		"waterfallmusic/devices/skyladder.ts",
-		"waterfallmusic/devices/conduit.ts"
+		"waterfallmusic/devices/conduit.ts",
+		"waterfallmusic/devices/reedgate.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

@@ -70,6 +70,7 @@ export const deviceChecks = {
   millwheel: () => import('./millwheel.mjs'),
   skyladder: () => import('./skyladder.mjs'),
   conduit: () => import('./conduit.mjs'),
+  reedgate: () => import('./reedgate.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
