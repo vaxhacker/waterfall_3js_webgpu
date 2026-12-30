@@ -127,6 +127,9 @@ export async function checkWindowDrag(page, app) {
 export async function checkBackdropDrag(page, app) {
   const stack = await app.evaluateHandle(async el => {
     const root = el.shadowRoot
+    const wasDocked = el.toolbars.config.docked
+    el.toolbars.setDocked(true)
+    await el.updateComplete
     const panels = ['studio-window', 'desktop-window'].map((tag, index) => {
       const panel = document.createElement(tag)
       panel.heading = 'Window'
@@ -136,10 +139,10 @@ export async function checkBackdropDrag(page, app) {
       return panel
     })
     await Promise.all(panels.map(panel => panel.updateComplete))
-    return { panels, toolbar: root.querySelector('.top .glass') }
+    return { panels, toolbar: root.querySelector('.top .glass'), dock: root.querySelector('.app-dock'), wasDocked, el }
   })
-  const filters = () => stack.evaluate(({ panels, toolbar }) =>
-    [...panels.map(p => p.shadowRoot.querySelector('section.glass')), toolbar].map(e => getComputedStyle(e).backdropFilter))
+  const filters = () => stack.evaluate(({ panels, toolbar, dock }) =>
+    [...panels.map(p => p.shadowRoot.querySelector('section.glass')), toolbar, dock].map(e => getComputedStyle(e).backdropFilter))
   try {
     const initial = await filters()
     for (const filter of initial) assert.match(filter, /^blur/)
@@ -152,13 +155,14 @@ export async function checkBackdropDrag(page, app) {
       await page.mouse.down()
       assert.deepEqual(await filters(), initial, 'a press alone leaves the desktop unchanged')
       await page.mouse.move(x + 50, y + 35, { steps: 4 })
-      assert.deepEqual(await filters(), ['none', 'none', 'none'])
+      assert.deepEqual(await filters(), ['none', 'none', 'none', 'none'])
       await page.mouse.up()
       assert.deepEqual(await filters(), initial)
     }
   } finally {
-    await stack.evaluate(({ panels }) => {
+    await stack.evaluate(({ panels, wasDocked, el }) => {
       for (const panel of panels) panel.remove()
+      el.toolbars.setDocked(wasDocked)
     })
     await stack.dispose()
   }

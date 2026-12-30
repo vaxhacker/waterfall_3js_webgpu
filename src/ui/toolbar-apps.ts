@@ -115,10 +115,8 @@ export class ToolbarApps {
 
   private add(bar: DockBar, id: AppId, from?: DockBar, slot = 0) {
     if (bar === this.dock) {
-      const dock = this.shortcuts
-      if (!dock || !Number.isInteger(slot) || slot < 0 || slot >= dock.shortcuts.length) return
-      dock.pin(id, slot)
-      if (dock.shortcuts[slot] !== id) return
+      // A move can remove the source only after the dock has saved its slot.
+      if (!this.shortcuts?.pin(id, slot)) return
     } else if (!this.list(bar).includes(id)) {
       this.pins.set(bar, [...this.list(bar), id])
     }

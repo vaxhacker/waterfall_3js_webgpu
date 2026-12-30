@@ -431,7 +431,9 @@ export class InstrumentMenu extends LitElement {
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
-    style.setProperty('--room', `${Math.max(95, (above ? button.top : top + height) - y - 9)}px`)
+    // A bottom orb can sit behind the keyboard, outside the visual viewport.
+    const bottom = above ? Math.min(button.top, top + height) : top + height
+    style.setProperty('--room', `${Math.max(95, bottom - y - 9)}px`)
     this.motion.fit()
   }
   private prepared = false

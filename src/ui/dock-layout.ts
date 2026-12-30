@@ -7,7 +7,7 @@ export function neighbors(panel: HTMLElement, barsOnly = false): Bounds[] {
   if (!(root instanceof ShadowRoot)) return []
   const bars = '.top > .preset, .top > .utilities, .info > .readouts, .app-dock, .dock, .corner'
   const fixed = bars + ', .top [data-orb], .top > .mobile-help, .top > .brand'
-  const panels = root.querySelectorAll(barsOnly ? fixed : fixed + ', studio-window')
+  const panels = root.querySelectorAll(barsOnly ? fixed : fixed + ', studio-window, desktop-window')
   return [...panels].filter(other => other !== panel).map(other => other.getBoundingClientRect())
     .filter(box => box.width && box.height)
 }

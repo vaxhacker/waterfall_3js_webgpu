@@ -42,7 +42,7 @@ export class AppShortcuts extends LitElement {
   lift?: (id: AppId) => IconDrag
   get shortcuts() { return this.apps.slice() }
   pin(id: AppId, slot: number) {
-    if (slot >= 0 && slot < this.apps.length) this.replace(slot, id)
+    return Number.isInteger(slot) && slot >= 0 && slot < this.apps.length && this.replace(slot, id)
   }
   declare open?: ReadonlySet<AppId>
   private readonly icons = new IconOrder('apps', 'button', (from, to) => {
@@ -120,13 +120,16 @@ export class AppShortcuts extends LitElement {
     try {
       if (localStorage.getItem(key) !== this.raw) {
         this.message = 'Shortcuts changed. Reopen Apps to refresh.'
-        return
+        return false
       }
       const raw = JSON.stringify(next)
       localStorage.setItem(key, raw)
       this.raw = raw
       this.message = undefined
-    } catch { this.message = 'Storage unavailable' }
+    } catch {
+      this.message = 'Storage unavailable'
+      return false
+    }
     // Start here and its compact view share the same eight slots, including
     // a drag between the launcher and an exposed part of the dock.
     for (const view of AppShortcuts.views) {
@@ -135,6 +138,7 @@ export class AppShortcuts extends LitElement {
       view.message = this.message
       view.cancel()
     }
+    return true
   }
 
   private shortcut(id: Slot, slot: number) {

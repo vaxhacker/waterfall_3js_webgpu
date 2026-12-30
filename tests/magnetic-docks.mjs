@@ -32,6 +32,15 @@ async function checkEmbeddedWindow(page, drag) {
   try {
     assert.equal(await handle.evaluate(el => getComputedStyle(el).userSelect), 'none')
     assert.equal(await move(284, 100), 292, 'eight pixels before the neighboring dock')
+    await desktop.locator('.dock').evaluate(bar => {
+      const neighbor = document.createElement('desktop-window')
+      neighbor.heading = 'Installed'
+      neighbor.style.cssText = 'position:absolute;left:600px;top:75px;width:220px'
+      neighbor.innerHTML = '<div style="height:100px"></div>'
+      bar.replaceWith(neighbor)
+      return neighbor.updateComplete
+    })
+    assert.equal(await move(284, 100), 292, 'snap beside an installed window')
     assert.equal(await move(534, 230), 542, 'eight pixels from the local right edge')
     assert.equal(await move(14, 208), 8)
     await page.keyboard.down('Alt')
@@ -66,6 +75,27 @@ export async function checkDocks(root, page) {
       label + ' ' + JSON.stringify(box))
   }
   await checkEmbeddedWindow(page, drag)
+  // A bottom orb can stay in layout coordinates below the phone keyboard.
+  const room = await root.locator('.utilities instrument-menu').evaluate(menu => {
+    const saved = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const trigger = menu.shadowRoot.querySelector('.trigger')
+    const original = Object.getOwnPropertyDescriptor(trigger, 'getBoundingClientRect')
+    try {
+      trigger.getBoundingClientRect = () => new DOMRect(288, 788, 48, 48)
+      Object.defineProperty(window, 'visualViewport', {
+        configurable: true, value: { width: 390, height: 420, offsetLeft: 0, offsetTop: 0 },
+      })
+      menu.place()
+      return parseFloat(menu.drawer.style.getPropertyValue('--room'))
+    } finally {
+      if (saved) Object.defineProperty(window, 'visualViewport', saved)
+      else delete window.visualViewport
+      if (original) Object.defineProperty(trigger, 'getBoundingClientRect', original)
+      else delete trigger.getBoundingClientRect
+      menu.place()
+    }
+  })
+  assert.ok(room > 0 && room <= 404, 'Apps fits above the keyboard with both margins')
   await checkArrangement(root, page, drag, settle)
   await checkLayoutClearance(root, page)
   await settle()
@@ -510,6 +540,34 @@ export async function checkToolbarApps(root, page) {
   await search.press('Escape')
   await dialog.waitFor({ state:'hidden' })
   await skip(bar).waitFor()
+  // Failed shortcut storage must never remove a pin from its source toolbar.
+  const original = await root.evaluateHandle(async el => {
+    const docked = el.toolbars.config.docked
+    el.toolbars.setDocked(true)
+    await el.updateComplete
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'waterfallsim.app-start.v1') throw new DOMException('Full', 'QuotaExceededError')
+      return write.call(this, key, value)
+    }
+    return { el, write, docked }
+  })
+  try {
+    const dock = root.locator('.app-dock app-shortcuts')
+    const slots = () => dock.evaluate(el => el.shortcuts)
+    const before = await slots()
+    await drag(skip(bar), dock.locator('.shortcut').first())
+    await dock.getByText('Storage unavailable').waitFor()
+    assert.deepEqual(await slots(), before)
+    assert.equal(await skip(bar).count(), 1, 'the source survives the failed move')
+  } finally {
+    await original.evaluate(async ({ el, write, docked }) => {
+      Storage.prototype.setItem = write
+      el.toolbars.setDocked(docked)
+      await el.updateComplete
+    })
+    await original.dispose()
+  }
   await drag(skip(bar),root.locator('.readouts'))
   await skip(root.locator('.readouts')).waitFor()
   assert.equal(await skip(bar).count(),0)

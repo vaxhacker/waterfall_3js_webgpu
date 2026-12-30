@@ -45,7 +45,7 @@ studio-glass[active] ~ studio-window[covered]:not([front]) {
    the compositor early in the drag. A container name lets the frame
    react without restyling every control in the window. */
 @container not style(--window-filter: none) {
-  studio-glass:not([active]):has(~ :is(studio-window, desktop-window)[dragging]) ~ :is(.top, .info, .corner, .dock) {
+  studio-glass:not([active]):has(~ :is(studio-window, desktop-window)[dragging]) ~ :is(.top, .info, .corner, .dock, .app-dock) {
     --window-filter: none;
   }
   studio-glass:not([active]):has(~ :is(studio-window, desktop-window)[dragging]) ~ :is(studio-window, desktop-window) {
