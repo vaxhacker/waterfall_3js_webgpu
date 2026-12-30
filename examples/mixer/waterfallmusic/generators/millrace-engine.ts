@@ -56,7 +56,19 @@ export const dials = [
 const copy = (p: Patch, from = '', to = ''): Patch =>
   Object.fromEntries(live.map(({ key }) => [to + key, p[from + key]!]))
 // History and the other take never contain snapshots of each other.
-export const edit = (p: Patch, delta: Patch): Patch => ({ ...copy(p, '', 'undo.'), canUndo: 1, ...delta })
+export function edit(p: Patch, delta: Patch): Patch {
+  const keys = Object.keys(delta)
+  const dial = keys[0]
+  // Keep the pre-drag snapshot while only this performance dial has changed.
+  if (
+    p.canUndo &&
+    keys.length === 1 &&
+    performance.some(d => d.key === dial) &&
+    live.every(({ key }) => key === dial || p[key] === p['undo.' + key])
+  )
+    return delta
+  return { ...copy(p, '', 'undo.'), canUndo: 1, ...delta }
+}
 export const undo = (p: Patch): Patch => (p.canUndo ? { ...copy(p, 'undo.'), canUndo: 0 } : {})
 export const storeTake = (p: Patch): Patch => ({ ...copy(p, '', 'other.'), hasCopy: 1 })
 export const swap = (p: Patch): Patch =>
@@ -168,10 +180,11 @@ export function generate(p: Patch, length: number): Hit[] {
     const seed = p['seed' + i]! * 4 + i
     const get = (key: string) => p[p['hold' + i] ? key + i : key]!
     const width = end - start
-    // Keep the downbeat. Offbeat reorders the remaining attacks at fixed population.
+    // Chord starts keep priority. All other notes follow the loop's eighth-note grid.
+    const offbeat = (k: number) => (start + k) % 2 === 1
     const order = Array.from({ length: width }, (_, k) => ({
       k,
-      priority: k === 0 ? 2 : draw(seed, k, 0) + (k % 2 ? get('offbeat') / 50 - 1 : 0),
+      priority: k === 0 ? 2 : draw(seed, k, 0) + (offbeat(k) ? get('offbeat') / 50 - 1 : 0),
     })).sort((a, b) => b.priority - a.priority)
     const attacks = new Set(
       order.slice(0, 1 + Math.round(((width - 1) * get('density')) / 100)).map(x => x.k),
@@ -184,7 +197,7 @@ export function generate(p: Patch, length: number): Hit[] {
     for (const [j, k] of rhythm.entries()) {
       const gap = (rhythm[j + 1] ?? width) - k
       const gate = (gap * get('gate')) / 100
-      const accent = (k === 0 ? 1 : k % 2 ? -0.65 : 0.15) + draw(seed, k, 2) - 0.5
+      const accent = (k === 0 ? 1 : offbeat(k) ? -0.65 : 0.15) + draw(seed, k, 2) - 0.5
       const velocity = Math.max(1, Math.min(127, Math.round(get('level') + accent * get('accent') * 0.24)))
       let notes = triad
       if (p.role === 3) {

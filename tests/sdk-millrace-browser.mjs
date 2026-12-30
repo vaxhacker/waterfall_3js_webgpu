@@ -28,6 +28,21 @@ export async function millraceChecks(page) {
   await field('Generator MIDI To').selectOption('Wf33')
   await field('Generator Audio To').selectOption('6')
   await button('Generator').click()
+  // Exercise the real dial across several input events, including a re-render.
+  const density = field('Density dial')
+  await density.scrollIntoViewIfNeeded()
+  const box = await density.boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const initial = Number(await density.inputValue())
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 49, y, { steps: 8 })
+  await page.mouse.up()
+  assert.ok(Number(await density.inputValue()) > initial + 1)
+  await button('Undo').click()
+  assert.equal(Number(await density.inputValue()), initial)
+
   await button('Store B').click()
   await button('Hold 1').click()
   await button('New end').click()

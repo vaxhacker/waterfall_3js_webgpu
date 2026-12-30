@@ -310,6 +310,55 @@ test('Millrace roles preserve one route, emit no guide doubles and keep pitches 
   )
 })
 
+test('Millrace undoes a run of dial ticks together and keeps other edits separate', () => {
+  const edit = (p, delta) => ({ ...p, ...race.edit(p, delta) })
+  const undo = p => ({ ...p, ...race.undo(p) })
+  for (const { key, min, max } of race.performance) {
+    const first = edit(millrace, { [key]: max })
+    const last = edit(first, { [key]: min })
+    assert.equal(undo(last)[key], millrace[key], key)
+  }
+  let p = millrace
+  for (let density = 33; density <= 70; density++) p = edit(p, { density })
+  assert.equal(undo(p).density, 32)
+  for (let gate = 85; gate >= 50; gate--) p = edit(p, { gate })
+  const restored = undo(p)
+  assert.equal(restored.gate, 86)
+  assert.equal(restored.density, 70)
+  assert.equal(restored.canUndo, 0)
+  p = edit(edit(p, { main1: 4 }), { main1: 5 })
+  assert.equal(undo(p).main1, 4)
+  assert.equal(undo(edit(p, { density: 60 })).density, 70)
+})
+
+test('Millrace Offbeat follows the loop grid when chord starts fall between eighths', () => {
+  for (const length of [10, 12, 14, 16, 18, 20, 22, 24]) {
+    const starts = race.spans(length).map(span => span.start)
+    for (let seed = 0; seed < 10; seed++) {
+      const p = { ...millrace, role: 2, density: 45, seed0: seed, seed1: seed, seed2: seed, seed3: seed }
+      const times = offbeat => take({ ...p, offbeat }, length).map(h => h.at)
+      const on = times(0)
+      const off = times(100)
+      assert.equal(on.length, off.length)
+      assert.ok(on.length > starts.length)
+      assert.ok(starts.every(at => on.includes(at) && off.includes(at)))
+      assert.ok(on.every(at => starts.includes(at) || at % 2 === 0), 'eighths at ' + length)
+      assert.ok(off.every(at => starts.includes(at) || at % 2 === 1), 'offbeats at ' + length)
+    }
+  }
+})
+
+test('Millrace accents the same eighth-note grid and keeps the first attack of each chord strong', () => {
+  const p = { ...millrace, role: 2, density: 100, accent: 100, level: 64 }
+  const twelve = take(p, 12)
+  const sixteen = take(p, 16)
+  // The second chord starts at step index 3 or 4. The random draw for
+  // each local note stays the same while the grid beneath it shifts.
+  assert.equal(twelve[3].velocity, sixteen[4].velocity)
+  assert.ok(twelve[4].velocity > sixteen[5].velocity)
+  assert.ok(twelve[5].velocity < sixteen[6].velocity)
+})
+
 test('Millrace density adds attacks, offbeat redistributes them, gate and pitch controls stay independent', () => {
   const p = { ...millrace, role: 2 }
   const times = changes => take({ ...p, ...changes }, 24).map(h => h.at)
