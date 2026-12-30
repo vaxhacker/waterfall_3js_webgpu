@@ -26,23 +26,30 @@ interface Edge {
 /** One envelope per MIDI part. An overlapping release must leave the
  * loudest remaining note in control, even for unison notes on two tracks. */
 export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): Edge[] {
-  const { notes, volume, expression } = decodePart(channel, messages)
-  const events = notes
-    .flatMap(({ start, duration, velocity }) => [
+  const part = decodePart(channel, messages)
+  const { notes, volume, expressionChanges } = part
+  let expression = part.expression
+  const events = [
+    ...notes.flatMap(({ start, duration, velocity }) => [
       { seconds: start, velocity },
       { seconds: start + duration, velocity: -velocity },
-    ])
-    .sort((a, b) => a.seconds - b.seconds)
+    ]),
+    ...(expressionChanges ?? []),
+  ].sort((a, b) => a.seconds - b.seconds)
   const edges: Edge[] = [{ seconds: 0, level: 0 }]
   const counts = new Map<number, number>()
   let high = 0
-  for (const { seconds, velocity } of events) {
-    const v = Math.abs(velocity)
-    const count = (counts.get(v) ?? 0) + Math.sign(velocity)
-    if (count) counts.set(v, count)
-    else counts.delete(v)
-    if (v < high) continue
-    high = Math.max(0, ...counts.keys())
+  for (const event of events) {
+    const { seconds } = event
+    if ('expression' in event) expression = event.expression
+    else {
+      const v = Math.abs(event.velocity)
+      const count = (counts.get(v) ?? 0) + Math.sign(event.velocity)
+      if (count) counts.set(v, count)
+      else counts.delete(v)
+      if (v < high) continue
+      high = Math.max(0, ...counts.keys())
+    }
     const level = (high * volume * expression) / 127 ** 3
     const last = edges[edges.length - 1]!
     if (last.seconds === seconds) last.level = level

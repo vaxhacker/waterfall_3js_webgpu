@@ -24,7 +24,7 @@ import { needsArea, type AreaResponse } from '@waterfallsim/studio/scene/environ
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { bankMoves } from '@waterfallsim/studio/scene/macro-dials'
 import type { HapticSources } from '@waterfallsim/studio/scene/haptic-graph'
-import { busGain, type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { busGain, type Bus, mixerBuses, type StripTapStage, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
 import { isBlend } from '@waterfallsim/studio/scene/transition'
@@ -362,6 +362,39 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   input(bus: Bus): GainNode | undefined {
     return this.lead?.inputs[bus]
   }
+  private readonly taps = new Set<{ refresh(): void; close(): void }>()
+  private refreshViews() {
+    this.view.refresh()
+    for (const tap of this.taps) tap.refresh()
+  }
+  /** Read an independent copy before inserts, after inserts before pan, or
+   * after pan and Dry. The first two ignore strip mute and solo. The same
+   * outlet follows the leading studio until the subscriber closes it. */
+  tap(bus: Bus, stage: StripTapStage): { node: GainNode; close(): void } | undefined {
+    if (!this.lead || !mixerBuses.some(strip => strip.id === bus) ||
+        (stage !== 'pre' && stage !== 'post' && stage !== 'mixer')) return
+    const node = this.ctx.createGain()
+    let owner: Deck | undefined
+    let release: (() => void) | undefined
+    const reader = {
+      refresh: () => {
+        const next = this.quiet ? undefined : this.lead
+        if (next === owner) return
+        release?.()
+        owner = next
+        release = next?.connectTap(bus, stage, node)
+      },
+      close: () => {
+        if (!this.taps.delete(reader)) return
+        release?.()
+        release = owner = undefined
+        node.disconnect()
+      },
+    }
+    reader.refresh()
+    this.taps.add(reader)
+    return { node, close: reader.close }
+  }
   readonly readBeat = () => this.lead?.readBeat()
   private mix: Crossfader | undefined
   private first: SceneSlot | undefined
@@ -669,7 +702,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       if (this.ctx.currentTime >= this.releaseAt) {
         this.release()
       } else if (p && !(p.brief && p.late)) {
-        this.view.refresh()
+        this.refreshViews()
         return // Coalesce rapid skips until the quieter port is free.
       }
     }
@@ -773,7 +806,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       if (timing) retiring?.align(timing)
       active.updateScene(design, time, area, timing, origin)
       this.begins(mix)
-      this.view.refresh()
+      this.refreshViews()
       return
     }
     const incoming = this.open(this.other)
@@ -800,7 +833,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
     this.begins(mix)
-    this.view.refresh()
+    this.refreshViews()
   }
   private render(
     deck: Deck, base: Settings, stage: ReturnType<Listen> | undefined,
@@ -852,7 +885,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.render(active, base, stage, time, timing)
     this.begins()
     if (p.complete) this.passage = undefined
-    this.view.refresh()
+    this.refreshViews()
   }
   silence() {
     this.levels.pause()
@@ -862,7 +895,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (this.quiet) return
     this.quiet = true
     this.meters.clear()
-    this.view.refresh()
+    this.refreshViews()
     this.fade.master.scope.monitor()
     // Fade the downstream reverb history as the two cue gains close.
     this.fade.master.pause()
@@ -881,7 +914,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.releasePads()
     this.quiet = true
     this.meters.clear()
-    this.view.refresh()
+    this.refreshViews()
     this.eqSolo = undefined
     this.endMonitor()
     this.cancelRelease?.()
@@ -901,6 +934,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.releaseAt = 0
   }
   close() {
+    for (const tap of this.taps) tap.close()
     this.library.close()
     this.retire()
     this.fade.close()

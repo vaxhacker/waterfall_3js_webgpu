@@ -304,6 +304,108 @@ main {
 .switches button:first-child[aria-pressed="true"] {
   background: #ff9989;
 }
+.patch {
+  container-type: inline-size;
+  padding: 9px 3px 2px;
+  color-scheme: dark;
+}
+.patch-controls {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr 1.5fr minmax(140px, 1.6fr) auto 0.8fr auto;
+  align-items: end;
+  gap: 7px;
+}
+.patch-controls .routing,
+.patch-monitor {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  font:
+    600 11px / 1.2 system-ui,
+    sans-serif;
+  color: #c7d7df;
+}
+.patch-controls .routing select {
+  min-height: 34px;
+  padding-inline: 7px 16px;
+  font-size: 12px;
+}
+.patch-controls .routing:first-child select,
+.patch-controls .routing:last-of-type select {
+  color: var(--lit);
+}
+.patch-controls button {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px;
+  border-color: #536975;
+}
+.patch-monitor > div {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 2px;
+}
+.patch-monitor button[aria-pressed="true"] {
+  background: var(--lit);
+}
+.patch-arm button[aria-pressed="true"] {
+  background: #ff9989;
+}
+.patch-controls :disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+.patch-note {
+  font: 11px / 1.35 monospace;
+  color: #bbced6;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.patch-note[role="alert"] {
+  color: #ffb4a8;
+}
+@container (width < 660px) {
+  .patch-controls {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .patch-controls .routing,
+  .patch-monitor {
+    grid-column: span 2;
+  }
+  .patch-controls button,
+  .patch-controls .routing select {
+    min-height: 38px;
+  }
+}
+@container (width < 410px) {
+  .patch-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .patch-monitor button {
+    padding-inline: 0;
+  }
+}
+@container (width < 263px) {
+  .patch-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .patch-controls .routing:first-child,
+  .patch-controls .routing:nth-child(2),
+  .patch-controls .routing:last-of-type {
+    grid-column: span 1;
+  }
+  .patch-controls > button {
+    grid-column: span 2;
+  }
+}
+.rackbar h2 small {
+  display: inline-block;
+  font: 11px / 1.4 monospace;
+  color: #b3c5cf;
+  margin-inline-start: 8px;
+}
 .rack {
   container: studio-chain / inline-size;
   --rack-peak-width: 68px;

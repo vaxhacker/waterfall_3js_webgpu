@@ -352,9 +352,23 @@ export class MusicTransport extends EventTarget {
   }
 }
 
+export interface AudioTap {
+  bus: Bus
+  stage: 'pre' | 'post' | 'mixer'
+}
+
+/** One pattern, without opening an output device or touching live playback. */
+export function renderTap(project: MusicProject, source?: AudioTap) {
+  return renderSong(project, project.sequence.seconds, source)
+}
+
 /** Snapshot the song before awaiting any audio modules. Drive the same mixer
  * at offline render boundaries, not with wall-clock timers. */
-export async function renderSong(project: MusicProject, seconds = project.sequence.seconds) {
+export async function renderSong(
+  project: MusicProject,
+  seconds = project.sequence.seconds,
+  source?: AudioTap,
+) {
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
   const song = new MusicProject()
@@ -382,10 +396,18 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     mix.schedule(ctx.currentTime)
   }
   let gates: MidiGates | undefined
+  let tap: { node: GainNode; close(): void } | undefined
   let releaseParts: (() => void) | undefined
   let release: ReturnType<typeof clips> | undefined
   try {
     update()
+    if (source) {
+      tap = mix.tap(source.bus, source.stage)
+      if (!tap) throw RangeError('Unavailable audio tap')
+      // Replace the default destination edge only inside this offline graph.
+      mix.output.disconnect(ctx.destination)
+      tap.node.connect(ctx.destination)
+    }
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
     releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
     release = clips(mix, ctx, song.instruments, project.clips, 0, 0, false)
@@ -408,6 +430,7 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     const [buffer] = await Promise.all([ctx.startRendering(), pumping])
     return buffer
   } finally {
+    tap?.close()
     release?.close()
     gates?.close()
     releaseParts?.()

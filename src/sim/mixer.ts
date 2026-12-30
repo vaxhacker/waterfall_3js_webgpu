@@ -19,6 +19,7 @@ export { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/str
 
 export type MeterId = Bus | TapeReturn | 'Master'
 export type MeterStage = InsertStage | OutputStage
+export type StripTapStage = 'pre' | 'post' | 'mixer'
 // Without a stage the existing readout stays on the final strip fader.
 export type MeterReader = (id: MeterId, stage?: MeterStage) => readonly [number, number]
 
@@ -277,6 +278,7 @@ export function createMixer(
   master: AudioNode,
   tape?: ReturnType<typeof tapeRack>,
   readKey?: KeyReader,
+  stripOutputs = false,
 ) {
   const { ctx, gain, set, pan } = nodes
   const inputs = {} as Record<Bus, GainNode>
@@ -307,8 +309,12 @@ export function createMixer(
     const balance = pan(0)
     // All sends branch off after pan and before Dry. At Dry −60 dB and B 0 dB the
     // strip meter sees silence while B still gets the full panned signal. Mute
-    // closes every path.
-    const insert = createInsert(id, entry, balance, readKey, undefined, tape?.library)
+    // closes the dry path and both sends.
+    // A studio needs a stable pre-pan sum while inserts crossfade between
+    // paths. Standalone mixers without strip outputs retain their direct wire.
+    const post = stripOutputs ? gain(1) : undefined
+    post?.connect(balance)
+    const insert = createInsert(id, entry, post ?? balance, readKey, undefined, tape?.library)
     const dry = gain(1)
     balance.connect(dry).connect(drySum)
     taps[id] = dry
@@ -331,6 +337,8 @@ export function createMixer(
       b: auxiliary('TapeB', sendB),
       id,
       insert,
+      post,
+      postReaders: 0,
       dry: dry.gain,
       sendOpen: false,
       dryOpen: false,
@@ -382,7 +390,7 @@ export function createMixer(
       sentB = false
     for (const strip of strips) {
       const open = busAudible(s, strip.id, solo, only)
-      strip.insert.update(s, timing.sources, open, false, area)
+      strip.insert.update(s, timing.sources, open || strip.postReaders > 0, false, area)
       if (strip.a(s, open)) sentA = true
       if (strip.b(s, open)) sentB = true
       strip.sendOpen = open
@@ -403,7 +411,26 @@ export function createMixer(
     if (id === 'Master' || isOutputStage(stage)) return noSignal
     return readTap(processors.get(id)?.tap(stage, meters.release))
   }
-  return { inputs, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum,
+  // An independent reader keeps a muted insert processing without opening
+  // its dry output or either send. Only remove the reader's own connection.
+  function connectTap(id: Bus, stage: StripTapStage, node: GainNode) {
+    const strip = strips.find(strip => strip.id === id)
+    if (!strip) return
+    const source = stage === 'pre' ? inputs[id] : stage === 'post' ? strip.post : stage === 'mixer' ? strip.output : undefined
+    if (!source) return
+    source.connect(node)
+    if (stage === 'post' && ++strip.postReaders === 1 && latest && !strip.sendOpen)
+      strip.insert.update(latest, timing.sources, true, false, listener)
+    let attached = true
+    return () => {
+      if (!attached) return
+      attached = false
+      source.disconnect(node)
+      if (stage === 'post' && --strip.postReaders === 0 && latest && !strip.sendOpen)
+        strip.insert.update(latest, timing.sources, false, false, listener)
+    }
+  }
+  return { inputs, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
     /** For an instrument with its own echo: the strip behind its devices and

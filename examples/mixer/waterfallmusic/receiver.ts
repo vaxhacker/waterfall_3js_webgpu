@@ -18,12 +18,17 @@ import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 const rate = 48000
 const block = 32
 type Note = { start: number; note: number; velocity: number; duration: number }
-export function decodePart(channel: number, events: readonly MidiEvent[]) {
+type ExpressionChange = { seconds: number; expression: number }
+
+/** Read the setup at a position in the cycle. Later CC11 events must not
+ * change the gain of notes that played before the controller moved. */
+export function decodePart(channel: number, events: readonly MidiEvent[], atSeconds = 0) {
   let volume = 100,
     expression = 127,
     pan = 64,
     program = 0
   const notes: Note[] = []
+  const expressionChanges: ExpressionChange[] = []
   const down = new Map<number, Note>()
   for (const {
     seconds,
@@ -37,7 +42,10 @@ export function decodePart(channel: number, events: readonly MidiEvent[]) {
         break
       case 11:
         if (key === 7) volume = value!
-        if (key === 11) expression = value!
+        if (key === 11) {
+          if (seconds <= atSeconds) expression = value!
+          else expressionChanges.push({ seconds, expression: value! })
+        }
         if (key === 10) pan = value!
         break
       case 9: {
@@ -53,7 +61,28 @@ export function decodePart(channel: number, events: readonly MidiEvent[]) {
       }
     }
   }
-  return { volume, expression, pan, program, notes }
+  return { volume, expression, pan, program, notes, ...(expressionChanges.length ? { expressionChanges } : {}) }
+}
+
+/** Timed CC11 scales the whole part, including held voices and release
+ * tails. Static parts keep their original gain calculation and render path. */
+export function applyExpression(buffer: AudioBuffer, initial: number, changes: readonly ExpressionChange[]) {
+  let from = 0
+  let value = initial
+  for (let i = 0; i <= changes.length; i++) {
+    const change = changes[i]
+    const to = change ? Math.min(buffer.length, Math.round(change.seconds * buffer.sampleRate)) : buffer.length
+    if (value !== 127) {
+      const scale = value / 127
+      for (let side = 0; side < buffer.numberOfChannels; side++) {
+        const data = buffer.getChannelData(side)
+        for (let frame = from; frame < to; frame++) data[frame] = data[frame]! * scale
+      }
+    }
+    if (!change || to === buffer.length) break
+    from = to
+    value = change.expression
+  }
 }
 
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
@@ -168,13 +197,14 @@ export class Wf33Receiver extends EventTarget {
   }
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false) {
     const score = this.sequence
-    const { volume, expression, pan, notes } = decodePart(this.input, score.messages())
+    const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
     const s = scene
     const sixteenth = 15 / score.tempo
     const length = Math.ceil(((score.seconds + 1.5) * rate) / block) * block
     const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
     // The scene score never seeds a pattern. An empty or filtered input is silent.
-    if (!notes.length || (!beforeMixer && s.audioMixWf33Mute) || !volume || !expression) return buffer
+    if (!notes.length || (!beforeMixer && s.audioMixWf33Mute) || !volume || (!expression && !expressionChanges))
+      return buffer
     const frame = (settings: Settings) => ({
       ...wf33Frame(settings),
       root: (this.concert * settings.audioRoot) / 110,
@@ -197,7 +227,7 @@ export class Wf33Receiver extends EventTarget {
       lane: id => ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100,
     }
     let next = 0
-    const gain = (volume * expression) / (127 * 127)
+    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
@@ -238,6 +268,7 @@ export class Wf33Receiver extends EventTarget {
         right[j] = right[j]! * level * gain * fade * Math.min(1, 1 + balance)
       }
     }
+    if (expressionChanges) applyExpression(buffer, expression, expressionChanges)
     return buffer
   }
 }

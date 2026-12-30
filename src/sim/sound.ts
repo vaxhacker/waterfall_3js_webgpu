@@ -10,7 +10,7 @@ import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
-import { type Bus, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
@@ -198,6 +198,9 @@ export class FallsAudio {
     this.studio.levels.playbackWindow(start, end)
   }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
+  tap(bus: Bus, stage: StripTapStage) {
+    return this.enabled ? this.studio?.tap(bus, stage) : undefined
+  }
   debugState() {
     return {
       state: this.state, enabled: this.enabled, timing: this.timing,

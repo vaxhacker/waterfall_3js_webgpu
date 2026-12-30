@@ -5,6 +5,9 @@
 	"exports": {
 		"./studio": "./waterfallmusic/sdk.ts",
 		"./project": "./waterfallmusic/project.ts",
+		"./routing": "./waterfallmusic/routing.ts",
+		"./take-editor": "./waterfallmusic/take-editor.ts",
+		"./audio-print": "./waterfallmusic/audio-print.ts",
 		"./sequence": "./waterfallmusic/sequence.ts",
 		"./transport": "./waterfallmusic/transport.ts",
 		"./controllers": "./waterfallmusic/index.ts",
@@ -76,6 +79,9 @@
 	"files": [
 		"waterfallmusic/sdk.ts",
 		"waterfallmusic/project.ts",
+		"waterfallmusic/routing.ts",
+		"waterfallmusic/take-editor.ts",
+		"waterfallmusic/audio-print.ts",
 		"waterfallmusic/sequence.ts",
 		"waterfallmusic/transport.ts",
 		"waterfallmusic/index.ts",

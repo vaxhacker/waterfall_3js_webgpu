@@ -10,7 +10,13 @@ import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { download } from '@waterfallmusic/sdk/clips'
 import { type MusicProject, Px24M } from '@waterfallmusic/sdk/project'
-import { channelNumbers, type MidiChannel, type MidiTrack, type Step } from '@waterfallmusic/sdk/sequence'
+import {
+  channelNumbers,
+  type MidiChannel,
+  type MidiTrack,
+  type Step,
+  type TrackRouting,
+} from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
@@ -22,11 +28,10 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { readJSON } from '@waterfallsim/studio/ui/json-files'
 
-/** File version 1. Arrays start at track/channel 1. Keep all 24 cells, including
- * rests and steps outside the current loop. Inputs are bus IDs, never port IDs. */
-export interface MusicSong {
+/** Arrays start at track/channel 1. Keep all 24 cells, including rests and
+ * steps outside the current loop. Inputs are bus IDs, never port IDs. */
+interface SongData {
   format: 'WaterfallMusic'
-  version: 1
   tempo: number
   length: number
   loop: boolean
@@ -44,6 +49,12 @@ export interface MusicSong {
   inputs: Record<InputId, number>
   settings: Partial<Settings>
 }
+
+/** Write v2 only when a track has an internal MIDI feed or printed take.
+ * Older readers reject that version to prevent loss of the routes. */
+type SongVersion = { version: 1; routing?: never } | { version: 2; routing: TrackRouting[] }
+
+export type MusicSong = SongData & SongVersion
 
 const limit = 8 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
@@ -76,6 +87,12 @@ function same(a: unknown, b: unknown): boolean {
 function savedGenerator(generator: GeneratorState) {
   return generator.active || Object.keys(generator.patches).length ? { generator } : {}
 }
+
+function savedRouting(sequence: Px24M): SongVersion {
+  const routing = channelNumbers.map(n => sequence.routing(n))
+  return routing.some(route => route.feed || route.take) ? { version: 2, routing } : { version: 1 }
+}
+
 function score(sequence: Px24M) {
   return {
     tempo: sequence.tempo,
@@ -125,12 +142,17 @@ function readSong(text: string) {
       throw TypeError('Invalid song data.')
     return value
   })
+  if (!object(song) || (song.version !== 1 && song.version !== 2))
+    throw TypeError('Choose a WaterfallMusic version 1 or 2 song.')
   // Older files mixed each receiver on its instrument strip.
-  if (object(song) && !Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
-  if (object(song) && !Object.hasOwn(song, 'audioTo')) song.audioTo = channelNumbers.map(() => 'source')
+  if (song.version === 1) {
+    if (!Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
+    if (!Object.hasOwn(song, 'audioTo')) song.audioTo = channelNumbers.map(() => 'source')
+  }
   if (
     !fields(song, [
-      ...(object(song) && Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
+      ...(song.version === 2 ? ['routing'] : []),
+      ...(song.version === 2 || Object.hasOwn(song, 'samplerChannel') ? ['samplerChannel'] : []),
       'chains',
       'audioTo',
       'format',
@@ -144,10 +166,9 @@ function readSong(text: string) {
       'inputs',
       'settings',
     ]) ||
-    song.format !== 'WaterfallMusic' ||
-    song.version !== 1
+    song.format !== 'WaterfallMusic'
   )
-    throw TypeError('Choose a WaterfallMusic version 1 song.')
+    throw TypeError('Unexpected or missing song fields.')
   if (
     typeof song.loop !== 'boolean' ||
     !Number.isFinite(song.concertA) ||
@@ -156,7 +177,7 @@ function readSong(text: string) {
   )
     throw RangeError('Invalid loop or tuning.')
   // Earlier songs had native bus inputs only. New rack instruments start unpatched.
-  if (object(song.inputs)) {
+  if (song.version === 1 && object(song.inputs)) {
     for (const { id } of rackInstruments) if (!Object.hasOwn(song.inputs, id)) song.inputs[id] = 0
   }
   if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
@@ -170,7 +191,7 @@ function readSong(text: string) {
     !Array.isArray(song.tracks) ||
     song.tracks.length !== channelNumbers.length
   )
-    throw TypeError('Expected 16 tracks and 16 MIDI channels.')
+    throw TypeError(`Expected ${channelNumbers.length} tracks and MIDI channels.`)
 
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
@@ -187,7 +208,7 @@ function readSong(text: string) {
     checkDestination(song.audioTo[n - 1]!)
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
-    if (!Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
+    if (song.version === 1 && !Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
     const { steps: cells, pattern, effects, generator, ...track } = saved
     if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
@@ -197,7 +218,7 @@ function readSong(text: string) {
     sequence.setPattern(n, pattern)
     // readPattern has already validated the retired field. Ignore only that
     // field when comparing the original v1 save with the canonical score.
-    if ('swing' in pattern) delete pattern.swing
+    if (song.version === 1 && 'swing' in pattern) delete pattern.swing
     for (const [index, cell] of cells.entries()) sequence.setStep(n, index + 1, cell)
   }
   const checked = score(sequence)
@@ -207,12 +228,22 @@ function readSong(text: string) {
     !same(checked.tracks, song.tracks)
   )
     throw TypeError('Incomplete or unexpected MIDI or PX-24M fields.')
+  // A channel tap depends on every track's final output assignment. Validate
+  // the full graph here, before stopping playback or updating swap history.
+  if (song.version === 2) {
+    sequence.replaceRouting(song.routing)
+    if (!same(savedRouting(sequence).routing, song.routing))
+      throw TypeError('Expected nonempty MIDI routing or takes.')
+  }
   song.settings = checkedPatch(song.settings)
   return { song, sequence }
 }
 
 function summary(sequence: Px24M, loop: boolean, concertA: number, receiver: number) {
+  const { routing } = savedRouting(sequence)
   const hits = channelNumbers.map(n => {
+    const take = routing?.[n - 1]?.take
+    if (take?.active) return take.notes.filter(note => note.at < sequence.length).length
     const source = sequence.generator(n)
     const count = source.active ? generate(source, sequence.length).length : 0
     if (source.active && !source.layer) return count
@@ -224,7 +255,20 @@ function summary(sequence: Px24M, loop: boolean, concertA: number, receiver: num
         .filter(s => s.velocity > 0).length
     )
   })
-  return { tempo: sequence.tempo, length: sequence.length, loop, concertA, receiver, hits }
+  const routes = routing && {
+    feeds: routing.filter(route => route.feed).length,
+    takes: routing.filter(route => route.take).length,
+    active: routing.filter(route => route.take?.active).length,
+  }
+  return {
+    tempo: sequence.tempo,
+    length: sequence.length,
+    loop,
+    concertA,
+    receiver,
+    hits,
+    ...(routes ? { routes } : {}),
+  }
 }
 
 /** Explicit, local song exchange. A swap keeps just one prior song in memory.
@@ -256,7 +300,7 @@ export class MusicDocuments extends EventTarget {
     const changes = patchKeys.filter(key => !same(patch[key], defaults[key]))
     return {
       format: 'WaterfallMusic',
-      version: 1,
+      ...savedRouting(sequence),
       ...score(sequence),
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
@@ -320,11 +364,12 @@ function meter(label: string, song: Summary) {
     <div class="meter" aria-hidden="true">
       ${song.hits.map(
         (n, i) => html`<div title=${`Track ${i + 1} · ${n} notes`}>
-        <i style=${'height:' + (100 * n) / song.length + '%'}></i>${String(i + 1).padStart(2, '0')}
+        <i style=${'height:' + Math.min(100, (100 * n) / song.length) + '%'}></i>${String(i + 1).padStart(2, '0')}
       </div>`,
       )}
     </div>
-    <footer>${notes} notes · ${tracks} tracks · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
+    <footer>${notes} source notes · ${tracks} tracks · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
+    ${song.routes ? html`<div>MIDI feeds ${song.routes.feeds} · Takes ${song.routes.takes} · Active ${song.routes.active}</div>` : null}
   </section>`
 }
 
@@ -374,7 +419,8 @@ export class SongFiles extends LitElement {
     this.scope?.abort()
     this.scope = new AbortController()
     const refresh = () => this.requestUpdate()
-    for (const target of [this.documents, this.documents.project, this.documents.transport])
+    const { project, transport } = this.documents
+    for (const target of [this.documents, project, transport, transport.midi])
       target.addEventListener('change', refresh, { signal: this.scope.signal })
   }
 
@@ -421,7 +467,8 @@ export class SongFiles extends LitElement {
       this.notice = file.name
       this.requestUpdate()
     } catch {
-      if (!signal.aborted) this.reset('Could not open this file. Choose a WaterfallMusic v1 song up to 8 MB.')
+      if (!signal.aborted)
+        this.reset('Could not open this file. Choose a WaterfallMusic v1 or v2 song up to 8 MB.')
     }
   }
 
@@ -448,11 +495,13 @@ export class SongFiles extends LitElement {
 
   protected override render() {
     const staged = this.pending
+    const { armed } = this.documents.transport.midi.describe()
     return html`
       ${meter('Current', this.documents.describe())}
-      <p>Song files include all 16 PX-24M tracks, automation, MIDI channels, inputs, instruments,
+      <p>Song files include all PX-24M tracks, automation, MIDI channels, inputs, MIDI takes, instruments,
         Scripture selections, mixer effects, routing, tuning and timing.</p>
       <p class="detail">Clips, sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
+      ${armed.length ? html`<p>MIDI OUT stays armed on channels ${armed.join(', ')} when switching songs.</p>` : null}
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>
       <p role="status">${this.notice}</p>
       ${

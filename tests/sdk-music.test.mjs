@@ -20,7 +20,7 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
   const wireFiles = Object.keys(result.metafile.inputs)
-  assert.ok(wireFiles.every(path => path === '<stdin>' || /^examples\/mixer\/waterfallmusic\/(?:sequence|midi-effects|(?:generators|devices)\/[a-z0-9-]+)\.ts$/.test(path)),
+  assert.ok(wireFiles.every(path => path === '<stdin>' || /^examples\/mixer\/waterfallmusic\/(?:sequence|routing|midi-effects|(?:generators|devices)\/[a-z0-9-]+)\.ts$/.test(path)),
     'A wire consumer must not import Lit, the desktop or Web Audio: ' + wireFiles.join(', '))
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
   assert.deepEqual(notes(new StepSequence()),[])
@@ -535,4 +535,150 @@ test('channel score pairs different gates without reordering simultaneous attack
   s.editChain(4,{set:{semitones:7}})
   assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
   assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
+})
+
+const listen = (source, stage = 'post', monitor = 'in', armed = false) => ({
+  feed: { source, stage, monitor, armed },
+})
+
+test('track taps isolate one contributor before a shared channel combines and processes both', () => {
+  const s = new StepSequence()
+  s.clock(120, 4)
+  s.setStep(1, 1, { note: 60, velocity: 80, gate: 100 })
+  s.setTrack(2, { channel: 1, transpose: 2 })
+  s.setStep(2, 2, { note: 60, velocity: 90, gate: 100 })
+  s.setEffects(2, { gateScale: 50 })
+  s.editChain(1, { add: 'pitch' })
+  s.editChain(1, { set: { semitones: 7 } })
+  const original = s.messages()
+  assert.deepEqual(s.tap(2, 'pre'), [{ note: 62, velocity: 90, start: .125, end: .25 }])
+  assert.deepEqual(s.tap(2, 'post'), [{ note: 62, velocity: 90, start: .125, end: .1875 }])
+  assert.deepEqual(s.tap(1, 'channel').map(hit => hit.note), [67, 69])
+  s.setTrack(3, { transpose: -12 })
+  s.setRouting(3, listen(2))
+  s.setRouting(4, listen(1, 'channel'))
+  assert.deepEqual(s.tap(3, 'post'), [{ note: 50, velocity: 90, start: .125, end: .1875 }])
+  assert.deepEqual(s.score(4).notes.map(hit => hit.note), [67, 69])
+  const channelOne = e => (e.bytes[0] & 15) === 0
+  assert.deepEqual(s.messages().filter(channelOne), original.filter(channelOne))
+  s.setChannel(1, { mute: true })
+  assert.deepEqual(s.tap(4, 'post'), [])
+  assert.equal(s.tap(3, 'post').length, 1)
+  s.setTrack(2, { mute: true })
+  assert.deepEqual(s.tap(3, 'post'), [])
+})
+
+test('In, Auto and Off choose the input, the local pattern or silence without doubling', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { note: 48, velocity: 80 })
+  for (const local of [false, true]) for (const armed of [false, true]) {
+    s.setStep(2, 1, { note: 72, velocity: local ? 90 : 0 })
+    for (const monitor of ['in', 'auto', 'off']) {
+      s.setRouting(2, listen(1, 'post', monitor, armed))
+      const input = monitor === 'in' || (monitor === 'auto' && armed && !local)
+      const received = notes(s).filter(e => e.bytes[0] === 0x91).map(e => e.bytes[1])
+      assert.deepEqual(received, input ? [48] : local ? [72] : [], JSON.stringify({ monitor, armed, local }))
+    }
+  }
+})
+
+test('a rejected track or channel cycle leaves the entire running score intact', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 90 })
+  s.setRouting(2, listen(1))
+  s.setRouting(3, listen(2, 'channel'))
+  const before = s.messages(), version = s.version
+  const routes = channelNumbers.map(n => s.routing(n))
+  routes[0] = listen(3, 'pre', 'off')
+  assert.throws(() => s.setRouting(1, listen(1)), /cycle/i)
+  assert.throws(() => s.replaceRouting(routes), /cycle/i)
+  assert.throws(() => s.setTrack(3, { channel: 2 }), /cycle/i)
+  assert.equal(s.version, version)
+  assert.equal(s.track(3).channel, 3)
+  assert.deepEqual(s.routing(1), {})
+  assert.deepEqual(s.messages(), before)
+})
+
+test('armed input prints while monitoring is off and a take replaces playback without reapplying FX', () => {
+  const s = new StepSequence()
+  s.clock(120, 4)
+  s.setStep(1, 2, { note: 48, velocity: 80, gate: 50 })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  s.setTrack(2, { transpose: 12 })
+  s.editChain(2, { add: 'pitch' })
+  s.editChain(2, { set: { semitones: 7 } })
+  s.setRouting(2, listen(1, 'post', 'off'))
+  assert.throws(() => s.printTrack(2, 'input'))
+  s.setRouting(2, listen(1, 'post', 'off', true))
+  const original = s.messages()
+  s.printTrack(2, 'input')
+  assert.deepEqual(s.messages(), original)
+  assert.deepEqual(s.routing(2).take, {
+    length: 4, active: false, notes: [{ at: 1, length: .5, note: 48, velocity: 80 }],
+  })
+  s.activateTake(2, true)
+  assert.deepEqual(s.tap(2, 'channel'), [{ start: .125, end: .1875, note: 55, velocity: 80 }])
+  const edit = s.routing(2)
+  edit.take.notes[0].note = 50
+  assert.equal(s.routing(2).take.notes[0].note, 48)
+  s.setRouting(2, edit)
+  assert.equal(s.tap(2, 'channel')[0].note, 57)
+  const copy = new StepSequence()
+  copy.replaceFrom(s)
+  assert.equal(s.canUndoRouting, true)
+  s.undoRouting()
+  assert.equal(s.tap(2, 'channel')[0].note, 55)
+  assert.equal(copy.tap(2, 'channel')[0].note, 57)
+  copy.clearTake(2)
+  assert.deepEqual(copy.messages(), original)
+})
+
+test('printing a merged input preserves overlapping gates and rejects invalid take edits atomically', () => {
+  const s = new StepSequence()
+  s.clock(120, 1)
+  s.setTrack(2, { channel: 1 })
+  s.setStep(1, 1, { note: 48, velocity: 80, gate: 100 })
+  s.setStep(2, 1, { note: 55, velocity: 80, gate: 25 })
+  s.setRouting(3, listen(1, 'channel', 'off', true))
+  s.printTrack(3, 'input')
+  const original = s.routing(3)
+  assert.deepEqual(original.take.notes.map(h => [h.note, h.length]), [[48, 1], [55, .25]])
+  const edit = s.routing(3)
+  for (const duration of [0, -1, 1.1, NaN, Infinity]) {
+    edit.take.notes[1].length = duration
+    assert.throws(() => s.setRouting(3, edit))
+  }
+  assert.deepEqual(s.routing(3), original)
+  s.undoRouting()
+  assert.deepEqual(s.routing(3), listen(1, 'channel', 'off', true))
+})
+
+test('a printed track keeps fractional gates and releases before a simultaneous retrigger', () => {
+  const s = new StepSequence()
+  s.clock(120, 3)
+  for (const step of [1, 2]) s.setStep(1, step, { note: 60, velocity: 80, gate: 100 })
+  s.setEffects(1, { offsetMs: 25 })
+  const played = s.tap(1, 'post')
+  s.printTrack(1)
+  s.activateTake(1, true)
+  assert.deepEqual(s.tap(1, 'post'), played)
+  const wire = notes(s)
+  assert.deepEqual(wire.map(e => e.bytes[0]), [144, 128, 144, 128])
+  assert.equal(wire[1].seconds, wire[2].seconds)
+  assert.equal(wire[1].voice, wire[0].voice)
+  assert.equal(wire[3].voice, wire[2].voice)
+})
+
+test('muting one unison contributor keeps the surviving grouped voice and release', () => {
+  const s = new StepSequence()
+  s.setTrack(2, { channel: 1 })
+  s.setStep(1, 1, { note: 60, velocity: 90, gate: 100 })
+  s.setStep(2, 1, { note: 60, velocity: 90, gate: 50 })
+  s.editChain(1, { add: 'glassfin' })
+  const [a, b, firstOff, lastOff] = notes(s)
+  assert.notEqual(a.voice, b.voice)
+  assert.equal(firstOff.voice, b.voice)
+  assert.equal(lastOff.voice, a.voice)
+  s.setTrack(1, { mute: true })
+  assert.deepEqual(notes(s), [b, firstOff])
 })

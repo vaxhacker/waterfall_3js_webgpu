@@ -108,7 +108,10 @@ export class Px24M extends StepSequence {
   }
   override generatorPosition(seconds: number) {
     const t = this.patternTime(seconds)
-    return position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing()) % this.length
+    const tick = (t * this.tempo) / 15
+    // Match generatorOnset's straight final sixteenth without changing the PX step clock.
+    const swing = this.length % 2 && tick >= this.length - 1 ? 0 : this.readSwing()
+    return position(this.transportGrid, this.tempo, t, tick, swing) % this.length
   }
   protected override generatorOnset(t: number) {
     // An odd loop has no partner for its last sixteenth. Swinging
@@ -301,8 +304,8 @@ export class MusicProject extends EventTarget {
         if (isInstrument(bus)) continue
         const { pan } = this.sequence.channel(ch)
         if (messages) {
-          const { notes, volume, expression } = decodePart(ch, messages)
           const phase = this.sequence.patternTime(seconds)
+          const { notes, volume, expression } = decodePart(ch, messages, phase)
           let velocity = 0
           for (const hit of notes)
             if (hit.start <= phase && phase < hit.start + hit.duration)

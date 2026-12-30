@@ -215,7 +215,7 @@ export function createStudio(
   const sum = gain(1)
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
-  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
+  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey, true)
   const inputs: SourceInputs = patchSources?.(mixer.inputs) ?? mixer.inputs
   // Parallel returns stay on the mixer. A gated native source can be sent
   // to the strip monitored by an effect, so its return cannot follow that gate.
@@ -715,6 +715,7 @@ export function createStudio(
     readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs: mixer.inputs,
+    connectTap: mixer.connectTap,
     schedule,
     updateScene,
     update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {

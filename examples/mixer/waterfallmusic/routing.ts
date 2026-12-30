@@ -1,0 +1,128 @@
+/** Pre and post address a PX track. Channel addresses the combined strip after its MIDI effects. */
+export type TapStage = 'pre' | 'post' | 'channel'
+export interface MidiFeed {
+  source: number
+  stage: TapStage
+  monitor: 'in' | 'auto' | 'off'
+  armed: boolean
+}
+/** Paired edges in seconds from the beginning of the current pattern. */
+export interface TapNote {
+  start: number
+  end: number
+  note: number
+  velocity: number
+}
+/** A printed pass stores its original loop and realized note times in sixteenths. */
+export interface MidiTake {
+  length: number
+  notes: { at: number; length: number; note: number; velocity: number }[]
+  active: boolean
+}
+export interface TrackRouting {
+  feed?: MidiFeed
+  take?: MidiTake
+}
+
+function fields(value: unknown, keys: string[], optional = false) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const proto = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== null) return false
+  const own = Reflect.ownKeys(value)
+  return (
+    (optional || own.length === keys.length) &&
+    own.every(key => typeof key === 'string' && keys.includes(key))
+  )
+}
+
+function list(values: unknown, limit: number) {
+  if (!Array.isArray(values) || values.length > limit) return false
+  // Sparse arrays would silently skip a track or note during map.
+  if (Reflect.ownKeys(values).length !== values.length + 1) return false
+  for (let i = 0; i < values.length; i++) if (!Object.hasOwn(values, i)) return false
+  return true
+}
+
+function integer(value: number, min: number, max: number) {
+  return Number.isInteger(value) && value >= min && value <= max
+}
+
+function readFeed(feed: MidiFeed, count: number): MidiFeed {
+  if (!fields(feed, ['source', 'stage', 'monitor', 'armed'])) throw TypeError('Invalid MIDI input')
+  const { source, stage, monitor, armed } = feed
+  if (!integer(source, 1, count)) throw RangeError('Unknown MIDI source')
+  if (stage !== 'pre' && stage !== 'post' && stage !== 'channel') throw RangeError('Unknown MIDI tap')
+  if (monitor !== 'in' && monitor !== 'auto' && monitor !== 'off') throw RangeError('Unknown monitor mode')
+  if (typeof armed !== 'boolean') throw TypeError('Invalid record arm')
+  return { source, stage, monitor, armed }
+}
+
+function readTake(take: MidiTake): MidiTake {
+  if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid MIDI take')
+  const { length, notes, active } = take
+  if (!integer(length, 1, 24)) throw RangeError('Invalid MIDI take length')
+  if (typeof active !== 'boolean') throw TypeError('Invalid take playback switch')
+  if (!list(notes, 512)) throw RangeError('A MIDI take holds up to 512 notes')
+  const copy = notes.map(hit => {
+    if (!fields(hit, ['at', 'length', 'note', 'velocity'])) throw TypeError('Invalid take note')
+    const { at, length: duration, note, velocity } = hit
+    if (!integer(note, 0, 127) || !integer(velocity, 1, 127)) throw RangeError('Invalid MIDI note or velocity')
+    // Allow a round-trip through seconds to miss the last edge by a few floating point units.
+    if (
+      !Number.isFinite(at) ||
+      !Number.isFinite(duration) ||
+      at < 0 ||
+      at >= length ||
+      at + duration <= at ||
+      at + duration > length + 4 * Number.EPSILON * length
+    )
+      throw RangeError('A take note must start and end inside its loop')
+    return { at, length: Math.min(duration, length - at), note, velocity }
+  })
+  return { length, notes: copy, active }
+}
+
+/** Check the complete candidate before publishing an edit. Keep even idle connections in the graph
+ * so arming a track, changing monitor mode or disabling a take cannot open a feedback path. */
+export function validateRouting(routes: readonly TrackRouting[], channels: readonly number[]): TrackRouting[] {
+  if (!Array.isArray(channels) || !channels.length || !list(channels, channels.length))
+    throw TypeError('Invalid MIDI channel assignments')
+  const count = channels.length
+  if (!list(routes, count) || routes.length !== count) throw TypeError('Expected one MIDI route per track')
+
+  const outputs = new Map<string, string[]>()
+  function connect(from: string, to: string) {
+    const targets = outputs.get(from)
+    if (targets) targets.push(to)
+    else outputs.set(from, [to])
+  }
+  const result = routes.map((route, index) => {
+    if (!fields(route, ['feed', 'take'], true)) throw TypeError('Invalid MIDI track routing')
+    const channel = channels[index]!
+    if (!integer(channel, 1, count)) throw RangeError('Unknown MIDI channel')
+    const track = 'Track ' + (index + 1)
+    connect(track, 'Channel ' + channel)
+    const copy: TrackRouting = {}
+    if (Object.hasOwn(route, 'feed')) {
+      const feed = readFeed(route.feed!, count)
+      connect((feed.stage === 'channel' ? 'Channel ' : 'Track ') + feed.source, track)
+      copy.feed = feed
+    }
+    if (Object.hasOwn(route, 'take')) copy.take = readTake(route.take!)
+    return copy
+  })
+
+  const done = new Set<string>()
+  const path: string[] = []
+  function visit(node: string) {
+    if (done.has(node)) return
+    const start = path.indexOf(node)
+    if (start !== -1) throw RangeError('MIDI routing cycle · ' + [...path.slice(start), node].join(' → '))
+    path.push(node)
+    for (const next of outputs.get(node) ?? []) visit(next)
+    path.pop()
+    done.add(node)
+  }
+  for (const node of outputs.keys()) visit(node)
+  return result
+}

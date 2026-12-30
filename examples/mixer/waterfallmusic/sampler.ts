@@ -9,7 +9,7 @@ import { SampleLibrary, decodeSample, type SampleMatch } from '@waterfallmusic/s
 import '@waterfallmusic/sdk/sample-shelf'
 import { legoweltBanks } from '@waterfallmusic/sdk/legowelt'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { decodePart } from '@waterfallmusic/sdk/receiver'
+import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 
 export { decodeSample } from '@waterfallmusic/sdk/library'
@@ -346,13 +346,13 @@ export class MidiSampler extends EventTarget {
   }
 
   private renderPart(
-    { notes, volume, expression, pan }: ReturnType<typeof decodePart>,
+    { notes, volume, expression, expressionChanges, pan }: ReturnType<typeof decodePart>,
     seconds: number,
     preview?: number,
   ) {
     const bank = this.history.value
-    if (!volume || !expression) return
-    const gain = (volume * expression) / (127 * 127)
+    if (!volume || (!expression && !expressionChanges)) return
+    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     const length = Math.ceil(seconds * rate)
     // Walk backwards once. A new hat closes the preceding open or closed hat
@@ -399,6 +399,7 @@ export class MidiSampler extends EventTarget {
         }
       }
     }
+    if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
     if (output)
       for (let side = 0; side < 2; side++) {
