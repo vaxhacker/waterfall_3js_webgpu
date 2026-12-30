@@ -19,8 +19,13 @@ export function exampleFor(entry: Entry) {
     }
   }
   switch (entry.id) {
-    case 'spray': case 'surges': case 'thinning-sheet': case 'ribbons': case 'white-water': return cases.lab
-    case 'impact': case 'behind-the-fall': return cases.shelf
+    case 'air-fraction': return {
+      label: 'A curtain full of air',
+      note: 'The free overfall at 60% air on entry. Compare the thickness of the water alone with the width of the visible band in a side view.',
+      survey: { ...cases.channel.survey, air: 60 },
+    }
+    case 'checking-models': case 'spray': case 'surges': case 'thinning-sheet': case 'ribbons': case 'white-water': return cases.lab
+    case 'launch-angle': case 'impact': case 'behind-the-fall': return cases.shelf
     case 'plunge-pool': case 'hydropower': return cases.horseshoe
     case 'falling': case 'discharge': case 'cross-sections': case 'brink': return cases.channel
     default: return

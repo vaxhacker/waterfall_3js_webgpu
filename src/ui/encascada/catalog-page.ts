@@ -2,7 +2,7 @@ import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { contents, places, topics, type Order, type Scope } from '@waterfallsim/studio/encyclopedia/contents'
-import { regions, subjects } from '@waterfallsim/studio/encyclopedia/entry'
+import { diagrams, regions, subjects } from '@waterfallsim/studio/encyclopedia/entry'
 import { entryOf } from '@waterfallsim/studio/encyclopedia'
 import type { Preview } from '@waterfallsim/studio/ui/browser'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -14,6 +14,8 @@ import styles from '../styles/catalog-page.css'
 import { BookPage } from '@waterfallsim/studio/ui/encascada/book-page'
 import type { ArticleIndex } from '@waterfallsim/studio/ui/encascada/article-index'
 import type { Stop } from '@waterfallsim/studio/ui/encascada/stops'
+import { diagramPictures } from '@waterfallsim/studio/ui/encascada/pictures/keys'
+import '@waterfallsim/studio/ui/reference/picture-key'
 import '@waterfallsim/studio/ui/encascada/article-index'
 import '@waterfallsim/studio/ui/encascada/book-masthead'
 import '@waterfallsim/studio/ui/encascada/featured-fall'
@@ -34,6 +36,15 @@ const starts = [
   ['behind-the-fall', 'What is behind the water'],
   ['sound', 'What makes the roar'],
   ['freezing', 'How a fall freezes'],
+] as const
+
+const fieldExamples = [
+  ['multnomah', 'Multnomah · A bridge for scale'],
+  ['victoria', 'Victoria · The gaps at low water'],
+  ['gullfoss', 'Gullfoss · Power in two steps'],
+  ['iguazu', 'Iguazú · Width and depth'],
+  ['burney', 'Burney · Springs in the cliff'],
+  ['takakkaw', 'Takakkaw · A jet turned sideways'],
 ] as const
 
 /** Search and browsing share one reading position and one set of filters. */
@@ -119,6 +130,7 @@ export class CatalogPage extends BookPage {
   }
   protected override render() {
     const { query, scope, media, order, chosen, feature } = this.stop
+    const modeling = scope === 'modeling'
     const chapters = contents(query, scope, media, order)
     const total = chapters.reduce((count, chapter) => count + chapter.articles.length, 0)
     // The inert Apps picture only shows the top of the first chapter.
@@ -142,10 +154,13 @@ export class CatalogPage extends BookPage {
                 }}>Clear search and filters</button>`}
           </div>
           <aside aria-label="Featured reading">
-            <featured-fall .index=${feature ?? 0} .renderer=${this.renderer} .preview=${this.preview}></featured-fall>
+            ${modeling ? html`<picture-key tall .label=${diagrams.miniature} .paint=${diagramPictures.miniature}
+              note="Will the jet clear the shelf? Compare a 10 m fall with a working miniature."
+              hint="Open the scale model" @click=${() => emit(this, 'visit', 'diagram:miniature')}></picture-key>`
+              : html`<featured-fall .index=${feature ?? 0} .renderer=${this.renderer} .preview=${this.preview}></featured-fall>`}
             <section>
-              <h3>Further reading</h3>
-              <ul>${starts.map(([id, words]) => html`<li>${hotWords(words, id, (target) => emit(this, 'visit', target), entryOf(id)?.title)}</li>`)}</ul>
+              <h3>${modeling ? 'Field examples' : 'Further reading'}</h3>
+              <ul>${(modeling ? fieldExamples : starts).map(([id, words]) => html`<li>${hotWords(words, id, (target) => emit(this, 'visit', target), entryOf(id)?.title)}</li>`)}</ul>
             </section>
           </aside>
         </div>
