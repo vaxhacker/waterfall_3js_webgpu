@@ -14,7 +14,7 @@ The **↗** beside a setting opens it in its own window. It brings the window to
 
 **Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
-**My folders** saves shortcuts in this browser. **Scene folders** saves them with the scene in files, original PNGs and full scene links. Clear **Include scene folders** in Share to omit them from the outgoing scene. Personal folders, keyboard assignments, window positions and Recent stay on this device.
+**My folders** saves shortcuts in this browser. **Scene folders** saves them with the scene in files, original PNGs and full scene links. Clear **Include scene folders** in Share to omit them from the scene and every captured tour stop in your selection. Personal folders, keyboard assignments, window positions and Recent stay on this device.
 
 In either branch and in **Recent**, choose a folder to edit its settings. On a phone, expand the folder. The same setting uses the same control in Explorer and in a panel. Drag **Flow rate** or click its value to type an exact number. **Terrain seed** takes a number directly. Choose named options from a dropdown and use switches for on and off. Layouts and sequences show a summary and open for editing in their own designers.
 

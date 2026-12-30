@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
+
+const { outputFiles } = await build({
+  plugins: [litStyles], write: false, bundle: true, format: 'esm', platform: 'node', target: 'es2022',
+  loader: { '.webp': 'dataurl', '.wgsl': 'empty', '.bin': 'empty' },
+  banner: { js: 'const matchMedia = () => ({matches: false})' },
+  stdin: { resolveDir: process.cwd(), contents: `
+    export { defaults, presets } from './src/sim/settings'
+    export { readDocument } from './src/sim/shared-document'
+    export { AppPresetManager } from './src/ui/app-preset-manager'
+    export { appLibrary } from './src/ui/app-presets'
+    export { findApps } from './src/ui/app-directory'
+    export { ExplorerFolders } from './src/ui/explorer-folders'
+    export { pruned, trailTo } from './src/ui/explorer-nodes'
+    export { storage } from './src/ui/folder-library'
+    export { LiveTiles } from './src/ui/live-tiles'
+    export { OpenPanel } from './src/ui/open-panel'
+    export { SceneSharing } from './src/ui/scene-sharing'
+    export { SettingTags } from './src/ui/setting-tags'
+    export { SharePanel } from './src/ui/share-panel'
+  ` },
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text + '\n//# sourceURL=explorer-review.mjs').toString('base64'))
+
+function stub(t, key, value) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, key)
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+  t.after(() => previous ? Object.defineProperty(globalThis, key, previous) : Reflect.deleteProperty(globalThis, key))
+}
+function disk(t) {
+  const data = new Map()
+  stub(t, 'localStorage', { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) })
+  return data
+}
+const folder = (id, keys, parent = '', name = id) => ({ id, parent, name, note: '', links: keys.map(key => ({ key })) })
+function explorer(t, input) {
+  const data = disk(t)
+  data.set(m.storage, JSON.stringify(input))
+  const host = Object.assign(new EventTarget(), {
+    base: m.defaults, addController() {}, requestUpdate() {}, updateComplete: Promise.resolve(),
+  })
+  let shown
+  const folders = new m.ExplorerFolders(host, () => '~mine', () => {}, (id, filtered) =>
+    m.trailTo(filtered ? shown : folders.nodes(), id).find(node => node.id === id))
+  shown = folders.nodes()
+  t.after(() => clearTimeout(folders.timer))
+  return {
+    folders, read: () => JSON.parse(data.get(m.storage)),
+    filter(keys) {
+      shown = m.pruned(folders.nodes(), new Set(keys), m.defaults)
+      folders.trimSelection()
+    },
+  }
+}
+
+for (const whole of [true, false]) {
+  test('Select all and Delete spare hidden ' + (whole ? 'subfolders' : 'shortcuts'), t => {
+    const input = whole
+      ? [folder('a', []), folder('x', ['flow'], 'a'), folder('y', ['bloom'], 'a')]
+      : [folder('a', ['flow', 'bloom'])]
+    const at = '~mine › a' + (whole ? ' › x' : '#flow')
+    const { folders, filter, read } = explorer(t, input)
+    folders.command('select', at)
+    assert.equal(folders.marked.length, 2)
+    filter(['flow'])
+    assert.deepEqual(folders.marked, [at], 'old selection shrank after filtering')
+    folders.command('select', at)
+    assert.deepEqual(folders.marked, [at])
+    folders.command('remove', at)
+    assert.deepEqual(read().flatMap(row => row.links), [{ key: 'bloom' }])
+    folders.command('undo', '~mine')
+    assert.deepEqual(read(), input)
+  })
+}
+
+test('a range of filtered shortcuts skips hidden rows between the two ends', t => {
+  const { folders, filter, read } = explorer(t, [folder('a', ['flow', 'bloom', 'gravity'])])
+  filter(['flow', 'gravity'])
+  folders.last = '~mine › a#flow'
+  folders.target = () => '~mine › a#gravity'
+  folders.pick({ shiftKey: true, preventDefault() {}, stopPropagation() {}, composedPath: () => [] })
+  assert.deepEqual(folders.marked, ['~mine › a#flow', '~mine › a#gravity'])
+  folders.command('remove', '~mine › a#gravity')
+  assert.deepEqual(read()[0].links, [{ key: 'bloom' }])
+})
+
+test('the folder picker distinguishes repeated names and adds to the named parent', t => {
+  const { folders, read } = explorer(t, [folder('a', []), folder('b', []), folder('x', [], 'a', 'FX'), folder('y', [], 'b', 'FX')])
+  const menu = folders.popup({ at: 'source#flow', x: 0, y: 0, picker: true })
+  const actions = menu.values.find(Array.isArray)
+  for (const name of ['a', 'b']) {
+    actions.find(row => row.label === 'My folders › ' + name + ' › FX').run()
+    assert.deepEqual(read().filter(row => row.links.length).map(row => row.parent), [name])
+    folders.command('undo', '~mine')
+  }
+})
+
+test('failed tag edits survive without undoing other tabs’ renames or deletions', () => {
+  let text = '{"flow":["Dawn"],"wind":["Gone"]}', full = true
+  const store = { getItem: () => text, setItem(_, value) { if (full) throw Error('Full'); text = value } }
+  const a = new m.SettingTags(() => store), b = new m.SettingTags(() => store)
+  a.add('bloom', 'Private draft')
+  full = false
+  b.rename('Dawn', 'Dusk')
+  b.add('bloom', 'Other')
+  a.receive('cascade.tags.v1')
+  assert.deepEqual(a.of('flow'), ['Dusk'])
+  b.delete('Gone')
+  a.add('gravity', 'Next')
+  assert.deepEqual(JSON.parse(text), { flow: ['Dusk'], bloom: ['Other', 'Private draft'], gravity: ['Next'] })
+})
+
+test('only eligible app titles can take precedence over prefix matches', () => {
+  const favorites = new Set(['droplets'])
+  for (const query of ['dro', 'drop', 'dropl', 'drop #water']) {
+    assert.deepEqual(m.findApps(query, favorites).ids, ['droplets'])
+  }
+  assert.deepEqual(m.findApps('drop').ids, ['drop'])
+  assert.ok(m.findApps('drop #shape').ids.includes('droplets'))
+})
+
+test('Open updates Share in place and preserves the selected tour and privacy choice', t => {
+  const data = disk(t)
+  const share = new m.SharePanel(), open = new m.OpenPanel(), dialog = new m.SceneSharing()
+  share.makeURL = async () => ''
+  share.willUpdate(new Map([['visit', undefined]]))
+  dialog.renderRoot = { querySelector: tag => tag === 'share-panel' ? share : null }
+  const view = dialog.render()
+  open.dispatchEvent = event => {
+    const handler = view.values.find((_, i) => view.strings[i].endsWith('@' + event.type + '='))
+    handler(event)
+    return true
+  }
+  const names = m.presets.slice(0, 3).map(p => p.name)
+  function keep(name, scene) {
+    open.found = m.readDocument(JSON.stringify({
+      pack: 1, favorites: [scene], tours: [{ name, loop: true, cues: [{ scene, hold: 6, mode: 'Cut', in: 0, out: 0 }] }],
+    }))
+    open.keep()
+    assert.match(open.notice, /Saved/)
+  }
+  keep('First', names[0])
+  assert.deepEqual(share.items().map(item => item.label), ['This scene', 'First', 'Favorite scenes'])
+  share.subject = 'pack'
+  share.chosen = share.saved[0]
+  share.picked = new Set(['tour-0', 'favorites'])
+  share.includeFolders = false
+  keep('Second', names[1])
+  assert.equal(share.includeFolders, false)
+  assert.equal(share.chosen.name, 'First')
+  assert.ok(share.saved.includes(share.chosen))
+  const pack = m.readDocument(share.text('file'))
+  assert.deepEqual(pack.tours.map(tour => tour.name), ['First'])
+  assert.deepEqual(new Set(pack.favorites), new Set(names.slice(0, 2)))
+  localStorage.setItem = (key, value) => {
+    if (key === 'cascade.scene-stars.v1') throw Error('Full')
+    data.set(key, value)
+  }
+  keep('Third', names[2])
+  assert.match(open.notice, /could not save the favorite scenes/)
+  assert.equal(share.saved[0].name, 'Third')
+  assert.deepEqual(new Set(share.favorites), new Set(names.slice(0, 2)))
+})
+
+test('live previews recover from a missing frame and cancel both timers', t => {
+  const targets = [0, 1].map(index => ({ dataset: { preview: String(index) }, isConnected: true, appendChild() {} }))
+  const timers = new Map(), attempts = []
+  let id = 0, visible, ready
+  stub(t, 'window', { setTimeout(fn, ms) { timers.set(++id, { fn, ms }); return id } })
+  stub(t, 'clearTimeout', token => timers.delete(token))
+  stub(t, 'document', Object.assign(new EventTarget(), { createElement: () => ({ dataset: {}, setAttribute() {}, remove() {} }) }))
+  stub(t, 'MutationObserver', class { constructor(callback) { ready = callback } observe() {} disconnect() {} })
+  stub(t, 'IntersectionObserver', class { constructor(callback) { visible = callback } observe() {} disconnect() {} })
+  function tick() {
+    assert.equal(timers.size, 1)
+    const [key, job] = timers.entries().next().value
+    timers.delete(key)
+    job.fn()
+  }
+  const list = Object.assign(new EventTarget(), { querySelectorAll: () => targets })
+  const tiles = new m.LiveTiles(list, (canvas, index) => {
+    attempts.push(index)
+    if (index === 1) canvas.dataset.time = '1'
+    return () => {}
+  })
+  tiles.start()
+  visible(targets.map(target => ({ target, isIntersecting: true, intersectionRatio: 1 })))
+  tick()
+  tick()
+  assert.deepEqual(attempts, [0, 1])
+  ready()
+  assert.deepEqual([...timers.values()].map(job => job.ms), [2550])
+  tiles.pause()
+  assert.equal(timers.size, 0)
+  tiles.resume()
+  tick()
+  tiles.destroy()
+  assert.equal(timers.size, 0)
+})
+
+test('an app preset confirmation cannot alter a replacement with the same name', t => {
+  disk(t)
+  const lib = m.appLibrary('speed'), name = 'Saturday study'
+  const first = new EventTarget(), second = new EventTarget()
+  stub(t, 'StorageEvent', class extends Event { key = lib.storageKey })
+  stub(t, 'window', first)
+  lib.save(name, { patch: { timeScale: .5 } })
+  const panel = new m.AppPresetManager()
+  panel.renderRoot = { querySelector: () => null }
+  panel.capture = () => ({ patch: { timeScale: .9 } })
+  panel.select('speed')
+  const begin = mode => {
+    const actions = panel.row(panel.items.find(row => row.saved === name)).values.find(Array.isArray)
+    const button = actions.find(item => item.values.includes(mode))
+    button.values.find(value => typeof value === 'function')()
+    assert.equal(panel.editing.mode, mode)
+  }
+  begin('Delete')
+  globalThis.window = second
+  lib.rename(name, 'Old copy')
+  lib.save(name, { patch: { timeScale: .25 } })
+  first.dispatchEvent(new StorageEvent('storage'))
+  assert.equal(panel.editing, undefined)
+  let timeScale = .25
+  for (const mode of ['Delete', 'Update', 'Rename']) {
+    begin(mode)
+    timeScale += .125
+    lib.save(name, { patch: { timeScale } }, name)
+    // Confirm before the storage event reaches this tab.
+    panel.submit({ preventDefault() {}, currentTarget: { querySelector: () => ({ value: 'Other' }) } })
+    assert.match(panel.message, /changed/)
+    assert.deepEqual(lib.saved().map(row => [row.name, row.patch.timeScale]), [[name, timeScale], ['Old copy', .5]])
+  }
+  begin('Delete')
+  lib.save('Another', { patch: { timeScale: .75 } })
+  globalThis.window = first
+  first.dispatchEvent(new StorageEvent('storage'))
+  assert.equal(panel.editing.mode, 'Delete', 'an unrelated save leaves the confirmation intact')
+  panel.submit({ preventDefault() {}, currentTarget: { querySelector: () => null } })
+  assert.deepEqual(lib.saved().map(row => row.name), ['Another', 'Old copy'])
+})

@@ -70,7 +70,9 @@ export function target(link: AppLink, bank?: readonly AppPreset[]) {
 export function changeLinks(storage: StoragePort, app: AppId, from: string, to?: string) {
   const raw = readCollections(storage)
   if (!raw) return
-  const list = collections(raw)
+  let list: Collection[]
+  try { list = collections(raw) }
+  catch { return } // Leave an unreadable folder file untouched. Write errors must reach the caller.
   let changed = false
   for (const folder of list) folder.links = folder.links.filter(link => {
     if (link.app !== app || !link.saved || link.preset !== from) return true

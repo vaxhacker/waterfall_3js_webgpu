@@ -9,6 +9,7 @@ import dialogStyles from './styles/dialog.css'
 import styles from './styles/app-preset-manager.css'
 
 const apps = appCatalog.filter(({ id }) => libraries.has(id)).sort((a, b) => a.name.localeCompare(b.name))
+const version = (item: AppPreset) => JSON.stringify(item.loupe ?? item.patch)
 
 /** All entry points use the same dialog. Only explicit Save reads the app,
  * and only explicit recall sends an edit to the shell. */
@@ -22,7 +23,7 @@ export class AppPresetManager extends LitElement {
   declare private items: readonly AppPreset[]
   declare private query: string
   declare private message: string
-  declare private editing: { mode: 'Rename' | 'Update' | 'Delete'; name: string } | undefined
+  declare private editing: { mode: 'Rename' | 'Update' | 'Delete'; name: string; version: string } | undefined
   private unwatch?: () => void
   private capture!: (library: AppPresetLibrary) => Snapshot
   private apply!: (preset: AppPreset) => void
@@ -42,7 +43,10 @@ export class AppPresetManager extends LitElement {
   private select(app: AppId) {
     this.unwatch?.()
     this.library = appLibrary(app)
-    this.unwatch = this.library.watch(() => { this.items = this.library.list() })
+    this.unwatch = this.library.watch(() => {
+      this.items = this.library.list()
+      this.checkEdit(this.items)
+    })
     this.refresh()
     const name = this.renderRoot.querySelector<HTMLInputElement>('.new')
     if (name) name.value = ''
@@ -54,12 +58,27 @@ export class AppPresetManager extends LitElement {
     this.items = this.library.list()
     this.renderRoot.querySelector('.scroll')?.scrollTo(0, 0)
   }
+  /** A different preset may now be using the same name. */
+  private checkEdit(items: readonly AppPreset[]) {
+    const edit = this.editing
+    if (!edit) return true
+    const current = items.find(item => item.saved === edit.name)
+    if (current && version(current) === edit.version) return true
+    this.editing = undefined
+    this.message = 'This preset changed. Review it and try again.'
+    return false
+  }
   private submit(event: SubmitEvent) {
     event.preventDefault()
     const form = event.currentTarget as HTMLFormElement
     const name = form.querySelector('input')?.value.trim() ?? ''
     const { library, editing } = this
     try {
+      // The storage event may still be waiting behind this click.
+      if (editing && !this.checkEdit(library.saved())) {
+        this.items = library.list()
+        return
+      }
       if (!editing) {
         library.save(name, this.capture(library))
         form.reset()
@@ -88,7 +107,7 @@ export class AppPresetManager extends LitElement {
       ${item.saved ? (['Rename', 'Update', 'Delete'] as const).map(mode =>
         html`<button aria-label=${mode + ' ' + item.name} @click=${() => {
           this.message = ''
-          this.editing = { mode, name: item.name }
+          this.editing = { mode, name: item.name, version: version(item) }
           void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('form input, form .back')?.focus())
         }}>${mode}</button>`) : nothing}
     </div>`

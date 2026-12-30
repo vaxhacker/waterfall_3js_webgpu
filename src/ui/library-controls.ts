@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { toggleChoice } from '@waterfallsim/studio/scene/library-choices'
+import { choiceIds, toggleChoice } from '@waterfallsim/studio/scene/library-choices'
 import { tagKey } from '@waterfallsim/studio/scene/library-search'
 import { mostStars } from '@waterfallsim/studio/scene/star-ratings'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -14,24 +14,29 @@ export function loadStars<Id extends string>(key: string, decode: (data: string 
   }
 }
 
-export function toggleStar<Id extends string>(key: string, saved: ReadonlySet<Id>, id: Id, decode: (data: string | null) => Set<Id>) {
-  const next = toggleChoice(saved, id)
-  // Another tab may have saved more since this one read the list.
-  const stored = loadStars(key, decode)
-  if (next.has(id)) stored.add(id)
-  else stored.delete(id)
+export function toggleStar<Id extends string>(
+  key: string, saved: ReadonlySet<Id>, id: Id, decode: (data: string | null) => Set<Id>, aliases?: ReadonlyMap<string, Id>,
+) {
   try {
-    localStorage.setItem(key, JSON.stringify([...stored]))
+    // Apply the button's intended change to the latest list from every tab.
+    const stored = choiceIds(localStorage.getItem(key), aliases)
+    if (saved.has(id)) stored.delete(id)
+    else stored.add(id)
+    const text = JSON.stringify([...stored])
+    localStorage.setItem(key, text)
+    return decode(text)
   } catch {
     // Keep the temporary set until the document closes.
+    return toggleChoice(saved, id)
   }
-  return next
 }
 
 /** Add several at once, from a shared list. False if nothing could be saved. */
-export function addStars<Id extends string>(key: string, saved: ReadonlySet<Id>, ids: Iterable<Id>) {
+export function addStars(key: string, ids: Iterable<string>, aliases?: ReadonlyMap<string, string>) {
   try {
-    localStorage.setItem(key, JSON.stringify([...saved, ...ids].filter((id, i, all) => all.indexOf(id) === i)))
+    const stored = choiceIds(localStorage.getItem(key), aliases)
+    for (const id of ids) stored.add(id)
+    localStorage.setItem(key, JSON.stringify([...stored]))
     return true
   } catch {
     return false
