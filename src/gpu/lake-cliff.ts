@@ -8,6 +8,7 @@ import {
   type CliffForm,
 } from '@waterfallsim/studio/scene/lake-cliff'
 import { shaped } from '@waterfallsim/studio/scene/river-line'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
 import { authored, authoredSettings } from '@waterfallsim/studio/scene/authored-settings'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Finish } from '@waterfallsim/studio/graphics/architecture'
@@ -328,6 +329,10 @@ function meadow(s: Settings, form: CliffForm, tri: Triangle, preview: boolean, s
  * with open air above it. It stays inside the stone. */
 function core(s: Settings, form: CliffForm, tri: Triangle) {
   const levels = [-s.depth - 0.2, -0.12, 0.15, 0.4, 0.7, 1.05, 1.4, 1.9, 2.5, 3.1, 3.7, 4.3, 4.9, 5.4]
+  // The last row rises vertically to the underside of the bed. A slide can
+  // have a whole ledge above that row, so include its undercut in the setback.
+  const cover = 0.08
+  const lip = slides(s) ? form.bedTop - cover : 0
   const pitch = Math.max(0.16, s.basin / 256),
     reach = 0.75 * s.basin + 4
   let last: Point[] | undefined,
@@ -337,7 +342,7 @@ function core(s: Settings, form: CliffForm, tri: Triangle) {
   const deepest = (along: number) =>
     levels.map((y, i) => {
       const low = levels[i - 1] ?? y,
-        high = levels[i + 1] ?? y,
+        high = levels[i + 1] ?? Math.max(y, lip),
         n = Math.ceil((high - low) / 0.1)
       let d = form.out(along, y)
       if (i) for (let k = 0; k <= n; k++) d = Math.min(d, form.out(along, low + ((high - low) * k) / n))
@@ -360,7 +365,7 @@ function core(s: Settings, form: CliffForm, tri: Triangle) {
     for (const q of [0, 0.6, 2, 5, 10, 20]) {
       const px = rim[0] - 0.4 * nx * q,
         pz = rim[2] - q
-      column.push([px, form.top(px, pz) - 0.08, pz])
+      column.push([px, form.top(px, pz) - cover, pz])
     }
     if (last)
       for (let j = 1; j < column.length; j++) {

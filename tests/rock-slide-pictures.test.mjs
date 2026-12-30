@@ -5,6 +5,23 @@ import { studio, differs, pixels, width, height } from './picture-studio.mjs'
 
 const when = { skip: !process.env.CASCADE_DAWN, timeout: 120000 }
 const steps = { slideRun: 3.2, slideSteps: 3, slideLedge: .6, slideRound: .55, slideGather: .3, lip: 1.2 }
+test('Upper Whitewater stays wet across the lip and down to its first shelf', when, async () => {
+  const w = await studio('Upper Whitewater Falls', {
+    framePitch: 12, frameYaw: 0, frameRadius: 6, frameY: 6.1, frameZ: -2.8, spray: 0, mist: 0,
+  })
+  try {
+    // Compare the sheet with the same rock at the same time. The river and
+    // the first landing can both be wet even when the drop between is hidden.
+    await w.draw()
+    const wet = await w.draw()
+    w.renderer.slide.drawWater = () => {}
+    const bare = await w.draw(), rows = new Uint16Array(height)
+    for (const i of differs(wet, bare))
+      if (Math.abs(i % width - width / 2) < 90) rows[Math.floor(i / width)]++
+    for (let y = 116; y <= 180; y++) assert.ok(rows[y] > 45, `row ${y} shows only ${rows[y]} pixels of water`)
+  } finally { w.end() }
+})
+
 test('a scene looks as before once its slide is off again, spray on a rock included', when, async () => {
   const w = await studio('Jade Monsoon')
   try {

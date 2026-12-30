@@ -212,6 +212,26 @@ test('the ground the water feels never shows through the stone', () => {
   }
 })
 
+test('the solid cliff stays behind the first drop at Upper Whitewater Falls', () => {
+  const s = m.preset(m.presets.findIndex(p => p.name === 'Upper Whitewater Falls'))
+  const rock = m.slideFront(s)
+  // The first landing can be higher than the last regular row of the solid mesh.
+  // Check the triangles up to the lip, including the vertical join to the river bed.
+  for (const preview of [false, true]) {
+    let samples = 0, clearance = Infinity
+    m.lakeCliffMesh(s, (a, b, c, material) => {
+      if (material !== 0 || Math.max(a[1], b[1], c[1]) < rock.steps[1].y) return
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+        const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, z = (p[2] + q[2]) / 2
+        if (Math.abs(x - rock.x) > s.lip || y < rock.steps[1].y || y >= rock.top) continue
+        clearance = Math.min(clearance, m.rockOut(rock, x, y) - z)
+        samples++
+      }
+    }, preview)
+    assert.ok(samples > 0 && clearance > 0, `preview ${preview}, ${samples} samples, ${clearance} m clear`)
+  }
+})
+
 test('stains follow the water down and keep to the reach of the shader', () => {
   for (const [name, s] of cliffs) {
     const veer = m.cliffVeer(m.cliffForm(s))
