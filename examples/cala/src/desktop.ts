@@ -160,12 +160,17 @@ export class CalaDesktop extends LitElement {
       () => !!this.renderRoot.querySelector('instrument-menu[expanded]'),
     )
   }
+  // A control can disappear after an edit and leave the focus on the page itself.
+  private readonly pageKey = (event: KeyboardEvent) => {
+    if (event.target === this.ownerDocument.body) this.key(event)
+  }
   override connectedCallback() {
     super.connectedCallback()
     if (this.disposed) return
     if (this.page) this.revoke = offerPage(this.automation)
     this.unwatch = this.state.workshop.subscribe(() => this.requestUpdate())
     this.addEventListener('keydown', this.key)
+    if (this.page) this.ownerDocument.addEventListener('keydown', this.pageKey)
     this.motion.addEventListener('change', this.reduce)
     this.reduce()
   }
@@ -175,6 +180,7 @@ export class CalaDesktop extends LitElement {
     this.unwatch?.()
     this.unwatch = undefined
     this.removeEventListener('keydown', this.key)
+    this.ownerDocument.removeEventListener('keydown', this.pageKey)
     this.motion.removeEventListener('change', this.reduce)
     clearTimeout(this.timeout)
     this.message = ''

@@ -1,4 +1,4 @@
-import { focusedKey } from '@waterfallsim/sdk/input/focus'
+import { editsText, focusedKey } from '@waterfallsim/sdk/input/focus'
 import type { StudioState, Grid } from '@calastudio/sdk/state'
 import { columns, rows, side, index } from '@calastudio/sdk/grid'
 
@@ -48,18 +48,24 @@ export function isEditing(event: KeyboardEvent) {
         (node.isContentEditable || node.matches('input,textarea,select,[role="textbox"],instrument-menu')),
     )
 }
+/** A slider, color well or list has no undo of its own. */
+const slides = (event: KeyboardEvent) =>
+  !editsText(event) &&
+  !event.composedPath().some(node => node instanceof HTMLElement && node.matches('instrument-menu'))
+
 export function shortcuts(state: StudioState, close: () => void, blocked: () => boolean) {
   return focusedKey((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.altKey || isEditing(event) || blocked()) return
+    if (event.defaultPrevented || event.isComposing || event.altKey || blocked()) return
     const chord = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
-    if (chord && (key === 'z' || key === 'y')) {
+    const editing = isEditing(event)
+    if (chord && (key === 'z' || key === 'y') && (!editing || slides(event))) {
       event.preventDefault()
       state.undo(event.shiftKey || key === 'y')
     } else if (chord && key === 's') {
       event.preventDefault()
       if (!event.repeat) void state.save('project')
-    } else if (!chord && event.key === 'Escape') {
+    } else if (!chord && event.key === 'Escape' && !editing) {
       event.preventDefault()
       if (!event.repeat) close()
     }

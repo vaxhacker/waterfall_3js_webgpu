@@ -691,6 +691,126 @@ test('A canceled or stale pointer cannot commit, cancel or overwrite a subsequen
   assert.throws(() => book.undo())
 })
 
+test('A run of typing that returns to its start leaves no undo step', () => {
+  const book = new Workshop(original)
+  for (const title of ['m', 'mi', original.title]) book.patch({ title }, 'name')
+  assert.deepEqual(book.design, original)
+  assert.equal(book.canUndo, false)
+  book.patch({ grout: 5 }, 'grout')
+  book.commit()
+  for (const grout of [6, 5]) book.patch({ grout }, 'grout')
+  assert.equal(book.revision, 1)
+  book.undo()
+  assert.deepEqual(book.design, original)
+  book.redo()
+  assert.equal(book.design.grout, 5)
+})
+
+test('Undo works from a slider or list, and Save from any field', t => {
+  class Node {
+    constructor(tag, type = '') {
+      Object.assign(this, { tag, type, isContentEditable: false })
+    }
+    matches(selector) {
+      return selector.split(',').includes(this.tag)
+    }
+  }
+  const before = globalThis.HTMLElement
+  globalThis.HTMLElement = Node
+  t.after(() => {
+    if (before) globalThis.HTMLElement = before
+    else delete globalThis.HTMLElement
+  })
+  const calls = []
+  const keys = kit.shortcuts(
+    { undo: forward => calls.push(forward ? 'redo' : 'undo'), save: async kind => calls.push(kind) },
+    () => calls.push('close'),
+    () => false,
+  )
+  const press = (node, key, more = {}) => {
+    const event = { key, ctrlKey: true, composedPath: () => [node], preventDefault() { this.defaultPrevented = true }, ...more }
+    keys(event)
+    return calls.splice(0).join()
+  }
+  for (const node of [new Node('input', 'range'), new Node('input', 'color'), new Node('select')]) {
+    assert.equal(press(node, 'z'), 'undo')
+    assert.equal(press(node, 'z', { shiftKey: true }), 'redo')
+    assert.equal(press(node, 's'), 'project')
+    assert.equal(press(node, 'Escape', { ctrlKey: false }), '')
+  }
+  for (const node of [new Node('input', 'text'), new Node('input', 'number')]) {
+    assert.equal(press(node, 'z'), '')
+    assert.equal(press(node, 's'), 'project')
+  }
+  assert.equal(press(new Node('instrument-menu'), 'z'), '')
+  assert.equal(press(new Node('div'), 'Escape', { ctrlKey: false }), 'close')
+})
+
+test('A cancelled slider goes back to the design while the pointer is still down', async t => {
+  const result = await build({
+    stdin: { resolveDir: root, contents: "export * from '@calastudio/sdk/controls'" },
+    bundle: true, platform: 'node', target: 'node22', format: 'esm', write: false,
+    // The faces need a page. Only the pointer rules are under test.
+    plugins: [{ name: 'faces', setup(b) {
+      b.onResolve({ filter: /^@waterfallsim\/studio\/ui\/(panel-dial|number-field)$/ }, ({ path }) => ({ path, namespace: 'face' }))
+      b.onLoad({ filter: /.*/, namespace: 'face' }, () => ({ contents: 'export const dialField = () => "", numberField = dialField' }))
+    } }],
+  })
+  const { ParameterControl } = await import(
+    'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
+  )
+  class Slider {
+    type = 'range'
+    value = '9'
+    hasPointerCapture = () => true
+  }
+  const before = globalThis.HTMLInputElement
+  globalThis.HTMLInputElement = Slider
+  t.after(() => {
+    if (before) globalThis.HTMLInputElement = before
+    else delete globalThis.HTMLInputElement
+  })
+  const book = new Workshop(original), control = new ParameterControl(), thumb = new Slider()
+  control.render(book, 'grout')
+  const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [thumb], preventDefault() {} }
+  control.start('grout', pointer)
+  thumb.value = '8'
+  control.adjust('grout', 8)
+  assert.equal(book.design.grout, 8)
+  control.cancel()
+  thumb.value = '7'
+  control.adjust('grout', 7)
+  assert.equal(thumb.value, String(original.grout))
+  thumb.value = '6'
+  control.end(pointer)
+  assert.equal(thumb.value, String(original.grout))
+  assert.deepEqual(book.design, original)
+  assert.equal(book.canUndo, false)
+  control.start('grout', pointer)
+  control.adjust('grout', 5)
+  control.end(pointer)
+  assert.equal(book.design.grout, 5)
+})
+
+test('An unreadable file is reported even if the design changed meanwhile', async () => {
+  const work = new kit.Workshop(), reports = []
+  const state = new kit.StudioState(work, { announce: text => reports.push(text) })
+  let ready
+  const reading = state.openFile({ size: 100, text: () => new Promise(resolve => { ready = resolve }) })
+  work.patch({ title: 'Changed' })
+  ready('not a design')
+  await reading
+  assert.equal(work.design.title, 'Changed')
+  assert.match(reports.at(-1), /Could not open this project/)
+  state.dispose()
+  work.dispose()
+})
+
+test('Export names keep vowel signs and accents', () => {
+  for (const title of ['हिन्दी', 'नीला नदी', 'Cafe\u0301', 'தமிழ்'])
+    assert.equal(kit.filename({ ...original, title }), 'Cala-' + title.replace(' ', '-'))
+})
+
 test('Project and folio files round trip at their declared capacity', async () => {
   const stroke = { ink: 'Field', size: 24, repeat: true, points: new Array(2 * kit.pointLimit).fill(100) }
   const full = update(kit.opening, {

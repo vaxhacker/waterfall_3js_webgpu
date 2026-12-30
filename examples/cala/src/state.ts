@@ -202,7 +202,7 @@ export class StudioState {
         this.notify(`Opened a folio with ${result.pins.length} ${result.pins.length === 1 ? 'pin' : 'pins'}.`)
       } else this.load(result)
     } catch {
-      if (ticket !== this.openRequest || edits !== this.edits) return
+      if (this.closed || ticket !== this.openRequest) return
       this.notify(
         collection
           ? 'Choose a Cala folio under 256 KB.'

@@ -18,19 +18,19 @@ export function capturePointer(element: HTMLElement, id: number) {
 }
 
 type Control = 'speed' | 'glow' | 'grout' | 'shade'
-type Grip = { key: Control; pointer: number; session: Gesture }
+type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture }
 
 /** One native slider or Studio dial. Its exact entry shares the same range and
  * update handler. Never apply a late release to a newly opened design. */
 export class ParameterControl {
   private grip: Grip | undefined
-  private aborted: number | undefined
+  private aborted: Omit<Grip, 'session'> | undefined
   private book: Workshop | undefined
   private timer: number | undefined
   cancel = () => {
     if (!this.grip) return
-    this.aborted = this.grip.pointer
-    const { session } = this.grip
+    const { session, ...held } = this.grip
+    this.aborted = held
     this.grip = undefined
     session.cancel()
   }
@@ -59,16 +59,25 @@ export class ParameterControl {
     clearTimeout(this.timer)
     const session = this.book.beginGesture()
     if (!session) {
-      this.aborted = e.pointerId
+      this.aborted = { key, pointer: e.pointerId, thumb: input }
       e.preventDefault()
       return
     }
     this.aborted = undefined
-    this.grip = { key, pointer: e.pointerId, session }
+    this.grip = { key, pointer: e.pointerId, thumb: input, session }
     if (!capturePointer(input, e.pointerId)) this.cancel()
   }
+  /** The browser keeps moving a held thumb after a cancel. Put it back on the design. */
+  private restore() {
+    if (this.aborted && this.book) this.aborted.thumb.value = String(this.book.design[this.aborted.key])
+  }
+  private release(e: PointerEvent) {
+    if (this.aborted?.pointer !== e.pointerId) return
+    this.restore()
+    this.aborted = undefined
+  }
   private end = (e: PointerEvent) => {
-    if (this.aborted === e.pointerId) this.aborted = undefined
+    this.release(e)
     if (this.grip?.pointer !== e.pointerId) return
     const { session } = this.grip
     this.grip = undefined
@@ -76,7 +85,11 @@ export class ParameterControl {
   }
   private adjust(key: Control, n: number) {
     const book = this.book
-    if (!book || this.aborted !== undefined) return
+    if (!book) return
+    if (this.aborted) {
+      this.restore()
+      return
+    }
     if (this.grip) {
       if (this.grip.key !== key || !this.grip.session.active) {
         this.cancel()
@@ -106,7 +119,7 @@ export class ParameterControl {
       }}
       @lostpointercapture=${(e: PointerEvent) => {
         if (e.pointerId === this.grip?.pointer) this.cancel()
-        if (e.pointerId === this.aborted) this.aborted = undefined
+        this.release(e)
       }}
       @focusout=${() => {
         clearTimeout(this.timer)

@@ -13,7 +13,7 @@ export function filename(design: Design) {
   const name = design.title
     .trim()
     .slice(0, titleLimit)
-    .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+    .replace(/[^\p{Letter}\p{Mark}\p{Number}]+/gu, '-')
     .replace(/^-|-$/g, '')
   return `Cala-${name || design.motif}`
 }
