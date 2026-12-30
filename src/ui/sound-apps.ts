@@ -97,6 +97,11 @@ export const soundApps = [
     active: s => s.constellation?.fourotters?.on ? 'Otter Space' : '',
   }),
   defineApp({
+    id: 'wildrice', group: 'Sound', element: 'wildrice-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.wildrice?.on ? 'Wild Rice Cooker' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

@@ -1505,5 +1505,16 @@
     ],
     "use": "Split one sound into four granular streams with independent speed and modulation.",
     "lore": "Four little swimmers each pick a current."
+  },
+  "wildrice": {
+    "words": "waterfall effect freeze rolling buffer give each grain pitch envelope",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "effect",
+      "wildrice"
+    ],
+    "use": "Freeze a rolling buffer and give each grain its own pitch envelope.",
+    "lore": "A spoonful of frozen grains begins to sing."
   }
 }

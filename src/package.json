@@ -2545,6 +2545,7 @@
     "./scene/constellation/shoal": "./sim/constellation/shoal.ts",
     "./scene/constellation/ferry": "./sim/constellation/ferry.ts",
     "./scene/constellation/fourotters": "./sim/constellation/fourotters.ts",
+    "./scene/constellation/wildrice": "./sim/constellation/wildrice.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2562,7 +2563,8 @@
     "./ui/constellation/spillway": "./ui/constellation/spillway.ts",
     "./ui/constellation/shoal": "./ui/constellation/shoal.ts",
     "./ui/constellation/ferry": "./ui/constellation/ferry.ts",
-    "./ui/constellation/fourotters": "./ui/constellation/fourotters.ts"
+    "./ui/constellation/fourotters": "./ui/constellation/fourotters.ts",
+    "./ui/constellation/wildrice": "./ui/constellation/wildrice.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",
