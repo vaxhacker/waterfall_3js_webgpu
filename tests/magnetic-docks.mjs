@@ -31,6 +31,26 @@ export async function checkDocks(root, page) {
       label + ' ' + JSON.stringify(box))
   }
   await checkArrangement(root, page, drag, settle)
+  await checkLayoutClearance(root, page)
+  await settle()
+  const readouts = root.locator('.readouts')
+  const outline = node => node.evaluate(el => getComputedStyle(el).outlineStyle)
+  const mathName = readouts.locator('.math-button span')
+  const labelVisible = await mathName.isVisible()
+  await drag(grip(readouts), { x: 510, y: 360 }, false)
+  assert.equal(await outline(readouts), 'dashed')
+  assert.equal(await mathName.isVisible(), labelVisible)
+  await page.mouse.up()
+  assert.equal(await outline(readouts), 'none')
+  assert.notEqual(await readouts.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+  const floatingReadouts = await readouts.boundingBox()
+  await drag(grip(readouts), { x: 5, y: 280 }, false)
+  assert.equal(await outline(readouts), 'solid')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await outline(readouts), 'none')
+  assert.deepEqual(await readouts.boundingBox(), floatingReadouts)
+  await grip(readouts).press('Home')
   await menu.trigger.click()
   await menu.dialog.locator('.pin-dock').click()
   await menu.dialog.waitFor({ state: 'hidden' })
@@ -122,6 +142,7 @@ export async function checkDocks(root, page) {
     assert.equal((await titles())[1], 'Skip')
     await touch('touchStart', await middle(grip(apps)))
     await touch('touchMove', { x: 200, y: 430 })
+    assert.equal(await outline(apps), 'dashed')
     await touch('touchEnd')
     await fits(apps, 'floating phone dock')
     assert.equal(await apps.getAttribute('data-edge'), null)
@@ -225,6 +246,50 @@ export async function checkDocks(root, page) {
     issues.push(...failures)
   }
   assert.equal(issues.length, 0, JSON.stringify(issues.slice(0, 12)))
+}
+
+// A grip can be completely under the orb even if both are inside the viewport.
+async function checkLayoutClearance(root, page) {
+  const initial = page.viewportSize()
+  const issues = []
+  for (const [width, height] of [[1440, 900], [820, 556], [320, 568], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    const conflicts = await root.evaluate(async el => {
+      const seen = []
+      const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const { arrangement } = el
+      const selectors = '.preset, .utilities, .readouts, .corner, .dock, .app-dock, instrument-menu[data-orb]'
+      for (const dock of [false, true]) {
+        el.toggleAppDock(dock)
+        await el.updateComplete
+        await settle()
+        for (const name of ['Original', 'Tools left', 'Tools right', 'Low bar']) {
+          arrangement.config.choose(name)
+          arrangement.fit()
+          await settle()
+          const elements = [...el.shadowRoot.querySelectorAll(selectors)]
+            .filter(item => item.offsetWidth && getComputedStyle(item).visibility === 'visible')
+          const boxes = elements.map(item => item.getBoundingClientRect())
+          for (const [i, a] of boxes.entries()) {
+            for (let j = 0; j < i; j++) {
+              const b = boxes[j]
+              const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+              const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+              if (w * h > 1) seen.push([innerWidth, innerHeight, dock, name, elements[i].className, elements[j].className])
+            }
+          }
+        }
+      }
+      arrangement.config.choose('Original')
+      arrangement.fit()
+      el.toggleAppDock(false)
+      await el.updateComplete
+      return seen
+    })
+    issues.push(...conflicts)
+  }
+  await page.setViewportSize(initial)
+  assert.deepEqual(issues, [])
 }
 
 // Keep the launcher mounted while taking it out of Utilities. In particular,

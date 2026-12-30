@@ -60,8 +60,13 @@ button.dock-grip:is(:hover, :focus-visible, :active) {
 .dock-menu > button { width: 100%; padding: 0 8px; }
 .dock-menu button { height: 36px; background: color-mix(in srgb, currentColor 8%, transparent); }
 .dock-menu button:is(:hover, :focus-visible) { background: var(--aqua); color: var(--ui-on-accent); }
-[data-moving] { cursor: grabbing; }
-[data-moving][data-edge] {
-  border-color: var(--aqua);
-  box-shadow: 0 0 0 2px var(--aqua), 0 0 20px #001e2577;
+/* Trace the moving group, including transparent gaps. A dark keyline
+   keeps the outline visible against bright water without changing its size. */
+[data-moving] {
+  cursor: grabbing;
+  outline: 2px dashed var(--aqua);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #05161be6, 0 7px 24px #001e2580;
 }
+[data-moving][data-edge] { outline-style: solid; }
+[data-moving] > button.dock-grip { color: var(--aqua); }

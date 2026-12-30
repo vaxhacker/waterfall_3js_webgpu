@@ -3769,7 +3769,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       bullet: freeze, custom: html`
         <p>Drag the Apps orb to a corner or back to Utilities. In Apps, choose Arrange to position controls or Dock to pin shortcuts.
           Drag a bar by the dots or tap them to customize its buttons. Drop apps on any bar.
-          In UI Settings, save a layout or choose a preset to move the bars.</p>
+          In Apps → Arrange, use Toolbar layout to save or recall positions across scenes.</p>
         <button class="credits-link" @click=${this.resetToolbars}>Reset toolbar positions and icon order</button><br>
         <button class="credits-link" @click=${() => { this.menu(null); void this.openInstrument('bindings') }}>Edit keyboard and gamepad bindings</button>
         ${changed.length ? html`<p>Custom keys</p>
