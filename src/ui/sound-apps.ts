@@ -142,6 +142,11 @@ export const soundApps = [
     active: s => s.constellation?.compassrose?.on ? 'Compass Rose Royale' : '',
   }),
   defineApp({
+    id: 'wavebuoys', group: 'Sound', element: 'wavebuoys-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.wavebuoys?.on ? 'Buoy Band' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

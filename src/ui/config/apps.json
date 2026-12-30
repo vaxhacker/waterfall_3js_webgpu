@@ -1604,5 +1604,16 @@
     ],
     "use": "Rotate a geometric path and send its X and Y coordinates to two dials.",
     "lore": "A compass needle draws figures on the chart."
+  },
+  "wavebuoys": {
+    "words": "waterfall modulator sample different points moving wave hold selected outputs",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "modulator",
+      "wavebuoys"
+    ],
+    "use": "Sample different points on one moving wave and hold selected outputs.",
+    "lore": "Mooring lines pull the band into time."
   }
 }

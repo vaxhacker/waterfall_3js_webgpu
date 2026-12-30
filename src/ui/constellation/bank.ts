@@ -25,6 +25,7 @@ import { face as highmist } from '@waterfallsim/studio/ui/constellation/highmist
 import { face as sprayglass } from '@waterfallsim/studio/ui/constellation/sprayglass'
 import { face as eddyfield } from '@waterfallsim/studio/ui/constellation/eddyfield'
 import { face as compassrose } from '@waterfallsim/studio/ui/constellation/compassrose'
+import { face as wavebuoys } from '@waterfallsim/studio/ui/constellation/wavebuoys'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
@@ -55,4 +56,5 @@ export const faces: Record<string, Draw> = {
   sprayglass,
   eddyfield,
   compassrose,
+  wavebuoys,
 }
