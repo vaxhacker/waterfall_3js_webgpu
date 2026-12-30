@@ -4,6 +4,7 @@ import { device as rushcut } from '@waterfallmusic/sdk/devices/rushcut'
 import { device as spectraveil } from '@waterfallmusic/sdk/devices/spectraveil'
 import { device as breakdeck } from '@waterfallmusic/sdk/devices/breakdeck'
 import { device as ionbath } from '@waterfallmusic/sdk/devices/ionbath'
+import { device as shardpad } from '@waterfallmusic/sdk/devices/shardpad'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -26,6 +27,7 @@ const installed: Device[] = [
   spectraveil,
   breakdeck,
   ionbath,
+  shardpad,
   glassfin,
   rainweir,
   mossgrid,
