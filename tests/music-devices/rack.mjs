@@ -46,6 +46,7 @@ export const deviceChecks = {
   rivetroll: () => import('./rivetroll.mjs'),
   slipgate: () => import('./slipgate.mjs'),
   stonejar: () => import('./stonejar.mjs'),
+  chalkline: () => import('./chalkline.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
