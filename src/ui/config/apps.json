@@ -1318,5 +1318,390 @@
     ],
     "use": "Pick a model, preview its finishes and place it beside the falls.",
     "lore": "Found on a tape marked “valley, do not touch”. Somebody had touched it."
+  },
+  "glaciermill": {
+    "words": "waterfall instrument freeze seconds sound scan playable clouds grains",
+    "glyph": "M3 4v16M6 8v8M9 2v20M12 6v12M15 10v4M18 6v12M21 8v8",
+    "tags": [
+      "audio",
+      "instrument",
+      "glaciermill"
+    ],
+    "use": "Freeze a few seconds of sound and scan it for playable clouds of grains.",
+    "lore": "Ice shavings pile up under a striped awning."
+  },
+  "glasslake": {
+    "words": "waterfall instrument draw contour frequencies sine cloud second their levels",
+    "glyph": "M2 14q4-13 8 0t8 0l4-8M2 19h20M3 4h10",
+    "tags": [
+      "audio",
+      "instrument",
+      "glasslake"
+    ],
+    "use": "Draw one contour for the frequencies of a sine cloud and a second for their levels.",
+    "lore": "The lake keeps a second sky below the glass."
+  },
+  "floodbell": {
+    "words": "waterfall instrument strike bank bell partials with choice five harmonic colors",
+    "glyph": "M4 17q3-1 3-8a5 5 0 0 1 10 0q0 7 3 8ZM10 20q2 3 4 0M12 2v2",
+    "tags": [
+      "audio",
+      "instrument",
+      "floodbell"
+    ],
+    "use": "Strike a bank of bell partials with a choice of five harmonic colors.",
+    "lore": "A clock tower rings across the spillway."
+  },
+  "eightings": {
+    "words": "waterfall instrument build voice tuning mixing eight partials",
+    "glyph": "M3 6v12M6 3v18M9 5v14M12 8v8M15 4v16M18 9v6M21 7v10",
+    "tags": [
+      "audio",
+      "instrument",
+      "eightings"
+    ],
+    "use": "Build a voice by tuning and mixing eight partials.",
+    "lore": "Eight painted pipes warm in the desert sun."
+  },
+  "foldwater": {
+    "words": "waterfall instrument bend fold sine wave while watching shape change",
+    "glyph": "M2 12l4-7 4 14 4-14 4 14 4-7M2 2h20M2 22h20",
+    "tags": [
+      "audio",
+      "instrument",
+      "foldwater"
+    ],
+    "use": "Bend and fold a sine wave while watching its shape change.",
+    "lore": "Saltwater candy stretches under the boardwalk."
+  },
+  "beaconrock": {
+    "words": "waterfall instrument play prime numbers morse code through percussion voices",
+    "glyph": "M2 4l8 4M2 12l8-4M14 8l8-4M14 8l8 4M9 21l2-15h2l2 15M6 21h12",
+    "tags": [
+      "audio",
+      "instrument",
+      "beaconrock"
+    ],
+    "use": "Play prime numbers or Morse code through two percussion voices.",
+    "lore": "A brass key taps a signal through the fog."
+  },
+  "slatequarry": {
+    "words": "waterfall instrument program four percussion engines with different sound every",
+    "glyph": "M3 4h8v7H3zM14 4h7v7h-7zM3 14h8v6H3zM14 14h7v6h-7z",
+    "tags": [
+      "audio",
+      "instrument",
+      "slatequarry"
+    ],
+    "use": "Program four percussion engines with a different sound on every hit.",
+    "lore": "Slabs of slate strike the quarry floor."
+  },
+  "facets": {
+    "words": "waterfall instrument blend main auxiliary outputs model switching synth with noise",
+    "glyph": "M2 8l5-5h10l5 5-10 13zM2 8h20M7 3l5 18 5-18",
+    "tags": [
+      "audio",
+      "instrument",
+      "facets"
+    ],
+    "use": "Blend the main and auxiliary outputs of a model-switching synth with noise.",
+    "lore": "A cut crystal hangs from the faucet."
+  },
+  "windover": {
+    "words": "waterfall instrument steer pitch loudness with finger axis",
+    "glyph": "M12 2v20M2 12h20M6 6h12v12H6zM4 4l4 4M16 16l4 4",
+    "tags": [
+      "audio",
+      "instrument",
+      "windover"
+    ],
+    "use": "Steer pitch and loudness with a finger on a two-axis pad.",
+    "lore": "A kite tugs the tune from your hand."
+  },
+  "mouthriver": {
+    "words": "waterfall instrument sequence sustained synthetic vowels short consonant bursts",
+    "glyph": "M2 11Q7 6 12 8Q17 6 22 11Q12 24 2 11ZM2 11q10 5 20 0",
+    "tags": [
+      "audio",
+      "instrument",
+      "mouthriver"
+    ],
+    "use": "Sequence sustained synthetic vowels and short consonant bursts.",
+    "lore": "A chorus warms up behind the velvet curtain."
+  },
+  "mangrove": {
+    "words": "waterfall effect plant grain voices sound buffer each tree spread differently",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "effect",
+      "mangrove"
+    ],
+    "use": "Plant grain voices in a sound buffer and let each tree spread differently.",
+    "lore": "Every branch finds a different route to the water."
+  },
+  "cavern": {
+    "words": "waterfall effect move virtual microphone past speaker play room feedback tones",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "effect",
+      "cavern"
+    ],
+    "use": "Move a virtual microphone past a speaker and play the room’s feedback tones.",
+    "lore": "One shout comes home to roost in a cave."
+  },
+  "threeweirs": {
+    "words": "waterfall effect capture same input into three loops then reverse offset them independently",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "effect",
+      "threeweirs"
+    ],
+    "use": "Capture the same input into three loops, then reverse and offset them independently.",
+    "lore": "Three keepers work three gates on the same stream."
+  },
+  "opalfall": {
+    "words": "waterfall effect give successive echoes different pitches chances appearing",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "effect",
+      "opalfall"
+    ],
+    "use": "Give successive echoes different pitches and chances of appearing.",
+    "lore": "Light flashes a different color at every bounce."
+  },
+  "spillway": {
+    "words": "waterfall effect draw separate patterns what enters delay which echoes",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "effect",
+      "spillway"
+    ],
+    "use": "Draw separate patterns for what enters a delay and which echoes get out.",
+    "lore": "The ticket booth and exit gate keep their own hours."
+  },
+  "shoal": {
+    "words": "waterfall effect move wave across fixed filter bands freeze favorite color",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "effect",
+      "shoal"
+    ],
+    "use": "Move a wave across fixed filter bands and freeze it on a favorite color.",
+    "lore": "A shoal changes color as it passes under a wave."
+  },
+  "ferry": {
+    "words": "waterfall effect read stereo level curves forward backward pendulum motion",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "effect",
+      "ferry"
+    ],
+    "use": "Read two stereo level curves forward, backward or in a pendulum motion.",
+    "lore": "A ferry carves a wake on both banks."
+  },
+  "fourotters": {
+    "words": "waterfall effect split sound into four granular streams with independent speed modulation",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "effect",
+      "fourotters"
+    ],
+    "use": "Split one sound into four granular streams with independent speed and modulation.",
+    "lore": "Four little swimmers each pick a current."
+  },
+  "wildrice": {
+    "words": "waterfall effect freeze rolling buffer give each grain pitch envelope",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "effect",
+      "wildrice"
+    ],
+    "use": "Freeze a rolling buffer and give each grain its own pitch envelope.",
+    "lore": "A spoonful of frozen grains begins to sing."
+  },
+  "millwheel": {
+    "words": "waterfall effect sequence filter cutoff resonance separate rows",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "effect",
+      "millwheel"
+    ],
+    "use": "Sequence filter cutoff and resonance in two separate rows.",
+    "lore": "The old wooden wheel turns two machines at once."
+  },
+  "bentreed": {
+    "words": "waterfall effect draw quiet loud parts waveform distort",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "effect",
+      "bentreed"
+    ],
+    "use": "Draw how quiet and loud parts of a waveform distort.",
+    "lore": "A bent reed still knows how to sing."
+  },
+  "icesieve": {
+    "words": "waterfall effect spectral gate pull sustained tones noisy water",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "effect",
+      "icesieve"
+    ],
+    "use": "Use a spectral gate to pull sustained tones out of noisy water.",
+    "lore": "One last layer of ice clings to the rocks."
+  },
+  "chophouse": {
+    "words": "waterfall effect carve rhythmic holes roll variations gate pattern",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "effect",
+      "chophouse"
+    ],
+    "use": "Carve rhythmic holes in a pad and roll variations in the gate pattern.",
+    "lore": "A short order cook works the chopping block."
+  },
+  "highmist": {
+    "words": "waterfall effect feed pitch shifted tail back into reverb build rising halo",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "effect",
+      "highmist"
+    ],
+    "use": "Feed a pitch-shifted tail back into a reverb to build a rising halo.",
+    "lore": "Steam rises past the windows of the inn."
+  },
+  "sprayglass": {
+    "words": "waterfall effect turn transients into trail tiny reversed fragments",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "effect",
+      "sprayglass"
+    ],
+    "use": "Turn transients into a trail of tiny reversed fragments.",
+    "lore": "The mirror ball throws last night back at the dance floor."
+  },
+  "eddyfield": {
+    "words": "waterfall modulator small fluid simulation move several related controls",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "modulator",
+      "eddyfield"
+    ],
+    "use": "Use a small fluid simulation to move several related controls.",
+    "lore": "Four little eddies chase the same fork."
+  },
+  "compassrose": {
+    "words": "waterfall modulator rotate geometric path send coordinates dials",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "modulator",
+      "compassrose"
+    ],
+    "use": "Rotate a geometric path and send its X and Y coordinates to two dials.",
+    "lore": "A compass needle draws figures on the chart."
+  },
+  "wavebuoys": {
+    "words": "waterfall modulator sample different points moving wave hold selected outputs",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "modulator",
+      "wavebuoys"
+    ],
+    "use": "Sample different points on one moving wave and hold selected outputs.",
+    "lore": "Mooring lines pull the band into time."
+  },
+  "headwater": {
+    "words": "waterfall modulator slow oscillator dial capture motion automation",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "modulator",
+      "headwater"
+    ],
+    "use": "Map a slow oscillator to a dial and capture the motion as automation.",
+    "lore": "A moving pencil marks a strip of paper."
+  },
+  "loadeddice": {
+    "words": "waterfall modulator draw probability curve decide which control values appear most often",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "modulator",
+      "loadeddice"
+    ],
+    "use": "Draw a probability curve to decide which control values appear most often.",
+    "lore": "A lucky roll sends water down a new channel."
+  },
+  "sounding": {
+    "words": "waterfall modulator sample waveform intervals turn readings into control values",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "modulator",
+      "sounding"
+    ],
+    "use": "Sample a waveform at intervals and turn the readings into control values.",
+    "lore": "A sinker dips below the surface."
+  },
+  "fourshores": {
+    "words": "waterfall modulator place preset each corner glide between four",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "modulator",
+      "fourshores"
+    ],
+    "use": "Place a preset at each corner and glide between all four on an XY pad.",
+    "lore": "Four docks ring a little lake."
+  },
+  "tracefossil": {
+    "words": "waterfall modulator turn tiny slice captured audio into slow repeating control curve",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "modulator",
+      "tracefossil"
+    ],
+    "use": "Turn a tiny slice of captured audio into a slow repeating control curve.",
+    "lore": "The last tide leaves a tiny groove in stone."
+  },
+  "manymouths": {
+    "words": "waterfall modulator send drawn sequence several dials with different lengths offsets",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "modulator",
+      "manymouths"
+    ],
+    "use": "Send one drawn sequence to several dials with different lengths and offsets.",
+    "lore": "Each booth gets a different order from the same kitchen."
+  },
+  "longrapids": {
+    "words": "waterfall modulator stretch individual steps modulation sequence while keeping whole loop time",
+    "glyph": "M2 6h5v12h5V6h5v12h5",
+    "tags": [
+      "audio",
+      "modulator",
+      "longrapids"
+    ],
+    "use": "Stretch individual steps of a modulation sequence while keeping the whole loop in time.",
+    "lore": "The guide takes the long way through a short rapid."
   }
 }

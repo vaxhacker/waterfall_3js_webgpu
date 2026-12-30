@@ -1,6 +1,77 @@
+import { device as glaciermill } from '@waterfallsim/studio/scene/constellation/glaciermill'
+import { device as glasslake } from '@waterfallsim/studio/scene/constellation/glasslake'
+import { device as floodbell } from '@waterfallsim/studio/scene/constellation/floodbell'
+import { device as eightings } from '@waterfallsim/studio/scene/constellation/eightings'
+import { device as foldwater } from '@waterfallsim/studio/scene/constellation/foldwater'
+import { device as beaconrock } from '@waterfallsim/studio/scene/constellation/beaconrock'
+import { device as slatequarry } from '@waterfallsim/studio/scene/constellation/slatequarry'
+import { device as facets } from '@waterfallsim/studio/scene/constellation/facets'
+import { device as windover } from '@waterfallsim/studio/scene/constellation/windover'
+import { device as mouthriver } from '@waterfallsim/studio/scene/constellation/mouthriver'
+import { device as mangrove } from '@waterfallsim/studio/scene/constellation/mangrove'
+import { device as cavern } from '@waterfallsim/studio/scene/constellation/cavern'
+import { device as threeweirs } from '@waterfallsim/studio/scene/constellation/threeweirs'
+import { device as opalfall } from '@waterfallsim/studio/scene/constellation/opalfall'
+import { device as spillway } from '@waterfallsim/studio/scene/constellation/spillway'
+import { device as shoal } from '@waterfallsim/studio/scene/constellation/shoal'
+import { device as ferry } from '@waterfallsim/studio/scene/constellation/ferry'
+import { device as fourotters } from '@waterfallsim/studio/scene/constellation/fourotters'
+import { device as wildrice } from '@waterfallsim/studio/scene/constellation/wildrice'
+import { device as millwheel } from '@waterfallsim/studio/scene/constellation/millwheel'
+import { device as bentreed } from '@waterfallsim/studio/scene/constellation/bentreed'
+import { device as icesieve } from '@waterfallsim/studio/scene/constellation/icesieve'
+import { device as chophouse } from '@waterfallsim/studio/scene/constellation/chophouse'
+import { device as highmist } from '@waterfallsim/studio/scene/constellation/highmist'
+import { device as sprayglass } from '@waterfallsim/studio/scene/constellation/sprayglass'
+import { device as eddyfield } from '@waterfallsim/studio/scene/constellation/eddyfield'
+import { device as compassrose } from '@waterfallsim/studio/scene/constellation/compassrose'
+import { device as wavebuoys } from '@waterfallsim/studio/scene/constellation/wavebuoys'
+import { device as headwater } from '@waterfallsim/studio/scene/constellation/headwater'
+import { device as loadeddice } from '@waterfallsim/studio/scene/constellation/loadeddice'
+import { device as sounding } from '@waterfallsim/studio/scene/constellation/sounding'
+import { device as fourshores } from '@waterfallsim/studio/scene/constellation/fourshores'
+import { device as tracefossil } from '@waterfallsim/studio/scene/constellation/tracefossil'
+import { device as manymouths } from '@waterfallsim/studio/scene/constellation/manymouths'
+import { device as longrapids } from '@waterfallsim/studio/scene/constellation/longrapids'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
-export const devices: Record<string, Module> = {}
+export const devices: Record<string, Module> = {
+  glaciermill,
+  glasslake,
+  floodbell,
+  eightings,
+  foldwater,
+  beaconrock,
+  slatequarry,
+  facets,
+  windover,
+  mouthriver,
+  mangrove,
+  cavern,
+  threeweirs,
+  opalfall,
+  spillway,
+  shoal,
+  ferry,
+  fourotters,
+  wildrice,
+  millwheel,
+  bentreed,
+  icesieve,
+  chophouse,
+  highmist,
+  sprayglass,
+  eddyfield,
+  compassrose,
+  wavebuoys,
+  headwater,
+  loadeddice,
+  sounding,
+  fourshores,
+  tracefossil,
+  manymouths,
+  longrapids,
+}
 
 export type Id = string
 export const ids = Object.keys(devices) as Id[]
