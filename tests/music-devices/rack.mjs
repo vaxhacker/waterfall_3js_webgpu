@@ -47,6 +47,7 @@ export const deviceChecks = {
   slipgate: () => import('./slipgate.mjs'),
   stonejar: () => import('./stonejar.mjs'),
   chalkline: () => import('./chalkline.mjs'),
+  cirrusbay: () => import('./cirrusbay.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

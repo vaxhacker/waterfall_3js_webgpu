@@ -68,7 +68,8 @@
 		"./devices/rivetroll": "./waterfallmusic/devices/rivetroll.ts",
 		"./devices/slipgate": "./waterfallmusic/devices/slipgate.ts",
 		"./devices/stonejar": "./waterfallmusic/devices/stonejar.ts",
-		"./devices/chalkline": "./waterfallmusic/devices/chalkline.ts"
+		"./devices/chalkline": "./waterfallmusic/devices/chalkline.ts",
+		"./devices/cirrusbay": "./waterfallmusic/devices/cirrusbay.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -151,7 +152,8 @@
 		"waterfallmusic/devices/rivetroll.ts",
 		"waterfallmusic/devices/slipgate.ts",
 		"waterfallmusic/devices/stonejar.ts",
-		"waterfallmusic/devices/chalkline.ts"
+		"waterfallmusic/devices/chalkline.ts",
+		"waterfallmusic/devices/cirrusbay.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
