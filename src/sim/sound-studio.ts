@@ -230,8 +230,7 @@ export function createStudio(
   // water softens the first note.
   const bass = gain(0)
   let bassFirst = true
-  panFord.output.disconnect()
-  panFord.output.connect(bass)
+  mixer.setMainPath('PanFord', bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
   const beats: BeatStep[] = []
   const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {

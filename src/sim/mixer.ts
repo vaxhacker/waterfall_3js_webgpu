@@ -396,6 +396,7 @@ export function createMixer(
       panKey: mixKey(id, 'Pan'),
       balance,
       output: dry,
+      main: drySum as AudioNode,
     }
   })
   let first = true
@@ -429,8 +430,18 @@ export function createMixer(
   }
   let paths: Submix = {}
   let routed = false
-  function destination(to: Submix[Bus]) {
-    return !to ? drySum : to === 'sends' ? undefined : inputs[to]
+  // Pan Ford has its own master path through the bass headroom circuit.
+  // Preserve that destination across a submix or a Sends Only round trip.
+  function setMainPath(id: Bus, target: AudioNode) {
+    const strip = strips.find(row => row.id === id)!
+    if (!paths[id] && strip.main !== target) {
+      strip.output.disconnect(strip.main)
+      strip.output.connect(target)
+    }
+    strip.main = target
+  }
+  function destination(to: Submix[Bus], main: AudioNode) {
+    return !to ? main : to === 'sends' ? undefined : inputs[to]
   }
   function submix(value: Submix, sends = legacySends) {
     const next = checkedSubmix(value)
@@ -442,12 +453,12 @@ export function createMixer(
     const changed = strips.filter(({ id }) => paths[id] !== next[id])
     if (!changed.length && nextModes.TapeA === modes.TapeA && nextModes.TapeB === modes.TapeB) return
     modes = nextModes
-    for (const { id, output } of changed) {
-      const previous = destination(paths[id])
+    for (const { id, output, main } of changed) {
+      const previous = destination(paths[id], main)
       if (previous) output.disconnect(previous)
     }
-    for (const { id, output } of changed) {
-      const target = destination(next[id])
+    for (const { id, output, main } of changed) {
+      const target = destination(next[id], main)
       if (target) output.connect(target)
     }
     paths = next
@@ -533,7 +544,7 @@ export function createMixer(
         strip.insert.update(latest, timing.sources, false, false, listener)
     }
   }
-  return { inputs, submix, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
+  return { inputs, setMainPath, submix, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
     /** For an instrument with its own echo: the strip behind its devices and

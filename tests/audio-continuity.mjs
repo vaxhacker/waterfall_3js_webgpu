@@ -142,6 +142,12 @@ export function playbackTests({
     desk.update(frame)
     const strip = desk.strip('Field')
     const [main] = strip.output.targets
+    const bass = node()
+    desk.setMainPath('PanFord', bass)
+    desk.submix({ PanFord: 'Field' })
+    assert.deepEqual([...desk.strip('PanFord').output.targets], [desk.inputs.Field])
+    desk.submix({})
+    assert.deepEqual([...desk.strip('PanFord').output.targets], [bass])
     const reader = node()
     const unsubscribe = desk.connectTap('Field', 'mixer', reader)
     const sends = [...strip.balance.targets]
