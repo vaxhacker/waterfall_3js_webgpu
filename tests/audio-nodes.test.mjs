@@ -1590,6 +1590,24 @@ test('hiding a blend cannot unmute its silent deck or undo a more recent mute', 
   }
 })
 
+test('hiding a blend ends its loss measurement when one deck is left', t => {
+  const a = { ...m.defaults, ...silent, audioLevel: 60 }, b = { ...a, audioRoar: a.audioRoar + 5 }
+  const { ctx, mixer, run } = desk(t, settings => ({ settings, distance: 8, time: 0 }))
+  const readings = []
+  mixer.strained = both => { readings.push(both); return false }
+  run(.1, a)
+  mixer.transition(a, { target: b, mode: 'Soft morph', progress: .3, incoming: true, complete: false })
+  run(.1, a)
+  assert.equal(readings.at(-1), true)
+  const drawn = readings.length
+  mixer.settleBlend()
+  assert.equal(readings.length, drawn, 'the picture was drawn a moment ago')
+  ctx.currentTime += .6
+  mixer.settleBlend()
+  mixer.settleBlend()
+  assert.deepEqual(readings.slice(drawn), [false])
+})
+
 test('the room view follows the physical deck through the midpoint, swap and replacement', t => {
   const first = { ...m.defaults, ...silent, audioArea: 100, airTemp: 2 }
   const second = { ...first, airTemp: 30 }
