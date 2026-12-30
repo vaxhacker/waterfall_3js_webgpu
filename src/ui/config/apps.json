@@ -1384,5 +1384,16 @@
     ],
     "use": "Program four percussion engines with a different sound on every hit.",
     "lore": "Slabs of slate strike the quarry floor."
+  },
+  "facets": {
+    "words": "waterfall instrument blend main auxiliary outputs model switching synth with noise",
+    "glyph": "M2 8l5-5h10l5 5-10 13zM2 8h20M7 3l5 18 5-18",
+    "tags": [
+      "audio",
+      "instrument",
+      "facets"
+    ],
+    "use": "Blend the main and auxiliary outputs of a model-switching synth with noise.",
+    "lore": "A cut crystal hangs from the faucet."
   }
 }

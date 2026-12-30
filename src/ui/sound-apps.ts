@@ -42,6 +42,11 @@ export const soundApps = [
     active: s => s.constellation?.slatequarry?.on ? 'Bedrock Beat Co.' : '',
   }),
   defineApp({
+    id: 'facets', group: 'Sound', element: 'facets-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.facets?.on ? 'Faucet Facets' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
