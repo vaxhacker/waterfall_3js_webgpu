@@ -68,6 +68,57 @@ the terrain worker alongside it. The generated viewer demonstrates this.
 Use one Lab per page. It shares landscape caches and browser preferences.
 An independent offscreen renderer with isolated caches remains future work.
 
+## Add Performance to a canvas app
+
+Phosphor in `examples/phosphor` uses the same meter, tab strip, profile
+controls and frame timing tools as the simulator. The standalone dialog
+accepts a display controller and needs no Lab. Import the elements once.
+
+```ts
+import { html } from 'lit'
+import { DisplayControl } from '@waterfallsim/studio/scene/display-control'
+import '@waterfallsim/studio/ui/action'
+import '@waterfallsim/studio/ui/performance'
+import type { StudioPerformance } from '@waterfallsim/studio/ui/performance'
+
+let dirty = true
+const display = new DisplayControl(() => { dirty = true }, 'my-app.display.v1')
+function controls(root: ShadowRoot) {
+  return html`
+    <flow-action symbol="meter" variant="glass" label="Performance"
+      @click=${() => root.querySelector<StudioPerformance>('studio-performance')?.open()}>
+    </flow-action>
+    <studio-performance .display=${display} renderer="Canvas 2D"></studio-performance>`
+}
+```
+
+Give the canvas a CSS size and `object-fit: contain`. Call this from the
+host's animation loop. Pass the starting timestamp and the rendered canvas
+to record each completed submission. Call `display.suspend()` on a pause
+or a visibility change to exclude the gap.
+
+```ts
+function draw(now: number, canvas: HTMLCanvasElement, paint: () => void) {
+  if (!dirty && !display.allow(now)) return
+  dirty = false
+  const start = performance.now()
+  const { width, height } = display.dimensions(canvas.clientWidth, canvas.clientHeight, devicePixelRatio)
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
+  paint()
+  display.submit(now, start, canvas)
+}
+```
+
+Use `display.limits.quality` to set draw detail. If an effect runs at a
+different size, set `display.effects` to its dimensions or an empty string
+when bypassed. Pass false as the fourth argument to `submit` to record a
+frame without adapting to its timing, for example during reduced motion.
+Omit the storage key for session-only preferences. The optional Detect
+button requests an adapter, never a GPU device. The dialog measures the
+host workload. The simulator supplies its own score and graphics extensions
+through `performanceScreen` and `PerformanceSettings`.
+
 ## Process a video frame
 
 ```ts
