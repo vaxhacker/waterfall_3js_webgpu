@@ -59,6 +59,10 @@ export interface ShapeInfo extends Shape {
   /** How many waves the surface can have over the whole of each coordinate, where it has more than the
    *  shapes themselves (a morph with ripples, say). Measuring takes steps small enough for them. */
   detail?: { u: number; v: number };
+  /** How much of the surface's own change between the first and last of these places the three do not show. */
+  hidden?(from: { u: number; v: number }, half: { u: number; v: number }, to: { u: number; v: number }): number;
+  /** How often the fastest pattern of `fieldAt` goes round over the whole of each coordinate. */
+  cycles?: { u: number; v: number };
   /** +1 if (d point/du) × (d point/dv) points out of the shape (or up for a flat one), else -1. */
   outward: 1 | -1;
 }

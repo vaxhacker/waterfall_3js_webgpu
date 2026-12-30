@@ -3,13 +3,13 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'math/measure', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'math/rings', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'math/measure', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'math/rings', 'math/ray', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const bundle = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 const {
-  circlePoint, measureWalk, turnAlong, takeOut, shelve, newTermId, pinName, wrapPosition,
+  circlePoint, measureWalk, raysLooked, CIRCLE_RAYS_LEAST, turnAlong, takeOut, shelve, newTermId, pinName, wrapPosition,
   dropPin, surveyPatch, editPin, surveyFor, reorderPin, measurePins, surveyCSV, pinLimit,
   browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
@@ -804,6 +804,138 @@ test('the opened centre of a disc is an edge', () => {
   assert.ok(ring.route.points.every(p => between(here, point3(s, wrapPosition(sceneShape(s), p))) <= .2 + 1e-6))
   // A whole centre is an ordinary position.
   assert.equal(arcReading({ ...opening(), ...position('disc'), loopSize: .2, probe: { u: 0, v: .4 } }, true).touchesBoundary, false)
+})
+
+/** Morphs of every kind, and more of the hard ones: next to either end, and from an edge, a pole or a pinch. */
+function* morphs(count, seed, shapes = SHAPE_IDS) {
+  const random = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff
+    return seed / 0x7fffffff
+  }
+  const pick = list => list[Math.floor(random() * list.length)]
+  for (let i = 0; i < count; i++) {
+    const source = pick(shapes), target = pick(SHAPE_IDS), { u, v } = SHAPES[source]
+    const share = () => pick([random(), random(), random(), 0, 1, .5, .003])
+    const motion = i % 4 ? { ease: pick(easings), front: pick(fronts), match: pick(matches), delay: Math.floor(random() * 86),
+      spin: Math.round(random() * 720 - 360), twist: Math.round(random() * 720 - 360), lift: random() * 2 - 1,
+      inflate: Math.round(random() * 160 - 80), ripple: random() < .5 ? 0 : random() * .5, waves: 1 + Math.floor(random() * 12) } : {}
+    const at = pick([random(), random(), .001, .01, .99, .999])
+    yield { random, name: JSON.stringify([source, target, at, motion]), s: { ...morphing(source, target, at, motion), loopSize: .1 + .5 * random(),
+      probe: { u: u.min + (u.max - u.min) * share(), v: v.min + (v.max - v.min) * share() } } }
+  }
+}
+/** The scene with one wave of n turns and nothing else on both sides. */
+function oneWave(s, n) {
+  const terms = [{ ...s.terms[0], n, m: 0, amount: { x: 1, y: 0 } }]
+  const side = x => ({ ...x, deck: { ...x.deck, terms } })
+  return { ...s, terms, mix: { ...s.mix, a: side(s.mix.a), b: side(s.mix.b) } }
+}
+const circleWalk = s => sample(s, () => measureWalk(sceneShape(s), s.terms, 'loop', s.probe, s.probe2, 'circle', s.loopSize))
+
+test('a larger radius never ends a ray earlier', () => {
+  const lines = SHAPE_IDS.filter(id => !['disc', 'sphere'].includes(SHAPES[id].family))
+  for (const { s, name, random } of morphs(300, 5, lines)) {
+    const shape = sceneShape(s), turn = random()
+    const far = circlePoint(shape, s.probe, .7, turn), du = far.u - s.probe.u, dv = far.v - s.probe.v
+    const wide = Math.abs(du) / (shape.u.max - shape.u.min) > Math.abs(dv) / (shape.v.max - shape.v.min)
+    let last = 0
+    for (let size = .02; size < .7; size += .02) {
+      const p = circlePoint(shape, s.probe, size, turn)
+      const along = wide ? (p.u - s.probe.u) / du : dv ? (p.v - s.probe.v) / dv : 0
+      assert.ok(along >= last - 1e-9, name + ' radius ' + size + ' at ' + turn)
+      last = along
+    }
+  }
+  // Codex's two cases: a ring that is nearly a point, and a sheet that folds back just after the start.
+  const ring = { ...morphing('donut', 'horn', .998), probe: { u: 0, v: 180 } }
+  const fold = { ...morphing('sheet', 'sheet', .072, { front: 'Along U', delay: 80, inflate: -80, lift: .01 }), probe: { u: .073, v: .5 } }
+  for (const s of [ring, fold]) for (const size of [.14, .15, .2, .21]) {
+    const length = lineLength(s, s.probe, circlePoint(sceneShape(s), s.probe, size, 0), 65536)
+    assert.ok(Math.abs(length / size - 1) < .001, size + ' has length ' + length)
+  }
+})
+
+test('a ray sees a fold that lies just past the end of a piece', () => {
+  // The three places of a piece can lie on one line although the sheet has turned back between them.
+  for (const [u, size] of [[.089, .05], [.0855, .05], [.073, .2]]) {
+    const s = { ...morphing('sheet', 'sheet', .072, { ease: 'Linear', front: 'Along U', delay: 80, inflate: -80, lift: .01 }), probe: { u, v: .5 } }
+    const length = lineLength(s, s.probe, circlePoint(sceneShape(s), s.probe, size, 0), 16384)
+    assert.ok(Math.abs(length / size - 1) < .003, u + ' has length ' + length)
+  }
+})
+
+test('a full circle has one length and one edge flag, whatever bearing it is drawn from', () => {
+  for (const { s, name, random } of morphs(120, 6)) {
+    const read = arcStart => {
+      const { length, touchesBoundary, short, route } = arcReading({ ...s, arcStart }, true)
+      assert.ok(Number.isFinite(length), name)
+      assert.ok(between(point3(s, route.points[0]), point3(s, route.points.at(-1))) < 1e-12, name)
+      return { length, touchesBoundary, short }
+    }
+    assert.deepEqual(read(1 + Math.floor(random() * 358)), read(0), name)
+  }
+})
+
+test('rays next to each other go round an opened centre together', () => {
+  for (const [source, target, probe, size, rim] of [['disc', 'donut', { u: 0, v: .05 }, .2, .1], ['sphere', 'horn', { u: 232, v: 4 }, .3, .1]]) {
+    const s = { ...morphing(source, target, .01), loopSize: size, probe }, shape = sceneShape(s)
+    // All the way round. No two neighbours part by more than the width of the hole.
+    let last = point3(s, circlePoint(shape, probe, size, 0))
+    for (let i = 1; i <= 3600; i++) {
+      const next = point3(s, circlePoint(shape, probe, size, i / 3600))
+      assert.ok(between(last, next) < rim * size, source + ' at ' + i / 10 + ' ' + between(last, next))
+      last = next
+    }
+  }
+  const s = { ...morphing('disc', 'donut', .01), loopSize: .2, probe: { u: 0, v: .05 } }
+  assert.ok(arcReading({ ...s, arcStart: 179, arcSweep: 2 }).length < .02) // It read 0.2587.
+})
+
+test('one wave has no net turn on a circle that does not go round the surface', () => {
+  // Rays that part at a pinch or a cut leave two samples far apart, with whole turns between them.
+  const quoted = oneWave({ ...morphing('sheet', 'mobius', .25), loopSize: .2 }, 10)
+  assert.ok(Math.abs(circleWalk(quoted).walk.total) < 1e-6) // It read 360.
+  const lines = SHAPE_IDS.filter(id => !['disc', 'sphere'].includes(SHAPES[id].family))
+  let read = 0
+  for (const { s, name, random } of morphs(250, 7, lines)) {
+    if (transition(s.mix).source !== transition(s.mix).target) continue // Two shapes can have two fields.
+    const { walk } = circleWalk(oneWave({ ...s, mix: { ...s.mix, motion: { ...s.mix.motion, match: 'Direct' } } }, 1 + Math.floor(random() * 12)))
+    if (walk.noJoin || walk.throughPit) continue
+    read++
+    assert.ok(Math.abs(walk.total) < 1e-6, name + ' turned ' + walk.total)
+  }
+  assert.ok(read > 20, String(read))
+})
+
+test('a circle on a morph keeps within its work budget', () => {
+  // Counted in looks at the surface, so the machine does not matter. The number is written out here, so
+  // that a larger budget in the code does not raise it.
+  const most = 125000
+  const work = s => {
+    const before = raysLooked(), out = circleWalk(s)
+    assert.ok(out.route.points.every(p => Number.isFinite(p.u) && Number.isFinite(p.v)) && Number.isFinite(out.walk.total))
+    assert.ok(out.steps >= CIRCLE_RAYS_LEAST && out.steps === out.route.points.length - 1)
+    return { looks: raysLooked() - before, out }
+  }
+  for (const n of [1, 99]) for (const { s, name } of morphs(60, 8)) {
+    const { looks } = work(oneWave(s, n))
+    assert.ok(looks <= most, name + ' took ' + looks)
+  }
+  // One walk here took two seconds. Its rays run out, say so, and stop inside the radius.
+  const s = { ...morphing('donut', 'horn', .999, { front: 'Wave', ease: 'Smoother', delay: 85, waves: 12 }), loopSize: .2, probe: { u: 0, v: 177 } }
+  const { looks, out } = work(s), here = point3(s, s.probe)
+  assert.ok(looks <= most, String(looks))
+  assert.equal(out.short, true)
+  assert.equal(arcReading(s, true).short, true)
+  for (const p of out.route.points) assert.ok(between(here, point3(s, p)) <= .2 + 1e-9)
+  assert.equal(circleWalk({ ...morphing('horn', 'sphere', .5), loopSize: .2 }).short, false)
+})
+
+test('a ray finds the narrow band where a front has not quite arrived', () => {
+  const s = { ...morphing('conoid', 'disc', .999, { ease: 'Ease in', front: 'Wave', match: 'Reverse both', delay: 78, spin: 179, twist: -206,
+    lift: -.538, inflate: 12.86, ripple: .1866, waves: 11 }), loopSize: .35275, probe: { u: 278.6575, v: 0 } }
+  const length = rayLength(s, sceneShape(s), .5, 1500)
+  assert.ok(Math.abs(length / s.loopSize - 1) < .01, String(length)) // It read 2.16 times the radius.
 })
 
 test('a circle of no size is its own position', () => {

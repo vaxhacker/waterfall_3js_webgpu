@@ -159,6 +159,7 @@ export class SurveyTools {
         <div class="buttons"><button @click=${() => this.edit({measure:'loop',loop:'circle',loopT:0,showArc:false})}>Draw circle</button>
           <button @click=${() => this.edit({measure:'off',showArc:false})}>Clear path</button></div>` : ''}
       ${r.touchesBoundary ? html`<small role="status">This path reaches a coordinate boundary. Clamping at an edge can shorten it.</small>` : ''}
+      ${r.short ? html`<small role="status">Parts of this circle take too long to follow. They stop short of the radius.</small>` : ''}
       <output>Radius ${fmt(s.loopSize)} · ${fmt(r.radians)} rad<br>
         Surface path ${fmt(r.length)} · Chord ${fmt(r.chord)}<br>
         Flat ${full?'circumference':'arc'} ${fmt(r.flatLength)} · ${full?'area':'signed sector'} ${fmt(r.flatSector)}<br>

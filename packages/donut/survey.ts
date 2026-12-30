@@ -1,6 +1,7 @@
-import { betweenMove, circlePoint, directionOf, measurePath, turnBetween, wrapPosition, type UV } from '@waterfallsim/donut/math'
+import { betweenMove, circlePoint, directionOf, isMorph, measurePath, turnBetween, wrapPosition, type UV } from '@waterfallsim/donut/math'
 import { readPoint, sceneShape, type Scene } from '@waterfallsim/donut/scene'
 
+import { raysFor } from '@waterfallsim/donut/math/ray'
 import { pinLegs, surveyFor } from '@waterfallsim/donut/math/pins'
 import { polygon3, sightLine, angle3, cross, dot, measureCurve, norm, scale, subtract } from '@waterfallsim/sdk/geometry'
 
@@ -35,21 +36,34 @@ export function compassPoint(s: Scene, degrees: number) {
   return circlePoint(sh,s.probe,s.loopSize,degrees/360)
 }
 
+/** On a morph a circle whose rays take too much work gets fewer segments (raysFor). */
 export function arcRoute(s: Scene, full = false, segments = 512) {
   if (!Number.isInteger(segments) || segments < 2 || segments > 65536) throw RangeError('Invalid arc resolution')
   const sweep = full ? 360 : s.arcSweep
   const sh = sceneShape(s)
+  if (isMorph(sh)) segments = raysFor(sh,s.probe,s.loopSize,segments)
   const routeAt = (f:number) => circlePoint(sh,s.probe,s.loopSize,(s.arcStart+f*sweep)/360)
   const pointAt = (f:number) => wrapPosition(sh,routeAt(f))
-  return { routeAt,pointAt,points:Array.from({length:segments+1},(_,i) => routeAt(i/segments)) }
+  if (!full || !isMorph(sh)) return { shape:sh,routeAt,pointAt,points:Array.from({length:segments+1},(_,i) => routeAt(i/segments)) }
+  // A closed circle on a morph is the same circle whatever bearing it is drawn from: always these places,
+  // and the start of the drawing between two of them.
+  const ring = Array.from({length:segments},(_,i) => circlePoint(sh,s.probe,s.loopSize,i/segments))
+  const start = (((s.arcStart%360)+360)%360)*segments/360, on = Number.isInteger(start), next = Math.ceil(start)
+  const round = Array.from({length:segments},(_,i) => ring[(next+i)%segments]!)
+  return { shape:sh,routeAt,pointAt,ring,points:on ? [...round,round[0]!] : [routeAt(0),...round,routeAt(0)] }
 }
 export function arcReading(s: Scene, full = false, segments = 512) {
   const route = arcRoute(s,full,segments)
   const radians = (full?360:s.arcSweep)*Math.PI/180
-  const sh = sceneShape(s)
-  const touchesBoundary = route.points.some(p => (['u','v'] as const).some(k =>
+  const sh = route.shape
+  const points = route.ring ? [...route.ring,route.ring[0]!] : route.points, n = points.length-1
+  const length = isMorph(sh) ? measureCurve(f => {
+    const p = wrapPosition(sh,points[Math.round(f*n)]!)
+    return sh.point(p.u,p.v)
+  },n) : lengthEstimate(s,route.pointAt,segments)
+  const touchesBoundary = points.some(p => (['u','v'] as const).some(k =>
     !sh[k].wraps && (p[k] <= sh[k].min || p[k] >= sh[k].max)))
-  return { ...lengthEstimate(s,route.pointAt,segments), route, radians, touchesBoundary,
+  return { ...length, route, radians, touchesBoundary, short:points.some(p => 'short' in p),
     flatLength:s.loopSize*Math.abs(radians), flatSector:.5*s.loopSize**2*radians,
     first:readPoint(s,route.pointAt(0)),last:readPoint(s,route.pointAt(1)) }
 }

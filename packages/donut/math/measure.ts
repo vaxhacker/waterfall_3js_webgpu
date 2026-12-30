@@ -6,7 +6,7 @@ import { pitsOf, roundFlips, SHAPES, wrapPosition, type ShapeInfo } from '@water
 import { storedPair, type Term } from '@waterfallsim/donut/math/sum';
 import { turnAlong, cyclesAlong, POSITIONS_CEILING } from '@waterfallsim/donut/math/analyse';
 import { POSITIONS_PER_CYCLE } from '@waterfallsim/donut/math/limits';
-import { rayEnd } from '@waterfallsim/donut/math/ray';
+import { rayEnd, raysFor, type RayEnd } from '@waterfallsim/donut/math/ray';
 import { ringCentre, spreadNow, spreadGNow, spreadOffsets, dirOf, shortWay } from '@waterfallsim/donut/math/rings';
 
 export interface UV { u: number; v: number }
@@ -52,6 +52,9 @@ export function turnBetween(a: number, b: number): number {
   return d;
 }
 
+/** The most pieces one walk may cut its long steps into, before it says that the turn cannot be followed. */
+const PIECES_MOST = 8000;
+
 /** The most halvings one walk may take to follow the turn (well under a tenth of a second's work). */
 const HALVINGS_MOST = 20000;
 
@@ -89,7 +92,11 @@ export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
   const tiny = pitTolerance(maxLen);
   // Between two samples, step the short way round a coordinate that wraps: a disc circle's samples go
   // 359° then 1°, and the straight line between them would search the far side of the shape.
-  const at = (A: UV, B: UV, f: number): UV => ({ u: A.u + shortMove(shape.u, A.u, B.u) * f, v: A.v + shortMove(shape.v, A.v, B.v) * f });
+  // On the other morphs a path is not brought back into range, so a long step is as long as it says. The short way
+  // would go round the shape where the path does not.
+  const back = shape.family === 'disc' || shape.family === 'sphere';
+  const move = (c: typeof shape.u, a: number, b: number) => (back || !isMorph(shape) || Math.abs(b - a) <= (c.max - c.min) / 2 ? shortMove(c, a, b) : b - a);
+  const at = (A: UV, B: UV, f: number): UV => ({ u: A.u + move(shape.u, A.u, B.u) * f, v: A.v + move(shape.v, A.v, B.v) * f });
   const lenAt = (a: UV, b: UV, f: number) => lengthOf(pairAt(at(a, b, f)));
   // How much the length can change between two samples (twice the largest change seen): a dip can only
   // reach 0 between samples if it is lower than that, so a constant field is never searched.
@@ -110,10 +117,14 @@ export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
     for (const [a, b] of [[i - 1, i], [i, i + 1]] as const) {
       if (a < 0 || b >= n) continue;
       const A = path[a]!, B = path[b]!;
+      if (A.u === B.u && A.v === B.v) continue; // rays that stopped at one corner
       let lo = 0, hi = 1;
       for (let k = 0; k < 50; k++) {
         const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
-        if (lenAt(A, B, m1) < lenAt(A, B, m2)) hi = m2; else lo = m1;
+        const l1 = lenAt(A, B, m1), l2 = lenAt(A, B, m2);
+        if (l1 < l2) hi = m2; else lo = m1;
+        // By now a pit would be all but reached. A morph's circle can have hundreds of dips that hold none.
+        if (k === 10 && isMorph(shape) && Math.min(l1, l2) > l / 2) break;
       }
       const m = (lo + hi) / 2;
       if (lenAt(A, B, m) < tiny) { addPit((a + m) / last); break; }
@@ -209,14 +220,36 @@ export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
     const r = l === null ? null : stepTurn(A, B, fm, f1, sm, s1, gm, g1, depth + 1);
     return l === null || r === null ? null : l + r;
   };
+  // Two samples far apart can hold whole turns that their directions do not show. The fastest pattern
+  // and the way between them say how many there can be, and the step is cut to match.
+  const cu = shape.cycles?.u ?? cyclesAlong(shape, terms, 'u'), cv = shape.cycles?.v ?? cyclesAlong(shape, terms, 'v');
+  const most = (A: UV, B: UV) => 360 * (cu * Math.abs(move(shape.u, A.u, B.u)) / (shape.u.max - shape.u.min)
+    + cv * Math.abs(move(shape.v, A.v, B.v)) / (shape.v.max - shape.v.min));
+  const between = (A: UV, B: UV, s0: Pair, s1: Pair, g0: number, g1: number, f0 = 0, f1 = 1) => spread !== 'stripes'
+    ? stepTurn(A, B, f0, f1, s0, s1, g0, g1, 0) : turnAlong((f: number) => pairAt(at(A, B, f)), f0, f1, s0, s1);
+  let cut = 0;
+  const longStep = (A: UV, B: UV, s0: Pair, s1: Pair, g0: number, g1: number, turn: number): number | null => {
+    const pieces = Math.ceil(turn / 45);
+    cut += pieces;
+    if (cut > PIECES_MOST) { unresolved = true; return null; }
+    let sum = 0, a = s0, ga = g0;
+    for (let k = 1; k <= pieces; k++) {
+      const q = at(A, B, k / pieces), b = k < pieces ? pairAt(q) : s1, gb = k < pieces && spread !== 'stripes' ? gAt(q) : g1;
+      const part = between(A, B, a, b, ga, gb, (k - 1) / pieces, k / pieces);
+      if (part === null) return null;
+      sum += part;
+      a = b;
+      ga = gb;
+    }
+    return sum;
+  };
   let prevI = -1;
   for (let i = 0; i < n; i++) {
     const d = dirs[i]!;
     if (d !== null && prev !== null) {
       const A = path[prevI]!, B = path[i]!;
-      const step = !follow ? null : spread !== 'stripes'
-        ? stepTurn(A, B, 0, 1, pairs[prevI]!, pairs[i]!, gs[prevI]!, gs[i]!, 0)
-        : turnAlong((f: number) => pairAt(at(A, B, f)), 0, 1, pairs[prevI]!, pairs[i]!);
+      const turn = follow && isMorph(shape) ? most(A, B) : 0, step = !follow ? null
+        : (turn > 180 ? longStep(A, B, pairs[prevI]!, pairs[i]!, gs[prevI]!, gs[i]!, turn) : between(A, B, pairs[prevI]!, pairs[i]!, gs[prevI]!, gs[i]!));
       total += step ?? turnBetween(prev, d);
     }
     if (d !== null) { prev = d; prevI = i; }
@@ -341,20 +374,27 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
  * the conoids, a circle on the floor under them)
  * it is a true circle in the plane, so it can go round the centre; on the sphere it is a true circle on
  * the ball, so it can go round a pole. Elsewhere it is a circle in the coordinates scaled to the surface.
+ * On a morph a circle that takes too much work has fewer than `steps` steps (raysFor).
  */
 export function smallCircle(shape: ShapeInfo, at: UV, size: number, steps = 720): UV[] {
+  const n = isMorph(shape) ? raysFor(shape, at, size, steps) : steps;
   const out: UV[] = [];
-  for (let i = 0; i <= steps; i++) out.push(circlePoint(shape, at, size, i / steps));
+  for (let i = 0; i < n; i++) out.push(circlePoint(shape, at, size, i / n));
+  out.push(isMorph(shape) ? { ...out[0]! } : circlePoint(shape, at, size, 1));
   return out;
 }
 
-/** One point of the small circle, a fraction f (0 … 1) of the way round. */
-export function circlePoint(shape: ShapeInfo, at: UV, size: number, f: number): UV {
+/** Is this one of the shapes on its way to another? */
+export const isMorph = (shape: ShapeInfo): boolean => SHAPES[shape.id].point !== shape.point;
+
+/** One point of the small circle, a fraction f (0 … 1) of the way round. On a morph `short` says that the
+ *  ray's work budget ran out in front of it (RAY_LOOKS). */
+export function circlePoint(shape: ShapeInfo, at: UV, size: number, f: number): RayEnd {
   const t = 2 * Math.PI * f;
   const c = Math.cos(t), s = Math.sin(t);
   // A morph keeps the family of its first shape, but no longer its size or its joins. Its rays are
   // followed over the surface as it is now.
-  return SHAPES[shape.id].point === shape.point ? offsetPoint(shape, at, size, c, s) : rayEnd(shape, at, size, c, s);
+  return isMorph(shape) ? rayEnd(shape, at, size, c, s) : offsetPoint(shape, at, size, c, s);
 }
 
 /** The position `size` away on one of the shapes themselves, c east and s north. */
@@ -515,7 +555,12 @@ export function measurePath(
 /** THE walk every part of the page reads (the Measure panel, the shape's path and marker, the loop
  *  dashboard): one path with walkSteps steps, and the turn along it with the one pit rule. The same
  *  inputs give the same object back, so no two parts can ever show different counts. */
-export interface MeasureWalk { route: MeasurePath; walk: Walk; steps: number }
+export interface MeasureWalk {
+  route: MeasurePath; walk: Walk; steps: number;
+  /** Some rays of a circle on a morph ran out of their work budget (RAY_LOOKS). Those places lie inside the
+   *  radius, and the turn is the one along the path as it is. */
+  short: boolean;
+}
 let lastWalk: { key: unknown[]; out: MeasureWalk } | null = null;
 // the path alone is kept apart: it depends only on where it goes and its steps, so while a run turns
 // the amounts the path (and the marker walking it) stays the very same object
@@ -531,7 +576,7 @@ export function measureWalk(
   const rkey = [shape, kind, probe.u, probe.v, probe2.u, probe2.v, loop, size, steps];
   if (!lastRoute || lastRoute.key.some((k, i) => k !== rkey[i])) lastRoute = { key: rkey, route: measurePath(shape, kind, probe, probe2, loop, size, steps) };
   const route = lastRoute.route;
-  const out = { route, walk: walkTurn(shape, terms, route.points), steps };
+  const out = { route, walk: walkTurn(shape, terms, route.points), steps: route.points.length - 1, short: route.points.some((p) => 'short' in p) };
   lastWalk = { key, out };
   return out;
 }
