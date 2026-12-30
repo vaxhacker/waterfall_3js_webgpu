@@ -40,6 +40,7 @@ import { device as airbrush } from '@waterfallmusic/sdk/devices/airbrush'
 import { device as springbox } from '@waterfallmusic/sdk/devices/springbox'
 import { device as contourbay } from '@waterfallmusic/sdk/devices/contourbay'
 import { device as pillarchord } from '@waterfallmusic/sdk/devices/pillarchord'
+import { device as millwheel } from '@waterfallmusic/sdk/devices/millwheel'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -98,6 +99,7 @@ const installed: Device[] = [
   springbox,
   contourbay,
   pillarchord,
+  millwheel,
   glassfin,
   rainweir,
   mossgrid,

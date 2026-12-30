@@ -67,6 +67,7 @@ export const deviceChecks = {
   springbox: () => import('./springbox.mjs'),
   contourbay: () => import('./contourbay.mjs'),
   pillarchord: () => import('./pillarchord.mjs'),
+  millwheel: () => import('./millwheel.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
