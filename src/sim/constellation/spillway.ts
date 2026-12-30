@@ -80,7 +80,7 @@ export function gateShape(p: Patch, lane: Lane, i: number) {
 }
 
 export function timing(p: Patch, seconds: number) {
-  const delay = Math.min(4, p.delayMode ? p.delayMs! / 1000 : seconds * divisions[p.division!]![1])
+  const delay = Math.min(6, p.delayMode ? p.delayMs! / 1000 : seconds * divisions[p.division!]![1])
   const width = p.spanMode ? p.windowMs! / 1000 : delay * spans[p.span!]![1]
   return { delay, width: Math.max(.005, Math.min(2, width)) }
 }
@@ -113,7 +113,7 @@ type Cue = ReturnType<typeof spillwayCue>
  * The snapshot stores the current segment as it plays. It can loop indefinitely even after the
  * delay ring has wrapped. A reverse reader must wait until its last input sample actually exists. */
 export function spillwayKernel(rate: number) {
-  const capacity = Math.ceil(rate * 6) + 2
+  const capacity = Math.ceil(rate * 8) + 2
   const tape = new Float32Array(capacity * 2)
   const held = new Float32Array(2 * Math.ceil(2 * rate))
   const last = [0, 0], seam = [0, 0], high = [0, 0], low = [0, 0]

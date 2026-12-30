@@ -96,7 +96,7 @@ function screen({ patch: p, tick }: Face) {
 function selector(state: Face, key: string, label: string, labels: string[], min = 0) {
   return html`<select style=${select} aria-label=${label}
     @change=${(event: Event) => state.change({ [key]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-    ${labels.map((text, i) => html`<option value=${i + min} ?selected=${i + min === state.patch[key]}>${text}</option>`)}
+    ${labels.map((text, i) => html`<option value=${i + min} .selected=${i + min === state.patch[key]}>${text}</option>`)}
   </select>`
 }
 
@@ -256,7 +256,7 @@ function marquee(state: Face, lane: Lane) {
     <div style="display:grid;grid-template-columns:1fr minmax(0,94px) minmax(0,76px);gap:4px;align-items:center;margin-bottom:5px">
       <strong style="color:${color(lane)};${plate};padding-left:2px;font-size:13px">${lane}</strong>
       <select style=${select} @change=${resize} aria-label=${lane + ' length'}>
-        ${steps.map(i => html`<option value=${i + 1} ?selected=${count === i + 1}>${i + 1} ${i ? 'steps' : 'step'}</option>`)}
+        ${steps.map(i => html`<option value=${i + 1} .selected=${count === i + 1}>${i + 1} ${i ? 'steps' : 'step'}</option>`)}
       </select>
       ${selector(state, lane + 'Time', lane + ' step division', divisions.map(d => d[0]))}
     </div>
