@@ -17,7 +17,7 @@ the individual part share one implementation. For example, importing
 
 | Main entry | Also available individually |
 | --- | --- |
-| `controls` | `controls/range`, `controls/select`, `controls/toggle`, `controls/duration` |
+| `controls` | `controls/range`, `controls/select`, `controls/toggle`, `controls/color`, `controls/duration` |
 | `input` | `input/gamepads`, `input/focus`, `input/names` |
 | `history` | `history/tree` |
 | `parameters` | `parameters/dials` |
@@ -233,6 +233,19 @@ The middle point is the vertex. An arm shorter than 1e−12 gives a null angle.
 an even resolution from 2 through 65,536. It reports `chord`, `length`, `segments`
 and `change` from halving the resolution. This last quantity is a convergence check.
 Also exported are the XYZ tuple and distance, norm, dot, cross, scale and subtract.
+
+`sightLine(a,b)` returns the 3D chord, midpoint, horizontal run, rise, grade in
+percent and angles in degrees. `threePointArc(a,b,c)` reports the angle at b,
+triangle area and perimeter. Its `circle` includes the arc from a through b to c
+in radians. The circle is null if the points repeat or are nearly collinear.
+`polygon3(vertices)` sums the signed projected area vector and the unsigned
+areas of a triangle fan from the first point.
+
+`colorPicker({label,value,colors}, change)` from `@waterfallsim/sdk/controls`
+combines a named palette and a native custom color input. Supply an object
+mapping names to six-digit RGB hex strings, including the leading #. The
+callback receives the chosen hex string. Style the group with `.color-picker`,
+`.swatch` and `.custom-color`.
 
 ## Manage named presets
 

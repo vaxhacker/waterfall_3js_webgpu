@@ -71,6 +71,10 @@
       "types": "./types/controls.d.ts",
       "import": "./controls.js"
     },
+    "./controls/color": {
+      "types": "./types/controls/color.d.ts",
+      "import": "./controls/color.js"
+    },
     "./controls/duration": {
       "types": "./types/controls/duration.d.ts",
       "import": "./controls/duration.js"

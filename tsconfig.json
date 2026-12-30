@@ -57,6 +57,9 @@
       "@waterfallsim/sdk/controls": [
         "./packages/sdk/controls.ts"
       ],
+      "@waterfallsim/sdk/controls/color": [
+        "./src/ui/color-picker.ts"
+      ],
       "@waterfallsim/sdk/controls/duration": [
         "./src/ui/duration-input.ts"
       ],
