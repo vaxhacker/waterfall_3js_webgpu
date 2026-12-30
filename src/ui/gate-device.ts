@@ -81,7 +81,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
               @click=${() => this.pick('audioGateExpand', i)}>${name}</button>`)}
             ${this.routing(k.audioGateExpand, 'Expansion')}
           </div>
-          <span>${expanding ? 'Downward expansion · ' + s[k.audioGateRatio].toFixed(1) + '∶1' : 'Hard gate · Ratio and Knee apply in Expand'}</span>
+          <span>${expanding ? 'Downward expansion · ' + s[k.audioGateRatio].toFixed(1) + '∶1' : 'Hard gate · Ratio and knee inactive'}</span>
           <span class="key">Key · ${key} · ${bottom ? Math.round(bottom) : 'DC'} – ${top ? Math.round(top) + ' Hz' : 'Full'}</span>
           ${top && top <= bottom ? html`<strong role="status">Detector cuts overlap</strong>` : nothing}
         </div>
