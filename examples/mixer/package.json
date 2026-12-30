@@ -79,7 +79,8 @@
 		"./devices/stitchpool": "./waterfallmusic/devices/stitchpool.ts",
 		"./devices/driftwood": "./waterfallmusic/devices/driftwood.ts",
 		"./devices/baylight": "./waterfallmusic/devices/baylight.ts",
-		"./devices/irisdrop": "./waterfallmusic/devices/irisdrop.ts"
+		"./devices/irisdrop": "./waterfallmusic/devices/irisdrop.ts",
+		"./devices/plumbline": "./waterfallmusic/devices/plumbline.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -173,7 +174,8 @@
 		"waterfallmusic/devices/stitchpool.ts",
 		"waterfallmusic/devices/driftwood.ts",
 		"waterfallmusic/devices/baylight.ts",
-		"waterfallmusic/devices/irisdrop.ts"
+		"waterfallmusic/devices/irisdrop.ts",
+		"waterfallmusic/devices/plumbline.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
