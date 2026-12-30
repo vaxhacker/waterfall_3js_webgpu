@@ -47,7 +47,8 @@
 		"./generators/lockstep": "./waterfallmusic/generators/lockstep.ts",
 		"./generators/pebblegrid": "./waterfallmusic/generators/pebblegrid.ts",
 		"./generators/negspace": "./waterfallmusic/generators/negspace.ts",
-		"./generators/braided": "./waterfallmusic/generators/braided.ts"
+		"./generators/braided": "./waterfallmusic/generators/braided.ts",
+		"./generators/fishladder": "./waterfallmusic/generators/fishladder.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -104,7 +105,8 @@
 		"waterfallmusic/generators/lockstep.ts",
 		"waterfallmusic/generators/pebblegrid.ts",
 		"waterfallmusic/generators/negspace.ts",
-		"waterfallmusic/generators/braided.ts"
+		"waterfallmusic/generators/braided.ts",
+		"waterfallmusic/generators/fishladder.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
