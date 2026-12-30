@@ -76,7 +76,8 @@
 		"./devices/talus": "./waterfallmusic/devices/talus.ts",
 		"./devices/inkreef": "./waterfallmusic/devices/inkreef.ts",
 		"./devices/crossferry": "./waterfallmusic/devices/crossferry.ts",
-		"./devices/stitchpool": "./waterfallmusic/devices/stitchpool.ts"
+		"./devices/stitchpool": "./waterfallmusic/devices/stitchpool.ts",
+		"./devices/driftwood": "./waterfallmusic/devices/driftwood.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -167,7 +168,8 @@
 		"waterfallmusic/devices/talus.ts",
 		"waterfallmusic/devices/inkreef.ts",
 		"waterfallmusic/devices/crossferry.ts",
-		"waterfallmusic/devices/stitchpool.ts"
+		"waterfallmusic/devices/stitchpool.ts",
+		"waterfallmusic/devices/driftwood.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
