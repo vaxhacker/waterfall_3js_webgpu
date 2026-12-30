@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Examples · WaterfallSim SDK</title>
-  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a music visualizer, a map editor and seven small apps built with the WaterfallSim SDK.">
+  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a music visualizer, a map editor, a surface simulator and seven small apps built with the WaterfallSim SDK.">
   <link rel="icon" href="../icon.svg">
   <style>
     * { box-sizing:border-box }
@@ -29,6 +29,11 @@
     .demos .title { font-size:18px }
     section a:is(:hover,:focus-visible) { background:#193034; border-color:#65b5aa }
     section a:is(:hover,:focus-visible) .title::after { transform:translateX(4px) }
+    @media (min-width:901px) {
+      .apps a:last-child:nth-child(odd) { grid-column:1/-1; display:grid; grid-template-columns:40% 1fr; align-content:center; column-gap:28px; padding:12px 24px }
+      .apps a:last-child:nth-child(odd) .cover { grid-row:span 2 }
+      .apps a:last-child:nth-child(odd) .title { align-self:end }
+    }
     @media (max-width:900px) {
       .apps { grid-template-columns:1fr }
       .apps a { padding:18px; display:grid; grid-template-columns:minmax(112px,30%) 1fr; align-content:center; gap:0 16px }
@@ -87,6 +92,20 @@
           <circle cx="220" cy="43" r="6"/><circle cx="263" cy="67" r="6"/>
         </g>
       </g>
+      <linearGradient id="donut-colors" x2="0.25" y2="1">
+        <stop stop-color="#ffd58b"/><stop offset=".48" stop-color="#f69092"/><stop offset="1" stop-color="#9966c5"/>
+      </linearGradient>
+      <g id="donut" fill="none" transform="rotate(-12 150 58)">
+        <ellipse cx="150" cy="58" rx="83" ry="27" stroke="url(#donut-colors)" stroke-width="35"/>
+        <g stroke="#582d53" stroke-opacity=".55">
+          <ellipse cx="150" cy="58" rx="100" ry="39"/><ellipse cx="150" cy="58" rx="73" ry="15"/>
+          <path d="M50 58Q65 33 85 58M215 58Q235 33 250 58M150 13v35m0 20v35M88 24l16 21m108-21-16 21M89 94l15-25m107 25-15-25"/>
+        </g>
+        <path d="M67 58A83 27 0 0 0 233 58" stroke="#caffeb" stroke-width="2.5" stroke-dasharray="5 3"/>
+        <g stroke="#142e34" stroke-width="2">
+          <circle cx="67" cy="58" r="6" fill="#78f2d5"/><circle cx="150" cy="85" r="6" fill="#ffd58b"/><circle cx="233" cy="58" r="6" fill="#78f2d5"/>
+        </g>
+      </g>
     </defs>
   </svg>
   <main>
@@ -95,9 +114,11 @@
     <section class="apps" aria-label="Applications"><a href="./calculatorsimulator/"><svg class="cover" viewBox="0 0 300 116" aria-hidden="true"><use href="#graph"/></svg><span class="title">CalculatorSimulator</span><span class="detail">Plot a curve, trace a point and find the maximum.</span></a>
 <a href="./waterfallmusic/"><svg class="cover" viewBox="0 0 300 116" aria-hidden="true"><use href="#music"/></svg><span class="title">WaterfallMusic</span><span class="detail">Sequence a pattern and mix instruments on a MIDI workstation.</span></a>
 <a href="./phosphor/"><svg class="cover" viewBox="0 0 300 116" aria-hidden="true"><use href="#phosphor"/></svg><span class="title">Phosphor</span><span class="detail">Play a track and sculpt the light with music and video.</span></a>
-<a href="./mapsimulator/"><svg class="cover" viewBox="0 0 300 116" aria-hidden="true"><use href="#map"/></svg><span class="title">MapSimulator</span><span class="detail">Explore the atlas, design a unit and chart its course.</span></a></section>
+<a href="./mapsimulator/"><svg class="cover" viewBox="0 0 300 116" aria-hidden="true"><use href="#map"/></svg><span class="title">MapSimulator</span><span class="detail">Explore the atlas, design a unit and chart its course.</span></a>
+<a href="./donut/"><svg class="cover" viewBox="0 0 300 116" aria-hidden="true"><use href="#donut"/></svg><span class="title">Donut Simulator</span><span class="detail">Morph a torus into a sphere and measure the arc between pins.</span></a></section>
     <h2 id="small">Smaller examples</h2>
-    <section class="demos" aria-labelledby="small"><a href="./waterfall/"><span class="title">Waterfall viewer</span><span class="detail">Browse scenes, step through the flow and save a still.</span></a>
+    <section class="demos" aria-labelledby="small"><a href="./cala/"><span class="title">Cala</span><span class="detail">An offline ceramic pattern studio and a TypeScript kit for building your own</span></a>
+<a href="./waterfall/"><span class="title">Waterfall viewer</span><span class="detail">Browse scenes, step through the flow and save a still.</span></a>
 <a href="./video/"><span class="title">Signal desk</span><span class="detail">Try video effects and freeze a frame.</span></a>
 <a href="./duet/"><span class="title">Duet</span><span class="detail">Edit two tracks with a mixer, EQ and history windows.</span></a>
 <a href="./mixer/"><span class="title">Duet compact</span><span class="detail">Load two clips, pan them and export a stereo WAV.</span></a>
