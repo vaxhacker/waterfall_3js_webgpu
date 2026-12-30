@@ -25,6 +25,9 @@ function score(length,tempo=120) {
   }))
   return {notes,controls:[{at:0,cc:1,value:63}],length,tempo,channel:4}
 }
+function timedBytes(events){
+  return events.map(({seconds,bytes})=>[Math.round(seconds*1e9),...bytes])
+}
 function probeEvents(d,patch,length){
   const input=score(length),copy=structuredClone(input)
   const val=d.process?.(patch,input)??{notes:input.notes}
@@ -44,7 +47,24 @@ function probeEvents(d,patch,length){
   s.editChain(4,{add:d.id})
   s.editChain(4,{configure:d.id,patch})
   const wire=s.messages()
+  const changed=JSON.stringify(timedBytes(wire))!==JSON.stringify(timedBytes(dry))
+  if(d.kind==='monitor')assert.equal(changed,false)
   const sounding=new Set()
+  const automated=wire.filter(e=>e.automation)
+  for(const m of automated) {
+    assert.ok([11,13,14].includes(m.bytes[0]>>4))
+    assert.equal(m.bytes[0]&15,3)
+    assert.ok(m.bytes.slice(1).every(n=>Number.isInteger(n)&&n>=0&&n<=127))
+    if(m.bytes[0]>>4===11)assert.ok(m.bytes[1]<120)
+  }
+  const audible=s.score(4).notes
+  const attacks=wire.filter(e=>e.bytes[0]===0x93)
+  assert.equal(audible.length,attacks.length)
+  for(const [index,h] of audible.entries()) {
+    const on=attacks[index]
+    assert.deepEqual(on.bytes.slice(1),[h.note,h.velocity])
+    assert.ok(Math.abs(on.seconds-h.at*15/137)<1e-8)
+  }
   for(const e of wire){
     assert.ok(e.seconds>=0&&e.seconds<=s.seconds+1e-8)
     if(e.voice===undefined)continue
@@ -59,7 +79,7 @@ function probeEvents(d,patch,length){
   assert.deepEqual(next.messages(),wire)
   next.editChain(4,{bypass:d.id,off:true})
   assert.deepEqual(next.messages(),dry)
-  return {length,hits:output.notes.length,controls:output.controls.length,first:output.notes[0]?.at,last:output.notes.at(-1)?.at,velocity:Math.max(0,...output.notes.map(h=>h.velocity)),changed:JSON.stringify(wire)!==JSON.stringify(dry)}
+  return {length,wireNotes:attacks.length,automation:automated.length,pressure:automated.filter(e=>e.bytes[0]>>4===13).length,bend:automated.filter(e=>e.bytes[0]>>4===14).length,hits:output.notes.length,controls:output.controls.length,first:output.notes[0]?.at,last:output.notes.at(-1)?.at,velocity:Math.max(0,...output.notes.map(h=>h.velocity)),changed}
 }
 function probeAudio(d,patch,probe,rate){
   const input=source({rate,seed,probe,field:'stereo',seconds:1.27,active:.91})
@@ -71,17 +91,26 @@ function probeAudio(d,patch,probe,rate){
   const voice=d.kind!=='effect'
   const left=voice?new Float32Array(frames):input.l.slice()
   const right=voice?new Float32Array(frames):input.r.slice()
-  d.render(patch,{...play,left,right,rate,root:440,sources:rest?[]:[slot(1),slot(2),slot(3),slot(4)]})
+  d.render(patch,{...play,scheduled:true,left,right,rate,root:440,sources:rest?[]:[slot(1),slot(2),slot(3),slot(4)]})
+  // An instrument scheduled after a rejecting note filter must not
+  // regenerate a private pattern. Keep the sample pool populated.
+  if(voice&&!rest&&probe==='impulse'&&!d.continuous?.(patch)){
+    const a=new Float32Array(frames),b=new Float32Array(frames)
+    d.render(patch,{...play,notes:[],scheduled:true,left:a,right:b,rate,root:440,sources:[slot(1),slot(2),slot(3)]})
+    assert.ok(a.every(x=>x===0)&&b.every(x=>x===0),'downstream filter leaked sound')
+  }
   const row=measure(input,{l:left,r:right,stop:input.stop},rate)
-  validate(row,probe)
-  return {probe,rate,...Object.fromEntries(columns.map((k,i)=>[k,row[i]]))}
+  const continuous=rest&&d.kind==='instrument'&&d.continuous?.(patch)
+  validate(row,continuous?'sustained':probe)
+  return {probe,rate,continuous,...Object.fromEntries(columns.map((k,i)=>[k,row[i]]))}
 }
 for(const d of deviceBank.values()){
   if(only&&only!==d.id)continue
-  const report={id:d.id,title:d.title,seed,kind:d.kind,controls:d.dials.length,errors:[],programs:[]}
+  const report={id:d.id,title:d.title,help:d.help,parameters:d.dials.map(f=>f.label),seed,kind:d.kind,controls:d.dials.length,errors:[],programs:[]}
   try{
     assert.ok(d.presets.length>=3)
     assert.equal(new Set(d.dials.map(f=>f.key)).size,d.dials.length)
+    for(const f of d.dials)if(f.choices&&f.min<f.max)assert.throws(()=>patchFor(d,{[f.key]:f.min+.5}),RangeError)
     for(const program of [{name:'Initial',patch:defaultsFor(d)},...d.presets]){
       const patch=patchFor(d,program.patch)
       const result={name:program.name,events:[],responses:[]}

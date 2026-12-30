@@ -201,9 +201,11 @@ export class MidiChannelMixer extends SequencePanel {
         const d = deviceBank.get(id)
         return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'MIDI' }
       })
-    const tick = this.transport
-      ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
-      : 0
+    const now = () =>
+      this.transport?.playing
+        ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
+        : -1
+    const tick = Math.max(0, now())
     const project = this.transport?.project
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
       <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span></h2>
@@ -239,7 +241,7 @@ export class MidiChannelMixer extends SequencePanel {
           <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
           <div class="face" ?data-off=${off}>
           ${toggleButton({ text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off }, () => this.sequence.editChain(n, { bypass: id, off: !off }))}
-          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin)) : spec.fields.map(field => this.control(n, chain, field))}
+          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now) : spec.fields.map(field => this.control(n, chain, field))}
           </div>
         </rack-device>`
               },

@@ -492,3 +492,34 @@ test('a release and the next downbeat share a window across 924 tempo, length, s
     }
   }
 })
+
+test('MIDI queue repeats timed CC changes and recenters expression after seek and stop',()=>{
+  const score=new StepSequence()
+  score.clock(120,2)
+  const first=score.messages.bind(score)
+  score.messages=()=>[
+    ...first(),
+    {seconds:.025,automation:true,bytes:[0xb0,74,35]},
+    {seconds:.08,automation:true,bytes:[0xb0,74,73]},
+    {seconds:.09,automation:true,bytes:[0xe0,20,83]},
+    {seconds:.1,automation:true,bytes:[0xd0,98]},
+  ]
+  const port=midiPort()
+  const queue=new MidiQueue(port,score,{origin:0,start:0,end:1},new Set([1]))
+  for(let ms=0;ms<400;ms+=20) {
+    port.advance(ms)
+    queue.schedule(ms/1000,ms)
+  }
+  const changes=port.sent.filter(e=>e.bytes[1]===74)
+  assert.deepEqual(changes.map(e=>[Math.round(e.at),e.bytes[2]]),[[25,35],[80,73],[275,35],[330,73]])
+  queue.stop(400)
+  assert.deepEqual(port.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
+  assert.equal(port.queued.length,0)
+  const chase=midiPort()
+  const next=new MidiQueue(chase,score,{origin:0,start:.15,end:1},new Set([1]))
+  next.schedule(.15,0)
+  assert.deepEqual(chase.sent.filter(e=>e.bytes[1]===74).map(e=>e.bytes[2]),[73])
+  next.disarm(1,0)
+  assert.deepEqual(chase.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
+  next.stop(0)
+})

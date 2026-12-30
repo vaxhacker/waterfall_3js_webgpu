@@ -14,7 +14,13 @@ export function patchFor(d: Device, values: Patch): Patch {
   const full = defaultsFor(d)
   for (const [key, value] of Object.entries(values)) {
     const field = d.dials.find(f => f.key === key)
-    if (!field || !Number.isFinite(value) || value < field.min || value > field.max)
+    if (
+      !field ||
+      !Number.isFinite(value) ||
+      ((field.choices || field.step === 1) && !Number.isInteger(value)) ||
+      value < field.min ||
+      value > field.max
+    )
       throw RangeError(d.title + ' · ' + key)
     full[key] = value
   }

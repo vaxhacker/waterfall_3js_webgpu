@@ -1,4 +1,5 @@
 import { css, html } from 'lit'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackInstruments } from '@waterfallmusic/sdk/gates'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
@@ -9,9 +10,15 @@ const buses = ['Instrument', ...mixerBuses.map((b, i) => number(i + 1) + ' · ' 
 const names = ['Instrument', ...mixerBuses.map(b => b.name)]
 const nativeGates = mixerBuses.filter(b => b.id !== 'Wf33')
 const gates = [...rackInstruments, ...nativeGates]
+const instruments = [...deviceBank.values()].filter(d => d.kind === 'instrument')
 
 export function listeners(project: MusicProject, n: number) {
+  const chain = project.sequence.chain(n)
   return [
+    ...chain.order.flatMap(id => {
+      const d = deviceBank.get(id)
+      return d?.kind === 'instrument' && !chain.bypassed.includes(id) ? [d.title] : []
+    }),
     ...(project.receiver.channel === n ? ['WF-33'] : []),
     ...(project.sampler.routing.channel === n ? ['Sampler'] : []),
     ...gates.filter(b => project.channel(b.id) === n).map(b => b.name + ' gate'),
@@ -26,6 +33,7 @@ export function audioLabel(project: MusicProject, n: number) {
 // neighbours or changes the track sends, audio mix or external port grants.
 export function channelRouting(project: MusicProject, n: number, label = 'MIDI channel ' + n) {
   const attached = listeners(project, n)
+  const chain = project.sequence.chain(n)
   const summary = attached.length > 1 ? attached[0] + ' +' + (attached.length - 1) : (attached[0] ?? 'None')
   const input = (id: string, title: string, channel: number, gate = false) =>
     html`<option value=${id} ?disabled=${channel === n && !gate}>
@@ -39,7 +47,14 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
       select.value = ''
       if (id === 'Sampler') project.sampler.route({ channel: n })
       else if (id === 'Wf33') project.receive('Wf33', n)
-      else {
+      else if (id.startsWith('device:')) {
+        const key = id.slice(7)
+        if (deviceBank.get(key)?.kind !== 'instrument') return
+        project.sequence.editChain(
+          n,
+          chain.order.includes(key) ? { bypass: key, off: !chain.bypassed.includes(key) } : { add: key },
+        )
+      } else {
         const gate = gates.find(b => b.id === id)
         if (gate) project.receive(gate.id, project.channel(gate.id) === n ? 0 : n)
       }
@@ -48,6 +63,14 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
       <optgroup label="Instruments">
         ${input('Wf33', 'WF-33', project.receiver.channel)}
         ${input('Sampler', 'Sampler', project.sampler.routing.channel)}
+        ${instruments.map(d => {
+          const action = !chain.order.includes(d.id)
+            ? ''
+            : chain.bypassed.includes(d.id)
+              ? 'Enable '
+              : 'Bypass '
+          return html`<option value=${'device:' + d.id}>${action + d.title}</option>`
+        })}
       </optgroup>
       <optgroup label="Instrument gates">
         ${rackInstruments.map(b => input(b.id, b.name, project.channel(b.id), true))}

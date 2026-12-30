@@ -599,3 +599,10 @@ rack-device {
     letter-spacing: 0;
   }
 }
+.unit summary {
+  padding: 12px 4px;
+  margin-top: 6px;
+  cursor: pointer;
+  color: var(--light);
+  font: 600 13px system-ui;
+}

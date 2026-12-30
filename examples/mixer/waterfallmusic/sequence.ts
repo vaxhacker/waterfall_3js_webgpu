@@ -45,7 +45,52 @@ export interface MidiEvent {
   bytes: [number, number] | [number, number, number]
   /** Match the release to the right voice even when two tracks hit the same key. */
   voice?: number
+  /** Repeat timed controller events on every lap, unlike channel setup. */
+  automation?: boolean
 }
+/** MIDI 1 channel expression follows the latest attacking note. When it
+ * ends, resume the previous held note and release to neutral at rest.
+ * The pitch wheel assumes the common two-semitone receiver range. */
+function expression(notes: readonly Hit[], channel: number, tick: number, events: MidiEvent[]) {
+  const seven = (v: number) => Math.max(0, Math.min(127, Math.round(v)))
+  for (const axis of ['bend', 'pressure', 'timbre'] as const) {
+    const touched = notes.filter(h => h[axis] !== undefined || h.curves?.[axis]?.length)
+    if (!touched.length) continue
+    const times = new Set<number>()
+    // Bound dense chords and do not emit duplicate controller values.
+    const budget = Math.max(1, Math.floor(512 / touched.length))
+    for (const h of touched) {
+      times.add(h.at + h.length)
+      const count = Math.min(
+        h.curves?.[axis]?.length || 1,
+        budget,
+        Math.max(1, Math.ceil(h.length * tick * 100)),
+      )
+      for (let i = 0; i < count; i++) times.add(h.at + (h.length * i) / count)
+    }
+    let previous: number | undefined
+    for (const at of [...times].sort((a, b) => a - b)) {
+      const hit = touched.findLast(h => h.at <= at && at < h.at + h.length)
+      const curve = hit?.curves?.[axis]
+      const v =
+        hit && curve?.length
+          ? curve[Math.min(curve.length - 1, Math.floor((curve.length * (at - hit.at)) / hit.length))]!
+          : (hit?.[axis] ?? (axis === 'timbre' ? 64 : 0))
+      if (!Number.isFinite(v)) continue
+      const value = axis === 'bend' ? Math.max(0, Math.min(16383, Math.round(8192 + 4096 * v))) : seven(v)
+      if (value === previous) continue
+      previous = value
+      const bytes: MidiEvent['bytes'] =
+        axis === 'bend'
+          ? [0xe0 | channel, value & 127, value >> 7]
+          : axis === 'pressure'
+            ? [0xd0 | channel, value]
+            : [0xb0 | channel, 74, value]
+      events.push({ seconds: at * tick, automation: true, bytes })
+    }
+  }
+}
+
 export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
@@ -389,7 +434,9 @@ export class StepSequence extends EventTarget {
             },
           )
         })
-        for (const c of result.controls) events.push({ seconds: c.at * tick, bytes: [status, c.cc, c.value] })
+        expression(result.notes, channel, tick, events)
+        for (const c of result.controls)
+          events.push({ seconds: c.at * tick, automation: true, bytes: [status, c.cc, c.value] })
       }
     }
     const rank = (e: MidiEvent) => (e.voice === undefined ? 0 : e.bytes[0] >> 4 === 8 ? 1 : 2)
