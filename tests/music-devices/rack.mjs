@@ -22,3 +22,8 @@ export function checkRack(StepSequence) {
   assert.deepEqual(pitches(4), [60, 61])
   assert.deepEqual(score.messages().filter(e => e.bytes[0] === 0x83).map(e => e.bytes[1]), [61, 60])
 }
+
+// Each installed device supplies a focused run with its own assertions.
+export const deviceChecks = {
+  glassfin: () => import('./glassfin.mjs'),
+}

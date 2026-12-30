@@ -2,7 +2,7 @@
 // a MIDI port or any recordings. Use --only ID to replay a single unit.
 // Pass --focused to run its device-specific interaction and boundary checks too.
 import assert from 'node:assert/strict'
-import {checkRack} from '../music-devices/rack.mjs'
+import {checkRack,deviceChecks} from '../music-devices/rack.mjs'
 import { mkdir,writeFile } from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {parseArgs} from 'node:util'
@@ -109,7 +109,7 @@ function probeAudio(d,patch,probe,rate){
 }
 for(const d of deviceBank.values()){
   if(only&&only!==d.id)continue
-  if(focused)await import(`../music-devices/${d.id}.mjs`)
+  if(focused)await deviceChecks[d.id]()
   const report={id:d.id,title:d.title,help:d.help,parameters:d.dials.map(f=>f.label),seed,kind:d.kind,controls:d.dials.length,errors:[],programs:[]}
   try{
     assert.ok(d.presets.length>=3)
