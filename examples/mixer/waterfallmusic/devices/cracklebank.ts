@@ -281,6 +281,8 @@ function strike(
 }
 
 function loop(index: number): Source {
+  if (!Number.isInteger(index) || index < 0 || index >= 128)
+    throw new RangeError('Unknown Crackle Bank source')
   const ready = cache.get(index)
   if (ready) {
     cache.delete(index)
