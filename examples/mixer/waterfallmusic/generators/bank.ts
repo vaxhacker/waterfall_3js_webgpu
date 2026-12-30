@@ -9,6 +9,7 @@ import { generator as springheads } from '@waterfallmusic/sdk/generators/springh
 import { generator as onedrop } from '@waterfallmusic/sdk/generators/onedrop'
 import { generator as patchcreek } from '@waterfallmusic/sdk/generators/patchcreek'
 import { generator as lockstep } from '@waterfallmusic/sdk/generators/lockstep'
+import { generator as pebblegrid } from '@waterfallmusic/sdk/generators/pebblegrid'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {
@@ -23,6 +24,7 @@ export const generators: Record<string, Generator> = {
   onedrop,
   patchcreek,
   lockstep,
+  pebblegrid,
 }
 
 export type GeneratorId = string
