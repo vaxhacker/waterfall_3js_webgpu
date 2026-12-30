@@ -247,7 +247,10 @@ button:enabled:hover { border-color: var(--aqua); }
 .audio-routing button[aria-pressed=true] { background: #ffc781; color: #14191b; }
 .audio-routing button:first-child[aria-pressed=true] { background: #7adbf6; }
 .audio-routing button:nth-child(4)[aria-pressed=true] { background: #ff9989; }
-.audio-routing :is(select,button):is(:hover,:focus-visible) { border-color: #91ebd7; }
+.audio-routing :is(select,button):hover { border-color: #91ebd7; }
+/* A pressed key keeps its color, so its focus shows in the text. */
+.audio-routing :is(select,button):focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+.audio-routing :is(select,button:not([aria-pressed=true])):focus-visible { background: #35564e; }
 .audio-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .audio-actions:has(button) { margin-bottom: 8px; }
 /* User-defined names can be 32 characters without spaces. */
