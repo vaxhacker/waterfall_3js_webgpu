@@ -3,6 +3,7 @@ import { face as glasslake } from '@waterfallsim/studio/ui/constellation/glassla
 import { face as floodbell } from '@waterfallsim/studio/ui/constellation/floodbell'
 import { face as eightings } from '@waterfallsim/studio/ui/constellation/eightings'
 import { face as foldwater } from '@waterfallsim/studio/ui/constellation/foldwater'
+import { face as beaconrock } from '@waterfallsim/studio/ui/constellation/beaconrock'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
@@ -11,4 +12,5 @@ export const faces: Record<string, Draw> = {
   floodbell,
   eightings,
   foldwater,
+  beaconrock,
 }

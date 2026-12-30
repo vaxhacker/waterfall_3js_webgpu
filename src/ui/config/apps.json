@@ -1362,5 +1362,16 @@
     ],
     "use": "Bend and fold a sine wave while watching its shape change.",
     "lore": "Saltwater candy stretches under the boardwalk."
+  },
+  "beaconrock": {
+    "words": "waterfall instrument play prime numbers morse code through percussion voices",
+    "glyph": "M2 4l8 4M2 12l8-4M14 8l8-4M14 8l8 4M9 21l2-15h2l2 15M6 21h12",
+    "tags": [
+      "audio",
+      "instrument",
+      "beaconrock"
+    ],
+    "use": "Play prime numbers or Morse code through two percussion voices.",
+    "lore": "A brass key taps a signal through the fog."
   }
 }

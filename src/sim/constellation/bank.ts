@@ -3,6 +3,7 @@ import { device as glasslake } from '@waterfallsim/studio/scene/constellation/gl
 import { device as floodbell } from '@waterfallsim/studio/scene/constellation/floodbell'
 import { device as eightings } from '@waterfallsim/studio/scene/constellation/eightings'
 import { device as foldwater } from '@waterfallsim/studio/scene/constellation/foldwater'
+import { device as beaconrock } from '@waterfallsim/studio/scene/constellation/beaconrock'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -11,6 +12,7 @@ export const devices: Record<string, Module> = {
   floodbell,
   eightings,
   foldwater,
+  beaconrock,
 }
 
 export type Id = string

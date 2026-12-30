@@ -32,6 +32,11 @@ export const soundApps = [
     active: s => s.constellation?.foldwater?.on ? 'Foldwater Taffy' : '',
   }),
   defineApp({
+    id: 'beaconrock', group: 'Sound', element: 'beaconrock-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.beaconrock?.on ? 'Beacon Rock Radio' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

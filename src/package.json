@@ -2532,11 +2532,13 @@
     "./scene/constellation/floodbell": "./sim/constellation/floodbell.ts",
     "./scene/constellation/eightings": "./sim/constellation/eightings.ts",
     "./scene/constellation/foldwater": "./sim/constellation/foldwater.ts",
+    "./scene/constellation/beaconrock": "./sim/constellation/beaconrock.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
     "./ui/constellation/eightings": "./ui/constellation/eightings.ts",
-    "./ui/constellation/foldwater": "./ui/constellation/foldwater.ts"
+    "./ui/constellation/foldwater": "./ui/constellation/foldwater.ts",
+    "./ui/constellation/beaconrock": "./ui/constellation/beaconrock.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",
