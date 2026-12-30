@@ -46,7 +46,7 @@ const labels = [
 
 function take(f: AudioFrame, index: number) {
   const id = 'pad-' + takes[index]
-  return f.sources.find((s) => s.id === id)
+  return f.sources.find(s => s.id === id)
 }
 
 const driftOptions = ['Fixed', 'Drift A', 'Drift B', 'A + B']
@@ -576,7 +576,7 @@ function createSpace(p: Patch, rate: number, stepSeconds: number) {
 // the list once so the sample loop never searches a score or allocates.
 function keyChanges(notes: readonly Hit[], step: number) {
   const order = notes
-    .filter((h) => h.length > 0 && h.velocity > 0 && h.at >= 0 && Number.isFinite(h.note))
+    .filter(h => h.length > 0 && h.velocity > 0 && h.at >= 0 && Number.isFinite(h.note))
     .slice()
     .sort((a, b) => a.at - b.at)
   const frames = new Set<number>()
@@ -586,9 +586,9 @@ function keyChanges(notes: readonly Hit[], step: number) {
   }
   return [...frames]
     .sort((a, b) => a - b)
-    .map((at) => {
+    .map(at => {
       const hit = order.findLast(
-        (h) => Math.round(h.at * step) <= at && Math.round((h.at + h.length) * step) > at,
+        h => Math.round(h.at * step) <= at && Math.round((h.at + h.length) * step) > at,
       )
       return { at, hit }
     })
@@ -1115,7 +1115,7 @@ const scopeProfiles = [
     [316, 3, 1],
     [136, 0, 3],
   ],
-].map((row) => row.map(([hz, early, late]) => ({ pitch: Math.log2(hz! / 440), early: early!, late: late! })))
+].map(row => row.map(([hz, early, late]) => ({ pitch: Math.log2(hz! / 440), early: early!, late: late! })))
 
 function waterfall(s: Face): ReturnType<Face['html']> {
   const { html, svg, patch: p } = s
@@ -1864,7 +1864,7 @@ function editorStroke(s: Face, start: PointerEvent | MouseEvent, record: boolean
   if (record) target.setAttribute('aria-pressed', 'true')
   target.addEventListener(
     'keydown',
-    (e) => {
+    e => {
       if (e.key === 'Escape') {
         e.stopPropagation()
         finish(false)
@@ -1889,7 +1889,7 @@ function editorStroke(s: Face, start: PointerEvent | MouseEvent, record: boolean
     draw(start.timeStamp, value, 0)
     target.addEventListener(
       'click',
-      (e) => {
+      e => {
         draw(e.timeStamp, value, 0)
         finish(true)
       },
@@ -2795,7 +2795,7 @@ export const device: Device = {
   id: 'abyssal',
   title: 'Abyssal Engine',
   kind: 'instrument',
-  continuous: (p) => !p.mode,
+  continuous: p => !p.mode,
   accent: '#77f2d9',
   surface: '#14252f',
   help: 'Start playback for a continuous texture, or choose Keys to follow the channel. Select a fader to draw or record its motion.',
