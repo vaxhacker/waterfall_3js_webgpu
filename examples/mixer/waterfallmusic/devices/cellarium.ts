@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 type Grid = { size: number; rows: number[] }
@@ -287,7 +288,8 @@ function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array)
     level = gain / Math.tanh(drive)
   const ratio = [1, 1.77, 3.83, 2.96, 1.5, 2.04, 2.53, 4.14][i]!
   const ring = value(3) * 0.01
-  const noise = random(61187 + i * 83 + start)
+  const take = recording([4, 14, 6, 8, 5, 7, 9, 13][i]!)
+  const speed = (take.rate / rate) * (f.root / 440) * 2 ** ((hit.note - 36 - i + (hit.bend ?? 0)) / 12)
   const fade = Math.exp(-6 / (duration * rate)),
     drop = Math.exp(-1 / (0.018 * rate)),
     snap = Math.exp(-1 / (0.008 * rate))
@@ -304,8 +306,9 @@ function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array)
     mod += Math.min(tau * 0.43, speed * ratio)
     const overtone = Math.sin(mod)
     const carrier = Math.sin(body + depth * overtone)
-    const grit = noise() - 0.5
-    const tone = carrier * (1 - ring + ring * overtone * 1.32) + (grit - last) * ring * attack * 0.94
+    const grit = readTake(take, (n - start) * speed)
+    const tone =
+      grit + carrier * 0.45 * (1 - ring + ring * overtone * 1.32) + (grit - last) * ring * attack * 0.94
     dry[n] = dry[n]! + Math.tanh(tone * drive) * level * amp * Math.min(1, (n - start + 1) / (rate * 0.00065))
     amp *= fade
     depth *= fade

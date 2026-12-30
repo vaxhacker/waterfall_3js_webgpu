@@ -145,6 +145,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   song?: StepSequence,
   project?: MusicProject,
   apps: readonly { id: App; title: string }[] = [],
+  transportActive: () => boolean = () => true,
 ) {
   const commands: Record<HostKey, string> = {}
   const dials: Record<HostKey, ControllerDial> = {}
@@ -188,7 +189,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
         `@open.${name}`,
         'Open ' +
           {
-            steps: 'PX-24M',
+            steps: 'PX-24XXL',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
             notes: 'MIDI Monitor',
@@ -342,7 +343,10 @@ export function createMusicControllers<App extends string = MusicWindow>(
     namespace: 'waterfallmusic',
     commands,
     dials,
-    invoke,
+    invoke(id) {
+      if (id.startsWith('@transport.') && !transportActive()) return
+      invoke(id)
+    },
     read,
     apply,
     presets: factory,

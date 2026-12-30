@@ -1,4 +1,5 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const control = (key: string, label: string, min: number, max: number, value: number, unit = ''): Dial => ({
   key,
@@ -27,10 +28,11 @@ function patchFor(input: Patch) {
 // Keep all untouched pitches and times. A crossing note gives up only its
 // occupied intervals, retaining its original velocity and expression.
 function combine(score: Score, generated: Hit[]) {
+  const most = noteLimit(score)
   const pitch = generated[0]?.note
   const kept: Hit[] = []
   let row: Hit[] = []
-  for (const input of score.notes.slice(0, 512)) {
+  for (const input of inputNotes(score)) {
     const from = input.at
     const end = Math.min(score.length, from + input.length)
     if (
@@ -65,7 +67,7 @@ function combine(score: Score, generated: Hit[]) {
       if (input.at < block.at) next.push({ ...input, length: block.at - input.at })
       if (end > until) next.push({ ...input, at: until, length: end - until })
     }
-    if (kept.length + next.length >= 512) continue
+    if (kept.length + next.length >= most) continue
     kept.push(block)
     const previous = row
     row = next
@@ -130,16 +132,16 @@ function makeRow(n: number, hits: number, number: number) {
   return cells
 }
 
-function jets(p: Patch, score: Score) {
+function jets(p: Patch, length: number) {
   const from = p.first! - 1
-  const stop = Math.min(score.length, from + p.span!)
+  const stop = Math.min(length, from + p.span!)
   const unit = units[p.division!]!
   const steps = Math.min(p.steps!, Math.max(1, Math.floor((stop - from) / unit)))
   const hits = Math.min(steps, p.hits!)
   const variants = choose(steps, hits)
   const pattern = mod(p.pattern! - 1, variants) + 1
   const row = makeRow(steps, hits, pattern)
-  const every = Math.min(hits, p.every!)
+  const every = p.every!
   const mask = Array.from({ length: steps }, (_, i) => row[mod(i - p.shift!, steps)]!)
   const attacks: Hit[] = []
   for (let i = 0; i < 96; i++) {
@@ -160,6 +162,16 @@ function jets(p: Patch, score: Score) {
     }
   }
   return { steps, hits, pattern, variants, row, mask, attacks, unit, from, stop, every }
+}
+
+function process(values: Patch, score: Score) {
+  const { bars = 1 } = score
+  const bar = score.length / bars
+  const { attacks } = jets(patchFor(values), bar)
+  return combine(
+    score,
+    Array.from({ length: bars }, (_, i) => attacks.map(hit => ({ ...hit, at: hit.at + i * bar }))).flat(),
+  )
 }
 
 export const device: Device = {
@@ -201,12 +213,13 @@ export const device: Device = {
       },
     },
   ],
-  process: (values, score) => combine(score, jets(patchFor(values), score).attacks),
+  process,
   face(state) {
     const { html, svg, change } = state
-    const tick = state.now?.() ?? state.tick
+    const length = state.length / (state.bars ?? 1)
+    const tick = (state.now?.() ?? state.tick) % length
     const p = patchFor(state.patch)
-    const { steps, hits, pattern, variants, row, mask, attacks, unit, from, stop, every } = jets(p, state)
+    const { steps, hits, pattern, variants, row, mask, attacks, unit, from, stop, every } = jets(p, length)
     // The pulse switches describe the requested pattern. Only show
     // attacks the merge can actually admit into the current score.
     const accepted = new Set(state.notes.length ? combine(state, attacks).notes : attacks)
@@ -220,7 +233,7 @@ export const device: Device = {
       const count = updated.filter(Boolean).length
       change({ hits: count, pattern: mod(rank(updated) - even(steps, count), choose(steps, count)) + 1 })
     }
-    const width = 384 / state.length
+    const width = 384 / length
     const previous = mod(pattern - 2, variants) + 1,
       next = (pattern % variants) + 1
     const cycle = Math.max(0, (Math.min(tick, stop) - from) / unit)
@@ -365,8 +378,8 @@ export const device: Device = {
             </div>
             <svg class="js-track" viewBox="0 0 400 76" preserveAspectRatio="none" role="img"
               aria-label=${fired + ' generated attacks, ' + (every ? 'accent every ' + every : 'no accents')}>
-              <rect x=${8 + width * Math.min(state.length, from)} y="4" width=${Math.max(0, stop - from) * width} height="67" fill="#461f1a"/>
-              ${Array.from({ length: state.length + 1 }, (_, i) => svg`<path d=${'M' + (8 + i * width) + ' 4v67'} stroke="#ffdbba" opacity=${i % 4 === 0 ? 0.4 : 0.18} />`)}
+              <rect x=${8 + width * Math.min(length, from)} y="4" width=${Math.max(0, stop - from) * width} height="67" fill="#461f1a"/>
+              ${Array.from({ length: length + 1 }, (_, i) => svg`<path d=${'M' + (8 + i * width) + ' 4v67'} stroke="#ffdbba" opacity=${i % 4 === 0 ? 0.4 : 0.18} />`)}
               ${[10, 25, 40, 55, 70].map(y => svg`<path d=${'M8 ' + y + 'h384'} stroke="#ffbc7d" opacity=".25" stroke-dasharray="2 3"/>`)}
               ${attacks.map((n, i) => {
                 if (!accepted.has(n)) return null

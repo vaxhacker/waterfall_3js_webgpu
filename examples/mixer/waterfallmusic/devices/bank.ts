@@ -65,9 +65,10 @@ import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
 import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
 import { device as lightlog } from '@waterfallmusic/sdk/devices/lightlog'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
-const installed: Device[] = [
+const patterns: Device[] = [
   pulseforge,
   etchbox,
   rushcut,
@@ -122,6 +123,12 @@ const installed: Device[] = [
   ribbonbend,
   foamcurve,
   overtonemill,
+]
+// These processors were authored against a single pattern (1–24 steps).
+// Preserve their event budgets and clocks independently in each PX bar.
+const byBar = new Set(patterns.filter(d => d.process))
+const installed: Device[] = [
+  ...patterns,
   glassfin,
   rainweir,
   mossgrid,
@@ -159,13 +166,51 @@ export function patchFor(d: Device, values: Patch): Patch {
   }
   return full
 }
+function barScore(score: Score, index: number): Score {
+  const length = score.length / (score.bars ?? 1)
+  const start = index * length
+  const within = <T extends { at: number }>(events: readonly T[]) =>
+    events.filter(e => e.at >= start && e.at < start + length).map(e => ({ ...e, at: e.at - start }))
+  return { ...score, length, bars: 1, notes: within(score.notes), controls: within(score.controls) }
+}
+
+/** Show the same pattern the processor is reading, including the active bar's inputs. */
+export function deviceView(d: Device, score: Score, tick: number, now: () => number) {
+  const bars = score.bars ?? 1
+  if (bars === 1 || !byBar.has(d)) return { ...score, tick, now }
+  const length = score.length / bars
+  const index = Math.floor(Math.max(0, tick) / length) % bars
+  return {
+    ...barScore(score, index),
+    tick: tick % length,
+    now: () => {
+      const position = now()
+      return position < 0 ? position : position % length
+    },
+  }
+}
+
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
   if (!d.process) return score
+  const bars = score.bars ?? 1
+  if (bars > 1 && byBar.has(d)) {
+    const notes: Hit[] = []
+    const controls: Control[] = []
+    for (let i = 0; i < bars; i++) {
+      const bar = processDevice(d, patch, barScore(score, i))
+      const start = i * bar.length
+      for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
+      for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
+    }
+    return { ...score, notes, controls }
+  }
   const events = d.process(patch, score)
   const notes: Hit[] = []
   const controls: Control[] = []
+  const mostNotes = noteLimit(score)
+  const mostControls = controlLimit(score)
   for (const hit of events.notes) {
-    if (notes.length >= 512) break
+    if (notes.length >= mostNotes) break
     if (
       !Number.isFinite(hit.at) ||
       !Number.isFinite(hit.length) ||
@@ -183,7 +228,7 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
     notes.push({ ...hit, length: Math.min(score.length - hit.at, hit.length) })
   }
   for (const c of events.controls ?? score.controls) {
-    if (controls.length >= 1024) break
+    if (controls.length >= mostControls) break
     if (
       Number.isFinite(c.at) &&
       c.at >= 0 &&

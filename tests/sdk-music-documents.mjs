@@ -7,6 +7,8 @@ async function roundTrip(page) {
   const result = await page.evaluate(() => {
     const { documents, project, sequence, receiver, transport, controls } = window.waterfallMusic
     const initial = documents.save()
+    if (project.audioInputs().size || project.receiver.channel || project.sampler.routing.channel)
+      throw Error('A new desk has an instrument assigned')
     documents.revert()
     if (documents.canRevert || documents.save() !== initial) throw Error('Unexpected initial history')
     const clip = new AudioBuffer({ numberOfChannels: 1, sampleRate: 48000, length: 4800 })
@@ -52,6 +54,11 @@ async function roundTrip(page) {
     const portable = documents.save()
     const preview = documents.inspect(portable)
     const old=JSON.parse(portable)
+    old.version=1
+    old.samplerChannel=10
+    delete old.routing
+    delete old.legacySources
+    delete old.clipOutputs
     for (const row of old.tracks) row.pattern.swing=15
     documents.inspect(JSON.stringify(old))
     if (authored !== portable || sequence.channel(16).volume !== 0 || project.performance.audioWf33X !== 90)
@@ -90,13 +97,16 @@ async function roundTrip(page) {
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'audioTo', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'settings', 'tempo', 'tracks', 'version',
+    'audioTo', 'chains', 'channels', 'clipOutputs', 'concertA', 'format', 'inputs', 'legacySources', 'length', 'loop', 'routing', 'samplerChannel', 'settings', 'tempo', 'tracks', 'version',
   ])
   assert.equal(data.chains.length, 16)
   assert.equal(data.audioTo.length, 16)
   assert.equal(data.audioTo[15], 'Steel')
   assert.equal(data.format, 'WaterfallMusic')
-  assert.equal(data.version, 1)
+  assert.equal(data.version, 3)
+  assert.equal(data.legacySources,false)
+  assert.equal(data.samplerChannel,0)
+  assert.deepEqual(data.clipOutputs,['Falls','Field'])
   assert.equal(data.inputs.Apollo, 7)
   assert.equal(data.inputs.Drums, 10)
   assert.equal(data.inputs.Wf33, 16)
@@ -158,8 +168,12 @@ async function invalidFiles(page, song) {
       tuning: s => { s.concertA = 481 },
       missingBus: s => { delete s.inputs.Drums },
       unknownBus: s => { s.inputs.Unknown = 4 },
+      badSampler: s => { s.samplerChannel = 17 },
+      badOutput: s => { s.audioTo[1] = 'BadBus' },
       badChannel: s => { s.inputs.Apollo = 1.5 },
-      wf33Off: s => { s.inputs.Wf33 = 0 },
+      wf33Invalid: s => { s.inputs.Wf33 = -1 },
+      badClip: s => { s.clipOutputs = ['Field','missing'] },
+      badSourceMode: s => { s.legacySources = 'no' },
       tooFew: s => { s.channels.pop() },
       tooMany: s => { s.tracks.push(s.tracks[0]) },
       bank: s => { s.channels[15].program = 128 },
@@ -188,6 +202,11 @@ async function invalidFiles(page, song) {
     }
     // v1 scores written before MIDI Effects have neutral racks on recall.
     const legacy = JSON.parse(text)
+    legacy.version = 1
+    legacy.samplerChannel = 10
+    delete legacy.routing
+    delete legacy.clipOutputs
+    delete legacy.legacySources
     for (const track of legacy.tracks) delete track.effects
     documents.inspect(JSON.stringify(legacy))
     // Reloading the same song, even with reordered fields, is a no-op.
@@ -247,10 +266,114 @@ async function filePicker(page, { initial, portable }) {
   await close()
 }
 
+async function routingFiles(page, initial) {
+  const result = await page.evaluate(async legacy => {
+    const { documents, sequence, transport } = window.waterfallMusic
+    const { midi } = transport
+    const port = {
+      id: 'test-private-routing-id', name: 'Private routing device', state: 'connected',
+      async open() {}, async close() {}, send() { throw Error('Unexpected output') },
+    }
+    const access = Object.assign(new EventTarget(), { outputs: new Map([[port.id, port]]) })
+    await midi.connect(async () => access)
+    try {
+      await midi.select(port.id)
+      midi.arm(8, true)
+      sequence.clock(120, 5)
+      sequence.setTrack(2, { channel: 1 })
+      sequence.setStep(2, 1, { note: 66, velocity: 90 })
+      sequence.setTrack(3, { channel: 3 })
+      sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, monitor: 'in', armed: true, onStrip:true } })
+      sequence.setRouting(5, {to:6})
+      sequence.setRouting(4, { take: {
+        active: true, length: 5, notes: [
+          { at: .125, length: .5, note: 60, velocity: 83 },
+          { at: .125, length: .75, note: 64, velocity: 95 },
+        ],
+      } })
+      const routed = documents.save()
+      const wire = JSON.stringify(sequence.messages())
+      const preview = documents.inspect(routed)
+      if (routed.includes(port.id) || routed.includes(port.name)) throw Error('Port leaked into song')
+      documents.load(legacy)
+      if (documents.save() !== legacy) throw Error('Old song retained routes or takes')
+      documents.revert()
+      if (documents.save() !== routed || JSON.stringify(sequence.messages()) !== wire)
+        throw Error('Swap dropped routing, a take or the original note stream')
+      if (midi.selected !== port.id || String(midi.describe().armed) !== '8')
+        throw Error('A song changed the local output grant')
+      midi.disconnect()
+
+      transport.seek(.1)
+      const before = JSON.stringify(transport.describe())
+      const revision = sequence.version
+      const corrupt = {
+        wrongVersion: s => { s.version = 1 },
+        futureVersion: s => { s.version = 4 },
+        nullRoute: s => { s.routing[0]=null },
+        missing: s => { delete s.routing },
+        wrongSize: s => { s.routing.pop() },
+        staleTarget: s => { s.routing[2].feed.source = s.tracks.length + 1 },
+        wrongStage: s => { s.routing[2].feed.stage = 'master' },
+        wrongOwner: s => { s.routing[2].feed.onStrip = 'yes' },
+        sendLoop: s => { s.routing[5].to = 5 },
+        invalidSend: s => { s.routing[4].to = 17 },
+        extraPort: s => { s.routing[2].feed.port = port.id },
+        hardwareArm: s => { s.routing.at(-1).midiOutput = { armed: [1] } },
+        cycle: s => { s.routing[1].feed = { stage: 'post', source: 3, monitor: 'in', armed: false } },
+        channelLoop: s => { s.tracks[2].channel = 1 },
+        takeBoundary: s => { s.routing[3].take.notes[1].length = 5 },
+        takePitch: s => { s.routing[3].take.notes[1].note = 128 },
+        takeType: s => { s.routing[3].take.active = 1 },
+      }
+      for (const [label, edit] of Object.entries(corrupt)) {
+        const data = JSON.parse(routed)
+        edit(data)
+        for (const action of ['inspect', 'load']) {
+          try {
+            documents[action](JSON.stringify(data))
+          } catch {
+            continue
+          }
+          throw Error('Accepted ' + label + ' through ' + action)
+        }
+      }
+      if (documents.save() !== routed || sequence.version !== revision || JSON.stringify(transport.describe()) !== before)
+        throw Error('Invalid route changed the live desk')
+      documents.revert()
+      if (documents.save() !== legacy) throw Error('Invalid route changed swap history')
+      documents.load(routed)
+      if (documents.save() !== routed || midi.hasAccess || midi.describe().armed.length)
+        throw Error('Recall lost routes or granted output access')
+      sequence.setRouting(3, {})
+      sequence.clearTake(4)
+      sequence.setRouting(5,{})
+      const cleared = JSON.parse(documents.save())
+      documents.load(legacy)
+      const data = JSON.parse(routed)
+      return {
+        version: data.version, size: data.routing.length, tracks: data.tracks.length,
+        preview: preview.routes, takeHits: preview.hits[3], cleared: cleared.version,
+        stillRouted: cleared.routing.some(r=>r.feed || r.take || r.to),
+      }
+    } finally {
+      midi.disconnect()
+    }
+  }, initial)
+  assert.equal(result.version, 3)
+  assert.equal(result.size, result.tracks)
+  assert.deepEqual(result.preview, { feeds: 1, takes: 1, active: 1 })
+  assert.equal(result.takeHits, 2)
+  assert.equal(result.cleared, 3)
+  assert.equal(result.stillRouted, false)
+  assert.equal(await save(page), initial)
+}
+
 // Runs against the installed, offline example. No source imports or component internals.
 export async function documentChecks(page) {
   const songs = await roundTrip(page)
   await invalidFiles(page, songs.portable)
   await filePicker(page, songs)
-  console.log('Passed WaterfallMusic song exchange, authored settings, safe recall, file preview and reversible swaps')
+  await routingFiles(page, songs.initial)
+  console.log('Passed WaterfallMusic song exchange, v1/v2 routing, MIDI takes, safe recall, file preview and reversible swaps')
 }

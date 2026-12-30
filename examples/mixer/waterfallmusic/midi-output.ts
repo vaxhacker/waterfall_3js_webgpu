@@ -24,6 +24,8 @@ function apply(state: State, { key, bytes }: Packet) {
 function release(key: string, bytes: Bytes): Packet {
   return { key, bytes: [bytes[0] - 16, bytes[1], 0] }
 }
+const onLap = <T>(laps: T[], lap: number) => laps[Math.min(lap, laps.length - 1)]!
+const timed = (e: MidiEvent) => e.voice !== undefined || !!e.automation
 function packet(event: MidiEvent, lap: number): Packet {
   const { voice, bytes } = event
   // Two identical pitches can belong to separate tracks. Include the lap
@@ -41,7 +43,8 @@ export class MidiQueue {
   private planned: State = new Map()
   private through = -Infinity
   private revision = -1
-  private events: MidiEvent[] = []
+  // One list per lap until every delayed note has come round. The last repeats.
+  private events: MidiEvent[][] = []
   private lastTime = 0
   private timer?: ReturnType<typeof setTimeout>
   constructor(
@@ -138,13 +141,16 @@ export class MidiQueue {
       for (const { message, at } of keep) this.port.send(message.bytes, at)
     }
     this.future = keep
-    this.events = this.events.filter(event => !matches(event.bytes))
+    this.events = this.events.map(lap => lap.filter(event => !matches(event.bytes)))
     for (const [key, bytes] of this.heard) {
       if (!matches(bytes)) continue
       this.silence(bytes)
       this.heard.delete(key)
     }
     for (const [key, bytes] of this.planned) if (matches(bytes)) this.planned.delete(key)
+  }
+  private wire() {
+    return this.score.laps(() => this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1)))
   }
   schedule(seconds: number, now = performance.now()) {
     const { start, end, origin } = this.clock
@@ -163,16 +169,16 @@ export class MidiQueue {
       if (at <= now) apply(this.heard, message)
       else this.future.push({ at, message })
     }
-    if (this.through + epsilon < seconds || this.revision !== this.score.performanceVersion) {
+    if (this.through + epsilon < seconds || this.revision !== this.score.scheduleVersion) {
       this.cancel(now)
-      this.revision = this.score.performanceVersion
-      const messages = this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1))
-      this.events = messages.filter(e => e.voice !== undefined || e.automation)
+      this.revision = this.score.scheduleVersion
+      const laps = this.wire()
+      this.events = laps.map(messages => messages.filter(timed))
       this.through = Math.max(start, seconds)
       const phase = this.score.patternTime(this.through - origin)
       const lap = Math.round((this.through - origin - phase) / span)
       const desired: State = new Map()
-      for (const event of messages) {
+      for (const event of onLap(laps, lap)) {
         if (event.seconds > phase + epsilon) break
         apply(desired, packet(event, lap))
       }
@@ -198,9 +204,13 @@ export class MidiQueue {
     // release before a new lap's downbeat, even in a one-cell pattern.
     const first = Math.floor((this.through - origin + epsilon) / span)
     if (!Number.isSafeInteger(first)) throw RangeError('MIDI time out of range')
+    const current = Math.floor((Math.max(start, seconds) - origin + epsilon) / span)
     for (let lap = first; origin + lap * span <= until + epsilon; lap++) {
       const base = origin + lap * span
-      for (const event of this.events) {
+      // Lookahead past the loop end already belongs to a recall queued for it.
+      const next = lap > current ? this.score.nextLap(() => this.wire()) : undefined
+      for (const event of onLap(next ?? this.events, lap)) {
+        if (!timed(event)) continue
         const time = base + Math.min(span, event.seconds)
         if (time <= this.through + epsilon) continue
         if (time > until + epsilon || time >= end - epsilon) break

@@ -287,7 +287,6 @@ function millMotion(state: Face): ReturnType<Face['html']> {
       .mmv .mmv-label{padding:1px 3px 8px;color:#d5e9e9;text-shadow:0 1px #071011}
       .mmv .mmv-label strong,.mmv .mmv-caption{font:700 11px/1.3 monospace;letter-spacing:.07em;text-transform:uppercase}
       .mmv .mmv-label strong{color:#fff0cf}
-      .mmv .mmv-label span{margin-right:auto}
       .mmv .mmv-label b{font:700 11px/1.3 monospace;color:#b5fff1}
       .mmv .mmv-grid{display:grid;gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
       .mmv .mmv-card{min-width:0;border-radius:5px;color:var(--mmv-ink);padding:6px 7px 23px;
@@ -322,10 +321,9 @@ function millMotion(state: Face): ReturnType<Face['html']> {
       }
       @container (width < 360px){
         .mmv .mmv-label b{order:1}
-        .mmv .mmv-label span{order:2;flex-basis:100%}
       }
     </style>
-    <div class="mmv-label"><strong>Motion</strong><span>Drag to draw</span>
+    <div class="mmv-label"><strong>Motion</strong>
       <b>${p.period} × 1/16</b>
     </div>
     <div class="mmv-grid">${motionGroups.map(({ name, hue }, g) => {
@@ -813,7 +811,7 @@ function millSpectrum(state: Face) {
       </svg>
       <div class="oms-key">${group.map((name, i) => html`<span style=${'color:' + ink[i]}><i></i>${name}</span>`)}</div>
     </div>
-    <div class="oms-guide"><strong>Levels · %</strong><span>Drag to draw · Tap a number to pin</span></div>
+    <div class="oms-guide"><strong>Levels · %</strong></div>
     <div class="oms-grid" @pointerdown=${paint} @pointermove=${paint} @pointerup=${paint}>
       ${bands.map(
         k => html`<div class="oms-strip" style=${'--oms-value:' + gain(k) + '%;--oms-glint:' + colour(k)}>
@@ -1046,17 +1044,17 @@ function millFace(state: Face): ReturnType<Face['html']> {
           ${macro('width', 'Width')}${macro('motion', 'Motion')}
           ${macro('period', 'Period', 1, 32)}${macro('wet', 'Wet')}
         </div>
-        <div class="om-inputs" role="group" aria-label="Sampler recording">
+        <div class="om-inputs" role="group" aria-label="Built-in recording">
           <div class="om-source">
-            <div>Quick pads
+            <div>Source
               <div class="om-choices">
                 ${[1, 2, 3].map(
-                  n => html`<button type="button" aria-label=${'Use sampler pad ' + n} aria-pressed=${p.source === n}
+                  n => html`<button type="button" aria-label=${'Use built-in sound ' + n} aria-pressed=${p.source === n}
                   @click=${() => change({ source: n })}>${pad(n)}</button>`,
                 )}
               </div>
             </div>
-            ${choose('source', 'Source pad', 1, 3, n => 'Pad ' + pad(n))}
+            ${choose('source', 'Source pad', 1, 3, n => ['Koto', 'FM bass', 'Choir'][n - 1]!)}
             ${choose('rootKey', 'Root key', 24, 96, n => pitch(n) + '  ' + n)}
           </div>
           <div class="om-region">${trim('start', 'Start', 0, 95)}${trim('span', 'Span', 5, 100)}</div>

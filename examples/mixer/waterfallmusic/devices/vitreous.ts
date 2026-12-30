@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import {
   createDeck,
   loadPattern,
@@ -132,6 +133,15 @@ function printLoop(index: number): Source {
     const side = (2 * next() - 1) * 0.56
     const pitch = pitches[(i * 3 + take * 5 + Math.floor(4 * next())) % pitches.length]!
     const ratio = 2 ** (pitch / 12)
+    // Recorded attack and decay excite the matching resonant layer.
+    const sample = recording([2, 1, 12, 3, 4, 5, 6, 15][part]!)
+    const speed = (sample.rate / rate) * (part < 4 ? ratio : 1) * (0.93 + take * 0.01)
+    for (let n = 0; n < span; n++) {
+      const x = readTake(sample, n * speed) * accent * Math.min(1, (span - 1 - n) / 90)
+      const pos = i * span + n
+      left[pos] = left[pos]! + x * (1 - side)
+      right[pos] = right[pos]! + x * (1 + side)
+    }
     if (part === 0) {
       // A stable first attack makes the bass a useful pitch reference.
       const degree = i % 4 ? [0, 7, 10, 12][(take + i + (i >> 2)) % 4]! : 0

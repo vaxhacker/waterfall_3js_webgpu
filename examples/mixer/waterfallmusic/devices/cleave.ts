@@ -1,4 +1,5 @@
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const manual = 16
 const cells = Array.from({ length: 16 }, (_, i) => 'cell' + (i + 1))
@@ -57,8 +58,8 @@ type Cuts = ReturnType<typeof segments>
 // Use the same cut indices for chord members so their attacks still line up.
 function allocate(cuts: Cuts, s: Score) {
   const hits = cuts.filter(c => c.state & 1)
-  const spans = s.notes
-    .slice(0, 512)
+  const most = noteLimit(s)
+  const spans = inputNotes(s)
     .filter(
       h =>
         h.at >= 0 &&
@@ -73,12 +74,12 @@ function allocate(cuts: Cuts, s: Score) {
     )
     .map(h => ({ h, end: clippedEnd(h, s.length), keep: hits }))
   const total = spans.length * hits.length
-  if (total <= 512) return { spans, total }
+  if (total <= most) return { spans, total }
 
   // Always keep the first attack. With two or more places, keep the
   // last as well. Retained hits use the original weighted boundaries.
   const size = spans.length
-  const count = Math.floor(512 / size)
+  const count = Math.floor(most / size)
   const indices = Array.from({ length: count }, (_, i) =>
     Math.round((i * (hits.length - 1)) / Math.max(1, count - 1)),
   )
@@ -89,7 +90,7 @@ function allocate(cuts: Cuts, s: Score) {
     let stop = start + 1
     while (stop < size && spans[stop]!.h.at === spans[start]!.h.at) stop++
     const width = stop - start
-    const budget = Math.floor((stop * 512) / size) - Math.floor((start * 512) / size)
+    const budget = Math.floor((stop * most) / size) - Math.floor((start * most) / size)
     // Rotate any indivisible spare places among simultaneous keys.
     const bonus = extra[chord % extra.length]!
     const extended = [...shared, bonus].sort((a, b) => a.start - b.start)
@@ -208,7 +209,7 @@ function face(s: Face) {
    </style>
    <section class="cleave-frame" aria-label="Slice pattern">
    <div class="cleave-head"><strong>${description}</strong>
-     <b>${total > 512 ? (kept?.length ?? 0) + ' of ' + hits + ' hits · 512 limit' : hits + ' / ' + cuts.length + ' hits'}</b>
+     <b>${total > noteLimit(s) ? (kept?.length ?? 0) + ' of ' + hits + ' hits · ' + noteLimit(s) + ' limit' : hits + ' / ' + cuts.length + ' hits'}</b>
    </div>
    <div class="cleave-screen">
    <svg class="cleave-gauge" viewBox="0 0 100 100" role="img" aria-label=${current >= 0 ? 'Division ' + (current + 1) : cuts.length + ' divisions'}>
@@ -265,7 +266,7 @@ export const device: Device = {
   kind: 'transform',
   accent: '#ffb67c',
   surface: '#241814',
-  help: 'Slice notes into hits and rests. The pattern repeats after 16 cells. Stretch locks a cell until it returns to 1×. Dense patterns share 512 hits across the loop.',
+  help: 'Slice notes into hits and rests. The pattern repeats after 16 cells. Stretch locks a cell until it returns to 1×. Dense patterns share 512 hits per bar.',
   dials,
   process,
   face,

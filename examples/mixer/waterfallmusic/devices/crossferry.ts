@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 function dial(key: string, label: string, min: number, max: number, value: number, unit = ''): Dial {
@@ -142,7 +143,8 @@ function strike(
   const period = (2 * Math.PI) / rate
   const attack = Math.max(1, (rate * p.smooth!) / 1000)
   const impact = p.strike! / 100
-  let noise = (1 + Math.imul(step + 1, 1973) + lane * 3211) ^ n(p, 'seed')
+  const take = recording(lane ? 8 : 4)
+  const stepSize = (take.rate / rate) * pitch * (f.root / 440)
   for (let mode = 0; mode < 3; mode++) {
     const increment = period * Math.min(rate * 0.45, fundamental * body[mode]!)
     const decay = Math.exp((-(5 + (mode * p.damping!) / 10) * 1000) / (rate * p.ring!))
@@ -152,12 +154,7 @@ function strike(
       const fade = Math.min(1, i / attack, (count - 1 - i) / attack)
       const time = turn === 2 ? i * (1 - (0.35 * i) / count) : i
       let v = weight * Math.sin(increment * time)
-      if (mode === 0 && i < rate * 0.004) {
-        noise ^= noise << 13
-        noise ^= noise >>> 17
-        noise ^= noise << 5
-        v += impact * (noise / 2147483648) * (1 - i / (rate * 0.004)) * 0.39
-      }
+      if (mode === 0) v += impact * readTake(take, time * stepSize)
       const x = v * amp * fade
       const at = turn === 1 ? end - 1 - i : start + i
       f.left[at] = f.left[at]! + x * gainL

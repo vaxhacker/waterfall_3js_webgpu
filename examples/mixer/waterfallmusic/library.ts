@@ -102,6 +102,7 @@ export class SampleLibrary extends EventTarget {
   }
 
   async link(files: Iterable<Blob>, signal?: AbortSignal) {
+    if (!this.banks.length) throw Error('This sampler uses internal audio only.')
     const generation = ++this.generation
     const check = () => {
       signal?.throwIfAborted()

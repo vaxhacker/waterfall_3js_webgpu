@@ -1,7 +1,7 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
-import { defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, patchFor, deviceView } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
@@ -35,7 +35,7 @@ export function devicePanel(
   const buildControls = (advanced: boolean) => {
     const fields = d.dials.filter(field => !!field.advanced === advanced)
     if (!fields.length) return null
-    return html`<div class="deviceControls">${fields.map(field => {
+    return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
       const name = d.title + ' ' + field.label
       const set = (v: number) => change({ [field.key]: v })
@@ -70,7 +70,7 @@ export function devicePanel(
     )
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
-  const before = sequence.score(n, d.id)
+  const before = deviceView(d, sequence.score(n, d.id), tick, now)
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
     <div class="identity">
@@ -94,9 +94,16 @@ export function devicePanel(
       </label>
       <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
     </div>
-    <p>${d.help}</p>
-    <div class="art">${d.face({ ...before, html, svg, patch, tick, change, now })}</div>
+    ${
+      d.dials.some(f => f.advanced)
+        ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>
+      <label><input type="radio" name=${n + '-' + d.id} checked>Panel</label>
+      <label><input type="radio" name=${n + '-' + d.id} value="values">Parameters</label>
+    </div>`
+        : null
+    }
+    <div class="art">${d.face({ ...before, html, svg, patch, change })}</div>
     ${controls(false)}
-    ${d.dials.some(f => f.advanced) ? html`<details><summary>Advanced values</summary>${controls(true)}</details>` : null}
+    ${controls(true)}
   </div>`
 }

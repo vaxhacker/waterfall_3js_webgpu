@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const tau = 2 * Math.PI
@@ -255,6 +256,8 @@ function render(patch: Patch, f: AudioFrame) {
     const overtone = p.overtone! / 100
     const ringHz = 1700 + p.edge! * 29
     const hatMix = p.hatBlend! / 100
+    const take = recording(hat ? 6 : 4)
+    const speed = ((take.rate / rate) * f.root) / 440
     let filtered = 0
     let phaseB = 0
     const thump = 2 ** (p.fall! / 12) - 1
@@ -306,6 +309,9 @@ function render(patch: Patch, f: AudioFrame) {
         const body = (1 - mix) * Math.sin(phase) + mix * Math.sin(phaseB)
         sample = 0.8 * ((1 - grit) * body * envelope + grit * crack * burst)
       }
+      const weight = hat ? hatMix : grit
+      sample =
+        sample * (1 - 0.62 * weight) + weight * readTake(take, (i - start) * speed) * (hat ? envelope : burst)
       const gain = Math.min(1, (i - start) / fadeIn, (end - 1 - i) / release)
       left[i] = left[i]! + sample * gain * gainL
       right[i] = right[i]! + sample * gain * gainR

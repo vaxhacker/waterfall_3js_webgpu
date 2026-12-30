@@ -1,4 +1,5 @@
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 type Axis = 'pressure' | 'timbre' | 'bend'
 type Finger = Hit & { curves?: Partial<Record<Axis, number[]>> }
@@ -64,12 +65,13 @@ function process(values: Patch, score: Score) {
   const p = settings(values)
   const end = timeKey(score.length)
   const candidates: { hit: Finger; pass: number }[] = []
-  const input = score.notes
-    .slice(0, 512)
-    .filter(h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0)
+  const most = noteLimit(score)
+  const input = inputNotes(score).filter(
+    h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0,
+  )
   // Keep dry events first in the budget. One generation at a time prevents a
   // single long feedback chain from consuming every available voice.
-  for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < 512; n++) {
+  for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < most; n++) {
     if (n && p.skip! & (1 << (n - 1))) continue
     const level = n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1
     if (!level) break
@@ -84,7 +86,7 @@ function process(values: Patch, score: Score) {
         pass: n,
         hit: n ? repeat(source, n, p, at, note, length, velocity) : { ...source, length },
       })
-      if (candidates.length === 512) break
+      if (candidates.length === most) break
     }
   }
   // Same-key attacks share a MIDI channel. Prefer the original if taps coincide,
@@ -105,13 +107,14 @@ function process(values: Patch, score: Score) {
   }
   return { notes: notes.sort((a, b) => a.at - b.at) }
 }
-function face({ html, svg, change, patch, tempo, length, tick, notes, controls, channel }: Face) {
+function face(state: Face) {
+  const { html, svg, change, patch, tempo, length, tick, notes } = state
   const p = settings(patch)
   const span = interval(p, tempo)
   const ms = (span * 15000) / tempo
   const count = p.repeats!
   const taps = Array.from({ length: count }, (_, i) => i + 1)
-  const output = process(p, { tempo, length, notes, controls, channel }).notes
+  const output = process(p, state).notes
   const first = notes.find(h => h.at >= 0 && h.at < length && h.length > 0 && h.velocity > 0)
   const volume = (n: number) => (n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1)
   const active = (n: number) => (n ? !(p.skip! & (1 << (n - 1))) : !!p.dry)

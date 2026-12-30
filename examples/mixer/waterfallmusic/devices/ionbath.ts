@@ -1,3 +1,5 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const divisions = [2, 1, 0.5, 2 / 3]
@@ -104,7 +106,7 @@ function vary(p: Patch) {
   return next
 }
 function process(p: Patch, score: Score) {
-  if (p.trigger) return { notes: score.notes.slice(0, 512) }
+  if (p.trigger) return { notes: score.notes.slice(0, noteLimit(score)) }
   const notes: Hit[] = []
   const step = divisions[p.division!]!
   for (let k = 0; k < 512 && k * step < score.length; k++) {
@@ -137,6 +139,8 @@ function strike(slot: number, hz: number) {
   const life = 0.16 + 0.26 * color(2)
   const out = new Float32Array(Math.ceil(life * hz) + 2)
   const splash = color(3)
+  const take = recording([9, 8, 15][group]!)
+  const speed = (take.rate / hz) * (0.65 + color(1))
   let state = 739 * slot,
     previous = 0
   const depth = 1 + color(4) * 5
@@ -170,7 +174,9 @@ function strike(slot: number, hz: number) {
       const spark = Math.sin(phi * alloy) * depth * Math.exp(-t * (44 + 78 * splash))
       body = 0.79 * Math.sin(sweep + spark) + 0.16 * noise * Math.exp(-t * 66)
     }
-    out[i] = (body * fall + snap) * Math.min(1, i / (hz * 0.00065), (life - t) / 0.005)
+    out[i] =
+      ((readTake(take, i * speed) + 0.45 * body) * fall + snap) *
+      Math.min(1, i / (hz * 0.00065), (life - t) / 0.005)
   }
   return out
 }
@@ -379,7 +385,7 @@ function render(p: Patch, f: AudioFrame) {
   const bank = new Map<number, Float32Array>()
   const starts: number[] = []
   const rate = Math.min(f.rate, 48000)
-  for (const h of hits.slice(0, 512)) {
+  for (const h of hits.slice(0, noteLimit(f))) {
     const start = Math.round((h.at * f.rate * 15) / f.tempo)
     if (start < 0 || start >= f.left.length) continue
     starts.push(start)

@@ -1,3 +1,4 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const count = 8
@@ -42,7 +43,7 @@ function pressure(p: Patch, i: number, step: number) {
 function gates(f: AudioFrame) {
   const frames = (f.rate * 15) / f.tempo
   return f.notes
-    .slice(0, 512)
+    .slice(0, noteLimit(f))
     .flatMap((hit, index) => {
       const at = Math.max(0, Math.round(hit.at * frames))
       const end = Math.min(f.left.length, Math.round((hit.at + hit.length) * frames))

@@ -1,4 +1,5 @@
-import type { AudioFrame, Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
+import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const tau = Math.PI * 2
 const lanes = Array.from({ length: 8 }, (_, i) => i)
@@ -160,10 +161,14 @@ function print(p: Patch) {
   for (const lane of lanes) patch['print' + lane] = strip(first.map(s => s.hits[lane]!))
   return patch
 }
-function hitList(p: Patch, length: number) {
+function pulses(p: Patch, { length, bars = 1 }: Pick<Score, 'length' | 'bars'>) {
+  return Math.min(48 * bars, Math.ceil(length / steps[p.division!]!))
+}
+function hitList(p: Patch, frame: Pick<Score, 'length' | 'bars'>) {
+  const { length } = frame
   const notes: { lane: number; hit: Hit }[] = []
   const span = steps[p.division!]!
-  const score = timeline(p, Math.min(48, Math.ceil(length / span)))
+  const score = timeline(p, pulses(p, frame))
   for (const [i, column] of score.entries()) {
     const at = i * span
     for (const lane of lanes) {
@@ -202,7 +207,7 @@ function render(values: Patch, f: AudioFrame) {
   const grain = new Float32Array(Math.ceil(rate * 0.068))
   const hits = f.scheduled
     ? f.notes.map(hit => ({ lane: (hit.lane ?? 0) % lanes.length, hit }))
-    : hitList(p, f.length)
+    : hitList(p, f)
   for (const { lane, hit } of hits) {
     const start = Math.round(hit.at * step)
     if (start >= size) continue
@@ -211,6 +216,8 @@ function render(values: Patch, f: AudioFrame) {
     const fm = read(p.metal!, lane) * p.alloy! * 0.014
     const ring = read(p.ring!, lane) * 0.27
     const ratio = 1.503 + lane * 0.168
+    const take = recording([4, 5, 6, 8, 7, 12, 13, 15][lane]!)
+    const playback = (take.rate / rate) * (root / 440) * 2 ** ((hit.bend ?? 0) / 12)
     const turn = (Math.sin((tau * hit.at) / (span * p.tide!)) * p.motion!) / 100
     const duration = ((0.06 + 0.047 * read(p.decay!, lane)) * p.sustain!) / 100
     const voiceFrames = Math.ceil(rate * duration + step * hit.length * 0.34)
@@ -232,7 +239,7 @@ function render(values: Patch, f: AudioFrame) {
       phase += Math.min(1.25, angle * (1 + drop * bend))
       const partial = Math.sin(phase * ratio)
       const tone = Math.sin(phase + fm * partial * (0.15 * env + 1.7 * bend)) * (1 - ring + ring * partial)
-      const value = tone * drive
+      const value = (readTake(take, k * playback) + tone * 0.46) * drive
       const sound = (attack * env * value) / Math.sqrt(1 + value * value)
       const t = start + k
       wetL[t] = wetL[t]! + sound * dryL
@@ -300,14 +307,18 @@ function tweak(p: Patch) {
   )
 }
 
-function face({ html, svg, patch, change, tick, length }: Face) {
+function face(state: Face) {
+  const { html, svg, patch, change, tick } = state
   const p = controls(patch)
   const frozen = !!p.locked
   const board = field(p)
   const hasPrint = lanes.some(i => p['print' + i])
-  const count = Math.min(48, Math.ceil(length / steps[p.division!]!))
-  const cursor = Math.floor(Math.max(0, tick) / steps[p.division!]!) % count
-  const frames = timeline(p, count)
+  // A long cycle shows the 48 pulses around the playhead.
+  const total = pulses(p, state)
+  const now = Math.floor(Math.max(0, tick) / steps[p.division!]!) % total
+  const cursor = now % 48
+  const frames = timeline(p, total).slice(now - cursor, now - cursor + 48)
+  const count = frames.length
   const live = frames[cursor]!
   const [key, label] = strips[p.edit!]!
   const blank = () =>
@@ -488,7 +499,7 @@ function face({ html, svg, patch, change, tick, length }: Face) {
           <path d="M15 25C3 26 2 18 2 8Q17 10 15 25M16 16Q13 0 30 1Q30 17 16 16M18 25Q20 16 30 18Q29 28 18 25"/>
           <path d="M5 12L16 25M17 15L27 4M18 25L27 20" stroke="#c7d894" stroke-width="1.4"/>
         </svg>${frozen ? 'Pulse print' : 'Seed field'}</strong>
-        <span>${fractions[p.division!]} · ${cursor + 1}/${count} · ${activeHits} hits</span></div>
+        <span>${fractions[p.division!]} · Pulse ${now + 1}/${total} · ${activeHits} hits</span></div>
       <div class="mg-columns">
         <div class="mg-crop">
           <div class="mg-grid" role="group" aria-label=${frozen ? 'Printed hits' : 'Seed cells'} @keydown=${steer}>
@@ -545,7 +556,7 @@ export const device: Device = {
   rings: true,
   surface: '#10241f',
   accent: '#c7ec7f',
-  help: 'Leaves seed eight percussion voices. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
+  help: 'Replaces this channel’s step notes. Leaves seed eight percussion voices. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
   dials,
   presets: [
     { name: 'Woodland', patch: { ...garden } },
@@ -600,7 +611,7 @@ export const device: Device = {
       },
     },
   ],
-  process: (p, s) => ({ notes: hitList(controls(p), s.length).map(({ hit, lane }) => ({ ...hit, lane })) }),
+  process: (p, s) => ({ notes: hitList(controls(p), s).map(({ hit, lane }) => ({ ...hit, lane })) }),
   render,
   face,
 }

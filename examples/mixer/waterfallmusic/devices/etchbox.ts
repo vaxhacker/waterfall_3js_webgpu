@@ -1,3 +1,5 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const voices = ['kick', 'hat', 'acid', 'rim']
@@ -332,6 +334,9 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
   const rim = (p.rimPitch! * 2 ** ((h.note - 37) / 12)) / rate
   const mix = (lane === 0 ? p.blend! : lane === 1 ? p.hatMix! : p.mix!) / 100
   const drive = 1.2 + p.drive! * 0.057
+  // The pitched acid line stays continuous through legato slides.
+  const take = lane === 2 ? undefined : recording(lane === 0 ? 4 : lane === 1 ? 6 : 8)
+  const step = take ? (take.rate / rate) * (root / 440) * 2 ** ((h.note - [36, 42, 60, 37][lane]!) / 12) : 0
   const fade = 1 / (rate * 0.002)
   let seed = (p.seed! + 7 * lane + 7919 * (1 + Math.round(h.at * 1000))) | 0
   const noise = () => {
@@ -394,6 +399,10 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
       mid = env * (0.46 * ringA + 0.32 * ringB + 0.32 * noise() * fall)
       side = env * 0.12 * (ringA - ringB)
     }
+    if (take) {
+      const amount = lane === 0 ? Math.min(1, 2 * mix) : 0.78
+      mid = (1 - amount * 0.72) * mid + amount * readTake(take, j * step) * env
+    }
     const gain = vel * amp * Math.min(1, (count - j - 1) * fade, j * fade * 4)
     const i = start + j
     left[i] = left[i]! + gain * l * (mid + side * width)
@@ -409,7 +418,9 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
 function render(p: Patch, f: AudioFrame) {
   f.left.fill(0)
   f.right.fill(0)
-  const notes = f.scheduled ? f.notes.slice(0, 512).sort((a, b) => a.at - b.at) : schedule(p, f).notes
+  const notes = f.scheduled
+    ? f.notes.slice(0, noteLimit(f)).sort((a, b) => a.at - b.at)
+    : schedule(p, f).notes
   for (const [lane, key] of voices.entries()) {
     if (p[key + 'Mute'] || !p[key + 'Level']) continue
     const line = notes.filter(h => (h.lane ?? 2) === lane)

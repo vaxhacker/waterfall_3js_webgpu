@@ -648,9 +648,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
       ${pages.map(
         ([, list], i) => html`<div class="sr-bank" ?hidden=${i !== 0}>
         ${list.map(control)}
-        ${i === 2 ? html`<div class="sr-hint">Memory fills from the start of each pass. Freeze stops capture and filter return. Hold stops scene changes.</div>` : null}
-        ${i === 3 ? html`<div class="sr-hint">Low and high cuts shape the cloud. Crossover and peak motion shape the two echo bands.</div>` : null}
-        ${i === 5 ? html`<div class="sr-hint">Scene keys ${white.map(n => n + p.split!).join(' · ')}. Pitch center ${p.split! + 12}. Key freeze also follows the sustain pedal.</div>` : null}
+        ${i === 5 ? html`<div class="sr-hint">Scene keys ${white.map(n => n + p.split!).join(' · ')} · Center ${p.split! + 12}</div>` : null}
       </div>`,
       )}
     </div>

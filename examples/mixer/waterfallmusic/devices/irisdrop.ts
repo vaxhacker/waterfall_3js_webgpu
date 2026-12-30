@@ -450,7 +450,7 @@ export const device: Device = {
         </div>
         <div class="iris-label">
           <b>Grace count · ${count}</b>
-          <span>${p.grace ? path : 'Tap a count to enable'}</span>
+          <span>${p.grace ? path : 'Off'}</span>
         </div>
         <div class="iris-petals" role="group" aria-label="Set grace count">
           ${Array.from(

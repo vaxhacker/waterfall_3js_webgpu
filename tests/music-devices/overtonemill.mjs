@@ -623,7 +623,7 @@ test("Each program recalls the displayed band weights, pins, motion points and m
 			assert.equal(Number(UItestNamed(view, name)[".value"]), patch[key]);
 		for (let i = 1; i <= 3; i++)
 			assert.equal(
-				UItestNamed(view, "Use sampler pad " + i)["aria-pressed"],
+				UItestNamed(view, "Use built-in sound " + i)["aria-pressed"],
 				patch.source === i,
 			);
 	}
@@ -662,10 +662,10 @@ test("Keyboard and pin edits address exactly one band or motion point at a time"
 	}
 });
 
-test("Sampler shortcuts, both menus, macro ranges, playback switches and profiles edit their own fields", () => {
+test("Built-in sound shortcuts, both menus, macro ranges, playback switches and profiles edit their own fields", () => {
 	const view = UItestView(UItestLit);
 	for (let i = 1; i <= 3; i++) {
-		UItestNamed(view, "Use sampler pad " + i)["@click"]();
+		UItestNamed(view, "Use built-in sound " + i)["@click"]();
 		assert.deepEqual(view.edits.splice(0), [{ source: i }]);
 	}
 	for (const [name, key] of Object.entries({
@@ -878,7 +878,7 @@ test("The rack bundles its programs and plays all three sounds with no attached 
 		if (path === "<stdin>") continue;
 		assert.match(
 			path.replaceAll("\\", "/"),
-			/^examples\/mixer\/waterfallmusic\/(?:devices\/[a-z0-9-]+|sequence|midi-effects)\.ts$/,
+			/^examples\/mixer\/waterfallmusic\/(?:(?:devices|generators)\/[a-z0-9-]+|sequence|routing|midi-effects)\.ts$/,
 		);
 		const content = await readFile(path, "utf8");
 		assert.doesNotMatch(

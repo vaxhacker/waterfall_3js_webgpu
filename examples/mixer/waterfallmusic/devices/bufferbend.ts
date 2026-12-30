@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const blocks = ['Stretch', 'Brake', 'Stutter', 'Fracture', 'Scrub', 'Grain loop']
@@ -198,8 +199,10 @@ function player(p: Patch, frame: AudioFrame, beat: number) {
   // A linked peak follower excites the drum voice from the insert. It
   // starts empty each pass and may ring out after an isolated transient.
   const decay = Math.exp(-1 / (rate * 0.175))
-  let level = 0,
-    seed = 381
+  let level = 0
+  const kick = recording(4),
+    snare = recording(5),
+    hat = recording(6)
   const size = Math.min(left.length, right.length)
   for (let i = 0; i < size; i++) {
     const step = (Math.floor(i / beat) % p.length!) + p.start!
@@ -218,14 +221,9 @@ function player(p: Patch, frame: AudioFrame, beat: number) {
     }
     const hit = Math.floor(pos / beat) % 16,
       t = (pos % beat) / rate
-    seed = (Math.imul(seed, 22695477) + 1) >>> 0
-    const noise = seed / 2147483648 - 1
-    const low =
-      hit % 4 === 0 || hit === 11
-        ? 0.54 * Math.sin(2 * Math.PI * (53 * t + 1.4 * (1 - Math.exp(-80 * t)))) * Math.exp(-19 * t)
-        : 0
-    const wire = hit === 4 || hit === 12 ? 0.36 * noise * Math.exp(-27 * t) : 0
-    const metal = (hit % 2 ? 0.08 : 0.2) * (noise + 0.5 * Math.sin(6471 * t)) * Math.exp(-90 * t)
+    const low = hit % 4 === 0 || hit === 11 ? readTake(kick, t * kick.rate) : 0
+    const wire = hit === 4 || hit === 12 ? readTake(snare, t * snare.rate) * 0.72 : 0
+    const metal = (hit % 2 ? 0.28 : 0.6) * readTake(hat, t * hat.rate)
     level = Math.max(Math.abs(left[i]!), Math.abs(right[i]!), level * decay)
     const drive = Math.min(1, 2.8 * level)
     left[i] = 0.24 * Math.tanh(left[i]!) + drive * (low + wire + metal * (hit % 3 === 0 ? 1 : 0.45))

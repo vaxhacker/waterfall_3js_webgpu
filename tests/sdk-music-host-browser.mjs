@@ -135,7 +135,8 @@ export async function hostChecks(page) {
         idle: [a, b].every(h => !h.desktop.active && !h.transport.playing && !h.project.audio.enabled),
         separate: a.project !== b.project && a.mixer.deck !== b.mixer.deck && a.controls.devices !== b.controls.devices,
         slots: [a,b].every(h => h.shell.querySelectorAll('[slot]').length === 3),
-        ids: local(a) !== local(b) && local(a).getElementById('seek') !== local(b).getElementById('seek'),
+        ids: local(a) !== local(b) && !!local(a).getElementById('position') && !!local(b).getElementById('position') &&
+          local(a).getElementById('position') !== local(b).getElementById('position'),
         apps: new Set(apps).size === apps.length && ['clips','mixer','steps','midi','bindings','wf33'].every(id => apps.includes(id)),
       }
     }, rig)
@@ -165,10 +166,11 @@ export async function hostChecks(page) {
     assert.equal(values[1][4], values[2][4])
     assert.notEqual(values[1][4], 39)
 
-    // Fixed-position windows and the toolbar must resolve against the desk.
+    // Only the desk with MIDI Mixer open may render a transport.
     for (const root of [left, right]) {
       const parent = await root.boundingBox()
-      for (const selector of ['nav', 'desktop-window', 'music-toolbar']) {
+      assert.equal(await root.locator('music-toolbar').count(), 0)
+      for (const selector of ['nav', 'desktop-window']) {
         const box = await root.locator(selector).first().boundingBox()
         assert.ok(box && box.width > 0 && box.height > 0, selector)
         assert.ok(box.x >= parent.x - 1 && box.y >= parent.y - 1, selector)
@@ -182,6 +184,12 @@ export async function hostChecks(page) {
     const search = left.getByRole('combobox', { name: 'Find an app' })
     await search.fill('MIDI Mixer')
     await search.press('Enter')
+    await left.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor()
+    assert.equal(await left.locator('music-toolbar').count(), 1)
+    assert.equal(await right.locator('music-toolbar').count(), 0)
+    const bar = await left.locator('music-toolbar').boundingBox()
+    const desk = await left.boundingBox()
+    assert.ok(bar.x >= desk.x && bar.y >= desk.y && bar.x+bar.width <= desk.x+desk.width && bar.y+bar.height <= desk.y+desk.height)
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>

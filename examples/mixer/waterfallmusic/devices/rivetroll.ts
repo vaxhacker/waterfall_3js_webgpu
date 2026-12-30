@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const drums = [
@@ -43,7 +44,7 @@ const dials = [
     drums.map(d => d.name),
   ),
   dial('divert', 'Divert', 32),
-  select('route', 'Choose path', 0, ['Each hit', 'Hold roll', 'Alternate', 'Key latch', 'Toggle rolls']),
+  select('route', 'Path', 0, ['Each hit', 'Hold roll', 'Alternate', 'Key latch', 'Toggle rolls']),
   select('target', 'Divert to', 0, ['Two ahead', ...drums.map(d => d.name)]),
   dial('accent', 'Divert accent', 7, -48, 48, ''),
   select('tap', 'Send', 0, [
@@ -64,7 +65,7 @@ const dials = [
   select('fmMode', 'Modulation', 0, ['Linear', 'Exponential', 'Through zero']),
   dial('fm', 'FM amount', 28),
   dial('blend', 'Noise mix', 44),
-  select('grain', 'Noise source', 0, ['White', 'Register', 'Pad']),
+  select('grain', 'Noise source', 0, ['Kit', 'Register', 'Pad', 'White']),
   dial('noiseTime', 'Noise decay', 98, 8, 400, ' ms'),
   select('filter', 'Noise filter', 1, ['Low pass', 'Band pass', 'High pass']),
   dial('color', 'Cutoff', 61),
@@ -246,6 +247,8 @@ const render: NonNullable<Device['render']> = (values, frame) => {
     : plan(p, frame).strikes
   for (const s of strikes) {
     const drum = drums[s.lane]!
+    const take = recording([4, 6, 14, 8, 9][s.lane]!)
+    const speed = (take.rate / rate) * (root / 440) * 2 ** ((s.note - drum.note) / 12)
     const start = Math.round(s.at * framesPerStep)
     const gate = s.length * framesPerStep
     const body = rate * p.tail! * 0.001 * (s.lane === 1 ? 0.35 : 1)
@@ -283,7 +286,8 @@ const render: NonNullable<Device['render']> = (values, frame) => {
       bend *= bendCoeff
       const drumTone = Math.sin(phase) * bodyEnv
       let raw: number
-      if (p.grain === 1) {
+      if (p.grain === 0 || (p.grain === 2 && !pad?.left.length)) raw = readTake(take, i * speed)
+      else if (p.grain === 1) {
         noise = (noise >>> 1) ^ (-(noise & 1) & 0x80200003)
         raw = noise & 1 ? 0.8 : -0.8
       } else if (p.grain === 2 && pad?.left.length) {

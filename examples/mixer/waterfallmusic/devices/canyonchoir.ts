@@ -1,4 +1,5 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 const dial = (key: string, label: string, min: number, max: number, value: number, unit = ''): Dial => ({
   key,
@@ -72,7 +73,8 @@ function parts(p: Patch, score: Score, h: Hit, ordinal: number, space: number): 
       delete event.curves
     } else if (p.mode) {
       const resolve = (bend: number) => {
-        const bent = voice(p, note, rounded(bend, -24, 24))
+        const steps = (bend * scales[Math.round(p.mode)]!.length) / 12
+        const bent = voice(p, note, rounded(steps, -24, 24))
         return Math.min(127, Math.max(0, bent)) - note
       }
       if (event.bend) event.bend = resolve(event.bend)
@@ -104,7 +106,7 @@ function parts(p: Patch, score: Score, h: Hit, ordinal: number, space: number): 
   return row.filter(v => v.event.length > 0)
 }
 function source(s: Score) {
-  return s.notes
+  return inputNotes(s)
     .filter(
       h =>
         h.at >= 0 &&
@@ -118,13 +120,12 @@ function source(s: Score) {
         h.velocity > 0 &&
         h.velocity <= 127,
     )
-    .slice(0, 512)
     .sort((a, b) => a.at - b.at)
 }
 // Reserve all roots before scheduling any strum. Only audible voices can close a note.
 function arrange(p: Patch, score: Score, input: Hit[], preview?: number): Part[] {
   const output: Part[] = []
-  let space = 512 - input.length
+  let space = noteLimit(score) - input.length
   // Skip earlier chords when the current voice count cannot depend on their choices.
   if (preview !== undefined && input[preview] && (space === 0 || space >= (preview + 1) * slots.length)) {
     return parts(p, score, input[preview], preview, space)

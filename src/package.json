@@ -1302,6 +1302,7 @@
     "./ui/catalog": "./ui/catalog.ts",
     "./ui/chain-lane": "./ui/chain-lane.ts",
     "./ui/channel-indicator": "./ui/channel-indicator.ts",
+    "./ui/channel-controls": "./ui/channel-controls.ts",
     "./ui/channel-status": "./ui/channel-status.ts",
     "./ui/chant-mouth": "./ui/chant-mouth.ts",
     "./ui/chant-preview": "./ui/chant-preview.ts",

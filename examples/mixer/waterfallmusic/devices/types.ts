@@ -37,6 +37,23 @@ export interface Score {
   tempo: number
   channel: number
   controls: readonly Control[]
+  /** A cycle can repeat its pattern over several bars. One if omitted. */
+  bars?: number
+}
+/** A device handles 512 notes and 1024 controls a bar. A longer cycle gets the
+ * same room in every bar, so its last bars never go silent. */
+export const noteLimit = ({ bars = 1 }: Pick<Score, 'bars'>) => 512 * bars
+export const controlLimit = ({ bars = 1 }: Pick<Score, 'bars'>) => 1024 * bars
+/** The notes a device reads. Bars share spare room. Only when the whole cycle
+ * is overfull does each bar give up its own last notes. */
+export function inputNotes(score: Score): readonly Hit[] {
+  const { notes, bars = 1 } = score
+  if (notes.length <= noteLimit(score)) return notes
+  const counts = Array<number>(bars).fill(0)
+  return notes.filter(hit => {
+    const bar = Math.max(0, Math.min(bars - 1, Math.floor((hit.at * bars) / score.length)))
+    return counts[bar]!++ < 512
+  })
 }
 export interface Source {
   id: string
@@ -51,6 +68,8 @@ export interface Stereo {
 export interface AudioFrame extends Score {
   /** Use the notes delivered after the channel's MIDI processors. */
   scheduled?: boolean
+  /** The transport will repeat this score. */
+  loop?: boolean
   rate: number
   root: number
   left: Float32Array

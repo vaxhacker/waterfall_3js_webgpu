@@ -1,3 +1,4 @@
+import { readTake, recording, stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const lanes = ['Shelf', 'Shoal', 'Floor', 'Wash']
@@ -42,40 +43,41 @@ function instrument(index: number, tempo: number, root: number): Source {
   const tuned = index >= drums
   const cached = voices.get(index)
   if (cached && (!tuned || (cached.tempo === tempo && cached.root === root))) return cached.source
-  const seconds = tuned ? 240 / tempo : 2
+  const pad = [4, 5, 6, 1, 9, 12, 2, 3, 16][index]!
+  if (!tuned) {
+    const source = stripFromTake(pad, 'voice-' + index, index === 2 ? 16 : 8)
+    voices.set(index, { source, tempo, root })
+    return source
+  }
+  // Keep the recorded attack in real time. The tuned tail and its envelope
+  // follow concert pitch and the sixteen-step grid independently.
+  const take = recording(pad)
+  const seconds = 240 / tempo
   const left = new Float32Array(Math.round(24000 * seconds))
   const right = new Float32Array(left.length)
-  const fundamental = [49, 183, 3170, 220, 110, 660, 55, 165, 330][index]! * (tuned ? root / 440 : 1)
+  const fundamental = [220, 110, 660, 55, 165, 330][index - drums]! * (root / 440)
   const tau = 2 * Math.PI
-  let smooth = 0
   for (let i = 0; i < left.length; i++) {
-    // Pitch runs in seconds. Envelopes and wobble follow the grid, two units to sixteen steps.
     const t = (i * seconds) / left.length
     const span = (i * 2) / left.length
-    const noise = dice(index, i) / 2147483648 - 1
-    smooth += (noise - smooth) * 0.12
     const phase = tau * fundamental * t
+    const attack = readTake(take, t * take.rate) * Math.exp(-t * (index < 6 ? 12 : 5))
     let sample: number
-    let side = 0
-    if (!tuned) {
-      const age = t % (index === 2 ? 0.125 : 0.25)
-      const attack = Math.min(1, age * 1400)
-      const body = Math.sin(tau * (fundamental * age + 1.48 * (1 - Math.exp(-age * 50))))
-      const drum = index === 0 ? body : index === 1 ? body * 0.46 + noise * 0.54 : (noise - smooth) * 0.68
-      sample = attack * drum * Math.exp(-age * [24, 30, 58][index]!)
-    } else if (index < 6) {
+    let side: number
+    if (index < 6) {
       const fm = Math.sin(phase * (index === 4 ? 1.413 : 2.01)) * Math.exp(-span * 3)
       const ring = Math.sin(phase + 2.5 * fm) + 0.32 * Math.sin(phase * 3.03)
-      sample = 0.64 * ring * Math.exp(-span * (index === 3 ? 4 : 1.45))
+      sample = 0.56 * ring * Math.exp(-span * (index === 3 ? 4 : 1.45))
       side = 0.09 * Math.sin(phase * 1.004) * Math.exp(-span * 2)
     } else {
       const shimmer = Math.sin(phase + 0.51 * Math.sin(span * 5)) + 0.27 * Math.sin(phase * 2.001)
-      sample = index === 8 ? 0.9 * smooth + 0.18 * shimmer : 0.52 * shimmer + 0.15 * Math.sin(phase * 1.5)
+      sample = index === 8 ? 0.27 * shimmer : 0.52 * shimmer + 0.15 * Math.sin(phase * 1.5)
       side = 0.09 * Math.sin(phase * 1.007 + Math.sin(span * 4))
     }
     const edge = Math.min(1, span * (index < 6 ? 650 : 4), (2 - span) * 8)
-    left[i] = (sample + side) * edge
-    right[i] = (sample - side) * edge
+    const center = sample * edge + 0.58 * attack
+    left[i] = center + side * edge
+    right[i] = center - side * edge
   }
   const source = { id: 'voice-' + index, left, right, rate: left.length / seconds }
   voices.set(index, { source, tempo, root })
@@ -431,7 +433,7 @@ function memoryPanel({ html, change, patch: p }: Face, step: number) {
  <div class="soundings-tools" style="margin-top:6px">
  <button type="button" aria-pressed=${mode === 1} @click=${() => change({ pathMode: mode === 1 ? 0 : 1 })}>Play pages</button>
  <button type="button" aria-pressed=${mode === 2} @click=${() => change({ pathMode: mode === 2 ? 0 : 2 })}>Record pages</button>
- ${mode ? html`<span>${mode === 2 ? 'Tap Near or Far on the beat' : 'Page sequence'} · ${span} steps</span>` : null}
+ ${mode ? html`<span>${mode === 2 ? 'Live' : 'Page sequence'} · ${span} steps</span>` : null}
  </div>
  ${
    mode

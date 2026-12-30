@@ -1,0 +1,451 @@
+.mr {
+  --sea: #81efde;
+  --sun: #ffbf83;
+  --gap: clamp(6px, 1.1cqw, 10px);
+  color: #f4f8fd;
+  font:
+    600 12px Arial,
+    sans-serif;
+  background:
+    radial-gradient(ellipse at 65% 32%, #34465c80, transparent 80%), linear-gradient(#16263b, #0f1827);
+}
+.mr header {
+  position: relative;
+  min-height: 20cqw;
+  background-size: 100% auto;
+  background-repeat: no-repeat;
+  padding: 0 1.7cqw;
+  isolation: isolate;
+}
+.mr header:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(0deg, #182638 0%, transparent 24%), linear-gradient(90deg, #08162775, transparent 50%);
+}
+.mr-logo {
+  display: flex;
+  align-items: center;
+  gap: 1.2cqw;
+  transform: skew(-13deg);
+  width: max-content;
+  padding: 2.4cqw 0 0 0.7cqw;
+}
+.mr-logo strong {
+  font:
+    1000 6.2cqw / 0.98 Arial,
+    sans-serif;
+  letter-spacing: -0.031em;
+  text-transform: uppercase;
+  color: #f3fffe;
+  -webkit-text-stroke: 0.12cqw currentColor;
+  text-shadow:
+    0 0.35cqw 0 #10212e,
+    1px 4px 8px #031126;
+}
+.mr-logo b {
+  display: block;
+  width: 0.83cqw;
+  height: 4.25cqw;
+  background: var(--sea);
+  box-shadow:
+    1.13cqw 0 #57a9bb,
+    2.26cqw 0 var(--sun);
+}
+.mr-label,
+.mr-take,
+.mr-name span,
+.mr-name em {
+  font:
+    700 11px / 1.2 ui-monospace,
+    monospace;
+  color: #bce5e8;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.mr header .mr-label {
+  padding-top: 0.6cqw;
+  color: #dbffff;
+  text-shadow: 0 1px 3px #021626;
+}
+.mr select,
+.mr button {
+  min-height: 29px;
+  font:
+    600 12px / 1.2 Arial,
+    sans-serif;
+  box-shadow:
+    inset 0 1px #ffffff15,
+    0 2px 2px #0007;
+  border: 1px solid #455365;
+  border-radius: 4px;
+}
+.mr button {
+  padding: 4px 6px;
+  background: linear-gradient(#344354, #1c2838);
+  color: #e1edf1;
+  transition: filter 0.1s;
+}
+.mr button:enabled:hover,
+.mr select:enabled:hover {
+  filter: brightness(1.16);
+  border-color: #7adfda;
+}
+.mr button:enabled:active {
+  transform: translateY(1px);
+}
+.mr button[aria-pressed="true"],
+.mr button.mr-vary {
+  background: linear-gradient(#a2f6e5, #5edad1);
+  color: #0a3236;
+  border-color: #a7f8e9;
+  box-shadow:
+    0 0 10px #69f2d132,
+    inset 0 -2px #318a97;
+}
+.mr button:disabled,
+.mr select:disabled {
+  opacity: 0.6;
+}
+.mr select {
+  background-color: #0b1726;
+  color: #eef6f7;
+  cursor: pointer;
+  padding: 3px 5px;
+}
+.mr-scale select,
+.mr footer select {
+  color: #1a2131;
+  background: linear-gradient(#fafbfe, #b1b6c4);
+  appearance: auto;
+  color-scheme: light;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.mr-deck {
+  padding: var(--gap) 1.7cqw 11px;
+  display: grid;
+  gap: var(--gap);
+}
+.mr-deck > * {
+  min-width: 0;
+}
+.mr-config,
+.mr-roles,
+.mr-scale,
+.mr-guide,
+.mr-name,
+.mr-sub,
+.mr-controls,
+.mr-dials,
+.mr-edit,
+.mr-pads {
+  display: grid;
+  gap: 5px;
+}
+.mr-config {
+  grid-template-columns: 1.05fr 1fr;
+  gap: 2cqw;
+}
+.mr-roles {
+  grid-template-columns: repeat(4, 1fr);
+}
+.mr-roles button {
+  position: relative;
+  padding: 13px 2px 4px;
+}
+.mr-roles button:before {
+  content: "";
+  position: absolute;
+  left: 40%;
+  right: 40%;
+  top: 5px;
+  height: 3px;
+  border-radius: 1px;
+  background: #0a1321;
+  box-shadow: 0 1px #ffffff24;
+}
+.mr-roles button[aria-pressed="true"]:before {
+  background: #143b43;
+}
+.mr-scale {
+  grid-template-columns: 0.7fr 1.4fr 1fr 1fr;
+}
+.mr-scale select {
+  width: 100%;
+}
+.mr-guide {
+  grid-template-columns: repeat(var(--spans), minmax(0, 1fr));
+  gap: var(--gap);
+}
+.mr-slot {
+  min-width: 0;
+  background: #08131f;
+  border-radius: 5px;
+  padding: 5px;
+  box-shadow:
+    inset 0 2px 4px #020819a8,
+    0 1px 0 #8295a6;
+  border: 1px solid #000;
+}
+.mr-slot[data-held="true"] {
+  border-color: var(--sun);
+}
+.mr-slot[data-now="true"] {
+  border-color: var(--sea);
+  box-shadow: 0 0 8px #3cedda7a;
+}
+.mr-name {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  padding: 0 6px 4px;
+}
+.mr-name span {
+  color: #96b0be;
+}
+.mr-name em {
+  color: var(--sun);
+  text-transform: none;
+  font-size: 15px;
+}
+.mr-name select {
+  text-align: center;
+  min-height: 32px;
+  background: transparent;
+  border: 0;
+  color: var(--sea);
+  font:
+    700 24px / 1 ui-monospace,
+    monospace;
+  box-shadow: none;
+  text-shadow: 0 0 12px #69ffea6b;
+  padding: 0;
+}
+.mr-name option {
+  background: #102030;
+  font-size: 16px;
+}
+.mr-sub {
+  grid-template-columns: 1.25fr 1fr;
+  gap: 4px;
+}
+.mr-sub button {
+  font-size: 11px;
+  min-height: 25px;
+  padding: 3px 1px;
+}
+.mr-sub button:last-child[aria-pressed="true"],
+.mr-pads button[data-now="true"] {
+  background: var(--sun);
+  color: #21160c;
+  box-shadow: inset 0 -2px #c47c3e;
+  border-color: #ffd3a5;
+}
+.mr-roll {
+  overflow: auto;
+  box-shadow:
+    0 1px 0 #ffffff29,
+    inset 0 1px #040a16;
+  border: 1px solid #030812;
+  border-radius: 4px;
+  background: #091322;
+}
+.mr-roll svg {
+  width: 100%;
+  height: clamp(51px, 7cqw, 72px);
+  display: block;
+}
+.mr-pads {
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: 2px;
+  border-top: 2px solid #050d15;
+}
+.mr-pads button {
+  padding: 0;
+  min-height: 26px;
+  border-radius: 3px;
+  font: 700 12px / 1 monospace;
+  position: relative;
+  color: #abbccc;
+}
+.mr-pads button[data-manual="true"]:before {
+  content: "";
+  position: absolute;
+  height: 3px;
+  inset: auto 20% 1px;
+  background: var(--sun);
+  box-shadow: 0 -1px #82572b;
+}
+.mr-controls {
+  grid-template-columns: 1fr 24%;
+  align-items: center;
+  gap: var(--gap);
+}
+.mr-dials {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.mr .dial-field {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  --dial-size: clamp(48px, 8cqw, 80px);
+  color: #cad9e6;
+}
+.mr .dial-field label {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  font-weight: 600;
+  color: #f4fafb;
+}
+.mr .dial-field input {
+  background: #0e121c;
+  color: var(--sun);
+  border: 1px solid #000;
+  border-radius: 4px;
+  box-shadow:
+    0 1px #556072,
+    inset 0 2px #0004;
+  font: 13px / 1 monospace;
+  text-align: center;
+  appearance: textfield;
+  padding: 3px 0;
+  width: 47px;
+}
+.mr .dial-field input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.mr-edit {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.mr-edit button {
+  min-height: 34px;
+  padding-inline: 2px;
+}
+.mr footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-top: 1px solid #cad9e638;
+  padding-top: var(--gap);
+}
+.mr footer label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--sun);
+}
+.mr-take {
+  color: var(--sea);
+  letter-spacing: 0.02em;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  margin: auto;
+}
+.mr footer .switches {
+  margin-left: auto;
+}
+@container (max-width: 690px) {
+  .mr-config,
+  .mr-controls {
+    grid-template-columns: 1fr;
+    gap: var(--gap);
+  }
+  .mr-edit {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mr-name {
+    padding-inline: 1px;
+    gap: 1px;
+  }
+  .mr-name select {
+    font-size: 20px;
+  }
+  .mr-name em {
+    font-size: 11px;
+  }
+  .mr-sub button {
+    min-height: 31px;
+  }
+  .mr-pads button {
+    min-height: 31px;
+  }
+  .mr-take {
+    order: 2;
+    margin-left: 0;
+  }
+  .mr footer .switches {
+    order: 3;
+  }
+  .mr-scale select {
+    min-height: 34px;
+  }
+}
+@container (max-width: 525px) {
+  .mr header {
+    min-height: 106px;
+    background-size: auto 112px;
+    background-position: 75% top;
+  }
+  .mr header:before {
+    background:
+      linear-gradient(0deg, #142234 0%, transparent 25%), linear-gradient(90deg, #081627e6, transparent 80%);
+  }
+  .mr-logo {
+    padding-top: 19px;
+  }
+  .mr-logo strong {
+    font-size: 8cqw;
+  }
+  .mr-logo b {
+    height: 5.6cqw;
+    width: 1cqw;
+  }
+  .mr header .mr-label {
+    font-size: 9px;
+    padding-top: 5px;
+  }
+  .mr-guide {
+    grid-template-columns: repeat(min(2, var(--spans)), minmax(0, 1fr));
+  }
+  .mr-dials {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    --dial-touch: none;
+  }
+  .mr .dial-field {
+    --dial-size: 62px;
+  }
+  .mr-pads {
+    grid-template-columns: repeat(min(8, var(--steps)), minmax(0, 1fr));
+    gap: 3px;
+  }
+  .mr-pads button {
+    min-height: 34px;
+  }
+  .mr footer label {
+    flex: 1;
+  }
+  .mr footer select {
+    flex: 1;
+  }
+  .mr-take {
+    flex-basis: 100%;
+  }
+  .mr footer .switches {
+    width: 100%;
+  }
+  .mr footer button {
+    flex: 1;
+    min-height: 34px;
+  }
+  .mr .mr-roles button {
+    font-size: 11px;
+    min-height: 36px;
+  }
+}

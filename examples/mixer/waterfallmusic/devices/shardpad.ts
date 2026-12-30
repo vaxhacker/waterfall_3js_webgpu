@@ -1,3 +1,5 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
   Device,
@@ -329,38 +331,20 @@ function process(p: Patch, score: Score) {
 // strips requested by the current render. Each strike excites a different body.
 const rate = 24000
 const frames = 5760
-const ratios = [1, 3.75, 1.52, 7.8, 1.12, 2.02, 5.15, 2.84]
+const strips = [
+  [5, 4, 8, 6, 14, 7, 13, 15],
+  [14, 7, 5, 13, 6, 15, 8, 4],
+  [12, 1, 9, 8, 12, 15, 1, 9],
+  [11, 2, 1, 8, 2, 11, 9, 1],
+]
 function strike(bank: number, at: number) {
   const i = Math.floor(at / frames)
-  const t = (at % frames) / rate
-  const pitch = ratios[i]!
-  const haze = noise(1 + at + bank * 85031) * 2 - 1
-  const tap = haze * Math.exp(-t * 420)
-  const s = Math.sin,
-    e = Math.exp
-  const phase = turn * (52 * pitch * t + (1.22 + 0.12 * i) * (1 - e(-t * 120)))
-  if (bank === 0) {
-    const shell = 0.76 * s(phase + 0.31 * s(phase * 2.67) * e(-t * 52)) * e(-t * (13 + 2 * i))
-    return shell + (0.06 + 0.09 * (i % 4)) * haze * e(-t * 32) + 0.31 * tap
-  }
-  if (bank === 1) {
-    const snap = t % (0.007 + 0.001 * i)
-    const brush = haze * (0.19 + 0.7 * e(-snap * 390)) * e(-t * 21)
-    return brush + 0.36 * s(phase * 2.31) * e(-t * 17) + 0.21 * s(phase * 4.16) * e(-t * 43) + 0.23 * tap
-  }
-  if (bank === 2) {
-    const tines = phase * 3.03
-    return (
-      (0.36 * s(tines) + 0.31 * s(tines * 1.483) + 0.19 * s(tines * 2.171)) * e(-t * (9 + 2 * (i % 3))) +
-      0.29 * tap
-    )
-  }
-  const pipe = turn * t * pitch * 72
-  return (
-    0.71 * s(pipe + 3.2 * e(-t * 19) * s(pipe * 1.96)) * e(-t * 11) +
-    0.17 * s(pipe * 2.008) * e(-t * 9) +
-    0.17 * tap
-  )
+  const tick = at % frames
+  const take = recording(strips[bank]![i]!)
+  const speed = Math.min((take.rate / rate) * 2 ** ((i - 3) / 18), take.left.length / frames)
+  // Leave the first part of the transient inside even the shortest roll.
+  const cue = strips[bank]![i] === 4 ? 240 : 0
+  return readTake(take, cue + tick * speed) * Math.min(1, tick / 10, (frames - 1 - tick) / 80)
 }
 type Tape = Source & { marks: number[] }
 function strip(bank: number): Tape {
@@ -420,7 +404,7 @@ function render(p: Patch, frame: AudioFrame) {
   left.fill(0)
   right.fill(0)
   if (!master) return
-  for (const [voice, hit] of notes.slice(0, eventLimit).entries()) {
+  for (const [voice, hit] of notes.slice(0, noteLimit(frame)).entries()) {
     const marked = hit.articulation?.startsWith(mode)
     const n = marked && hit.lane !== undefined ? hit.lane : Math.floor(hit.at / divisions[p.division!]!)
     const rep = marked ? Number(hit.articulation!.slice(mode.length)) : 0
@@ -577,7 +561,7 @@ function face(state: Face) {
     const f = dials.find(d => d.key === key)!
     return html`<select aria-label=${'Shard Pad ' + f.label} title=${f.label}
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${f.choices!.map((v, i) => html`<option value=${i} ?selected=${p[key] === i}>${v}</option>`)}
+      ${f.choices!.map((v, i) => html`<option value=${i} .selected=${p[key] === i}>${v}</option>`)}
     </select>`
   }
   const press = (label: string, text: string, run: () => void, lit?: boolean) =>
@@ -640,7 +624,7 @@ function face(state: Face) {
       ${toggle(a + 'Play', 'Play ' + label + ' path', label + ' ' + (p[a + 'Play'] ? 'On' : 'Off'))}
       <label>Len <select aria-label=${label + ' length'}
        @change=${(e: Event) => change({ [a + 'Length']: Number((e.currentTarget as HTMLSelectElement).value) })}>
-       ${slots.map(i => html`<option value=${i + 1} ?selected=${p[a + 'Length'] === i + 1}>${i + 1}</option>`)}
+       ${slots.map(i => html`<option value=${i + 1} .selected=${p[a + 'Length'] === i + 1}>${i + 1}</option>`)}
       </select></label>
       ${selection(a + 'Speed')} ${selection(a + 'Way')}
       ${press('Copy ' + label + ' to ' + other.toUpperCase(), 'Copy', () => transfer(true))}

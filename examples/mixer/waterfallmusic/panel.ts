@@ -6,23 +6,26 @@ export abstract class SequencePanel extends LitElement {
   static override properties = { sequence: { attribute: false } }
   declare sequence: StepSequence
   private refresh = () => this.requestUpdate()
-  private listening?: StepSequence
-  private listen() {
-    if (this.listening === this.sequence) return
-    this.listening?.removeEventListener('change', this.refresh)
-    this.listening = this.sequence
-    this.listening?.addEventListener('change', this.refresh)
+  private listening: StepSequence | undefined
+  private listen(next?: StepSequence) {
+    if (this.listening === next) return
+    for (const event of ['change', 'pattern-edit', 'channel-select', 'channel-name']) {
+      this.listening?.removeEventListener(event, this.refresh)
+      next?.addEventListener(event, this.refresh)
+    }
+    this.listening = next
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.listen()
+    this.listen(this.sequence)
+    // Mixer selection and the channel name can change while an editor is closed.
+    this.requestUpdate()
   }
   protected override willUpdate(_changed: PropertyValues<this>) {
-    this.listen()
+    if (this.isConnected) this.listen(this.sequence)
   }
   override disconnectedCallback() {
-    this.listening?.removeEventListener('change', this.refresh)
-    delete this.listening
+    this.listen(undefined)
     super.disconnectedCallback()
   }
 }

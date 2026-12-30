@@ -1,3 +1,5 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const limit = (a: number, l: number, h: number) => Math.min(h, Math.max(l, a))
@@ -231,39 +233,18 @@ function drums(slot: number, tempo: number, root: number): Reel {
   const left = new Float32Array(size),
     right = new Float32Array(size)
   const color = Math.floor(slot / 4)
-  let seed = 351 + slot * 1523
-  const body = root * [1, 1.18, 0.83, 1.29][color]!
+  const pads = [4, color % 2 ? 14 : 5, 7, 13, 8, 6]
+  const pitch = (root / 440) * [1, 1.18, 0.83, 1.29][color]!
   strokes(slot, (type, pos, gain, pan) => {
     const start = Math.round(pos * step)
-    const decay = [0.094, 0.072, 0.038, 0.095, 0.035, 0.021][type]! * (color === 2 ? 1.4 : 1)
-    const end = Math.ceil(24000 * decay * 6)
-    const env = Math.exp(-1 / (decay * 24000))
-    let amp = gain,
-      smooth = 0,
-      previous = 0
-    for (let i = 0; i < end; i++, amp *= env) {
-      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-      const noise = seed / 2147483648 - 1
-      const edge = noise - previous
-      previous = noise
-      smooth += 0.53 * (noise - smooth)
-      const t = i / 24000,
-        a = t * tau * body
-      let value: number
-      if (type === 0) {
-        const osc = a * 0.115 + 11 * (1 - Math.exp(-t * 77))
-        value = Math.tanh(1.5 * Math.sin(osc) + (noise + 0.42 * Math.sin(a * 3)) * Math.exp(-t * 340))
-      } else if (type <= 2) {
-        const shell = a * (type === 1 ? 0.43 : 0.49) + 1.25 * (1 - Math.exp(-t * 140))
-        value = 0.56 * Math.sin(shell) + 0.25 * Math.sin(shell * 1.64) + smooth * 0.77 + edge * 0.19
-      } else if (type === 4) {
-        value = 0.71 * Math.sin(1.74 * a) + 0.31 * Math.sin(3.39 * a) + edge * 0.2
-      } else {
-        value = 0.64 * edge + 0.26 * Math.sign(Math.sin(a * 13.1) * Math.sin(a * 8.27))
-      }
+    const take = recording(pads[type]!)
+    const speed = (pitch * take.rate) / 24000
+    const end = Math.ceil(take.left.length / speed)
+    for (let i = 0; i < end; i++) {
+      const value = readTake(take, i * speed) * gain
       const j = (start + i) % size
-      left[j] = left[j]! + value * amp * (1 - pan)
-      right[j] = right[j]! + value * amp * (1 + pan)
+      left[j] = left[j]! + value * (1 - pan)
+      right[j] = right[j]! + value * (1 + pan)
     }
   })
   return { left, right }
@@ -339,7 +320,7 @@ function play(p: Patch, frame: AudioFrame) {
   const contour = Math.exp(-1000 / (rate * p.release!))
   const accentGains = [0, 0.43, p.mid! / 100, p.high! / 100]
   const shift = p.offset! + p.fine! / 100
-  const queue = notes.slice(0, 512).sort((a, b) => a.at - b.at)
+  const queue = notes.slice(0, noteLimit(frame)).sort((a, b) => a.at - b.at)
   let event = 0,
     tick = -1,
     next = 0,
@@ -550,7 +531,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
     return html`<select aria-label=${f.label} title=${f.label} @change=${input(key)}>
       ${(f.choices ?? slots).map(
         (label, i) => html`<option value=${i + f.min}
-        ?selected=${i + f.min === value(key)}>${label}</option>`,
+        .selected=${i + f.min === value(key)}>${label}</option>`,
       )}
     </select>`
   }

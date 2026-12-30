@@ -58,6 +58,7 @@ function plot(eq: OutputEQSettings) {
 /** Mount explicitly, keeping the document and playback nodes local to this instance. */
 export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?: (blob: Blob) => void) {
   const desktop = host.closest('duet-desktop')
+  const music = desktop?.hasAttribute('data-music')
   const find = requiredElements(desktop ?? host)
   const eqPanel = desktop && find('[slot=eq]')
   const historyPanel = desktop && find('[slot=history]')
@@ -121,6 +122,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     function drag(event: DragEvent) {
       if (!event.dataTransfer?.types.includes('Files')) return
       event.preventDefault()
+      if (music) return
       const target = event.currentTarget as HTMLElement
       if (event.type === 'dragover') {
         event.dataTransfer.dropEffect = loading ? 'none' : 'copy'
@@ -135,7 +137,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     }
 
     async function openFile(file: File, isClip: boolean) {
-      if (closed) return
+      if (closed || music) return
       const request = ++revision
       if (isClip) {
         loading = true
@@ -254,11 +256,15 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       const channel = html`
       <div class="row track-heading">
         <h2>${title}</h2>
-        <button class="pick" ?disabled=${loading} @click=${() => picker('audio')}>${clip ? 'Replace audio' : 'Add audio'}</button>
+        ${
+          music
+            ? null
+            : html`<button class="pick" ?disabled=${loading} @click=${() => picker('audio')}>${clip ? 'Replace audio' : 'Add audio'}</button>
+        <input class="audio" id="audio-${track}" type="file" hidden accept="audio/*" @change=${(e: Event) => choose(e, true)}>`
+        }
         ${clip ? html`<button class="clear" ?disabled=${loading} aria-label=${'Remove audio from ' + title} title="Remove audio" @click=${remove}>×</button>` : ''}
-        <input class="audio" id="audio-${track}" type="file" hidden accept="audio/*" @change=${(e: Event) => choose(e, true)}>
       </div>
-      <p class="clip" title=${clip}>${clip || 'Drop audio or an EQ file here'}</p>
+      <p class="clip" title=${clip}>${clip || (music ? 'No take' : 'Drop audio or an EQ file here')}</p>
       <div class="row level">
         ${rangeField({ ...dialOptions(mixBank, 'level', level, level => edit({ level }, 'level')), name: title + ' Level' })}
         ${toggleButton({ text: 'Mute', label: title + ' Mute', setting: 'mute', pressed: muted }, () => edit({ muted: !muted }))}
@@ -310,8 +316,12 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
         ${
           part === 'channel'
             ? null
-            : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
-        <input class="setup" id="setup-${track}" type="file" accept=".json,application/json" hidden @change=${(e: Event) => choose(e, false)}>
+            : html`${
+                music
+                  ? null
+                  : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
+        <input class="setup" id="setup-${track}" type="file" accept=".json,application/json" hidden @change=${(e: Event) => choose(e, false)}>`
+              }
         <button class="save" @click=${save}>Save EQ</button>`
         }
       </footer>
@@ -432,9 +442,11 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     const position = Math.min(length, offset + elapsed())
     const label = clock(position)
     find('#position').textContent = label
-    const seek = find<HTMLInputElement>('#seek')
-    seek.value = String(position)
-    seek.setAttribute('aria-valuetext', label)
+    if (!music) {
+      const seek = find<HTMLInputElement>('#seek')
+      seek.value = String(position)
+      seek.setAttribute('aria-valuetext', label)
+    }
     find('.lanes').style.setProperty('--played', length ? (100 * position) / length + '%' : '0%')
     if (playing) frame = requestAnimationFrame(progress)
   }
@@ -506,11 +518,13 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
           ? 'Paused'
           : ready
             ? 'Ready'
-            : 'Add a local audio file to play.'
+            : music
+              ? 'No takes yet.'
+              : 'Add a local audio file to play.'
     render(
       html`
     <header>
-      <div><h1>${desktop?.hasAttribute('data-music') ? 'Clips' : 'Duet'}</h1><span>${desktop?.hasAttribute('data-music') ? 'Clip preview · two tracks' : 'Two-track mixer'}</span></div>
+      <div><h1>${music ? 'Clips' : 'Duet'}</h1><span>${music ? 'Two tracks' : 'Two-track mixer'}</span></div>
       <div class="row">
         ${
           desktop
@@ -518,10 +532,14 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
             : html`<button id="script" aria-label="WaterfallScript" title="WaterfallScript"
           @click=${() => host.dispatchEvent(new Event('open-script'))}>ƒx</button>`
         }
-        <button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
+        ${
+          music
+            ? null
+            : html`<button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
           ${playing ? 'Pause' : 'Play'}
         </button>
-        <button id="stop" aria-label="Stop" ?disabled=${!playing && !offset} @click=${halt}>Stop</button>
+        <button id="stop" aria-label="Stop" ?disabled=${!playing && !offset} @click=${halt}>Stop</button>`
+        }
         <button id="export" ?disabled=${exporting || busy || !ready} @click=${exportWave}>
           ${exporting ? 'Exporting…' : 'Export WAV'}
         </button>
@@ -533,18 +551,22 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     </div>
     <div class="lanes" ?hidden=${!ready}>
       ${strips.map(strip => strip.lane(length))}
-      <input id="seek" type="range" min="0" max=${length || 1} step="any" aria-label="Playback position"
+      ${
+        music
+          ? null
+          : html`<input id="seek" type="range" min="0" max=${length || 1} step="any" aria-label="Playback position"
         aria-description="Seeking pauses playback. Press Play to start from the cursor. Export always includes the full mix."
-        ?disabled=${busy} @input=${seek}>
+        ?disabled=${busy} @input=${seek}>`
+      }
     </div>
     <div class="desk">${strips.map(s => s.view(desktop ? 'channel' : 'both'))}</div>
-    <p class="hint">${ready ? 'Seek to cue playback. Export renders the full mix.' : 'Use short audio clips. Your files stay on this device.'}
+    <p class="hint">${music ? 'Export renders both clip tracks.' : ready ? 'Seek to cue playback. Export renders the full mix.' : 'Use short audio clips. Your files stay on this device.'}
       <span>WAV · Stereo · 48 kHz · 16 bit</span></p>
   `,
       host,
     )
     if (desktop && eqPanel && historyPanel) {
-      if (desktop.hasAttribute('data-music')) desktop.dispatchEvent(new Event('transport-change'))
+      if (music) desktop.dispatchEvent(new Event('transport-change'))
       render(
         html`<div class="row tabs">${([0, 1] as const).map(
           i => html`

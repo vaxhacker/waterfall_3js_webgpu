@@ -1,3 +1,5 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const buses = ['Kick', 'Snare', 'Clap', 'Crash', 'Hats', 'Clave', 'Arc', 'Bell']
@@ -320,7 +322,7 @@ function render(p: Patch, f: AudioFrame) {
   const peaks = new Array<number>(9).fill(0)
   const chokes = new Array<number>(9).fill(left.length)
   const voicesAt = events
-    .slice(0, 512)
+    .slice(0, noteLimit(f))
     .map(h => {
       const lane = h.lane ?? notes.indexOf(h.note)
       return { h, id: lane >= 0 && lane < 9 ? lane : 6, start: Math.round(h.at * tick), end: left.length }
@@ -383,6 +385,8 @@ function render(p: Patch, f: AudioFrame) {
       drop = 1,
       click = 1,
       slap = 1
+    const take = osc ? undefined : recording(id === 8 ? 13 : [4, 5, 7, 13, 6, 8][id]!)
+    const speed = take ? (take.rate * ratio * root) / (440 * rate) : 0
     let rnd = Math.floor(draw(p.seed!, Math.round(h.at * 360), id + 40) * 4294967296)
     for (let i = 0; i < frames; i++) {
       rnd = (Math.imul(rnd, 1664525) + 1013904223) >>> 0
@@ -419,6 +423,7 @@ function render(p: Patch, f: AudioFrame) {
         sound = (white - noise) * (0.72 + edge) + plate * (id === 3 ? 0.83 : 0.48)
       }
       const level = Math.min(1, (i + 1) * attack, (frames - i) / (rate * 0.002))
+      if (take) sound = readTake(take, i * speed) * 1.4 + sound * 0.33
       const sample = sound * env * level * gain * (0.74 + 0.32 * velocity)
       left[start + i] = left[start + i]! + sample * (1 - pan)
       right[start + i] = right[start + i]! + sample * (1 + pan)

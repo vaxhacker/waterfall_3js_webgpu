@@ -112,6 +112,7 @@ export async function musicSessionChecks(page) {
     const h=window.waterfallMusic
     h.sequence.clock(120,8)
     h.sequence.setStep(1,1,{velocity:95})
+    h.project.receive('Wf33',1)
     h.print()
     h.project.tune({audioMixFallsMute:1})
     const {blob}=await h.encode()
@@ -120,7 +121,9 @@ export async function musicSessionChecks(page) {
     return {peak,loaded:h.mixer.tracks[0].loaded}
   })
   assert.deepEqual(print,{peak:0,loaded:true})
-  await page.locator('#play').click()
+  assert.equal(await page.locator('#play,#stop,#seek').count(),0)
+  await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
+  await page.locator('midi-channel-mixer').getByRole('button',{name:'Preview clips'}).click()
   await page.waitForFunction(()=>!!window.waterfallMusic.project.clips.playbackContext())
   await page.evaluate(()=>window.waterfallMusic.transport.stop())
   assert.equal(await page.evaluate(()=>!!window.waterfallMusic.project.clips.playbackContext()),false)
@@ -145,6 +148,7 @@ async function musicScriptChecks(page) {
     const catalog=controls.describe()
     for(const {id} of desktop.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
       throw Error('Unreachable app '+id)
+    run('receive("Wf33", 1)')
     if(run('channel(1,{program:2}); get("audioWf33Sound")')!=='2')throw Error('Stale program')
     run('set("audioWf33Sound", 3); channel(1,{program:1})')
     if(run('get("audioWf33Sound")')!=='1')throw Error('Program write order')
@@ -167,7 +171,7 @@ async function musicScriptChecks(page) {
       'effects(1, {curve: -20}); effects(2, {highNote: 130})',
       'set("audioWf33X", -101)',
       'set("audioWf33X", 4); while(true) {}',
-      'receive("Wf33", 0)',
+      'receive("Wf33", -1)',
       'set("audioWf33X", 13); get("constructor")',
       'step(2, 1, {notes: 55})',
       'window.document', 'fetch("local")', 'navigator', 'document', 'globalThis',
@@ -286,17 +290,28 @@ export async function musicTimingChecks(page) {
     pcm[80]=pcm[2405]=pcm[6200]=0.5
     p.clips.loadBuffer(0,b)
     s.clock(300,4)
+    p.routeClip(0,'Field')
     p.receive('Field',2)
     s.setStep(2,2,{velocity:127,gate:1})
+    // Modern clip routes join their destination after the instrument gate.
+    // Earlier projects instead route clips through Field and Grains gates.
+    const direct=await encode()
+    const firstDirect=new Int16Array(await direct.blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)
+    const {documents}=window.waterfallMusic
+    const old=JSON.parse(documents.save())
+    old.legacySources=true
+    old.clipOutputs=['Field','Grains']
+    documents.load(JSON.stringify(old))
     const {blob}=await encode()
     const left=new Int16Array(await blob.arrayBuffer(),44).filter((_,i)=>i%2===0)
     const first=left.findIndex(x=>Math.abs(x)>2)
     const middle=Math.abs(left[2405])
     const late=Math.abs(left[6200])
     t.stop()
-    return {curves,first,middle,late}
+    return {curves,firstDirect,first,middle,late}
   })
   for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
+  assert.equal(Math.floor(proof.firstDirect/2),80,'Instrument gate muted an independent clip')
   assert.equal(proof.first,2405)
   assert.ok(proof.middle>200&&proof.late<proof.middle/20,JSON.stringify(proof))
   console.log('Passed running tempo, loop, Mix input continuity and sub-frame MIDI gate tests')
@@ -324,6 +339,15 @@ export async function musicMidiOutputChecks(page) {
   const panel=page.locator('midi-channel-mixer')
   await panel.getByRole('button',{name:'Connect MIDI output'}).waitFor()
   const devices=panel.getByRole('group',{name:'Add a device'})
+  const menus=devices.locator('rack-add')
+  await menus.first().waitFor()
+  const inventory=await menus.evaluateAll(items=>items.map(menu=>[menu.caption,menu.choices.map(choice=>choice.id)]))
+  assert.deepEqual(inventory.map(([name])=>name),['Generators','Instruments','Audio FX','MIDI tools','Monitors'])
+  const basic=['pitch','range','velocity','length','timing']
+  const keys=inventory.flatMap(([,ids])=>ids)
+  assert.equal(new Set(keys).size,keys.length,'Duplicate devices in category menus')
+  for(const id of basic) assert.ok(keys.includes(id),id)
+  assert.equal(keys.length-basic.length,66)
   const generators=devices.getByRole('combobox',{name:/Add Generators/})
   const saved=await page.evaluate(()=>window.waterfallMusic.documents.save())
   await generators.click()

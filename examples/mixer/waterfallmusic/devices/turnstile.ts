@@ -1,3 +1,4 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const names = ['Through', 'Splice', 'Glide', 'Splice · Glide', 'Glide · Splice']
@@ -113,7 +114,7 @@ function schedule(p: Patch, score: Score) {
     return spans
   }
   const grid = p.trigger === 2 ? 0.5 : 0
-  const presses = score.notes.slice(0, 512).map((hit, index) => {
+  const presses = score.notes.slice(0, noteLimit(score)).map((hit, index) => {
     const at = grid ? Math.ceil(hit.at / grid) * grid : hit.at
     return { at, end: at + hit.length, index, head: hit.note % 2 }
   })

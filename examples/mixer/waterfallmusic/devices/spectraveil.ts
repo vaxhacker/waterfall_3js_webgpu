@@ -1,3 +1,5 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { captureNames, captures } from '@waterfallmusic/sdk/devices/cycles'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const tau = 2 * Math.PI
@@ -5,7 +7,7 @@ const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
 const wrap = (x: number) => x - Math.floor(x)
 const percentage = (x: number) => x / 100
 const lin = (a: number, b: number, u: number) => a + u * (b - a)
-const banks = ['Silk', 'Hollow', 'Vowel', 'Crystal', 'Brass', 'Flute']
+const banks = ['Silk', 'Hollow', 'Vowel', 'Crystal', 'Brass', 'Flute', ...captureNames]
 const divisions = [0.5, 1, 1.5, 2, 3, 4, 6, 8]
 const divisionNames = ['1/32', '1/16', '3/32', '1/8', '3/16', '1/4', '3/8', '1/2']
 const lattices = [
@@ -42,8 +44,8 @@ function movement(id: string, label: string, rate: number): Dial[] {
 }
 
 const dials: Dial[] = [
-  ...lane('A', 'Azure', 2, 42, 0, -4),
-  ...lane('B', 'Iris', 3, 61, 12, 6),
+  ...lane('A', 'Azure', 8, 42, 0, -4),
+  ...lane('B', 'Iris', 9, 61, 12, 6),
   dial('stringA', 'Silk string', 68),
   dial('stringB', 'Wire string', 58),
   dial('wireTune', 'Wire pitch', 7, -24, 24, 'st'),
@@ -109,7 +111,7 @@ function random(seed: number) {
 function keys(p: Patch, s: Score): Hit[] {
   if (p.mute || (p.input && p.input !== s.channel)) return []
   const allow = (h: Hit) => h.note >= p.low! && h.note <= p.high! && h.velocity > 0 && h.length > 0
-  if (s.notes.length || !p.play) return s.notes.slice(0, 512).filter(allow)
+  if (s.notes.length || !p.play) return s.notes.slice(0, noteLimit(s)).filter(allow)
   const lead = { at: 0, note: p.keyNote!, length: s.length, velocity: 101 }
   if (p.play === 2) return [lead].filter(allow)
   const scale = lattices[p.scale!]!
@@ -117,7 +119,7 @@ function keys(p: Patch, s: Score): Hit[] {
   const step = divisions[p.step!]!
   const hits: Hit[] = []
   let degree = 0
-  for (let at = 0; at < s.length && hits.length < 512; at += step) {
+  for (let at = 0; at < s.length && hits.length < noteLimit(s); at += step) {
     if (at && rnd() >= percentage(p.chance!)) continue
     const octave = Math.floor(degree / scale.length)
     const note = clamp(p.keyNote! + octave * 12 + scale[degree - octave * scale.length]!, 0, 127)
@@ -187,6 +189,9 @@ function partial(bank: number, wave: number, n: number, amount: number) {
 }
 
 function makeTable(bank: number, amount: number) {
+  // Keep the first six indices for saved patches. The captured banks use
+  // both phase and amplitude from the same take at each scan position.
+  const captured = captures[bank - 6]
   const length = (period + 1) * (slices + 1)
   const data = new Float32Array(length * 6)
   const cycle = Float64Array.from({ length: period }, (_, j) => Math.sin((tau * j) / period))
@@ -197,9 +202,14 @@ function makeTable(bank: number, amount: number) {
     let norm = 0
     for (let octave = 0; octave < 6; octave++) {
       while (harmonic <= 2 ** octave) {
-        const weight = partial(bank, i / slices, harmonic, amount)
-        norm += weight * weight
-        for (let j = 0; j < period; j++) trace[j] = trace[j]! + weight * cycle[(j * harmonic) & 255]!
+        const at = 2 * (i * 32 + harmonic - 1)
+        const tilt = harmonic ** (0.86 * (amount - 0.65))
+        const weight = captured ? captured[at + 1]! * tilt : partial(bank, i / slices, harmonic, amount)
+        const cosine = captured ? captured[at]! * tilt : 0
+        norm += weight * weight + cosine * cosine
+        for (let j = 0; j < period; j++)
+          trace[j] =
+            trace[j]! + weight * cycle[(j * harmonic) & 255]! + cosine * cycle[(j * harmonic + 64) & 255]!
         harmonic++
       }
       const gain = 0.76 / Math.sqrt(norm)
@@ -878,8 +888,8 @@ export const device: Device = {
       patch: {
         play: 2,
         keyNote: 45,
-        bankA: 3,
-        bankB: 5,
+        bankA: 9,
+        bankB: 11,
         waveRate: 0.15,
         scanA: 49,
         scanB: -53,
@@ -901,8 +911,8 @@ export const device: Device = {
     {
       name: 'Short circuit',
       patch: {
-        bankA: 4,
-        bankB: 1,
+        bankA: 10,
+        bankB: 7,
         coarseB: -12,
         fmA: 78,
         fmB: 32,
@@ -953,8 +963,8 @@ export const device: Device = {
     {
       name: 'Ice core bass',
       patch: {
-        bankA: 1,
-        bankB: 4,
+        bankA: 7,
+        bankB: 10,
         coarseA: -12,
         coarseB: 0,
         fineB: 0,
@@ -980,8 +990,8 @@ export const device: Device = {
     {
       name: 'Night semaphore',
       patch: {
-        bankA: 5,
-        bankB: 3,
+        bankA: 11,
+        bankB: 9,
         waveA: 19,
         waveB: 42,
         coarseB: 19,
@@ -1007,8 +1017,8 @@ export const device: Device = {
     {
       name: 'Pollen',
       patch: {
-        bankA: 0,
-        bankB: 5,
+        bankA: 6,
+        bankB: 11,
         coarseB: 7,
         fineA: -12,
         fineB: 15,
@@ -1034,8 +1044,8 @@ export const device: Device = {
     {
       name: 'Violet squall',
       patch: {
-        bankA: 4,
-        bankB: 2,
+        bankA: 10,
+        bankB: 8,
         levelA: 59,
         levelB: 86,
         coarseB: -5,

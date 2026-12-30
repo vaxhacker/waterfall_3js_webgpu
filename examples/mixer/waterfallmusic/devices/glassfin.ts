@@ -1,4 +1,6 @@
+import { captures } from '@waterfallmusic/sdk/devices/cycles'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes } from '@waterfallmusic/sdk/devices/types'
 
 const tau = 2 * Math.PI
 const limit = (v: number, min = 0, max = 1) => Math.max(min, Math.min(max, v))
@@ -57,11 +59,17 @@ const dials: Dial[] = [
 // Build the three timbres from partial ratios. Blend the quiet and bright
 // endpoints continuously, removing partials above the voice's usable band.
 const size = 512
-const colors = [
-  [1, 0.32, 0.14, 0.07, 0.14, 0.26, 0.06, 0.02, 0.09, 0.06, 0.02, 0.05],
-  [1, 0.04, 0.64, 0.04, 0.27, 0.02, 0.18, 0.02, 0.16, 0, 0.11, 0],
-  [1, 0.19, 0.08, 0.43, 0.04, 0.14, 0.33, 0.15, 0.01, 0.08, 0.22, 0.02],
-]
+// The opening and sustained spectra share the same fundamental. Keeping
+// the two endpoints separate makes travel scan through the recorded attack.
+function weights(material: number, frame: number) {
+  const take = captures[[3, 1, 4][material]!]!
+  return Array.from({ length: 12 }, (_, j) => {
+    const offset = frame * 64 + j * 2
+    return Math.hypot(take[offset]!, take[offset + 1]!)
+  })
+}
+const colors = materials.map((_, i) => weights(i, 0))
+const sustained = materials.map((_, i) => weights(i, 10))
 function bank(material: number, partials: number) {
   const dark = new Float32Array(size + 1)
   const bright = new Float32Array(size + 1)
@@ -69,9 +77,9 @@ function bank(material: number, partials: number) {
   for (let i = 0; i < size; i++) {
     const phase = (tau * i) / size
     for (let k = 1; k <= partials; k++) {
-      const amp = coeff[k - 1]! * Math.sin(k * phase)
-      dark[i] = dark[i]! + amp / (k * k)
-      bright[i] = bright[i]! + amp
+      const harmonic = Math.sin(k * phase)
+      dark[i] = dark[i]! + (sustained[material]![k - 1]! * harmonic) / (k * k)
+      bright[i] = bright[i]! + coeff[k - 1]! * harmonic
     }
   }
   return { dark, bright }
@@ -165,8 +173,7 @@ const pitch = (n: Hit) => n.note + limit(n.bend ?? 0, -24, 24)
 function schedule(frame: AudioFrame, p: Patch) {
   const scale = (frame.rate * 15) / frame.tempo
   const tail = Math.round((p.release! * frame.rate) / 1000)
-  const notes = frame.notes
-    .slice(0, 512)
+  const notes = inputNotes(frame)
     .filter(
       n =>
         Number.isFinite(n.at + n.length + n.note + n.velocity + (n.bend ?? 0)) &&

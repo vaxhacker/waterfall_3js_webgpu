@@ -1,3 +1,5 @@
+import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
   Device,
@@ -58,7 +60,7 @@ function engine(lane: number) {
   return [
     mode('Play', 'clock', 0, ['Steps', 'Divide', 'Both', 'Mask', 'Mute']),
     mode('B', 'route B', at(0, 1, 3, 2), tracks),
-    mode('Source', 'oscillator', 0, ['Internal', 'Pad']),
+    mode('Source', 'source', 0, ['Kit', 'Pad', 'Synth']),
     param('Pad', 'pad slot', lane + 1, 1, 16),
     param('Pitch', 'pitch / rate', at(-3, 16, 34, 27), -36, 48, 'st'),
     param('Wave', 'wave / fold', at(8, 23, 72, 35), 0, 100, '%'),
@@ -424,14 +426,14 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
     cutoff = get('Cut'),
     sweep = get('Sweep') / 12
   const damping = 1.95 - (1.8 * get('Res')) / 100
-  const sample = slot && slot.left.length && slot.right.length ? slot : undefined
-  const external = get('Source') && sample
-  const inputRate = sample ? sample.rate / r : 1
-  const speed = inputRate * (freq / (f.root * 2 ** ((keys[lane]! - 69) / 12)))
-  const read = (pos: number) => {
-    if (!sample) return 0
+  const pad = slot?.left.length && slot.right.length ? slot : undefined
+  const sample = get('Source') === 1 && pad ? pad : recording([4, 5, 6, 8][lane]!)
+  const fromKit = get('Source') !== 2
+  const speed = (sample.rate / r) * (freq / (440 * 2 ** ((keys[lane]! - 69) / 12)))
+  const read = (source: Source, pos: number) => {
+    if (source.left === source.right) return readTake(source, pos)
     const index = Math.floor(pos)
-    return 0.5 * ((sample.left[index] ?? 0) + (sample.right[index] ?? 0))
+    return 0.5 * ((source.left[index] ?? 0) + (source.right[index] ?? 0))
   }
   let phase = 0,
     mod = 0,
@@ -456,8 +458,8 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
     const strike = depth * Math.sin(mod * 2 * Math.PI) * (0.24 + 0.76 * amp)
     const speedFM = deviation(mode, strike)
     let tone: number
-    if (external) {
-      tone = fold(read(position) * (1 + shape * 3))
+    if (fromKit) {
+      tone = fold(read(sample, position) * (1 + shape * 3))
       position = Math.max(0, position + speed * jump * speedFM)
     } else {
       tone = wave(phase, shape)
@@ -465,8 +467,8 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
     }
     mod += Math.min(0.475, (freq / r) * ratio * jump)
     let raw: number
-    if (sample && noiseType === 2) {
-      raw = read(i * inputRate * hz)
+    if (pad && noiseType === 2) {
+      raw = read(pad, i * (pad.rate / r) * hz)
     } else if (noiseType === 0) {
       divider += 0.035 + 0.555 * color * color
       if (divider >= 1) {
@@ -514,7 +516,7 @@ function render(p: Patch, frame: AudioFrame) {
   })
   const next = tracks.map(() => frame.left.length)
   const frames = (frame.rate * 15) / frame.tempo
-  for (let i = Math.min(512, notes.length) - 1; i >= 0; i--) {
+  for (let i = Math.min(noteLimit(frame), notes.length) - 1; i >= 0; i--) {
     const h = notes[i]!
     const lane = h.lane !== undefined && tracks[h.lane] ? h.lane : Math.max(0, keys.indexOf(h.note))
     const start = Math.round(h.at * frames)
@@ -681,7 +683,7 @@ function face(s: Face) {
       ${
         d.choices
           ? html`<select aria-label=${name} @change=${pick}>
-      ${d.choices.map((str, i) => html`<option value=${i} ?selected=${value === i}>${str}</option>`)}
+      ${d.choices.map((str, i) => html`<option value=${i} .selected=${value === i}>${str}</option>`)}
       </select>`
           : html`<output>${value}${d.unit}</output>
       <input aria-label=${name} type="range" min=${d.min} max=${d.max} step="1"
@@ -748,7 +750,6 @@ function face(s: Face) {
       <div class="rc-faders">${['Source', 'Pad', 'Pitch', 'Wave', 'Body', 'BodyShape', 'PitchEnv', 'PitchFall', 'PitchShape', 'Mode', 'Ratio', 'Depth'].map(knob)}</div>
       <div class="rc-faders">${['Noise', 'Color', 'Tail', 'TailShape', 'Filter', 'Cut', 'Res', 'Sweep'].map(knob)}</div>
       <div class="rc-faders">${['Mix', 'Out', 'Boost', 'Pan', 'Tap'].map(knob)}</div>
-      <div class="rc-caption">Choose a rack pad or use the internal oscillator and white noise.</div>
     `
   }
   const logic = () => html`
@@ -993,7 +994,6 @@ function face(s: Face) {
       }
       .rcut .rc-divs {grid-template-columns:repeat(6,minmax(0,1fr))}
       .rcut .rc-divs .rc-status,.rcut .rc-state {padding:6px;font:bold 11px monospace}
-      .rcut .rc-caption {color:#cee1ff;font-size:12px}
       @container (width < 680px) {
         .rcut .rc-table {grid-template-columns:minmax(0,1fr);gap:10px}
         .rcut .rc-divs {grid-template-columns:repeat(3,minmax(0,1fr))}

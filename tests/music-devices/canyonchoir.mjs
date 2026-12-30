@@ -262,5 +262,10 @@ assert.deepEqual(soloExpression[0].curves,curves)
 assert(soloExpression.slice(1).every(h=>h.curves===undefined))
 assert(voice({expression:1},expressionInput).every(h=>JSON.stringify(h.curves)===JSON.stringify(curves)))
 const scaleCurve = voice({mode:1, shift1:2, shift2:4},expressionInput)
-assert.deepEqual(scaleCurve.map(h => h.curves.bend), [[0,1,2], [0,1,3], [0,2,4]])
+assert.deepEqual(scaleCurve.map(h => h.curves.bend), [[0,1,2], [0,1,1], [0,2,2]])
 assert.deepEqual(scaleCurve[2].curves.pressure, curves.pressure)
+// Scale intervals still cover exactly one octave in either direction.
+const octaves = voice({mode:1, shift1:2, shift2:4}, {
+  ...expressionInput, curves: {...curves, bend:[-12, 0, 12]},
+})
+for (const hit of octaves) assert.deepEqual(hit.curves.bend, [-12, 0, 12])
