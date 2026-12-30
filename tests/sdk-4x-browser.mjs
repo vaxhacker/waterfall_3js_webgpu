@@ -173,6 +173,22 @@ export async function fourXChecks(page, mobile) {
   await button(market, 'Close Commodity Exchange').click()
   for (let i=0;i<3;i++) await button(page, 'Undo').click()
   assert.deepEqual((await desk(page)).game, balance)
+  await open(page, 'Political Economy')
+  const politics=page.locator('#desktop-politics')
+  await button(politics, 'Marxism').click()
+  await button(politics.getByRole('group',{name:'Bloc 1'}),'Research').click()
+  await politics.getByText('Research leads',{exact:true}).waitFor()
+  await button(politics,'Capitalism').click()
+  await politics.getByLabel('Owner share %').waitFor()
+  await button(politics,'Hereditary').click()
+  const configured=await desk(page)
+  assert.equal(configured.game.factions[0].finance.society.institutions.policy.caste,'Hereditary')
+  await button(politics,'Compare constitutions').click()
+  await politics.getByText('Excluded person-months',{exact:true}).waitFor()
+  assert.deepEqual((await desk(page)).game,configured.game)
+  await button(politics,'Close Political Economy').click()
+  for(let i=0;i<4;i++) await button(page,'Undo').click()
+  assert.deepEqual((await desk(page)).game,balance)
   console.log(
     '4XSimulator',
     mobile ? 'phone' : 'desktop',

@@ -281,6 +281,7 @@ function ledger(d: Desk): DesktopApp {
         )}</label>
         <small>Facilities contribute ${y.facilityCredits} credits, ${y.facilityOre} ore and ${y.facilityScience} science. Upkeep costs ${y.facilityCost} credits.</small>
         <small>${society(f).rules.system} · ${y.employed} employed · ${y.unemployed} idle · ${y.supplied}% supplied</small>
+        <small>${society(f).institutions.policy.regime} · ${y.householdNet} cr take-home · ${y.privateFees} cr fees · ${y.excluded} priced out</small>
         <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre + 2 * y.refined)}</div>
         ${
           f.extinct

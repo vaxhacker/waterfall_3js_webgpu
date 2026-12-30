@@ -2,6 +2,7 @@ import { review } from '@4xsimulator/sdk/honours'
 import { orderApps, achievementApp } from '@4xsimulator/sdk/orders'
 import { landingApp } from '@4xsimulator/sdk/board'
 import { courtApps } from '@4xsimulator/sdk/court'
+import { institutionApps } from '@4xsimulator/sdk/institutions-ui'
 import { societyApps } from '@4xsimulator/sdk/society-ui'
 import { financeApps, financeStyles, signed } from '@4xsimulator/sdk/finance-ui'
 import { monthlyIncome } from '@4xsimulator/sdk/economy'
@@ -265,6 +266,7 @@ export class FourXDesktop extends LitElement implements Desk {
       landingApp(this),
       ...orderApps(this),
       achievementApp(this),
+      ...institutionApps(this),
       ...councilApps(this),
       ...leadersApps(this),
       ...technologyApps(this),

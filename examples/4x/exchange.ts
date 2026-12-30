@@ -1,5 +1,6 @@
 import { readCodex } from '@4xsimulator/sdk/culture'
 import { laws, doctrines } from '@4xsimulator/sdk/lineage'
+import { newInstitutions, regimes, titles, validPolicy, validTotals } from '@4xsimulator/sdk/institutions'
 import { facilities } from '@4xsimulator/sdk/works'
 import type { Work } from '@4xsimulator/sdk/model'
 import {
@@ -109,7 +110,23 @@ function checkBasket(items: Basket, min = 0, max = limits.balance) {
   )
 }
 function checkSociety(s: Society, turn: number) {
-  record(s, 'rules stores orders volume prices last')
+  if (s && !Object.hasOwn(s, 'institutions')) s.institutions = newInstitutions()
+  record(s, 'rules stores orders volume prices last institutions')
+  const b = s.institutions
+  record(b, 'policy history')
+  check(validPolicy(b.policy), 'political economy')
+  list(b.history, 24, 24, 'distribution history')
+  for (const [index, m] of b.history.entries()) {
+    if (m === null) continue
+    record(m, 'regime turn totals')
+    check(
+      regimes.includes(m.regime) &&
+        integer(m.turn, 1, turn) &&
+        m.turn % 24 === index &&
+        validTotals(m.totals),
+      'household reconciliation',
+    )
+  }
   check(validRules(s.rules), 'economic rules')
   checkBasket(s.stores)
   checkBasket(s.orders, -limits.lots, limits.lots)
@@ -301,6 +318,13 @@ export function readGalaxy(json: string): Galaxy {
     list(s.planets, 1, 8, 'planets')
     for (const p of s.planets) {
       let fields = 'name climate size richness orbit phase owner population focus level troops'
+      if (p && Object.hasOwn(p, 'charter')) {
+        fields += ' charter'
+        record(p.charter!, 'holder rank', ['receipts'])
+        check(p.charter!.receipts === undefined || integer(p.charter!.receipts, 0, 1e9), 'charter proceeds')
+        name(p.charter!.holder)
+        check(titles.includes(p.charter!.rank), 'corporate title')
+      }
       if (p && Object.hasOwn(p, 'resources')) {
         fields += ' resources'
         record(p.resources!, resources.join(' '))

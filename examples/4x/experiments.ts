@@ -27,6 +27,14 @@ const metrics = [
   'Energy',
   'Crystals',
   'Alloys',
+  'Household net',
+  'People priced out',
+  'Private fees',
+  'Crown receipts',
+  'Charter income',
+  'Owner payouts',
+  'Social dividends',
+  'Jobs displaced',
 ]
 function sample(g: Galaxy) {
   const opening = g.factions.some(f => !books(f).society.last) ? supplyPlans(g) : undefined
@@ -35,6 +43,8 @@ function sample(g: Galaxy) {
     for (const p of s.planets) if (p.owner >= 0) people[p.owner] = people[p.owner]! + p.population
   return standings(g).map(({ id, worlds, power, tech, faction }) => {
     const b = books(faction)
+    const entry = b.society.institutions.history[g.turn % 24]
+    const t = entry?.turn === g.turn ? entry.totals : opening?.[id]?.households.totals
     const m = b.months[g.turn % b.months.length]
     const labor = b.society.last ?? opening?.[id]?.report
     const current = m?.turn === g.turn ? m : undefined
@@ -59,6 +69,14 @@ function sample(g: Galaxy) {
       b.society.stores.Energy,
       b.society.stores.Crystals,
       b.society.stores.Alloys,
+      t?.net ?? 0,
+      t?.excluded ?? 0,
+      t?.fees ?? 0,
+      t?.crown ?? 0,
+      t?.companies ?? 0,
+      t?.investors ?? 0,
+      t?.dividend ?? 0,
+      t?.displaced ?? 0,
     ]
   })
 }

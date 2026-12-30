@@ -37,6 +37,8 @@
 		"./experiments": "./experiments.ts",
 		"./timeline": "./timeline.ts",
 		"./society-ui": "./society-ui.ts",
+		"./institutions": "./institutions.ts",
+		"./institutions-ui": "./institutions-ui.ts",
 		"./society": "./society.ts",
 		"./finance": "./finance.ts",
 		"./finance-ui": "./finance-ui.ts"
@@ -82,6 +84,8 @@
 		"experiments.ts",
 		"timeline.ts",
 		"society-ui.ts",
+		"institutions.ts",
+		"institutions-ui.ts",
 		"society.ts",
 		"finance.ts",
 		"finance-ui.ts"

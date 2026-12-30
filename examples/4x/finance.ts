@@ -1,3 +1,4 @@
+import { policy } from '@4xsimulator/sdk/institutions'
 import {
   commodities,
   newSociety,
@@ -221,6 +222,10 @@ export function quoteGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lot
   const buy = side === 'Buy'
   let credits = 0
   for (let i = 0; i < lots; i++) credits += buy ? -price(i) - 1 : price(-i - 1) - 1
+  // A protected port charges external handling fees on imports and secures
+  // a one-credit export premium. Both quotes still pay the dealer spread.
+  const customs = policy(f).trade === 'Mercantilism' ? (buy ? -4 : 1) * lots : 0
+  credits += customs
   const units = (buy ? 10 : -10) * lots
   const issue = f.extinct
     ? 'Choose an active empire.'
@@ -233,16 +238,23 @@ export function quoteGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lot
           : Math.max(f.credits + credits, stock + units) > limits.balance
             ? 'Storage limit reached.'
             : ''
-  return { good, credits, units, issue, stock, volume }
+  return { good, credits, units, issue, stock, volume, customs }
 }
 export function dealGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lots: number) {
-  const { credits, units, issue } = quoteGoods(g, good, side, lots)
+  const { credits, units, issue, customs } = quoteGoods(g, good, side, lots)
   if (issue) throw Error(issue)
   const f = g.factions[g.player]!
   const buy = side === 'Buy'
   const category =
     good === 'Ore' ? (buy ? 'Ore purchase' : 'Ore sale') : buy ? 'Goods purchase' : 'Goods sale'
-  post(g, g.player, category, lots + ' × 10 ' + good.toLowerCase(), credits, good === 'Ore' ? units : 0)
+  post(
+    g,
+    g.player,
+    category,
+    lots + ' × 10 ' + good.toLowerCase() + (customs ? ' · port ' + (customs > 0 ? '+' : '') + customs : ''),
+    credits,
+    good === 'Ore' ? units : 0,
+  )
   const b = f.finance!
   if (good === 'Ore') {
     b.volume += lots

@@ -1,3 +1,4 @@
+import type { Title } from '@4xsimulator/sdk/institutions'
 import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import type { Codex } from '@4xsimulator/sdk/culture'
 import type { Archive } from '@4xsimulator/sdk/lineage'
@@ -45,6 +46,7 @@ export interface Planet {
   levied?: number
   siege?: { attacker: number; progress: number; stance: number; round: number }
   faith?: number
+  charter?: Title
   works?: Work[]
   resources?: Deposits
   priority?: Priority

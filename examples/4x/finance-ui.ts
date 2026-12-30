@@ -1,3 +1,4 @@
+import { policy } from '@4xsimulator/sdk/institutions'
 import { commodities, type Commodity } from '@4xsimulator/sdk/society'
 import { compareTaxes } from '@4xsimulator/sdk/campaign'
 import { css, html, nothing, svg } from 'lit'
@@ -28,8 +29,8 @@ import {
 export const financeStyles = css`
 .finance{font-variant-numeric:tabular-nums}
 @media(min-width:1010px){
- #desktop-systems:not([floating]), #desktop-treasury:not([floating]){left:16px}
- #desktop-jobs:not([floating]), #desktop-budget:not([floating]){left:calc(100vw - var(--window-width) - 16px)}
+ #desktop-politics:not([floating]), #desktop-systems:not([floating]), #desktop-treasury:not([floating]){left:16px}
+ #desktop-households:not([floating]), #desktop-jobs:not([floating]), #desktop-budget:not([floating]){left:calc(100vw - var(--window-width) - 16px)}
 }
 .finance .ticker{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .finance .ticker > *{min-width:0}
@@ -191,7 +192,7 @@ function treasury(d: Desk): DesktopApp {
           <div class="ticker statement"><strong>Net operating cash</strong>${cash(m.credits)}</div>
           <div class="ticker"><small>Opening ${fmt(m.closing - m.credits)}</small><b class="amount">Closing ${fmt(m.closing)}</b></div>
         </div>
-        <p>Balances are taken at monthly settlement, before new orders. Purchases, construction and borrowing are separate ledger entries.</p>
+        <p>Colony output includes the public share of commerce. Household Accounts shows private claims. Balances are taken at monthly settlement, before new orders. Purchases, construction and borrowing are separate ledger entries.</p>
       </section>`
     },
   }
@@ -347,6 +348,7 @@ function exchangeApp(d: Desk): DesktopApp {
           good = commodities[i]!
         })}
         ${figures(['Bid · sell', m.bid], ['Ask · buy', m.ask], ['Net lots bought', signed(m.orders)])}
+        ${policy(f).trade === 'Mercantilism' ? html`<small>Mercantilist port · add 4 cr per import lot, earn 1 extra cr per export lot. The order totals include these adjustments.</small>` : nothing}
         <div class="card">
           ${trend(series, preview, 'price', 'Ask price')}
           <div class="ticker"><small>Supply index ${fmt(m.supply)}</small><small>Demand index ${fmt(m.demand)}</small></div>

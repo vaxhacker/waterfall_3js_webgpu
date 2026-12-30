@@ -1,6 +1,7 @@
 import { trait, spell, tradition, rig } from '@4xsimulator/sdk/culture'
 import { faithAt } from '@4xsimulator/sdk/lineage'
 import { grades, facilities, liveable } from '@4xsimulator/sdk/works'
+import { incidence, policy } from '@4xsimulator/sdk/institutions'
 import {
   basket,
   commitSupply,
@@ -88,12 +89,14 @@ export function production(
   plan?: Plan,
   work = workforce(p, f, focus),
 ) {
+  const impact = incidence(f, p, work, plan?.outputRate ?? 100, plan?.result.winner ?? 'Dividend')
   const labor = 1 + p.level + Math.floor(p.population / 40)
   const mining = p.richness + (p.climate === 'Volcanic' ? 2 : 0)
   const labs = p.climate === 'Gas giant' || p.climate === 'Ice' ? 2 : 1
   const governance = Math.ceil(leadership(f, 'Governor') / 2)
   const researchBonus = Math.ceil(leadership(f, 'Scientist') / 2)
   const output =
+    impact.science +
     Math.floor((work.science * (plan?.scienceRate ?? 100)) / 100) +
     books(f).budget.grants / 2 +
     labs +
@@ -105,7 +108,7 @@ export function production(
   const localTrade = troopTrade(p)
   return {
     credits:
-      Math.floor((work.commerce * (plan?.outputRate ?? 100)) / 100) +
+      impact.totals.public +
       2 +
       labor +
       governance +
@@ -132,6 +135,11 @@ function accounts(g: Galaxy, plans: Plan[]) {
     facilityOre: 0,
     facilityScience: 0,
     taxes: 0,
+    excluded: 0,
+    privateFees: 0,
+    householdNet: 0,
+    crown: 0,
+    companyRents: 0,
     employed: 0,
     unemployed: 0,
     supplied: 100,
@@ -183,6 +191,12 @@ function accounts(g: Galaxy, plans: Plan[]) {
   for (const [id, plan] of plans.entries()) {
     const f = g.factions[id]!
     const total = funds[id]!
+    const distribution = plan.households.totals
+    total.excluded = distribution.excluded
+    total.privateFees = distribution.fees
+    total.householdNet = distribution.net
+    total.crown = distribution.crown
+    total.companyRents = distribution.companies
     total.employed = plan.report.employed
     total.unemployed = plan.report.idle
     total.supplied = plan.report.supplied
@@ -228,7 +242,11 @@ function accounts(g: Galaxy, plans: Plan[]) {
   funds.forEach((fund, i) => {
     if (fund.colonies)
       for (const [j, status] of g.treaties[i]!.entries()) {
-        if (status === 'Trade' && j !== i && funds[j]!.colonies > 0) fund.trade += 5
+        if (status === 'Trade' && j !== i && funds[j]!.colonies > 0) {
+          const protectedHome = policy(g.factions[i]!).trade === 'Mercantilism'
+          const protectedPartner = policy(g.factions[j]!).trade === 'Mercantilism'
+          fund.trade += protectedPartner ? 3 : protectedHome ? 7 : 5
+        }
       }
     fund.upkeepCredits = fund.troopCredits + fund.fleetCredits
     fund.upkeepOre = fund.troopOre + fund.fleetOre

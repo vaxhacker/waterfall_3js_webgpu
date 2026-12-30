@@ -1,5 +1,6 @@
 import { starTypes } from '@4xsimulator/sdk/model'
 import { climateStatus } from '@4xsimulator/sdk/works'
+import { policy } from '@4xsimulator/sdk/institutions'
 import { html, nothing, svg } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -389,7 +390,7 @@ function factions(d: Desk): DesktopApp {
           </svg>
           <div>
             <strong>${f.name}</strong>
-            <p>${age(f)} · ${f.government}</p>
+            <p>${age(f)} · ${f.government} · ${policy(f).government} · ${policy(f).regime}</p>
             <small>${f.extinct ? 'Dissolved' : worlds.length + ' worlds · ' + fleets + ' fleets · ' + troops + ' troops'}</small>
           </div>
         </div>

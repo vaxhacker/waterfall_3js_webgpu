@@ -1,4 +1,18 @@
 import {
+  classPay,
+  castes,
+  charter,
+  constitutions,
+  customs,
+  governments,
+  mandates,
+  policy,
+  reform,
+  regimes,
+  titles,
+  vote,
+} from '@4xsimulator/sdk/institutions'
+import {
   commodities,
   configure,
   deposits,
@@ -279,8 +293,8 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           const profile = profiles[s.rules.system]
           return structuredClone({
             rules: s.rules,
-            classes: profile.classes,
-            pay: profile.pay,
+            classes: constitutions[policy(f).regime].classes ?? profile.classes,
+            pay: classPay(f, profile.pay),
             members: p.classes,
             employedByClass: p.occupied,
             access: p.access,
@@ -320,6 +334,71 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
             needs: w.needs,
           }
         },
+      ),
+      tool(
+        read,
+        'get_households',
+        'Household accounts',
+        'Inspect work, private charges, public remittances and class income by empire.',
+        { faction },
+        [],
+        (g, { faction = g.player }) => {
+          const side = at(g.factions, faction, 'faction')
+          const plan = supplyPlans(g)[faction]!
+          const r = policy(side)
+          const names = constitutions[r.regime].classes ?? profiles[society(side).rules.system].classes
+          return structuredClone({ policy: r, classes: names, ...plan.households, council: plan.result })
+        },
+      ),
+      tool(
+        write,
+        'set_institutions',
+        'Political economy',
+        'Choose a constitution or tune its rules. A new regime reloads automation, capture and service fees.',
+        {
+          faction,
+          regime: choice(regimes),
+          government: choice(governments),
+          trade: choice(customs),
+          caste: choice(castes),
+          dynasty: text,
+          capture: integer(100, 'Private share of commercial surplus.'),
+          automation: integer(100, 'Automation intensity.'),
+          fee: integer(100, 'Service charge index.'),
+        },
+        [],
+        (g, { faction = g.player, ...patch }) => {
+          const f = activeFaction(g, faction)
+          reform({ ...g, player: faction }, patch)
+          return structuredClone(policy(f))
+        },
+      ),
+      tool(
+        write,
+        'council_vote',
+        'Vote in a workers’ council',
+        'Set the mandate of one of the three elected blocs.',
+        { bloc: integer(2, 'Class index from get_households.'), motion: choice(mandates) },
+        ['bloc', 'motion'],
+        (g, a) => vote(g, a.bloc, a.motion),
+      ),
+      tool(
+        write,
+        'grant_title',
+        'Grant a territorial charter',
+        'Assign one corporate title to a colony. Replacing a grant starts a new account.',
+        { ...world, holder: text, rank: choice(titles) },
+        ['system', 'planet', 'holder', 'rank'],
+        (g, a) => charter(g, a.system, a.planet, { holder: a.holder, rank: a.rank }),
+      ),
+      tool(
+        write,
+        'revoke_title',
+        'Revoke corporate title',
+        'Return the local concession to public control.',
+        world,
+        ['system', 'planet'],
+        (g, a) => charter(g, a.system, a.planet, null),
       ),
       tool(
         write,
