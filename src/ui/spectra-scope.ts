@@ -412,7 +412,8 @@ export class SpectraScope extends LitElement {
           // A new view announces itself once it has been drawn.
           if (view !== this.view) this.view = view
           else {
-            this.requestUpdate()
+            // By name, so new scene settings in the same update cannot hide it.
+            this.requestUpdate('display', undefined)
             emit(this, 'spectra-change', this.configuration)
           }
         })}

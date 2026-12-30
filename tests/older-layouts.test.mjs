@@ -20,7 +20,8 @@ const { outputFiles } = await build({
   // Enough of a page to build both panels and read what they would draw.
   banner: { js: `const HTMLElement = class extends EventTarget { attachShadow() { return this } }, customElements = { define() {}, get() {} },
     ImageData = class {}, document = { createElement: () => ({ getContext: () => ({}) }) }, ResizeObserver = class { observe() {} disconnect() {} }, matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    localStorage = { getItem: key => globalThis.olderFiles?.[key] ?? null, setItem() { throw Error('older layouts stay as they are') } };` },
+    localStorage = { getItem: key => globalThis.olderFiles?.[key] ?? null,
+      setItem: key => globalThis.olderWrites?.push(key), removeItem: key => globalThis.olderWrites?.push(key) };` },
 })
 const { waterwayLayouts, routePatch, meterLayouts, olderPicker, SpectraDisplay, views, SpectraScope, UpstreamRiver, destination, route, defaults, validateSettings } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -99,8 +100,9 @@ test('each panel of an old Meters layout opens its view with dials in range', ()
   assert.deepEqual([levels.levels, levels.peaks, levels.light], [72, 5, 100])
   assert.deepEqual([stereo.zoom, stereo.trail], [2.3, 1.5])
   assert.deepEqual([loudness.levels, loudness.duration], [42, 45])
-  // The loudness range stays out of the level history.
   assert.deepEqual([history.range, history.history], [60, 12])
+  // The View menu stays with the same layout. The loudness range keeps out of the history.
+  assert.deepEqual([loudness.range, loudness.history, loudness.zoom], [72, 12, 2.3])
 })
 
 test('Meters bars which showed loudness open Loudness with its own range', () => {
@@ -120,6 +122,9 @@ test('a Meters layout sets the same dials whatever was open before', () => {
   assert.equal(dials(near.data, display).zoom, 4)
   const { zoom, trail, light } = dials(plain.data, display)
   assert.deepEqual([zoom, trail, light], [1, .45, 100])
+  // Only the goniometer had a brightness, up to its old limit.
+  const [levels, stereo] = metersOf({ Odd: { visible: ['Levels', 'Goniometer'], brightness: 500, span: 500, fade: -1 } }).map(item => dials(item.data))
+  assert.deepEqual([levels.light, stereo.light, stereo.range, stereo.trail], [100, 116, 108, .05])
 })
 
 test('damaged Meters data hides only itself', () => {
@@ -159,7 +164,8 @@ const pick = (panel, index) => {
 }
 
 test('Spectrascope and Upstream River offer the layouts and apply them', t => {
-  t.after(() => { delete globalThis.olderFiles })
+  t.after(() => { delete globalThis.olderFiles; delete globalThis.olderWrites })
+  globalThis.olderWrites = []
   assert.equal(pick(new SpectraScope(), 1), false)
   globalThis.olderFiles = {
     [meters]: JSON.stringify({ saved: { Desk: { visible: ['Goniometer', 'History'], zoom: 3 } } }),
@@ -170,14 +176,21 @@ test('Spectrascope and Upstream River offer the layouts and apply them', t => {
   scope.addEventListener('spectra-change', () => told++)
   assert.equal(pick(scope, 1), true)
   assert.deepEqual([scope.configuration.view, scope.configuration.display.zoom], ['Stereo field', 3])
-  // The update that draws the new view reports it. The same view has no such update.
+  // The update that draws the new view reports it. Run it without a page.
   assert.equal(told, 0)
-  pick(scope, 1)
+  scope.sync = scope.paint = () => {}
+  scope.updated(new Map([['view', 'Waterfall']]))
   assert.equal(told, 1)
+  // The same view has no such update, and new scene settings must not hide its dials.
+  const seen = []
+  scope.requestUpdate = key => seen.push(key)
+  pick(scope, 1)
+  assert.deepEqual([told, seen], [2, ['display']])
 
   const river = new UpstreamRiver(), sent = []
   river.settings = defaults
   river.tune = patch => sent.push(patch)
   assert.equal(pick(river, 1), true)
   assert.deepEqual([sent[0].waterwaySource, sent[0].waterwayEntry, sent[0].resortEnabled], ['Aqueduct', 'Roman arch', true])
+  assert.deepEqual(globalThis.olderWrites, [], 'older layouts stay as they are')
 })

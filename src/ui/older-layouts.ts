@@ -76,9 +76,9 @@ const builtins = ['Studio', 'Compact', 'Loudness review', 'Stereo check', 'Dynam
 export interface MeterLayout { view: SpectraView; display: Partial<Display> }
 
 /** Meters showed several panels at once. Panels which share a view here make
- * one entry that names them all. It sets every dial of that view, with the
- * Meters defaults where a file has none, so nothing carries over from the
- * layout before. Targets, weighting and custom colors have no place to go. */
+ * one entry that names them all. It sets every dial Meters had, within the
+ * limits and with the defaults of Meters, so nothing carries over from the
+ * layout before and the View menu keeps to the same layout. Targets, weighting and custom colors have no place to go. */
 export function meterLayouts(storage = local): Older<MeterLayout>[] {
   const { saved } = record(read('waterfallsim.meters.v1', storage))
   const layouts: Older<MeterLayout>[] = []
@@ -86,7 +86,8 @@ export function meterLayouts(storage = local): Older<MeterLayout>[] {
     // Meters never listed these names either.
     if (!name.trim() || name.length > 48 || builtins.includes(name)) continue
     const s = record(value)
-    const number = (key: string, initial: number) => typeof s[key] === 'number' && Number.isFinite(s[key]) ? s[key] : initial
+    const number = (key: string, initial: number, min: number, max: number) =>
+      typeof s[key] === 'number' && Number.isFinite(s[key]) ? Math.max(min, Math.min(s[key], max)) : initial
     const shown = Array.isArray(s.visible)
       ? s.visible.filter((panel): panel is string => typeof panel === 'string' && Object.hasOwn(panels, panel)) : []
     const views = new Map<SpectraView, Set<string>>()
@@ -95,13 +96,16 @@ export function meterLayouts(storage = local): Older<MeterLayout>[] {
       const view = s.dynamics === 'Loudness' && (panel === 'Levels' || panel === 'Minimal') ? 'Loudness' : panels[panel]!
       views.set(view, (views.get(view) ?? new Set()).add(panel))
     }
-    const light = number('brightness', 86) * 100 / 86, seconds = number('seconds', 30)
+    const span = number('span', 60, 12, 108), seconds = number('seconds', 30, 1, 120)
     for (const [view, names] of views) {
-      const display: Partial<Display> =
-        view === 'Levels' ? { levels: number('span', 60), peaks: number('hold', 1.5), light }
-        : view === 'Loudness' ? { levels: number('luSpan', 54), duration: seconds, light }
-        : view === 'Level history' ? { range: number('span', 60), history: seconds, light }
-        : { zoom: number('zoom', 1), trail: number('fade', .45), light }
+      const display: Partial<Display> = {
+        range: span, history: seconds, duration: seconds, peaks: number('hold', 1.5, 0, 10),
+        // One dial serves both views here. Meters had a range for each.
+        levels: view === 'Loudness' ? number('luSpan', 54, 12, 96) : span,
+        zoom: number('zoom', 1, .25, 4), trail: number('fade', .45, .05, 5),
+        // Brightness was for the goniometer trace alone.
+        light: view === 'Stereo field' ? number('brightness', 86, 10, 100) * 100 / 86 : 100,
+      }
       layouts.push({ name: name + ' · ' + [...names].join(', '), data: { view, display } })
     }
   }
