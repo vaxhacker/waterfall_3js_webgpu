@@ -28,6 +28,7 @@ export const deviceChecks = {
   pulseforge: () => import('./pulseforge.mjs'),
   etchbox: () => import('./etchbox.mjs'),
   rushcut: () => import('./rushcut.mjs'),
+  spectraveil: () => import('./spectraveil.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
