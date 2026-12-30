@@ -148,9 +148,9 @@ function controls({ patch: p, change, tick }: Face) {
     </div>
     <div style=${column + ';right:6%'}>
       <button type="button" style=${button(!!p.take)} aria-label="Grab recent Falls audio"
-        @click=${() => change({ take: p.take! % 65535 + 1, kept: 0 })}>Grab</button>
+        @click=${() => change({ take: p.take! % 65535 + 1, kept: 0 })}>Falls</button>
       <button type="button" style=${button(!p.take)} aria-pressed=${!p.take}
-        title="Use seeded noise" @click=${() => change({ take: 0 })}>Snow</button>
+        title="Seeded noise" @click=${() => change({ take: 0 })}>Snow</button>
     </div>
   </div>`
 }
@@ -208,7 +208,7 @@ export const face: Draw = state => {
       if (button.isConnected && readHopper(p) === reading) change({ kept })
     } catch {
       if (feedback && button.isConnected && readHopper(p) === reading) {
-        feedback.textContent = 'Storage unavailable. This take remains in memory.'
+        feedback.textContent = 'Storage unavailable · Take in memory'
       }
     } finally {
       button.disabled = false
@@ -217,7 +217,7 @@ export const face: Draw = state => {
   const name = reading ? p.kept ? 'LOCAL' : 'FALLS' : 'SNOW'
   const status = reading ? p.kept ? 'Kept locally' : 'In memory' :
     !p.take ? 'Seeded noise' : p.kept ? 'Take unavailable' : 'Waiting for Falls'
-  return html`<div style="display:grid;gap:7px;min-width:0;padding:2px 1px 4px">
+  return html`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;padding:2px 1px 4px">
     <div>${hopper(state, reading?.trace ?? trace, reading?.seconds ?? 4, name)}${controls(state)}</div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px">
       <label>Grab
@@ -227,10 +227,10 @@ export const face: Draw = state => {
         </select>
       </label>
       <span role="status" style="color:#a5d4da;margin-right:auto">${status}</span>
-      ${p.kept && !p.take ? html`<button type="button" title="Recall the kept Falls take"
+      ${p.kept && !p.take ? html`<button type="button" title="Recall local take"
         @click=${() => change({ take: 1 })}>Recall</button>` : null}
       ${reading?.keep ? html`<button type="button" style="padding:4px 7px"
-        title="Keep this take in local browser storage" @click=${keep}>Keep</button>
+        title="Keep in local browser storage" @click=${keep}>Keep</button>
         <span role="status" style="color:#ffbcbe"></span>` : null}
     </div>
     <div style="font-size:12px">Grain window</div>

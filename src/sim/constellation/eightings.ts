@@ -165,6 +165,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
+  tone: ['attack', 'decay', 'sustain', 'release'],
   id: 'eightings',
   title: 'Eight Springs Resort',
   kind: 'instrument',

@@ -292,6 +292,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   function update(p: Patch) {
     if (closed) return
     const frame = Math.round(ctx.currentTime * ctx.sampleRate)
+    if (!p.take || p.kept) lastFrame=frame
     if (frame > lastFrame) {
       taps[0].getFloatTimeDomainData(left)
       taps[1].getFloatTimeDomainData(right)
@@ -384,6 +385,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
+  tone: ['spray', 'jitter', 'stereo', 'wander', 'attack', 'release'],
+  capture:p=>!!p.take && !p.kept,
   id: 'glaciermill', title: 'Glacier Mill 77', accent: '#88eddc', kind: 'instrument',
   help: 'Drag the hopper to place the grains. Hold parks the scan. Grab freezes recent Falls audio during playback. Keep stores that take in this browser. Snow plays while the hopper fills.',
   dials: [

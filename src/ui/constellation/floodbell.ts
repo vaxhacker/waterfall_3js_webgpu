@@ -144,12 +144,12 @@ export const face: Draw = ({ patch: p, change, tick }) => {
   return html`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(207px,100%),1fr));
     align-items:center;gap:10px;padding:8px;border-radius:7px;border:1px solid #916f43;
     background:linear-gradient(126deg,#193744,#0d212e 60%,#173c42);box-shadow:inset 0 0 12px #020e18">
-    <button type="button" aria-label="Strike the bell" title="Strike the bell during playback" @click=${strike}
+    <button type="button" aria-label="Strike the bell" title="Strike during playback" @click=${strike}
       style="display:block;width:100%;max-width:310px;margin:auto;padding:0;border-radius:7px;background:#0d1e34">
       ${clock(p.pattern!, tick)}
     </button>
     <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px">
-      <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center">
         <span style=${legend}>Harmonic</span>
         <strong style="color:#ffdf9e;font:italic 700 16px Georgia,serif">${tone.name}</strong>
       </div>
@@ -167,7 +167,7 @@ export const face: Draw = ({ patch: p, change, tick }) => {
           </button>`
         })}
       </div>
-      <div style="display:flex;justify-content:space-around;gap:4px;color:#98f1dc;font:600 12px monospace;
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-around;gap:4px;color:#98f1dc;font:600 12px monospace;
         padding:6px 0;border:1px solid #395458;background:#07191e;border-radius:4px;box-shadow:inset 0 1px 5px #000">
         <span>FM 1 ×${first.toFixed(2)}</span><span>FM 2 ×${second.toFixed(2)}</span>
       </div>
