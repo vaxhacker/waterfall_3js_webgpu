@@ -401,6 +401,25 @@ duet-desktop > * {
   padding: 12px 14px 20px;
   container: panel / inline-size;
 }
+/* A desktop theme supplies its own ink and paper. The fallbacks are the
+   original glass colors, used by every theme without desktop tokens. */
+duet-desktop > :is([slot="mixer"], [slot="eq"], [slot="history"]) {
+  --mint: var(--desk-text, #75f2c8);
+  --orange: var(--desk-text, #ffae7a);
+  --muted: var(--desk-mid, #b2bac6);
+  --line: var(--desk-mid, #39424e);
+}
+/* Clip lanes and EQ plots stay dark in every theme, with light ink. */
+duet-desktop :is(.lanes, figure, .eq-preview) {
+  --mint: #75f2c8;
+  --orange: #ffae7a;
+  --muted: #b2bac6;
+  --line: #39424e;
+  --accent: var(--mint);
+}
+duet-desktop [data-track="1"] :is(figure, .eq-preview) {
+  --accent: var(--orange);
+}
 duet-desktop header > div:first-child {
   display: none;
 }
@@ -419,8 +438,8 @@ duet-desktop input {
   font-size: 0.87rem;
 }
 duet-desktop section {
-  background: #04131588;
-  border-color: #ffffff26;
+  background: var(--desk-paper, #04131588);
+  border-color: var(--desk-mid, #ffffff26);
   border-top: 2px solid var(--accent);
   padding: 12px;
   border-radius: 10px;
@@ -429,8 +448,16 @@ duet-desktop [data-track="1"] {
   --accent: var(--orange);
 }
 duet-desktop :is(button, select) {
-  background: #1e393e;
-  border-color: #ffffff2e;
+  color: var(--desk-field-ink, inherit);
+  background: var(--desk-button-surface, #1e393e);
+  border-color: var(--desk-mid, #ffffff2e);
+}
+duet-desktop .pick {
+  color: var(--desk-field-ink, var(--accent));
+}
+duet-desktop :is(#play, button[aria-pressed="true"]) {
+  color: var(--desk-inverse, #101317);
+  background: var(--desk-color, var(--accent, var(--mint)));
 }
 duet-desktop .desk {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -495,6 +522,7 @@ duet-desktop ol {
 duet-desktop li button {
   width: 100%;
   text-align: left;
+  color: inherit;
   background: transparent;
   border: 0;
 }

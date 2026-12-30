@@ -1,4 +1,29 @@
 import assert from 'node:assert/strict'
+import { contrast } from './desktop-ink.mjs'
+
+// These windows are slotted from the page, so a theme's ink reaches them by
+// inheritance. Their cards have to follow the theme's paper as well.
+export async function clipInkChecks(page) {
+  const open = id => page.evaluate(id => {
+    const { desktop } = window.waterfallMusic
+    for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
+    return desktop.open(id)
+  }, id)
+  const targets = {
+    clips: [['title', '[slot=mixer] h2'], ['button', '[slot=mixer] .pick'], ['label', '[slot=mixer] .level label'],
+      ['caption', '[slot=mixer] .eq-preview > span'], ['hint', '[slot=mixer] .hint']],
+    eq: [['title', '[slot=eq] h2, [slot=eq] section label'], ['tab', '[slot=eq] .tabs button'],
+      ['preset', '[slot=eq] select'], ['scale', '[slot=eq] .scale span']],
+    history: [['title', '[slot=history] h2'], ['step', '[slot=history] li button']],
+  }
+  for (const [id, list] of Object.entries(targets)) {
+    await open(id)
+    const found = list.map(([name, css]) => [id + ' ' + name, page.locator('duet-desktop').locator(css).first()])
+    for (const [, target] of found) await target.waitFor()
+    for (const [name, , ratio] of await contrast(page, found))
+      assert.ok(ratio >= 4.5, name + ' contrast ' + ratio)
+  }
+}
 
 export async function musicAppearanceChecks(page) {
   const button = name => page.getByRole('button', { name, exact: true })
@@ -23,6 +48,8 @@ export async function musicAppearanceChecks(page) {
     await theme.selectOption('Windows 95')
     assert.equal(await token('desk-name'), 'Windows 95')
     assert.equal(await token('opacity'), '1')
+    await clipInkChecks(page)
+    await button('UI Settings').click()
     await panel.locator('select').last().selectOption('PlayStation')
     assert.match(await token('display'), /Courier/)
     const sliders = panel.locator('flow-slider')
