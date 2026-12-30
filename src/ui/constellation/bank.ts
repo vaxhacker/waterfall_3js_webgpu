@@ -15,6 +15,7 @@ import { face as opalfall } from '@waterfallsim/studio/ui/constellation/opalfall
 import { face as spillway } from '@waterfallsim/studio/ui/constellation/spillway'
 import { face as shoal } from '@waterfallsim/studio/ui/constellation/shoal'
 import { face as ferry } from '@waterfallsim/studio/ui/constellation/ferry'
+import { face as fourotters } from '@waterfallsim/studio/ui/constellation/fourotters'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
@@ -35,4 +36,5 @@ export const faces: Record<string, Draw> = {
   spillway,
   shoal,
   ferry,
+  fourotters,
 }

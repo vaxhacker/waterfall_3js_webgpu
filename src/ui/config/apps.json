@@ -1494,5 +1494,16 @@
     ],
     "use": "Read two stereo level curves forward, backward or in a pendulum motion.",
     "lore": "A ferry carves a wake on both banks."
+  },
+  "fourotters": {
+    "words": "waterfall effect split sound into four granular streams with independent speed modulation",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "effect",
+      "fourotters"
+    ],
+    "use": "Split one sound into four granular streams with independent speed and modulation.",
+    "lore": "Four little swimmers each pick a current."
   }
 }
