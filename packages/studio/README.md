@@ -20,6 +20,20 @@ in compilerOptions.types. Import `litStyles` from `@waterfallsim/studio/styles`
 as an esbuild plugin. Load WGSL as text, .bin and .webp as files, and
 .inline.webp as data URLs.
 
+## Offer WaterfallScript and WebMCP
+
+The simulator imports `offerTools` from `@waterfallsim/studio/automation/register`
+for a scene host. Its dispatcher owns scene permissions and loading. For an
+independent app, use `appAutomation`, `command`, `offerPage` and `scriptPanel`
+from [Core](../sdk/README.md#waterfallscript-and-webmcp). Studio exposes the
+same functions, including `registerTools`, through `@waterfallsim/studio/automation/app`.
+
+The public `@waterfallsim/studio/scene/waterfall-script` entry re-exports
+`@waterfallsim/sdk/script/runtime`. A value created by either entry passes
+the same `instanceof Fields` test. Install the matching Core archive once.
+See the [example command guide](../../docs/architecture/SDK-PLAN.md#one-automation-path-for-the-examples)
+for the standalone console, remote requests and script examples.
+
 ## WaterfallScript on a live host
 
 The installed simulator implements `WaterfallScriptHost` from `@waterfallsim/sdk/script`. Use `connectWaterfallScript(element)` to read the catalog, invoke commands or start independent script sessions. No terminal needs to be open. The same catalog powers the in-app prompt and WebMCP.
@@ -108,12 +122,104 @@ folding, sizing and route controls. `ui/studio-window` extends that frame
 with the instrument icon and registered app layout. A desktop host can
 use the shared window behavior without loading the instrument directory.
 
+### Choose the Apps artwork
+
+Set the image URLs for this desktop only. Prefer packaged images or data
+URLs for offline hosts. A missing tile uses the glass image. A failed image
+loads the built-in design. Assign `undefined` to restore it explicitly.
+
+```ts
+import type { OrbArtwork } from '@waterfallsim/studio/ui/desktop'
+
+const artwork: OrbArtwork = { glass: './mark.svg', tile: './tile.svg' }
+desktop.artwork = artwork
+```
+
+WaterfallSim forwards the desktop artwork to its Apps button. A standalone
+Lit host passes `{ theme, artwork: desktop.artwork }` to `appsButton` as
+the third argument. Existing calls with a theme string still work. Both
+forms keep the button, its accessible name, focus and keyboard handling.
+
+## Install KEYBINDINGZ
+
+The host supplies a stable namespace, names, default routes, controller
+programs and callbacks for its own commands and dials. Declare commands
+such as `@play` and dials such as `@level`. A route uses `@play` directly,
+`+@level` for forward or `-@level` for reverse. See
+`examples/mixer/waterfallmusic/index.ts` for a complete implementation.
+
+```ts
+import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'
+import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
+import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
+import type { Desktop } from '@waterfallsim/studio/ui/desktop'
+
+export function installInputs(desktop: Desktop, host: ControllerHost) {
+  const inputs = new Devices(host)
+  inputs.restore()
+  desktop.install(controllerApp(inputs))
+  const disconnect = connectControllers(inputs)
+  return { inputs, disconnect }
+}
+```
+
+Install one dispatcher per page. Call the returned disconnect function
+at teardown. The MIDI input button requests permission only on demand.
+For a custom permission button call `inputs.midi.connect()` from its click
+handler. The adapter handles hotplug and ignores system-exclusive messages.
+A native host can enqueue packets with `inputs.midi.enqueue(port, bytes)`.
+MIDI, gamepad and keyboard go through the same Learn, Test, routing and
+controller actions. Leave motion and hardware feedback to capable devices.
+
+Use `inputs.describe()` for a JSON-safe catalog of commands, dial ranges,
+values, bindings and revision. Pass that revision to
+`inputs.editBindings(edits, revision)` for atomic updates. A MIDI source
+has the form `midi:port:channel:cc74` or `midi:port:channel:note60`, with
+one-based ports and channels. The public helpers in `@waterfallsim/sdk/input`
+validate and label these sources. Use `midiSamples` from
+`@waterfallsim/studio/controls/midi-input` for pure decoding.
+
 ## Reproduce the development project
 
 In the WaterfallSim checkout run `npm run test:sdk:studio -- --keep`.
 The printed folder has its own package-lock, SDK archives, editable host,
 examples and static files. Run `npm run build` there to rebuild. Serve
 `local/` over localhost or HTTPS. Open index.html for the simulator,
-duet.html for the mixer desktop, waterfall.html for the viewer or
+duet.html for the mixer desktop, waterfallmusic.html for the MIDI workstation,
+map.html for MapSimulator,
+waterfall.html for the viewer or
 video.html for the video controls. The generated simulator also offers
-Duet, Daybook, Signal desk and Pad Check from Apps.
+WaterfallMusic, MapSimulator, Duet, Daybook, Signal desk and Pad Check from Apps.
+Opening an app loads its page in a separate window on demand. The extra
+launchers are installed by the example host alone.
+
+### Keep navigation in Apps
+
+The WaterfallMusic host calls `launcherOnly(element, signal)` from
+`@waterfallsim/studio/ui/events` before mounting. Shared editors use
+`appLinks(this)` to check whether to show a cross-app action or keep
+its status in place. Connect navigation handlers directly to the
+launcher. A request from an instrument must leave the current window,
+the transport and the mix alone. The public host API remains available
+for a custom launcher or global controller binding.
+
+### Reveal a control in a newly opened app
+
+Use a typed Lit `createRef` for an editor in your own template. Its
+methods remain public even if the editor changes its internal markup.
+Pass a callback to `Desktop.open` when the action needs the mounted
+window. A more recent request takes precedence, even in the same window.
+
+```ts
+await desktop.open('levels', async current => {
+  const panel = levels.value
+  if (!panel) return
+  await panel.updateComplete
+  if (current()) panel.focus()
+})
+```
+
+The callback runs once the requested window has opened and unfolded.
+Check `current()` again after asynchronous work. It becomes false when a
+different window takes focus, another request supersedes this one, the
+window is closed, folded or hidden, or the host leaves the page.

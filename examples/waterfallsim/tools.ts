@@ -13,7 +13,13 @@ function tool(id: string, title: string, icon: DesktopApp['icon'], width: number
     frame.contentDocument?.addEventListener('pointerdown', raise, true)
     frame.contentDocument?.addEventListener('focusin', raise)
   }
-  return { id, title, icon, width, view: () => html`<iframe title=${title} src=${page} @load=${connect}></iframe>` }
+  return {
+    id,
+    title,
+    icon,
+    width,
+    view: () => html`<iframe title=${title} src=${page} @load=${connect}></iframe>`,
+  }
 }
 
 desktop.install(
@@ -21,4 +27,6 @@ desktop.install(
   tool('webcam', 'Signal desk', 'video', 1010, 'video.html'),
   tool('gamepad', 'Pad Check', 'keys', 820, 'input.html'),
   tool('notes', 'Daybook', 'list', 850, 'notes.html'),
+  tool('waterfallmusic', 'WaterfallMusic', 'sound', 1216, 'waterfallmusic.html'),
+  tool('mapsimulator', 'MapSimulator', 'pin', 1216, 'map.html'),
 )

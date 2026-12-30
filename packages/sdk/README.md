@@ -7,7 +7,9 @@ scene runtime and render passes, live in the optional Studio package.
 This package is private. Install the archive built by `npm run sdk:pack` in the
 WaterfallSim checkout. The command prints its path. Install from your app
 with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
-if you use the controls. Bundle the app with an ES2022-compatible bundler.
+if you use the controls. Add `@babel/parser@^7.28.6` and `@babel/types@^7.29.20`
+for `automation` and `script/runtime`. The browser registry, EQ, parameters
+and history work without a parser. Bundle the app with an ES2022-compatible bundler.
 
 ## Import individual parts
 
@@ -26,6 +28,89 @@ the individual part share one implementation. For example, importing
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
 | `dom` | Single module |
 | `script` | Public connection to WaterfallSim |
+| `automation` | `script/runtime`, `webmcp` |
+
+## WaterfallScript and WebMCP
+
+A command couples its description and argument schema to a domain operation.
+The same handler serves an application call, a browser tool and a bounded
+WaterfallScript function. Creating a catalog has no page or device side effects.
+
+```ts
+import { appAutomation, command, offerPage, scriptPanel } from '@waterfallsim/sdk/automation'
+
+let gain = 0
+const desk = appAutomation({
+  prefix: 'monitor',
+  commands: [
+    command('level', 'Read gain', 'Read gain in dB.', {}, [], () => gain, { readOnly: true }),
+    command('adjust', 'Set gain', 'Set gain in dB.',
+      { db: { type: 'number', minimum: -12, maximum: 12 } }, ['db'],
+      args => { gain = Number(args.db); return gain }),
+  ],
+})
+const revoke = offerPage(desk)
+document.querySelector('main')!.append(scriptPanel(desk, 'level()'))
+desk.run('let original = level(); adjust({db: original - 3})')
+console.log(await desk.call('monitor_level')) // -3
+revoke()
+```
+
+- `list()` returns detached metadata. Each tool has a title, a description,
+  an object input schema, required keys and read/trust annotations. Use unique
+  lower-case names. The default interpreter reserves `help` and the catalog
+  always adds `<prefix>_run_script`.
+- `call(name, args, signal)` returns a promise for a result or `{error}`.
+  Incoming values are checked before dispatch. The validator supports JSON
+  primitives, finite numbers and integers, enums, min/max bounds, strings
+  with length bounds, dense arrays with size and item constraints, and nested
+  records with required keys and `additionalProperties: false`. Enforce
+  domain invariants in the handler. Do not depend on other schema keywords.
+  Handlers must return detached, cloneable data and check the supplied
+  signal before publishing asynchronous edits.
+- `run(source)` returns a display string or throws a diagnostic. Variables
+  belong to this desk until `reset()`. Remote script calls use a fresh
+  interpreter on every request. Calls take zero arguments or one named
+  record. Try `help()` and `help("adjust")`. Use `help("adjust", "db")` to
+  inspect a single field, including its bounds and whether it is required.
+  Submissions have an 8,192 character source limit, bounded results and
+  a work budget.
+- By default, do reads first and submit one direct edit as the final
+  statement. It runs only after evaluation and formatting succeed. An edit
+  returns `true` in this mode. Read back the state in the next submission.
+  A synchronous handler must validate the entire edit before writing it.
+  Set `script: false` on asynchronous handlers and page-only actions.
+- For atomic batches, provide `session()` returning commands over a private
+  copy plus `commit()`. Staged commands can see earlier changes in that
+  submission. Only a successful write commits the copy. MapSimulator uses
+  this for a single undo step. A custom `interpreter(local)` can implement
+  a domain language and use `scriptCommands` to share the command bridge.
+- `waterfallScript` connects trusted clients to this running app. Its
+  `commands` expose unprefixed names, schemas and read-only flags. Calling
+  `waterfallScript.call("level")` returns the same data as
+  `call("monitor_level")` and rejects invalid requests. Create a separate
+  interpreter with `waterfallScript.session()`. Its `run(source)` returns a
+  promise for transcript `lines` and a detached `value` when available.
+  Each submission completes in order. Clients share the live app state
+  while keeping variables separate from each other and the UI.
+- `close()` ends the host, aborts its registrations, clears the local
+  prompt and prevents further calls from existing sessions. Call it when
+  permanently disposing an embedded app. A page owner does this on exit.
+- `offerPage` exposes `window.waterfallAutomation` and offers tools only in
+  the top window. Call its returned disposer on teardown. An embedded desk
+  can opt in with `desk.offer(abortController.signal)` and its own prefix.
+  Register only once for each tool name. Browser support is optional. The
+  same public calls and editor work offline without a registry.
+- `registerTools` in `@waterfallsim/sdk/webmcp` works independently of the
+  script host. The [ToolManager draft](https://webmachinelearning.github.io/webmcp/)
+  uses `naturalLanguageProperties` with `{result}` or `{error}` replies. The
+  [modelContext interface](https://developer.chrome.com/docs/ai/webmcp)
+  receives the original result. Closing a host aborts its entire batch.
+  Partial registration failures also revoke accepted tools.
+- Use `scriptPanel` to mount a small editor or bind the opener returned by
+  `scriptDialog(desk, 'level()')` to a button. Both show text output only.
+  No code runs on opening a panel. Keep hardware requests, personal text,
+  downloads and host handles out of a tool catalog.
 
 ## WaterfallScript
 

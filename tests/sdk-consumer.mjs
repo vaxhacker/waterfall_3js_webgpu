@@ -1,6 +1,7 @@
 // Run against a real tarball. The fixture can see only what a caller installs.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { packExample } from '../build/sdk-examples.mjs'
 import { install } from '../build/sdk-install.mjs'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -35,6 +36,7 @@ async function checkTypes(folder, file, controls) {
     if (/[\\/]typescript(?:-[\w-]+)?[\\/]lib[\\/]lib\..*\.d\.ts$/.test(line)) continue
     const path = relative(folder, resolve(folder, line))
     assert.ok(!path.startsWith('..' + sep), 'Declaration outside consumer: ' + line)
+    if (file === 'main.ts' && path.split(sep).join('/').startsWith('node_modules/@babel/')) continue
     if (!controls) assert.ok(path === file || path.split(sep).join('/').startsWith(installed + '/'), path)
   }
 }
@@ -61,15 +63,18 @@ if (await api.call('get_status') !== 'get_status') throw Error('Missing operatio
 if ((await api.session().run('flow()')).lines[0] !== 'flow()') throw Error('Missing session')
 `
 
-async function consume(folder, example, modules, helpers = []) {
+async function consume(folder, example, modules) {
   const controls = modules.includes('controls')
   const script = modules.includes('script')
   await mkdir(folder)
-  await install(folder, [{ archive, manifest }], controls ? ['lit'] : [])
+  const archives = [{ archive, manifest }]
+  if (example === 'mixer') archives.push(await packExample('mixer'))
+  const peers = controls ? ['lit'] : []
+  if (example) peers.push('@babel/parser', '@babel/types')
+  await install(folder, archives, peers)
   const file = example ? 'main.ts' : script ? 'script.ts' : 'eq.ts'
   if (example) await copyFile(join('examples', example, 'main.ts'), join(folder, file))
   else await writeFile(join(folder, file), script ? scriptCheck : eqCheck)
-  for (const helper of helpers) await copyFile(join('examples', example, helper), join(folder, helper))
   await checkTypes(folder, file, controls)
   const { metafile, outputFiles } = await build({
     absWorkingDir: folder, entryPoints: [file], write: false, bundle: true,
@@ -88,13 +93,20 @@ async function consume(folder, example, modules, helpers = []) {
     input: ['input/focus', 'input/names', 'input/gamepads'],
   }
   const entries = modules.flatMap(id => [id, ...(parts[id] ?? [])]).map(id => installed + '/' + id + '.js')
+  if (example) entries.push(...['automation', 'webmcp', 'script/runtime'].map(id => installed + '/' + id + '.js'))
+  if (example === 'mixer') entries.push('node_modules/@waterfallmusic/sdk/waterfallmusic/clip-automation.ts', 'node_modules/@waterfallmusic/sdk/clips.ts', 'node_modules/@waterfallmusic/sdk/transport.ts')
   for (const entry of entries) assert.ok(inputs.includes(entry), entry)
   for (const dep of inputs) {
-    if (dep === file || helpers.includes(dep) || entries.includes(dep)) continue
+    if (example && dep.startsWith('node_modules/@babel/parser/')) continue
+    if (dep === file || entries.includes(dep)) continue
     assert.ok(controls && /^node_modules\/(?:lit|lit-html|lit-element|@lit\/reactive-element)\//.test(dep), dep)
   }
   if (example) {
-    const html = await readFile(join('examples', example, 'index.html'), 'utf8')
+    let html = await readFile(join('examples', example, 'index.html'), 'utf8')
+    if (example === 'mixer') {
+      const css = await text(folder, 'node_modules/@waterfallmusic/sdk/clips.css')
+      html = html.replace('/* CLIP_STYLES */', () => css)
+    }
     const script = '<script type="module" src="./main.js"></script>'
     assert.ok(html.includes(script))
     const code = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
@@ -113,7 +125,7 @@ try {
   await consume(join(work, 'controls'), 'controls', ['controls', 'parameters', 'dom'])
   await consume(join(work, 'notes'), 'notes', ['history', 'dom'])
   await consume(join(work, 'input'), 'input', ['input', 'dom'])
-  await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'audio/nodes', 'controls', 'parameters', 'history', 'dom'], ['transport.ts'])
+  await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'audio/nodes', 'controls', 'parameters', 'history', 'dom'])
   if (process.argv.includes('--browser')) {
     const { checkBrowser } = await import('./sdk-browser.mjs')
     const { outputFiles } = await build({

@@ -12,7 +12,7 @@ export async function install(folder, archives, peers, options = {}) {
   const packages = { '': { dependencies } }
   for (const { archive, manifest } of archives) {
     const { name, version, peerDependencies, peerDependenciesMeta } = manifest
-    const filename = name.split('/').at(-1) + '.tgz'
+    const filename = name.replace(/^@/, '').replaceAll('/', '-') + '.tgz'
     await copyFile(archive, join(folder, filename))
     const resolved = 'file:' + filename
     dependencies[name] = resolved

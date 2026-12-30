@@ -178,6 +178,9 @@ test('eight routing memories survive scenes, skip empty keys, reject unrelated v
   const driven=m.validateSettings({...s,px24})
   assert.equal(m.routedPicture(m.modulate(driven,0)).dubMix,10)
   assert.equal(m.routedPicture(m.modulate(driven,.125)).dubMix,80)
+  const quarterSwing={...driven,audioSwing:25}
+  assert.equal(m.routedPicture(m.modulate(quarterSwing,.125)).dubMix,10)
+  assert.equal(m.routedPicture(m.modulate(quarterSwing,.15625)).dubMix,80)
   // At 50% swing the second sixteenth starts at 187.5 ms, still within a 250 ms pair.
   const swung=m.validateSettings({...driven,audioSwing:50})
   assert.equal(m.routedPicture(m.modulate(swung,.125)).dubMix,10)

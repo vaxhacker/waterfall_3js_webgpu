@@ -1,3 +1,4 @@
+import { studioAudio } from './build/studio-audio.mjs'
 import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
@@ -131,30 +132,7 @@ if (verified) {
     `<script type="module" src="${script}"></script>`,
   ].join('')
   const marker = '<script defer src="app.js"></script>'
-  const audio = Object.fromEntries(
-    await Promise.all(
-      ['water', 'church', 'hall', 'reactor', 'forest', 'rivet-kits'].map(async (name) => {
-        const file = 'audio/' + name + '.wav'
-        return [file, 'data:audio/wav;base64,' + (await readFile('public/' + file)).toString('base64')]
-      }),
-    ),
-  )
-  // Store each recording separately. The hosted page has no recording
-  // preloads, and offline playback unwraps only a requested recording.
-  async function recordings(folder, catalog) {
-    const entries = JSON.parse(await readFile('src/sim/' + catalog, 'utf8'))
-    return Promise.all(entries.map(async ({ file, format = 'mp3' }) => {
-      const path = `audio/${folder}/${file}.${format}`
-      const recording = await readFile('public/' + path)
-      return { path, tag: `<script type="text/plain" id="${folder}-${file}">${recording.toString('base64')}</script>` }
-    }))
-  }
-  const archive = (await Promise.all([
-    recordings('aviary', 'aviary-recordings.json'),
-    recordings('apollo', 'apollo-tapes.json'),
-    recordings('field', 'field-recordings.json'),
-    recordings('scripture', 'scripture-cuts.json'),
-  ])).flat()
+  const { audio, archive, tag: audioTag, audioJSON } = await studioAudio()
   const museum = Object.fromEntries(
     await Promise.all((await assetsIn('public/museum')).map(async (name) => {
       const file = `museum/${name}`
@@ -174,7 +152,6 @@ if (verified) {
   const intro = await readFile('public/intro.webm')
   const preview = await readFile('public/preview.webp')
   // Hash the same serialized recordings and images we embed in offline.html.
-  const audioJSON = JSON.stringify(audio)
   const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
   const museumJSON = JSON.stringify(museum)
   const release = createHash('sha256')
@@ -217,7 +194,7 @@ if (verified) {
     standalone.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}<script type="application/json" id="cascade-audio">${audioJSON}</script><script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}${audioTag}<script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(

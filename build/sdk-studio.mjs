@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { audit, diagnostic, hostFiles } from './sdk-check.mjs'
 
 export { hostFiles }
-export const examples = ['waterfall', 'video', 'mixer', 'input', 'notes']
+export const examples = ['waterfall', 'video', 'mixer', 'input', 'notes', 'map']
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, '.cache/sdk')
 const read = async path => JSON.parse(await readFile(join(root, path), 'utf8'))
@@ -45,7 +45,7 @@ export async function studioPlan() {
   }
   return { files, imports, manifest: {
     ...manifest,
-    exports: { ...exports, './styles': './build/styles.mjs', './assets': './src/assets.d.ts' },
+    exports: { ...exports, './styles': './build/styles.mjs', './audio-archive': './build/studio-audio.mjs', './assets': './src/assets.d.ts' },
   } }
 }
 
@@ -54,7 +54,7 @@ export async function packStudio() {
   await mkdir(output, { recursive: true })
   const work = await mkdtemp(join(output, 'studio-'))
   try {
-    for (const file of [...files, 'build/styles.mjs', 'LICENSE', 'public/THIRD-PARTY-NOTICES.txt']) {
+    for (const file of [...files, 'build/styles.mjs', 'build/studio-audio.mjs', 'LICENSE', 'public/THIRD-PARTY-NOTICES.txt']) {
       await mkdir(dirname(join(work, file)), { recursive: true })
       await copyFile(join(root, file), join(work, file))
     }

@@ -96,6 +96,15 @@
       "@waterfallsim/sdk/parameters/dials": [
         "./src/sim/dials.ts"
       ],
+      "@waterfallsim/sdk/automation": [
+        "./packages/sdk/automation.ts"
+      ],
+      "@waterfallsim/sdk/script/runtime": [
+        "./src/sim/waterfall-script.ts"
+      ],
+      "@waterfallsim/sdk/webmcp": [
+        "./packages/sdk/webmcp.ts"
+      ],
       "@waterfallsim/sdk/script": [
         "./packages/sdk/script.ts"
       ]
