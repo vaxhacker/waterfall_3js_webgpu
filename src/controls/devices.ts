@@ -1,5 +1,5 @@
 import { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
-import { controlFor, padLevels } from '@waterfallsim/sdk/input/gamepads'
+import { controlFor, PadConnection, padLevels } from '@waterfallsim/sdk/input/gamepads'
 export { padLevels } from '@waterfallsim/sdk/input/gamepads'
 import { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
 import { AppBindings, type FocusedApp } from '@waterfallsim/studio/controls/app-bindings'
@@ -7,7 +7,7 @@ import { Router, route, shapes, hostKeys, type Command, type ControllerTargets, 
 import { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import { PadBook, readProgram, copyProgram, tuneLevels, type Program } from '@waterfallsim/studio/controls/controllers/profiles'
-import { keySource, padChannels, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
+import { keySource, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
 import { DualSenseTriggers } from '@waterfallsim/studio/controls/dualsense'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
 import { mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
@@ -201,9 +201,7 @@ export class Devices extends Router {
   learn: ((source: string) => void) | undefined
   learnPort: number | undefined
   private readonly down = new Map<string, string>()
-  private readonly seen = new Map<number, {
-    name: string; channels: string[]; blocked: Set<string>; held: Map<string,number>; axes?: number[]
-  }>()
+  private readonly seen = new Map<number, PadConnection & { axes?: number[] }>()
   private padSources = new Set<string>()
   // Show the actual position even while a held control waits for neutral.
   readonly physical = new Map<string, number>()
@@ -262,8 +260,7 @@ export class Devices extends Router {
   // A layout change must not stop a second player's held controls, or
   // turn a button still down on this pad into a newly assigned command.
   private releaseSlot(port: number) {
-    const connection = this.seen.get(port)
-    if (connection) for (const id of connection.held.keys()) connection.blocked.add(controlFor(id))
+    this.seen.get(port)?.rearm()
     const suffix = `|${port}`
     for (const source of this.activeInputs()) {
       if (!source.endsWith(suffix) || !padSource(source)) continue
@@ -531,9 +528,7 @@ export class Devices extends Router {
     if (this.focused !== focused) {
       const reassigned = (id: string) => !!((this.focused && this.apps.lookup(this.focused.scope, id)) ||
         (focused && this.apps.lookup(focused.scope, id)))
-      for (const connection of this.seen.values()) for (const id of connection.held.keys()) {
-        if (reassigned(id)) connection.blocked.add(controlFor(id))
-      }
+      for (const connection of this.seen.values()) connection.rearm(reassigned)
       this.midi.blockHeld(reassigned)
       this.triggered.clear()
       this.focused = focused
@@ -569,10 +564,7 @@ export class Devices extends Router {
       const values = padLevels(pad, zone)
       let connection = this.seen.get(pad.index)
       if (!connection) {
-        connection = {
-          name: pad.id, channels: padChannels(pad.mapping === 'standard', pad.buttons.length, pad.axes.length),
-          blocked: new Set([...values.keys()].map(controlFor)), held: values,
-        }
+        connection = new PadConnection(pad, values)
         this.seen.set(pad.index, connection)
       }
       if (!pad.mapping && !this.learn) {
@@ -613,11 +605,7 @@ export class Devices extends Router {
           if (axis !== undefined) blocked.add(`raw:a${axis}`)
         }
       }
-      connection.held = values
-      if (blocked.size) {
-        const held = new Set([...values.keys()].map(controlFor))
-        for (const control of blocked) if (!held.has(control)) blocked.delete(control)
-      }
+      connection.update(values)
       for (const [id, level] of values) {
         this.physical.set(id, Math.max(this.physical.get(id) ?? 0, level))
         if (this.learn && this.learnPort !== undefined && pad.index !== this.learnPort) continue
