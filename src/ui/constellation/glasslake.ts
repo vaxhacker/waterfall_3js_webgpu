@@ -189,7 +189,7 @@ function pane(state: Face, pitch: boolean) {
         <select aria-label=${`${label} sine`}
           style="font:12px monospace;padding:4px;color:#ffdd94;border-color:#908466;background:#17282d"
           @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${values.map((_, i) => html`<option value=${i + 1} ?selected=${i + 1 === selected}>Sine ${pad(i + 1)}</option>`)}
+          ${values.map((_, i) => html`<option value=${i + 1} .selected=${i + 1 === selected}>Sine ${pad(i + 1)}</option>`)}
         </select>
       </div>
       <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:7px;align-items:center;min-width:0">
