@@ -402,7 +402,7 @@ function process(p: Patch, score: Score) {
 }
 
 // Each internal entry is a shaped excitation with its own length and colour.
-// A row can instead address a host recording by its place in the occupied map.
+// A row can instead address a sound by its position in the rack bank.
 function kit(slot: number, rate = 24000): Source {
   const set = Math.floor((slot - 1) / 16)
   const variant = (slot - 1) % 16
@@ -1087,7 +1087,7 @@ export const device: Device = {
   id: 'strataforge',
   title: 'Strata Forge',
   kind: 'generator',
-  help: 'Stack eight sounds on one key. Drag a waveform to edit the chosen parameter. Protect a layer value with P. Auto uses the pattern on an empty channel. Keys select scenes from MIDI 60 by default. Pad map uses occupied sampler slots.',
+  help: 'Stack eight sounds on one key. Drag a waveform to edit the chosen parameter. Protect a layer value with P. Auto uses the pattern on an empty channel. Keys select scenes from MIDI 60 by default. Pad map uses the built-in sounds.',
   surface: '#14283d',
   accent: '#7ce4f0',
   dials,

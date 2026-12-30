@@ -1015,7 +1015,7 @@ export const device: Device = {
   continuous: () => true,
   accent: '#ff9c54',
   surface: '#292c2e',
-  help: 'Draw five patterns over a bar of drums or a sampler pad. Hold Q on the waveform or play a note for a pitched roll. Release to drop back into the running beat.',
+  help: 'Draw five patterns over a bar of drums or a built-in pad. Hold Q on the waveform or play a note for a pitched roll. Release to drop back into the running beat.',
   dials,
   presets,
   face: state => face({ ...state, patch: settings(state.patch) }),
