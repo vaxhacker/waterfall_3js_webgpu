@@ -2,6 +2,7 @@ import { shortcut, mapStyles, selection, mapTools } from '@4xsimulator/sdk/map-t
 import { overviewStyles } from '@4xsimulator/sdk/navigator'
 import { windowStyles, windowSwitcher } from '@4xsimulator/sdk/windows'
 import { instrumentStyles } from '@4xsimulator/sdk/instruments'
+import { planetApp, planetStyles } from '@4xsimulator/sdk/planet-ui'
 import { feudalApps } from '@4xsimulator/sdk/fealty-ui'
 import { reconcileWars } from '@4xsimulator/sdk/fealty'
 import { configurations, replaceGalaxy } from '@4xsimulator/sdk/actions'
@@ -214,7 +215,7 @@ event-viewer{height:min(520px,100dvh - 145px)}
 .timeline button[data-off]{opacity:.73}
 .changes{margin:0;white-space:pre-wrap;max-height:130px;overflow:auto;scrollbar-width:thin}
 @container(max-width:315px){.instrument .rank{grid-template-columns:minmax(0,1fr) repeat(3,43px);font-size:12px}}
-@media(max-width:1310px){
+@media(max-width:1410px){
   .bar,.pins,.dock{gap:2px}
   .pins button,.dock button{padding-inline:7px}
   .brand{font-size:17px;gap:5px}
@@ -300,6 +301,7 @@ export class FourXDesktop extends LitElement implements Desk {
     financeStyles,
     designerStyles,
     genealogyStyles,
+    planetStyles,
     instrumentStyles,
     mapStyles,
     overviewStyles,
@@ -386,6 +388,7 @@ export class FourXDesktop extends LitElement implements Desk {
         this.watchRealm = id
       }),
       ...orbitApps(this, this.graphics),
+      planetApp(this),
       ...operations(this),
       this.graphics.app(),
       ...designApps(this),
@@ -1121,7 +1124,7 @@ export class FourXDesktop extends LitElement implements Desk {
    <div class="brand"><instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span><b>4X</b>Simulator</span><div class="design-pin">${this.pin('designer')}</div></div>
-   <div class="pins">${['factions', 'galaxy', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
+   <div class="pins">${['factions', 'galaxy', 'planet', 'realm', 'dynasty', 'magic', 'economy', 'council', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>

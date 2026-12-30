@@ -1,3 +1,6 @@
+import { stellarMass as mass } from '@4xsimulator/sdk/atmosphere'
+import { texture } from '@4xsimulator/sdk/pigments'
+import { environment, visibleSurface, type SurfaceMap } from '@4xsimulator/sdk/surface'
 import { colonyPanel, governor } from '@4xsimulator/sdk/colony-ui'
 import { localSummary } from '@4xsimulator/sdk/realm'
 import { tabletop } from '@4xsimulator/sdk/board'
@@ -23,7 +26,6 @@ const starColors = {
   Red: '#ff7255',
   White: '#e1ecff',
 }
-const mass = { Amber: 2.6, Pulsar: 1.4, Binary: 2, Gold: 1, Blue: 4, Red: 0.4, White: 1.6 }
 const palettes = {
   Forest: ['#052f39', '#135641', '#589645', '#8ac462', '#fcffc5'],
   Tundra: ['#273e48', '#4b5a55', '#829a92', '#bacccc', '#fffaff'],
@@ -220,119 +222,24 @@ function solar(c: Context, w: number, h: number, d: Desk, years: number, tilt: n
   return targets
 }
 
-// Each camera row has a fixed latitude. Bake it directly at that latitude so
-// the equator retains full detail and the poles do not stretch into stripes.
-const width = 512
 const water = 180,
   lava = 230,
   settlement = 255
-function surface(p: Planet, seed: number, size: number) {
-  const noise = new Float32Array(256 * 256)
-  for (let n = 0; n < noise.length; n++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    noise[n] = seed / 4294967296
-  }
-  function field(x: number, y: number, f: number) {
-    x *= f
-    y *= f
-    const i = Math.floor(x),
-      j = Math.floor(y)
-    const u = x - i,
-      v = y - j
-    const tx = u * u * (3 - 2 * u),
-      ty = v * v * (3 - 2 * v)
-    const a = i & (f - 1),
-      b = (i + 1) & (f - 1)
-    const l = (j & 255) * 256,
-      r = ((j + 1) & 255) * 256
-    return (
-      (noise[l + a]! * (1 - tx) + noise[l + b]! * tx) * (1 - ty) +
-      (noise[r + a]! * (1 - tx) + noise[r + b]! * tx) * ty
-    )
-  }
-  const colors = palettes[p.climate].map(hex => Number.parseInt(hex.slice(1), 16))
-  const data = new Uint8ClampedArray(width * size * 4)
-  const storm = noise[21]!
-  const stormLat = noise[22]! * 0.36 - 0.18
-  for (let row = 0; row < size; row++) {
-    const lat = Math.asin((2 * row + 1) / size - 1) / Math.PI
-    for (let col = 0; col < width; col++) {
-      const i = 4 * (row * width + col)
-      const u = col / width
-      const v = lat * 0.5 + 0.25
-      const x = u + 0.07 * field(u, v, 8)
-      const y = v + 0.06 * field(u, v + 2, 8)
-      const h =
-        field(x, y, 8) * 0.45 +
-        field(x, y, 16) * 0.22 +
-        field(x, y, 32) * 0.14 +
-        field(x, y, 64) * 0.1 +
-        field(x, y, 128) * 0.06 +
-        field(x, y, 256) * 0.03
-      const turbulence =
-        field(x + 0.2 * h, y + 3, 32) * 0.48 + field(x, y + 3, 64) * 0.3 + field(x, y + 3, 128) * 0.22
-      const ridge = 1 - Math.abs(turbulence * 2 - 1)
-      let a = (h - 0.24) * 2 + 0.17 * (ridge - 0.8)
-      let cloud = 0
-      if (p.climate === 'Gas giant') {
-        // A storm displaces the cloud belts on each side of its eye.
-        const dx = (((u - storm + 1.5) % 1) - 0.5) * 19
-        const dy = (lat - stormLat) * 22
-        const eye = dx * dx + dy * dy + 0.24 * (turbulence - 0.5)
-        const bend = lat * 95 + (h - 0.5) * 6 + (turbulence - 0.5) * 0.9 - dy * 4 * clamp(1 - eye / 2)
-        a = 0.52 + 0.24 * Math.sin(bend) + 0.15 * Math.cos(bend * 2.7) + 0.09 * Math.cos(bend * 7.1)
-        if (eye < 1) a += (0.36 + 0.42 * eye + 0.11 * Math.cos(eye * 21) - a) * clamp((1 - eye) * 5)
-      } else if (p.climate === 'Garden' || p.climate === 'Ocean' || p.climate === 'Forest') {
-        const sea = p.climate === 'Ocean' ? 0.65 : p.climate === 'Garden' ? 0.52 : 0.41
-        const coast = h - sea
-        a =
-          coast < 0
-            ? 0.29 + coast * 1.25 + 0.25 * clamp(1 + coast * 21)
-            : (p.climate === 'Forest' ? 0.31 : 0.71) + coast * 1.25 + (ridge - 0.8) * 0.22
-        const bank = turbulence + 0.13 * Math.sin(lat * 30 + h * 9)
-        cloud = clamp((bank - 0.54) * 3.7) + clamp((Math.abs(lat) - 0.41 + h * 0.08) * 15)
-        if (coast < 0 && cloud < 0.55) data[i + 3] = water
-        else if (p.population && coast >= 0 && coast < 0.09 && bank < 0.5 && (h * 190) % 1 < 0.13)
-          data[i + 3] = settlement
-      } else if (p.climate === 'Volcanic') {
-        a = 0.13 + h * 0.47 + 0.87 * clamp(1 - Math.abs(h - 0.5) * 69) * (turbulence + 0.15)
-        if (a > 0.6) data[i + 3] = lava
-      } else if (p.climate === 'Desert') {
-        a += Math.sin((y + 0.1 * h) * 510) * 0.048
-      } else if (p.climate === 'Ice' || p.climate === 'Tundra') {
-        cloud = clamp((Math.abs(lat) - 0.39 + h * 0.24) * 9)
-      } else if (p.climate === 'Crystal') {
-        a += 0.36 * clamp(1 - Math.abs(h * 13 - Math.round(h * 13)) * 10)
-      }
-      const band = clamp(a) * 3.999
-      const low = colors[Math.floor(band)]!,
-        high = colors[Math.floor(band) + 1]!
-      const mix = band % 1
-      for (let n = 0; n < 3; n++) {
-        const shift = 16 - 8 * n
-        const channel = ((low >> shift) & 255) * (1 - mix) + ((high >> shift) & 255) * mix
-        data[i + n] = channel + (255 - channel) * clamp(cloud) * 0.92
-      }
-    }
-  }
-  if (p.climate === 'Barren') {
-    for (let n = 0; n < 205; n++) {
-      const centerX = noise[n + 10]! * width,
-        centerY = noise[n + 300]! * size
-      const radius = 2 + noise[n + 520]! ** 5 * 12
-      const aspect = Math.max(0.1, ((size * Math.PI) / width) * (1 - ((2 * centerY) / size - 1) ** 2))
-      for (let y = Math.floor(centerY - radius * aspect); y < centerY + radius * aspect; y++) {
-        if (y < 0 || y >= size) continue
-        for (let x = Math.floor(centerX - radius); x < centerX + radius; x++) {
-          const dy = (y - centerY) / aspect
-          const r = Math.hypot(x - centerX, dy) / radius
-          if (r > 1) continue
-          const j = 4 * (y * width + (x & (width - 1)))
-          const relief = ((x - centerX + dy) / radius) * (r > 0.8 ? -40 : 28)
-          for (let k = 0; k < 3; k++) data[j + k] = data[j + k]! + relief
-        }
-      }
-    }
+// Orbit uses the simulator’s actual coastlines. The fourth channel tags
+// reflective seas, luminous lava and inhabited lowlands on the night side.
+function surface(map: SurfaceMap, inhabited: boolean) {
+  const data = texture(map, 'Surface')
+  for (const [i, cell] of map.cells.entries()) {
+    const light = Math.imul(i ^ map.env.seed, 0x9e3779b1) >>> 0
+    data[4 * i + 3] = cell.ice
+      ? 0
+      : cell.ocean
+        ? water
+        : map.env.climate === 'Volcanic' && data[4 * i]! > 210
+          ? lava
+          : inhabited && cell.fertility > 30 && cell.height < 1200 && light % 100 < 6
+            ? settlement
+            : 0
   }
   return data
 }
@@ -362,9 +269,12 @@ class Globe {
   private readonly nz: Float32Array
   private readonly rim: Float32Array
   private readonly pixels: ImageData
-  private readonly land: Uint8ClampedArray
-  private readonly tint: number
-  constructor(p: Planet, seed: number, size: number) {
+  private tint: number
+  private land: Uint8ClampedArray
+  private readonly width: number
+  constructor(map: SurfaceMap, inhabited: boolean, size: number) {
+    const width = map.width
+    this.width = width
     this.size = size
     this.pixels = new ImageData(size, size)
     this.uv = new Uint32Array(size ** 2)
@@ -372,8 +282,8 @@ class Globe {
     this.ny = new Float32Array(size ** 2)
     this.nz = new Float32Array(size ** 2)
     this.rim = new Float32Array(size ** 2)
-    this.land = surface(p, seed + (p.subtype ?? 0) * 3821, size)
-    this.tint = Number.parseInt(air[p.climate].slice(1), 16)
+    this.land = surface(map, inhabited)
+    this.tint = Number.parseInt(air[map.env.climate].slice(1), 16)
     this.image.width = this.image.height = this.size
     for (let i = 0; i < this.size ** 2; i++) {
       const x = (2 * ((i % this.size) + 0.5)) / this.size - 1
@@ -385,15 +295,21 @@ class Globe {
       this.nx[i] = x
       this.ny[i] = y
       this.nz[i] = z
-      this.rim[i] = (1 - z) ** 3 * (p.climate === 'Barren' ? 0.25 : 1)
+      this.rim[i] = (1 - z) ** 3
       // Keep eight fractional bits of longitude, including at zero speed.
-      const row = Math.floor(i / size)
+      const row = Math.floor((0.5 + 2 * Math.asin(y) / tau) * map.height)
       this.uv[i] = (row + 0.5 + Math.atan2(x, z) / tau) * width * 256
       this.pixels.data[4 * i + 3] = 255 * coverage
     }
   }
 
+  refresh(map: SurfaceMap, inhabited: boolean) {
+    this.land = surface(map, inhabited)
+    this.tint = Number.parseInt(air[map.env.climate].slice(1), 16)
+  }
+
   draw(longitude: number, sunAngle: number) {
+    const width = this.width
     const offset = Math.floor((width * 256 * longitude) / tau)
     const sx = 0.925 * Math.sin(sunAngle),
       sz = 0.925 * Math.cos(sunAngle)
@@ -404,10 +320,10 @@ class Globe {
     for (let i = 0; i < this.uv.length; i++) {
       if (!pixels[4 * i + 3]) continue
       const uv = this.uv[i]!
-      const row = (uv >>> 8) & -width,
-        col = (uv + offset) >>> 8
-      const j = 4 * (row + (col & (width - 1)))
-      const k = 4 * (row + ((col + 1) & (width - 1)))
+      const row = Math.floor(uv / (256 * width)) * width
+      const col = ((Math.floor((uv + offset) / 256) % width) + width) % width
+      const j = 4 * (row + col)
+      const k = col + 1 === width ? 4 * row : j + 4
       const blend = ((uv + offset) & 255) / 256
       const left = this.land[j + 3]!,
         right = this.land[k + 3]!
@@ -523,6 +439,7 @@ class OrbitView extends LitElement {
   private last = 0
   private targets: Target[] = []
   private key = ''
+  private diameter = 0
   private globe: Globe | undefined
   private drag: { id: number; x: number } | undefined
   private readonly resize = new ResizeObserver(() => this.schedule())
@@ -577,9 +494,14 @@ class OrbitView extends LitElement {
     const seed = d.game.seed + d.system * 7451
     stars(c, w, h, seed)
     if (detail) {
-      const key = [graphics.globeSize, seed, d.planet, p.climate, p.subtype, p.population > 0].join('/')
-      if (!this.globe || this.key !== key) {
-        this.globe = new Globe(p, seed + d.planet * 3547, graphics.globeSize)
+      const env = environment(d.game, d.system, d.planet)
+      const key = JSON.stringify(env) + (p.population > 0)
+      if (!this.globe || this.diameter !== graphics.globeSize) {
+        this.diameter = graphics.globeSize
+        this.globe = new Globe(visibleSurface(env), p.population > 0, this.diameter)
+        this.key = key
+      } else if (this.key !== key) {
+        this.globe.refresh(visibleSurface(env), p.population > 0)
         this.key = key
       }
       const travel = (optics.offset * tau) / 360

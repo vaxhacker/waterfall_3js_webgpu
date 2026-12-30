@@ -1,3 +1,4 @@
+import { terrainSeed } from '@4xsimulator/sdk/surface'
 import { replaceGalaxy } from '@4xsimulator/sdk/actions'
 import { reconcileWars } from '@4xsimulator/sdk/fealty'
 import { shield } from '@4xsimulator/sdk/court-ui'
@@ -84,6 +85,11 @@ const starColors = {
 }
 const stars = Object.keys(starColors) as System['star'][]
 
+function updateWorld(p: Planet, patch: Partial<Planet>) {
+  if (patch.climate && patch.climate !== p.climate) delete p.surface
+  return Object.assign(p, patch)
+}
+
 function worlds(d: Desk) {
   const i = d.system,
     j = d.planet,
@@ -91,7 +97,7 @@ function worlds(d: Desk) {
     planet = system.planets[j]!
   const living = d.game.factions.map((f, index) => ({ f, index })).filter(({ f }) => !f.extinct)
   const setStar = (patch: Partial<System>) => d.edit(g => Object.assign(g.systems[i]!, patch))
-  const setWorld = (patch: Partial<Planet>) => d.edit(g => Object.assign(g.systems[i]!.planets[j]!, patch))
+  const setWorld = (patch: Partial<Planet>) => d.edit(g => updateWorld(g.systems[i]!.planets[j]!, patch))
   const add = () => {
     if (
       d.edit(g => {
@@ -111,6 +117,7 @@ function worlds(d: Desk) {
         g => {
           const planets = g.systems[i]!.planets
           if (planets.length === 1) throw Error('Keep one planet in every system.')
+          for (let k = j + 1; k < planets.length; k++) planets[k]!.terrainSeed ??= terrainSeed(g, i, k)
           planets.splice(j, 1)
           for (const w of g.wars ?? [])
             if (w.system === i) {
@@ -168,6 +175,7 @@ function worlds(d: Desk) {
       </div>
       <button ?disabled=${system.planets.length >= 8} @click=${add}>Add planet</button>
     </div>
+    ${planet.surface ? html`<small>Changing climate class resets the custom atmosphere and oceans.</small>` : null}
     <h3>World · ${j + 1} · ${climateStatus(planet, d.game.factions[d.game.player], system)}</h3>
     <div class="grid">
       ${field('Planet name', planet.name, name => setWorld({ name }))}
@@ -734,13 +742,15 @@ const colors: Record<Planet['climate'], string> = {
 }
 
 function changedWorld(p: Planet, plan: BiospherePlan): Planet {
-  return {
-    ...p,
-    climate: plan.climate ?? p.climate,
-    richness: plan.richness || p.richness,
-    focus: plan.focus ?? p.focus,
-    population: p.owner < 0 ? p.population : Math.min(1000, Math.max(0, p.population + plan.migration)),
-  }
+  return updateWorld(
+    { ...p },
+    {
+      climate: plan.climate ?? p.climate,
+      richness: plan.richness || p.richness,
+      focus: plan.focus ?? p.focus,
+      population: p.owner < 0 ? p.population : Math.min(1000, Math.max(0, p.population + plan.migration)),
+    },
+  )
 }
 
 function forecast(g: Galaxy, worlds: Planet[]) {
@@ -821,7 +831,7 @@ function biosphere(d: Desk): DesktopApp {
       const apply = () => {
         if (
           d.edit(draft => {
-            for (const p of targets(draft)) Object.assign(p, changedWorld(p, plan))
+            for (const p of targets(draft)) updateWorld(p, changedWorld(p, plan))
             note(draft, 'Biosphere · ' + summary + ' · ' + scopes[scope])
           }, summary)
         ) {
@@ -863,6 +873,7 @@ function biosphere(d: Desk): DesktopApp {
           </div>
         </div>
         <div class="grid">
+          ${plan.climate && current.some(p => p.surface && p.climate !== plan.climate) ? html`<small>Changing climate class resets custom atmospheres and oceans on affected worlds.</small>` : null}
           ${choice('New climate', ['Keep climate', ...climates], plan.climate ? climates.indexOf(plan.climate) + 1 : 0, k => change({ climate: climates[k - 1] }))}
           ${choice('New focus', ['Keep focus', ...economies], plan.focus ? economies.indexOf(plan.focus) + 1 : 0, k => change({ focus: economies[k - 1] }))}
           ${choice('Richness', ['Keep richness', '1', '2', '3', '4', '5'], plan.richness, k => change({ richness: k }))}
