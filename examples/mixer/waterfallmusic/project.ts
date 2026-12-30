@@ -1,3 +1,4 @@
+import { SampleLibrary } from '@waterfallmusic/sdk/library'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
@@ -9,9 +10,30 @@ import {
 } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
+import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
+import {
+  provideDeviceReadings,
+  registerDevice,
+  deviceAddress,
+} from '@waterfallsim/studio/scene/device-routes'
+import {
+  generatorDefaults,
+  generators,
+  generate,
+  type GeneratorState,
+} from '@waterfallmusic/sdk/generators/bank'
+import {
+  rackRoot,
+  rackNotes,
+  type RackPlayback,
+  type Attack,
+  type NoteGrid,
+} from '@waterfallsim/studio/scene/constellation/types'
+import { inMood } from '@waterfallsim/studio/scene/mood-design'
 import { applyPatch } from '@waterfallsim/studio/scene/recipe'
 import {
   modulate,
+  deviceClock,
   respectSourcePower,
   retune,
   sequenceFrame,
@@ -24,6 +46,9 @@ import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart } from '@waterfallmusic/sdk/receiver'
 import { StepSequence, channelNumbers } from '@waterfallmusic/sdk/sequence'
+
+for (const spec of Object.values(generators))
+  for (let track = 1; track <= 16; track++) registerDevice(spec, track, undefined, spec.routable)
 
 const allowed = new Set(Object.keys(defaults))
 /** Studio owns validation for every saved setting. Only the desk's single
@@ -46,7 +71,10 @@ export function musicPatch(patch: Partial<Settings>) {
 /** Each MIDI track has its own pair of original PX-24 automation lanes.
  * Selecting a different track never transfers ownership of its program. */
 export class Px24M extends StepSequence {
-  constructor(private readonly readSwing: () => number = () => 0) {
+  constructor(
+    private readonly readSwing: () => number = () => 0,
+    private readonly routing?: () => { base: Settings; chain: ChainSignal },
+  ) {
     super()
   }
   private readonly transportGrid = { ...initialPattern(), sync: true }
@@ -95,6 +123,46 @@ export class Px24M extends StepSequence {
       ) % this.length
     )
   }
+  override generatorPosition(seconds: number) {
+    const t = this.patternTime(seconds)
+    return position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing()) % this.length
+  }
+  /** Sample the shared clock at swung sixteenths. Keep each attack with
+   * its original duration and release even if the next step changes density. */
+  override generated(track: number, state: GeneratorState) {
+    const id = state.active
+    if (!this.routing || !id) return super.generated(track, state)
+    const { base, chain } = this.routing()
+    const keys: [Parameter, string][] = []
+    for (const key of Object.keys(base.routes)) {
+      const dest = deviceAddress(key)
+      if (dest?.id === id && dest.track === track) keys.push([key as Parameter, dest.dial.key])
+    }
+    if (!keys.length) return super.generated(track, state)
+    const initial = state.patches[id] ?? generatorDefaults(generators[id]!)
+    const s = Object.create(base) as Settings
+    for (const [key, dial] of keys) s[key] = initial[dial]!
+    const clock = deviceClock(s, chain)
+    const hits: ReturnType<typeof generate> = []
+    for (let step = 0; step < this.length; step++) {
+      const frame = clock((this.generatorOnset(step) * 15) / this.tempo)
+      const patch = { ...initial }
+      for (const [key, dial] of keys) patch[dial] = frame[key]
+      const notes = super.generated(track, { active: id, patches: { [id]: patch } })
+      for (const n of notes) if (Math.floor(n.at) === step) hits.push(n)
+    }
+    return hits.slice(0, 512)
+  }
+  protected override generatorOnset(t: number) {
+    // An odd loop has no partner for its last sixteenth. Swinging
+    // that step would collapse late notes and their releases onto the seam.
+    if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
+    const phase = t % 2
+    return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
+  }
+  protected override stepSpacing(track: number) {
+    return 4 / this.patterns[track - 1]!.division
+  }
   protected override onset(track: number, step: number) {
     const p = this.patterns[track - 1]!
     // At eight steps per beat, split each swung sixteenth in half.
@@ -119,9 +187,20 @@ export class Px24M extends StepSequence {
   }
 }
 
+/** A route into a generator dial changes notes that are already queued. */
+const modulated = (s: Settings) =>
+  Object.keys(s.routes).some(key => s.routes[key as Parameter] && deviceAddress(key)?.track)
+
 export class MusicProject extends EventTarget {
-  readonly sequence = new Px24M(() => this.settings.audioSwing)
-  readonly sampler = new MidiSampler()
+  private channelPan(channel: number) {
+    const { pan } = this.sequence.channel(channel)
+    return (pan - 64) / (pan < 64 ? 64 : 63)
+  }
+  readonly sequence: Px24M = new Px24M(
+    () => this.settings.audioSwing,
+    () => ({ base: this.settings, chain: this.chain }),
+  )
+  readonly sampler = new MidiSampler(new SampleLibrary([]))
   readonly receiver = new Wf33Receiver(this.sequence)
   readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))
   readonly chain: Sidechain = new Sidechain(
@@ -146,7 +225,7 @@ export class MusicProject extends EventTarget {
     this.offsets = { ...offsets }
     this.changed()
   }
-  constructor(readonly clips = createClipDeck()) {
+  constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
     super()
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.
@@ -157,8 +236,13 @@ export class MusicProject extends EventTarget {
     this.receiver.addEventListener('change', this.changed)
     this.chain.addEventListener('status', this.changed)
   }
+  private readonly deviceReading = (id: string, track: number, key: string) =>
+    this.sequence.generator(track).patches[id]?.[key]
   get settings() {
-    this.cached ??= this.receiver.settings
+    if (!this.cached) {
+      this.cached = this.receiver.settings
+      provideDeviceReadings(this.cached, this.deviceReading)
+    }
     return this.cached
   }
   get performance() {
@@ -197,7 +281,8 @@ export class MusicProject extends EventTarget {
       if (patch.audioWf33Sound === undefined) next.audioWf33Sound = this.receiver.authoredSound
       this.receiver.setScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
-      else if (next.audioSwing !== s.audioSwing) this.sequence.timingChanged()
+      else if (next.audioSwing !== s.audioSwing || modulated(s) || modulated(next))
+        this.sequence.timingChanged()
       if (updateProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
@@ -227,6 +312,28 @@ export class MusicProject extends EventTarget {
   }
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
+  private noteGrid?: NoteGrid & { version: number }
+  private scoreGrid() {
+    const score = this.sequence
+    if (this.noteGrid?.version === score.performanceVersion) return this.noteGrid
+    const channels = new Map<number, Attack[]>()
+    for (const event of score.messages()) {
+      const [status, note, velocity] = event.bytes
+      if (status >> 4 !== 9 || !velocity) continue
+      const ch = (status & 15) + 1
+      // Instruments take notes only, so the channel level has to scale the velocity.
+      const { volume, expression } = score.channel(ch)
+      const level = Math.round((velocity * volume * expression) / 127 ** 2)
+      if (!level) continue
+      const row = channels.get(ch) ?? []
+      const pos = score.generatorPosition(event.seconds)
+      row.push({ note, velocity: level, at: Math.abs(pos - Math.round(pos)) < 1e-8 ? Math.round(pos) : pos })
+      channels.set(ch, row)
+    }
+    const pan = new Map(channelNumbers.map(ch => [ch, this.channelPan(ch)] as const))
+    this.noteGrid = { version: score.performanceVersion, length: score.length, channels, pan }
+    return this.noteGrid
+  }
   frame(seconds: number, offline = false, scheduled = false) {
     const s = this.performance
     const out = modulate(s, seconds, offline ? 0 : this.chain)
@@ -237,7 +344,6 @@ export class MusicProject extends EventTarget {
       // reserves gain for the audio clock and keeps native pulses alive.
       const messages = scheduled ? undefined : this.sequence.messages()
       for (const [bus, ch] of this.inputs) {
-        const { pan } = this.sequence.channel(ch)
         if (messages) {
           const { notes, volume, expression } = decodePart(ch, messages)
           const phase = this.sequence.patternTime(seconds)
@@ -249,14 +355,22 @@ export class MusicProject extends EventTarget {
           for (const key of mixerBuses.find(b => b.id === bus)!.sources) out[key] *= gain
         }
         const key = mixKey(bus, 'Pan')
-        const shift = Math.round(((pan - 64) * 100) / (pan < 64 ? 64 : 63))
+        const shift = Math.round(this.channelPan(ch) * 100)
         out[key] = Math.max(-100, Math.min(100, out[key] + shift))
       }
     }
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
+    provideDeviceReadings(out, this.deviceReading)
     this.liveFrame = out
-    return { ...out, audioWf33: 0 }
+    const frame: Settings & RackPlayback = { ...out, audioWf33: 0 }
+    if (out.constellation) frame[rackRoot] = inMood(out).audioRoot * (this.receiver.tuning / standardA)
+    if (
+      out.constellation &&
+      Object.values(out.constellation).some(s => s?.on && (s.channel || s.patch.noteSource))
+    )
+      frame[rackNotes] = this.scoreGrid()
+    return frame
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds

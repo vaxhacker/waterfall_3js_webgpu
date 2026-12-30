@@ -17,6 +17,10 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      import './src/ui/constellation/host'
+      import { ids as rackIds } from './src/sim/constellation/bank'
+      const deviceTags = new Set(rackIds.map(id => id + '-studio'))
+      export const registeredDevice = tag => deviceTags.has(tag) && customElements.get(tag)
       export { definedApps } from './src/ui/apps'
       export { revealInstrument } from './src/ui/instrument-jump'
       export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
@@ -224,10 +228,14 @@ test('every defined app stands in the menu once, and its element is loaded', asy
     assert.ok(view.includes(`'${id}'`))
     files.push(await readFile(studio.resolve(id), 'utf8'))
   }
+  // The rack creates its tags at runtime. Verify the editor imports its
+  // host and check those registrations against the loaded Lit registry.
+  const hasRack = studios.includes("import '@waterfallsim/studio/ui/constellation/host'")
   for (const { element } of m.definedApps)
     if (element !== 'trial-studio')
       assert.ok(
-        files.some((text) => text.includes(`define('${element}'`)),
+        files.some((text) => text.includes(`define('${element}'`)) ||
+          (hasRack && m.registeredDevice(element)),
         `${element} has no registration in the editor bundles`,
       )
 })

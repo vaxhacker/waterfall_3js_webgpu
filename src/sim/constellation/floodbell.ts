@@ -1,0 +1,224 @@
+import type { Module, Patch, Processor } from '@waterfallsim/studio/scene/constellation/types'
+
+// Ratios between the modulator and carrier of each FM pair.
+export const colors = [
+  { name: 'Pewter', ratio: Math.SQRT2 },
+  { name: 'Silver', ratio: 2 },
+  { name: 'Bronze', ratio: 2.756 },
+  { name: 'Crystal', ratio: 3.59 },
+  { name: 'Iron', ratio: 5.43 },
+] as const
+
+export const patterns = [
+  { name: 'Toll', steps: [0] },
+  { name: 'Double', steps: [0, 3, 8, 11] },
+  { name: 'Peal', steps: [0, 3, 5, 8, 11, 14] },
+  { name: 'Tap only', steps: [] },
+] as const
+
+export function strikeLevel(pattern: number, step: number) {
+  const hits: readonly number[] = patterns[pattern]!.steps
+  const beat = step % 16
+  if (!hits.includes(beat)) return 0
+  return beat === 0 ? 1 : beat === 8 ? 0.85 : 0.64
+}
+
+export function harmonics(p: Patch) {
+  const base = p.harmonic!
+  // Interpolate on a log-frequency scale so the second voice glides
+  // through the same five stops in either direction.
+  const position = Math.max(0, Math.min(4, base + (4 * p.wheel! * p.depth!) / 10000))
+  const lower = Math.floor(position)
+  const lo = colors[lower]!.ratio
+  const hi = colors[Math.min(4, lower + 1)]!.ratio
+  return { first: colors[base]!.ratio, second: lo * (hi / lo) ** (position - lower) }
+}
+
+export function bellVoices(p: Patch, root: number, rate: number) {
+  const { first, second } = harmonics(p)
+  const bend = (p.bend! * p.span!) / 100
+  const pitch = root * 2 ** ((p.transpose! + bend) / 12)
+  const ceiling = rate * 0.45
+  return [0, 1].flatMap(channel =>
+    [first, second].map((ratio, part) => {
+      const carrier = Math.min(ceiling * 0.85, pitch * (part + 1))
+      const spacing = carrier * ratio * (channel === 0 ? 1 + p.spread! / 2000 : 1)
+      // As successively lower orders approach Nyquist, reduce the FM
+      // index. Keep the carrier even when the first sideband is out of band.
+      const room = Math.max(0, (ceiling - carrier) / spacing - 1)
+      const index = Math.min(part ? 1.6 : 1.17, 0.1 * room ** 2)
+      return {
+        channel, carrier, modulator: Math.min(spacing, ceiling),
+        deviation: spacing * index, weight: part ? 0.33 : 0.67,
+      }
+    }),
+  )
+}
+
+export function contour(p: Patch, start: number) {
+  const peak = start + p.attack! / 1000
+  const decay = p.decay! / 1000
+  return { peak, fade: peak + Math.min(0.68, decay * 0.42), end: peak + decay }
+}
+
+const polyphony = 8
+
+function ring(ctx: BaseAudioContext, output: AudioNode, p: Patch, root: number, start: number, level: number) {
+  const { peak, fade, end } = contour(p, start)
+  const stereo = ctx.createChannelMerger(2)
+  const amplitude = ctx.createGain()
+  const gate = ctx.createGain()
+  const envelope = amplitude.gain
+  // Both channels share one contour. Leave room for eight overlapping
+  // strikes and a short crossfade on voice stealing.
+  const gain = 0.106 * level
+  envelope.setValueAtTime(0, start)
+  envelope.linearRampToValueAtTime(gain, peak)
+  envelope.exponentialRampToValueAtTime(gain * 0.001, end - 0.004)
+  envelope.linearRampToValueAtTime(0, end)
+  stereo.connect(amplitude).connect(gate).connect(output)
+
+  const pairs = bellVoices(p, root, ctx.sampleRate).map(voice => {
+    const carrier = ctx.createOscillator()
+    const modulator = ctx.createOscillator()
+    const depth = ctx.createGain()
+    const brightness = ctx.createGain()
+    const mix = ctx.createGain()
+    carrier.frequency.value = voice.carrier
+    modulator.frequency.value = voice.modulator
+    depth.gain.value = voice.deviation
+    brightness.gain.setValueAtTime(1, peak)
+    brightness.gain.exponentialRampToValueAtTime(0.23, fade)
+    mix.gain.value = voice.weight
+    modulator.connect(depth).connect(brightness).connect(carrier.frequency)
+    carrier.connect(mix).connect(stereo, 0, voice.channel)
+    for (const osc of [modulator, carrier]) {
+      osc.start(start)
+      osc.stop(end)
+    }
+    return { carrier, modulator, depth }
+  })
+
+  function stop(time: number) {
+    for (const { carrier, modulator } of pairs) {
+      carrier.stop(time)
+      modulator.stop(time)
+    }
+  }
+
+  pairs[0]!.carrier.onended = () => gate.disconnect()
+  return {
+    end,
+    tune(patch: Patch, now: number) {
+      // A ringing bell retains the root of its strike across bar changes.
+      const voices = bellVoices(patch, root, ctx.sampleRate)
+      const when = Math.max(now, start)
+      pairs.forEach(({ carrier, modulator, depth }, i) => {
+        const v = voices[i]!
+        carrier.frequency.setTargetAtTime(v.carrier, when, 0.012)
+        modulator.frequency.setTargetAtTime(v.modulator, when, 0.012)
+        depth.gain.setTargetAtTime(v.deviation, when, 0.012)
+      })
+    },
+    release(when: number) {
+      const cutoff = Math.min(end, when + 0.009)
+      gate.gain.setValueAtTime(1, when)
+      gate.gain.linearRampToValueAtTime(0, cutoff)
+      stop(cutoff)
+    },
+    close() {
+      gate.disconnect()
+      stop(ctx.currentTime)
+    },
+  }
+}
+
+function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+  const bus = ctx.createGain()
+  bus.connect(output)
+  let sounding: ReturnType<typeof ring>[] = []
+  let last: Patch | undefined
+  let previous: Patch | undefined
+  let closed = false
+  const tuning = ['harmonic', 'spread', 'wheel', 'depth', 'bend', 'span', 'transpose']
+
+  function strike(p: Patch, root: number, when: number, level: number) {
+    const time = Math.max(ctx.currentTime, when)
+    sounding = sounding.filter(v => v.end > time)
+    if (sounding.length === polyphony) sounding.shift()!.release(time)
+    sounding.push(ring(ctx, bus, p, root, time, level))
+  }
+
+  return {
+    pulse(p, frame) {
+      const level = strikeLevel(p.pattern!, frame.step)
+      if (level && !closed) strike(p, frame.root, frame.time, level)
+    },
+    update(p, root) {
+      if (closed) return
+      const now = ctx.currentTime
+      if (!previous || tuning.some(key => p[key] !== previous![key])) {
+        for (const note of sounding) if (note.end > now) note.tune(p, now)
+        previous = { ...p }
+      }
+      // Only a press raises the counter and leaves the panel alone. A program,
+      // an undo or another scene restores its saved counter silently.
+      const before = last
+      if (before && p.tap! > before.tap! &&
+        device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])) strike(p, root, now, 1)
+      last = { ...p }
+    },
+    close() {
+      if (closed) return
+      closed = true
+      bus.disconnect()
+      for (const note of sounding) note.close()
+      sounding.length = 0
+    },
+  }
+}
+
+export const device: Module = {
+  tone: ['pattern', 'spread', 'attack', 'decay', 'depth'],
+  id: 'floodbell',
+  title: 'Ding Dong Dam',
+  kind: 'instrument',
+  accent: '#ffd480',
+  help: 'Tap the clock during playback to strike the bell. Spread shifts the left FM tone. The wheel moves the second voice through the five harmonics.',
+  dials: [
+    { key: 'harmonic', label: 'Harmonic', min: 0, max: 4, step: 1, value: 2, hidden: true },
+    { key: 'pattern', label: 'Pattern', min: 0, max: 3, step: 1, value: 1, hidden: true, choices: patterns.map(v=>v.name) },
+    { key: 'tap', label: 'Strike', min: 0, max: 65535, step: 1, value: 0, hidden: true },
+    { key: 'spread', label: 'Spread', min: 0, max: 100, step: 1, value: 18, unit: '%' },
+    { key: 'attack', label: 'Attack', min: 2, max: 10002, step: 1, value: 5, unit: ' ms' },
+    { key: 'decay', label: 'Decay', min: 100, max: 10100, step: 1, value: 3150, unit: ' ms' },
+    { key: 'wheel', label: 'Wheel', min: 0, max: 100, step: 1, value: 27, unit: '%' },
+    { key: 'depth', label: 'Wheel range', min: -100, max: 100, step: 1, value: 60, unit: '%' },
+    { key: 'bend', label: 'Pitch bend', min: -100, max: 100, step: 1, value: 0, unit: '%' },
+    { key: 'span', label: 'Bend range', min: 2, max: 12, step: 1, value: 2, unit: ' st' },
+    { key: 'transpose', label: 'Transpose', min: 0, max: 24, step: 1, value: 12, unit: ' st' },
+  ],
+  presets: [
+    {
+      name: 'Lock keeper',
+      patch: { harmonic: 2, pattern: 1, spread: 18, attack: 5, decay: 3150,
+        wheel: 27, depth: 60, bend: 0, span: 2, transpose: 12 },
+    },
+    {
+      name: 'Cut crystal',
+      patch: { harmonic: 3, pattern: 2, spread: 11, attack: 2, decay: 690,
+        wheel: 54, depth: -75, bend: 0, span: 7, transpose: 24 },
+    },
+    {
+      name: 'Fog choir',
+      patch: { harmonic: 0, pattern: 0, spread: 44, attack: 960, decay: 7440,
+        wheel: 63, depth: 92, bend: 0, span: 12, transpose: 7 },
+    },
+    {
+      name: 'Old foundry',
+      patch: { harmonic: 4, pattern: 0, spread: 6, attack: 15, decay: 5200,
+        wheel: 19, depth: -66, bend: 0, span: 5, transpose: 0 },
+    },
+  ],
+  create,
+}

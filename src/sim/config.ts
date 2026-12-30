@@ -51,6 +51,7 @@ import formerSettings from './removed-scenes.json'
 import {readVintageFX} from '@waterfallsim/studio/scene/vintage-effects'
 import { readVintage } from '@waterfallsim/studio/scene/vintage-design'
 import { readTekherLoop } from '@waterfallsim/studio/scene/tekher-pattern'
+import { readRack } from '@waterfallsim/studio/scene/constellation/bank'
 import { readPattern } from '@waterfallsim/studio/scene/px24'
 import { fittedLandscape, laterDefaults } from '@waterfallsim/studio/scene/later-settings'
 import { groupOptions, groupReaders } from '@waterfallsim/studio/scene/setting-groups'
@@ -514,7 +515,8 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     else if (key === 'fallsOff') {
       if (value !== null && value !== true) throw Error('Invalid Falls power')
       result[key] = value
-    } else if (key === 'px24') result[key] = readPattern(value)
+    } else if (key === 'constellation') result[key] = readRack(value)
+    else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'explorerFolders') result[key] = readFolders(value)
     else if (key === 'octopus') result[key] = readOctopus(value)
     else if (key === 'macroMap') result[key] = readMacros(value)

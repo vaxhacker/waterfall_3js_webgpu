@@ -1,3 +1,4 @@
+import { routeReading } from '@waterfallsim/studio/scene/device-routes'
 import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
 import { channelIds, deviceKeys, trackName } from '@waterfallsim/studio/scene/insert-design'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
@@ -77,7 +78,7 @@ export { depthFor }
  * uses the actual post-macro, weighted result from the simulation instead. */
 export function projectRoute(base: Settings, key: Parameter, lane: number, amount: number, range?: RouteRange) {
   const depth = depthFor(base, lane) / 100
-  return (peak: number) => detectorValue(key, base[key], peak * depth, amount, depth, range)
+  return (peak: number) => detectorValue(key, routeReading(base,key), peak * depth, amount, depth, range)
 }
 
 export function predict(base: Settings, key: Parameter, lane: number, amount: number, range?: RouteRange) {
@@ -88,7 +89,7 @@ export function predict(base: Settings, key: Parameter, lane: number, amount: nu
 /** Preserve the last response on reconnect. Give new routes headroom. */
 export function newConnection(base: Settings, key: Parameter, lane: ChainLane | 0) {
   const [, low, high] = controls[key]
-  const upper = base[key] > low + .77 * (high - low)
+  const upper = routeReading(base,key) > low + .77 * (high - low)
   const saved = !!((base.routes[key] ?? 0) & 16) || base.routeAmounts[key]?.[16] !== undefined ||
     base.routeRanges[key]?.[16] || base.chainLanes[key]
   const amount = saved ? base.routeAmounts[key]?.[16] ?? 1 : upper !== (depthFor(base, lane) < 0) ? -.4 : .4

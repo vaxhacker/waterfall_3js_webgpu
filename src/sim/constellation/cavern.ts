@@ -1,0 +1,336 @@
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import type { Dial, Module, Patch, Processor } from '@waterfallsim/studio/scene/constellation/types'
+
+export const surfaces = ['Air', 'Oak', 'Bronze', 'Quartz']
+export const sockets = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2']
+export const blocks = ['Empty', 'Wire', 'Bus', 'Knock', 'Muffle', 'Edge', 'Echo', '× ½', 'Invert', '× 2', 'Abs', 'Drive']
+export const intervals = [0, 4, 8, 16, 32]
+
+function dial(key: string, label: string, min: number, max: number, value: number, unit = ''): Dial {
+  return { key, label, min, max, value, unit, step: 1 }
+}
+
+function panel(key: string, label: string, max: number, value: number, min = 0): Dial {
+  return { ...dial(key, label, min, max, value), hidden: true }
+}
+
+const dials: Dial[] = [
+  dial('span', 'Cave width', 2, 72, 25, ' m'),
+  dial('feedback', 'Feedback', 0, 100, 84, '%'),
+  { ...dial('cone', 'Speaker', 0, 2, 1), choices: ['Flat', 'Cabinet', 'Horn'] },
+  { ...dial('capsule', 'Microphone', 0, 2, 0), choices: ['Flat', 'Ribbon', 'Carbon'] },
+  { ...dial('knocks', 'Auto knock', 0, 4, 0), choices: ['Off', '¼ note', '½ note', '1 bar', '2 bars'] },
+  dial('strength', 'Auto level', 0, 100, 52, '%'),
+  panel('sx', 'Speaker X', 100, 19), panel('sy', 'Speaker Y', 100, 65),
+  panel('mx', 'Microphone X', 100, 77), panel('my', 'Microphone Y', 100, 34),
+  panel('surface', 'Medium', surfaces.length - 1, 0),
+  panel('aim', 'Pickup angle', 180, 168, -180),
+  panel('tilt', 'Contact tilt', 12, 0, -12),
+  panel('fresh', 'Clear on strike', 1, 0),
+  panel('clear', 'Clear tail', 65535, 0),
+  panel('tap', 'Knock on cone', 65535, 0),
+  ...sockets.map((key, i) => panel(key, 'Socket ' + key.toUpperCase(), blocks.length - 1, [2, 3, 1, 6, 1, 0][i]!)),
+]
+const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
+
+/** Trace the two sources through the board so a stranded knock socket
+ * cannot reset a bus-only circuit in fresh-tail mode. */
+export function feeds(p: Patch) {
+  let mask = 1
+  function through(id: number) {
+    return id === 0 ? 0 : id === 2 ? 1 : id === 3 ? 2 : mask
+  }
+  for (let i = 0; i < sockets.length; i += 2) {
+    const a = p[sockets[i]!]!, b = p[sockets[i + 1]!]!
+    const cancel = (a === 1 && b === 8) || (b === 1 && a === 8)
+    mask = cancel ? 0 : through(a) | through(b)
+  }
+  return { bus: !!(mask & 1), knock: !!(mask & 2) && !!p.knocks && !!p.strength }
+}
+
+/** The cross section is 2.5 times as wide as it is high. The two image
+ * sources are mirror images in the ceiling and the far wall. */
+export function paths(p: Patch) {
+  const width = p.span!
+  const x = width * p.sx! / 100, y = width * p.sy! / 250
+  const mx = width * p.mx! / 100, my = width * p.my! / 250
+  const angle = p.aim! * Math.PI / 180
+  const speed = [343, 940, 2480, 3360][p.surface!]!
+  function ray(dx: number, dy: number, gain: number, pan: number) {
+    const metres = Math.hypot(dx, dy)
+    const facing = !metres || p.surface ? 1 : (dx * Math.cos(angle) + dy * Math.sin(angle)) / metres
+    const level = gain * (.56 + .44 * facing) / (1 + metres * .021)
+    return { metres, seconds: metres / speed, level, left: level * (1 - pan), right: level * (1 + pan) }
+  }
+  return [
+    ray(x - mx, y - my, .84, (p.mx! - 50) / 190),
+    ray(x - mx, -y - my, .28, -.63),
+    ray(2 * width - x - mx, y - my, .22, .68),
+  ]
+}
+
+/** Original sparse contact impulse responses. Times in milliseconds,
+ * followed by signed amplitudes. The first sample is the contact itself. */
+const impulses = [
+  [[0, 1]],
+  [[0, .62], [.87, .19], [1.92, -.21], [3.77, .18], [5.64, .12], [9.3, -.087], [16.4, .041]],
+  [[0, .5], [.42, -.29], [.84, .24], [1.26, -.19], [2.52, .17], [5.04, .15], [10.08, .11], [21, .09], [38.64, .04]],
+  [[0, .56], [.23, .27], [.83, -.21], [1.44, -.18], [2.89, .18], [4.3, .1], [8.62, .08], [12.9, .06]],
+]
+
+export function circuit(p: Patch, rate: number) {
+  const tilt = p.surface ? p.tilt! : 0
+  return {
+    rays: paths(p).map(r => ({ ...r, delay: Math.max(1, r.seconds * rate) })),
+    taps: impulses[p.surface!]!.map(([ms, gain]) => ({ offset: Math.round(ms! * rate / 1000), gain: gain! })),
+    low: 10 ** (-Math.max(0, tilt) / 20), high: 10 ** (Math.min(0, tilt) / 20),
+    feedback: p.feedback! * .012, cone: p.cone!, mic: p.capsule!,
+    board: sockets.map(key => p[key]!), fresh: !!p.fresh, knock: p.strength! / 100,
+  }
+}
+
+type Plan = ReturnType<typeof circuit>
+type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number }
+
+/** A single sound field per instance. Keep this kernel self contained so the
+ * same sample loop can run in an AudioWorklet, offline, or in a numeric test. */
+export function cavernKernel(rate: number) {
+  const line = new Float32Array(Math.ceil(rate * .5))
+  const contact = new Float32Array(Math.ceil(rate * .04))
+  const echo = Array.from({ length: 6 }, () => new Float32Array(Math.ceil(rate * .019)))
+  const cutoff = (hz: number) => 1 - Math.exp(-2 * Math.PI * hz / rate)
+  const filter = new Float64Array(6)
+  const delays = new Float64Array(3)
+  const events: number[] = []
+  const smooth = cutoff(8), boardTone = cutoff(850), split = cutoff(1300), dc = cutoff(28)
+  const cab = cutoff(3300), horn = cutoff(510), ribbon = cutoff(2100), carbon = cutoff(740)
+  const decay = Math.exp(-250 / rate)
+  let plan: Plan | undefined
+  let head = 0, tap = 0, pin = 0, seed = 1, noise = 0, manual = false
+  let cone = 0, body = 0, capsule = 0, mean = 0, pickup = 0
+
+  function clear() {
+    line.fill(0)
+    contact.fill(0)
+    filter.fill(0)
+    for (const memory of echo) memory.fill(0)
+    head = tap = pin = noise = cone = body = capsule = mean = pickup = 0
+  }
+
+  function knock(direct: boolean) {
+    if (plan?.fresh) clear()
+    seed = 291
+    manual = direct
+    noise = direct ? .7 : (plan?.knock ?? 0)
+  }
+
+  function receive(event: Event) {
+    if ('time' in event) {
+      events.push(event.time)
+      return
+    }
+    if (!plan) event.plan.rays.forEach((r, i) => { delays[i] = r.delay })
+    plan = event.plan
+    if (event.clear) clear()
+    if (event.tap) knock(true)
+  }
+
+  function socket(i: number, code: number, prev: number, bus: number, strike: number) {
+    const low = filter[i]! + boardTone * (prev - filter[i]!)
+    filter[i] = low
+    const memory = echo[i]!
+    const delayed = memory[pin]!
+    memory[pin] = prev
+    switch (code) {
+      case 1: return prev
+      case 2: return bus
+      case 3: return strike
+      case 4: return low
+      case 5: return prev - low
+      case 6: return delayed * .67
+      case 7: return prev * .5
+      case 8: return -prev
+      case 9: return prev * 2
+      case 10: return Math.abs(prev)
+      case 11: return Math.tanh(4 * prev)
+      default: return 0
+    }
+  }
+
+  function process(l: Float32Array | undefined, r: Float32Array | undefined,
+      left: Float32Array, right: Float32Array, time: number) {
+    if (!plan) {
+      left.fill(0)
+      right.fill(0)
+      return
+    }
+    const { rays, taps, board, feedback, low, high, cone: speaker, mic } = plan
+    for (let i = 0; i < left.length; i++) {
+      while (events.length && (events[0]! - time) * rate <= i + .5) {
+        events.shift()
+        knock(false)
+      }
+      const input = ((l?.[i] ?? 0) + (r?.[i] ?? l?.[i] ?? 0)) * .5
+      const bus = Number.isFinite(input) ? Math.min(2, Math.max(-2, input)) : 0
+      let strike = 0
+      if (noise > .0001) {
+        seed = Math.imul(seed, 1664525) + 1013904223 | 0
+        strike = seed / 2147483648 * noise
+        noise *= decay
+      }
+      // Each pair of sockets receives the same previous sum.
+      let feed = bus
+      for (let j = 0; j < board.length; j += 2) {
+        const hit = manual ? 0 : strike
+        feed = socket(j, board[j]!, feed, bus, hit) + socket(j + 1, board[j + 1]!, feed, bus, hit)
+      }
+      if (++pin === echo[0]!.length) pin = 0
+
+      // A soft ceiling on both sides of the acoustic path bounds even a
+      // close, fully coupled system. Feedback excludes the DC component.
+      const drive = Math.tanh(feed + (manual ? strike : 0) + feedback * pickup)
+      cone += (speaker === 1 ? cab : horn) * (drive - cone)
+      line[head] = speaker === 0 ? drive : speaker === 1 ? cone : drive - .84 * cone
+      let a = 0, b = 0
+      for (let j = 0; j < rays.length; j++) {
+        const ray = rays[j]!
+        const d = delays[j]! + smooth * (ray.delay - delays[j]!)
+        delays[j] = d
+        const whole = Math.floor(d)
+        let index = head - whole
+        if (index < 0) index += line.length
+        const first = line[index]!
+        const second = line[index ? index - 1 : line.length - 1]!
+        const sample = first + (second - first) * (d - whole)
+        a += sample * ray.left
+        b += sample * ray.right
+      }
+      if (++head === line.length) head = 0
+
+      contact[tap] = (a + b) * .5
+      let pressure = 0
+      for (let j = 0; j < taps.length; j++) {
+        const ir = taps[j]!
+        pressure += contact[tap >= ir.offset ? tap - ir.offset : tap + contact.length - ir.offset]! * ir.gain
+      }
+      if (++tap === contact.length) tap = 0
+      body += split * (pressure - body)
+      const tilted = body * low + (pressure - body) * high
+      capsule += (mic === 1 ? ribbon : carbon) * (tilted - capsule)
+      const sound = mic === 0 ? tilted : mic === 1 ? capsule : tilted - .91 * capsule
+      mean += dc * (sound - mean)
+      pickup = Math.tanh(sound - mean)
+      const side = (a - b) * .21
+      left[i] = .7 * Math.tanh(pickup + side)
+      right[i] = .7 * Math.tanh(pickup - side)
+    }
+  }
+  return { process, receive }
+}
+
+export const cavernSource = () => `
+const makeField = ${cavernKernel.toString()}
+registerProcessor('wf-cavern', class extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this.field = makeField(sampleRate)
+    this.open = true
+    this.port.onmessage = ({data}) => {
+      if (data) this.field.receive(data)
+      else this.open = false
+    }
+  }
+  process(inputs, outputs) {
+    if (!this.open) return false
+    this.field.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1], currentTime)
+    return true
+  }
+})
+`
+const load = audioModule(cavernSource)
+
+function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+  const input = ctx.createGain()
+  const pending: Event[] = []
+  let send = (event: Event) => { pending.push(event) }
+  let previous: Patch | undefined
+  let closed = false
+  let script: ScriptProcessorNode | undefined
+  let live: AudioWorkletNode | undefined
+
+  function attach(node: AudioNode, sink: typeof send) {
+    send = sink
+    for (const event of pending) send(event)
+    pending.length = 0
+    input.connect(node)
+    node.connect(output)
+  }
+
+  function offline() {
+    if (closed) return
+    const kernel = cavernKernel(ctx.sampleRate)
+    script = ctx.createScriptProcessor(512, 2, 2)
+    script.onaudioprocess = ({ inputBuffer: src, outputBuffer: dest, playbackTime }) =>
+      kernel.process(src.getChannelData(0), src.getChannelData(1), dest.getChannelData(0),
+        dest.getChannelData(1), playbackTime - src.duration)
+    attach(script, kernel.receive)
+  }
+
+  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  else void load(ctx).then(() => {
+    if (closed) return
+    const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
+    live = node
+    attach(node, event => node.port.postMessage(event))
+  }).catch(offline)
+
+  return {
+    input,
+    update(p) {
+      if (closed || (previous && dials.every(d => previous![d.key] === p[d.key]))) return
+      send({
+        plan: circuit(p, ctx.sampleRate),
+        clear: !!previous && p.clear !== previous.clear,
+        // A program, an undo or another scene restores its saved counter silently.
+        tap: !!previous && p.tap! > previous.tap! &&
+          dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === previous![d.key]),
+      })
+      previous = { ...p }
+    },
+    pulse(p, frame) {
+      const interval = intervals[p.knocks!]!
+      if (!closed && interval && frame.step % interval === 0 && feeds(p).knock)
+        send({ time: frame.time })
+    },
+    close() {
+      closed = true
+      input.disconnect()
+      pending.length = 0
+      if (live) {
+        live.port.postMessage(null)
+        live.port.close()
+        live.disconnect()
+      }
+      if (script) {
+        script.onaudioprocess = null
+        script.disconnect()
+      }
+    },
+  }
+}
+
+export const device: Module = {
+  tone: ['span', 'feedback', 'cone', 'capsule', 'knocks', 'strength'],
+  id: 'cavern', title: 'Cavern Clubhouse', kind: 'effect', patterns: true, accent: '#7de3cc',
+  help: 'Drag the speaker and hanging mic or use the arrow keys. Aim in air or tilt the tone on a surface. Each pair of sockets sends its sum to the right. Knock tests the cone directly.',
+  dials, create,
+  presets: [
+    { name: 'Test cavern 6', patch: { ...initial } },
+    { name: 'Oak landing', patch: { ...initial, surface: 1, span: 48, tilt: -5, capsule: 1,
+      feedback: 73, sx: 75, sy: 29, mx: 40, my: 69, b1: 5, c2: 7, fresh: 1, knocks: 1 } },
+    { name: 'Bell foundry', patch: { ...initial, surface: 2, span: 11, tilt: 5, capsule: 2, cone: 2,
+      feedback: 94, sx: 44, sy: 48, mx: 65, my: 47, b1: 11, b2: 0, c1: 7, knocks: 3 } },
+    { name: 'Deep shaft', patch: { ...initial, span: 66, feedback: 100, cone: 0, sx: 28, sy: 14,
+      mx: 69, my: 79, aim: -147, a2: 0, b1: 4, c2: 6, knocks: 0 } },
+  ],
+}

@@ -1,3 +1,8 @@
+import { routeReading } from '@waterfallsim/studio/scene/device-routes'
+import { devicePanel } from '@waterfallsim/studio/ui/constellation/host'
+import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { ids as moduleIds } from '@waterfallsim/studio/scene/constellation/bank'
+import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
@@ -9,7 +14,6 @@ import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
@@ -28,7 +32,6 @@ import {
   instrumentFor,
   instrumentIds,
   instruments,
-  type InstrumentSpec,
   type InstrumentId,
 } from '@waterfallsim/studio/ui/instrument-catalog'
 import { appIcon } from '@waterfallsim/studio/ui/app-activity'
@@ -39,10 +42,8 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
-import { type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
@@ -52,22 +53,15 @@ import '@waterfallmusic/sdk/midi-mixer'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
+const patternFaces = new Set(Object.values(generators).map(g => g.sharedFace))
 export const musicInstruments = instrumentIds.filter(
-  id => instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id),
+  id =>
+    !patternFaces.has(id) && (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)),
 )
 const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(source)
 export const musicOrb = { glass: image(glass), tile: image(tile) }
 
 export type InputJump = InputDestination | { picture: number | null } | { matrix: true }
-
-export function midiInput(project: MusicProject, bus: Bus) {
-  const wf = bus === 'Wf33'
-  const labels = channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0'))
-  return html`<div class="patch"><b>MIDI IN</b>
-  ${indexedSelect({ label: 'Receive channel' }, wf ? labels : ['Off', ...labels], project.channel(bus), n => project.receive(bus, n), wf ? 1 : 0)}
-  <small>${wf ? 'Notes · Program · CC 7 / 10 / 11 · SC from dry Clip 2' : 'Velocity gate · CC 7 / 10 / 11'}</small>
-  </div>`
-}
 
 export function createWorkstation(
   shell: DuetDesktop,
@@ -117,11 +111,12 @@ export function createWorkstation(
       save((await encode()).blob)
     },
   }
-  const print = () => {
+  const sampleWF33 = () => {
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
+    return receiver.render(project.clips.clipBuffer(1))
   }
+  const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
@@ -130,7 +125,7 @@ export function createWorkstation(
   const sound = createRef<SoundMixer>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
-  shell.initialApp = 'steps'
+  shell.initialApp = 'midi'
   shell.shortcuts = [
     'steps',
     'midi',
@@ -169,6 +164,13 @@ export function createWorkstation(
     }}></spectra-scope>`
   shell.background = () => appearance.background(() => scopeView(true))
   const panel = (id: InstrumentId) => {
+    if (moduleIds.includes(id))
+      return devicePanel(id, {
+        settings: project.settings,
+        running: transport.playing,
+        readTick: audio.readTick,
+        editor: true,
+      })
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     if (id === 'sensor')
@@ -177,16 +179,15 @@ export function createWorkstation(
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button>
     <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
-    const spec: InstrumentSpec = instruments[id]
     const s = project.settings
-    return html`${spec.bus ? midiInput(project, spec.bus) : null}
-    <instrument-view ${ref(editors.get(id)!)} standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
+    return html`<instrument-view ${ref(editors.get(id)!)} standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
     .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
     .readTime=${project.readTime}></instrument-view>`
   }
   desktop.install(
-    samplerApp(project.sampler, sequence),
+    samplerApp(project.sampler, sequence, sampleWF33),
     midiEffectsApp(sequence),
+    ...generatorApps(sequence, transport),
     documentsApp(documents),
     musicScriptApp(script, () => shell.requestUpdate()),
     {
@@ -195,7 +196,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1010,
       view: () =>
-        html`<midi-channel-mixer .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer .project=${project} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -272,7 +273,7 @@ export function createWorkstation(
   listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
   listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))
   listen<(read: (key: Parameter) => number) => void>('read-destination', receive =>
-    receive(key => project.live[key]),
+    receive(key => routeReading(project.live, key)),
   )
   listen<Partial<Settings>>('tune', patch => project.tune(patch))
   listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) =>

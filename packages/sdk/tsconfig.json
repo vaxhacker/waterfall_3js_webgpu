@@ -7,5 +7,12 @@
     "declaration": true,
     "emitDeclarationOnly": true
   },
-  "include": ["*.ts", "audio/*.ts", "../../src/ui/required-element.ts"]
+  "include": [
+    "*.ts",
+    "audio/*.ts",
+    "../../src/ui/required-element.ts",
+    "../../src/sim/constellation/rainradar.ts",
+    "../../src/sim/constellation/junglegym.ts",
+    "../../src/sim/constellation/notemotel.ts"
+  ]
 }

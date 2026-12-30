@@ -96,6 +96,15 @@
       "@waterfallsim/sdk/input/names": [
         "./src/controls/input-names.ts"
       ],
+      "@waterfallsim/sdk/patterns/rainradar": [
+        "./src/sim/constellation/rainradar.ts"
+      ],
+      "@waterfallsim/sdk/patterns/junglegym": [
+        "./src/sim/constellation/junglegym.ts"
+      ],
+      "@waterfallsim/sdk/patterns/notemotel": [
+        "./src/sim/constellation/notemotel.ts"
+      ],
       "@waterfallsim/sdk/parameters": [
         "./packages/sdk/parameters.ts"
       ],

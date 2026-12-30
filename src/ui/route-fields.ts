@@ -1,3 +1,4 @@
+import { routeReading as dialValue } from '@waterfallsim/studio/scene/device-routes'
 import { html } from 'lit'
 import { adjustable } from '@waterfallsim/studio/controls/bindings'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
@@ -17,6 +18,6 @@ export function routeSearch(label: string, placeholder: string, value: string, b
 
 /** Always use the destination's own units and precision. */
 export function routeReading(key: Parameter, base: Settings, live: Settings, compact = false) {
-  const saved = display(key, base[key]), current = display(key, live[key])
+  const saved = display(key, dialValue(base,key)), current = display(key, dialValue(live,key))
   return html`<span class="reading">${compact ? `${saved} → ${current}` : `Saved ${saved} · Live ${current}`}</span>`
 }

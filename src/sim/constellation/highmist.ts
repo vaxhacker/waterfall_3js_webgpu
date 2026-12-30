@@ -1,0 +1,363 @@
+import { masterCoefficients, masterResponse, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import type { Dial, Module, Patch, Processor } from '@waterfallsim/studio/scene/constellation/types'
+
+export const bands = [
+  { key: 'hp', label: 'High pass', type: 'highpass', hz: 145, q: .71 },
+  { key: 'bell', label: 'Peak', type: 'peaking', hz: 1420, q: 1.2 },
+  { key: 'lp', label: 'Low pass', type: 'lowpass', hz: 9800, q: .71 },
+] as const
+const flag = (key: string, label: string, value = 1): Dial =>
+  ({ key, label, min: 0, max: 1, step: 1, value, hidden: true })
+export const peakDefault = 4
+
+const dials: Dial[] = [
+  { key: 'pre', label: 'Pre-delay', min: 0, max: 1000, step: 1, value: 23, unit: ' ms' },
+  { key: 'size', label: 'Size', min: 0, max: 100, step: 1, value: 68, unit: '%' },
+  { key: 'decay', label: 'Decay', min: 1, max: 60, step: .1, value: 13, unit: ' s' },
+  { key: 'diffuse', label: 'Diffusion', min: 0, max: 100, step: 1, value: 66, unit: '%' },
+  { key: 'pitch', label: 'Pitch', min: -12, max: 12, step: 1, value: 12, unit: ' st' },
+  { key: 'mod', label: 'Motion', min: 0, max: 100, step: 1, value: 34, unit: '%' },
+  { key: 'shimmer', label: 'Shimmer', min: 0, max: 100, step: 1, value: 61, unit: '%' },
+  { key: 'damp', label: 'Damping', min: 0, max: 100, step: 1, value: 29, unit: '%' },
+  { key: 'width', label: 'Width', min: 0, max: 200, step: 1, value: 132, unit: '%' },
+  flag('freeze', 'Freeze', 0), flag('limit', 'Limit'), flag('dry', 'Dry scope'), flag('wet', 'Wet scope'),
+  ...bands.flatMap(({ key, label, hz, q }) => [
+    flag(key, label),
+    { key: key + 'Hz', label: label + ' frequency', min: 20, max: 20000, step: 1, value: hz, hidden: true },
+    { key: key + 'Q', label: label + ' Q', min: .25, max: 8, step: .01, value: q, hidden: true },
+  ]),
+  { key: 'gain', label: 'Peak gain', min: -18, max: 18, step: .1, value: peakDefault, hidden: true },
+]
+const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
+
+function sections(p: Patch): MasterSection[] {
+  return bands.filter(b => p[b.key]).map(({ key, type }) => ({
+    type, hz: p[key + 'Hz']!, q: p[key + 'Q']!, gain: key === 'bell' ? p.gain! : 0,
+  }))
+}
+
+export function response(p: Patch, rate = 48000) {
+  return masterResponse(sections(p), rate, 0, false, 1, 0)
+}
+
+/** One RT60 per delay length for the static, unfiltered room. Absorption and
+ * transposition trade some of that energy for a darker or moving tail. */
+export function roomPlan(p: Patch, rate: number) {
+  const times = [29.7, 34.1, 38.3, 43.9, 51.1, 58.7, 63.1, 71.9]
+  const lengths = times.map(ms => Math.round(rate * .001 * ms * (.33 + .013 * p.size!)))
+  const ratio = 2 ** (p.pitch! / 12)
+  return {
+    lengths,
+    decay: lengths.map(n => 10 ** (-3 * n / (p.decay! * rate))),
+    pre: Math.round(rate * .001 * p.pre!),
+    diffuse: .73 * p.diffuse! / 100,
+    motion: rate * .0016 * p.mod! / 100,
+    damp: 1 - .95 * (p.damp! / 100) ** 1.5,
+    shift: (1 - ratio) / (.06 * rate),
+    send: p.pitch ? .87 * p.shimmer! / 100 : 0,
+    // An upward shift reads faster than real time. Roll off the top of its input first.
+    guard: ratio > 1 ? [masterCoefficients({
+      type: 'lowpass', hz: rate * .415 / ratio, q: Math.SQRT1_2, gain: 0,
+    }, rate)] : [],
+    freeze: !!p.freeze, limit: !!p.limit, width: p.width! / 100,
+    filters: sections(p).map(s => masterCoefficients(s, rate)),
+  }
+}
+type Room = ReturnType<typeof roomPlan>
+
+/** The same sample loop runs in the worklet, the offline adapter and numerical tests.
+ * All rings are per processor. No allocation or clock lookup in the sample loop. */
+export function mistKernel(rate: number) {
+  const frames = (ms: number) => Math.round(rate * ms / 1000)
+  const stereo = (ms: number) => [new Float32Array(frames(ms) + 2), new Float32Array(frames(ms) + 2)] as const
+  const pre = stereo(1000)
+  const room = Array.from({ length: 8 }, () => new Float32Array(frames(125)))
+  const delay = new Float64Array(8), tail = new Float64Array(8), taps = new Float64Array(8)
+  const heads = stereo(62)
+  const glide = 1 - Math.exp(-1 / (rate * .009))
+  const release = 1 - Math.exp(-1 / (rate * .095))
+  let write = 0, entry = 0, grain = 0, phase = 0, lfo = 0, pressure = 1
+  let gap = 0, motion = 0, width = 1, send = 0, gate = 1
+  let plan: Room | undefined
+
+  function diffuser(ms: number[]) {
+    const stages = ms.map(t => ({ ring: new Float32Array(frames(t)), pos: 0 }))
+    return (x: number, g: number) => {
+      for (let i = 0; i < stages.length; i++) {
+        const stage = stages[i]!
+        const y = stage.ring[stage.pos]! - x * g
+        stage.ring[stage.pos] = x + y * g
+        if (++stage.pos === stage.ring.length) stage.pos = 0
+        x = y
+      }
+      return x
+    }
+  }
+  const spreadL = diffuser([2.91, 4.73, 8.29]), spreadR = diffuser([3.17, 5.09, 7.61])
+
+  function equalizer() {
+    const z = new Float64Array(6)
+    return (x: number, filters: Room['filters']) => {
+      for (let i = 0; i < filters.length; i++) {
+        const c = filters[i]!, j = i * 2
+        const y = x * c[0] + z[j]!
+        z[j] = x * c[1] - y * c[4] + z[j + 1]!
+        z[j + 1] = x * c[2] - y * c[5]
+        x = y
+      }
+      return x
+    }
+  }
+  const guardL = equalizer(), guardR = equalizer()
+  let eqL = equalizer(), eqR = equalizer()
+  function update(next: Room) {
+    if (!plan) {
+      delay.set(next.lengths)
+      gap = next.pre
+      width = next.width
+      gate = next.freeze ? 0 : 1
+      motion = gate * next.motion
+      send = gate * next.send
+    } else if (plan.filters.length !== next.filters.length) {
+      eqL = equalizer()
+      eqR = equalizer()
+    }
+    plan = next
+  }
+
+  function read(line: Float32Array, pos: number) {
+    if (pos < 0) pos += line.length
+    const j = Math.floor(pos), a = line[j]!
+    return a + (line[j + 1 === line.length ? 0 : j + 1]! - a) * (pos - j)
+  }
+  function smooth(a: number, b: number) {
+    return Math.abs(b - a) < .00001 ? b : a + glide * (b - a)
+  }
+
+  function process(l: Float32Array | undefined, r: Float32Array | undefined, left: Float32Array, right: Float32Array) {
+    const p = plan
+    if (!p) {
+      left.fill(0)
+      right.fill(0)
+      return
+    }
+    for (let n = 0; n < left.length; n++) {
+      // Close the input immediately. Release and the internal transitions ramp separately.
+      gate = p.freeze ? 0 : smooth(gate, 1)
+      gap = smooth(gap, p.pre)
+      width = smooth(width, p.width)
+      motion = smooth(motion, p.freeze ? 0 : p.motion)
+      send = smooth(send, p.freeze ? 0 : p.send)
+      const a = l?.[n] ?? 0, b = r?.[n] ?? a
+      pre[0][entry] = gate * (Number.isFinite(a) ? Math.max(-4, Math.min(4, a)) : 0)
+      pre[1][entry] = gate * (Number.isFinite(b) ? Math.max(-4, Math.min(4, b)) : 0)
+      const x = gate * spreadL(read(pre[0], entry - gap), p.diffuse)
+      const y = gate * spreadR(read(pre[1], entry - gap), p.diffuse)
+      if (++entry === pre[0].length) entry = 0
+
+      // Delay lengths settle on whole samples. Freeze locks the lossless
+      // network and bypasses absorption, modulation and pitch injection.
+      const wobble = Math.sin(lfo) * motion
+      lfo += 2 * Math.PI * .37 / rate
+      if (lfo > 2 * Math.PI) lfo -= 2 * Math.PI
+      for (let i = 0; i < 8; i++) {
+        const target = p.freeze ? Math.round(delay[i]!) : p.lengths[i]!
+        delay[i] = smooth(delay[i]!, target)
+        const offset = i === 0 ? wobble : i === 6 ? -wobble : 0
+        const s = read(room[i]!, write - delay[i]! - offset)
+        tail[i] = p.freeze ? s : tail[i]! + p.damp * (s - tail[i]!)
+        taps[i] = tail[i]! * (p.freeze ? 1 : p.decay[i]!)
+      }
+      const outL = .43 * (tail[0]! + tail[3]! - tail[5]! + tail[6]!)
+      const outR = .43 * (tail[1]! - tail[2]! + tail[4]! + tail[7]!)
+
+      // Orthonormal eight-way scattering. Two outputs return via dual
+      // moving heads, offset by half a grain with complementary Hann fades.
+      for (let stride = 1; stride < 8; stride *= 2) {
+        for (let j = 0; j < 8; j += stride * 2) {
+          for (let i = j; i < j + stride; i++) {
+            const u = taps[i]!, v = taps[i + stride]!
+            taps[i] = u + v
+            taps[i + stride] = u - v
+          }
+        }
+      }
+      const first = grain - 1 - phase * .06 * rate
+      const other = first + (phase < .5 ? -.03 : .03) * rate
+      const blend = .5 - .5 * Math.cos(phase * 2 * Math.PI)
+      for (let i = 0; i < 8; i++) {
+        let v = taps[i]! * Math.SQRT1_2 * .5
+        if (i === 3 || i === 4) {
+          const ring = heads[i === 3 ? 0 : 1]
+          ring[grain] = i === 3 ? guardL(v, p.guard) : guardR(v, p.guard)
+          if (send) {
+            const shifted = blend * read(ring, first) + (1 - blend) * read(ring, other)
+            v += send * (shifted - v)
+          }
+        }
+        v += .23 * (i & 1 ? y : x) * (i === 2 || i === 5 ? -1 : 1)
+        room[i]![write] = Math.max(-2, Math.min(2, v))
+      }
+      phase += p.shift
+      phase -= Math.floor(phase)
+      if (++grain === heads[0].length) grain = 0
+      if (++write === room[0]!.length) write = 0
+
+      const u = eqL(outL, p.filters), v = eqR(outR, p.filters)
+      const mid = (u + v) * .5, side = (u - v) * .5 * width
+      const peak = Math.max(Math.abs(mid + side), Math.abs(mid - side))
+      pressure = Math.min(pressure + release * (1 - pressure), .94 / Math.max(peak, .94))
+      left[n] = (mid + side) * (p.limit ? pressure : 1)
+      right[n] = (mid - side) * (p.limit ? pressure : 1)
+    }
+  }
+  return { update, process }
+}
+
+export const mistSource = () => `
+const makeRoom = ${mistKernel.toString()}
+registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this.room = makeRoom(sampleRate)
+    this.open = true
+    this.port.onmessage = ({data}) => {
+      if (data) this.room.update(data)
+      else this.open = false
+    }
+  }
+  process(inputs, outputs) {
+    if (!this.open) return false
+    this.room.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1])
+    return true
+  }
+})
+`
+const load = audioModule(mistSource)
+
+// Synchronous read requests only. Audio and FFT history stay in the processor.
+// A modulated patch is a copy, so suppress ambiguous matches across decks.
+type Meter = () => { dry: Float32Array; wet: Float32Array; rate: number }
+const requests = new EventTarget()
+class Reading extends Event {
+  readonly patch: Patch
+  readonly direct: Meter[] = []
+  readonly copies: Meter[] = []
+  constructor(patch: Patch) {
+    super('mist')
+    this.patch = patch
+  }
+}
+export function spectra(patch: Patch) {
+  const request = new Reading(patch)
+  requests.dispatchEvent(request)
+  const choices = request.direct.length ? request.direct : request.copies
+  return choices.length === 1 ? choices[0]!() : undefined
+}
+
+export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+  const input = ctx.createGain(), wet = ctx.createGain()
+  wet.connect(output)
+  let original: ReturnType<typeof peakReader> | undefined
+  let treated: ReturnType<typeof peakReader> | undefined
+  const dryBins = new Float32Array(128), wetBins = new Float32Array(128)
+  let current: Patch | undefined, previous: Patch | undefined
+  let closed = false
+  let node: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
+  let send: ((plan: Room) => void) | undefined
+
+  function measure() {
+    if (current?.dry) {
+      original ??= peakReader(ctx, input)
+      original.spectrum(dryBins)
+    }
+    if (current?.wet) {
+      treated ??= peakReader(ctx, wet)
+      treated.spectrum(wetBins)
+    }
+    return { dry: dryBins, wet: wetBins, rate: ctx.sampleRate }
+  }
+  function inspect(request: Event) {
+    if (!(request instanceof Reading) || !current) return
+    if (request.patch === current) request.direct.push(measure)
+    else if (dials.every(d => !d.hidden || current?.[d.key] === request.patch[d.key]))
+      request.copies.push(measure)
+  }
+  requests.addEventListener('mist', inspect)
+  function attach(unit: AudioNode, update: (plan: Room) => void) {
+    send = update
+    if (current) send(roomPlan(current, ctx.sampleRate))
+    input.connect(unit)
+    unit.connect(wet)
+  }
+  function offline() {
+    if (closed) return
+    const kernel = mistKernel(ctx.sampleRate)
+    fallback = ctx.createScriptProcessor(512, 2, 2)
+    fallback.onaudioprocess = ({ inputBuffer: src, outputBuffer: dest }) =>
+      kernel.process(src.getChannelData(0), src.getChannelData(1), dest.getChannelData(0), dest.getChannelData(1))
+    attach(fallback, kernel.update)
+  }
+  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  else void load(ctx).then(() => {
+    if (closed) return
+    const live = new AudioWorkletNode(ctx, 'wf-highmist', { outputChannelCount: [2] })
+    node = live
+    attach(live, update => live.port.postMessage(update))
+  }).catch(offline)
+
+  return {
+    input,
+    pulse() {},
+    update(p) {
+      if (closed) return
+      current = p
+      if (previous && dials.every(d => previous![d.key] === p[d.key])) return
+      if (!p.dry) {
+        original?.disconnect()
+        original = undefined
+      }
+      if (!p.wet) {
+        treated?.disconnect()
+        treated = undefined
+      }
+      send?.(roomPlan(p, ctx.sampleRate))
+      previous = { ...p }
+    },
+    close() {
+      if (closed) return
+      closed = true
+      requests.removeEventListener('mist', inspect)
+      original?.disconnect()
+      treated?.disconnect()
+      input.disconnect()
+      wet.disconnect()
+      if (node) {
+        node.port.postMessage(null)
+        node.port.close()
+        node.disconnect()
+      }
+      if (fallback) {
+        fallback.onaudioprocess = null
+        fallback.disconnect()
+      }
+    },
+  }
+}
+
+export const device: Module = {
+  id: 'highmist', title: 'High Mist Inn', kind: 'effect', accent: '#f5adfc',
+  help: 'Shimmer sends pitched echoes back into the room. Freeze sustains the tail and blocks new input.',
+  dials, create,
+  presets: [
+    { name: 'Neon summit', patch: { ...initial } },
+    { name: 'Sublevel', patch: { ...initial, pitch: -12, pre: 85, size: 93, decay: 32, diffuse: 87,
+      mod: 51, shimmer: 47, damp: 67, width: 169, hpHz: 57, bellHz: 410, gain: -5.5, lpHz: 4750 } },
+    { name: 'Linen closet', patch: { ...initial, pitch: 0, pre: 4, size: 8, decay: 1.6, diffuse: 34,
+      mod: 7, shimmer: 0, damp: 44, width: 62, hpHz: 210, bellHz: 720, gain: -2, lpHz: 6180 } },
+    { name: 'Sky bridge', patch: { ...initial, pitch: 7, pre: 40, size: 51, decay: 6.2, diffuse: 53,
+      mod: 31, shimmer: 72, damp: 12, width: 146, hpHz: 310, bellHz: 2180, gain: 3.3, lpHz: 13500 } },
+  ],
+}
