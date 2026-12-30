@@ -34,6 +34,7 @@ export const deviceChecks = {
   shardpad: () => import('./shardpad.mjs'),
   cellarium: () => import('./cellarium.mjs'),
   stillroom: () => import('./stillroom.mjs'),
+  driftbank: () => import('./driftbank.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

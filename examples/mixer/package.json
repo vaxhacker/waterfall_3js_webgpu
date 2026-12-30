@@ -55,7 +55,8 @@
 		"./devices/ionbath": "./waterfallmusic/devices/ionbath.ts",
 		"./devices/shardpad": "./waterfallmusic/devices/shardpad.ts",
 		"./devices/cellarium": "./waterfallmusic/devices/cellarium.ts",
-		"./devices/stillroom": "./waterfallmusic/devices/stillroom.ts"
+		"./devices/stillroom": "./waterfallmusic/devices/stillroom.ts",
+		"./devices/driftbank": "./waterfallmusic/devices/driftbank.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -125,7 +126,8 @@
 		"waterfallmusic/devices/ionbath.ts",
 		"waterfallmusic/devices/shardpad.ts",
 		"waterfallmusic/devices/cellarium.ts",
-		"waterfallmusic/devices/stillroom.ts"
+		"waterfallmusic/devices/stillroom.ts",
+		"waterfallmusic/devices/driftbank.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

@@ -7,6 +7,7 @@ import { device as ionbath } from '@waterfallmusic/sdk/devices/ionbath'
 import { device as shardpad } from '@waterfallmusic/sdk/devices/shardpad'
 import { device as cellarium } from '@waterfallmusic/sdk/devices/cellarium'
 import { device as stillroom } from '@waterfallmusic/sdk/devices/stillroom'
+import { device as driftbank } from '@waterfallmusic/sdk/devices/driftbank'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -32,6 +33,7 @@ const installed: Device[] = [
   shardpad,
   cellarium,
   stillroom,
+  driftbank,
   glassfin,
   rainweir,
   mossgrid,
