@@ -2551,6 +2551,7 @@
     "./scene/constellation/icesieve": "./sim/constellation/icesieve.ts",
     "./scene/constellation/chophouse": "./sim/constellation/chophouse.ts",
     "./scene/constellation/highmist": "./sim/constellation/highmist.ts",
+    "./scene/constellation/sprayglass": "./sim/constellation/sprayglass.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2574,7 +2575,8 @@
     "./ui/constellation/bentreed": "./ui/constellation/bentreed.ts",
     "./ui/constellation/icesieve": "./ui/constellation/icesieve.ts",
     "./ui/constellation/chophouse": "./ui/constellation/chophouse.ts",
-    "./ui/constellation/highmist": "./ui/constellation/highmist.ts"
+    "./ui/constellation/highmist": "./ui/constellation/highmist.ts",
+    "./ui/constellation/sprayglass": "./ui/constellation/sprayglass.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",

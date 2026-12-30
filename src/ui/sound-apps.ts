@@ -127,6 +127,11 @@ export const soundApps = [
     active: s => s.constellation?.highmist?.on ? 'High Mist Inn' : '',
   }),
   defineApp({
+    id: 'sprayglass', group: 'Sound', element: 'sprayglass-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.sprayglass?.on ? 'Spray Glass Disco' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
