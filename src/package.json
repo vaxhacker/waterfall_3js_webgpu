@@ -2529,9 +2529,11 @@
     "./scene/constellation/glaciermill": "./sim/constellation/glaciermill.ts",
     "./scene/constellation/glasslake": "./sim/constellation/glasslake.ts",
     "./scene/constellation/floodbell": "./sim/constellation/floodbell.ts",
+    "./scene/constellation/eightings": "./sim/constellation/eightings.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
-    "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts"
+    "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
+    "./ui/constellation/eightings": "./ui/constellation/eightings.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",

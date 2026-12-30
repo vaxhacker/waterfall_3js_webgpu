@@ -1340,5 +1340,16 @@
     ],
     "use": "Strike a bank of bell partials with a choice of five harmonic colors.",
     "lore": "A clock tower rings across the spillway."
+  },
+  "eightings": {
+    "words": "waterfall instrument build voice tuning mixing eight partials",
+    "glyph": "M3 6v12M6 3v18M9 5v14M12 8v8M15 4v16M18 9v6M21 7v10",
+    "tags": [
+      "audio",
+      "instrument",
+      "eightings"
+    ],
+    "use": "Build a voice by tuning and mixing eight partials.",
+    "lore": "Eight painted pipes warm in the desert sun."
   }
 }

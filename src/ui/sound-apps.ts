@@ -22,6 +22,11 @@ export const soundApps = [
     active: s => s.constellation?.floodbell?.on ? 'Ding Dong Dam' : '',
   }),
   defineApp({
+    id: 'eightings', group: 'Sound', element: 'eightings-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.eightings?.on ? 'Eight Springs Resort' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
