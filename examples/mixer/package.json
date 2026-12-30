@@ -42,7 +42,8 @@
 		"./generators/forklight": "./waterfallmusic/generators/forklight.ts",
 		"./generators/floodgate": "./waterfallmusic/generators/floodgate.ts",
 		"./generators/springheads": "./waterfallmusic/generators/springheads.ts",
-		"./generators/onedrop": "./waterfallmusic/generators/onedrop.ts"
+		"./generators/onedrop": "./waterfallmusic/generators/onedrop.ts",
+		"./generators/patchcreek": "./waterfallmusic/generators/patchcreek.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -94,7 +95,8 @@
 		"waterfallmusic/generators/forklight.ts",
 		"waterfallmusic/generators/floodgate.ts",
 		"waterfallmusic/generators/springheads.ts",
-		"waterfallmusic/generators/onedrop.ts"
+		"waterfallmusic/generators/onedrop.ts",
+		"waterfallmusic/generators/patchcreek.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
