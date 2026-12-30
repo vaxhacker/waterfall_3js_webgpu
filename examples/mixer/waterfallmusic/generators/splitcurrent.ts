@@ -15,9 +15,33 @@ const movement = ['Forward', 'Reverse', 'Bounce']
 const pulse = [0.5, 1, 2, 4]
 const rhythm = ['Rest', 'Hit', 'Accent', 'Tie', 'Double']
 const auxiliary = [
-  { key: 'lift', label: 'Transpose A', min: -24, max: 24, initial: [0, 5, -3, 7, 0, -5, 12, 2], count: 3, div: 0 },
-  { key: 'jump', label: 'Transpose B', min: -24, max: 24, initial: [0, 12, 0, -12, 7, 0, 12, 0], count: 4, div: 0 },
-  { key: 'force', label: 'Velocity', min: 1, max: 127, initial: [96, 73, 89, 81, 106, 80, 100, 72], count: 5, div: 1 },
+  {
+    key: 'lift',
+    label: 'Transpose A',
+    min: -24,
+    max: 24,
+    initial: [0, 5, -3, 7, 0, -5, 12, 2],
+    count: 3,
+    div: 0,
+  },
+  {
+    key: 'jump',
+    label: 'Transpose B',
+    min: -24,
+    max: 24,
+    initial: [0, 12, 0, -12, 7, 0, 12, 0],
+    count: 4,
+    div: 0,
+  },
+  {
+    key: 'force',
+    label: 'Velocity',
+    min: 1,
+    max: 127,
+    initial: [96, 73, 89, 81, 106, 80, 100, 72],
+    count: 5,
+    div: 1,
+  },
 ]
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const wrap = (v: number, n: number) => ((v % n) + n) % n
@@ -37,7 +61,15 @@ function row(key: string, label: string, count: number, min: number, max: number
 }
 
 const controls: Dial[] = [
-  { key: 'rate', label: 'Rhythm grid', min: 0, max: 3, step: 1, value: 1, choices: ['1/32', '1/16', '1/8', '1/4'] },
+  {
+    key: 'rate',
+    label: 'Rhythm grid',
+    min: 0,
+    max: 3,
+    step: 1,
+    value: 1,
+    choices: ['1/32', '1/16', '1/8', '1/4'],
+  },
   { key: 'transpose', label: 'Transpose', min: -24, max: 24, step: 1, value: 0, unit: ' st' },
   { key: 'gate', label: 'Gate', min: 5, max: 100, step: 1, value: 78, unit: '%' },
   { key: 'trim', label: 'Velocity trim', min: -48, max: 48, step: 1, value: 0 },
@@ -163,8 +195,10 @@ const red = '#ff7164'
 const ivory = '#fff4d7'
 const ink = '#21182e'
 const strip = 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;'
-const keyStyle = 'min-width:0;padding:3px 7px;border-radius:6px;font:700 12px system-ui;box-shadow:inset 0 2px #fff4,0 2px #100a18;'
-const selectStyle = keyStyle + 'padding:3px 1px;color:#fff4d7;border:1px solid #75627b;background:#362642;cursor:pointer;'
+const keyStyle =
+  'min-width:0;padding:3px 7px;border-radius:6px;font:700 12px system-ui;box-shadow:inset 0 2px #fff4,0 2px #100a18;'
+const selectStyle =
+  keyStyle + 'padding:3px 1px;color:#fff4d7;border:1px solid #75627b;background:#362642;cursor:pointer;'
 const checks = 'background:repeating-conic-gradient(#fff4d7 0 25%,#251732 0 50%) 0 / 12px 12px;'
 
 function skate({ html, svg }: Face, paint: string, wheel: number, reverse: boolean) {
@@ -176,10 +210,12 @@ function skate({ html, svg }: Face, paint: string, wheel: number, reverse: boole
       <path fill=${paint} stroke=${ink} d="M18 7l18 1-3 9 10 6h16l3 4H17z"/>
       <path fill=${ink} d="M25 9l1 4 5 1-4 2 1 5-4-3-4 2 2-5-3-3 5 1z"/>
       <path stroke=${ink} stroke-width="2" d="M35 12l6-3m-3 6 5-3m-2 6 5-3M16 29h47"/>
-      ${[25, 52].map(x => svg`<g transform=${'translate(' + x + ' 35) rotate(' + wheel + ')'}>
+      ${[25, 52].map(
+        x => svg`<g transform=${'translate(' + x + ' 35) rotate(' + wheel + ')'}>
         <circle r="6" fill=${paint} stroke=${ink} stroke-width="1.5"/>
         <circle r="2.6" fill=${ink}/><path d="M0-4h2" stroke="white" stroke-width="1.6"/>
-      </g>`)}
+      </g>`,
+      )}
       <path d="M57 6v9m-4-5h8" stroke=${ivory} stroke-width="1.5"/>
     </g>
   </svg>`
@@ -194,7 +230,7 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
   const way = p[lane + 'Way']!
   const origin = p[lane + 'Start']! % count
   const columns = count > 8 ? Math.ceil(count / 2) : count
-  const value = (n: number) => melodic ? pitchName(baseNote(p, n)) : rhythm[n]!
+  const value = (n: number) => (melodic ? pitchName(baseNote(p, n)) : rhythm[n]!)
   const fieldName = (i: number) => label + ' slot ' + (i + 1)
   const selectValue = (e: Event) => Number((e.currentTarget as HTMLSelectElement).value)
   const badge = (i: number) => {
@@ -206,17 +242,27 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
     const caption = melodic ? value(n) : ['−', '●', '!', '⌒', '×2'][n]!
     return html`<div style="position:relative;display:grid;justify-items:center;min-width:0">
       <div style="height:32px;display:grid;place-items:center;width:100%;position:relative">
-        ${active
-          ? html`<span style="position:absolute;display:flex;justify-content:center;width:100%">
+        ${
+          active
+            ? html`<span style="position:absolute;display:flex;justify-content:center;width:100%">
               ${skate(state, paint, Math.max(0, tick) * 330, way === 1)}</span>`
-          : html`<span style=${'font:800 11px monospace;color:' + paint}>${String(i + 1).padStart(2, '0')}</span>`}
+            : html`<span style=${'font:800 11px monospace;color:' + paint}>${String(i + 1).padStart(2, '0')}</span>`
+        }
       </div>
-      <div style=${'position:relative;display:grid;place-items:center;border:1px solid ' + (active ? ivory : shade) +
+      <div style=${
+        'position:relative;display:grid;place-items:center;border:1px solid ' +
+        (active ? ivory : shade) +
         ';min-width:0;width:100%;max-width:78px;height:33px;border-radius:9px;background:linear-gradient(#fff1,transparent 50%),' +
-        shade + ';color:' + (bright ? ink : ivory) + ';box-shadow:inset 0 2px #fff3,0 3px #110c1a' +
-        (active ? ',0 0 10px ' + paint + '88' : '')}>
+        shade +
+        ';color:' +
+        (bright ? ink : ivory) +
+        ';box-shadow:inset 0 2px #fff3,0 3px #110c1a' +
+        (active ? ',0 0 10px ' + paint + '88' : '')
+      }>
         <span style=${'font:800 ' + (melodic ? 'clamp(10px,3.8cqw,15px)' : '17px') + ' system-ui;letter-spacing:-.4px'}>${caption}</span>
-        ${!p.stage ? html`<select aria-label=${fieldName(i)}
+        ${
+          !p.stage
+            ? html`<select aria-label=${fieldName(i)}
           title=${fieldName(i) + ' · ' + value(n)}
           style="position:absolute;inset:0;width:100%;height:100%;min-height:0;appearance:none;cursor:pointer;background:transparent;border:0;color:transparent;padding:0"
           @change=${(e: Event) => change({ [key]: selectValue(e) })}>
@@ -224,15 +270,19 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
             const v = melodic ? k - 7 : k
             return html`<option value=${v} ?selected=${n === v} style="background:#21182e;color:#fff4d7">${value(v)}</option>`
           })}
-        </select>` : null}
+        </select>`
+            : null
+        }
       </div>
     </div>`
   }
   return html`<div style="display:grid;gap:6px;min-width:0">
     <div style=${strip + 'color:' + paint}>
       <strong style="font:italic 1000 clamp(12px,4.5cqw,18px) system-ui;text-transform:uppercase;letter-spacing:-.3px;margin-right:auto">${label}</strong>
-      ${p.stage ? html`<span>${current + 1} / ${count} · ${movement[way]}</span>`
-        : html`<select style=${selectStyle} aria-label=${label + ' length'} title=${label + ' length'}
+      ${
+        p.stage
+          ? html`<span>${current + 1} / ${count} · ${movement[way]}</span>`
+          : html`<select style=${selectStyle} aria-label=${label + ' length'} title=${label + ' length'}
           @change=${(e: Event) => {
             const size = selectValue(e)
             change({ [lane + 'Count']: size, [lane + 'Start']: origin % size })
@@ -246,17 +296,27 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
         <button type="button" style=${keyStyle + 'color:' + paint + ';padding:3px 5px;background:#362642;border:1px solid #75627b'}
           ?disabled=${count === 1} aria-label=${'Rotate ' + label + ' by one slot, now ' + origin}
           title="Rotate one slot"
-          @click=${(e: MouseEvent) => change({ [lane + 'Start']: wrap(origin + (e.shiftKey ? -1 : 1), count) })}>Rotate ${origin}</button>`}
+          @click=${(e: MouseEvent) => change({ [lane + 'Start']: wrap(origin + (e.shiftKey ? -1 : 1), count) })}>Rotate ${origin}</button>`
+      }
     </div>
-    <div style=${'position:relative;padding:7px clamp(8px,4cqw,26px) 11px;background:#191322;border-radius:42px;border:2px solid ' +
-      paint + ';box-shadow:inset 0 0 13px ' + paint + '44,0 0 5px ' + paint + '44'}>
+    <div style=${
+      'position:relative;padding:7px clamp(8px,4cqw,26px) 11px;background:#191322;border-radius:42px;border:2px solid ' +
+      paint +
+      ';box-shadow:inset 0 0 13px ' +
+      paint +
+      '44,0 0 5px ' +
+      paint +
+      '44'
+    }>
       <svg aria-hidden="true" viewBox="0 0 560 90" preserveAspectRatio="none"
         style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
         <rect x="6" y="5" width="548" height="80" fill="none" stroke=${paint} rx="40" opacity=".65"/>
         <rect x="13" y="9" width="534" height="72" fill="none" stroke=${paint} rx="36"
           stroke-width="2" opacity=".45" stroke-dasharray="7 10" stroke-dashoffset=${Math.max(0, tick) * -12}/>
-        ${[0, 1].map(side => svg`<path d="M16 33l7 11-7 11m-7-22 7 11-7 11" stroke=${paint} fill="none"
-          stroke-width="2" transform=${side ? 'translate(560 0) scale(-1 1)' : ''}/>`)}
+        ${[0, 1].map(
+          side => svg`<path d="M16 33l7 11-7 11m-7-22 7 11-7 11" stroke=${paint} fill="none"
+          stroke-width="2" transform=${side ? 'translate(560 0) scale(-1 1)' : ''}/>`,
+        )}
       </svg>
       <div style=${'position:relative;display:grid;gap:4px 3px;grid-template-columns:repeat(' + columns + ',minmax(0,1fr))'}>
         ${range(count).map(badge)}
@@ -280,15 +340,20 @@ function face(state: Face) {
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
       ${items.map((name, i) => html`<option value=${min + i} ?selected=${p[key] === min + i}>${name}</option>`)}
     </select>`
-  const stripEditor = (a: typeof auxiliary[number]) => {
+  const stripEditor = (a: (typeof auxiliary)[number]) => {
     const size = p[a.key + 'Count']!
     const div = p[a.key + 'Div']!
     const steps = range(size)
     return html`<div style="display:grid;gap:5px;margin-top:8px;min-width:0">
       <div style=${strip}>
         <strong style="margin-right:auto">${a.label}${a.key === 'force' ? '' : ' (st)'}</strong>
-        ${select(a.key + 'Count', a.label + ' length', 1, range(a.initial.length).map(i => '×' + (i + 1)))}
-        ${select(a.key + 'Div', a.label + ' advance', 0, ['Off', ...range(16).map(i => (i + 1) + (i ? ' slots' : ' slot'))])}
+        ${select(
+          a.key + 'Count',
+          a.label + ' length',
+          1,
+          range(a.initial.length).map(i => '×' + (i + 1)),
+        )}
+        ${select(a.key + 'Div', a.label + ' advance', 0, ['Off', ...range(16).map(i => i + 1 + (i ? ' slots' : ' slot'))])}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(49px,1fr));gap:4px">
         ${steps.map(i => {
@@ -299,7 +364,9 @@ function face(state: Face) {
             style=${selectStyle + 'height:34px;text-align:center;width:100%;' + (active ? 'color:' + lime + ';border-color:' + lime : '')}
             @change=${(e: Event) => {
               const input = e.currentTarget as HTMLInputElement
-              const value = Number.isFinite(input.valueAsNumber) ? clamp(Math.round(input.valueAsNumber), a.min, a.max) : p[key]!
+              const value = Number.isFinite(input.valueAsNumber)
+                ? clamp(Math.round(input.valueAsNumber), a.min, a.max)
+                : p[key]!
               input.value = String(value)
               change({ [key]: value })
             }}>`
@@ -323,13 +390,30 @@ function face(state: Face) {
         ${stage ? 'Edit lists' : 'Stage view'}</button>
     </div>
     ${rink(state, 'pitch', head.pitch)}
-    ${stage ? null : html`<div style=${strip + 'justify-content:space-between'}>
-      ${select('root', 'Pitch root', 36, range(36).map(i => pitchName(36 + i)))}
-      ${select('scale', 'Pitch scale', 0, scales.map(s => s.label))}
+    ${
+      stage
+        ? null
+        : html`<div style=${strip + 'justify-content:space-between'}>
+      ${select(
+        'root',
+        'Pitch root',
+        36,
+        range(36).map(i => pitchName(36 + i)),
+      )}
+      ${select(
+        'scale',
+        'Pitch scale',
+        0,
+        scales.map(s => s.label),
+      )}
       ${select('advance', 'Advance pitch', 0, ['Each slot', 'On hits'])}
-    </div>`}
+    </div>`
+    }
     ${rink(state, 'beat', head.beat)}
-    ${stage ? null : html`<div style=${strip + 'justify-content:space-around;font-size:11px;color:#ffe2cf'}>
+    ${
+      stage
+        ? null
+        : html`<div style=${strip + 'justify-content:space-around;font-size:11px;color:#ffe2cf'}>
       <span>− Rest</span><span>● Hit</span><span>! Accent</span><span>⌒ Tie</span><span>×2 Double</span>
     </div>
     <section aria-label="Transpose and velocity">
@@ -337,7 +421,8 @@ function face(state: Face) {
         Transpose &amp; velocity · ${auxiliary.filter(a => p[a.key + 'Div']).length} active
       </div>
       ${auxiliary.map(stripEditor)}
-    </section>`}
+    </section>`
+    }
     <div style=${strip + 'justify-content:space-between;gap:7px'}>
       <div style=${strip}>
         <button type="button" title=${'Move back ' + (stage ? next : 1) + ' slots'} aria-label=${stage ? 'Previous phrase' : 'Shift back one slot'}
@@ -373,16 +458,63 @@ export const generator: Generator = {
   presets: [
     program('Lime wheels', {}),
     program('Velvet rope', {
-      root: 41, scale: 4, advance: 1, pitchCount: 6, pitchWay: 2, beatCount: 8, rate: 2, gate: 96,
-      pitch0: 0, pitch1: 4, pitch2: 2, pitch3: 6, pitch4: 1, pitch5: 7,
-      beat0: 1, beat1: 3, beat2: 0, beat3: 2, beat4: 1, beat5: 0, beat6: 1, beat7: 3,
-      liftDiv: 4, liftCount: 3, lift0: 0, lift1: -5, lift2: 2, forceDiv: 2, forceCount: 4,
+      root: 41,
+      scale: 4,
+      advance: 1,
+      pitchCount: 6,
+      pitchWay: 2,
+      beatCount: 8,
+      rate: 2,
+      gate: 96,
+      pitch0: 0,
+      pitch1: 4,
+      pitch2: 2,
+      pitch3: 6,
+      pitch4: 1,
+      pitch5: 7,
+      beat0: 1,
+      beat1: 3,
+      beat2: 0,
+      beat3: 2,
+      beat4: 1,
+      beat5: 0,
+      beat6: 1,
+      beat7: 3,
+      liftDiv: 4,
+      liftCount: 3,
+      lift0: 0,
+      lift1: -5,
+      lift2: 2,
+      forceDiv: 2,
+      forceCount: 4,
     }),
     program('Disco stairs', {
-      root: 50, scale: 1, pitchWay: 1, pitchCount: 4, beatCount: 9, beatWay: 2, gate: 43,
-      pitch0: 0, pitch1: 2, pitch2: 6, pitch3: 5,
-      beat0: 2, beat1: 1, beat2: 0, beat3: 4, beat4: 0, beat5: 1, beat6: 2, beat7: 0, beat8: 4,
-      liftDiv: 8, liftCount: 2, jumpDiv: 3, jumpCount: 3, forceDiv: 1, forceCount: 7,
+      root: 50,
+      scale: 1,
+      pitchWay: 1,
+      pitchCount: 4,
+      beatCount: 9,
+      beatWay: 2,
+      gate: 43,
+      pitch0: 0,
+      pitch1: 2,
+      pitch2: 6,
+      pitch3: 5,
+      beat0: 2,
+      beat1: 1,
+      beat2: 0,
+      beat3: 4,
+      beat4: 0,
+      beat5: 1,
+      beat6: 2,
+      beat7: 0,
+      beat8: 4,
+      liftDiv: 8,
+      liftCount: 2,
+      jumpDiv: 3,
+      jumpCount: 3,
+      forceDiv: 1,
+      forceCount: 7,
     }),
   ],
   generate,
