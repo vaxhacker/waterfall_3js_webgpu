@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WaterfallSim · Desktop profiling</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0c161c;color:#edf6fa;font:16px/1.5 system-ui,sans-serif;margin:0;--new:#74dfce;--old:#ebc789;--muted:#aac1ca;--stroke:#294450;font-variant-numeric:tabular-nums}
+main{width:min(1176px,93vw);margin:34px auto 72px}
+h1,h2,p{margin:0 0 .5rem}h1{font-size:clamp(30px,5vw,58px);letter-spacing:-.04em;line-height:1.12}h2{font-size:23px;letter-spacing:-.02em}
+b{color:var(--new)}p,small,summary{color:var(--muted)}small{font-size:14px}
+.kicker{font:bold 12px/1.4 monospace;letter-spacing:.17em;color:var(--new);margin-bottom:10px}
+header{border-bottom:1px solid var(--stroke);padding:0 0 22px;margin-bottom:20px}
+nav,.buttons,.flex{display:flex;flex-wrap:wrap;gap:9px;align-items:center}nav{justify-content:space-between}
+button,select{border:1px solid #3d5a67;border-radius:7px;background:#122630;color:#e5f5f9;padding:9px 15px;font:600 15px system-ui;cursor:pointer}
+button:hover,select:hover{border-color:var(--new)}button[aria-pressed=true]{background:var(--new);border-color:var(--new);color:#102932}
+section{margin:25px 0 0}article{border:1px solid var(--stroke);background:#101f27;border-radius:12px;padding:21px;min-width:0}
+.grid{display:grid;grid-template-columns:1.47fr 1fr;gap:16px}
+.metric{display:grid;grid-template-columns:145px 1fr 65px;gap:13px;align-items:center;padding:12px 0;border-top:1px solid var(--stroke)}
+.chart{display:grid;grid-template-columns:1fr 65px;gap:3px 8px;align-items:center;text-align:right;font-size:14px}
+.bar{height:9px;border-radius:0 2px 2px 0;background:var(--old);min-width:2px}.bar.after{background:var(--new)}
+.prev{color:var(--old)}.next{color:var(--new)}.value{text-align:right;font-weight:600}
+.legend{font-size:13px;margin:4px 0 12px;display:flex;gap:17px;align-items:center}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:15px;margin:12px 0}
+th,td{padding:6px 3px;border-bottom:1px solid var(--stroke)}th{font-weight:500;color:var(--muted)}th:first-child,td:first-child{text-align:left}
+video{aspect-ratio:1920 / 748;width:100%;display:block;border:1px solid var(--stroke);border-radius:9px;margin-bottom:12px;background:#0c1b24}
+img{display:block;max-width:100%}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 0}
+.pair a{width:100%}.pair img{border-radius:8px;border:1px solid var(--stroke);margin-top:7px}
+.pair.phone{max-width:790px}a{color:var(--new);text-decoration:none}a:hover{text-decoration:underline}
+.caption{margin:16px 0} .foot{border-top:1px solid var(--stroke);margin-top:30px;padding-top:20px}
+@media(max-width:890px){.grid{grid-template-columns:1fr}article{padding:14px}.metric{grid-template-columns:100px 1fr 58px;gap:6px;font-size:14px}.chart{font-size:12px;grid-template-columns:1fr 50px}.pair:not(.phone){grid-template-columns:1fr}}
+</style>
+<main>
+<header><div class=kicker>WATERFALLSIM &nbsp; / &nbsp; DESKTOP PROFILING &nbsp; / &nbsp; 03</div>
+<h1>Moving a window over the Mixer</h1><p>36 pointer moves per drag · 35 Mixer strips · Chrome 154 · 1440 × 900 · software rendering</p>
+<small>Before uses the previous optimization at 2e994854c. The CSS fallback uses a tinted backing during drags. The separate WebGPU trial shows why the final version keeps toolbar blur stable when shared glass is active.</small></header>
+<nav><div class=buttons id=names></div><select id=mode aria-label="Glass renderer"><option value=frames>CSS fallback</option><option value=active>WebGPU trial · discarded</option></select></nav>
+<section class=grid>
+<article>
+<h2 id=headline></h2><div class=legend><span class=prev>● Before</span><span class=next>● After</span><span>Median milliseconds</span></div>
+<div id=plot></div>
+<small>Elapsed includes release and five settling frames. The first gap measures the time between the first two moves. The p95 value is the median of each run’s 95th percentile. With 35 gaps that leaves out the longest pause. The last row shows the median of those pauses.</small>
+</article>
+<article>
+<h2>Paired drags</h2><p id=win></p>
+<table><thead><tr><th>Pair</th><th>Before</th><th>After</th><th>Change</th></tr></thead><tbody id=times></tbody></table>
+<p id=note></p>
+<small>Each version ran first equally often. All measured runs delivered 36 moves and reached the same final bounds within each test. CPU sums across Chrome processes can exceed elapsed time on two cores.</small>
+</article></section>
+<section><h2 id=movie></h2>
+<video controls muted playsinline preload="metadata" id=record></video>
+<p>Both recordings start their drag together. The clips use actual frame timestamps. Separate timing runs omit recording overhead.</p>
+</section>
+<section>
+<nav><h2>Inspect the CSS fallback</h2><div class=buttons id=stage></div></nav>
+<p class=caption id=caption></p><div class=pair id=images></div>
+</section>
+<section><h2>Installed app on a phone</h2>
+<p>390 × 844 touch emulation. Compare the clock’s title and the controls underneath it mid-drag.</p><div class="pair phone" id=phone></div></section>
+<section class=foot><p>These measurements use two shared CPU cores and a fixed scene image. Software WebGPU runs the real glass shader. Physical GPU frame rates and live simulation performance remain unmeasured.</p>
+<div class=flex><a href="Desktop-compositor.md">Methods and limitations</a> · <a href="frames.log">CSS samples</a> · <a href="active.log">Discarded trial samples</a></div></section>
+</main>
+<script>
+const data={"frames": {"tool": {"elapsed": [1757.3056774999968, 806.8817460000027], "cpu": [1690.0, 655.0], "ThreadTime": [150.935, 165.555], "first": [53.5, 68.44999998807907], "p95": [60.25, 30.700000047683716], "compositor": [1455.0, 355.0], "median": [44.64999997615814, 16.699999928474426], "max": [60.750000059604645, 68.44999998807907], "settle": [155.62419050000608, 118.70297550000396], "pairs": [[1765.502149, 798.1146930000032], [1849.3752840000016, 848.6270760000043], [1749.1092059999937, 781.8927549999935], [1715.5220470000058, 815.7005440000066], [1748.591882000008, 815.6487990000023], [1982.079488999996, 765.4814380000025]], "wins": 6}, "console": {"elapsed": [1857.246608500005, 882.1035140000022], "cpu": [1865.0, 835.0], "ThreadTime": [262.45500000000004, 260.9], "first": [49.90000003576279, 73.84999996423721], "p95": [55.35000002384186, 27.250000059604645], "compositor": [1475.0, 415.0], "median": [48.05000001192093, 18.649999976158142], "max": [60.500000059604645, 75.34999996423721], "settle": [155.01874999999563, 154.5258335000035], "pairs": [[1882.3143729999974, 1098.8592310000022], [1848.8815630000026, 915.4311120000057], [1831.2101059999986, 882.2584630000056], [1982.1500559999986, 848.7356380000128], [1698.8018989999982, 881.9485649999988], [1865.6116540000075, 865.6494489999895]], "wins": 6}, "agate": {"elapsed": [1882.2069460000057, 882.2294299999994], "cpu": [1825.0, 775.0], "ThreadTime": [202.625, 218.185], "first": [52.34999996423721, 94.80000001192093], "p95": [60.5, 25.200000047683716], "compositor": [1485.0, 370.0], "median": [47.200000047683716, 16.699999928474426], "max": [70.30000001192093, 94.80000001192093], "settle": [169.3631410000089, 191.26265849999618], "pairs": [[1949.0567669999946, 930.175016000001], [1882.1749980000022, 930.4727459999995], [1932.2822209999867, 865.3428980000026], [1848.1963879999967, 882.219299000004], [1747.5015520000015, 882.2395609999949], [1882.2388940000092, 865.6162909999839]], "wins": 6}, "app": {"elapsed": [1773.8899770000025, 773.6929654999985], "cpu": [1665.0, 505.0], "ThreadTime": [143.53500000000003, 154.555], "first": [21.25, 52.049999952316284], "p95": [58.300000071525574, 20.25], "compositor": [1440.0, 230.0], "median": [44.80000001192093, 16.699999928474426], "max": [62.549999952316284, 53.94999998807907], "settle": [161.8669809999992, 142.18447749999905], "pairs": [[1897.8498259999978, 781.9081630000001], [1765.4583570000032, 737.855899000002], [1748.847397999998, 765.4839689999935], [1715.6376029999956, 765.0541739999899], [1848.9688899999892, 847.9019050000061], [1782.321597000002, 781.9019620000036]], "wins": 6}}, "active": {"tool": {"elapsed": [4528.605996000002, 4158.5322860000015], "cpu": [9055.0, 7855.0], "ThreadTime": [190.505, 184.26999999999998], "first": [125.09999996423721, 115.09999996423721], "p95": [142.39999997615814, 116.80000001192093], "compositor": [8785.0, 7605.0], "median": [106.14999997615814, 71.40000003576279], "max": [205.30000001192093, 698.6000000238419], "settle": [470.3784260000011, 640.8168939999996], "pairs": [[4371.855452000003, 4218.193454], [4485.749757000001, 4098.871118000003], [4571.462235000003, 3934.3376209999988], [6887.879680999991, 5479.306155999999]], "wins": 4}, "console": {"elapsed": [5700.701905500002, 4826.225987999998], "cpu": [11280.0, 9545.0], "ThreadTime": [363.41999999999996, 327.73], "first": [98.30000001192093, 107.75], "p95": [148.10000002384186, 133.0999999642372], "compositor": [10680.0, 9085.0], "median": [99.34999996423721, 71.15000003576279], "max": [939.6499999761581, 989.0499999523163], "settle": [1220.339651000002, 1191.1446039999973], "pairs": [[5800.626348000005, 4698.076612000001], [5600.7774629999985, 4789.960336999997], [5353.315416999998, 5540.770061000003], [9231.181253999996, 4862.491639]], "wins": 3}, "agate": {"elapsed": [5118.047680000003, 4974.656981500011], "cpu": [10310.0, 9545.0], "ThreadTime": [277.695, 290.47], "first": [93.29999995231628, 98.94999998807907], "p95": [165.0999999642372, 139.75], "compositor": [9925.0, 9100.0], "median": [129.89999997615814, 106.29999995231628], "max": [170.0, 468.75], "settle": [644.4884560000028, 873.3400500000025], "pairs": [[5228.4470560000045, 4718.988958999995], [5007.648304000002, 4754.973512000011], [5002.919114999997, 5194.340451000011], [7558.823267999993, 5484.385712000003]], "wins": 3}, "app": {"elapsed": [4608.323109000001, 3594.2603350000027], "cpu": [9090.0, 6905.0], "ThreadTime": [234.195, 189.625], "first": [140.44999992847443, 125.50000005960464], "p95": [162.1500000357628, 129.75000005960464], "compositor": [8710.0, 6540.0], "median": [101.5, 64.09999996423721], "max": [290.55000001192093, 588.4499999284744], "settle": [574.7588190000024, 467.332462499995], "pairs": [[4519.05627500001, 3659.570828], [4630.003259000001, 3438.8020229999966], [4586.642959000001, 3630.154242000004], [6604.159958000004, 3558.366428000001]], "wins": 4}}},titles={"tool": "WaterfallScript", "console": "Mixer", "agate": "Agate", "app": "Installed app"}
+const $=id=>document.getElementById(id)
+let view='tool',phase='probe'
+function buttons(id,items,selected,on){
+ const nodes=[]
+ for(const [key,label] of Object.entries(items)){
+   const btn=document.createElement('button')
+   btn.textContent=label;btn.dataset.key=key;btn.setAttribute('aria-pressed',key===selected)
+   btn.onclick=()=>{for(const child of nodes)child.setAttribute('aria-pressed',btn===child);on(key)}
+   nodes.push(btn)
+ }
+ $(id).replaceChildren(...nodes)
+}
+function picture(id,path,label){
+ $(id).innerHTML=['base','next'].map((v,i)=>{
+  const file=path.replace('VERSION',v),title=i?'After':'Before'
+  return '<a class="'+(i?'next':'prev')+'" href="'+file+'">'+title+'<img loading="lazy" alt="'+label+' '+title+'" src="'+file+'"></a>'
+ }).join('')
+}
+function change(a,b){return (b>a?'+':'')+((b/a-1)*100).toFixed(1)+'%'}
+function row(title,values){
+ const [a,b]=values
+ return '<div class="metric"><div>'+title+'</div><div class="chart">'+values.map((v,i)=>'<div class="bar '+(i?'after':'')+'" style="width:'+100*v/Math.max(a,b)+'%"></div><span>'+v.toFixed(1)+'</span>').join('')+'</div><div class="value '+(b>a?'prev':'next')+'">'+change(a,b)+'</div></div>'
+}
+function timing(){
+ const key=$('mode').value,r=data[key][view]
+ $('headline').textContent=(key==='active'?'Discarded trial · ':'')+titles[view]+' · '+change(...r.elapsed)+' elapsed'
+ $('plot').innerHTML=Object.entries({elapsed:'Elapsed',cpu:'Chrome CPU',compositor:'GPU process CPU',ThreadTime:'Renderer thread',first:'First move gap',median:'Typical gap',p95:'p95 move gap',max:'Longest gap'}).map(([k,label])=>row(label,r[k])).join('')
+ $('win').textContent='Faster in '+r.wins+' of '+r.pairs.length+' pairs. All times in ms.'
+ $('times').innerHTML=r.pairs.map(([a,b],i)=>'<tr><td>'+(i+1)+'</td><td>'+a.toFixed(1)+'</td><td>'+b.toFixed(1)+'</td><td class="'+(b>a?'prev':'next')+'">'+change(a,b)+'</td></tr>').join('')
+ $('note').textContent=key==='frames'?'When the scene sample is unavailable, a tinted backing replaces native backdrop blur during movement.':'Trial only. Switching toolbar blur with shared glass active increased the longest pause in 14 of 16 comparisons. The final version keeps toolbar blur in this mode. These WebGPU gains do not apply to the final version.'
+}
+function display(){
+ const tag=phase==='probe'&&view==='app'?'deskstart':phase
+ $('caption').textContent=tag==='deskstart'?'At rest the CSS filter follows the selected theme.':tag==='probe'?'At move 18 the control labels stay visible over the tinted panel. The toolbar also pauses its blur.':'After release the selected glass returns. Compare the title and toolbar at the same final position.'
+ picture('images',tag+'-VERSION-'+view+'.png',titles[view]+' '+tag)
+}
+function select(){
+ timing()
+ $('movie').textContent=titles[view]+' · CSS fallback at 1×'
+ $('record').src=view+'.mp4'
+ const options={deskstart:'At rest',probe:'Mid-drag',deskrest:'Released'}
+ if(view==='app')delete options.probe
+ if(!options[phase])phase='deskstart'
+ buttons('stage',options,phase,key=>{phase=key;display()})
+ display()
+}
+$('mode').onchange=timing
+buttons('names',titles,view,key=>{view=key;select()})
+picture('phone','phone-VERSION-drag.png','Clock on phone during drag')
+select()
+</script>
+</html>

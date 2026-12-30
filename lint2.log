@@ -1,0 +1,15 @@
+Excerpt from the end of npm run lint
+Checked 4240 files in 6s. No fixes applied.
+Found 6734 warnings.
+Found 3249 infos.
+
+> waterfallsim@1.25.0 check:gpu
+> node build/global-layout.mjs --check && biome format src/gpu && npm run check:wgsl
+
+Checked 279 files in 201ms. No fixes applied.
+
+> waterfallsim@1.25.0 check:wgsl
+> prettier --check "src/gpu/**/*.wgsl"
+
+Checking formatting...
+All matched files use Prettier code style!

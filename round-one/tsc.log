@@ -1,0 +1,9 @@
+
+> waterfallsim@1.25.0 check
+> npm run check:sdk && tsc --noEmit --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo
+
+
+> waterfallsim@1.25.0 check:sdk
+> node build/sdk-check.mjs
+
+Checked 2555 files, 13340 public SDK imports, 0 violations

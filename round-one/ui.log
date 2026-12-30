@@ -1,0 +1,198 @@
+PASS activation
+Window drag, scroll and resize { reads: 0, left: 330, stable: true, transformed: true }
+PASS foreign capture loss during real mouse movement
+PASS detached resize grip cancels and can start again
+Event Viewer · the corner by pointer and keys, limits, saved and damaged sizes passed
+WaterfallScript · the corner by pointer and keys, limits, saved and damaged sizes passed
+window paint order [
+  'tied 001',   'first 100',
+  'fold 001',   'second 010',
+  'shared 001', 'hide 010',
+  'clear 111',  'frost 001',
+  'close 01',   'last 1'
+]
+PASS motion
+Window drag, scroll and resize { reads: 0, left: 330, stable: true, transformed: true }
+Agate covered by mixer false
+WindowFixture real Agate and Mixer drag, dock, raise, cover, close passed
+Chrome 154.0.8037.57 after
+initial [
+  35,
+  {
+    x: 115.1875,
+    y: 8,
+    width: 1120,
+    height: 884,
+    top: 8,
+    right: 1235.1875,
+    bottom: 892,
+    left: 115.1875
+  },
+  {
+    x: 180,
+    y: 140,
+    width: 375,
+    height: 414,
+    top: 140,
+    right: 555,
+    bottom: 554,
+    left: 180
+  },
+  {
+    obs: 9,
+    attempts: 351,
+    unobs: 39,
+    hits: 312,
+    visible: 0,
+    geom: 6,
+    box: 7
+  }
+]
+36 1 {
+  obs: 9,
+  attempts: 521,
+  unobs: 521,
+  hits: 521,
+  visible: 0,
+  geom: 2,
+  box: 21,
+  moves: 3.1000003814697266,
+  ms: 986.9000000953674,
+  x: 495,
+  y: 240
+} {
+  LayoutCount: 2,
+  RecalcStyleCount: 37,
+  LayoutDuration: 0,
+  RecalcStyleDuration: 5,
+  ThreadTime: 119,
+  TaskDuration: 470
+}
+36 5 {
+  obs: 9,
+  attempts: 521,
+  unobs: 521,
+  hits: 521,
+  visible: 0,
+  geom: 2,
+  box: 21,
+  moves: 3.100000262260437,
+  ms: 860.4000000953674,
+  x: 499,
+  y: 244
+} {
+  LayoutCount: 2,
+  RecalcStyleCount: 36,
+  LayoutDuration: 0,
+  RecalcStyleDuration: 5,
+  ThreadTime: 96,
+  TaskDuration: 308
+}
+36 1 {
+  obs: 9,
+  attempts: 521,
+  unobs: 521,
+  hits: 521,
+  visible: 0,
+  geom: 2,
+  box: 21,
+  moves: 2.6000003814697266,
+  ms: 781.6999999284744,
+  x: 495,
+  y: 240
+} {
+  LayoutCount: 2,
+  RecalcStyleCount: 36,
+  LayoutDuration: 0,
+  RecalcStyleDuration: 5,
+  ThreadTime: 98,
+  TaskDuration: 284
+}
+24 windows, 36 successive positions, panel reads: 18
+Resize 36 x 5 {
+  events: 36,
+  reads: 36,
+  panels: 36,
+  saved: '{"history":[1332,792]}',
+  rect: {
+    x: 100,
+    y: 100,
+    width: 1332,
+    height: 792,
+    top: 100,
+    right: 1432,
+    bottom: 892,
+    left: 100
+  }
+} layouts 27
+24 desktop windows {
+  registrations: 48,
+  attributes: 24,
+  covered: 23,
+  raised: true,
+  hidden: 22,
+  last: true,
+  remaining: 0
+}
+Window drag, scroll and resize { reads: 0, left: 330, stable: true, transformed: true }
+Narrow grip after resize {
+  x: 8,
+  y: 422,
+  width: 375,
+  height: 414,
+  top: 422,
+  right: 383,
+  bottom: 836,
+  left: 8
+}
+Viewport during drag, keyboard, fold and Home passed
+Meter visibility vs independently measured intersection {
+  observations: 332,
+  checked: 1666,
+  partial: 157,
+  error: 1.386154524496419e-8,
+  bad: 0
+}
+touchEnd 290 290 none [ 11, 25 ]
+touchCancel 370 370 none [ 11, 25 ]
+Home 450 102 none [ 11, 25 ]
+fold 182 182 none [ 0, 0 ]
+transform 262 262 matrix(1, 0, 0, 1, 0, 0) [ 39, 287 ]
+base open CPU 616.228
+base { n: 93, pictures: 0, distinct: 0, canvas: 93 }
+base drag [ 402, 243, '' ]
+base { n: 93, pictures: 0, distinct: 0, canvas: 93 }
+base mixed CPU 377.61599999999993 [ 499, 244, 375, 414 ]
+base rotary {
+  changes: [
+    -59.9,   -60, -55.4,
+    -50.9, -46.3, -41.7,
+    -37.2, -32.6,   -28,
+    -23.4, -18.9, -14.3
+  ],
+  same: true,
+  focused: true,
+  value: -14.3
+}
+next open CPU 535.957
+next { n: 93, pictures: 93, distinct: 5, canvas: 0 }
+next drag [ 402, 243, 'translate(402px, 243px)' ]
+next { n: 93, pictures: 74, distinct: 5, canvas: 19 }
+next mixed CPU 129.96300000000005 [ 499, 244, 375, 414 ]
+next rotary {
+  changes: [
+    -59.9,   -60, -55.4,
+    -50.9, -46.3, -41.7,
+    -37.2, -32.6,   -28,
+    -23.4, -18.9, -14.3
+  ],
+  same: true,
+  focused: true,
+  value: -14.3
+}
+initial different pixels 61750 of 1296000 max 121 mean max channel difference 0.1208 >16 1840 bounds (124, 98, 1226, 883)
+moving different pixels 61768 of 1296000 max 121 mean max channel difference 0.1215 >16 1860 bounds (124, 98, 1226, 883)
+released different pixels 61768 of 1296000 max 121 mean max channel difference 0.1215 >16 1860 bounds (124, 98, 1226, 883)
+bank different pixels 61726 of 1296000 max 121 mean max channel difference 0.1215 >16 1860 bounds (124, 98, 1226, 883)
+mixed different pixels 50110 of 1296000 max 121 mean max channel difference 0.0957 >16 1466 bounds (124, 98, 1226, 883)
+reset different pixels 61722 of 1296000 max 121 mean max channel difference 0.1215 >16 1860 bounds (124, 98, 1226, 883)

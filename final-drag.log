@@ -1,0 +1,3 @@
+Window drag, scroll and resize { reads: 0, left: 330, stable: true, transformed: true }
+Agate covered by mixer false
+WindowFixture real Agate and Mixer drag, dock, raise, cover, close passed
