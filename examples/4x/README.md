@@ -133,7 +133,7 @@ The model is designed for 4X play. Each climate class supplies a reference tempe
 
 Unedited worlds retain the original colony rules. On an edited solid planet, a favorable climate adds two residents per month before colony limits. The adjustment falls with temperatures outside 8–28 °C, water outside 20–85%, pressure outside 60–160 kPa or tilt over 60°. The largest penalty is three. Housing, debt, habitat requirements and migration still apply. The forecast uses the current conditions for growth, then updates temperature for the following month. Local fertility is a survey reading. The growth adjustment uses the global conditions.
 
-The edits are free scenario controls. **Worlds** and **Biosphere** clear local adjustments when they replace a climate class. Older campaigns load with natural conditions. Save an edited galaxy with the planet-enabled edition and reopen it there.
+The edits are free scenario controls. **Worlds**, **Biosphere** and **Habitat** in Empire Designer clear local adjustments when they replace a climate class. Older campaigns load with natural conditions. Save an edited galaxy with the planet-enabled edition and reopen it there.
 
 Try this WaterfallScript experiment on the first planet of the first system. The result includes the current and target temperatures, period in months, solar latitude, relative sunlight and monthly growth adjustment.
 

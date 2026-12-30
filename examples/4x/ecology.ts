@@ -18,6 +18,7 @@ interface Proposal {
 }
 
 function shape(p: Planet, f: Faction, plan: Proposal) {
+  if (p.climate !== plan.climate) delete p.surface
   p.climate = plan.climate
   if (plan.grades) p.resources = { ...plan.grades }
   else delete p.resources
@@ -134,6 +135,7 @@ export function panel(d: Desk, realm: () => number): () => unknown {
       <small>Native climate affects the whole realm. Terrain changes only on ${p.name}.</small>
 
       <h3>World climate · habitability</h3>
+      ${p.surface && p.climate !== plan.climate ? html`<small>Changing climate class resets the custom atmosphere and oceans.</small>` : nothing}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px">
         ${climates.map(climate => {
           const candidate = { ...world, climate }

@@ -77,7 +77,7 @@ export function planetApp(d: Desk): DesktopApp {
   return {
     id: 'planet',
     title: 'Planet Simulator',
-    icon: 'layers',
+    icon: 'scene',
     description: 'Explore the globe and surface atlas. Simulate oceans, climate, seasons and colony growth.',
     width: 984,
     view() {
