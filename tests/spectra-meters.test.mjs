@@ -240,6 +240,37 @@ test('history caps at 120 seconds while the counters and integrated readings con
     assert.equal(h.at(-1).time, 120.5)
   }
 })
+test('the live scope keeps one level frame while its loudness and three-second windows keep running', () => {
+  const session = new MeterSession('current')
+  const config = { ...options }
+  const ear = { min:0, max:1, power:24, sample:1, truePeak:1, ppm1:0, ppm2:0, rms:.1, vu:.01 }
+  const block = { frames:2400, powerK:48, rawPeak:1, rawTrue:1, ll:24, rr:24, lr:24,
+    ears:[ear, ear], scope:new Float32Array(2), voice:new Float32Array(400) }
+  session.push(block, config)
+  const held = session.current
+  // The worklet can reuse the block. Switching to VU needs the original VU
+  // readings for the whole window, even if RMS was on screen at that time.
+  ear.rms = .5
+  ear.vu = .1
+  for (let i = 1; i < 59; i++) session.push(block, config)
+  config.average = 'vu'
+  session.push(block, config)
+  assert.equal(session.history.length, 1)
+  assert.equal(session.loud.length, 60)
+  assert.equal(session.current.time, 3)
+  close(held.ears[0].rms, -20)
+  close(session.current.ears[0].span, 20)
+  close(session.current.overallShort, -20)
+  assert.equal(session.latest.dialogue, -Infinity)
+  config.dialogue = 'Mark'
+  for (let i = 0; i < 4; i++) session.push(block, config, true, true)
+  close(session.current.ears[0].span, 0)
+  close(session.latest.dialogue, session.latest.integrated)
+  session.clearLoudness()
+  session.push(block, config)
+  assert.equal(session.latest.dialogue, -Infinity)
+  assert.equal(session.loud.length, 1)
+})
 test('minified input-only worklet posts complete blocks and shuts down cleanly', () => {
   let Processor
   const messages = []
