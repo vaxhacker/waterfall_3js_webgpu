@@ -222,9 +222,14 @@ Keep the existing selector as a fallback for unregistered hosts and lists
 without a full set of pictures.
 
 ```ts
-const field = { key: 'filter', label: 'Filter', choices: ['Low pass', 'Band pass', 'High pass'] }
+const field = {
+	key: "filter",
+	label: "Filter",
+	choices: ["Low pass", "Band pass", "High pass"],
+};
 const draw = (value: number, change: (value: number) => void) =>
-  illustratedDial(field, value, change) ?? indexedSelect({ label: field.label }, field.choices, value, change)
+	illustratedDial(field, value, change) ??
+	indexedSelect({ label: field.label }, field.choices, value, change);
 ```
 
 The host imports `indexedSelect` from `@waterfallsim/sdk/controls`. The picture

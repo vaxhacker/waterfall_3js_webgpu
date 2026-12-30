@@ -337,6 +337,19 @@ export async function instrumentGateChecks(page) {
   await route(5).selectOption('Apollo')
   await audio(5).selectOption('6')
   await page.evaluate(() => window.waterfallMusic.desktop.open('agate'))
+  // An instrument opened from Apps has a separate inline strip from the Audio Mixer.
+  const agate = page.locator('instrument-view').filter({has:page.locator('rhythm-studio')})
+  const expanded = await agate.evaluate(async view => {
+    const before = !!view.chainOpen
+    view.chainOpen = true
+    await view.updateComplete
+    return before
+  })
+  const embedded = agate.locator('mix-strip#strip')
+  assert.equal(await embedded.evaluate(strip => strip.haptics),false)
+  assert.equal(await embedded.locator('haptic-send').count(),0)
+  assert.equal(await embedded.locator('pad-dial.TapeA, pad-dial.TapeB').count(),2)
+  await agate.evaluate((view, value) => { view.chainOpen = value },expanded)
   const gate = page.locator('#desktop-agate').getByLabel('Receive channel',{exact:true})
   assert.equal(await gate.count(),0)
   assert.equal(await page.evaluate(() => window.waterfallMusic.project.channel('Rings')),4)
