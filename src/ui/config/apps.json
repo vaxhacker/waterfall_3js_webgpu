@@ -1593,5 +1593,16 @@
     ],
     "use": "Use a small fluid simulation to move several related controls.",
     "lore": "Four little eddies chase the same fork."
+  },
+  "compassrose": {
+    "words": "waterfall modulator rotate geometric path send coordinates dials",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "modulator",
+      "compassrose"
+    ],
+    "use": "Rotate a geometric path and send its X and Y coordinates to two dials.",
+    "lore": "A compass needle draws figures on the chart."
   }
 }

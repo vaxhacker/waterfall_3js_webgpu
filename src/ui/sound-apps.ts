@@ -137,6 +137,11 @@ export const soundApps = [
     active: s => s.constellation?.eddyfield?.on ? 'Eddy Spaghetti' : '',
   }),
   defineApp({
+    id: 'compassrose', group: 'Sound', element: 'compassrose-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.compassrose?.on ? 'Compass Rose Royale' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
