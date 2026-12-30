@@ -1,4 +1,4 @@
-import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
+import { readTake, recording, stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const lanes = ['Shelf', 'Shoal', 'Floor', 'Wash']
@@ -35,13 +35,52 @@ const sources = [
 
 // Source numbers 1–16 retain their rack assignments. The nine
 // internal voices are built on first use and read without modifying the pads.
-const voices = new Map<number, Source>()
-function instrument(index: number): Source {
+// Drums are fixed two-second sounds. Tuned voices are written to last sixteen steps
+// at the song's tempo and concert pitch, so fitting them to the grid never bends them.
+const drums = 3
+const voices = new Map<number, { source: Source; tempo: number; root: number }>()
+function instrument(index: number, tempo: number, root: number): Source {
+  const tuned = index >= drums
   const cached = voices.get(index)
-  if (cached) return cached
+  if (cached && (!tuned || (cached.tempo === tempo && cached.root === root))) return cached.source
   const pad = [4, 5, 6, 1, 9, 12, 2, 3, 16][index]!
-  const source = stripFromTake(pad, 'voice-' + index, index < 3 ? (index === 2 ? 16 : 8) : 1)
-  voices.set(index, source)
+  if (!tuned) {
+    const source = stripFromTake(pad, 'voice-' + index, index === 2 ? 16 : 8)
+    voices.set(index, { source, tempo, root })
+    return source
+  }
+  // Keep the recorded attack in real time. The tuned tail and its envelope
+  // follow concert pitch and the sixteen-step grid independently.
+  const take = recording(pad)
+  const seconds = 240 / tempo
+  const left = new Float32Array(Math.round(24000 * seconds))
+  const right = new Float32Array(left.length)
+  const fundamental = [220, 110, 660, 55, 165, 330][index - drums]! * (root / 440)
+  const tau = 2 * Math.PI
+  for (let i = 0; i < left.length; i++) {
+    const t = (i * seconds) / left.length
+    const span = (i * 2) / left.length
+    const phase = tau * fundamental * t
+    const attack = readTake(take, t * take.rate) * Math.exp(-t * (index < 6 ? 12 : 5))
+    let sample: number
+    let side: number
+    if (index < 6) {
+      const fm = Math.sin(phase * (index === 4 ? 1.413 : 2.01)) * Math.exp(-span * 3)
+      const ring = Math.sin(phase + 2.5 * fm) + 0.32 * Math.sin(phase * 3.03)
+      sample = 0.56 * ring * Math.exp(-span * (index === 3 ? 4 : 1.45))
+      side = 0.09 * Math.sin(phase * 1.004) * Math.exp(-span * 2)
+    } else {
+      const shimmer = Math.sin(phase + 0.51 * Math.sin(span * 5)) + 0.27 * Math.sin(phase * 2.001)
+      sample = index === 8 ? 0.27 * shimmer : 0.52 * shimmer + 0.15 * Math.sin(phase * 1.5)
+      side = 0.09 * Math.sin(phase * 1.007 + Math.sin(span * 4))
+    }
+    const edge = Math.min(1, span * (index < 6 ? 650 : 4), (2 - span) * 8)
+    const center = sample * edge + 0.58 * attack
+    left[i] = center + side * edge
+    right[i] = center - side * edge
+  }
+  const source = { id: 'voice-' + index, left, right, rate: left.length / seconds }
+  voices.set(index, { source, tempo, root })
   return source
 }
 
@@ -185,7 +224,7 @@ function amplitude(shape: number, x: number) {
 }
 
 // Source position comes from the absolute pulse. A closed gate never pauses the tape.
-function laneAudio(f: AudioFrame, p: Patch, lane: number, source: Source) {
+function laneAudio(f: AudioFrame, p: Patch, lane: number, source: Source, tuned: boolean) {
   const size = Math.min(source.left.length, source.right.length)
   if (!size || !(source.rate > 0)) return
   const frames = (f.rate * 15) / f.tempo
@@ -224,8 +263,10 @@ function laneAudio(f: AudioFrame, p: Patch, lane: number, source: Source) {
     const begin = Math.round(step * frames)
     const off = Math.round((step + p.hold! / 100) * frames)
     const end = Math.min(max, Math.round((step + 1) * frames), off + Math.round(release))
-    const origin = (read(p, 'trim') ? col : step) * stride
     const slope = slice ? source.rate / f.rate : stride / frames
+    // A step begins on a whole frame. Tuned voices carry the remainder to stay in phase.
+    const drift = tuned ? (begin - step * frames) * slope : 0
+    const origin = Math.max(0, (read(p, 'trim') ? col : step) * stride + drift)
     const gain = 0.31
     for (let channel = 0; channel < 2; channel++) {
       const sourceData = channel ? source.right : source.left
@@ -278,13 +319,14 @@ function render(p: Patch, f: AudioFrame) {
   f.right.fill(0)
   for (let i = 0; i < 3; i++) {
     const slot = read(p, 'source' + i)
+    const voice = slot - padCount - 1
     const source =
-      slot > padCount
-        ? instrument(slot - padCount - 1)
+      voice >= 0
+        ? instrument(voice, f.tempo, f.root)
         : f.sources.some(s => /^pad-\d+$/.test(s.id))
           ? f.sources.find(s => s.id === 'pad-' + slot)
           : f.sources[slot - 1]
-    if (source) laneAudio(f, p, i, source)
+    if (source) laneAudio(f, p, i, source, voice >= drums)
   }
   // Link the gain detector so the stereo image survives asymmetric peaks.
   const amount = p.punch! / 100

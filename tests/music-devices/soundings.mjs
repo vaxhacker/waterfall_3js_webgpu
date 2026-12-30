@@ -474,6 +474,63 @@ for (const action of ["release", "program", "reset", "edit", "remove"]) {
 	assert.equal(target.pressed, "false");
 }
 
+// Tuned voices keep their pitch at every tempo, follow concert pitch and cross steps in phase.
+const lone = (slot, more) => ({
+	...clean,
+	source0: slot,
+	far1: 255,
+	near4: 0,
+	far4: 0,
+	...more,
+});
+const strength = (x, hz, rate) => {
+	let re = 0;
+	let im = 0;
+	for (let i = 0; i < x.length; i++) {
+		const angle = (2 * Math.PI * i) / x.length;
+		const v = x[i] * (0.5 - 0.5 * Math.cos(angle));
+		re += v * Math.cos((2 * Math.PI * hz * i) / rate);
+		im += v * Math.sin((2 * Math.PI * hz * i) / rate);
+	}
+	return re * re + im * im;
+};
+const voiced = [220, 110, 660, 55, 165, 330];
+for (const [voice, hz] of voiced.entries())
+	for (const [tempo, tuning] of [
+		[60, 440],
+		[90, 440],
+		[120, 440],
+		[137, 432],
+		[174, 446],
+	]) {
+		const sound = run(lone(20 + voice), [], 16, tempo, 8000, tuning);
+		const heard = [];
+		for (let c = -60; c <= 60; c += 2)
+			heard.push([
+				strength(sound, ((hz * tuning) / 440) * 2 ** (c / 1200), 8000),
+				c,
+			]);
+		const [, cents] = heard.toSorted((a, b) => b[0] - a[0])[0];
+		assert(Math.abs(cents) <= 4, [voice, tempo, tuning, cents].join(" "));
+	}
+// The bend across each hard gate stays as small as the bend of the wave around it.
+for (const clocking of [0, 1])
+	for (const tempo of [60, 90, 137, 174]) {
+		const x = run(lone(24, { clocking }), [], 16, tempo, 48000);
+		const bend = (i) => Math.abs(x[i + 1] - 2 * x[i] + x[i - 1]);
+		for (let step = 1; step < 16; step++) {
+			const at = Math.round((step * 48000 * 15) / tempo);
+			let around = 0;
+			for (let i = at - 480; i < at + 480; i++)
+				if (Math.abs(i - at) > 3) around = Math.max(around, bend(i));
+			for (let i = at - 2; i < at + 2; i++)
+				assert(bend(i) < around * 1.5, [clocking, tempo, step].join(" "));
+		}
+	}
+// The drums still stretch with the grid and ignore concert pitch.
+const kit = { source0: 17, source1: 18, source2: 19 };
+assert.deepEqual(run(kit, [], 16, 90, 8000, 432), run(kit, [], 16, 90));
+
 assert.deepEqual(pool, before);
 console.log(
 	JSON.stringify({
