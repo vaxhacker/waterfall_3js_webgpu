@@ -2,16 +2,17 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
-## 1.26.0 · Twist a sphere, route video and try ten SDK examples
+## 1.26.0 · Twist a sphere, route video and try eleven SDK examples
 
 - Open Apps → Spheres → Shape and choose Torus, Möbius or Spikes. Raise Morph amount to watch the shape change. Turn on Loop to keep it moving after you close the window.
 - Video Router puts the effects beside the preview or below it on a phone. Set Recording source to Original to save clean video while you watch the effects. Same as screen follows your live changes.
 - SCRUBZ has a walnut cabinet, a brushed dial plate and amber keys. All four knobs fit on a phone.
 - At Upper Whitewater Falls the stream clears the rock at the first drop. In Soft Landing the reflection follows the falling metal into the copper pool.
+- In Apps → Treez, turn a pine to inspect its branches before planting. Plants tint changes the needles and leaves the bark and snow alone.
 - Gallery cards wait for the deer to appear. Search results distinguish visible subjects from controls that have no effect in the scene.
 - Eight Ways to Say No keeps the stone in frame through each dissolve. In Rinse Until Blue the macaws fly past on the beat. Count Until It Lands gives the sixth echo more time to answer.
-- Open /examples/ on the website to try ten standalone apps. Plot a curve in CalculatorSimulator, sequence a pattern in WaterfallMusic or plan a route in MapSimulator.
-- The examples use the public SDK and expose commands through WebMCP and WaterfallScript. WaterfallMusic can send armed tracks to a MIDI output you choose.
+- Open /examples/ on the website to try eleven standalone apps. Shape light with music in Phosphor, plot a curve in CalculatorSimulator or plan a route in MapSimulator.
+- The examples use the public SDK and expose commands through WebMCP and WaterfallScript. WaterfallMusic can send armed tracks to a MIDI output you choose. Stopping or disarming a track releases its held notes.
 
 ## 1.25.0 · Scrub the tape, switch scenes and keep your mix
 
