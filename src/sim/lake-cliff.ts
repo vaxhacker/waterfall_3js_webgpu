@@ -1,15 +1,15 @@
-import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
 /**
  * The sandstone shore of the Lake cliff formation: its settings, its shape and
  * the numbers its shader reads.
  */
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
-import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/coastal-water'
 import { rockNoise, rockOut, type RockProfile } from '@waterfallsim/studio/scene/rock-profile'
 import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from '@waterfallsim/studio/scene/river-line'
 import { slideFront, slides, slideTop } from '@waterfallsim/studio/scene/rock-slide'
 import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+export { coastalWater, hasLakeCliff, lakeLand, oceanAmplitude } from '@waterfallsim/studio/scene/coastal-water'
 
 /** The sandstone shore of the Lake cliff formation. No other formation reads
  * these, so they can hold a finished cliff instead of zeros. */
@@ -21,7 +21,7 @@ export const lakeCliff = defineDials({
   cliffCap: [0.8, 'Cap overhang', 0, 1.5, 0.01, 'm',
     'Let the hard gray beds at the top reach out over the softer stone below them.'],
   cliffLedges: [50, 'Ledges', 0, 100, 1, '%',
-    'Wear the soft beds back so that the hard ones stand out as ledges. Zero leaves the face smooth.'],
+    'Wear the soft beds back so that the hard ones stand out as ledges. Lower this for smoother layers.'],
   cliffSeeps: [60, 'Mineral stripes', 0, 100, 1, '%',
     'Stain the cliff with iron, manganese and algae where water seeps out between the beds.'],
   cliffCaves: [50, 'Shore caves', 0, 100, 1, '%',
@@ -32,21 +32,15 @@ export const lakeCliff = defineDials({
     'Set how far the sandy shelf reaches out from the cliff before the lake turns deep and blue.'],
 })
 
-/** Changing one of these builds the cliff again. The stripes are only paint,
- * and the trees stand on it. */
-export const lakeCliffTerrain = [
+const shoreTerrain = [
   'cliffBelly', 'cliffShore', 'cliffCap', 'cliffLedges', 'cliffCaves', 'cliffShallows',
 ] as const satisfies readonly (keyof typeof lakeCliff.defaults)[]
 export const cliffSettings = settingGroup({
   lock: 'Landscape',
   dials: lakeCliff,
-  ground: lakeCliffTerrain,
+  ground: shoreTerrain,
   words: 'sandstone lake shore headland',
 })
-
-export const hasLakeCliff = (s: Pick<Settings, 'region'>) => s.region === 'Lake cliff'
-/** False where a city or a machine has taken the land away. */
-export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
 
 // Append these as their own group. Saved links already address the groups
 // that follow the original cliff controls by position.
@@ -63,9 +57,24 @@ export const coastSettings = settingGroup({
   words: 'lake cliff beach ocean sea coast tide surf waves wet sand breakers',
 })
 
-/** A hard floor has its own water thickness, including dry cells. */
-export const coastalWater = (s: Settings) => !s.hardFloor && lakeLand(s) && sceneBase(s) === 'landscape'
-export const oceanAmplitude = (s: Settings) => s.oceanSwell && coastalWater(s) ? s.oceanSwell : 0
+export const cliffSurface = defineDials({
+  cliffFracture: [46, 'Cliff fractures', 0, 100, 1, '%',
+    'Split the sandstone into blocks. Raise this to deepen the cracks between them.'],
+  cliffGrain: [65, 'Rock grain', 0, 100, 1, '%',
+    'Bring out the fine texture of photographed rock on the cliff face.'],
+  cliffLichen: [25, 'Cliff lichen', 0, 100, 1, '%',
+    'Spread patches of lichen across the stone. Set this to zero to remove them.'],
+})
+const surfaceTerrain = ['cliffFracture'] as const satisfies readonly (keyof typeof cliffSurface.defaults)[]
+export const cliffSurfaceSettings = settingGroup({
+  lock: 'Landscape',
+  dials: cliffSurface,
+  ground: surfaceTerrain,
+  words: 'lake cliff sandstone rock texture surface weathering',
+})
+
+/** The mesh and its ice ledges depend on these. Grain, stripes and lichen can change live. */
+export const lakeCliffTerrain = [...shoreTerrain, ...surfaceTerrain] as const
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -256,6 +265,28 @@ export function cliffForm(s: Settings) {
    * along the shore, so thin beds run out into thick ones. lakeBed in
    * lake-cliff.wgsl colors the stone by the same rule. */
   const closed = (bed: number, along: number) => smooth(0.36, 0.5, rockNoise(0.13 * along, 6000.5 + 3.7 * bed, seed))
+  const fracture = s.cliffFracture / 100, lean = 0.48 * (chance(0, 63) - 0.5)
+  const rake = (chance(1, 63) < 0.5 ? -1 : 1) * (0.23 + 0.35 * chance(2, 63))
+  /** Upright joints run through several beds. A second set cuts across them
+   * on a slant. Each block has its own face, bevelled back to the shared
+   * joints and chipped more deeply where the two cuts meet. */
+  function fractured(along: number, y: number, beds: number) {
+    const mass = noise(0.46 * along, 64, 0.57 * y), chips = noise(2.7 * along, 65, 3.6 * y)
+    const x = 0.68 * along + lean * y + 0.65 * mass + 0.08 * chips
+    const i = Math.floor(x), u = x - i
+    // A slant ends at an upright split and resumes at a different height.
+    const z = 0.86 * y + rake * along + 0.62 * noise(0.55 * along, 66, 0.8 * y) - 0.09 * chips + chance(i, 67)
+    const j = Math.floor(z), v = z - j
+    const side = Math.min(u, 1 - u), end = Math.min(v, 1 - v)
+    const bevel = clamp(Math.min(5 * side, 6 * end, 3.3 * (side + end) - 0.35), 0, 1)
+    const hard = rockNoise(i, j + 6800, seed)
+    const slab = 0.39 * (hard - 0.38) + 0.16 * (u - v) * (2 * hard - 1)
+    const split = 0.03 + 0.22 * smooth(0.24, 0.78, 1 - mass) + 0.1 * (chips - 0.5)
+    // Soft layers crumble at a joint. Harder ones can carry a shelf across
+    // most of a block, even where its neighbours have lost that bed.
+    const shelf = smooth(0.21, 0.85, hard + 0.55 * (chips - 0.5))
+    return 0.24 * (mass - 0.45) + mix(-split, slab + beds * shelf, bevel)
+  }
   /** What thick and thin beds, hard and soft ones, add to a plain face. */
   function courses(along: number, y: number) {
     const k = y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed), at = Math.floor(k), step = smooth(0.72, 1, k - at)
@@ -304,7 +335,16 @@ export function cliffForm(s: Settings) {
   function face(along: number, y: number) {
     const clear = notch(along), open = free(along)
     let d = rockOut(open < 1 ? front : plain, outletX + along, y) - brinkZ
-    if (open > 0) d = open < 1 ? mix(d, rockOut(plain, outletX + along, y) - brinkZ + courses(along, y), open) : d + courses(along, y)
+    const beds = open > 0 ? courses(along, y) : 0
+    if (open > 0) d = open < 1 ? mix(d, rockOut(plain, outletX + along, y) - brinkZ + beds, open) : d + beds
+    // Leave the cave roofs and the cap supporting the trees intact. Far
+    // down the shore the mesh gets too coarse to resolve individual blocks.
+    let cuts = 0
+    if (fracture && open > 0 && y > 1.7 && y < capFoot && Math.abs(along) < 24) {
+      const exposed = smooth(1.7, 2.25, y) * smooth(capFoot, 5.25, y) * smooth(24, 14, Math.abs(along))
+      cuts = fracture * exposed * (fractured(along, y, beds) - beds)
+    }
+    d += open * cuts
     if (y > capFoot - 0.25 && clear < 1) {
       // Beside the stream the cap stands higher than the lip, and breaks
       // along upright joints into blocks.
@@ -341,7 +381,12 @@ export function cliffForm(s: Settings) {
     }
     if (slide) {
       const away = smooth(beside, beside + 6.5, Math.abs(along))
-      if (away < 1) d = mix(slideFace(along, y), d, mix(away, 1, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear)))
+      if (away < 1) {
+        // The shoulder shares the wall's joints until the slide takes over.
+        // Let them die out just outside the water-bearing mesh.
+        const shoulder = smooth(slide.half + 0.1, slide.half + 1.15, Math.abs(along))
+        d = mix(slideFace(along, y) + shoulder * cuts, d, mix(away, 1, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear)))
+      }
     } else if (open < 1 && y < 6.2) {
       // Falling water needs air in front of the rock. Its splash hollows
       // the slope out behind it, as at Miners Falls.

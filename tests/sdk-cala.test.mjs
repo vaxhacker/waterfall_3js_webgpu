@@ -705,29 +705,150 @@ test('Project and folio files round trip at their declared capacity', async () =
   await assert.rejects(kit.readCollection(new Blob([' '.repeat(262145)])))
 })
 
-test('Every possible connection pattern pairs all 40 ports, with a 68-bend maximum', () => {
-  const { channels, trace, opening, layouts, mouths } = kit
-  const turns = [...opening.turns]
-  const length = 2 ** turns.length
-  let maximum = 0,
-    starts = 0
-  for (let board = 0; board < length; board++) {
-    for (let i = 0; i < turns.length; i++) turns[i] = (board >> i) & 1
-    const used = new Set()
-    for (const forward of channels(turns)) {
+// Build the plumbing independently of the SDK. The doubled lattice has a node at
+// every edge midpoint. Adjacent tiles share a node, so following the other link
+// never needs the app's direction, repeat, crossing or inlet arithmetic.
+const stride = 25
+const directions = [-stride, 1, stride, -1]
+const rimNodes = [
+  ...Array.from({ length: 12 }, (_, i) => 1 + 2 * i),
+  ...Array.from({ length: 8 }, (_, i) => (1 + 2 * i) * stride + 24),
+  ...Array.from({ length: 12 }, (_, i) => 16 * stride + 23 - 2 * i),
+  ...Array.from({ length: 8 }, (_, i) => (15 - 2 * i) * stride),
+]
+const tileMap = []
+for (const top of [0, 4])
+  for (const left of [0, 4, 8])
+    for (let key = 0; key < 16; key++) {
+      const x = left + (key % 4)
+      const y = top + Math.floor(key / 4)
+      tileMap.push({ x, y, key, centre: (2 * y + 1) * stride + 2 * x + 1 })
+    }
+
+function pipeGraph() {
+  const first = new Int16Array(17 * stride)
+  const second = new Int16Array(17 * stride)
+  function link(a, b) {
+    if (first[a] === -1) first[a] = b
+    else second[a] = b
+    if (first[b] === -1) first[b] = a
+    else second[b] = a
+  }
+  return {
+    build(turns) {
+      first.fill(-1)
+      second.fill(-1)
+      for (const { key, centre } of tileMap) {
+        // Upright ribbons run around the northwest and southeast corners.
+        const west = centre - 1, east = centre + 1
+        const north = centre - stride, south = centre + stride
+        if (turns[key] === 0 || turns[key] === 2) {
+          link(north, west)
+          link(south, east)
+        } else {
+          link(north, east)
+          link(south, west)
+        }
+      }
+    },
+    check(route, inlet, board) {
+      let previous = -1, node = rimNodes[inlet], count = 0
+      const fail = reason => assert.fail(`Board ${board}, inlet ${inlet}, bend ${count + 1}: ${reason}`)
+      if (route.inlet !== inlet) fail('wrong inlet')
+      for (;;) {
+        const next = first[node] === previous ? second[node] : first[node]
+        if (next === -1) break
+        const bend = route.bends[count]
+        if (!bend) fail('route ended inside the wall')
+        // Two adjacent edge midpoints determine exactly one tile, and their
+        // even coordinates give the corner around which the water must turn.
+        const ax = node % stride, ay = Math.floor(node / stride)
+        const bx = next % stride, by = Math.floor(next / stride)
+        const x = Math.floor((ax + bx) / 4), y = Math.floor((ay + by) / 4)
+        const centre = (2 * y + 1) * stride + 2 * x + 1
+        const entry = directions.indexOf(node - centre)
+        const leave = directions.indexOf(next - centre)
+        if (bend.x !== x || bend.y !== y || bend.edge !== entry || bend.leave !== leave)
+          fail(`expected (${x},${y}) ${entry}→${leave}, saw (${bend.x},${bend.y}) ${bend.edge}→${bend.leave}`)
+        const cx = ax % 2 ? bx : ax
+        const cy = ay % 2 ? by : ay
+        if (bend.centre[0] !== cx / 2 || bend.centre[1] !== cy / 2) fail('wrong arc centre')
+        if (bend.sign !== (ax - cx) * (by - cy) - (ay - cy) * (bx - cx)) fail('wrong sweep direction')
+        count++
+        previous = node
+        node = next
+      }
+      if (count !== route.bends.length) fail('extra bend after the outlet')
+      if (rimNodes[route.outlet] !== node) fail('wrong outlet')
+    },
+  }
+}
+
+test('The pipe audit detects a wrong turn even if the outlet and length agree', () => {
+  const graph = pipeGraph()
+  const { turns, inlet } = kit.opening
+  const route = kit.trace(turns, inlet)
+  graph.build(turns)
+  graph.check(route, inlet, 'opening')
+  const bends = route.bends.map((b, i) => (i === 1 ? { ...b, leave: (b.leave + 2) % 4 } : b))
+  assert.throws(() => graph.check({ ...route, bends }, inlet, 'opening'), /opening, inlet 15, bend 2/)
+})
+
+test('Every possible connection pattern pairs all 40 ports, with a 68-bend maximum', t => {
+  const { trace, opening, layouts, mouths } = kit
+  assert.equal(mouths, rimNodes.length)
+  const graph = pipeGraph()
+  let maximum = 0, starts = 0, bends = 0
+  const visited = new Uint8Array(mouths)
+  for (let board = 0; board < 65536; board++) {
+    const turns = Array.from({ length: 16 }, (_, i) => (board >> i) & 1)
+    graph.build(turns)
+    visited.fill(0)
+    for (const forward of kit.channels(turns)) {
       const reverse = trace(turns, forward.outlet)
+      graph.check(forward, forward.inlet, board)
+      graph.check(reverse, forward.outlet, board)
       assert.equal(reverse.outlet, forward.inlet)
       assert.equal(reverse.bends.length, forward.bends.length)
-      used.add(forward.inlet)
-      used.add(forward.outlet)
+      visited[forward.inlet]++
+      visited[forward.outlet]++
       maximum = Math.max(maximum, forward.bends.length)
+      bends += forward.bends.length + reverse.bends.length
       starts += 2
     }
-    assert.equal(used.size, mouths)
+    for (const visits of visited) assert.equal(visits, 1)
   }
   assert.equal(starts, 2621440)
   assert.equal(maximum, 68)
   assert.equal(trace(layouts.find(p => p.name === 'Maze').turns, opening.inlet).bends.length, maximum)
+  t.diagnostic(`${starts} directed routes, ${bends} bends checked against the edge graph`)
+})
+
+test('Every quarter turn changes one bench tile and exactly six wall positions', t => {
+  // Validate the wall lookup separately so a wrong repeat cannot agree with
+  // itself. This mapping is independent of the design and of the turn.
+  for (const { x, y, key } of tileMap) assert.equal(sourceCell(x, y), key)
+  for (let key = 0; key < 16; key++) {
+    const expected = tileMap.filter(p => p.key === key).map(p => 'ABCDEFGHIJKL'[p.x] + (p.y + 1))
+    assert.equal(expected.length, 6)
+    assert.deepEqual(placements(key), expected)
+  }
+  let edits = 0
+  for (let board = 0; board < 65536; board++) {
+    // Mix both decorative orientations of each pipe throughout the sweep.
+    const turns = Array.from({ length: 16 }, (_, i) => ((board >> i) & 1) + 2 * ((board >> ((i + 1) % 16)) & 1))
+    const before = update(kit.opening, { turns })
+    for (let key = 0; key < 16; key++) {
+      const after = turn(before, key)
+      for (let i = 0; i < 16; i++) {
+        const expected = i === key ? (turns[i] + 1) % 4 : turns[i]
+        if (before.turns[i] !== turns[i] || after.turns[i] !== expected)
+          assert.fail(`Board ${board}, turn ${address(key)}, unexpected rotation at ${address(i)}`)
+      }
+      edits++
+    }
+  }
+  t.diagnostic(`${edits} edits checked across all connection patterns`)
 })
 
 test('Shared catalogs, ranges, defaults and starter material cannot be changed by another host', () => {

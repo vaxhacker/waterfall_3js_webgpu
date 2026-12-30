@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export * as falling from './src/encyclopedia/models/falling'
       export * as channel from './src/encyclopedia/models/channel'
+      export { miniature } from './src/encyclopedia/models/miniature'
       export * as waterfall from './src/encyclopedia/models/waterfall'
       export { exampleFor } from './src/encyclopedia/waterfall-example'
       export * as pools from './src/encyclopedia/models/pool'
@@ -29,7 +30,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { waterfall, exampleFor, sunlight, falling, channel, pools, bow, columns, power, retreat, year, entryOf, falls, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
+const { miniature, waterfall, exampleFor, sunlight, falling, channel, pools, bow, columns, power, retreat, year, entryOf, falls, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 /** Within a share of the expected value, 1% unless a source is rougher. */
@@ -234,6 +235,51 @@ test('waterfall calculator solves forward and inverse surveys with the same shee
       near(a.start.uy * p.t + 9.81 * p.t ** 2 / 2, p.drop, 1e-12)
     }
   }
+})
+
+test('the tabletop fall matches river Froude number, relative reach and shelf clearance at every scale', () => {
+  const { river, model } = miniature(25, 5)
+  assert.equal(river.flow, 25)
+  assert.equal(model.flow, 0.008)
+  assert.equal(model.height, 0.4)
+  assert.equal(model.shelf, 0.24)
+  assert.equal(model.speed, 1)
+  near(model.time, 0.286, 0.002)
+  near(model.landing, 0.286, 0.002)
+  assert.match(deep('model-scale'), /8 liters each second/)
+  for (let n = 10; n <= 50; n++) {
+    for (const speed of [2, 4.2, 4.3, 5, 7.5]) {
+      const { river: full, model: bench } = miniature(n, speed)
+      near(bench.waveRatio, full.waveRatio, 1e-12)
+      near(bench.landing * n, full.landing, 1e-12)
+      near(bench.time * Math.sqrt(n), full.time, 1e-12)
+      near(bench.flow * n ** 2.5, full.flow, 1e-12)
+      assert.equal(bench.landing > bench.shelf, speed > 4.2)
+    }
+  }
+})
+
+test('three Modeling worksheets reproduce the quantities in their articles', () => {
+  const example = id => exampleFor(entryOf(id)).survey
+  const slope = example('launch-angle')
+  const flat = waterfall.calculate({ ...slope, angle: 0 })
+  const tilted = waterfall.calculate(slope)
+  assert.equal(slope.method, 'landing')
+  assert.equal(tilted.start.speed.toFixed(2), '3.51')
+  assert.equal(flat.start.speed.toFixed(2), '3.20')
+  near(flat.end.x, tilted.end.x, 1e-12)
+  const halfway = ({ start, end }) => start.uy * end.t / 2 + falling.gravity * end.t ** 2 / 8
+  near(halfway(tilted) - halfway(flat), 0.335, 0.001)
+  assert.match(deep('launch-angle'), /3\.51 m\/s/)
+  const air = waterfall.calculate(example('air-fraction'))
+  assert.equal(air.envelope.toFixed(3), '0.221')
+  assert.equal(air.end.speed.toFixed(2), '11.61')
+  assert.match(deep('air-fraction'), /0\.221 m/)
+  const lab = waterfall.calculate(example('checking-models'))
+  near(lab.start.reynolds, 96000, 1e-12)
+  assert.equal(lab.end.x.toFixed(2), '1.02')
+  assert.equal(waterfall.calculate({ ...example('checking-models'), angle: 15 }).end.x.toFixed(2), '0.86')
+  assert.match(deep('checking-models'), /96,000/)
 })
 
 test('the five rectangular jet runs in Carrillo et al. (2021), table 1, reproduce the release scales', () => {

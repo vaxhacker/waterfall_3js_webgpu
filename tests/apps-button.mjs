@@ -29,10 +29,128 @@ async function checkUnlock(fixture, page) {
   await page.emulateMedia({ reducedMotion: null })
 }
 
+// A host can provide its own waterfall pictures. They share the same
+// circular frame, including while a broken URL falls back to the SVG.
+async function checkOrbArtwork(fixture) {
+  const mark = fixture.locator('instrument-menu waterfall-orb')
+  const image = color => 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${color}"/></svg>`)
+  const glass = image('teal'), tile = image('gold')
+  const original = await fixture.evaluate(el => el.lab.settings.theme)
+  const artwork = value => fixture.evaluate((el, value) => {
+    el.desktop.artwork = value
+    return el.updateComplete
+  }, value)
+  try {
+    await artwork({ glass, tile })
+    for (const [theme, src] of [['Lagoon', glass], ['Windows 8', tile], ['DOS ASCII', tile], ['CDE', tile]]) {
+      await fixture.evaluate((el, theme) => el.setTheme(theme), theme)
+      const picture = mark.locator('img')
+      await picture.evaluate(img => img.decode())
+      assert.equal(await picture.getAttribute('src'), src)
+      assert.equal(await picture.evaluate(img => getComputedStyle(img).borderRadius), '50%')
+    }
+    await artwork({ glass })
+    assert.equal(await mark.locator('img').getAttribute('src'), glass)
+    await artwork({ glass: 'data:image/png;base64,AAAA' })
+    await mark.locator('svg clipPath circle').waitFor({ state: 'attached' })
+    assert.equal(await mark.evaluate(el => getComputedStyle(el).borderRadius), '50%')
+  } finally {
+    await artwork(undefined)
+    await fixture.evaluate((el, theme) => el.setTheme(theme), original)
+  }
+}
+
+// Standalone SDK desktops supply their own app catalog. Every button in
+// the results should launch an app, even after filtering down to one.
+async function checkHostCatalog(page) {
+  await page.evaluate(() => {
+    const menu = document.createElement('instrument-menu')
+    menu.id = 'host-catalog'
+    menu.available = new Set()
+    menu.extensions = [
+      { id: 'terrain', title: 'Landform', description: 'Edit elevation', icon: 'layers' },
+      { id: 'atlas', title: 'Atlas', description: 'See the map', icon: 'gallery' },
+    ]
+    menu.addEventListener('open-extension', e => { menu.dataset.opened = e.detail })
+    document.body.append(menu)
+    return menu.updateComplete
+  })
+  const host = page.locator('#host-catalog')
+  try {
+    await host.getByRole('button', { name: 'Apps', exact: true }).press('ArrowDown')
+    const dialog = host.getByRole('dialog', { name: 'Apps' })
+    const search = dialog.getByLabel('Find an app')
+    await search.fill('elevation')
+    await dialog.getByRole('button', { name: /Landform/ }).waitFor()
+    assert.equal(await dialog.getByRole('button').count(), 1)
+    await search.press('Enter')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(await host.getAttribute('data-opened'), 'terrain')
+  } finally {
+    await host.evaluate(el => el.remove())
+  }
+}
+
+// Use the live theme registry so new window finishes also keep a round launcher.
+async function checkOrbThemes(fixture, page) {
+  const initial = page.viewportSize()
+  let samples = 0
+  for (const [width, height, diameter] of [[1440, 900, 56], [390, 844, 44], [844, 390, 44], [320, 568, 36]]) {
+    await page.setViewportSize({ width, height })
+    const results = await fixture.evaluate(async el => {
+      const saved = el.lab.settings
+      const menu = el.shadowRoot.querySelector('.utilities instrument-menu')
+      const button = menu.shadowRoot.querySelector('.trigger')
+      const mark = button.querySelector('waterfall-orb')
+      const rows = []
+      try {
+        for (const theme of el.themes) {
+          await el.setTheme(theme)
+          await menu.updateComplete
+          await mark.updateComplete
+          const svg = mark.shadowRoot.querySelector('svg')
+          const circle = svg.querySelector('clipPath circle')
+          const key = button.getBoundingClientRect()
+          const picture = svg.getBoundingClientRect()
+          rows.push({
+            theme, finish: mark.finish, size: [picture.width, picture.height],
+            radius: [getComputedStyle(button), getComputedStyle(mark), getComputedStyle(mark, '::after')].map(s => s.borderRadius),
+            clipped: !!circle && !!svg.querySelector('g[clip-path="url(#' + circle.parentElement.id + ')"]'),
+            centered: Math.abs(key.left + key.width / 2 - picture.left - picture.width / 2) < .5 &&
+              Math.abs(key.top + key.height / 2 - picture.top - picture.height / 2) < .5,
+            target: [key.width, key.height],
+            same: button === menu.shadowRoot.querySelector('.trigger') && button.contains(mark),
+          })
+        }
+      } finally {
+        el.lab.settings = saved
+        el.requestUpdate()
+        await el.updateComplete
+      }
+      return rows
+    })
+    for (const row of results) {
+      const label = row.theme + ' at ' + width + ' × ' + height
+      const size = row.finish === 'glass' ? diameter : diameter - 3
+      assert.deepEqual(row.size, [size, size], label)
+      assert.deepEqual(row.target, [diameter, Math.max(diameter, 48)], label)
+      assert.deepEqual(row.radius, ['50%', '50%', '50%'], label)
+      assert.ok(row.clipped && row.centered && row.same, label)
+    }
+    samples += results.length
+  }
+  await page.setViewportSize(initial)
+  console.log('Checked round Apps artwork and touch targets in', samples, 'theme and viewport combinations')
+}
+
 /** A folded window leaves the Apps button free at every size, and goes back
  * to its place when it opens. Tall faces open below the bar on a phone. */
 export async function checkAppsButton(fixture, page) {
   await checkUnlock(fixture, page)
+  await checkOrbThemes(fixture, page)
+  await checkOrbArtwork(fixture)
+  await checkHostCatalog(page)
   const viewport = page.viewportSize()
   const button = fixture.locator('.utilities instrument-menu')
   const box = locator => locator.evaluate(async el => {

@@ -61,6 +61,35 @@ test('each scene starts live and empty, even mid-seek, mid-fade, on Back or afte
   }
 })
 
+test('a return to live inside a block preserves the volume and wrapped history at every split', () => {
+  const render = split => {
+    const tape = jogKernel(rate, .03)
+    const channels = []
+    const play = (frames, mono = false) => {
+      const a = Float32Array.from({ length: frames }, (_, i) => (i % 37 - 18) / 100)
+      const b = mono ? undefined : a.map(x => x / -3)
+      const l = new Float32Array(frames), r = new Float32Array(frames)
+      for (let i = 0; i < frames; i += split) {
+        const end = i + split
+        tape.process(a.subarray(i, end), b?.subarray(i, end), l.subarray(i, end), r.subarray(i, end))
+      }
+      channels.push(l, r)
+    }
+    tape.command({ type: 'start' })
+    play(513)
+    tape.command({ type: 'step', seconds: -.02 })
+    play(211)
+    tape.command({ type: 'level', value: .3 })
+    tape.command({ type: 'live' })
+    play(403, true)
+    tape.command({ type: 'step', seconds: -.03 })
+    play(257)
+    return [channels, tape.position()]
+  }
+  const single = render(1)
+  for (const split of [73, 128, 1024]) assert.deepEqual(render(split), single)
+})
+
 test('tape runs backward at hand speed, coasts into forward playback and never captures itself', () => {
   const d = desk()
   d.render(rate*3,true)

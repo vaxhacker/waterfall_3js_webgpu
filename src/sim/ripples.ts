@@ -1,4 +1,4 @@
-import { oceanAmplitude } from '@waterfallsim/studio/scene/lake-cliff'
+import { oceanAmplitude } from '@waterfallsim/studio/scene/coastal-water'
 import { poolTide } from '@waterfallsim/studio/scene/orrery'
 import { floodLevel, floodLimit } from '@waterfallsim/studio/scene/flood-memory'
 import type { Settings } from '@waterfallsim/studio/scene/settings'

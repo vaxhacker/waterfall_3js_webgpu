@@ -19,7 +19,7 @@ const result = await build({
     contents: `
    import {CascadeLab} from './src/main'
    import {TourPlayer,tours} from './src/sim/tours'
-   import {copySettings,defaults,palette} from './src/sim/settings'
+   import {copySettings,defaults,palette,themes} from './src/sim/settings'
    import {availableEffects} from './src/sim/effect-chains'
    window.toolbarEffects=availableEffects
    window.copyToolbarSettings=copySettings
@@ -33,6 +33,7 @@ const result = await build({
        this.requestUpdate()
        await this.updateComplete
      }
+     get themes(){return themes}
      async setTheme(theme){
        this.lab.settings={...this.lab.settings,...palette(theme),theme}
        this.requestUpdate()
@@ -332,7 +333,16 @@ const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import(
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const px24Mapping = bench(checkPX24Mapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
-if (process.argv.includes('--release-preflight')) {
+const docks = bench(async (root, page) => (await import('./magnetic-docks.mjs')).checkDocks(root, page), { hasTouch: true })
+const toolbarApps = bench(async (root, page) => (await import('./magnetic-docks.mjs')).checkToolbarApps(root, page), { hasTouch: true })
+if (process.argv.includes('--docks')) {
+  await runParts({ alone: { docks, toolbarApps } })
+} else if (process.argv.includes('--orb')) {
+  const { checkLauncher, checkTouchLauncher } = await import('./app-launcher.mjs')
+  const launcher = bench((fixture, page) => checkLauncher(fixture, page, apps))
+  const touch = browser => checkTouchLauncher(browser, result.outputFiles[0].text)
+  await runParts({ alone: { appsButton, launcher, touch } })
+} else if (process.argv.includes('--release-preflight')) {
   assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
   assert.deepEqual(process.argv.slice(2), ['--release-preflight'])
   const { checkAppDirectory } = await import('./app-launcher.mjs')
@@ -370,7 +380,7 @@ if (process.argv.includes('--release-preflight')) {
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
       ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, px24Mapping, mixerMapping, handoffs, designHistory, sourceHistory, longChain, debugTrace, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
-      launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
+      launch, ...sharing.others, header, docks, toolbarApps, windowTitles, pullouts, toolFit, previews,
     },
   })
 }

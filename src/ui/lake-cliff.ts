@@ -1,10 +1,10 @@
-import { coast, lakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { cliffSurface, coast, lakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
 import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const lakeCliffBank = {
   title: 'Lake cliff',
-  help: 'Stand a sandstone cliff in open water.',
-  base: { ...lakeCliff.defaults, region: 'Lake cliff' },
+  help: 'Choose a shoreline and press Apply. Shape the sandstone, then add grain, mineral stripes and lichen.',
+  base: { ...lakeCliff.defaults, ...cliffSurface.defaults, region: 'Lake cliff' },
   recipes: [
     { name: 'Headland', description: 'A bulging slope that bends away on one side to open lake.', patch: {} },
     {
@@ -22,8 +22,35 @@ export const lakeCliffBank = {
       description: 'High walls on both sides, with the falls where they meet.',
       patch: { cliffBelly: -12, cliffShore: 90, cliffLedges: 66, cliffCaves: 25 },
     },
+    {
+      name: 'Split headland',
+      description: 'Bare blocks jut out above deep water. Waves have hollowed out the foot of the cliff.',
+      patch: {
+        cliffBelly: 12, cliffShore: -77, cliffCap: 1.1, cliffLedges: 81, cliffCaves: 79,
+        cliffTrees: 8, cliffShallows: 0.6, cliffSeeps: 18, cliffFracture: 95, cliffGrain: 92, cliffLichen: 3,
+      },
+    },
+    {
+      name: 'Lichen cove',
+      description: 'Lichen spreads over broad ledges around a sheltered inlet.',
+      patch: {
+        cliffBelly: 32, cliffShore: 75, cliffCap: 0.36, cliffLedges: 72, cliffCaves: 12,
+        cliffTrees: 91, cliffShallows: 8, cliffSeeps: 24, cliffFracture: 38, cliffGrain: 74, cliffLichen: 94,
+      },
+    },
+    {
+      name: 'Mineral ribbons',
+      description: 'Long streaks of iron and manganese run down a smooth, overhanging wall.',
+      patch: {
+        cliffBelly: -48, cliffShore: 18, cliffCap: 0.72, cliffLedges: 16, cliffCaves: 32,
+        cliffTrees: 34, cliffShallows: 2, cliffSeeps: 98, cliffFracture: 9, cliffGrain: 32, cliffLichen: 6,
+      },
+    },
   ],
-  fields: ['cliffBelly', 'cliffShore', 'cliffCap', 'cliffLedges', 'cliffSeeps', 'cliffCaves', 'cliffTrees', 'cliffShallows'],
+  fields: [
+    'cliffBelly', 'cliffShore', 'cliffCap', 'cliffLedges', 'cliffSeeps', 'cliffCaves', 'cliffTrees', 'cliffShallows',
+    'cliffFracture', 'cliffGrain', 'cliffLichen',
+  ],
 } as const satisfies ParameterBankSpec
 
 export const coastBank = {

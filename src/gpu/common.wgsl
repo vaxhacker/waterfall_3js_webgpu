@@ -572,6 +572,7 @@ struct Globals {
   bankMist: vec4f, // density on each bank, spread towards the centre and height
   bankPool: vec4f, // lower bank widening and its start in metres
   mistfallPool: vec4f, // sine and cosine of the heading across the pool, curl, spare
+  cliffSurface: vec4f, // fractures, grain, lichen cover, spare
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;

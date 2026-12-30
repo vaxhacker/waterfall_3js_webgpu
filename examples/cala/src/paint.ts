@@ -156,6 +156,11 @@ export class TilePainter {
         const cell = sourceCell(x, y)
         if (lift.cell !== cell) continue
         c.save()
+        // Clip in wall coordinates before rotating. Otherwise the corners
+        // and shadow temporarily cover the pipes on four stationary tiles.
+        c.beginPath()
+        c.rect(x * 100, y * 100, 100, 100)
+        c.clip()
         c.translate(50 + x * 100, 50 + y * 100)
         c.rotate(lift.angle * k)
         c.scale(1 + lift.height * 0.055, 1 + lift.height * 0.055)

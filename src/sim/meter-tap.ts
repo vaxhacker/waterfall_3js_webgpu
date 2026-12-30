@@ -68,7 +68,8 @@ export const maxTrail = 1.5
 /** One pass per visible scope tap. Keep just enough stereo points for the
  * longest trail. History entries are immutable once the session posts them. */
 export function measureSpectra(tap: AudioNode) {
-  const session = new MeterSession()
+  // This display plots loudness history, but only reads the current levels.
+  const session = new MeterSession('current')
   const options: MeterOptions = {
     peak: 'truePeak', average: 'rms', aes17: false, hold: 1.5, fallout: 24, latch: false,
     gate: 10, psr: 'TP 3s', dialogue: 'Off',

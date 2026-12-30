@@ -134,7 +134,7 @@ button[data-illustrated] {
   font: 600 13px/1.2 var(--desk-font, system-ui);
   text-align: start;
 }
-button[data-illustrated] span { flex: 1; white-space: normal; overflow: visible; }
+button[data-illustrated] span { flex: 1; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 button[data-illustrated] svg:first-child {
   width: min(var(--menu-picture-width, 30%), 63px);
   height: 41px;
@@ -340,3 +340,5 @@ button[data-illustrated] svg:first-child {
   height: var(--menu-picture-height, 32px);
 }
 :host([frames]) #picker[data-illustrated] { --aqua: #97f4e3; --silver-ink: #f6f6eb; }
+
+[data-illustrated] [role="option"]:has(> svg:first-child + span:last-child) { grid-template-columns: min(26%, 74px) minmax(0, 1fr); overflow-wrap: anywhere; }

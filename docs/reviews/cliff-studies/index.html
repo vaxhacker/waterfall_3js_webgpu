@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cliff studies · WaterfallSim</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0 auto; padding: clamp(14px, 3vw, 40px); max-width: 1232px; background: #0d1b20; color: #f7f6f0; font: 16px/1.5 system-ui, sans-serif; color-scheme: dark }
+  header, nav, footer, .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+  header, footer, .row { justify-content: space-between }
+  h1 { margin: 0; font: bold clamp(26px, 4vw, 42px)/1.15 Georgia, serif }
+  small, .row { color: #bad0d1; letter-spacing: .1em; font-size: 12px; font-weight: 650; text-transform: uppercase }
+  button, select { border: 1px solid #587077; border-radius: 5px; background: #152d32; color: inherit; font: inherit; padding: 8px 12px; min-height: 44px; cursor: pointer }
+  button:hover, select:hover { background: #214549 }
+  :focus-visible { outline: 3px solid #83e9d2; outline-offset: 3px }
+  select { flex: 1; min-width: 0 }
+  .row { margin: 22px 0 8px; color: #ffd08c }
+  .row span + span { color: #83e9d2 }
+  #frame { position: relative; aspect-ratio: 16/9; overflow: hidden; background: #071013; cursor: zoom-in; --split: 50%; --scale: 1; --point: center }
+  img { display: block; width: 100%; transform: scale(var(--scale)); transform-origin: var(--point); user-select: none; pointer-events: none }
+  #changed { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--split)) }
+  #frame::after { content: ""; position: absolute; inset: 0 auto 0 var(--split); width: 2px; background: #fff; box-shadow: 0 0 5px #182629 }
+  input { margin: 0; width: 100%; height: 42px; accent-color: #83e9d2; cursor: ew-resize }
+  p { margin: 4px 0 14px; max-width: 80ch }
+  footer { color: #bad0d1; border-top: 1px solid #405257; padding-top: 14px; font-size: 14px }
+  @media (max-width: 720px) { nav { width: 100% } .row { font-size: 10px } }
+</style>
+<header>
+  <div><small id="count">WaterfallSim</small><h1>Cliff studies</h1></div>
+  <nav aria-label="Scenes">
+    <button id="prev" aria-label="Previous scene">←</button>
+    <select id="scene" aria-label="Select a scene"></select>
+    <button id="next" aria-label="Next scene">→</button>
+  </nav>
+</header>
+<div class="row"><span>Before · Crest fix</span><span>After · New cliffs</span></div>
+<div id="frame" role="button" tabindex="0" aria-label="Zoom in at this spot or return to the whole scene" aria-pressed="false">
+  <img id="before" alt="">
+  <div id="changed"><img id="after" alt=""></div>
+</div>
+<input id="split" type="range" min="0" max="100" value="50" aria-label="Percentage of the original view visible">
+<p id="note" aria-live="polite"></p>
+<footer>
+  <span>Drag the slider to compare. Click a detail for 3× or click again to reset.</span>
+  <b id="values"></b>
+</footer>
+<script>
+  const scenes = [
+    [532,"Upper Whitewater Falls","84 / 90 / 38","Follow the pale wall to the left, then the joints in the shaded bend. The stream already starts at the lip in both views."],
+    [523,"Looking Glass Falls","62 / 72 / 44","Look under the overhang on the right. Dark upright cuts cross what used to be long horizontal stripes."],
+    [448,"Miners Falls","61 / 85 / 43","Watch the left face catch light in short ledges. Rust streaks on the right bend over the facets."],
+    [547,"Torrey Pines Falls","63 / 90 / 6","Compare the bluff at the left edge. Its cracks pick up low sunlight above a smooth beach."],
+    [445,"Spray Falls","42 / 76 / 9","Look through the spray to the left. Red ledges stay warm while their upper edges break into shorter patches."],
+    [446,"Munising Falls · Winter","31 / 48 / 6","Look between the icicles for subtle weathering. The dark wall needs to stay quiet behind the ice."],
+    [447,"Munising Falls","31 / 75 / 34","Trace the shadow under the roof from the waterfall to the right. The ceiling now shows through the shade."],
+    [449,"Bridalveil Falls","17 / 87 / 5","Compare the sunlit ramp above the cave mouths. The long slope needs to stay readable at this angle."],
+    [453,"Chapel Falls","36 / 67 / 56","Follow the dark rock on the right into the spray. Small colonies catch on exposed shelves."],
+    [495,"The Sun Stays on the Rim","87 / 79 / 11","Watch the two walls through the glare. Stronger fractures interrupt the regular lines behind the mist."],
+    [496,"The Cliff Is Still Warm","49 / 91 / 31","Look under the three bright shelves at the left. Warm reflections reveal dark stone under the rim."],
+    [521,"Linville Falls","92 / 84 / 32","Look behind the middle jet. Hard edges break up the back wall while the outcrop still supports the turns."],
+    [524,"Moore Cove Falls","26 / 86 / 14","Trace the narrow thread against the shadow. The overhang has more detail while the water stays legible."],
+    [528,"High Falls","54 / 58 / 12","Compare the right bank with the pale ramp. Keep the broad sheet of water as the brightest shape."],
+    [529,"Triple Falls","38 / 54 / 20","Look at the outside of the right bend. A few fractures separate the wall from the foreground steps."],
+    [533,"Dry Falls","40 / 74 / 54","Look through the spaces between the three streams. The wall behind the curtain no longer reads as a black slot."],
+    [534,"Cullasaja Falls","60 / 80 / 32","Trace the thin ledges across the left shoulder. Diagonal splits break across the sunlit bands."],
+    [541,"Catawba Falls","82 / 76 / 68","Look at the shadowed right wall. The green still competes with the steps in direct sun."],
+    [544,"High Shoals Falls","88 / 76 / 28","Check the deep seams either side of the upper drop. The lower ledges stay wide and pale."],
+    [545,"Stone Mountain Falls","10 / 52 / 8","Look where the broad slide meets the recess. The low fracture setting leaves the central slab mostly smooth."],
+    [546,"Window Falls","38 / 90 / 52","Compare the shadow behind the upper window. The roof is easier to read above the narrow opening."],
+    [550,"La Jolla Shores","37 / 71 / 21","Follow the rusty runoff lines above the sand. Short weathered sections vary the long beach-facing wall."],
+  ]
+  const get = id => document.getElementById(id)
+  const scene = get('scene'), frame = get('frame'), split = get('split')
+  for (const [index, name] of scenes) scene.add(new Option(name, index))
+
+  function magnify(on, x = 50, y = 50) {
+    frame.style.setProperty('--point', x + '% ' + y + '%')
+    frame.style.setProperty('--scale', on ? 3 : 1)
+    frame.style.cursor = on ? 'zoom-out' : 'zoom-in'
+    frame.setAttribute('aria-pressed', String(on))
+  }
+  function show(step = 0) {
+    scene.selectedIndex = (scene.selectedIndex + step + scenes.length) % scenes.length
+    const [index, name, values, note] = scenes[scene.selectedIndex]
+    get('count').textContent = 'WaterfallSim · ' + (scene.selectedIndex + 1) + ' of ' + scenes.length
+    get('before').src = index + '-before.webp'
+    get('after').src = index + '-after.webp'
+    get('note').textContent = note
+    get('values').textContent = 'Fractures / grain / lichen (%)  ·  ' + values
+    document.title = name + ' · Cliff studies'
+    magnify(false)
+  }
+  get('prev').onclick = () => show(-1)
+  get('next').onclick = () => show(1)
+  scene.onchange = () => show()
+  split.oninput = () => frame.style.setProperty('--split', split.value + '%')
+  frame.onclick = event => {
+    const box = frame.getBoundingClientRect()
+    magnify(frame.getAttribute('aria-pressed') !== 'true',
+      100 * (event.clientX - box.left) / box.width, 100 * (event.clientY - box.top) / box.height)
+  }
+  frame.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      magnify(frame.getAttribute('aria-pressed') !== 'true')
+    }
+  }
+  show()
+</script>
+</html>
