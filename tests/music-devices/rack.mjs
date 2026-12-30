@@ -57,6 +57,7 @@ export const deviceChecks = {
   stitchpool: () => import('./stitchpool.mjs'),
   driftwood: () => import('./driftwood.mjs'),
   baylight: () => import('./baylight.mjs'),
+  irisdrop: () => import('./irisdrop.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
