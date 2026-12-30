@@ -322,14 +322,14 @@ function editor({ html, patch: p, change }: Face) {
 
 function bank({ html, patch: p, change }: Face, live: number) {
   const empty = !taps.some(s => weight(p, s))
-  const clear = (e: Event) => {
+  const stored = taps.filter(s => p['stored' + s]).length
+  const clear = () => {
+    if (!confirm('Erase all four snapshot slots?')) return
     const edits: Patch = { auto: 0 }
     for (const s of taps) {
       edits['stored' + s] = 0
       for (const d of strips) edits[slotKey(s, d.key)] = d.min
     }
-    const details = (e.currentTarget as HTMLElement).closest('details')
-    if (details) details.open = false
     change(edits)
   }
   return html`<section style="background:${ivory};color:${ink};padding:7px 6px 5px;--accent:#a2263c">
@@ -353,8 +353,8 @@ function bank({ html, patch: p, change }: Face, live: number) {
         return html`<div style="display:grid;min-width:0;gap:5px;text-align:center">
           <button style="${keycap(active ? '#71e5c5' : '#f6bc99', active)};padding:2px;opacity:${saved ? 1 : 0.57}"
             ?disabled=${!saved} aria-label="Load ${s} · recall snapshot" aria-pressed=${active}
-            title=${saved ? 'Recall all four taps. Shift-click to store.' : 'Use Store to fill this slot'}
-            @click=${(e: MouseEvent) => change(snapshot(p, s, e.shiftKey))}>
+            title=${saved ? 'Recall all four taps' : 'Empty slot'}
+            @click=${() => change(snapshot(p, s, false))}>
             ${saved ? 'Load ' + s : 'Empty'}
           </button>
           <button aria-label="Store ${s} · save live taps" style="${keycap('#f3e7cf')};padding:2px"
@@ -368,10 +368,9 @@ function bank({ html, patch: p, change }: Face, live: number) {
       })}
     </div>
     <div style="${row};justify-content:space-between">
-      <span>${p.auto && empty ? 'No weight · live taps' : p.auto ? 'Tap edits stop Auto' : 'Auto uses stored weights'}</span>
-      <details><summary style="cursor:pointer;padding:5px">Clear bank</summary>
-        <button style=${keycap('#ff8d81')} @click=${clear}>Erase all four</button>
-      </details>
+      <span>${p.auto && empty ? 'No weight · live taps' : stored + ' / 4 stored'}</span>
+      <button type="button" style=${keycap('#ff8d81')} ?disabled=${!stored && !p.auto}
+        @click=${clear}>Clear bank</button>
     </div>
   </section>`
 }
@@ -387,7 +386,7 @@ export function face(state: Face) {
   return html`<section style="min-width:0;font:12px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;
     color:${ivory};background:#152a34;border:2px solid #6c8991;border-radius:11px;padding:3px;--accent:#ffb57f">
     <div style="background:linear-gradient(#e14e49,#a82234);border-radius:6px 6px 0 0;
-      display:flex;align-items:center;justify-content:space-between;padding:3px 7px;text-shadow:0 2px #851630">
+      display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:space-between;padding:3px 7px;text-shadow:0 2px #851630">
       <span style="font:italic bold 18px Georgia,serif">✦ Soda Shop</span>
       <b title="Master division and ratio">${label}</b>
       <b>${slot ? 'Snap ' + slot : 'Live'}</b>
@@ -418,7 +417,7 @@ export function face(state: Face) {
       })}
     </div>
     <svg viewBox="0 0 600 72" preserveAspectRatio="none" role="img"
-      aria-label="Generated pulses by tap. Height shows velocity. White tips mark layered notes."
+      aria-label="Pulse velocity and layered notes by tap"
       style="width:100%;height:61px;display:block;background:#101e25;border-top:2px solid #c2d5d2">
       ${Array.from({ length }, (_, k) => svg`<path d="M${x(k)} 0v72" stroke="#fffafd" opacity=${k % 4 ? .07 : .26}/>`)}
       ${lanes.map((lane, index) => svg`<g transform="translate(0 ${index * 18})" fill=${flavors[index]!.color}>
