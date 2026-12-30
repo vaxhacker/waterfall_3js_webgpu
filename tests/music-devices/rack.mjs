@@ -56,6 +56,7 @@ export const deviceChecks = {
   crossferry: () => import('./crossferry.mjs'),
   stitchpool: () => import('./stitchpool.mjs'),
   driftwood: () => import('./driftwood.mjs'),
+  baylight: () => import('./baylight.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

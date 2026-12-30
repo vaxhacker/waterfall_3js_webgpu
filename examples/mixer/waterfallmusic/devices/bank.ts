@@ -29,6 +29,7 @@ import { device as inkreef } from '@waterfallmusic/sdk/devices/inkreef'
 import { device as crossferry } from '@waterfallmusic/sdk/devices/crossferry'
 import { device as stitchpool } from '@waterfallmusic/sdk/devices/stitchpool'
 import { device as driftwood } from '@waterfallmusic/sdk/devices/driftwood'
+import { device as baylight } from '@waterfallmusic/sdk/devices/baylight'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -76,6 +77,7 @@ const installed: Device[] = [
   crossferry,
   stitchpool,
   driftwood,
+  baylight,
   glassfin,
   rainweir,
   mossgrid,
