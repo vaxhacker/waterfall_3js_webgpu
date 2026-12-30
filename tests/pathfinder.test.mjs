@@ -372,6 +372,57 @@ test('manual control during an arriving fade lasts through its hold and releases
   assert.equal(clock.current.time, 0)
 })
 
+test('zoom and orbit preserve an outlying flight target, and panning can ease it back', () => {
+  const rig = new CameraRig()
+  const s = { ...defaults, path: 'Manual', smoothing: 0, frameYaw: 0, framePitch: 0,
+    frameX: 0, frameY: 2, frameZ: 0, frameRadius: 14, intro: 0, breath: 0 }
+  rig.frame(s)
+  rig.update(1, s.fov, 0, s)
+  rig.advance(5, s, new Set(['d', 'e', 'w']))
+  const target = rig.target.clone()
+  assert.ok(target.x > 10 && target.y > 12 && target.z < -10)
+  rig.zoomBy(1)
+  rig.advance(1 / 60, s, new Set())
+  assert.ok(rig.radius > s.frameRadius)
+  assert.deepEqual(rig.target, target)
+  rig.orbitBy(1, 0)
+  rig.advance(1 / 60, s, new Set())
+  assert.ok(rig.yaw < 0)
+  assert.deepEqual(rig.target, target)
+  rig.panBy(1, -1)
+  rig.advance(1 / 60, s, new Set())
+  assert.ok(rig.target.x < target.x && rig.target.y < target.y && rig.target.z === target.z)
+  assert.ok(rig.target.distanceTo(target) < .05)
+  // A recorded eye can also be outside the ordinary flight range.
+  rig.takeOver({ ...start, x: 31 })
+  rig.editHandoff({ path: 'Manual' })
+  rig.update(1, s.fov, 0, s)
+  rig.advance(.1, s, new Set(['a']))
+  assert.ok(Math.abs(rig.target.x - 30.7) < 1e-8)
+})
+
+test('entering Fly preserves the displayed pose without recording camera shake into it', () => {
+  const rig = new CameraRig()
+  const s = { ...defaults, intro: 0, breath: 0, roll: 22, rigShake: 3, rigBuzz: 2, rigKick: 5 }
+  for (const reduced of [false, true]) {
+    rig.frame(s)
+    rig.reducedMotion = reduced
+    rig.arrival = .12
+    rig.lookBy(.2, -.1, .3)
+    rig.update(1, s.fov, 0, s)
+    const position = rig.camera.position.clone(), rotation = rig.camera.quaternion.clone()
+    const flight = new Flight(rig.pilotFrame())
+    assert.deepEqual(rig.fork().pilotFrame(), flight.eye)
+    rig.update(1, s.fov, 0, s, undefined, undefined, flight.eye)
+    assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
+    assert.deepEqual(rig.camera.position, position)
+    const clean = rig.fork()
+    clean.reducedMotion = true
+    clean.update(1, s.fov, 0, s, undefined, undefined, flight.eye)
+    assert.equal(clean.camera.quaternion.angleTo(rotation) < 1e-6, reduced)
+  }
+})
+
 test('taking over a steep banked eye preserves its optical axis, roll and field of view', () => {
   const rig = new CameraRig()
   const eye = { ...start, pitch:1.1, roll:.5, fov:16, x:31, y:4, z:6 }

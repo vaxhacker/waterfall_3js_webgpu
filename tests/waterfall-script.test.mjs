@@ -21,6 +21,11 @@ for (const [source, expected] of [
   ['true ? "yes" : absent()', 'yes'],
   ['Math.max(2, Math.round(Math.sin(Math.PI / 2) * 20))', 20],
   ['const a = [1,2,3]; a.map(x => x * 2).filter(x => x > 2).reduce((s,x) => s+x, 0)', 10],
+  ['[4,9,2].reduce(Math.max, 0)', 9],
+  ['[4,9,2].reduce(Math.min, 50)', 2],
+  ['[2,3].reduce(Math.pow, 2)', 64],
+  ['[4,9,2].map(Math.min)', [4,9,2]],
+  ['[4,9,2].reduce((sum, x, i) => sum + x*i, 0)', 13],
   ['const readings: number[] = [1, 2]; readings.map((n, i) => n + i)', [1, 3]],
   ['[1,2,3].slice(1).concat([4]).at(-1)', 4],
   ['let count = 0; [2,3,4].forEach(n => { count += n }); count', 9],
@@ -36,6 +41,20 @@ for (const [source, expected] of [
   ['const a = {x: 2, y: {name: "Mist"}}; a["x"] + a.y.name', '2Mist'],
   ['const n = 6; `rate ${n}`', 'rate 6'],
 ]) test('WaterfallScript evaluates ' + source, () => assert.deepEqual(run(source), expected))
+
+test('typed for-of bindings check each item and roll back earlier iterations on error', () => {
+  const repl = new WaterfallScript()
+  repl.run('let count = 0')
+  const source = 'for (const x: number of [1, "two"]) count++'
+  assert.throws(() => repl.run(source), error => {
+    assert.match(error.message, /x expects number, got string/)
+    assert.equal(error.offset, source.indexOf('x:'))
+    return true
+  })
+  assert.equal(repl.run('count'), 0)
+  assert.throws(() => repl.run('for (let row: number[] of [[1]]) row = ["bad"]'), /row expects number/)
+  assert.equal(repl.run('for (const x: number of [1,2,3]) count += x; count'), 6)
+})
 
 test('bindings, redefinitions and the previous result belong to a single session', () => {
   const repl = new WaterfallScript()

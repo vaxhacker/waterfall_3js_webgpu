@@ -7,11 +7,21 @@ const factorial = (n: number) => {
   for (let i = 2; i <= n; i++) value *= i
   return value
 }
+function gcd(a: number, b: number): number {
+  return b ? gcd(b, a % b) : a
+}
 const choose = (n: number, r: number, combinations: boolean) => {
   if (!Number.isInteger(n) || !Number.isInteger(r) || r < 0 || r > n || n > 1e6) return NaN
   if (combinations) r = Math.min(r, n - r)
   let value = 1
-  for (let i = 0; i < r && Number.isFinite(value); i++) value *= (n - i) / (combinations ? i + 1 : 1)
+  for (let i = 0; i < r && Number.isFinite(value); i++) {
+    const factor = n - i
+    if (combinations) {
+      // Cancel first so the remaining divisor divides the previous coefficient exactly.
+      const common = gcd(factor, i + 1)
+      value = (value / ((i + 1) / common)) * (factor / common)
+    } else value *= factor
+  }
   return value
 }
 const ops = new Map<string, [number, Binary]>([

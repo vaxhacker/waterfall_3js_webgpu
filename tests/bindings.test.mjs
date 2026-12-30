@@ -1268,6 +1268,104 @@ test('a public controller host uses one atomic, revision-guarded catalog', () =>
   assert.throws(()=>d.setProgram(1,controllerPresets()[0]))
 })
 
+test('a held MIDI input cannot cross between the scene and Timeline, even without gamepad polling', () => {
+  for (const pads of [true, false]) {
+    const d = new Devices(() => {})
+    const source = 'midi:1:2:note60'
+    d.routes = { [source]: [route('forward')], 'midi:1:2:note61': [route('rise')] }
+    assert.ok(d.apps.assign('timeline', source, 'next'))
+    const actions = []
+    const timeline = { scope: 'timeline', enabled: () => true, handlers: { next: () => actions.push('next') } }
+    const motion = new Map()
+    function frame(focus, velocity) {
+      if (velocity !== undefined) d.midi.enqueue(1, [0x91, 60, velocity])
+      if (pads) d.poll([], focus)
+      d.pollMidi(focus)
+      d.advance(.02, defaults, motion)
+      return motion.get('forward') ?? 0
+    }
+    d.midi.enqueue(1, [0x91, 61, 127])
+    assert.equal(frame(undefined, 127), 1)
+    assert.equal(frame(timeline, 0), 0)
+    assert.equal(frame(), 0)
+    assert.deepEqual(actions, [])
+    assert.equal(frame(timeline, 127), 0)
+    assert.equal(frame(undefined, 117), 0, 'still down when focus left Timeline')
+    assert.equal(frame(undefined, 0), 0)
+    assert.equal(frame(undefined, 127), 1)
+    assert.equal(frame(timeline, 115), 0)
+    assert.equal(frame(timeline, 0), 0)
+    assert.deepEqual(actions, ['next'])
+    assert.equal(motion.get('rise'), 1, 'unrelated input stays held')
+    assert.equal(frame(undefined, 127), 1)
+    assert.equal(frame(timeline), 0, 'focus alone retires the old route')
+    d.midi.disconnect()
+    frame()
+    assert.equal(motion.size, 0)
+  }
+})
+
+test('both forms of Note Off release only the matching poly pressure and rearm its command', () => {
+  for (const off of [[0x81, 60, 100], [0x91, 60, 0]]) {
+    const actions = []
+    const d = new Devices(action => actions.push(action))
+    const source = 'midi:1:2:poly60'
+    d.routes = { [source]: [route('rise'), route('pause')] }
+    d.midi.enqueue(1, [0x91, 60, 127])
+    d.midi.enqueue(1, [0xa1, 60, 127])
+    d.midi.enqueue(1, [0xa1, 61, 127])
+    d.midi.enqueue(1, [0xa0, 60, 127])
+    d.midi.enqueue(2, [0xa1, 60, 127])
+    d.pollMidi()
+    const motion = new Map()
+    d.advance(.02, defaults, motion)
+    assert.equal(motion.get('rise'), 1)
+    d.midi.enqueue(1, off)
+    d.pollMidi()
+    d.advance(.02, defaults, motion)
+    assert.equal(motion.size, 0)
+    assert.deepEqual([...d.levels.keys()], ['midi:1:2:poly61', 'midi:1:1:poly60', 'midi:2:2:poly60'])
+    d.midi.enqueue(1, [0xa1, 60, 127])
+    d.pollMidi()
+    assert.deepEqual(actions, ['pause', 'pause'])
+  }
+})
+
+test('an absolute fader at zero writes once and rearms on movement or disconnect', () => {
+  const d = new Devices(() => {})
+  const source = 'midi:1:2:cc74'
+  d.routes = { [source]: [route('+spray', { mode: 'Absolute', amount: 100 })] }
+  const [, min, max] = controls.spray
+  const frame = value => {
+    d.midi.enqueue(1, [0xb1, 74, value])
+    d.pollMidi()
+    return d.advance(.02, defaults, new Map())
+  }
+  assert.deepEqual(frame(0), { spray: min })
+  assert.equal(frame(0), undefined, 'a mouse edit can stand')
+  assert.equal(d.busy, false)
+  assert.deepEqual(frame(127), { spray: max })
+  assert.equal(frame(127), undefined)
+  assert.deepEqual(frame(0), { spray: min })
+  d.midi.disconnect()
+  assert.deepEqual(frame(0), { spray: min })
+  d.clear()
+  assert.deepEqual(frame(0), { spray: min })
+})
+
+test('a pressure release follows its own absolute route, without writing to untouched keys', () => {
+  const { devices: d, tick, level } = musicHost()
+  d.editBindings([{ action: 'set', source: 'midi:1:1:poly60', target: '+@level', mode: 'Absolute', amount: 100 }])
+  const send = (status, value) => {
+    d.midi.enqueue(1, [status, 60, value])
+    tick()
+    return level()
+  }
+  assert.equal(send(0x80, 0), 30)
+  assert.equal(send(0xa0, 80), 80)
+  assert.equal(send(0x80, 0), 0)
+})
+
 test('MIDI channel voice, transport, velocity-zero release and malformed packets', () => {
   const decode=(...bytes)=>midiSamples(3,bytes).map(s=>[s.source,s.level])
   assert.deepEqual(decode(0x9f,60,127),[['midi:3:16:note60',1]])

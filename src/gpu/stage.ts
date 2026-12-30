@@ -45,6 +45,8 @@ export class Stage {
   /** Keep scored runs comparable regardless of the last live frame. */
   scored = false
   fixedRays = false
+  /** Redraw the last picture for a still. Both cameras keep their solved view. */
+  held = false
   constructor(private readonly budget = new DeviceBudget()) {}
   incomingPose: CameraFrame | undefined
   camera = new CameraRig()
@@ -532,7 +534,7 @@ export class Stage {
       const partner = other?.sim ?? next.sim
       if (other) budget = other.steps
       next.renderer!.syncTerrain(state, partner)
-      if (!film) {
+      if (!film && !this.held) {
         const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
         budget = advanceLive(next.sim, elapsed, frame.target, state, this.detector)
         if (!this.incomingPose) next.camera.advance(elapsed, state, stationary)
@@ -600,7 +602,7 @@ export class Stage {
       }
       if (this.near) this.releaseSwitcher()
       const matching = frame.mode === 'Match'
-      if (matching && !film) {
+      if (matching && !film && !this.held) {
         const active = { rig: camera, settings, terrain: sim.terrain }
         const other = { rig: secondCamera, settings: state, terrain: partner.terrain }
         this.matchLevel = alignShots(

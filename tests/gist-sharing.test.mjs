@@ -23,10 +23,17 @@ const { outputFiles } = await build({
       export { tagPNG } from './src/sim/png'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
+      export { TourEditor } from './src/ui/tours'
+      export { readJSON, saveJSON } from './src/ui/json-files'
     `,
     resolveDir: process.cwd(),
   },
-  loader: { '.bin': 'binary' },
+  loader: { '.bin': 'binary', '.css': 'empty' },
+  banner: { js: `
+    const customElements = { define() {} }
+    const matchMedia = () => ({ matches: false })
+    const window = new EventTarget(), document = new EventTarget()
+  ` },
   bundle: true,
   target: 'es2022',
   write: false,
@@ -655,8 +662,10 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   for (const format of ['file', 'gist']) {
     const text = m.tourText(tour, format)
     assert.ok(m.sameTour(m.readDocument(text).tours[0], tour))
-    await fails(() => m.tourText(large, format), /2000 stops/)
   }
+  await fails(() => m.tourText(large, 'gist'), /2000 stops/)
+  const file = m.tourText(large, 'file')
+  assert.ok(m.sameTour(m.parseTour(file), large), 'a file that the editor can open can be saved again')
   const padding = '水'.repeat(Math.ceil(m.maxDocument / 3))
   await fails(() => m.sceneText(JSON.stringify({ notes: padding })), /8 MB/)
   await fails(() => m.tourText({ ...tour, name: padding }, 'file'), /8 MB/)
@@ -674,6 +683,40 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   const compact = m.tourText(long, 'file')
   assert.equal(JSON.parse(compact).shots.length, count)
   assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))
+})
+
+test('the Tour Editor reopens its North Carolina download without losing stops', async () => {
+  const editor = new m.TourEditor()
+  const tour = m.tours.find(tour => tour.name === 'North Carolina Waterfalls')
+  editor.open(tour)
+  editor.json = editor.text(editor.draft)
+  const file = new File([editor.json], 'tour.json')
+  assert.ok(file.size <= m.maxDocument)
+  assert.ok(m.sameTour(m.parseTour(await m.readJSON(file)), tour))
+  const long = { ...tour, cues: Array(2001).fill(tour.cues[0]) }
+  const text = JSON.stringify(long)
+  Object.defineProperty(editor, 'isConnected', { value: true })
+  await editor.read(new File([text], 'long.json'))
+  assert.ok(m.sameTour(m.parseTour(editor.json), m.parseTour(text)), 'an opened file can be saved again')
+  editor.write({ ...tour, name: '水'.repeat(Math.ceil(m.maxDocument / 3)) })
+  assert.equal(editor.json, null, 'no stale download when the new draft cannot fit')
+  assert.match(editor.message, /8 MB/)
+})
+
+test('the JSON editors preserve pending text and use the same UTF-8 limit in both directions', async () => {
+  const editor = new m.TourEditor()
+  const tour = custom()
+  editor.open(tour)
+  const typed = ' \n{ "name": "未完成"'
+  editor.pendingImport = true
+  editor.json = typed
+  editor.updateDraft({ loop: !tour.loop })
+  assert.equal(editor.json, typed)
+  const exact = '水'.repeat(Math.floor(m.maxDocument / 3)) + ' '.repeat(m.maxDocument % 3)
+  assert.equal(await m.readJSON(new File([exact], 'tour.json')), exact)
+  const long = exact + ' '
+  assert.throws(() => m.saveJSON(long, 'tour'), /8 MB/)
+  assert.throws(() => m.readJSON(new File([long], 'tour.json')), /8 MB/)
 })
 
 test('long tours compare quickly, also when one stop differs', () => {

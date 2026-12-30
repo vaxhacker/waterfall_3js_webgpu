@@ -1,6 +1,8 @@
 import { registerTools, type ToolDescription } from '@waterfallsim/sdk/webmcp'
 import { display, Fields, WaterfallScript, type Value, type Spend } from '@waterfallsim/sdk/script/runtime'
 
+const sourceLimit = 8192
+
 export type Arguments = Record<string, unknown>
 export interface AppCommand extends ToolDescription {
   /** Set false for asynchronous or page-only actions such as window navigation. */
@@ -253,7 +255,7 @@ export function appAutomation(options: AppAutomationOptions) {
       'run_script',
       'Run WaterfallScript',
       'Run a bounded WaterfallScript submission. Each request starts with fresh variables. Use help() to list commands and help("name") for arguments. Add a field name for its limits. No JavaScript, file or device access.',
-      { source: { type: 'string', minLength: 1, maxLength: 8192 } },
+      { source: { type: 'string', minLength: 1, maxLength: sourceLimit } },
       ['source'],
       args => ({ result: create(false).run(String(args.source)) }),
       { untrusted: true, script: false },
@@ -394,7 +396,7 @@ export function scriptPanel(automation: AppAutomation, example: string) {
   input.id = label.htmlFor = 'program'
   input.spellcheck = false
   input.rows = 4
-  input.maxLength = 8192
+  input.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter')
   input.value = example
   const nav = document.createElement('nav')
   const output = document.createElement('pre')
@@ -402,7 +404,10 @@ export function scriptPanel(automation: AppAutomation, example: string) {
   output.textContent = 'Use help() to find commands, then help("name") for arguments.'
   function run() {
     try {
-      output.textContent = automation.run(input.value) || 'Done'
+      // A textarea maxlength can silently turn a paste into a runnable prefix.
+      const source = input.value
+      if (source.length > sourceLimit) throw Error(`Use at most ${sourceLimit} characters per submission.`)
+      output.textContent = automation.run(source) || 'Done'
       output.removeAttribute('data-error')
     } catch (error) {
       output.textContent = String(error)
@@ -410,10 +415,11 @@ export function scriptPanel(automation: AppAutomation, example: string) {
     }
   }
   input.onkeydown = e => {
+    const claimed = e.defaultPrevented || e.cancelBubble || e.isComposing || e.keyCode === 229
     e.stopPropagation()
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+    if (!claimed && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
-      run()
+      if (!e.repeat) run()
     }
   }
   const button = (label: string, action: () => void) => {

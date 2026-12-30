@@ -374,10 +374,11 @@ export class SceneStudio extends LitElement {
         >
           Copy PNG
         </button>
-        ${jsonFiles({kind: 'scene', text: () => {
-          emit(this, 'scene-export', this.editor.value)
-          return this.editor.value
-        }, read: file => this.read(file)})}
+        ${jsonFiles({
+          kind: 'scene', text: () => this.editor.value, read: file => this.read(file),
+          onError: message => { this.status = message },
+          onSave: text => emit(this, 'scene-export', text),
+        })}
       </div>
       <div>
         <span>Replace the current scene with this JSON</span>

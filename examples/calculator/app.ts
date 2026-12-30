@@ -18,7 +18,7 @@ import {
 } from '@calculatorsimulator/sdk/graph'
 import { CalculationTape, registers } from '@calculatorsimulator/sdk/home'
 import type { Value } from '@waterfallsim/sdk/script/runtime'
-import { runScript, samples, reference } from '@calculatorsimulator/sdk/script'
+import { runScript, samples, reference, type Session } from '@calculatorsimulator/sdk/script'
 import {
   modes,
   curve,
@@ -34,6 +34,7 @@ import {
   nameOf,
   validateInterval,
   readWorkspace,
+  scriptLimit,
   type Workspace,
   colors,
   defaults,
@@ -50,10 +51,9 @@ import { matrix, statistics } from '@calculatorsimulator/sdk/tools'
 import { icon, type Icon } from '@calculatorsimulator/sdk/icons'
 import { styles } from '@calculatorsimulator/sdk/style'
 
-interface Sheet {
-  display: Display
-  graph: Graph
-  points: [number, number][]
+type Position = Pick<Session, 'phase' | 'cursor'>
+interface Sheet extends Omit<Session, keyof Position> {
+  position?: { before: Position; after: Position }
 }
 export type Panel =
   | 'graph'
@@ -137,13 +137,15 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
   private list2 = '2, 5, 6, 8, 11'
   private cells = '2 1\n5 3'
   private picture = ''
+  private documentRead = 0
+  private pictureRead = 0
   private previewSurface = new DotFrame(1, 1)
   private preview = 'Graph'
   private size = { w: 660, h: 400 }
   private observer?: ResizeObserver
   private animation = 0
   private last = 0
-  private drag: { x: number; y: number; bounds: Bounds; pan: boolean } | undefined
+  private drag: { id: number; x: number; y: number; bounds: Bounds; pan: boolean } | undefined
   private surface = new DotFrame(2, 2)
   private remembered: Bounds | undefined
   private homeBounds: Bounds = initial.bounds
@@ -180,6 +182,10 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
     })
   }
   override disconnectedCallback() {
+    this.documentRead++
+    this.pictureRead++
+    this.drag = undefined
+    this.history.commit()
     this.catalog?.close()
     this.catalog = undefined
     this.observer?.disconnect()
@@ -206,7 +212,11 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
       this.scheduleFrame()
     })
   }
-  private refresh() {
+  private refresh(position?: Position) {
+    if (position) {
+      this.phase = position.phase
+      this.cursor = position.cursor
+    }
     this.active = Math.min(this.active, this.g.curves.length - 1)
     this.rows = series(this.g, this.ans)
     this.error = this.output = ''
@@ -216,6 +226,23 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
   private edit(graph: Graph, group?: string, points = this.history.value.points, display = this.display) {
     this.history.edit({ graph, points, display }, group)
     this.refresh()
+  }
+  private get session(): Session {
+    const { graph, points, display } = this.history.value
+    return { graph, points, display, phase: this.phase, cursor: this.cursor }
+  }
+  // Playback and direct tracing stay live. A script or load that moves them
+  // records the actual position on both sides of that one edit.
+  private applySession({ graph, points, display, phase, cursor }: Session) {
+    const before = { phase: this.phase, cursor: this.cursor }
+    const after = { phase, cursor }
+    const moved = phase !== before.phase || cursor !== before.cursor
+    if (moved || JSON.stringify({ graph, points, display, phase, cursor }) !== JSON.stringify(this.session)) {
+      const sheet: Sheet = { graph, points, display }
+      if (moved) sheet.position = { before, after }
+      this.history.edit(sheet)
+    }
+    this.refresh(after)
   }
   private change(change: Partial<Curve>, i = this.active, group?: string) {
     this.edit(
@@ -231,13 +258,14 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
   }
   undo() {
     if (!this.canUndo) return
+    const position = this.history.value.position?.before
     this.history.undo()
-    this.refresh()
+    this.refresh(position)
   }
   redo() {
     if (!this.canRedo) return
     this.history.redo()
-    this.refresh()
+    this.refresh(this.history.value.position?.after)
   }
   get view() {
     return this.panel
@@ -276,61 +304,63 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
     this.load(g)
   }
   private load(g: Graph) {
+    this.documentRead++
     this.modeGraphs.set(this.g.mode, this.g)
     this.homeBounds = g.bounds
-    this.phase = 0
     this.active = 0
     this.horizontal = false
     this.target = 'entry'
     this.playing = false
-    this.cursor = g.mode === 'Function' ? 1.5 : 0
     this.step = g.mode === 'Polar' || g.mode === 'Parametric' ? 0.2 : 1
     this.tableStart = 0
-    this.edit(g, undefined, [])
+    this.applySession({
+      graph: g,
+      points: [],
+      display: this.display,
+      phase: 0,
+      cursor: g.mode === 'Function' ? 1.5 : 0,
+    })
     this.show('graph')
   }
 
   /** Public, instance-local bridge. No document keyboard hooks or desktop dependencies. */
   run(source: string, report?: (value: Value) => void) {
-    const { state, output, changed, result } = runScript(
-      { ...this.history.value, phase: this.phase, cursor: this.cursor },
-      source,
-      this.ans,
-    )
+    const { state, output, changed, result } = runScript(this.session, source, this.ans)
     report?.(result)
     if (!changed) return output
-    this.phase = state.phase
-    this.cursor = state.cursor
     this.active = 0
     this.homeBounds = state.graph.bounds
-    this.edit(state.graph, undefined, state.points, state.display)
+    this.applySession(state)
     this.tracing = true
     return output
   }
   get snapshot(): Workspace {
     return structuredClone({
       version: 1,
-      ...this.history.value,
-      cursor: this.cursor,
-      phase: this.phase,
+      ...this.session,
       ans: this.ans,
       script: this.script,
     })
   }
   restore(data: unknown) {
     const w = readWorkspace(data)
+    this.documentRead++
+    this.pictureRead++
     this.picture = ''
-    this.phase = w.phase
-    this.cursor = w.cursor
     this.tape.ans = w.ans
     this.script = w.script
     this.homeBounds = w.graph.bounds
     this.active = 0
     this.target = 'entry'
-    this.edit(w.graph, undefined, w.points, w.display)
+    this.applySession(w)
     this.show('graph')
   }
   private save() {
+    if (this.script.length > scriptLimit) {
+      this.error = 'Shorten the script to ' + scriptLimit + ' characters before saving.'
+      this.requestUpdate()
+      return
+    }
     const file = new Blob([JSON.stringify(this.snapshot, null, 2)], { type: 'application/json' })
     this.download(file, 'CalculatorSimulator.json')
   }
@@ -362,10 +392,13 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
     const file = input.files?.[0]
     if (!file) return
     input.value = ''
+    const request = ++this.documentRead
     try {
       if (file.size > 500000) throw Error('Choose a calculator file under 500 KB.')
-      this.restore(JSON.parse(await file.text()))
+      const source = await file.text()
+      if (request === this.documentRead) this.restore(JSON.parse(source))
     } catch (err) {
+      if (request !== this.documentRead) return
       this.error = 'Cannot open. ' + errorText(err)
       this.requestUpdate()
     }
@@ -424,12 +457,18 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
     const target = e.currentTarget as DotMatrix
     if (e.composedPath().some(n => n instanceof HTMLButtonElement)) return
     if (start) {
-      if (!e.isPrimary) return
-      this.drag = { x: e.clientX, y: e.clientY, bounds: this.g.bounds, pan: !this.tracing || e.shiftKey }
+      if (!e.isPrimary || this.drag) return
+      this.drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        bounds: this.g.bounds,
+        pan: !this.tracing || e.shiftKey,
+      }
       target.setPointerCapture(e.pointerId)
       this.renderRoot.querySelector<HTMLElement>('.stage')!.focus({ preventScroll: true })
     }
-    if (!this.drag || !target.hasPointerCapture(e.pointerId)) return
+    if (this.drag?.id !== e.pointerId || !target.hasPointerCapture(e.pointerId)) return
     const box = target.getBoundingClientRect()
     const {
       x,
@@ -742,10 +781,14 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
   }
   setDisplay(part: Partial<Display>) {
     const next = validateDisplay({ ...this.display, ...structuredClone(part) })
-    if (part.background) this.picture = ''
+    if (part.background) {
+      this.pictureRead++
+      this.picture = ''
+    }
     this.edit(this.g, 'display-' + Object.keys(part)[0], this.history.value.points, next)
   }
   async setBackground(image?: Blob) {
+    const request = ++this.pictureRead
     if (!image) {
       this.picture = ''
       this.requestUpdate()
@@ -756,9 +799,10 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
     const data = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(reader.error)
+      reader.onerror = () => (request === this.pictureRead ? reject(reader.error) : resolve(''))
       reader.readAsDataURL(image)
     })
+    if (request !== this.pictureRead) return
     this.setDisplay({ background: 'Plain' })
     this.picture = data
   }
@@ -1097,7 +1141,7 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
             this.show('graph')
             this.output = result
           })}>Run script</button></div>
-      <textarea rows="8" maxlength="8192" aria-label="WaterfallScript editor" .value=${this.script} spellcheck="false"
+      <textarea rows="8" aria-label="WaterfallScript editor" .value=${this.script} spellcheck="false"
         @input=${(e: Event) => (this.script = value(e))}></textarea>
       <pre>${reference}</pre>`
     }
@@ -1140,7 +1184,8 @@ export class CalculatorSimulator extends LitElement implements WaterfallScriptHo
       style=${light(d) ? '--matrix-glass:#c6c8b6' : ''}
       .palette=${pal} .buttons=${buttons}
       @pointerdown=${(e: PointerEvent) => this.pointer(e, true)} @pointermove=${(e: PointerEvent) => this.pointer(e)}
-      @lostpointercapture=${() => {
+      @lostpointercapture=${(e: PointerEvent) => {
+        if (this.drag?.id !== e.pointerId) return
         this.drag = undefined
         this.history.commit()
       }}

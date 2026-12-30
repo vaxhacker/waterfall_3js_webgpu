@@ -247,3 +247,24 @@ test('an app preset confirmation cannot alter a replacement with the same name',
   submit({ preventDefault() {}, currentTarget: { querySelector: () => null } })
   assert.deepEqual(lib.saved().map(row => row.name), ['Another', 'Old copy'])
 })
+
+test('blank Explorer space and a stale Delete spare a folder that the filter hides', t => {
+  const input = [folder('a', ['bloom']), folder('b', ['flow'])]
+  const { folders, filter, read } = explorer(t, input)
+  stub(t, 'Element', class { matches() { return false } closest() { return null } })
+  stub(t, 'HTMLElement', class extends Element {})
+  const blank = new Element()
+  const click = () => {
+    folders.menu = undefined
+    folders.context({ composedPath: () => [blank], preventDefault() {}, stopPropagation() {}, clientX: 0, clientY: 0 })
+    return folders.menu?.at
+  }
+  folders.current = () => '~mine › a'
+  assert.equal(click(), '~mine › a')
+  filter(['flow'])
+  assert.equal(click(), undefined, 'the menu would not say which folder it deletes')
+  for (const action of ['remove', 'cut']) folders.command(action, '~mine › a')
+  assert.deepEqual(read(), input)
+  folders.command('remove', '~mine › b#flow')
+  assert.deepEqual(read().map(row => row.links), [[{ key: 'bloom' }], []])
+})

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
@@ -374,4 +375,154 @@ test('invalid imported geometry, identities, occupancy and routes cannot replace
   p.undo()
   assert.deepEqual(p.state.cities, [])
   assert.deepEqual(p.state.units[0].route, [0, 1, 2, 35])
+})
+
+// Exercise the actual Lit bindings separately so the model-only check above
+// still catches accidental dependencies on Studio or the browser.
+const studio = JSON.parse(await readFile('src/package.json', 'utf8'))
+const { outputFiles: views } = await build({
+  stdin: {
+    contents: ['apps', 'surface', 'script', 'automation'].map(name =>
+      "export * from '@mapsimulator/sdk/" + name + "'").join('\n'),
+    resolveDir: resolve('examples/map'),
+  },
+  alias: Object.fromEntries(Object.entries(studio.exports).map(([name, file]) =>
+    [studio.name + name.slice(1), resolve('src', file)])),
+  bundle: true, platform: 'node', format: 'esm', write: false, loader: { '.css': 'empty' },
+  banner: { js: 'const customElements = { define() {} }, ResizeObserver = class {}' },
+})
+const { MapSession, MapSurface, mapApps, mapScriptApp, mapAutomation } = await import(
+  'data:text/javascript;base64,' + Buffer.from(views[0].contents).toString('base64')
+)
+function handler(template, event) {
+  const index = template.strings.findIndex(part => part.endsWith('@' + event + '='))
+  assert.notEqual(index, -1, 'Missing handler for ' + event)
+  return template.values[index]
+}
+
+test('only the latest map file can replace the map or report a read error', async () => {
+  const desk = new MapSession()
+  const archive = mapApps(desk).find(app => app.id === 'archive')
+  function open(text) {
+    const file = { size: 128, text }
+    return handler(archive.view().values[1], 'change')({ target: { files: [file] } })
+  }
+  const other = new MapProject()
+  other.generate('board', 101, 8, 8)
+  const first = other.save()
+  other.generate('board', 202, 8, 8)
+  const second = other.save()
+  for (const fail of [false, true]) {
+    let finish
+    const pending = open(() => new Promise((resolve, reject) => {
+      finish = () => fail ? reject(Error('Old failure')) : resolve(first)
+    }))
+    await open(async () => second)
+    finish()
+    await pending
+    assert.equal(desk.project.save(), second)
+    assert.equal(desk.message, '')
+  }
+  const pending = open(async () => first)
+  archive.closed()
+  await pending
+  assert.equal(desk.project.save(), second)
+  await open(async () => '{}')
+  assert.ok(desk.message)
+  desk.project.undo()
+  assert.equal(desk.project.canUndo, false)
+  const beforePaint = open(async () => first)
+  desk.touch('terrain', {phase: 'start', cells: [0]})
+  await beforePaint
+  desk.touch('terrain', {phase: 'finish', cells: [0]})
+  assert.equal(desk.project.state.seed, 173)
+  const beforeDisposal = open(async () => second)
+  desk.dispose()
+  await beforeDisposal
+  assert.equal(desk.project.state.seed, 173)
+})
+
+test('map draft fields accept a change back to the originally displayed value', () => {
+  const desk = new MapSession()
+  const apps = mapApps(desk)
+  function* fields(template) {
+    for (const child of template.values) {
+      if (!child?.strings) continue
+      if (child.strings.some(part => part.includes('type="number"'))) yield child
+      else yield* fields(child)
+    }
+  }
+  for (const [id, draft, names] of [
+    ['atlas', desk.recipe, ['columns', 'rows', 'seed']],
+    ['units', desk.unit, ['strength', 'speed']],
+    ['cities', desk.city, ['population']],
+  ]) {
+    const app = apps.find(app => app.id === id)
+    let view = app.view()
+    const refresh = () => { view = app.view() }
+    desk.addEventListener('change', refresh)
+    for (const name of names) {
+      const start = draft[name]
+      for (const n of [start + 1, start]) {
+        const field = [...fields(view)].find(t => t.values[0].toLowerCase() === name)
+        handler(field, 'change')({currentTarget: {valueAsNumber: n, checkValidity: () => true}})
+        assert.equal(draft[name], n, name)
+      }
+    }
+    desk.removeEventListener('change', refresh)
+  }
+  assert.equal(desk.project.canUndo, false, 'Draft updates are not document edits')
+})
+
+test('only the captured pointer can interrupt a paint stroke', () => {
+  const desk = new MapSession()
+  const surface = new MapSurface()
+  const canvas = {
+    setPointerCapture() {}, hasPointerCapture: () => false, focus() {},
+    getBoundingClientRect: () => ({left: 0, top: 0, width: 420, height: 280}),
+  }
+  Object.defineProperty(surface, 'canvas', {value: canvas})
+  surface.atlas = desk.atlas
+  surface.editable = true
+  surface.addEventListener('map-touch', e => desk.touch('terrain', e.detail))
+  const send = (type, pointerId) => handler(surface.render(), type).call(surface,
+    {type, pointerId, button: 0, clientX: 10, clientY: 10})
+  desk.brush.terrain = 'floor'
+  for (const cancel of ['pointercancel', 'lostpointercapture']) {
+    send('pointerdown', 1)
+    send('pointerdown', 2)
+    send(cancel, 2)
+    desk.touch('units', {phase: 'cancel', cells: []})
+    send('pointerup', 1)
+    assert.equal(desk.project.state.cells[0].terrain, 'floor')
+    desk.project.undo()
+    send('pointerdown', 1)
+    send(cancel, 1)
+    send('pointerup', 1)
+    assert.equal(desk.project.canUndo, false)
+    assert.equal(desk.atlas, desk.project.state)
+  }
+  send('pointerdown', 1)
+  send('blur')
+  send('pointerup', 1)
+  assert.equal(desk.project.canUndo, false)
+})
+
+test('Map scripts reject an oversized paste in full and respect claimed and repeated Enter', () => {
+  const desk = new MapSession()
+  desk.project.stacking(true)
+  const editor = mapScriptApp(mapAutomation(desk), () => {})
+  const view = editor.view()
+  assert.doesNotMatch(view.strings.join(''), /maxlength/i)
+  const input = value => handler(view, 'input')({currentTarget: {value}})
+  const enter = flags => handler(view, 'keydown')({key: 'Enter', preventDefault() {}, stopPropagation() {}, ...flags})
+  input('undo()'.padEnd(8192) + ' + 5')
+  enter()
+  assert.equal(desk.project.state.stacking, true)
+  assert.ok(editor.view().values.some(value => typeof value === 'string' && value.includes('8192')))
+  input('undo()')
+  for (const flags of [{repeat: true}, {defaultPrevented: true}, {keyCode: 229}]) enter(flags)
+  assert.equal(desk.project.state.stacking, true)
+  enter()
+  assert.equal(desk.project.state.stacking, false)
 })

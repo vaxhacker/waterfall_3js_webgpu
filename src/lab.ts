@@ -1980,7 +1980,12 @@ export class Lab {
       this.before = now
       this.prepareCanvas(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      this.paint(this.context!.getCurrentTexture(), settings, 0, 0)
+      this.stage.held = true
+      try {
+        this.paint(this.context!.getCurrentTexture(), settings, 0, 0)
+      } finally {
+        this.stage.held = false
+      }
       this.submitted(this.device!, now)
       this.capture.encode(this.canvas!, () => this.json())
       this.capture = undefined

@@ -1,5 +1,5 @@
 import { appTitles, windowTitles } from '@waterfallsim/studio/app/app-titles'
-import { keepPaths, pathPending, savedPath } from '@waterfallsim/studio/app/path-store'
+import { keepPaths, pathPending, savedPath, unsavedPaths } from '@waterfallsim/studio/app/path-store'
 import type { PilotSession } from '@waterfallsim/studio/ui/pathfinder'
 import type { StudioHost } from '@waterfallsim/studio/ui/script-studio'
 import { atTime, liveOffset, tourTiming } from '@waterfallsim/studio/scene/tour-timing'
@@ -127,7 +127,7 @@ import {
   sameTour,
   TourPlayer,
   tours,
-  parseTour,
+  readTourEntry,
   sceneIndex,
   cueSettings,
   type Cue,
@@ -567,8 +567,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.releasePath()
     const { camera } = this.lab
     // Capture the actual position along the path before switching to Manual.
-    const now = camera.whereabouts(this.lab.live)
+    const now = camera.whereabouts(this.lab.live), lens = camera.manualLens
     if (this.editable.path !== 'Manual') this.change(new CustomEvent('tune', { detail: { path: 'Manual' } }))
+    // Ending the path is not a lens edit. Keep a recorded view's zoom and roll.
+    camera.manualLens = lens
     camera.auto = false
     camera.arrival = Math.max(camera.arrival, this.editable.settle)
     camera.yaw = azimuth === undefined ? now.yaw : azimuth * Math.PI / 180
@@ -1249,12 +1251,13 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.lab.clear()
     if (offset !== undefined) {
       const cue = player.current
-      positionShot(this.lab.stage, this.shotPath, cue, target, offset)
+      const previous = player.tour.cues[position - 1]
+      positionShot(this.lab.stage, this.shotPath, cue, target, offset, undefined, previous)
       const next = player.next
       if (next && offset >= cue.hold) {
         // Compile the destination while both cameras load. Only the join
         // needs to wait for them, at the exact offset the editor requested.
-        this.pendingShot = { cue, target, offset }
+        this.pendingShot = { cue, target, offset, previous }
         void landscapes.shaders(this.planned(next))
       }
     }
@@ -1597,7 +1600,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
-  private pendingShot: { cue: Cue; target: Settings; offset: number } | undefined
+  private pendingShot: { cue: Cue; target: Settings; offset: number; previous: Cue | undefined } | undefined
   /** Time of the tour that has passed for its transition while that still waits. */
   private owed = 0
   /** Ask for all that the next scene is drawn with. This waits for it, and is
@@ -1928,7 +1931,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const frame = this.stepTour(shot ? 0 : dt, !!shot, cameraPending)
     if (frame && shot && this.pendingShot === shot) {
       this.pendingShot = undefined
-      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame)
+      positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame, shot.previous)
       this.lab.invalidate()
     }
     // Also sample after a paused seek. Output, recording and Program share this pass.
@@ -2206,6 +2209,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const bases = this.resetBases
     return JSON.stringify({
       ...state,
+      // A long tour keeps only its differences, so it fits the tab checkpoint.
+      tour: this.tour?.sessionEntry,
       reset: loaded.map((start, i) => start && difference(bases[i]!, start).after),
       byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
     })
@@ -2317,7 +2322,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const automatic = state.gallery || state.welcoming || (!state.owners && state.tour?.name === 'Showcase')
     if (state.tour && !(updated && automatic)) {
       try {
-        const tour = updated ? { ...parseTour(JSON.stringify(state.tour)), shared: unknown || !!state.tour.shared } : state.tour
+        const tour = updated ? { ...readTourEntry(state.tour), shared: unknown || !!state.tour.shared } : state.tour
         const player = new TourPlayer(tour, !!state.manual)
         if (!state.entering && (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index))
           throw Error('Unavailable cue')
@@ -4081,7 +4086,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
-          this.recorder.busy || this.replay.busy || this.sharing.holding || this.dialogOpen}
+          this.recorder.busy || this.replay.busy || this.sharing.holding || this.dialogOpen ||
+          !!lab.pilot?.take || unsavedPaths.size > 0}
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting
         ? this.appWindow('timeline', editor('timeline'), cover) : nothing)}

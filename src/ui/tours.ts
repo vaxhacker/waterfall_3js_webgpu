@@ -27,7 +27,7 @@ import type { ShotMove } from '@waterfallsim/studio/scene/shot'
 import { plainLook, tourTitle, type Intro } from '@waterfallsim/studio/scene/tour-intro'
 import type { TourPosition } from '@waterfallsim/studio/scene/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { skipUnused } from '@waterfallsim/studio/scene/config'
+import { tourText } from '@waterfallsim/studio/scene/shared-document'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { KeepFocus } from '@waterfallsim/studio/ui/keep-focus'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -37,7 +37,6 @@ import {
   tourBlackout,
   sceneIndex,
   parseTour,
-  plainTour,
   readTourEntry,
   renameTour,
   sameStops,
@@ -472,19 +471,24 @@ export class TourEditor extends LitElement {
   }
   private write(tour: Tour) {
     this.draft = tour
-    if (this.json !== null && !this.pendingImport) this.json = this.text(tour)
     this.message = this.pendingImport ? 'Import tour to use the edited JSON.' : ''
+    if (this.json !== null && !this.pendingImport) this.json = this.text(tour)
   }
   private text(tour: Tour) {
-    return JSON.stringify(plainTour(tour), skipUnused, 2)
+    try {
+      return tourText(tour, 'file')
+    } catch (error) {
+      // Stay on the draft rather than offer the previous version for download.
+      this.message = reason(error)
+      return null
+    }
   }
   /** The draft as the player needs it. It stays someone else's until it is saved. */
   private checked() {
     const { draft: { shared }, linkedPlayer } = this
-    // A linked player already owns this exact validated draft. Do not
-    // serialize megabytes of settings on every seek within one edit.
+    // A linked player already owns this exact validated draft.
     if (linkedPlayer && !!linkedPlayer.tour.shared === !!shared) return linkedPlayer.tour
-    const tour = parseTour(JSON.stringify(this.draft))
+    const tour = readTourEntry(this.draft)
     return shared ? { ...tour, shared } : tour
   }
   private updateDraft(patch: Partial<Tour>, place?: SelectCue) {
@@ -660,6 +664,19 @@ export class TourEditor extends LitElement {
       if (current()) this.message = 'Could not open tour. ' + reason(error)
     }
   }
+  private async copyJSON() {
+    const latest = beginCopy()
+    const { json } = this
+    const current = () => latest() && this.json === json && this.isConnected
+    try {
+      await navigator.clipboard.writeText(json ?? '')
+      if (current()) this.message = 'Copied tour.'
+    } catch {
+      if (!current()) return
+      this.renderRoot.querySelector('textarea')?.select()
+      this.message = 'Use the copy shortcut to copy the selected text.'
+    }
+  }
   private transfer() {
     return html`<div class="import">
       ${!this.pendingImport && this.draft.cues.some(cue => cue.video)
@@ -672,17 +689,11 @@ export class TourEditor extends LitElement {
           this.json = (e.currentTarget as HTMLTextAreaElement).value
         }}></textarea>
       <div class="transfer">
-        ${jsonFiles({ kind: 'tour', text: () => this.json ?? '', read: file => this.read(file) })}
-        <button @click=${async () => {
-          try {
-            beginCopy()
-            await navigator.clipboard.writeText(this.json ?? '')
-            this.message = 'Copied tour.'
-          } catch {
-            this.renderRoot.querySelector('textarea')?.select()
-            this.message = 'Use the copy shortcut to copy the selected text.'
-          }
-        }}>Copy JSON</button>
+        ${jsonFiles({
+          kind: 'tour', text: () => this.json ?? '', read: file => this.read(file),
+          onError: message => { this.message = message },
+        })}
+        <button @click=${this.copyJSON}>Copy JSON</button>
         <button @click=${() => {
           try {
             // Text left as it was is still the same tour.

@@ -1,5 +1,5 @@
 import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
-import { maxDocument, tooLarge } from '@waterfallsim/studio/scene/shared-document'
+import { checkedText } from '@waterfallsim/studio/scene/document-size'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { searchTours } from '@waterfallsim/studio/scene/tour-search'
 import { tourDuration, tours } from '@waterfallsim/studio/scene/tours'
@@ -151,9 +151,7 @@ export const agentTools: readonly AgentTool[] = [
     inputSchema: object({ json: { type: 'string' } }, ['json']),
     annotations: {},
     run(host, args) {
-      const json = text(args, 'json')
-      if (json.length > maxDocument) throw tooLarge()
-      host.openScene(json)
+      host.openScene(checkedText(text(args, 'json')))
       return { opened: host.scene }
     },
   },

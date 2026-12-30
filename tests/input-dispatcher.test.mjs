@@ -49,9 +49,14 @@ function fixture(t) {
     { key, composedPath: () => [target], ...extra })
   const press = (key, extra, target) => window.dispatchEvent(event(key, extra, target))
   const up = key => window.dispatchEvent(Object.assign(new Event('keyup'), { key }))
+  const learn = () => {
+    const session = new AbortController()
+    const cancel = () => session.abort()
+    dispatcher.learn(devices, () => true, id => { actions.push(id); cancel() }, cancel, session.signal)
+  }
   dispatcher.connect(host)
   t.after(() => dispatcher.disconnect(host))
-  return { dispatcher, actions, host, devices, event, press, up, canvas }
+  return { dispatcher, actions, host, devices, event, press, up, learn, canvas }
 }
 
 test('disconnecting the last host removes both keyboard phases and pointer capture', t => {
@@ -132,14 +137,9 @@ test('a focused child claims once, keeps its receiver and leaves composition and
 })
 
 test('Learn consumes Escape ahead of a drag and waits for a true lone Shift or a complete chord', t => {
-  const { dispatcher, devices, press, up, actions } = fixture(t)
+  const { dispatcher, devices, press, up, learn, actions } = fixture(t)
   const done = new AbortController()
   dispatcher.register('drag', () => actions.push('drag'), done.signal)
-  const learn = () => {
-    const session = new AbortController()
-    const cancel = () => session.abort()
-    dispatcher.learn(devices, () => true, id => { actions.push(id); cancel() }, cancel, session.signal)
-  }
   learn()
   press('Escape')
   assert.equal(devices.learn, undefined)
@@ -155,6 +155,20 @@ test('Learn consumes Escape ahead of a drag and waits for a true lone Shift or a
   done.abort()
   press('h')
   assert.deepEqual(actions, ['key:shift+c', 'key:shift', 'hide'])
+})
+
+test('Learn discards a pending Shift even when the chord cannot be assigned', t => {
+  const { devices, press, up, learn, actions } = fixture(t)
+  learn()
+  for (const [key, modifiers] of [['?'], ['F2'], ['Control', { ctrlKey: true }], ['Process', { isComposing: true }]]) {
+    press('Shift')
+    press(key, { shiftKey: true, ...modifiers })
+    up(key)
+    up('Shift')
+    assert.ok(devices.learn, `Shift+${key} must leave Learn listening`)
+  }
+  press('h')
+  assert.deepEqual(actions, ['key:h'])
 })
 
 test('focused input, interrupted typing, native range, selection and dialogs protect browser actions', t => {
@@ -526,4 +540,27 @@ test('the simulator and every app use the dispatcher for keyboard listeners and 
     }
   }
   assert.deepEqual(missed, [])
+})
+
+test('a held MIDI note stops driving the scene when focus moves, with gamepads off and no new message', t => {
+  const { dispatcher, host, devices } = fixture(t)
+  const source = 'midi:1:2:note60', fired = []
+  devices.enabled = false
+  devices.routes = { [source]: [route('forward')] }
+  assert.ok(devices.apps.assign('timeline', source, 'next'))
+  let focus
+  dispatcher.focusedApp = () => focus
+  const send = velocity => devices.midi.enqueue(1, [0x91, 60, velocity])
+  send(127)
+  dispatcher.frame(host, .016)
+  assert.equal(devices.level(source), 1)
+  focus = { scope: 'timeline', enabled: () => true, handlers: { next: () => fired.push('next') } }
+  dispatcher.frame(host, .016)
+  assert.equal(devices.level(source), 0)
+  assert.deepEqual(fired, [])
+  send(0)
+  dispatcher.frame(host, .016)
+  send(127)
+  dispatcher.frame(host, .016)
+  assert.deepEqual(fired, ['next'])
 })

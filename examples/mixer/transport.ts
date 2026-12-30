@@ -13,6 +13,7 @@ interface Strip {
 }
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
+const exportRate = 48000
 /** Independent playback, EQ and buffers for one project. */
 export function createClipDeck() {
   const events = new EventTarget()
@@ -64,8 +65,20 @@ export function createClipDeck() {
     }
   }
 
-  /** Use the same clip EQ and pan in an external desk. Offline renders never
-   * subscribe to subsequent fader edits. */
+  /** Reserve space for the slowest strip before the audible downbeat.
+   * Only clip preview and clip-only export include printed takes. */
+  function leadFrames(rate: number, includePrinted = false) {
+    return Math.max(
+      ...strips.map(strip => {
+        if (!strip.buffer || (strip.printed && !includePrinted)) return 0
+        const plan = eqPlan('audio', strip.settings)
+        return plan.wet ? masterDelay(rate, plan.engine, plan.oversample) : 0
+      }),
+    )
+  }
+
+  /** The host supplies the audible start, allowing leadFrames of preroll.
+   * Offline renders never subscribe to subsequent fader edits. */
   function patchClips(
     ctx: BaseAudioContext,
     destinations: readonly [AudioNode, AudioNode],
@@ -84,16 +97,19 @@ export function createClipDeck() {
     })
     // Use one processing chain per strip across repeats. A short clip has
     // silence until the next downbeat, even when another clip is longer.
+    const lead = Math.max(0, ...ports.map(({ voice }) => voice.seconds))
+    const downbeat = Math.max(when, lead)
+    const origin = downbeat - offset
     let lap = 0
     function schedule() {
       if (!ports.length) return
-      const origin = when - offset
       if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
-      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + 0.45)) {
+      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + lead + 0.45)) {
         const start = origin + lap * cycle
-        const time = Math.max(when, start, ctx.currentTime)
         for (const { voice, buffer } of ports) {
-          if (time - start >= buffer.duration) continue
+          const time = Math.max(ctx.currentTime, Math.max(downbeat, start) - voice.seconds)
+          const skip = Math.max(0, time + voice.seconds - start)
+          if (skip >= buffer.duration) continue
           const source = lap === 0 ? voice.source : ctx.createBufferSource()
           if (lap) {
             source.buffer = buffer
@@ -104,7 +120,7 @@ export function createClipDeck() {
             pending.delete(source)
             source.disconnect()
           }
-          source.start(time, Math.max(0, time - start))
+          source.start(time, skip)
         }
         lap++
       }
@@ -134,7 +150,8 @@ export function createClipDeck() {
     strip.settings = settings
     strip.volume = volume
     strip.pan = pan
-    hosted.get(strip)?.update()
+    // A latency change invalidates already scheduled starts on the host.
+    if (hosted.get(strip)?.update()) events.dispatchEvent(new Event('clips-change'))
     return voices.get(strip)?.update()
   }
 
@@ -161,7 +178,7 @@ export function createClipDeck() {
     const strip = strips[track]
     const request = ++strip.load
     // Decoding a file never opens the output device.
-    const decoder = new OfflineAudioContext(2, 1, 48000)
+    const decoder = new OfflineAudioContext(2, 1, exportRate)
     const buffer = await decoder.decodeAudioData(await file.arrayBuffer())
     if (request !== strip.load) throw Error('Clip selection changed')
     return loadBuffer(track, buffer)
@@ -215,7 +232,7 @@ export function createClipDeck() {
       throw Error('No audio after the cursor')
     events.dispatchEvent(new Event('preview'))
     const request = revision
-    const ctx = new AudioContext({ sampleRate: 48000 })
+    const ctx = new AudioContext({ sampleRate: exportRate })
     device = ctx
     try {
       await ctx.resume()
@@ -246,17 +263,16 @@ export function createClipDeck() {
   // Use exactly the same connections as playback. Capture strip values at the
   // start, so an edit while encoding cannot change half the exported file.
   async function mixdown() {
-    const frames = Math.max(...strips.map(strip => strip.buffer?.length ?? 0))
+    // SDK hosts can supply buffers at different sample rates.
+    const frames = Math.max(
+      ...strips.map(({ buffer }) =>
+        buffer ? Math.ceil((buffer.length * exportRate) / buffer.sampleRate) : 0,
+      ),
+    )
     if (!frames) throw Error('Load an audio file first')
     // OfflineAudioContext needs its final length before the first node exists.
-    const lead = Math.max(
-      ...strips.map(strip => {
-        if (!strip.buffer) return 0
-        const plan = eqPlan('audio', strip.settings)
-        return plan.wet ? masterDelay(48000, plan.engine, plan.oversample) : 0
-      }),
-    )
-    const ctx = new OfflineAudioContext(2, frames + lead, 48000)
+    const lead = leadFrames(exportRate, true)
+    const ctx = new OfflineAudioContext(2, frames + lead, exportRate)
     const tracks = strips.flatMap(strip => (strip.buffer ? [connect(ctx, strip, strip.buffer)] : []))
     try {
       for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
@@ -269,6 +285,7 @@ export function createClipDeck() {
   return {
     events,
     playbackContext,
+    leadFrames,
     patchClips,
     setStrip,
     loadClip,

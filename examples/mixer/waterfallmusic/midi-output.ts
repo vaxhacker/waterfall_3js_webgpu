@@ -106,28 +106,36 @@ export class MidiQueue {
     this.planned.clear()
     this.through = -Infinity
   }
-  invalidate() {
-    this.revision = -1
+  private armed(bytes: Bytes) {
+    return this.channels.has((bytes[0] & 15) + 1)
   }
-  /** Disarm immediately, even between transport ticks. A hardware queue can
-   * only be cleared as a whole, so restore the other channels at their
-   * original timestamps. A local timer only needs its pending list filtered. */
-  disarm(channel: number, now = performance.now()) {
-    const matches = (bytes: Bytes) => (bytes[0] & 15) + 1 === channel
+  /** Drop queued attacks and release held notes now. Web MIDI clears the
+   * entire port, so restore the other channels at their original timestamps.
+   * A local timer only needs its pending list filtered. */
+  private drop(revoked: (bytes: Bytes) => boolean, now: number) {
     if (this.port.clear) this.settle(now)
-    const keep = this.future.filter(({ message }) => !matches(message.bytes))
+    const keep = this.future.filter(({ message }) => !revoked(message.bytes))
     if (this.port.clear && keep.length !== this.future.length) {
       this.port.clear()
       for (const { message, at } of keep) this.port.send(message.bytes, at)
     }
     this.future = keep
-    this.events = this.events.filter(event => !matches(event.bytes))
+    this.events = this.events.filter(event => !revoked(event.bytes))
     for (const [key, bytes] of this.heard) {
-      if (!matches(bytes)) continue
+      if (!revoked(bytes)) continue
       if (bytes[0] >> 4 === 9) this.port.send(release(key, bytes).bytes)
       this.heard.delete(key)
     }
-    for (const [key, bytes] of this.planned) if (matches(bytes)) this.planned.delete(key)
+    for (const [key, bytes] of this.planned) if (revoked(bytes)) this.planned.delete(key)
+  }
+  /** Replan at the next tick. Sends already revoked in the channel set stop now. */
+  invalidate(now = performance.now()) {
+    this.revision = -1
+    this.drop(bytes => !this.armed(bytes), now)
+  }
+  /** Disarm one channel between transport ticks and leave its neighbors' timing alone. */
+  disarm(channel: number, now = performance.now()) {
+    this.drop(bytes => (bytes[0] & 15) + 1 === channel, now)
   }
   schedule(seconds: number, now = performance.now()) {
     const { start, end, origin } = this.clock
@@ -149,7 +157,7 @@ export class MidiQueue {
     if (this.through + epsilon < seconds || this.revision !== this.score.performanceVersion) {
       this.cancel(now)
       this.revision = this.score.performanceVersion
-      const messages = this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1))
+      const messages = this.score.messages().filter(e => this.armed(e.bytes))
       this.events = messages.filter(e => e.voice !== undefined)
       this.through = Math.max(start, seconds)
       const phase = this.score.patternTime(this.through - origin)
@@ -294,14 +302,12 @@ export class MidiOutput extends EventTarget {
     if (this.channels.has(channel) === on) return
     if (on) this.channels.add(channel)
     else this.channels.delete(channel)
-    if (!this.channels.size) this.stop()
-    else if (on) this.queue?.invalidate()
-    else {
-      try {
-        this.queue?.disarm(channel)
-      } catch {
-        return this.failure()
-      }
+    try {
+      if (!this.channels.size) this.stop()
+      else if (on) this.queue?.invalidate()
+      else this.queue?.disarm(channel)
+    } catch {
+      return this.failure()
     }
     this.changed()
   }

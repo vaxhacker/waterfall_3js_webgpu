@@ -164,7 +164,7 @@ export class InputDispatcher {
     devices.clear()
     devices.learnPort = port
     devices.learn = capture
-    let shift = false
+    let loneShift = false
     signal.addEventListener('abort', () => {
       if (this.cancelLearn === cancel) this.cancelLearn = undefined
       if (devices.learn === capture) {
@@ -173,6 +173,11 @@ export class InputDispatcher {
         devices.clear()
       }
     }, { once: true })
+    // A chord still consumes Shift when the second key belongs to an IME
+    // or cannot be assigned. Observe it before claimed keys are filtered.
+    this.register('observe', e => {
+      if (e.key !== 'Shift') loneShift = false
+    }, signal)
     this.register('learn', e => {
       const [field] = e.composedPath()
       if (!visible() || e.key === 'Tab' || editable(field) || field instanceof HTMLInputElement ||
@@ -183,11 +188,11 @@ export class InputDispatcher {
       if (e.key === 'Escape') return cancel()
       const id = keySource(e)
       if (!id || e.repeat) return
-      if (id === 'key:shift') shift = true
+      if (id === 'key:shift') loneShift = true
       else capture(id)
     }, signal)
     this.register('release', e => {
-      if (shift && e.key === 'Shift' && visible()) capture('key:shift')
+      if (loneShift && e.key === 'Shift' && visible()) capture('key:shift')
     }, signal)
   }
 
@@ -365,7 +370,8 @@ export class InputDispatcher {
     const app = !devices.testing && !devices.learn && devices.apps.hasPad() && this.focusedApp()
     const focus = app && devices.apps.hasPad(app.scope) ? app : undefined
     if (pads) devices.poll(pads, focus)
-    if (devices.midi?.waiting) devices.pollMidi(focus)
+    // Without a pad poll, a held MIDI note still has to notice a focus change.
+    if (devices.midi && (!pads || devices.midi.waiting)) devices.pollMidi(focus)
     host.advance(dt)
   }
 }

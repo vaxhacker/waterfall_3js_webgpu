@@ -1,6 +1,6 @@
 import type { AgentTool, Args } from '@waterfallsim/studio/automation/host'
 import { agentTools } from '@waterfallsim/studio/automation/tools'
-import { maxDocument, tooLarge } from '@waterfallsim/studio/scene/shared-document'
+import { checkedText } from '@waterfallsim/studio/scene/document-size'
 import { Fields, type Spend, type Value } from '@waterfallsim/studio/scene/waterfall-script'
 import type { Line } from '@waterfallsim/studio/ui/script-shown'
 import type { StudioHost } from '@waterfallsim/studio/ui/script-studio'
@@ -84,8 +84,7 @@ export class SimulatorCall {
       // in _. Nested reads still obey the interpreter's output and session limits.
       if (!direct) {
         const { json } = this.automation.call(tool.name, input) as { json: string }
-        if (json.length > maxDocument) throw tooLarge()
-        this.scene = json
+        this.scene = checkedText(json)
         return new Fields(new Map([['json', json]]))
       }
     } else if (readsNow(tool)) return copy(this.automation.call(tool.name, input), true, spend) as Value

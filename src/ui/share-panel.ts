@@ -177,8 +177,7 @@ export class SharePanel extends LitElement {
   }
 
   /** True once the clipboard holds the text. Otherwise show it, selected. */
-  private async copy(text: string) {
-    const latest = beginCopy()
+  private async copy(text: string, latest = beginCopy()) {
     const revision = this.revision
     const current = () => latest() && revision === this.revision
     this.notice = this.manual = ''
@@ -190,20 +189,24 @@ export class SharePanel extends LitElement {
       return false
     }
   }
-  private async withLink(use: (url: string) => Promise<void>) {
+  private async withLink(use: (url: string) => Promise<void>, latest = () => true) {
     const revision = this.revision
+    const current = () => latest() && revision === this.revision
     let url: string
     try {
       url = await this.url!
     } catch {
-      if (revision === this.revision) this.notice = 'This is too much for a link. Use Share to Gist or Save file.'
+      if (current()) this.notice = 'This is too much for a link. Use Share to Gist or Save file.'
       return
     }
-    if (revision === this.revision) await use(url)
+    if (current()) await use(url)
   }
-  private copyLink = () => this.withLink(async url => {
-    if (await this.copy(url)) this.notice = 'Link copied.'
-  })
+  private copyLink = () => {
+    const latest = beginCopy()
+    return this.withLink(async url => {
+      if (await this.copy(url, latest)) this.notice = 'Link copied.'
+    }, latest)
+  }
   private send = () => this.withLink(async url => {
     try {
       await navigator.share({ title: this.name, url })

@@ -58,6 +58,8 @@ type Entry = {
 }
 const recent = new Map<string, Entry>()
 const unreadable = new Set<string>()
+/** Recordings that a reload would lose: still being written, or refused by storage. */
+export const unsavedPaths = new Map<string, Track>()
 // Looking at other stops in the editor must not evict either live camera.
 let showing: string | undefined, coming: string | undefined
 function revisit(scene: string) {
@@ -83,6 +85,7 @@ export function scenePath(scene: string, save?: Track) {
   const old = recent.get(scene)
   if (old && !save) return old.ready
   const ready = access(scene, save)
+  if (save) unsavedPaths.set(scene, save)
   // The take has already finished in memory. Reopening the scene before
   // its transaction commits must not play the previous recording first.
   const slot: Entry = { state: save ? 'writing' : 'reading', path: save, ready }
@@ -95,6 +98,7 @@ export function scenePath(scene: string, save?: Track) {
     }
   }
   ready.then(path => {
+    if (save && unsavedPaths.get(scene) === save) unsavedPaths.delete(scene)
     slot.state = 'saved'
     slot.path = path
     if (recent.get(scene) === slot && (unreadable.delete(scene) || save)) pathChanges.dispatchEvent(new Event('change'))

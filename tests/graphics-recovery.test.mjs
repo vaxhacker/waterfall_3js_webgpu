@@ -204,6 +204,38 @@ test('capture from Photo saves the held frame before the next running cue or orb
   assert.ok(lab.sim.time > held.physics.time)
 })
 
+test('capture from Photo keeps both solved cameras of a visible Match blend', async t => {
+  const { lab, frame, errors } = await running(t)
+  const mix = new Crossfader({ index: 0, settings: lab.settings }, 4)
+  Object.assign(mix.shape, { matchStrength: 50, matchX: 72, matchY: 35 })
+  mix.mode = 'Match'
+  lab.crossfader = mix
+  mix.seek(.5)
+  lab.fade(mix.frame())
+  lab.sim.paused = true
+  lab.invalidate()
+  await frame()
+  await frame()
+  const { stage } = lab
+  assert.equal(stage.blend.mode, 'Match')
+  const view = () => [lab.camera.vp.toArray(), stage.arriving.camera.vp.toArray(), stage.matchLevel]
+  assert.equal(lab.beginPhoto(), undefined)
+  const frozen = lab.photoFrame, before = view()
+  lab.endPhoto()
+  const result = lab.snapshot(false, frozen)
+  const { capture } = lab
+  let saved
+  capture.encode = () => {
+    saved = view()
+    capture.cancel('Inspected cameras')
+  }
+  await frame(50)
+  assert.deepEqual(errors, [])
+  assert.equal(await result, 'Inspected cameras')
+  assert.deepEqual(saved, before)
+  assert.equal(stage.held, false)
+})
+
 test('lost graphics in a hidden stream keep both sides of a mix and ignore the old device', async t => {
   const { lab, devices, changes, pictures, frame, timer, errors } = await running(t)
   const first = devices[0]

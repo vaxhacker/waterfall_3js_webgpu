@@ -570,6 +570,7 @@
     "./scene/dive-audio": "./sim/dive-audio.ts",
     "./scene/dive-design": "./sim/dive-design.ts",
     "./scene/divine-presets": "./sim/divine-presets.ts",
+    "./scene/document-size": "./sim/document-size.ts",
     "./scene/drains": "./sim/drains.ts",
     "./scene/drawing": "./sim/drawing.ts",
     "./scene/drips": "./sim/drips.ts",

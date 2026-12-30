@@ -97,10 +97,12 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { inputDispatcher } from './src/controls/input-dispatcher'
       export { landscapes } from './src/gpu/cache'
+      export { scenePath } from './src/path-store'
       export { findTour, TourEditor } from './src/ui/tours'
       export { TourLibrary } from './src/ui/tour-library'
       export { tours as library } from './src/sim/tours'
       export { SceneStudio } from './src/ui/studio'
+      export { SharePanel } from './src/ui/share-panel'
       export { SceneSharing } from './src/ui/scene-sharing'
       export { GlassMonitor } from './src/gpu/glass-monitor'
       export { SkyMonitor } from './src/gpu/sky-monitor'
@@ -136,6 +138,7 @@ const { outputFiles } = await build({
   banner: {
     js: `
       const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
+      const navigator = window.navigator = { clipboard: { writeText: async () => {} } }
       const requestAnimationFrame = draw => { document.nextFrame = draw; return 1 }
       const matchMedia = () => ({matches: false})
       const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => null})
@@ -153,7 +156,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, inputDispatcher, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, inputDispatcher, landscapes, scenePath, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, SharePanel, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -358,6 +361,27 @@ test('every scene is looked at once when nothing is missing, and an effect asks 
   await finish()
   walk()
   assert.equal(asked.length, m.presets.length + 1)
+})
+
+test('a late share link cannot overwrite newer clipboard text or its notice', async t => {
+  const writes = []
+  t.mock.method(labWindow.navigator.clipboard, 'writeText', async text => { writes.push(text) })
+  const panel = new SharePanel()
+  for (const fails of [false, true]) {
+    let finish
+    panel.url = new Promise((resolve, reject) => { finish = fails ? reject : resolve })
+    const first = panel.copyLink()
+    assert.ok(await panel.copy('later selection'))
+    panel.notice = 'Copied the selection.'
+    finish('old link')
+    await first
+    assert.equal(panel.notice, 'Copied the selection.')
+  }
+  assert.deepEqual(writes, ['later selection', 'later selection'])
+  panel.url = Promise.resolve('current link')
+  await panel.copyLink()
+  assert.equal(writes.at(-1), 'current link')
+  assert.equal(panel.notice, 'Link copied.')
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
@@ -785,6 +809,41 @@ test('release recovery keeps the position of a new user tour named Showcase', ()
     assert.equal(updated.shell.tour.tour.name, 'Showcase')
     assert.equal(updated.shell.tour.elapsedHold, 3)
     assert.equal(updated.shell.tour.held, true)
+  }
+})
+
+test('an update waits for a flight that is recording or not yet saved', async t => {
+  let commit
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open() {
+    const open = {}
+    queueMicrotask(() => {
+      const tx = { objectStore: () => ({ put: () => ({}) }) }
+      commit = failed => failed ? tx.onabort() : tx.oncomplete()
+      open.result = { transaction: () => tx, close() {} }
+      open.onsuccess()
+    })
+    return open
+  } } })
+  t.after(() => had ? Object.defineProperty(globalThis, 'indexedDB', had) : delete globalThis.indexedDB)
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const { shell, lab } = controller()
+  const template = shell.render()
+  const busy = template.values[template.strings.findIndex(s => s.endsWith('.busy='))]
+  assert.equal(busy(), false)
+  lab.pilot = { take: [] }
+  assert.equal(busy(), true)
+  delete lab.pilot
+  const point = { x: 2, y: 4, z: 8, yaw: 0, pitch: 0, roll: 0, fov: 50, t: 0 }
+  const track = [point, { ...point, t: 3 }]
+  for (const failed of [true, false]) {
+    const saved = scenePath('Update guard', track).catch(() => 'refused')
+    await settle()
+    assert.equal(busy(), true)
+    commit(failed)
+    assert.equal(await saved, failed ? 'refused' : track)
+    await settle()
+    assert.equal(busy(), failed, 'only a stored take may be reloaded')
   }
 })
 
@@ -3046,6 +3105,56 @@ for (const [way, restored] of Object.entries(returns)) {
   })
 }
 
+test('a long edited tour fits the tab checkpoint and resumes with its own settings and follow action', t => {
+  const kept = keepSession(t)
+  const budget = 5 * 1024 * 1024
+  sessionStorage.setItem = (key, text) => {
+    if (text.length > budget) throw new DOMException('Full', 'QuotaExceededError')
+    kept.set(key, text)
+  }
+  const selected = library.find(tour => tour.name === 'North Carolina Waterfalls')
+  const first = selected.cues[0]
+  const edited = { ...first, settings: { ...m.preset(m.sceneIndex(first.scene)), flow: 7.321 } }
+  const tour = { ...selected, shared: true, cues: selected.cues.with(0, edited) }
+  const { shell } = watching(tour)
+  shell.jumpToCue(2, 0.25)
+  const initial = shell.session()
+  assert.ok(initial.length < budget)
+  // A change of Follow replaces the playing tour between two checkpoints.
+  shell.tour.setFollow({ loop: false, after: {} })
+  shell.keepScene()
+  assert.equal(kept.size, 1)
+  const restored = watching().shell
+  assert.ok(restored.resumeScene())
+  assert.equal(restored.tour.position, 2)
+  assert.equal(restored.tour.elapsedHold, 0.25)
+  assert.equal(restored.tour.tour.shared, true)
+  assert.equal(restored.tour.tour.cues[0].settings.flow, 7.321)
+  assert.deepEqual(restored.tour.tour.after, {})
+  assert.ok(m.sameTour(restored.tour.tour, shell.tour.tour))
+  restored.restoreSession(initial)
+  assert.ok(m.sameTour(restored.tour.tour, tour))
+})
+
+test('a long edited tour named Showcase keeps its place, its edits and the Reset point together', () => {
+  const selected = library.find(tour => tour.name === 'North Carolina Waterfalls')
+  const first = selected.cues[0]
+  const edited = { ...first, settings: { ...m.preset(m.sceneIndex(first.scene)), flow: 7.321 } }
+  const { shell } = watching({ ...selected, name: 'Showcase', cues: selected.cues.with(0, edited) })
+  shell.jumpToCue(2, 0.25)
+  const flow = shell.loadedScene.flow
+  const text = shell.session()
+  assert.ok(text.length < 5 * 1024 * 1024)
+  assert.ok(JSON.parse(text).reset)
+  const restored = watching().shell
+  restored.restoreSession(text)
+  assert.equal(restored.tour.tour.name, 'Showcase')
+  assert.equal(restored.tour.position, 2)
+  assert.equal(restored.tour.elapsedHold, 0.25)
+  assert.equal(restored.tour.tour.cues[0].settings.flow, 7.321)
+  assert.equal(restored.loadedScene.flow, flow)
+})
+
 test('a tour returns at its saved cue and hold time after a crash, on or off the air', t => {
   keepSession(t)
   for (const streaming of [false, true]) {
@@ -4773,6 +4882,27 @@ test('move_camera claims a recorded PATHFINDER visit even before its track arriv
     assert.ok(Math.abs(camera.camera.position.x - 10) < 1e-6)
     paths.update({}, track, 0)
     assert.equal(paths.current.eye.x, point.x, 'the next visit can still use the recording')
+  }
+})
+
+test('move_camera keeps the pitch, roll and zoom of a recorded view that it was not asked to change', () => {
+  const point = { x: 2, y: 4, z: 8, yaw: 0, pitch: 1.1, roll: .5, fov: 16, t: 0 }
+  const track = [point, { ...point, t: 3 }]
+  for (const path of ['Manual', 'Orbit']) for (const change of [{ azimuth: 90 }, { distance: 5 }]) {
+    const { shell, lab } = controller()
+    const { paths, camera } = lab
+    lab.settings = { ...m.preset(4), path, breath: 0, intro: 0, diveEnabled: false, macroRatio: 0 }
+    camera.frame(lab.settings)
+    paths.update(shell.inputScene, track, 0)
+    shell.agentHost.moveCamera(change)
+    const label = path + ' ' + JSON.stringify(change)
+    assert.equal(paths.current, undefined, label)
+    assert.equal(lab.settings.path, 'Manual', label)
+    assert.ok(Math.abs(camera.pitch + 1.1) < 1e-9, label)
+    assert.equal(shell.agentHost.view.elevation, -63.03, label)
+    assert.deepEqual(camera.manualLens, { roll: .5, fov: 16 }, label)
+    camera.update(1, 50, 0, { ...lab.live, bankGuard: 0 })
+    assert.ok(Math.abs(camera.camera.fov - 16) < 1e-6, label)
   }
 })
 

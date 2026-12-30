@@ -67,13 +67,13 @@ export async function checkEditorPlayback(page) {
     const box = await ruler.boundingBox()
     return [box.x + (box.width * seconds) / Number(await ruler.getAttribute('max')), box.y + 7]
   }
-  const dragTo = async (seconds, cue) => {
+  const dragTo = async (seconds, cue, sceneStart = 0) => {
     await page.mouse.move(...await point(seconds))
     await page.waitForFunction(([scene, time]) => {
       const cursor = document.querySelector('cascade-lab').lab.scrub
       return cursor && !cursor.pending && cursor.showing?.scene === scene &&
         Math.abs(cursor.stage.sim.signalTime - time) < .09
-    }, [cue, seconds - (cue === 'Victoria Falls' ? 0 : 8.35)])
+    }, [cue, seconds - sceneStart])
     return host.evaluate(({lab}) => {
       const s = lab.scrub.stage
       return { radius:s.camera.radius, yaw:s.camera.yaw, blend:s.blending, other:s.arriving?.sim.signalTime }
@@ -82,6 +82,9 @@ export async function checkEditorPlayback(page) {
   await page.mouse.move(...await point(1))
   await page.mouse.down()
   const start = await dragTo(1.75, 'Victoria Falls')
+  await ruler.dispatchEvent('pointercancel', { pointerType: 'touch', pointerId: 97, bubbles: true })
+  await ruler.dispatchEvent('lostpointercapture', { pointerType: 'touch', pointerId: 97, bubbles: true })
+  assert.ok(await host.evaluate(({lab}) => !!lab.scrub), 'Another pointer ended the scrub')
   const monitor = editor.locator('canvas.monitor')
   await monitor.waitFor()
   const viewfinder = await monitor.boundingBox()
@@ -97,7 +100,8 @@ export async function checkEditorPlayback(page) {
   assert.ok(finish.radius < start.radius && finish.yaw > start.yaw)
   const join = await dragTo(7.2, 'Victoria Falls')
   assert.ok(join.blend && Math.abs(join.other - 1.2) < .09, JSON.stringify(join))
-  assert.ok(!(await dragTo(10.8, 'Blue Until Morning')).blend)
+  // The second scene starts running at the beginning of the morph.
+  assert.ok(!(await dragTo(10.8, 'Blue Until Morning', 6)).blend)
   await page.screenshot({path:'.cache/tour-drag-next.png'})
   assert.deepEqual(await dragTo(1.75,'Victoria Falls'),start)
   await page.keyboard.press('Escape')

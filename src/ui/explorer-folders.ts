@@ -406,6 +406,9 @@ export class ExplorerFolders implements ReactiveController {
         if (known(field)) recentSettings.remove(field)
         return
       }
+      // A row can leave the filtered tree while its menu or shortcut is pending.
+      if ((action === 'remove' || action === 'cut') && scope && !this.lookup(at, true))
+        return this.announce('Clear the filter to move or delete this.')
       if (action === 'remove' && scope) {
         this.save(scope, without(this.list(scope), this.take(at)), parentOf(at))
         return
@@ -493,7 +496,9 @@ export class ExplorerFolders implements ReactiveController {
     if (this.edit) return
     const el = event.composedPath()[0]
     if (!(el instanceof Element) || isInput(el)) return
-    const at = this.target(event) || (owner(this.current()) ? this.current() : '')
+    // Blank space acts on the chosen folder, unless the filter hides it.
+    const current = this.current()
+    const at = this.target(event) || (owner(current) && this.lookup(current, true) ? current : '')
     if (!owner(at) && !shortcut(at) && !collection(at)) return
     event.preventDefault()
     event.stopPropagation()

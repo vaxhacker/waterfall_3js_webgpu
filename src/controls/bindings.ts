@@ -147,6 +147,8 @@ export class Router {
   // Absolute inputs write once per movement. A stationary fader must not undo
   // later mouse edits, and unplugging must not send the fader to zero.
   private readonly direct = new Map<Route, number>()
+  // The display drops idle inputs. Keep zero distinct from a first reading.
+  private lastAbsolute = new WeakMap<Route, number>()
   private readonly active = new Set<string>()
   private readonly remainder = new Map<Parameter | HostKey, number>()
   private audition: { id: string; value: number } | undefined
@@ -194,8 +196,11 @@ export class Router {
     if (!Number.isFinite(level)) return
     level = Math.max(0, Math.min(1, level))
     if (!this.testing && this.levels.get(source) !== level) {
-      for (const link of this.links(source) ?? []) if (link.mode === 'Absolute' && !isTrigger(link.target))
+      for (const link of this.links(source) ?? []) {
+        if (link.mode !== 'Absolute' || isTrigger(link.target) || this.lastAbsolute.get(link) === level) continue
+        this.lastAbsolute.set(link, level)
         this.direct.set(link, level)
+      }
     }
     if (level > 0) {
       if (!this.levels.has(source)) {
@@ -214,6 +219,7 @@ export class Router {
     if (!this.level(source)) for (const link of this.links(source) ?? []) {
       this.envelopes.delete(link)
       this.direct.delete(link)
+      this.lastAbsolute.delete(link)
     }
   }
   private commands(source: string) {
@@ -238,6 +244,7 @@ export class Router {
     this.latched.clear()
     this.envelopes.clear()
     this.direct.clear()
+    this.lastAbsolute = new WeakMap()
     this.active.clear()
     this.remainder.clear()
     this.audition = undefined

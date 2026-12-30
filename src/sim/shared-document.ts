@@ -2,6 +2,7 @@ import { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { differsFromPreset, restoreScene, skipUnused } from '@waterfallsim/studio/scene/config'
 import { Crossfader } from '@waterfallsim/studio/scene/crossfader'
 import { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { checkedText, fitsDocument, SharingError } from '@waterfallsim/studio/scene/document-size'
 import { sceneFlashes } from '@waterfallsim/studio/scene/flashes'
 import { plainText } from '@waterfallsim/studio/scene/plain-text'
 import { savedSceneNames } from '@waterfallsim/studio/scene/scene-finder'
@@ -26,11 +27,8 @@ export interface SharedDocument extends Credit {
   unreadable: number
 }
 
-/** Every message is written for the person who pressed the button. */
-export class SharingError extends Error {}
+export { maxDocument, tooLarge, SharingError } from '@waterfallsim/studio/scene/document-size'
 
-export const maxDocument = 8 * 1024 * 1024
-export const tooLarge = () => new SharingError('This is larger than 8 MB, which is more than a scene or tour needs.')
 const nothingHere = () => new SharingError('There is no WaterfallSim scene or tour in this.')
 export const maxTitle = 80
 export const maxMaker = 40
@@ -113,7 +111,7 @@ function readPack(data: Fields): SharedDocument {
 
 /** Read any shared text. Everything passes the checks that files pass. */
 export function readDocument(text: string): SharedDocument {
-  if (!fitsDocument(text)) throw tooLarge()
+  checkedText(text)
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -131,32 +129,29 @@ export function readDocument(text: string): SharedDocument {
   throw nothingHere()
 }
 
+// Drop indentation before giving up on a file that would otherwise fit.
+function readable(data: object) {
+  const text = JSON.stringify(data, null, 2)
+  return fitsDocument(text) ? text : JSON.stringify(data)
+}
 /** Readable, unless thousands of numbers of flying water would bury the rest. */
 export function prettyScene(scene: Fields) {
   const physics = isFields(scene.physics) ? scene.physics : {}
-  return JSON.stringify(scene, null, Array.isArray(physics.bodies) && physics.bodies.length > 100 ? 0 : 2)
-}
-// Each UTF-16 code unit costs at most three UTF-8 bytes. Only measure
-// borderline documents so small clipboard exports need no extra buffer.
-function fitsDocument(text: string) {
-  return text.length * 3 <= maxDocument || (text.length <= maxDocument && new Blob([text]).size <= maxDocument)
-}
-function checkedText(text: string) {
-  if (!fitsDocument(text)) throw tooLarge()
-  return text
+  return Array.isArray(physics.bodies) && physics.bodies.length > 100 ? JSON.stringify(scene) : readable(scene)
 }
 export function sceneText(json: string) {
   const { title: _title, by: _by, ...scene }: Fields = JSON.parse(json)
   return checkedText(prettyScene(scene))
 }
 export function tourText(tour: Tour, format: 'gist' | 'file' = 'gist') {
-  if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
-  // Prefer the full Tour Editor format when saving a file.
+  // Prefer the full Tour Editor format when saving a file. The editor opens
+  // any stop count within the size limit, so it can also save it again.
   if (format === 'file') {
     const full = JSON.stringify(plainTour(tour), skipUnused, 2)
     if (fitsDocument(full)) return full
   }
-  return checkedText(JSON.stringify(tourEntry(tour), null, 2))
+  if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
+  return checkedText(readable(tourEntry(tour)))
 }
 export interface PackContents {
   scene?: string
@@ -176,10 +171,7 @@ export function packText({ scene, tours, favorites }: PackContents) {
     ...(tours.length ? { tours: tours.map(tourEntry) } : {}),
     ...(favorites.length ? { favorites } : {}),
   }
-  // A scene and its tour can repeat thousands of modulation routes.
-  // Let indentation go before rejecting a pack that fits in full.
-  const text = JSON.stringify(pack, null, 2)
-  return fitsDocument(text) ? text : checkedText(JSON.stringify(pack))
+  return checkedText(readable(pack))
 }
 
 /** A name for the file, offered to the person who has to type it on GitHub. */

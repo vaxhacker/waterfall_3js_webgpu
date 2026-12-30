@@ -5,16 +5,18 @@ import { airSource } from '@waterfallsim/studio/scene/optics'
 import { railDistance } from '@waterfallsim/studio/scene/close-focus'
 import { redwoodsGrow } from '@waterfallsim/studio/scene/redwoods'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
-import type { Frame as CameraFrame } from '@waterfallsim/studio/scene/pathfinder'
+import { steer, type Frame as CameraFrame } from '@waterfallsim/studio/scene/pathfinder'
 import { BesideTrunks } from '@waterfallsim/studio/scene/trunks'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
 import { DiveTrack } from '@waterfallsim/studio/scene/dive'
 import { diveDials } from '@waterfallsim/studio/scene/dive-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import {
+  Euler,
   Matrix4,
   PerspectiveCamera,
   Plane,
+  Quaternion,
   type Ray,
   Raycaster,
   Vector2,
@@ -123,6 +125,7 @@ export class CameraRig {
   private framedDistance = 14.4
   private viewDistance = 14.4
   private readonly picker = new Raycaster()
+  private readonly unshaken = new Quaternion()
   yaw = 0
   pitch = 0
   /** Lens rotations relative to the composed shot. The orbit and eye stay put. */
@@ -154,7 +157,7 @@ export class CameraRig {
     next.beside = this.beside
     if (this.manualLens) next.manualLens = { ...this.manualLens }
     if (this.dive.active) Object.assign(next.dive, this.dive)
-    for (const key of ['camera', 'target', 'vp', 'inverse', 'reflected', 'pending', 'panMotion'] as const)
+    for (const key of ['camera', 'unshaken', 'target', 'vp', 'inverse', 'reflected', 'pending', 'panMotion'] as const)
       (next[key] as { copy(from: unknown): void }).copy(this[key])
     return next
   }
@@ -319,7 +322,8 @@ export class CameraRig {
         this.descent -= travel
         lift -= travel
       }
-      this.target.add(new Vector3(x * speed, lift, z * speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
+      const step = new Vector3(x * speed, lift, z * speed).applyQuaternion(this.camera.quaternion)
+      this.moveTarget(step.x, step.y, step.z, limit)
     }
     if (held || this.manualLens) return moving || passing || !!flight || this.auto
     const sway = !this.reducedMotion && (s.rigShake > 0 || s.rigBuzz > 0 || (s.rigKick > 0 && this.arrival < 1.5) || s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
@@ -347,6 +351,13 @@ export class CameraRig {
     this.pitch = 0.074
     this.framedDistance = this.viewDistance = this.radius = 14.4
     this.auto = false
+  }
+
+  /** The pilot starts at the composed pose. Projection adds the shake once. */
+  pilotFrame(): CameraFrame {
+    const { position: { x, y, z }, fov } = this.camera
+    const { x: pitch, y: yaw, z: roll } = new Euler().setFromQuaternion(this.unshaken, 'YXZ')
+    return { x, y, z, yaw, pitch, roll, fov, t: 0 }
   }
 
   /** Hand the projected shot to the orbit controls. Its center of rotation
@@ -393,17 +404,21 @@ export class CameraRig {
     this.radius = clamp(this.radius * Math.exp(dy * 0.0013), 0.45, 37)
   }
 
+  // Flight, pan and a recorded eye have different ranges. Let each axis
+  // move back into range without snapping the other axes to their limits.
+  private moveTarget(dx: number, dy: number, dz: number, limit: number, bottom = -limit, top = limit) {
+    const p = this.target
+    p.x = steer(p.x, p.x + dx, -limit, limit)
+    p.y = steer(p.y, p.y + dy, bottom, top)
+    p.z = steer(p.z, p.z + dz, -limit, limit)
+  }
+
   pan(dx: number, dy: number) {
+    if (!dx && !dy) return
     const k = this.viewDistance * 0.0012
-    if (this.manualLens) {
-      this.target.x -= Math.cos(this.yaw) * dx * k
-      this.target.y += dy * k
-      this.target.z += Math.sin(this.yaw) * dx * k
-      return
-    }
-    this.target.x = clamp(this.target.x - Math.cos(this.yaw) * dx * k, -10, 10)
-    this.target.y = clamp(this.target.y + dy * k, 0, 12)
-    this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
+    const x = -Math.cos(this.yaw) * dx * k, z = Math.sin(this.yaw) * dx * k
+    if (this.manualLens) this.moveTarget(x, dy * k, z, Infinity)
+    else this.moveTarget(x, dy * k, z, 10, 0, 12)
   }
 
   /** What the automatic path adds by now: a turn in radians, a share of the
@@ -423,6 +438,8 @@ export class CameraRig {
   /** Where the path has taken the view. A camera set to this by hand stays in
    * place, so the opening glide and the sway are left out. */
   whereabouts(s: Settings) {
+    // A recorded or flown view can look steeper than the orbit rig allows.
+    if (this.manualLens) return { yaw: this.yaw % (2 * Math.PI), pitch: this.pitch, radius: this.radius }
     const { turn, push, rise } = this.along(s)
     return {
       yaw: (this.yaw + turn) % (2 * Math.PI),
@@ -516,6 +533,7 @@ export class CameraRig {
 
   private project(offset: number) {
     const { camera } = this
+    this.unshaken.copy(camera.quaternion)
     const s = this.picture
     if (s && !this.reducedMotion && (s.rigShake || s.rigBuzz || s.rigKick)) {
       const [pitch, yaw, roll] = shakeAngles(s, this.arrival)
@@ -558,6 +576,7 @@ export class CameraRig {
     const next = new CameraRig()
     next.film = { plan, offset, reference: this }
     next.camera.copy(this.camera)
+    next.unshaken.copy(this.unshaken)
     if (this.dive.active) Object.assign(next.dive, this.dive)
     next.target.copy(this.target)
     const { scaleX, scaleY, translateX, translateY } = photoProjection(plan, offset)
