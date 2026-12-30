@@ -33,6 +33,7 @@ import { device as baylight } from '@waterfallmusic/sdk/devices/baylight'
 import { device as irisdrop } from '@waterfallmusic/sdk/devices/irisdrop'
 import { device as plumbline } from '@waterfallmusic/sdk/devices/plumbline'
 import { device as rucksack } from '@waterfallmusic/sdk/devices/rucksack'
+import { device as tidegate } from '@waterfallmusic/sdk/devices/tidegate'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -84,6 +85,7 @@ const installed: Device[] = [
   irisdrop,
   plumbline,
   rucksack,
+  tidegate,
   glassfin,
   rainweir,
   mossgrid,

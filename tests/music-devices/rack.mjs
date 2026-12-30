@@ -60,6 +60,7 @@ export const deviceChecks = {
   irisdrop: () => import('./irisdrop.mjs'),
   plumbline: () => import('./plumbline.mjs'),
   rucksack: () => import('./rucksack.mjs'),
+  tidegate: () => import('./tidegate.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
