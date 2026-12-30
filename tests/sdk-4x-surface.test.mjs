@@ -149,3 +149,29 @@ test('atlas and rotated globe select the same cell at both sides of the date lin
   assert.ok(east > closer && closer > width / 2)
   assert.ok(pickRegion(map, globe, 0.5, 0.4) < pickRegion(map, globe, 0.5, 0.6))
 })
+
+test('rare planets expose inspectable terrain and stable infrastructure across the date line', () => {
+  const textures = []
+  for (const [climate, water, expected] of [
+    ['Gaia', 56, ['Ancient canopy', 'Coral sanctuary']],
+    ['Tomb', 14, ['Fallout crater', 'Blast zone']],
+    ['Machine', 0, ['Power bus', 'Reactor core']],
+    ['Ecumenopolis', 9, ['Central spire', 'Ring railway', 'Arcology']],
+  ]) {
+    const env = { ...garden, climate, water, temperature: 22 }
+    const map = surfaceMap(env, width)
+    const biomes = new Set(map.cells.map(c => c.biome))
+    for (const name of expected) assert.ok(biomes.has(name), name)
+    if (climate === 'Gaia') assert.ok(map.cells.some(c => c.fertility === 100))
+    else assert.ok(map.cells.every(c => c.fertility === 0))
+    for (const lat of [-45, 0, 45]) {
+      const sample = lon => region(env, lat, lon, 600, 0.6, 0)
+      assert.equal(sample(-180).biome, sample(180).biome)
+    }
+    const pixels = texture(map, 'Surface')
+    assert.ok(pixels.every((v, i) => i % 4 !== 3 || v === 255))
+    for (const other of textures) assert.notDeepEqual(pixels, other)
+    textures.push(pixels)
+    assert.deepEqual(texture(surfaceMap(env, width), 'Surface'), pixels)
+  }
+})

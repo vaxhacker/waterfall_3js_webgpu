@@ -63,14 +63,12 @@ export function troopTrade(p: Planet) {
 
 export function growth(p: Planet, f: Faction, colony?: Colony) {
   const space = Math.max(0, housing(p, f) - p.population)
-  const fertile = p.climate === 'Garden' || p.climate === 'Ocean'
+  const births = p.climate === 'Gaia' ? 4 : p.climate === 'Garden' || p.climate === 'Ocean' ? 3 : 1
   const { tax, services } = books(f).budget
   const system = society(f).rules.system
   const levy = system === 'Hive' ? 0 : 1 - tax / 10
   const natural =
-    system === 'Machine'
-      ? 0
-      : Math.max(0, (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2) + levy + services / 2)
+    system === 'Machine' ? 0 : Math.max(0, births + Math.floor(f.tech.Habitats / 2) + levy + services / 2)
   const rate =
     Math.round((natural * (colony?.comfort ?? 100)) / 100) +
     Math.floor(delight(f) / 3) +
@@ -123,6 +121,7 @@ export function production(
     ore:
       Math.floor((work.ore * (plan?.outputRate ?? 100)) / 100) +
       mining +
+      (p.climate === 'Tomb' ? 3 : 0) +
       Math.floor(labor / 2) +
       (focus === 'Industry' ? mining + labor : 0),
     science,

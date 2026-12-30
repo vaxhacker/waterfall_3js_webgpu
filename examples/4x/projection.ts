@@ -1,3 +1,4 @@
+import { luminous } from '@4xsimulator/sdk/pigments'
 import { lattice } from '@4xsimulator/sdk/landforms'
 import { createSky } from '@4xsimulator/sdk/sky'
 import type { Layer, SurfaceMap } from '@4xsimulator/sdk/surface'
@@ -141,7 +142,13 @@ function globeFrame(
   const surface = layer === 'Surface'
   const clouds = surface && env.water && env.pressure ? cloudCover(map) : undefined
   const air = Math.min(1.25, Math.sqrt(env.pressure / 100))
-  const warm = env.climate === 'Gas giant' || env.climate === 'Volcanic' || env.climate === 'Desert'
+  const built = surface && (env.climate === 'Machine' || env.climate === 'Ecumenopolis')
+  const warm =
+    env.climate === 'Tomb' ||
+    env.climate === 'Ecumenopolis' ||
+    env.climate === 'Gas giant' ||
+    env.climate === 'Volcanic' ||
+    env.climate === 'Desert'
   const red = warm ? 250 : 91
   const green = env.climate === 'Toxic' ? 233 : 180
   const blue = warm ? 106 : 255
@@ -197,7 +204,8 @@ function globeFrame(
       // gets diffuse illumination, a cool shadow and a narrow ocean reflection.
       const dot = sx * x + sy * y + sz * z
       const day = Math.sqrt(Math.max(0, dot + 0.045))
-      const light = surface ? 0.145 + 0.95 * day : 1
+      const illuminated = built && luminous(map.cells[Math.round(v) * width + (Math.round(u) % width)]!)
+      const light = surface ? Math.max(illuminated ? 0.94 : 0, 0.145 + 0.95 * day) : 1
       const limb = 1 - z
       const rim = surface ? air * (0.025 + 0.77 * limb * limb * limb) * (0.22 + day) : 0
       const cloud = clouds

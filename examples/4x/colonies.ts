@@ -22,6 +22,18 @@ export const terrain = {
   Volcanic: ['Magma ocean', 'Basalt desert', 'Lava tubes', 'Caldera', 'Obsidian', 'Lava flow', 'Ash storm'],
   Desert: ['Salt wastes', 'Dune sea', 'Mesa', 'Salt flat', 'Oasis', 'Sandstorm', 'Quicksand'],
   Crystal: ['Prism caverns', 'Glass spires', 'Geode', 'Prism', 'Quartz', 'Shard field', 'Resonance'],
+  Gaia: ['Living archipelago', 'Evergreen basin', 'Grove', 'Spring', 'Reef', 'Thorn wall', 'Root tangle'],
+  Tomb: ['Shattered capital', 'Ash basin', 'Vault', 'Ruins', 'Salvage yard', 'Fallout', 'Minefield'],
+  Machine: ['Forge lattice', 'Memory bank', 'Foundry', 'Relay', 'Reactor', 'Jammed gate', 'Grid fault'],
+  Ecumenopolis: [
+    'Spire city',
+    'Orbital port',
+    'Arcology',
+    'Plaza',
+    'Transit hub',
+    'Debris',
+    'Collapsed tier',
+  ],
   Toxic: ['Acid marsh', 'Sulfur cloud', 'Brine', 'Sulfur', 'Fumarole', 'Acid pool', 'Gas plume'],
   Barren: ['Impact basin', 'Airless moon', 'Crater', 'Regolith', 'Ridge', 'Rubble', 'Radiation'],
   'Gas giant': [

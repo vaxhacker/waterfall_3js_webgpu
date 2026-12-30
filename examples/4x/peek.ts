@@ -2,12 +2,13 @@ import { contact } from '@4xsimulator/sdk/perspective'
 import { captionColor, light, type Context, type Point } from '@4xsimulator/sdk/chart-ink'
 import { territorialTitle } from '@4xsimulator/sdk/domains'
 import { commander, speedLabel, travelMonths, shipCount, siteOf, strength } from '@4xsimulator/sdk/fleet'
-import { neighbours, owner, starTypes, type Fleet, type Galaxy, type System } from '@4xsimulator/sdk/model'
+import { specialColors, neighbours, owner, starTypes, type Fleet, type Galaxy, type System } from '@4xsimulator/sdk/model'
 import { deposit, scanned } from '@4xsimulator/sdk/voyages'
 import { landmarks, liveable } from '@4xsimulator/sdk/works'
 
 const tau = Math.PI * 2
 const palette = {
+  ...specialColors,
   Forest: '#6bca6a',
   Tundra: '#a1c6d0',
   Crystal: '#c086fe',

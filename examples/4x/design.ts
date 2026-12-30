@@ -5,7 +5,7 @@ import { shield } from '@4xsimulator/sdk/court-ui'
 import { geology, terrain } from '@4xsimulator/sdk/colonies'
 import { illustrated, token } from '@4xsimulator/sdk/board'
 import { rule } from '@4xsimulator/sdk/lineage'
-import { starTypes } from '@4xsimulator/sdk/model'
+import { specialColors, starTypes } from '@4xsimulator/sdk/model'
 import { climateStatus } from '@4xsimulator/sdk/works'
 import { stylesByRegime, policy } from '@4xsimulator/sdk/institutions'
 import { html, nothing, svg } from 'lit'
@@ -739,6 +739,7 @@ const colors: Record<Planet['climate'], string> = {
   Forest: '#88df89',
   Tundra: '#aad8dd',
   Crystal: '#d397fc',
+  ...specialColors,
   Toxic: '#d6db61',
   Desert: '#ffcf81',
   'Gas giant': '#ed97c3',

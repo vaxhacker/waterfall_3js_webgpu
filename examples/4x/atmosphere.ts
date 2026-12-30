@@ -16,6 +16,10 @@ const reference = {
   Barren: { water: 0, tilt: 7, pressure: 0, mean: -20 },
   Volcanic: { water: 1, tilt: 8, pressure: 220, mean: 92 },
   Crystal: { water: 18, tilt: 41, pressure: 44, mean: -8 },
+  Gaia: { water: 56, tilt: 12, pressure: 112, mean: 19 },
+  Tomb: { water: 14, tilt: 20, pressure: 42, mean: 11 },
+  Machine: { water: 0, tilt: 5, pressure: 18, mean: 30 },
+  Ecumenopolis: { water: 9, tilt: 10, pressure: 108, mean: 24 },
   Toxic: { water: 31, tilt: 12, pressure: 340, mean: 65 },
   'Gas giant': { water: 0, tilt: 4, pressure: 410, mean: -87 },
 } as const

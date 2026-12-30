@@ -27,6 +27,19 @@ export async function fourXChecks(page, mobile) {
   assert.ok(start.game.observer)
   await open(page, 'Planet Simulator')
   const planet = page.locator('#desktop-planet')
+  const worldClass = planet.getByLabel('World class', { exact: true })
+  const specials = ['Gaia', 'Tomb', 'Machine', 'Ecumenopolis']
+  for (const kind of specials) {
+    await button(planet, kind).click()
+    assert.equal(await worldClass.locator('option:checked').innerText(), kind)
+    assert.equal((await desk(page)).step, start.step)
+  }
+  await planet.getByLabel('Star system', { exact: true }).selectOption(String(start.selection[0]))
+  await planet.getByLabel('Planet', { exact: true }).selectOption(String(start.selection[1]))
+  await worldClass.selectOption({ label: 'Ecumenopolis' })
+  assert.equal((await desk(page)).game.systems[start.selection[0]].planets[start.selection[1]].climate, 'Ecumenopolis')
+  await button(page, 'Undo').click()
+  assert.deepEqual((await desk(page)).game, start.game)
   const surface = planet.locator('four-x-surface')
   await surface.locator('canvas').click()
   await surface.locator('.sample').waitFor()

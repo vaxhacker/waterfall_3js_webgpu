@@ -8,12 +8,13 @@ import { choose } from '@4xsimulator/sdk/leaders'
 import { siteOf, defence, shipCount } from '@4xsimulator/sdk/fleet'
 import { levy, muster, moveTo, embark, stances } from '@4xsimulator/sdk/muster'
 import { climateStatus, grades, landmarks, improve } from '@4xsimulator/sdk/works'
-import { note, type Desk, type Planet } from '@4xsimulator/sdk/model'
+import { specialColors, note, type Desk, type Planet } from '@4xsimulator/sdk/model'
 
 const palette = {
   Forest: '#6bca6a',
   Tundra: '#a1c6d0',
   Crystal: '#c086fe',
+  ...specialColors,
   Toxic: '#c5dc67',
   Garden: '#64c09c',
   Ocean: '#519de8',
@@ -30,6 +31,10 @@ export function token(p: Pick<Planet, 'climate'> | undefined, j: number, size = 
     // windows can show the same world and the full climate picker at once.
     const giant = p.climate === 'Gas giant'
     const surface = {
+      Gaia: '<path fill="#1778a8" d="M3 9l10 5 3 9 12 4-11 9 2 6H4zm38 1-14 2-3 7 9-2 5 15 7-6z"/><path fill="#c9eb6c" d="M13 5l4 14 8 3-4-8 5-6zm15 24 10-2-8 12-6-3z"/>',
+      Tomb: '<path fill="#573c43" d="M6 12l15 6 7-5 14 4-7 13-11-4-8 11-9-7z"/><path fill="none" stroke="#f7ac67" d="M12 6l11 17-5 4 6 15m-2-19 7-2 8 4"/><circle cx="32" cy="14" r="4" fill="#54333e"/>',
+      Machine: '<path fill="#18395a" d="M5 11h19v9h11v-8h10v24H29v-7H17v12H6z"/><g fill="none" stroke="#a7fafa" stroke-width="1.5"><path d="M17 4v13l5 4h18M34 39V25H11L4 18m22 7v11l-7 7"/><circle cx="26" cy="24" r="6"/></g>',
+      Ecumenopolis: '<path fill="#503355" d="M3 12h41v24H4z"/><g fill="none" stroke="#ffb84f" stroke-width="1.5"><path d="M10 6l28 33M7 32l34-16M26 2l-7 41M3 19l42 9"/><circle cx="23" cy="23" r="13"/><circle cx="23" cy="23" r="6"/></g><circle cx="23" cy="23" r="3" fill="#fff5cf"/>',
       Forest:
         '<path fill="#146f63" d="M6 14l15 3 3 6-8 3 3 8-8 2zM35 9l-8 5 3 7 8 1-6 7 9 6 3-21z"/><path fill="#cce679" d="M9 11l11 3 5 6 5 3-8 2-6-5zM20 30l9-4-5 11z"/>',
       Tundra:
@@ -52,7 +57,7 @@ export function token(p: Pick<Planet, 'climate'> | undefined, j: number, size = 
       'Gas giant':
         '<path fill="none" stroke="#95574f" stroke-width="4" d="M4 11Q23 21 45 12M3 24Q23 34 45 24M3 31Q23 41 45 31"/><path fill="none" stroke="#ffdaa7" stroke-width="3" d="M4 17Q23 27 45 18M4 28Q23 38 45 28"/><ellipse cx="27" cy="28" rx="6" ry="3" fill="#c85d37" stroke="#ffdfaf"/>',
     }[p.climate]
-    const clouds = ['Forest', 'Garden', 'Ocean'].includes(p.climate)
+    const clouds = ['Forest', 'Garden', 'Gaia', 'Ocean'].includes(p.climate)
       ? '<path fill="#fff" opacity=".76" d="M7 13Q12 11 17 14T33 12Q25 19 18 16T7 17M7 28Q10 24 20 26T35 23Q30 30 20 28T9 32M18 38Q27 33 36 35L29 42Z"/>'
       : ''
     const art = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
