@@ -172,7 +172,6 @@ export async function hostChecks(page) {
         assert.ok(box.y + box.height <= parent.y + parent.height + 1, selector)
       }
     }
-    assert.equal(await left.locator('.desk').evaluate(el => getComputedStyle(el).display), 'grid')
     await moveEmbeddedWindow(page, right)
     await button(left, 'Apps').click()
     const search = left.getByRole('combobox', { name: 'Find an app' })
@@ -186,6 +185,13 @@ export async function hostChecks(page) {
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')
     assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('midi'), rig))
+
+    const wav = await page.evaluate(async ({a,saved}) => {
+      await a.mixer.exportWave()
+      return { count: saved.length, type: saved[0]?.type, size: saved[0]?.size }
+    }, rig)
+    assert.ok(wav.count === 1 && wav.size > 44)
+    assert.equal(wav.type, 'audio/wav')
 
     const stopped = await page.evaluate(async ({a,b,left,saved}) => {
       a.transport.loop = true

@@ -210,7 +210,7 @@ export async function studioAutomationChecks(browser,folder) {
     assert.match(await page.locator('#desktop-script').getByRole('status').innerText(),/tracks/)
 
     await page.setViewportSize({width:1280,height:800})
-    const {run,request,script}=await enter('waterfallmusic','music',35)
+    const {run,request,script}=await enter('waterfallmusic','music',31)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
     assert.deepEqual((await run('get_status')).midiOutput,{connected:false,armed:[]})

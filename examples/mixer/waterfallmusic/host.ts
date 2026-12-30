@@ -39,7 +39,6 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const root = frame.attachShadow({ mode: 'open' })
   const shell = new DuetDesktop()
   shell.setAttribute('data-music', '')
-  shell.setAttribute('data-internal-sources', '')
   shell.toggleAttribute('data-embedded', !page)
   root.append(shell)
 

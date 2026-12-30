@@ -76,6 +76,8 @@ export function createWorkstation(
   pictures: DesktopPictures = {},
   attachControllers = true,
 ) {
+  // Shared panels and the shell read this to leave out every file control.
+  shell.setAttribute('data-internal-sources', '')
   const { sequence, receiver, audio, chain, scene } = project
   const mapping = new ClickMapping(
     shell,
@@ -111,7 +113,10 @@ export function createWorkstation(
   const sampleWF33 = () => {
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    return receiver.render()
+    const take = receiver.render()
+    if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
+      throw Error('WF-33 is silent. Check its mute and level.')
+    return take
   }
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.

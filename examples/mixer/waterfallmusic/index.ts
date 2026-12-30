@@ -13,7 +13,13 @@ import {
   type StepSequence,
 } from '@waterfallmusic/sdk/sequence'
 export { StepSequence } from '@waterfallmusic/sdk/sequence'
-import { route, type HostKey, type ControllerDial, type Routes } from '@waterfallsim/studio/controls/bindings'
+import {
+  hostTarget,
+  route,
+  type HostKey,
+  type ControllerDial,
+  type Routes,
+} from '@waterfallsim/studio/controls/bindings'
 import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'
 import { copyPadRoutes, tuning } from '@waterfallsim/studio/controls/controllers/profiles'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
@@ -252,7 +258,14 @@ export function createMusicControllers<App extends string = MusicWindow>(
     action()
     impact = 0.55
   }
-  const factory = presets()
+  // A host without a score has no MIDI faders. Leave their links out.
+  const available = (routes: Routes): Routes =>
+    Object.fromEntries(
+      Object.entries(routes).filter(([, links]) =>
+        links.every(link => hostTarget(link.target, { commands, dials })),
+      ),
+    )
+  const factory = presets().map(p => ({ ...p, routes: available(p.routes) }))
   const host: ControllerHost = {
     namespace: 'waterfallmusic',
     commands,
@@ -261,7 +274,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
     read,
     apply,
     presets: factory,
-    defaults: {
+    retired: id => /^@(?:track[12]\..+|open\.(?:clips|eq|history))$/.test(id),
+    defaults: available({
       ...factory[0]!.routes,
       'key: ': [route('@transport.playPause')],
       'key:s': [route('@transport.stop')],
@@ -269,7 +283,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'key:m': [route('@open.mixer')],
       'key:1': [route('@midi1.mute')],
       'key:2': [route('@midi2.mute')],
-    },
+    }),
     motionHint: 'Tilt to pan the WF-33 channel. Touch horizontally for pan and vertically for volume.',
     motion(input, sense, offsets) {
       if (!song) return

@@ -440,7 +440,10 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.test = this.checking = undefined
     this.activate(next)
   }
+  /** A desk that plays only its own sounds turns this off. */
+  allowsFiles = true
   async connect(mode: Request, file?: File, device = '', testOnly = false) {
+    if (file && !this.allowsFiles) throw Error('This desk does not open audio files.')
     const id = ++this.serial
     this.clearCheck()
     const input: InputSource = new InputSource(mode, () => this.ended(input), this.refresh)

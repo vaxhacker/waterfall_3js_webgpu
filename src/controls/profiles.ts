@@ -43,20 +43,23 @@ function readRoute(data: unknown, targets?: ControllerTargets): Route | undefine
   return { target, amount, shape, attack, release, mode }
 }
 
-/** A host can retire a control. Drop saved links to it in place and keep
- * the player's other bindings. Malformed data still fails in readRoutes. */
-export function dropRetired(routes: unknown, targets: ControllerTargets) {
-  if (!routes || typeof routes !== 'object') return
+/** Swap saved links to controls the host has removed for the factory link on
+ * the same input, or drop them. Other bindings stay, including ones this
+ * catalog lacks. Malformed data still fails in readRoutes. */
+export function replaceRetired(routes: unknown, retired: (id: string) => boolean, factory: Routes) {
+  if (!routes || typeof routes !== 'object') return false
   const book = routes as Record<string, unknown>
+  let changed = false
   for (const [id, set] of Object.entries(book)) {
-    if (!Array.isArray(set) || !set.length) continue
-    const kept = set.filter(link => {
-      const target: unknown = link?.target
-      return typeof target !== 'string' || !/^[+-]?@/.test(target) || hostTarget(target, targets)
-    })
+    if (!Array.isArray(set)) continue
+    const kept = set.filter(link => typeof link?.target !== 'string' || !retired(link.target.replace(/^[+-]/, '')))
+    if (kept.length === set.length) continue
+    changed = true
     if (kept.length) book[id] = kept
+    else if (factory[id]) book[id] = factory[id]
     else delete book[id]
   }
+  return changed
 }
 
 export function readRoutes(data: unknown, legacy: boolean, targets?: ControllerTargets): Routes | undefined {

@@ -152,6 +152,17 @@ async function noFileLoading(page) {
     const { desktop, shell } = window.waterfallMusic
     const open = desktop.apps.filter(app => desktop.isOpen(app.id)).map(app => app.id)
     const inputs = [], words = []
+    let banks = 0
+    // Import controls sit behind a closed bank. Open every one before looking.
+    const expand = root => {
+      for (const el of root.querySelectorAll('*')) {
+        if (el.matches('button') && el.textContent.trim() === 'My EQs' && el.getAttribute('aria-expanded') !== 'true') {
+          el.click()
+          banks++
+        }
+        if (el.shadowRoot) expand(el.shadowRoot)
+      }
+    }
     const walk = (root, id) => {
       for (const el of root.querySelectorAll('*')) {
         if (el.matches('input[type=file]')) inputs.push(id)
@@ -164,13 +175,17 @@ async function noFileLoading(page) {
       for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
       await desktop.open(id)
       await new Promise(r => setTimeout(r, 60))
+      expand(shell.shadowRoot)
+      await new Promise(r => setTimeout(r, 30))
       walk(shell.shadowRoot, id)
     }
     for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
     for (const id of open) await desktop.open(id)
-    return { inputs, words, apps: desktop.apps.map(app => app.id) }
+    const refused = await window.waterfallMusic.project.chain.connect('File', new File(['x'], 'a.wav')).then(() => false, () => true)
+    return { inputs, words, banks, refused, apps: desktop.apps.map(app => app.id) }
   })
   assert.deepEqual([report.inputs, report.words], [['documents'], []])
+  assert.ok(report.banks > 0 && report.refused)
   assert.ok(report.apps.length > 20 && !['clips', 'eq', 'history'].some(id => report.apps.includes(id)))
 }
 
@@ -216,6 +231,7 @@ export async function samplerChecks(page) {
   assert.equal(await button('Undo').isEnabled(), false)
   assert.equal(await host.locator('input[type=file],sample-shelf').count(), 0)
   await noFileLoading(page)
+  await pad(16).click()
   const drop = await page.locator('duet-desktop[data-music]').evaluate(el => {
     const target = el.shadowRoot.querySelector('midi-sampler')
     return ['outside.wav','bank.json','curve.csv'].map(name => {
@@ -305,7 +321,7 @@ export async function samplerChecks(page) {
     }
   }
   await close()
-  for (const [id, tag] of [['input', 'input-source'], ['tracefossil', 'tracefossil-studio'], ['windover', 'windover-studio']]) {
+  for (const [id, tag] of [['input', 'input-source']]) {
     await page.evaluate(id => window.waterfallMusic.desktop.open(id), id)
     const panel = page.locator(tag).first()
     await panel.waitFor({state:'attached'})

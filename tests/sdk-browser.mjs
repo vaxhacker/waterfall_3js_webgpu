@@ -605,20 +605,15 @@ async function musicInstruments(page, mobile) {
     for(const bit of [1,2,4,8])r.connect('audioWf33X',bit,true)
     const mapped=sound()
     r.route({key:'audioWf33Bright',bit:16,amount:1})
-    const dry=r.render()
-    const sc=new AudioBuffer({numberOfChannels:1,sampleRate:48000,length:48000})
-    sc.getChannelData(0).fill(.5)
-    const driven=r.render(sc)
-    const sidechain=dry.getChannelData(0).some((v,i)=>v!==driven.getChannelData(0)[i])
     const original=s.messages()
-    mixer.tracks[0].toggle('muted')
+    window.waterfallMusic.project.tune({audioMixWf33Mute:1})
     const independent=JSON.stringify(original)===JSON.stringify(s.messages())
     const patch=s.describe()
     let rejected=0
     for(const edit of [()=>s.setChannel(0,{volume:1}),()=>s.clock(121,25),()=>s.setStep(1,24,{velocity:128}),()=>s.setTrack(1,{channel:17})]){
       try{edit()}catch{rejected++}
     }
-    return {wire,transposed,audible,silence,off,pan,plain,mapped,sidechain,independent,rejected,atomic:JSON.stringify(patch)===JSON.stringify(s.describe())}
+    return {wire,transposed,audible,silence,off,pan,plain,mapped,independent,rejected,atomic:JSON.stringify(patch)===JSON.stringify(s.describe())}
   })
   assert.deepEqual(proof.wire.map(e=>e.bytes),[[159,60,100],[143,60,0]])
   assert.deepEqual(proof.transposed.bytes,[159,72,50])
@@ -627,7 +622,6 @@ async function musicInstruments(page, mobile) {
   assert.equal(proof.silence,0)
   assert.equal(proof.off,0)
   assert.equal(proof.pan,0)
-  assert.ok(proof.sidechain)
   assert.ok(proof.independent&&proof.atomic)
   assert.equal(proof.rejected,4)
 }

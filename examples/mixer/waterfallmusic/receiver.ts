@@ -1,4 +1,3 @@
-import { MusicWindow as DetectorWindow } from '@waterfallsim/studio/scene/music-follow'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { standardA, lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { wf33, wf33Sounds, type Wf33Key } from '@waterfallsim/studio/scene/wf33-design'
@@ -6,13 +5,7 @@ import { wf33Kernel, wf33Shape, wf33Rows, wf33Frame } from '@waterfallsim/studio
 import { wf33Way, wf33Blend } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
-import {
-  modulate,
-  respectSourcePower,
-  type ChainSignal,
-  type MappingEdit,
-} from '@waterfallsim/studio/scene/modulation'
-import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
+import { modulate, respectSourcePower, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
@@ -166,7 +159,7 @@ export class Wf33Receiver extends EventTarget {
       return
     return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false) {
+  render(scene = this.settings, beforeMixer = false) {
     const score = this.sequence
     const { volume, expression, pan, notes } = decodePart(this.input, score.messages())
     const s = scene
@@ -184,18 +177,6 @@ export class Wf33Receiver extends EventTarget {
     synth.time(0, 1 / (16 * last.bars * sixteenth))
     const left = buffer.getChannelData(0),
       right = buffer.getChannelData(1)
-    const detector = new ChainFollower()
-    const bands = [new ChainFollower(), new ChainFollower(), new ChainFollower()]
-    const analysis = sidechain ? new DetectorWindow(sidechain.sampleRate, 0) : undefined
-    const rateRatio = (sidechain?.sampleRate ?? rate) / rate
-    const a = sidechain?.getChannelData(0)
-    const b = sidechain && sidechain.numberOfChannels > 1 ? sidechain.getChannelData(1) : a
-    const sc: ChainSignal = {
-      get value() {
-        return (detector.level * s.chainDepth) / 100
-      },
-      lane: id => ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100,
-    }
     let next = 0
     const gain = (volume * expression) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
@@ -204,21 +185,8 @@ export class Wf33Receiver extends EventTarget {
     const stride = 800
     for (let i = 0; i < length; i += block) {
       if (routed && i % stride === 0) {
-        // Use only the preceding block of the dry recording. A 44.1 kHz
-        // sidechain and a 48 kHz oscillator share time, never frame indices.
-        if (analysis && a && b && i > 0) {
-          const start = Math.round((i - stride) * rateRatio),
-            end = Math.round(i * rateRatio)
-          const read = (ear: Float32Array) => {
-            if (end <= ear.length) return ear.subarray(start, end)
-            const padded = new Float32Array(end - start)
-            padded.set(ear.subarray(start, end))
-            return padded
-          }
-          analysis.readPCM(s, read(a), read(b), i / rate, stride / rate, detector, bands)
-        }
-        const live = modulate(s, i / rate, sc)
-        score.automate?.(live, i / rate, sc, s)
+        const live = modulate(s, i / rate)
+        score.automate?.(live, i / rate, 0, s)
         respectSourcePower(s, live)
         const current = frame(live)
         synth.update(current, current.sound !== last.sound)

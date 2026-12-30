@@ -15,7 +15,7 @@ function input(mix: PatchBay, bus: Bus) {
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderParts(song: MusicProject, sources = song) {
   return {
-    Wf33: song.receiver.render(undefined, song.performance, true),
+    Wf33: song.receiver.render(song.performance, true),
     Grains: sources.sampler.render(song.sequence),
     score: song.sequence,
   }

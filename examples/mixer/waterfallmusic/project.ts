@@ -147,6 +147,7 @@ export class MusicProject extends EventTarget {
   }
   constructor() {
     super()
+    this.chain.allowsFiles = false
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.
     for (const strip of mixerBuses) if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
