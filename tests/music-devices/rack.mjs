@@ -37,6 +37,7 @@ export const deviceChecks = {
   driftbank: () => import('./driftbank.mjs'),
   phasewell: () => import('./phasewell.mjs'),
   orbitloom: () => import('./orbitloom.mjs'),
+  octaslice: () => import('./octaslice.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
