@@ -993,8 +993,8 @@ test('Save takes in the number still being typed, and a rejected one saves nothi
     if (before) globalThis.HTMLElement = before
     else delete globalThis.HTMLElement
   })
-  const files = [], work = new kit.Workshop(original)
-  const state = new kit.StudioState(work, { deliver: file => files.push(file) })
+  const files = [], said = [], work = new kit.Workshop(original)
+  const state = new kit.StudioState(work, { deliver: file => files.push(file), announce: text => said.push(text) })
   t.after(() => { state.dispose(); work.dispose() })
   const keys = kit.shortcuts(state, () => {}, () => false)
   const save = field => keys({ key: 's', metaKey: true, composedPath: () => [field], preventDefault() {} })
@@ -1003,11 +1003,14 @@ test('Save takes in the number still being typed, and a rejected one saves nothi
   save(typed)
   assert.equal(work.design.speed, 12)
   assert.deepEqual([typed.exits, typed.left], [1, false], 'the field keeps the focus')
-  // While something else is dragged the entry has to stay pending.
+  // During a drag the entry stays pending and the drag goes on.
   const drag = work.beginGesture()
+  drag.preview({ glow: 60 })
   const waiting = new Field('14', true)
+  waiting.addEventListener('change', () => work.patch({ speed: Number(waiting.value) }))
   save(waiting)
-  assert.deepEqual([waiting.exits, files.length], [undefined, 1])
+  assert.deepEqual([waiting.exits, files.length, work.design.speed, work.design.glow], [undefined, 1, 12, 60])
+  assert.match(said.at(-1), /Finish the current edit/)
   drag.cancel()
   return files[0].text().then(text => {
     assert.equal(parseDesign(text).speed, 12)

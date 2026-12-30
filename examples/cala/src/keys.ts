@@ -55,19 +55,14 @@ const slides = (event: KeyboardEvent) =>
 
 /** A number field holds its entry until Enter or blur. Hand it over first, under
  * the field's own validation. False if the field turned the entry down. */
-function entered(event: KeyboardEvent, previewing: boolean) {
+function entered(event: KeyboardEvent) {
   const field = event.composedPath()[0]
   if (!(field instanceof HTMLElement) || !field.matches('input[type="number"]')) return true
   const valid = (field as HTMLInputElement).checkValidity()
-  if (previewing) {
-    // Another control may refuse it for now. The field then still holds the entry.
-    field.dispatchEvent(new Event('change', { bubbles: true }))
-  } else {
-    // An event of our own would leave the browser comparing the next entry with
-    // an old one, and an entry back to that would go unnoticed.
-    field.blur()
-    field.focus()
-  }
+  // A change event of our own would leave the browser comparing the next entry
+  // with an old one, and an entry back to that would go unnoticed.
+  field.blur()
+  field.focus()
   return valid
 }
 
@@ -76,11 +71,12 @@ export function saveKey(state: StudioState) {
   return focusedKey((event: KeyboardEvent) => {
     if (event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
     event.preventDefault()
-    if (event.repeat || !entered(event, state.workshop.previewing)) return
+    if (event.repeat) return
     // The file would hold neither the edit on screen nor a word about it.
+    // A number still being typed waits in its field.
     if (state.workshop.previewing) state.notify('Finish the current edit before saving.')
     else if (state.loading) state.notify('Wait for the current file, then save again.')
-    else void state.save('project')
+    else if (entered(event)) void state.save('project')
   })
 }
 
