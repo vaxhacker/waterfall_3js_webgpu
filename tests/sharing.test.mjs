@@ -738,7 +738,6 @@ test('a connection survives every way of saving, also where its number is the de
     const asked = connect(some), settings = { ...preset(0), ...asked }
     const json = file(settings), mixed = file(settings, new Crossfader({ index: 0, settings }).serialize(0))
     const tour = { name: 'Mine', loop: false, cues: [{ ...cue(presets[0].name, 8, 'Cut'), settings }] }
-    const pack = readDocument(packText({ scene: json, tours: [tour], favorites: [] }))
     const opened = links ? {
       link: open(await share(json)),
       'link with two scenes': slot(await share(mixed)),
@@ -749,13 +748,22 @@ test('a connection survives every way of saving, also where its number is the de
       'tour file': stop(readDocument(tourText(tour, 'file')).tours[0]),
       gist: stop(readDocument(tourText(tour)).tours[0]),
       'saved tour': stop(tourShelf(saveTour(null, tour)).tours[0]),
-      pack: open(pack.scene.json),
-      'tour in a pack': stop(pack.tours[0]),
     }
     for (const [way, got] of Object.entries(opened))
       for (const [map, value] of Object.entries(asked)) assert.deepEqual(got[map], value, `${map} in a ${way}`)
   }
   await save(keys, false)
+  // A pack duplicates all four route maps in both the scene and tour.
+  // Keep the full-bank file tests above. Exercise every address in packs
+  // within the existing 8 MiB import limit, just as we bound links below.
+  const packSize = 25000
+  for (let i = 0; i < keys.length; i += packSize) {
+    const asked = connect(keys.slice(i, i + packSize)), settings = { ...preset(0), ...asked }
+    const tour = { name: 'Mine', loop: false, cues: [{ ...cue(presets[0].name, 8, 'Cut'), settings }] }
+    const pack = readDocument(packText({ scene: file(settings), tours: [tour], favorites: [] }))
+    for (const got of [open(pack.scene.json), stop(pack.tours[0])])
+      for (const [map, value] of Object.entries(asked)) assert.deepEqual(got[map], value, map)
+  }
   // A link holds fewer connections. Try the settings that are left out while unused.
   // Bound each URL independently of the number of strips while covering every key.
   const linked = equal.filter(key => Object.hasOwn(laterDefaults, key))
