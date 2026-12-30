@@ -410,11 +410,11 @@ export const scenes = [
       patternGlow: 3.2,
       patternContour: 80,
       wetness: 100,
-      // At 2 m/s and 1.2 m apart, one bird passes on every beat and the flock
-      // comes round every eight bars. Wings also beat about once a beat.
+      // Consecutive macaws are 1.27 × spacing metres apart. At 1.8 m/s
+      // they pass 0.600 seconds apart, one beat at 100 BPM.
       birds: 12,
-      spacing: 1.2,
-      flight: 0.5,
+      spacing: 0.85,
+      flight: 0.45,
       wingbeat: 0.56,
       // A far-off call now and then. The flute keeps the foreground.
       audioMacaw: 6,
