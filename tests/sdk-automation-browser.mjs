@@ -261,8 +261,8 @@ export async function studioAutomationChecks(browser,folder) {
     await script('mix_clip({track:1,level:45})')
     assert.equal((await run('clips')).tracks[0].level,45)
     const banks = await run('sample_banks')
-    assert.equal(banks.length,6)
-    assert.equal(banks.reduce((n,b)=>n+b.total,0),80)
+    assert.equal(banks.length,9)
+    assert.equal(banks.reduce((n,b)=>n+b.total,0),128)
     assert.ok(banks.every(b=>!b.linked))
     const bank = 'dust-circuit'
     assert.equal((await run('bank_sounds',{bank}))[0].role,'Kick')

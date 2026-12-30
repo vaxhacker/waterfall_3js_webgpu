@@ -189,7 +189,7 @@ async function linkedBanks(page) {
       root: 36,
       cents: 0,
     }
-    const second = { ...first, sha256: await hash(other), role: 'Hit', root: 69, cents: -20 }
+    const second = { ...first, sha256: await hash(other), role: 'Hit', root: 69, cents: -20, startMs: 2, level: 55 }
     const library = new sampler.library.constructor([{ id: 'duo', name: 'Duo', sounds: [first, second] }])
     const bank = new sampler.constructor(library)
     const input = new File([data], 'local-private.wav')
@@ -216,6 +216,8 @@ async function linkedBanks(page) {
       throw Error('Bank routing or history')
     if (bank.preview(1).getChannelData(0)[160] <= 0) throw Error('A host altered shared audio')
     if (bank.pad(2).root !== 69 || bank.pad(2).cents !== -20) throw Error('Tuning not applied')
+    if (bank.pad(2).start !== 96 || bank.pad(2).level !== 55 || bank.pad(1).level !== 100)
+      throw Error('Bank trim or level mismatch')
     bank.undo()
     if (JSON.stringify(bank.describe()) !== one) throw Error('Undo should restore one sound and previous mapping')
     bank.redo()
@@ -251,7 +253,7 @@ async function verifySamplePacks(page, folder) {
   const banks = await page.evaluate(() => window.waterfallMusic.project.sampler.library.describe())
   assert.equal(
     banks.reduce((n, b) => n + b.linked, 0),
-    80,
+    128,
     'Use all 19 packs with the original WAVs',
   )
   await host.getByRole('button', { name: 'Load bank', exact: true }).click()
@@ -293,16 +295,21 @@ async function verifySamplePacks(page, folder) {
     check((await run('pad_source', { pad: 16 })).preset.bank === 'bass', 'Wrong swap')
     s.undo()
     check(before === JSON.stringify(s.describe()), 'Undo mismatch')
-    sequence.setStep(10, 1, { note: 41, velocity: 127 })
-    check(peak(s.render(sequence).getChannelData(0).subarray(6000)) > 0.0001, 'Open hat must ring past step two')
-    sequence.setStep(10, 2, { note: 40, velocity: 127 })
-    const closed = s.render(sequence).getChannelData(0)
-    sequence.setStep(10, 1, { velocity: 0 })
-    const justHat = s.render(sequence).getChannelData(0)
-    check(
-      closed.slice(6000).every((x, i) => x === justHat[i + 6000]),
-      'Hats not choking',
-    )
+    for (const row of banks.filter(b => b.total === 16)) {
+      await run('load_bank', { bank: row.id })
+      sequence.setStep(10, 2, { velocity: 0 })
+      sequence.setStep(10, 1, { note: 41, velocity: 127 })
+      check(peak(s.render(sequence).getChannelData(0).subarray(6000)) > 0.0001, 'Open hat must ring past step two')
+      sequence.setStep(10, 2, { note: 40, velocity: 127 })
+      const closed = s.render(sequence).getChannelData(0)
+      sequence.setStep(10, 1, { velocity: 0 })
+      const justHat = s.render(sequence).getChannelData(0)
+      check(
+        closed.slice(6000).every((x, i) => x === justHat[i + 6000]),
+        'Hats not choking',
+      )
+    }
+    await run('load_bank', { bank: 'dust-circuit' })
     sequence.setStep(10, 1, { note: 36, velocity: 127 })
     const { blob } = await encode()
     const mix = peak(new Int16Array(await blob.arrayBuffer(), 44))
@@ -312,7 +319,7 @@ async function verifySamplePacks(page, folder) {
     check(peak(new Int16Array(await out.blob.arrayBuffer(), 44)) === 0, 'Grains not muted')
     return { count, minimum, mix }
   })
-  assert.equal(counts.count, 80)
+  assert.equal(counts.count, 128)
   console.log('Passed local sample bank render, preview, choke, Grains and WAV checks', counts)
 }
 
@@ -361,8 +368,8 @@ export async function samplerChecks(page) {
   assert.equal(await folder.count(), 1)
   assert.equal(await folder.evaluate(element => element.multiple && element.webkitdirectory), true)
   assert.equal(await button('Load bank').isEnabled(), false)
-  assert.equal(await host.getByRole('combobox', { name:'Sample bank' }).locator('option').count(), 6)
-  await host.getByRole('combobox', { name:'Sample bank' }).selectOption('5')
+  assert.equal(await host.getByRole('combobox', { name:'Sample bank' }).locator('option').count(), 9)
+  await host.getByRole('combobox', { name:'Sample bank' }).selectOption('8')
   assert.deepEqual(await state(), original)
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), button('Load audio').click()])
   assert.equal(picker.isMultiple(), false)

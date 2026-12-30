@@ -182,20 +182,22 @@ async function sampleModules() {
   return import('data:text/javascript;base64,' + Buffer.from(lib.outputFiles[0].contents).toString('base64'))
 }
 
-test('the six Legowelt banks identify 80 individual sounds from 19 packs without audio or local paths', async () => {
+test('the nine Legowelt banks identify 128 individual sounds from 19 packs without audio or local paths', async () => {
   const { legoweltBanks, SampleLibrary } = await sampleModules()
   const library = new SampleLibrary(legoweltBanks)
   assert.deepEqual(
     library.describe().map(b => b.total),
-    [16, 16, 12, 12, 12, 12],
+    [16, 16, 12, 12, 12, 12, 16, 16, 16],
   )
   assert.ok(library.describe().every(b => b.linked === 0))
   const all = library.banks.flatMap(b => b.sounds)
   assert.equal(new Set(all.map(s => s.pack)).size, 19)
-  assert.equal(new Set(all.map(s => s.sha256)).size, 80)
+  assert.equal(new Set(all.map(s => s.sha256)).size, 128)
   assert.equal(all.filter(s => s.credit === 'Legowelt and Elektrovolt' && s.pack === 'jv2080').length, 2)
   assert.doesNotMatch(JSON.stringify(library.banks), /\.wav|file:|data:|[/\\]/i)
-  for (const bank of library.banks.slice(0, 2)) {
+  assert.deepEqual(library.banks.slice(6).map(b => b.id), ['lw-ruby-dub', 'lw-miami-laser', 'lw-fm-arcade'])
+  for (const bank of library.banks.filter(b => b.sounds.length === 16)) {
+    assert.deepEqual(bank.sounds.slice(4, 6).map(s => s.choke), ['hats', 'hats'])
     assert.deepEqual(
       bank.sounds.filter(s => s.choke).map(s => s.role),
       ['Closed hat', 'Open hat'],
@@ -231,6 +233,11 @@ test('a local library rejects unusable mappings before requesting a decoder', as
     { root: 1.2 },
     { cents: 2500 },
     { sha256: 'bad' },
+    { startMs: -1 },
+    { startMs: NaN },
+    { startMs: 30000 },
+    { level: 101 },
+    { level: 1.5 },
   ])
     assert.throws(() => new SampleLibrary([{ ...first, sounds: [{ ...first.sounds[0], ...wrong }] }]), RangeError)
   const library = new SampleLibrary([first])

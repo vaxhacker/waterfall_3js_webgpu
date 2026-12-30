@@ -52,19 +52,22 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 Choose **Apps → Sampler → Link folder** and select a folder of unpacked
 WAVs from [Legowelt's sample packs](https://www.legowelt.org/samples/).
 The JV-2080 sounds credit Legowelt and Elektrovolt. The public SDK ships
-mappings for 80 sounds across 19 packs. You supply the audio. The browser
+mappings for 128 sounds across 19 packs. You supply the audio. The browser
 checks candidate sizes and SHA-256 locally. Renaming a WAV is fine.
 Editing or re-encoding its contents changes the match. Use HTTPS, localhost
 or the standalone file. Link more folders to add sounds during this session.
 
-| Bank            | ID              | Slots | Examples                                           |
-| --------------- | --------------- | ----: | -------------------------------------------------- |
-| Dust Circuit    | `dust-circuit`  |    16 | Rounded kick, papery snare, shaker, bell and sweep |
-| Neon Punch      | `neon-punch`    |    16 | Electro drums, tambourine, clave and laser         |
-| Bass            | `bass`          |    12 | Sub, PWM, acid and plucked bass                    |
-| Leads & Keys    | `leads-keys`    |    12 | Harp, electric piano, organ, brass and sync lead   |
-| Bells & plucks  | `bells-plucks`  |    12 | FM chime, gong, koto and metal tine                |
-| Pads & textures | `pads-textures` |    12 | Strings, choir, drone, glass and rain              |
+| Bank            | ID               | Slots | Examples                                           |
+| --------------- | ---------------- | ----: | -------------------------------------------------- |
+| Dust Circuit    | `dust-circuit`   |    16 | Rounded kick, papery snare, shaker, bell and sweep |
+| Neon Punch      | `neon-punch`     |    16 | Electro drums, tambourine, clave and laser         |
+| Bass            | `bass`           |    12 | Sub, PWM, acid and plucked bass                    |
+| Leads & Keys    | `leads-keys`     |    12 | Harp, electric piano, organ, brass and sync lead   |
+| Bells & plucks  | `bells-plucks`   |    12 | FM chime, gong, koto and metal tine                |
+| Pads & textures | `pads-textures`  |    12 | Strings, choir, drone, glass and rain              |
+| Ruby Dub        | `lw-ruby-dub`    |    16 | Drumnibus kick, rim, tape kick and sonar           |
+| Miami Laser     | `lw-miami-laser` |    16 | Korg ER-1 whip snare, climbing toms and laser      |
+| FM Arcade       | `lw-fm-arcade`   |    16 | DX200 ride, scratch and stab, Drum Wizardry clap   |
 
 Each count shows how many sounds are ready. **Load bank** needs a complete
 bank. It replaces the 16 pads, clears unused slots, keeps the MIDI channel
@@ -72,7 +75,18 @@ and starts at note 36. Undo recalls the previous pads and mapping together.
 If you linked only part of a bank, select any linked sound and press **To pad**.
 For a chromatic instrument, choose **Keys** for that pad. Root and cents are
 editable pitch estimates. In pads mode, notes 40 and 41 are the closed and
-open hats in both kits. Each cuts the previous hat short.
+open hats in all five drum kits. Each cuts the previous hat short.
+
+Ruby Dub needs Drumnibus. Miami Laser needs the Electribe ER-1 pack.
+FM Arcade uses the Yamaha DX200 pack and clap 031 from Drum Wizardry.
+Link the original WAVs. The last three kits start with editable levels and
+attack trims. The source recordings stay intact. Play notes 36–39 for the
+main hits and 48–51 for alternate hits and effects. Keep note 36 on the
+same track while swapping banks to compare the kicks.
+
+For MPC, SFZ and a standalone pad player, see the
+[local kit builder](../../../tools/legowelt-kits/README.md). The builder uses
+the four original packs above and writes a separate copy of each hit.
 
 **Preview** plays just the edited pad at its root outside the transport.
 Sequence a note in PX-24M to hear the Grains strip, effects and master.
@@ -104,7 +118,7 @@ step(10, 1, { note: 36, velocity: 104, gate: 80 });
 
 To test the real banks locally, set `WATERFALLMUSIC_LEGOWELT` to the absolute
 path of the unpacked packs when running `npm run test:sdk:studio -- --browser`.
-This optional test needs all 80 WAVs. It opens the folder picker, renders
+This optional test needs all 128 WAVs. It opens the folder picker, renders
 each slot, checks the hats and prints a WAV with Grains active and muted.
 The normal test suite uses generated impulses.
 

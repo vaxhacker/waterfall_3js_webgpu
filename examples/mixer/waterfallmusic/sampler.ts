@@ -95,10 +95,20 @@ function copySource(buffer: AudioBuffer): Source {
 function librarySlot(bank: string, slot: number, { preset, buffer }: SampleMatch): Slot {
   const { role, pack, credit, choke, root, cents } = preset
   const source = copySource(buffer)
+  const start = Math.round(((preset.startMs ?? 0) * source.sampleRate) / 1000)
+  integer('Sample start', start, 0, source.frames - 1)
   return {
     origin: { bank, slot, role, pack, credit, choke: choke ?? '' },
     source,
-    settings: { start: 0, end: source.frames, root, cents, level: 100, gate: false, reverse: false },
+    settings: {
+      start,
+      end: source.frames,
+      root,
+      cents,
+      level: preset.level ?? 100,
+      gate: false,
+      reverse: false,
+    },
   }
 }
 
