@@ -36,7 +36,6 @@ function midi(p = {}, extra = {}) {
 }
 const peak = (a) => a.reduce((v, x) => Math.max(v, Math.abs(x)), 0);
 const energy = (a) => a.reduce((v, x) => v + x * x, 0);
-const difference = (a, b) => a.reduce((v, x, i) => v + Math.abs(x - b[i]), 0);
 const start = (a) => a.findIndex((x) => Math.abs(x) > 1e-6);
 function audio(p = {}, extra = {}) {
 	const f = { ...score, rate: 12000, root: 440, sources: [], ...extra };
@@ -337,40 +336,11 @@ assert(mono(twin, mapped)[2] < mono(wave, mapped)[2]);
 assert(mono(wave, mapped)[2] < one[2]);
 const pinned = click({ ...twin, page: 0, cell: 5 }, "Layer 1 protect Pan");
 assert.deepEqual(mono(pinned, mapped), one);
-let sendOut = change(twin, "MIDI output", 1);
-sendOut = input(input(sendOut, "Low", 40), "High", 47);
-const cc = midi(sendOut).controls;
-assert(
-	cc.length >= 8 &&
-		cc.every((c) => c.cc === 17 && c.value >= 40 && c.value <= 47),
-);
-assert(new Set(cc.map((c) => c.value)).size > 1);
-const noteOut = change(sendOut, "MIDI output", 2);
-const events = midi(noteOut);
-assert(
-	events.notes.length > 1 &&
-		events.notes.slice(1).every((h) => h.note >= 40 && h.note <= 47),
-);
-assert.deepEqual(
-	mono(noteOut, mapped),
-	mono(noteOut, { ...mapped, scheduled: true, ...events }),
-);
-// Lane B appends notes before the final key is visited. Both sends must reach the loop edge.
-const dualOut = change({ ...noteOut, lane: 1 }, "MIDI output", 1);
-const lastTrigger = midi(dualOut, { notes: [hit, { ...hit, at: 4 }] });
-assert.deepEqual(
-	lastTrigger.notes
-		.filter((h) => h.articulation === "strataforge-control")
-		.map((h) => h.at),
-	[0, 1, 2, 3, 4, 5, 6, 7],
-);
-assert.deepEqual(
-	lastTrigger.controls.map((c) => c.at),
-	Array.from({ length: 32 }, (_, j) => j / 4),
-);
-const long = input({ ...noteOut, lane: 2 }, "End", 2);
-const short = click(long, "Loop");
-assert(midi(long).notes.length > midi(short).notes.length);
+// Lanes only move the sound. Sending notes or controllers is the mixer's job.
+assert.deepEqual(midi(twin).controls, []);
+assert.equal(midi(twin).notes.length, midi(first).notes.length);
+assert(!device.dials.some((d) => /output$/.test(d.label) && d.label !== "Output"));
+assert.throws(() => change(twin, "MIDI output", 1));
 const copiedMotion = click(
 	{ ...twin, copyTo: 2, amount0: 13, fade: 840 },
 	"Copy to",
