@@ -324,15 +324,19 @@ export class StepSequence extends EventTarget {
   }
   score(n: number, before?: string): Score {
     const channel = address(n)
-    const down = new Map<number, Hit>()
+    const tick = 15 / this.tempo
+    const down = new Map<number, { start: number; hit: Hit }>()
     const notes: Hit[] = []
     for (const { seconds, voice, bytes } of this.messages('input')) {
       if (voice === undefined || (bytes[0] & 15) !== channel) continue
-      const at = (seconds * this.tempo) / 15
-      if (bytes[0] >> 4 === 9) down.set(voice, { at, length: 0, note: bytes[1], velocity: bytes[2]! })
-      else {
-        const hit = down.get(voice)
-        if (hit) notes.push({ ...hit, length: at - hit.at })
+      if (bytes[0] >> 4 === 9) {
+        // Preserve attack order within a chord even when the upper note ends first.
+        const hit = { at: seconds / tick, length: 0, note: bytes[1], velocity: bytes[2]! }
+        notes.push(hit)
+        down.set(voice, { start: seconds, hit })
+      } else {
+        const held = down.get(voice)
+        if (held) held.hit.length = (seconds - held.start) / tick
       }
     }
     return processChain(

@@ -15,15 +15,21 @@ function input(mix: PatchBay, bus: Bus) {
 function clips(
   mix: PatchBay,
   ctx: BaseAudioContext,
-  song: MusicProject,
+  inputs: MusicProject['instruments'],
   deck: ClipDeck,
   start: number,
   offset: number,
   live: boolean,
   cycle = 0,
 ) {
-  const source = (id: Bus) => song.instruments.clipInput(input(mix, id))
-  return deck.patchClips(ctx, [source('Field'), source('Grains')], start, offset, live, cycle)
+  return deck.patchClips(
+    ctx,
+    [inputs.source(input(mix, 'Field')), inputs.source(input(mix, 'Grains'))],
+    start,
+    offset,
+    live,
+    cycle,
+  )
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
@@ -238,7 +244,6 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
-    this.project.sequence.advanceGenerators(t)
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.voices?.schedule()
@@ -280,7 +285,7 @@ export class MusicTransport extends EventTarget {
       this.voices = clips(
         audio,
         ctx,
-        this.project,
+        this.project.instruments,
         this.project.clips,
         this.start,
         this.offset,
@@ -383,7 +388,7 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     update()
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
     releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
-    release = clips(mix, ctx, song, project.clips, 0, 0, false)
+    release = clips(mix, ctx, song.instruments, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.

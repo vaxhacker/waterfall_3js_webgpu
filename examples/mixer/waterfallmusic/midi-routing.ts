@@ -10,14 +10,14 @@ const buses = ['Instrument', ...mixerBuses.map((b, i) => number(i + 1) + ' · ' 
 const names = ['Instrument', ...mixerBuses.map(b => b.name)]
 const nativeGates = mixerBuses.filter(b => b.id !== 'Wf33')
 const gates = [...rackInstruments, ...nativeGates]
-const instruments = [...deviceBank.values()].filter(d => d.kind === 'instrument')
+const instruments = [...deviceBank.values()].filter(d => d.render && d.kind !== 'effect')
 
 export function listeners(project: MusicProject, n: number) {
   const chain = project.sequence.chain(n)
   return [
     ...chain.order.flatMap(id => {
       const d = deviceBank.get(id)
-      return d?.kind === 'instrument' && !chain.bypassed.includes(id) ? [d.title] : []
+      return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id) ? [d.title] : []
     }),
     ...(project.receiver.channel === n ? ['WF-33'] : []),
     ...(project.sampler.routing.channel === n ? ['Sampler'] : []),
@@ -49,7 +49,7 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
       else if (id === 'Wf33') project.receive('Wf33', n)
       else if (id.startsWith('device:')) {
         const key = id.slice(7)
-        if (deviceBank.get(key)?.kind !== 'instrument') return
+        if (!instruments.some(d => d.id === key)) return
         project.sequence.editChain(
           n,
           chain.order.includes(key) ? { bypass: key, off: !chain.bypassed.includes(key) } : { add: key },

@@ -523,3 +523,16 @@ test('MIDI queue repeats timed CC changes and recenters expression after seek an
   assert.deepEqual(chase.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
   next.stop(0)
 })
+
+test('channel score pairs different gates without reordering simultaneous attacks',()=>{
+  const s=new StepSequence()
+  s.clock(137,4)
+  s.setTrack(6,{channel:4})
+  s.setStep(4,1,{note:64,gate:84,velocity:96})
+  s.setStep(6,1,{note:48,gate:25,velocity:77})
+  assert.deepEqual(s.score(4).notes.map(h=>[h.note,Math.round(h.length*100)]),[[64,84],[48,25]])
+  s.editChain(4,{add:'pitch'})
+  s.editChain(4,{set:{semitones:7}})
+  assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
+  assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
+})
