@@ -481,7 +481,7 @@ export const device: Device = {
   kind: 'instrument',
   surface: '#16221f',
   accent: '#ffd683',
-  help: 'Each note strikes three layers. Pin a layer to keep its alignment and pitch steady when you vary the rest. Empty pads stay silent.',
+  help: 'Each note strikes three layers. Pin a layer to keep its alignment and pitch steady when you vary the rest.',
   dials: [
     ...layerDials,
     { key: 'fitSpan', label: 'Fit length', min: 1, max: 16, step: 1, value: 4, unit: 'steps' },
