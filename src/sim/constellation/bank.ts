@@ -110,8 +110,9 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
       if (!Number.isFinite(raw)) return
       patches[target.id] ??= { ...original.patch }
       const p = patches[target.id]!
-      const value =
-        original.patch[key]! + ((min + (max - min) * raw - original.patch[key]!) * slot.level) / 100
+      const depth =
+        (slot.level * Number(rhythms[slot.rhythm ?? 0]!.line[((Math.floor(tick) % 16) + 16) % 16]!)) / 900
+      const value = original.patch[key]! + (min + (max - min) * raw - original.patch[key]!) * depth
       p[key] = Math.max(min, Math.min(max, min + Math.round((value - min) / step) * step))
     })
   }
