@@ -14,6 +14,7 @@ import { device as threeweirs } from '@waterfallsim/studio/scene/constellation/t
 import { device as opalfall } from '@waterfallsim/studio/scene/constellation/opalfall'
 import { device as spillway } from '@waterfallsim/studio/scene/constellation/spillway'
 import { device as shoal } from '@waterfallsim/studio/scene/constellation/shoal'
+import { device as ferry } from '@waterfallsim/studio/scene/constellation/ferry'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -33,6 +34,7 @@ export const devices: Record<string, Module> = {
   opalfall,
   spillway,
   shoal,
+  ferry,
 }
 
 export type Id = string

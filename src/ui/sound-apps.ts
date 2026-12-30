@@ -87,6 +87,11 @@ export const soundApps = [
     active: s => s.constellation?.shoal?.on ? 'Shoal Patrol' : '',
   }),
   defineApp({
+    id: 'ferry', group: 'Sound', element: 'ferry-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.ferry?.on ? 'Ferry-Go-Round' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

@@ -1483,5 +1483,16 @@
     ],
     "use": "Move a wave across fixed filter bands and freeze it on a favorite color.",
     "lore": "A shoal changes color as it passes under a wave."
+  },
+  "ferry": {
+    "words": "waterfall effect read stereo level curves forward backward pendulum motion",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "effect",
+      "ferry"
+    ],
+    "use": "Read two stereo level curves forward, backward or in a pendulum motion.",
+    "lore": "A ferry carves a wake on both banks."
   }
 }
