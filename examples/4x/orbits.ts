@@ -302,7 +302,7 @@ class Globe {
       this.nz[i] = z
       this.rim[i] = (1 - z) ** 3
       // Keep eight fractional bits of longitude, including at zero speed.
-      const row = Math.floor((0.5 + 2 * Math.asin(y) / tau) * map.height)
+      const row = Math.floor((0.5 + (2 * Math.asin(y)) / tau) * map.height)
       this.uv[i] = (row + 0.5 + Math.atan2(x, z) / tau) * width * 256
       this.pixels.data[4 * i + 3] = 255 * coverage
     }

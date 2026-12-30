@@ -124,8 +124,8 @@ function miningPanel(d: Desk, ship: Fleet) {
   if (!scanned(s, ship.owner))
     return html`<p>Send a science ship with a scientist to ${s.name} to map its deposits.</p>`
   const sites = [-3, ...s.planets.keys()]
-  const labels = sites.map(site =>
-    (s.planets[site]?.name ?? 'Asteroid belt') + ' · ' + miningStatus(g, ship, site),
+  const labels = sites.map(
+    site => (s.planets[site]?.name ?? 'Asteroid belt') + ' · ' + miningStatus(g, ship, site),
   )
   const current = sites.indexOf(siteOf(g, ship))
   return choice('Mining site', ['Idle', ...labels], current + 1, i => {
@@ -179,7 +179,12 @@ function starships(d: Desk): DesktopApp {
           l => l.role === role && (l.person === undefined || l.person !== f.airship?.passenger),
         )
         const peers = g.fleets.filter(
-          v => !v.science && !v.mining && v.at === fleet.at && v.owner === fleet.owner && v.id !== id &&
+          v =>
+            !v.science &&
+            !v.mining &&
+            v.at === fleet.at &&
+            v.owner === fleet.owner &&
+            v.id !== id &&
             siteOf(g, v) === siteOf(g, fleet),
         )
         const cost = fleetCost(f, fleet.power)

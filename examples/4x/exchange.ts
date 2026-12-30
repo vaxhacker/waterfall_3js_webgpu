@@ -271,7 +271,10 @@ export function readGalaxy(json: string): Galaxy {
       'decade realms',
     )
     list(d.answers, 0, 10, 'decade answers')
-    check(d.answers.every(answer => integer(answer, 0, 2)), 'petition choice')
+    check(
+      d.answers.every(answer => integer(answer, 0, 2)),
+      'petition choice',
+    )
     list(d.chronicle, 0, 160, 'decade chronicle')
     check(
       d.chronicle.every(line => typeof line === 'string' && line.length >= 1 && line.length <= 500),

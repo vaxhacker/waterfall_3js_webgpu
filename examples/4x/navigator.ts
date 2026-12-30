@@ -101,8 +101,8 @@ export function paintOverview(
   c.stroke()
 
   const dense = g.systems.length > 100
-  for (const [i,s] of g.systems.entries()) {
-    const faction = contact(g,i) ? g.factions[owner(s)] : undefined
+  for (const [i, s] of g.systems.entries()) {
+    const faction = contact(g, i) ? g.factions[owner(s)] : undefined
     c.beginPath()
     c.arc(x(s), y(s), faction ? (dense ? 2 : 2.7) : dense ? 1 : 1.4, 0, tau)
     c.fillStyle = faction?.color ?? '#b7cade'

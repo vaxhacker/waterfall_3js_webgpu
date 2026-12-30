@@ -6,7 +6,15 @@ import { face } from '@4xsimulator/sdk/court'
 import { levy } from '@4xsimulator/sdk/muster'
 import { signed } from '@4xsimulator/sdk/finance-ui'
 import { colonize, planetAccount, settlementCost, settlementIssue } from '@4xsimulator/sdk/economy'
-import { miningStatus, commander, directOrder, route, speedLabel, strength, travelMonths } from '@4xsimulator/sdk/fleet'
+import {
+  miningStatus,
+  commander,
+  directOrder,
+  route,
+  speedLabel,
+  strength,
+  travelMonths,
+} from '@4xsimulator/sdk/fleet'
 import { neighbours, starTypes, type Fleet, type Galaxy } from '@4xsimulator/sdk/model'
 import { commands, contact, outliner, takeSeat } from '@4xsimulator/sdk/perspective'
 import type { FourXDesktop } from '@4xsimulator/sdk/studio'
@@ -214,7 +222,7 @@ export class CommandBar {
     const detail = commands(g, f.owner)
       ? f.path.length
         ? '→ ' + systemTitle(g, f.path.at(-1)!)
-        : where + ' · ' + (f.mining ? miningStatus(g,f) : f.explore ? 'Survey' : 'Idle')
+        : where + ' · ' + (f.mining ? miningStatus(g, f) : f.explore ? 'Survey' : 'Idle')
       : realm.name
     return this.row(
       f.name,
@@ -451,7 +459,7 @@ export class CommandBar {
       <div class="sheet-body">
         <div class="section-title">Location</div>
         <button class="location" @click=${() => this.pick(f.at)}>${icon('star', 15)} ${systemTitle(g, f.at)} ${icon('right', 14)}</button>
-        <div class="counts"><span>Hull<b>${full(f.power)}</b></span><span>Power<b>${f.mining ? "—" : full(strength(g, f))}</b></span>
+        <div class="counts"><span>Hull<b>${full(f.power)}</b></span><span>Power<b>${f.mining ? '—' : full(strength(g, f))}</b></span>
         <span>Speed<b>${speedLabel(realm)}</b></span></div>
         ${
           ours

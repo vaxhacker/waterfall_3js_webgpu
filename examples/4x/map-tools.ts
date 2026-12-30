@@ -30,7 +30,10 @@ export function mapTools(d: Desk, b: Bridge) {
         }}>${icon('check', 15)}Height guides</button>
       </div>
       <div class="visibility"><button @click=${() => d.open?.('borders')}>Paint borders</button>
-      <button aria-pressed=${!!d.tradeOverlay} @click=${() => { d.tradeOverlay = !d.tradeOverlay; d.refresh() }}>${icon('check',15)}Trade routes</button></div>
+      <button aria-pressed=${!!d.tradeOverlay} @click=${() => {
+        d.tradeOverlay = !d.tradeOverlay
+        d.refresh()
+      }}>${icon('check', 15)}Trade routes</button></div>
       <h3>System names</h3>
       <div class="density">${(['all', 'key', 'none'] as const).map(
         (mode, i) => html`
@@ -70,7 +73,7 @@ export function mapTools(d: Desk, b: Bridge) {
 export function selection(d: Desk, b: Bridge) {
   const g = d.game
   const s = g.systems[d.system]!
-  const known = contact(g,d.system)
+  const known = contact(g, d.system)
   const nation = known ? g.factions[owner(s)] : undefined
   const name = known ? s.name : 'Uncharted star'
   const details = nation?.name ?? (known ? starTypes[s.star] : 'Unsurveyed')

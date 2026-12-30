@@ -127,9 +127,8 @@ const ambitions = {
 export function councilIntent(
   g: Galaxy,
   id: number,
-  atWar = g.treaties[id]!.includes('War') && g.systems.some(s =>
-    s.planets.some(p => g.treaties[id]![p.owner] === 'War')
-  ),
+  atWar = g.treaties[id]!.includes('War') &&
+    g.systems.some(s => s.planets.some(p => g.treaties[id]![p.owner] === 'War')),
 ) {
   const f = g.factions[id]!
   const holder = g.decade ? ruler(g, id) : -1
@@ -144,14 +143,21 @@ export function councilIntent(
   const armed = style === 'Warlord'
   const tradeLimit = style === 'Merchant' && symbol !== 'Au' ? 3 : 1
   const priority = atWar || armed ? 'Weapons' : style === 'Pioneer' ? 'Drives' : 'Habitats'
-  const project = f.tech[priority] < 4 ? priority : research.reduce((a, b) => f.tech[a] <= f.tech[b] ? a : b)
-  let focus: Planet['focus'] = style === 'Scholar' ? 'Research' : style === 'Merchant' || symbol === 'Ag' ? 'Trade' : 'Industry'
-  let aim: string = ambition?.[1] ?? (f.policy + ' policy')
+  const project =
+    f.tech[priority] < 4 ? priority : research.reduce((a, b) => (f.tech[a] <= f.tech[b] ? a : b))
+  let focus: Planet['focus'] =
+    style === 'Scholar' ? 'Research' : style === 'Merchant' || symbol === 'Ag' ? 'Trade' : 'Industry'
+  let aim: string = ambition?.[1] ?? f.policy + ' policy'
   let reason: string = ambition?.[2] ?? 'The standing policy directs the council.'
   if (debt) {
     aim = 'Restore reserves'
     if (ambition) focus = f.credits < f.ore ? 'Trade' : 'Industry'
-    reason = 'The treasury holds ' + f.credits + ' mana and ' + f.ore + ' ore. Debt halts growth and impairs research.'
+    reason =
+      'The treasury holds ' +
+      f.credits +
+      ' mana and ' +
+      f.ore +
+      ' ore. Debt halts growth and impairs research.'
   } else if (atWar) {
     aim = pacifist ? 'Seek a truce' : 'Defend the realm'
     reason = pacifist
@@ -159,8 +165,22 @@ export function councilIntent(
       : 'War gives weapons research and the defence of frontier worlds precedence.'
     if (ambition) focus = 'Industry'
   }
-  const review = g.turn + 12 - ((g.turn % 12 + id) % 12)
-  return { holder, element, style, aim, reason, project, focus, armed, pacifist, isolated, debt, tradeLimit, review }
+  const review = g.turn + 12 - (((g.turn % 12) + id) % 12)
+  return {
+    holder,
+    element,
+    style,
+    aim,
+    reason,
+    project,
+    focus,
+    armed,
+    pacifist,
+    isolated,
+    debt,
+    tradeLimit,
+    review,
+  }
 }
 
 function negotiate(g: Galaxy, edges: number[][], nation: Standing, protectedRealm: number) {
@@ -172,7 +192,8 @@ function negotiate(g: Galaxy, edges: number[][], nation: Standing, protectedReal
   const consents = (other: number, trade: boolean) => {
     if (!g.decade) return true
     const f = g.factions[other]!
-    if (!councilActive(g, other, protectedRealm) || !((f.autonomy ?? fullAutonomy) & councilPowers.diplomacy)) return false
+    if (!councilActive(g, other, protectedRealm) || !((f.autonomy ?? fullAutonomy) & councilPowers.diplomacy))
+      return false
     const partner = councilIntent(g, other, false)
     return !trade || partner.debt || !partner.isolated
   }
@@ -187,8 +208,10 @@ function negotiate(g: Galaxy, edges: number[][], nation: Standing, protectedReal
     .sort((a, b) => a.hops - b.hops || a.rival.power - b.rival.power)
   const front = rivals.find(r => states[r.other] === 'War')
   if (front) {
-    if (front.other === protectedRealm || !g.factions[front.other]!.ai || !consents(front.other, false)) return
-    if (front.linked || pacifist || debt || nation.power * 3 < front.rival.power) treaty(g, front.other, 'Peace')
+    if (front.other === protectedRealm || !g.factions[front.other]!.ai || !consents(front.other, false))
+      return
+    if (front.linked || pacifist || debt || nation.power * 3 < front.rival.power)
+      treaty(g, front.other, 'Peace')
     return
   }
   if (isolated && !debt) return
@@ -208,12 +231,10 @@ function negotiate(g: Galaxy, edges: number[][], nation: Standing, protectedReal
       (armed || rival.systems.size >= g.systems.length / 4),
   )
   if (!debt && !pacifist && target && g.turn >= 6) treaty(g, target.other, 'War')
-  else if (
-    (debt || !armed) &&
-    states.filter(s => s === 'Trade').length < tradeLimit
-  ) {
+  else if ((debt || !armed) && states.filter(s => s === 'Trade').length < tradeLimit) {
     const ally = rivals.find(
-      ({ other }) => states[other] === 'Peace' && consents(other, true) && (debt || !councilIntent(g, other, false).armed),
+      ({ other }) =>
+        states[other] === 'Peace' && consents(other, true) && (debt || !councilIntent(g, other, false).armed),
     )
     if (ally) treaty(g, ally.other, 'Trade')
   }
@@ -346,7 +367,14 @@ function govern(g: Galaxy, edges: number[][], protectedRealm: number) {
   }
 }
 
-function expeditions(g: Galaxy, edges: number[][], nation: Standing, front: boolean[], powers: number, focus: Planet['focus']) {
+function expeditions(
+  g: Galaxy,
+  edges: number[][],
+  nation: Standing,
+  front: boolean[],
+  powers: number,
+  focus: Planet['focus'],
+) {
   const me = g.player
   const f = g.factions[me]!
   const { systems, fleets } = nation

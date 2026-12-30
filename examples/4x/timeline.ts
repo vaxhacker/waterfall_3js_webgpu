@@ -51,7 +51,10 @@ function apply(target: Galaxy, list: Change[]) {
   for (const [path, value] of list) {
     check(Array.isArray(path) && path.length > 0 && path.length < 12)
     const field = path[0]
-    if (path.length === 1 && (field === 'archive' || field === 'awards' || field === 'wars' || field === 'decade')) {
+    if (
+      path.length === 1 &&
+      (field === 'archive' || field === 'awards' || field === 'wars' || field === 'decade')
+    ) {
       if (value === null) delete target[field]
       else Object.assign(target, { [field]: structuredClone(value) })
       continue
@@ -207,7 +210,10 @@ export class Timeline {
       // financial records on replay as well as when validating the import.
       const normalized = changes.slice()
       last.factions.forEach((f, i) => {
-        if (!f.finance?.society?.institutions || (f.council === undefined && validated.factions[i]?.council !== undefined)) {
+        if (
+          !f.finance?.society?.institutions ||
+          (f.council === undefined && validated.factions[i]?.council !== undefined)
+        ) {
           const faction = validated.factions[i]!
           normalized.push([['factions', i], structuredClone(faction)])
           last.factions[i] = faction

@@ -33,8 +33,10 @@ export function token(p: Pick<Planet, 'climate'> | undefined, j: number, size = 
     const surface = {
       Gaia: '<path fill="#1778a8" d="M3 9l10 5 3 9 12 4-11 9 2 6H4zm38 1-14 2-3 7 9-2 5 15 7-6z"/><path fill="#c9eb6c" d="M13 5l4 14 8 3-4-8 5-6zm15 24 10-2-8 12-6-3z"/>',
       Tomb: '<path fill="#573c43" d="M6 12l15 6 7-5 14 4-7 13-11-4-8 11-9-7z"/><path fill="none" stroke="#f7ac67" d="M12 6l11 17-5 4 6 15m-2-19 7-2 8 4"/><circle cx="32" cy="14" r="4" fill="#54333e"/>',
-      Machine: '<path fill="#18395a" d="M5 11h19v9h11v-8h10v24H29v-7H17v12H6z"/><g fill="none" stroke="#a7fafa" stroke-width="1.5"><path d="M17 4v13l5 4h18M34 39V25H11L4 18m22 7v11l-7 7"/><circle cx="26" cy="24" r="6"/></g>',
-      Ecumenopolis: '<path fill="#503355" d="M3 12h41v24H4z"/><g fill="none" stroke="#ffb84f" stroke-width="1.5"><path d="M10 6l28 33M7 32l34-16M26 2l-7 41M3 19l42 9"/><circle cx="23" cy="23" r="13"/><circle cx="23" cy="23" r="6"/></g><circle cx="23" cy="23" r="3" fill="#fff5cf"/>',
+      Machine:
+        '<path fill="#18395a" d="M5 11h19v9h11v-8h10v24H29v-7H17v12H6z"/><g fill="none" stroke="#a7fafa" stroke-width="1.5"><path d="M17 4v13l5 4h18M34 39V25H11L4 18m22 7v11l-7 7"/><circle cx="26" cy="24" r="6"/></g>',
+      Ecumenopolis:
+        '<path fill="#503355" d="M3 12h41v24H4z"/><g fill="none" stroke="#ffb84f" stroke-width="1.5"><path d="M10 6l28 33M7 32l34-16M26 2l-7 41M3 19l42 9"/><circle cx="23" cy="23" r="13"/><circle cx="23" cy="23" r="6"/></g><circle cx="23" cy="23" r="3" fill="#fff5cf"/>',
       Forest:
         '<path fill="#146f63" d="M6 14l15 3 3 6-8 3 3 8-8 2zM35 9l-8 5 3 7 8 1-6 7 9 6 3-21z"/><path fill="#cce679" d="M9 11l11 3 5 6 5 3-8 2-6-5zM20 30l9-4-5 11z"/>',
       Tundra:

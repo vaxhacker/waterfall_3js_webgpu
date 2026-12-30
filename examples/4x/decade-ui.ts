@@ -23,10 +23,14 @@ function heading(kicker: string, title: string, answered?: number) {
     ${seal}
     <div class="stack"><h3>${kicker}</h3>
       <h2 style="font:600 23px/1.14 Georgia,serif;margin:0">${title}</h2>
-      ${answered === undefined ? nothing : html`<div role="progressbar" aria-label="Petitions answered"
+      ${
+        answered === undefined
+          ? nothing
+          : html`<div role="progressbar" aria-label="Petitions answered"
         aria-valuenow=${answered} aria-valuemax="10" style="display:flex;gap:4px">
-        ${Array.from({length: 10}, (_, i) => html`<span style="flex:1;height:3px;background:${i < answered ? 'var(--mark)' : '#ffda963b'}"></span>`)}
-      </div>`}
+        ${Array.from({ length: 10 }, (_, i) => html`<span style="flex:1;height:3px;background:${i < answered ? 'var(--mark)' : '#ffda963b'}"></span>`)}
+      </div>`
+      }
     </div>
   </header>`
 }
@@ -51,8 +55,9 @@ export function decadeApp(d: Desk, start: () => void, next: (months: number) => 
           @input=${(e: Event) => search((e.currentTarget as HTMLInputElement).value)}>
         ${query ? html`<button style="flex:none" @click=${() => search('')}>Clear</button>` : nothing}
       </div>
-      ${lines.length
-        ? html`<ol class="stack" style="list-style:none;padding:0;margin:0">
+      ${
+        lines.length
+          ? html`<ol class="stack" style="list-style:none;padding:0;margin:0">
             ${lines.map(line => {
               const stamp = /^\d+ · \d{2} · /.exec(line)?.[0] ?? ''
               return html`<li style="border-left:2px solid #eaca873d;padding:3px 0 3px 10px;font-size:13px;line-height:1.45">
@@ -60,7 +65,8 @@ export function decadeApp(d: Desk, start: () => void, next: (months: number) => 
               </li>`
             })}
           </ol>`
-        : html`<p>${term ? 'No entries match your search.' : 'Your first ruling will open the chronicle.'}</p>`}
+          : html`<p>${term ? 'No entries match your search.' : 'Your first ruling will open the chronicle.'}</p>`
+      }
     </section>`
   }
   return {
@@ -103,13 +109,15 @@ export function decadeApp(d: Desk, start: () => void, next: (months: number) => 
           <span>Debt <strong>${(realm.finance?.debt ?? 0).toLocaleString('en-US')}</strong></span>
           <span>Gold <strong>${(realm.vault?.[0] ?? 0).toLocaleString('en-US')}</strong></span>
         </div>
-        ${current
-          ? html`<section class="stack" aria-live="polite">
+        ${
+          current
+            ? html`<section class="stack" aria-live="polite">
               <h3>Petition ${decided + 1} of 10 · ${date(due)}</h3>
               <h2 style="margin:0">${current.title}</h2>
               <div>${current.body}</div>
               <small>Choose one ruling. It takes effect immediately.</small>
-              ${current.choices.map((choice, i) => html`<button
+              ${current.choices.map(
+                (choice, i) => html`<button
                 style="display:grid;grid-template-columns:minmax(0,1fr);text-align:left;white-space:normal;gap:2px;padding:10px 12px"
                 aria-label=${choice.label} aria-describedby="decade-effect-${i}"
                 @click=${() => {
@@ -117,11 +125,12 @@ export function decadeApp(d: Desk, start: () => void, next: (months: number) => 
                   d.edit(draft => answer(draft, i), choice.label)
                 }}>
                   <strong>${choice.label}</strong><small id="decade-effect-${i}">${choice.effect}</small>
-              </button>`)}
+              </button>`,
+              )}
             </section>`
-          : finished
-            ? nothing
-            : html`<div class="card" role="status">
+            : finished
+              ? nothing
+              : html`<div class="card" role="status">
                 <h3>${decided === 10 ? 'End of the decade' : 'Next petition'} · ${date(due)}</h3>
                 <div>${monthLabel(due - g.turn)} remaining</div>
                 <button class="primary" @click=${() => {
@@ -129,7 +138,8 @@ export function decadeApp(d: Desk, start: () => void, next: (months: number) => 
                   else next(due - g.turn)
                 }}>${d.speed ? 'Pause time' : decided === 10 ? 'Advance to verdict' : 'Advance to next petition'}</button>
                 <small>Visit other apps to issue orders before the next hearing.</small>
-              </div>`}
+              </div>`
+        }
         <div class="card">
           <h3>${realm.extinct ? 'The crown has fallen' : finished ? 'Close of the decade · ' + date(due) : 'State of the realm'}</h3>
           <span>${assessment(g)}</span>

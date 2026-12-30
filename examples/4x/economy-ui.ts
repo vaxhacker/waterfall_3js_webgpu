@@ -176,9 +176,13 @@ function laboratory(d: Desk) {
           <strong>${project} · ${level} / 10</strong>
           <span style="margin-left:auto" class="mono">${complete ? 'Complete' : months ? months + ' mo' : 'No output'}</span>
         </div>
-        <p>${project === 'Drives' && (f.crossing ?? 1) > 1
-          ? 'Fleet speed · ' + speedLabel(f) + '. Levels 4 and 8 each add one drive point. Every two extra points shorten a crossing by one month, down to two months.'
-          : benefits[project]}</p>
+        <p>${
+          project === 'Drives' && (f.crossing ?? 1) > 1
+            ? 'Fleet speed · ' +
+              speedLabel(f) +
+              '. Levels 4 and 8 each add one drive point. Every two extra points shorten a crossing by one month, down to two months.'
+            : benefits[project]
+        }</p>
         ${
           complete
             ? nothing
@@ -291,11 +295,15 @@ function ledger(d: Desk): DesktopApp {
         )}</label>
         <small>${f.vault?.[0] ?? 0} gold in the vault · Expedition luxuries add ${delight(f)} mana per colony.</small>
         ${books(f).debt ? html`<small>Bonds outstanding · ${books(f).debt} mana · ${y.interest} mana in monthly interest</small>` : nothing}
-        ${i === g.player && !f.extinct ? html`<div class="row">
+        ${
+          i === g.player && !f.extinct
+            ? html`<div class="row">
           <button @click=${() => d.open?.('budget')}>Budget</button>
           <button @click=${() => d.open?.('treasury')}>Treasury</button>
           <button @click=${() => d.open?.('luxuries')}>Gold exchange</button>
-        </div>` : nothing}
+        </div>`
+            : nothing
+        }
         <small>Facilities contribute ${y.facilityCredits} mana, ${y.facilityOre} ore and ${y.facilityScience} science. Upkeep costs ${y.facilityCost} mana.</small>
         <small>${society(f).rules.system} · ${y.employed} employed · ${y.unemployed} idle · ${y.supplied}% supplied</small>
         <small>${society(f).institutions.policy.regime} · ${y.householdNet} mana take-home · ${y.privateFees} mana fees · ${y.excluded} priced out</small>

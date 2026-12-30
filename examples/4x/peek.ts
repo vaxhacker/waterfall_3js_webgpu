@@ -2,7 +2,15 @@ import { contact } from '@4xsimulator/sdk/perspective'
 import { captionColor, light, type Context, type Point } from '@4xsimulator/sdk/chart-ink'
 import { territorialTitle } from '@4xsimulator/sdk/domains'
 import { commander, speedLabel, travelMonths, shipCount, siteOf, strength } from '@4xsimulator/sdk/fleet'
-import { specialColors, neighbours, owner, starTypes, type Fleet, type Galaxy, type System } from '@4xsimulator/sdk/model'
+import {
+  specialColors,
+  neighbours,
+  owner,
+  starTypes,
+  type Fleet,
+  type Galaxy,
+  type System,
+} from '@4xsimulator/sdk/model'
 import { deposit, scanned } from '@4xsimulator/sdk/voyages'
 import { landmarks, liveable } from '@4xsimulator/sdk/works'
 
@@ -96,7 +104,8 @@ function fleetDetails(row: Row, g: Galaxy, f: Fleet, s: System, full: boolean) {
   let status = f.explore ? 'Auto survey' : 'Holding'
   if (f.science && !officer) status = 'Assign a scientist to depart'
   else if (to)
-    status = count(f.path.length, 'jump') + ' · ' + travelMonths(realm, f.path.length, f.passage) + ' mo at cruise'
+    status =
+      count(f.path.length, 'jump') + ' · ' + travelMonths(realm, f.path.length, f.passage) + ' mo at cruise'
   else if (f.mining) {
     status = 'Prospecting'
     if (g.observer || f.owner === g.player) {

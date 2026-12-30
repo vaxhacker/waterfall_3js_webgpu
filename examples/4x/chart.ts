@@ -55,7 +55,7 @@ export function chart(
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => p.scale > 0 && p.x > -70 && p.x < w + 70 && p.y > -70 && p.y < h + 70)
   const known = g.systems.map((_, i) => contact(g, i))
-  const colonies = g.systems.map((s, i) => known[i] ? owner(s) : -1)
+  const colonies = g.systems.map((s, i) => (known[i] ? owner(s) : -1))
   const capitals = new Map<number, number>()
   const seats = g.factions.map((_, id) => seatOf(g, id)?.[0])
   const deck = w <= 760 && h >= 600 ? 112 : h > 510 ? 75 : 52

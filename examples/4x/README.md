@@ -85,10 +85,10 @@ For the editable versions, open **JSON Configuration**, select **Command batch**
 Load `07 - The three decrees of House Meridian.json` in **Galaxy Files**. The crown keeps the council from placing orders. The other empires remain autonomous. Each branch issues one decree in month six.
 
 | Intervention at First Harbour | Mana after one year |
-| ----------------------------- | ---------------------: |
-| Station 1,000 guards          |                 −1,171 |
-| Welcome 120 settlers          |                    797 |
-| Grant 250 science             |                    594 |
+| ----------------------------- | ------------------: |
+| Station 1,000 guards          |              −1,171 |
+| Welcome 120 settlers          |                 797 |
+| Grant 250 science             |                 594 |
 
 The file opens just before the first run. Set a **Treasury below** watch at zero, then inspect **Event Viewer** when the clock stops. The guards put the treasury 51 mana into debt in month seven. Use **History** to revisit the other decrees. In any branch, change the order in **Decrees** and run a new experiment. The previous futures stay in History.
 

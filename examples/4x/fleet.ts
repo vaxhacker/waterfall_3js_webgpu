@@ -325,7 +325,13 @@ export function fleetTurn(g: Galaxy) {
           empire.science = Math.min(1e9, empire.science + gain)
           train(officer, 15)
         }
-        note(g, fleet.name + (discovery ? ' surveyed ' : ' charted ') + s.name + (gain ? ' · +' + gain + ' science' : ''))
+        note(
+          g,
+          fleet.name +
+            (discovery ? ' surveyed ' : ' charted ') +
+            s.name +
+            (gain ? ' · +' + gain + ' science' : ''),
+        )
       }
     }
     const occupied = groups(g.fleets, 'at')

@@ -550,7 +550,13 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           if (!g.archive) throw Error('Found the houses before making appointments.')
           const seat = officesOfState.findIndex(label => label === office)
           if (seat >= 0) appointMinister(g, faction, seat, person)
-          else appoint(g, faction, offices.findIndex(label => label === office), person)
+          else
+            appoint(
+              g,
+              faction,
+              offices.findIndex(label => label === office),
+              person,
+            )
           return { office, person }
         },
       ),

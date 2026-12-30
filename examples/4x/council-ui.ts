@@ -3,7 +3,16 @@ import { html, svg } from 'lit'
 import { selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { date, note, policies, relations, type Desk, type Galaxy } from '@4xsimulator/sdk/model'
-import { contactPatterns, councilActive, councilIntent, councilPowers, delegationStats, designContacts, fullAutonomy, setRelation } from '@4xsimulator/sdk/council'
+import {
+  contactPatterns,
+  councilActive,
+  councilIntent,
+  councilPowers,
+  delegationStats,
+  designContacts,
+  fullAutonomy,
+  setRelation,
+} from '@4xsimulator/sdk/council'
 
 const ink = { Trade: '#86f8de', Peace: '#e0d8ff', War: '#ff957c' }
 const effect = {
@@ -33,7 +42,7 @@ export function councilBrief(g: Galaxy, id: number) {
   const { holder, element, aim, reason, style, project, focus } = intent
   const mask = f.autonomy ?? fullAutonomy
   const active = councilActive(g, id) && !!mask
-  const priorities = active && (mask & councilPowers.priorities)
+  const priorities = active && mask & councilPowers.priorities
   const rule = !f.ai ? 'AI off' : !mask ? 'No powers delegated' : !active ? 'Direct command' : 'AI active'
   const person = g.archive?.people[holder]
   return html`<div class="card" data-council-intent=${id} style="border-left:3px solid ${f.color}">
@@ -41,12 +50,21 @@ export function councilBrief(g: Galaxy, id: number) {
     ${element && person ? html`<small>${person.name} · ${element[1]} (${element[0]}) · ${style}</small>` : null}
     <strong>${aim}</strong>
     <p>${reason}</p>
-    ${priorities ? html`<small>Research · ${f.tech[project] >= 10 ? 'Complete' : project}
+    ${
+      priorities
+        ? html`<small>Research · ${f.tech[project] >= 10 ? 'Complete' : project}
       ${mask & councilPowers.settlement ? ' · New colonies favour ' + focus : ''}</small>`
-      : html`<small>${active ? 'You retain research and production decisions.' : 'Advisory only. This council issues no orders.'}</small>`}
-    ${active ? html`<small>${mask & councilPowers.diplomacy
-      ? 'Next treaty review · ' + date(intent.review)
-      : 'Diplomatic decisions are reserved.'}</small>` : null}
+        : html`<small>${active ? 'You retain research and production decisions.' : 'Advisory only. This council issues no orders.'}</small>`
+    }
+    ${
+      active
+        ? html`<small>${
+            mask & councilPowers.diplomacy
+              ? 'Next treaty review · ' + date(intent.review)
+              : 'Diplomatic decisions are reserved.'
+          }</small>`
+        : null
+    }
   </div>`
 }
 

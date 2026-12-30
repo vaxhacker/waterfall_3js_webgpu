@@ -455,7 +455,12 @@ export class Bridge {
         zoomLabel.textContent = lastZoom + '%'
       }
       c.save()
-      if (!this.flight && d.borders && (d.brush !== undefined || d.game.systems.some(s=>s.claim !== undefined))) drawBorders(c, d.game, camera, stroke, d.brush ?? -2)
+      if (
+        !this.flight &&
+        d.borders &&
+        (d.brush !== undefined || d.game.systems.some(s => s.claim !== undefined))
+      )
+        drawBorders(c, d.game, camera, stroke, d.brush ?? -2)
       c.restore()
       this.ships = chart(
         c,

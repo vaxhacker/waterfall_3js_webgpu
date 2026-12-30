@@ -65,14 +65,16 @@ export class MapCamera {
   unproject(p: Point, z = 0): Point {
     const dx = (p.x - this.cx) / this.zoom
     const dy = (p.y - this.cy) / this.zoom
-    const ct = Math.cos(this.tilt), st = Math.sin(this.tilt)
+    const ct = Math.cos(this.tilt),
+      st = Math.sin(this.tilt)
     const elevation = (z - this.z) * this.relief
-    const divisor = ct + dy * st / this.distance
-    const y = Math.abs(divisor) < 1e-5 ? dy :
-      (dy * (1 - elevation * ct / this.distance) + elevation * st) / divisor
+    const divisor = ct + (dy * st) / this.distance
+    const y =
+      Math.abs(divisor) < 1e-5 ? dy : (dy * (1 - (elevation * ct) / this.distance) + elevation * st) / divisor
     const x = dx * (1 - (y * st + elevation * ct) / this.distance)
-    const c = Math.cos(this.angle), s = Math.sin(this.angle)
-    return {x: this.x + (x*c+y*s)/this.width, y: this.y + (y*c-x*s)/this.height}
+    const c = Math.cos(this.angle),
+      s = Math.sin(this.angle)
+    return { x: this.x + (x * c + y * s) / this.width, y: this.y + (y * c - x * s) / this.height }
   }
   center(p: Point) {
     this.x = clamp(p.x, 0, 1)

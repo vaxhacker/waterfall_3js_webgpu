@@ -367,8 +367,12 @@ export class FourXDesktop extends LitElement implements Desk {
   )
   readonly bridge = new Bridge()
   tradeOverlay = false
-  get borders(){ return this.bridge.layers.borders }
-  set borders(enabled: boolean){ this.bridge.layers.borders = enabled }
+  get borders() {
+    return this.bridge.layers.borders
+  }
+  set borders(enabled: boolean) {
+    this.bridge.layers.borders = enabled
+  }
   brush: number | undefined
   stopPainting() {
     this.brush = undefined
@@ -443,7 +447,11 @@ export class FourXDesktop extends LitElement implements Desk {
     this.desktop.artwork = emblem
     const consolePanel = scriptPanel(this.automation, 'get_status()')
     const apps: DesktopApp[] = [
-      decadeApp(this, () => this.startDecade(), months => this.jump(months, this.game.player)),
+      decadeApp(
+        this,
+        () => this.startDecade(),
+        months => this.jump(months, this.game.player),
+      ),
       designerApp(this, id => {
         this.watchRealm = id
       }),
@@ -588,9 +596,10 @@ export class FourXDesktop extends LitElement implements Desk {
             g => {
               const age = g.decade ? g.turn - g.decade.start : 120
               // A high-speed frame may span the next royal audience.
-              const months = age < 120 ? Math.min(size, 12 - age % 12) : size
+              const months = age < 120 ? Math.min(size, 12 - (age % 12)) : size
               const result = interval(g, months, this.goal, 25)
-              reason = (g.decade && petition(g)?.title) ||
+              reason =
+                (g.decade && petition(g)?.title) ||
                 (age < 120 && age + result.advanced === 120 ? 'First Decade · Verdict' : result.reason)
               events.push(...result.events)
             },
@@ -613,11 +622,14 @@ export class FourXDesktop extends LitElement implements Desk {
     this.refresh()
   }
   private startDecade() {
-    if (!this.edit(g => {
-      const next = generate(7329)
-      beginDecade(next)
-      replaceGalaxy(g, next)
-    }, 'First Decade · Accession')) return
+    if (
+      !this.edit(g => {
+        const next = generate(7329)
+        beginDecade(next)
+        replaceGalaxy(g, next)
+      }, 'First Decade · Accession')
+    )
+      return
     this.ship = -1
     this.watchRealm = this.game.player
     this.tradeOverlay = true
@@ -1323,8 +1335,18 @@ export class FourXDesktop extends LitElement implements Desk {
   <footer>
    ${selection(this, this.bridge)}
    <div class="summons-stack">
-    ${!this.masked && !this.bridge.flight && !this.speed && !this.desktop.isOpen('decade') && !this.command.aiming && this.brush === undefined && !ship && (!this.game.decade || petition(this.game))
-      ? html`<button class="tip orders summons" @click=${() => this.open('decade')}>${this.game.decade ? 'Council waiting · ' + petition(this.game)?.title : 'Play First Decade · 1600–1610'}</button>` : nothing}
+    ${
+      !this.masked &&
+      !this.bridge.flight &&
+      !this.speed &&
+      !this.desktop.isOpen('decade') &&
+      !this.command.aiming &&
+      this.brush === undefined &&
+      !ship &&
+      (!this.game.decade || petition(this.game))
+        ? html`<button class="tip orders summons" @click=${() => this.open('decade')}>${this.game.decade ? 'Council waiting · ' + petition(this.game)?.title : 'Play First Decade · 1600–1610'}</button>`
+        : nothing
+    }
     ${this.game.factions.some((f, i) => commands(this.game, i) && f.airship?.stage === 'Audience') && !this.masked ? html`<button class="tip orders" @click=${() => this.open('audiences')}>Envoy waiting · Diplomatic Audiences</button>` : nothing}
    ${this.command.aiming && ship ? html`<button class="tip orders" @click=${() => this.command.cancelAim()}>Choose a star for ${ship.name} · Cancel</button>` : this.brush !== undefined ? html`<button class="tip orders" @click=${() => this.stopPainting()}>Painting · ${this.game.factions[this.brush]?.name ?? (this.brush === -1 ? 'Neutral' : 'Local flag')} · Finish</button>` : ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : nothing}
    </div>
