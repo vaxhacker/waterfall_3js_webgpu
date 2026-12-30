@@ -2526,6 +2526,7 @@
     "./ui/wrlds-settings": "./ui/wrlds-settings.ts",
     "./ui/wrlds-studio": "./ui/wrlds-studio.ts",
     "./ui/zone-sends": "./ui/zone-sends.ts",
+    "./ui/constellation/medallion": "./ui/constellation/medallion.ts",
     "./scene/constellation/glaciermill": "./sim/constellation/glaciermill.ts",
     "./scene/constellation/glasslake": "./sim/constellation/glasslake.ts",
     "./scene/constellation/floodbell": "./sim/constellation/floodbell.ts",

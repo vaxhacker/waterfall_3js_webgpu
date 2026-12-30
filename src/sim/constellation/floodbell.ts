@@ -177,7 +177,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  tone: ['spread', 'attack', 'decay', 'depth'],
+  tone: ['pattern', 'spread', 'attack', 'decay', 'depth'],
   id: 'floodbell',
   title: 'Ding Dong Dam',
   kind: 'instrument',
@@ -185,7 +185,7 @@ export const device: Module = {
   help: 'Tap the clock during playback to strike the bell. Spread shifts the left FM tone. The wheel moves the second voice through the five harmonics.',
   dials: [
     { key: 'harmonic', label: 'Harmonic', min: 0, max: 4, step: 1, value: 2, hidden: true },
-    { key: 'pattern', label: 'Pattern', min: 0, max: 3, step: 1, value: 1, hidden: true },
+    { key: 'pattern', label: 'Pattern', min: 0, max: 3, step: 1, value: 1, hidden: true, choices: patterns.map(v=>v.name) },
     { key: 'tap', label: 'Strike', min: 0, max: 65535, step: 1, value: 0, hidden: true },
     { key: 'spread', label: 'Spread', min: 0, max: 100, step: 1, value: 18, unit: '%' },
     { key: 'attack', label: 'Attack', min: 2, max: 10002, step: 1, value: 5, unit: ' ms' },

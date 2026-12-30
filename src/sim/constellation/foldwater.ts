@@ -50,7 +50,7 @@ const dials: Dial[] = [
     })),
   ]),
   ...sources.flatMap((source, row) => outputs.map((out, column) => ({
-    key: source + out, label: source + ' → ' + out, min: -100, max: 100, step: 1, hidden: true,
+    key: source + out, label: source + ' to ' + out, min: -100, max: 100, step: 1, hidden: true,
     value: [[0, 38, 30, 0], [17, 9, 0, 0], [0, 15, 24, 0], [0, 0, 0, 35]][row]![column]!,
   }))),
 ]
