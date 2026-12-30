@@ -64,6 +64,7 @@ export const deviceChecks = {
   fingerpier: () => import('./fingerpier.mjs'),
   sandclock: () => import('./sandclock.mjs'),
   airbrush: () => import('./airbrush.mjs'),
+  springbox: () => import('./springbox.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
