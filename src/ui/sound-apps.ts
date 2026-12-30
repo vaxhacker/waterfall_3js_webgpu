@@ -152,6 +152,11 @@ export const soundApps = [
     active: s => s.constellation?.headwater?.on ? 'Headwater Hi-Fi' : '',
   }),
   defineApp({
+    id: 'loadeddice', group: 'Sound', element: 'loadeddice-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.loadeddice?.on ? 'Lucky Spill' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

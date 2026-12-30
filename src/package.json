@@ -2556,6 +2556,7 @@
     "./scene/constellation/compassrose": "./sim/constellation/compassrose.ts",
     "./scene/constellation/wavebuoys": "./sim/constellation/wavebuoys.ts",
     "./scene/constellation/headwater": "./sim/constellation/headwater.ts",
+    "./scene/constellation/loadeddice": "./sim/constellation/loadeddice.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2584,7 +2585,8 @@
     "./ui/constellation/eddyfield": "./ui/constellation/eddyfield.ts",
     "./ui/constellation/compassrose": "./ui/constellation/compassrose.ts",
     "./ui/constellation/wavebuoys": "./ui/constellation/wavebuoys.ts",
-    "./ui/constellation/headwater": "./ui/constellation/headwater.ts"
+    "./ui/constellation/headwater": "./ui/constellation/headwater.ts",
+    "./ui/constellation/loadeddice": "./ui/constellation/loadeddice.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",
