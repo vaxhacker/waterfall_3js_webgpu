@@ -75,19 +75,32 @@ function startParts(
     }
     active.length = 0
   }
+  const { score } = parts
+  // From here to the first downbeat, no earlier pass can still be ringing.
+  const clear = score.seconds - score.patternTime(start - origin)
   try {
-    for (const { source: id, channel, buffer } of parts.voices) {
+    for (const { source: id, channel, buffer, opening = 0 } of parts.voices) {
       const voice = ctx.createBufferSource()
       voice.buffer = buffer
       voice.loop = true
-      voice.loopEnd = parts.score.seconds
-      const target = input(mix, parts.song.destination(channel, id))
+      // One source plays the first pass into the loop, so the join can't slip.
+      voice.loopStart = opening
+      voice.loopEnd = opening + score.seconds
+      const when = Math.max(start, ctx.currentTime)
       const gate = ctx.createGain()
-      voice.connect(gate)
+      if (opening && Number.isFinite(stop)) {
+        // A ringing pass has no quiet end of its own.
+        const fade = ctx.createGain()
+        fade.gain.setValueAtTime(1, Math.max(when, stop - 0.002))
+        fade.gain.linearRampToValueAtTime(0, stop)
+        voice.connect(fade).connect(gate)
+      } else voice.connect(gate)
+      const target = input(mix, parts.song.destination(channel, id))
       gate.connect(target)
       routes.set(gate, { source: id, channel, target })
-      const when = Math.max(start, ctx.currentTime)
-      voice.start(when, parts.score.patternTime(when - origin))
+      const first = opening && when - start < clear - 1e-9
+      const phase = score.patternTime(when - origin) + opening
+      voice.start(when, first ? Math.max(0, phase - score.seconds) : phase)
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
