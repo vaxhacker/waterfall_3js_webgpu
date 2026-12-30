@@ -14,6 +14,17 @@ import {
 } from '@4xsimulator/sdk/economy'
 import { buildCost, buildFleet, order, strength } from '@4xsimulator/sdk/fleet'
 
+// Saved bit positions. Older realms delegate every council decision.
+export const councilPowers = {
+  diplomacy: 1,
+  priorities: 2,
+  settlement: 4,
+  construction: 8,
+  orders: 16,
+  garrisons: 32,
+} as const
+export const fullAutonomy = Object.values(councilPowers).reduce<number>((mask, bit) => mask | bit, 0)
+
 export function treaty(g: Galaxy, other: number, status: (typeof relations)[number]): void {
   setRelation(g, g.player, other, status)
 }
@@ -210,24 +221,37 @@ function reinforce(
 function govern(g: Galaxy, edges: number[][], protectedRealm: number) {
   const me = g.player
   const f = g.factions[me]!
+  const powers = f.autonomy ?? fullAutonomy
+  if (!powers) return
   const nation = delegationStats(g, me)
   const { systems, fleets, holdings } = nation
   if (!systems.size && !fleets.length) return
   const month = (g.turn % 12) + me
-  if (systems.size && month % 12 === 0) negotiate(g, edges, nation, protectedRealm)
+  if (powers & councilPowers.diplomacy && systems.size && month % 12 === 0)
+    negotiate(g, edges, nation, protectedRealm)
   const enemy = (i: number) => g.treaties[me]![i] === 'War'
   const front = g.systems.map(s => s.planets.some(p => enemy(p.owner)))
   const atWar = front.includes(true)
-  const priority =
-    atWar || f.policy === 'Warlord' ? 'Weapons' : f.policy === 'Pioneer' ? 'Drives' : 'Habitats'
-  f.project = f.tech[priority] < 4 ? priority : research.reduce((a, b) => (f.tech[a] <= f.tech[b] ? a : b))
-  const cost = settlementCost(f)
+  if (powers & councilPowers.priorities) {
+    const priority =
+      atWar || f.policy === 'Warlord' ? 'Weapons' : f.policy === 'Pioneer' ? 'Drives' : 'Habitats'
+    f.project = f.tech[priority] < 4 ? priority : research.reduce((a, b) => (f.tech[a] <= f.tech[b] ? a : b))
+  }
+  // Release the colony reserve when the council cannot spend it.
+  const cost = powers & councilPowers.settlement ? settlementCost(f) : { credits: 0, ore: 0 }
+  const build = !!(powers & councilPowers.construction)
+  const recruit = !!(powers & councilPowers.garrisons)
   // Avoid ordering a fleet on top of a new troop deployment in the same budget.
   const limit = Math.min(8, (atWar || f.policy === 'Warlord' ? 3 : 1) + Math.ceil(systems.size / 4))
-  if (systems.size && (month % 3 === 0 || !fleets.length)) {
+  if (
+    systems.size &&
+    (build || recruit || powers & councilPowers.priorities) &&
+    (month % 3 === 0 || !fleets.length)
+  ) {
     const income = monthlyIncome(g, me)
-    rebalance(g, nation, income)
-    const expand = fleets.length < limit && g.fleets.length < 512 && g.nextFleet < Number.MAX_SAFE_INTEGER - 1
+    if (powers & councilPowers.priorities) rebalance(g, nation, income)
+    const expand =
+      build && fleets.length < limit && g.fleets.length < 512 && g.nextFleet < Number.MAX_SAFE_INTEGER - 1
     let groups = 0
     if (expand)
       for (let n = atWar ? 3 : 1; n > 0; n--) {
@@ -247,21 +271,42 @@ function govern(g: Galaxy, edges: number[][], protectedRealm: number) {
     if (groups) {
       const yard = holdings.reduce((a, b) => (a.p.level >= b.p.level ? a : b))
       buildFleet(g, yard.system, 'Flotilla ' + g.nextFleet, groups)
-    } else reinforce(g, nation, edges, front, income)
+    } else if (recruit) reinforce(g, nation, edges, front, income)
   }
 
+  if (fleets.length && powers & (councilPowers.orders | councilPowers.settlement))
+    expeditions(g, edges, nation, front, powers)
+  if (build && holdings.length && month % 3 === 0) {
+    const site = holdings.reduce((a, b) => (a.p.level <= b.p.level ? a : b))
+    if (site.p.level >= 10) return
+    const bill = upgradeCost(site.p)
+    if (canPay(f, { credits: bill.credits + cost.credits, ore: bill.ore + cost.ore }))
+      upgrade(g, site.system, site.planet)
+  }
+}
+
+function expeditions(g: Galaxy, edges: number[][], nation: Standing, front: boolean[], powers: number) {
+  const me = g.player
+  const f = g.factions[me]!
+  const { systems, fleets } = nation
+  const settle = !!(powers & councilPowers.settlement)
+  const dispatch = !!(powers & councilPowers.orders)
+  const atWar = front.includes(true)
+  // Without settlement, scouts move on once surveyed instead of revisiting the same worlds.
   const vacant = g.systems.map(s =>
-    s.planets.reduce(
-      (best, p, i) =>
-        p.owner < 0 && liveable(p, f) && (best < 0 || p.richness > s.planets[best]!.richness) ? i : best,
-      -1,
-    ),
+    !settle && s.surveyed.includes(me)
+      ? -1
+      : s.planets.reduce(
+          (best, p, i) =>
+            p.owner < 0 && liveable(p, f) && (best < 0 || p.richness > s.planets[best]!.richness) ? i : best,
+          -1,
+        ),
   )
   const frontier = new Set(
     g.systems.flatMap((s, i) => (vacant[i]! >= 0 && s.planets.every(p => p.owner < 0) ? [i] : [])),
   )
   // Once the frontier fills, visit the unoccupied planets of settled systems.
-  const infill = !frontier.size
+  const infill = !frontier.size || !dispatch
   if (infill) for (const id of systems) if (vacant[id]! >= 0) frontier.add(id)
   for (const ship of fleets) frontier.delete(ship.path.at(-1) ?? ship.at)
   const routes = new Map<number, number[]>()
@@ -270,23 +315,25 @@ function govern(g: Galaxy, edges: number[][], protectedRealm: number) {
     const here = ship.at
     if (ship.path.length || front[here]) continue
     // Keep one expedition active while other forces converge on the nearest hostile colony.
-    const attack = atWar && systems.size > 0 && (ship !== fleets[0] || fleets.length === 1)
+    const attack = dispatch && atWar && systems.size > 0 && (ship !== fleets[0] || fleets.length === 1)
     if (
+      settle &&
       !attack &&
       (infill || !systems.has(here)) &&
       vacant[here]! >= 0 &&
       g.systems[here]!.surveyed.includes(me)
     ) {
-      if (settled || (!ship.pods && !canPay(f, cost))) continue
+      if (settled || (!ship.pods && !canPay(f, settlementCost(f)))) continue
       const slot = vacant[here]!
       settlePod(g, here, slot, me, ship.pods ? ship.id : undefined)
       const colony = g.systems[here]!.planets[slot]!
-      colony.focus = f.policy === 'Scholar' ? 'Research' : f.policy === 'Merchant' ? 'Trade' : 'Industry'
+      if (powers & councilPowers.priorities)
+        colony.focus = f.policy === 'Scholar' ? 'Research' : f.policy === 'Merchant' ? 'Trade' : 'Industry'
       systems.add(here)
       settled = true
     }
 
-    if (!attack && !frontier.size) continue
+    if (!dispatch || (!attack && !frontier.size)) continue
     const depth = routes.get(here) ?? distances(edges, [here])
     routes.set(here, depth)
     let best = Infinity,
@@ -307,26 +354,43 @@ function govern(g: Galaxy, edges: number[][], protectedRealm: number) {
       frontier.delete(goal)
     }
   }
-  if (holdings.length && month % 3 === 0) {
-    const site = holdings.reduce((a, b) => (a.p.level <= b.p.level ? a : b))
-    if (site.p.level >= 10) return
-    const bill = upgradeCost(site.p)
-    if (canPay(f, { credits: bill.credits + cost.credits, ore: bill.ore + cost.ore }))
-      upgrade(g, site.system, site.planet)
-  }
 }
 
-/** Run normal faction actions on this turn's draft. No wall clock, private stockpile or extra movement. */
-export function aiTurn(g: Galaxy): void {
-  const player = g.player
+function councilLanes(g: Galaxy) {
   const edges = g.systems.map((): number[] => [])
   for (const [a, b] of g.links) {
     edges[a]!.push(b)
     edges[b]!.push(a)
   }
+  return edges
+}
+
+export function councilActive(g: Galaxy, index: number, player = g.player) {
+  const f = g.factions[index]
+  return !!f && !f.extinct && f.ai && (g.observer || index !== player)
+}
+
+/** Ask just this council what it would do next month with today's holdings and treasury. */
+export function previewCouncil(g: Galaxy, index: number) {
+  if (!councilActive(g, index) || g.turn >= Number.MAX_SAFE_INTEGER - 1) return []
+  const draft = structuredClone(g)
+  draft.log = []
+  draft.turn++
+  draft.player = index
+  govern(draft, councilLanes(draft), g.observer ? -1 : g.player)
+  const project = draft.factions[index]!.project
+  if (project !== g.factions[index]!.project) note(draft, 'Switch research to ' + project + '.')
+  const prefix = 'T' + draft.turn + ' · '
+  return draft.log.reverse().map(line => line.slice(prefix.length))
+}
+
+/** Run normal faction actions on this turn's draft. No wall clock, private stockpile or extra movement. */
+export function aiTurn(g: Galaxy): void {
+  const player = g.player
+  const edges = councilLanes(g)
   try {
-    for (const [index, faction] of g.factions.entries()) {
-      if (faction.extinct || !faction.ai || (index === player && !g.observer)) continue
+    for (const index of g.factions.keys()) {
+      if (!councilActive(g, index, player)) continue
       g.player = index
       govern(g, edges, g.observer ? -1 : player)
     }

@@ -3,7 +3,7 @@ import { books } from '@4xsimulator/sdk/finance'
 import { html, svg, nothing } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
-import { date, type Desk, type Galaxy } from '@4xsimulator/sdk/model'
+import { collectNotes, date, type Desk, type Galaxy } from '@4xsimulator/sdk/model'
 import { advance, standings } from '@4xsimulator/sdk/campaign'
 
 const metrics = [
@@ -98,9 +98,7 @@ export class Experiment {
   }
   tick() {
     if (this.done) return
-    advance(this.future, 1)
-    const prefix = 'T' + this.future.turn + ' · '
-    this.events.push(...this.future.log.filter(line => line.startsWith(prefix)).reverse())
+    collectNotes(this.future, this.events, () => advance(this.future, 1))
     this.samples.push(sample(this.future))
   }
 }

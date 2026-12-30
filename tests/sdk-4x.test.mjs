@@ -7,6 +7,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export * as chronometer from '@4xsimulator/sdk/chronometer'
+      export * as watches from '@4xsimulator/sdk/watches'
+      export * as decrees from '@4xsimulator/sdk/decrees'
+      export * as frontiers from '@4xsimulator/sdk/frontiers'
+      export * as patterns from '@4xsimulator/sdk/patterns'
+      export * as houses from '@4xsimulator/sdk/houses'
+      export * as peoples from '@4xsimulator/sdk/peoples'
+      export * as neighbors from '@4xsimulator/sdk/neighbors'
+      export * as council from '@4xsimulator/sdk/council'
       export * as fealty from '@4xsimulator/sdk/fealty'
       export {scriptFromJSON} from '@4xsimulator/sdk/actions'
       export * as settlement from '@4xsimulator/sdk/colonies'
@@ -52,6 +61,7 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=4x-campaign.js' },
 })
 const {
+  chronometer, watches, decrees, frontiers, patterns, houses, peoples, neighbors, council,
   fealty, scriptFromJSON, settlement, domains, voyages, court, military, arcana, grades,habitability, supplyPlans,
   fleetOps, improve, liveable, MapCamera,
   Experiment,
@@ -2139,4 +2149,252 @@ test('a directed realm controls its own peace despite AI defaults and a generate
    restored.undo()
    assert.equal(restored.value.wars[0].cause,0)
  }finally{api.close()}
+})
+
+test('run until tests every month, honors the calendar, records events and rewinds as one step', () => {
+  const { deadline, interval, target } = chronometer
+  const g = sandbox()
+  assert.equal(deadline(11, 2401, 1), 1)
+  assert.equal(deadline(0, 2500, 1), 1200)
+  for (const [y, m] of [
+    [2400, 0],
+    [2400, 1],
+    [2400, 13],
+    [2500, 2],
+  ])
+    assert.throws(() => deadline(0, y, m))
+  assert.throws(() => target(g, -1, 1))
+  assert.throws(() => target(g, 0, 1201))
+  const id = 0
+  const before = Number(watches.observed(g, id, 2).split(' ')[1])
+  decrees.schedule(g, id, 5, 3, 500)
+  const original = structuredClone(g)
+  const goal = target(g, id, 120, 2, before + 100)
+  const history = new Timeline(original)
+  assert.equal(interval(g, 3, goal).reason, '')
+  history.edit(structuredClone(g), '', true)
+  const stop = interval(g, 12, goal)
+  history.edit(structuredClone(g), '', true)
+  history.commit()
+  assert.equal(stop.advanced, 2)
+  assert.match(stop.reason, /Population/)
+  assert.ok(stop.events.some(line => line.startsWith('T5 · ')))
+  const reference = structuredClone(original)
+  advance(reference, 5)
+  assert.deepEqual(reference, g)
+  const saved = Timeline.read(history.save())
+  saved.undo()
+  assert.deepEqual(saved.value, original)
+  saved.redo()
+  assert.deepEqual(saved.value, reference)
+  const limit = target(g, 0, 7, 1, -1e9)
+  assert.match(interval(g, 20, limit).reason, /Time limit reached/)
+  assert.equal(g.turn, 12)
+  assert.equal(interval(g, 8, undefined, 0).advanced, 1)
+  assert.match(interval(g, 4, target(g, 0, 2)).reason, /Reached/)
+  assert.equal(g.turn, 15)
+})
+
+test('a century runs in order, forwards the rolling log, and round-trips through a full save', () => {
+  const g = generate(118, 6, 6, 2)
+  const plan = chronometer.target(g, 0, 1200)
+  const result = chronometer.interval(g, 1200, plan)
+  assert.equal(result.advanced, 1200)
+  assert.match(result.reason, /2500/)
+  assert.ok(result.events.length > 100)
+  assert.deepEqual(result.events.slice(-100), g.log.slice().reverse())
+  reload(g)
+})
+
+test('decrees validate, sort and cancel, then grant exactly once before settlement', () => {
+  const g = reload(sandbox())
+  g.factions[1].autonomy = 5
+  decrees.schedule(g, 1, 3, 0, 50)
+  decrees.schedule(g, 1, 2, 1, 40)
+  decrees.schedule(g, 1, 3, 0, 80)
+  assert.deepEqual(
+    g.factions[1].decrees.map(d => d.amount),
+    [40, 50, 80],
+  )
+  decrees.cancel(g, 1, 1)
+  for (const [turn, kind, amount] of [
+    [0, 0, 2],
+    [1, 4, 0],
+    [1, 7, 1],
+    [1201, 1, 20],
+  ])
+    assert.throws(() => decrees.schedule(g, 1, turn, kind, amount))
+  const trial = reload(g)
+  for (const change of [
+    { autonomy: 64 },
+    { autonomy: -1 },
+    { decrees: [{ turn: 0, kind: 0, amount: 300 }] },
+  ]) {
+    const invalid = structuredClone(g)
+    Object.assign(invalid.factions[1], change)
+    assert.throws(() => readGalaxy(JSON.stringify(invalid)))
+  }
+  delete trial.factions[1].decrees
+  for (const month of [1, 2, 3, 4]) {
+    advance(g, 1)
+    advance(trial, 1)
+    assert.equal(g.factions[1].ore - trial.factions[1].ore, month >= 2 ? 40 : 0)
+    assert.equal(g.factions[1].credits - trial.factions[1].credits, month >= 3 ? 80 : 0)
+  }
+  assert.equal(g.factions[1].decrees?.length ?? 0, 0)
+  reload(g)
+})
+
+test('WaterfallScript schedules a conditional experiment in one reversible JSON submission', () => {
+  const h = new Timeline(sandbox())
+  const api = automation(
+    {
+      system: 0,
+      planet: 0,
+      get game() {
+        return h.value
+      },
+      edit(fn) {
+        const draft = structuredClone(h.value)
+        fn(draft)
+        h.edit(draft, 'Experiment')
+        return true
+      },
+    },
+    advance,
+  )
+  try {
+    const run = rows =>
+      api.run(scriptFromJSON(JSON.stringify(rows.map(([command, args]) => ({ command, args })))))
+    const grant = ['schedule_decree', { faction: 0, after: 3, kind: 'Treasury grant', amount: 130 }]
+    const before = h.save()
+    assert.throws(() =>
+      run([
+        grant,
+        ['advance', { steps: 11 }],
+        ['advance_until', { faction: 0, steps: 2, signal: 'War begins' }],
+      ]),
+    )
+    assert.equal(h.save(), before)
+    const result = JSON.parse(
+      run([
+        ['set_autonomy', { faction: 0, mask: 12 }],
+        grant,
+        ['advance_until', { faction: 0, signal: 'Treasury below', threshold: 1e6 }],
+      ]),
+    )
+    assert.equal(result.advanced, 1)
+    const info = JSON.parse(api.run('get_experiment({faction:0})'))
+    assert.equal(info.mask, 12)
+    assert.equal(info.decrees[0].kind, 'Treasury grant')
+    assert.equal(info.conditions.length, watches.signals.length)
+    api.run('cancel_decree({faction:0,index:0})')
+    assert.equal(h.value.factions[0].decrees.length, 0)
+    h.undo()
+    assert.equal(h.value.factions[0].decrees.length, 1)
+    h.undo()
+    assert.equal(h.value.turn, 0)
+    assert.equal(h.value.factions[0].autonomy, undefined)
+  } finally {
+    api.close()
+  }
+})
+
+test('empire templates change only the chosen design and never smuggle in balances, fleets or titles', () => {
+  const g = sandbox()
+  const original = structuredClone(g)
+  const p = patterns.capture(g, 0)
+  assert.deepEqual(g, original)
+  for (const bad of [
+    { ...p, credits: 1000 },
+    { ...p, tech: { ...p.tech, Weapons: 100 } },
+    { ...p, version: 2 },
+  ]) {
+    assert.throws(() => patterns.apply(g, 1, bad))
+    assert.deepEqual(g, original)
+  }
+  patterns.apply(g, 1, JSON.stringify({ ...p, name: 'Orbital Wardens' }))
+  assert.equal(g.factions[1].name, 'Orbital Wardens')
+  assert.equal(g.factions[1].credits, original.factions[1].credits)
+  assert.deepEqual(g.factions[0], original.factions[0])
+  assert.deepEqual(g.fleets, original.fleets)
+  assert.deepEqual(g.archive?.titles, original.archive?.titles)
+  reload(g)
+})
+
+test('a founding family invests a neighboring ruler with legitimate heirs and triggers a succession watch', () => {
+  const g = sandbox()
+  court.ensureFamilies(g)
+  const draft = houses.startingHouse(1, g.archive)
+  const ruler = watches.watch(g, 1, watches.signals.indexOf('Ruler succession'), 0)
+  const original = structuredClone(g)
+  assert.throws(() => houses.foundHouse(g, 1, { ...draft, ruler: { ...draft.ruler, age: 19 } }))
+  assert.deepEqual(g, original)
+  const first = houses.foundHouse(g, 1, draft)
+  assert.ok(ruler(g))
+  assert.equal(g.player, original.player)
+  assert.equal(g.archive.people.length, first + 4)
+  assert.deepEqual(g.archive.people[first + 2].parents, [first, first + 1])
+  assert.equal(g.archive.people[first].house, draft.house)
+  reload(g)
+})
+
+test('plan a connected frontier without spending, then pay for exactly those colonies and allocate population', () => {
+  const g = sandbox()
+  const plan = { count: 2, shape: 'compact', sealed: true }
+  const before = structuredClone(g)
+  const report = frontiers.previewFrontier(g, 0, plan)
+  assert.deepEqual(g, before)
+  assert.equal(report.issue, '')
+  assert.equal(report.sites.length, 2)
+  const check = watches.watch(g, 0, watches.signals.indexOf('Colony gained or lost'), 0)
+  frontiers.settleFrontier(g, 0, plan)
+  assert.ok(check(g))
+  for (const { system, planet } of report.sites) assert.equal(g.systems[system].planets[planet].owner, 0)
+  assert.equal(g.factions[0].credits, before.factions[0].credits - report.credits)
+  assert.equal(g.factions[0].ore, before.factions[0].ore - report.ore)
+  assert.deepEqual(peoples.allocatePopulation(13, [1, 1, 1]), [5, 4, 4])
+  assert.deepEqual(peoples.allocatePopulation(1700, [99, 1]), [1000, 700])
+  assert.deepEqual(peoples.allocatePopulation(7, [0, 0]), [4, 3])
+  reload(g)
+})
+
+test('treaty design keeps independent courts intact and restricted councils obey the permissions', () => {
+  const g = sandbox()
+  const changes = [
+    { other: 0, status: 'Trade' },
+    { other: 2, status: 'War' },
+  ]
+  const original = structuredClone(g)
+  const preview = neighbors.pactIncome(g, 1, changes)
+  assert.deepEqual(g, original)
+  const war = watches.watch(g, 1, watches.signals.indexOf('War begins'), 0)
+  neighbors.setNeighbors(g, 1, changes)
+  assert.ok(war(g))
+  assert.equal(g.treaties[2][1], 'War')
+  assert.equal(g.treaties[0][2], original.treaties[0][2])
+  assert.equal(monthlyIncome(g, 1).trade, preview.after)
+  assert.equal(g.player, original.player)
+  const realm = g.factions[1]
+  realm.autonomy = 0
+  realm.ai = true
+  const before = structuredClone(g)
+  assert.deepEqual(council.previewCouncil(g, 1), [])
+  council.aiTurn(g)
+  assert.deepEqual(g, before)
+  reload(g)
+})
+
+test('the event stream retains more than a save log of simultaneous decrees from different realms', () => {
+  const g = sandbox()
+  for (let i = 0; i < 4; i++) for (let n = 0; n < 32; n++) decrees.schedule(g, i, 1, 1, n + 1)
+  const { events } = chronometer.interval(g, 1)
+  assert.equal(events.filter(line => line.includes('Decree · Realm')).length, 128)
+  assert.equal(g.log.length, 100)
+  assert.deepEqual(events.slice(-100).reverse(), g.log)
+  assert.deepEqual(
+    g.factions.map(f => f.decrees.length),
+    [0, 0, 0, 0],
+  )
+  reload(g)
 })

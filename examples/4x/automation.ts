@@ -70,6 +70,7 @@ import {
 } from '@4xsimulator/sdk/finance'
 import { appAutomation, command } from '@waterfallsim/sdk/automation'
 import {
+  collectNotes,
   climates,
   economies,
   neighbours,
@@ -91,7 +92,10 @@ import {
   setPopulation,
 } from '@4xsimulator/sdk/economy'
 import { buildFleet, order, route, spawnFleet } from '@4xsimulator/sdk/fleet'
-import { setRelation } from '@4xsimulator/sdk/council'
+import { setRelation, councilPowers, fullAutonomy } from '@4xsimulator/sdk/council'
+import { directives, schedule, cancel } from '@4xsimulator/sdk/decrees'
+import { signals, observed } from '@4xsimulator/sdk/watches'
+import { interval, target } from '@4xsimulator/sdk/chronometer'
 
 const integer = (maximum: number, description: string, minimum = 0) =>
   ({ type: 'integer', minimum, maximum, description }) as const
@@ -179,12 +183,13 @@ function snapshot(g: Galaxy, faction: number) {
 /** Both tool calls and scripts use the simulation rules. Script reads see earlier
  * edits, but only a successful submission reaches the desktop history. */
 export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void) {
-  function publish(game: Galaxy) {
+  function publish(game: Galaxy, events: string[]) {
     syncDomains(game)
-    if (!d.edit(draft => replaceGalaxy(draft, game))) throw Error('Could not commit this simulation edit.')
+    if (!d.edit(draft => replaceGalaxy(draft, game), undefined, events.length ? events : undefined))
+      throw Error('Could not commit this simulation edit.')
   }
 
-  function catalog(stage?: Galaxy) {
+  function catalog(stage?: Galaxy, stream?: string[]) {
     let months = 0
     let generated = false
     let forecastMonths = 0
@@ -209,8 +214,12 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           for (const value of Object.values(args))
             if (typeof value === 'string' && !value.trim()) throw Error('Text cannot be blank.')
           try {
-            const result = act(g, args as Input<P, K>)
-            if (!readOnly && !stage) publish(g)
+            const invoke = () => act(g, args as Input<P, K>)
+            if (readOnly) return invoke() ?? true
+            const events = stream ?? []
+            const result = collectNotes(g, events, invoke)
+            if (name === 'generate') events.splice(0, events.length, ...g.log.slice().reverse())
+            if (!stage) publish(g, events)
             return result ?? true
           } catch (error) {
             // The interpreter reserves RangeError for recursion limits.
@@ -1323,6 +1332,98 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         (g, a) => scheme(g, a.faction, a.target, a.person, missions.indexOf(a.mission)),
       ),
       tool(
+        read,
+        'get_experiment',
+        'Inspect experiment',
+        'List council permissions, scheduled decrees and current measurements for a realm.',
+        { faction },
+        ['faction'],
+        (g, { faction: id }) => {
+          const f = at(g.factions, id, 'faction')
+          return {
+            turn: g.turn,
+            powers: councilPowers,
+            mask: f.autonomy ?? fullAutonomy,
+            decrees: (f.decrees ?? []).map(({ turn, kind, amount }, index) => ({
+              index,
+              turn,
+              kind: directives[kind],
+              amount,
+            })),
+            conditions: signals.map((name, i) => ({ name, now: observed(g, id, i) })),
+          }
+        },
+      ),
+      tool(
+        write,
+        'set_autonomy',
+        'Set council permissions',
+        'Limit the existing AI council for one empire. Does not turn the council on.',
+        {
+          faction,
+          mask: integer(
+            fullAutonomy,
+            'Sum any of diplomacy 1, priorities 2, settlement 4, construction 8, orders 16 and garrisons 32.',
+          ),
+        },
+        ['faction', 'mask'],
+        (g, a) => {
+          at(g.factions, a.faction, 'faction').autonomy = a.mask
+          return { mask: a.mask }
+        },
+      ),
+      tool(
+        write,
+        'schedule_decree',
+        'Schedule a decree',
+        'Queue an intervention for the start of a future month. Inspect it with get_experiment.',
+        {
+          faction,
+          after: integer(1200, 'Months from now.', 1),
+          kind: choice(directives),
+          amount: integer(
+            1e9,
+            'Positive grant, 1 to 1000 arrivals, signed troop change or zero-based policy or research index.',
+            -1e6,
+          ),
+        },
+        ['faction', 'after', 'kind', 'amount'],
+        (g, a) => {
+          schedule(g, a.faction, g.turn + a.after, directives.indexOf(a.kind), a.amount)
+          return { turn: g.turn + a.after }
+        },
+      ),
+      tool(
+        write,
+        'cancel_decree',
+        'Cancel a decree',
+        'Cancel a still-pending decree for one realm.',
+        { faction, index: integer(31, 'Pending index from get_experiment.') },
+        ['faction', 'index'],
+        (g, a) => cancel(g, a.faction, a.index),
+      ),
+      tool(
+        write,
+        'advance_until',
+        'Simulate to a condition',
+        'Check the selected empire at the end of each month. Shares the twelve-month script limit with advance.',
+        {
+          faction,
+          signal: choice(signals),
+          threshold: integer(1e9, 'Credits below or population at least. Defaults to zero.', -1e9),
+          steps: integer(12, 'Maximum number of months. Defaults to twelve.', 1),
+        },
+        ['faction', 'signal'],
+        (g, a) => {
+          const limit = a.steps ?? 12
+          if (stage && months + limit > 12) throw Error('Advance at most twelve months per submission.')
+          const goal = target(g, a.faction, limit, signals.indexOf(a.signal), a.threshold ?? 0)
+          const { advanced, reason } = interval(g, limit, goal)
+          if (stage) months += advanced
+          return { turn: g.turn, advanced, reason }
+        },
+      ),
+      tool(
         write,
         'advance',
         'Advance simulation',
@@ -1348,7 +1449,8 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
     commands: catalog(),
     session() {
       const draft = structuredClone(d.game)
-      return { commands: catalog(draft), commit: () => publish(draft) }
+      const events: string[] = []
+      return { commands: catalog(draft, events), commit: () => publish(draft, events) }
     },
   })
 }
