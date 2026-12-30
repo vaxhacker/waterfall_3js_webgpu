@@ -2,6 +2,7 @@ import { brand, exportName } from '@waterfallsim/studio/app/brand'
 import { beginCopy } from '@waterfallsim/studio/ui/clipboard'
 import { tagPNG } from '@waterfallsim/studio/scene/png'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ControlFrame } from '@waterfallsim/studio/controls/control-frame'
 
 import { pasteSize } from '@waterfallsim/studio/scene/image-size'
 export { pasteSize } from '@waterfallsim/studio/scene/image-size'
@@ -30,9 +31,13 @@ export async function copyImage(image: Blob | Promise<Blob>) {
   }
 }
 
+/** The picture that Photo held, with the scene file that goes with it. */
 export interface FrozenFrame {
   settings: Settings
   shown: readonly [width: number, height: number]
+  json: string
+  /** Whether the same camera and water are still on stage. */
+  current: () => boolean
 }
 
 /** The next presented frame is requested in SDR even when the display is HDR.
@@ -50,7 +55,12 @@ export class FrameCapture {
   delivered = false
   /** Why there is no picture. */
   problem: unknown
-  constructor(readonly clipboard = false, readonly frozen?: FrozenFrame) {
+  readonly frozen: FrozenFrame | undefined
+  readonly controls: ControlFrame | undefined
+  /** Take a picture that is held already, or the next one with these controls. */
+  constructor(readonly clipboard = false, source?: FrozenFrame | ControlFrame) {
+    if (source && 'settings' in source) this.frozen = source
+    else this.controls = source
     if (clipboard) this.copy = copyImage(this.data)
   }
   cancel(message = 'The frame could not be captured.', cause?: unknown) {

@@ -435,6 +435,10 @@ export class Lab {
   private exporting = false
   private photoOpen = false
   photoFrame: FrozenFrame | undefined
+  /** The held controls of that picture. Its settings already include them. */
+  photoControls: ControlFrame | undefined
+  /** Counts what replaces the picture on stage: another scene, or another place in a mix or tour. */
+  private staging = 0
   private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
@@ -1331,7 +1335,10 @@ export class Lab {
     this.audio.close()
   }
   prepareSwitch(settings: Settings, cut = false, selection?: Selection) {
-    if (cut) this.retireTool()
+    if (cut) {
+      this.staging++
+      this.retireTool()
+    }
     this.sceneLoad = selection && this.ready ? {
       ...selection, scene: presets[this.index]?.name ?? 'Custom', terrain: 'requested',
     } : undefined
@@ -1447,6 +1454,7 @@ export class Lab {
   fade(frame: SlideFrame, replace?: 'active' | 'other') {
     const { renderer, following } = this
     if (this.drag && (replace === 'active' || this.stage.crosses(frame.incoming))) this.retireTool()
+    this.staging++
     this.index = frame.index
     this.settings = frame.settings
     this.stage.scrub(frame, replace)
@@ -1551,10 +1559,14 @@ export class Lab {
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     // The dialog releases held controls. Keep the picture as it was when
     // the shutter opened, across every tile and retry, without editing JSON.
+    const { staging, sim } = this, { time, signalTime } = sim
     this.photoFrame = {
       settings: copySettings(this.live),
       shown: this.shown ?? [this.canvas.clientWidth, this.canvas.clientHeight],
+      json: this.json(),
+      current: () => staging === this.staging && sim === this.sim && time === sim.time && signalTime === sim.signalTime,
     }
+    this.photoControls = this.controlFrame.active ? this.controlFrame.snapshot() : undefined
     this.photoOpen = true
     this.keys.clear()
     this.fit?.suspend()
@@ -1564,7 +1576,7 @@ export class Lab {
   endPhoto() {
     this.cancelPhoto()
     this.photoOpen = false
-    this.photoFrame = undefined
+    this.photoFrame = this.photoControls = undefined
     this.before = this.report = performance.now()
     this.frames = 0
     this.invalidate()
@@ -1608,10 +1620,11 @@ export class Lab {
       this.invalidate()
     }
   }
-  async snapshot(clipboard = false, frozen?: FrozenFrame) {
+  /** Pass the held photoFrame to save exactly that, or controls to hold them for the next picture. */
+  async snapshot(clipboard = false, source?: FrozenFrame | ControlFrame) {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
-    const request = new FrameCapture(clipboard, frozen)
+    const request = new FrameCapture(clipboard, source)
     this.stopPicture()
     this.capture = request
     this.invalidate()
@@ -1620,7 +1633,7 @@ export class Lab {
       if (!this.disposed) this.onCopyBlocked(file)
     })
     this.exporting = false
-    if (request.delivered) this.onPicture(frozen?.settings ?? this.live)
+    if (request.delivered) this.onPicture(request.frozen?.settings ?? this.live)
     if (!this.disposed) this.onNotice(message, request.problem)
     return message
   }
@@ -1995,9 +2008,14 @@ export class Lab {
   private drawFrame(now: number) {
     // The Photo dialog has closed. Draw its held shot before advancing
     // controls, fades, the camera, the cue clock or either simulation.
+    if (this.capture?.frozen && !this.capture.frozen.current()) {
+      // The held camera and water are gone. Neither scene could be saved whole.
+      this.capture.cancel('The scene changed before the photo was drawn. Take it again.')
+      this.capture = undefined
+    }
     if (this.capture?.frozen) {
       if (!this.pacer.allow(now, this.ready)) return
-      const { settings } = this.capture.frozen
+      const { settings, json } = this.capture.frozen
       this.before = now
       this.prepareCanvas(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
@@ -2008,7 +2026,7 @@ export class Lab {
         this.stage.held = false
       }
       this.submitted(this.device!, now)
-      this.capture.encode(this.canvas!, () => this.json())
+      this.capture.encode(this.canvas!, () => json)
       this.capture = undefined
       this.invalidate()
       return
@@ -2112,7 +2130,7 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        scene = this.controlFrame.sample(this.settingsToDraw()),
+        scene = (this.capture?.controls ?? this.controlFrame).sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
       this.chain.syncWater(this.sim, settings)
       // The pilot follows elapsed wall seconds even after a missed frame. Navigation
@@ -2259,8 +2277,9 @@ export class Lab {
           this.capture = undefined
           capture.encode(canvas, () => this.json())
           // A paused scene may never request another frame. Restore the
-          // temporary Color inspection once the capture owns its pixels.
-          if (this.gradePreview) this.invalidate()
+          // temporary Color inspection or the live controls once the capture
+          // owns its pixels.
+          if (this.gradePreview || capture.controls) this.invalidate()
         }
       } else {
         this.updateSound(settings)

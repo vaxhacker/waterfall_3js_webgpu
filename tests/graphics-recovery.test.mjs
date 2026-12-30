@@ -204,6 +204,80 @@ test('capture from Photo saves the held frame before the next running cue or orb
   assert.ok(lab.sim.time > held.physics.time)
 })
 
+test('a held photo is saved with its own scene or not at all once the scene changes', async t => {
+  const { lab, frame, errors } = await running(t)
+  lab.settings = { ...lab.settings, flow: 4.3 }
+  lab.sim.paused = false
+  await frame()
+  const other = JSON.parse(lab.json())
+  other.settings.flow = 9.1
+  other.physics.time = other.physics.signalTime = 0
+  const changes = {
+    load: () => lab.applyScene(JSON.stringify(other)),
+    clear: () => lab.clear(),
+    mix: () => lab.fade(new Crossfader({ index: 0, settings: lab.settings }, 4).frame()),
+    edit: () => { lab.settings = { ...lab.settings, flow: 7 } },
+  }
+  for (const [name, change] of Object.entries(changes)) for (const held of [true, false]) {
+    lab.sim.paused = false
+    await frame()
+    await frame()
+    assert.equal(lab.beginPhoto(), undefined, name)
+    const frozen = lab.photoFrame, { flow } = lab.live
+    if (held) change()
+    lab.endPhoto()
+    const result = lab.snapshot(false, frozen), { capture } = lab
+    if (!held) change()
+    let saved, drawn
+    capture.encode = (_, scene) => {
+      saved = JSON.parse(scene())
+      drawn = lab.sim.time
+      capture.cancel('Inspected PNG metadata')
+    }
+    await frame()
+    const message = await result
+    if (name === 'edit') {
+      assert.equal(message, 'Inspected PNG metadata')
+      assert.equal(saved.settings.flow ?? flow, flow, 'the picture and its scene are from before the edit')
+      assert.equal(saved.physics.time, drawn)
+    } else {
+      assert.match(message, /scene changed/, name)
+      assert.equal(saved, undefined)
+    }
+    assert.equal(lab.capture, undefined)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the runtime still takes a picture with held controls, as before Photo froze its own', async t => {
+  const { lab, frame, errors } = await running(t)
+  lab.sim.paused = true
+  const authored = lab.settings.flow
+  lab.controlFrame.update(new Map([['flow', .25]]))
+  lab.invalidate()
+  await frame()
+  const { flow } = lab.live
+  assert.notEqual(flow, authored)
+  assert.equal(lab.beginPhoto(), undefined)
+  const controls = lab.photoControls
+  lab.controlFrame.update(new Map())
+  lab.endPhoto()
+  assert.equal(lab.photoControls, undefined)
+  const result = lab.snapshot(false, controls), { capture } = lab
+  let drawn
+  const render = lab.stage.draw
+  lab.stage.draw = function(...args) { drawn ??= args.find(value => value?.flow !== undefined)?.flow; return render.apply(this, args) }
+  capture.encode = () => capture.cancel('Inspected controls')
+  await frame()
+  assert.equal(await result, 'Inspected controls')
+  assert.equal(drawn, flow)
+  assert.deepEqual(errors, [])
+  await frame()
+  assert.equal(lab.beginPhoto(), undefined)
+  assert.equal(lab.photoControls, undefined)
+  lab.endPhoto()
+})
+
 test('capture from Photo keeps both solved cameras of a visible Match blend', async t => {
   const { lab, frame, errors } = await running(t)
   const mix = new Crossfader({ index: 0, settings: lab.settings }, 4)
