@@ -1,17 +1,17 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { controllerPresets } from '@waterfallsim/studio/controls/controllers/presets'
+import { controllerPresets, type Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import type { Program } from '@waterfallsim/studio/controls/controllers/profiles'
 import { emit } from '@waterfallsim/studio/ui/events'
 import shared from '../styles/binding-controls.css'
 
-const factory = controllerPresets()
-const banks = new Map([...new Set(factory.map(p => p.group))].map(name => [name, factory.filter(p => p.group === name)]))
+const defaults = controllerPresets()
 
 export class ProgramPicker extends LitElement {
   static override properties = {
-    program:{ attribute:false }, saved:{ attribute:false }, naming:{ state:true }, name:{ state:true },
+    presets:{ attribute:false }, program:{ attribute:false }, saved:{ attribute:false }, naming:{ state:true }, name:{ state:true },
     tip:{}, disabled:{ type:Boolean },
   }
+  declare presets?: readonly Factory[]
   declare program: Program
   declare saved: ReadonlyMap<string, Program>
   declare tip: string
@@ -29,6 +29,8 @@ export class ProgramPicker extends LitElement {
     @container (width < 420px) { label { display:none; } .row { gap:5px; } :host { padding:8px; } }
   `]
   protected override render() {
+    const factory = this.presets ?? defaults
+    const banks = new Map([...new Set(factory.map(p => p.group))].map(name => [name, factory.filter(p => p.group === name)]))
     const program = this.program
     const name = this.name?.trim()
     const options = (p: Program, key: string) => html`<option value=${key}

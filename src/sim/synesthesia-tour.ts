@@ -50,7 +50,7 @@ export const scenes: ReelScene[] = [
   ),
   take(
     'A Sliver of Cyan',
-    'Shifting ice turns cyan and the sound opens out to the walls of the tunnel.',
+    'As the ice turns cyan, the spray spreads across the stereo field.',
     'Follow the narrow patch of ice under the lip. As it turns cyan, the low water recedes and the spray spreads wide in the reverb. Pick violet to shift the opening to the other end of the sweep.',
     'Falls',
     {

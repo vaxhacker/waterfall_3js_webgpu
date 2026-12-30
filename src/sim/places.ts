@@ -1590,7 +1590,7 @@ export const impossiblePlaces = [
   imagined(
     'Grand Canyon · The Lost Spillway',
     'A second Colorado',
-    'A second arm of the Colorado cuts across a red limestone bench. The western light reaches deep into the bend.',
+    'A second arm of the Colorado cuts across a red sandstone bench. The western light reaches deep into the bend.',
     {
       ...redwall,
       ...view(173, 15.2, 49, 24, 9, [-1.92, 3.41, -1.4]),
@@ -1887,7 +1887,7 @@ export const impossiblePlaces = [
   imagined(
     'Everest · The White Stair',
     'A summit thaw above the clouds',
-    'At sunrise, a seam opens in the ice. Water slips between the icicles and disappears into a low bank of cloud.',
+    'Low sun catches the seam in the ice. Water slips between the icicles and disappears into a low bank of cloud.',
     {
       ...northern,
       ...audioPresets['Ice memory'],

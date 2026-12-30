@@ -68,7 +68,7 @@ function collect(expanded) {
 export async function instrumentDisplays() {
   const sources = [
     'christmas/monitor', 'deer-monitor', 'glass-monitor', 'loupe', 'moonfall-monitor',
-    'moss-monitor', 'mud-monitor', 'palm-monitor', 'poppy-monitor', 'redwood-monitor',
+    'moss-monitor', 'mud-monitor', 'palm-monitor', 'pine-monitor', 'poppy-monitor', 'redwood-monitor',
     'scene-monitor', 'shroom-monitor', 'sky-monitor', 'tank-monitor', 'video-monitor',
   ]
   const { outputFiles } = await build({

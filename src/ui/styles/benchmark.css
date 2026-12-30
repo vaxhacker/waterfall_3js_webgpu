@@ -19,7 +19,7 @@ dialog {
   font-variant-numeric: tabular-nums;
 }
 @media (min-width: 950px) {
-  dialog:has(device-limits) { width: min(980px, 100vw - 30px); }
+  dialog:has(device-limits, performance-settings) { width: min(980px, 100vw - 30px); }
   dialog:has(device-limits[data-cinematic]) { height: min(780px, 100dvh - 24px); }
 }
 dialog[open]:not(.run) { display: flex; flex-direction: column; }
@@ -183,3 +183,8 @@ dialog.compare[open]:not(.run) {
 }
 dialog.compare::backdrop { background: transparent; }
 .compare [aria-pressed=true] { border-color: var(--aqua); color: var(--aqua); }
+.output-settings label { display: grid; gap: 5px; }
+.output-settings .readings { border-block: var(--ui-stroke); padding-block: 12px; }
+@media (max-width: 949px) {
+  .output-settings { margin-top: 16px; padding-top: 14px; border-top: var(--ui-stroke); }
+}

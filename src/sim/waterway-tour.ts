@@ -9,7 +9,7 @@ const stop = shoot({
   sunlight: 0.84, haze: 0.15, flow: 6.4, sideJets: 0, lip: 0.93, ripple: 28, mist: 29,
   waterfallShape: 'Veil', spray: 39, wind: 0.1, basin: 36, depth: 2.1, foliage: false,
   bloom: 22, audioRoom: 3, audioRoar: 72, audioSpray: 36, audioResponse: 24,
-}, ['Entrances', 'Upstream River', 'Architecture'])
+}, ['Entrances', 'Upstream River', 'Architecture', 'WATERWAY'])
 const hotel = resortPrograms['Coral cabanas']
 const rooms = {
   hallBays: 7, hallHeight: 9.3, hallPassages: 4, hallRails: 3, hallCeiling: 0.85, hallArch: 1.28,

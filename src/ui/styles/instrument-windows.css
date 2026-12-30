@@ -57,6 +57,7 @@ header:has(.chain-actions) small { flex: 0 4 auto; }
 /* The picture gets the height left over by the controls. Fit the default
    size to the screen but let WindowSize set its own width and height.
    Center on the preferred height, even when the user resizes the frame. */
+:host(#treez)   { --window-width: 940px; --window-preferred-height: 704px; }
 :host(#frondz)  { --window-width: 930px; --window-preferred-height: 1000px; }
 :host(#shroomz) { --window-width: 860px; --window-preferred-height: 820px; }
 :host(#fathomz) { --window-width: 860px; --window-preferred-height: 800px; }

@@ -698,6 +698,25 @@ test('compact stops leave unused instrument strips on the preset and keep explic
   assert.throws(() => readTourPatch({ $mix: 1, audioWf33X: -101 }, name), /invalid number/)
 })
 
+test('Spheres keeps a zero morph distinct from a missing 1.25 value in both slots and tour stops', () => {
+  const name = presets[0].name
+  const old = { preset: name, patch: { $mix: 1 } }
+  const zero = { preset: name, patch: { $mix: 1, orbMorph: 0 } }
+  for (const [a, b, expected] of [[old, zero, [100, 0]], [zero, old, [0, 100]]]) {
+    const mix = Crossfader.restore({ a, b, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false })
+    const shots = [a, b].map(({ patch }) => ({ scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }))
+    const shelf = tourShelf(JSON.stringify([{ name: 'Spheres', loop: false, format: 2, shots }]))
+    assert.deepEqual(['A', 'B'].map(side => mix.slot(side).settings.orbMorph), expected)
+    assert.deepEqual(shelf.tours[0].cues.map(cue => cue.settings.orbMorph), expected)
+  }
+})
+
+test('the four Spheres controls follow the last 1.25 input and stored setting', () => {
+  for (const [bank, count, last] of [[controls, 25110, 'audioWaterInput'], [defaults, 25295, 'stoppedVoices']]) {
+    assert.deepEqual(Object.keys(bank).slice(count - 1, count + 4), [last, 'orbMorph', 'orbSpikes', 'orbSpikeCount', 'orbMorphHz'])
+  }
+})
+
 test('The Sun columns dial follows all 1.16 settings without renumbering the light or mixer controls', () => {
   assert.equal(Object.keys(controls)[229], 'sunRelief')
   assert.equal(Object.keys(defaults)[246], 'contactShade')
@@ -1090,6 +1109,19 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   await checkEarlierScene('Hemp Garden', far)
 })
 
+test('older curtain and macaw edits keep their original stage and flight in links, tours and A/B slots', async () => {
+  for (const [name, earlier, override] of [
+    ['The House Lights Go Down', { terrainSeed: 0 }, { terrainSeed: 14 }],
+    ['Rinse Until Blue', { spacing: 1.2, flight: .5 }, { spacing: .7 }],
+  ]) {
+    const index = presets.findIndex(p => p.name === name)
+    // These scenes already wrote their newer lighting and instrument controls in 1.25.
+    const saved = presetPatch(index, formerWildlife({ ...preset(index), ...fitted, ...earlier }))
+    for (const key of Object.keys(earlier)) assert.ok(!Object.hasOwn(saved, key), key)
+    await checkEarlierScene(name, earlier, override, saved)
+  }
+})
+
 test('earlier Gold Visor edits keep their original projection and spray', async () => {
   await checkEarlierScene('Water Supply, Oxygen, One Gold Visor',
     { reach: 1, fallSpread: .12, rockSpray: 0 }, { reach: 1.1, rockSpray: .3 })
@@ -1100,8 +1132,10 @@ test('earlier Soft Landing edits keep their close-up and metal strands', async (
     frameY: .4, frameZ: -1.4, framePitch: 5, basin: 33, metalCords: 18, timeScale: .17,
     fov: 28, swell: .63, spray: 85, normal: 108, metalRough: .114,
     keyPower: 0, keyY: 6, keyColor: .34, keyRadius: .8, keyCone: 65,
-    zoneSheetBrightness: 0, zoneSheetSaturation: 0,
-  }, { frameY: .5, metalCords: 9 })
+    zoneSheetBrightness: 0, zoneSheetSaturation: 0, sheetLocal: 0, sheetBlur: .15, sheetLuster: 1,
+    metalRise: .14, metalMouth: .92, foam: 85, aperture: 7, skySaturation: 1,
+    tintWaterHue: 182, tintWaterSaturation: 78, tintWaterLightness: 46, tintWaterAmount: 0,
+  }, { frameY: .5, metalCords: 9, zoneSheetBrightness: 1, zoneSheetSaturation: -70, sheetLocal: .6 })
 })
 
 test('the radio presets keep their side streams only in earlier edits', async () => {

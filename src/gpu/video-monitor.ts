@@ -1,4 +1,5 @@
 import type { LoupeFeed } from '@waterfallsim/studio/graphics/loupe'
+import type { PineShot } from '@waterfallsim/studio/graphics/pine-monitor'
 import type { PalmShot } from '@waterfallsim/studio/graphics/palm-monitor'
 import type { MossShot } from '@waterfallsim/studio/graphics/moss-monitor'
 import type { OutfallShot } from '@waterfallsim/studio/graphics/outfall-monitor'
@@ -21,6 +22,7 @@ export type VideoFeed = (
     | LoupeFeed
     | SceneView
     | PoppyShot
+    | PineShot
     | PalmShot
     | MossShot
     | DeerShot
@@ -39,38 +41,44 @@ export type VideoFeed = (
 // texture's own aspect ratio so CSS can fit it to the panel in one step.
 export class VideoMonitor {
   private readonly display: InstrumentDisplay
+  private readonly router: boolean
   private last = -Infinity
-  private failed = false
+  private failedDevice: GPUDevice | undefined
   deferred = false
   constructor(
     canvas: HTMLCanvasElement,
     private readonly shape: 'wide' | 'source' = 'wide',
     readonly preview = false,
   ) {
+    this.router = preview || canvas.dataset?.programBus !== undefined
     this.display = new InstrumentDisplay(canvas, 'Stage video', shader, {
       constants: { wide: +(shape === 'wide') },
     })
   }
   paint(device: GPUDevice, texture: GPUTexture, force: boolean) {
-    if (this.failed) return
+    if (this.failedDevice === device) return
+    this.failedDevice = undefined
     // Wall milliseconds throttle only the viewfinder. Skipping its draw leaves
     // scene time, recording and the feedback clocks running.
-    this.deferred = !force && performance.now() - this.last < 1000 / 24
+    this.deferred = !force && performance.now() - this.last < 1000 / (this.router ? 20 : 24)
     if (this.deferred) return
     try {
       const scale = this.shape === 'source' ? 640 / Math.max(texture.width, texture.height) : 0
-      const width = scale ? Math.max(1, Math.round(texture.width * scale)) : 640
-      const height = scale ? Math.max(1, Math.round(texture.height * scale)) : 360
+      const width = scale ? Math.max(1, Math.round(texture.width * scale)) : this.router ? 384 : 640
+      const height = scale ? Math.max(1, Math.round(texture.height * scale)) : this.router ? 216 : 360
       this.display.draw(device, texture, width, height, false)
       this.last = performance.now()
       return true
     } catch {
-      this.failed = true
       this.close()
+      // A suspended canvas or lost device can recover on the next visit.
+      // Avoid retrying a broken connection on every animation frame.
+      this.failedDevice = device
     }
   }
   close(keep = false) {
     this.display.close(keep)
+    this.failedDevice = undefined
     // Reopening after a fold or a visibility change draws at once.
     this.last = -Infinity
     this.deferred = false

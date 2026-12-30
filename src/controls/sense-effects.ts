@@ -15,7 +15,7 @@ const effects = {
   Reverb: ['audioTapeBLevel', .12],
 } as const satisfies Record<Exclude<SenseOptions['gyroEffect'], 'Off'>, readonly [Parameter, number]>
 
-function add(offsets: Map<Parameter, number>, key: Parameter, amount: number) {
+function add<K>(offsets: Map<K, number>, key: K, amount: number) {
   const sum = amount + (offsets.get(key) ?? 0)
   if (!Number.isFinite(sum)) return
   if (sum) offsets.set(key, sum)
@@ -26,9 +26,8 @@ const bipolar = (value: number) => Math.min(1, Math.max(-1, value))
 
 /** A session take stores the holds that reached ControlFrame, never the
  * underlying scene values or a stream of raw controller reports. */
-export class SenseEffects {
-  private tilt = 0
-  private frames: { at: number; offsets: Offsets }[] = []
+export class ControllerTake<K extends string> {
+  private frames: { at: number; offsets: ReadonlyMap<K, number> }[] = []
   private length = 0
   private cursor = 0
   private position = 0
@@ -50,14 +49,13 @@ export class SenseEffects {
   stop() { this.mode = 'idle' }
   reset() {
     this.stop()
-    this.tilt = 0
   }
   clear() {
     this.stop()
     this.frames.length = this.length = 0
   }
 
-  private capture(live: Offsets, current: Offsets, dt: number) {
+  private capture(live: ReadonlyMap<K, number>, current: ReadonlyMap<K, number>, dt: number) {
     if (!dt) return
     // Bound storage even on a high refresh display. Save neutral frames too,
     // so playback releases a hold at the right instant.
@@ -76,6 +74,27 @@ export class SenseEffects {
     }
   }
 
+  perform(live: Map<K, number>, current: ReadonlyMap<K, number>, dt: number) {
+    if (this.recording) this.capture(live, current, dt)
+    if (this.playing) {
+      const tick = this.position * sampleRate + 1e-7
+      while ((this.frames[this.cursor + 1]?.at ?? Infinity) <= tick) this.cursor++
+      const frame = this.frames[this.cursor]
+      if (frame) for (const [key, amount] of frame.offsets) {
+        // A fresh gesture wins on its own dial while the others replay.
+        if (!current.has(key) && !live.has(key)) live.set(key, amount)
+      }
+      this.position += dt
+      if (this.position >= this.length - 1e-8) this.stop()
+    }
+    return live
+  }
+}
+
+export class SenseEffects extends ControllerTake<Parameter> {
+  private tilt = 0
+  override reset() { super.reset(); this.tilt = 0 }
+
   /** The shell adds the ordinary Hold routes separately. Their optional
    * snapshot here lets Record capture them without applying them twice. */
   sample(input: SenseInput | undefined, options: SenseOptions, dt: number, current: Offsets = empty): Offsets {
@@ -84,7 +103,7 @@ export class SenseEffects {
     const effect = options.gyroEffect
     const gyro = input && effect !== 'Off'
     if (!gyro) this.tilt = 0
-    if (!gyro && !finger && this.mode === 'idle') return empty
+    if (!gyro && !finger && !this.recording && !this.playing) return empty
     const live = new Map<Parameter, number>()
     if (finger) {
       add(live, 'audioToneMasterHigh', bipolar(2 * finger.x - 1) * .54)
@@ -99,18 +118,6 @@ export class SenseEffects {
       const [key, span] = effects[effect]
       add(live, key, span * bipolar(turn * options.sensitivity / 3400))
     }
-    if (this.recording) this.capture(live, current, dt)
-    if (this.playing) {
-      const tick = this.position * sampleRate + 1e-7
-      while ((this.frames[this.cursor + 1]?.at ?? Infinity) <= tick) this.cursor++
-      const frame = this.frames[this.cursor]
-      if (frame) for (const [key, amount] of frame.offsets) {
-        // A fresh gesture wins on its own dial while the others replay.
-        if (!current.has(key) && !live.has(key)) live.set(key, amount)
-      }
-      this.position += dt
-      if (this.position >= this.length - 1e-8) this.stop()
-    }
-    return live
+    return this.perform(live, current, dt)
   }
 }

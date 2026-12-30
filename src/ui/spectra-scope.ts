@@ -16,7 +16,8 @@ import { choiceIcon } from '@waterfallsim/studio/ui/spectra-choice'
 import meterStyles from './styles/menu-meters.css'
 import styles from './styles/spectra-scope.css'
 import rotary from './styles/rotary.css'
-import { SpectraDisplay } from '@waterfallsim/studio/ui/spectra-display'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { SpectraDisplay, type Display } from '@waterfallsim/studio/ui/spectra-display'
 import { measureSpectra, type SpectraReading } from '@waterfallsim/studio/scene/meter-tap'
 
 const sourceNames = new Map<MeterId, string>([
@@ -53,6 +54,13 @@ const loudMetrics = [
   ['Average', 'LUFS', 'Gated loudness since this measurement started.'],
   ['True peak', 'dBTP', 'Highest true peak across both channels for this pass.'],
 ]
+export interface SpectraSettings {
+  source: MeterId
+  view: SpectraView
+  palette: SpectraPalette
+  display: Display
+}
+
 /** A read-only monitor. All choices stay local to this window. */
 export class SpectraScope extends LitElement {
   static override properties = {
@@ -98,6 +106,19 @@ export class SpectraScope extends LitElement {
     this.view = 'Waterfall'
     this.palette = 'Jade falls'
     this.held = false
+  }
+  /** A projection owns its own analyser and history. The original window
+   * can close without disconnecting or freezing the projection. */
+  get configuration(): SpectraSettings {
+    return { source: this.source, view: this.view, palette: this.palette, display: { ...this.display.values } }
+  }
+  set configuration(options: SpectraSettings | undefined) {
+    if (!options) return
+    this.source = options.source
+    this.view = options.view
+    this.palette = options.palette
+    Object.assign(this.display.values, options.display)
+    this.requestUpdate()
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -149,6 +170,7 @@ export class SpectraScope extends LitElement {
     }
     if (changes.has('held')) this.frozen = this.held ? this.measure?.reading(true) : undefined
     if (changes.has('view')) this.display.end()
+    if (changes.has('source') || changes.has('view') || changes.has('palette')) emit(this, 'spectra-change', this.configuration)
     if (changes.has('view') || changes.has('source')) this.probe = undefined
     if (this.measure) this.measure.options.hold = this.display.values.peaks
     this.sync()
@@ -373,7 +395,10 @@ export class SpectraScope extends LitElement {
           @pointerleave=${this.leave} @pointercancel=${this.leave} @blur=${this.leave}></canvas>
       </div>
       <footer>
-        ${this.display.render(this.view, () => this.requestUpdate())}
+        ${this.display.render(this.view, () => {
+          this.requestUpdate()
+          emit(this, 'spectra-change', this.configuration)
+        })}
         <dl>
           ${metrics.map(([name, unit, help]) => html`
             <div data-tip=${help}><dt>${name}</dt><dd><b>—</b>${unit}</dd></div>`)}

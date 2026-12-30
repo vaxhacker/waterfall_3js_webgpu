@@ -153,6 +153,10 @@ export class DeerHerd {
   get any() {
     return !!(this.deer.length || this.coming?.deer.length)
   }
+  /** A live view gets another frame to place them. A still has to wait. */
+  get arriving() {
+    return !!this.coming
+  }
   /** Stand exactly these deer, for a window or a study. */
   stand(deer: readonly Deer[]) {
     this.coming = this.size = undefined
@@ -294,6 +298,11 @@ export class DeerHerd {
   /** Settles when a first skin of every deer is there. */
   dress() {
     return this.skins.ready(pieces(this.deer, 0))
+  }
+  /** A still only needs the first available meshes for its own herd. */
+  get arrival() {
+    const { coming } = this
+    return coming && this.skins.ready(pieces(coming.deer, coming.age))
   }
   /** Settles when the skins have become as fine as the last picture asked, and
    * whoever is on the way has some. */

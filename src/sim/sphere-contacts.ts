@@ -194,8 +194,12 @@ export class SphereContacts {
         if (moment <= last || moment > this.dripPhase) continue
         const p = new Vector3(), drop = this.end.hanging(s, event, moment, p)
         const j = base(this.end.host)
-        const velocity = new Vector3(a[j]! - old[j]!, a[j + 1]! - old[j + 1]!, a[j + 2]! - old[j + 2]!)
-          .multiplyScalar(1 / dt).clampLength(0, 8)
+        // Follow the wet point through spin, pulse and morph. A change of
+        // host at an overlap is a handoff, not a kick across the gap.
+        const velocity = this.start.seat(s, event, new Vector3())
+        if (this.start.host === this.end.host) velocity.subVectors(p, velocity)
+        else velocity.set(a[j]! - old[j]!, a[j + 1]! - old[j + 1]!, a[j + 2]! - old[j + 2]!)
+        velocity.multiplyScalar(1 / dt).clampLength(0, 8)
         // The neck was drawn out between the still surface and the falling
         // drop, so what is left of it falls more slowly.
         const [high, small, low, smallest] = drop.beads
@@ -240,10 +244,12 @@ export class SphereContacts {
     const end=speed>1e-12?Math.min(stop,(disc-along)/speed):stop
     if(t>end)return Infinity
     const before=from.profile,after=to.profile
-    const moving=after.yaw!==before.yaw||after.phase!==before.phase
+    const reshape = Math.abs(after.major-before.major) + Math.abs(after.width-before.width) +
+      Math.abs(after.thickness-before.thickness) + Math.abs(after.spikes-before.spikes)*after.width
+    const moving=after.yaw!==before.yaw||after.phase!==before.phase||reshape>0
     const profile=moving?this.interpolated:after
     const length=Math.hypot(fx-sx,fy-sy,fz-sz)+Math.max(Math.abs(x1-x0),Math.abs(y1-y0))+
-      Math.max(rx,ry)*(Math.abs(after.yaw-before.yaw)+Math.abs(after.phase-before.phase)*after.width)
+      Math.max(rx,ry)*(reshape+Math.abs(after.yaw-before.yaw)+Math.abs(after.phase-before.phase)*after.width)
     if(length<1e-12)return Infinity
     const measure=(u:number)=>{
       const ex=x0+(x1-x0)*u,ey=y0+(y1-y0)*u
@@ -261,7 +267,7 @@ export class SphereContacts {
     if(t===0&&gap<=epsilon&&measure(Math.min(end,epsilon/length))>=gap)return Infinity
     // Curvature grows on the inside of tight, highly twisted ribbons.
     let lowerBracket=t
-    const safety=.66/Math.hypot(1,.48*after.width*after.twist/after.major)
+    const safety=.66/Math.hypot(1,.48*after.width*after.twist/Math.max(1e-9,after.major))
     for(let step=0;step<112;step++){
       if(gap<=epsilon){
         if(gap<0 && t>0){
@@ -279,7 +285,11 @@ export class SphereContacts {
       }
       if(t>=end)break
       lowerBracket=t
-      t=Math.min(end,t+Math.max(epsilon,safety*gap)/length)
+      // In the valley between points, the distance to the smooth core
+      // could carry us past the next cone. Limit a step near the shell.
+      const spikes = Math.max(before.spikes, after.spikes)
+      const stepSize = spikes ? Math.min(safety * gap, Math.max(gap * .16, Math.min(rx,ry) * after.width / after.points)) : safety * gap
+      t=Math.min(end,t+Math.max(epsilon,stepSize)/length)
       gap=measure(t)
     }
     return Infinity

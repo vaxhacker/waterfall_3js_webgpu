@@ -6,7 +6,13 @@
 
 [![Benson Bridge over the lower fall in the autumn gorge at Multnomah](postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
 
-Start with a scene, change one thing and save the link. For the studio, try the listening exercises. For a tour of the code, follow a stone through one frame.
+Open [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) and look for the bridge between the two drops. In [Explorer](PARAMETERS.md#explorer), search for **Footbridge**. Choose **None** to see the pool behind the arch. [Save a link to that view](GUIDE.md#save-and-remix), then choose **Concrete arch** to put the bridge back.
+
+| Try an example | Where to start |
+| --- | --- |
+| Open a file in WaterfallSim | [Scene and tour files](examples/README.md) let you change the season or inspect the bridge supports. |
+| Run a small app locally | [SDK examples](../examples/README.md#sdk-examples) include a gradient editor, a notebook, a controller tester and a mixer. |
+| Build with the simulator | [Studio examples](../examples/README.md#studio-examples) show how to draw a waterfall, process video and add tools to Apps. |
 
 ## Pick a window
 
@@ -14,7 +20,7 @@ Start with a scene, change one thing and save the link. For the studio, try the 
 | --- | --- |
 | [![The moving grid and handles of Waterfall Designer](studio/waterfall-designer.webp)](studio/waterfall-designer.webp) | [![The Multnomah Falls entry open in Encascada](media/multnomah/encascada.webp)](media/multnomah/encascada.webp) |
 
-**Explore** &nbsp; [architecture](architecture/README.md) · [audio](audio/README.md) · [dye](dye/README.md) · [examples](examples/README.md) · [field-recorder](field-recorder/README.md) · [forge](forge/README.md) · [media](media/README.md) · [notes](notes/README.md) · [postcards](postcards/README.md) · [release](release/README.md) · [reviews](reviews/README.md) · [studio](studio/README.md)
+**Explore** &nbsp; [architecture](architecture/README.md) · [audio](audio/README.md) · [dye](dye/README.md) · [scene files](examples/README.md) · [field-recorder](field-recorder/README.md) · [forge](forge/README.md) · [media](media/README.md) · [notes](notes/README.md) · [postcards](postcards/README.md) · [release](release/README.md) · [reviews](reviews/README.md) · [studio](studio/README.md)
 
 ## Make something
 
@@ -38,13 +44,15 @@ Start with a scene, change one thing and save the link. For the studio, try the 
 
 ## Look under the hood
 
+- [Guiding principles](PRINCIPLES.md) explain how to make a waterfall you can play, from the first gesture to the audio and graphics engines.
 - [Audio code map](../src/audio/README.md) lists the files and focused tests for each sound task.
 - [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and an audio signal through the code, with diagrams.
 - [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
 - [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
 - [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.
 - [Performance](PERFORMANCE.md) and [scene handoffs](reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
-- [Design principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
+- [UI design guide](UI-DESIGN.md) shows how to lay out an instrument, with measured examples and a [visual review of every Apps entry](reviews/ui-atlas/README.md).
+- [UX principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
 - [Art direction](reviews/ART-DIRECTION.md), [opening shots](reviews/JURY.md) and [scene comparisons](reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
 
 ## Follow the release

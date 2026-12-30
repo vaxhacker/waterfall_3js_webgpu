@@ -1,4 +1,4 @@
-import { type DeviceLimits, deviceProfiles, unrestricted } from '@waterfallsim/studio/scene/device-budget'
+import { type DeviceLimits, deviceProfiles, unrestricted } from '@waterfallsim/studio/scene/display'
 
 // Preserve the authored opening on hardware. At lower sustained frame rates
 // spend the pixel budget on contact, spray and ripples before dropping to Low.

@@ -13,32 +13,34 @@ const duration = 'src/ui/duration-input.ts'
 const eq = 'packages/sdk/audio/eq.ts'
 const equalizer = 'src/sim/equalizer.ts'
 
-test('the live build rejects a same-folder shortcut on rebuild, then recovers after a fix', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'sdk-rebuild-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
-  await mkdir(join(root, 'src'))
-  const edit = source => writeFile(join(root, 'src/editor.ts'), source)
-  await writeFile(join(root, 'src/panel.ts'), 'export const value = 1')
-  await writeFile(join(root, 'src/package.json'), JSON.stringify({
-    name: '@waterfallsim/studio', exports: { './panel': './panel.ts' },
-  }))
-  await writeFile(join(root, 'src/style.css'), 'body {}')
-  const legal = "import './style.css'; export { value } from '@waterfallsim/studio/panel'"
-  await edit(legal)
-  const host = await context({
-    absWorkingDir: root, entryPoints: ['src/editor.ts'], plugins: [publicImports],
-    outdir: 'out', bundle: true, write: false, logLevel: 'silent', format: 'esm',
-  })
-  try {
-    const before = await host.rebuild()
-    await edit("export { value } from './panel'")
-    await assert.rejects(host.rebuild(), /public SDK import for .\/panel/)
+for (const folder of ['src', 'examples/fresh']) {
+  test('the live build rejects a same-folder shortcut in ' + folder + ' and recovers after a fix', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'sdk-rebuild-'))
+    t.after(() => rm(root, { recursive: true, force: true }))
+    await mkdir(join(root, folder), { recursive: true })
+    const edit = source => writeFile(join(root, folder, 'editor.ts'), source)
+    await writeFile(join(root, folder, 'panel.ts'), 'export const value = 1')
+    await writeFile(join(root, folder, 'package.json'), JSON.stringify({
+      name: '@waterfallsim/studio', exports: { './panel': './panel.ts' },
+    }))
+    await writeFile(join(root, folder, 'style.css'), 'body {}')
+    const legal = "import './style.css'; export { value } from '@waterfallsim/studio/panel'"
     await edit(legal)
-    assert.deepEqual((await host.rebuild()).outputFiles.map(f => f.hash), before.outputFiles.map(f => f.hash))
-  } finally {
-    await host.dispose()
-  }
-})
+    const host = await context({
+      absWorkingDir: root, entryPoints: [folder + '/editor.ts'], plugins: [publicImports],
+      outdir: 'out', bundle: true, write: false, logLevel: 'silent', format: 'esm',
+    })
+    try {
+      const before = await host.rebuild()
+      await edit("export { value } from './panel'")
+      await assert.rejects(host.rebuild(), /public SDK import for .\/panel/)
+      await edit(legal)
+      assert.deepEqual((await host.rebuild()).outputFiles.map(f => f.hash), before.outputFiles.map(f => f.hash))
+    } finally {
+      await host.dispose()
+    }
+  })
+}
 
 // Real resolution and tree shaking, independent of the checkout's source files.
 async function fixture(entry, files) {

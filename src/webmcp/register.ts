@@ -1,35 +1,15 @@
-import type { AgentHost, AgentTool } from '@waterfallsim/studio/automation/host'
+import type { AgentHost } from '@waterfallsim/studio/automation/host'
+import { registerTools } from '@waterfallsim/studio/automation/app'
 import { agentTools, runTool } from '@waterfallsim/studio/automation/tools'
 
-/** WebMCP, as Chrome has it: https://developer.chrome.com/docs/ai/webmcp */
-interface ModelContext {
-  registerTool(
-    tool: Omit<AgentTool, 'run'> & { execute(input: unknown, options?: { signal?: AbortSignal }): Promise<unknown> },
-    options: { signal: AbortSignal },
-  ): Promise<void> | void
-}
+const byName = new Map(agentTools.map(tool => [tool.name, tool]))
 
-/** Offer the simulator to an AI agent in the browser, until the signal
- * aborts. Does nothing in a browser without WebMCP. */
+/** Keep scene permissions and loading rules in the simulator's dispatcher.
+ * Other hosts use the same public registration and cancellation contract. */
 export async function offerTools(host: AgentHost, signal: AbortSignal) {
-  const { modelContext } = document as Document & { modelContext?: ModelContext }
-  if (!modelContext || signal.aborted) return
-  // All or none, so an agent never works with half of them.
-  const failed = new AbortController()
-  const until = AbortSignal.any([signal, failed.signal])
-  try {
-    await Promise.all(agentTools.map((tool) => {
-      const { run: _run, ...described } = tool
-      return modelContext.registerTool({
-        ...described,
-        execute: (input, options) => until.aborted
-          ? Promise.resolve({ error: 'These tools are no longer available.' })
-          : runTool(tool, host, input, options?.signal ? AbortSignal.any([until, options.signal]) : until),
-      }, { signal: until })
-    }))
-  } catch (error) {
-    failed.abort()
-    // A page that frames this one may not have allowed tools.
-    if (!signal.aborted) console.warn('WebMCP tools are not available.', error)
-  }
+  await registerTools(
+    agentTools,
+    (name, input, request) => runTool(byName.get(name)!, host, input, request),
+    signal,
+  )
 }

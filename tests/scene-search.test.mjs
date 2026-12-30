@@ -70,6 +70,58 @@ test('sparse startup views read the same settings as all editable scenes', () =>
 const names = (query) => sceneCatalog().filter(sceneFilter(query)).map(({ name }) => name)
 const shows = (query) => searchTours(tours, query).map(({ name }) => name)
 
+test('scene and tour filters use the local names and both parts of a location', () => {
+  for (const [query, scene] of [
+    ['#niagara-river', 'Niagara · Horseshoe Falls'], ['Onguiaahra', 'Niagara · Horseshoe Falls'],
+    ['mosi oa tunya', 'Victoria Falls'], ['Syuungwe na mutitima', 'Victoria Falls'],
+    ['#brazil #argentina', 'Iguazú Falls'], ['#hot-spring', 'Steam in the Cedars'],
+    ['Hot Springs', 'Yellowstone · Sky Vent'], ['#southern-lights', 'Antarctica · The Black Lead'],
+    ['Multnomah Creek', 'Multnomah Falls'], ['Latourell Creek', 'Latourell Falls'],
+  ]) assert.ok(names(query).includes(scene), query)
+  assert.ok(!names('#northern-lights').includes('Antarctica · The Black Lead'))
+  assert.ok(names('#northern-lights').includes('The Field Without Us'))
+  assert.deepEqual(names('#north-carolina #dupont'), ['Bridal Veil Falls', 'High Falls', 'Triple Falls', 'Hooker Falls'])
+  assert.deepEqual(names('#north-carolina #blue-ridge-parkway'), ['Linville Falls', 'Crabtree Falls'])
+  assert.ok(shows('#qualla-boundary').includes('North Carolina Waterfalls'))
+  assert.ok(shows('#hot-spring').includes('Water study'))
+  assert.ok(shows('#mosi-oa-tunya').includes('Twenty falls'))
+})
+
+test('scene filters distinguish visible subjects from dormant controls and collection themes', () => {
+  for (const [query, scene] of [
+    ['#deer #wildlife', 'Still Deciding About You'], ['#manta-rays #glow', 'The Bottomless Deep End'],
+    ['#crystals #moon', 'The Blue Inheritance'], ['#fire', 'Last Watch'],
+    ['#multiple-suns', 'The Apricot Sea'], ['#monochrome', 'A Quiet Appetite'],
+    ['#sandstone #colonnade', 'The Sunken Forum'], ['#ripples', 'Nothing but Rings'],
+    ['#timelapse', 'The River Stops'], ['#music', 'Too Close to Call It a Moon'],
+    ['#checkerball', 'After the Test Card'], ['#oscilloscope', 'We Interrupt This River'],
+    ['#tesseract', 'Three Windows Past Midnight'], ['#checkerboard', 'Nine Hours per Frame'],
+  ]) assert.ok(names(query).includes(scene), query)
+  for (const [query, scene] of [
+    ['#reef', 'The Other Side of the Lilies'], ['#rowing-boat', 'The Oldest Jellyfish'],
+    ['#dye', 'Rinse Until Blue'], ['#flare', 'The Two Operators'], ['#campfire', 'Last Watch'],
+    ['#windows-95', 'Somebody Left the Lights On'], ['#checkerball', 'Nine Hours per Frame'],
+    ['#tesseract', 'We Interrupt This River'], ['#colour-bars', 'We Interrupt This River'],
+  ]) assert.ok(!names(query).includes(scene), query)
+  const wall = { ...defaults, hypercube: 1, crtCount: 3, crtFeed: 100, crtPower: 1, crtScope: 100 }
+  assert.ok(!settingTags(wall).includes('tesseract'))
+  assert.ok(settingTags({ ...wall, crtFeed: 99 }).includes('tesseract'))
+  assert.ok(!settingTags({ ...wall, crtPower: 0 }).includes('oscilloscope'))
+  assert.ok(!settingTags({ ...defaults, iceGrowth: 1, airTemp: 0 }).includes('timelapse'))
+  assert.ok(!settingTags({ ...defaults, fish: 2, seaGlow: 0 }).includes('bioluminescence'))
+  assert.ok(shows('#apollo-8').includes('Twelve Reels Home'))
+  assert.ok(!names('#apollo-8').includes('Blue Sky, Moon Still Up'))
+})
+
+test('Follow the Water tags use the channel and entrance resolved for each shot', () => {
+  const stops = tours.find(t => t.name === 'Follow the Water').cues.map(c => c.scene)
+  assert.deepEqual(names('#waterway #tiled-canal'), stops.slice(0, 3))
+  assert.deepEqual(names('#waterway #liminal-corridor'), stops.slice(3))
+  assert.deepEqual(names('#waterway #roman-arch'), stops.slice(1, 4))
+  assert.deepEqual(names('#waterway #steel-floodgate'), stops.slice(4))
+  assert.ok(!settingTags({ ...defaults, riverEnabled: false, waterwaySource: 'Tiled canal' }).includes('Tiled canal'))
+})
+
 test('the Pacific beaches can be found by place and by the surf on a custom coast', () => {
   for (const [place, title] of [['Torrey Pines', 'Torrey Pines Falls'], ['Del Mar', 'Del Mar at Low Tide'],
     ['Encinitas', 'Moonlight Beach Break'], ['La Jolla Shores', 'La Jolla Shores']]) {

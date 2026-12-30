@@ -12,7 +12,8 @@ import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { quietReason } from '@waterfallsim/studio/ui/sensor-layout'
 import '@waterfallsim/studio/ui/control-path'
 import { measured, reading, type SidechainValue } from '@waterfallsim/studio/ui/sidechain-fields'
-import { depthFor, display, newConnection, predict, routeKeys, signalName, targetLabel } from '@waterfallsim/studio/ui/input-routing'
+import { depthFor, display, newConnection, predict, routeKeys, signalName, simulationSources, targetLabel } from '@waterfallsim/studio/ui/input-routing'
+import { drumLanes } from '@waterfallsim/studio/scene/break-score'
 import styles from './styles/input-tools.css'
 import panel from './styles/route-panel.css'
 import routes from './styles/input-targets.css'
@@ -38,6 +39,7 @@ export class InputTargets extends SettingsPanel {
   declare private expanded: Parameter | undefined
 
   private shownLevel = 0
+  private readonly simulation = simulationSources(this)
 
   // A quiet scene can have no mapped controls yet. Its first reading
   // still changes even though the base settings keep the same identity.
@@ -52,8 +54,18 @@ export class InputTargets extends SettingsPanel {
 
   private connection(key: Parameter) { return sidechainConnection(this.base, key) }
   private connected(key: Parameter) { return !!((this.base.routes[key] ?? 0) & 16) }
+  private get activeInput() {
+    const mode = this.chain?.mode
+    return !this.simulation() && mode === 'Water' ? undefined : mode
+  }
   private get lane() {
     const lane = this.origin ?? this.selected ?? this.initial ?? 0
+    if (!this.simulation() && !this.inputOnly) {
+      // A moved editor may retain a scene selection. Pick a supported source
+      // for the next mapping without touching existing (possibly dormant) routes.
+      if (sensorIndex(lane) >= 0) return this.activeInput ? 0 : drumLanes[0].id
+      if (!this.activeInput && lane < firstSceneLane) return drumLanes[0].id
+    }
     // The external input can disappear while Sens0R is open. Only the
     // pending choice falls back. Stored connections retain their source.
     return !this.inputOnly && !this.chain?.mode && lane < firstSceneLane ? this.initial ?? 4 : lane
@@ -88,10 +100,10 @@ export class InputTargets extends SettingsPanel {
   }
   private arm() {
     const lane = this.lane
-    if (lane < firstSceneLane && !this.chain?.mode) return
+    if (lane < firstSceneLane && !this.activeInput) return
     this.choosing = false
     emit(this,'map-sidechain',{
-      lane, name:signalName(lane,this.chain?.mode),
+      lane, name:signalName(lane,this.chain?.mode,this.simulation()),
       valid: lane < firstSceneLane ? this.inputGuard() : undefined,
       connect:(key:Parameter) => {
         this.write(key,newConnection(this.base,key,lane))
@@ -150,7 +162,7 @@ export class InputTargets extends SettingsPanel {
     const base = display(key,this.base[key]), live = display(key,this.settings[key])
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
-        <b>${signalName(lane,this.chain?.mode)}</b>
+        <b>${signalName(lane,this.chain?.mode,this.simulation())}</b>
         <small>${lane < firstSceneLane && !this.chain?.mode ? 'Saved mapping' : read}</small>
         ${level === undefined ? nothing : html`<meter min="0" max="1" .value=${level} aria-label="Envelope level"></meter>`}
       </div>
@@ -179,10 +191,10 @@ export class InputTargets extends SettingsPanel {
   }
   protected override render() {
     const keys = this.keys()
-    const name = signalName(this.lane,this.chain?.mode)
+    const name = signalName(this.lane,this.chain?.mode,this.simulation())
     const { level } = reading(this.chain,this.lane,this.base)
     this.shownLevel = Math.round((level ?? -1) * 100)
-    const canMap = !this.savedOnly && (!this.inputOnly || !!this.chain?.mode)
+    const canMap = !this.savedOnly && (!this.inputOnly || !!this.activeInput)
     const canChoose = this.origin === undefined && !this.inputOnly
     const choosing = canChoose && (this.choosing ?? !keys.length)
     if (!canMap && !keys.length) return nothing

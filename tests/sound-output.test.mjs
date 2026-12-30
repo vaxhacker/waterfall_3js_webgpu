@@ -26,6 +26,7 @@ async function soundSource() {
   const { outputFiles } = await build({
     stdin: {
       contents: `
+        export { OutputLevels } from './src/sim/output-levels'
         export { SoundMixer } from './src/sim/sound-morph'
         export { createStudio } from './src/sim/sound-studio'
         export { HapticMix } from './src/sim/haptic-mix'
@@ -61,6 +62,34 @@ async function soundPage(t) {
   await page.goto('https://cascade.test/')
   return { page, source }
 }
+
+test('a playback window bounds both outputs to the exact frames even after a route change', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async code => {
+    const { OutputLevels } = await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+    const ctx = new OfflineAudioContext(2, 4096, 48000)
+    const signal = ctx.createConstantSource()
+    const levels = new OutputLevels(ctx, signal)
+    const stereo = ctx.createChannelMerger(2)
+    levels.speakers.disconnect(ctx.destination)
+    levels.speakers.connect(stereo, 0, 0)
+    levels.stream.connect(stereo, 0, 1)
+    stereo.connect(ctx.destination)
+    levels.listen(100)
+    levels.playbackWindow(0, 500 / ctx.sampleRate)
+    levels.playbackWindow(317 / ctx.sampleRate, 2087 / ctx.sampleRate)
+    levels.route(50, false, true)
+    signal.start()
+    const pcm = await ctx.startRendering()
+    levels.close()
+    return [0, 1].map(i => {
+      const x = pcm.getChannelData(i)
+      return [x.findIndex(Boolean), x.findLastIndex(Boolean), x.filter(Boolean).length, x[500]]
+    })
+  }, source)
+  assert.deepEqual(result, [[317, 2086, 1770, 1], [317, 2086, 1770, .5]])
+})
 
 test('the Limiter rack meter preserves float peaks above the playback guard on both channels', async t => {
   const { page, source } = await soundPage(t) ?? {}

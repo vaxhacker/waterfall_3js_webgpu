@@ -1,11 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { isCommand, output, slider, type Route } from '@waterfallsim/studio/controls/bindings'
+import { isTrigger, hostDial, hostName, type ControllerTargets, output, slider, type Route } from '@waterfallsim/studio/controls/bindings'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { curve, outputName } from '@waterfallsim/studio/ui/binding-output'
+import { curve, type SceneBindings } from '@waterfallsim/studio/ui/binding-curve'
 import { emit } from '@waterfallsim/studio/ui/events'
-import { routeReading } from '@waterfallsim/studio/ui/route-fields'
 import { signalMeter, signalPercent } from '@waterfallsim/studio/ui/signal-meter'
 import '@waterfallsim/studio/ui/signal-plot'
 import shared from './styles/binding-controls.css'
@@ -21,9 +20,11 @@ export interface OutputReading {
  * when a neighbouring output changes. This view cannot edit the router. */
 export class BindingOutputs extends LitElement {
   static override properties = {
-    rows: { attribute: false }, input: { type: Number }, base: { attribute: false }, live: { attribute: false },
+    sceneFields: { attribute: false }, targets: { attribute: false }, rows: { attribute: false }, input: { type: Number }, base: { attribute: false }, live: { attribute: false },
   }
   static override styles = [shared, styles]
+  declare sceneFields?: SceneBindings
+  declare targets?: ControllerTargets
   declare rows: readonly OutputReading[]
   declare input: number
   declare base?: Settings
@@ -35,10 +36,10 @@ export class BindingOutputs extends LitElement {
     this.input = 0
   }
   private transfer({ link, signal }: OutputReading) {
-    const command = isCommand(link.target)
+    const command = isTrigger(link.target)
     return html`<figure class="transfer">
       <figcaption><span>${signalPercent(this.input)} in</span><b>${signalPercent(signal)} out</b></figcaption>
-      <signal-plot .label=${`${outputName(link.target, this.base)} · ${link.shape} response`}
+      <signal-plot .label=${`${this.targets ? hostName(link.target, this.targets) : this.sceneFields!.outputName(link.target, this.base)} · ${link.shape} response`}
         .response=${guard([link], () => (x: number) => output(link, x))}
         .stepped=${command || link.shape === 'Gate'} .input=${this.input} .output=${signal}></signal-plot>
       <small>${command ? `Fires at ${link.amount}% after shaping. Release to rearm.` :
@@ -48,16 +49,16 @@ export class BindingOutputs extends LitElement {
   private row({ link, envelope, signal }: OutputReading, index: number) {
     const { target, amount, shape, mode, attack, release } = link
     const field = slider(target)
-    const command = isCommand(target)
-    const type = field ? mode : command ? 'Press' : 'Motion'
-    const name = outputName(target, this.base)
+    const command = isTrigger(target)
+    const type = field || hostDial(target) ? mode : command ? 'Press' : 'Motion'
+    const name = this.targets ? hostName(target, this.targets) : this.sceneFields!.outputName(target, this.base)
     return html`<button class="output" aria-label=${`Edit ${name}`} ?data-live=${!!signal}
       @click=${() => emit(this, 'edit-output', index)}>
       <span class="cable"></span>
       <span class="graph">${curve(shape, command ? this.input : envelope)}<span>${shape}</span></span>
       <span class="details"><b>${name}</b>
-        <span>${type}${command ? ' · fires once' : ` · ${attack} / ${release} ms`}</span>
-        ${field && this.base ? routeReading(field, this.base, this.live ?? this.base) : nothing}
+        <span>${type}${command ? ' · fires once' : mode === 'Absolute' ? ' · position' : ` · ${attack} / ${release} ms`}</span>
+        ${field && this.base ? this.sceneFields!.routeReading(field, this.base, this.live ?? this.base) : nothing}
       </span>
       <span class="amount"><b>${command ? '≥' : target.startsWith('-') ? '−' : ''}${amount}%</b>
         <small>${signal ? `${signalPercent(signal)} out` : 'Edit'}</small></span>

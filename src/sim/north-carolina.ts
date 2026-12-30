@@ -25,7 +25,7 @@ const scenes: ReelScene[] = [], cues: ReelCue[] = []
 const cut = { mode: 'Cut', hold: 7, out: 0, in: 0, keepVolume: true } as const
 const exit = { mode: 'Fade', hold: 6, out: .6, in: .6, keepVolume: true } as const
 function visit(name: string, place: string, note: string, water: Partial<Settings>, wide: View, side: View, detail: View) {
-  scenes.push(gorge(name, place, note, 'Falls', { ...water, ...wide }, exit, [place.split(' · ')[0]!]))
+  scenes.push(gorge(name, place, note, 'Falls', { ...water, ...wide }, exit, place.split(' · ')))
   cues.push({ scene: name, ...cut }, { scene: name, ...cut, patch: side }, { scene: name, ...exit, patch: detail })
 }
 
@@ -53,7 +53,7 @@ visit('Linville Falls', 'Linville River · Blue Ridge Parkway',
 // The spray occupies a finite volume. Look along the primary cone, then
 // across the river and back into the illuminated droplets with the sun fixed.
 visit('Rainbow Falls', 'Horsepasture River · Near Gorges State Park',
-  'The low sun catches the spray. Watch the far edge of the plume as the view crosses the river.', {
+  'The low sun catches the spray. Orbit across the river and watch the color change at the far edge of the plume.', {
     terrainSeed: 146, waterfallShape: 'Curtain', fallBands: 1, fallWaist: .84, fallFlare: .86,
     lip: .66, flow: 19.4, reach: .86, breakup: .62, realHeight: 44.5, realPace: 1,
     realCoarsen: .86, realGaps: .42, realClumps: .73, realSurges: .64, realPlume: 1.1,
@@ -66,7 +66,7 @@ visit('Rainbow Falls', 'Horsepasture River · Near Gorges State Park',
   }, view(-5, 6, 11.8, 3, -1.75), view(39, 19, 13.6, 3.2, -1.8), view(-7, 3, 8.3, 1.85, -.55, 42, -.35))
 
 visit('Looking Glass Falls', 'Looking Glass Creek · Pisgah',
-  'Start at the flat brink. The side view opens a narrow shadow behind the curtain.', {
+  'Start at the flat brink. The tour’s second shot reveals a narrow shadow behind the curtain.', {
     terrainSeed: 276, waterfallShape: 'Curtain', fallBands: 1, flow: 15.8, lip: .92, fallPleat: .06, reach: .78,
     cliffBelly: -36, cliffCap: .57, realHeight: 18.3, realPace: .81, sun: 88, elevation: 21,
     cliffFracture: 62, cliffGrain: 72, cliffLichen: 44,
@@ -178,7 +178,7 @@ visit('Mingo Falls', 'Mingo Creek · Qualla Boundary',
   }, view(2, -4, 12.8, 3.4, -1.84, 42), view(-31, 16, 10.9, 3.4, -2), view(18, 6, 7, 2.1, -1.3))
 
 visit('Juney Whank Falls', 'Deep Creek · Great Smoky Mountains',
-  'Two steep runs meet on a short shelf. The middle view looks across that join from bridge height.', {
+  'Two steep runs meet on a short shelf. The second shot in the tour looks across that shelf from bridge height.', {
     terrainSeed: 330, slideSteps: 2, slideRun: 4.5, slideLedge: .5, slideGather: .41,
     slideBeds: .64, slideRound: .54, lip: .55, flow: 6.3, mossCover: 1.39, cliffShore: 77,
     cliffFracture: 78, cliffGrain: 60, cliffLichen: 22,

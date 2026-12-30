@@ -83,8 +83,8 @@ export const binaryLight = [
   ),
   orbit(
     'Evensong on Salt',
-    'II · Parhelion',
-    'A small white star crosses the shoulder of an amber giant. The molten river turns to bronze at grazing angles.',
+    'II · Rising metal',
+    'A white star and an amber giant flank the pyramids. Bronze strands rise from the pool.',
     'Amber circuit',
     {
       region: 'Pyramids',

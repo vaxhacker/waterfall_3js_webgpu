@@ -12,6 +12,15 @@ import { sluice } from '@waterfallsim/studio/scene/foundry'
 
 export type { ProbePoint } from '@waterfallsim/studio/scene/eyedropper'
 
+function formName(s: Settings) {
+  if (s.orbMorphHz || (s.orbMorph > 0 && s.orbMorph < 100)) return 'Morphing sphere'
+  if (!s.orbMorph) return 'Suspended sphere'
+  if (s.orbSpikes) return s.orbRibbons ? 'Spiked ring' : 'Spiked sphere'
+  if (!s.orbRibbons) return 'Suspended sphere'
+  if (Math.round(s.orbHalfTurns) % 2) return 'Möbius band'
+  return s.orbHalfTurns ? 'Twisted ribbon' : 'Liquid hoop'
+}
+
 export interface MaterialWeight {
   zone: Zone
   amount: number
@@ -103,14 +112,7 @@ export function identify(
   if (id === 103 || id === 110) {
     const { ior, mirror } = sphereOptics(s)
     return {
-      label:
-        id === 103
-          ? 'Suspended sphere'
-          : Math.round(s.orbHalfTurns) % 2
-            ? 'Möbius band'
-            : s.orbHalfTurns
-              ? 'Twisted ribbon'
-              : 'Liquid hoop',
+      label: id === 103 ? 'Suspended sphere' : formName(s),
       audio: 'Falls',
       detail: `IOR ${ior.toFixed(3)} · ${Math.round(mirror * 100)}% silver`,
       target: 'Water',

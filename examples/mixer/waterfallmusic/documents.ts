@@ -1,0 +1,431 @@
+import { type MidiEffects, defaultMidiEffects } from '@waterfallmusic/sdk/midi-effects'
+import { css, html, LitElement, type PropertyValues } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
+import { download } from '@waterfallmusic/sdk/clips'
+import { type MusicProject, Px24M } from '@waterfallmusic/sdk/project'
+import { channelNumbers, type MidiChannel, type MidiTrack, type Step } from '@waterfallmusic/sdk/sequence'
+import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
+import { readAppPatch } from '@waterfallsim/studio/scene/config'
+import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { readPattern, steps, type Pattern } from '@waterfallsim/studio/scene/px24'
+import { defaults, settingNames, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { readJSON } from '@waterfallsim/studio/ui/json-files'
+
+/** File version 1. Arrays start at track/channel 1. Keep all 24 cells, including
+ * rests and steps outside the current loop. Inputs are bus IDs, never port IDs. */
+export interface MusicSong {
+  format: 'WaterfallMusic'
+  version: 1
+  tempo: number
+  length: number
+  loop: boolean
+  concertA: number
+  channels: MidiChannel[]
+  tracks: (MidiTrack & { steps: Step[]; pattern: Pattern; effects?: MidiEffects })[]
+  inputs: Record<Bus, number>
+  settings: Partial<Settings>
+}
+
+const limit = 8 * 1024 * 1024
+const buses = mixerBuses.map(strip => strip.id)
+// The sequencer owns both clocks, including the tempos outside Studio's dial range.
+const patchKeys = settingNames.filter(key => key !== 'tempo' && key !== 'audioTempo')
+const allowed = new Set<string>(patchKeys)
+
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object'
+}
+
+function fields(value: unknown, keys: readonly string[]) {
+  return (
+    object(value) &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === keys.length &&
+    keys.every(key => Object.hasOwn(value, key))
+  )
+}
+
+// Readers can normalize older Studio formats. A new song must round-trip
+// exactly, regardless of the property order chosen by another SDK host.
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!object(a) || !object(b) || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]))
+}
+
+function score(sequence: Px24M) {
+  return {
+    tempo: sequence.tempo,
+    length: sequence.length,
+    channels: channelNumbers.map(n => sequence.channel(n, false)),
+    // A fresh pattern and a reloaded one have different property order.
+    // Emit both through Studio's reader to keep repeated saves byte-stable.
+    tracks: channelNumbers.map(n => ({
+      ...sequence.track(n),
+      steps: sequence.steps(n),
+      effects: sequence.effects(n),
+      pattern: readPattern(sequence.pattern(n))!,
+    })),
+  }
+}
+
+function checkSize(text: string) {
+  if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
+    throw RangeError('Choose a WaterfallMusic file up to 8 MB.')
+}
+
+function checkedPatch(patch: Partial<Settings>) {
+  if (!object(patch) || Array.isArray(patch)) throw TypeError('Invalid Studio settings.')
+  if (!Object.keys(patch).length) return {}
+  const clean = readAppPatch(patch, allowed)
+  if (!same(clean, patch)) throw TypeError('Unexpected fields in Studio settings.')
+  return clean
+}
+
+function readSong(text: string) {
+  checkSize(text)
+  const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
+    if (
+      key === '__proto__' ||
+      key === 'constructor' ||
+      key === 'prototype' ||
+      (typeof value === 'number' && !Number.isFinite(value))
+    )
+      throw TypeError('Invalid song data.')
+    return value
+  })
+  if (
+    !fields(song, [
+      'format',
+      'version',
+      'tempo',
+      'length',
+      'loop',
+      'concertA',
+      'channels',
+      'tracks',
+      'inputs',
+      'settings',
+    ]) ||
+    song.format !== 'WaterfallMusic' ||
+    song.version !== 1
+  )
+    throw TypeError('Choose a WaterfallMusic version 1 song.')
+  if (
+    typeof song.loop !== 'boolean' ||
+    !Number.isFinite(song.concertA) ||
+    song.concertA < lowestA ||
+    song.concertA > highestA
+  )
+    throw RangeError('Invalid loop or tuning.')
+  if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
+  if (
+    !Array.isArray(song.channels) ||
+    song.channels.length !== channelNumbers.length ||
+    !Array.isArray(song.tracks) ||
+    song.tracks.length !== channelNumbers.length
+  )
+    throw TypeError('Expected 16 tracks and 16 MIDI channels.')
+
+  // Only a detached sequencer sees individual edits. The live score publishes
+  // once, after every cell, automation lane, bus and Studio setting has passed.
+  const sequence = new Px24M()
+  sequence.clock(song.tempo, song.length)
+  for (const id of buses) {
+    const channel = song.inputs[id]
+    if (channel !== 0 || id === 'Wf33') sequence.channel(channel)
+  }
+  for (const n of channelNumbers) {
+    sequence.setChannel(n, song.channels[n - 1]!)
+    const saved = song.tracks[n - 1]!
+    // A v1 desk predating MIDI Effects wrote the same track without a rack.
+    if (!Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
+    const { steps: cells, pattern, effects, ...track } = saved
+    if (!effects) throw TypeError('Invalid MIDI effects.')
+    sequence.setEffects(n, effects)
+    if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
+    sequence.setTrack(n, track)
+    sequence.setPattern(n, pattern)
+    // readPattern has already validated the retired field. Ignore only that
+    // field when comparing the original v1 save with the canonical score.
+    if ('swing' in pattern) delete pattern.swing
+    for (const [index, cell] of cells.entries()) sequence.setStep(n, index + 1, cell)
+  }
+  const checked = score(sequence)
+  if (!same(checked.channels, song.channels) || !same(checked.tracks, song.tracks))
+    throw TypeError('Incomplete or unexpected MIDI or PX-24M fields.')
+  song.settings = checkedPatch(song.settings)
+  return { song, sequence }
+}
+
+function summary(sequence: Px24M, loop: boolean, concertA: number, receiver: number) {
+  const hits = channelNumbers.map(
+    n =>
+      sequence
+        .steps(n)
+        .slice(0, sequence.length)
+        .filter(s => s.velocity > 0).length,
+  )
+  return { tempo: sequence.tempo, length: sequence.length, loop, concertA, receiver, hits }
+}
+
+/** Explicit, local song exchange. A swap keeps just one prior song in memory.
+ * Neither a script calling save() nor an inspector needs any file permission. */
+export class MusicDocuments extends EventTarget {
+  private previous: string | undefined
+
+  constructor(
+    readonly project: MusicProject,
+    readonly transport: MusicTransport,
+  ) {
+    super()
+    if (transport.project !== project) throw TypeError('The transport must belong to this project.')
+  }
+
+  describe() {
+    const { sequence, receiver } = this.project
+    return summary(sequence, this.transport.loop, receiver.tuning, receiver.channel)
+  }
+
+  inspect(json: string) {
+    const { song, sequence } = readSong(json)
+    return summary(sequence, song.loop, song.concertA, song.inputs.Wf33)
+  }
+
+  private snapshot(): MusicSong {
+    const { sequence, receiver } = this.project
+    const patch = receiver.authored
+    const changes = patchKeys.filter(key => !same(patch[key], defaults[key]))
+    return {
+      format: 'WaterfallMusic',
+      version: 1,
+      ...score(sequence),
+      loop: this.transport.loop,
+      concertA: receiver.tuning,
+      inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as Record<Bus, number>,
+      settings: checkedPatch(Object.fromEntries(changes.map(key => [key, patch[key]]))),
+    }
+  }
+
+  save(): string {
+    const text = JSON.stringify(this.snapshot())
+    checkSize(text)
+    return text
+  }
+
+  load(json: string): void {
+    const { song, sequence } = readSong(json)
+    const current = this.snapshot()
+    if (same(current, song)) return
+    const previous = JSON.stringify(current)
+    checkSize(previous)
+    const { project, transport } = this
+    transport.stop()
+    project.batch(() => {
+      project.hold({})
+      project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
+      project.receiver.tuneA(song.concertA)
+      for (const bus of buses) {
+        if (project.channel(bus) !== song.inputs[bus]) project.receive(bus, song.inputs[bus])
+      }
+      transport.loop = song.loop
+      project.sequence.replaceFrom(sequence)
+    })
+    this.previous = previous
+    this.dispatchEvent(new Event('change'))
+  }
+
+  get canRevert() {
+    return this.previous !== undefined
+  }
+
+  /** Swap again to recover edits made after loading. */
+  revert(): void {
+    if (this.previous !== undefined) this.load(this.previous)
+  }
+}
+
+type Summary = ReturnType<MusicDocuments['describe']>
+
+function meter(label: string, song: Summary) {
+  const notes = song.hits.reduce((sum, n) => sum + n, 0)
+  const tracks = song.hits.filter(n => n > 0).length
+  return html`<section aria-label=${label}>
+    <header><b>${label}</b><span>${song.tempo} BPM</span><span>${song.length} steps</span>
+      <span>${song.loop ? 'Loop' : 'One pass'}</span></header>
+    <div class="meter" aria-hidden="true">
+      ${song.hits.map(
+        (n, i) => html`<div title=${`Track ${i + 1} · ${n} notes`}>
+        <i style=${'height:' + (100 * n) / song.length + '%'}></i>${String(i + 1).padStart(2, '0')}
+      </div>`,
+      )}
+    </div>
+    <footer>${notes} notes · ${tracks} tracks · WF-33 CH ${song.receiver} · A ${song.concertA} Hz</footer>
+  </section>`
+}
+
+/** A chooser only stages text. Closing the view discards the preview,
+ * including a file read that may still be in flight. */
+export class SongFiles extends LitElement {
+  static override properties = { documents: { attribute: false } }
+  static override styles = [
+    ...foundation,
+    css`
+      :host { display:grid; gap:10px; padding:10px; color:#21242a; background:#d6d7db;
+        font:13px/1.4 Arial,sans-serif; container-type:inline-size }
+      section { background:#20262c; color:#b1eddb; border:1px solid #15171c; border-radius:5px;
+        padding:8px; box-shadow:inset 0 2px 6px #0007,0 1px #fff; font:12px/1.5 monospace }
+      header, .actions { display:flex; gap:6px 10px; align-items:center; flex-wrap:wrap }
+      b { color:#ffc087; letter-spacing:.08em; margin-right:auto; text-transform:uppercase }
+      footer { color:#d6dde3; margin-top:5px }
+      .meter { display:grid; grid-template-columns:repeat(16,minmax(0,1fr)); gap:3px; margin-top:6px }
+      .meter div { display:grid; grid-template-rows:32px auto; text-align:center; align-items:end;
+        color:#c8d6db; font:12px/1.5 monospace; background:linear-gradient(#344449 32px,transparent 32px) }
+      i { background:repeating-linear-gradient(to top,#87e6c0 0 3px,transparent 3px 4px); min-height:0 }
+      button { min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
+        background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
+        border:1px solid #656872; font-weight:bold }
+      button:enabled:hover { background:white; color:#12171d }
+      button:enabled:active { box-shadow:inset 0 2px 4px #0004 }
+      button:disabled { opacity:.55 }
+      .load { background:#24574e; color:white; box-shadow:inset 0 1px #458879; border-color:#0c302a }
+      .load:enabled:hover { background:#143c37; color:white }
+      button:focus-visible { text-decoration:underline; text-underline-offset:3px }
+      p { margin:0; overflow-wrap:anywhere }
+      .detail { font-size:12px; color:#383c44 }
+      [role=status] { font-weight:bold }
+      [role=status]:empty { display:none }
+      @media (pointer:coarse) { button { min-height:44px } }
+      @container(max-width:310px) { .meter { gap:1px } .meter div { letter-spacing:-.07em } }
+    `,
+  ]
+  declare documents: MusicDocuments
+  private readonly picker = createRef<HTMLInputElement>()
+  private scope?: AbortController
+  private pending: { text: string; preview: Summary } | undefined
+  private notice = ''
+  private reading = false
+
+  private listen() {
+    this.scope?.abort()
+    this.scope = new AbortController()
+    const refresh = () => this.requestUpdate()
+    for (const target of [this.documents, this.documents.project, this.documents.transport])
+      target.addEventListener('change', refresh, { signal: this.scope.signal })
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.documents) this.listen()
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('documents')) {
+      this.reset()
+      this.listen()
+    }
+  }
+
+  override disconnectedCallback() {
+    this.scope?.abort()
+    this.reset()
+    super.disconnectedCallback()
+  }
+
+  private reset(message = '') {
+    this.pending = undefined
+    this.reading = false
+    this.notice = message
+    this.requestUpdate()
+  }
+
+  private async choose(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file || this.reading) return
+    this.pending = undefined
+    this.reading = true
+    this.notice = 'Checking song…'
+    this.requestUpdate()
+    const signal = this.scope!.signal
+    try {
+      const text = await readJSON(file)
+      if (signal.aborted) return
+      this.pending = { text, preview: this.documents.inspect(text) }
+      this.reading = false
+      this.notice = file.name
+      this.requestUpdate()
+    } catch {
+      if (!signal.aborted) this.reset('Could not open this file. Choose a WaterfallMusic v1 song up to 8 MB.')
+    }
+  }
+
+  private save() {
+    try {
+      const text = this.documents.save()
+      download(new Blob([text], { type: 'application/json' }), 'WaterfallMusic.song.json')
+      this.notice = 'Song download requested.'
+    } catch {
+      this.notice = 'Could not save this song. Check the instrument settings and file size.'
+    }
+    this.requestUpdate()
+  }
+
+  private apply(text?: string) {
+    try {
+      if (text === undefined) this.documents.revert()
+      else this.documents.load(text)
+      this.reset(text === undefined ? 'Songs swapped.' : 'Song ready.')
+    } catch {
+      this.reset('Could not recall this song. Check the instrument settings.')
+    }
+  }
+
+  protected override render() {
+    const staged = this.pending
+    return html`
+      ${meter('Current', this.documents.describe())}
+      <p>Song files include all 16 PX-24M tracks, automation, MIDI channels, inputs, instruments,
+        Scripture selections, mixer effects, routing, tuning and timing.</p>
+      <p class="detail">Clips, sampler pads, recordings, controller bindings and device choices stay on this desk.</p>
+      <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>
+      <p role="status">${this.notice}</p>
+      ${
+        staged
+          ? html`
+        ${meter('Selected', staged.preview)}
+        <p>Loading a different song stops playback and replaces the current song. Swap back restores it.</p>
+        <div class="actions">
+          <button @click=${() => this.reset()}>Cancel</button>
+          <button class="load" @click=${() => this.apply(staged.text)}>${icon('open', 16)}Load song</button>
+        </div>`
+          : html`
+        <div class="actions">
+          <button @click=${this.save}>${icon('share', 16)}Save song</button>
+          <button ?disabled=${this.reading} @click=${() => this.picker.value?.click()}>${icon('folder', 16)}Choose file</button>
+          <button ?disabled=${!this.documents.canRevert || this.reading} @click=${() => this.apply()}>${icon('swap', 16)}Swap back</button>
+        </div>
+        ${this.documents.canRevert ? html`<p class="detail">Swap back stops playback and exchanges this song with the previous one, including recent edits.</p>` : null}
+      `
+      }
+    `
+  }
+}
+customElements.define('music-song-files', SongFiles)
+
+export function documentsApp(documents: MusicDocuments): DesktopApp {
+  return {
+    id: 'documents',
+    title: 'Song Files',
+    description: 'Save or load a WaterfallMusic song and swap back to the previous song.',
+    icon: 'json',
+    width: 452,
+    view: () => html`<music-song-files .documents=${documents}></music-song-files>`,
+  }
+}
