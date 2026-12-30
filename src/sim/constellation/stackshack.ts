@@ -420,6 +420,10 @@ const renderKeys = [
   'solo',
   ...layers.map(i => 'mute' + i),
 ]
+// A press leaves these alone. A program, an undo or another scene does not. Skip
+// the layer dials that a route can move, so a press still counts while one is moving.
+const movable = new Set(layerDials.flat().filter(d => !d.choices).map(d => d.key))
+const panel = dials.filter(d => d.hidden && d.key !== 'tap' && !movable.has(d.key)).map(d => d.key)
 export interface Shack extends Processor {
   /** All MIDI keys strike the same stack. Velocity is the MIDI byte 1–127. */
   trigger(p: Patch, frame: Frame, note: number, velocity: number): void
@@ -434,7 +438,7 @@ export function createShack(context: BaseAudioContext, output: AudioNode): Shack
   let buffer: AudioBuffer | undefined,
     previous: Patch | undefined,
     tuning = 0
-  let tap: number | undefined,
+  let last: Patch | undefined,
     closed = false
   function play(p: Patch, root: number, time: number, velocity: number) {
     if (closed || !velocity || !layers.some(i => audible(p, i))) return
@@ -468,8 +472,9 @@ export function createShack(context: BaseAudioContext, output: AudioNode): Shack
       play(p, frame.root, frame.time, velocity / 127)
     },
     update(p, root) {
-      if (tap !== undefined && p.tap === 1 + (tap % 65535)) play(p, root, context.currentTime, 1)
-      tap = p.tap
+      if (last && p.tap === 1 + (last.tap! % 65535) && panel.every(key => p[key] === last?.[key]))
+        play(p, root, context.currentTime, 1)
+      last = { ...p }
     },
     pulse(p, frame) {
       play(p, frame.root, frame.time, strikeLevel(p, frame.step))

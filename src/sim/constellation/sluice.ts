@@ -93,10 +93,12 @@ export function sluiceKernel(rate: number) {
   let source = 0, read = 0, previous = 0, cross = 0, fade = 0, active = false
   let clock = 0, duration = 1, count = 1, within = 0, width = 1, roll = 0
   let drive = 0, decay = 0, cutoff = 1, depth = 0, resonance = 0, level = 0
+  let gain = 0, formerGain = 0
 
   function splice() {
     previous = read
     read = source
+    formerGain = gain
     cross = active ? fade : 0
     active = true
   }
@@ -116,7 +118,8 @@ export function sluiceKernel(rate: number) {
       if (recorded >= (warming ? wanted : Math.min(duration, wanted))) locked = Math.min(wanted, recorded)
     }
     const span = (locked || wanted) / c.steps
-    width = Math.max(1, Math.floor(span))
+    // A step can last one sample longer than its slice. Do not loop back for that.
+    width = Math.max(1, Math.ceil(span) + 1)
     if (locked) {
       source = (head + capacity - locked + Math.floor(c.slice * span)) % capacity
     } else {
@@ -147,20 +150,27 @@ export function sluiceKernel(rate: number) {
         if (++head === capacity) head = 0
         if (recorded < capacity) recorded++
       }
-      if (!active || clock >= duration) {
+      if (!active) {
         a[i] = b[i] = 0
         continue
       }
+      // Play on until the next step arrives. It can be a sample late, or later with swing.
       const phase = clock * count / duration
-      if (Math.floor(phase) !== roll || within >= width) {
-        roll = Math.floor(phase)
+      const turn = Math.min(count - 1, Math.floor(phase))
+      if (turn !== roll || (within >= width && (locked || clock < duration))) {
+        roll = turn
         within = 0
         splice()
       }
-      const progress = phase - roll
+      // Locked audio ends at the write head. Go round there, not into older audio.
+      if (locked && read === head) read = (head + capacity - locked) % capacity
+      if (locked && previous === head) previous = (head + capacity - locked) % capacity
+      const progress = Math.min(1, phase - roll)
       const envelope = 1 - decay * progress
-      const gain = level * envelope * (1 - depth * (.5 - .5 * Math.cos(4 * Math.PI * progress)))
       const weight = cross / fade
+      const next = level * envelope * (1 - depth * (.5 - .5 * Math.cos(4 * Math.PI * progress)))
+      // The splice also carries the old gain into the new one.
+      gain = next + (formerGain - next) * weight
       const tap = (resonatorIndex + comb.length - 2 * delay) % comb.length
       for (let ch = 0; ch < 2; ++ch) {
         const raw = ring[2 * read + ch]!
@@ -185,7 +195,18 @@ export function sluiceKernel(rate: number) {
       clock++
     }
   }
-  return { process, cue: (c: Column) => pending.push(c) }
+  function save() {
+    if (!locked) return
+    const audio = new Float32Array(2 * locked)
+    const first = head + capacity - locked
+    for (let i = 0; i < audio.length; i++) audio[i] = ring[(2 * first + i) % ring.length]!
+    return audio
+  }
+  function load(audio: Float32Array) {
+    ring.set(audio)
+    head = recorded = locked = audio.length / 2
+  }
+  return { process, save, load, cue: (c: Column) => pending.push(c) }
 }
 
 export const sluiceSource = () => `
@@ -196,8 +217,12 @@ registerProcessor('wf-sluice', class extends AudioWorkletProcessor {
     this.engine = makeKernel(sampleRate)
     this.open = true
     this.port.onmessage = ({data}) => {
-      if (data) this.engine.cue(data)
-      else this.open = false
+      if (data?.locked) this.engine.load(data.locked)
+      else if (data) this.engine.cue(data)
+      else {
+        this.open = false
+        this.port.postMessage(this.engine.save())
+      }
     }
   }
   process(inputs, outputs) {
@@ -209,24 +234,31 @@ registerProcessor('wf-sluice', class extends AudioWorkletProcessor {
 `
 const install = audioModule(sluiceSource)
 
+// Pausing and powering off close the processor. Hand locked audio to the next one.
+const parked = new WeakMap<BaseAudioContext, Float32Array>()
+
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   let live: AudioWorkletNode | undefined
   let offline: ScriptProcessorNode | undefined
   let closed = false
   let tempo = 0
-  const waiting: Column[] = []
-  let cue = (c: Column) => { waiting.push(c) }
+  let first = true
+  let engine: ReturnType<typeof sluiceKernel> | undefined
+  type Message = Column | { locked: Float32Array }
+  const waiting: Message[] = []
+  let cue = (c: Message) => { waiting.push(c) }
 
   function fallback() {
     if (closed) return
-    const engine = sluiceKernel(ctx.sampleRate)
-    cue = engine.cue
+    const kernel = sluiceKernel(ctx.sampleRate)
+    engine = kernel
+    cue = c => 'locked' in c ? kernel.load(c.locked) : kernel.cue(c)
     for (const c of waiting.splice(0)) cue(c)
     offline = ctx.createScriptProcessor(512, 2, 2)
     offline.onaudioprocess = e => {
       const src = e.inputBuffer, dest = e.outputBuffer
-      engine.process(src.getChannelData(0), src.getChannelData(1), dest.getChannelData(0), dest.getChannelData(1),
+      kernel.process(src.getChannelData(0), src.getChannelData(1), dest.getChannelData(0), dest.getChannelData(1),
         e.playbackTime - src.length / ctx.sampleRate)
     }
     input.connect(offline)
@@ -246,16 +278,27 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     input,
     update(_patch, _root, bpm) { tempo = bpm },
     pulse(p, frame) {
-      if (!closed) cue(column(p, frame, tempo || 15 / frame.seconds))
+      if (closed) return
+      const locked = parked.get(ctx)
+      if (first && locked && (p.lock || p.pin)) cue({ locked })
+      if (first) parked.delete(ctx)
+      first = false
+      cue(column(p, frame, tempo || 15 / frame.seconds))
     },
     close() {
       closed = true
       input.disconnect()
+      const keep = (audio?: Float32Array) => { if (audio) parked.set(ctx, audio) }
       if (live) {
-        live.port.postMessage(null)
-        live.port.close()
+        const { port } = live
+        port.onmessage = ({ data }: MessageEvent<Float32Array | undefined>) => {
+          keep(data)
+          port.close()
+        }
+        port.postMessage(null)
         live.disconnect()
       }
+      keep(engine?.save())
       if (offline) {
         offline.onaudioprocess = null
         offline.disconnect()

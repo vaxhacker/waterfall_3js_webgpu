@@ -63,7 +63,7 @@ function soundboard({ patch: p, tick }: Face) {
         const y = 22 + (2.5 - i) ** 2 * 1.95
         const age = tick - recent[i]!
         const power = age < 4 ? Math.exp(-1.6 * age) : 0
-        const shake = power * 7 * Math.sin(age * 15)
+        const shake = power ? power * 7 * Math.sin(age * 15) : 0
         const wire = 'M' + top + ' ' + y + ' Q' + ((top + x) / 2 + shake) + ' 77 ' + x + ' 127'
         const bead = y + hit.position * (127 - y)
         return svg`<g>

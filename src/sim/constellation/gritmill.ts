@@ -155,7 +155,7 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
   sum.connect(output)
   const active = new Map<AudioBufferSourceNode, () => void>()
   let mirror: { source: AudioBuffer; buffer: AudioBuffer } | undefined
-  let lastTap: number | undefined
+  let last: Patch | undefined
   let previous = -1,
     carry = 0,
     lastHop = 0,
@@ -222,7 +222,7 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
     trigger,
     update(p, root, tempo) {
       if (closed) return
-      if (lastTap !== undefined && p.tap === (lastTap % 65535) + 1) {
+      if (last && p.tap === (last.tap! % 65535) + 1 && panel.every(key => p[key] === last?.[key])) {
         const i = p.edit!
         trigger(
           p,
@@ -231,7 +231,7 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
           p['vel' + i]!,
         )
       }
-      lastTap = p.tap
+      last = { ...p }
     },
     pulse(p, f) {
       if (closed || !Number.isFinite(f.seconds) || f.seconds <= 0) return
@@ -265,6 +265,11 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
   }
 }
 
+// A press leaves these alone. A program, an undo or another scene does not. Skip
+// the dials that a route can move, so a press still counts while one is moving.
+const panel = dials
+  .filter(d => d.key !== 'tap' && (d.choices || (d.hidden && !['position', 'morphX', 'morphY'].includes(d.key))))
+  .map(d => d.key)
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 export const device: Module = {
   id: 'gritmill',

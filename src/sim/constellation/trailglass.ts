@@ -342,7 +342,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
   const strikes = trails.map(() => 0)
   let closed = false,
     tempo = 120
-  let card: number | undefined, lastStrike: number | undefined
+  let card: number | undefined, last: Patch | undefined
 
   function play(p: Patch, n: number, f: Frame, ordinal: number, velocity: number, keyed: boolean) {
     if (closed || !audible(p, n) || velocity <= 0) return
@@ -440,14 +440,16 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
       const strike = p.strike!
       if (
         !switched &&
-        lastStrike !== undefined &&
-        strike !== lastStrike &&
+        last &&
+        strike !== last.strike &&
         strike &&
-        strikeKey({ strike: lastStrike }, strike % 128).strike === strike
+        strikeKey(last, strike % 128).strike === strike &&
+        // A program, an undo or another scene also changes other hidden controls.
+        dials.every(d => !d.hidden || d.key === 'strike' || p[d.key] === last?.[d.key])
       ) {
         noteOn(p, strike % 128, 112, { step: 0, time: ctx.currentTime + 0.005, seconds: 15 / tempo, root })
       }
-      lastStrike = strike
+      last = { ...p }
     },
     pulse(p, f) {
       if (closed || !(f.seconds > 0) || !Number.isFinite(f.seconds)) return

@@ -27,7 +27,7 @@ export function prismKernel(
   let left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array
   let history: Float32Array, ages: Uint32Array
   let patch: Patch, sixteenth = 0, step = 0, dirty = true
-  let held = false, loop = 0, read = 0, oldest = 0
+  let held = false, eighth = 1, loop = 0, read = 0, oldest = 0
   const pulses: { time: number; step: number }[] = []
   function setup(n: number) {
     size = n
@@ -62,8 +62,11 @@ export function prismKernel(
       if (patch.travel) dirty = true
     }
     if (dirty) {
-      loop = Math.max(1, Math.min(count >> 1, Math.round(2 * sixteenth)))
-      read %= loop
+      // An eighth is seldom a whole number of frames. Keep the fraction, or the
+      // held loop drifts away from the beat.
+      eighth = Math.max(1, Math.min(count >> 1, 2 * sixteenth))
+      loop = Math.ceil(eighth)
+      read %= eighth
       oldest = 0
       for (let i = 0; i <= hop; i++) {
         ages[i] = Math.min(count - loop - 1, Math.round(curve(patch, i / hop, step) * sixteenth))
@@ -85,7 +88,7 @@ export function prismKernel(
       }
       transform(re, im)
     }
-    const at = held ? head + count - loop + read : head + count
+    const at = held ? head + count - loop + Math.floor(read) : head + count
     for (let i = 0; i < size; i++) {
       const age = ages[i <= hop ? i : size - i]!
       const from = 2 * (((at - age) % count) * size + i)
@@ -102,7 +105,7 @@ export function prismKernel(
       }
       if (!age && patch.omit) re[i] = im[i] = 0
     }
-    if (held) read = (read + 1) % loop
+    if (held) read = (read + 1) % eighth
     else {
       head = (head + 1) % count
       written = Math.min(count, written + 1)

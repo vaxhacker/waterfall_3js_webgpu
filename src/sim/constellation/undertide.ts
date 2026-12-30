@@ -128,6 +128,7 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
   let elapsed = 0
   let lastStep = -2
   let lastState = -1
+  let through = 0
   return {
     // Patch changes are consumed on the next transport pulse.
     update() {},
@@ -144,14 +145,21 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
       const left = Math.sqrt(1 - pan)
       const right = Math.sqrt(1 + pan)
       const hz = ctx.sampleRate
-      const frames = Math.max(2, Math.round(seconds * hz))
+      // A swung pulse comes late and ends with its pair. A held state plays on
+      // through the gap instead of dropping out.
+      const joined = step === lastStep + 1
+      const late = joined ? Math.max(0, Math.min(seconds / 2, time - through)) : 0
+      const held = joined && age > 0 && state === lastState
+      const start = held ? time - late : time
+      const span = held ? seconds : seconds - late
+      const frames = Math.max(2, Math.round(span * hz))
       const fade = Math.max(1, Math.min(Math.floor(frames / 3), Math.round((p.fade! * hz) / 1000)))
-      const tap = Math.round(frames * 1.5)
+      const tap = Math.round(Math.round(seconds * hz) * 1.5)
       const tail = p.echo! / 100
       const out = ctx.createBuffer(2, frames + fade + (tail ? tap * 2 : 0), hz)
       const l = out.getChannelData(0)
       const r = out.getChannelData(1)
-      if (!age || step !== lastStep + 1 || state !== lastState) elapsed = age * seconds
+      if (!held) elapsed = age * seconds
       for (let i = 0; i < frames + fade; i++) {
         const t = elapsed + i / hz
         let y: number
@@ -179,7 +187,8 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
           l[i + 2 * tap] = l[i + 2 * tap]! + v * tail * 0.32
         }
       }
-      elapsed += seconds
+      elapsed += span
+      through = start + span
       lastStep = step
       lastState = state
       const player = ctx.createBufferSource()
@@ -190,7 +199,7 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
         active.delete(player)
         player.disconnect()
       }
-      player.start(time)
+      player.start(start)
     },
     close() {
       for (const player of active) {
