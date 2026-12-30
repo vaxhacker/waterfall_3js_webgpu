@@ -867,6 +867,23 @@ test('unpinning a look that is already gone stores the pin that waited for its s
   assert.deepEqual(store.pins().slice(-2).map(p => p.twist), [43, 55])
   assert.equal(store.scene().twist, 77, 'without its own picture')
   assert.match(two.warning, /slot is taken/)
+  one.edit(one.presets.slice(looks.length).find(p => p.values.twist === 43).values)
+  two.edit(one.value)
+  one.pin()
+  // The other tab edits its picture between the two reads.
+  const { getItem } = store
+  let reads = 0
+  store.getItem = key => {
+    if (++reads === 2) {
+      store.getItem = getItem
+      one.edit({ twist: 88 })
+    }
+    return getItem(key)
+  }
+  two.pin()
+  assert.deepEqual(store.pins().slice(-2).map(p => p.twist), [55, 56])
+  assert.equal(store.scene().twist, 88)
+  assert.equal(two.warning, '')
 })
 
 test('a pin that is already there leaves the other tab’s picture alone', t => {

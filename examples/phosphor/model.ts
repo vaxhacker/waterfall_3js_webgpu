@@ -224,11 +224,11 @@ export class Picture {
   pin() {
     const pinned = this.match < looks.length
     const free = !this.full
-    const scene = this.refresh()
+    this.refresh()
     // Another tab may have done the same already. Then its picture stays too.
     if (pinned ? this.match >= 0 || !free : this.match < looks.length) {
       // It may also have left a slot for a pin that waits here.
-      if (scene && this.changes.some(change => this.pinned.includes(change.look))) this.save(scene)
+      if (this.changes.some(change => this.pinned.includes(change.look))) this.save(false)
       else this.update()
       return
     }
@@ -239,13 +239,13 @@ export class Picture {
     this.apply(change)
     this.save()
   }
-  private save(scene: unknown = this.history.value) {
-    this.refresh()
+  private save(picture = true) {
+    const stored = this.refresh()
     try {
       localStorage.setItem(
         storageKey,
         JSON.stringify({
-          scene,
+          scene: picture ? this.history.value : (stored ?? this.history.value),
           pins: [...this.pinned, ...this.unread],
           classic: this.classic,
         }),
