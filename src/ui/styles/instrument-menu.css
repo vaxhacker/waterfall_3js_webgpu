@@ -774,7 +774,7 @@ h3 .stars {
 :host([data-orb]) .trigger { margin: 0; }
 .trigger { touch-action: none; -webkit-touch-callout: none; }
 :host([data-lifting]) .trigger { cursor: grabbing; }
-#launcher .find > label { margin-inline-start: 22px; }
+#launcher:has(> .dock-grip) .find > label { margin-inline-start: 22px; }
 #launcher > .dock-grip {
   position: absolute;
   top: 12px;

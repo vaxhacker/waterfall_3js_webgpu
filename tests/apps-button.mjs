@@ -61,6 +61,37 @@ async function checkOrbArtwork(fixture) {
   }
 }
 
+// Standalone SDK desktops supply their own app catalog. Every button in
+// the results should launch an app, even after filtering down to one.
+async function checkHostCatalog(page) {
+  await page.evaluate(() => {
+    const menu = document.createElement('instrument-menu')
+    menu.id = 'host-catalog'
+    menu.available = new Set()
+    menu.extensions = [
+      { id: 'terrain', title: 'Landform', description: 'Edit elevation', icon: 'layers' },
+      { id: 'atlas', title: 'Atlas', description: 'See the map', icon: 'gallery' },
+    ]
+    menu.addEventListener('open-extension', e => { menu.dataset.opened = e.detail })
+    document.body.append(menu)
+    return menu.updateComplete
+  })
+  const host = page.locator('#host-catalog')
+  try {
+    await host.getByRole('button', { name: 'Apps', exact: true }).press('ArrowDown')
+    const dialog = host.getByRole('dialog', { name: 'Apps' })
+    const search = dialog.getByLabel('Find an app')
+    await search.fill('elevation')
+    await dialog.getByRole('button', { name: /Landform/ }).waitFor()
+    assert.equal(await dialog.getByRole('button').count(), 1)
+    await search.press('Enter')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(await host.getAttribute('data-opened'), 'terrain')
+  } finally {
+    await host.evaluate(el => el.remove())
+  }
+}
+
 // Use the live theme registry so new window finishes also keep a round launcher.
 async function checkOrbThemes(fixture, page) {
   const initial = page.viewportSize()
@@ -119,6 +150,7 @@ export async function checkAppsButton(fixture, page) {
   await checkUnlock(fixture, page)
   await checkOrbThemes(fixture, page)
   await checkOrbArtwork(fixture)
+  await checkHostCatalog(page)
   const viewport = page.viewportSize()
   const button = fixture.locator('.utilities instrument-menu')
   const box = locator => locator.evaluate(async el => {

@@ -943,7 +943,7 @@ export class InstrumentMenu extends LitElement {
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
           @toggle=${this.toggle} @keydown=${inputDispatcher.focused(this.key)}>
         ${this.directory()}
-        ${this.motion.grip()}
+        ${this.available ? nothing : this.motion.grip()}
       </div>`
   }
 }
