@@ -150,7 +150,8 @@ export class EffectRack {
    * Local folding state never changes the audio graph or another view. */
   channel(track: TrackId, options: {
     localRoutes?: boolean
-    haptics?: boolean
+    /** An unspecified value preserves the default sends of the embedding strip. */
+    haptics?: boolean | undefined
     scene?: unknown
     enabled: boolean
     paused: boolean
