@@ -1,3 +1,4 @@
+import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
@@ -74,7 +75,8 @@ export class MusicTransport extends EventTarget {
   private start = 0
   private ticket = 0
   private closed = false
-  private end = Infinity
+  readonly midi: MidiOutput
+  private clock?: MidiClock
   private timer: number | undefined
   private pending: number | undefined
   private previous = 0
@@ -100,6 +102,7 @@ export class MusicTransport extends EventTarget {
   error = ''
   constructor(readonly project: MusicProject) {
     super()
+    this.midi = new MidiOutput(project.sequence)
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
     project.clips.events.addEventListener('preview', this.beforePreview)
@@ -193,7 +196,7 @@ export class MusicTransport extends EventTarget {
         parts,
         this.start,
         this.start - this.offset,
-        this.end,
+        this.clock!.end,
       )
       this.stopVoice?.()
       this.stopVoice = refresh
@@ -213,6 +216,7 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
+    this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.voices?.schedule()
     const now = audio.context.currentTime
@@ -242,13 +246,14 @@ export class MusicTransport extends EventTarget {
       this.start = this.previous + 0.055
       const origin = this.start - this.offset
       this.activeDuration = this.duration
-      this.end = this.repeat ? Infinity : origin + this.activeDuration
+      const end = this.repeat ? Infinity : origin + this.activeDuration
+      this.clock = { start: this.start, origin, end }
       // The device, not the next paint or timer, silences the complete mix.
-      audio.playbackWindow(this.start, this.end)
+      audio.playbackWindow(this.start, end)
       this.project.update(this.offset, 0, origin)
       if (ticket !== this.ticket) return
-      this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, this.end)
-      this.stopVoice = startParts(audio, ctx, parts, this.start, origin, this.end)
+      this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end)
+      this.stopVoice = startParts(audio, ctx, parts, this.start, origin, end)
       this.voices = clips(
         audio,
         ctx,
@@ -258,6 +263,7 @@ export class MusicTransport extends EventTarget {
         true,
         this.repeat ? this.duration : 0,
       )
+      this.midi.schedule(this.clock, ctx.currentTime)
       this.state = 'playing'
       this.timer = window.setInterval(this.tick, 16)
       this.notify()
@@ -277,6 +283,8 @@ export class MusicTransport extends EventTarget {
     clearInterval(this.timer)
     clearTimeout(this.pending)
     this.pending = undefined
+    this.midi.stop()
+    delete this.clock
     this.stopVoice?.()
     this.stopVoice = undefined
     this.gates?.close()
@@ -306,6 +314,7 @@ export class MusicTransport extends EventTarget {
     if (this.closed) return
     this.closed = true
     this.stop()
+    this.midi.disconnect()
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
