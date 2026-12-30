@@ -2,7 +2,7 @@ import type { Dial, Module, Patch, Processor } from '@waterfallsim/studio/scene/
 
 export const capacity = 64
 const base = [100, 70, 0, 90, 0, 40, 100, 0, 90, 0, 70, 40, 0, 100, 55, 0]
-const speeds = [0.25, 1 / 3, 0.5, 2 / 3, 1, 1.5, 2]
+const speeds = [0.25, 1 / 3, 0.5, 3 / 4, 1, 1.5, 2]
 const indices = Array.from({ length: capacity }, (_, i) => i)
 const clamp = (v: number, max: number) => Math.min(max, Math.max(0, Math.round(v)))
 

@@ -137,7 +137,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const bus = ctx.createGain()
   bus.connect(output)
   let sounding: ReturnType<typeof ring>[] = []
-  let lastTap: number | undefined
+  let last: Patch | undefined
   let previous: Patch | undefined
   let closed = false
   const tuning = ['harmonic', 'spread', 'wheel', 'depth', 'bend', 'span', 'transpose']
@@ -161,10 +161,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         for (const note of sounding) if (note.end > now) note.tune(p, now)
         previous = { ...p }
       }
-      // First update restores a saved counter silently. Reset and program
-      // changes return to zero, which is reserved for the unstruck state.
-      if (lastTap !== undefined && p.tap && p.tap !== lastTap) strike(p, root, now, 1)
-      lastTap = p.tap
+      // Only a press raises the counter and leaves the panel alone. A program,
+      // an undo or another scene restores its saved counter silently.
+      const before = last
+      if (before && p.tap! > before.tap! &&
+        device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])) strike(p, root, now, 1)
+      last = { ...p }
     },
     close() {
       if (closed) return

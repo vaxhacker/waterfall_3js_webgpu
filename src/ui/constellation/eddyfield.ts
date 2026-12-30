@@ -128,7 +128,7 @@ function plate(state: Face, field: Current, position: number) {
         @click=${() => toggle('sync')}>Sync</button>
       <select aria-label="Division" style=${key + 'color-scheme:light;padding:2px'}
         @change=${(e: Event) => change(retime(p, tick, { division: (e.currentTarget as HTMLSelectElement).selectedIndex }))}>
-        ${divisions.map((name, i) => html`<option ?selected=${p.division === i}>${name}</option>`)}
+        ${divisions.map((name, i) => html`<option .selected=${p.division === i}>${name}</option>`)}
       </select>
     </div>
   </div>`
@@ -166,7 +166,7 @@ function output(state: Face, field: Current, i: number) {
       <select aria-label=${name + ' current'} style=${`background:#fffcf0;border:1px solid ${ink};padding:0 4px;
         text-align:center;color:${ink};font:bold 16px Georgia,serif`}
         @change=${(e: Event) => change({ [mode]: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
-        ${modes.map((letter, j) => html`<option ?selected=${p[mode] === j}>${letter}</option>`)}
+        ${modes.map((letter, j) => html`<option .selected=${p[mode] === j}>${letter}</option>`)}
       </select>
       <div title=${targets[i]?.name ?? name} style="position:relative;margin-inline:6px;height:9px;
         background:#decdb2;box-shadow:inset 0 1px 2px #62442d88;border-radius:5px">

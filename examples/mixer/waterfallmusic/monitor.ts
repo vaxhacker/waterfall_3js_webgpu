@@ -108,7 +108,7 @@ export class MidiMonitor extends ClockPanel {
     const hi = Math.min(127, Math.max(72, ...notes.map(n => n.note)) + 1)
     const h = 300 / (hi - lo + 1)
     const rows = Array.from({ length: hi - lo + 1 }, (_, i) => hi - i)
-    return html`<header><strong>PX-24M → MIDI OUT</strong>
+    return html`<header><strong>PX-24XXL → MIDI OUT</strong>
     ${indexedSelect(
       { label: 'Monitor channel' },
       ['All channels', ...channelNumbers.map(n => 'CH ' + n)],
@@ -142,7 +142,7 @@ export class MidiMonitor extends ClockPanel {
     )}
     <line id="head" y1="0" y2="303" stroke="#ffd784" stroke-width="2"/>
     </svg>
-    <footer>NOTE ON <output></output>${notes.length ? null : html`<span>Add a note in PX-24M to see output.</span>`}</footer>`
+    <footer>NOTE ON <output></output>${notes.length ? null : html`<span>Add a note in PX-24XXL to see output.</span>`}</footer>`
   }
 }
 customElements.define('midi-note-monitor', MidiMonitor)

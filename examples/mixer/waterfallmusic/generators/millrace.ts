@@ -89,10 +89,10 @@ const programs: Generator['presets'] = [
   },
 ]
 const tips: Record<string, string> = {
-  density: 'Add attacks to each span. The first step stays on unless you mute it.',
+  density: 'Add attacks to each span. The first step stays on unless you set a rest.',
   offbeat: 'Move attacks towards the spaces between eighth notes at the same density.',
   gate: 'Note length as a percentage of the space to the next attack or chord boundary.',
-  level: 'Base note velocity before accents and track processing.',
+  level: 'Note velocity before accents and effects.',
   accent: 'Emphasize downbeats and vary attack strength.',
   strum: 'Spread the chord from low to high over up to two fifths of a step.',
   tones: 'Prefer chord tones over neighbouring scale notes after the downbeat.',
@@ -102,7 +102,7 @@ const number = (n: number) => String(n).padStart(2, '0')
 const liveKeys = dials.filter(d => !d.key.includes('.') && !['hasCopy', 'canUndo', 'side'].includes(d.key))
 const presets = programs.map(({ patch }) => ({ ...defaults, ...patch }))
 
-function face({ html, svg, patch: p, change, tick, length, notes, playing, host, dialField }: Face) {
+function face({ html, svg, patch: p, change, tick, length, notes, playing, actions, dialField }: Face) {
   const parts = spans(length)
   const frozen = guides.some(i => p['hold' + i])
   const movable = parts.filter(({ i }) => !p['hold' + i]).map(({ i }) => i)
@@ -127,8 +127,7 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, host,
   return html`<section class="mr">
     <header>
       <div class="mr-logo"><strong>Millrace</strong><b></b></div>
-      <div class="mr-label">MIDI &nbsp;·&nbsp; Harmony Engine</div>
-      ${host?.routing}
+      <div class="mr-label">Harmony Engine</div>
     </header>
     <div class="mr-deck">
       <div class="mr-config">
@@ -191,7 +190,7 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, host,
               const set = (p['add' + i]! | p['rest' + i]!) & (1 << k)
               return html`<button aria-pressed=${on} ?disabled=${!!p['hold' + i]} aria-label=${'Step ' + (at + 1)}
               data-now=${current === at} data-manual=${!!set}
-              title=${(on ? 'Mute' : 'Play') + ' step ' + (at + 1)} @click=${() => assign(step(p, i, k, !on))}>${at + 1}</button>`
+              title=${(on ? 'Set a rest at' : 'Add a note at') + ' step ' + (at + 1)} @click=${() => assign(step(p, i, k, !on))}>${at + 1}</button>`
             }),
           )}
         </div>
@@ -226,8 +225,8 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, host,
           </select>
         </label>
         <button @click=${() => save(0)}>Reset</button>
-        <span class="mr-take">${p.side ? 'B' : 'A'} · ${host?.status} · ${notes.length} notes</span>
-        ${host?.actions}
+        <span class="mr-take">Take ${p.side ? 'B' : 'A'} · ${notes.length} notes</span>
+        ${actions}
       </footer>
     </div>
   </section>`

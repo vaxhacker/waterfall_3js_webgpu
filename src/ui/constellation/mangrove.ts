@@ -149,7 +149,7 @@ function control(f: Face, key: string, text?: string) {
       ${label}${d.choices ? null : html`<output style=${mono + ';color:var(--dye)'}>${formatted}</output>`}
     </span>
     ${d.choices ? html`<select style="width:100%;font-size:12px;padding:3px;background:#132433"
-      aria-label=${d.label} @change=${update}>${d.choices.map((s, n) => html`<option value=${n} ?selected=${n === value}>${s}</option>`)}</select>`
+      aria-label=${d.label} @change=${update}>${d.choices.map((s, n) => html`<option value=${n} .selected=${n === value}>${s}</option>`)}</select>`
       : html`<input type="range" min=${d.min} max=${d.max} step="1" .value=${String(value)} @input=${update}
         style="width:100%;margin:0;height:25px" aria-label=${d.label} aria-valuetext=${formatted}>`}
   </label>`

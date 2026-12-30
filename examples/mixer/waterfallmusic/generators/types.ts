@@ -25,7 +25,7 @@ export interface Face {
   svg: typeof svg
   dialField?: typeof import('@waterfallsim/studio/ui/panel-dial').dialField
   playing?: boolean
-  host?: { routing: TemplateResult; actions: TemplateResult; status: string }
+  actions?: TemplateResult
   patch: Patch
   change: (values: Patch) => void
   /** Position in sixteenth notes relative to the loop. */
@@ -39,7 +39,7 @@ export interface Generator {
   help: string
   accent: string
   width?: number
-  /** Compose the shared routing and actions into the instrument face. */
+  /** Render the instrument’s own controls in place of the standard generator panel. */
   integrated?: boolean
   dials: Dial[]
   presets: { name: string; patch: Patch }[]

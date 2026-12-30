@@ -11,7 +11,7 @@ import {
   type MidiEffects,
 } from '@waterfallmusic/sdk/midi-effects'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const digits = (n: number) => String(n).padStart(2, '0')
 const ticks = Array.from({ length: 17 }, (_, i) => 'M' + 8 * i + ' 17v' + (i % 2 ? '4' : '8')).join('')
@@ -19,32 +19,7 @@ const defaults = defaultMidiEffects()
 const fields = Object.keys(midiEffectFields) as MidiEffectField[]
 const configured = (rack: MidiEffects) => fields.some(key => rack[key] !== defaults[key])
 
-/** Each window only owns its selection. The score remains the single source of
- * settings for the panel, headless playback and scripted changes. */
 export class MidiEffectsPanel extends SequencePanel {
-  private selected = 1
-  get track() {
-    return this.selected
-  }
-  select(track: number) {
-    this.sequence.effects(track)
-    this.selected = track
-    this.requestUpdate()
-  }
-
-  private trackButton(n: number) {
-    const rack = this.sequence.effects(n)
-    const state = rack.bypass ? 'Bypassed' : configured(rack) ? 'Active' : 'Neutral'
-    const channel = this.sequence.track(n).channel
-    return html`<button type="button" class="track" data-state=${state}
-      aria-label=${'Effects track ' + n} aria-pressed=${this.selected === n}
-      aria-description=${`Channel ${channel}, ${state}`}
-      title=${`Track ${digits(n)} → CH ${digits(channel)} · ${state}`}
-      @click=${() => this.select(n)}>${digits(n)}
-      <small aria-hidden="true">${rack.bypass ? '×' : state === 'Active' ? '●' : '–'}</small>
-    </button>`
-  }
-
   private field(track: number, rack: MidiEffects, key: MidiEffectField) {
     const field = midiEffectFields[key]
     // Bound the two editors against each other so every intermediate drag
@@ -95,7 +70,7 @@ export class MidiEffectsPanel extends SequencePanel {
         <div><b>64 → ${response}</b><span>${rack.curve > 0 ? 'Lift' : rack.curve < 0 ? 'Soften' : 'Linear'}</span></div>
       </div>
       ${this.field(track, rack, 'curve')}
-      <p>Shape velocity after track scaling. Lift quiet hits or soften them while keeping the loudest hits intact.</p>
+      <p>Shape velocity after scaling. Lift quiet hits or soften them while keeping the loudest hits intact.</p>
     </section>`
   }
 
@@ -122,18 +97,18 @@ export class MidiEffectsPanel extends SequencePanel {
   }
 
   protected override render() {
-    const track = this.selected
-    const { channel } = this.sequence.track(track)
+    const track = this.sequence.editorSource
+    const channel = this.sequence.selectedChannel
+    if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
     const rack = this.sequence.effects(track)
     const active = configured(rack)
     return html`<article aria-label="MIDI effects rack">
-      <header><strong>M / FX</strong><b>MIDI EFFECTS</b><span>● Active · × Bypassed · – Neutral</span></header>
-      <div class="tracks" role="group" aria-label="Choose a track">${channelNumbers.map(n => this.trackButton(n))}</div>
+      <header><strong>M / FX</strong><b>MIDI EFFECTS</b></header>
       <div class="routing">
         <div role="status">
-          <b>Track ${digits(track)} → CH ${digits(channel)}</b>
+          <b>MIDI CH ${digits(channel)}</b>
           <span>${rack.bypass ? 'Bypassed · showing stored settings' : active ? 'Effects active' : 'Neutral'}
-          ${this.sequence.enabled(track) ? '' : ' · Muted by track or channel'}</span>
+          ${this.sequence.enabled(track) ? '' : ' · Muted'}</span>
         </div>
         ${toggleButton(
           {
@@ -144,7 +119,7 @@ export class MidiEffectsPanel extends SequencePanel {
           },
           () => this.sequence.setEffects(track, { bypass: !rack.bypass }),
         )}
-        <button type="button" ?disabled=${!active && !rack.bypass} aria-label="Reset track effects"
+        <button type="button" ?disabled=${!active && !rack.bypass} aria-label="Reset channel effects"
           @click=${() => this.sequence.setEffects(track, defaultMidiEffects())}>Reset FX</button>
       </div>
       <main ?data-bypass=${rack.bypass}>
@@ -172,9 +147,7 @@ export class MidiEffectsPanel extends SequencePanel {
       header,.routing { flex-wrap:wrap }
       header { padding:0 2px 9px }
       header b { letter-spacing:.1em }
-      header span { margin-left:auto }
       strong { color:var(--accent); font:italic 900 21px Arial,sans-serif }
-      .tracks { display:grid; grid-template-columns:repeat(16,minmax(0,1fr)); gap:4px }
       button {
         min-width:0; min-height:42px; padding:5px 8px; gap:2px; background:linear-gradient(#f4f2ea,#b4b5ba);
         color:#202229; border:1px solid #121419; border-radius:4px;
@@ -184,10 +157,6 @@ export class MidiEffectsPanel extends SequencePanel {
       button:disabled { background:#b8b8b8; color:#50535a; box-shadow:none; cursor:default }
       button[aria-pressed=true] { color:#2f2015; background:#ffc698; box-shadow:inset 0 2px 3px #9a5c39 }
       button:focus-visible,input:focus-visible { outline:2px solid #ffce84; outline-offset:2px }
-      .track { padding:3px; flex-direction:column; font-size:13px }
-      small { font:bold 11px/1 var(--mono) }
-      [data-state=Active] small { color:#035247 }
-      [data-state=Bypassed] small { color:#831e15 }
       .routing { padding:12px 0 }
       [role=status] { flex:1 1 180px; display:grid; gap:3px }
       [role=status] b { font:bold 14px var(--mono); color:var(--accent) }
@@ -205,18 +174,14 @@ export class MidiEffectsPanel extends SequencePanel {
       input[type=range] { display:block; width:100%; min-width:0; margin:0; height:36px; accent-color:var(--accent); cursor:pointer }
       p { margin:5px 0 0; color:#d9dbdd; line-height:1.45 }
       @container(max-width:750px) {
-        .tracks { grid-template-columns:repeat(8,minmax(0,1fr)) }
         main { grid-template-columns:minmax(0,1fr) }
         section { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:12px }
         h3,.display,p { grid-column:1 / -1 }
-        .track { flex-direction:row; gap:5px }
         .velocity .field { grid-column:1 / -1 }
         svg { height:40px }
       }
       @container(max-width:450px) {
         article { padding:9px 9px 15px }
-        .track { flex-direction:column; gap:2px }
-        header span { margin-left:0; flex-basis:100% }
         section { display:block }
         .field { grid-template-columns:1fr; gap:0 }
         input[type=range] { height:42px }
@@ -234,7 +199,8 @@ export function midiEffectsApp(sequence: StepSequence): DesktopApp {
   return {
     id: 'midi-effects',
     title: 'MIDI Effects',
-    description: 'Filter notes, shape velocity and adjust gate or timing separately for each MIDI track.',
+    description:
+      'Filter notes, shape velocity and adjust gate or timing separately for the selected MIDI channel.',
     icon: 'sliders',
     width: 820,
     view: () => html`<midi-effects-panel .sequence=${sequence}></midi-effects-panel>`,

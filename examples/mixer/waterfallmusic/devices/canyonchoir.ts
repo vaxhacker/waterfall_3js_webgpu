@@ -69,9 +69,12 @@ function parts(p: Patch, score: Score, h: Hit, ordinal: number, space: number): 
       delete event.bend
       delete event.pressure
       delete event.timbre
+      delete event.curves
     }
     if (p.mode && event.bend) {
-      const bent = voice(p, note, rounded(event.bend, -24, 24))
+      // Twelve semitones span one octave of scale steps.
+      const steps = (event.bend * scales[Math.round(p.mode)]!.length) / 12
+      const bent = voice(p, note, rounded(steps, -24, 24))
       event.bend = Math.min(127, Math.max(0, bent)) - note
     }
     row.push({ id, event })

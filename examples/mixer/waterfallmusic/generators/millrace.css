@@ -11,6 +11,7 @@
 }
 .mr header {
   position: relative;
+  min-height: 20cqw;
   background-size: 100% auto;
   background-repeat: no-repeat;
   padding: 0 1.7cqw;
@@ -69,19 +70,6 @@
   color: #dbffff;
   text-shadow: 0 1px 3px #021626;
 }
-.mr .generator-strip {
-  margin-top: 2.6cqw;
-  border: 1px solid #bce5e835;
-  border-radius: 4px;
-  background: #0a1722d9;
-  padding: 6px 9px;
-  box-shadow: 0 2px 4px #02061666;
-}
-.mr .routing {
-  color: #afd9db;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
 .mr select,
 .mr button {
   min-height: 29px;
@@ -127,7 +115,6 @@
   cursor: pointer;
   padding: 3px 5px;
 }
-.mr .generator-strip select,
 .mr-scale select,
 .mr footer select {
   color: #1a2131;
@@ -136,12 +123,6 @@
   color-scheme: light;
   text-transform: none;
   letter-spacing: normal;
-}
-.mr .generator-strip button {
-  color: #191f2e;
-  background: linear-gradient(#ffcf9f, #f3a766);
-  border-color: #ffe3a9;
-  min-width: 80px;
 }
 .mr-deck {
   padding: var(--gap) 1.7cqw 11px;
@@ -369,28 +350,6 @@
 .mr footer .switches {
   margin-left: auto;
 }
-@container (min-width: 780px) {
-  .mr header {
-    min-height: 20cqw;
-  }
-  .mr .generator-strip {
-    width: 55%;
-    gap: 5px;
-    padding: 6px;
-    grid-template-columns: 1fr 0.84fr 1.26fr 1.32fr auto;
-  }
-  .mr .generator-strip button {
-    min-width: 68px;
-  }
-  .mr .generator-strip select {
-    padding-inline: 3px;
-  }
-}
-@container (min-width: 526px) and (max-width: 779px) {
-  .mr .generator-strip {
-    margin-top: 6.4cqw;
-  }
-}
 @container (max-width: 690px) {
   .mr-config,
   .mr-controls {
@@ -429,12 +388,13 @@
 }
 @container (max-width: 525px) {
   .mr header {
+    min-height: 106px;
     background-size: auto 112px;
     background-position: 75% top;
   }
   .mr header:before {
     background:
-      linear-gradient(0deg, #142234 48%, transparent 68%), linear-gradient(90deg, #081627e6, transparent 80%);
+      linear-gradient(0deg, #142234 0%, transparent 25%), linear-gradient(90deg, #081627e6, transparent 80%);
   }
   .mr-logo {
     padding-top: 19px;
@@ -449,17 +409,6 @@
   .mr header .mr-label {
     font-size: 9px;
     padding-top: 5px;
-  }
-  .mr .generator-strip {
-    margin-top: 17px;
-    padding: 5px;
-  }
-  .mr .generator-strip button {
-    min-width: 54px;
-  }
-  .mr .generator-strip select {
-    padding-inline: 3px;
-    font-size: 11px;
   }
   .mr-guide {
     grid-template-columns: repeat(min(2, var(--spans)), minmax(0, 1fr));

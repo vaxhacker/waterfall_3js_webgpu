@@ -56,13 +56,13 @@ export function musicPatch(patch: Partial<Settings>) {
 
 /** Each MIDI track has its own pair of original PX-24 automation lanes.
  * Selecting a different track never transfers ownership of its program. */
-export class Px24M extends StepSequence {
+export class Px24XXL extends StepSequence {
   constructor(private readonly readSwing: () => number = () => 0) {
     super()
   }
   private readonly transportGrid = { ...initialPattern(), sync: true }
   sixteenth(seconds: number) {
-    const t = this.patternTime(seconds)
+    const t = this.barTime(seconds)
     return (
       Math.floor(position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing())) %
       this.length
@@ -74,7 +74,7 @@ export class Px24M extends StepSequence {
   }
   private patterns = channelNumbers.map(() => ({ ...initialPattern(), sync: true }))
   override replaceFrom(source: StepSequence) {
-    if (!(source instanceof Px24M)) throw TypeError('Expected a PX-24M score')
+    if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
     this.patterns = structuredClone(source.patterns)
     super.replaceFrom(source)
   }
@@ -90,7 +90,7 @@ export class Px24M extends StepSequence {
     this.changed()
   }
   playhead(track: number, time: number) {
-    const seconds = this.patternTime(time)
+    const seconds = this.barTime(time)
     // Reset on the PX panel moves free-running automation only. The MIDI
     // row always marks the note that was scheduled on the song clock.
     const pattern = this.patterns[track - 1]!
@@ -107,7 +107,7 @@ export class Px24M extends StepSequence {
     )
   }
   override generatorPosition(seconds: number) {
-    const t = this.patternTime(seconds)
+    const t = this.barTime(seconds)
     return position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing()) % this.length
   }
   protected override generatorOnset(t: number) {
@@ -130,7 +130,7 @@ export class Px24M extends StepSequence {
   automate(out: Settings, seconds: number, input: ChainSignal = 0, base: Settings = out) {
     // Only the transport tick wraps. Free-running PX lanes and LFOs
     // still use the elapsed time of the longer recording.
-    const tick = (this.patternTime(seconds) * this.tempo) / 15
+    const tick = (this.barTime(seconds) * this.tempo) / 15
     // If two tracks address the same dial the higher track wins.
     this.patterns.forEach((p, i) => {
       if (p.on && this.enabled(i + 1)) sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
@@ -140,6 +140,9 @@ export class Px24M extends StepSequence {
     return { ...super.describe(), patterns: channelNumbers.map(n => this.pattern(n)) }
   }
 }
+
+// Preserve existing SDK consumers and scripts that construct a Px24M.
+export { Px24XXL as Px24M }
 
 export type AudioDestination = Bus | 'source'
 export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id)]
@@ -173,14 +176,17 @@ export class MusicProject extends EventTarget {
         ...[...this.inputs].map(([id, ch]) => this.destination(ch, nativeBus(id))),
         ...channelNumbers.flatMap(ch => {
           const chain = this.sequence.chain(ch)
-          const ready = chain.order.some(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
+          const ready = chain.order.some(id => {
+            const d = deviceBank.get(id)
+            return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
+          })
           return ready ? [this.destination(ch, 'Synth')] : []
         }),
       ]),
     ]
   }
   readonly instruments = new InstrumentInputs()
-  readonly sequence = new Px24M(() => this.settings.audioSwing)
+  readonly sequence = new Px24XXL(() => this.settings.audioSwing)
   readonly sampler = new MidiSampler()
   readonly receiver = new Wf33Receiver(this.sequence)
   readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))

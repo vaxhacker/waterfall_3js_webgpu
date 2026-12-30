@@ -109,7 +109,7 @@ function paddle({ patch: p, change }: Face, voice: Voice, down: boolean) {
 function selector(name: string, options: string[], selected: number, edit: (i: number) => void) {
   return html`<select aria-label=${name} style=${field}
     @change=${(event: Event) => edit(Number((event.currentTarget as HTMLSelectElement).value))}>
-    ${options.map((s, i) => html`<option value=${i} ?selected=${i === selected}>${s}</option>`)}
+    ${options.map((s, i) => html`<option value=${i} .selected=${i === selected}>${s}</option>`)}
   </select>`
 }
 

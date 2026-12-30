@@ -615,7 +615,7 @@ rack-device {
 .path:focus-within {
   background: #234344;
 }
-.path b {
+.path button {
   color: var(--lit);
   font: 700 14px monospace;
 }
@@ -630,12 +630,6 @@ rack-device {
   min-width: 0;
   gap: 4px;
   overflow-wrap: anywhere;
-}
-.sources select {
-  min-width: 0;
-  width: 100%;
-  min-height: 32px;
-  color-scheme: dark;
 }
 .connections {
   grid-template-columns: auto 1fr;

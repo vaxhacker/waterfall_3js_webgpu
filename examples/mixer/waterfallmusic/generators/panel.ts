@@ -1,15 +1,13 @@
-import { dialField } from '@waterfallsim/studio/ui/panel-dial'
-import { channelRouting, routingStyles } from '@waterfallmusic/sdk/midi-routing'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
+import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import millraceStyles from './millrace.css'
 import valley from './millrace.svg' with { type: 'text' }
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { trim, parameters, programs } from '@waterfallsim/studio/ui/constellation/controls'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 import {
@@ -32,7 +30,7 @@ function roll(notes: Hit[], length: number, position: number) {
   const lo = Math.min(...notes.map(n => n.note), 127)
   const range = Math.max(7, Math.max(...notes.map(n => n.note)) - lo)
   const unit = 600 / length
-  return html`<svg viewBox="0 0 600 56" width="100%" aria-label=${notes.length + ' generated notes before track processing'}
+  return html`<svg viewBox="0 0 600 56" width="100%" aria-label=${notes.length + ' generated notes before MIDI effects'}
     role="img" style="display:block;background:#0a0d11;color:var(--accent)">
     ${Array.from({ length }, (_, i) => svg`<path d=${'M' + i * unit + ' 0v56'} stroke="#fff" opacity=${i % 4 ? 0.07 : 0.24} />`)}
     ${notes.map(
@@ -46,26 +44,12 @@ function roll(notes: Hit[], length: number, position: number) {
 export class GeneratorPanel extends SequencePanel {
   static override styles = [
     trim,
-    routingStyles,
     millraceStyles,
     css`
     .mr header {background-image:url("data:image/svg+xml,${unsafeCSS(encodeURIComponent(valley))}")}
-
-    .generator-strip {
-      display:grid;
-      grid-template-columns: 1fr 1fr 1.5fr 1.6fr auto;
-      align-items:end;
-      gap:8px;
-      padding:8px var(--pad);
-      background:#111e25;
-    }
+    .generator-strip {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px var(--pad);font:bold 12px monospace}
     .generator-strip button {font-weight:600}
-    .generator-strip select {padding-inline:5px 16px;font-size:12px}
     .generator-strip button[aria-pressed=true] {background:#8debd4;color:#0b2824}
-    @container (width < 525px) {
-      .generator-strip {grid-template-columns:1fr 1fr auto; gap:6px}
-      .generator-strip button {grid-column:3;grid-row:1 / 3;align-self:stretch}
-    }
   `,
   ]
   static override properties = {
@@ -75,7 +59,6 @@ export class GeneratorPanel extends SequencePanel {
   }
   declare transport: MusicTransport
   declare model: GeneratorId
-  private track?: number
   constructor() {
     super()
     new VisibleMeter(this, 50, () => !!this.transport?.playing)
@@ -97,9 +80,9 @@ export class GeneratorPanel extends SequencePanel {
     const { sequence, model, transport } = this
     const spec = generators[model]!
     if (!spec || !sequence || !transport) return html``
-    this.track ??= channelNumbers.find(n => sequence.generator(n).active === model) ?? 1
-    const track = this.track
-    const channel = sequence.track(track).channel
+    const track = sequence.editorSource
+    const channel = sequence.selectedChannel
+    if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
     const state = sequence.generator(track)
     const active = state.active === model
     const patch = state.patches[model] ?? generatorDefaults(spec)
@@ -112,74 +95,65 @@ export class GeneratorPanel extends SequencePanel {
       sequence.setGenerator(track, current)
       this.requestUpdate()
     }
-    const routing = html`<div class="generator-strip">
-        <label class="routing">Track
-          ${indexedSelect(
-            { label: 'Generator track' },
-            channelNumbers.map(
-              n =>
-                'Track ' + String(n).padStart(2, '0') + (sequence.generator(n).active === model ? ' •' : ''),
-            ),
-            track,
-            n => {
-              this.track = n
-              this.requestUpdate()
-            },
-            1,
-          )}
-        </label>
-        <label class="routing">Send
-          ${indexedSelect(
-            { label: 'Generator send channel' },
-            channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0')),
-            channel,
-            n => sequence.setTrack(track, { channel: n }),
-            1,
-          )}
-        </label>
-        ${channelRouting(transport.project, channel, 'Generator')}
-        <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on track ' + track}
-          @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
-          ${active ? 'On' : 'Enable'}</button>
-      </div>`
-    const actions = html`<div class="switches">
-        <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
+    if (spec.integrated) {
+      const source = active ? (state.layer ? 'both' : 'phrase') : (state.active ?? 'steps')
+      const selectSource = (event: Event) => {
+        const value = (event.currentTarget as HTMLSelectElement).value
+        sequence.setGenerator(track, {
+          ...sequence.generator(track),
+          active: value === 'steps' ? null : model,
+          layer: value === 'both',
+        })
+      }
+      const actions = html`<div class="switches">
+        <select aria-label="Pattern source" @change=${selectSource}>
+          ${!active && state.active ? html`<option selected disabled>${label}</option>` : null}
+          <option value="steps" .selected=${source === 'steps'}>Steps only</option>
+          <option value="phrase" .selected=${source === 'phrase'}>Phrase only</option>
+          <option value="both" .selected=${source === 'both'}>Phrase + steps</option>
+        </select>
         <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>
       </div>`
-    const status = !active
-      ? 'Preview · ' + label
-      : !sequence.enabled(track) || !sequence.track(track).velocityScale
-        ? 'Muted'
-        : transport.playing
-          ? 'Playing'
-          : 'Ready'
-    const playing = active && transport.playing
-    const face = spec.face({
-      html,
-      svg,
-      dialField,
-      playing,
-      patch,
-      change,
-      tick,
-      length: sequence.length,
-      notes,
-      host: { routing, actions, status },
-    })
+      const face = spec.face({
+        html,
+        svg,
+        patch,
+        change,
+        tick,
+        length: sequence.length,
+        notes,
+        dialField,
+        playing: active && transport.playing,
+        actions,
+      })
+      return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
+    }
     return html`<article style=${'--accent:' + spec.accent}>
-      ${spec.integrated ? null : routing}
-      <div class="scope">${face}</div>
-      ${
-        spec.integrated
-          ? null
-          : html`<div class="status">${status} · ${sequence.tempo} BPM
+      <div class="generator-strip">
+        <span>MIDI CH ${String(channel).padStart(2, '0')}</span>
+        <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
+          @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
+          ${active ? 'On' : 'Enable'}</button>
+      </div>
+      <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
+      <div class="status">${
+        !active
+          ? 'Preview · ' + label
+          : !sequence.enabled(track) || !sequence.track(track).velocityScale
+            ? 'Muted'
+            : transport.playing
+              ? 'Playing'
+              : 'Ready'
+      } · ${sequence.tempo} BPM
         <span>${notes.length} notes / ${sequence.length} steps</span>
       </div>
-      ${roll(notes, sequence.length, playing ? tick : -1)}
+      ${roll(notes, sequence.length, active && transport.playing ? tick : -1)}
       <div class="parameters">${parameters(spec.dials, patch, change)}</div>
       ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
-      ${actions}`
-      }
+      <div class="switches">
+        <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
+        <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>
+      </div>
     </article>`
   }
 }

@@ -3,7 +3,8 @@ import { html, svg } from 'lit'
 import { Directive, directive, type ChildPart } from 'lit/directive.js'
 import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
 import {
-  centers, destinations, divisions, influence, levels, motion, period, resizeWindow, retime, shapes, stereo,
+  carry, centers, destinations, divisions, influence, levels, motion, period, resizeWindow, retime, shapes,
+  shifted, stereo,
 } from '@waterfallsim/studio/scene/constellation/shoal'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 
@@ -163,7 +164,7 @@ function selector(label: string, values: string[], index: number, change: (value
   return html`<select aria-label=${label} title=${label}
     style=${board + 'width:100%;padding:3px 5px;background:#0d252f;color:#ccfff2;border-color:#547377;'}
     @change=${(e: Event) => change((e.currentTarget as HTMLSelectElement).selectedIndex)}>
-    ${values.map((name, i) => html`<option ?selected=${i === index}>${name}</option>`)}
+    ${values.map((name, i) => html`<option .selected=${i === index}>${name}</option>`)}
   </select>`
 }
 
@@ -242,10 +243,10 @@ function modulation(state: Face, seconds: number, lane: number) {
   </div>`
 }
 
-function controls(state: Face, seconds: number) {
+function controls(state: Face, seconds: number, shown: Patch) {
   const { patch: p, change, tick } = state
   const page = p.page!
-  const { signals } = motion(p, tick, seconds)
+  const { signals } = motion(shown, tick, seconds)
   return html`<div style=${grid + 'grid-template-columns:repeat(3,minmax(0,1fr));margin:9px 0 10px'}>
     ${[
       [p.freeze ? 'Thaw' : 'Freeze', 'freeze', p.freeze ? 'M4 3L14 9L4 15Z' : 'M5 3v12M12 3v12'],
@@ -278,20 +279,22 @@ function controls(state: Face, seconds: number) {
   </section>`
 }
 
-export function panel(state: Face, seconds: number) {
+export function panel(state: Face, seconds: number, shown = state.patch) {
   return html`<div style="padding:7px;background:linear-gradient(145deg,#789a93,#345a60 28%,#2c5255 72%,#173940);border-radius:13px;box-shadow:inset 0 2px #d1ebd7a8,inset 0 -3px #0c2a30">
-    ${scope(state, seconds)}${controls(state, seconds)}
+    ${scope({ ...state, patch: shown }, seconds)}${controls(state, seconds, shown)}
   </div>`
 }
 
 // Face carries straight ticks. Read the host's public tempo for a free-Hz preview without storing it.
 const sonar = directive(class extends Directive {
+  private readonly follow = carry()
   override render(state: Face) {
     return panel(state, 0.125)
   }
   override update(part: ChildPart, [state]: [Face]) {
     const host = part.options?.host as { settings?: { audioTempo?: number } } | undefined
-    return panel(state, 15 / (host?.settings?.audioTempo ?? 120))
+    const seconds = 15 / (host?.settings?.audioTempo ?? 120)
+    return panel(state, seconds, shifted(state.patch, this.follow(state.patch, state.tick, seconds)))
   }
 })
 

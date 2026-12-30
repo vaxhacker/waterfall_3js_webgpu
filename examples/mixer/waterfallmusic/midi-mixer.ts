@@ -42,7 +42,9 @@ export class MidiChannelMixer extends SequencePanel {
   declare output?: MidiOutput
   declare transport?: MusicTransport
   declare input?: MidiInputs
-  private selected = 1
+  private get selected() {
+    return this.sequence.selectedChannel
+  }
   private routing = false
   private field: MidiDial = 'volume'
   private readonly rotary = new RotaryDrag()
@@ -124,7 +126,7 @@ export class MidiChannelMixer extends SequencePanel {
       this.renderRoot
         ?.querySelectorAll('.strip')
         [n - 1]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    this.selected = n
+    this.sequence.selectChannel(n)
     this.field = field
     this.requestUpdate()
   }
@@ -257,38 +259,28 @@ export class MidiChannelMixer extends SequencePanel {
       ${project ? html`<div class="receivers"><span>Listening</span>${listeners(project, n).join(' · ') || 'No instrument'}<span>Audio To</span>${audioLabel(project, n)}</div>` : nothing}
     </section>`
   }
-  /** Read the same track assignments and channel chains used by the wire.
-   * Include empty channels so an unassigned destination is still reachable. */
   private network(project: MusicTransport['project']) {
     const song = project.sequence
     const armed = this.output?.describe().armed ?? []
     const sources = channelNumbers.map(track => {
       const { active, layer } = song.generator(track)
-      const title = active ? generators[active]!.title + (layer ? ' + Steps' : '') : 'Steps'
-      const label = 'T' + digits(track) + ' · ' + title
+      const px = song.occupied(track, song.playingSlot(track)) ? 'PX-24XXL' : ''
+      const label = active ? [generators[active]!.title, layer && px].filter(Boolean).join(' + ') : px
       return { track, label, channel: song.track(track).channel }
     })
     return html`<section class="network" aria-label="MIDI routing network">
       ${channelNumbers.map(n => {
-        const tracks = sources.filter(source => source.channel === n)
+        const inputs = sources.filter(source => source.channel === n && source.label)
         const chain = song.chain(n)
         const devices = chain.order
           .filter(id => !chain.bypassed.includes(id))
           .map(id => (isBasic(id) ? midiDevices[id].name : deviceBank.get(id)!.title))
         const targets = listeners(project, n)
         return html`<section class="path" aria-label=${name(n) + ' routing'}>
-          <b>CH ${digits(n)}${armed.includes(n) ? html`<small>MIDI OUT</small>` : nothing}</b>
+          <button aria-label=${'Select ' + name(n)} aria-pressed=${this.selected === n}
+            @click=${() => this.select(n)}>CH ${digits(n)}${armed.includes(n) ? html`<small>MIDI OUT</small>` : nothing}</button>
           <div class="sources">
-            ${tracks.map(({ track, label }) => html`<span>${label}${song.enabled(track) ? '' : ' · Muted'}</span>`)}
-            <select aria-label=${'Send track to ' + name(n)} @change=${(e: Event) => {
-              const select = e.currentTarget as HTMLSelectElement
-              const track = Number(select.value)
-              select.value = ''
-              if (track) song.setTrack(track, { channel: n })
-            }}>
-              <option value="" selected disabled>${tracks.length ? 'Add track…' : 'No tracks · Add…'}</option>
-              ${sources.filter(s => s.channel !== n).map(s => html`<option value=${s.track}>${s.label} · move from CH ${digits(s.channel)}</option>`)}
-            </select>
+            ${inputs.map(({ track, label }) => html`<span>${label}${song.enabled(track) ? '' : ' · Muted'}</span>`)}
           </div>
           <div class="connections">
             <span>Chain</span>${devices.join(' · ') || 'Direct'}

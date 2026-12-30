@@ -87,6 +87,7 @@ export async function toolbarChecks(page) {
     await desktop.open('steps')
   })
   await panel.waitFor()
+  assert.equal(await panel.locator('.ruler strong').textContent(),'Lanes off')
   await rebindChecks(page)
   await closeMixer()
   await toolbar.waitFor({state:'detached'})
@@ -122,7 +123,7 @@ export async function toolbarChecks(page) {
   assert.equal(await value('Concert A').inputValue(),'442')
   assert.equal(await value('Root Hz').inputValue(),'165')
   assert.equal(await value('BPM').inputValue(),'120')
-  await panel.locator('.ruler strong').filter({hasText:'Paused'}).waitFor({state:'attached'})
+  await panel.locator('.ruler strong').filter({hasText:'Lanes idle'}).waitFor({state:'attached'})
   const version = await page.evaluate(() => window.waterfallMusic.sequence.version)
   await button(toolbar,'Play mix').click()
   await page.waitForFunction(() => window.waterfallMusic.transport.playing)
@@ -131,7 +132,7 @@ export async function toolbarChecks(page) {
   assert.equal(await transport.count(),0)
   await page.keyboard.press('s')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.playing),true)
-  await panel.locator('.ruler strong').filter({hasText:'Running'}).waitFor({state:'attached'})
+  await panel.locator('.ruler strong').filter({hasText:'Lanes on'}).waitFor({state:'attached'})
   assert.equal(await panel.evaluate(view => view.running),true)
   await meter.locator('[data-head]').waitFor({state:'attached'})
   assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.version),version)
@@ -195,5 +196,5 @@ export async function toolbarChecks(page) {
     }
   }
   await page.reload()
-  console.log('Passed PX-24M clock rebinding, shared transport, tuning, input release and phone toolbar checks')
+  console.log('Passed PX-24XXL clock rebinding, shared transport, tuning, input release and phone toolbar checks')
 }

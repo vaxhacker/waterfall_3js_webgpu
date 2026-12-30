@@ -37,6 +37,8 @@ export class DuetDesktop extends LitElement {
     :is(#desktop-eq, #desktop-history):not([floating]) { left: max(8px, 97% - var(--window-width)); }
     #desktop-history:not([floating]) { top: 160px; }
     :is(#desktop-bindings,#desktop-midi,#desktop-steps,#desktop-wf33):not([floating]) { left: max(8px, (100% - var(--window-width)) / 2); }
+    /* Keep the mixer mounted and the song running while Millrace is in front. */
+    :host([data-music]) nav:has(~ #desktop-generate-millrace[front]:not([folded])) ~ #desktop-midi {display:none}
     :host([data-music]) nav button:not(.trigger) {padding:0 8px;font-size:13px}
     @media (max-width: 1190px) {
       :host([data-music]) nav button:not(.trigger) span { display: none; }
