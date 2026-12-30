@@ -227,3 +227,52 @@ for (const button of [0, 1]) {
 	assert(Math.abs(reopened.at(-1).length - reopened.at(-2).length * 3) < 1e-12);
 }
 console.log("Cleave passed clipped playhead and hidden pattern recall checks.");
+
+// A heavy subdivision may shed cuts, never whole keys or the end of a phrase.
+const rain = d.presets.find(p => p.name === "Thread rain").patch;
+const triads = Array.from({length:16},(_,t)=>[48,52,55].map(note=>hit(note,t,1))).flat()
+const distributed = run(rain,triads,16)
+assert.equal(distributed.length,512)
+assert(distributed.at(-1).at >= 15, "Last attack was at step " + distributed.at(-1).at)
+assert.deepEqual(distributed,run(rain,triads,16,300))
+const allowed = run(rain,[hit(60,0,1)],1)
+for(let step=0;step<16;step++){
+  const groups = [48,52,55].map(note => distributed.filter(h=>h.at>=step && h.at<step+1 && h.note===note))
+  const total = groups.flat().length
+  assert.equal(total,32)
+  const together = groups[0].filter(h => groups.every(g=>g.some(n=>n.at===h.at)))
+  assert(together.length>=10)
+  for(const group of groups){
+    assert(group.length===10 || group.length===11)
+    assert.equal(group[0].at,step)
+    assert(group.at(-1).at>step+0.9)
+    for(const h of group){
+      assert.equal(h.timbre,54)
+      assert(allowed.some(n=>Math.abs(h.at-step-n.at)<1e-8 && Math.abs(h.length-n.length)<1e-8))
+    }
+  }
+}
+const sparse = run({parts:64,gaps:0},Array.from({length:512},(_,i)=>hit(i%128,i/32,1/32)),16)
+assert.equal(sparse.length,512)
+assert(sparse.every((h,i)=>h.at===i/32))
+console.log("Cleave dense phrase spans",distributed.at(-1).at,"steps across",distributed.length,"attacks.")
+
+const crowded = Array.from({length:22},(_,i)=>
+  Array.from({length:(i*7)%11+1},(_,k)=>({...hit(33+k,i,1),lane:k,pressure:77}))
+).flat()
+const budgeted=run(varied,crowded,22)
+assert.equal(budgeted.length,512)
+const shares = crowded.map(h=>{
+  const group = budgeted.filter(n=>n.lane===h.lane && n.at>=h.at && n.at<h.at+1)
+  assert.equal(group[0].at,h.at)
+  assert.equal(group.at(-1).at+group.at(-1).length,h.at+1)
+  assert(group.every(n=>n.pressure===77 && n.note===h.note))
+  return group.length
+})
+assert(Math.max(...shares)-Math.min(...shares)<=1)
+const crowdedPanel=panel(varied,crowded)
+assert(crowdedPanel.nodes[0].values.some(v=>typeof v==='string' && v.includes("512 limit")))
+const full=run({parts:64,gaps:0},crowded.slice(0,8),22)
+assert.equal(full.length,512)
+assert(full.every(h=>h.length===1/64))
+console.log("Cleave retained all",shares.length,"input keys with",Math.min(...shares),"or",Math.max(...shares),"hits each.")
