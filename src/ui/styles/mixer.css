@@ -167,7 +167,8 @@ button:enabled:hover { border-color: var(--aqua); }
 @container (width >= 786px) {
   .console { --count: 7; }
   .channels {
-    grid-template-columns: minmax(0, 1fr) repeat(3, var(--strip));
+    /* The generators take the remaining width. Each actual return gets one implicit strip column. */
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
   }
   .generators:has(.empty) { grid-template-columns: minmax(0,1fr); align-self: stretch; align-items: stretch; }
