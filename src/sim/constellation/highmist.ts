@@ -269,8 +269,14 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let send: ((plan: Room) => void) | undefined
 
   function measure() {
-    if (current?.dry) (original ??= peakReader(ctx, input)).spectrum(dryBins)
-    if (current?.wet) (treated ??= peakReader(ctx, wet)).spectrum(wetBins)
+    if (current?.dry) {
+      original ??= peakReader(ctx, input)
+      original.spectrum(dryBins)
+    }
+    if (current?.wet) {
+      treated ??= peakReader(ctx, wet)
+      treated.spectrum(wetBins)
+    }
     return { dry: dryBins, wet: wetBins, rate: ctx.sampleRate }
   }
   function inspect(request: Event) {
