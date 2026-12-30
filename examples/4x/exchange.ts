@@ -1,4 +1,6 @@
 import { validBlend } from '@4xsimulator/sdk/diet'
+import { checkDecrees } from '@4xsimulator/sdk/decrees'
+import { plans, cost } from '@4xsimulator/sdk/colonies'
 import { readCodex } from '@4xsimulator/sdk/culture'
 import { hereditary, laws, doctrines } from '@4xsimulator/sdk/lineage'
 import { cards, decks, validTree } from '@4xsimulator/sdk/privileges'
@@ -238,7 +240,7 @@ export function readGalaxy(json: string): Galaxy {
   record(
     g,
     'version seed columns rows systems links factions treaties fleets nextFleet turn log player observer',
-    ['archive', 'awards'],
+    ['archive', 'awards', 'wars', 'decade'],
   )
   if (g.awards !== undefined) {
     list(g.awards, 0, 64, 'achievements')
@@ -257,7 +259,59 @@ export function readGalaxy(json: string): Galaxy {
     'event text',
   )
   list(g.factions, 1, 12, 'factions')
+  const n = g.columns * g.rows
   const count = g.factions.length
+  if (g.decade !== undefined) {
+    const d = g.decade
+    record(d, 'start realm rival answers chronicle')
+    check(integer(d.start, 0, g.turn), 'decade start')
+    check(
+      integer(d.realm, 0, count - 1) && integer(d.rival, 0, count - 1) && d.realm !== d.rival,
+      'decade realms',
+    )
+    list(d.answers, 0, 10, 'decade answers')
+    check(d.answers.every(answer => integer(answer, 0, 2)), 'petition choice')
+    list(d.chronicle, 0, 160, 'decade chronicle')
+    check(
+      d.chronicle.every(line => typeof line === 'string' && line.length >= 1 && line.length <= 500),
+      'decade entry',
+    )
+  }
+  if (g.wars !== undefined) {
+    list(g.wars, 0, 130, 'wars')
+    const active = new Set<string>()
+    for (const w of g.wars) {
+      record(w, 'attacker defender system planet cause start end settlement truce initial')
+      const key = [w.attacker, w.defender].sort().join('/')
+      check(
+        integer(w.attacker, 0, count - 1) &&
+          integer(w.defender, 0, count - 1) &&
+          w.attacker !== w.defender &&
+          integer(w.cause, 0, 5) &&
+          integer(w.initial, -40, 40),
+        'war parties',
+      )
+      check(
+        (w.system === -1 && w.planet === -1) ||
+          (integer(w.system, 0, n - 1) &&
+            integer(w.planet, 0, 7) &&
+            !!g.systems[w.system]?.planets[w.planet]),
+        'war goal',
+      )
+      check(
+        integer(w.start, 0, g.turn) &&
+          integer(w.truce, 0, Number.MAX_SAFE_INTEGER) &&
+          (w.end === -1
+            ? w.settlement === -1 &&
+              w.truce === 0 &&
+              g.treaties[w.attacker]?.[w.defender] === 'War' &&
+              !active.has(key)
+            : integer(w.end, w.start, g.turn) && integer(w.settlement, 0, 3) && w.truce >= w.end),
+        'war dates',
+      )
+      if (w.end === -1) active.add(key)
+    }
+  }
   const legacy = g.factions.map(f => !f?.finance?.society?.institutions)
   check(integer(g.player, 0, count - 1), 'selected empire')
   check(typeof g.observer === 'boolean', 'observer mode')
@@ -280,6 +334,16 @@ export function readGalaxy(json: string): Galaxy {
         'lastFeast',
         'vault',
         'caravan',
+        'capital',
+        'luxuries',
+        'council',
+        'visits',
+        'contacts',
+        'laurels',
+        'games',
+        'liege',
+        'autonomy',
+        'decrees',
       ],
     )
     if (f.charters !== undefined) check(validTree(f.charters), 'realm civics')
@@ -291,6 +355,68 @@ export function readGalaxy(json: string): Galaxy {
         integer(f.engine.deck, 0, decks.length - 1) &&
           f.engine.cards.every(k => integer(k, 0, cards.length - 1)),
         'analytical engine',
+      )
+    }
+    if (f.autonomy !== undefined) check(integer(f.autonomy, 0, 63), 'autonomy permissions')
+    checkDecrees(g, i)
+    if (f.liege !== undefined) {
+      const seen = new Set([i])
+      let current: number | undefined = f.liege
+      while (current !== undefined) {
+        check(
+          integer(current, 0, count - 1) && !seen.has(current) && !g.factions[current]!.extinct && !f.extinct,
+          'fealty cycle or inactive realm',
+        )
+        seen.add(current)
+        current = g.factions[current]!.liege
+      }
+    }
+    if (f.capital !== undefined) {
+      list(f.capital, 2, 2, 'capital')
+      check(integer(f.capital[0], 0, n - 1) && integer(f.capital[1], 0, 7), 'capital address')
+    }
+    if (f.luxuries !== undefined) {
+      list(f.luxuries, 8, 8, 'luxuries')
+      check(
+        f.luxuries.every(v => integer(v, 0, 1e9)),
+        'luxury stock',
+      )
+    }
+    if (f.laurels !== undefined) check(integer(f.laurels, 0, 1e9), 'tournament wins')
+    // Before the two office lists were separated, saves with capitals stored
+    // their officer council in ministers. Court-only saves had no capitals.
+    if (f.council === undefined && f.capital !== undefined) {
+      if (f.ministers !== undefined) list(f.ministers, 4, 4, 'legacy council')
+      f.council = f.ministers ?? 'auto'
+      delete f.ministers
+    }
+    if (f.council !== undefined && f.council !== 'auto') {
+      list(f.council, 4, 4, 'council')
+      const ids = f.council.filter(v => v !== -1)
+      check(ids.every(v => integer(v, 0, 1e6)) && new Set(ids).size === ids.length, 'council appointments')
+    }
+    if (f.contacts !== undefined) {
+      list(f.contacts, 0, 100000, 'contacts')
+      check(
+        f.contacts.every(v => integer(v, 0, 100000)),
+        'contact',
+      )
+    }
+    if (f.visits !== undefined) {
+      const v = f.visits
+      record(v, 'traveler system planet at purpose returning legs guard', ['contest'])
+      if (v.contest !== undefined) check(integer(v.contest, 0, 2), 'tournament discipline')
+      list(v.legs, 0, n, 'itinerary')
+      check(
+        integer(v.traveler, 0, 1e6) &&
+          integer(v.system, 0, n - 1) &&
+          integer(v.planet, 0, 7) &&
+          integer(v.at, 0, n - 1) &&
+          integer(v.purpose, 0, 2) &&
+          integer(v.guard, 0, 8) &&
+          typeof v.returning === 'boolean' &&
+          v.legs.every(k => integer(k, 0, n - 1)),
+        'court journey',
       )
     }
     if (f.codex !== undefined) readCodex(g, i, f.codex)
@@ -319,12 +445,18 @@ export function readGalaxy(json: string): Galaxy {
     )
   }
 
-  const n = g.columns * g.rows
   list(g.systems, n, n, 'systems')
   const centers = new Set<string>()
   for (const s of g.systems) {
-    record(s, 'name x y z star planets surveyed', ['works', 'deposits', 'claim'])
+    record(s, 'name x y z star planets surveyed', ['works', 'deposits', 'claim', 'explored'])
     if (s.claim !== undefined) check(integer(s.claim, -1, count - 1), 'territory')
+    if (s.explored !== undefined) {
+      list(s.explored, 0, count, 'explored')
+      check(
+        s.explored.every(v => integer(v, 0, count - 1)) && new Set(s.explored).size === s.explored.length,
+        'survey reports',
+      )
+    }
     if (s.deposits !== undefined) {
       list(s.deposits, 5, 5, 'system resources')
       check(
@@ -380,7 +512,15 @@ export function readGalaxy(json: string): Galaxy {
           'class membership',
         )
       }
-      record(p, fields, ['works', 'faith', 'levied', 'siege'])
+      record(p, fields, ['works', 'faith', 'levied', 'siege', 'subtype', 'construction', 'cleared'])
+      if (p.subtype !== undefined) check(integer(p.subtype, 0, 1), 'terrain type')
+      if (p.cleared !== undefined) {
+        list(p.cleared, 0, 6, 'cleared')
+        check(
+          p.cleared.every(k => integer(k, 1, 6)) && new Set(p.cleared).size === p.cleared.length,
+          'cleared terrain',
+        )
+      }
       if (p.siege !== undefined) {
         record(p.siege, 'attacker progress stance round')
         const { attacker, progress, stance, round } = p.siege
@@ -397,6 +537,22 @@ export function readGalaxy(json: string): Galaxy {
       if (p.faith !== undefined)
         check(integer(p.faith, 0, (g.archive?.faiths.length ?? 0) - 1), 'planetary faith')
       checkWorks(p.works, false, g)
+      if (p.construction !== undefined) {
+        list(p.construction, 0, 11, 'building queue')
+        const kinds = new Set(p.works?.map(v => v.kind) ?? [])
+        for (const item of p.construction) {
+          record(item, 'kind remaining')
+          check(
+            p.owner >= 0 &&
+              plans.some(k => k === item.kind) &&
+              !kinds.has(item.kind) &&
+              integer(item.remaining, 1, cost(item.kind).months) &&
+              !p.cleared?.includes(Number(item.kind.slice(6))),
+            'building queue',
+          )
+          kinds.add(item.kind)
+        }
+      }
       name(p.name)
       list(p.troops, count, count, 'garrisons')
       check(
@@ -435,8 +591,19 @@ export function readGalaxy(json: string): Galaxy {
   check(integer(g.nextFleet, 1, Number.MAX_SAFE_INTEGER - 1), 'next fleet ID')
   const ids = new Set<number>()
   for (const f of g.fleets) {
-    record(f, 'id name owner at path power', ['science', 'explore', 'site', 'marines', 'banner', 'passage'])
+    record(f, 'id name owner at path power', [
+      'science',
+      'explore',
+      'site',
+      'marines',
+      'banner',
+      'passage',
+      'pods',
+      'mining',
+    ])
     if (f.passage !== undefined) check(integer(f.passage, 0, 11), 'passage')
+    if (f.mining !== undefined) check(f.mining === true && !f.science && !f.pods && !f.marines, 'mining ship')
+    if (f.pods !== undefined) check(integer(f.pods, 0, 99) && !f.science, 'colony pods')
     check(
       (f.science === undefined || f.science === true) &&
         (f.explore === undefined || (!!f.science && typeof f.explore === 'boolean')),
@@ -470,6 +637,42 @@ export function readGalaxy(json: string): Galaxy {
       )
       assigned.add(l.command)
     }
+  for (const [i, f] of g.factions.entries()) {
+    const v = f.visits
+    if (v)
+      check(
+        !!g.systems[v.system]?.planets[v.planet] && g.archive?.people[v.traveler]?.realm === i,
+        'journey endpoint',
+      )
+    if (f.games !== undefined) {
+      list(f.games, 0, 12, 'tournament history')
+      for (const game of f.games) {
+        record(game, 'turn venue contest standings')
+        name(game.venue)
+        check(integer(game.turn, 0, g.turn) && integer(game.contest, 0, 2), 'tournament date or discipline')
+        list(game.standings, 1, 8, 'standings')
+        for (const row of game.standings) {
+          record(row, 'person points')
+          check(
+            integer(row.person, 0, 100000) && !!g.archive?.people[row.person] && integer(row.points, 0, 1000),
+            'contestant',
+          )
+        }
+      }
+    }
+    if (f.contacts)
+      check(
+        f.contacts.every(id => !!g.archive?.people[id]),
+        'contact identity',
+      )
+    if (Array.isArray(f.council))
+      check(
+        f.council.every(
+          id => id === -1 || (g.archive?.people[id]?.realm === i && f.leaders.some(l => l.person === id)),
+        ),
+        'council identity',
+      )
+  }
   if (g.archive !== undefined) {
     checkArchive(g)
     for (const t of g.archive.titles) {
@@ -781,13 +984,24 @@ function checkArchive(g: Galaxy) {
   }
   list(a.titles, 0, 10000, 'titles')
   for (const t of a.titles) {
-    record(t, 'name realm holder law seat world reigns')
+    record(t, 'name realm holder law seat world reigns', ['oath'])
+    if (t.oath !== undefined) {
+      record(t.oath, 'tax levy loyalty coffers')
+      check(
+        t.seat >= 0 &&
+          [t.oath.tax, t.oath.levy, t.oath.loyalty].every(n => integer(n, 0, 100)) &&
+          integer(t.oath.coffers, 0, 1e9),
+        'feudal contract',
+      )
+    }
     name(t.name)
     check(
       realm(t.realm) &&
         laws.includes(t.law) &&
         (t.holder === -1 || (valid(t.holder) && a.people[t.holder]!.died === null)) &&
-        (t.seat === -1 ? t.world === -1 : !!g.systems[t.seat]?.planets[t.world]),
+        (t.seat === -1
+          ? t.world === -1
+          : !!g.systems[t.seat] && (t.world === -1 || !!g.systems[t.seat]?.planets[t.world])),
       'title',
     )
     list(t.reigns, 1, 100000, 'reigns')

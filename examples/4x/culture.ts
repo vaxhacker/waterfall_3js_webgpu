@@ -15,9 +15,15 @@ export const paths = [
     ['Star forge', '+3 ore per colony'],
     ['Shadow gate', '+20 intrigue'],
     ['Worldsong', '+4 science per colony'],
+    ['Stoneweave', '+1 construction progress per month'],
+    ['Dowsing', '+1 luxury per miner'],
+    ['Fair winds', '−6 points of storm risk'],
+    ['Astral ink', '+2 lore per month'],
+    ['Duelling runes', '+3 points per contest round'],
+    ['Star mantle', '+20% armour'],
   ],
   [
-    ['Council rites', '+1 credit per colony'],
+    ['Council rites', '+1 mana per colony'],
     ['Knight orders', '+10% firepower'],
     ['Guild charter', '+2 mana per colony'],
     ['Pilgrim road', '+1 lore per month'],
@@ -27,6 +33,12 @@ export const paths = [
     ['Royal levy', '+4 soldiers per muster'],
     ['Veiled court', '+15 intrigue'],
     ['Grand concord', '+4 mana per colony'],
+    ['Masons', '+1 construction progress per month'],
+    ['Caravans', '+3 mana per luxury sale'],
+    ['Wayhouses', '−6 points of storm risk'],
+    ['Minstrels', '+2 renown per month'],
+    ['Lists', '+3 points per contest round'],
+    ['Crown ports', '+2 ore per colony'],
   ],
 ] as const
 export interface Codex {
@@ -78,7 +90,8 @@ export const topics = ['magic', 'traditions'] as const
 export const projects = ['study', 'custom'] as const
 export const funds = ['lore', 'renown'] as const
 export function requires(n: number, web: boolean): number[] {
-  const tree = [[], [0], [0], [0], [1], [2], [3], [4], [6], [7]]
+  const tree = [[], [0], [0], [0], [1], [2], [3], [4], [6], [7], [4], [5], [6], [7], [8], [9]]
+  if (web && n >= 10) return [[4], [5], [6], [7, 4], [8, 6], [9, 5]][n - 10] ?? []
   if (web && n >= 7) return n === 9 ? [7, 8] : n === 7 ? [4, 5] : [5, 6]
   return tree[n] ?? []
 }
@@ -146,9 +159,16 @@ export function cultureTurn(g: Galaxy) {
     const c = change(f)
     c.lore = Math.min(
       1e9,
-      c.lore + 2 + tradition(f, 3) + Number(f.leaders.some(l => l.role === 'Scientist' && l.active)),
+      c.lore +
+        2 +
+        2 * spell(f, 13) +
+        tradition(f, 3) +
+        Number(f.leaders.some(l => l.role === 'Scientist' && l.active)),
     )
-    c.renown = Math.min(1e9, c.renown + 1 + g.treaties[i]!.filter(t => t === 'Trade').length)
+    c.renown = Math.min(
+      1e9,
+      c.renown + 1 + 2 * tradition(f, 13) + g.treaties[i]!.filter(t => t === 'Trade').length,
+    )
     for (const branch of [0, 1] as const) {
       const n = c[projects[branch]],
         key = funds[branch]
@@ -213,9 +233,9 @@ export function readCodex(g: Galaxy, i: number, c: Codex) {
     typeof c.free !== 'boolean' ||
     typeof c.web !== 'boolean' ||
     ![c.renown, c.lore, c.secrets].every(n => range(n, 1e9 + 1)) ||
-    ![c.study, c.custom].every(n => range(n, 10, -1)) ||
+    ![c.study, c.custom].every(n => range(n, paths[0].length, -1)) ||
     ![c.magic, c.traditions].every(
-      a => Array.isArray(a) && new Set(a).size === a.length && a.every(n => range(n, 10)),
+      a => Array.isArray(a) && new Set(a).size === a.length && a.every(n => range(n, paths[0].length)),
     )
   )
     throw Error('Invalid magic or traditions.')

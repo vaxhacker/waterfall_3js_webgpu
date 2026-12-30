@@ -369,7 +369,8 @@ export interface Colony {
 function district(p: Planet, system: number, planet: number, f: Faction, comfort: number): Colony {
   return { p, system, planet, comfort, work: workforce(p, f), migration: 0, change: 0 }
 }
-export const housingSpace = (p: Planet, f: Faction) => 30 + p.size * 30 + p.level * 20 + f.tech.Habitats * 25
+export const housingSpace = (p: Planet, f: Faction) =>
+  30 + p.size * 30 + p.level * 20 + f.tech.Habitats * 25 + (p.cleared?.length ?? 0) * 10
 
 /** Plan all withdrawals against the same opening stocks. Colonies share freight
  * inside an empire. Household power has priority over industrial smelting. */

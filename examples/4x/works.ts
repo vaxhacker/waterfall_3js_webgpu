@@ -115,6 +115,12 @@ export function improve(
   const f = g.factions[builder]
   if (!site || !facilities.some(v => v.system === (planet === undefined) && v.kind === kind))
     throw Error('Choose a valid site and facility.')
+  if (
+    planet !== undefined &&
+    !remove &&
+    (s!.planets[planet]!.owner < 0 || s!.planets[planet]!.owner !== builder)
+  )
+    throw Error('Colonize this planet before building here.')
   const existing = site.works?.find(w => w.kind === kind)
   if (remove) {
     if (!existing) throw Error('No such installation here.')

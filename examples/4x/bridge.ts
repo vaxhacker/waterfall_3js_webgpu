@@ -342,7 +342,6 @@ export class Bridge {
         d.refresh()
       } else if (k === '+' || k === '=') this.magnify(1.2)
       else if (k === '-') this.magnify(1 / 1.2)
-      else if (k === ' ') d.speed = d.speed ? 0 : 1
       else if (k === 'escape') selectShip(-1)
       else if (k === 'enter') pick(d.system, true)
       else return

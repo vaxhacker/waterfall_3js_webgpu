@@ -47,6 +47,9 @@ export interface Work {
 }
 export interface Planet {
   luxury?: number
+  construction?: { kind: string; remaining: number }[]
+  cleared?: number[]
+  subtype?: number
   levied?: number
   siege?: { attacker: number; progress: number; stance: number; round: number }
   faith?: number
@@ -69,6 +72,7 @@ export interface Planet {
 }
 export interface System {
   claim?: number
+  explored?: number[]
   deposits?: number[]
   works?: Work[]
   name: string
@@ -102,6 +106,27 @@ export interface Faction {
   engine?: Machine
   airship?: Airship
   crossing?: number
+  autonomy?: number
+  decrees?: { turn: number; kind: number; amount: number }[]
+  capital?: [number, number]
+  // Officers can follow active commands automatically, independently of court appointments.
+  council?: 'auto' | number[]
+  luxuries?: number[]
+  visits?: {
+    traveler: number
+    system: number
+    planet: number
+    at: number
+    purpose: number
+    returning: boolean
+    legs: number[]
+    guard: number
+    contest?: number
+  }
+  contacts?: number[]
+  liege?: number
+  laurels?: number
+  games?: { turn: number; venue: string; contest: number; standings: { person: number; points: number }[] }[]
   codex?: Codex
   finance?: Finance
   extinct: boolean
@@ -122,6 +147,8 @@ export interface Faction {
 }
 export interface Fleet {
   passage?: number
+  pods?: number
+  mining?: boolean
   site?: number
   marines?: number
   banner?: string
@@ -134,7 +161,28 @@ export interface Fleet {
   path: number[] // remaining hops, excludes current system
   power: number // 1..9999
 }
+export interface War {
+  attacker: number
+  defender: number
+  system: number
+  planet: number
+  cause: number
+  start: number
+  end: number
+  settlement: number
+  truce: number
+  initial: number
+}
+export interface Decade {
+  start: number
+  realm: number
+  rival: number
+  answers: number[]
+  chronicle: string[]
+}
 export interface Galaxy {
+  decade?: Decade
+  wars?: War[]
   awards?: number[]
   archive?: Archive
   version: 1
@@ -173,8 +221,27 @@ export interface Desk {
   select(system: number, planet?: number): void // no window effect
   inspect(planet: number): void // opens planet orbital app for current system
 }
+// A busy month can exceed the save's 100 entries. Keep the full stream
+// outside the save until its enclosing action successfully commits. A cloned
+// forecast has a different identity and cannot leak events to its parent.
+const sinks = new WeakMap<Galaxy, (line: string) => void>()
+export function collectNotes<T>(g: Galaxy, events: string[], run: () => T): T {
+  const parent = sinks.get(g)
+  sinks.set(g, line => {
+    events.push(line)
+    parent?.(line)
+  })
+  try {
+    return run()
+  } finally {
+    if (parent) sinks.set(g, parent)
+    else sinks.delete(g)
+  }
+}
 export function note(g: Galaxy, text: string) {
-  g.log.unshift('T' + g.turn + ' · ' + text)
+  const line = 'T' + g.turn + ' · ' + text
+  sinks.get(g)?.(line)
+  g.log.unshift(line)
   g.log.length = Math.min(g.log.length, 100)
 }
 export function owner(s: System) {

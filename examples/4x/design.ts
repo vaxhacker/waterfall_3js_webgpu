@@ -1,3 +1,7 @@
+import { replaceGalaxy } from '@4xsimulator/sdk/actions'
+import { reconcileWars } from '@4xsimulator/sdk/fealty'
+import { shield } from '@4xsimulator/sdk/court-ui'
+import { geology, terrain } from '@4xsimulator/sdk/colonies'
 import { illustrated, token } from '@4xsimulator/sdk/board'
 import { rule } from '@4xsimulator/sdk/lineage'
 import { starTypes } from '@4xsimulator/sdk/model'
@@ -108,12 +112,27 @@ function worlds(d: Desk) {
           const planets = g.systems[i]!.planets
           if (planets.length === 1) throw Error('Keep one planet in every system.')
           planets.splice(j, 1)
+          for (const w of g.wars ?? [])
+            if (w.system === i) {
+              if (w.planet === j) {
+                w.system = -1
+                w.planet = -1
+              } else if (w.planet > j) w.planet--
+            }
+          for (const f of g.factions) {
+            if (f.capital?.[0] === i) {
+              if (f.capital[1] === j) delete f.capital
+              else if (f.capital[1] > j) f.capital[1]--
+            }
+            if (f.visits?.system === i) {
+              if (f.visits.planet === j) delete f.visits
+              else if (f.visits.planet > j) f.visits.planet--
+            }
+          }
+          if (g.archive) g.archive.titles = g.archive.titles.filter(t => t.seat !== i || t.world !== j)
           for (const t of g.archive?.titles ?? [])
             if (t.seat === i) {
-              if (t.world === j) {
-                t.seat = -1
-                t.world = -1
-              } else if (t.world > j) t.world--
+              if (t.world > j) t.world--
             }
           for (const v of g.fleets)
             if (v.at === i && v.site !== undefined && v.site >= j) v.site = v.site === j ? 0 : v.site - 1
@@ -159,6 +178,12 @@ function worlds(d: Desk) {
         i => token({ climate: climates[i]! }, 0, 32),
         n => setWorld({ climate: climates[n]! }),
       )}
+      ${choice(
+        'Terrain type',
+        terrain[planet.climate].slice(0, 2),
+        terrain[planet.climate].findIndex(v => v === geology(planet).name),
+        subtype => setWorld({ subtype }),
+      )}
       ${numberField('Size', planet.size, 1, 10, 'Planet size from 1 to 10', size => setWorld({ size }), true)}
       ${numberField('Richness', planet.richness, 1, 5, 'Resource abundance from 1 to 5', richness => setWorld({ richness }), true)}
       ${numberField(
@@ -187,8 +212,11 @@ function worlds(d: Desk) {
               world = target.planets[j]!
             world.owner = n ? living[n - 1]!.index : -1
             world.population = n ? Math.max(1, world.population) : 0
-            if (!n) world.level = 0
-            else if (!target.surveyed.includes(world.owner)) target.surveyed.push(world.owner)
+            if (!n) {
+              world.level = 0
+              delete world.construction
+              delete world.works
+            } else if (!target.surveyed.includes(world.owner)) target.surveyed.push(world.owner)
           }),
       )}
       ${numberField('Infrastructure level', planet.level, 0, 10, 'Set development directly on any planet', level => setWorld({ level }), true)}
@@ -243,6 +271,7 @@ export function dissolveEmpire(g: Galaxy, id: number) {
       if (p.siege?.attacker === id || p.owner === id) delete p.siege
       p.troops[id] = 0
       if (p.owner !== id) continue
+      delete p.construction
       p.owner = -1
       p.population = 0
       p.level = 0
@@ -250,6 +279,9 @@ export function dissolveEmpire(g: Galaxy, id: number) {
   }
   for (const row of g.treaties) row[id] = 'Peace'
   g.treaties[id]!.fill('Peace')
+  reconcileWars(g)
+  delete f.capital
+  delete f.visits
   g.fleets = g.fleets.filter(v => v.owner !== id)
   if (g.player === id) {
     g.observer = true
@@ -380,6 +412,18 @@ function factions(d: Desk): DesktopApp {
         if (d.edit(draft => dissolveEmpire(draft, i), f.name + ' dissolved')) select(i)
       }
       return html`<section class="instrument" data-panel="factions" style="--mark:#e3baff;--plate:#281e3c">
+      <div class="row">${g.factions.map((r, k) => html`<button aria-pressed=${i === k} title=${r.name} @click=${() => select(k)}>${shield(r, 24)}${r.name}</button>`)}</div>
+      <div class="row">${[
+        ['council', 'Council'],
+        ['travel', 'Court Travel'],
+        ['diplomacy', 'Diplomacy'],
+      ].map(
+        ([app, label]) =>
+          html`<button @click=${() => {
+            d.realm = i
+            d.open?.(app!)
+          }}>${label}</button>`,
+      )}</div>
         ${choice(
           'Edit empire',
           g.factions.map(
@@ -610,7 +654,7 @@ function galaxy(d: Desk): DesktopApp {
       const next = preview
       if (!next) return
       const speed = d.speed
-      if (d.edit(g => Object.assign(g, structuredClone(next)), 'New galaxy generated')) {
+      if (d.edit(g => replaceGalaxy(g, structuredClone(next)), 'New galaxy generated')) {
         d.speed = speed
         preview = undefined
         endpoint = -1

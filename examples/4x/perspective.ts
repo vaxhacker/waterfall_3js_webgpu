@@ -21,6 +21,7 @@ export function contact(g: Galaxy, at: number) {
     !!star &&
     (g.observer ||
       star.surveyed.includes(g.player) ||
+      star.explored?.includes(g.player) ||
       star.planets.some(p => p.owner === g.player) ||
       g.fleets.some(v => v.owner === g.player && v.at === at))
   )

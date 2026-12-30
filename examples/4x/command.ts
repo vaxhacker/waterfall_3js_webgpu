@@ -6,7 +6,7 @@ import { face } from '@4xsimulator/sdk/court'
 import { levy } from '@4xsimulator/sdk/muster'
 import { signed } from '@4xsimulator/sdk/finance-ui'
 import { colonize, planetAccount, settlementCost, settlementIssue } from '@4xsimulator/sdk/economy'
-import { commander, directOrder, route, speedLabel, strength, travelMonths } from '@4xsimulator/sdk/fleet'
+import { miningStatus, commander, directOrder, route, speedLabel, strength, travelMonths } from '@4xsimulator/sdk/fleet'
 import { neighbours, starTypes, type Fleet, type Galaxy } from '@4xsimulator/sdk/model'
 import { commands, contact, outliner, takeSeat } from '@4xsimulator/sdk/perspective'
 import type { FourXDesktop } from '@4xsimulator/sdk/studio'
@@ -214,12 +214,12 @@ export class CommandBar {
     const detail = commands(g, f.owner)
       ? f.path.length
         ? '→ ' + systemTitle(g, f.path.at(-1)!)
-        : where + (f.explore ? ' · Survey' : ' · Idle')
+        : where + ' · ' + (f.mining ? miningStatus(g,f) : f.explore ? 'Survey' : 'Idle')
       : realm.name
     return this.row(
       f.name,
       detail,
-      f.science ? 'Sci' : short(strength(g, f)),
+      f.mining ? 'Mine' : f.science ? 'Sci' : short(strength(g, f)),
       realm.color,
       html`<span class="flag">${icon(f.science ? 'atom' : 'onward', 19)}</span>`,
       this.d.ship === f.id,
@@ -443,7 +443,7 @@ export class CommandBar {
     return html`
       ${this.heading(
         f.name,
-        f.science ? 'Science ship' : 'Fleet',
+        f.mining ? 'Mining ship' : f.science ? 'Science ship' : 'Fleet',
         realm.name,
         html`<span style=${'color:' + realm.color}>${icon(f.science ? 'atom' : 'onward', 38)}</span>`,
         f.at,
@@ -451,13 +451,13 @@ export class CommandBar {
       <div class="sheet-body">
         <div class="section-title">Location</div>
         <button class="location" @click=${() => this.pick(f.at)}>${icon('star', 15)} ${systemTitle(g, f.at)} ${icon('right', 14)}</button>
-        <div class="counts"><span>Hull<b>${full(f.power)}</b></span><span>Power<b>${full(strength(g, f))}</b></span>
+        <div class="counts"><span>Hull<b>${full(f.power)}</b></span><span>Power<b>${f.mining ? "—" : full(strength(g, f))}</b></span>
         <span>Speed<b>${speedLabel(realm)}</b></span></div>
         ${
           ours
             ? html`
-          <p>${chief ? 'Led by ' + chief.name : f.science ? 'Assign a scientist in Starships.' : 'No general assigned'}</p>
-          <div class="section-title">Orders<span>${end === undefined ? (f.explore ? 'Surveying' : 'Holding') : remaining + ' mo left'}</span></div>
+          <p>${f.mining ? miningStatus(g, f) : chief ? 'Led by ' + chief.name : f.science ? 'Assign a scientist in Starships.' : 'No general assigned'}</p>
+          <div class="section-title">Orders<span>${end === undefined ? (f.mining ? 'Mining ship' : f.explore ? 'Surveying' : 'Holding') : remaining + ' mo left'}</span></div>
           ${end !== undefined ? html`<p>${f.path.map(i => systemTitle(g, i)).join(' → ')}</p>` : nothing}
           <button class="take" ?disabled=${!!f.science && !chief} @click=${() => {
             this.aiming = true

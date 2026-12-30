@@ -1,3 +1,5 @@
+import { delight } from '@4xsimulator/sdk/voyages'
+import { bonus } from '@4xsimulator/sdk/domains'
 import { trait, spell, tradition, rig } from '@4xsimulator/sdk/culture'
 import { faithAt, marriageTie } from '@4xsimulator/sdk/lineage'
 import { grades, facilities, liveable } from '@4xsimulator/sdk/works'
@@ -70,6 +72,7 @@ export function growth(p: Planet, f: Faction, colony?: Colony) {
       : Math.max(0, (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2) + levy + services / 2)
   const rate =
     Math.round((natural * (colony?.comfort ?? 100)) / 100) +
+    Math.floor(delight(f) / 3) +
     spell(f, 3) +
     trait(f, 2) +
     (colony?.change ?? (system === 'Machine' ? 1 : 0))
@@ -135,9 +138,9 @@ function colonyOutput(g: Galaxy, f: Faction, plan: Plan, { p, work }: Colony) {
   if (worship === 'Stewardship') income.ore += 2
   if (worship === 'Inquiry') income.science += 2
   if (worship === 'Pilgrimage' || (worship === 'Martial order' && p.troops[p.owner])) income.credits += 2
-  income.credits += tradition(f, 0) + 2 * tradition(f, 2) + 4 * tradition(f, 9)
-  income.science += spell(f, 0) + 4 * spell(f, 9) + 2 * tradition(f, 6) + 2 * trait(f, 4)
-  income.ore += 3 * spell(f, 7) + tradition(f, 5) + 2 * trait(f, 3)
+  income.credits += delight(f) + bonus(f, 0) + tradition(f, 0) + 2 * tradition(f, 2) + 4 * tradition(f, 9)
+  income.science += bonus(f, 1) + spell(f, 0) + 4 * spell(f, 9) + 2 * tradition(f, 6) + 2 * trait(f, 4)
+  income.ore += 2 * tradition(f, 15) + 3 * spell(f, 7) + tradition(f, 5) + 2 * trait(f, 3)
   return income
 }
 
@@ -275,6 +278,30 @@ export function forecast(g: Galaxy) {
   return { factions: next.factions, accounts: accounts(next, plans), plans }
 }
 
+// Changing a focus moves workers between jobs. Recompute supply for the
+// alternative on a copy so the active row and the ledger share one forecast.
+export function focusOutput(
+  g: Galaxy,
+  system: number,
+  planet: number,
+  focus: Planet['focus'],
+  next: ReturnType<typeof forecast>,
+) {
+  const star = g.systems[system]!
+  const p = star.planets[planet]!
+  const f = next.factions[p.owner]!
+  let plan = next.plans[p.owner]!
+  if (p.focus !== focus) {
+    const planets = star.planets.slice()
+    planets[planet] = { ...p, focus }
+    const systems = g.systems.slice()
+    systems[system] = { ...star, planets }
+    plan = supplyPlans({ ...g, systems, factions: next.factions, turn: g.turn + 1 })[p.owner]!
+  }
+  const colony = plan.colonies.find(c => c.system === system && c.planet === planet)!
+  return colonyOutput(g, f, plan, colony)
+}
+
 export function monthlyIncome(g: Galaxy, factionIndex = g.player) {
   return forecast(g).accounts[factionIndex]!
 }
@@ -328,24 +355,24 @@ function target(g: Galaxy, system: number, planet: number) {
   return p
 }
 
-export function settlementIssue(g: Galaxy, system: number, planet: number) {
+export function settlementIssue(g: Galaxy, system: number, planet: number, id = g.player) {
   const p = target(g, system, planet)
   if (p.owner !== -1) return 'A colony already occupies this planet.'
-  if (!liveable(p, g.factions[g.player])) return 'This world needs a Habitat. Install one in Planet Works.'
-  if (g.factions[g.player]!.extinct) return 'Choose an active empire to establish a colony.'
+  if (!liveable(p, g.factions[id])) return 'This world needs a Habitat. Use a sealed colony pod.'
+  if (g.factions[id]!.extinct) return 'Choose an active empire to establish a colony.'
   return ''
 }
 
-export function colonize(g: Galaxy, system: number, planet: number) {
-  const issue = settlementIssue(g, system, planet)
+export function colonize(g: Galaxy, system: number, planet: number, id = g.player, prepaid = false) {
+  const issue = settlementIssue(g, system, planet, id)
   if (issue) throw Error(issue)
-  const f = g.factions[g.player]!
+  const f = g.factions[id]!
   const p = g.systems[system]!.planets[planet]!
   const cost = settlementCost(f)
-  post(g, g.player, 'Settlement', p.name, -cost.credits, -cost.ore)
+  if (!prepaid) post(g, id, 'Settlement', p.name, -cost.credits, -cost.ore)
   const surveys = g.systems[system]!.surveyed
-  if (!surveys.includes(g.player)) surveys.push(g.player)
-  p.owner = g.player
+  if (!surveys.includes(id)) surveys.push(id)
+  p.owner = id
   p.population = Math.max(12, p.population)
   note(g, `${f.name} settled ${p.name} in ${g.systems[system]!.name}.`)
 }

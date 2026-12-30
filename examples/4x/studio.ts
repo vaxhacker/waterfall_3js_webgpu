@@ -1,3 +1,5 @@
+import { beginDecade, petition } from '@4xsimulator/sdk/decade'
+import { decadeApp } from '@4xsimulator/sdk/decade-ui'
 import { CommandBar, commandStyles } from '@4xsimulator/sdk/command'
 import { commands } from '@4xsimulator/sdk/perspective'
 import { chanceryApps } from '@4xsimulator/sdk/chancery'
@@ -7,6 +9,12 @@ import { dietApps } from '@4xsimulator/sdk/diet-ui'
 import { millApp } from '@4xsimulator/sdk/mill'
 import { bourseApps } from '@4xsimulator/sdk/bourse'
 import { embassyApps } from '@4xsimulator/sdk/embassy'
+import { feudalApps } from '@4xsimulator/sdk/fealty-ui'
+import { reconcileWars } from '@4xsimulator/sdk/fealty'
+import { configurations, replaceGalaxy } from '@4xsimulator/sdk/actions'
+import { courtJourneys, shield } from '@4xsimulator/sdk/court-ui'
+import { expeditions } from '@4xsimulator/sdk/expedition-ui'
+import { syncDomains } from '@4xsimulator/sdk/domains'
 import { realmApp, followWorld } from '@4xsimulator/sdk/realm'
 import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { review } from '@4xsimulator/sdk/honours'
@@ -20,18 +28,22 @@ import { monthlyIncome } from '@4xsimulator/sdk/economy'
 import { html, css, LitElement, nothing } from 'lit'
 import { offerPage, scriptPanel } from '@waterfallsim/sdk/automation'
 import { EventLog, logger } from '@waterfallsim/studio/scene/event-log'
-import '@waterfallsim/studio/ui/event-viewer'
+import { EventViewer } from '@waterfallsim/studio/ui/event-viewer'
 import { experimentsApp } from '@4xsimulator/sdk/experiments'
 import { Timeline } from '@4xsimulator/sdk/timeline'
 import { forcesApps } from '@4xsimulator/sdk/forces'
 import { technologyApps, age } from '@4xsimulator/sdk/technology'
-import { leadersApps } from '@4xsimulator/sdk/leaders'
+import { designerApp, designerStyles } from '@4xsimulator/sdk/designer'
+import { rates, target, interval, deadline, monthLabel, type Target } from '@4xsimulator/sdk/chronometer'
+import { signals, observed } from '@4xsimulator/sdk/watches'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { choose, leadersApps } from '@4xsimulator/sdk/leaders'
 import { selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { Desktop, type DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/instrument-menu'
-import { type Galaxy, type Desk, date } from '@4xsimulator/sdk/model'
+import { collectNotes, type Galaxy, type Desk, date } from '@4xsimulator/sdk/model'
 import { courtGalaxy as generate } from '@4xsimulator/sdk/genesis'
 import { advance, standings } from '@4xsimulator/sdk/campaign'
 import { Graphics } from '@4xsimulator/sdk/graphics'
@@ -47,6 +59,30 @@ import { automation } from '@4xsimulator/sdk/automation'
 import { fromMap, toMap } from '@4xsimulator/sdk/exchange'
 
 const available = new Set<never>()
+// Retain the shared searchable event log, selection, exports and filters.
+class RoyalChronicle extends EventViewer {
+  static override styles = [
+    ...EventViewer.styles,
+    [
+      css`
+ :host{--face:#142237;--type:system-ui,sans-serif;--raised:inset 0 0 0 1px #9bb5ce45;--pressed:inset 0 0 0 1px #738fc866;--groove:none;gap:9px;color:#e2edf7;color-scheme:dark;height:clamp(300px,58vh,590px);min-height:270px;border-radius:8px;background:#0c192b}
+ .table,.field,article{border-radius:7px;background:#0c1726;color:#dce7fb;box-shadow:var(--pressed)}
+ button,button:hover,select,select option,search-field,.levels button[aria-pressed=true],.levels button[aria-pressed=true]:hover{color:#e0f3ff;background:#1b304b;border-radius:5px;box-shadow:var(--raised);min-height:30px;--silver-ink:#ebf5fa;--desk-mid:#a6b6d4}
+ .levels button[aria-pressed=true]{color:#ffd494;background:#43334a}
+ .levels button[aria-pressed=false]{opacity:.6}
+ row-table{--row-hover:#23455e;--row-chosen:#3f3b54;--row-chosen-ink:#ffdfa2;--desk-paper:#1a2a40;--ui-muted:#9eb1ce;--aqua:#ffda96;color-scheme:dark;color:#d5e4f2;--ui-label:12.5px}
+ row-table::part(cell){padding-block:5px;line-height:19px;user-select:text;border-bottom:1px solid #8da1d018}
+ row-table::part(head-level){min-width:44px;white-space:nowrap}
+ row-table::part(head){color:#ffda96;box-shadow:0 1px 0 #7f7656}
+ .field,.field p,pre{user-select:text}
+ row-table,.field{scrollbar-color:#426184 transparent;scrollbar-width:thin}
+ copy-value{--desk-face:#dceafb;--aqua:#efc987;border-radius:6px}
+ footer{color:#b1c3db}
+ `,
+    ],
+  ]
+}
+customElements.define('royal-chronicle', RoyalChronicle)
 const emblem = {
   glass:
     'data:image/svg+xml,' +
@@ -84,7 +120,20 @@ const styles = css`
 @media(max-width:420px){.bar .brand{font-size:0!important}.bar .brand b{font-size:18px}}
 @media(max-width:350px){.bar .brand{display:none}}
 .bar button:disabled{opacity:.4}
+.bar .design-pin button{background:#f4c67b1f;border:1px solid #f4c67b68;color:#ffdeaa}
+.bar .design-pin button svg{color:#ffdc95}
+.bar .design-pin button span{display:none}
+.bar .design-pin button::after{content:"Design"}
+.dock button.transport{background:#6ad3c51a;color:var(--aqua);min-width:34px}
+.dock button.transport svg{color:var(--aqua)}
+.dock .pace{font-variant-numeric:tabular-nums;font-weight:670}
+.instrument .clock-speeds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+.instrument .clock-speeds button{padding:4px 0;font-size:13px}
+.instrument .run-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.instrument .run-fields :is(input,select){max-width:100%;width:100%;min-width:0}
+.instrument progress{width:100%;accent-color:var(--aqua)}
 footer{position:fixed;z-index:2;bottom:max(11px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-direction:column;max-width:97vw;width:max-content;gap:8px;pointer-events:none}
+footer[data-designing] .tip:not(.orders){display:none}
 footer .tip{background:#04101ee6;border-radius:12px;padding:2px 10px;color:#d7ebf8;text-align:center;font-size:12px;letter-spacing:.035em;text-shadow:0 1px 4px #000,0 1px 8px #000}
 .dock{padding:4px 7px;pointer-events:auto}
 .dock .clock{font:600 14px ui-monospace,monospace;gap:12px}
@@ -101,6 +150,11 @@ desktop-window:not([floating]){
 }
 #desktop-system:not([floating]){left:max(8px,100vw - var(--window-width) - 18px)}
 #desktop-orbit:not([floating]){left:14px}
+@media(min-width:671px) and (min-height:570px){
+ #desktop-designer:not([floating]),#desktop-time:not([floating]){--window-height:calc(100dvh - 151px)}
+ #desktop-time:not([floating]){left:14px}
+ #desktop-designer:not([floating]){left:max(8px,100vw - var(--window-width) - 18px)}
+}
 .instrument{
   --mark:#86f8de;--plate:#10283d;container-type:inline-size;display:grid;
   grid-template-columns:minmax(0,1fr);align-content:start;gap:11px;padding:14px;
@@ -145,9 +199,8 @@ desktop-window:not([floating]){
 .tiles b,.tiles small{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tiles small{font-size:10px}
 .instrument .tiles button[aria-pressed=true]{background:linear-gradient(#665232,#594136);color:#ffecbc}
-.hexes{padding-right:8%}
-.instrument .hexes button{clip-path:polygon(50% 0,100% 20%,100% 80%,50% 100%,0 80%,0 20%);padding:10px 3px 16px;border:none}
-.hexes button:nth-child(6n+4),.hexes button:nth-child(6n+5),.hexes button:nth-child(6n+6){transform:translateX(21%)}
+.star-map g[role=button]:is(:hover,:focus-visible)>polygon{fill:#589af848;stroke:#dafaff;stroke-width:2}
+.chronicle royal-chronicle{border-left:2px solid #bd9959;border-radius:5px;background:#142032}
 .squares{grid-template-columns:repeat(4,minmax(0,1fr))}
 .squares i{border:1px dashed #a0d8ff24;border-radius:8px}
 .slots{grid-template-columns:1fr}
@@ -164,20 +217,22 @@ event-viewer{height:min(520px,100dvh - 145px)}
 .timeline button[data-off]{opacity:.73}
 .changes{margin:0;white-space:pre-wrap;max-height:130px;overflow:auto;scrollbar-width:thin}
 @container(max-width:315px){.instrument .rank{grid-template-columns:minmax(0,1fr) repeat(3,43px);font-size:12px}}
-@media(max-width:1170px){
+@media(max-width:1320px){
  .bar button{padding:0 6px}
  .bar .brand{font-size:17px}
  .pins button span{display:none}
  .pins button{width:38px}
 }
-@media(max-width:810px){
+@media(max-width:930px){
  .bar{width:calc(100vw - 20px);justify-content:space-between;gap:5px}
  .pins button:nth-child(n+5),.bar .wide{display:none}
  .dock button{padding:0 7px}
 }
+footer .orders.summons{color:#ffe4ab;background:#201c20ef;border:1px solid #c49959b0;border-radius:9px;padding:5px 14px;font-weight:620}
+footer .orders.summons:hover{background:#483527}
 footer .orders{pointer-events:auto;color:#9df5dc;overflow-wrap:anywhere;min-height:27px}
-@media(max-width:730px){.dock button span{display:none}.dock{gap:2px}.dock .clock{gap:5px}}
-@media(max-width:575px){
+@media(max-width:900px){.dock button span{display:none}.dock{gap:2px}.dock .clock{gap:5px}}
+@media(max-width:670px){
  .pins{display:none}
  .bar .brand{font-size:19px;margin-right:auto}
  .history{gap:0}
@@ -191,7 +246,12 @@ footer .orders{pointer-events:auto;color:#9df5dc;overflow-wrap:anywhere;min-heig
  .instrument :is(input,select){font-size:16px}
  desktop-window:not([floating]),#desktop-orbit:not([floating]),#desktop-system:not([floating]){left:8px;top:68px;--window-height:calc(100dvh - 78px)}
 }
-@media(max-width:370px){.dock button{min-width:28px!important}.dock .clock{gap:3px}.dock .clock em{font-size:10px}.bar .brand{font-size:16px}.history button{width:30px}.dock button{padding:0 4px}.dock .clock svg{display:none}.dock .line{display:none}}
+@media(max-width:610px){.bar .design-pin button::after{display:none}.bar .design-pin button{padding:0 6px}}
+@media(max-width:505px){.dock .clock em,.dock .line{display:none}.dock .clock{padding:0 4px}.dock .pace{padding:0 4px}.history{padding-left:2px}.bar .brand{display:none}}
+@media(max-width:410px){.dock .clock svg{display:none}.dock button{padding:0 5px}.dock .clock{font-size:12px}}
+@media(max-width:355px){.bar .design-pin button::after,.dock .pace,.dock button.single-step{display:none}.bar{padding:4px}.bar .history{padding:0}}
+@media(max-width:370px){.bar .brand{font-size:16px}.history button{width:30px}.dock button{padding:0 4px}.dock .clock svg{display:none}.dock .line{display:none}}
+@media(max-width:670px) and (min-height:610px){#desktop-time:not([floating]),#desktop-designer:not([floating]){--window-height:calc(100dvh - 139px)}}
 @media(max-height:510px){.bar{top:4px;min-height:42px}footer .tip{display:none}footer{bottom:3px}desktop-window:not([floating]){top:55px;--window-height:calc(100dvh - 62px)}}
 @media(pointer:coarse){.instrument :is(button,select){min-height:44px}}
 `
@@ -211,7 +271,7 @@ function home(g: Galaxy) {
 }
 
 export class FourXDesktop extends LitElement implements Desk {
-  static override styles = [...foundation, styles, financeStyles, commandStyles]
+  static override styles = [...foundation, styles, financeStyles, designerStyles, commandStyles]
   readonly command = new CommandBar(this)
   mapInset(width: number) {
     return this.brush !== undefined ? 0 : this.command.inset(width)
@@ -284,6 +344,10 @@ export class FourXDesktop extends LitElement implements Desk {
   private masked = false
   private clock = 0
   private rate = 0
+  private pace: number = 3
+  private goal: Target | undefined
+  private stopping = ''
+  private watchRealm = -1
   private message = ''
   private error = false
   private timeout = 0
@@ -314,6 +378,10 @@ export class FourXDesktop extends LitElement implements Desk {
     this.desktop.artwork = emblem
     const consolePanel = scriptPanel(this.automation, 'get_status()')
     const apps: DesktopApp[] = [
+      decadeApp(this, () => this.startDecade(), months => this.jump(months, this.game.player)),
+      designerApp(this, id => {
+        this.watchRealm = id
+      }),
       ...orbitApps(this, this.graphics),
       ...operations(this),
       this.graphics.app(),
@@ -337,6 +405,10 @@ export class FourXDesktop extends LitElement implements Desk {
       achievementApp(this),
       ...institutionApps(this),
       ...councilApps(this),
+      ...courtJourneys(this),
+      ...feudalApps(this),
+      expeditions(this),
+      configurations(this, source => this.automation.run(source), download),
       ...leadersApps(this),
       ...technologyApps(this),
       ...forcesApps(this),
@@ -347,7 +419,9 @@ export class FourXDesktop extends LitElement implements Desk {
         icon: 'list',
         width: 668,
         description: 'Inspect and search simulation events, desktop actions and errors.',
-        view: () => html`<event-viewer .log=${this.log}></event-viewer>`,
+        view: () => html`<section class="instrument chronicle" data-panel="events" style="--mark:#ffda99;--plate:#25203c">
+        <div class="row" style="padding:6px 10px;background:linear-gradient(110deg,#382342,#14273c);border:1px solid #caa36370;border-radius:7px">${shield(this.game.factions[this.game.player]!, 28)}<strong>Royal chronicle · ${date(this.game.turn)}</strong><small>${this.game.wars?.filter(w => w.end < 0).length ?? 0} active wars</small></div>
+        <royal-chronicle .log=${this.log}></royal-chronicle></section>`,
       },
       this.timeApp(),
       experimentsApp(this, (message, error) => (error ? this.inform(message, true) : this.app.info(message))),
@@ -417,8 +491,19 @@ export class FourXDesktop extends LitElement implements Desk {
     return this.rate
   }
   set speed(value: number) {
+    if (value && this.game.decade && petition(this.game)) {
+      this.speed = 0
+      void this.open('decade')
+      return
+    }
     clearInterval(this.clock)
-    this.history.commit()
+    if (!value) {
+      this.history.commit()
+      this.goal = undefined
+    } else {
+      if (!this.goal) this.pace = value
+      this.stopping = ''
+    }
     if (this.rate !== value)
       this.app.info(
         value ? 'Simulation running at ' + value + '×' : 'Simulation paused',
@@ -426,11 +511,97 @@ export class FourXDesktop extends LitElement implements Desk {
       )
     this.rate = value
     if (value && this.isConnected) {
-      this.clock = window.setInterval(() => {
-        if (!document.hidden) this.commit(g => advance(g, 1), '', 'playback')
-      }, 1000 / value)
+      const size = Math.max(1, Math.ceil(value / 10))
+      this.clock = window.setInterval(
+        () => {
+          if (document.hidden) return
+          const events: string[] = []
+          let reason = ''
+          const ok = this.commit(
+            g => {
+              const age = g.decade ? g.turn - g.decade.start : 120
+              // A high-speed frame may span the next royal audience.
+              const months = age < 120 ? Math.min(size, 12 - age % 12) : size
+              const result = interval(g, months, this.goal, 25)
+              reason = (g.decade && petition(g)?.title) ||
+                (age < 120 && age + result.advanced === 120 ? 'First Decade · Verdict' : result.reason)
+              events.push(...result.events)
+            },
+            '',
+            'playback',
+            events,
+          )
+          if (ok && reason) {
+            this.speed = 0
+            this.stopping = reason
+            this.events.info(reason, date(this.game.turn))
+            this.inform(reason)
+            if (this.game.decade && (petition(this.game) || this.game.turn - this.game.decade.start === 120))
+              void this.open('decade')
+          }
+        },
+        (1000 * size) / value,
+      )
     }
     this.refresh()
+  }
+  private startDecade() {
+    if (!this.edit(g => {
+      const next = generate(7329)
+      beginDecade(next)
+      replaceGalaxy(g, next)
+    }, 'First Decade · Accession')) return
+    this.ship = -1
+    this.watchRealm = this.game.player
+    this.bridge.home()
+    this.select(home(this.game))
+    this.command.dismiss()
+  }
+  private stepMonth() {
+    this.speed = 0
+    if (this.game.decade && petition(this.game)) return void this.open('decade')
+    this.edit(g => advance(g, 1), 'Advanced one month')
+    if (this.game.decade && (petition(this.game) || this.game.turn - this.game.decade.start === 120))
+      void this.open('decade')
+  }
+  private changePace(by: number) {
+    const current = rates.findIndex(n => n === (this.speed || this.pace))
+    const value = rates[(current + by + rates.length) % rates.length]!
+    if (this.speed) this.speed = value
+    else {
+      this.pace = value
+      this.refresh()
+    }
+  }
+  private clockKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return
+    switch (e.key) {
+      case ' ':
+        this.speed = this.speed ? 0 : this.pace
+        break
+      case '.':
+        this.stepMonth()
+        break
+      case '[':
+        this.changePace(-1)
+        break
+      case ']':
+        this.changePace(1)
+        break
+      default:
+        return
+    }
+    e.preventDefault()
+  }
+  private jump(length: number, id: number, signal = 0, threshold = 0) {
+    try {
+      const goal = target(this.game, id, length, signal, threshold)
+      this.speed = 0
+      this.goal = goal
+      this.speed = 120
+    } catch (e) {
+      this.inform(e instanceof Error ? e.message : 'Check the time limit.', true)
+    }
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -552,6 +723,8 @@ export class FourXDesktop extends LitElement implements Desk {
     this.refresh()
   }
   edit(action: (draft: Galaxy) => void, message = '', batch?: readonly string[]) {
+    if (this.speed) this.speed = 0
+    this.stopping = ''
     return this.commit(action, message, undefined, batch)
   }
   private commit(
@@ -563,11 +736,21 @@ export class FourXDesktop extends LitElement implements Desk {
     const old = this.game
     try {
       const next = structuredClone(old)
-      action(next)
-      review(next)
+      const emitted: string[] = []
+      if (batch) action(next)
+      else collectNotes(next, emitted, () => action(next))
+      const events = batch ? [...batch] : emitted
+      const complete = () => {
+        syncDomains(next)
+        reconcileWars(next)
+        review(next)
+      }
+      // For imports and snapshot replacements use the ordinary log diff.
+      if (batch || events.length) collectNotes(next, events, complete)
+      else complete()
       const step = this.history.edit(next, message, group === 'playback')
       if (!step) return true
-      this.record(next, old, batch)
+      this.record(next, old, events.length ? events : undefined)
       if (!group) this.events.info('#' + step.id + ' · ' + step.title, step.detail)
       this.changed(old)
       if (message) this.inform(message)
@@ -580,6 +763,7 @@ export class FourXDesktop extends LitElement implements Desk {
   }
   private travel(direction: 'undo' | 'redo' | number) {
     this.speed = 0
+    this.stopping = ''
     const old = this.game
     if (typeof direction === 'number') this.history.go(direction)
     else this.history[direction]()
@@ -678,28 +862,106 @@ export class FourXDesktop extends LitElement implements Desk {
     }
   }
   private timeApp(): DesktopApp {
+    let signal = 0,
+      threshold = 0,
+      months = 120
+    const calendar = (turn: number) => date(turn).replace(' · ', '-')
     return {
       id: 'time',
       title: 'Simulation',
       icon: 'clock',
-      width: 435,
-      description: 'Run, pause or step through time and watch empires interact.',
+      width: 466,
+      description: 'Play, step or stop at a future date or a change in any empire.',
       view: () => {
         const g = this.game
-        const n = monthlyIncome(g)
+        const id = g.factions[this.watchRealm] ? this.watchRealm : g.player
+        const n = monthlyIncome(g, id)
+        const goal = this.goal
         return html`<section class="instrument" data-panel="time">
-     <div class="row"><h2 class="mono">${date(g.turn)}</h2><strong>${this.rate ? this.rate + ' months / second' : 'Paused'}</strong></div>
-     <div class="row">
-      ${[0, 1, 3, 8].map(rate =>
+     <div class="row"><h2 class="mono">${date(g.turn)}</h2><strong>${this.rate ? 'Up to ' + this.rate + ' mo / sec' : 'Paused'}</strong></div>
+     <div class="clock-speeds">
+      ${[0, ...rates].map(rate =>
         toggleButton({ text: rate ? rate + '×' : 'Pause', pressed: rate === this.speed }, () => {
           this.speed = rate
         }),
       )}
      </div>
-     <button class="primary" @click=${() => {
-       this.speed = 0
-       this.edit(g => advance(g, 1), 'Advanced one month')
-     }}>Advance one month ${icon('end', 16)}</button>
+     <button @click=${() => this.stepMonth()}>Advance one month ${icon('end', 16)}</button>
+     ${this.stopping ? html`<div role="status" class="card"><strong>${this.stopping}</strong><small>Paused at ${date(g.turn)}. Undo to rewind the run.</small></div>` : null}
+     ${
+       goal
+         ? html`<div class="card"><strong>${g.factions[goal.id]!.name} · ${date(goal.end)}</strong>
+       <progress max=${goal.end - goal.start} value=${g.turn - goal.start} aria-label="Simulation progress"></progress>
+       <small>${monthLabel(goal.end - g.turn)} remaining · ${signals[goal.signal]} ${goal.signal === 1 || goal.signal === 2 ? goal.threshold : ''}</small>
+       <span>${observed(g, goal.id, goal.signal)}</span>
+       <button class="primary" @click=${() => {
+         this.speed = 0
+       }}>Stop here</button></div>`
+         : html`
+     <h3>Fast forward</h3>
+     <div class="row">${[12, 120, 1200].map(n => html`<button @click=${() => this.jump(n, id)}>${icon('play', 13)} ${monthLabel(n)}</button>`)}</div>
+     <div class="card">
+     <h3>Run an experiment</h3>
+     ${choose(
+       'Watch empire',
+       g.factions.map(f => f.name),
+       id,
+       k => {
+         this.watchRealm = k
+         this.refresh()
+       },
+     )}
+     ${choose('Pause when', signals, signal, k => {
+       signal = k
+       threshold = k === 2 ? 100 : 0
+       this.refresh()
+     })}
+     ${
+       signal === 1 || signal === 2
+         ? numberField(
+             signal === 1 ? 'Mana below' : 'Population target',
+             threshold,
+             signal === 1 ? -1e9 : 1,
+             1e9,
+             'Check after each month.',
+             n => {
+               threshold = n
+               this.refresh()
+             },
+             true,
+           )
+         : null
+     }
+     ${signal ? html`<small>Now · ${observed(g, id, signal)}</small>` : null}
+     <div class="run-fields">
+     ${numberField(
+       'Months ahead',
+       months,
+       1,
+       1200,
+       'From one month to 100 years.',
+       n => {
+         months = n
+         this.refresh()
+       },
+       true,
+     )}
+     <label>Stop by<input type="month" .value=${calendar(g.turn + months)} min=${calendar(g.turn + 1)} max=${calendar(g.turn + 1200)}
+       @change=${(e: Event) => {
+         const input = e.currentTarget as HTMLInputElement
+         const [year, month] = input.value.split('-')
+         try {
+           months = deadline(g.turn, Number(year), Number(month))
+           this.refresh()
+         } catch {
+           input.value = calendar(g.turn + months)
+           this.inform('Choose a future month within 100 years.', true)
+         }
+       }}></label></div>
+     <button class="primary" @click=${() => this.jump(months, id, signal, threshold)}>${icon('play', 15)} Run until ${date(g.turn + months)}</button>
+     <small>Each month is simulated. Editing pauses the clock. Undo rewinds a whole run.</small>
+     </div>`
+     }
      <div class="stack">
       <h3>${g.observer ? 'Observing all empires' : 'Directing ' + g.factions[g.player]!.name}</h3>
       <div class="rank muted"><span>Faction</span><span>Stars</span><span>Tech</span><span>Fleet</span></div>
@@ -711,10 +973,10 @@ export class FourXDesktop extends LitElement implements Desk {
       <p>Stars count systems held exclusively. Tech sums the three research fields. Fleet shows total hull power.</p>
      </div>
      <div class="card">
-      <strong>${g.factions[g.player]!.name} · Monthly forecast</strong>
+      <strong>${g.factions[id]!.name} · Monthly forecast</strong>
       <div class="row mono"><span>${signed(n.credits)} mana</span><span>${signed(n.ore)} ore</span><span>${signed(n.science)} science</span></div>
       <small>Includes ${n.taxes} tax and ${n.tickets - n.running} transit profit, before new orders.</small>
-      <strong>Try a deployment</strong>
+      <strong>Map shortcuts</strong><p>Focus the map. Space plays or pauses, period steps a month, and [ or ] changes speed.</p>
       <p>Pick a world and station soldiers in Garrisons. Advance time and watch the treasury. Rewind in History and try a smaller force.</p>
       <p>Every empire can act independently. Edit their designs, resolve a crisis or leave the simulation running. Event Viewer records what happens.</p>
      </div>
@@ -834,6 +1096,10 @@ export class FourXDesktop extends LitElement implements Desk {
         b.map.rotate(0, -0.16)
         this.refresh()
       }}>Tilt down</button>
+      <button @click=${() => {
+        b.map.rotate(0, -b.map.tilt)
+        this.refresh()
+      }}>Top down</button>
       ${toggleButton({ text: 'Height guides', pressed: b.guides }, () => {
         b.guides = !b.guides
         this.refresh()
@@ -870,10 +1136,12 @@ export class FourXDesktop extends LitElement implements Desk {
         if (this.game !== before) throw Error('Campaign changed during import. Choose the file again.')
         if (chart) {
           const next = fromMap(text)
-          if (!this.edit(draft => Object.assign(draft, next), 'Imported MapSimulator chart')) return
+          if (!this.edit(draft => replaceGalaxy(draft, next), 'Imported MapSimulator chart')) return
         } else {
           const timeline = Timeline.read(text)
           this.history.attach(timeline)
+          this.stopping = ''
+          this.watchRealm = -1
           if (!this.game.archive) {
             const model = structuredClone(this.game)
             ensureFamilies(model)
@@ -925,13 +1193,14 @@ export class FourXDesktop extends LitElement implements Desk {
   protected override render() {
     const ship = this.game.fleets.find(v => v.id === this.ship && commands(this.game, v.owner))
     const touch = matchMedia('(pointer:coarse)').matches
-    return html`<canvas id="wallpaper" tabindex="0" aria-label=${this.bridge.flight ? 'Flight. Drag to look, WASD to fly.' : 'Galaxy map. Drag to ' + (this.bridge.pivot ? 'pivot' : 'pan') + ', F to center, Home to reset.'}></canvas>
+    return html`<canvas id="wallpaper" tabindex="0" @keydown=${(e: KeyboardEvent) => this.clockKey(e)} aria-label=${this.bridge.flight ? 'Flight. Drag to look, WASD to fly.' : 'Galaxy map. Drag to ' + (this.bridge.pivot ? 'pivot' : 'pan') + ', F to center, Home to reset.'}></canvas>
   <nav class="glass bar" aria-label="Galaxy apps">
    <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span class="brand"><b>4X</b>Simulator</span>
    ${this.command.header()}
-   <div class="pins">${['character', 'economy', 'council'].map(id => this.pin(id))}</div>
+   <div class="design-pin">${this.pin('designer')}</div>
+   <div class="pins">${['decade', 'character', 'economy'].map(id => this.pin(id))}</div>
    <div class="history">
     <button class="pivot" aria-pressed=${this.bridge.pivot && !this.bridge.flight} title="Pivot the galaxy · Drag to rotate and tilt · F centers a star" @click=${() => {
       const b = this.bridge
@@ -957,17 +1226,21 @@ export class FourXDesktop extends LitElement implements Desk {
     </button>
    </div>
   </nav>
-  <footer>
+  <footer ?data-designing=${!this.masked && (this.desktop.isOpen('designer') || this.desktop.isOpen('time'))}>
+    ${!this.masked && !this.bridge.flight && !this.speed && !this.desktop.isOpen('decade') && !this.command.aiming && this.brush === undefined && !ship && (!this.game.decade || petition(this.game))
+      ? html`<button class="tip orders summons" @click=${() => this.open('decade')}>${this.game.decade ? 'Council waiting · ' + petition(this.game)?.title : 'Play First Decade · 1600–1610'}</button>` : nothing}
     ${this.game.factions.some((f, i) => commands(this.game, i) && f.airship?.stage === 'Audience') && !this.masked ? html`<button class="tip orders" @click=${() => this.open('audiences')}>Envoy waiting · Diplomatic Audiences</button>` : nothing}
    ${this.command.aiming && ship ? html`<button class="tip orders" @click=${() => this.command.cancelAim()}>Choose a star for ${ship.name} · Cancel</button>` : this.brush !== undefined ? html`<button class="tip orders" @click=${() => this.stopPainting()}>Painting · ${this.game.factions[this.brush]?.name ?? (this.brush === -1 ? 'Neutral' : 'Local flag')} · Finish</button>` : ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : this.bridge.pivot ? (touch ? 'Drag to turn and tilt · Pinch to zoom · Tap Pivot to pan' : 'Drag to turn and tilt · F centers selected star · Home resets · Click Pivot to pan') : touch ? 'Tap a star or fleet · Pinch to zoom' : 'Click a star or fleet · Drag to pan · Right-drag to pivot'}</span>`}
    <div class="glass dock">
     ${this.pin('bridge')}${this.pin('graphics')}${this.pin('borders')}<i class="line"></i>
-    <button class="run" title=${this.speed ? 'Pause time' : 'Run at one month per second'} aria-label=${this.speed ? 'Pause time' : 'Start time'} @click=${() => {
-      this.speed = this.speed ? 0 : 1
-    }}>${icon(this.speed ? 'pause' : 'play', 15)}</button>
+    <button class="transport run" aria-label=${this.speed ? 'Pause simulation' : 'Play simulation'} title="Play or pause · Space on map" @click=${() => {
+      this.speed = this.speed ? 0 : this.pace
+    }}>${icon(this.speed ? 'pause' : 'play', 16)}</button>
+    <button class="single-step" aria-label="Step one month" title="Step one month · Period on map" @click=${() => this.stepMonth()}>${icon('end', 15)}</button>
+    <button class="pace" aria-label="Cycle simulation speed" title="Cycle simulation speed · [ and ] on map" @click=${() => this.changePace(1)}>${this.speed || this.pace}×</button>
     <button class="clock" ?data-running=${!!this.speed} ?data-open=${this.desktop.isOpen('time')}
      aria-label="Simulation" title="Simulation · Advance or pause time" @click=${() => this.open('time')}>
-     ${icon('clock', 16)}<span>Simulation</span> ${date(this.game.turn)} <em>${this.speed ? this.speed + '×' : 'Paused'}</em></button>
+     ${icon('clock', 16)}<span>Simulation</span> ${date(this.game.turn)} <em>${this.goal ? 'Until ' + date(this.goal.end) : this.speed ? 'Running' : 'Paused'}</em></button>
     <i class="line"></i>${this.pin('starships')}${this.pin('system')}
    </div>
   </footer>

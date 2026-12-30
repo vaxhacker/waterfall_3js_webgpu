@@ -1,5 +1,7 @@
 import { contact, commands } from '@4xsimulator/sdk/perspective'
-import { shipCount, commander } from '@4xsimulator/sdk/fleet'
+import { capital as seatOf, territorialTitle } from '@4xsimulator/sdk/domains'
+import { deposit, luxuries, scanned } from '@4xsimulator/sdk/voyages'
+import { shipCount, commander, miningStatus, travelMonths } from '@4xsimulator/sdk/fleet'
 import { liveable } from '@4xsimulator/sdk/works'
 import { neighbours, owner, type Galaxy, type System } from '@4xsimulator/sdk/model'
 
@@ -244,21 +246,13 @@ export function chart(
   const known = g.systems.map((_, i) => contact(g, i))
   const colonies = g.systems.map((s, i) => (known[i] ? owner(s) : -1))
   const capitals = new Map<number, number>()
-  const populations = new Map<number, number>()
+  const seats = g.factions.map((_, id) => seatOf(g, id)?.[0])
   const deck = w >= 780 && h >= 530 ? Math.min(121, h * 0.175) : Math.min(78, h * 0.14)
   for (const { p, i } of visible) {
     const id = colonies[i]!
     if (id < 0) continue
     territory(c, p, points, Math.min(120, Math.max(18, 0.62 * pitch * p.scale)), g.factions[id]!.color)
-    // Display each polity's name once, beside its largest visible colony.
-    const population = g.systems[i]!.planets.reduce(
-      (sum, world) => sum + (world.owner === id ? world.population : 0),
-      0,
-    )
-    if (p.x >= 0 && p.x < w && p.y >= 65 && p.y < h - deck && population > (populations.get(id) ?? -1)) {
-      capitals.set(id, i)
-      populations.set(id, population)
-    }
+    if (seats[id] === i) capitals.set(id, i)
   }
   const near = lanes(c, g, points, focus, time, selectedShip)
   visible.sort((a, b) => a.p.scale - b.p.scale)
@@ -305,7 +299,34 @@ export function chart(
         c.stroke()
       })
     }
-    if (s.surveyed.includes(g.player)) {
+    if (residents.length) {
+      const v = g.factions[residents[0]!]!
+      const x = p.x - ring - 12,
+        y = p.y
+      c.save()
+      c.translate(x, y)
+      c.beginPath()
+      c.moveTo(-8, -8)
+      c.lineTo(0, -10)
+      c.lineTo(8, -8)
+      c.lineTo(8, 2)
+      c.quadraticCurveTo(8, 7, 0, 11)
+      c.quadraticCurveTo(-8, 7, -8, 2)
+      c.closePath()
+      c.fillStyle = '#0c192b'
+      c.fill()
+      c.strokeStyle = v.color
+      c.lineWidth = 1.6
+      c.stroke()
+      c.fillStyle = captionColor(v.color)
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.font = 'bold 12px system-ui'
+      c.fillText(Array.from(v.emblem)[0] ?? '✦', 0, 0, 14)
+      c.restore()
+      occupied.push({ x, y, halfWidth: 10, halfHeight: 12 })
+    }
+    if (scanned(s, g.player)) {
       c.beginPath()
       c.arc(p.x, p.y, ring + 3, -2, -1.14)
       c.strokeStyle = '#bafff0'
@@ -343,12 +364,16 @@ export function chart(
       const dest = commands(g, f.owner) ? points[f.path[0] ?? -1] : undefined
       const angle = dest && dest.scale > 0 ? Math.atan2(dest.y - p.y, dest.x - p.x) : -0.8
       const color = g.factions[f.owner]!.color
-      if (f.science) {
+      if (f.science || f.mining) {
         c.beginPath()
-        c.moveTo(x, y - 8)
-        c.lineTo(x + 6, y)
-        c.lineTo(x, y + 8)
-        c.lineTo(x - 6, y)
+        if (f.mining) {
+          for (let i = 0; i < 6; i++) c.lineTo(x + 7 * Math.cos(i * tau / 6), y + 7 * Math.sin(i * tau / 6))
+        } else {
+          c.moveTo(x, y - 8)
+          c.lineTo(x + 6, y)
+          c.lineTo(x, y + 8)
+          c.lineTo(x - 6, y)
+        }
         c.closePath()
         c.fillStyle = '#051126'
         c.fill()
@@ -356,8 +381,9 @@ export function chart(
         c.strokeStyle = captionColor(color)
         c.stroke()
         c.beginPath()
-        c.arc(x, y, 2, 0, tau)
-        c.fillStyle = '#fff'
+        if (f.mining) c.rect(x - 3, y - 1.5, 6, 3)
+        else c.arc(x, y, 2, 0, tau)
+        c.fillStyle = f.mining ? '#ffda85' : '#fff'
         c.fill()
       } else ship(c, x, y, color, angle)
       if (f.id === selectedShip || f.id === hoverShip) reticle(c, { x, y }, 10, f.id === hoverShip, time)
@@ -404,20 +430,22 @@ export function chart(
     const s = g.systems[i]!
     const detail =
       capital && faction
-        ? elide(faction.name, 19).toUpperCase()
-        : active
-          ? !known[i]
-            ? 'UNSURVEYED'
-            : s.planets.length + (s.planets.length === 1 ? ' PLANET' : ' PLANETS')
-          : ''
-    const name = elide(s.name, active ? 24 : 15)
+        ? '♛ ' + elide(faction.name, 19).toUpperCase()
+        : faction
+          ? elide(territorialTitle(g, i, id), 23)
+          : !active
+            ? ''
+            : !known[i]
+              ? 'UNSURVEYED'
+              : s.planets.length + (s.planets.length === 1 ? ' PLANET' : ' PLANETS')
+    const name = known[i] ? elide(s.name, active ? 24 : 15) : '?'
     const font = active ? 'bold 14px system-ui' : capital ? 'bold 13px system-ui' : '550 12px system-ui'
     c.font = 'bold 10px system-ui'
     const second = detail ? c.measureText(detail).width : 0
     c.font = font
     const halfWidth = Math.max(c.measureText(name).width, second) / 2 + 5
     const halfHeight = detail ? 17 : 9
-    const margin = active ? 28 : ships.has(i) ? 22 : id >= 0 ? 16 : 11
+    const margin = active ? 28 : ships.has(i) ? 29 : id >= 0 ? 22 : 11
     const candidates: Point[] = []
     for (const [dx, dy] of [
       [0, 1],
@@ -487,7 +515,7 @@ function quickView(
   const nation = visible ? g.factions[f?.owner ?? owner(s)] : undefined
   const accent = nation ? captionColor(nation.color) : light[s.star]
   const width = Math.min(w - 20, 244),
-    height = !visible ? 79 : f ? 108 : 144
+    height = !visible ? 79 : f ? 108 : 164
   const x = Math.max(10, Math.min(w - width - 10, point.x + (point.x + width + 38 > w ? -width - 30 : 30)))
   const sideRoom = point.x + width + 38 <= w || point.x > width + 40
   const preferred = sideRoom
@@ -512,17 +540,26 @@ function quickView(
     c.font = font
     c.fillText(text, 14, top, width - 28)
   }
-  row(elide(f?.name ?? s.name, 24), 20, '#effaff', 'bold 15px system-ui')
   if (!visible) {
+    row('Uncharted star', 20, '#effaff', 'bold 15px system-ui')
     row('Unsurveyed · ' + neighbours(g, at).length + ' lanes', 40, accent)
     row('Send a fleet to chart this star.', 59)
     c.restore()
     return
   }
-  row(elide(nation?.name ?? 'Unclaimed', 30), 40, accent, '600 12px system-ui')
+  row(elide(f?.name ?? s.name, 24), 20, '#effaff', 'bold 15px system-ui')
+  row(
+    elide(
+      nation && !f ? territorialTitle(g, at, owner(s)) + ' · ' + nation.name : (nation?.name ?? 'Unclaimed'),
+      30,
+    ),
+    40,
+    accent,
+    '600 12px system-ui',
+  )
   if (f) {
     if (!commands(g, f.owner)) {
-      row(f.science ? 'Science ship' : shipCount(f) + ' ships', 65)
+      row(f.mining ? 'Mining ship' : f.science ? 'Science ship' : shipCount(f) + ' ships', 65)
       row('Sighted at ' + s.name, 86)
       c.restore()
       return
@@ -530,18 +567,27 @@ function quickView(
     const captain = commander(g, f)
     const to = g.systems[f.path.at(-1) ?? -1]
     row(
-      (f.science ? 'Science ship' : shipCount(f) + '-ship stack') +
+      (f.mining ? 'Mining ship' : f.science ? 'Science ship' : shipCount(f) + '-ship stack') +
         ' · ' +
-        (captain?.name ?? (f.science ? 'Needs scientist' : 'No general')),
+        (f.mining ? miningStatus(g, f) : (captain?.name ?? (f.science ? 'Needs scientist' : 'No general'))),
       65,
     )
-    row(to ? s.name + ' → ' + to.name : s.name + (f.explore ? ' · Surveying' : ' · Holding'), 86)
+    const eta = travelMonths(g.factions[f.owner]!, f.path.length, f.passage)
+    row(
+      f.science && !captain
+        ? s.name + ' · Survey paused'
+        : to
+          ? s.name + ' → ' + (contact(g, f.path.at(-1)!) ? to.name : '?') + ' · ' + eta + ' mo'
+          : s.name + (f.explore ? ' · Surveying' : ' · Holding'),
+      86,
+    )
   } else {
-    const known = s.surveyed.includes(g.player)
+    const mapped = scanned(s, g.player)
+    const known = g.observer || s.surveyed.includes(g.player)
     const population = s.planets.reduce((n, p) => n + p.population, 0)
     const n = s.planets.length
     row(
-      (known ? 'Surveyed' : 'Unsurveyed') +
+      (mapped ? 'Mapped' : known ? 'Charted' : 'Unsurveyed') +
         ' · ' +
         neighbours(g, i).length +
         ' lanes · Height ' +
@@ -585,14 +631,22 @@ function quickView(
         c.stroke()
       }
     })
+    const formations = g.fleets.filter(v => v.at === i).length
     row(
-      g.fleets.filter(v => v.at === i).length +
-        (g.fleets.filter(v => v.at === i).length === 1 ? ' formation · ' : ' formations · ') +
+      formations +
+        (formations === 1 ? ' formation · ' : ' formations · ') +
         (s.works?.length ?? 0) +
         ' system facilities',
       127,
       '#94afc9',
       '11px system-ui',
+    )
+    row(
+      mapped || g.observer
+        ? 'Asteroid belt · ' + luxuries[deposit(s, -3)!.type]
+        : 'Send a scientist to map deposits.',
+      146,
+      '#a3f9ea',
     )
   }
   c.restore()

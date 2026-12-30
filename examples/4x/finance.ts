@@ -300,7 +300,8 @@ export interface Port {
 export function transit(g: Galaxy, id: number, ports: Port[], fare: number) {
   const hostile = (owner: number) => g.treaties[id]![owner] === 'War'
   const blocked = g.systems.map(s => s.planets.some(p => hostile(p.owner)))
-  for (const ship of g.fleets) if (!ship.science && hostile(ship.owner)) blocked[ship.at] = true
+  for (const ship of g.fleets)
+    if (!ship.science && !ship.mining && hostile(ship.owner)) blocked[ship.at] = true
   if (!ports.length) return []
   const hub = ports.reduce((a, b) => (b.population > a.population ? b : a), ports[0]!)
   const edges = g.systems.map((): number[] => [])

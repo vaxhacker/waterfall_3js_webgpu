@@ -2,8 +2,8 @@ import { marriageTie } from '@4xsimulator/sdk/lineage'
 import { html, svg } from 'lit'
 import { selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
-import { note, policies, relations, type Desk, type Galaxy } from '@4xsimulator/sdk/model'
-import { contactPatterns, delegationStats, designContacts, setRelation } from '@4xsimulator/sdk/council'
+import { date, note, policies, relations, type Desk, type Galaxy } from '@4xsimulator/sdk/model'
+import { contactPatterns, councilActive, councilIntent, councilPowers, delegationStats, designContacts, fullAutonomy, setRelation } from '@4xsimulator/sdk/council'
 
 const ink = { Trade: '#86f8de', Peace: '#e0d8ff', War: '#ff957c' }
 const effect = {
@@ -17,6 +17,37 @@ const styles = {
   Warlord: 'Builds larger forces, arms borders and challenges weaker neighbors.',
   Pioneer: 'Prioritizes fast drives and low-cost expansion.',
   Scholar: 'Builds research colonies and develops habitats.',
+}
+
+const policyBenefits = {
+  Merchant: 'Each colony earns 2 extra mana per month.',
+  Warlord: 'Fleets gain 20% of base firepower.',
+  Pioneer: 'A settlement costs 25 less mana and 15 less ore.',
+  Scholar: 'Each colony produces 2 extra science before shortages.',
+}
+
+export function councilBrief(g: Galaxy, id: number) {
+  const f = g.factions[id]!
+  if (f.extinct) return null
+  const intent = councilIntent(g, id)
+  const { holder, element, aim, reason, style, project, focus } = intent
+  const mask = f.autonomy ?? fullAutonomy
+  const active = councilActive(g, id) && !!mask
+  const priorities = active && (mask & councilPowers.priorities)
+  const rule = !f.ai ? 'AI off' : !mask ? 'No powers delegated' : !active ? 'Direct command' : 'AI active'
+  const person = g.archive?.people[holder]
+  return html`<div class="card" data-council-intent=${id} style="border-left:3px solid ${f.color}">
+    <div class="row"><strong>${f.emblem} ${f.name}</strong><small>${rule}</small></div>
+    ${element && person ? html`<small>${person.name} · ${element[1]} (${element[0]}) · ${style}</small>` : null}
+    <strong>${aim}</strong>
+    <p>${reason}</p>
+    ${priorities ? html`<small>Research · ${f.tech[project] >= 10 ? 'Complete' : project}
+      ${mask & councilPowers.settlement ? ' · New colonies favour ' + focus : ''}</small>`
+      : html`<small>${active ? 'You retain research and production decisions.' : 'Advisory only. This council issues no orders.'}</small>`}
+    ${active ? html`<small>${mask & councilPowers.diplomacy
+      ? 'Next treaty review · ' + date(intent.review)
+      : 'Diplomatic decisions are reserved.'}</small>` : null}
+  </div>`
 }
 
 function network(g: Galaxy, ids: number[], left: number, right: number, choose: (i: number) => void) {
@@ -74,7 +105,8 @@ function network(g: Galaxy, ids: number[], left: number, right: number, choose: 
 
 export function councilApps(d: Desk): DesktopApp[] {
   let first = d.game.player,
-    second = -1
+    second = -1,
+    perspective = ''
   const select = (a: number, b: number) => {
     first = a
     second = b
@@ -82,8 +114,8 @@ export function councilApps(d: Desk): DesktopApp[] {
   }
   return [
     {
-      id: 'council',
-      title: 'Council',
+      id: 'diplomacy',
+      title: 'Diplomacy',
       icon: 'swap',
       width: 456,
       description: 'Design diplomatic networks, edit any treaty and choose AI styles.',
@@ -91,9 +123,15 @@ export function councilApps(d: Desk): DesktopApp[] {
         const g = d.game
         const ids = g.factions.flatMap((f, i) => (f.extinct ? [] : [i]))
         if (ids.length < 2)
-          return html`<section class="instrument" data-panel="council">
+          return html`<section class="instrument" data-panel="diplomacy">
         <h2>Diplomatic network</h2><p>With fewer than two active empires there are no treaties.</p>
       </section>`
+        const seat = [g.seed, g.player, g.observer, g.decade?.rival].join('/')
+        if (perspective !== seat) {
+          perspective = seat
+          first = g.player
+          second = g.decade?.rival ?? -1
+        }
         const left = ids.includes(first) ? first : ids[0]!
         const right = ids.includes(second) && second !== left ? second : ids.find(i => i !== left)!
         const a = g.factions[left]!,
@@ -142,7 +180,7 @@ export function councilApps(d: Desk): DesktopApp[] {
         }
         const policy = (id: number) => {
           const f = g.factions[id]!
-          const running = f.ai && (g.observer || g.player !== id)
+          const running = councilActive(g, id) && (f.autonomy ?? fullAutonomy) !== 0
           return html`<div class="stack">
           <label>${f.name} · ${running ? 'AI active' : 'Manual'}
             ${selectField(
@@ -156,11 +194,12 @@ export function councilApps(d: Desk): DesktopApp[] {
                 }),
             )}
           </label>
-          <p>${styles[f.policy]}</p>
+          <p>${g.decade ? policyBenefits[f.policy] : styles[f.policy]}</p>
         </div>`
         }
         const tie = marriageTie(g, left, right)
-        return html`<section class="instrument" data-panel="council" style="--plate:#262342;--mark:#d9c9ff">
+        return html`<section class="instrument" data-panel="diplomacy" style="--plate:#262342;--mark:#d9c9ff">
+          <div class="row"><button @click=${() => d.open?.('wars')}>Wars & peace treaties</button><button @click=${() => d.open?.('feudal')}>Feudalism</button></div>
         <h3>Diplomatic network</h3>
         ${network(g, ids, left, right, i => {
           if (i !== right) select(right, i)
@@ -168,6 +207,7 @@ export function councilApps(d: Desk): DesktopApp[] {
         <small>Pick two emblems in succession or use the delegation lists.</small>
         <div class="grid">${delegation(left, 'First delegation')}${delegation(right, 'Second delegation')}</div>
         <div class="card" style="border-left:3px solid ${ink[status]}">
+          <small>Sandbox override · Direct relations bypass truces and end active wars with occupations in place.</small>
           <div class="row" role="group" aria-label="Treaty">
           ${relations.map(choice =>
             toggleButton({ text: choice, pressed: choice === status, hint: effect[choice] }, () => {
@@ -196,10 +236,12 @@ export function councilApps(d: Desk): DesktopApp[] {
               : null
           }
         </div>
+        ${g.decade ? html`<h3>Council aims</h3>${councilBrief(g, left)}${councilBrief(g, right)}` : null}
         <details>
           <summary>AI styles</summary>
           <div class="stack">
             <p>Each style sets the empire’s policy, including its economic or military benefits. AI governments review treaties yearly.</p>
+            ${g.decade ? html`<p>In First Decade, a ruler’s element guides delegated orders. The empire keeps its policy bonuses when rulers change.</p>` : null}
             ${policy(left)}${policy(right)}
           </div>
         </details>

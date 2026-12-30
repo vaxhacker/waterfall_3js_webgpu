@@ -1,3 +1,5 @@
+import { isName } from '@4xsimulator/sdk/institutions'
+import { syncDomains } from '@4xsimulator/sdk/domains'
 import { temperateRadius, climates } from '@4xsimulator/sdk/model'
 import { change } from '@4xsimulator/sdk/culture'
 import { ensureFamilies } from '@4xsimulator/sdk/lineage'
@@ -103,7 +105,7 @@ export function addPlanet(g: Galaxy, system: number): void {
 }
 
 /** Place a new polity without moving the camera or taking command away from the player. */
-export function addFaction(g: Galaxy, system: number, planet: number): void {
+export function addFaction(g: Galaxy, system: number, planet: number, customName?: string): void {
   const index = g.factions.length
   const founder = founders[index]
   if (!founder) throw Error('A galaxy can have up to twelve factions.')
@@ -113,7 +115,9 @@ export function addFaction(g: Galaxy, system: number, planet: number): void {
   const world = s?.planets[planet]
   if (!Number.isInteger(system) || !Number.isInteger(planet) || !s || !world || world.owner !== -1)
     throw Error('Choose an unclaimed planet for the new capital.')
-  const [name, species, government, color, emblem, policy] = founder
+  const [defaultName, species, government, color, emblem, policy] = founder
+  const name = customName?.trim() ?? defaultName
+  if (!isName(name)) throw Error('Choose an empire name of 1–48 characters.')
   const faction: Faction = {
     finance: newFinance(),
     name,
@@ -276,5 +280,6 @@ export function populate(map: MapProject, count: number): Galaxy {
     rim.size = 10
     addFaction(galaxy, id, 0)
   }
+  syncDomains(galaxy)
   return galaxy
 }
