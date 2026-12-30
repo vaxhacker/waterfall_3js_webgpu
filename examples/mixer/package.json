@@ -56,7 +56,8 @@
 		"./devices/shardpad": "./waterfallmusic/devices/shardpad.ts",
 		"./devices/cellarium": "./waterfallmusic/devices/cellarium.ts",
 		"./devices/stillroom": "./waterfallmusic/devices/stillroom.ts",
-		"./devices/driftbank": "./waterfallmusic/devices/driftbank.ts"
+		"./devices/driftbank": "./waterfallmusic/devices/driftbank.ts",
+		"./devices/phasewell": "./waterfallmusic/devices/phasewell.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -127,7 +128,8 @@
 		"waterfallmusic/devices/shardpad.ts",
 		"waterfallmusic/devices/cellarium.ts",
 		"waterfallmusic/devices/stillroom.ts",
-		"waterfallmusic/devices/driftbank.ts"
+		"waterfallmusic/devices/driftbank.ts",
+		"waterfallmusic/devices/phasewell.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
