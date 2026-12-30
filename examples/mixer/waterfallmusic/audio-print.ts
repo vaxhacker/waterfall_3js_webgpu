@@ -182,9 +182,9 @@ export class MusicAudioPrint extends LitElement {
         this.requestUpdate()
       }
     }
-    const modes = ['legacy','pre','post'] as const
+    const modes = ['legacy', 'pre', 'post'] as const
     const send = (which: 'TapeA' | 'TapeB', label: string) => html`<label>${label}
-      ${indexedSelect({ label }, ['Legacy · after pan', 'Pre · before pan', 'Post · after Dry'], modes.indexOf(project.sendModes[which]), n=>project.setSendMode(which, modes[n]!))}
+      ${indexedSelect({ label }, ['Legacy · after pan', 'Pre · before pan', 'Post · after Dry'], modes.indexOf(project.sendModes[which]), n => project.setSendMode(which, modes[n]!))}
     </label>`
     const paths = Object.entries(path).map(
       ([from, to]) => toName(from as Bus) + ' → ' + (to === 'sends' ? 'Sends Only' : toName(to)),

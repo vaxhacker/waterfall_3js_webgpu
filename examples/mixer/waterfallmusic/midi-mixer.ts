@@ -354,10 +354,14 @@ export class MidiChannelMixer extends SequencePanel {
             ${destination ? '· ' + destination : nothing}</div>`
       }
       ${takeEditor(sequence, track)}
-      ${armed.length > 1 ? html`<div class="patch-controls">
+      ${
+        armed.length > 1
+          ? html`<div class="patch-controls">
         <button type="button" @click=${() => this.editRoute(() => sequence.printArmedInputs())}>Print all armed inputs</button>
-        <span>PX ${armed.map(n=>digits(n)).join(' · ')} · One pattern each · Keeps existing takes</span>
-      </div>` : nothing}
+        <span>PX ${armed.map(n => digits(n)).join(' · ')} · One pattern each · Keeps existing takes</span>
+      </div>`
+          : nothing
+      }
     </section>`
   }
   private rack(n: number) {

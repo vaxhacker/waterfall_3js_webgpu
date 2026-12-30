@@ -236,7 +236,9 @@ export class StepSequence extends EventTarget {
     const { routes, channels, layers } = this.previousRoutes
     this.routes = routes
     this.layers = layers
-    this.outputs.forEach((track, i) => { track.channel = channels[i]! })
+    this.outputs.forEach((track, i) => {
+      track.channel = channels[i]!
+    })
     this.previousRoutes = undefined
     this.changed()
   }
@@ -263,7 +265,8 @@ export class StepSequence extends EventTarget {
     if (!armed.length) throw Error('Arm a MIDI input first')
     const candidate = this.routes.slice()
     for (const track of armed) {
-      if (candidate[track - 1]!.take) throw Error('Track ' + track + ' has a take. Disarm it or clear the take.')
+      if (candidate[track - 1]!.take)
+        throw Error('Track ' + track + ' has a take. Disarm it or clear the take.')
       try {
         candidate[track - 1] = this.capture(track, 'input')
       } catch (error) {

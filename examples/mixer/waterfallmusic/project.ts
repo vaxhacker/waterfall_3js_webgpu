@@ -30,7 +30,16 @@ import {
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
-import { checkedSubmix, type Submix, checkedSends, legacySends, type SendModes, mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import {
+  checkedSubmix,
+  type Submix,
+  checkedSends,
+  legacySends,
+  type SendModes,
+  mixerBuses,
+  mixKey,
+  type Bus,
+} from '@waterfallsim/studio/scene/mixer'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart } from '@waterfallmusic/sdk/receiver'
