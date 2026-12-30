@@ -43,10 +43,20 @@ async function moveEmbeddedWindow(page, desk) {
   await page.mouse.move(x, y)
   await page.mouse.down()
   try {
-    await page.mouse.move(x - 18, y + 16, { steps: 3 })
+    // The taller embedded desk leaves the pointer inside the bottom
+    // magnet's reach. Test free motion and magnetic docking separately.
+    await page.keyboard.down('Alt')
+    try {
+      await page.mouse.move(x - 18, y + 16, { steps: 3 })
+    } finally {
+      await page.keyboard.up('Alt')
+    }
     const middle = await panel.boundingBox()
     near(middle.x, moved.x - 18, 'Pointer follows the title horizontally')
     near(middle.y, moved.y + 16, 'Pointer follows the title vertically')
+    const bottom = room.y + room.height - 8 - middle.height
+    await page.mouse.move(x - 18, y + bottom - moved.y - 5)
+    near((await panel.boundingBox()).y, bottom, 'Magnetic bottom edge')
     // Keep the same drag captured as the pointer crosses the other desk.
     await page.mouse.move(1, 1, { steps: 3 })
     const start = await panel.boundingBox()

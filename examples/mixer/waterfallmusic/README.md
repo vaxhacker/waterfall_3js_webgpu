@@ -93,7 +93,7 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 | Monitor  | When the selected input plays                                                                                          |
 | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| In       | Replaces local playback, including a printed take, even when unarmed.                                                                         |
+| In       | Replaces local playback, including a printed take, even when unarmed.                                                  |
 | Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
 | Off      | Plays the local pattern. An armed input remains available to print.                                                    |
 | No Input | Clears the input and its arm. The local pattern stays available.                                                       |

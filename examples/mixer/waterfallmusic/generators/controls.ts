@@ -2,7 +2,6 @@ import { css, html } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Dial, Patch } from '@waterfallmusic/sdk/generators/types'
 
-
 export const trim = css`
   :host { display:block; color:#ebf0ef; font:13px/1.4 system-ui,sans-serif; color-scheme:dark; min-width:0 }
   * { box-sizing:border-box }

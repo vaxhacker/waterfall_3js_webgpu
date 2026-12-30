@@ -264,11 +264,15 @@ export class MidiMonitor extends ClockPanel {
     <span><strong>PLANNED</strong> ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${s.tempo} BPM</span></header>
     <div class="trace">
       <b>${detail}</b>
-      ${ch ? html`<span>${s.channelLabel(ch)} · ${
-        attached.length
-          ? attached.join(' · ') + ' · Audio To ' + audioLabel(project, ch)
-          : 'MIDI To ' + (to ? s.channelLabel(to) : 'No Output')
-      }</span>` : null}
+      ${
+        ch
+          ? html`<span>${s.channelLabel(ch)} · ${
+              attached.length
+                ? attached.join(' · ') + ' · Audio To ' + audioLabel(project, ch)
+                : 'MIDI To ' + (to ? s.channelLabel(to) : 'No Output')
+            }</span>`
+          : null
+      }
       <span>MIDI OUT · ${send}</span>
     </div>
     <svg viewBox="0 0 776 330" role="img" aria-label=${stageNames[stage] + ' by pitch and step · ' + detail}>
