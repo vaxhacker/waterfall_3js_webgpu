@@ -39,7 +39,8 @@
 		"./generators/foamreader": "./waterfallmusic/generators/foamreader.ts",
 		"./generators/sunbreak": "./waterfallmusic/generators/sunbreak.ts",
 		"./generators/splitcurrent": "./waterfallmusic/generators/splitcurrent.ts",
-		"./generators/forklight": "./waterfallmusic/generators/forklight.ts"
+		"./generators/forklight": "./waterfallmusic/generators/forklight.ts",
+		"./generators/floodgate": "./waterfallmusic/generators/floodgate.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -88,7 +89,8 @@
 		"waterfallmusic/generators/foamreader.ts",
 		"waterfallmusic/generators/sunbreak.ts",
 		"waterfallmusic/generators/splitcurrent.ts",
-		"waterfallmusic/generators/forklight.ts"
+		"waterfallmusic/generators/forklight.ts",
+		"waterfallmusic/generators/floodgate.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
