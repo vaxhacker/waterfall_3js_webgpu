@@ -296,9 +296,10 @@ function makeReader(ctx: BaseAudioContext) {
   // so unrelated controls, focus changes and transport redraws need no new audio.
   const cache = new Map<number, { key: string; buffer: AudioBuffer }>()
   function read(p: Patch, n: number, points: Point[], motion: Launch, seconds: number, root: number) {
-    const { rate, signal } = preparedSample(p.sourceCard!)
+    const { rate, signal, root: recorded } = preparedSample(p.sourceCard!)
     const length = Math.max(1, Math.round(seconds * rate))
-    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100
+    // The root is A2, MIDI note 45. The cards are recorded at other notes.
+    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100 + 45 - recorded
     const pitch = clamp((root / 110) * 2 ** (shift / 12), 1 / 8, 8)
     const mode = p['mode' + n]!,
       width = p['grain' + n]!
