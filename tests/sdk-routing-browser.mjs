@@ -24,6 +24,7 @@ export async function routingChecks(page, mobile) {
     s.setEffects(2, { lowNote: 64 })
     return s.steps(1)
   })
+  await button('Routing').click()
   await field('PX track').selectOption('1')
   assert.ok(await button('Arm MIDI input').isDisabled())
   await field('MIDI From').selectOption('track:2')
@@ -41,8 +42,12 @@ export async function routingChecks(page, mobile) {
   assert.equal(printed.active, false)
   assert.deepEqual(printed.notes.map(n => [n.note, n.velocity, n.at, n.length]), [[65, 80, 0, 1], [62, 70, 1, 0.5]])
   assert.deepEqual(await audible(), [60], 'An input print must not monitor or replace the pattern')
+  const pitch = mixer.getByRole('spinbutton', { name: 'Pitch', exact: true })
+  await pitch.fill('67')
+  await pitch.press('Enter')
+  assert.deepEqual(await audible(), [60], 'Editing an inactive take changed playback')
   await button('Use take').click()
-  assert.deepEqual(await audible(), [65, 62])
+  assert.deepEqual(await audible(), [67, 62])
   await button('Undo routing').click()
   assert.deepEqual(await audible(), [60])
 
@@ -89,7 +94,7 @@ export async function routingChecks(page, mobile) {
 /** Exercise renderTap through the installed print component and inspect the actual PCM files. */
 async function audioTapChecks(page) {
   await page.evaluate(() => {
-    const { project, sequence, transport, mixer } = window.waterfallMusic
+    const { project, sequence } = window.waterfallMusic
     sequence.setChannel(1, { mute: true })
     const clip = new AudioBuffer({ length: 24000, numberOfChannels: 2, sampleRate: 48000 })
     clip.getChannelData(0)[4800] = 0.25
@@ -99,15 +104,11 @@ async function audioTapChecks(page) {
       audioMixFieldBypass: 0, audioFxFieldEqTrim: -6, audioFxFieldEqMix: 100,
       audioMixFieldDry: -12, audioMixFieldPan: 0, audioMixFieldTapeA: -60, audioMixFieldTapeB: -60,
     })
-    // A public host can mount the print control separately from any app window.
-    const panel = document.createElement('music-audio-print')
-    panel.id = 'routing-print'
-    panel.transport = transport
-    panel.clips = mixer
-    Object.assign(panel.style, { position: 'fixed', inset: '0 0 auto', zIndex: '10000' })
-    document.body.append(panel)
+    window.waterfallMusic.desktop.open('midi')
   })
-  const panel = page.locator('#routing-print')
+  const view = page.locator('midi-channel-mixer').getByRole('button', { name: 'Routing', exact: true })
+  await view.click()
+  const panel = page.locator('music-audio-print')
   const source = panel.getByLabel('Audio From', { exact: true })
   const target = panel.getByLabel('Print to', { exact: true })
   const stage = panel.getByLabel('Audio tap', { exact: true })
@@ -140,6 +141,8 @@ async function audioTapChecks(page) {
     assert.ok(Math.abs(mixed - post * 10 ** (-12 / 20)) < 3, JSON.stringify({ post, mixed }))
     await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixFieldMute: 1 }))
     assert.equal(await peak(), 0)
+    await stage.selectOption({ label: 'Post FX' })
+    assert.equal(await peak(), post)
     await stage.selectOption({ label: 'Pre FX' })
     assert.equal(await peak(), pre)
 
@@ -161,6 +164,6 @@ async function audioTapChecks(page) {
     assert.deepEqual(state, { input: 0.25, doubled: false, live: false, armed: [] })
     console.log('Passed print taps, mixer mute and clip isolation', { main, pre, post, mixed })
   } finally {
-    await panel.evaluate(el => el.remove())
+    await page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
   }
 }

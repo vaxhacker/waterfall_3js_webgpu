@@ -45,6 +45,7 @@ interface SongData {
     pattern: Pattern
     effects?: MidiEffects
     generator?: GeneratorState
+    layers?: number[]
   })[]
   inputs: Record<InputId, number>
   settings: Partial<Settings>
@@ -103,6 +104,7 @@ function score(sequence: Px24M) {
     // Emit both through Studio's reader to keep repeated saves byte-stable.
     tracks: channelNumbers.map(n => ({
       ...sequence.track(n),
+      ...(sequence.layerChannels(n).length ? { layers: sequence.layerChannels(n) } : {}),
       steps: sequence.steps(n),
       effects: sequence.effects(n),
       ...savedGenerator(sequence.generator(n)),
@@ -209,12 +211,13 @@ function readSong(text: string) {
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
     if (song.version === 1 && !Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
-    const { steps: cells, pattern, effects, generator, ...track } = saved
+    const { steps: cells, pattern, effects, generator, layers, ...track } = saved
     if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
     sequence.setEffects(n, effects)
     if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
     sequence.setTrack(n, track)
+    if (layers !== undefined) sequence.setLayers(n, layers)
     sequence.setPattern(n, pattern)
     // readPattern has already validated the retired field. Ignore only that
     // field when comparing the original v1 save with the canonical score.

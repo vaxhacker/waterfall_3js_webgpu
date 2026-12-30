@@ -172,6 +172,9 @@ export class StepSequence extends EventTarget {
   }
   private chains = channelNumbers.map(() => emptyMidiChain())
   private racks = channelNumbers.map(() => defaultMidiEffects())
+  // Extra sends are parallel to the primary send. Channels never feed tracks,
+  // so even a fully connected patch has just one pass through each chain.
+  private layers = channelNumbers.map((): number[] => [])
   private outputs = channelNumbers.map(channel => ({
     channel,
     transpose: 0,
@@ -191,6 +194,7 @@ export class StepSequence extends EventTarget {
     const next = validateRouting(
       routes,
       this.outputs.map(t => t.channel),
+      this.layers,
     )
     this.previousRoutes = undefined
     this.routes = next
@@ -202,6 +206,7 @@ export class StepSequence extends EventTarget {
     const next = validateRouting(
       candidate,
       this.outputs.map(t => t.channel),
+      this.layers,
     )
     this.previousRoutes = this.routes
     this.routes = next
@@ -290,6 +295,7 @@ export class StepSequence extends EventTarget {
     this.outputs = structuredClone(source.outputs)
     this.routes = structuredClone(source.routes)
     this.previousRoutes = undefined
+    this.layers = structuredClone(source.layers)
     this.racks = structuredClone(source.racks)
     this.sources = structuredClone(source.sources)
     this.chains = structuredClone(source.chains)
@@ -344,6 +350,26 @@ export class StepSequence extends EventTarget {
   track(n: number) {
     return { ...this.outputs[address(n)]! }
   }
+  layerChannels(track: number) {
+    return this.layers[address(track)]!.slice()
+  }
+  setLayers(track: number, channels: readonly number[]) {
+    const i = address(track)
+    if (!Array.isArray(channels) || channels.length >= channelNumbers.length)
+      throw RangeError('Invalid MIDI layers')
+    const seen = new Set([this.outputs[i]!.channel])
+    for (const channel of channels) {
+      address(channel)
+      if (seen.has(channel)) throw RangeError('Duplicate MIDI destination')
+      seen.add(channel)
+    }
+    const next = this.layers.slice()
+    next[i] = [...channels]
+    validateRouting(this.routes, this.outputs.map(t => t.channel), next)
+    this.layers = next
+    this.previousRoutes = undefined
+    this.changed()
+  }
   steps(n: number) {
     return this.cells[address(n)]!.map(s => ({ ...s }))
   }
@@ -364,9 +390,11 @@ export class StepSequence extends EventTarget {
     integer(next.velocityScale, 0, 200)
     if (next.channel !== this.outputs[n - 1]!.channel) {
       const channels = this.outputs.map((t, i) => (i === n - 1 ? next.channel : t.channel))
-      validateRouting(this.routes, channels)
+      validateRouting(this.routes, channels, this.layers)
       this.previousRoutes = undefined
     }
+    // Moving the primary to an existing layer must never double a note.
+    this.layers[n - 1] = this.layers[n - 1]!.filter(ch => ch !== next.channel)
     this.outputs[n - 1] = next
     this.changed()
   }
@@ -391,6 +419,7 @@ export class StepSequence extends EventTarget {
       chains: channelNumbers.map(n => this.chain(n)),
       tracks: channelNumbers.map(n => ({
         ...this.track(n),
+        layers: this.layerChannels(n),
         generator: this.generator(n),
         routing: this.routing(n),
         effects: this.effects(n),
@@ -398,14 +427,20 @@ export class StepSequence extends EventTarget {
       })),
     }
   }
-  enabled(n: number, input = false) {
-    const output = this.track(n)
-    const part = this.channel(output.channel)
-    return (
-      !output.mute &&
-      (!this.outputs.some(t => t.solo) || output.solo) &&
-      (input || (!part.mute && (!this.parts.some(p => p.solo) || part.solo)))
-    )
+  enabled(n: number, input = false, destination?: number) {
+    const index = address(n)
+    const output = this.outputs[index]!
+    const layers = this.layers[index]!
+    if (destination !== undefined && output.channel !== destination && !layers.includes(destination))
+      return false
+    if (output.mute || (!output.solo && this.outputs.some(t => t.solo))) return false
+    if (input) return true
+    const solo = this.parts.some(p => p.solo)
+    const audible = (ch: number) => {
+      const part = this.parts[ch - 1]!
+      return !part.mute && (!solo || part.solo)
+    }
+    return destination === undefined ? audible(output.channel) || layers.some(audible) : audible(destination)
   }
   protected onset(_track: number, step: number) {
     return step
@@ -503,7 +538,7 @@ export class StepSequence extends EventTarget {
   private merged(n: number, plan: EventPlan) {
     const saved = plan.inputs.get(n)
     if (saved) return saved
-    const input = this.outputs.flatMap((t, i) => (t.channel === n ? this.lane(i + 1, plan).post : []))
+    const input = this.outputs.flatMap((t, i) => (t.channel === n || this.layers[i]!.includes(n) ? this.lane(i + 1, plan).post : []))
     plan.inputs.set(n, input)
     return input
   }
@@ -610,7 +645,9 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       const output = stage === 'output' ? this.processed(n, plan) : undefined
-      for (const { start, end, note, velocity, voice } of output?.notes ?? this.merged(n, plan)) {
+      for (const { start, end, note, velocity, voice: sourceVoice } of output?.notes ?? this.merged(n, plan)) {
+        // A layer must release independently of its primary destination.
+        const voice = sourceVoice * channelNumbers.length + channel
         events.push(
           { seconds: start, voice, bytes: [0x90 | channel, note, velocity] },
           { seconds: end, voice, bytes: [0x80 | channel, note, 0] },

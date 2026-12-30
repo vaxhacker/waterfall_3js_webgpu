@@ -58,6 +58,7 @@ function plot(eq: OutputEQSettings) {
 /** Mount explicitly, keeping the document and playback nodes local to this instance. */
 export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?: (blob: Blob) => void) {
   const desktop = host.closest('duet-desktop')
+  const music = desktop?.hasAttribute('data-music')
   const find = requiredElements(desktop ?? host)
   const eqPanel = desktop && find('[slot=eq]')
   const historyPanel = desktop && find('[slot=history]')
@@ -432,9 +433,11 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     const position = Math.min(length, offset + elapsed())
     const label = clock(position)
     find('#position').textContent = label
-    const seek = find<HTMLInputElement>('#seek')
-    seek.value = String(position)
-    seek.setAttribute('aria-valuetext', label)
+    if (!music) {
+      const seek = find<HTMLInputElement>('#seek')
+      seek.value = String(position)
+      seek.setAttribute('aria-valuetext', label)
+    }
     find('.lanes').style.setProperty('--played', length ? (100 * position) / length + '%' : '0%')
     if (playing) frame = requestAnimationFrame(progress)
   }
@@ -510,7 +513,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     render(
       html`
     <header>
-      <div><h1>${desktop?.hasAttribute('data-music') ? 'Clips' : 'Duet'}</h1><span>${desktop?.hasAttribute('data-music') ? 'Clip preview · two tracks' : 'Two-track mixer'}</span></div>
+      <div><h1>${music ? 'Clips' : 'Duet'}</h1><span>${music ? 'Two tracks' : 'Two-track mixer'}</span></div>
       <div class="row">
         ${
           desktop
@@ -518,10 +521,14 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
             : html`<button id="script" aria-label="WaterfallScript" title="WaterfallScript"
           @click=${() => host.dispatchEvent(new Event('open-script'))}>ƒx</button>`
         }
-        <button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
+        ${
+          music
+            ? null
+            : html`<button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
           ${playing ? 'Pause' : 'Play'}
         </button>
-        <button id="stop" aria-label="Stop" ?disabled=${!playing && !offset} @click=${halt}>Stop</button>
+        <button id="stop" aria-label="Stop" ?disabled=${!playing && !offset} @click=${halt}>Stop</button>`
+        }
         <button id="export" ?disabled=${exporting || busy || !ready} @click=${exportWave}>
           ${exporting ? 'Exporting…' : 'Export WAV'}
         </button>
@@ -533,18 +540,22 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     </div>
     <div class="lanes" ?hidden=${!ready}>
       ${strips.map(strip => strip.lane(length))}
-      <input id="seek" type="range" min="0" max=${length || 1} step="any" aria-label="Playback position"
+      ${
+        music
+          ? null
+          : html`<input id="seek" type="range" min="0" max=${length || 1} step="any" aria-label="Playback position"
         aria-description="Seeking pauses playback. Press Play to start from the cursor. Export always includes the full mix."
-        ?disabled=${busy} @input=${seek}>
+        ?disabled=${busy} @input=${seek}>`
+      }
     </div>
     <div class="desk">${strips.map(s => s.view(desktop ? 'channel' : 'both'))}</div>
-    <p class="hint">${ready ? 'Seek to cue playback. Export renders the full mix.' : 'Use short audio clips. Your files stay on this device.'}
+    <p class="hint">${music ? 'Export renders both clip tracks.' : ready ? 'Seek to cue playback. Export renders the full mix.' : 'Use short audio clips. Your files stay on this device.'}
       <span>WAV · Stereo · 48 kHz · 16 bit</span></p>
   `,
       host,
     )
     if (desktop && eqPanel && historyPanel) {
-      if (desktop.hasAttribute('data-music')) desktop.dispatchEvent(new Event('transport-change'))
+      if (music) desktop.dispatchEvent(new Event('transport-change'))
       render(
         html`<div class="row tabs">${([0, 1] as const).map(
           i => html`

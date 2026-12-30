@@ -53,6 +53,7 @@ import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/con
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
+import '@waterfallmusic/sdk/audio-print'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
@@ -148,7 +149,7 @@ export function createWorkstation(
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
-    html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}`
+    html`<music-input-status .transport=${transport}></music-input-status>${mapping.render()}`
   let scopeSettings: SpectraSettings | undefined
   let backdrop = 'Waterfall'
   const wallpaper = {
@@ -217,7 +218,16 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
+          <music-toolbar slot="transport" .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
+          <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .save=${save}></music-audio-print>
+          ${
+            clips.ready
+              ? html`<button slot="audition" ?disabled=${transport.playing || transport.starting}
+            @click=${() => (clips.playing ? clips.stop() : clips.togglePlayback())}>${clips.playing ? 'Stop clip preview' : 'Preview clips'}</button>`
+              : null
+          }
+        </midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -241,7 +251,7 @@ export function createWorkstation(
       width: 1180,
       view: () => {
         const s = project.settings
-        return html`<sound-mixer ${ref(sound)} .routedSources=${project.routedStrips()} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        return html`<sound-mixer ${ref(sound)} externalTransport .routedSources=${project.routedStrips()} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
       },
     },
@@ -272,7 +282,14 @@ export function createWorkstation(
       view: () => panel(id),
     })
   }
-  const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
+  const controls = createMusicControllers(
+    mixer,
+    launch,
+    sequence,
+    project,
+    desktop.apps,
+    () => desktop.active === 'midi',
+  )
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
   commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
   const automation = musicAutomation(script)
@@ -308,10 +325,9 @@ export function createWorkstation(
     project.connect(key, bit, !((project.settings.routes[key] ?? 0) & bit)),
   )
   listen<MappingEdit>('route-amount', change => project.route(change))
-  listen('toggle-audio', transport.togglePlayback)
-  listen<VoiceId | undefined>('wake-voice', async id => {
-    await transport.play()
-    if (id) audio.beginVoice(id)
+  // Instrument triggers may retrigger a live voice, never start the song.
+  listen<VoiceId | undefined>('wake-voice', id => {
+    if (id && transport.playing) audio.beginVoice(id)
   })
   const openInput = async (destination: InputJump) => {
     if (scope.signal.aborted) return

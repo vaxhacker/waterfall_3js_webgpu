@@ -84,7 +84,7 @@ function readTake(take: MidiTake): MidiTake {
 
 /** Check the complete candidate before publishing an edit. Keep even idle connections in the graph
  * so arming a track, changing monitor mode or disabling a take cannot open a feedback path. */
-export function validateRouting(routes: readonly TrackRouting[], channels: readonly number[]): TrackRouting[] {
+export function validateRouting(routes: readonly TrackRouting[], channels: readonly number[], layers: readonly (readonly number[])[] = []): TrackRouting[] {
   if (!Array.isArray(channels) || !channels.length || !list(channels, channels.length))
     throw TypeError('Invalid MIDI channel assignments')
   const count = channels.length
@@ -102,6 +102,10 @@ export function validateRouting(routes: readonly TrackRouting[], channels: reado
     if (!integer(channel, 1, count)) throw RangeError('Unknown MIDI channel')
     const track = 'Track ' + (index + 1)
     connect(track, 'Channel ' + channel)
+    for (const layer of layers[index] ?? []) {
+      if (!integer(layer, 1, count)) throw RangeError('Unknown MIDI channel')
+      connect(track, 'Channel ' + layer)
+    }
     const copy: TrackRouting = {}
     if (Object.hasOwn(route, 'feed')) {
       const feed = readFeed(route.feed!, count)

@@ -5,7 +5,25 @@ import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 export abstract class SequencePanel extends LitElement {
   static override properties = { sequence: { attribute: false } }
   declare sequence: StepSequence
-  private refresh = () => this.requestUpdate()
+  private rejected?: { track: number; reason: string }
+  protected routeWarning(track: number) {
+    return this.rejected?.track === track ? this.rejected.reason : ''
+  }
+  protected sendTo(track: number, channel: number, label: string) {
+    try {
+      this.sequence.setTrack(track, { channel })
+    } catch (error) {
+      // A channel receiving its own processed output would create feedback.
+      const picker = this.renderRoot.querySelector<HTMLSelectElement>('select[aria-label="' + label + '"]')
+      if (picker) picker.value = String(this.sequence.track(track).channel)
+      this.rejected = { track, reason: error instanceof Error ? error.message : 'Invalid destination' }
+      this.requestUpdate()
+    }
+  }
+  private refresh = () => {
+    delete this.rejected
+    this.requestUpdate()
+  }
   private listening?: StepSequence
   private listen() {
     if (this.listening === this.sequence) return
