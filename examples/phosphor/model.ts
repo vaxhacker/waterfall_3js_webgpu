@@ -108,7 +108,8 @@ export class Picture {
   private pinned: Partial<Scene>[] = []
   /** Stored pins this version cannot read. Written back as they were. */
   private unread: unknown[] = []
-  private unsaved = false
+  /** What this tab pinned or unpinned since storage last took a save. */
+  private changes: { look: Partial<Scene>; pinned: boolean }[] = []
   private classic = [80, 65, 75]
   private readonly bank = [...models]
   warning = ''
@@ -165,14 +166,25 @@ export class Picture {
       }
     }
   }
-  /** Another tab may have pinned or unpinned a look since this one last saved. */
+  /** Another tab may have pinned or unpinned a look since this one last saved.
+   * Start from its list and repeat only the changes that never got stored. */
   private refresh() {
-    if (this.unsaved) return
     try {
       const pins = JSON.parse(localStorage.getItem(storageKey) ?? 'null')?.pins
-      if (Array.isArray(pins)) this.collect(pins)
+      if (!Array.isArray(pins)) return
+      this.collect(pins)
+      for (const change of this.changes) this.apply(change)
     } catch {
       /* Keep the pins this tab has. */
+    }
+  }
+  private apply({ look, pinned }: { look: Partial<Scene>; pinned: boolean }) {
+    const alike = (other: Partial<Scene>) => visual.every(key => other[key] === look[key])
+    if (!pinned) this.pinned = this.pinned.filter(other => !alike(other))
+    else if (!this.pinned.some(alike)) {
+      // Without a free slot it waits in storage, like any other extra pin.
+      if (this.full) this.unread.push(look)
+      else this.pinned.push(look)
     }
   }
   get response(): Model {
@@ -202,22 +214,20 @@ export class Picture {
     this.edit({ ...dials.defaults, trail: 0, model, strength })
   }
   pin() {
-    const wanted = this.match >= looks.length
+    const pinned = this.match < looks.length
     this.refresh()
-    const index = this.match
-    // Another tab already did the same thing.
-    if (wanted !== index >= looks.length) {
-      this.save()
-      return
+    // Another tab may have done the same already, or taken the last slot.
+    if (!pinned || (this.match < 0 && !this.full)) {
+      const look: Partial<Scene> = Object.fromEntries(visual.map(key => [key, this.value[key]]))
+      const change = { look, pinned }
+      this.changes = this.changes.filter(old => visual.some(key => old.look[key] !== look[key]))
+      this.changes.push(change)
+      this.apply(change)
     }
-    if (index >= looks.length) this.pinned.splice(index - looks.length, 1)
-    else if (index < 0 && !this.full) {
-      this.pinned.push(Object.fromEntries(visual.map(key => [key, this.value[key]])))
-    }
-    this.save(false)
+    this.save()
   }
-  private save(refresh = true) {
-    if (refresh) this.refresh()
+  private save() {
+    this.refresh()
     try {
       localStorage.setItem(
         storageKey,
@@ -227,10 +237,9 @@ export class Picture {
           classic: this.classic,
         }),
       )
-      this.unsaved = false
+      this.changes = []
       this.warning = ''
     } catch {
-      this.unsaved = true
       this.warning = 'Storage unavailable. Edits last until this tab closes.'
     }
     this.update()
@@ -258,8 +267,10 @@ export class Picture {
   }
   travel(redo: boolean) {
     this.finish(true)
+    const before = this.value
     if (redo) this.history.redo()
     else this.history.undo()
-    this.save()
+    // Nothing to travel to. Saving would put this scene over another tab's.
+    if (this.value !== before) this.save()
   }
 }
