@@ -267,3 +267,23 @@ for (const count of [500, 501, 506, 511]) {
 console.log(
 	"Dense inputs preserve other keys and sustained coverage through the 512-note cap",
 );
+
+
+// Unaccepted attacks must not light the display.
+function textOf(value) {
+  if (Array.isArray(value)) return value.flatMap(textOf)
+  if (value?.strings) return textOf(value.values)
+  return typeof value === 'string' ? [value] : []
+}
+
+const crowded = Array.from({ length: 511 }, (_, i) => hit(66 + i % 32, Math.floor(i / 32), 1))
+const still = face(fixed, [hit(60, 0, 16), ...crowded])
+assert(textOf(still).some(x => x.startsWith('0 generated attacks,')))
+const compact = handlers(face({ steps: 8, hits: 3, pattern: 1 }), 'click')
+compact[8]()
+assert.deepEqual(change, { pattern: 56 })
+compact[9]()
+assert.deepEqual(change, { pattern: 2 })
+compact[10]()
+assert.notEqual(change.pattern, 1)
+assert.equal(change.seed, defaults.seed + 1)
