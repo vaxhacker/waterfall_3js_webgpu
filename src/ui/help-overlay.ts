@@ -60,13 +60,19 @@ const help = [
 ]
 
 export function helpOverlay({ bullet, custom, section, read, close, recenter, freeze, options }: HelpOverlay) {
-  return html`<div class="scrim" @click=${close}>
-    <section
+  return html`<dialog
       class="glass help"
-      role="dialog"
-      aria-modal="true"
       aria-label=${section}
-      @click=${(e: Event) => e.stopPropagation()}
+      @cancel=${(e: Event) => {
+        e.preventDefault()
+        if (section === 'Controls') close()
+        else read('Controls')
+      }}
+      @click=${(e: MouseEvent) => {
+        if (e.target !== e.currentTarget) return
+        const box = (e.currentTarget as HTMLDialogElement).getBoundingClientRect()
+        if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) close()
+      }}
     >
       <header>
         <h2>${section === 'Controls' ? html`${icon('keys')}Controls` : section}</h2>
@@ -123,6 +129,5 @@ export function helpOverlay({ bullet, custom, section, read, close, recenter, fr
       <div class="mobile-options">
         ${options}
       </div>`}
-    </section>
-  </div>`
+    </dialog>`
 }

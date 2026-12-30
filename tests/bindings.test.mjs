@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     export * from './src/controls/devices'
     export { identify, models, legends } from './src/controls/controllers/catalog'
     export { controllerPresets } from './src/controls/controllers/presets'
+    export { editProfile } from './src/controls/profiles'
     export { PadBook } from './src/controls/controllers/profiles'
     export { HapticMix } from './src/sim/haptic-mix'
     export { eqPoints } from './src/sim/equalizer'
@@ -24,7 +25,7 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { identify, models, legends, controllerPresets, PadBook, HapticMix, eqPoints,
+const { identify, models, legends, controllerPresets, editProfile, PadBook, HapticMix, eqPoints,
   Devices, Router, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
   triggerReport, sceneJSON, restoreScene, Simulation,
   ControlFrame, makeTarget, shifted, materializeFrame, route, response } =
@@ -1013,6 +1014,64 @@ test('every controller preset has valid editable routes and survives a save', ()
   }
 })
 
+test('a staged defaults reset clears controller overrides only on commit and keeps named presets', t => {
+  const { open } = profileStorage(t)
+  const d = open()
+  const programs = controllerPresets()
+  const shared = programs.find(p => p.title === 'Wildlife photographer')
+  const slot = programs.find(p => p.title === 'Dam break')
+  d.book.saved.set('My layout', { ...slot, title:'My layout' })
+  d.apps.assign('timeline', 'key:h', 'next')
+  d.setProgram(undefined, shared)
+  d.setProgram(0, slot)
+  const revision = d.revision
+  const reset = editProfile(d.state(), { action:'reset' })
+  assert.throws(() => editProfile(reset, { action:'gamepads', deadZone:99 }))
+  assert.equal(d.revision, revision)
+  assert.equal(open().program(0).title, slot.title)
+  const changed = editProfile(reset, { action:'set', source:'key:-', target:'rise' })
+  d.install(editProfile(changed, { action:'gamepads', deadZone:22 }))
+  assert.equal(d.revision, revision + 1)
+  const restored = open()
+  assert.equal(restored.inputId('pad:b7', 0), 'pad:b7')
+  assert.equal(restored.program(0).title, 'Classic')
+  assert.equal(restored.program(0).tune.trigger, 100)
+  assert.equal(restored.program(0).sense.triggers, 'Default')
+  assert.equal(restored.program(0).zone, .22)
+  assert.equal(restored.book.saved.get('My layout').routes['pad:b7'][0].target, '+flow')
+  assert.equal(restored.apps.lookup('timeline', 'key:h'), 'next')
+  assert.equal(restored.routes['key:-'][0].target, 'rise')
+  const trigger = value => ({ ...pad(0,0,0), buttons:Array.from({length:8}, (_,i) => ({value:i === 7 ? value : 0})) })
+  restored.poll([trigger(0)])
+  restored.poll([trigger(1)])
+  const motion = new Map()
+  restored.advance(.1, defaults, motion)
+  assert.deepEqual(Object.fromEntries(motion), { closer:1 })
+  assert.equal(restored.offsets.size, 0)
+})
+
+test('a first controller override cuts a held shared Adjust unless another pad still owns it', t => {
+  const { open } = profileStorage(t)
+  const d = open(), motion = new Map()
+  d.bind('pad:b0', [route('+bloom', { mode:'Adjust', amount:100, release:4000 })])
+  const classic = controllerPresets().find(p => p.title === 'Classic')
+  for (const second of [false, true]) {
+    const pads = value => [pad(0,0,value), second ? pad(1,0,value) : null]
+    d.poll(pads(0))
+    d.poll(pads(1))
+    assert.ok(d.advance(.1, defaults, motion)?.bloom)
+    d.setProgram(0, classic)
+    d.poll(pads(1)) // Must not fire the new Pause command while held.
+    d.poll([null, second ? pad(1,0,1) : null])
+    const patch = d.advance(.1, defaults, motion)
+    if (second) assert.ok(patch?.bloom)
+    else assert.equal(patch, undefined)
+    d.poll([])
+    assert.equal(d.advance(.1, defaults, motion), undefined)
+    d.removeProgram(0)
+  }
+})
+
 test('independent presets and simultaneous trigger assignments survive edits, disconnects and reload', t => {
   const { open, files, key } = profileStorage(t)
   const d = open(), motion = new Map()
@@ -1046,6 +1105,37 @@ test('independent presets and simultaneous trigger assignments survive edits, di
   restored.removeProgram(0)
   assert.equal(restored.inputId('pad:b7',0), 'pad:b7')
   assert.equal(restored.inputId('pad:b7',1), 'pad:b7|1')
+})
+
+test('Learn measures physical stick and trigger travel before preset gain and curve', t => {
+  const { open } = profileStorage(t)
+  const programs = controllerPresets()
+  for (const port of [undefined, 0]) {
+    const d = open()
+    for (const title of ['Wildlife photographer', 'Cinematic flight', 'Low pass']) {
+      const program = programs.find(p => p.title === title)
+      d.setProgram(port, program)
+      const learned = []
+      d.clear() // InputDispatcher.learn starts each session with fresh neutral detection.
+      d.learnPort = port
+      d.learn = id => learned.push(id)
+      const sample = (left = 0, right = 0, rt = 0) => d.poll([{
+        ...pad(0,0,0), axes:[left,0,right,0],
+        buttons:Array.from({length:8}, (_,i) => ({value:i === 7 ? rt : 0})),
+      }])
+      sample(1) // A held input still needs to return to neutral.
+      sample()
+      sample(.5)
+      assert.deepEqual(learned, [])
+      sample(1)
+      sample(0,1)
+      sample(0,0,1)
+      assert.deepEqual(learned, ['pad:a0+', 'pad:a2+', 'pad:b7'].map(id => d.inputId(id, port)))
+      d.learn = undefined
+      sample(0,1)
+      assert.equal(d.level(d.inputId('pad:a2+', port)), program.tune.look / 100)
+    }
+  }
 })
 
 test('Learn can listen to one unconfigured raw controller while another is playing', t => {

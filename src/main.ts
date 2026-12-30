@@ -2593,6 +2593,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.requestUpdate()
   }
   private menu(name: Popup, e?: MouseEvent) {
+    // Close before Lit detaches the dialog so the browser can restore focus.
+    if (this.popup === 'help') this.renderRoot.querySelector<HTMLDialogElement>('dialog.help')?.close()
     this.helpSection = 'Controls'
     if (name && this.probing) this.toggleProbe()
     if (this.popup === 'tours') this.focusTours()
@@ -2613,11 +2615,15 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     if (this.popup !== 'presets') this.tourPicker = undefined
     if (this.popup === 'presets' || this.popup === 'tours') this.clearKeys()
     this.requestUpdate()
+    if (this.popup === 'help') void this.updateComplete.then(() => {
+      const dialog = this.renderRoot.querySelector<HTMLDialogElement>('dialog.help')
+      if (this.popup === 'help' && dialog?.isConnected && !dialog.open) dialog.showModal()
+    })
     if (picker && !this.popup) void this.updateComplete.then(() => picker.editor.focusScene())
     if ((!e || e.detail === 0) && this.popup && (name === 'presets' || name === 'tours')) {
       void this.updateComplete.then(() => {
         if (this.popup !== name) return
-        if (name === 'tours') this.renderRoot.querySelector<import('@waterfallsim/studio/ui/tour-library').TourLibrary>('tour-library')?.focusSearch()
+        if (name === 'tours') void this.renderRoot.querySelector<import('@waterfallsim/studio/ui/tour-library').TourLibrary>('tour-library')?.focusSearch()
         else this.renderRoot.querySelector('preset-browser')?.shadowRoot?.querySelector('input')?.focus({preventScroll:true})
       })
     }
@@ -3503,6 +3509,13 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     }
   }
   private replayIndicator = () => this.requestUpdate()
+  // A modal makes everything outside it inert, including a popover.
+  // Keep the volume panel beside the button that owns it in Help.
+  private volumePanel() {
+    return html`<volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator}
+      .jog=${this.lab.audio.jog} .paused=${this.lab.sim.paused} .broadcast=${this.broadcast}
+      .value=${this.editable.audioLevel} .muted=${!this.lab.audio.enabled} @tune=${this.change}></volume-panel>`
+  }
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
   private soundButton(label: string) {
     const { broadcast } = this
@@ -3738,6 +3751,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
           ${action('share', 'Share or open', () => this.share())}
           ${this.photoButton()}
           ${this.soundButton('Toggle audio')}
+          ${this.volumePanel()}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
           ${action('hide', 'Hide controls', () => this.hide())}
       `,
@@ -4011,8 +4025,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <manual-indicator ?hidden=${this.hiddenUI || this.presenting}></manual-indicator>
-      <volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator}
-        .jog=${lab.audio.jog} .paused=${sim.paused} .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
+      ${this.popup === 'help' ? nothing : this.volumePanel()}
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}

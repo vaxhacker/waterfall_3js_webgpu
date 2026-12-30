@@ -90,7 +90,7 @@ For example, keep RT’s original zoom and add two outputs.
 | `clear` | Remove every output on one `source`. |
 | `move` | Transfer a `source` group to a free input named by `to`. |
 | `gamepads` | Set `enabled` (boolean), `deadZone` (5–50 percent) or both. |
-| `reset` | Restore factory assignments for both layouts and the default gamepad options. |
+| `reset` | Restore factory keyboard and gamepad assignments, tuning and feedback. This clears individual controller overrides. Saved presets, app shortcuts and Explorer shortcuts stay available. |
 
 Use whole percentages for `amount` (0–100). A command uses it as the threshold after shaping (1–100). The shapes are `Linear`, `Early`, `Late`, `S-curve` and `Gate`. Motion and sliders accept integer `attack` and `release` times from 0 to 4000 ms. Only sliders have a `mode`. `Hold` is temporary and `Adjust` edits the saved value while the input is active.
 

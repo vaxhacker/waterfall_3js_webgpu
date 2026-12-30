@@ -339,8 +339,11 @@ export class PresetBrowser extends LitElement {
   private cue(i: number, initial = false) {
     if (!this.wide.matches || (i === this.inspected && (this.stop || this.pending))) return
     this.release()
-    this.tiles?.pause()
     this.inspected = i
+    // Browsing with Tab or a pointer can reach a warning before the user
+    // has read it. Show the details but keep the cover still.
+    if (sceneCatalog()[i]?.flashes) return
+    this.tiles?.pause()
     // Start the selected scene ahead of the grid's stills. Keep the dwell
     // on pointer movement so sweeping across a row doesn't start every scene.
     const play = () => {
