@@ -34,45 +34,51 @@ const sources = [
 
 // Source numbers 1–16 retain their rack assignments. The nine
 // internal voices are built on first use and read without modifying the pads.
-const voices = new Map<number, Source>()
-function instrument(index: number): Source {
+// Drums are fixed two-second sounds. Tuned voices are written to last sixteen steps
+// at the song's tempo and concert pitch, so fitting them to the grid never bends them.
+const drums = 3
+const voices = new Map<number, { source: Source; tempo: number; root: number }>()
+function instrument(index: number, tempo: number, root: number): Source {
+  const tuned = index >= drums
   const cached = voices.get(index)
-  if (cached) return cached
-  const rate = 24000
-  const left = new Float32Array(rate * 2)
+  if (cached && (!tuned || (cached.tempo === tempo && cached.root === root))) return cached.source
+  const seconds = tuned ? 240 / tempo : 2
+  const left = new Float32Array(Math.round(24000 * seconds))
   const right = new Float32Array(left.length)
-  const fundamental = [49, 183, 3170, 220, 110, 660, 55, 165, 330][index]!
+  const fundamental = [49, 183, 3170, 220, 110, 660, 55, 165, 330][index]! * (tuned ? root / 440 : 1)
   const tau = 2 * Math.PI
   let smooth = 0
   for (let i = 0; i < left.length; i++) {
-    const t = i / rate
+    // Pitch runs in seconds. Envelopes and wobble follow the grid, two units to sixteen steps.
+    const t = (i * seconds) / left.length
+    const span = (i * 2) / left.length
     const noise = dice(index, i) / 2147483648 - 1
     smooth += (noise - smooth) * 0.12
     const phase = tau * fundamental * t
     let sample: number
     let side = 0
-    if (index < 3) {
+    if (!tuned) {
       const age = t % (index === 2 ? 0.125 : 0.25)
       const attack = Math.min(1, age * 1400)
       const body = Math.sin(tau * (fundamental * age + 1.48 * (1 - Math.exp(-age * 50))))
       const drum = index === 0 ? body : index === 1 ? body * 0.46 + noise * 0.54 : (noise - smooth) * 0.68
       sample = attack * drum * Math.exp(-age * [24, 30, 58][index]!)
     } else if (index < 6) {
-      const fm = Math.sin(phase * (index === 4 ? 1.413 : 2.01)) * Math.exp(-t * 3)
+      const fm = Math.sin(phase * (index === 4 ? 1.413 : 2.01)) * Math.exp(-span * 3)
       const ring = Math.sin(phase + 2.5 * fm) + 0.32 * Math.sin(phase * 3.03)
-      sample = 0.64 * ring * Math.exp(-t * (index === 3 ? 4 : 1.45))
-      side = 0.09 * Math.sin(phase * 1.004) * Math.exp(-t * 2)
+      sample = 0.64 * ring * Math.exp(-span * (index === 3 ? 4 : 1.45))
+      side = 0.09 * Math.sin(phase * 1.004) * Math.exp(-span * 2)
     } else {
-      const shimmer = Math.sin(phase + 0.51 * Math.sin(t * 5)) + 0.27 * Math.sin(phase * 2.001)
+      const shimmer = Math.sin(phase + 0.51 * Math.sin(span * 5)) + 0.27 * Math.sin(phase * 2.001)
       sample = index === 8 ? 0.9 * smooth + 0.18 * shimmer : 0.52 * shimmer + 0.15 * Math.sin(phase * 1.5)
-      side = 0.09 * Math.sin(phase * 1.007 + Math.sin(t * 4))
+      side = 0.09 * Math.sin(phase * 1.007 + Math.sin(span * 4))
     }
-    const edge = Math.min(1, t * (index < 6 ? 650 : 4), (2 - t) * 8)
+    const edge = Math.min(1, span * (index < 6 ? 650 : 4), (2 - span) * 8)
     left[i] = (sample + side) * edge
     right[i] = (sample - side) * edge
   }
-  const source = { id: 'voice-' + index, left, right, rate }
-  voices.set(index, source)
+  const source = { id: 'voice-' + index, left, right, rate: left.length / seconds }
+  voices.set(index, { source, tempo, root })
   return source
 }
 
@@ -216,7 +222,7 @@ function amplitude(shape: number, x: number) {
 }
 
 // Source position comes from the absolute pulse. A closed gate never pauses the tape.
-function laneAudio(f: AudioFrame, p: Patch, lane: number, source: Source) {
+function laneAudio(f: AudioFrame, p: Patch, lane: number, source: Source, tuned: boolean) {
   const size = Math.min(source.left.length, source.right.length)
   if (!size || !(source.rate > 0)) return
   const frames = (f.rate * 15) / f.tempo
@@ -255,8 +261,10 @@ function laneAudio(f: AudioFrame, p: Patch, lane: number, source: Source) {
     const begin = Math.round(step * frames)
     const off = Math.round((step + p.hold! / 100) * frames)
     const end = Math.min(max, Math.round((step + 1) * frames), off + Math.round(release))
-    const origin = (read(p, 'trim') ? col : step) * stride
     const slope = slice ? source.rate / f.rate : stride / frames
+    // A step begins on a whole frame. Tuned voices carry the remainder to stay in phase.
+    const drift = tuned ? (begin - step * frames) * slope : 0
+    const origin = Math.max(0, (read(p, 'trim') ? col : step) * stride + drift)
     const gain = 0.31
     for (let channel = 0; channel < 2; channel++) {
       const sourceData = channel ? source.right : source.left
@@ -309,13 +317,14 @@ function render(p: Patch, f: AudioFrame) {
   f.right.fill(0)
   for (let i = 0; i < 3; i++) {
     const slot = read(p, 'source' + i)
+    const voice = slot - padCount - 1
     const source =
-      slot > padCount
-        ? instrument(slot - padCount - 1)
+      voice >= 0
+        ? instrument(voice, f.tempo, f.root)
         : f.sources.some(s => /^pad-\d+$/.test(s.id))
           ? f.sources.find(s => s.id === 'pad-' + slot)
           : f.sources[slot - 1]
-    if (source) laneAudio(f, p, i, source)
+    if (source) laneAudio(f, p, i, source, voice >= drums)
   }
   // Link the gain detector so the stereo image survives asymmetric peaks.
   const amount = p.punch! / 100
