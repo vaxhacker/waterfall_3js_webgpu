@@ -173,3 +173,17 @@ d.face({
 	change: () => {},
 });
 assert.deepEqual(opacity, [1, 0.45]);
+
+// A pitch above MIDI range cannot light a tap, even inside the pattern.
+opacity.length = 0
+d.face({
+  patch:{pitch:2,repeats:2},tempo:120,length:16,tick:3,
+  notes:[{...h,note:127}],controls:[],channel:1,html:()=>{},svg,change:()=>{},
+})
+assert.deepEqual(opacity,[1,.45,.45])
+opacity.length = 0
+d.face({
+  patch:{pitch:0,repeats:2,feedback:0},tempo:120,length:16,tick:6,
+  notes:[h],controls:[],channel:1,html:()=>{},svg,change:()=>{},
+})
+assert.deepEqual(opacity,[1,1,.45])

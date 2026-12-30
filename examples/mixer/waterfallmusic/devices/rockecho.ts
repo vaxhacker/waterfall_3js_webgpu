@@ -22,7 +22,7 @@ const dials: Dial[] = [
   dial('feedback', 'Feedback', 68, 100, 0, '%'),
   dial('width', 'Note length', 74, 150, 5, '%'),
   dial('repeats', 'Echo limit', 5, 12, 1),
-  dial('skip', 'Skipped taps', 0, 4095),
+  { ...dial('skip', 'Skipped taps', 0, 4095), advanced: true },
   { ...dial('expression', 'Expression', 1, 1), choices: ['Strip', 'Carry'] },
   dial('pressure', 'Pressure kept', 85, 100, 0, '%'),
   dial('timbre', 'Slide kept', 90, 100, 0, '%'),
@@ -112,52 +112,262 @@ function face({ html, svg, change, patch, tempo, length, tick, notes, controls, 
   const count = p.repeats!
   const taps = Array.from({ length: count }, (_, i) => i + 1)
   const output = process(p, { tempo, length, notes, controls, channel }).notes
-  const origin = notes[0]?.at ?? 0
-  const volume = (n: number) => p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1)
-  const active = (n: number) => !(p.skip! & (1 << (n - 1)))
+  const first = notes.find(h => h.at >= 0 && h.at < length && h.length > 0 && h.velocity > 0)
+  const volume = (n: number) => (n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1)
+  const active = (n: number) => (n ? !(p.skip! & (1 << (n - 1))) : !!p.dry)
+  const dx = 400 / (count + 1)
+  const steps = [0, ...taps].map(n => {
+    const target = (first?.at ?? 0) + interval(p, tempo, n)
+    const key = (first?.note ?? 60) + n * p.pitch!
+    const velocity = Math.min(127, Math.round((first?.velocity ?? 100) * volume(n)))
+    const timely = timeKey(target) < timeKey(length)
+    const scheduled = first ? output.some(h => h.note === key && timeKey(h.at) === timeKey(target)) : false
+    const ready = active(n)
+    const playable = first ? scheduled : velocity > 0
+    const live = ready && scheduled && tick >= target && tick < target + Math.min(span, 0.5)
+    const status = !ready
+      ? 'Skip'
+      : !timely
+        ? 'Late'
+        : !playable
+          ? 'Silent'
+          : Math.round(volume(n) * 100) + '%'
+    return {
+      n,
+      x: 8 + (n + 0.5) * dx,
+      pitch: 54 - Math.max(-43, Math.min(43, p.pitch! * n * 1.4)),
+      height: (velocity * 67) / 127,
+      ready,
+      playable,
+      live,
+      timely,
+      status,
+    }
+  })
+  const spacing = p.clock ? 'Time' : 'Pulse'
+  const hike = steps.map(e => [e.x, e.pitch].join(',')).join(' ')
+  const peak = (e: (typeof steps)[number]) => {
+    const { x, pitch: y, height: h, ready, live, timely, playable } = e
+    const radius = Math.min(32, dx * 0.46)
+    const base = 106
+    const line = (amount: number) => {
+      const height = h * amount
+      return (
+        'M' +
+        (x - radius) +
+        ' ' +
+        base +
+        'l' +
+        radius * 0.24 +
+        ' ' +
+        -height * 0.23 +
+        ' v' +
+        -height * 0.22 +
+        ' l' +
+        radius * 0.4 +
+        ' ' +
+        -height * 0.11 +
+        ' v' +
+        -height * 0.3 +
+        ' L' +
+        x +
+        ' ' +
+        (base - height) +
+        ' l' +
+        radius * 0.31 +
+        ' ' +
+        height * 0.05 +
+        ' v' +
+        height * 0.37 +
+        ' l' +
+        radius * 0.32 +
+        ' ' +
+        height * 0.08 +
+        ' v' +
+        height * 0.26 +
+        ' L' +
+        (x + radius) +
+        ' ' +
+        base
+      )
+    }
+    return svg`<g opacity=${ready ? (timely && playable ? 1 : 0.45) : 0.18}>
+      <path d=${line(1) + 'Z'} fill=${live ? '#ffcf81' : '#a05c3b'} stroke="#ffca8c" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <path d=${'M' + x + ' ' + (base - h) + 'L' + (x + radius * 0.31) + ' ' + (base - h * 0.95) + 'V' + (base - h * 0.58) + 'L' + (x + radius * 0.63) + ' ' + (base - h * 0.5) + 'V' + (base - h * 0.24) + 'L' + (x + radius) + ' ' + base + 'H' + (x - radius * 0.19) + 'Z'} fill="#362b2c" opacity=".64"/>
+      ${[0.78, 0.57, 0.35, 0.16].map(r => svg`<path d=${line(r)} fill="none" stroke="#f4af7e" stroke-width=".84" vector-effect="non-scaling-stroke" opacity=".74"/>`)}
+      <path d=${'M' + x + ' ' + base + 'V' + y} fill="none" stroke="#ffecc2" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>
+      <circle cx=${x} cy=${y} r=${live ? 6 : 4} fill="#101e1f" stroke="#ffcd86" stroke-width="1"/>
+      <circle cx=${x} cy=${y} r=${live ? 4 : 2} fill=${live ? '#fffce5' : '#ffc579'}/>
+      <rect x=${x - radius * 0.32} y="109" width=${radius * 0.64} height="2" rx="1" fill=${live ? '#bfffe4' : '#d2976c'}/>
+    </g>`
+  }
   return html`<style>
- .rockecho-face{font:600 12px/1.4 system-ui,sans-serif; border:1px solid #655680;border-radius:10px;background:linear-gradient(#362945,#201f39 75%);overflow:hidden;color:#fbe5cc}
- .rockecho-face .re-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px;padding:9px 12px}
- .rockecho-face .re-top strong{font:700 17px/1.2 Georgia,serif;color:#ffbe85}
- .rockecho-face svg{display:block;width:100%;height:auto;background:#19172f}
- .rockecho-face .re-taps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(48px,100%),1fr));gap:5px;padding:9px}
- .rockecho-face button{color:#cfc5df;border-radius:5px;border:1px solid #655680;background:#282540;font:600 12px/1.25 ui-monospace,monospace;min-height:42px;min-width:0;cursor:pointer;padding:3px}
- .rockecho-face button[aria-pressed=true]{background:#563949;border-color:#e79872;color:#ffeace}
- .rockecho-face button:focus-visible,.rockecho-face button:hover{outline:2px solid #ffdf86;outline-offset:1px}
- .rockecho-face small{display:block;font:500 10px/1.4 system-ui,sans-serif;color:inherit}
- </style>
- <div class="rockecho-face">
-   <div class="re-top"><strong>${Number(ms.toFixed(1))} ms</strong>
-    <span>${p.dry ? 'With original' : 'Echoes only'} · ${output.length} notes</span></div>
-   <svg viewBox="0 0 360 118" role="img" aria-label="First attack and scheduled echoes. Height shows velocity and the upright marks show pitch direction.">
-    ${[24, 48, 72, 96].map(y => svg`<path d=${'M0 ' + y + ' H360'} stroke="#393253" stroke-dasharray="3 4"/>`)}
-    ${[0, ...taps].map(n => {
-      const x = 12 + (332 * n) / count
-      const ready = n ? active(n) : !!p.dry
-      const h = (n ? Math.min(1.5, volume(n)) : 1) * 52
-      const target = origin + interval(p, tempo, n)
-      const live = notes.length > 0 && tick >= target && tick < target + Math.min(span, 0.5)
-      const pitch = 58 - Math.max(-48, Math.min(48, p.pitch! * n * 1.5))
-      return svg`<g opacity=${ready ? (timeKey(target) < timeKey(length) ? 1 : 0.45) : 0.18}>
-       <path d=${'M' + (x - 36) + ' 115 L' + x + ' ' + (110 - h) + ' L' + (x + 21) + ' 115 Z'} fill=${live ? '#ffcf80' : n % 2 ? '#d18a76' : '#8c77be'} stroke="#ffe2b2" stroke-width=".5"/>
-       <path d=${'M' + x + ' 110 V' + pitch} stroke="#f7dfce" stroke-width="1" stroke-dasharray="2 2"/>
-       <circle cx=${x} cy=${pitch} r=${live ? 5 : 3} fill="#ffe7ad"/></g>`
-    })}
-   </svg>
-   <div class="re-taps">${taps.map(
-     n => html`
-    <button type="button" aria-label=${'Echo ' + n + ' at ' + Math.round(n * ms) + ' milliseconds'} aria-pressed=${active(n)}
-      @click=${() => change({ skip: p.skip! ^ (1 << (n - 1)) })}>${n}<small>${active(n) ? Math.round(volume(n) * 100) + '%' : 'Skip'}</small></button>`,
-   )}</div>
- </div>`
+    .unit[data-model="rockecho"]{--cap:#886548;--rim:#f8dfac}
+    .rockecho-face {
+      border-radius:7px;
+      border:1px solid #190f0c;
+      padding:clamp(6px,1.1cqi,12px);
+      color:#fff1d9;
+      background:
+        repeating-linear-gradient(0deg,#fff1 0 1px,#0000 1px 3px),
+        linear-gradient(150deg,#c48055,#814b35 21%,#523120 73%,#89513a);
+      box-shadow:inset 0 2px 1px #ffd4a48f,inset 1px -4px 2px #21100a99,0 3px 5px #09030166;
+      font:700 12px/1.3 Arial,sans-serif;
+      display:grid;
+      grid-template-columns:minmax(0,1fr);
+      gap:7px;
+    }
+    .rockecho-face *{box-sizing:border-box;min-width:0}
+    .rockecho-face .re-display {
+      background:
+        linear-gradient(118deg,#a7c7b31f,#a7c7b305 38%,#05100d40 38.3%),
+        repeating-linear-gradient(0deg,#040f0e4d 0 1px,#0000 1px 3px),
+        linear-gradient(0deg,#0f1d19 5%,#122823c9 44%,#1c302d91 70%,#081411db),
+        var(--cascade) center 56% / cover;
+      border:4px solid #201815;
+      border-radius:5px;
+      box-shadow:inset 1px 2px 9px #090b09,0 1px #ffd1a17d;
+      padding:0 5px;
+    }
+    .rockecho-face .re-top{
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:space-between;
+      align-items:center;
+      gap:5px;
+      padding:5px 4px;
+      color:#ffdaa4;
+      border-bottom:1px solid #ecbe854d;
+      font:bold 12px monospace;
+      text-shadow:0 1px 2px #08100e;
+    }
+    .rockecho-face .re-top strong{
+      font:bold clamp(17px,2.5cqi,26px) monospace;
+      letter-spacing:.03em;
+      color:#ffcf85;
+      text-shadow:0 0 7px #ffa75466;
+    }
+    .rockecho-face .re-top b{
+      color:#c3f1d9;
+      font-size:12px;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      border:1px solid #bfebcf77;
+      padding:2px 5px;
+      border-radius:2px;
+    }
+    .rockecho-face .re-top span{text-align:right}
+    .rockecho-face .re-scope{display:block;width:100%;height:clamp(114px,23cqi,221px)}
+    .rockecho-face .re-label {
+      display:flex;
+      align-items:center;
+      gap:13px;
+      padding:4px 5px;
+      border-top:1px solid #ecbe8555;
+      font:bold 11px Arial,sans-serif;
+      color:#e5d8bd;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      text-shadow:0 1px #000;
+    }
+    .rockecho-face .re-label span{display:inline-flex;align-items:center;gap:6px}
+    .rockecho-face .re-label i{display:inline-block;width:12px;height:9px;background:#ce7f54;clip-path:polygon(0 100%,0 75%,25% 75%,25% 40%,50% 40%,50% 0,80% 0,80% 60%,100% 60%,100% 100%)}
+    .rockecho-face .re-label b{width:8px;height:8px;border-radius:50%;background:#ffd899;box-shadow:0 0 3px #ffd899}
+    .rockecho-face .re-label em{font:inherit;color:#a0dfbc;margin-left:auto}
+    .rockecho-face .re-taps{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(min(57px,100%),1fr));
+      gap:5px;
+      padding:4px;
+      background:#281b14;
+      box-shadow:inset 0 2px 5px #080403c7,0 1px #f7bb8f55;
+      border-radius:4px;
+    }
+    .rockecho-face button{
+      display:grid;
+      justify-items:center;
+      align-content:center;
+      gap:4px;
+      padding:5px 3px;
+      font:bold 14px/1.2 monospace;
+      min-height:54px;
+      color:#dacdbf;
+      text-shadow:0 1px #130f0b;
+      background:linear-gradient(#66574c,#403730 58%,#302722 62%,#40332e);
+      border-radius:4px;
+      border:1px solid #180f0b;
+      box-shadow:inset 0 1px #ebd9c65c,inset 0 -2px #0f0b0775,0 1px 2px #0008;
+      cursor:pointer;
+    }
+    .rockecho-face button small{font:bold 11px monospace}
+    .rockecho-face button span{display:flex;gap:5px;align-items:center}
+    .rockecho-face button i{
+      display:inline-block;
+      width:8px;
+      height:8px;
+      border-radius:50%;
+      box-shadow:inset 0 1px 2px #050503,0 1px #fff4;
+      background:#2d2522;
+    }
+    .rockecho-face button[aria-pressed=true]{
+      color:#301c10;
+      text-shadow:0 1px #fff3c8;
+      background:linear-gradient(#ffdb9b,#e2b47f 58%,#b78655 62%,#d5ac7f);
+      box-shadow:inset 0 2px #ffe1ad,inset 0 -2px #996744,0 2px 1px #0d0604;
+    }
+    .rockecho-face button[aria-pressed=true] i{background:#ff9027;box-shadow:inset 0 1px #ffdeb0,0 0 0 1px #87501e,0 0 6px #ff991e}
+    .rockecho-face button[data-live="1"] i{background:#99ffbb;box-shadow:0 0 0 1px #2b7554,0 0 5px #99ffbb}
+    .rockecho-face button:hover{filter:brightness(1.14)}
+    .rockecho-face button:focus-visible{outline:2px solid #b7ffd9;outline-offset:1px}
+    .rockecho-face button:active{transform:translateY(1px)}
+    @container (width < 490px) {
+      .rockecho-face .re-top span{flex:1 0 100%;text-align:left}
+      .rockecho-face .re-label{gap:7px;letter-spacing:0}
+      .rockecho-face .re-taps{grid-template-columns:repeat(auto-fit,minmax(min(48px,100%),1fr));gap:3px}
+    }
+    @container (width < 286px) {
+      .rockecho-face .re-label em{display:none}
+      .rockecho-face .re-taps{grid-template-columns:repeat(auto-fit,minmax(min(42px,100%),1fr))}
+      .rockecho-face button small{font-size:10px}
+    }
+  </style>
+  <div class="rockecho-face">
+    <div class="re-display">
+      <div class="re-top">
+        <strong>${Number(ms.toFixed(1))} ms</strong>
+        <b>${spacing}</b>
+        <span>${p.dry ? 'With original' : 'Echoes only'} · ${output.length} notes</span>
+      </div>
+      <svg class="re-scope" viewBox="0 0 416 114" preserveAspectRatio="none" role="img"
+        aria-label="First attack and scheduled echoes. Height shows velocity and the upright marks show pitch direction.">
+        ${[14, 34, 54, 74, 94].map(y => svg`<path d=${'M8 ' + y + 'h400'} stroke="#e6f8d75e" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`)}
+        ${Array.from({ length: 41 }, (_, n) => svg`<path d=${'M' + (8 + n * 10) + ' 106v-' + (n % 5 === 0 ? 7 : 3)} stroke="#edcc9c88" vector-effect="non-scaling-stroke"/>`)}
+        <polyline points=${hike} fill="none" stroke="#ffd990" stroke-dasharray="2 2" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        ${steps.map(peak)}
+      </svg>
+      <div class="re-label"><span><i></i>Velocity</span><span><b></b>Pitch</span>
+        <em>${p.pitch! > 0 ? '+' : ''}${p.pitch} st / tap</em>
+      </div>
+    </div>
+    <div class="re-taps">${taps.map(
+      n => html`
+      <button type="button" aria-label=${'Echo ' + n + ' at ' + Math.round(n * ms) + ' milliseconds'}
+        title=${'Tap ' + n + ' · ' + Math.round(n * ms) + ' ms · ' + steps[n]!.status} data-live=${Number(steps[n]!.live)}
+        aria-pressed=${active(n)} @click=${() => change({ skip: p.skip! ^ (1 << (n - 1)) })}>
+        <span><i></i>${String(n).padStart(2, '0')}</span>
+        <small>${steps[n]!.status}</small>
+      </button>`,
+    )}
+    </div>
+  </div>`
 }
 export const device: Device = {
   id: 'rockecho',
   title: 'Rock Echo',
   kind: 'transform',
-  surface: '#201b33',
+  surface: '#382924',
   accent: '#ffbf81',
-  help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks fall beyond the pattern.',
+  help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks mark silent taps or echoes beyond the pattern.',
   dials,
   presets: [
     { name: 'Strata', patch: {} },
