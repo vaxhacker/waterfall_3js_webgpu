@@ -167,6 +167,20 @@ fn pineFS(v: Pine) -> ZonePixel {
     let flake = noise(grain * vec2f(2.7, 3.4));
     let bark = .6 * noise(grain + flake * .62) + .4 * flake;
     base = mix(vec3f(.032, .016, .01), vec3f(.16, .102, .057), bark);
+    // On the trunk, stagger the scales between furrows. Break the seams
+    // with a second, much finer grain and fade them out at a distance.
+    let near = 1. - smoothstep(.012, .035, pixel.x);
+    if (own > -1.5 && near > 0.) {
+      let chip = noise(v.uv * vec2f(190., 510.));
+      let split = noise(v.uv * vec2f(74., 103.) + chip * .4);
+      let ring = 23. * v.uv.x + .56 * bark + .41 * split + .12 * chip;
+      let scale = v.uv.y * 46. + hash(floor(ring)) * 5. + .63 * split + .19 * chip;
+      let seam = min(2. * min(fract(ring), 1. - fract(ring)), 3. * min(fract(scale), 1. - fract(scale)));
+      let plate = hash(floor(ring) + 37. * floor(scale));
+      let relief = smoothstep(.015, .25, seam);
+      let wood = mix(vec3f(.038, .015, .009), vec3f(.195, .106, .065), .55 * plate + .45 * chip);
+      base = mix(base, wood * (.23 + .77 * relief) * (.58 + .8 * split), near);
+    }
     base *= select(1. - .61 * smoothstep(g.cone.w - .08, g.cone.w + .18, t), v.light, own < -1.);
   } else {
     // The rachis carries asymmetric fans of side twigs. Individual needles
@@ -183,13 +197,17 @@ fn pineFS(v: Pine) -> ZonePixel {
     let tooth = gap - .40 * (speck - .5) - .25 * (fleck - .5);
     let profile = min(1. - across, 1.02 - .56 * across - tooth);
     let detail = g.needles.x * (.51 + .87 * fine);
-    if (edge > .023 && mix(.77 - across, profile, min(1., detail)) < 0.) {
+    // At arm's length the side twigs divide again into angled needles.
+    let close = 1. - smoothstep(.005, .028, pixel.y + .3 * pixel.x);
+    let spines = fract((t - .62 * edge) * (44. + 8. * twig) + 3. * own + .65 * speck);
+    let cut = close * g.needles.x * smoothstep(.06, .64, across) * smoothstep(.37, .82, spines);
+    if (edge > .023 && mix(.77 - across, profile, min(1., detail)) < .34 * cut) {
       discard;
     }
     let tip = sat(.75 * t + .45 * across);
     let light = v.light * (.91 + .70 * (fleck - .5) + fine * (.92 * (speck - gap) + .67 * (twig - .5)));
     let color = mix(vec3f(.073, .118, .032), vec3f(.009, .091, .079), v.colorSeed.x);
-    base = color * light * mix(vec3f(.31, .47, .68), vec3f(2.16, 1.82, 1.33), tip);
+    base = color * light * (1. - .42 * cut) * mix(vec3f(.31, .47, .68), vec3f(2.16, 1.82, 1.33), tip);
     base += vec3f(.052, .067, .024) * smoothstep(.58, 1., tip) * twig * light;
     let snow = .46 * noise(v.uv * 3.5 + 37. * own) + .12 * fleck + .25 * n.y + .23 * own - .29 * t;
     dust = smoothstep(.91, 1.14, snow + g.fir.w * (1.08 - .37 * g.fir.w)) * min(1., 4. * g.fir.w);
