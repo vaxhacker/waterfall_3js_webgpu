@@ -2,6 +2,16 @@
 
 Explore a medieval galaxy from a moving star chart. Set up empires, change the worlds they live on and watch them negotiate, grow and fight. The observer can intervene in any empire, even after its last colony is gone. There is no score target or defeat screen.
 
+## Your first orders
+
+1. Choose **Perspective** at the top. **God view** shows every empire. Pick a living empire to take command, pause the clock and center its largest colony. Its AI stops issuing orders while you direct it. Returning to God view restores the previous automation settings.
+2. Choose **Planets** on the left. On a narrow screen, tap **Planets & fleets**. Pick a colony to find it on the map. The quick bar shows population beside each colony and military strength beside each fleet. Longer lists have a search field.
+3. Click a star to inspect it on the right, or in the lower panel on a phone. Pick a numbered planet to see its owner, people and monthly forecast. Use **System board** for the full tactical app. Click empty space or press Escape on the map to clear the selection.
+4. Pick **Fleets**, select a formation and press **Choose destination on map**. Click the destination star. You can also right-click a star with a fleet selected or use **Send fleet to**. **Hold position** cancels a route.
+5. Press play beside the date, or press Space with the map focused. Advance until the fleet arrives. In an empire’s view, bright stars show surveyed systems, colonies and fleet contacts. Dim stars still show their lanes. Their planets become visible once you explore them.
+
+Perspective changes the map and who gives orders. The desktop remains a simulation workspace. The full editing apps still let you inspect and change the wider galaxy. Switching empires or giving orders creates undo history. Browsing the map leaves history alone.
+
 ## Pivot the galaxy
 
 Press **Pivot** on the top bar to hide the windows. Drag horizontally to orbit and vertically to tilt through a full circle. Press it again for pan. **Desktop** restores the windows. Middle-drag, right-drag and Shift-drag orbit immediately. Shift-click a star and press **F** to pivot about that star. WASD pans, Q/E turns, R/V tilts, the wheel zooms and Home resets the view. In Camera → Flight, drag to look, W/S fly forward and back, A/D strafe and Q/E descend and rise.
@@ -20,7 +30,7 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 ## Take a tour
 
 1. Click the ringed planet at the top for **Apps**. Search by name or purpose. You can drag, stack, hide and reopen windows. The lower clock opens **Simulation**.
-2. Click a star on the wallpaper. In **Star System**, select a planet tile and choose **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
+2. Click a star on the wallpaper. In the selection panel, choose a planet and use **Realm & pops** or **Enter orbit**. You can also open **Planet Orbit** from any planet card. Drag the globe and release **Sun lock** to see the night side. Both previews have independent controls. They leave the galaxy camera and calendar alone.
 3. Choose **Simulation** and run at 1, 3 or 8 months per second. All four starting empires can act while you watch. Time starts paused. **Event Viewer** shows the decisions and their consequences alongside desktop events and errors.
 4. Open **Garrisons** and station 10,000 soldiers on the selected planet. Read the projections, apply the change and advance a month. A force this large costs 2,500 mana and 1,000 ore a month. The planet gains defence. Local demand grows until the population limit, and an oversized force puts pressure on growth. The deploying empire pays upkeep even on a foreign planet. Deficits appear in red.
 5. Open **History**, rewind, deploy a smaller force and compare the outcomes. Each edit, script submission or uninterrupted period of playback is one undo step. An edit in the past keeps the other future available. Saving includes the starting galaxy, every branch, the selected step and the redo path. Loading joins the saved history to the current one. Event Viewer retains a separate audit trail during the session.

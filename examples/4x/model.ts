@@ -153,6 +153,7 @@ export interface Galaxy {
   player: number // selected empire
 }
 export interface Desk {
+  mapInset?(width: number): number
   tradeOverlay?: boolean
   borders?: boolean
   brush?: number | undefined

@@ -1,3 +1,4 @@
+import { contact, commands } from '@4xsimulator/sdk/perspective'
 import { corridor } from '@4xsimulator/sdk/caravans'
 import { owner, type Galaxy } from '@4xsimulator/sdk/model'
 import type { MapCamera, Point } from '@4xsimulator/sdk/navigation'
@@ -69,7 +70,7 @@ export function drawBorders(
 ) {
   const cells = districts(map, g)
   const claims = g.systems.map((s, i) =>
-    preview.has(i) ? (brush === -2 ? owner(s) : brush) : (s.claim ?? owner(s)),
+    preview.has(i) ? (brush === -2 ? owner(s) : brush) : contact(g, i) ? (s.claim ?? owner(s)) : -1,
   )
   c.save()
   c.lineJoin = 'round'
@@ -79,7 +80,7 @@ export function drawBorders(
     const draft = preview.has(i)
     const id = claims[i]!
     const neutral = id < 0
-    if (cell.length < 3 || (neutral && !draft && g.systems[i]!.claim !== -1)) continue
+    if (cell.length < 3 || (neutral && !draft && (g.systems[i]!.claim !== -1 || !contact(g, i)))) continue
     const points = cell.map(({ x, y }) => map.project({ x, y, z: 0 }))
     if (points.some(p => p.scale <= 0)) continue
     const color = g.factions[id]?.color ?? '#b8cce0'
@@ -130,7 +131,7 @@ function along(a: Projection, b: Projection, fraction: number): Projection {
 function tradeLanes(c: Context, g: Galaxy, points: Projection[]) {
   for (const [i, f] of g.factions.entries()) {
     const line = f.caravan
-    if (f.extinct || !line) continue
+    if (f.extinct || !line || (!commands(g, i) && line.partner !== g.player)) continue
     const { path, risk, issue, months } = corridor(g, i, line.partner)
     if (issue) continue
     const progress = ((path.length - 1) * line.progress) / months
@@ -263,7 +264,7 @@ export function drawRoutes(c: Context, g: Galaxy, points: Projection[], trade: b
   const moorings = new Map<number, number>()
   for (const f of g.factions) {
     const ship = f.airship
-    if (!ship || f.extinct) continue
+    if (!ship || f.extinct || (!g.observer && f !== g.factions[g.player] && ship.host !== g.player)) continue
     const a = points[ship.at]!
     if (a.scale <= 0) continue
     const b = points[ship.path[0] ?? -1]

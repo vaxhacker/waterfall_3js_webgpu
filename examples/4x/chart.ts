@@ -1,3 +1,4 @@
+import { contact, commands } from '@4xsimulator/sdk/perspective'
 import { shipCount, commander } from '@4xsimulator/sdk/fleet'
 import { liveable } from '@4xsimulator/sdk/works'
 import { neighbours, owner, type Galaxy, type System } from '@4xsimulator/sdk/model'
@@ -103,7 +104,7 @@ function lanes(
   c.lineDashOffset = -(time * 8) % 12
   const drawn = new Set<number>()
   for (const f of g.fleets) {
-    if (f.id !== selectedShip && f.owner !== g.player && f.at !== focus) continue
+    if (!commands(g, f.owner) || (f.id !== selectedShip && f.owner !== g.player && f.at !== focus)) continue
     let from = f.at
     for (const to of f.path) {
       const a = points[from]!,
@@ -240,7 +241,8 @@ export function chart(
   const visible = points
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => p.scale > 0 && p.x > -70 && p.x < w + 70 && p.y > -70 && p.y < h + 70)
-  const colonies = g.systems.map(owner)
+  const known = g.systems.map((_, i) => contact(g, i))
+  const colonies = g.systems.map((s, i) => (known[i] ? owner(s) : -1))
   const capitals = new Map<number, number>()
   const populations = new Map<number, number>()
   const deck = w >= 780 && h >= 530 ? Math.min(121, h * 0.175) : Math.min(78, h * 0.14)
@@ -277,8 +279,9 @@ export function chart(
     const s = g.systems[i]!
     const active = i === selected || i === hover
     const size = Math.min(9, Math.max(2.6, Math.min(pitch * 0.048, 4.9) * Math.sqrt(p.scale)))
-    const r = size * (0.76 + 0.042 * s.planets.length) * (active ? 1.3 : 1)
+    const r = size * (known[i] ? 0.76 + 0.042 * s.planets.length : 0.62) * (active ? 1.3 : 1)
     const flare = 8.6 * r
+    if (!known[i]) c.globalAlpha = active ? 0.9 : 0.48
     if (glow) c.drawImage(star(s.star), p.x - flare, p.y - flare, 2 * flare, 2 * flare)
     else {
       c.beginPath()
@@ -286,7 +289,8 @@ export function chart(
       c.fillStyle = light[s.star]
       c.fill()
     }
-    const residents = [...new Set(s.planets.map(world => world.owner).filter(id => id >= 0))]
+    c.globalAlpha = 1
+    const residents = !known[i] ? [] : [...new Set(s.planets.map(world => world.owner).filter(id => id >= 0))]
     const ring = r + 5
     if (residents.length) {
       const arc = tau / residents.length
@@ -315,6 +319,7 @@ export function chart(
   const marks: ShipMark[] = []
   const groups = new Map<number, Galaxy['fleets']>()
   for (const f of g.fleets) {
+    if (!known[f.at]) continue
     const group = groups.get(f.at) ?? []
     if (f.id === selectedShip) group.unshift(f)
     else group.push(f)
@@ -335,7 +340,7 @@ export function chart(
       if (!slot) break
       const x = p.x + slot[0],
         y = p.y + slot[1]
-      const dest = points[f.path[0] ?? -1]
+      const dest = commands(g, f.owner) ? points[f.path[0] ?? -1] : undefined
       const angle = dest && dest.scale > 0 ? Math.atan2(dest.y - p.y, dest.x - p.x) : -0.8
       const color = g.factions[f.owner]!.color
       if (f.science) {
@@ -383,7 +388,9 @@ export function chart(
                 ? 50
                 : g.systems[i]!.surveyed.includes(g.player)
                   ? 40
-                  : g.systems[i]!.planets.length
+                  : known[i]
+                    ? g.systems[i]!.planets.length
+                    : 0
   const limit = Math.max(5, Math.floor((w * h) / 29000))
   let count = 0
   c.textAlign = 'center'
@@ -399,7 +406,9 @@ export function chart(
       capital && faction
         ? elide(faction.name, 19).toUpperCase()
         : active
-          ? s.planets.length + (s.planets.length === 1 ? ' PLANET' : ' PLANETS')
+          ? !known[i]
+            ? 'UNSURVEYED'
+            : s.planets.length + (s.planets.length === 1 ? ' PLANET' : ' PLANETS')
           : ''
     const name = elide(s.name, active ? 24 : 15)
     const font = active ? 'bold 14px system-ui' : capital ? 'bold 13px system-ui' : '550 12px system-ui'
@@ -474,10 +483,11 @@ function quickView(
   const at = f?.at ?? i
   const s = g.systems[at]
   if (!s || w < 220 || h < 240) return
-  const nation = g.factions[f?.owner ?? owner(s)]
+  const visible = contact(g, at)
+  const nation = visible ? g.factions[f?.owner ?? owner(s)] : undefined
   const accent = nation ? captionColor(nation.color) : light[s.star]
   const width = Math.min(w - 20, 244),
-    height = f ? 108 : 144
+    height = !visible ? 79 : f ? 108 : 144
   const x = Math.max(10, Math.min(w - width - 10, point.x + (point.x + width + 38 > w ? -width - 30 : 30)))
   const sideRoom = point.x + width + 38 <= w || point.x > width + 40
   const preferred = sideRoom
@@ -503,8 +513,20 @@ function quickView(
     c.fillText(text, 14, top, width - 28)
   }
   row(elide(f?.name ?? s.name, 24), 20, '#effaff', 'bold 15px system-ui')
+  if (!visible) {
+    row('Unsurveyed · ' + neighbours(g, at).length + ' lanes', 40, accent)
+    row('Send a fleet to chart this star.', 59)
+    c.restore()
+    return
+  }
   row(elide(nation?.name ?? 'Unclaimed', 30), 40, accent, '600 12px system-ui')
   if (f) {
+    if (!commands(g, f.owner)) {
+      row(f.science ? 'Science ship' : shipCount(f) + ' ships', 65)
+      row('Sighted at ' + s.name, 86)
+      c.restore()
+      return
+    }
     const captain = commander(g, f)
     const to = g.systems[f.path.at(-1) ?? -1]
     row(

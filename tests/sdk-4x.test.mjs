@@ -7,6 +7,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export * as perspective from '@4xsimulator/sdk/perspective'
       export * as privileges from '@4xsimulator/sdk/privileges'
       export * as diet from '@4xsimulator/sdk/diet'
       export * as voyages from '@4xsimulator/sdk/voyages'
@@ -52,7 +53,7 @@ const { outputFiles } = await build({
 })
 const {
   court, military, arcana, grades,habitability, supplyPlans,
-  diet, privileges, voyages, caravans, fleetOps, improve, liveable, MapCamera,
+  perspective, diet, privileges, voyages, caravans, fleetOps, improve, liveable, MapCamera,
   Experiment,
   automation,
   finance,
@@ -2043,4 +2044,68 @@ test('WaterfallScript handles court choices, engine cards, disputed allegiances 
     assert.equal(h.value.factions[0].airship.stage,'Docked')
     assert.deepEqual(Timeline.read(h.save()).value,h.value)
   }finally{api.close()}
+})
+
+test('Perspective gives each of twelve empires its own colonies, contacts and commands', () => {
+  const g = generate(432,20,12,12)
+  const { takeSeat, contact, outliner, commands } = perspective
+  const original = structuredClone(g)
+  assert.equal(outliner(g).worlds.length,12)
+  assert.ok(g.systems.every((_,at)=>contact(g,at)))
+  for (const i of g.factions.keys()) {
+    takeSeat(g,i)
+    const list = outliner(g)
+    assert.equal(list.worlds.length,1)
+    assert.equal(list.fleets.length,1)
+    assert.equal(list.worlds[0].p.owner,i)
+    assert.equal(list.fleets[0].owner,i)
+    assert.equal(list.population,list.worlds[0].p.population)
+    assert.equal(g.systems.filter((_,at)=>contact(g,at)).length,1)
+    assert.ok(contact(g,list.worlds[0].system))
+    assert.ok(commands(g,i))
+    assert.ok(!commands(g,(i+1)%12))
+    assert.equal(g.player,i)
+    assert.ok(!g.observer)
+    reload(g)
+  }
+  takeSeat(g,0)
+  takeSeat(g,-1)
+  assert.deepEqual(g,original)
+  assert.throws(()=>takeSeat(g,12))
+  g.factions[1].extinct=true
+  assert.throws(()=>takeSeat(g,1))
+  assert.ok(g.observer)
+})
+
+test('a player surveys a frontier, transfers command and returns to God view without altering AI settings', () => {
+  const g = sandbox()
+  const { takeSeat, contact, outliner } = perspective
+  takeSeat(g,1)
+  const fleet=outliner(g).fleets[0]
+  const to=neighbours(g,fleet.at)[0]
+  assert.equal(contact(g,to),false)
+  order(g,fleet.id,to)
+  advance(g,1)
+  assert.ok(contact(g,to))
+  takeSeat(g,2)
+  assert.ok(!outliner(g).fleets.includes(fleet))
+  assert.throws(()=>order(g,fleet.id,to))
+  takeSeat(g,-1)
+  assert.ok(g.factions.every(f=>!f.ai))
+  assert.equal(outliner(g).fleets.length,g.fleets.length)
+  reload(g)
+})
+
+test('the map reserves space for the planet bar and keeps a centered star fixed while orbiting', () => {
+  const map=new MapCamera()
+  const focus={x:.13,y:.9,z:.64}
+  map.resize(1280,800,222)
+  map.focus(focus)
+  const before=map.project(focus)
+  assert.equal(before.x,751)
+  map.rotate(2.4,1.2)
+  assert.equal(map.project(focus).x,before.x)
+  assert.equal(map.project(focus).y,before.y)
+  map.resize(1280,800)
+  assert.equal(map.project(focus).x,640)
 })

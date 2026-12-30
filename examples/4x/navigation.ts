@@ -19,12 +19,12 @@ export class MapCamera {
   private relief = 0
   private distance = 1
 
-  resize(w: number, h: number) {
+  resize(w: number, h: number, left = 0) {
     const top = Math.max(72, h * 0.12)
     const bottom = h - Math.min(h * 0.2, 140)
-    this.width = w * 0.82
+    this.width = (w - left) * 0.82
     this.height = Math.max(120, bottom - top)
-    this.cx = w / 2
+    this.cx = (w + left) / 2
     this.cy = (top + bottom) / 2
     this.relief = Math.min(this.width, this.height) * 0.135
     this.distance = Math.max(w, h) * 2.05

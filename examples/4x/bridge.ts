@@ -342,6 +342,7 @@ export class Bridge {
         d.refresh()
       } else if (k === '+' || k === '=') this.magnify(1.2)
       else if (k === '-') this.magnify(1 / 1.2)
+      else if (k === ' ') d.speed = d.speed ? 0 : 1
       else if (k === 'escape') selectShip(-1)
       else if (k === 'enter') pick(d.system, true)
       else return
@@ -367,7 +368,7 @@ export class Bridge {
       if (!this.dirty && !this.pressed.size && !graphics.animated) return
       this.next = Math.max(now - interval * 0.5, this.next) + interval
       if (!interval) this.next = now
-      this.map.resize(w, h)
+      this.map.resize(w, h, d.mapInset?.(w) ?? 0)
       if (this.pressed.size) this.step(Math.min(0.05, (now - this.last) / 1000))
       this.last = now
       this.dirty = false

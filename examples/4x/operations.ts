@@ -1,3 +1,4 @@
+import { commands } from '@4xsimulator/sdk/perspective'
 import { html } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -119,11 +120,12 @@ function starships(d: Desk): DesktopApp {
     view: () => {
       const g = d.game,
         player = g.factions[g.player]!
+      const choices = g.fleets.filter(v => commands(g, v.owner))
       const fleet =
-        g.fleets.find(v => v.id === d.ship) ??
+        choices.find(v => v.id === d.ship) ??
         g.fleets.find(v => v.owner === g.player && v.at === d.system) ??
         g.fleets.find(v => v.owner === g.player) ??
-        g.fleets[0]
+        choices[0]
       const select = (id: number) => {
         d.ship = id
         d.refresh()
@@ -160,9 +162,9 @@ function starships(d: Desk): DesktopApp {
         return html`
           ${choice(
             'Active formation',
-            g.fleets.map(v => v.name + ' · ' + g.factions[v.owner]!.name + ' · ' + g.systems[v.at]!.name),
-            g.fleets.indexOf(fleet),
-            i => select(g.fleets[i]!.id),
+            choices.map(v => v.name + ' · ' + g.factions[v.owner]!.name + ' · ' + g.systems[v.at]!.name),
+            choices.indexOf(fleet),
+            i => select(choices[i]!.id),
           )}
           <div class="card">
             <div class="row"><strong>${science ? 'Science ship' : shipCount(fleet) + ' ships · ' + strength(g, fleet) + ' strength'}</strong>

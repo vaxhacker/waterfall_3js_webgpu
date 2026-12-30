@@ -1,3 +1,5 @@
+import { CommandBar, commandStyles } from '@4xsimulator/sdk/command'
+import { commands } from '@4xsimulator/sdk/perspective'
 import { chanceryApps } from '@4xsimulator/sdk/chancery'
 import { personalApps } from '@4xsimulator/sdk/personage'
 import { successionApps } from '@4xsimulator/sdk/succession'
@@ -209,7 +211,33 @@ function home(g: Galaxy) {
 }
 
 export class FourXDesktop extends LitElement implements Desk {
-  static override styles = [...foundation, styles, financeStyles]
+  static override styles = [...foundation, styles, financeStyles, commandStyles]
+  readonly command = new CommandBar(this)
+  mapInset(width: number) {
+    return this.brush !== undefined ? 0 : this.command.inset(width)
+  }
+  focusMap() {
+    this.renderRoot.querySelector<HTMLCanvasElement>('#wallpaper')?.focus({ preventScroll: true })
+  }
+  showMap() {
+    this.focusMap()
+    this.brush = undefined
+    this.refresh()
+  }
+  sendFleet(id: number, i: number) {
+    const fleet = this.game.fleets.find(v => v.id === id)
+    if (!fleet) return false
+    if (!commands(this.game, fleet.owner)) {
+      this.inform(
+        'Choose ' + this.game.factions[fleet.owner]!.name + ' in Perspective to issue orders.',
+        true,
+      )
+      return false
+    }
+    const sent = this.edit(g => directOrder(g, id, i), 'Orders set · ' + this.game.systems[i]!.name)
+    if (sent) this.command.cancelAim()
+    return sent
+  }
   readonly desktop = new Desktop(this, () =>
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
@@ -437,23 +465,25 @@ export class FourXDesktop extends LitElement implements Desk {
       this,
       this.graphics,
       (i, inspect) => {
-        this.select(i)
-        if (inspect) void this.open('system')
+        if (this.command.aiming && this.ship >= 0) this.sendFleet(this.ship, i)
+        else if (inspect) this.command.pick(i)
+        else {
+          this.command.close()
+          this.select(i)
+        }
       },
       id => {
         const repeat = this.ship === id
         const fleet = this.game.fleets.find(v => v.id === id)
-        this.ship = id
         if (fleet) {
-          this.select(fleet.at)
+          this.command.fleet(fleet)
           this.app.info('Selected ' + fleet.name)
-          if (repeat) void this.open('starships')
-        } else this.refresh()
+          if (repeat && commands(this.game, fleet.owner)) void this.open('starships')
+        } else this.command.close()
       },
       i => {
         if (this.ship < 0) return
-        const star = this.game.systems[i]!
-        if (this.edit(g => directOrder(g, this.ship, i))) this.inform('Orders set · ' + star.name)
+        this.sendFleet(this.ship, i)
       },
     )
   }
@@ -479,6 +509,7 @@ export class FourXDesktop extends LitElement implements Desk {
     void this.open('orbit')
   }
   async open(id: string) {
+    this.command.dismiss()
     this.masked = false
     this.brush = undefined
     this.refresh()
@@ -517,6 +548,7 @@ export class FourXDesktop extends LitElement implements Desk {
         g.systems[this.system]?.planets[this.planet]?.owner
     )
       followWorld(this)
+    this.command.changed(old)
     this.refresh()
   }
   edit(action: (draft: Galaxy) => void, message = '', batch?: readonly string[]) {
@@ -736,7 +768,7 @@ export class FourXDesktop extends LitElement implements Desk {
           this.bridge.flight = false
           this.bridge.pivot = false
           this.refresh()
-          this.renderRoot.querySelector<HTMLCanvasElement>('#wallpaper')?.focus()
+          this.focusMap()
         }}>Paint borders</button>
         <small>Drag across systems to paint. Each stroke is one Undo step. Right-drag to orbit. Esc finishes.</small>
         <button ?disabled=${!g.systems.some(s => s.claim !== undefined)} @click=${() =>
@@ -891,29 +923,32 @@ export class FourXDesktop extends LitElement implements Desk {
     ${icon(app.icon, 17)}<span>${app.title}</span></button>`
   }
   protected override render() {
-    const ship = this.game.fleets.find(v => v.id === this.ship)
+    const ship = this.game.fleets.find(v => v.id === this.ship && commands(this.game, v.owner))
     const touch = matchMedia('(pointer:coarse)').matches
     return html`<canvas id="wallpaper" tabindex="0" aria-label=${this.bridge.flight ? 'Flight. Drag to look, WASD to fly.' : 'Galaxy map. Drag to ' + (this.bridge.pivot ? 'pivot' : 'pan') + ', F to center, Home to reset.'}></canvas>
   <nav class="glass bar" aria-label="Galaxy apps">
    <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span class="brand"><b>4X</b>Simulator</span>
-   <div class="pins">${['character', 'government', 'elements', 'diet', 'voyages', 'politics', 'routes'].map(id => this.pin(id))}</div>
+   ${this.command.header()}
+   <div class="pins">${['character', 'economy', 'council'].map(id => this.pin(id))}</div>
    <div class="history">
     <button class="pivot" aria-pressed=${this.bridge.pivot && !this.bridge.flight} title="Pivot the galaxy · Drag to rotate and tilt · F centers a star" @click=${() => {
       const b = this.bridge
       this.brush = undefined
+      this.command.dismiss()
       b.pivot = b.flight || !b.pivot
       b.flight = false
       this.masked = true
       this.refresh()
-      this.renderRoot.querySelector<HTMLCanvasElement>('#wallpaper')?.focus({ preventScroll: true })
+      this.focusMap()
     }}>Pivot</button>
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>
     <button title="Redo" aria-label="Redo" ?disabled=${!this.history.canRedo} @click=${() => this.travel('redo')}>${icon('redo', 17)}</button>
     <button title="Hide or restore windows" aria-label="Desktop" aria-pressed=${this.masked} @click=${() => {
       this.brush = undefined
+      this.command.dismiss()
       this.masked = !this.masked
       this.app.info(this.masked ? 'Hid desktop windows' : 'Restored desktop windows')
       this.requestUpdate()
@@ -923,16 +958,20 @@ export class FourXDesktop extends LitElement implements Desk {
    </div>
   </nav>
   <footer>
-    ${this.game.factions.some(f => f.airship?.stage === 'Audience') && !this.masked ? html`<button class="tip orders" @click=${() => this.open('audiences')}>Envoy waiting · Diplomatic Audiences</button>` : nothing}
-   ${this.brush !== undefined ? html`<button class="tip orders" @click=${() => this.stopPainting()}>Painting · ${this.game.factions[this.brush]?.name ?? (this.brush === -1 ? 'Neutral' : 'Local flag')} · Finish</button>` : ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : this.bridge.pivot ? (touch ? 'Drag to turn and tilt · Pinch to zoom · Tap Pivot to pan' : 'Drag to turn and tilt · F centers selected star · Home resets · Click Pivot to pan') : touch ? 'Drag to pan · Pivot to rotate · Pinch to zoom' : 'Drag to pan · Middle or right drag to pivot · Scroll to zoom'}</span>`}
+    ${this.game.factions.some((f, i) => commands(this.game, i) && f.airship?.stage === 'Audience') && !this.masked ? html`<button class="tip orders" @click=${() => this.open('audiences')}>Envoy waiting · Diplomatic Audiences</button>` : nothing}
+   ${this.command.aiming && ship ? html`<button class="tip orders" @click=${() => this.command.cancelAim()}>Choose a star for ${ship.name} · Cancel</button>` : this.brush !== undefined ? html`<button class="tip orders" @click=${() => this.stopPainting()}>Painting · ${this.game.factions[this.brush]?.name ?? (this.brush === -1 ? 'Neutral' : 'Local flag')} · Finish</button>` : ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : this.bridge.pivot ? (touch ? 'Drag to turn and tilt · Pinch to zoom · Tap Pivot to pan' : 'Drag to turn and tilt · F centers selected star · Home resets · Click Pivot to pan') : touch ? 'Tap a star or fleet · Pinch to zoom' : 'Click a star or fleet · Drag to pan · Right-drag to pivot'}</span>`}
    <div class="glass dock">
     ${this.pin('bridge')}${this.pin('graphics')}${this.pin('borders')}<i class="line"></i>
+    <button class="run" title=${this.speed ? 'Pause time' : 'Run at one month per second'} aria-label=${this.speed ? 'Pause time' : 'Start time'} @click=${() => {
+      this.speed = this.speed ? 0 : 1
+    }}>${icon(this.speed ? 'pause' : 'play', 15)}</button>
     <button class="clock" ?data-running=${!!this.speed} ?data-open=${this.desktop.isOpen('time')}
      aria-label="Simulation" title="Simulation · Advance or pause time" @click=${() => this.open('time')}>
      ${icon('clock', 16)}<span>Simulation</span> ${date(this.game.turn)} <em>${this.speed ? this.speed + '×' : 'Paused'}</em></button>
     <i class="line"></i>${this.pin('starships')}${this.pin('system')}
    </div>
   </footer>
+  ${this.brush !== undefined ? nothing : this.command.view()}
   ${this.desktop.windows(this.masked)}
   ${this.message ? html`<div class=${this.error ? 'toast error' : 'toast'} role="status">${this.message}</div>` : nothing}`
   }

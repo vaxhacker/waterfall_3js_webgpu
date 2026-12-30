@@ -3,6 +3,8 @@
 	"version": "0.1.0-dev.0",
 	"type": "module",
 	"exports": {
+		"./perspective": "./perspective.ts",
+		"./command": "./command.ts",
 		"./works": "./works.ts",
 		"./operations": "./operations.ts",
 		"./lineage": "./lineage.ts",
@@ -63,6 +65,8 @@
 		"lit": "^3"
 	},
 	"files": [
+		"perspective.ts",
+		"command.ts",
 		"works.ts",
 		"operations.ts",
 		"lineage.ts",
