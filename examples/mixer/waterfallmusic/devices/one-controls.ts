@@ -14,12 +14,12 @@ const filterNames = ['Low-pass', 'High-pass', 'Band-pass', 'Notch']
 const slopes = ['12 dB', '24 dB']
 const fmShapes = ['Sine', 'Triangle', 'Saw', 'Square']
 const fields = new Map(waveDials.map(d => [d.key, d]))
-const peaks = new WeakMap<WaveAudio, Map<number, string>>()
+const peaks = new WeakMap<WaveAudio, Map<number, { path: string; values: Float32Array }>>()
 
 // A peak per column across both channels. Never rescan the recording on a drag.
 function waveform(audio: WaveAudio, display: number) {
   const index = audio.length > 1 ? display : 0
-  const stored = peaks.get(audio) ?? new Map<number, string>()
+  const stored = peaks.get(audio) ?? new Map<number, { path: string; values: Float32Array }>()
   const previous = stored.get(index)
   if (previous !== undefined) return previous
   const size = 1920
@@ -36,9 +36,10 @@ function waveform(audio: WaveAudio, display: number) {
     const v = Math.round(peak * scale * 10) / 10
     path += `M${i + 0.5} ${50 - v}V${50 + v}`
   }
-  stored.set(index, path)
+  const trace = { path, values }
+  stored.set(index, trace)
   peaks.set(audio, stored)
-  return path
+  return trace
 }
 
 function duration(seconds: number) {
@@ -214,7 +215,7 @@ export function waveControls(
         ${toggle('retrigger', 'Retrigger', 'Replace a previous strike of the same note')}
       </div>
     </div>
-    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, onChange)}
+    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined)}
     ${
       loop
         ? html`<div class="ow-switches ow-repeat">
@@ -238,7 +239,7 @@ export function waveControls(
           ${
             audio
               ? html`<svg viewBox="0 0 1920 100" style=${'transform:scaleY(' + scope.height + ')'} preserveAspectRatio="none" aria-hidden="true">
-            <path d=${waveform(audio, scope.channel)} stroke="currentColor" stroke-width=".87" fill="none"></path>
+            <path d=${waveform(audio, scope.channel).path} stroke="currentColor" stroke-width=".87" fill="none"></path>
           </svg>
           <i class="ow-dim" style=${'left:0;width:' + start + '%'}></i>
           <i class="ow-dim" style=${'right:0;width:' + (100 - end) + '%'}></i>

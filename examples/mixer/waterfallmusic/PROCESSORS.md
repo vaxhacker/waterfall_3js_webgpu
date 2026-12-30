@@ -145,3 +145,18 @@ frame supplies the output sample rate, stereo buffers and note events.
 For a host with its own decoded audio, `renderWave(patch, frame, audio)` takes
 a `WaveAudio` array of channel buffers. The host supplies the audio in memory
 and owns its storage. The processor never requests a sample file.
+
+Sample and Loop support free stretch with `warp: 4`. Set `warpRatio` between
+25 and 800 percent. A 1.6 second trim at 325 percent lasts 5.2 seconds at
+any tempo. Fit beats and Re-pitch still use the frame tempo. Wavetable
+ignores warp settings.
+
+`warpStyle` selects Tones (0), Texture (1), Beats (2), Retrig (3), Cloud (4)
+or Mirror (5). The first three use `warpProtect` and `warpQuality`. Retrig
+uses `warpRepeats` and `warpGate`. Cloud uses `warpDensity`, `warpSpray`
+and `warpDrift`. Mirror uses `warpReverse`. The 18 material choices edit
+these numeric parameters, keeping the current trim, markers and ratio.
+
+The Music sequencer renders a pass at a time. A streaming SDK client can
+keep a single `Reader` from `@waterfallmusic/sdk/devices/one-engine` and send
+a `set` message with `settingsFor(patch, tempo)` to update held voices.
