@@ -210,6 +210,18 @@ export async function stripRoutingChecks(page) {
   await outputs.getByRole('region',{name:'Audio 12 signal chain'}).waitFor()
   assert.equal(await strips.nth(11).evaluate(el=>el.audioStrip.input),'MIDI 03 · WF-33')
   assert.equal(await strips.nth(2).evaluate(el=>el.audioStrip.input),'')
+  const incoming = outputs.getByLabel('Audio 12 Audio From',{exact:true})
+  const outgoing = outputs.getByLabel('Audio 12 Audio To',{exact:true})
+  await outgoing.selectOption('Birds')
+  assert.equal(await incoming.locator('option[value="strip:Birds"]').isDisabled(),true)
+  await outputs.getByRole('button',{name:'Undo strip routing',exact:true}).click()
+  assert.equal(await outgoing.inputValue(),'main')
+  await outputs.getByRole('button',{name:'Disconnect MIDI 03 · WF-33',exact:true}).click()
+  assert.equal(await current(audio(3)),'No Output')
+  assert.equal(await current(midi(3)),'WF-33')
+  await incoming.selectOption('midi:3')
+  assert.equal(await current(audio(3)),'Audio 12')
+  assert.equal(await strips.nth(11).evaluate(el=>el.audioStrip.input),'MIDI 03 · WF-33')
   await page.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
   await midi(3).selectOption('Wf33')
   assert.equal(await current(midi(3)), 'None')
@@ -345,6 +357,47 @@ export async function channelDeviceChecks(page) {
 }
 
 /** A view change must never fork the track or introduce a second transport. */
+export async function channelNameChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
+  const button = name => mixer.getByRole('button', { name, exact: true })
+  const field = mixer.getByLabel('MIDI channel 1 name', { exact: true })
+  const old = await page.evaluate(() => window.waterfallMusic.documents.save())
+  await field.fill('  Bass line  ')
+  await field.press('Enter')
+  assert.equal(await field.inputValue(), 'Bass line')
+  await field.fill('Discard')
+  await field.press('Escape')
+  assert.equal(await field.inputValue(), 'Bass line')
+  await button('Routing').click()
+  const network = mixer.locator('.network')
+  assert.match(await network.locator('.path').first().innerText(), /Bass line/)
+  assert.ok(await network.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await page.evaluate(async () => {
+    const { desktop } = window.waterfallMusic
+    desktop.close('midi')
+    await desktop.open('mixer')
+  })
+  const audio = page.getByLabel('Audio channel 1 name', { exact: true })
+  await audio.fill('Low end')
+  await audio.press('Tab')
+  assert.equal(await audio.inputValue(), 'Low end')
+  const named = await page.evaluate(() => window.waterfallMusic.documents.save())
+  await page.evaluate(async song => {
+    const { desktop, documents } = window.waterfallMusic
+    desktop.close('mixer')
+    documents.load(song)
+    await desktop.open('midi')
+  }, old)
+  assert.equal(await field.inputValue(), '')
+  await page.evaluate(song => window.waterfallMusic.documents.load(song), named)
+  assert.equal(await field.inputValue(), 'Bass line')
+  const target = mixer.getByLabel('MIDI channel 1 Audio To', { exact: true })
+  assert.match(await target.locator('option:checked').innerText(), /Low end/)
+  assert.equal(await target.inputValue(), '1')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
+  await page.evaluate(song => window.waterfallMusic.documents.load(song), old)
+}
+
 export async function networkChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   const button = name => mixer.getByRole('button',{name, exact:true})

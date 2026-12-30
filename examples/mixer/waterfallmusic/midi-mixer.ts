@@ -1,3 +1,5 @@
+import '@waterfallsim/studio/ui/channel-controls'
+import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
@@ -74,6 +76,7 @@ export class MidiChannelMixer extends SequencePanel {
     super.connectedCallback()
     this.output?.addEventListener('change', this.refreshOutput)
     this.transport?.project.addEventListener('change', this.refreshOutput)
+    this.transport?.project.addEventListener('audio-name', this.refreshOutput)
     this.watch()
     this.timer = window.setInterval(this.meters, 40)
   }
@@ -83,6 +86,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.rotary.end()
     this.output?.removeEventListener('change', this.refreshOutput)
     this.transport?.project.removeEventListener('change', this.refreshOutput)
+    this.transport?.project.removeEventListener('audio-name', this.refreshOutput)
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -93,7 +97,9 @@ export class MidiChannelMixer extends SequencePanel {
     }
     if (changed.has('transport')) {
       changed.get('transport')?.project.removeEventListener('change', this.refreshOutput)
+      changed.get('transport')?.project.removeEventListener('audio-name', this.refreshOutput)
       this.transport?.project.addEventListener('change', this.refreshOutput)
+      this.transport?.project.addEventListener('audio-name', this.refreshOutput)
     }
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
     if (changed.has('input') || changed.has('sequence')) this.watch()
@@ -169,6 +175,8 @@ export class MidiChannelMixer extends SequencePanel {
     const chain = this.sequence.chain(n)
     return html`<section class="strip" ?data-selected=${active} @focusin=${() => this.select(n)} @pointerdown=${() => this.select(n)}>
       <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${chain.order.length}</small></button>
+      <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? channelRouting(project, n) : nothing}
       ${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}
       <div class="fader">
@@ -236,7 +244,7 @@ export class MidiChannelMixer extends SequencePanel {
       })
     const source = (kind: 'channel' | 'track', n: number) => html`<option
       value=${kind + ':' + n} .selected=${live(feed?.source === n && channelTap === (kind === 'channel'))}>
-      ${kind === 'track' ? 'PX ' : 'CH '}${digits(n)}
+      ${kind === 'track' ? 'PX ' + digits(n) : sequence.channelLabel(n)}
     </option>`
     const choose = (value: string) => {
       if (!value) return setFeed()
@@ -339,7 +347,7 @@ export class MidiChannelMixer extends SequencePanel {
             { label: 'PX send channel' },
             channelNumbers.map(
               n => html`
-            <option value=${n} .selected=${live(n === target)}>CH ${digits(n)}</option>`,
+            <option value=${n} .selected=${live(n === target)}>${sequence.channelLabel(n)}</option>`,
             ),
             value => this.editRoute(() => sequence.setTrack(track, { channel: Number(value) })),
           )}
@@ -383,7 +391,7 @@ export class MidiChannelMixer extends SequencePanel {
     const tick = Math.max(0, now())
     const project = this.transport?.project
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
-      <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span>
+      <div class="rackbar"><h2>${this.sequence.channelLabel(n)} <span>Device chain</span>
         <small>${feeders.length ? 'PX ' + feeders.map(i => digits(i)).join(', ') : 'No PX tracks'}</small>
       </h2>
       <rack-add .channel=${name(n)} .choices=${available}
@@ -432,7 +440,7 @@ export class MidiChannelMixer extends SequencePanel {
       ${
         project
           ? html`<div class="receivers"><span>Instrument</span>${listeners(project, n).join(' · ') || 'Choose an instrument in MIDI To'}
-      <button type="button" ?disabled=${project.audioTo(n) === 'source'}
+      <button type="button" ?disabled=${project.audioTo(n) === 'source' || project.audioTo(n) === 'off'}
         @click=${() => this.dispatchEvent(new CustomEvent('open-audio-strip', { detail: project.audioTo(n) }))}>
         ${audioLabel(project, n)} · Audio FX
       </button></div>`
@@ -467,7 +475,7 @@ export class MidiChannelMixer extends SequencePanel {
           .map(id => (isBasic(id) ? midiDevices[id].name : deviceBank.get(id)!.title))
         const targets = listeners(project, n)
         return html`<section class="path" aria-label=${name(n) + ' routing'}>
-          <b>CH ${digits(n)}${armed.includes(n) ? html`<small>MIDI OUT</small>` : nothing}</b>
+          <b>CH ${digits(n)}${song.channelName(n) ? html`<span>${song.channelName(n)}</span>` : nothing}${armed.includes(n) ? html`<small>MIDI OUT</small>` : nothing}</b>
           <div class="sources">
             ${tracks.map(
               ({ track, label, channel, layers }) => html`<span>
@@ -496,10 +504,10 @@ export class MidiChannelMixer extends SequencePanel {
             }}>
               <option value="" selected disabled>${!available.length ? 'All tracks' : tracks.length ? 'Move or layer…' : 'No tracks · Add…'}</option>
               <optgroup label="Move primary send">
-                ${available.map(s => html`<option value=${s.track}>${s.label} · move from CH ${digits(s.channel)}</option>`)}
+                ${available.map(s => html`<option value=${s.track}>${s.label} · move from ${song.channelLabel(s.channel)}</option>`)}
               </optgroup>
               <optgroup label="Layer after track effects">
-                ${available.map(s => html`<option value=${'layer:' + s.track}>${s.label} · keep CH ${digits(s.channel)}</option>`)}
+                ${available.map(s => html`<option value=${'layer:' + s.track}>${s.label} · keep ${song.channelLabel(s.channel)}</option>`)}
               </optgroup>
             </select>
           </div>

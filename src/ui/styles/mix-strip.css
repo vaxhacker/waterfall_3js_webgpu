@@ -305,3 +305,14 @@ strong, .gates { grid-area: switches; }
   box-shadow: inset 0 0 2px #fff5be, 0 0 5px #ff93237a;
 }
 .mix-light:hover { border-color: #ffdfae; color: white; }
+
+mixer-channel-name { grid-area: name; --accent: #ffe8b4; }
+mixer-channel-name::part(field) {
+  height: 26px;
+  font: bold 12px Arial, sans-serif;
+  border-radius: 2px;
+  border: 1px solid #6a5943;
+  background: var(--label);
+  color: #132434;
+}
+:host([selected]) mixer-channel-name::part(field) { background: #ffbf72; }

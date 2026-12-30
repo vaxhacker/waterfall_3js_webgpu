@@ -25,12 +25,16 @@ export function bindTransportDisplay(
     clock?.removeEventListener('change', refresh)
     if (observeOutput) clock?.midi.removeEventListener('change', refresh)
     clock?.project.removeEventListener('change', refresh)
+    clock?.project.removeEventListener('audio-name', refresh)
+    clock?.project.sequence.removeEventListener('channel-name', refresh)
     clock?.project.chain.removeEventListener('request', refresh)
     clock = next
     clock?.addEventListener('tick', paint)
     clock?.addEventListener('change', refresh)
     if (observeOutput) clock?.midi.addEventListener('change', refresh)
     clock?.project.addEventListener('change', refresh)
+    clock?.project.addEventListener('audio-name', refresh)
+    clock?.project.sequence.addEventListener('channel-name', refresh)
     clock?.project.chain.addEventListener('request', refresh)
   }
   host.addController({
@@ -229,9 +233,7 @@ export class MidiMonitor extends ClockPanel {
     return html`<header>
     <label>${channelView ? 'Channel' : 'Track'}${indexedSelect(
       { label: channelView ? 'Monitor channel' : 'Monitor track' },
-      channelView
-        ? ['All channels', ...channelNumbers.map(n => 'CH ' + n)]
-        : channelNumbers.map(n => 'PX ' + n),
+      channelView ? ['All channels', ...s.channelLabels()] : channelNumbers.map(n => 'PX ' + n),
       channelView ? this.channel : this.track,
       n => {
         if (channelView) this.channel = n

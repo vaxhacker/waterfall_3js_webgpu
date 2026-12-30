@@ -1,6 +1,5 @@
 import {
   mixerBuses,
-  type Bus,
   checkedSends,
   legacySends,
   type SendModes,
@@ -8,7 +7,7 @@ import {
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
-import { checkDestination, type AudioDestination } from '@waterfallmusic/sdk/project'
+import { checkDestination, type AudioDestination, type ClipDestination } from '@waterfallmusic/sdk/project'
 import {
   type MidiChain,
   emptyMidiChain,
@@ -20,6 +19,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { download } from '@waterfallmusic/sdk/clips'
 import { type MusicProject, Px24M } from '@waterfallmusic/sdk/project'
 import {
+  channelName,
   channelNumbers,
   type MidiChannel,
   type MidiTrack,
@@ -48,6 +48,7 @@ interface SongData {
   channels: MidiChannel[]
   chains?: MidiChain[]
   audioTo?: AudioDestination[]
+  mixer?: { audio: number; names: string[]; midi: number; midiNames: string[]; extra: Record<string, never> }
   samplerChannel?: number
   tracks: (MidiTrack & {
     steps: Step[]
@@ -70,7 +71,7 @@ type SongVersion =
       routing: TrackRouting[]
       submix?: Submix
       sendModes?: SendModes
-      clipOutputs: [Bus, Bus]
+      clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
     }
 
@@ -175,6 +176,7 @@ function readSong(text: string) {
   }
   if (
     !fields(song, [
+      ...(Object.hasOwn(song, 'mixer') ? ['mixer'] : []),
       ...(song.version === 3 ? ['clipOutputs', 'legacySources'] : []),
       ...(song.version !== 1 ? ['routing'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
@@ -223,12 +225,29 @@ function readSong(text: string) {
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24M()
+  const layout = song.mixer
+  if (layout !== undefined) {
+    if (
+      !fields(layout, ['audio', 'midi', 'names', 'midiNames', 'extra']) ||
+      layout.midi !== channelNumbers.length ||
+      layout.audio !== mixerBuses.length ||
+      !Array.isArray(layout.midiNames) ||
+      layout.midiNames.length !== layout.midi ||
+      !Array.isArray(layout.names) ||
+      layout.names.length !== 32 ||
+      layout.names.slice(layout.audio).some(name => name !== '') ||
+      !fields(layout.extra, []) ||
+      [...layout.names, ...layout.midiNames].some(name => channelName(name) !== name)
+    )
+      throw TypeError('Invalid mixer layout.')
+    for (const [i, name] of layout.midiNames.entries()) sequence.renameChannel(i + 1, name)
+  }
   if (song.version === 3) {
     if (
       typeof song.legacySources !== 'boolean' ||
       !Array.isArray(song.clipOutputs) ||
       song.clipOutputs.length !== 2 ||
-      !song.clipOutputs.every(id => mixerBuses.some(bus => bus.id === id))
+      !song.clipOutputs.every(id => id === 'off' || mixerBuses.some(bus => bus.id === id))
     )
       throw TypeError('Expected two recording outputs and a valid input mode.')
     if (song.legacySources && (song.clipOutputs[0] !== 'Field' || song.clipOutputs[1] !== 'Grains'))
@@ -365,11 +384,19 @@ export class MusicDocuments extends EventTarget {
 
   private snapshot(): MusicSong {
     const { sequence, receiver } = this.project
+    const midiNames = channelNumbers.map(n => sequence.channelName(n))
+    const names = this.project.audioNames
+    // Keep the reserved 32nd audio name empty for the expandable mixer.
+    const mixer =
+      midiNames.some(Boolean) || names.some(Boolean)
+        ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
+        : undefined
     const patch = receiver.authored
     const changes = patchKeys.filter(key => !same(patch[key], defaults[key]))
     const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
     return {
       format: 'WaterfallMusic',
+      ...(mixer ? { mixer } : {}),
       ...routes,
       version: 3,
       legacySources: this.project.instruments.legacy,
@@ -401,6 +428,7 @@ export class MusicDocuments extends EventTarget {
     transport.stop()
     project.batch(() => {
       project.hold({})
+      for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
       project.instruments.legacy = song.version !== 3 || song.legacySources
       const outputs = song.version === 3 ? song.clipOutputs : (['Field', 'Grains'] as const)
       for (const slot of [0, 1] as const) project.routeClip(slot, outputs[slot])
@@ -413,6 +441,7 @@ export class MusicDocuments extends EventTarget {
       // The original empty desk listened on 10 when no local sampler input was set.
       project.sampler.route({ channel: song.samplerChannel ?? (project.sampler.routing.channel || 10) })
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!)
+      project.clearInputUndo()
       project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends)
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)

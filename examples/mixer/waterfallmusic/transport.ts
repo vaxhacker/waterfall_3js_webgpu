@@ -36,7 +36,8 @@ function clips(
   const route = () => {
     for (const index of [0, 1] as const) {
       sends[index].disconnect()
-      sends[index].connect(input(mix, song.clipTo(index)))
+      const bus = song.clipTo(index)
+      if (bus !== 'off') sends[index].connect(input(mix, bus))
     }
   }
   route()
@@ -75,13 +76,20 @@ function startParts(
   stop: number,
 ) {
   const active: AudioBufferSourceNode[] = []
-  const routes = new Map<AudioBufferSourceNode, { source: Bus; channel: number; target: AudioNode }>()
+  const routes = new Map<
+    AudioBufferSourceNode,
+    { source: Bus; channel: number; target: AudioNode | undefined }
+  >()
+  const targetFor = (channel: number, source: Bus) => {
+    const bus = parts.song.destination(channel, source)
+    return bus && input(mix, bus)
+  }
   const route = () => {
     for (const [voice, path] of routes) {
-      const next = input(mix, parts.song.destination(path.channel, path.source))
+      const next = targetFor(path.channel, path.source)
       if (next !== path.target) {
-        voice.disconnect(path.target)
-        voice.connect(next)
+        if (path.target) voice.disconnect(path.target)
+        if (next) voice.connect(next)
         path.target = next
       }
     }
@@ -101,8 +109,8 @@ function startParts(
       voice.buffer = buffer
       voice.loop = true
       voice.loopEnd = parts.score.seconds
-      const target = input(mix, parts.song.destination(channel, id))
-      voice.connect(target)
+      const target = targetFor(channel, id)
+      if (target) voice.connect(target)
       routes.set(voice, { source: id, channel, target })
       const when = Math.max(start, ctx.currentTime)
       voice.start(when, parts.score.patternTime(when - origin))

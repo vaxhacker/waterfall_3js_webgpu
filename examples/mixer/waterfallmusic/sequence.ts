@@ -92,6 +92,15 @@ function expression(notes: readonly Hit[], channel: number, tick: number, events
   }
 }
 
+export function channelName(value: string) {
+  if (typeof value !== 'string' || value.length > 32 || /[\r\n\t]/.test(value))
+    throw RangeError('Use a channel name up to 32 characters.')
+  return value.trim()
+}
+export function numbered(n: number, name: string) {
+  return 'CH ' + String(n).padStart(2, '0') + (name ? ' · ' + name : '')
+}
+
 export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
@@ -123,6 +132,24 @@ function merge<T extends object>(current: T, patch: Partial<T>) {
   return { ...current, ...patch }
 }
 export class StepSequence extends EventTarget {
+  private names = channelNumbers.map(() => '')
+  channelName(n: number) {
+    return this.names[address(n)]!
+  }
+  channelLabel(n: number) {
+    return numbered(n, this.channelName(n))
+  }
+  channelLabels() {
+    return channelNumbers.map(n => this.channelLabel(n))
+  }
+  renameChannel(n: number, value: string) {
+    const label = channelName(value)
+    if (this.channelName(n) === label) return
+    this.names[n - 1] = label
+    // A label is saved, but never invalidates voices or scheduled MIDI.
+    this.previewEdits++
+    this.dispatchEvent(new Event('channel-name'))
+  }
   private parts: MidiChannel[] = channelNumbers.map(() => ({
     volume: 100,
     pan: 64,
@@ -341,6 +368,7 @@ export class StepSequence extends EventTarget {
     this.sources = structuredClone(source.sources)
     this.chains = structuredClone(source.chains)
     this.cells = structuredClone(source.cells)
+    this.names = source.names.slice()
     this.bpm = source.bpm
     this.span = source.span
     this.held.clear()
@@ -461,6 +489,7 @@ export class StepSequence extends EventTarget {
       seconds: this.seconds,
       parameters: midiDials,
       channels: channelNumbers.map(n => this.channel(n)),
+      channelNames: this.names.slice(),
       chains: channelNumbers.map(n => this.chain(n)),
       tracks: channelNumbers.map(n => ({
         ...this.track(n),

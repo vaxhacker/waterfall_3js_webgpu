@@ -64,7 +64,10 @@ export class InstrumentInputs {
   // Only pre-v3 songs implicitly connected every native WaterfallSim source.
   // Keep their graph on load. New projects connect sources via MIDI gates.
   legacy = false
-  private paths = new WeakMap<GainNode, { source: GainNode; destination: GainNode; pan?: StereoPannerNode }>()
+  private paths = new WeakMap<
+    GainNode,
+    { source: GainNode; destination: GainNode | undefined; pan?: StereoPannerNode }
+  >()
   private racks = new WeakMap<GainNode, Map<InputId, GainNode>>()
   readonly patch = (strips: Record<Bus, GainNode>) => {
     const rackInputs = new Map<string, GainNode>()
@@ -96,19 +99,19 @@ export class InstrumentInputs {
     if (!path) throw Error('Missing clip input')
     return path.source
   }
-  connect(strip: GainNode, destination: GainNode, pan?: number, id?: InputId) {
+  connect(strip: GainNode, destination: GainNode | undefined, pan?: number, id?: InputId) {
     const key = id && isInstrument(id) ? this.racks.get(strip)?.get(id) : strip
     const path = key && this.paths.get(key)
     if (!path) throw Error('Missing instrument input')
-    if (path.destination !== destination || !!path.pan !== (pan !== undefined)) {
+    if (path.destination !== destination || !!path.pan !== (!!destination && pan !== undefined)) {
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
       path.destination = destination
-      if (pan !== undefined) {
+      if (destination && pan !== undefined) {
         path.pan = strip.context.createStereoPanner()
         path.source.connect(path.pan).connect(destination)
-      } else if (this.legacy) path.source.connect(destination)
+      } else if (destination && this.legacy) path.source.connect(destination)
     }
     if (path.pan && pan !== undefined) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
     return path.source.gain
@@ -164,8 +167,9 @@ export class MidiGates {
       const cache = new Map<number, Edge[]>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(nativeBus(id))
-        const destination = this.mixer.input(this.project.destination(ch, nativeBus(id)))
-        if (!strip || !destination) throw Error('No input on ' + id)
+        const bus = this.project.destination(ch, nativeBus(id))
+        const destination = bus && this.mixer.input(bus)
+        if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan, id)
         const edges = cache.get(ch) ?? gateEnvelope(ch, messages)
         cache.set(ch, edges)

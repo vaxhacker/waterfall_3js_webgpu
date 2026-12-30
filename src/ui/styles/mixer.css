@@ -206,6 +206,37 @@ button:enabled:hover { border-color: var(--aqua); }
 .rack { position: relative; flex-wrap: wrap; gap: 6px 3px; border-top: var(--ui-stroke); padding-top: var(--gutter); }
 .rack strong { font-size: 15px; }
 .rack span { color: var(--ui-muted); font-size: var(--ui-label); }
+.audio-routing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border: var(--ui-stroke);
+  border-radius: 6px;
+  background: #17252d;
+  color: #b9d2da;
+  font: 600 11px system-ui, sans-serif;
+  color-scheme: dark;
+}
+.audio-routing label { display: grid; flex: 1 1 150px; min-width: 0; gap: 4px; }
+.audio-routing :is(select,button) {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 8px;
+  font: 600 12px system-ui, sans-serif;
+  color: #e1ecf0;
+  border: 1px solid #526871;
+  border-radius: 4px;
+  background: #112027;
+  text-overflow: ellipsis;
+}
+.audio-routing select { width: 100%; color: #91ebd7; appearance: auto; }
+.audio-routing button { overflow-wrap: anywhere; }
+.audio-routing :is(select,button):is(:hover,:focus-visible) { border-color: #91ebd7; }
 .editor > :is(rack-device + rack-device, mix-strip + rack-device, .channel-heading) {
   margin-block-start: 10px;
 }
@@ -277,6 +308,7 @@ button:enabled:hover { border-color: var(--aqua); }
 .plate i { letter-spacing:-.045em }
 
 .chain-title {
+  overflow-wrap: anywhere;
   padding: 4px 6px;
   background:transparent;
   font: 600 var(--ui-label)/1.2 system-ui;

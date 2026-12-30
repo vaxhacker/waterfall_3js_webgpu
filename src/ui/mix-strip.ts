@@ -4,6 +4,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { outputPath } from '@waterfallsim/studio/ui/channel-status'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { copyParkedLevels, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
+import '@waterfallsim/studio/ui/channel-controls'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '@waterfallsim/studio/scene/mixer'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
@@ -31,6 +32,7 @@ const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
  * the same return. */
 export class MixStrip extends SettingsPanel {
   static override properties = {
+    channelNumber: {attribute:false}, channelName:{attribute:false},
     audioStrip: { attribute: false }, localRoutes: { type: Boolean }, mapping: { state: true },
     horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
     otherReader: { attribute: false }, otherScene: {},
@@ -38,6 +40,8 @@ export class MixStrip extends SettingsPanel {
     sampleRate:{type:Number}, playback:{type:Boolean}, paused:{type:Boolean},
   }
   declare horizontal?:boolean
+  declare channelNumber?: number
+  declare channelName?: string
   declare audioStrip?: { name: string; input: string }
   declare localRoutes?: boolean
   private declare mapping: Parameter | undefined
@@ -185,7 +189,9 @@ export class MixStrip extends SettingsPanel {
     const on=strip && sourceOn(base, strip)
     const status = this.reason()
     const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))
-    return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
+    return html`${this.horizontal ? nothing : this.channelNumber ? html`
+      <mixer-channel-name kind="Audio" .channel=${this.channelNumber} .value=${this.channelName}
+        placeholder=${name} @focusin=${()=>emit(this,'select-track',id)}></mixer-channel-name>` : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
         @click=${()=>emit(this,'select-track',id)}>${tapeLabel(name)}</button>`}
       ${this.horizontal ? html`<div class="head">${this.audioStrip ? html`<span class="return" title=${this.audioStrip.input}>${this.audioStrip.input ? 'Input' : 'Empty'}</span>` : strip?html`<device-power console label="Source" .accessible=${name+' source'}

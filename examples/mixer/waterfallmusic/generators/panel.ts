@@ -80,11 +80,13 @@ export class GeneratorPanel extends SequencePanel {
     this.sequence?.addEventListener('generator-patch', this.clockChange)
     this.transport?.addEventListener('change', this.clockChange)
     this.transport?.project.addEventListener('change', this.clockChange)
+    this.transport?.project.addEventListener('audio-name', this.clockChange)
   }
   override disconnectedCallback() {
     this.sequence?.removeEventListener('generator-patch', this.clockChange)
     this.transport?.removeEventListener('change', this.clockChange)
     this.transport?.project.removeEventListener('change', this.clockChange)
+    this.transport?.project.removeEventListener('audio-name', this.clockChange)
     super.disconnectedCallback()
   }
   protected override render() {
@@ -126,7 +128,7 @@ export class GeneratorPanel extends SequencePanel {
         <label class="routing">Send
           ${indexedSelect(
             { label: 'Generator send channel' },
-            channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0')),
+            sequence.channelLabels(),
             channel,
             n => this.sendTo(track, n, 'Generator send channel'),
             1,

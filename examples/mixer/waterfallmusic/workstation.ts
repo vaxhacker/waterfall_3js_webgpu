@@ -1,3 +1,4 @@
+import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import '@waterfallsim/studio/ui/constellation/host'
 import { ids as moduleIds } from '@waterfallsim/studio/scene/constellation/bank'
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
@@ -46,14 +47,13 @@ import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import { mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
-import { audioStripName, MusicProject } from '@waterfallmusic/sdk/project'
+import { MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
-import '@waterfallmusic/sdk/audio-print'
+import { audioStripRouting } from '@waterfallmusic/sdk/audio-print'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
@@ -67,7 +67,7 @@ export type InputJump = InputDestination | { picture: number | null } | { matrix
 
 export function midiInput(project: MusicProject, bus: Bus) {
   const wf = bus === 'Wf33'
-  const labels = channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0'))
+  const labels = project.sequence.channelLabels()
   return html`<div class="patch"><b>MIDI IN</b>
   ${indexedSelect({ label: 'Receive channel' }, ['Off', ...labels], project.channel(bus), n => project.receive(bus, n))}
   <small>${wf ? 'Notes · Program · CC 7 / 10 / 11 · SC from dry Clip 2' : 'Velocity gate · CC 7 / 10 / 11'}</small>
@@ -250,12 +250,14 @@ export function createWorkstation(
           mixerBuses.map(({ id }) => [
             id,
             {
-              name: audioStripName(id),
+              name: project.audioLabel(id),
+              routing: () => audioStripRouting(project, id),
               input: inputs.get(id)?.join(' + ') ?? '',
             },
           ]),
         )
-        return html`<sound-mixer ${ref(sound)} externalTransport .audioStrips=${strips} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        return html`<sound-mixer ${ref(sound)} externalTransport .audioStrips=${strips} .channelNames=${project.audioNames}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
       },
     },
@@ -311,6 +313,8 @@ export function createWorkstation(
     { signal: scope.signal },
   )
   project.addEventListener('change', refresh, { signal: scope.signal })
+  sequence.addEventListener('channel-name', refresh, { signal: scope.signal })
+  project.addEventListener('audio-name', refresh, { signal: scope.signal })
   transport.addEventListener(
     'change',
     () => {

@@ -3,11 +3,9 @@ import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackInstruments } from '@waterfallmusic/sdk/gates'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
-import { audioStripName, audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
+import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
 
-const number = (n: number) => String(n).padStart(2, '0')
-const names = mixerBuses.map(b => audioStripName(b.id))
-const legacyNames = ['Legacy output', ...names]
+const outputs = (project: MusicProject) => [...mixerBuses.map(b => project.audioLabel(b.id)), 'No Output']
 const nativeGates = mixerBuses.filter(b => b.id !== 'Wf33')
 const gates = [...rackInstruments, ...nativeGates]
 const instruments = [...deviceBank.values()].filter(d => d.render && d.kind !== 'effect')
@@ -26,7 +24,8 @@ export function listeners(project: MusicProject, n: number) {
 }
 
 export function audioLabel(project: MusicProject, n: number) {
-  return legacyNames[audioDestinations.indexOf(project.audioTo(n))]
+  const bus = project.audioTo(n)
+  return bus === 'source' ? 'Legacy output' : bus === 'off' ? 'No Output' : project.audioLabel(bus)
 }
 
 // A channel can feed several instruments. Moving a receiver never clears its
@@ -37,8 +36,10 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
   const summary = attached.length > 1 ? attached[0] + ' +' + (attached.length - 1) : (attached[0] ?? 'None')
   const input = (id: string, title: string, channel: number) =>
     html`<option value=${id}>
-      ${channel === n ? 'Remove ' + title : channel ? title + ' · move from CH ' + number(channel) : title}
+      ${channel === n ? 'Remove ' + title : channel ? title + ' · move from ' + project.sequence.channelLabel(channel) : title}
     </option>`
+  const names = outputs(project)
+  const legacyNames = ['Legacy output', ...names]
   const target = audioDestinations.indexOf(project.audioTo(n))
   return html`<label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>MIDI To
     <select aria-label=${label + ' MIDI To'} @change=${(e: Event) => {

@@ -43,7 +43,7 @@ import {
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart } from '@waterfallmusic/sdk/receiver'
-import { StepSequence, channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 
 const allowed = new Set(Object.keys(defaults))
 /** Studio owns validation for every saved setting. Only the desk's single
@@ -155,13 +155,34 @@ export class Px24M extends StepSequence {
 
 export const audioStripName = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
-export type AudioDestination = Bus | 'source'
-export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id)]
+export type ClipDestination = Bus | 'off'
+export type AudioDestination = ClipDestination | 'source'
+export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id), 'off']
 export function checkDestination(id: AudioDestination) {
   if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
   return id
 }
 export class MusicProject extends EventTarget {
+  private names = mixerBuses.map(() => '')
+  get audioNames(): readonly string[] {
+    return this.names.slice()
+  }
+  audioName(n: number) {
+    const name = this.names[n - 1]
+    if (!Number.isInteger(n) || name === undefined) throw RangeError('Invalid audio channel')
+    return name
+  }
+  renameAudio(n: number, value: string) {
+    const name = channelName(value)
+    if (this.audioName(n) === name) return
+    this.names = this.names.with(n - 1, name)
+    this.dispatchEvent(new Event('audio-name'))
+  }
+  audioLabel(bus: Bus) {
+    const name = this.audioName(mixerBuses.findIndex(b => b.id === bus) + 1)
+    return audioStripName(bus) + (name ? ' · ' + name : '')
+  }
+
   private paths: Submix = Object.freeze({})
   private modes = legacySends
   private lastPaths: { paths: Submix; modes: SendModes } | undefined
@@ -190,6 +211,16 @@ export class MusicProject extends EventTarget {
   undoSubmix() {
     if (this.lastPaths) this.replaceSubmix(this.lastPaths.paths, false, this.lastPaths.modes)
   }
+  // Existing paths are acyclic. Reject a destination that already feeds
+  // this source, directly or through another group.
+  canRouteStrip(from: Bus, to: Bus) {
+    let next: Bus | 'sends' | undefined = to
+    while (next && next !== 'sends') {
+      if (next === from) return false
+      next = this.paths[next]
+    }
+    return true
+  }
   routeStrip(from: Bus, to: Bus | 'main' | 'sends') {
     if (!mixerBuses.some(bus => bus.id === from)) throw RangeError('Unknown audio strip')
     if ((this.paths[from] ?? 'main') === to) return
@@ -198,49 +229,74 @@ export class MusicProject extends EventTarget {
     else next[from] = to
     this.replaceSubmix(next, true)
   }
+  private previousInput:
+    | { channel: number; to: AudioDestination }
+    | { clip: 0 | 1; to: ClipDestination }
+    | undefined
+  clearInputUndo() {
+    this.previousInput = undefined
+  }
+  get canUndoInput() {
+    return !!this.previousInput
+  }
+  undoInput() {
+    const previous = this.previousInput
+    if (!previous) return
+    this.clearInputUndo()
+    if ('channel' in previous) this.routeAudio(previous.channel, previous.to, false)
+    else this.routeClip(previous.clip, previous.to, false)
+  }
   private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
   audioTo(n: number) {
     this.sequence.channel(n)
     return this.destinations[n - 1]!
   }
-  routeAudio(n: number, id: AudioDestination) {
-    if (this.audioTo(n) === checkDestination(id)) return
+  routeAudio(n: number, id: AudioDestination, remember = true) {
+    const to = this.audioTo(n)
+    if (to === checkDestination(id)) return
+    this.previousInput = remember ? { channel: n, to } : undefined
     this.destinations[n - 1] = id
     this.dispatchEvent(new Event('audio-route'))
     this.dispatchEvent(new Event('gate-change'))
     this.changed()
   }
-  destination(n: number, source: Bus): Bus {
+  destination(n: number, source: Bus): Bus | undefined {
     const id = this.audioTo(n)
-    return id === 'source' ? source : id
+    return id === 'source' ? source : id === 'off' ? undefined : id
   }
   // Audio strip IDs remain stable settings keys. Nothing is plugged into a
   // numbered strip until an instrument, recording or upstream strip feeds it.
-  private clipOutputs: [Bus, Bus] = [mixerBuses[0].id, mixerBuses[1].id]
+  private clipOutputs: [ClipDestination, ClipDestination] = [mixerBuses[0].id, mixerBuses[1].id]
   clipTo(index: 0 | 1) {
     return this.clipOutputs[index]
   }
-  routeClip(index: 0 | 1, bus: Bus) {
-    if ((index !== 0 && index !== 1) || !mixerBuses.some(b => b.id === bus))
+  routeClip(index: 0 | 1, bus: ClipDestination, remember = true) {
+    if ((index !== 0 && index !== 1) || (bus !== 'off' && !mixerBuses.some(b => b.id === bus)))
       throw RangeError('Unknown recording or audio strip')
     if (this.clipOutputs[index] === bus) return
+    this.previousInput = remember ? { clip: index, to: this.clipOutputs[index] } : undefined
     this.clipOutputs[index] = bus
     this.dispatchEvent(new Event('clip-route'))
     this.changed()
   }
   audioInputs() {
     const inputs = new Map<Bus, string[]>()
-    const feed = (bus: Bus, title: string) => {
+    const feed = (bus: Bus | undefined, title: string) => {
+      if (!bus) return
       const names = inputs.get(bus) ?? []
       names.push(title)
       inputs.set(bus, names)
     }
     for (const { id } of mixerBuses) {
       const to = this.paths[id]
-      if (to && to !== 'sends') feed(to, audioStripName(id))
+      if (to && to !== 'sends') feed(to, this.audioLabel(id))
     }
     const add = (ch: number, bus: Bus, name: string) => {
-      if (ch) feed(this.destination(ch, bus), 'MIDI ' + String(ch).padStart(2, '0') + ' · ' + name)
+      if (ch)
+        feed(
+          this.destination(ch, bus),
+          this.sequence.channelLabel(ch).replace(/^CH /, 'MIDI ') + ' · ' + name,
+        )
     }
     add(this.receiver.channel, 'Wf33', 'WF-33')
     add(this.sampler.routing.channel, 'Grains', 'Sampler')
@@ -435,8 +491,9 @@ export class MusicProject extends EventTarget {
     return {
       sequence: this.sequence.describe(),
       audioTo: this.destinations.slice(),
-      clipOutputs: [...this.clipOutputs] as [Bus, Bus],
+      clipOutputs: [...this.clipOutputs] as [ClipDestination, ClipDestination],
       legacySources: this.instruments.legacy,
+      audioNames: this.audioNames,
       submix: { ...this.paths },
       sendModes: this.modes,
       receiver: this.receiver.describe(),

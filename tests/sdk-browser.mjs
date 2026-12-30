@@ -6,7 +6,7 @@ import { hostChecks } from './sdk-music-host-browser.mjs'
 import { routingChecks } from './sdk-routing-browser.mjs'
 import { timedCCChecks } from './sdk-cc-browser.mjs'
 import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
-import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
+import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -1060,6 +1060,7 @@ export async function checkStudioBrowser(folder) {
       await open('waterfallmusic')
       await musicInstruments(page,mobile)
       await open('waterfallmusic')
+      await channelNameChecks(page)
       await stripRoutingChecks(page)
       await open('waterfallmusic')
       await networkChecks(page)

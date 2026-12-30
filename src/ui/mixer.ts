@@ -3,7 +3,7 @@ import { opposite, type Crossfader, type Side } from '@waterfallsim/studio/scene
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
 import { brand } from '@waterfallsim/studio/app/brand'
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { cache } from 'lit/directives/cache.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -63,8 +63,9 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
   declare routedSources?: readonly Bus[]
+  declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
-  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string }>
+  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string; routing?: () => TemplateResult }>
   private stripInfo(id: TrackId) {
     return id === 'Master' || isReturn(id) ? undefined : this.audioStrips?.get(id)
   }
@@ -80,7 +81,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    audioStrips: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
+    channelNames: {attribute: false}, audioStrips: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -460,7 +461,8 @@ export class SoundMixer extends AudioPanel {
         @power-change=${()=>emit(this,'toggle-audio',null)}></device-power>`
   }
   private strip(id:TrackId,index=0){
-    return html`<mix-strip .audioStrip=${this.stripInfo(id)} role="group" aria-label=${this.channelName(id)+' channel'}
+    const channelName=id==='Master'||isReturn(id)?undefined:this.channelNames?.[index]
+    return html`<mix-strip .channelNumber=${channelName===undefined?undefined:index+1} .channelName=${channelName} .audioStrip=${this.stripInfo(id)} role="group" aria-label=${this.channelName(id)+' channel'}
       data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
       .track=${id} .selected=${!this.haptic && id===this.track}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
@@ -502,7 +504,8 @@ export class SoundMixer extends AudioPanel {
     const id = this.track
     const first = id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
     const afterInserts = id === 'Master' ? rackOrder(this.base??this.settings,id).length + 1 : 0
-    return html`${id==='Master' || this.stripInfo(id) ? nothing : this.fixed(first,1)}
+    const strip = this.stripInfo(id)
+    return html`${strip ? strip.routing?.() : id==='Master' ? nothing : this.fixed(first,1)}
       ${this.effects.channel(id, {
         scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
         enabled: this.audioState === 'running', paused: !!this.paused,

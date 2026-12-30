@@ -165,6 +165,15 @@ main {
   padding: 4px;
   font: 700 16px monospace;
 }
+mixer-channel-name::part(field) {
+  height: 26px;
+  background: #14232b;
+  color: #e3f6f2;
+  font-size: 11px;
+}
+.strip[data-selected] mixer-channel-name::part(field) {
+  border-color: #65ad9f;
+}
 .number small {
   font-size: 10px;
   font-weight: 400;
@@ -423,6 +432,7 @@ main {
   margin-bottom: 7px;
 }
 h2 {
+  overflow-wrap: anywhere;
   font: 700 14px monospace;
   color: var(--lit);
   margin: 0;
@@ -724,6 +734,15 @@ rack-device {
   color: var(--lit);
   font: 700 14px monospace;
 }
+.path > b > span {
+  display: block;
+  margin-top: 3px;
+  font:
+    600 12px / 1.25 system-ui,
+    sans-serif;
+  color: #edf5f4;
+  overflow-wrap: anywhere;
+}
 .path small {
   display: block;
   color: var(--accent);
@@ -774,6 +793,7 @@ rack-device {
   .path .midi-to {
     grid-column: auto;
   }
+  .path > b > span,
   .path small {
     display: inline;
     margin-left: 10px;

@@ -39,7 +39,7 @@ export class MidiEffectsPanel extends SequencePanel {
     return html`<button type="button" class="track" data-state=${state}
       aria-label=${'Effects track ' + n} aria-pressed=${this.selected === n}
       aria-description=${`Channel ${channel}, ${state}`}
-      title=${`Track ${digits(n)} → CH ${digits(channel)} · ${state}`}
+      title=${`Track ${digits(n)} → ${this.sequence.channelLabel(channel)} · ${state}`}
       @click=${() => this.select(n)}>${digits(n)}
       <small aria-hidden="true">${rack.bypass ? '×' : state === 'Active' ? '●' : '–'}</small>
     </button>`
@@ -131,7 +131,7 @@ export class MidiEffectsPanel extends SequencePanel {
       <div class="tracks" role="group" aria-label="Choose a track">${channelNumbers.map(n => this.trackButton(n))}</div>
       <div class="routing">
         <div role="status">
-          <b>Track ${digits(track)} → CH ${digits(channel)}</b>
+          <b>Track ${digits(track)} → ${this.sequence.channelLabel(channel)}</b>
           <span>${rack.bypass ? 'Bypassed · showing stored settings' : active ? 'Effects active' : 'Neutral'}
           ${this.sequence.enabled(track) ? '' : ' · Muted by track or channel'}</span>
         </div>

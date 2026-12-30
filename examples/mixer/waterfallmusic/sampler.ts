@@ -10,7 +10,7 @@ import '@waterfallmusic/sdk/sample-shelf'
 import { legoweltBanks } from '@waterfallmusic/sdk/legowelt'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 export { decodeSample } from '@waterfallmusic/sdk/library'
 
@@ -651,7 +651,7 @@ export class SamplerPanel extends SequencePanel {
       <div class="ports">
         <label>Receive ${indexedSelect(
           { label: 'Sampler MIDI input' },
-          ['Off', ...channelNumbers.map(n => 'CH ' + digits(n))],
+          ['Off', ...this.sequence.channelLabels()],
           channel,
           v => bank.route({ channel: v }),
         )}</label>
