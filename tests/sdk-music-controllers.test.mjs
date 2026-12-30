@@ -10,6 +10,14 @@ export { StepSequence } from '@waterfallmusic/sdk/sequence'`,
     resolveDir: resolve('examples/mixer'),
   },
   bundle: true, write: false, platform: 'browser', format: 'esm', logLevel: 'silent',
+  // Studio names its own files. Ask from there, so no installed copy is needed.
+  plugins: [{
+    name: 'studio-source',
+    setup(builder) {
+      builder.onResolve({ filter: /^@waterfallsim\// }, ({ path, kind, pluginData }) =>
+        pluginData === 'studio' ? undefined : builder.resolve(path, { kind, resolveDir: resolve('src'), pluginData: 'studio' }))
+    },
+  }],
 })
 const store = new Map()
 globalThis.localStorage = {

@@ -179,13 +179,25 @@ async function noFileLoading(page) {
       await new Promise(r => setTimeout(r, 30))
       walk(shell.shadowRoot, id)
     }
+    // The input EQ and compressor sit on their own tabs, with a bank each.
+    for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
+    await desktop.open('input')
+    await new Promise(r => setTimeout(r, 60))
+    const input = shell.shadowRoot.querySelector('side-chain')
+    for (const key of ['chainEqEngine', 'chainCompTrim']) {
+      await input.reveal(key)
+      expand(shell.shadowRoot)
+      await new Promise(r => setTimeout(r, 60))
+      walk(shell.shadowRoot, 'input')
+    }
     for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
     for (const id of open) await desktop.open(id)
     const refused = await window.waterfallMusic.project.chain.connect('File', new File(['x'], 'a.wav')).then(() => false, () => true)
     return { inputs, words, banks, refused, apps: desktop.apps.map(app => app.id) }
   })
   assert.deepEqual([report.inputs, report.words], [['documents'], []])
-  assert.ok(report.banks > 0 && report.refused)
+  assert.ok(report.banks > 0, 'no EQ bank was opened')
+  assert.ok(report.refused, 'an audio file was accepted')
   assert.ok(report.apps.length > 20 && !['clips', 'eq', 'history'].some(id => report.apps.includes(id)))
 }
 
