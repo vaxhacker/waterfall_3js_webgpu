@@ -70,12 +70,12 @@ for (const { patch } of d.presets) {
 }
 
 const all = Object.fromEntries(
-	Array.from({ length: 8 }, (_, i) => ["route" + (i + 1), i + 1]),
+	Array.from({ length: 8 }, (_, i) => ["route" + (i + 1), i + 21]),
 );
 assert.equal(new Set(run(all).map((c) => c.cc)).size, 8);
 const disabled = run({ ...all, route2: 0 });
 assert.equal(new Set(disabled.map((c) => c.cc)).size, 7);
-assert(!disabled.some((c) => c.cc === 1));
+assert(!disabled.some((c) => c.cc === 21));
 // Muted destinations stay reserved when assigning another output.
 for (const mute of [{ amount: 0 }, { depth1: 0 }]) {
 	const panel = ui({ route1: 22, ...mute });
@@ -226,7 +226,7 @@ const terminating = run(
 	{ ...all, mode: 2, floor: 96, ceiling: 12 },
 	{ length: 16, notes: [{ ...hit, at: 14 }] },
 );
-for (let cc = 0; cc < 8; cc++)
+for (let cc = 20; cc < 28; cc++)
 	assert.equal(terminating.filter((e) => e.cc === cc).at(-1).value, 96);
 
 const nudge = ui();
@@ -297,3 +297,35 @@ const interrupted = plot(secondaryFinish);
 interrupted.send("pointerdown");
 interrupted.send("pointerup", { button: 2 });
 assert.equal(secondaryFinish.changed(), undefined);
+
+// Volume, pan and expression belong to the channel strip. A destination saved
+// on one of them stays silent and the strip's own values pass through.
+{
+	const strip = [7, 10, 11];
+	const controls = strip.map((cc, at) => ({ at, cc, value: 40 + cc }));
+	const notes = [{ at: 0, length: 4, note: 60, velocity: 100 }];
+	const score = { notes, controls, length: 16, tempo: 120, channel: 1 };
+	const patch = Object.fromEntries(d.dials.map((f) => [f.key, f.value]));
+	const reserved = d.dials.filter((f) => f.reserved);
+	assert.equal(reserved.length, 8);
+	for (const f of reserved) {
+		assert.deepEqual(
+			f.reserved.map((v) => (f.choices ? f.choices[v] : "CC " + v)),
+			strip.map((cc) => "CC " + cc),
+		);
+		for (const value of f.reserved) {
+			const events = d.process({ ...patch, [f.key]: value }, score).controls;
+			assert.deepEqual(
+				events.filter((c) => strip.includes(c.cc)),
+				controls,
+			);
+		}
+	}
+	for (const program of d.presets) {
+		const events = d.process({ ...patch, ...program.patch }, score).controls;
+		assert.deepEqual(
+			events.filter((c) => strip.includes(c.cc)),
+			controls,
+		);
+	}
+}
