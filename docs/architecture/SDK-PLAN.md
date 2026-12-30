@@ -260,6 +260,7 @@ Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from in
 | App | Desktop (1280 × 811) | Phone (360 × 780) |
 | --- | --- | --- |
 | WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [Sampler](sdk-examples/waterfallmusic-sampler.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
+| Phosphor | [Flux spiral](sdk-examples/phosphor/desktop-after.jpg) · [Split geode](sdk-examples/phosphor/desktop-geode.jpg) · [Glass loom](sdk-examples/phosphor/desktop-loom.jpg) · [Double helix](sdk-examples/phosphor/desktop-helix.jpg) · [WaterfallScript](sdk-examples/phosphor/desktop-script.jpg) | [Light sculptor](sdk-examples/phosphor/phone-after.jpg) · [WaterfallScript](sdk-examples/phosphor/phone-script.jpg) · [Split geode](sdk-examples/phosphor/phone-geode.jpg) |
 | MapSimulator | [Atlas](sdk-examples/mapsimulator-atlas.png) · [Unit Designer](sdk-examples/mapsimulator-units.png) · [Star chart](sdk-examples/mapsimulator-stars.png) | [Movement](sdk-examples/mapsimulator-phone.png) |
 
 ### Core examples and installed host

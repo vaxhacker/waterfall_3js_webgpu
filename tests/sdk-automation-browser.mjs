@@ -295,5 +295,5 @@ export async function studioAutomationChecks(browser,folder) {
     await map.script('generate({kind:"stars",seed:17})')
     assert.equal((await map.run('get_status')).kind,'stars')
   })
-  console.log('Passed installed WebMCP and WaterfallScript checks for Signal desk, waterfall viewer, Duet, WaterfallMusic and MapSimulator')
+  console.log('Passed installed WebMCP and WaterfallScript checks for Phosphor, Signal desk, waterfall viewer, Duet, WaterfallMusic and MapSimulator')
 }
