@@ -9,12 +9,13 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { observeStartupFrames, startupOutcome, startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
+import { withCommandSource } from './gpu-command-bundle.mjs'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { packageMode, recordPackage, verifyPackage } from '../build/test-package.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
 import { cpuLanes, testCpus, workerThreads } from './cores.mjs'
 import { runUI, uiPlans, uiShard } from './ui-shard.mjs'
-import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
+import { cpuPlan, defaultBatchSize, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -394,7 +395,7 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
 // Keep the CLI fixtures separate from the parent test process.
 function fixtureEnv(cwd) {
   const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_TEST_BATCH_SIZE', 'CASCADE_TEST_SHARD',
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_COMMAND_FIXTURE', 'CASCADE_TEST_BATCH_SIZE', 'CASCADE_TEST_SHARD',
     'CASCADE_BROWSER_CPUS', 'CASCADE_BROWSER_WORKERS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN',
     'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
     delete env[key]
@@ -636,6 +637,9 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
     assert.deepEqual(plan.alone, [{ files: ['tests/gist-sharing.test.mjs'] }])
     const sound = plan.together.find(job => job.files.includes('tests/sound-output.test.mjs'))
     assert.deepEqual(sound.files, ['tests/sound-output.test.mjs'])
+    for (const file of ['tests/sharing.test.mjs', 'tests/release-audit.test.mjs']) {
+      assert.deepEqual(plan.together.filter(job => job.files.includes(file)), [{ files: [file] }])
+    }
   }
   await assert.rejects(cpuPlan([], 2), /each CPU test entry/)
   await assert.rejects(cpuPlan([...entries, entries[0]], 2), /each CPU test entry/)
@@ -645,13 +649,61 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
   await assert.rejects(cpuPlan([...entries, 'tests/gist-sharing.test.mjs'], 2), /More than one CPU group/)
 })
 
+test('workers evaluate the same command source independently and clean up on failure', async () => {
+  const script = `
+    import assert from 'node:assert/strict'
+    import { loadCommands } from './tests/gpu-command-bundle.mjs'
+    const { state, url } = await loadCommands()
+    assert.equal(state.calls++, 0)
+    assert.equal((await loadCommands()).state, state)
+    console.log(url)
+  `
+  const source = 'export const state = { calls: 0 }, url = import.meta.url'
+  const folders = new Set()
+  for (const fail of [false, true]) {
+    const task = withCommandSource(source, env => {
+      const folder = resolve('.cache', env.CASCADE_COMMAND_FIXTURE)
+      folders.add(folder)
+      for (let i = 0; i < 2; i++) {
+        const child = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+          env, encoding: 'utf8', timeout: 20000,
+        })
+        assert.equal(child.status, 0, child.stderr)
+        assert.equal(fileURLToPath(child.stdout.trim()), resolve(folder, 'gpu.mjs'))
+      }
+      if (fail) throw Error('fixture interrupted')
+    })
+    if (fail) await assert.rejects(task, /fixture interrupted/)
+    else await task
+    for (const folder of folders) assert.equal(existsSync(folder), false)
+  }
+  assert.equal(folders.size, 2)
+})
+
+test('the default bounds retained modules even on one CPU and honors larger explicit batches', async () => {
+  const env = fixtureEnv(process.cwd())
+  const script = `
+    import { testPlan } from './tests/test-plan.mjs'
+    const plan = await testPlan('tests/studio-suites.mjs', 1)
+    console.log(Math.max(...plan.together.map(job => job.files.length)))
+  `
+  for (const [size, expected] of [[undefined, 12], ['3', 3], ['15', 15]]) {
+    if (size) env.CASCADE_TEST_BATCH_SIZE = size
+    const run = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+      env, encoding: 'utf8', timeout: 20000,
+    })
+    assert.equal(run.status, 0, run.stderr)
+    assert.equal(Number(run.stdout), expected)
+  }
+})
+
 test('smaller worker batches preserve every file, name filter and isolated timing test', async () => {
   const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
   const coverage = jobs => jobs.flatMap(job => job.files.map(file => [file, job.pattern]))
-  for (const entry of entries) {
-    const full = await testPlan(entry, 2, Number.MAX_SAFE_INTEGER)
-    for (const size of [1, 4]) {
-      const limited = await testPlan(entry, 2, size)
+  for (const entry of entries) for (const workers of [1, 2, 4, 8, 16]) {
+    const full = await testPlan(entry, workers, Number.MAX_SAFE_INTEGER)
+    for (const size of [1, 4, defaultBatchSize]) {
+      const limited = await testPlan(entry, workers, size)
       assert.ok(limited.together.every(job => job.files.length > 0 && job.files.length <= size))
       assert.deepEqual(coverage(limited.together), coverage(full.together))
       assert.deepEqual(limited.alone, full.alone)

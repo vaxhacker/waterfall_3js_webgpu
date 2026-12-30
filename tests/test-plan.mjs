@@ -9,6 +9,10 @@ import { cpuLanes } from './cores.mjs'
 // takes: a test or file which is not in them runs with the others.
 const long = {
   'redwood-view.test.mjs': [],
+  // Either audit can outlast an entire batch. Let the pool schedule each
+  // independently instead of making another gallery wait behind it.
+  'sharing.test.mjs': [],
+  'release-audit.test.mjs': [],
   'simulation.test.mjs': [
     'cascade morph staggers the water, light and lens without rebuilding terrain each frame',
     'all scene recipes reproduce every preset and tour stop using only available controls',
@@ -100,9 +104,13 @@ export async function runJobs(jobs, processes, run) {
   await Promise.all(active)
 }
 
+// Imported bundles live until process exit. Small CPU allocations used to put
+// dozens of them in one heap. Bound that lifetime even with a single worker.
+export const defaultBatchSize = 12
+
 /** Divide an entry's files over processes. Each job is a list of files, with
  * a pattern when it runs only some of their tests. */
-export async function testPlan(entry, processes, batchSize = Number(process.env.CASCADE_TEST_BATCH_SIZE ?? Number.MAX_SAFE_INTEGER)) {
+export async function testPlan(entry, processes, batchSize = Number(process.env.CASCADE_TEST_BATCH_SIZE ?? defaultBatchSize)) {
   if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw Error('CASCADE_TEST_BATCH_SIZE must be a positive integer')
   const files = await filesOf(entry)
   if (!files.length || new Set(files).size !== files.length)
@@ -126,10 +134,10 @@ export async function testPlan(entry, processes, batchSize = Number(process.env.
 // Rough relative costs from the Studio and World TAP reports. A new file
 // weighs one. A stale estimate can change order but never coverage.
 const weights = new Map([
-  [24, ['looks']],
-  [18, ['good-places', 'release-audit', 'drivers-attack', 'deer']],
+  [24, ['looks', 'sharing', 'release-audit']],
+  [18, ['good-places', 'parameters', 'drivers-attack', 'deer', 'sidechain']],
   [14, ['audio', 'mixer-stone', 'real-falls', 'script-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
-  [10, ['drivers-sweep', 'setting-explorer', 'sidechain', 'tinsel', 'sharing', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
+  [10, ['drivers-sweep', 'setting-explorer', 'tinsel', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
   [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'script-things', 'photo', 'bedrock']],
   [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'script-prompt', 'waterfall-script']],
   [4, ['documentation', 'scene-switch', 'scene-effects', 'living-score', 'water-light', 'device-budget', 'hemp',
