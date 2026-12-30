@@ -76,7 +76,8 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
 octopusChecks(m)
 
 test('Towers on 28.8 shapes the visible facets and drum fills with the third fader', () => {
-  const s = preset(m.presets.findIndex(({ name }) => name === 'Towers on 28.8'))
+  const index = m.presets.findIndex(({ name }) => name === 'Towers on 28.8')
+  const s = preset(index)
   assert.equal(s.checkerFloor, 0)
   const targets = macros(s)[2].targets.map(t => t.key)
   assert.ok(targets.includes('vrFacet'))
@@ -85,6 +86,10 @@ test('Towers on 28.8 shapes the visible facets and drum fills with the third fad
   const high = applyPatch(s, { macro3: 100 })
   assert.ok(low.vrFacet < high.vrFacet)
   assert.ok(low.audioBreaks < high.audioBreaks)
+
+  const old = m.restorePatch(index, { $mix: 1, spray: 42 }, assert.fail)
+  assert.ok(old.checkerFloor > 0)
+  assert.ok(macros(old)[2].targets.some(t => t.key === 'floorSpin'))
 })
 
 test('audio-only patches can omit Octopus, its lanes and the scene bank independently', () => {
