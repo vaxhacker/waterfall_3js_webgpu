@@ -29,7 +29,11 @@
 		"./gates": "./waterfallmusic/gates.ts",
 		"./host": "./waterfallmusic/host.ts",
 		"./clip-automation": "./waterfallmusic/clip-automation.ts",
-		"./automation": "./waterfallmusic/automation.ts"
+		"./automation": "./waterfallmusic/automation.ts",
+		"./generators/bank": "./waterfallmusic/generators/bank.ts",
+		"./generators/types": "./waterfallmusic/generators/types.ts",
+		"./generators/panel": "./waterfallmusic/generators/panel.ts",
+		"./generators/clip": "./waterfallmusic/generators/clip.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -68,7 +72,11 @@
 		"clips.css",
 		"waterfallmusic/host.ts",
 		"waterfallmusic/clip-automation.ts",
-		"waterfallmusic/automation.ts"
+		"waterfallmusic/automation.ts",
+		"waterfallmusic/generators/bank.ts",
+		"waterfallmusic/generators/types.ts",
+		"waterfallmusic/generators/panel.ts",
+		"waterfallmusic/generators/clip.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

@@ -1,3 +1,4 @@
+import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
@@ -192,6 +193,7 @@ export function createWorkstation(
   desktop.install(
     samplerApp(project.sampler, sequence),
     midiEffectsApp(sequence),
+    ...generatorApps(sequence, transport),
     documentsApp(documents),
     musicScriptApp(script, () => shell.requestUpdate()),
     {

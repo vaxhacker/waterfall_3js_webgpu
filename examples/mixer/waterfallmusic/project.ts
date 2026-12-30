@@ -95,6 +95,14 @@ export class Px24M extends StepSequence {
       ) % this.length
     )
   }
+  override generatorPosition(seconds: number) {
+    const t = this.patternTime(seconds)
+    return position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing()) % this.length
+  }
+  protected override generatorOnset(t: number) {
+    const phase = t % 2
+    return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
+  }
   protected override onset(track: number, step: number) {
     const p = this.patterns[track - 1]!
     // At eight steps per beat, split each swung sixteenth in half.

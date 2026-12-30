@@ -1,3 +1,4 @@
+import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import { type MidiEffects, defaultMidiEffects } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -25,7 +26,12 @@ export interface MusicSong {
   loop: boolean
   concertA: number
   channels: MidiChannel[]
-  tracks: (MidiTrack & { steps: Step[]; pattern: Pattern; effects?: MidiEffects })[]
+  tracks: (MidiTrack & {
+    steps: Step[]
+    pattern: Pattern
+    effects?: MidiEffects
+    generator?: GeneratorState
+  })[]
   inputs: Record<Bus, number>
   settings: Partial<Settings>
 }
@@ -58,6 +64,9 @@ function same(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]))
 }
 
+function savedGenerator(generator: GeneratorState) {
+  return generator.active || Object.keys(generator.patches).length ? { generator } : {}
+}
 function score(sequence: Px24M) {
   return {
     tempo: sequence.tempo,
@@ -69,6 +78,7 @@ function score(sequence: Px24M) {
       ...sequence.track(n),
       steps: sequence.steps(n),
       effects: sequence.effects(n),
+      ...savedGenerator(sequence.generator(n)),
       pattern: readPattern(sequence.pattern(n))!,
     })),
   }
@@ -145,7 +155,8 @@ function readSong(text: string) {
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
     if (!Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
-    const { steps: cells, pattern, effects, ...track } = saved
+    const { steps: cells, pattern, effects, generator, ...track } = saved
+    if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
     sequence.setEffects(n, effects)
     if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
@@ -164,13 +175,12 @@ function readSong(text: string) {
 }
 
 function summary(sequence: Px24M, loop: boolean, concertA: number, receiver: number) {
-  const hits = channelNumbers.map(
-    n =>
-      sequence
-        .steps(n)
-        .slice(0, sequence.length)
-        .filter(s => s.velocity > 0).length,
-  )
+  const hits = channelNumbers.map(n => {
+    const source = sequence.generator(n)
+    const count = source.active ? generate(source, sequence.length).length : 0
+    if (source.active && !source.layer) return count
+    return count + sequence.steps(n).slice(0, sequence.length).filter(s => s.velocity > 0).length
+  })
   return { tempo: sequence.tempo, length: sequence.length, loop, concertA, receiver, hits }
 }
 

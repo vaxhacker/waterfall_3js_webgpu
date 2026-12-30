@@ -1,0 +1,105 @@
+import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
+
+export const devices: Record<string, Module> = {}
+
+export type Id = string
+export const ids = Object.keys(devices) as Id[]
+export const sources = ['Falls', 'Synth', 'Wf33', 'Drums', 'Field', 'Drone', 'Bells'] as const
+export interface Slot {
+  on: boolean
+  level: number
+  patch: Patch
+  source: (typeof sources)[number]
+  destinations: string[]
+}
+export type Rack = Partial<Record<Id, Slot>>
+export const defaultsFor = (m: Module): Patch => Object.fromEntries(m.dials.map(d => [d.key, d.value]))
+export function fresh(id: Id): Slot {
+  return {
+    on: false,
+    level: devices[id]!.kind === 'modulator' ? 100 : 55,
+    patch: defaultsFor(devices[id]!),
+    source: 'Falls',
+    destinations: ['', '', '', ''],
+  }
+}
+
+export const destinations = new Map<string, { name: string; id: Id; dial: Dial }>()
+for (const id of ids) {
+  const m = devices[id]!
+  if (m.kind === 'modulator') continue
+  for (const dial of m.dials) {
+    if (dial.hidden || dial.choices || dial.max === dial.min) continue
+    destinations.set(id + '/' + dial.key, {
+      name: m.title + ' · ' + dial.label,
+      id,
+      dial,
+    })
+  }
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+function valid(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+}
+export function readRack(value: unknown): Rack | null {
+  if (value === null) return null
+  if (!object(value)) throw Error('Expected Waterfall devices')
+  const result: Rack = {}
+  for (const [key, s] of Object.entries(value)) {
+    if (
+      !Object.hasOwn(devices, key) ||
+      !object(s) ||
+      Object.keys(s).length !== 5 ||
+      typeof s.on !== 'boolean' ||
+      !valid(s.level, 0, 100) ||
+      !sources.some(b => b === s.source) ||
+      !Array.isArray(s.destinations) ||
+      s.destinations.length !== 4 ||
+      !s.destinations.every(name => name === '' || destinations.has(name)) ||
+      !object(s.patch)
+    )
+      throw Error('Invalid Waterfall device ' + key)
+    const id = key as Id
+    if (Object.keys(s.patch).length !== devices[id]!.dials.length) throw Error('Incomplete ' + key)
+    for (const d of devices[id]!.dials) {
+      const v = s.patch[d.key]
+      if (!valid(v, d.min, d.max) || (Number.isInteger(d.step) && !Number.isInteger(v)))
+        throw Error('Invalid ' + key + ' control ' + d.label)
+    }
+    result[id] = {
+      on: s.on,
+      level: s.level,
+      source: s.source as Slot['source'],
+      destinations: [...s.destinations],
+      patch: { ...s.patch } as Patch,
+    }
+  }
+  return result
+}
+
+export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float32Array>) {
+  const patches: Partial<Record<Id, Patch>> = {}
+  for (const id of ids) {
+    const slot = rack[id]
+    const mod = devices[id]!.modulate
+    if (!slot?.on || !mod || !slot.level) continue
+    slot.destinations.forEach((name, index) => {
+      const target = destinations.get(name)
+      if (!target) return
+      const original = rack[target.id]
+      if (!original?.on) return
+      const { min, max, step, key } = target.dial
+      const raw = mod(slot.patch, tick, index, windows?.get(id))
+      if (!Number.isFinite(raw)) return
+      patches[target.id] ??= { ...original.patch }
+      const p = patches[target.id]
+      const value =
+        original.patch[key]! + ((min + (max - min) * raw - original.patch[key]!) * slot.level) / 100
+      p[key] = Math.max(min, Math.min(max, min + Math.round((value - min) / step) * step))
+    })
+  }
+  return patches
+}

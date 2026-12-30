@@ -1,3 +1,4 @@
+import { checkedGenerator, generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   applyMidiEffects,
   defaultMidiEffects,
@@ -54,6 +55,20 @@ export class StepSequence extends EventTarget {
     mute: false,
     solo: false,
   }))
+  private sources = channelNumbers.map((): GeneratorState => ({ active: null, patches: {} }))
+  generator(track: number) {
+    return structuredClone(this.sources[address(track)]!)
+  }
+  setGenerator(track: number, state: GeneratorState) {
+    this.sources[address(track)] = checkedGenerator(state)
+    this.changed()
+  }
+  generatorPosition(seconds: number) {
+    return (this.patternTime(seconds) * this.tempo) / 15
+  }
+  protected generatorOnset(t: number) {
+    return t
+  }
   private racks = channelNumbers.map(() => defaultMidiEffects())
   private outputs = channelNumbers.map(channel => ({
     channel,
@@ -108,6 +123,7 @@ export class StepSequence extends EventTarget {
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
     this.racks = structuredClone(source.racks)
+    this.sources = structuredClone(source.sources)
     this.cells = structuredClone(source.cells)
     this.bpm = source.bpm
     this.span = source.span
@@ -186,7 +202,12 @@ export class StepSequence extends EventTarget {
       seconds: this.seconds,
       parameters: midiDials,
       channels: channelNumbers.map(n => this.channel(n)),
-      tracks: channelNumbers.map(n => ({ ...this.track(n), effects: this.effects(n), steps: this.steps(n) })),
+      tracks: channelNumbers.map(n => ({
+        ...this.track(n),
+        generator: this.generator(n),
+        effects: this.effects(n),
+        steps: this.steps(n),
+      })),
     }
   }
   enabled(n: number) {
@@ -220,6 +241,33 @@ export class StepSequence extends EventTarget {
       }
       this.outputs.forEach((track, i) => {
         if (track.channel !== n || !this.enabled(i + 1)) return
+        const source = this.sources[i]!
+        if (source.active) {
+          // A generator temporarily takes the place of the cells. The cells
+          // survive every edit and reappear untouched when Steps is selected.
+          generate(source, this.length).forEach((hit, event) => {
+            const note = hit.note + track.transpose
+            const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
+            if (!velocity || note < 0 || note > 127) return
+            const played = applyMidiEffects(
+              this.racks[i]!,
+              {
+                velocity,
+                note,
+                start: this.generatorOnset(hit.at) * tick,
+                end: this.generatorOnset(hit.at + hit.length) * tick,
+              },
+              this.seconds,
+            )
+            if (!played) return
+            const voice = 1024 + i * 512 + event
+            events.push(
+              { seconds: played.start, voice, bytes: [0x90 | channel, played.note, played.velocity] },
+              { seconds: played.end, voice, bytes: [0x80 | channel, played.note, 0] },
+            )
+          })
+          if (!source.layer) return
+        }
         // The fastest PX rate is eight notes per beat. Revisit the lane when
         // its clock wraps before the song loop, and truncate at the boundary.
         for (let j = 0; j < this.length * 2; j++) {

@@ -1,3 +1,4 @@
+import { createRack } from '@waterfallsim/studio/scene/constellation/host'
 import { isOutputStage } from '@waterfallsim/studio/scene/master-output'
 import { rivetTape, rivetKits } from '@waterfallsim/studio/scene/rivet-kits'
 import { noteOutputs } from '@waterfallsim/studio/scene/note-output'
@@ -208,6 +209,7 @@ export function createStudio(
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
+  const rack = createRack(ctx, inputs)
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
   // The Master tone and peak guard that the other strips share would bend
@@ -425,6 +427,7 @@ export function createStudio(
     const s = pulseDesign(step, swing)
     const j = step % 16
     if (!j) padEntry.downbeat(time)
+    rack.pulse(step, time, tick, s.audioRoot)
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
@@ -504,6 +507,7 @@ export function createStudio(
     // Stop the notes and close the output before anything that can fail.
     const playing = stopRefill !== undefined
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
+    rack.stop()
     stopRefill?.()
     stopRefill = undefined
     set(output.gain, 0, 0.018)
@@ -534,6 +538,7 @@ export function createStudio(
     const mix = sharedLevel?.()
     const s = atDrive(harmony(scene, currentBar), mix)
     design = s
+    rack.update(scene.constellation, timeline.at(ctx.currentTime) ?? 0, s.audioRoot, s.audioTempo)
     kits.update(s.audioBeat ? s.audioBreakKit : 0)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     room = area

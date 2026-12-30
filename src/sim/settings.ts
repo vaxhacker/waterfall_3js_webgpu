@@ -629,6 +629,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    constellation: import('@waterfallsim/studio/scene/constellation/bank').Rack | null
     px24: Pattern | null
     // An explicit stop of routed Falls. Older zero-based automation can still play.
     fallsOff: true | null
@@ -779,6 +780,7 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
+  constellation: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
